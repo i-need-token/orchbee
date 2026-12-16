@@ -241,6 +241,14 @@ pub enum TabMove {
     Workspace(orchbee_workbench_protocol::WorkbenchTerminalContextId),
 }
 
+/// What a Tab move carries: one Tab, which leaves its group, or a whole Tab Group, which keeps its
+/// name and color.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MovedTabs {
+    Tab(orchbee_workbench_protocol::WorkbenchTabId),
+    Group(orchbee_workbench_protocol::WorkbenchTabGroupId),
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MenuAction {
     SplitPanel(PanelDirection),
@@ -294,7 +302,9 @@ pub enum MenuAction {
     CloseFloatingArea,
     /// A Tab's Move Tab To…: lists where the Tab can go.
     TabMoves,
-    /// One place of Move Tab To…, for the Tab its list opened on.
+    /// A Tab Group's Move group to…: lists where the whole group can go.
+    GroupMoves,
+    /// One place of Move Tab To… or Move group to…, for the Tab or the group its list opened on.
     MoveTab(TabMove),
     /// Floats the Area of Tabs this window focuses in its layout.
     FloatArea,
@@ -557,6 +567,7 @@ impl MenuAction {
                 | Self::PanelTerminals
                 | Self::ContentMoves
                 | Self::TabMoves
+                | Self::GroupMoves
                 | Self::AreaMerges
                 | Self::WorkspaceProjects
                 | Self::WorkspaceCreation
@@ -695,8 +706,9 @@ impl MenuAction {
             | Self::ShrinkFloatingArea
             | Self::MergeFloatingArea
             | Self::CloseFloatingArea
-            // The menu's owner moves the Tab or the Area of Tabs its list opened on.
+            // The menu's owner moves the Tab, the group or the Area of Tabs its list opened on.
             | Self::TabMoves
+            | Self::GroupMoves
             | Self::MoveTab(_)
             | Self::FloatArea
             | Self::PutBackArea

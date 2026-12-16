@@ -1,16 +1,16 @@
-//! Moves of whole Tabs and Areas of Tabs from this window's menus: a Tab's Move Tab To…, the places
-//! it lists and the `tab.relocate` a row sends; and floating, putting back, merging and closing the
-//! Area of Tabs this window shows, through `area.relocate`, `area.merge` and a Tab close set. Only a
-//! Session that serves the Area commands is offered them.
+//! Moves of whole Tabs and Areas of Tabs from this window's menus: a Tab's Move Tab To… and a Tab
+//! Group's Move group to…, the places they list and the `tab.relocate` a row sends; and floating,
+//! putting back, merging and closing the Area of Tabs this window shows, through `area.relocate`,
+//! `area.merge` and a Tab close set. Only a Session that serves the Area commands is offered them.
 
 use super::WorkbenchClientUi;
 use crate::action_menu::{MenuAction, MenuTarget};
-use crate::client_actions::TabMove;
+use crate::client_actions::{MovedTabs, TabMove};
 use crate::client_view::{ClientActionDisposition, PanelDirection};
 use crate::localization::{ContentMoveLabel, Locale, MenuUnavailable, TabMoveLabel};
 use crate::workbench_projection::DockedNode;
 use crate::workbench_state::{AreaDestination, AreaRequest, TabDestination, WorkbenchClientState};
-use orchbee_workbench_protocol::{WorkbenchTabId, WorkbenchTerminalContextId};
+use orchbee_workbench_protocol::WorkbenchTerminalContextId;
 use ratatui::layout::Rect;
 
 /// The rows a list of places lists, with their labels, under the name of what moves.
@@ -22,16 +22,32 @@ pub(super) struct Places<T> {
 }
 
 impl WorkbenchClientUi {
-    /// What Move Tab To… lists for the Tab `tab` of the Area this window shows, in the GUI's order:
-    /// a new Area right and below, a new floating window, the other Areas of Tabs of its Workspace,
-    /// the layout's in its order and then each floating window, and the other Workspaces. Nothing
-    /// while the Tab is no longer there.
-    pub(super) fn tab_moves(&self, tab: &WorkbenchTabId) -> Option<Places<TabMove>> {
+    /// What Move Tab To… lists for the Tab, or Move group to… for the Tab Group, `moved` names of
+    /// the Area this window shows, in the GUI's order: a new Area right and below, a new floating
+    /// window, the other Areas of Tabs of its Workspace, the layout's in its order and then each
+    /// floating window, and the other Workspaces. Nothing while it is no longer there.
+    pub(super) fn tab_moves(&self, moved: &MovedTabs) -> Option<Places<TabMove>> {
         let state = self.state.as_ref()?;
-        let index = state.cache().tab_index(tab)?;
         let locale = self.authored_locale();
         let view = self.view();
-        let title = view.tab(index)?.display_label(locale).into_owned();
+        let title = match moved {
+            MovedTabs::Tab(tab) => view
+                .tab(state.cache().tab_index(tab)?)?
+                .display_label(locale)
+                .into_owned(),
+            MovedTabs::Group(group) => {
+                let group = state
+                    .cache()
+                    .groups()
+                    .iter()
+                    .find(|candidate| &candidate.group_id == group)?;
+                if group.label.is_empty() {
+                    locale.shell().unnamed_tab_group.to_owned()
+                } else {
+                    group.label.clone()
+                }
+            }
+        };
         let label = |row| locale.tab_move_label(row).to_owned();
         let mut rows: Vec<_> = [PanelDirection::Right, PanelDirection::Down]
             .into_iter()
@@ -194,12 +210,12 @@ impl WorkbenchClientUi {
         (areas, floating)
     }
 
-    /// Sends the move a row of Move Tab To… names for the Tab `tab`. A new Area stands beside the
-    /// Tab's own Area of the layout, or from a floating window beside the Area the layout takes
-    /// the focus back on.
+    /// Sends the move a row of Move Tab To… or Move group to… names for what `moved` names. A new
+    /// Area stands beside its own Area of the layout, or from a floating window beside the Area
+    /// the layout takes the focus back on.
     pub(super) fn relocate_tab(
         &mut self,
-        tab: &WorkbenchTabId,
+        moved: &MovedTabs,
         row: &TabMove,
     ) -> ClientActionDisposition {
         let destination = match row {
@@ -226,18 +242,15 @@ impl WorkbenchClientUi {
                 index: None,
             },
         };
-        self.focused_area_operation(AreaRequest::RelocateTab {
-            tab: tab.clone(),
-            destination,
-        })
+        self.focused_area_operation(relocation(moved, destination))
     }
 
-    /// Moves the Tab `tab` a released drag carried off the Tab row `source` to `destination`,
-    /// while the row is still as the drag found it.
+    /// Moves the Tab or the Tab Group `moved` a released drag carried off the Tab row `source` to
+    /// `destination`, while the row is still as the drag found it.
     pub(super) fn drop_tab(
         &mut self,
         source: &crate::action_menu::DrawnTabCreate,
-        tab: &WorkbenchTabId,
+        moved: &MovedTabs,
         destination: &crate::workbench_client::input::TabDrop,
     ) -> ClientActionDisposition {
         use crate::workbench_client::input::TabDrop;
@@ -261,10 +274,7 @@ impl WorkbenchClientUi {
             },
             TabDrop::Float => TabDestination::Float,
         };
-        self.focused_area_operation(AreaRequest::RelocateTab {
-            tab: tab.clone(),
-            destination,
-        })
+        self.focused_area_operation(relocation(moved, destination))
     }
 
     /// Floats the Area of Tabs this window focuses in its layout.
@@ -376,19 +386,40 @@ fn touches(a: Rect, b: Rect) -> bool {
         || (columns && (a.bottom() + 1 == b.y || b.bottom() + 1 == a.y))
 }
 
-/// Why a row of Move Tab To… is grey, as the GUI's list says: a new Area for a Tab alone in its
-/// Area of the layout, or a new floating window for one alone in a floating window, would only
-/// move the Area.
+/// The request that moves what `moved` names to `destination`.
+fn relocation(moved: &MovedTabs, destination: TabDestination) -> AreaRequest {
+    match moved {
+        MovedTabs::Tab(tab) => AreaRequest::RelocateTab {
+            tab: tab.clone(),
+            destination,
+        },
+        MovedTabs::Group(group) => AreaRequest::RelocateGroup {
+            group: group.clone(),
+            destination,
+        },
+    }
+}
+
+/// Why a row of Move Tab To… or Move group to… is grey, as the GUI's list says: a new Area for a
+/// Tab or a group alone in its Area of the layout, or a new floating window for one alone in a
+/// floating window, would only move the Area.
 pub(super) fn unavailable(
     entry: &MenuTarget,
     state: Option<&WorkbenchClientState>,
     action: &MenuAction,
 ) -> Option<MenuUnavailable> {
-    let (MenuTarget::TabMoves(_), MenuAction::MoveTab(row)) = (entry, action) else {
+    let (MenuTarget::TabMoves(moved), MenuAction::MoveTab(row)) = (entry, action) else {
         return None;
     };
     let state = state?;
-    let alone = state.cache().tabs().len() < 2;
+    let tabs = state.cache().tabs();
+    // What moves is all its Area holds.
+    let alone = match moved {
+        MovedTabs::Tab(_) => tabs.len() < 2,
+        MovedTabs::Group(group) => tabs
+            .iter()
+            .all(|tab| tab.group().is_some_and(|member| &member.group_id == group)),
+    };
     let floating = state.cache().shows_floating_area();
     match row {
         TabMove::NewArea(_) => (alone && !floating).then_some(MenuUnavailable::AloneInArea),

@@ -124,10 +124,11 @@ pub(crate) enum PanelIntent {
     Merge {
         target: WorkbenchTerminalContextId,
     },
-    /// `tab.relocate` of the Tab `tab_id` of the operation's Area, which this window then shows
-    /// where it lands at its Panel `panel_id`.
+    /// `tab.relocate` of the Tab `tab_id` of the operation's Area, or of the whole Tab Group
+    /// `group_id` it leads, which this window then shows where it lands at its Panel `panel_id`.
     TabRelocate {
         tab_id: WorkbenchTabId,
+        group_id: Option<orchbee_workbench_protocol::WorkbenchTabGroupId>,
         panel_id: WorkbenchPanelId,
         destination: WorkbenchTabRelocateDestination,
     },

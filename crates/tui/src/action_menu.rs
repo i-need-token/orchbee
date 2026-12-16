@@ -37,8 +37,9 @@ pub enum MenuTarget {
     /// Move to… for one content of a Panel of the selected Tab, which its key and the global menu
     /// open on the focused Panel's shown content.
     ContentMoves(crate::workbench_state::DrawnContentTarget),
-    /// Move Tab To… for one Tab of the Area of Tabs this window shows, which its menu opens.
-    TabMoves(orchbee_workbench_protocol::WorkbenchTabId),
+    /// Move Tab To… for one Tab of the Area of Tabs this window shows, or Move group to… for one
+    /// of its Tab Groups, which their menus open.
+    TabMoves(crate::client_actions::MovedTabs),
     /// Merge into Area…: the Areas of Tabs the Area this window shows can join.
     AreaMerges,
     /// The menu of the Area of Tabs this window focuses, from its Tab row's blank cells or a
@@ -723,6 +724,7 @@ fn global_menu_group(action: &MenuAction) -> GlobalMenuGroup {
         | MenuAction::CloseTab
         | MenuAction::CloseTrailingTabs
         | MenuAction::TabMoves
+        | MenuAction::GroupMoves
         | MenuAction::MoveTab(_) => GlobalMenuGroup::Tab,
         MenuAction::SplitPanel(_)
         | MenuAction::Zoom

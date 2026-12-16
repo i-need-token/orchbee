@@ -164,10 +164,14 @@ where it lands. The new Areas stay grey, with `Already alone in its Area`, for a
 Area of the layout holds, and the new floating window, with `Already alone in a floating window`,
 for one that is all a floating window holds. The TUI's Tab row takes no keyboard focus, so
 `Ctrl+b .` keeps opening Move to… for the focused Panel's content.
-Add to group ▸ lists the other groups in strip order, then a separated New group…. A group
-header's menu, titled with the group's name and Tab count, holds New Tab in group, Rename and
-Group color ▸, then Ungroup and the red Close; a click on the header already folds the group
-and dragging moves it. Right-clicking the new-Tab button, or a click on the `[v]` beside it, lists
+Add to group ▸ lists the other groups in strip order, then a separated New group…. A group header's
+menu, titled with the group's name and Tab count, holds Move group to… ▸ where the Session serves
+the Area commands, New Tab in group, Rename and Group color ▸, then Ungroup and the red Close; a
+click on the header already folds the group and dragging moves it. **Move group to… ▸** (`把分组移到…`)
+lists Move Tab To…'s places under the group's name, grey alike while the group is all its Area
+holds, and its row sends `tab.relocate` of the whole group, which keeps its name and color; this
+window then shows the group's first Tab where it lands. A Tab moved alone leaves its group.
+Right-clicking the new-Tab button, or a click on the `[v]` beside it, lists
 the saved launch profiles, the default first and marked Default, then a separated Agents section
 under its heading: every Agent the picker lists as Recent or Installed, in its order, by product
 name. `[v]` is painted only while the menu holds more than one row and the strip has room for it. An
