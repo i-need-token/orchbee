@@ -28,7 +28,7 @@ import { registerWorkbenchActiveTerminalActions } from '../actions/registerWorkb
 import { registerWorkbenchActiveTabActions } from '../actions/registerWorkbenchActiveTabActions';
 import { registerWorkbenchTabCloseConfirmedAction } from '../actions/registerWorkbenchTabCloseConfirmedAction';
 import { registerWorkbenchAreaActions } from '../actions/registerWorkbenchAreaActions';
-import type { WorkbenchContentMoveMenu } from '../model/WorkbenchContentMoveMenu';
+import type { WorkbenchContentMoveMenu, WorkbenchTabMoveMenu } from '../model/WorkbenchMoveMenu';
 import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
 import {
 	registerWorkbenchTabTitleAction,
@@ -83,6 +83,7 @@ import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
 import type { WorkbenchOtherMachines } from '../types/workbench-other-machines';
 import type { WorkbenchSearchFilter } from '../types/workbench-search';
+import { resolveWorkbenchTabRowFocus } from '../utils/workbench-focus-dom';
 import { WORKBENCH_SHORTCUTS, type WorkbenchShortcutBinding } from '../utils/workbench-shortcuts';
 import type { WorkbenchAuthorityNoticeView } from './useWorkbenchAuthorityNotice';
 
@@ -93,6 +94,8 @@ interface UseWorkbenchActionsOptions {
 	readonly authority: WorkbenchAuthority;
 	/** Which content's Move to menu the keyboard opened. */
 	readonly contentMoveMenu: WorkbenchContentMoveMenu;
+	/** Which Tab's Move to menu the keyboard opened. */
+	readonly tabMoveMenu: WorkbenchTabMoveMenu;
 	/** How this window shows each floating window. */
 	readonly floatingAreaModes: WorkbenchFloatingAreaModes;
 	/** The configured commands as the window last read them, and what its keys do with them. */
@@ -192,6 +195,7 @@ export function useWorkbenchActions({
 	requestWorktreeRemoval,
 	runtime,
 	searchFilters,
+	tabMoveMenu,
 	tabStripOrientation,
 	toggleSidebar,
 	worktreeLabel,
@@ -339,6 +343,7 @@ export function useWorkbenchActions({
 				floatingAreaModes,
 				projectWorkspaceRuntime,
 				scope,
+				tabMoveMenu,
 				typedRuntime,
 			}),
 			...registerWorkbenchTabCloseConfirmedAction({
@@ -633,6 +638,7 @@ export function useWorkbenchActions({
 		runtime,
 		searchFilters,
 		scope,
+		tabMoveMenu,
 		tabStripOrientation,
 		toggleSidebar,
 		typedRuntime,
@@ -743,6 +749,37 @@ export function useWorkbenchActions({
 					);
 					return true;
 				}
+				case 'moveActiveContent': {
+					// In a Tab row the keys move a whole Tab: the one they stand on, else the Area's shown Tab.
+					const row = resolveWorkbenchTabRowFocus(document.activeElement);
+					const tabId =
+						row === null
+							? null
+							: (row.tabId ??
+								projectWorkspaceRuntime
+									.getTerminalContext(row.terminalContextId)
+									?.panelWorkspaceStore.getActiveTabId() ??
+								null);
+					const [actionId, details] =
+						row === null || tabId === null
+							? [WORKBENCH_SHORTCUTS.moveActiveContent.id, invocation]
+							: [
+									WORKBENCH_ACTION_IDS.moveActiveTab,
+									{ ...invocation, focus: { tabId, terminalContextId: row.terminalContextId } },
+								];
+					if (
+						typedRuntime.resolveAction(actionId, undefined, details)?.availability.kind !==
+						'enabled'
+					) {
+						return false;
+					}
+					reportActionOutcome(
+						source,
+						() => typedRuntime.execute(actionId, undefined, details),
+						workbenchActionNotAppliedDescriptor(actionId),
+					);
+					return true;
+				}
 				case 'newWorkspace':
 				case 'settings':
 				case 'shortcuts':
@@ -770,7 +807,6 @@ export function useWorkbenchActions({
 				case 'moveActiveTabForward':
 				case 'selectNextChildTerminal':
 				case 'selectNextContent':
-				case 'moveActiveContent':
 				case 'selectNextTab':
 				case 'selectPreviousChildTerminal':
 				case 'selectPreviousContent':

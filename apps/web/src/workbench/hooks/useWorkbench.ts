@@ -119,10 +119,14 @@ import { guardFileContentCloses } from '../model/guardFileContentCloses';
 import { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
 import { WorkbenchFloatingAreaPlaces } from '../model/WorkbenchFloatingAreaPlaces';
 import { useWorkbenchAreaFocus } from './useWorkbenchAreaFocus';
-import { WorkbenchContentMoveMenu } from '../model/WorkbenchContentMoveMenu';
+import {
+	WorkbenchMoveMenu,
+	type WorkbenchContentMoveMenuTarget,
+	type WorkbenchTabMoveMenuTarget,
+} from '../model/WorkbenchMoveMenu';
 import { WorkbenchDragHover } from '../model/WorkbenchDragHover';
 import { WorkbenchFloatDrop } from '../model/WorkbenchFloatDrop';
-import { readWorkbenchContentMoveScene } from '../model/readWorkbenchContentMoveScene';
+import { readWorkbenchMoveScene } from '../model/readWorkbenchMoveScene';
 import type { WorkbenchContentMoves } from '../components/workbench-panel-workspace/types/panel-workspace-view';
 import type {
 	WorkbenchProjectWorkspaceRuntime,
@@ -193,6 +197,7 @@ import {
 	type WorkbenchShortcutSequenceNotice,
 } from './useWorkbenchShortcuts';
 import { useWorkbenchAgentNavigation } from './useWorkbenchAgentNavigation';
+import { useWorkbenchTabMoves, type WorkbenchTabMoves } from './useWorkbenchTabMoves';
 import { useWorkbenchTabSelectionFocus } from './useWorkbenchTabSelectionFocus';
 import { useWorkbenchTerminalLocationActivation } from './useWorkbenchTerminalLocationActivation';
 import {
@@ -415,6 +420,8 @@ export interface WorkbenchView {
 	readonly floatingAreas: WorkbenchFloatingAreaTabs;
 	/** What the Tab row of each docked Area after the first does; the first's follows the route. */
 	readonly dockedAreaTabs: WorkbenchDockedAreaTabs;
+	/** Where whole Tabs move, by a Tab's menu and the keyboard; absent without the Area commands. */
+	readonly tabMoves: WorkbenchTabMoves | undefined;
 	/** The keyboard's Move to menu, and where a content of an Area can move. */
 	readonly contentMoves: WorkbenchContentMoves;
 	/** The active Workspace's floating Areas of Tabs, oldest first. */
@@ -1209,7 +1216,10 @@ export function useWorkbench({
 		},
 	);
 	const [floatingAreaPlaces] = React.useState(() => new WorkbenchFloatingAreaPlaces(storage));
-	const [contentMoveMenu] = React.useState(() => new WorkbenchContentMoveMenu());
+	const [contentMoveMenu] = React.useState(
+		() => new WorkbenchMoveMenu<WorkbenchContentMoveMenuTarget>(),
+	);
+	const [tabMoveMenu] = React.useState(() => new WorkbenchMoveMenu<WorkbenchTabMoveMenuTarget>());
 	const [floatDrop] = React.useState(() => new WorkbenchFloatDrop());
 	const [dragHover] = React.useState(
 		() => new WorkbenchDragHover(projectWorkspaceRuntime, floatingAreaModes),
@@ -1220,7 +1230,7 @@ export function useWorkbench({
 			hover: dragHover,
 			menu: contentMoveMenu,
 			scene: (terminalContextId) =>
-				readWorkbenchContentMoveScene(projectWorkspaceRuntime, terminalContextId),
+				readWorkbenchMoveScene(projectWorkspaceRuntime, terminalContextId),
 		}),
 		[contentMoveMenu, dragHover, floatDrop, projectWorkspaceRuntime],
 	);
@@ -1319,6 +1329,7 @@ export function useWorkbench({
 		requestWorktreeRemoval: worktreeRemoval.request,
 		runtime: actionRuntime,
 		searchFilters,
+		tabMoveMenu,
 		tabStripOrientation,
 		toggleSidebar,
 		worktreeLabel,
@@ -1336,6 +1347,12 @@ export function useWorkbench({
 		runtime: actionRuntime,
 		scope: actions.scope,
 		suppressFailureNotice: suppressClientUpdateFailureNotice,
+	});
+	const tabMoves = useWorkbenchTabMoves({
+		authority: authorityNotice.authority,
+		invoke: actions.invoke,
+		menu: tabMoveMenu,
+		projectWorkspaceRuntime,
 	});
 	const hostReplacement = useWorkbenchHostReplacement(clientUpdate);
 	const startAgent = useMemoizedFn((input: WorkbenchAgentStartInput) => {
@@ -2086,6 +2103,7 @@ export function useWorkbench({
 		onTabsChange: changeSharedTabs,
 		floatingAreas,
 		dockedAreaTabs,
+		tabMoves,
 		contentMoves,
 		floatingTerminalContexts,
 		focusFileContent,

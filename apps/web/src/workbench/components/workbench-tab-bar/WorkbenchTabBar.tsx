@@ -21,7 +21,9 @@ import {
 import { memo, useState, type ReactNode } from 'react';
 
 import { useWorkbenchTabIcons } from '../../hooks/useWorkbenchTabIcons';
+import type { WorkbenchActionMenuGroup } from '../../types/workbench-action-menu';
 import { NameDialog } from '../name-dialog/NameDialog';
+import { TabMoveMenu } from './components/tab-move-menu/TabMoveMenu';
 import { WorkbenchDropHint } from '../workbench-drop-hint/WorkbenchDropHint';
 import type { PanelWorkspaceStore } from '../workbench-panel-workspace/model/PanelWorkspaceStore';
 import { useTabGroupNameDialog } from './hooks/useTabGroupNameDialog';
@@ -54,6 +56,14 @@ interface WorkbenchTabBarProps {
 	 * place for the window's own controls and starts no new Tab.
 	 */
 	readonly floating?: boolean | undefined;
+	/** The keyboard's Move to menu of one of the row's Tabs, open below it; absent while closed. */
+	readonly moveMenu?:
+		| {
+				readonly groups: readonly WorkbenchActionMenuGroup[];
+				readonly onClose: () => void;
+				readonly tabId: string;
+		  }
+		| undefined;
 	readonly onDraggingChange?: ((dragging: boolean) => void) | undefined;
 	readonly onSelectTab?: TabStripSelectCallback | undefined;
 	readonly onSetTabTitle: (tabId: string) => void;
@@ -92,6 +102,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	onDraggingChange,
 	focusRequest,
 	getTabCreationAvailability,
+	moveMenu,
 	onSelectTab,
 	onSetTabTitle,
 	onTabsChange,
@@ -202,6 +213,15 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					</div>
 				)}
 			</div>
+			{moveMenu === undefined || root === null ? null : (
+				<TabMoveMenu
+					groups={moveMenu.groups}
+					onClose={moveMenu.onClose}
+					row={root}
+					tabId={moveMenu.tabId}
+					tabModel={tabModel}
+				/>
+			)}
 			{groupName.dialog === null ? null : (
 				<NameDialog
 					blank={groupName.dialog.blank}

@@ -19,8 +19,8 @@ import type {
 import type {
 	WorkbenchContentMoveMenu,
 	WorkbenchContentMoveMenuTarget,
-} from '../../../model/WorkbenchContentMoveMenu';
-import type { WorkbenchContentMoveScene } from '../../../model/readWorkbenchContentMoveScene';
+} from '../../../model/WorkbenchMoveMenu';
+import type { WorkbenchMoveScene } from '../../../model/readWorkbenchMoveScene';
 import type { WorkbenchDragHover } from '../../../model/WorkbenchDragHover';
 import type { WorkbenchFloatDrop } from '../../../model/WorkbenchFloatDrop';
 import type { WorkbenchContentMoveMessages } from '../utils/buildWorkbenchContentMoveGroups';
@@ -169,7 +169,7 @@ export interface WorkbenchContentMoves {
 	readonly float: WorkbenchFloatDrop;
 	readonly hover: WorkbenchDragHover;
 	readonly menu: WorkbenchContentMoveMenu;
-	readonly scene: (terminalContextId: string) => WorkbenchContentMoveScene | null;
+	readonly scene: (terminalContextId: string) => WorkbenchMoveScene | null;
 }
 
 /**
