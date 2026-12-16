@@ -1,7 +1,7 @@
 /**
  * The web Client's binding of the File Bar operations `schemas/files` states, for the operations
  * its file sessions send: listing, stat, grants, reads, saves, Source Control and the Events
- * streams. It
+ * streams, and the follow of an Agent's record the conversation view reads. It
  * frames requests only once they meet the contract, so a request that would break it fails here
  * instead of on the Server, and it reads replies and notices under the contract's JSON rules and the
  * Client's compatibility rules: an error code it does not know reads as `failed`, an `unavailable`
@@ -1798,4 +1798,23 @@ export const FILES_RELAY_STREAM = eventsStream(
 	subscribeRequestSchema('relay.subscribe'),
 	relaySnapshotSchema,
 	relayUpdateSchema,
+);
+
+const followStateSchema = z.strictObject({
+	epoch: safeIntegerSchema,
+	mtimeMs: z.int(),
+	size: safeIntegerSchema,
+});
+
+/**
+ * What `fs.follow` reports of the file it follows: its size, and how many files its path held since
+ * the follow started, which grows when the file shrank or another took its place.
+ */
+export type FilesFollowState = z.output<typeof followStateSchema>;
+
+/** `fs.follow`: the record of an Agent conversation the connection shows, then each change of it. */
+export const FILES_FOLLOW_STREAM = eventsStream(
+	z.strictObject({ op: z.literal('fs.follow'), path: pathSchema, workspaceId: identitySchema }),
+	followStateSchema,
+	followStateSchema,
 );

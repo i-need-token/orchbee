@@ -267,7 +267,8 @@ fn a_read_answers_its_facts_then_chunk_records_until_its_transfer_closes() {
         force_text: false,
         limit: SafeInteger::new(1 << 20).unwrap(),
     };
-    link.engine.read(link.call(1), native(&path), &request);
+    link.engine
+        .read(link.call(1), native(&path), &request, None);
     let FilesReply::Read(facts) = link.reply(1, Operation::FsRead) else {
         panic!("expected the read's facts");
     };

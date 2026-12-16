@@ -10,7 +10,9 @@
 //! carry no environment, so a `CLAUDE_CONFIG_DIR` set for Claude Code alone is not seen and its
 //! entries are not found. Every read is bounded and every parse strict; a missing, unreadable,
 //! oversized, malformed, foreign or mismatched entry is no entry, never an error. Beyond the entry
-//! and whether that transcript exists it reads nothing, and it decides no capture.
+//! and whether that transcript exists it reads nothing, and it decides no capture. The same entry
+//! names the transcript a conversation view follows ([`held`]): Claude Code rewrites it when the
+//! process moves to another conversation, as `/clear` and `/resume` do.
 
 use super::super::RunAnchor;
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
@@ -60,6 +62,43 @@ pub(super) fn read(processes: &[RunAnchor]) -> Option<RetainedAgentSession> {
         .map(|(_, session)| session)
 }
 
+/// What Claude Code's own files say of the conversation a run holds now.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) enum Held {
+    /// No process of the run has an entry.
+    Unknown,
+    /// The entry names a conversation without a transcript yet, as before its first message.
+    Unwritten,
+    /// The entry names a conversation whose transcript is `transcript`.
+    Written {
+        session: RetainedAgentSession,
+        transcript: PathBuf,
+    },
+}
+
+/// The conversation the first of `processes` with an entry holds. Call it with no lock held: it
+/// reads one small file per process and looks for one transcript.
+pub(super) fn held(processes: &[RunAnchor]) -> Held {
+    root().map_or(Held::Unknown, |root| held_in(&root, processes, START))
+}
+
+fn held_in(root: &Path, anchors: &[RunAnchor], start: Start) -> Held {
+    let (sessions, projects) = (root.join("sessions"), root.join("projects"));
+    let Some((session, directory)) = anchors
+        .iter()
+        .find_map(|&anchor| entry(&sessions, anchor, start))
+    else {
+        return Held::Unknown;
+    };
+    match transcript(&projects, &directory, &session) {
+        Some(transcript) => Held::Written {
+            session,
+            transcript,
+        },
+        None => Held::Unwritten,
+    }
+}
+
 /// Claude Code's default configuration directory, `~/.claude`, whose `sessions` folder is its run
 /// table and whose `projects` folder holds its transcripts.
 fn root() -> Option<PathBuf> {
@@ -76,13 +115,13 @@ fn read_in(
         .iter()
         .filter_map(|&anchor| {
             let (session, directory) = entry(&sessions, anchor, start)?;
-            has_transcript(&projects, &directory, &session).then_some((anchor, session))
+            transcript(&projects, &directory, &session).map(|_| (anchor, session))
         })
         .collect()
 }
 
-/// Whether `projects` holds the transcript of `session`, a conversation in `directory`.
-fn has_transcript(projects: &Path, directory: &str, session: &RetainedAgentSession) -> bool {
+/// The transcript of `session`, a conversation in `directory`, when `projects` holds it.
+fn transcript(projects: &Path, directory: &str, session: &RetainedAgentSession) -> Option<PathBuf> {
     let name: String = directory
         .encode_utf16()
         .map(|unit| match u8::try_from(unit) {
@@ -92,17 +131,20 @@ fn has_transcript(projects: &Path, directory: &str, session: &RetainedAgentSessi
         .collect();
     let file = format!("{}.jsonl", session.session_id());
     if name.len() <= MAXIMUM_FOLDER_NAME {
-        return projects.join(name).join(file).is_file();
+        let path = projects.join(name).join(file);
+        return path.is_file().then_some(path);
     }
     let cut = &name[..MAXIMUM_FOLDER_NAME];
     super::listed(projects)
         .into_iter()
-        .any(|(folder, path, metadata)| {
-            metadata.is_dir()
+        .find_map(|(folder, path, metadata)| {
+            let path = path.join(&file);
+            (metadata.is_dir()
                 && folder
                     .strip_prefix(cut)
                     .is_some_and(|suffix| suffix.starts_with('-'))
-                && path.join(&file).is_file()
+                && path.is_file())
+            .then_some(path)
         })
 }
 

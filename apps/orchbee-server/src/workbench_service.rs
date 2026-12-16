@@ -2,11 +2,13 @@
 //! operations or connection-scoped controls to their owners. It does not own canonical
 //! topology itself or treat a Client control's acceptance as completed presentation.
 
+mod agent_conversations;
 mod agent_view;
 mod configured_commands;
 mod events;
 mod pane_graphics;
 use crate::local_terminal_service::LocalTerminalService;
+pub(crate) use agent_conversations::AgentConversations;
 use orchbee_server::WorkbenchReadOrNavigationRequest;
 use orchbee_workbench_protocol::{
     LaunchProfileCatalogOutcome, ProtocolVersion, WorkbenchAction, WorkbenchCommandOutcome,
@@ -117,6 +119,7 @@ impl WorkbenchService {
             view_lane: std::sync::Mutex::new(None),
             names_source_exited: false,
             named: Naming::default(),
+            conversations: Arc::default(),
         }
     }
 
@@ -162,6 +165,8 @@ impl WorkbenchService {
                 | orchbee_workbench_protocol::PanelAgentAction::States { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::Observe { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::Confirmations { .. } => self.policy.read,
+                // Following the record it names needs terminal creation on the File Bar.
+                orchbee_workbench_protocol::PanelAgentAction::Conversation { .. } => self.policy.read && self.policy.create_terminal,
                 orchbee_workbench_protocol::PanelAgentAction::Report { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::ReportPresentation { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::ConfirmationChoose { .. }
@@ -650,7 +655,7 @@ fn busy_over_unread(request: WorkbenchRequest) -> WorkbenchResponse {
     response
 }
 
-fn unavailable_or_denied(request: WorkbenchRequest, denied: bool) -> WorkbenchResponse {
+pub(crate) fn unavailable_or_denied(request: WorkbenchRequest, denied: bool) -> WorkbenchResponse {
     match request {
         WorkbenchRequest::CloseOperationRead(read) => {
             WorkbenchResponse::CloseOperation(orchbee_workbench_protocol::CloseOperationResult {
@@ -1199,6 +1204,8 @@ pub(crate) struct WorkbenchClientConnection<'a> {
     /// What the Client's handshake answer lets this connection name.
     named: Naming,
     view_lane: std::sync::Mutex<Option<orchbee_workbench_protocol::MultiplexLaneId>>,
+    /// The Agent conversations this connection shows, which its File Bar relay follows.
+    conversations: Arc<AgentConversations>,
     event_capture: Arc<std::sync::atomic::AtomicBool>,
     events: std::sync::Mutex<
         std::collections::BTreeMap<
@@ -1217,6 +1224,58 @@ impl WorkbenchClientConnection<'_> {
     pub(crate) fn naming(mut self, named: Naming) -> Self {
         self.named = named;
         self
+    }
+    /// The Agent conversations this connection shows, for its File Bar relay.
+    pub(crate) fn agent_conversations(&self) -> Arc<AgentConversations> {
+        Arc::clone(&self.conversations)
+    }
+    /// The record the Agent of a Presentation writes now, for this connection's conversation
+    /// stream `request`: only a Client whose answer lists `agent-conversation` and that may create
+    /// terminals, as following it on the File Bar needs, reads one.
+    fn agent_conversation(
+        &self,
+        request: &orchbee_workbench_protocol::PanelAgentRequest,
+        presentation: &orchbee_workbench_protocol::TerminalPresentationId,
+    ) -> orchbee_workbench_protocol::PanelAgentResult {
+        use orchbee_workbench_protocol::{
+            PanelAgentFailure as Failure, PanelAgentOutcome as Outcome, PanelAgentResult,
+        };
+        let outcome = if !self.named.agent_conversation {
+            Outcome::Failed {
+                reason: Failure::Unavailable,
+            }
+        } else if !self.service.policy.read || !self.service.policy.create_terminal {
+            Outcome::Failed {
+                reason: Failure::Denied,
+            }
+        } else if self
+            .service
+            .terminals
+            .workbench_session_matches(&request.session_id)
+            != Some(true)
+        {
+            Outcome::Failed {
+                reason: Failure::SessionMismatch,
+            }
+        } else {
+            let conversation =
+                self.conversations
+                    .answer(&request.request_id, presentation, |memory| {
+                        self.service
+                            .terminals
+                            .agent_conversation(presentation, memory)
+                    });
+            Outcome::Conversation {
+                presentation_id: presentation.clone(),
+                conversation,
+            }
+        };
+        PanelAgentResult {
+            protocol_version: request.protocol_version,
+            request_id: request.request_id.clone(),
+            session_id: request.session_id.clone(),
+            outcome,
+        }
     }
     /// Forgets this connection's title listening. When it was in front, the Clients still listening
     /// are asked again, so the one now in front shows the current title without waiting for
@@ -1246,6 +1305,14 @@ impl WorkbenchClientConnection<'_> {
                     .lock()
                     .unwrap_or_else(|poisoned| poisoned.into_inner())
                     .remove(events.action.subscription_id());
+            }
+            WorkbenchRequest::PanelAgent(request)
+                if matches!(
+                    request.action,
+                    orchbee_workbench_protocol::PanelAgentAction::Conversation { .. }
+                ) =>
+            {
+                self.conversations.end(&request.request_id);
             }
             _ => {}
         }
@@ -1353,6 +1420,14 @@ impl WorkbenchClientConnection<'_> {
         if let WorkbenchRequest::Events(events) = &request {
             return WorkbenchExecution::Response(WorkbenchResponse::Events(
                 self.semantic_events(events.clone()),
+            ));
+        }
+        if let WorkbenchRequest::PanelAgent(agent) = &request
+            && let orchbee_workbench_protocol::PanelAgentAction::Conversation { presentation_id } =
+                &agent.action
+        {
+            return WorkbenchExecution::Response(WorkbenchResponse::PanelAgent(
+                self.agent_conversation(agent, presentation_id),
             ));
         }
         if let WorkbenchRequest::WorkspaceGit(read) = &request {
@@ -1639,6 +1714,9 @@ pub(crate) struct Naming {
     pub(crate) workbench_areas: bool,
     /// `workbench-web-pages`: web pages and browser profiles.
     pub(crate) workbench_web_pages: bool,
+    /// `agent-conversation`: the Panel Agent `conversation` stream, whose records the connection
+    /// follows on its File Bar.
+    pub(crate) agent_conversation: bool,
 }
 impl Naming {
     /// How this Client reads the projection.

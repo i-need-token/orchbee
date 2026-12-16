@@ -22,7 +22,9 @@ pub use history::{
     HistoryLocate, HistoryRename, HistoryRestore, HistoryTarget, LogLimit, LogPattern,
     RepositoryMutation,
 };
-use orchbee_connection_handshake::{FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH};
+use orchbee_connection_handshake::{
+    AGENT_CONVERSATION, FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH,
+};
 pub use search::{
     SearchCloseCache, SearchFindFiles, SearchFindNames, SearchFolder, SearchGlob, SearchNameKind,
     SearchPreview, SearchRequest, SearchText,
@@ -43,6 +45,9 @@ use crate::{
 /// must list before the Server relays its requests.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum FilesCapability {
+    /// `agent-conversation`: following the record an Agent keeps of the conversation a Client
+    /// shows, which the Server names on the connection's Panel Agent `conversation` stream.
+    AgentConversation,
     /// `files`, batch ①: browsing, reads, opened files, watching, source control and outcomes.
     Files,
     /// `files-edit`, batch ②: writes, file operations, delete and undo, clipboard sources,
@@ -61,6 +66,7 @@ impl FilesCapability {
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
+            Self::AgentConversation => AGENT_CONVERSATION,
             Self::Files => FILES,
             Self::FilesEdit => FILES_EDIT,
             Self::FilesSearch => FILES_SEARCH,
@@ -225,6 +231,9 @@ impl FilesRequest {
 }
 
 operations! {
+    /// The size of an Agent's record that the connection's Panel Agent `conversation` stream
+    /// names, then each change of it, while the connection shows that conversation.
+    FsFollow(PathRequest) = "fs.follow", AgentConversation, Events, TerminalCreate, false;
     /// Root facts, then the changes of the folders the connection loaded and the files it opened.
     FsSubscribe(WorkspaceRequest) = "fs.subscribe", Files, Events, TerminalCreate, false;
     /// One page of a directory's entries; loads the directory for change delivery.

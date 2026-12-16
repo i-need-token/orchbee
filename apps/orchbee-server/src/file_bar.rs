@@ -16,7 +16,7 @@ mod scope;
 
 pub(crate) use bars::FileBars;
 pub(crate) use mailbox::Outbound;
-pub(crate) use relay::Relay;
+pub(crate) use relay::{FollowAdmission, Relay};
 
 use crate::worker_obcn_carrier::WorkerRequestHandle;
 use lifecycle::{Demand, Lifecycle, Refusal, StartFailure, Step};

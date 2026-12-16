@@ -82,6 +82,14 @@ They are the contract a Client builds on; no single declaration holds them.
   name any path, as a terminal link may.
 - Links inside are followed for reading, as VS Code follows them. A change also needs the real
   location it touches inside, and is `link-target-outside` otherwise.
+- `fs.follow` under `agent-conversation` names the record an Agent keeps of a conversation a
+  Client shows, wherever it lies: the Server relays it only for the record, or a file in the
+  folder, that the connection's Panel Agent `conversation` stream names, and only while that stream
+  stays open. While the follow is open, `fs.read` of its path reads the file for that connection in
+  that Workspace; a read transfer opened that way serves no chunk once the last such follow ended.
+  Nothing else admits a followed file: no write, listing, search or grant reaches it. The owner
+  decided on 2026-12-16 that a conversation's content may reach the person's own clients only while
+  a conversation view is open, and that Orchbee keeps no copy of it.
 
 ## Saves
 
@@ -97,6 +105,15 @@ Linux's `max_user_watches` bounds all of a person's programs together, so this p
 of it, and past that part a root reports the changes of loaded folders alone. `fs.rewatch` starts
 one Workspace's watching again, as after the person raised the limit, because restarting the process
 would end other Workspaces' saves, searches and Git commands.
+
+## Following a record
+
+One thread reads each followed file's metadata every 250 milliseconds while any follow is open, and
+ends with the last follow. An Agent appends to its record through a handle it may keep open, and
+Windows updates a directory's entry of such a file late, so a directory watch would report the
+growth late or never, while the file's own metadata is current; the cost is one metadata read per
+followed file per period. A file that shrank, or another file in its place, starts a new `epoch`,
+whose bytes a Client reads again from offset 0.
 
 ## Git
 

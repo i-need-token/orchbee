@@ -56,7 +56,9 @@ mod agent_confirmation;
 mod agent_names;
 mod agent_registration;
 mod agent_resume;
-pub(crate) use agent_resume::{ProcessSourceEntry, read_process_sources, resume_arguments};
+pub(crate) use agent_resume::{
+    ProcessSourceEntry, RecordMemory, locate_conversation, read_process_sources, resume_arguments,
+};
 mod delivery_target;
 pub(crate) use delivery_target::ResumeTarget;
 mod directory_label;

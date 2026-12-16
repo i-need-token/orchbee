@@ -1,5 +1,5 @@
-//! What the Updates of a collapsed subscription fold into. An SCM summary states everything, so the
-//! latest replaces the others. A watch sends its latest root, its latest watch state and then one
+//! What the Updates of a collapsed subscription fold into. An SCM summary and a follow's state each
+//! state everything, so the latest replaces the others. A watch sends its latest root, its latest watch state and then one
 //! rescan, after the root, so the Client lists again under the root it then holds. The rescan names
 //! the folder of each lost change and each folder a lost rescan named; past 500 folders or the
 //! Notice record's bound the deepest give way to the folders that hold them, since a Client lists
@@ -17,19 +17,19 @@ use crate::scope::path::NativePath;
 /// The folders one rescan names.
 const MAXIMUM_FOLDERS: usize = 500;
 
-/// Whether `update` folds when its subscription collapses: a watch's and an SCM subscription's
-/// do; a relay prompt never does.
+/// Whether `update` folds when its subscription collapses: a watch's, an SCM subscription's and a
+/// follow's do; a relay prompt never does.
 pub(super) const fn folds(update: &FilesNotice) -> bool {
     matches!(
         update,
-        FilesNotice::FsUpdate(_) | FilesNotice::ScmSummary(_)
+        FilesNotice::FsUpdate(_) | FilesNotice::ScmSummary(_) | FilesNotice::FollowState(_)
     )
 }
 
 /// The Updates one collapsed subscription folded.
 #[derive(Default)]
 pub(super) struct Folded {
-    /// An SCM subscription's latest summary, as its frame.
+    /// An SCM subscription's latest summary, or a follow's latest state, as its frame.
     summary: Option<Vec<u8>>,
     /// A watch's latest root.
     root: Option<Root>,
@@ -45,7 +45,7 @@ impl Folded {
     /// Folds `update`, encoded as `frame`, into what replaces it.
     pub(super) fn fold(&mut self, update: &FilesNotice, frame: Vec<u8>) {
         match update {
-            FilesNotice::ScmSummary(_) => self.summary = Some(frame),
+            FilesNotice::ScmSummary(_) | FilesNotice::FollowState(_) => self.summary = Some(frame),
             FilesNotice::FsUpdate(update) => self.fold_watch(update),
             // [`folds`] keeps every other notice out of a collapsed place.
             FilesNotice::FsSnapshot(_)

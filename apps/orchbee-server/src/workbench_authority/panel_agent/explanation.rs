@@ -43,6 +43,7 @@ impl WorkbenchAuthority {
             | Outcome::Confirmations { .. }
             | Outcome::ConfirmationChosen { .. }
             | Outcome::CompletionAcknowledged { .. }
+            | Outcome::Conversation { .. }
             | Outcome::PresentationsRead { .. }
             | Outcome::Explained { .. }
             | Outcome::Identified { .. }

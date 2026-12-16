@@ -622,6 +622,7 @@ fn dispatch(
                     };
                     if !parsed.multiplex_safe()
                         || (mode != StreamMode::Request && !parsed.subscribable())
+                        || (mode == StreamMode::Request && parsed.stream_only())
                     {
                         write_multiplex_message(
                             writer,

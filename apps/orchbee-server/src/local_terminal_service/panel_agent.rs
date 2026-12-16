@@ -113,7 +113,8 @@ impl LocalTerminalService {
                 | orchbee_workbench_protocol::PanelAgentAction::Confirmations { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::ConfirmationChoose { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::ConfirmationDecline { .. }
-                | orchbee_workbench_protocol::PanelAgentAction::CompletionAcknowledge { .. } => {
+                | orchbee_workbench_protocol::PanelAgentAction::CompletionAcknowledge { .. }
+                | orchbee_workbench_protocol::PanelAgentAction::Conversation { .. } => {
                     return unavailable;
                 }
             };

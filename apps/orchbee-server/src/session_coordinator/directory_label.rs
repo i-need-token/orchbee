@@ -189,6 +189,21 @@ impl SessionCoordinator {
         })
     }
 
+    /// Whether the terminal of the Presentation `presentation` runs on another machine; `None` when
+    /// the Workbench holds no such Presentation.
+    pub(crate) fn presentation_elsewhere(&self, presentation: &str) -> Option<bool> {
+        let snapshot = self.workbench.as_ref()?.snapshot();
+        match Scoped::find(snapshot, presentation)? {
+            Scoped::Terminal(workspace, presentation) => {
+                let placement = snapshot
+                    .navigation
+                    .context_placement(&workspace.terminal_context_id);
+                Some(presentation.placement(&placement).machine().is_some())
+            }
+            Scoped::Workspace(_) => None,
+        }
+    }
+
     /// The directory the creation of the terminal `binding` names started it in; none for one
     /// that started in its machine's home folder, and none for one adopted from a binding record.
     fn terminal_launch_directory(

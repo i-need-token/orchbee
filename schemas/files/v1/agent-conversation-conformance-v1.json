@@ -1,0 +1,223 @@
+{
+	"contractVersion": 1,
+	"capability": "agent-conversation",
+	"bounds": {
+		"requestBytes": 16384,
+		"replyBytes": 131072,
+		"dataBytes": 131072,
+		"pathBytes": 4096
+	},
+	"operations": [
+		{
+			"op": "fs.follow",
+			"stream": "events",
+			"grant": "terminal-create",
+			"afterClose": false,
+			"result": null,
+			"snapshot": "followState",
+			"update": "followState"
+		}
+	],
+	"requests": {
+		"valid": [
+			{
+				"name": "fs-follow",
+				"json": {
+					"op": "fs.follow",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"path": "/home/dev/.claude/projects/-home-dev-project/0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f.jsonl"
+				}
+			},
+			{
+				"name": "fs-follow-windows",
+				"json": {
+					"op": "fs.follow",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"path": "C:\\Users\\dev\\.claude\\projects\\C--dev-project\\0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f.jsonl"
+				}
+			}
+		],
+		"invalid": [
+			{
+				"name": "fs-follow-without-path",
+				"json": {
+					"op": "fs.follow",
+					"workspaceId": "0123456789abcdef0123456789abcdef"
+				}
+			},
+			{
+				"name": "fs-follow-empty-path",
+				"json": {
+					"op": "fs.follow",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"path": ""
+				}
+			},
+			{
+				"name": "fs-follow-paths",
+				"json": {
+					"op": "fs.follow",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"paths": [
+						"/home/dev/.claude/projects/-home-dev-project/0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f.jsonl"
+					]
+				}
+			},
+			{
+				"name": "fs-follow-offset",
+				"json": {
+					"op": "fs.follow",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"path": "/home/dev/.claude/projects/-home-dev-project/0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f.jsonl",
+					"offset": 0
+				}
+			},
+			{
+				"name": "fs-follow-without-workspace",
+				"json": {
+					"op": "fs.follow",
+					"path": "/home/dev/.claude/projects/-home-dev-project/0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f.jsonl"
+				}
+			}
+		]
+	},
+	"replies": {
+		"valid": [
+			{
+				"name": "fs-follow-denied",
+				"op": "fs.follow",
+				"json": {
+					"error": {
+						"code": "denied"
+					}
+				}
+			},
+			{
+				"name": "fs-follow-not-found",
+				"op": "fs.follow",
+				"json": {
+					"error": {
+						"code": "not-found"
+					}
+				}
+			}
+		],
+		"invalid": [
+			{
+				"name": "fs-follow-result",
+				"op": "fs.follow",
+				"json": {
+					"epoch": 0,
+					"size": 0,
+					"mtimeMs": 0
+				}
+			}
+		]
+	},
+	"notices": {
+		"valid": [
+			{
+				"name": "follow-snapshot",
+				"op": "fs.follow",
+				"kind": "snapshot",
+				"json": {
+					"epoch": 0,
+					"size": 48213,
+					"mtimeMs": 1765900000000
+				}
+			},
+			{
+				"name": "follow-update-grown",
+				"op": "fs.follow",
+				"kind": "update",
+				"json": {
+					"epoch": 0,
+					"size": 49020,
+					"mtimeMs": 1765900001000
+				}
+			},
+			{
+				"name": "follow-update-replaced",
+				"op": "fs.follow",
+				"kind": "update",
+				"json": {
+					"epoch": 1,
+					"size": 0,
+					"mtimeMs": 1765900002000
+				}
+			},
+			{
+				"name": "follow-largest",
+				"op": "fs.follow",
+				"kind": "update",
+				"json": {
+					"epoch": 9007199254740991,
+					"size": 9007199254740991,
+					"mtimeMs": -9007199254740991
+				}
+			}
+		],
+		"invalid": [
+			{
+				"name": "follow-without-epoch",
+				"op": "fs.follow",
+				"kind": "snapshot",
+				"json": {
+					"size": 0,
+					"mtimeMs": 0
+				}
+			},
+			{
+				"name": "follow-negative-size",
+				"op": "fs.follow",
+				"kind": "update",
+				"json": {
+					"epoch": 0,
+					"size": -1,
+					"mtimeMs": 0
+				}
+			},
+			{
+				"name": "follow-fractional-size",
+				"op": "fs.follow",
+				"kind": "update",
+				"json": {
+					"epoch": 0,
+					"size": 1.5,
+					"mtimeMs": 0
+				}
+			},
+			{
+				"name": "follow-size-beyond-safe",
+				"op": "fs.follow",
+				"kind": "update",
+				"json": {
+					"epoch": 0,
+					"size": 9007199254740992,
+					"mtimeMs": 0
+				}
+			},
+			{
+				"name": "follow-string-epoch",
+				"op": "fs.follow",
+				"kind": "snapshot",
+				"json": {
+					"epoch": "0",
+					"size": 0,
+					"mtimeMs": 0
+				}
+			},
+			{
+				"name": "follow-unknown-member",
+				"op": "fs.follow",
+				"kind": "update",
+				"json": {
+					"epoch": 0,
+					"size": 0,
+					"mtimeMs": 0,
+					"path": "/home/dev/.claude/projects/-home-dev-project/0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f.jsonl"
+				}
+			}
+		]
+	}
+}

@@ -21,6 +21,7 @@ mod tests;
 
 pub(crate) use conversation_ids::resume_arguments;
 pub(crate) use process_sources::read as read_process_sources;
+pub(crate) use process_sources::{ConversationRun, RecordMemory, locate as locate_conversation};
 
 /// The shell command evidence of one exact Terminal generation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -393,6 +394,55 @@ impl super::SessionCoordinator {
             probe.shared_directory = shared;
         }
         probes
+    }
+
+    /// The probe of the run the Agent in `presentation`'s terminal is, for locating the record it
+    /// writes now, or why none is located: read under the Session lock, the record outside it.
+    pub(crate) fn conversation_probe(
+        &self,
+        presentation: &orchbee_workbench_protocol::TerminalPresentationId,
+    ) -> Result<ConversationRun, orchbee_workbench_protocol::AgentConversationAbsence> {
+        use orchbee_workbench_protocol::AgentConversationAbsence as Absence;
+        match self.presentation_elsewhere(presentation.as_str()) {
+            None => return Err(Absence::NoAgent),
+            Some(true) => return Err(Absence::OtherMachine),
+            Some(false) => {}
+        }
+        let facts = self
+            .agent_registration_snapshot()
+            .map_err(|_| Absence::NoAgent)?;
+        let fact = facts
+            .iter()
+            .find(|fact| fact.presentation_id().as_str() == presentation.as_str())
+            .ok_or(Absence::NoAgent)?;
+        let physical = orchbee_server::TerminalAgentBinding {
+            binding: fact.binding().clone(),
+            worker_generation: fact.worker_generation(),
+            identity: fact.identity(),
+        };
+        let AgentProcessIdentity::Agent { provider, .. } = self.process_identity(&physical) else {
+            return Err(Absence::NoAgent);
+        };
+        let run = self
+            .published_run(&physical)
+            .filter(|run| run.provider == provider)
+            .ok_or(Absence::NoAgent)?;
+        let provider = AgentResumeProvider::from_provider_id(provider.native_provider_id())
+            .filter(|provider| process_sources::locates(*provider))
+            .ok_or(Absence::UnsupportedAgent)?;
+        let anchor = RunAnchor {
+            pid: run.pid(),
+            created: run.created(),
+        };
+        let probes = self.process_source_probes();
+        let alone = !probes
+            .iter()
+            .any(|probe| probe.provider == provider && probe.anchor != anchor);
+        probes
+            .into_iter()
+            .find(|probe| probe.anchor == anchor && probe.provider == provider)
+            .map(|probe| ConversationRun { probe, alone })
+            .ok_or(Absence::NotFound)
     }
 
     /// The live reference of every checkpoint target that has one, keyed by its binding. Targets

@@ -1,0 +1,100 @@
+//! The Agent conversations one Client connection shows. Each `conversation` stream of the Panel
+//! Agent protocol holds a lease while it stays open: the record it last named, located again at
+//! most once a second while the stream is evaluated, and released when the stream closes or fails.
+//! The connection's File Bar relays `fs.follow` only for the record, or a file in the folder, that
+//! a lease of the same Presentation names now, and ends a follow once none does; so an Agent's
+//! files are read for a Client only while it shows that conversation, and only for that Client's
+//! connection. The leases name files and hold no content; nothing here reads a file.
+
+use crate::file_bar::FollowAdmission;
+use crate::session_coordinator::RecordMemory;
+use orchbee_workbench_protocol::{AgentConversation, TerminalPresentationId, WorkbenchRequestId};
+use std::{
+    collections::HashMap,
+    path::{Component, Path},
+    sync::{Mutex, MutexGuard, PoisonError},
+    time::{Duration, Instant},
+};
+
+/// How long a located record stands before a stream's evaluation locates it again.
+const RELOCATE_AFTER: Duration = Duration::from_secs(1);
+
+/// The open conversation streams of one Client connection, by request.
+#[derive(Default)]
+pub(crate) struct AgentConversations {
+    leases: Mutex<HashMap<WorkbenchRequestId, Lease>>,
+}
+
+struct Lease {
+    presentation: TerminalPresentationId,
+    conversation: AgentConversation,
+    located: Instant,
+    memory: RecordMemory,
+}
+
+impl AgentConversations {
+    fn leases(&self) -> MutexGuard<'_, HashMap<WorkbenchRequestId, Lease>> {
+        self.leases.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The record the stream `request` of `presentation` names now: the one it named when that
+    /// was located within the last second, else what `locate` finds, which runs without the lock.
+    pub(crate) fn answer(
+        &self,
+        request: &WorkbenchRequestId,
+        presentation: &TerminalPresentationId,
+        locate: impl FnOnce(&mut RecordMemory) -> AgentConversation,
+    ) -> AgentConversation {
+        let now = Instant::now();
+        let held = self
+            .leases()
+            .remove(request)
+            .filter(|lease| lease.presentation == *presentation);
+        let mut lease = match held {
+            Some(lease) if now.duration_since(lease.located) < RELOCATE_AFTER => lease,
+            held => {
+                let mut memory = held.map(|lease| lease.memory).unwrap_or_default();
+                let conversation = locate(&mut memory);
+                Lease {
+                    presentation: presentation.clone(),
+                    conversation,
+                    located: now,
+                    memory,
+                }
+            }
+        };
+        let conversation = lease.conversation.clone();
+        lease.presentation = presentation.clone();
+        self.leases().insert(request.clone(), lease);
+        conversation
+    }
+
+    /// Releases the lease of the stream `request`, which closed.
+    pub(crate) fn end(&self, request: &WorkbenchRequestId) {
+        self.leases().remove(request);
+    }
+}
+
+impl FollowAdmission for AgentConversations {
+    fn admits(&self, presentation: &str, path: &str) -> bool {
+        self.leases().values().any(|lease| {
+            lease.presentation.as_str() == presentation
+                && match &lease.conversation {
+                    AgentConversation::Located {
+                        record, directory, ..
+                    } => record == path || directory.as_deref().is_some_and(|d| inside(d, path)),
+                    AgentConversation::Absent { .. } => false,
+                }
+        })
+    }
+}
+
+/// Whether `path` names a file beneath `directory`, spelled as `directory` is, without a step out.
+fn inside(directory: &str, path: &str) -> bool {
+    Path::new(path).strip_prefix(directory).is_ok_and(|rest| {
+        rest.components().next().is_some()
+            && rest
+                .components()
+                .all(|component| matches!(component, Component::Normal(_)))
+    })
+}

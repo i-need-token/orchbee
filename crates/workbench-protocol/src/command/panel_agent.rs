@@ -7,12 +7,17 @@ use orchbee_agent_observation_protocol::{AgentReportSequence, normalize_agent_re
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeSet;
 mod confirmation;
+mod conversation;
 mod explanation;
 pub(super) mod manifest;
 pub use confirmation::{
     AgentConfirmationChoice, AgentConfirmationKind, AgentConfirmationPress, AgentConfirmationView,
     AgentConfirmationWait, MAXIMUM_AGENT_CONFIRMATION_ROWS, MAXIMUM_AGENT_CONFIRMATION_TEXT_BYTES,
     PresentationConfirmationRow,
+};
+pub use conversation::{
+    AgentConversation, AgentConversationAbsence, AgentConversationProvider,
+    MAXIMUM_AGENT_CONVERSATION_ID_BYTES, MAXIMUM_AGENT_CONVERSATION_PATH_BYTES,
 };
 pub use manifest::{
     AgentDetectionManifest, AgentManifestSource, AgentManifestWarning, AgentManifestWarningKind,
@@ -188,6 +193,12 @@ pub enum PanelAgentAction {
         presentation_id: TerminalPresentationId,
         expected_binding: PresentationBinding,
     },
+    /// The record the Agent in the Presentation's terminal writes now, which a Client follows
+    /// while it shows that conversation: a read the Server answers only while such a stream stays
+    /// open, and whose answer changes only when the Agent moves to another record.
+    Conversation {
+        presentation_id: TerminalPresentationId,
+    },
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -265,7 +276,8 @@ impl PanelAgentRequest {
             }
             PanelAgentAction::ConfirmationChoose { .. }
             | PanelAgentAction::ConfirmationDecline { .. }
-            | PanelAgentAction::CompletionAcknowledge { .. } => Ok(()),
+            | PanelAgentAction::CompletionAcknowledge { .. }
+            | PanelAgentAction::Conversation { .. } => Ok(()),
         }
     }
 }
@@ -442,6 +454,12 @@ pub enum PanelAgentOutcome {
         binding: PresentationBinding,
         changed: bool,
     },
+    /// The requested Presentation's record. It carries no Workbench revision, so a State stream
+    /// of it changes only when the Agent moves to another record or the reason changes.
+    Conversation {
+        presentation_id: TerminalPresentationId,
+        conversation: AgentConversation,
+    },
     Failed {
         reason: PanelAgentFailure,
     },
@@ -541,6 +559,7 @@ impl PanelAgentResult {
                     && presentations.iter().all(PresentationConfirmationRow::valid)
             }
             PanelAgentOutcome::ConfirmationChosen { presentation } => presentation.valid(),
+            PanelAgentOutcome::Conversation { conversation, .. } => conversation.valid(),
             PanelAgentOutcome::CompletionAcknowledged { .. } | PanelAgentOutcome::Failed { .. } => {
                 true
             }
@@ -656,6 +675,13 @@ impl PanelAgentResult {
                             binding,
                             ..
                         } if presentation_id == actual && expected_binding == binding)
+                        || shared_failure
+                }
+                PanelAgentAction::Conversation { presentation_id } => {
+                    matches!(&self.outcome, PanelAgentOutcome::Conversation {
+                            presentation_id: actual,
+                            ..
+                        } if presentation_id == actual)
                         || shared_failure
                 }
             }

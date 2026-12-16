@@ -1139,6 +1139,22 @@ lists the `client-server` capability `agent-completion-acknowledge`. Shared conf
 in `workbench-panel-agent-completion-conformance-v1.json` cover the action, both outcomes and
 the rejected shapes.
 
+`conversation` takes one Presentation ID and names the record the Agent in that terminal writes
+now, which a Client follows while it shows that conversation. The `conversation` outcome carries
+the Presentation ID and either `located`, with the provider (`claude-code`, `codex` or
+`antigravity`) whose record format it follows, the Agent's own conversation ID of 1 to 128 ASCII
+letters, digits, `-` and `_`, the record's absolute path on the terminal's machine and the folder
+that holds its parts or null, or `absent` with a closed reason: `no-agent`, `unsupported-agent`,
+`not-started` before the Agent's first message, `not-found`, `shared-directory` while another run
+of the same Agent works in the same folder, and `other-machine`. Each path is 1 to 4,096 UTF-8
+bytes without NUL. The outcome carries no Workbench revision, so a State stream of it changes only
+when the Agent moves to another record or the reason changes. The Server answers it only on a
+stream that stays open, and only to a Client whose handshake answer lists the `client-server`
+capability `agent-conversation`; the answer names files and never carries their content. Rust and
+TypeScript enforce the byte bound in addition to JSON Schema. Shared conformance cases in
+`workbench-panel-agent-conversation-conformance-v1.json` cover the action, each provider, each
+reason, the bounds and the rejected shapes.
+
 ## Workspace Git status reads
 
 [`workbench-workspace-git.schema.json`](v1/workbench-workspace-git.schema.json)

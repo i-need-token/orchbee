@@ -29,7 +29,7 @@ use orchbee_local_runtime::DataRoot;
 use crate::{
     blocking::Helpers,
     calls::{Call, Calls, DuplicateCall},
-    edit,
+    edit, follows,
     fs::{Engine, MachineTrash, Target, Unopened},
     git::{
         self,
@@ -58,6 +58,8 @@ pub(crate) struct Services {
     search: search::Service,
     /// Local History, which records what the edits save and move.
     history: Arc<local_history::Service>,
+    /// The `fs.follow` streams, which follow the record of an Agent conversation a Client shows.
+    follows: Arc<follows::Follows>,
 }
 
 impl Services {
@@ -86,6 +88,7 @@ impl Services {
             edit,
             search: search::Service::new(),
             history,
+            follows: Arc::default(),
         })
     }
 
@@ -261,15 +264,34 @@ impl Services {
                     .collect();
                 self.files.stat(call, paths);
             }
+            FilesRequest::FsFollow(request) => {
+                let follows = Arc::clone(&self.follows);
+                let workspace = request.workspace_id;
+                if let Err(call) = on_thread(call, move |call| {
+                    follows.follow(call, workspace, &request.path);
+                }) {
+                    call.close(CallClose::Capacity);
+                }
+            }
             FilesRequest::FsRead(request) => match &request.source {
                 ReadSource::Path(path) => match self.readable(&call, &view, path) {
-                    Ok(path) => self.files.read(call, path, &request),
-                    Err(refused) => call.reply(&FilesReply::Error(refused)),
+                    Ok(path) => self.files.read(call, path, &request, None),
+                    Err(refused) => {
+                        match self
+                            .follows
+                            .admitted(call.connection(), request.workspace_id, path)
+                        {
+                            Some((path, admission)) => {
+                                self.files.read(call, path, &request, Some(admission));
+                            }
+                            None => call.reply(&FilesReply::Error(refused)),
+                        }
+                    }
                 },
                 ReadSource::Export { export, index } => {
                     let workspace = request.workspace_id;
                     match self.edit.exported(&call, workspace, *export, index.get()) {
-                        Ok(path) => self.files.read(call, path, &request),
+                        Ok(path) => self.files.read(call, path, &request, None),
                         Err(refused) => call.reply(&FilesReply::Error(refused)),
                     }
                 }

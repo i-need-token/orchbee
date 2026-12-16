@@ -277,9 +277,18 @@ impl ApplicationRequest {
     pub(super) fn follows_terminal_runtime(&self) -> bool {
         matches!(self.workbench(), Some(WorkbenchRequest::TerminalRuntime(_)))
     }
+    /// A read answered only while its stream stays open, which a one-shot request may not make: a
+    /// conversation's record, which a stream's lease admits on the File Bar.
+    pub(super) fn stream_only(&self) -> bool {
+        self.workbench().is_some_and(stream_only)
+    }
     pub(super) fn requires_sampling(&self) -> bool {
         // Host output and external filesystem/process state currently expose snapshot reads,
         // not change notifications. Commit-backed state, settings included, uses notifications.
+        // An Agent's conversation record is such state.
+        if self.stream_only() {
+            return true;
+        }
         if let Some(WorkbenchRequest::Events(request)) = self.workbench()
             && let orchbee_workbench_protocol::SemanticEventsAction::Subscribe { filters, .. } =
                 &request.action
@@ -340,7 +349,15 @@ pub(super) fn run_network<Permit>(
         return run_guarded(
             &mut prefixed,
             |request| execute(MultiplexLaneId::ROOT, request),
-            |request| execute_workbench(MultiplexLaneId::ROOT, request),
+            |request| {
+                if stream_only(&request) {
+                    WorkbenchExecution::Response(crate::workbench_service::unavailable_or_denied(
+                        request, false,
+                    ))
+                } else {
+                    execute_workbench(MultiplexLaneId::ROOT, request)
+                }
+            },
             execute_agent,
             &admit,
         );
@@ -409,6 +426,14 @@ pub(super) fn run_network<Permit>(
         files,
     )
     .map_err(ApplicationConnectionError::Multiplex)
+}
+
+/// Whether `request` is a read answered only while its stream stays open.
+fn stream_only(request: &WorkbenchRequest) -> bool {
+    matches!(request, WorkbenchRequest::PanelAgent(request) if matches!(
+        request.action,
+        orchbee_workbench_protocol::PanelAgentAction::Conversation { .. }
+    ))
 }
 
 #[cfg(test)]

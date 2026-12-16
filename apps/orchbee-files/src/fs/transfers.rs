@@ -5,7 +5,9 @@
 //! after the streams that carried it closed. `transfer.close`, the end of the transfer's lane or
 //! connection, or the drain ends a transfer: a read answers the chunk requests that wait on it as
 //! cancelled and closes its file, an upload drops its data with its operation's call, which
-//! `transfer.close` answers as cancelled, and a stream tells its consumer.
+//! `transfer.close` answers as cancelled, and a stream tells its consumer. A read that only a
+//! follow admitted, as `fs.follow` admits an Agent's record, ends at its first chunk request after
+//! that admission ended, which it answers as denied.
 
 use std::{
     collections::HashMap,
@@ -19,13 +21,16 @@ mod reading;
 mod streams;
 mod uploads;
 
-pub(crate) use reading::{Opening, ReadFacts, ReadRequest};
+pub(crate) use reading::{Opening, ReadFacts, ReadFile, ReadRequest};
 pub(crate) use streams::{Delivery, Streaming};
 
 use crate::{blocking::Helpers, timer::Timer};
 
 /// Open transfers per connection.
 const MAXIMUM_TRANSFERS: usize = 64;
+
+/// Whether what admitted a read still admits it; checked before each chunk the read serves.
+pub(crate) type Admission = Arc<dyn Fn() -> bool + Send + Sync>;
 
 type Key = (ConnectionId, TransferId);
 
@@ -62,6 +67,8 @@ struct Transfer {
     /// Tells this transfer from a later one under the same name.
     instance: u64,
     kind: Kind,
+    /// What admitted a read that its Workspace's scope does not, while it admits it.
+    admission: Option<Admission>,
 }
 
 enum Kind {
@@ -96,6 +103,7 @@ impl Table {
             lane,
             instance,
             kind,
+            admission: None,
         };
         self.open.insert(key, transfer);
         instance

@@ -5,7 +5,9 @@
 //! connection holds at most 24 File Bar streams, 16 of them carrying Puts or read chunks. Its
 //! dispatcher writes a File Bar record only when no terminal or Workbench record waits, but at
 //! least one every 100 milliseconds, so neither starves the other. A request goes to the bar of
-//! its Workspace's machine, and a Put to the bar of the request that brings its transfer.
+//! its Workspace's machine, and a Put to the bar of the request that brings its transfer. An
+//! `fs.follow` opens only for a file the connection's [`FollowAdmission`] admits for its
+//! Presentation, and ends, closed as cancelled, at the first pass after it no longer does.
 
 use super::{Call, FileBar, FileBars, answer, mailbox::Mailbox, mailbox::Outbound};
 use orchbee_connection_handshake::CapabilitySet;
@@ -35,6 +37,19 @@ const PASS_BYTES: usize = 1024 * 1024;
 /// The transfers on a machine's bar whose Puts a connection still routes there, the latest kept.
 const MAXIMUM_TRANSFERS: usize = 64;
 
+/// Which files a connection may follow with `fs.follow`: those of the Agent conversations it shows.
+pub(crate) trait FollowAdmission: Send + Sync {
+    /// Whether the connection shows a conversation of the Presentation `presentation` whose record
+    /// is `path`, or whose folder holds it.
+    fn admits(&self, presentation: &str, path: &str) -> bool;
+}
+
+/// One open `fs.follow`: the Presentation it names and the file it follows.
+struct Followed {
+    presentation: String,
+    path: String,
+}
+
 struct Open {
     call: CallId,
     lane: MultiplexLaneId,
@@ -61,6 +76,9 @@ pub(crate) struct Relay {
     transfers: VecDeque<(TransferId, Arc<FileBar>)>,
     last_delivery: Option<Instant>,
     yielded: bool,
+    /// What admits a follow; none admits any without it.
+    follows: Option<Arc<dyn FollowAdmission>>,
+    followed: BTreeMap<MultiplexStreamId, Followed>,
 }
 
 impl FileBars {
@@ -95,7 +113,15 @@ impl Relay {
             transfers: VecDeque::new(),
             last_delivery: None,
             yielded: false,
+            follows: None,
+            followed: BTreeMap::new(),
         }
+    }
+
+    /// Lets the connection follow the files `admission` admits.
+    pub(crate) fn admitting_follows(mut self, admission: Arc<dyn FollowAdmission>) -> Self {
+        self.follows = Some(admission);
+        self
     }
 
     /// Lets File Bar records wake the dispatcher that waits on `signal`.
@@ -122,6 +148,7 @@ impl Relay {
                 return Err(StreamCloseReason::InvalidRequest);
             }
         };
+        let mut follow = None;
         let (bar, workspace, needed, data) = match decode_files_record(&record, place) {
             Ok(FilesRecord::Request(json)) => {
                 let request = parse_request(&json).map_err(|error| match error {
@@ -130,6 +157,12 @@ impl Relay {
                 })?;
                 if !self.capabilities.contains(request.capability().name()) {
                     return Err(StreamCloseReason::Unsupported);
+                }
+                if let FilesRequest::FsFollow(request) = &request {
+                    follow = Some(Followed {
+                        presentation: request.workspace_id.to_string(),
+                        path: request.path.as_str().to_owned(),
+                    });
                 }
                 let operation = request.operation();
                 if (operation.stream() == OperationStream::Events) != events {
@@ -173,10 +206,14 @@ impl Relay {
         let held = self
             .grant
             .filter(|held| *held == GrantClass::Lifecycle || needed == GrantClass::TerminalCreate);
-        let Some(grant) = held else {
+        let admitted = follow.as_ref().is_none_or(|follow| self.admits(follow));
+        let Some(grant) = held.filter(|_| admitted) else {
             answer(&self.mailbox, stream, FilesError::new(ErrorCode::Denied));
             return Ok(());
         };
+        if let Some(follow) = follow {
+            self.followed.insert(stream, follow);
+        }
         if !self.used.iter().any(|used| Arc::ptr_eq(used, &bar)) {
             self.used.push(Arc::clone(&bar));
         }
@@ -202,9 +239,34 @@ impl Relay {
         let Some(open) = self.streams.remove(&stream) else {
             return false;
         };
+        self.followed.remove(&stream);
         self.mailbox.forget(stream);
         open.bar.cancel(open.call);
         true
+    }
+
+    fn admits(&self, follow: &Followed) -> bool {
+        self.follows
+            .as_ref()
+            .is_some_and(|follows| follows.admits(&follow.presentation, &follow.path))
+    }
+
+    /// Ends each follow whose file the connection no longer shows, as closed by the Server.
+    fn revoke_follows(&mut self) -> Vec<Outbound> {
+        let revoked: Vec<_> = self
+            .followed
+            .iter()
+            .filter(|(_, follow)| !self.admits(follow))
+            .map(|(stream, _)| *stream)
+            .collect();
+        revoked
+            .into_iter()
+            .filter(|stream| self.cancel(*stream))
+            .map(|stream| Outbound::Close {
+                stream,
+                reason: StreamCloseReason::Cancelled,
+            })
+            .collect()
     }
 
     /// Ends the File Bar streams of a lane the Client closed, with every transfer on it, and
@@ -253,6 +315,7 @@ impl Relay {
     /// else waits (`others_wait` false), otherwise one record once 100 milliseconds passed since
     /// the last.
     pub(crate) fn take(&mut self, now: Instant, others_wait: bool) -> Vec<Outbound> {
+        let mut delivered = self.revoke_follows();
         let due = self
             .last_delivery
             .is_none_or(|at| now.duration_since(at) >= PRIORITY_INTERVAL);
@@ -260,13 +323,15 @@ impl Relay {
         let frames = match (others_wait, due) {
             (false, _) => usize::MAX,
             (true, true) => 1,
-            (true, false) => return Vec::new(),
+            (true, false) => return delivered,
         };
-        let mut delivered = Vec::new();
         for item in self.mailbox.take(frames, PASS_BYTES) {
             let open = match &item {
                 Outbound::Frame { stream, .. } => self.streams.contains_key(stream),
-                Outbound::Close { stream, .. } => self.streams.remove(stream).is_some(),
+                Outbound::Close { stream, .. } => {
+                    self.followed.remove(stream);
+                    self.streams.remove(stream).is_some()
+                }
             };
             // Anything for a stream the Client already closed is dropped.
             if open {

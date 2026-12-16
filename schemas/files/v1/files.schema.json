@@ -316,6 +316,23 @@
 			"required": [],
 			"additionalProperties": false
 		},
+		"fsFollowRequest": {
+			"description": "Follows the record of an Agent conversation that the connection shows: its size, then each change of it. The Server relays it only for the record or a file in the folder its Panel Agent `conversation` stream names to this connection, and only while that stream stays open.",
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "fs.follow"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"path": {
+					"$ref": "#/$defs/path"
+				}
+			},
+			"required": ["op", "workspaceId", "path"],
+			"additionalProperties": false
+		},
 		"fsSubscribeRequest": {
 			"type": "object",
 			"properties": {
@@ -2745,6 +2762,9 @@
 			"description": "A File Bar Request record's JSON body.",
 			"oneOf": [
 				{
+					"$ref": "#/$defs/fsFollowRequest"
+				},
+				{
 					"$ref": "#/$defs/fsSubscribeRequest"
 				},
 				{
@@ -4734,6 +4754,23 @@
 					"additionalProperties": false
 				}
 			]
+		},
+		"followState": {
+			"description": "`fs.follow`'s Snapshot or Update: the followed file as it is now. `epoch` counts the files the path held since the follow started; it grows when the file shrank or another file took its place.",
+			"type": "object",
+			"properties": {
+				"epoch": {
+					"$ref": "#/$defs/safeInteger"
+				},
+				"size": {
+					"$ref": "#/$defs/safeInteger"
+				},
+				"mtimeMs": {
+					"$ref": "#/$defs/mtimeMs"
+				}
+			},
+			"required": ["epoch", "size", "mtimeMs"],
+			"additionalProperties": false
 		}
 	}
 }

@@ -20,7 +20,7 @@ mod wire;
 pub(crate) use self::encoding::{Encoder, Target};
 pub(crate) use self::trash::MachineTrash;
 pub(crate) use engine::Engine;
-pub(crate) use transfers::{Delivery, Streaming, Unopened};
+pub(crate) use transfers::{Admission, Delivery, Streaming, Unopened};
 
 #[cfg(test)]
 pub(crate) mod tests;

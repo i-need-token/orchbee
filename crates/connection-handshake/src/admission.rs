@@ -3,11 +3,11 @@
 //! effects of a served request.
 
 use crate::{
-    AcceptorMessage, Answer, Build, BuildEnvironment, CapabilitySet, ConnectionKind, DrainResult,
-    EnvironmentName, ExitResult, Extensions, FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH,
-    FILES_TERMINAL, GenerationRange, HandoverResult, InitiatorMessage, Offer, ProcessState,
-    ProductVersion, QueryResult, Rejection, RejectionReason, RequestKind, STREAM_OUTCOME_UNKNOWN,
-    Unsupported,
+    AGENT_CONVERSATION, AcceptorMessage, Answer, Build, BuildEnvironment, CapabilitySet,
+    ConnectionKind, DrainResult, EnvironmentName, ExitResult, Extensions, FILES, FILES_EDIT,
+    FILES_HISTORY, FILES_SEARCH, FILES_TERMINAL, GenerationRange, HandoverResult, InitiatorMessage,
+    Offer, ProcessState, ProductVersion, QueryResult, Rejection, RejectionReason, RequestKind,
+    STREAM_OUTCOME_UNKNOWN, Unsupported,
 };
 
 /// What an acceptor knows about itself when it judges a frame.
@@ -160,6 +160,9 @@ impl AcceptorProfile {
                 .without(FILES_HISTORY)
                 .without(FILES_SEARCH)
                 .without(FILES_TERMINAL);
+        }
+        if !capabilities.contains(FILES_TERMINAL) {
+            capabilities = capabilities.without(AGENT_CONVERSATION);
         }
         Decision::Accept(Answer {
             generation,

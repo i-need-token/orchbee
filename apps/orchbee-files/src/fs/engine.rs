@@ -23,7 +23,9 @@ use super::{
     guessing::guess_file,
     ignored,
     listing::{CursorId, Listings},
-    transfers::{Opening, ReadFacts, ReadRequest, Streaming, Transfers, Unopened},
+    transfers::{
+        Admission, Opening, ReadFacts, ReadFile, ReadRequest, Streaming, Transfers, Unopened,
+    },
     watch::{Timing, Watching},
     wire,
 };
@@ -235,16 +237,26 @@ impl Engine {
         );
     }
 
-    /// `fs.read` of `path`, which scope admitted for `request`, on the call's lane.
-    pub(crate) fn read(&self, call: Call, path: NativePath, request: &FsRead) {
+    /// `fs.read` of `path`, which scope admitted for `request`, or `admission` in its place, on
+    /// the call's lane.
+    pub(crate) fn read(
+        &self,
+        call: Call,
+        path: NativePath,
+        request: &FsRead,
+        admission: Option<Admission>,
+    ) {
         let read = read_request(request);
         let (connection, lane) = (call.connection(), call.lane());
-        let path = path.as_path().to_path_buf();
+        let file = ReadFile {
+            path: path.as_path().to_path_buf(),
+            admission,
+        };
         self.transfers.open(
             connection,
             lane,
             request.transfer,
-            path,
+            file,
             read,
             answered(call),
         );
