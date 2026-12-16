@@ -144,7 +144,7 @@ fn execute(
     let mut selected = if global {
         None
     } else {
-        Some(selection::select(&clients, explicit.as_ref(), caller.as_ref())?.clone())
+        Some(selection::select(&clients, explicit.as_ref(), caller.as_ref(), &snapshot)?.clone())
     };
     if let Some(record) = &selected {
         let intent = target_intent(

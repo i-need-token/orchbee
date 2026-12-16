@@ -136,8 +136,13 @@ fn execute(
                 return Err(error(FailureKind::ServiceUnavailable, "client-unavailable"));
             }
         };
-        let selected =
-            selection::select(&clients, command.client.as_ref(), caller.as_ref())?.clone();
+        let selected = selection::select(
+            &clients,
+            command.client.as_ref(),
+            caller.as_ref(),
+            &snapshot,
+        )?
+        .clone();
         if selected.view.phase != ClientViewPhase::Ready {
             return Err(error(FailureKind::ServiceUnavailable, "client-unavailable"));
         }
@@ -145,7 +150,7 @@ fn execute(
     } else {
         None
     };
-    let destination = targeting::resolve(command, &snapshot, selected.as_ref())?;
+    let destination = targeting::resolve(command, &snapshot, selected.as_ref(), caller.as_ref())?;
     receipt.source = Some(
         json!({"kind":"layout-application","sessionId":snapshot.session_id,"baseRevision":snapshot.revision,"clientId":selected.as_ref().map(|client| &client.client_id)}),
     );

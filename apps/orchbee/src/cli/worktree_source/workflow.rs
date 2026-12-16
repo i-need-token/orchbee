@@ -72,7 +72,8 @@ pub(in crate::cli) fn prepare(
         if clients.is_empty() && request.client.is_none() && !request.focus && caller.is_none() {
             None
         } else {
-            let selected = selection::select(&clients, request.client, caller.as_ref())?.clone();
+            let selected =
+                selection::select(&clients, request.client, caller.as_ref(), snapshot)?.clone();
             if selected.view.phase != ClientViewPhase::Ready {
                 return Err(Failure::new(FailureKind::ServiceUnavailable));
             }

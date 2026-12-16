@@ -39,7 +39,8 @@ atomic process snapshot. A final canonical revision check rejects interleaved me
 
 `layout apply (--file <path> | --stdin) [--tab <target> --confirm | --workspace <target>] [--label <label>] [--client <id>] [--focus | --no-focus]
 [--timeout <milliseconds>] [--format text|json]` creates a new Tab or replaces the selected Tab.
-Omitted destination uses the selected Client context. Replacing a Tab with a Panel that stacks a
+An omitted destination opens the new Tab in the caller's Area of Tabs, else in the selected
+Client's focused one. Replacing a Tab with a Panel that stacks a
 file or more than one content is refused with `denied` and reason `content-unsupported` before any
 effect. Replacement requires confirmation; exported
 IDs never select a destination or reuse processes. Explicit destinations without `--client` or
@@ -70,7 +71,8 @@ First create the complete unbound tree with one `tab.create-layout` transaction.
 members are present immediately. Then bind only starting members through
 exact `panel.create-terminal` commands, primary before children. Missing root cwd follows the
 replaced Tab's remembered focused primary with a Client, or its first primary headlessly;
-otherwise it follows the selected context's primary/default.
+otherwise it follows the caller's primary in the destination Area, else the selected Client's
+focused primary there, else the default.
 A split primary follows its source primary's cwd or inherited directory; children follow their
 primary or the same inherited directory. An unbound primary never borrows a child's runtime.
 Explicit cwd wins. Every intended member must reach Started before readiness and old-Tab Close.

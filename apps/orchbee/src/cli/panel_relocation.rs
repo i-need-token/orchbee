@@ -127,7 +127,7 @@ fn select_client(
     {
         return Ok(None);
     }
-    let selected = selection::select(&clients, command.client.as_ref(), caller.as_ref())?;
+    let selected = selection::select(&clients, command.client.as_ref(), caller.as_ref(), snapshot)?;
     if selected.view.phase != ClientViewPhase::Ready {
         return Err(Failure::new(FailureKind::ServiceUnavailable));
     }

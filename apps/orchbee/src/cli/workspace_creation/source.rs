@@ -112,7 +112,8 @@ pub(super) fn prepare(
             None
         } else {
             let selected =
-                selection::select(&clients, command.client.as_ref(), caller.as_ref())?.clone();
+                selection::select(&clients, command.client.as_ref(), caller.as_ref(), snapshot)?
+                    .clone();
             if selected.view.phase != ClientViewPhase::Ready {
                 return Err(unavailable());
             }

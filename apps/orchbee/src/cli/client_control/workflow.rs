@@ -356,7 +356,7 @@ fn resolve(
             return Err(Failure::new(FailureKind::ProtocolInvalid));
         }
     };
-    let selected = selection::select(&clients, navigation.explicit, caller.as_ref())?;
+    let selected = selection::select(&clients, navigation.explicit, caller.as_ref(), snapshot)?;
     let intent = if let ClientNavigationTarget::Agent(agent) = navigation.target {
         if !matches!(
             selected.view.phase,
