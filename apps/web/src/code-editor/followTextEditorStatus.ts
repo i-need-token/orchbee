@@ -53,6 +53,7 @@ export function followTextEditorStatus(
 			columnSelection: instance.getOption(EditorOption.columnSelection),
 			indentSize,
 			insertSpaces,
+			languageId: model.getLanguageId(),
 			languageName: languageName(declared.getLanguages(), model.getLanguageId()),
 			line,
 			lineEnding: model.getEOL() === '\r\n' ? 'crlf' : 'lf',
@@ -100,6 +101,7 @@ function sameStatus(left: CodeEditorTextStatus, right: CodeEditorTextStatus): bo
 		left.columnSelection === right.columnSelection &&
 		left.indentSize === right.indentSize &&
 		left.insertSpaces === right.insertSpaces &&
+		left.languageId === right.languageId &&
 		left.languageName === right.languageName &&
 		left.line === right.line &&
 		left.lineEnding === right.lineEnding &&

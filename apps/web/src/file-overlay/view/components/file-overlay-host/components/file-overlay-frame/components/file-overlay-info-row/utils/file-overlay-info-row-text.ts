@@ -6,6 +6,9 @@ import type {
 } from '../../../../../../../../../code-editor';
 import { FILE_OVERLAY_ENCODINGS } from './file-overlay-encodings';
 
+/** The language that Monaco names in the language its messages loaded in, not the window's. */
+const PLAIN_TEXT = 'plaintext';
+
 /** A count as VS Code's status bar writes one: in the locale's digits, never grouped. */
 function count(intl: IntlShape, value: number): string {
 	return intl.formatNumber(value, { useGrouping: false });
@@ -23,6 +26,14 @@ export function positionText(intl: IntlShape, status: CodeEditorTextStatus): str
 		line: count(intl, line),
 		selections: count(intl, selections),
 	});
+}
+
+/**
+ * A language's name, as the status bar and the language pick show it: Plain Text in the window's
+ * language as it is now, every other language by the name its grammar gives it.
+ */
+export function languageText(intl: IntlShape, id: string, name: string): string {
+	return id === PLAIN_TEXT ? intl.formatMessage(fileOverlayMessages.infoRowPlainText) : name;
 }
 
 /** VS Code's indentation item: the spaces an indent inserts, with the tab size where it differs. */

@@ -58,6 +58,8 @@ export interface CodeEditorTextStatus {
 	readonly columnSelection: boolean;
 	readonly indentSize: number;
 	readonly insertSpaces: boolean;
+	/** The language's identity. */
+	readonly languageId: string;
 	/** The language's name, as Change Language Mode lists it. */
 	readonly languageName: string;
 	/** The cursor's line. */

@@ -31,7 +31,7 @@ import {
 	type FileOverlayInfoRowActionCatalog,
 	type FileOverlayInfoRowCommand,
 } from '../utils/file-overlay-info-row-commands';
-import { goToLinePrompt } from '../utils/file-overlay-info-row-text';
+import { goToLinePrompt, languageText } from '../utils/file-overlay-info-row-text';
 
 const COMMANDS: readonly Exclude<FileOverlayInfoRowCommand, 'goToLine'>[] = [
 	'changeEncoding',
@@ -114,7 +114,7 @@ function languageEntries(intl: IntlShape, mode: CodeEditorLanguageMode) {
 			icon: { kind: 'file' as const, name: fileName, path: fileName },
 			id: `language:${id}`,
 			kind: 'item' as const,
-			label: name,
+			label: languageText(intl, id, name),
 			value: id,
 		})),
 	];

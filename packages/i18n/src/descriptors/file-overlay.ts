@@ -275,6 +275,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.infoRow.languages',
 		'Separator label in the language pick, lowercase as in VS Code.',
 	),
+	infoRowPlainText: message(
+		'fileOverlay.infoRow.plainText',
+		"Name of the plain text language in the status bar and the language pick, VS Code's Plain Text.",
+	),
 	infoRowPosition: message(
 		'fileOverlay.infoRow.position',
 		'Info row cursor position, or the number of selections.',
