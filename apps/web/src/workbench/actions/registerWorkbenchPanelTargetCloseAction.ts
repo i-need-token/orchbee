@@ -15,7 +15,7 @@ import {
 	getTerminalDisplayTitle,
 	panelContentId,
 	panelContentTitle,
-	panelTerminalContents,
+	panelTerminal,
 	panelTerminalPresentations,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import { terminalCloseImpact, terminalCloseWarningValues } from '../model/terminal-close-impact';
@@ -101,9 +101,9 @@ export function registerWorkbenchPanelTargetCloseAction({
 		const panel = resolvePanel(input);
 		if (panel === null) return [];
 		if (input.presentationId === undefined) return panelTerminalPresentations(panel);
-		return panelTerminalContents(panel)
-			.flatMap((content) => content.childPresentations)
-			.filter((child) => child.presentationId === input.presentationId);
+		return (panelTerminal(panel)?.childPresentations ?? []).filter(
+			(child) => child.presentationId === input.presentationId,
+		);
 	};
 	const availability = <Input extends CloseTargetInput>(_context: unknown, input: Input) => {
 		if (input.presentationId !== undefined && !authority.childTerminalActions)
@@ -146,9 +146,10 @@ export function registerWorkbenchPanelTargetCloseAction({
 		context: ActionExecutionContext,
 		input: Input,
 	) => authority.close(context, closureFor(input, 'panel-close'));
-	const resolveContent = (input: WorkbenchContentTargetInput) =>
-		resolvePanel(input)?.contents.find((content) => panelContentId(content) === input.contentId) ??
-		null;
+	const resolveContent = (input: WorkbenchContentTargetInput) => {
+		const content = resolvePanel(input)?.content;
+		return content !== undefined && panelContentId(content) === input.contentId ? content : null;
+	};
 	// A terminal content ends with its child terminals; a file runs nothing.
 	const contentTerminals = (
 		input: WorkbenchContentTargetInput,

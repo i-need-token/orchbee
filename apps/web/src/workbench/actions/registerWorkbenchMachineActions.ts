@@ -12,7 +12,7 @@ import { workbenchMessages, workbenchTabMessages } from '@orchbee/i18n';
 import {
 	findPanel,
 	getTerminalDisplayTitle,
-	panelMainTerminal,
+	panelTerminal,
 	panelTerminalPresentations,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
@@ -79,7 +79,7 @@ export function registerWorkbenchMachineActions({
 		if (panel === null) return '';
 		const terminal =
 			input.presentationId === undefined
-				? panelMainTerminal(panel)?.primaryPresentation
+				? panelTerminal(panel)?.primaryPresentation
 				: panelTerminalPresentations(panel).find(
 						(child) => child.presentationId === input.presentationId,
 					);

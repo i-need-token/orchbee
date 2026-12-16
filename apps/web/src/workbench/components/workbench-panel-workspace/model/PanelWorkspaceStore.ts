@@ -3,7 +3,6 @@ import type { TabModel } from '@orchbee/tab-strip/model';
 import {
 	findPanel,
 	panelContentTitle,
-	panelShownContent,
 	transitionPanelWorkspace,
 	type PanelWorkspaceEvent,
 	type PanelWorkspaceState,
@@ -128,7 +127,7 @@ export class PanelWorkspaceStore {
 		const tab = this.state.tabs.find((candidate) => candidate.tabId === tabId);
 		if (tab === undefined) return policy.fallbackTitle;
 		const panel = findPanel(tab.root, tab.focusedPanelId);
-		return panel === null ? policy.fallbackTitle : panelContentTitle(panelShownContent(panel));
+		return panel === null ? policy.fallbackTitle : panelContentTitle(panel.content);
 	}
 
 	private syncTabTitles(): void {

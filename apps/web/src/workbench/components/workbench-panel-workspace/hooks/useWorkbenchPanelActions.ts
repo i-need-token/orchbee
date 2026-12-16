@@ -41,7 +41,7 @@ import {
 import {
 	findPanel,
 	getDisplayedTerminal,
-	panelShownTerminal,
+	panelTerminal,
 	panelTerminalPresentations,
 	type PanelWorkspaceTransition,
 	type TabPanelWorkspace,
@@ -420,7 +420,7 @@ export function useWorkbenchPanelActions({
 					getAvailability: (_context, input) => {
 						const panel = findTarget(input.panelId);
 						if (panel === null) return disabled;
-						return (panelShownTerminal(panel)?.activeChildPresentationId ?? null) === null
+						return (panelTerminal(panel)?.activeChildPresentationId ?? null) === null
 							? disabled
 							: { kind: 'enabled' };
 					},

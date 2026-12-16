@@ -67,10 +67,8 @@ function removedFileContents(
 					runtime.getTerminalContext(terminalContextId)?.panelWorkspaceStore.getSnapshot().tabs ??
 					[]
 				).flatMap(({ root }) =>
-					collectPanelLeaves(root).flatMap((panel) =>
-						panel.contents.flatMap((content) =>
-							content.kind === 'file' ? [content.contentId] : [],
-						),
+					collectPanelLeaves(root).flatMap(({ content }) =>
+						content.kind === 'file' ? [content.contentId] : [],
 					),
 				),
 			),
@@ -85,12 +83,10 @@ function closedFileContents(
 	const tabs = (terminalContextId: string) =>
 		runtime.getTerminalContext(terminalContextId)?.panelWorkspaceStore.getSnapshot().tabs ?? [];
 	const files = (panels: readonly PanelLeaf[], only?: string): readonly string[] =>
-		panels.flatMap((panel) =>
-			panel.contents.flatMap((content) =>
-				content.kind === 'file' && (only === undefined || content.contentId === only)
-					? [content.contentId]
-					: [],
-			),
+		panels.flatMap(({ content }) =>
+			content.kind === 'file' && (only === undefined || content.contentId === only)
+				? [content.contentId]
+				: [],
 		);
 	switch (closure.type) {
 		case 'content-close':

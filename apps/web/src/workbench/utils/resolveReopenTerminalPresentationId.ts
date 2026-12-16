@@ -4,7 +4,6 @@ import { findWorkbenchWorkspace, listWorkspaceAreaContexts } from '../../project
 import {
 	collectPanelLeaves,
 	getDisplayedTerminal,
-	panelTerminalContents,
 	type PanelLeaf,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type {
@@ -35,8 +34,8 @@ function firstShown(panels: readonly PanelLeaf[]): TerminalPresentationId | null
  * The terminal a window reopens at in the Workspace it shows, so that it reopens in that Workspace:
  * the one the focused Panel shows; else the first one shown in the active Tab of that Panel's Area
  * of Tabs, then of the docked Area, then of each floating window, a picture in picture's included;
- * else the first one any Panel of the Workspace shows, and last the first one any Panel holds. Null
- * where the Workspace holds no terminal, or no Workspace shows.
+ * else the first one any Panel of the Workspace shows. Null where the Workspace holds no terminal,
+ * or no Workspace shows.
  */
 export function resolveReopenTerminalPresentationId(
 	projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime,
@@ -60,12 +59,5 @@ export function resolveReopenTerminalPresentationId(
 		const shown = firstShown(panelsOf(area, true));
 		if (shown !== null) return shown;
 	}
-	const panels = areas.flatMap((area) => panelsOf(area, false));
-	const shown = firstShown(panels);
-	if (shown !== null) return shown;
-	for (const panel of panels) {
-		const [held] = panelTerminalContents(panel);
-		if (held !== undefined) return held.primaryPresentation.presentationId;
-	}
-	return null;
+	return firstShown(areas.flatMap((area) => panelsOf(area, false)));
 }

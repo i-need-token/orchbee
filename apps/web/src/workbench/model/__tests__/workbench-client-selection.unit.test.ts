@@ -19,32 +19,25 @@ import {
 } from '../workbench-client-selection';
 
 const FILE_CONTENT_ID = fixtureId(0xc01);
-const TERMINAL_CONTENT_ID = snapshotPresentation(2).presentationId;
+const TERMINAL_CONTENT_ID = snapshotPresentation(1).presentationId;
 
-/** Panel 1 alone, and Panel 2 holding a terminal and then a file, which a window shows first. */
+/** Panel 1 holding a terminal, and Panel 2 a file. */
 function runtimeWithContents() {
-	const contents = {
-		contents: [
-			{
-				childPresentations: [],
-				kind: 'terminal',
-				primaryPresentation: snapshotPresentation(2),
-			},
-			{
-				contentId: FILE_CONTENT_ID,
-				editor: '{"input":{"kind":"file"},"v":1}',
-				kind: 'file',
-				label: 'README.md',
-				machine: 'local',
-				path: '/repository/README.md',
-			},
-		],
+	const file = {
+		content: {
+			contentId: FILE_CONTENT_ID,
+			editor: '{"input":{"kind":"file"},"v":1}',
+			kind: 'file',
+			label: 'README.md',
+			machine: 'local',
+			path: '/repository/README.md',
+		},
 		kind: 'panel',
 		panelId: fixturePanelId(2),
 	};
 	return createSnapshotRuntime(
 		oneWorkspaceSnapshot(1, [
-			snapshotTab(1, snapshotSplit(1, 'horizontal', snapshotPanel(1), contents)),
+			snapshotTab(1, snapshotSplit(1, 'horizontal', snapshotPanel(1), file)),
 		]),
 	);
 }
@@ -76,12 +69,9 @@ describe('content-focus targets', () => {
 		});
 
 		// A terminal content is named by its main terminal.
-		expect(showWorkbenchClientTarget(runtime, contentTarget(TERMINAL_CONTENT_ID)).kind).toBe(
-			'shown',
-		);
-		expect(readWorkbenchShownContentId(runtime, contentTarget(TERMINAL_CONTENT_ID))).toBe(
-			TERMINAL_CONTENT_ID,
-		);
+		const terminalTarget = { ...contentTarget(TERMINAL_CONTENT_ID), panelId: fixturePanelId(1) };
+		expect(showWorkbenchClientTarget(runtime, terminalTarget).kind).toBe('shown');
+		expect(readWorkbenchShownContentId(runtime, terminalTarget)).toBe(TERMINAL_CONTENT_ID);
 	});
 
 	it('changes nothing for a Panel that does not hold the content', () => {
@@ -98,8 +88,5 @@ describe('content-focus targets', () => {
 			kind: 'unavailable',
 		});
 		expect(readWorkbenchClientSelection(runtime)).toEqual(before);
-		expect(readWorkbenchShownContentId(runtime, contentTarget(FILE_CONTENT_ID))).toBe(
-			TERMINAL_CONTENT_ID,
-		);
 	});
 });

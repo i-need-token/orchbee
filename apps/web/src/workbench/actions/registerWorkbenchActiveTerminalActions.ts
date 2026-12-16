@@ -39,8 +39,6 @@ import {
 } from './workbench-action-ids';
 
 interface RegisterWorkbenchActiveTerminalActionsOptions {
-	/** Whether the authority closes one content of a Panel, as the Close of a Panel of several needs. */
-	readonly closesContents?: boolean | undefined;
 	/**
 	 * The docked Areas this window keeps out of view, where it lays Areas out side by side: a Panel
 	 * focus key at its Tab's edge then crosses into the Area beside in view. Without it the keys stay.
@@ -53,7 +51,6 @@ interface RegisterWorkbenchActiveTerminalActionsOptions {
 }
 
 export function registerWorkbenchActiveTerminalActions({
-	closesContents = false,
 	hiddenDockedAreas,
 	projectWorkspaceRuntime,
 	runtime,
@@ -70,19 +67,13 @@ export function registerWorkbenchActiveTerminalActions({
 	};
 	const availabilityFor =
 		(command: ActiveTerminalCommand) => (context: ActionAvailabilityContext) => {
-			const resolution = resolveForContext(
-				projectWorkspaceRuntime,
-				command,
-				context,
-				closesContents,
-			);
+			const resolution = resolveForContext(projectWorkspaceRuntime, command, context);
 			return resolution.kind === 'ready'
 				? ({ kind: 'enabled' } as const)
 				: ({ kind: 'disabled' } as const);
 		};
 	const execute = (command: ActiveTerminalCommand) => async (context: ActionExecutionContext) =>
 		await executeResolvedCommand({
-			closesContents,
 			command,
 			context,
 			projectWorkspaceRuntime,
@@ -126,21 +117,14 @@ export function registerWorkbenchActiveTerminalActions({
 	/** Moves the keys to the Panel on that side, or at the Tab's edge into the Area beside. */
 	const focusToward = (command: 'focus-down' | 'focus-left' | 'focus-right' | 'focus-up') => ({
 		getAvailability: (context: ActionAvailabilityContext) => {
-			const resolution = resolveForContext(
-				projectWorkspaceRuntime,
-				command,
-				context,
-				closesContents,
-			);
+			const resolution = resolveForContext(projectWorkspaceRuntime, command, context);
 			return resolution.kind === 'ready' || areaBeside(resolution) !== null
 				? ({ kind: 'enabled' } as const)
 				: ({ kind: 'disabled' } as const);
 		},
 		handler: {
 			execute: async (context: ActionExecutionContext): Promise<ActionResult<void>> => {
-				const beside = areaBeside(
-					resolveForContext(projectWorkspaceRuntime, command, context, closesContents),
-				);
+				const beside = areaBeside(resolveForContext(projectWorkspaceRuntime, command, context));
 				if (beside === null) return await execute(command)(context);
 				// Its focused Panel's terminal or file then takes the keys, as a Panel focused in a Tab does.
 				projectWorkspaceRuntime.focusArea(beside);
@@ -154,7 +138,6 @@ export function registerWorkbenchActiveTerminalActions({
 		async (context: ActionExecutionContext, input: WorkbenchAgentStartOption) =>
 			await executeResolvedCommand({
 				agentStart: input?.agentStart,
-				closesContents,
 				command,
 				context,
 				projectWorkspaceRuntime,
@@ -714,7 +697,6 @@ function resolveForContext(
 	projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime,
 	command: ActiveTerminalCommand,
 	context: ActionAvailabilityContext,
-	closesContents: boolean,
 ): ActiveTerminalCommandResolution {
 	if (context.target !== undefined && context.target.type !== 'panel') {
 		return { kind: 'unavailable', reason: 'panel-unavailable' };
@@ -723,7 +705,6 @@ function resolveForContext(
 	if (terminalContext === null) return { kind: 'unavailable', reason: 'active-tab-unavailable' };
 	return resolveActiveTerminalCommand({
 		activeTabId: terminalContext.panelWorkspaceStore.getActiveTabId(),
-		closesContents,
 		command,
 		state: terminalContext.panelWorkspaceStore.getSnapshot(),
 		targetPanelId: context.target?.id ?? null,
@@ -733,7 +714,6 @@ function resolveForContext(
 
 async function executeResolvedCommand({
 	agentStart,
-	closesContents,
 	command,
 	context,
 	projectWorkspaceRuntime,
@@ -742,14 +722,13 @@ async function executeResolvedCommand({
 }: {
 	/** The Agent a split's new terminal runs first. */
 	readonly agentStart?: WorkbenchAgentStartProvider | undefined;
-	readonly closesContents: boolean;
 	readonly command: ActiveTerminalCommand;
 	readonly context: ActionExecutionContext;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
 }): Promise<ActionResult<void>> {
-	const resolution = resolveForContext(projectWorkspaceRuntime, command, context, closesContents);
+	const resolution = resolveForContext(projectWorkspaceRuntime, command, context);
 	if (resolution.kind === 'unavailable') {
 		return { code: resolution.reason, kind: 'blocked' };
 	}

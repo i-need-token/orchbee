@@ -44,11 +44,7 @@ export function WorkbenchPanelCloseDialog({
 					</AlertDialogTitle>
 					{close === null ? null : (
 						<AlertDialogDescription className={styles['description']}>
-							{close.targets.map((target) => (
-								<span className={styles['target']} key={target.id}>
-									{target.name}
-								</span>
-							))}
+							<span className={styles['target']}>{close.target.name}</span>
 							<span className={styles['line']}>{view.messages.closeTab(close.tabTitle)}</span>
 							{close.dissolvesTab ? (
 								<span className={styles['lastPanel']}>{view.messages.closeLastPanel}</span>

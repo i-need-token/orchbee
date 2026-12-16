@@ -105,8 +105,8 @@ ACK.
   another terminal of its Workspace stands in for it, so the window reopens in that Workspace: the
   first one shown in the active Tab of that Panel's Area of Tabs, then of the docked Area, then of
   each floating window, a picture in picture's included, else the first one any Panel of the
-  Workspace shows, and last the first one any Panel holds. Only a view whose Workspace holds no
-  terminal, or that shows no Workspace, removes that entry, and an entry past the bound leaves.
+  Workspace shows. Only a view whose Workspace holds no terminal, or that shows no Workspace,
+  removes that entry, and an entry past the bound leaves.
   Renderer bootstrap reads its Session's entry once, before the window's first view writes it, and
   supplies the projected candidate to Workbench before route reconciliation. Storage read, write,
   validation, or quota failure never blocks startup or changes the current in-memory focus.

@@ -56,15 +56,14 @@ export function findFileContent(
 	tabId: string,
 ): { readonly contentId: string; readonly place: PanelPlace } | null {
 	for (const { panel, tabId: placeTabId, terminalContextId } of panels) {
-		for (const content of panel.contents) {
-			if (content.kind !== 'file' || fileContentTab(content, workspaceMachine)?.id !== tabId) {
-				continue;
-			}
-			return {
-				contentId: content.contentId,
-				place: { panelId: panel.id, tabId: placeTabId, terminalContextId },
-			};
+		const { content } = panel;
+		if (content.kind !== 'file' || fileContentTab(content, workspaceMachine)?.id !== tabId) {
+			continue;
 		}
+		return {
+			contentId: content.contentId,
+			place: { panelId: panel.id, tabId: placeTabId, terminalContextId },
+		};
 	}
 	return null;
 }

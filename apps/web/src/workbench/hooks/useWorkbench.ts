@@ -109,9 +109,7 @@ import type { WorkbenchPanelNameEditorRequest } from '../actions/registerWorkben
 import {
 	collectPanelLeaves,
 	findPanel,
-	panelMainTerminal,
-	panelShownContent,
-	panelTerminalContents,
+	panelTerminal,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchActionMenuEntry } from '../types/workbench-action-menu';
 import type { NameDialogBlankRule } from '../components/name-dialog/NameDialog';
@@ -747,7 +745,7 @@ export function useWorkbench({
 			.getSnapshot()
 			.tabs.find((each) => each.tabId === tabId);
 		const panel = tab === undefined ? null : findPanel(tab.root, tab.focusedPanelId);
-		const shown = panel === null ? null : panelShownContent(panel);
+		const shown = panel?.content;
 		return shown?.kind === 'file' ? shown.contentId : null;
 	});
 	const focusFileContent = useMemoizedFn((contentId: string): void => {
@@ -996,9 +994,7 @@ export function useWorkbench({
 				tab !== undefined &&
 				(!('panelId' in captured) ||
 					(panel !== null &&
-						panelTerminalContents(panel).some(
-							(content) => content.primaryPresentation.presentationId === captured.presentationId,
-						)));
+						panelTerminal(panel)?.primaryPresentation.presentationId === captured.presentationId));
 			if (!valid) setNameEditor((current) => (current === captured ? null : current));
 		};
 		reconcile();
@@ -1548,7 +1544,7 @@ export function useWorkbench({
 				for (const tab of context?.panelWorkspaceStore.getSnapshot().tabs ?? []) {
 					const panel = findPanel(tab.root, panelId);
 					if (panel !== null) {
-						const main = panelMainTerminal(panel);
+						const main = panelTerminal(panel);
 						return (
 							main !== null &&
 							runsElsewhere(machineLevels?.terminals[main.primaryPresentation.presentationId])
@@ -1895,20 +1891,7 @@ export function useWorkbench({
 				);
 				return;
 			}
-			// A main terminal closes as its content does: alone where its Panel holds other contents.
-			const tab = projectWorkspaceRuntime
-				.getTerminalContext(panel.terminalContextId)
-				?.panelWorkspaceStore.getSnapshot()
-				.tabs.find((candidate) => candidate.tabId === panel.tabId);
-			const target = tab === undefined ? null : findPanel(tab.root, panel.panelId);
-			if (target !== null && target.contents.length > 1) {
-				actions.invoke(
-					WORKBENCH_ACTION_IDS.closeContentTarget,
-					{ ...panel, contentId: presentationId },
-					'menu',
-				);
-				return;
-			}
+			// A main terminal closes with its Panel.
 			actions.invoke(WORKBENCH_ACTION_IDS.closePanelTarget, panel, 'menu');
 		},
 	);
@@ -1932,8 +1915,7 @@ export function useWorkbench({
 				);
 				return;
 			case 'terminal':
-				// Each terminal goes by its own Presentation, which tells the main terminals of a Panel's
-				// several terminal contents apart; the Panel's only main terminal is found by it as well.
+				// Each terminal goes by its own Presentation, a Panel's main terminal as well as a child.
 				actions.invoke(
 					WORKBENCH_ACTION_IDS.setTerminalMachine,
 					{

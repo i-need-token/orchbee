@@ -1,7 +1,7 @@
 import {
 	collectPanelLeaves,
 	getDisplayedTerminal,
-	panelTerminalContents,
+	panelTerminal,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchTerminalContext } from '../model/WorkbenchProjectWorkspaceRuntime';
 
@@ -29,8 +29,9 @@ export function firstPresentationId(
 	firstTabId: string | null,
 ): string | null {
 	const first = panelTabs.find((tab) => tab.tabId === firstTabId);
-	return first === undefined
-		? null
-		: (collectPanelLeaves(first.root).flatMap(panelTerminalContents)[0]?.primaryPresentation
-				.presentationId ?? null);
+	if (first === undefined) return null;
+	const terminal = collectPanelLeaves(first.root)
+		.map(panelTerminal)
+		.find((each) => each !== null);
+	return terminal?.primaryPresentation.presentationId ?? null;
 }

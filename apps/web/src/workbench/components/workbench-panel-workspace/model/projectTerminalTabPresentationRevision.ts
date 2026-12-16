@@ -1,4 +1,8 @@
-import type { PanelLayoutNode, TabPanelWorkspace } from './panel-workspace-state';
+import {
+	panelContentId,
+	type PanelLayoutNode,
+	type TabPanelWorkspace,
+} from './panel-workspace-state';
 
 type PanelRevision = readonly ['panel', panelId: string, primaryPresentationId: string];
 
@@ -31,7 +35,7 @@ export function projectTerminalTabPresentationRevision(
 
 function projectLayoutRevisionNode(node: PanelLayoutNode): LayoutRevisionNode {
 	if (node.kind === 'panel') {
-		return ['panel', node.id, node.shownContentId];
+		return ['panel', node.id, panelContentId(node.content)];
 	}
 	return [
 		'split',

@@ -10,8 +10,7 @@ import {
 	findPanel,
 	getTerminalAutomaticTitle,
 	getTerminalDisplayTitle,
-	panelMainTerminal,
-	panelTerminalContents,
+	panelTerminal,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
@@ -109,14 +108,13 @@ export function registerWorkbenchPanelNameAction({
 		if (panel === null) {
 			return input === undefined ? { unavailable: true } : missing;
 		}
-		// The editor opens on the terminal content the Panel shows, and its name goes to the content it
-		// opened on, wherever that content stands among the Panel's contents now.
+		// The editor opens on the Panel's terminal, and its name goes to that terminal while the Panel
+		// still holds it.
+		const held = panelTerminal(panel);
 		const terminal =
-			input?.kind === 'commit'
-				? panelTerminalContents(panel).find(
-						(content) => content.primaryPresentation.presentationId === input.presentationId,
-					)
-				: panelMainTerminal(panel);
+			input?.kind === 'commit' && held?.primaryPresentation.presentationId !== input.presentationId
+				? null
+				: held;
 		const primary = terminal?.primaryPresentation;
 		if (primary === undefined) {
 			return input === undefined ? { unavailable: true } : missing;

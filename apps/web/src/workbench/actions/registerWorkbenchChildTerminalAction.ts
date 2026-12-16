@@ -10,7 +10,7 @@ import { workbenchMessages } from '@orchbee/i18n';
 import {
 	findPanel,
 	getContentDisplayedTerminal,
-	panelShownTerminal,
+	panelTerminal,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
@@ -72,7 +72,7 @@ export function registerWorkbenchChildTerminalAction({
 		}
 		const panel = findPanel(tab.root, input?.panelId ?? targetPanelId ?? tab.focusedPanelId);
 		if (panel === null) return { kind: 'unavailable' };
-		const content = panelShownTerminal(panel);
+		const content = panelTerminal(panel);
 		// A child terminal joins the terminal the Panel shows, so a Panel showing a file has none.
 		if (content === null) return { kind: 'unavailable' };
 		const shown = getContentDisplayedTerminal(content);

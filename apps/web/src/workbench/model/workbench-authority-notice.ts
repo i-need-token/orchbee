@@ -7,7 +7,6 @@ import {
 	getTerminalDisplayTitle,
 	panelContentId,
 	panelContentTitle,
-	panelShownContent,
 	panelTerminalPresentations,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type {
@@ -118,14 +117,13 @@ function panelSubject(
 	const panel = tab === undefined ? null : findPanel(tab.root, panelId);
 	return {
 		kind: 'panel',
-		label: panel === null ? '' : panelContentTitle(panelShownContent(panel)),
+		label: panel === null ? '' : panelContentTitle(panel.content),
 	};
 }
 
 /**
- * One content of a Panel. Its Panel's last content closes as its Panel does, which a Tab's last
- * Panel closes as its Tab does; any other content leaves alone, as a Panel does that is not its Tab's
- * last.
+ * A Panel's content, which closes as its Panel does: a Tab's last Panel closes as its Tab does, any
+ * other leaves alone.
  */
 function contentSubject(
 	runtime: WorkbenchProjectWorkspaceRuntime,
@@ -140,14 +138,11 @@ function contentSubject(
 		?.panelWorkspaceStore.getSnapshot()
 		.tabs.find((candidate) => candidate.tabId === tabId);
 	const panel = tab === undefined ? null : findPanel(tab.root, panelId);
-	if (
-		panel !== null &&
-		panel.contents.length === 1 &&
-		closesTab(runtime, terminalContextId, tabId)
-	) {
+	if (panel !== null && closesTab(runtime, terminalContextId, tabId)) {
 		return tabSubject(runtime, terminalContextId, tabId);
 	}
-	const content = panel?.contents.find((candidate) => panelContentId(candidate) === contentId);
+	const content =
+		panel !== null && panelContentId(panel.content) === contentId ? panel.content : undefined;
 	return { kind: 'panel', label: content === undefined ? '' : panelContentTitle(content) };
 }
 

@@ -1,10 +1,6 @@
 import * as React from 'react';
 
-import {
-	collectPanelLeaves,
-	panelContentId,
-	panelShownContent,
-} from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import { collectPanelLeaves } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { PanelWorkspaceStore } from '../components/workbench-panel-workspace/model/PanelWorkspaceStore';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
 
@@ -28,10 +24,9 @@ export function useWorkbenchUnsavedTabs(
 		if (unsavedContents === undefined || unsavedContents.size === 0) return undefined;
 		const unsaved = tabs
 			.filter((tab) =>
-				collectPanelLeaves(tab.root).some((panel) => {
-					const content = panelShownContent(panel);
-					return content.kind === 'file' && unsavedContents.has(panelContentId(content));
-				}),
+				collectPanelLeaves(tab.root).some(
+					({ content }) => content.kind === 'file' && unsavedContents.has(content.contentId),
+				),
 			)
 			.map((tab) => tab.tabId);
 		return unsaved.length === 0 ? undefined : new Set(unsaved);

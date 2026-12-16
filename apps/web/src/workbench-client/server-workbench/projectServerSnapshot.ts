@@ -35,7 +35,7 @@ type AreaNode = NonNullable<Workspace['layout']>['root'];
 type FloatingAreas = NonNullable<Workspace['layout']>['floating'];
 type Tab = WorkbenchTerminalContext['tabs'][number];
 type PanelNode = WorkbenchPublishedTab['root'];
-type WorkbenchPanelContent = Extract<PanelNode, { readonly kind: 'panel' }>['contents'][number];
+type WorkbenchPanelContent = Extract<PanelNode, { readonly kind: 'panel' }>['content'];
 
 /** A Tab the window shows, with its Server Panel tree after the Panels a close leaves out. */
 interface ShownTab {
@@ -414,36 +414,26 @@ function customTabTitle(tab: Tab): string | null {
 
 function projectPanelNode(node: WorkbenchPanelNode, projection: PanelProjection): PanelNode {
 	if (node.kind === 'panel') {
-		const contents = [panelContent(node)].map(
-			(content): WorkbenchPanelContent =>
-				content.kind === 'terminal'
-					? {
-							activeChildPresentationId: null,
-							childPresentations: content.childPresentations.map((presentation) =>
-								projectPresentation(presentation, projection),
-							),
-							kind: 'terminal',
-							primaryPresentation: projectPresentation(content.primaryPresentation, projection),
-						}
-					: {
-							contentId: content.contentId,
-							editor: content.editor,
-							kind: 'file',
-							label: content.label,
-							machine: content.machine,
-							path: content.path ?? null,
-						},
-		);
-		const [first] = contents;
-		if (first === undefined) throw new Error(`Panel ${node.panelId} holds no content.`);
-		// A publication holds no choice of this window: each Panel shows its first content.
-		return {
-			contents,
-			id: node.panelId,
-			kind: 'panel',
-			shownContentId:
-				first.kind === 'terminal' ? first.primaryPresentation.presentationId : first.contentId,
-		};
+		const content = panelContent(node);
+		const projected: WorkbenchPanelContent =
+			content.kind === 'terminal'
+				? {
+						activeChildPresentationId: null,
+						childPresentations: content.childPresentations.map((presentation) =>
+							projectPresentation(presentation, projection),
+						),
+						kind: 'terminal',
+						primaryPresentation: projectPresentation(content.primaryPresentation, projection),
+					}
+				: {
+						contentId: content.contentId,
+						editor: content.editor,
+						kind: 'file',
+						label: content.label,
+						machine: content.machine,
+						path: content.path ?? null,
+					};
+		return { content: projected, id: node.panelId, kind: 'panel' };
 	}
 	const [first, second] = node.children;
 	const firstWeight = (node.ratio ?? EVEN_SPLIT_RATIO) * 100;

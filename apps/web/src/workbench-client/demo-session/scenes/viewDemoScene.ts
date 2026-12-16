@@ -41,7 +41,7 @@ export function viewDemoScene(
 							const openChild = view.openChildren.get(panel.panelId);
 							return openChild === undefined
 								? panel
-								: { ...panel, activeChildPresentationIds: [openChild] };
+								: { ...panel, activeChildPresentationId: openChild };
 						}),
 					})),
 				},

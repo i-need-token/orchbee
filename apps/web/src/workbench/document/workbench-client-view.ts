@@ -6,7 +6,7 @@ import type { ProjectWorkspaceState } from '../../project-workspace';
 import {
 	collectPanelLeaves,
 	panelContentId,
-	panelTerminalContents,
+	panelTerminal,
 	type PanelLeaf,
 	type PanelWorkspaceState,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
@@ -36,13 +36,11 @@ const tabCollectionViewSchema = z.strictObject({
 });
 
 const panelViewSchema = z.strictObject({
-	/** The child terminal each of the Panel's terminal contents shows in place of its main one. */
-	activeChildPresentationIds: z.array(TerminalPresentationIdSchema),
+	/** The child terminal the Panel's terminal shows in place of its main one; null shows the main one. */
+	activeChildPresentationId: TerminalPresentationIdSchema.nullable(),
+	/** The content the Panel held as this Client read it, which tells a move of it from a close. */
+	contentId: identifierSchema,
 	panelId: identifierSchema,
-	/** The content the Panel shows. */
-	shownContentId: identifierSchema,
-	/** Where it stood among the Panel's contents, whose neighbour stands in once it leaves. */
-	shownContentIndex: z.number().int().min(0),
 });
 
 const tabPanelViewSchema = z.strictObject({
@@ -123,19 +121,9 @@ export function projectWorkbenchClientView(source: WorkbenchClientViewSource): W
 						keyboardWithheld: tab.keyboardWithheld === true,
 						maximizedPanelId: tab.maximizedPanelId,
 						panels: collectPanelLeaves(tab.root).map((panel) => ({
-							activeChildPresentationIds: panelTerminalContents(panel).flatMap((content) =>
-								content.activeChildPresentationId === null
-									? []
-									: [content.activeChildPresentationId],
-							),
+							activeChildPresentationId: panelTerminal(panel)?.activeChildPresentationId ?? null,
+							contentId: panelContentId(panel.content),
 							panelId: panel.id,
-							shownContentId: panel.shownContentId,
-							shownContentIndex: Math.max(
-								0,
-								panel.contents.findIndex(
-									(content) => panelContentId(content) === panel.shownContentId,
-								),
-							),
 						})),
 						tabId: tab.tabId,
 					})),
@@ -173,7 +161,7 @@ export function reconcileWorkbenchClientView(
 	const heldContentIds = new Set(
 		publication.terminalContexts.flatMap((terminalContext) =>
 			terminalContext.tabs.flatMap((tab) =>
-				collectPanelLeaves(tab.root).flatMap((panel) => panel.contents.map(panelContentId)),
+				collectPanelLeaves(tab.root).map((panel) => panelContentId(panel.content)),
 			),
 		),
 	);
@@ -365,39 +353,21 @@ function shownContentMovedAway(
 	heldContentIds: ReadonlySet<string>,
 ): boolean {
 	const focused = candidate.panels.find((panel) => panel.panelId === candidate.focusedPanelId);
-	if (focused === undefined || !heldContentIds.has(focused.shownContentId)) return false;
+	if (focused === undefined || !heldContentIds.has(focused.contentId)) return false;
 	const panel = panels.find((candidatePanel) => candidatePanel.id === focused.panelId);
-	return !(
-		panel?.contents.some((content) => panelContentId(content) === focused.shownContentId) ?? false
-	);
+	return panel === undefined || panelContentId(panel.content) !== focused.contentId;
 }
 
-/**
- * Keeps what this Client showed in a Panel while the Panel still holds it. A shown content that left
- * gives way to its neighbour, the one that took its place, else the one before it; a Panel new to
- * this Client shows its first content.
- */
+/** Keeps the child terminal this Client showed in a Panel while the Panel still holds it. */
 function reconcilePanelView(node: PanelLeaf, candidate: PanelView | undefined): PanelView {
-	const childIds = new Set(
-		panelTerminalContents(node).flatMap((content) =>
-			content.childPresentations.map((presentation) => presentation.presentationId),
-		),
-	);
-	const contentIds = node.contents.map(panelContentId);
-	const keptIndex = candidate === undefined ? -1 : contentIds.indexOf(candidate.shownContentId);
-	const shownContentIndex =
-		keptIndex !== -1
-			? keptIndex
-			: Math.min(candidate?.shownContentIndex ?? 0, contentIds.length - 1);
-	const shownContentId = contentIds[shownContentIndex];
-	if (shownContentId === undefined) throw new Error(`Panel ${node.id} holds no content.`);
+	const shown = candidate?.activeChildPresentationId ?? null;
+	const held =
+		panelTerminal(node)?.childPresentations.some((child) => child.presentationId === shown) ===
+		true;
 	return {
-		activeChildPresentationIds: (candidate?.activeChildPresentationIds ?? []).filter(
-			(presentationId) => childIds.has(presentationId),
-		),
+		activeChildPresentationId: held ? shown : null,
+		contentId: panelContentId(node.content),
 		panelId: node.id,
-		shownContentId,
-		shownContentIndex,
 	};
 }
 
