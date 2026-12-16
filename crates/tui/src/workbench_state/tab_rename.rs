@@ -225,15 +225,10 @@ impl RenameOperation {
                         tab_id,
                         label: label.clone(),
                     },
-                    RenameUpdate::Panel {
-                        panel,
-                        content,
-                        label,
-                    } => WorkbenchAction::PanelRename {
+                    RenameUpdate::Panel { panel, label, .. } => WorkbenchAction::PanelRename {
                         terminal_context_id,
                         tab_id,
                         panel_id: panel.clone(),
-                        presentation_id: content.clone(),
                         label: label.clone(),
                     },
                 }

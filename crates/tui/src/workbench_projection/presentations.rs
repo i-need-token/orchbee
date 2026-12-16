@@ -82,17 +82,9 @@ pub struct ClientPanel {
 
 impl ClientPanel {
     pub(super) fn project(value: &Panel) -> Result<Self, ClientProjectionError> {
-        if value.contents.is_empty() {
-            return Err(ClientProjectionError);
-        }
         Ok(Self {
             panel_id: value.panel_id.clone(),
-            contents: value
-                .contents
-                .iter()
-                .map(ClientContent::project)
-                .collect::<Result<Vec<_>, _>>()?
-                .into_boxed_slice(),
+            contents: Box::new([ClientContent::project(&value.content)?]),
         })
     }
 

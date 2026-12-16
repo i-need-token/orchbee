@@ -61,7 +61,7 @@ A missing runtime base is an environment check failure; inspect `config check` b
 
 ## Resolve targets and inspect state
 
-A Workspace has a directory and may belong to a Project; Project grouping is optional. A Workspace contains Tabs in one or more Areas of Tabs, each docked in its layout or floating over it; Tabs contain Panels; a Panel usually holds one terminal, a main terminal with any child terminals, and can stack several terminals or files. `panel list` and `panel get` list each Panel's `contents` in order, and their other members describe its first terminal. Each Client, a Desktop window or a TUI, keeps its own selection and view.
+A Workspace has a directory and may belong to a Project; Project grouping is optional. A Workspace contains Tabs in one or more Areas of Tabs, each docked in its layout or floating over it; Tabs contain Panels; a Panel holds one content: a terminal, a main terminal with any child terminals, or a file. `panel list` and `panel get` show each Panel's `content`, and their other members describe its terminal. Each Client, a Desktop window or a TUI, keeps its own selection and view.
 
 Use `api snapshot`, then the relevant `project`, `workspace`, `tab`, `panel`, `terminal`, `launch-profile`, `client`, or `agent` list/get command. Reuse returned IDs and prefer printed handles such as `@panel:0x1`: they omit leading zeros without changing identity when other resources come or go. Quote handles in PowerShell. IDs and compact handles are scoped to the selected Session and underlying identity lifetime; rediscover runtime terminal IDs after Server restart.
 
@@ -203,9 +203,8 @@ Explicit targets let shared layout operations run without a TUI. Use `panel layo
 and `panel swap <panel> --with <other-panel>` without `--client`. The shared receipts retain
 canonical identities and outcomes; they make no viewport or focus claim. `layout apply --file
 layout.json --workspace <workspace>` also runs headlessly; explicit Workspace and confirmed Tab destinations
-are supported. A layout holds only Panels with one terminal: `layout export`, and `layout apply`
-onto a Tab, refuse a Tab with a Panel that stacks a file or more than one content
-(`content-unsupported`). Add `--client` for Client geometry/observations, or `--focus` when applying to a
+are supported. A layout holds only Panels holding a terminal: `layout export`, and `layout apply`
+onto a Tab, refuse a Tab with a Panel holding a file (`content-unsupported`). Add `--client` for Client geometry/observations, or `--focus` when applying to a
 Client. Directional neighbors, resize, and `panel maximize` require Client geometry. Only stop, close,
 and worktree commands accept `--request-id` or `--detach`. Inspect unknown mutation receipts before another submission.
 
@@ -229,4 +228,4 @@ Use the receipt ID with `operation status <request-id>` for Workspace, Tab, Pane
 
 ## Panel targets for terminal I/O
 
-`terminal run/read/send/wait-output` accept a terminal ID or `@terminal:`, a Panel ID or `@panel:`, or `--panel <panel>`. A Panel stands for its one terminal: Panel targeting selects that terminal's main terminal in one admitted snapshot; it never selects a child or changes focus. A Panel that stacks several terminals fails as `ambiguous` and lists each one's `@terminal:` handle, and one that holds no terminal, only files, fails as `not-found` with `reason: "panel-without-terminal"`; the CLI never picks a terminal. The same rule covers every `--panel` and `--current` that names a terminal, `panel process-info`, `panel set-machine`, `panel rename`, `panel create-terminal`, and `agent start --here` or `--child`. Use a terminal ID for a child or for one terminal of a stacked Panel. Missing, unbound and ambiguous Panels fail before input. Bare IDs that name different Panel and Terminal resources refuse; use typed handles to disambiguate. The response retains the actual terminal and placement identities. Example: `terminal run --panel @panel:0x1 "git status"`. The ordinary target and `--panel` are exclusive.
+`terminal run/read/send/wait-output` accept a terminal ID or `@terminal:`, a Panel ID or `@panel:`, or `--panel <panel>`. A Panel stands for its terminal: Panel targeting selects that terminal's main terminal in one admitted snapshot; it never selects a child or changes focus. A Panel holding a file fails as `not-found` with `reason: "panel-without-terminal"`. The same rule covers every `--panel` and `--current` that names a terminal, `panel process-info`, `panel set-machine`, `panel rename`, `panel create-terminal`, and `agent start --here` or `--child`. Use a terminal ID for a child. Missing and unbound Panels fail before input. Bare IDs that name different Panel and Terminal resources refuse; use typed handles to disambiguate. The response retains the actual terminal and placement identities. Example: `terminal run --panel @panel:0x1 "git status"`. The ordinary target and `--panel` are exclusive.

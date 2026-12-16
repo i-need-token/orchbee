@@ -465,7 +465,7 @@ fn console_launch_path_names_one_program_in_terminal_and_panel_lists() {
         presentation_count: 1,
         primary_terminal_id: Some(ID.to_owned()),
         primary_unavailable_directory: None,
-        contents: vec![super::results::ContentRow::Terminal {
+        content: super::results::ContentRow::Terminal {
             primary: super::results::PresentationRow {
                 presentation_id: "2".repeat(32),
                 custom_label: None,
@@ -477,7 +477,7 @@ fn console_launch_path_names_one_program_in_terminal_and_panel_lists() {
                 ended_before_restart: None,
             },
             children: Vec::new(),
-        }],
+        },
     };
     let terminal_list = |title: Option<&str>, program: Option<&str>, format, locale| {
         super::success_output(

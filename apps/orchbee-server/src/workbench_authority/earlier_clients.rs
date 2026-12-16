@@ -1,8 +1,7 @@
 //! What a Client without `workbench-areas` may not close. Such a Client reads each Workspace's first
-//! Area of Tabs alone and each Panel as its first terminal, so any other Area of Tabs, docked or
-//! floating, a file content and any terminal content after a Panel's first are hidden from it; a
-//! request of its that would close one of them is refused, and it closes them from a Client that
-//! shows them.
+//! Area of Tabs alone and only the Panels holding a terminal, so any other Area of Tabs, docked or
+//! floating, and a Panel holding a file are hidden from it; a request of its that would close one
+//! of them is refused, and it closes them from a Client that shows them.
 
 use orchbee_workbench_protocol::{
     Snapshot, Tab, TabSetCloseAction, WorkbenchAction, WorkbenchPanelId, WorkbenchProjectId,
@@ -163,8 +162,8 @@ fn reads_context(
         })
 }
 
-/// Whether a selected Tab of the context holds a Panel such a Client reads only in part, or the
-/// context is not its Workspace's first Area of Tabs.
+/// Whether a selected Tab of the context holds a Panel such a Client cannot read, or the context
+/// is not its Workspace's first Area of Tabs.
 fn tabs_hide(
     snapshot: &Snapshot,
     terminal_context_id: &WorkbenchTerminalContextId,
@@ -189,7 +188,7 @@ fn tabs_hide(
 }
 
 /// Whether a selected Workspace has an Area of Tabs beside its first, or a Panel such a Client
-/// reads only in part.
+/// cannot read.
 fn workspaces_hide(snapshot: &Snapshot, selected: impl Fn(&Workspace) -> bool) -> bool {
     snapshot
         .navigation

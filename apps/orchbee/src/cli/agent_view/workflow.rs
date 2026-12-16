@@ -552,7 +552,7 @@ impl ClientAgentRead {
                             .is_some_and(|tab| tab.as_str() == panel.tab_id)
                         && facts.attachments.iter().any(|binding| {
                             binding.navigable
-                                && panel.main_presentations().any(|main| {
+                                && panel.main_presentation().is_some_and(|main| {
                                     binding.presentation_id.as_str() == main.presentation_id
                                 })
                         })

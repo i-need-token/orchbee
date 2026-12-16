@@ -175,23 +175,14 @@ pub(super) fn creation_machine(
             } => {
                 let panel = find_tab(context, tab_id)?.root.panel(panel_id)?;
                 match target {
-                    WorkbenchPanelTerminalTarget::Child {
-                        primary_presentation_id,
-                        ..
-                    } => super::panel_contents::child_parent(
-                        panel,
-                        primary_presentation_id.as_ref(),
-                    )?
-                    .primary_presentation
-                    .placement(workspace),
+                    WorkbenchPanelTerminalTarget::Child { .. } => panel
+                        .sole_terminal()?
+                        .primary_presentation
+                        .placement(workspace),
                     WorkbenchPanelTerminalTarget::Unbound { presentation_id } => panel
                         .presentations()
                         .find(|presentation| &presentation.presentation_id == presentation_id)?
                         .placement(workspace),
-                    // A new terminal content runs where its Tab places terminals, as a split's does.
-                    WorkbenchPanelTerminalTarget::Content { .. } => {
-                        find_tab(context, tab_id)?.placement(workspace)
-                    }
                 }
             }
             _ => workspace.clone(),

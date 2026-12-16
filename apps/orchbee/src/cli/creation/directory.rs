@@ -231,10 +231,10 @@ fn follow(
     signals: &mut impl SignalWatch,
 ) -> Result<(), Failure> {
     result.source_panel_id = Some(panel.text().to_owned());
-    // A Panel with several terminals or none has no one folder to follow.
+    // A Panel holding a file has no folder to follow.
     let terminal = match query::primary_terminal(snapshot, panel) {
         Ok(terminal) => terminal,
-        Err(error) if matches!(error.kind, FailureKind::NotFound | FailureKind::Ambiguous) => {
+        Err(error) if error.kind == FailureKind::NotFound => {
             return Ok(());
         }
         Err(error) => return Err(error),

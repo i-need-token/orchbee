@@ -1,11 +1,11 @@
 //! What a Client without `workbench-areas` reads: each Workspace's first Area of Tabs alone,
-//! without its layout, and each Panel as its first terminal content. A Panel without a terminal
-//! content leaves its split, and a Tab left without a Panel leaves its Terminal Context with any
-//! Tab group only it held.
+//! without its layout, and only the Panels holding a terminal. A Panel holding a file leaves its
+//! split, and a Tab left without a Panel leaves its Terminal Context with any Tab group only it
+//! held.
 
 use std::collections::BTreeSet;
 
-use orchbee_workbench_protocol::{PanelContent, PanelNode, Snapshot, TerminalContext};
+use orchbee_workbench_protocol::{PanelNode, Snapshot, TerminalContext};
 
 /// Whether `snapshot` holds anything such a Client cannot read. Without any, it reads `snapshot`
 /// as it stands.
@@ -43,14 +43,14 @@ pub(crate) fn project(snapshot: &Snapshot) -> Snapshot {
     projected
         .terminal_contexts
         .iter_mut()
-        .for_each(keep_first_terminals);
+        .for_each(keep_terminals);
     projected
 }
 
-fn keep_first_terminals(context: &mut TerminalContext) {
+fn keep_terminals(context: &mut TerminalContext) {
     let mut emptied_groups = BTreeSet::new();
     context.tabs.retain_mut(|tab| {
-        let kept = first_terminals(&mut tab.root);
+        let kept = terminals(&mut tab.root);
         if !kept && let Some(group_id) = &tab.group_id {
             emptied_groups.insert(group_id.clone());
         }
@@ -65,27 +65,14 @@ fn keep_first_terminals(context: &mut TerminalContext) {
     });
 }
 
-/// Keeps each Panel's first terminal content alone; `false` when `node` holds none.
-fn first_terminals(node: &mut PanelNode) -> bool {
+/// Keeps the Panels holding a terminal; `false` when `node` holds none.
+fn terminals(node: &mut PanelNode) -> bool {
     match node {
-        PanelNode::Panel(panel) => {
-            let Some(index) = panel
-                .contents
-                .iter()
-                .position(|content| matches!(content, PanelContent::Terminal(_)))
-            else {
-                return false;
-            };
-            if panel.contents.len() > 1 {
-                let first = panel.contents.swap_remove(index);
-                panel.contents = vec![first];
-            }
-            true
-        }
+        PanelNode::Panel(panel) => panel.is_sole_terminal(),
         PanelNode::Split { children, .. } => {
             let survivor = match [
-                first_terminals(&mut children[0].node),
-                first_terminals(&mut children[1].node),
+                terminals(&mut children[0].node),
+                terminals(&mut children[1].node),
             ] {
                 [true, true] => return true,
                 [false, false] => return false,

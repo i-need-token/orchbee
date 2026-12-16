@@ -109,11 +109,7 @@ fn panel_lists_preserve_primary_labels_and_workspace_identity() {
     let PanelNode::Panel(found_panel) = &mut children[1].node else {
         panic!("panel fixture");
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-    else {
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
         panic!("panel fixture");
     };
     let primary_presentation = &mut found_terminal.primary_presentation;
@@ -159,11 +155,7 @@ fn topology_documents_validate_and_text_escapes_labels_in_both_locales() {
     let PanelNode::Panel(found_panel) = &mut state.terminal_contexts[0].tabs[0].root else {
         panic!("panel fixture");
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-    else {
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
         panic!("panel fixture");
     };
     let primary_presentation = &mut found_terminal.primary_presentation;

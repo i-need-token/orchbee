@@ -554,11 +554,7 @@ fn child_only_bindings_cannot_be_omitted_from_idle_proof() {
         let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[2].tabs[0].root else {
             unreachable!()
         };
-        let Some(found_terminal) = found_panel
-            .contents
-            .iter_mut()
-            .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-        else {
+        let Some(found_terminal) = found_panel.sole_terminal_mut() else {
             unreachable!()
         };
         let primary_presentation = &mut found_terminal.primary_presentation;

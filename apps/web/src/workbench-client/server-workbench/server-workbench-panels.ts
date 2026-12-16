@@ -8,7 +8,6 @@ import type {
 } from '../../workbench';
 import {
 	panelPresentations,
-	panelTerminals,
 	type WorkbenchPanelNode,
 	type WorkbenchSnapshot,
 	type WorkbenchTerminalContext,
@@ -514,7 +513,6 @@ export function childTerminalCreateAction(
 		content,
 		cwd,
 		panelId,
-		primaryPresentationId,
 		tabId,
 		terminalContextId,
 	}: WorkbenchAuthorityChildTerminalCreation,
@@ -524,7 +522,8 @@ export function childTerminalCreateAction(
 	const tab = findTab(snapshot, terminalContextId, tabId);
 	const panel =
 		tab === undefined ? undefined : panelsOf(tab.root).find((p) => p.panelId === panelId);
-	if (panel === undefined) return null;
+	// A Panel holds one content, so no terminal joins one as another content.
+	if (panel === undefined || content === true) return null;
 	return readServerWorkbenchAction({
 		geometry: DEFAULT_TERMINAL_GEOMETRY,
 		kind: 'panel.create-terminal',
@@ -533,16 +532,9 @@ export function childTerminalCreateAction(
 		panelId,
 		tabId,
 		target: {
-			kind: content === true ? 'content' : 'child',
+			kind: 'child',
 			label: nextChildTerminalLabel(panel),
 			...(agentStart === undefined ? {} : { agentStart }),
-			// Which terminal takes the child, which only a Panel of several terminals asks.
-			...(content !== true && panelTerminals(panel).length > 1
-				? {
-						primaryPresentationId:
-							primaryPresentationId ?? panelTerminals(panel)[0]?.primaryPresentation.presentationId,
-					}
-				: {}),
 		},
 		terminalContextId,
 	});

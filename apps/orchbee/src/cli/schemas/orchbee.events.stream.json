@@ -1078,7 +1078,7 @@
 			]
 		},
 		"publicPanel_d27": {
-			"$comment": "A Panel whose only content is one terminal spells its Presentations, as every earlier binding reads it; any other Panel spells its contents. Bindings refuse a Panel that spells one terminal as its contents.",
+			"$comment": "A Panel holds exactly one content. A Panel holding a terminal spells its Presentations, as every earlier binding reads it; any other Panel spells its content, which is never a terminal.",
 			"oneOf": [
 				{
 					"type": "object",
@@ -1105,21 +1105,10 @@
 				{
 					"type": "object",
 					"additionalProperties": false,
-					"required": ["contents", "kind", "panelId"],
+					"required": ["content", "kind", "panelId"],
 					"properties": {
-						"contents": {
-							"type": "array",
-							"minItems": 1,
-							"maxItems": 256,
-							"items": {
-								"$ref": "#/$defs/publicPanel_d77"
-							},
-							"not": {
-								"maxItems": 1,
-								"items": {
-									"$ref": "#/$defs/publicPanel_d78"
-								}
-							}
+						"content": {
+							"$ref": "#/$defs/publicPanel_d77"
 						},
 						"kind": {
 							"const": "panel"
@@ -2364,34 +2353,12 @@
 			"$ref": "#/$defs/publicPanel_d1"
 		},
 		"publicPanel_d77": {
+			"$comment": "The content of a Panel that holds no terminal.",
 			"oneOf": [
-				{
-					"$ref": "#/$defs/publicPanel_d78"
-				},
 				{
 					"$ref": "#/$defs/publicPanel_d79"
 				}
 			]
-		},
-		"publicPanel_d78": {
-			"$comment": "A main terminal with its child terminals; its main Presentation's identity names the content.",
-			"type": "object",
-			"additionalProperties": false,
-			"required": ["childPresentations", "kind", "primaryPresentation"],
-			"properties": {
-				"childPresentations": {
-					"type": "array",
-					"items": {
-						"$ref": "#/$defs/publicPanel_d28"
-					}
-				},
-				"kind": {
-					"const": "terminal"
-				},
-				"primaryPresentation": {
-					"$ref": "#/$defs/publicPanel_d28"
-				}
-			}
 		},
 		"publicPanel_d79": {
 			"$comment": "A file, or another view the File Bar's editors open. Only those editors read editor, which the independent bindings bound to 8192 UTF-8 bytes; equal editor text on one machine names the same view.",

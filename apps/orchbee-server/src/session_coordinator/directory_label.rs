@@ -29,7 +29,7 @@ pub(super) fn first_terminal<'a>(
     loop {
         match node {
             PanelNode::Panel(panel) => {
-                let primary_presentation = &panel.first_terminal()?.primary_presentation;
+                let primary_presentation = &panel.sole_terminal()?.primary_presentation;
                 break primary_presentation
                     .binding
                     .as_ref()

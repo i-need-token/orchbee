@@ -137,11 +137,7 @@ fn actual_child_switch_detaches_old_viewer_before_attaching_exact_child_binding(
     let PanelNode::Panel(found_panel) = &mut source.terminal_contexts[0].tabs[0].root else {
         unreachable!()
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-    else {
+    let Some(found_terminal) = found_panel.content.terminal_mut() else {
         unreachable!()
     };
     let child_presentations = &mut found_terminal.child_presentations;
@@ -236,11 +232,7 @@ fn unbound_bootstrap_does_not_attach_and_refresh_attaches_only_the_new_real_bind
     let PanelNode::Panel(found_panel) = &mut empty.terminal_contexts[0].tabs[0].root else {
         unreachable!()
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-    else {
+    let Some(found_terminal) = found_panel.content.terminal_mut() else {
         unreachable!()
     };
     let primary_presentation = &mut found_terminal.primary_presentation;
@@ -301,11 +293,7 @@ fn switching_to_unbound_child_detaches_before_empty_selection_without_new_attach
     let PanelNode::Panel(found_panel) = &mut source.terminal_contexts[0].tabs[0].root else {
         unreachable!()
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-    else {
+    let Some(found_terminal) = found_panel.content.terminal_mut() else {
         unreachable!()
     };
     let panel_id = &mut found_panel.panel_id;

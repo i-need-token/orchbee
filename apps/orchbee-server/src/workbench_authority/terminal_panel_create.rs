@@ -563,15 +563,15 @@ fn pending_outcome(metadata: &CommittedWorkbenchPanelCreateMetadata) -> Workbenc
             second_slot_id: second_slot_id.clone(),
             presentation_id: metadata.presentation_id.clone(),
         },
-        TerminalPlacement::Child
-        | TerminalPlacement::Content { .. }
-        | TerminalPlacement::Unbound => WorkbenchCommandOutcome::PanelTerminalPending {
-            revision: metadata.revision,
-            terminal_context_id: metadata.terminal_context_id.clone(),
-            tab_id: metadata.tab_id.clone(),
-            panel_id: metadata.panel_id.clone(),
-            presentation_id: metadata.presentation_id.clone(),
-        },
+        TerminalPlacement::Child | TerminalPlacement::Unbound => {
+            WorkbenchCommandOutcome::PanelTerminalPending {
+                revision: metadata.revision,
+                terminal_context_id: metadata.terminal_context_id.clone(),
+                tab_id: metadata.tab_id.clone(),
+                panel_id: metadata.panel_id.clone(),
+                presentation_id: metadata.presentation_id.clone(),
+            }
+        }
     }
 }
 
@@ -598,16 +598,16 @@ fn final_outcome(
             presentation_id: metadata.presentation_id.clone(),
             terminal_outcome,
         },
-        TerminalPlacement::Child
-        | TerminalPlacement::Content { .. }
-        | TerminalPlacement::Unbound => WorkbenchCommandOutcome::PanelTerminalCreated {
-            revision: metadata.revision,
-            terminal_context_id: metadata.terminal_context_id.clone(),
-            tab_id: metadata.tab_id.clone(),
-            panel_id: metadata.panel_id.clone(),
-            presentation_id: metadata.presentation_id.clone(),
-            terminal_outcome,
-        },
+        TerminalPlacement::Child | TerminalPlacement::Unbound => {
+            WorkbenchCommandOutcome::PanelTerminalCreated {
+                revision: metadata.revision,
+                terminal_context_id: metadata.terminal_context_id.clone(),
+                tab_id: metadata.tab_id.clone(),
+                panel_id: metadata.panel_id.clone(),
+                presentation_id: metadata.presentation_id.clone(),
+                terminal_outcome,
+            }
+        }
     }
 }
 

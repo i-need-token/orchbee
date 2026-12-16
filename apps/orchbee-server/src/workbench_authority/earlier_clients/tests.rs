@@ -1,5 +1,5 @@
-//! A Client without `workbench-areas` reads each Workspace's first Area of Tabs alone and each
-//! Panel as its first terminal, its publications lead from what it read before to what it reads
+//! A Client without `workbench-areas` reads each Workspace's first Area of Tabs alone and only the
+//! Panels holding a terminal, its publications lead from what it read before to what it reads
 //! now, its events say nothing of what it cannot read, and a close of something it cannot read is
 //! refused.
 
@@ -91,17 +91,16 @@ fn a_client_without_areas_reads_first_areas_and_terminals_and_closes_nothing_it_
     for action in &closes {
         assert!(!authority.closes_unread_areas(&command(&authority, 9, action.clone())));
     }
+    let [terminal_panel_close, ..] = closes.clone();
     let journal = authority.event_journal();
     let cursor = journal.head().unwrap();
 
-    // A file joins the Panel beside its terminal, and another opens in a floating Area.
+    // A file opens as a new Tab of the first Area, and another in a floating Area.
     let beside = open(
         &workspace_id,
         r#"{"resource":"a.md"}"#,
-        WorkbenchFileOpenDestination::Panel {
+        WorkbenchFileOpenDestination::NewTab {
             terminal_context_id: context_id.clone(),
-            tab_id: tab_id.clone(),
-            panel_id: panel_id.clone(),
             index: None,
         },
     );
@@ -110,18 +109,40 @@ fn a_client_without_areas_reads_first_areas_and_terminals_and_closes_nothing_it_
         r#"{"resource":"b.md"}"#,
         WorkbenchFileOpenDestination::Float {},
     );
+    let mut opened = Vec::new();
     for (id, action) in [(10, beside), (11, floating)] {
         let request = command(&authority, id, action);
         let WorkbenchResponse::Command(result) = execute(&mut authority, request, true) else {
             panic!("a command result")
         };
-        assert!(matches!(
-            result.outcome,
-            WorkbenchCommandOutcome::FileContentOpened { .. }
-        ));
+        let WorkbenchCommandOutcome::FileContentOpened {
+            tab_id, panel_id, ..
+        } = result.outcome
+        else {
+            panic!("a file content: {:?}", result.outcome)
+        };
+        opened.push((tab_id, panel_id));
     }
-    for action in &closes {
-        assert!(authority.closes_unread_areas(&command(&authority, 12, action.clone())));
+    // The terminal's Panel stays whole, while the file's Panel, its Tab and the Workspace hold
+    // what such a Client cannot read.
+    assert!(!authority.closes_unread_areas(&command(&authority, 12, terminal_panel_close)));
+    let (file_tab, file_panel) = opened.swap_remove(0);
+    for action in [
+        WorkbenchAction::PanelClose {
+            terminal_context_id: context_id.clone(),
+            tab_id: file_tab.clone(),
+            panel_id: file_panel,
+            presentation_id: None,
+        },
+        WorkbenchAction::TabCloseIfIdle {
+            terminal_context_id: context_id.clone(),
+            tab_id: file_tab,
+        },
+        WorkbenchAction::WorkspaceClose {
+            workspace_id: workspace_id.clone(),
+        },
+    ] {
+        assert!(authority.closes_unread_areas(&command(&authority, 12, action)));
     }
     let every: Vec<_> = SemanticEventKind::ALL
         .iter()
@@ -145,9 +166,7 @@ fn a_client_without_areas_reads_first_areas_and_terminals_and_closes_nothing_it_
             .collect::<Vec<_>>()
     };
     assert!(events(false).is_empty());
-    let read = events(true);
-    assert!(read.contains(&SemanticEventKind::PaneUpdated));
-    assert!(read.contains(&SemanticEventKind::TabCreated));
+    assert!(events(true).contains(&SemanticEventKind::TabCreated));
     let floating_context =
         authority.projection.snapshot().navigation.workspaces[0].terminal_contexts()[1].clone();
     let floating_tab = WorkbenchAction::TabClose {

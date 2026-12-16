@@ -313,54 +313,6 @@ fn a_client_acknowledges_completion_only_for_the_terminal_it_expects() {
     ));
 }
 #[test]
-fn each_terminal_content_of_a_panel_takes_the_reports_a_sole_terminal_takes() {
-    let mut a = owner();
-    let mut doc = tree();
-    let root = doc["terminalContexts"][0]["tabs"][0]["root"]
-        .as_object_mut()
-        .unwrap();
-    let first = json!({"kind":"terminal",
-        "primaryPresentation":root.remove("primaryPresentation").unwrap(),
-        "childPresentations":root.remove("childPresentations").unwrap()});
-    let second = json!({"kind":"terminal","childPresentations":[],
-        "primaryPresentation":{"customLabel":null,"presentationId":format!("{:032x}",6),
-            "label":"second","binding":binding(6)}});
-    root.insert("contents".into(), json!([first, second]));
-    install(&mut a, &doc);
-    let facts = [physical(1, 1), physical(6, 1)];
-    // A report that names only the Panel reaches the terminal content its binding names.
-    let report = Action::Report {
-        panel_id: panel(),
-        expected_binding: binding(6),
-        report: Box::new(
-            serde_json::from_value(json!({"kind":"state","source":"custom",
-                "agent":"Team Agent","state":"working","message":null,"sequence":"1"}))
-            .unwrap(),
-        ),
-    };
-    assert!(matches!(
-        invoke(&mut a, report, &facts),
-        Outcome::Reported { changed: true, .. }
-    ));
-    let states = Action::States {
-        presentation_ids: vec![
-            orchbee_workbench_protocol::TerminalPresentationId::parse(&format!("{:032x}", 6))
-                .unwrap(),
-        ],
-    };
-    let answer = serde_json::to_value(invoke(&mut a, states, &facts)).unwrap();
-    assert_eq!(answer["presentations"][0]["snapshot"]["state"], "working");
-    // A read that names only the Panel answers for its first terminal content.
-    let read = Action::Read {
-        panel_ids: vec![panel()],
-    };
-    let answer = serde_json::to_value(invoke(&mut a, read, &facts)).unwrap();
-    assert_eq!(
-        answer["panels"][0]["binding"],
-        serde_json::to_value(binding(1)).unwrap()
-    );
-}
-#[test]
 fn reports_read_clear_and_release_preserve_sequence_and_canonical_navigation() {
     let mut a = owner();
     let facts = [physical(1, 1)];

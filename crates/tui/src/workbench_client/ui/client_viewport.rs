@@ -15,7 +15,7 @@ fn binding<'a>(
     match node {
         PanelNode::Panel(panel) if &panel.panel_id == id => Some(
             panel
-                .first_terminal()
+                .sole_terminal()
                 .and_then(|terminal| terminal.primary_presentation.binding.as_ref()),
         ),
         PanelNode::Split { children, .. } => {

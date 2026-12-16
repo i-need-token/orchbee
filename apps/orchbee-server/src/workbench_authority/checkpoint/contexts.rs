@@ -60,12 +60,15 @@ enum StoredPanel {
             deserialize_with = "retired_right_click"
         )]
         retired_right_click: (),
-        /// A Panel whose only content is one terminal spells it as every Panel was spelled before
-        /// Panels held several contents: its main terminal and child terminals. Any other Panel
-        /// spells `contents` instead.
+        /// A Panel holding a terminal spells it as every Panel was spelled before Panels held
+        /// files: its main terminal and child terminals. A Panel holding a file spells `content`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         child_presentations: Option<Vec<StoredPresentation>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        content: Option<StoredContent>,
+        /// Development builds of version 3 stacked several contents in a Panel, which reading
+        /// splits into Tabs of their own; nothing writes it.
+        #[serde(default, skip_serializing)]
         contents: Option<Vec<StoredContent>>,
         panel_id: WorkbenchPanelId,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -79,7 +82,8 @@ enum StoredPanel {
     },
 }
 
-/// One content of a Panel that spells its contents.
+/// The content of a Panel that spells it: a file, or a terminal among a development build's
+/// stacked contents.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -130,18 +134,101 @@ struct StoredPresentation {
 }
 
 impl StoredContext {
-    /// Whether a Panel spells its contents, which only version 3 does.
-    pub(super) fn spells_contents(&self) -> bool {
-        fn spells(node: &StoredPanel) -> bool {
+    /// Whether a Panel holds a file, which only version 3 spells.
+    pub(super) fn holds_files(&self) -> bool {
+        fn holds(node: &StoredPanel) -> bool {
             match node {
-                StoredPanel::Panel { contents, .. } => contents.is_some(),
+                StoredPanel::Panel { content, .. } => content.is_some(),
                 StoredPanel::Split { children, .. } => {
-                    children.iter().any(|child| spells(&child.node))
+                    children.iter().any(|child| holds(&child.node))
                 }
             }
         }
-        self.tabs.iter().any(|tab| spells(&tab.root))
+        self.tabs.iter().any(|tab| holds(&tab.root))
     }
+
+    /// Splits each Panel in which a development build stacked several contents: its first content
+    /// stays, since no window's shown content is stored, and each other becomes a Tab of its own
+    /// right after its Tab, in their order, as the Tab it left places terminals, pinned and grouped
+    /// as it is. Each new Tab and its Panel take the next two identities after `last_identity`.
+    pub(super) fn split_stacked_panels(
+        &mut self,
+        last_identity: &mut u128,
+    ) -> Result<(), WorkbenchCheckpointError> {
+        let mut index = 0;
+        while index < self.tabs.len() {
+            let mut stacked = Vec::new();
+            unstack(&mut self.tabs[index].root, &mut stacked)?;
+            let source = &self.tabs[index];
+            let (group_id, machine, pinned) = (
+                source.group_id.clone(),
+                source.machine.clone(),
+                source.pinned,
+            );
+            for content in stacked {
+                let panel_id = next_identity(last_identity, WorkbenchPanelId::parse)?;
+                let tab_id = next_identity(last_identity, WorkbenchTabId::parse)?;
+                index += 1;
+                self.tabs.insert(
+                    index,
+                    StoredTab {
+                        automatic_label: true,
+                        group_id: group_id.clone(),
+                        label: (index + 1).to_string(),
+                        machine: machine.clone(),
+                        pinned,
+                        root: StoredPanel::holding(content, panel_id),
+                        tab_id,
+                    },
+                );
+            }
+            index += 1;
+        }
+        Ok(())
+    }
+}
+
+/// Leaves each Panel of `node` its first stacked content, in the spelling it takes alone, and
+/// collects the others in the Panels' reading order.
+fn unstack(
+    node: &mut StoredPanel,
+    stacked: &mut Vec<StoredContent>,
+) -> Result<(), WorkbenchCheckpointError> {
+    match node {
+        StoredPanel::Panel {
+            contents, panel_id, ..
+        } => {
+            let Some(contents) = contents.take() else {
+                return Ok(());
+            };
+            // One terminal kept the earlier spelling, so no build wrote it as contents.
+            if matches!(contents.as_slice(), [] | [StoredContent::Terminal { .. }]) {
+                return Err(WorkbenchCheckpointError::InvalidDocument);
+            }
+            let mut contents = contents.into_iter();
+            let first = contents
+                .next()
+                .ok_or(WorkbenchCheckpointError::InvalidDocument)?;
+            *node = StoredPanel::holding(first, panel_id.clone());
+            stacked.extend(contents);
+            Ok(())
+        }
+        StoredPanel::Split { children, .. } => children
+            .iter_mut()
+            .try_for_each(|child| unstack(&mut child.node, stacked)),
+    }
+}
+
+/// The identity after `last_identity`, which it then names.
+fn next_identity<T, E>(
+    last_identity: &mut u128,
+    parse: impl FnOnce(&str) -> Result<T, E>,
+) -> Result<T, WorkbenchCheckpointError> {
+    *last_identity = last_identity
+        .checked_add(1)
+        .ok_or(WorkbenchCheckpointError::InvalidIdentity)?;
+    parse(&super::super::identity(*last_identity))
+        .map_err(|_error| WorkbenchCheckpointError::InvalidIdentity)
 }
 
 impl From<TerminalContext> for StoredContext {
@@ -220,32 +307,38 @@ impl TryFrom<StoredSlot> for PanelSlot {
     }
 }
 
+impl StoredPanel {
+    /// A Panel holding `content` alone, in the spelling it takes.
+    fn holding(content: StoredContent, panel_id: WorkbenchPanelId) -> Self {
+        match content {
+            StoredContent::Terminal {
+                child_presentations,
+                primary_presentation,
+            } => Self::Panel {
+                retired_right_click: (),
+                child_presentations: Some(child_presentations),
+                content: None,
+                contents: None,
+                panel_id,
+                primary_presentation: Some(primary_presentation),
+            },
+            content @ StoredContent::File { .. } => Self::Panel {
+                retired_right_click: (),
+                child_presentations: None,
+                content: Some(content),
+                contents: None,
+                panel_id,
+                primary_presentation: None,
+            },
+        }
+    }
+}
+
 impl From<PanelNode> for StoredPanel {
     fn from(node: PanelNode) -> Self {
         match node {
-            PanelNode::Panel(Panel {
-                mut contents,
-                panel_id,
-            }) => {
-                if let [PanelContent::Terminal(_)] = contents.as_slice()
-                    && let Some(PanelContent::Terminal(terminal)) = contents.pop()
-                {
-                    let (primary, children) = StoredContent::terminal(terminal);
-                    return Self::Panel {
-                        retired_right_click: (),
-                        child_presentations: Some(children),
-                        contents: None,
-                        panel_id,
-                        primary_presentation: Some(primary),
-                    };
-                }
-                Self::Panel {
-                    retired_right_click: (),
-                    child_presentations: None,
-                    contents: Some(contents.into_iter().map(StoredContent::from).collect()),
-                    panel_id,
-                    primary_presentation: None,
-                }
+            PanelNode::Panel(Panel { content, panel_id }) => {
+                Self::holding(StoredContent::from(content), panel_id)
             }
             PanelNode::Split {
                 children,
@@ -270,32 +363,30 @@ impl TryFrom<StoredPanel> for PanelNode {
             StoredPanel::Panel {
                 retired_right_click: (),
                 child_presentations,
-                contents,
+                content,
+                contents: None,
                 panel_id,
                 primary_presentation,
             } => {
-                let contents = match (primary_presentation, child_presentations, contents) {
-                    (Some(primary), Some(children), None) => {
-                        vec![StoredContent::Terminal {
-                            child_presentations: children,
-                            primary_presentation: primary,
-                        }]
-                    }
-                    // One terminal keeps the earlier spelling, so spelling it as contents is no
+                let content = match (primary_presentation, child_presentations, content) {
+                    (Some(primary), Some(children), None) => StoredContent::Terminal {
+                        child_presentations: children,
+                        primary_presentation: primary,
+                    },
+                    // A terminal keeps the earlier spelling, so spelling it as content is no
                     // document this or an earlier build wrote.
-                    (None, None, Some(contents))
-                        if !contents.is_empty()
-                            && !matches!(contents.as_slice(), [StoredContent::Terminal { .. }]) =>
-                    {
-                        contents
-                    }
+                    (None, None, Some(content @ StoredContent::File { .. })) => content,
                     _ => return Err(WorkbenchCheckpointError::InvalidDocument),
                 };
                 Self::Panel(Panel {
-                    contents: contents.into_iter().map(PanelContent::from).collect(),
+                    content: PanelContent::from(content),
                     panel_id,
                 })
             }
+            // Reading splits stacked contents before it converts any Panel.
+            StoredPanel::Panel {
+                contents: Some(_), ..
+            } => return Err(WorkbenchCheckpointError::InvalidDocument),
             StoredPanel::Split {
                 children,
                 orientation,
@@ -314,29 +405,17 @@ impl TryFrom<StoredPanel> for PanelNode {
     }
 }
 
-impl StoredContent {
-    fn terminal(terminal: TerminalContent) -> (StoredPresentation, Vec<StoredPresentation>) {
-        (
-            terminal.primary_presentation.into(),
-            terminal
-                .child_presentations
-                .into_iter()
-                .map(StoredPresentation::from)
-                .collect(),
-        )
-    }
-}
-
 impl From<PanelContent> for StoredContent {
     fn from(content: PanelContent) -> Self {
         match content {
-            PanelContent::Terminal(terminal) => {
-                let (primary, children) = Self::terminal(terminal);
-                Self::Terminal {
-                    child_presentations: children,
-                    primary_presentation: primary,
-                }
-            }
+            PanelContent::Terminal(terminal) => Self::Terminal {
+                child_presentations: terminal
+                    .child_presentations
+                    .into_iter()
+                    .map(StoredPresentation::from)
+                    .collect(),
+                primary_presentation: terminal.primary_presentation.into(),
+            },
             PanelContent::File(file) => Self::File {
                 content_id: file.content_id,
                 editor: file.editor,

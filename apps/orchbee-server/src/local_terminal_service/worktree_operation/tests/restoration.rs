@@ -239,11 +239,7 @@ fn failed_remove_restores_original_slots_with_fresh_default_shells_and_keeps_par
                 let PanelNode::Panel(found_panel) = &mut old_tab.root else {
                     panic!("leaf")
                 };
-                let Some(found_terminal) = found_panel
-                    .contents
-                    .iter_mut()
-                    .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-                else {
+                let Some(found_terminal) = found_panel.sole_terminal_mut() else {
                     panic!("leaf")
                 };
                 let old = &mut found_terminal.primary_presentation;

@@ -10,7 +10,7 @@ Named-Session routing and the additional recovery owners remain separate obligat
 
 The checkpoint retains optional Project membership, Project labels, global local-directory paths,
 Workspaces and their display order and [Areas](#areas-and-panel-contents), terminal contexts, ordered
-Tabs, groups, pinned state, split structure and ratios, the contents of each Panel and Presentation
+Tabs, groups, pinned state, split structure and ratios, the content of each Panel and Presentation
 labels. It also
 retains Launch Profile definitions and the allocation high-water counter, including deleted IDs.
 All primary and child Presentations survive structurally but carry no terminal binding, launched program or launch failure.
@@ -99,17 +99,24 @@ when the Session has it), and two Sessions practically never pick the same one.
 
 ### Areas and Panel contents
 
-Version 3 adds a Workspace's optional `layout` and a Panel's `contents`, spelled as the
+Version 3 adds a Workspace's optional `layout` and a Panel's `content`, spelled as the
 [Workbench projection](../../../schemas/workbench/README.md#areas-and-panel-contents) spells them;
 a file content keeps its path, editor text, label and machine. A version 2 document is a version 3
 document without them, so no step converts it. The writer writes version 3 only while some
-Workspace has a layout or some Panel holds anything but one terminal, and version 2 otherwise, so
-an earlier version keeps reading a Session that uses neither. A layout that shows only what its
+Workspace has a layout or some Panel holds a file, and version 2 otherwise, so an earlier version
+keeps reading a Session that uses neither. A layout that shows only what its
 Workspace shows without one reverts to none on commit, as the
 [Workbench authority](workbench-authority.md#scope-and-ownership) states, so a Session whose last
 floating Area goes writes version 2 again. A Session that runs on its version 1
 payload after a failed step keeps writing version 1, in either shape. Every layout and content
 identity lies within `lastIdentity` and is unique among the document's identities.
+
+Development builds once wrote version 3 with a Panel's `contents`, a list in which a Panel stacked
+several contents. The reader splits such a Panel as it loads, and the next write spells the result
+anew: the first content stays in the Panel, since no window's shown content is stored, and each
+other becomes a Tab of its own right after the Panel's Tab, in the same Area of Tabs and in their
+order, with that Tab's group, pinned state and machine, an automatic label, and the next identities
+after `lastIdentity`. A list that is empty, or whose only content is a terminal, is invalid.
 
 Canonical split ratios remain retained; see [shared ratios](shared-split-ratios.md).
 `lastIdentity` and each profile `counter` are canonical nonzero 32-character lowercase hex.

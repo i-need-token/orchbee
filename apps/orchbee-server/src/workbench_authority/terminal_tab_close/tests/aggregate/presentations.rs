@@ -174,11 +174,7 @@ fn mixed_panel_close_preserves_unbound_sibling_and_accepts_bound_child_of_unboun
         let PanelNode::Panel(found_panel) = &mut children[0].node else {
             panic!()
         };
-        let Some(found_terminal) = found_panel
-            .contents
-            .iter_mut()
-            .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-        else {
+        let Some(found_terminal) = found_panel.content.terminal_mut() else {
             panic!()
         };
         let panel_id = &mut found_panel.panel_id;

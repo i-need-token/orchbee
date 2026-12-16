@@ -151,11 +151,7 @@ mod tests {
         let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[0].tabs[0].root else {
             unreachable!("the fixture's Tab is one Panel");
         };
-        let Some(found_terminal) = found_panel
-            .contents
-            .iter_mut()
-            .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-        else {
+        let Some(found_terminal) = found_panel.sole_terminal_mut() else {
             unreachable!("the fixture's Tab is one Panel");
         };
         let child_presentations = &mut found_terminal.child_presentations;

@@ -78,8 +78,8 @@ contains:
   [layout](#areas-and-panel-contents), with zero Workspaces and zero Contexts allowed;
 - ordered Tab groups and Tabs;
 - complete binary Panel/Split topology for every Tab;
-- the contents of every Panel: one terminal, with one primary and any number of child Terminal
-  Presentations, or [several contents](#areas-and-panel-contents); and
+- the one content of every Panel: a terminal, with one primary and any number of child Terminal
+  Presentations, or [a file](#areas-and-panel-contents); and
 - an optional opaque Worker/Terminal binding for a Presentation, with an optional launched program
   and launch failure for that binding.
 
@@ -165,14 +165,14 @@ running and show in every Client that lists the capability.
 
 ### Areas and Panel contents
 
-A Panel whose only content is one terminal spells it as every binding reads a Panel:
-`primaryPresentation` and `childPresentations`. Any other Panel spells `contents` instead: 1 to 256
-contents in tab order, of which a window shows one at a time. A `terminal` content holds its
-`primaryPresentation` and `childPresentations`; a `file` content holds its `contentId`, the `editor`
-text of 1 to 8 KiB that only the File Bar's editors read, its `label`, the `machine` whose files it
-reads, which a move never changes, and the `path` of the one file it shows, when it shows one. A
-file content's identity is unique among every Presentation and content identity of the snapshot,
-and a terminal content is named by its primary Presentation's identity.
+A Panel holds exactly one content, and Panels only split a Tab: every file opens as a Tab of its
+own. A Panel holding a terminal spells it as every binding reads a Panel: `primaryPresentation` and
+`childPresentations`. Any other Panel spells its `content` instead, which is never a terminal. A
+`file` content holds its `contentId`, the `editor` text of 1 to 8 KiB that only the File Bar's
+editors read, its `label`, the `machine` whose files it reads, which a move never changes, and the
+`path` of the one file it shows, when it shows one. A file content's identity is unique among every
+Presentation and content identity of the snapshot, and a terminal content is named by its primary
+Presentation's identity.
 
 A Workspace's optional `layout` holds its Areas: a `root` split tree of Areas of Tabs (`tabs`, which
 name a Terminal Context), the Workspace's File Bar (`file-bar`, with its `areaId`) and `split` nodes,
@@ -185,7 +185,7 @@ Area of Tabs with its File Bar on its right. A Workspace the Server creates take
 that `appearance.file_bar.position` sets in the Session's settings: on the left it comes with a
 layout, on the right without one.
 
-A Server sends `contents` and `layout` only to a Client whose `client-server` handshake answer lists
+A Server sends `content` and `layout` only to a Client whose `client-server` handshake answer lists
 `workbench-areas`. The [areas corpus](v1/workbench-areas-conformance-v1.json) holds their cases for
 every binding.
 
@@ -556,7 +556,6 @@ replay immutability, authorization, state transitions or eventual cleanup.
 | Terminal Contexts         | 4,096 per snapshot                  |
 | Areas of Tabs             | 256 per Workspace                   |
 | Area split depth          | 16 nodes from a layout root         |
-| Panel contents            | 256 per Panel                       |
 | File content editor text  | 8 KiB of UTF-8                      |
 | Tab groups                | 64 per Terminal Context             |
 | Tabs                      | 256 per Terminal Context            |
@@ -752,17 +751,17 @@ lists `workbench-areas`. A command names a Panel content by `contentId`: a file 
 identity, or a terminal content's primary Presentation identity. Optional fields are omitted, and
 explicit null is invalid.
 
-- `content.move` moves one content of a Panel. Its `destination` is `panel`, an existing Panel at an
-  optional `index` insertion boundary among its contents, else at its end, where a content of the
-  same Panel reorders; `split`, a new Panel beside the optional `targetPanelId`, else beside the
-  whole Tab; `new-tab`, with an optional `label` and `index`; or `float`, a new floating Area of
-  the source Workspace with one Tab of one Panel. An omitted `terminalContextId` is the source's.
-  `content-moved` names the Panel the content now sits in.
-- `content.close` closes one content. A file content closes at once, answered `content-closed`; a
-  terminal content closes with its child terminals as a closed Panel's terminals do, answered
-  `content-close-accepted` under its `closeRequestId`. `content.close-if-idle` closes only when the
-  authority's own evidence shows idle shells, else it is rejected `confirmation-required`.
-- After a move or a close, an emptied Panel closes, then its emptied Tab, then its emptied floating
+- `content.move` moves a Panel's content. Its `destination` is `split`, a new Panel beside the
+  optional `targetPanelId`, else beside the whole Tab; `new-tab`, with an optional `label` and
+  `index`; or `float`, a new floating Area of the source Workspace with one Tab of one Panel. An
+  omitted `terminalContextId` is the source's. No destination puts a content into an existing
+  Panel. `content-moved` names the Panel the content now sits in.
+- `content.close` closes a Panel's content, and so the Panel. A file content closes at once,
+  answered `content-closed`; a terminal content closes with its child terminals as a closed Panel's
+  terminals do, answered `content-close-accepted` under its `closeRequestId`.
+  `content.close-if-idle` closes only when the authority's own evidence shows idle shells, else it
+  is rejected `confirmation-required`.
+- After a move or a close, the emptied Panel closes, then its emptied Tab, then its emptied floating
   Area.
 - `area.merge` joins the Tabs of the Area of Tabs `terminalContextId`, docked or floating, in their
   order and with their groups, to the end of another Area of Tabs of its Workspace,
@@ -801,33 +800,19 @@ explicit null is invalid.
   stays, empty. `last-docked-area` rejects a command that would float that Area or join it to a
   floating Area.
 - `content.file.open` opens a file content of `workspaceId` on `machine`, with its `label`, `editor`
-  text and optional `path`, in a `panel` destination, which names its Terminal Context, Tab and
-  Panel and takes an optional `index`, or in `float`. A file content of that Workspace on the same
-  machine with equal `editor` text is the same view: the Server opens nothing and names it in
+  text and optional `path`, in a Tab of its own: `new-tab`, a new Tab of that Workspace's Area of
+  Tabs `terminalContextId`, or `float`. A file content of that Workspace on the same machine with
+  equal `editor` text is the same view: the Server opens nothing and names it in
   `file-content-opened` with `existing: true`.
 - `content.file.update` changes at least one of a file content's `label`, `path` and `editor`.
 - `panel.relocate` also takes a `float` destination. Its `panel-relocated-to-new-tab` result
   carries a `transfer` naming the new floating Area's Terminal Context.
-- `panel.relocate` also takes a `panel` destination, shaped as `content.move`'s: every content of
-  the moved Panel joins that Panel in order, at the optional `index` or at its end, in one commit,
-  and the emptied Panel closes as after any move. `panel-relocated-into-panel` names the Panel the
-  contents now sit in, without a `transfer`. The moved Panel itself answers `unchanged`; an `index`
-  past the target's contents is `content-unavailable`, and more than 256 contents together are
-  `resource-limit`.
-- The `new-tab` destination of `content.move` and of `panel.relocate` takes an optional `index` in
-  0..256: the new Tab's place, a boundary among the Area's Tabs before the move that counts a source
-  Tab the move closes, as `tab.move-index` counts its own Tab; without one the new Tab goes at the
-  end. Placed at an index, the unpinned new Tab joins the group of the Tab it follows, as
+- The `new-tab` destination of `content.move`, `panel.relocate` and `content.file.open` takes an
+  optional `index` in 0..256: the new Tab's place, a boundary among the Area's Tabs before the move
+  that counts a source Tab the move closes, as `tab.move-index` counts its own Tab; without one the
+  new Tab goes at the end. Placed at an index, the unpinned new Tab joins the group of the Tab it follows, as
   `tab.create`'s `after-tab` placement does. An index past the Area's Tabs is `tab-unavailable`, and
   one before a pinned Tab the move leaves is `tab-move-order-conflict`.
-- `panel.create-terminal` also takes a `content` target: a new terminal content of the Panel, at
-  the optional `index`, with a `label` and the optional `customLabel` and `agentStart` of a `child`
-  target. Like a `child` target, it may name `options.machine`. A `child` target also takes an
-  optional `primaryPresentationId`, the terminal content whose child it becomes, which a Panel with
-  several terminal contents needs.
-- `panel.rename` also takes an optional `presentationId`, the terminal content it renames by its
-  primary Presentation identity, which a Panel with several terminal contents needs. A child
-  Presentation, or one the Panel does not hold, is `content-unavailable`.
 - `content-unavailable` rejects a content the Panel does not hold, and `area-unavailable` an Area
   the command cannot use there.
 - `content-unsaved` rejects a command that would remove a file content some Client lists in its

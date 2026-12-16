@@ -10,11 +10,10 @@ use crate::workbench_state::{ContentChoice, WorkbenchClientState};
 use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     ProtocolVersion, WorkbenchAction, WorkbenchAreaReference, WorkbenchAreaRelocateDestination,
-    WorkbenchCommand, WorkbenchContentId, WorkbenchContentIndex, WorkbenchContentMoveDestination,
-    WorkbenchLabel, WorkbenchPanelId, WorkbenchPanelRelocateDestination,
-    WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget, WorkbenchRequestId,
-    WorkbenchTabGroupId, WorkbenchTabId, WorkbenchTabInsertIndex, WorkbenchTabRelocateDestination,
-    WorkbenchTerminalContextId, WorkbenchTerminalGeometry,
+    WorkbenchCommand, WorkbenchContentId, WorkbenchContentMoveDestination, WorkbenchLabel,
+    WorkbenchPanelId, WorkbenchPanelRelocateDestination, WorkbenchPanelSplitDirection,
+    WorkbenchRequestId, WorkbenchTabGroupId, WorkbenchTabId, WorkbenchTabInsertIndex,
+    WorkbenchTabRelocateDestination, WorkbenchTerminalContextId, WorkbenchTerminalGeometry,
 };
 
 /// What a person asked of one of a Panel's contents, or of the Panel's own place.
@@ -205,27 +204,21 @@ impl WorkbenchClientState {
                 content,
                 destination,
             } => {
-                let from = panel.content_position(content)?;
+                panel.content_position(content)?;
                 // A moved content shows where it lands: a terminal's main terminal, or the file.
                 shown = ContentChoice::of(panel, content);
                 let destination = match destination {
+                    // A Panel holds one content, so a drop on another Panel opens a new Tab after
+                    // the selected one.
                     ContentDestination::Panel {
-                        panel: panel_id,
-                        index,
+                        panel: panel_id, ..
                     } => {
-                        let target = tab.panel(tab.panel_index(panel_id)?)?;
-                        (*index)
-                            .is_none_or(|index| index <= target.contents().len())
-                            .then_some(())?;
-                        // Within its own Panel only a boundary away from its own place moves it.
-                        (panel_id != panel.panel_id()
-                            || index.is_some_and(|index| index != from && index != from + 1))
-                        .then_some(())?;
-                        WorkbenchContentMoveDestination::Panel {
+                        tab.panel_index(panel_id)?;
+                        (panel_id != panel.panel_id()).then_some(())?;
+                        WorkbenchContentMoveDestination::NewTab {
                             terminal_context_id: None,
-                            tab_id: tab.tab_id().clone(),
-                            panel_id: panel_id.clone(),
-                            index: index.map(WorkbenchContentIndex::new).transpose().ok()?,
+                            label: None,
+                            index: Some(WorkbenchTabInsertIndex::new(active.index() + 1).ok()?),
                         }
                     }
                     // Split from a Panel holding nothing else would only move the Panel.
@@ -283,19 +276,16 @@ impl WorkbenchClientState {
                 }
             }
             AreaRequest::PlacePanel(place) => match place {
-                PanelPlace::Join {
-                    panel: target,
-                    index,
-                } => {
+                // A Panel holds one content, so joining another Panel opens a new Tab after the
+                // selected one.
+                PanelPlace::Join { panel: target, .. } => {
                     (target != panel.panel_id()).then_some(())?;
-                    let held = tab.panel(tab.panel_index(target)?)?.contents().len();
-                    (*index).is_none_or(|index| index <= held).then_some(())?;
+                    tab.panel_index(target)?;
                     PanelIntent::Relocate {
-                        destination: WorkbenchPanelRelocateDestination::Panel {
+                        destination: WorkbenchPanelRelocateDestination::NewTab {
                             terminal_context_id: None,
-                            tab_id: tab.tab_id().clone(),
-                            panel_id: target.clone(),
-                            index: index.map(WorkbenchContentIndex::new).transpose().ok()?,
+                            label: None,
+                            index: Some(WorkbenchTabInsertIndex::new(active.index() + 1).ok()?),
                         },
                     }
                 }
@@ -461,23 +451,8 @@ impl PanelOperation {
         let tab_id = self.target.tab_id().clone();
         let panel_id = self.panel_id.clone();
         let action = match &self.intent {
-            PanelIntent::CreateContent {
-                label, geometry, ..
-            } => WorkbenchAction::PanelCreateTerminal {
-                terminal_context_id,
-                tab_id,
-                panel_id,
-                target: WorkbenchPanelTerminalTarget::Content {
-                    label: label.clone(),
-                    custom_label: None,
-                    agent_start: None,
-                    index: None,
-                },
-                geometry: *geometry,
-                launch: self.child_launch().cloned(),
-                profile: None,
-                options: Box::default(),
-            },
+            // A Panel holds one content, so the Server takes no new terminal content.
+            PanelIntent::CreateContent { .. } => return None,
             PanelIntent::ContentMove {
                 content_id,
                 destination,

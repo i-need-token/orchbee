@@ -176,7 +176,7 @@ pub use command::{
     PublicationReadIntent, ShownTabs, UnsavedContents, WorkbenchAction, WorkbenchAreaReference,
     WorkbenchAreaRelocateDestination, WorkbenchClientViewRequest, WorkbenchClientViewResult,
     WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
-    WorkbenchCommandUnavailableReason, WorkbenchContentIndex, WorkbenchContentMoveDestination,
+    WorkbenchCommandUnavailableReason, WorkbenchContentMoveDestination,
     WorkbenchFileOpenDestination, WorkbenchLabel, WorkbenchLaunchProfileCatalogRead,
     WorkbenchLaunchProfileCatalogResult, WorkbenchPanelRelocateDestination,
     WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget, WorkbenchPanelTransfer,
@@ -246,9 +246,8 @@ pub use model::{
     tab_display_label,
 };
 pub use validation::{
-    ContractError, MAXIMUM_AREA_NODE_DEPTH, MAXIMUM_AREAS_PER_WORKSPACE,
-    MAXIMUM_CONTENTS_PER_PANEL, MAXIMUM_DELTA_CHANGES, MAXIMUM_DIRECTORIES,
-    MAXIMUM_DIRECTORIES_PER_PROJECT, MAXIMUM_ENCODED_INTENT_BYTES,
+    ContractError, MAXIMUM_AREA_NODE_DEPTH, MAXIMUM_AREAS_PER_WORKSPACE, MAXIMUM_DELTA_CHANGES,
+    MAXIMUM_DIRECTORIES, MAXIMUM_DIRECTORIES_PER_PROJECT, MAXIMUM_ENCODED_INTENT_BYTES,
     MAXIMUM_ENCODED_PROJECTION_BYTES, MAXIMUM_LABEL_LENGTH, MAXIMUM_PANEL_NODE_DEPTH,
     MAXIMUM_PANEL_NODES_PER_CONTEXT, MAXIMUM_PROJECTS, MAXIMUM_TAB_GROUPS_PER_CONTEXT,
     MAXIMUM_TABS_PER_CONTEXT, MAXIMUM_TERMINAL_CONTEXTS, MAXIMUM_WORKSPACES,

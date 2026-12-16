@@ -42,7 +42,7 @@ fn leaves<'a>(
 ) {
     match node {
         PanelNode::Panel(panel) => {
-            let Some(terminal) = panel.first_terminal() else {
+            let Some(terminal) = panel.sole_terminal() else {
                 return;
             };
             let panel_id = &panel.panel_id;

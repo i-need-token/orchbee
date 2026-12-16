@@ -126,10 +126,7 @@ fn actual_read_connection_stages_every_chunk_and_rejects_catalog_source_and_offs
                             else {
                                 unreachable!()
                             };
-                            let Some(found_terminal) = found_panel
-                                .contents
-                                .iter_mut()
-                                .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
+                            let Some(found_terminal) = found_panel.sole_terminal_mut()
                             else {
                                 unreachable!()
                             };

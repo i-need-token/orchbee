@@ -1,10 +1,10 @@
-//! Moves one Panel content into another Panel, into a new Panel beside one, into a new Tab, or into
-//! a new floating Area of its Workspace. The containers it leaves empty close in the same commit,
-//! and its terminals keep their bindings, running where they run.
+//! Moves a Panel's content into a new Panel beside one, into a new Tab, or into a new floating Area
+//! of its Workspace. Its source Panel closes in the same commit, with the containers that leaves
+//! empty, and its terminals keep their bindings, running where they run.
 
 use orchbee_workbench_protocol::{
-    MAXIMUM_CONTENTS_PER_PANEL, Panel, PanelContent, PanelNode, Snapshot, Tab, TerminalContext,
-    WorkbenchContentId, WorkbenchContentMoveDestination, WorkbenchPanelId, WorkbenchPanelSlotId,
+    Panel, PanelContent, PanelNode, Snapshot, Tab, TerminalContext, WorkbenchContentId,
+    WorkbenchContentMoveDestination, WorkbenchPanelId, WorkbenchPanelSlotId,
     WorkbenchRejectionReason, WorkbenchSplitId, WorkbenchTabId, WorkbenchTerminalContextId,
 };
 
@@ -61,21 +61,15 @@ impl WorkbenchAuthority {
             .ok_or(PlanFailure::Rejected(
                 WorkbenchRejectionReason::PanelUnavailable,
             ))?;
-        let position = source_panel
-            .content_position(source.content_id.as_str())
-            .ok_or(PlanFailure::Rejected(
+        if !source_panel.holds_content(source.content_id.as_str()) {
+            return Err(PlanFailure::Rejected(
                 WorkbenchRejectionReason::ContentUnavailable,
-            ))?;
-        // The source Panel closes when the content was its only one, and its Tab with it when the
-        // Panel was the whole Tab.
-        let empties_panel = source_panel.contents.len() == 1;
-        let empties_tab = empties_panel && matches!(source_tab.root, PanelNode::Panel(_));
+            ));
+        }
+        // The source Panel closes, and its Tab with it when the Panel was the whole Tab.
+        let empties_tab = matches!(source_tab.root, PanelNode::Panel(_));
         let target_context_id = match destination {
-            WorkbenchContentMoveDestination::Panel {
-                terminal_context_id,
-                ..
-            }
-            | WorkbenchContentMoveDestination::Split {
+            WorkbenchContentMoveDestination::Split {
                 terminal_context_id,
                 ..
             }
@@ -103,38 +97,10 @@ impl WorkbenchAuthority {
                 (empties_tab && target_context_id == Some(&source.terminal_context_id))
                     .then_some(source_position),
             )?,
-            WorkbenchContentMoveDestination::Panel { .. }
-            | WorkbenchContentMoveDestination::Split { .. }
+            WorkbenchContentMoveDestination::Split { .. }
             | WorkbenchContentMoveDestination::Float {} => NewTabPlace::default(),
         };
-        let mut reorder = None;
         let count = match destination {
-            WorkbenchContentMoveDestination::Panel {
-                tab_id,
-                panel_id,
-                index,
-                ..
-            } => {
-                let panel = target_tab(target, tab_id)?.root.panel(panel_id).ok_or(
-                    PlanFailure::Rejected(WorkbenchRejectionReason::PanelUnavailable),
-                )?;
-                let boundary = panel_contents::insertion_index(panel, *index)?;
-                if target_context_id.is_some_and(|context_id| same_tab(context_id, tab_id))
-                    && panel_id == &source.panel_id
-                {
-                    // Within its own Panel the content reorders around its own position.
-                    let destination = boundary - usize::from(position < boundary);
-                    if destination == position {
-                        return Ok(ContentMovePlan::Unchanged);
-                    }
-                    reorder = Some(destination);
-                } else if panel.contents.len() >= MAXIMUM_CONTENTS_PER_PANEL {
-                    return Err(PlanFailure::Rejected(
-                        WorkbenchRejectionReason::ResourceLimit,
-                    ));
-                }
-                0
-            }
             WorkbenchContentMoveDestination::Split {
                 tab_id,
                 target_panel_id,
@@ -148,10 +114,9 @@ impl WorkbenchAuthority {
                         WorkbenchRejectionReason::PanelUnavailable,
                     ));
                 }
-                // A Panel's only content split beside that same Panel, or beside the whole Tab it
-                // alone fills, would stand where it stood.
+                // A content split beside its own Panel, or beside the whole Tab that Panel alone
+                // fills, would stand where it stood.
                 if target_context_id.is_some_and(|context_id| same_tab(context_id, tab_id))
-                    && empties_panel
                     && (target_panel_id.as_ref() == Some(&source.panel_id)
                         || (target_panel_id.is_none() && empties_tab))
                 {
@@ -171,21 +136,6 @@ impl WorkbenchAuthority {
         };
         if self.content_move_busy(source, target_context_id, destination) {
             return Ok(ContentMovePlan::Busy);
-        }
-        if let Some(destination) = reorder {
-            let panel = context_mut(candidate, &source.terminal_context_id)?
-                .tabs
-                .iter_mut()
-                .find(|tab| tab.tab_id == source.tab_id)
-                .and_then(|tab| tab.root.panel_mut(&source.panel_id))
-                .ok_or(PlanFailure::Internal)?;
-            let content = panel.contents.remove(position);
-            panel.contents.insert(destination, content);
-            return Ok(ContentMovePlan::Moved {
-                terminal_context_id: source.terminal_context_id.clone(),
-                tab_id: source.tab_id.clone(),
-                panel_id: source.panel_id.clone(),
-            });
         }
         let top = allocate(*last_identity, count)?;
         let mut content = panel_contents::take_content(
@@ -225,25 +175,6 @@ impl WorkbenchAuthority {
         }
         let target = context_mut(candidate, &target_context_id)?;
         let (tab_id, panel_id) = match destination {
-            WorkbenchContentMoveDestination::Panel {
-                tab_id,
-                panel_id,
-                index,
-                ..
-            } => {
-                let panel = target
-                    .tabs
-                    .iter_mut()
-                    .find(|tab| &tab.tab_id == tab_id)
-                    .and_then(|tab| tab.root.panel_mut(panel_id))
-                    .ok_or(PlanFailure::Internal)?;
-                let boundary = index.map_or(panel.contents.len(), |index| index.value());
-                if boundary > panel.contents.len() {
-                    return Err(PlanFailure::Internal);
-                }
-                panel.contents.insert(boundary, content);
-                (tab_id.clone(), panel_id.clone())
-            }
             WorkbenchContentMoveDestination::Split {
                 tab_id,
                 target_panel_id,
@@ -309,8 +240,8 @@ impl WorkbenchAuthority {
         })
     }
 
-    /// An open Close or a terminal still settling over the source Panel, or over the place the
-    /// content joins, would no longer find what it captured.
+    /// An open Close or a terminal still settling over the source Panel, or over the Tab the
+    /// content splits, would no longer find what it captured.
     fn content_move_busy(
         &self,
         source: &ContentSource,
@@ -329,13 +260,6 @@ impl WorkbenchAuthority {
             || target_context_id.is_some_and(|context_id| {
                 self.open_close_fences_context(context_id)
                     || match destination {
-                        WorkbenchContentMoveDestination::Panel {
-                            tab_id, panel_id, ..
-                        } => {
-                            self.aggregate_close_fences_tab(context_id, tab_id)
-                                || self.open_close_covers_panel(context_id, tab_id, panel_id)
-                                || self.pending_terminal_covers_panel(context_id, panel_id)
-                        }
                         WorkbenchContentMoveDestination::Split { tab_id, .. } => {
                             self.aggregate_close_fences_tab(context_id, tab_id)
                                 || self.pending_terminal_covers_tab(context_id, tab_id)
@@ -350,7 +274,7 @@ impl WorkbenchAuthority {
 /// A new Panel holding only `content`.
 fn holding(content: PanelContent, panel_id: &WorkbenchPanelId) -> PanelNode {
     PanelNode::Panel(Panel {
-        contents: vec![content],
+        content,
         panel_id: panel_id.clone(),
     })
 }

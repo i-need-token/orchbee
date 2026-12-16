@@ -289,7 +289,7 @@ pub(super) fn receipt_slot_bytes(scope: &CloseScope) -> Option<usize> {
             );
             workspace_receipt_owned_bytes(&request, &result)
         }
-        CloseScope::Tab | CloseScope::Panel | CloseScope::Child | CloseScope::Content => {
+        CloseScope::Tab | CloseScope::Panel | CloseScope::Child => {
             let request = WorkbenchTabCloseResume {
                 protocol_version: ProtocolVersion,
                 request_id: WorkbenchRequestId::parse(&id_max()).ok()?,

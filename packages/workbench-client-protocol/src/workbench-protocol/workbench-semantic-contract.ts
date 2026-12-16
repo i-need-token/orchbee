@@ -25,7 +25,6 @@ const WORKBENCH_MAXIMUM_TERMINAL_CONTEXTS = 4096;
 /** The Areas of Tabs of one Workspace, in its split tree and floating. */
 const WORKBENCH_MAXIMUM_AREAS_PER_WORKSPACE = 256;
 const WORKBENCH_MAXIMUM_AREA_NODE_DEPTH = 16;
-export const WORKBENCH_MAXIMUM_CONTENTS_PER_PANEL = 256;
 /** The most UTF-8 bytes a file content's editor text holds. */
 const WORKBENCH_MAXIMUM_FILE_EDITOR_BYTES = 8 * 1024;
 const WORKBENCH_MAXIMUM_TAB_GROUPS_PER_CONTEXT = 64;
@@ -356,7 +355,7 @@ interface WorkbenchFileContent {
 
 type WorkbenchPanelContent = WorkbenchTerminalContent | WorkbenchFileContent;
 
-/** A Panel whose only content is one terminal, spelled as every earlier binding reads it. */
+/** A Panel holding a terminal, spelled as every earlier binding reads it. */
 interface WorkbenchTerminalPanel {
 	readonly childPresentations: readonly WorkbenchPresentation[];
 	readonly kind: 'panel';
@@ -364,18 +363,19 @@ interface WorkbenchTerminalPanel {
 	readonly primaryPresentation: WorkbenchPresentation;
 }
 
-/** Any other Panel: the contents it stacks, in tab order, of which each window shows one. */
-interface WorkbenchContentsPanel {
-	readonly contents: readonly WorkbenchPanelContent[];
+/** A Panel holding any other content, which is never a terminal. */
+interface WorkbenchContentPanel {
+	readonly content: WorkbenchFileContent;
 	readonly kind: 'panel';
 	readonly panelId: WorkbenchPanelId;
 }
 
 /**
- * A Panel as the Server spells it, which a decode keeps, so a decoded snapshot encodes back to the
- * bytes it came from. `panelContents` reads either spelling.
+ * A Panel, one cell of a Tab's split holding exactly one content, as the Server spells it, which a
+ * decode keeps, so a decoded snapshot encodes back to the bytes it came from. `panelContent` reads
+ * either spelling.
  */
-export type WorkbenchPanel = WorkbenchContentsPanel | WorkbenchTerminalPanel;
+export type WorkbenchPanel = WorkbenchContentPanel | WorkbenchTerminalPanel;
 
 interface WorkbenchPanelNodeSlot {
 	readonly node: WorkbenchPanelNode;
@@ -393,14 +393,6 @@ interface WorkbenchPanelNodeSplit {
 }
 
 export type WorkbenchPanelNode = WorkbenchPanel | WorkbenchPanelNodeSplit;
-
-const WorkbenchTerminalContentSchema = z
-	.strictObject({
-		childPresentations: z.array(WorkbenchPresentationSchema).readonly(),
-		kind: z.literal('terminal'),
-		primaryPresentation: WorkbenchPresentationSchema,
-	})
-	.readonly();
 
 /** What a window's editor needs to show a file content; equal text names the same view. */
 export const WorkbenchFileContentEditorSchema = z
@@ -425,14 +417,9 @@ const WorkbenchFileContentSchema = z
 	})
 	.readonly();
 
-const WorkbenchPanelContentSchema = z.discriminatedUnion('kind', [
-	WorkbenchTerminalContentSchema,
-	WorkbenchFileContentSchema,
-]);
-
 /**
- * A Panel whose only content is one terminal spells its Presentations, as every earlier binding reads
- * it; any other Panel spells its contents.
+ * A Panel holding a terminal spells its Presentations, as every earlier binding reads it; any other
+ * Panel spells its content, which is never a terminal.
  */
 const WorkbenchPanelSchema = z.union([
 	z
@@ -445,15 +432,7 @@ const WorkbenchPanelSchema = z.union([
 		.readonly(),
 	z
 		.strictObject({
-			contents: z
-				.array(WorkbenchPanelContentSchema)
-				.min(1)
-				.max(WORKBENCH_MAXIMUM_CONTENTS_PER_PANEL)
-				.readonly()
-				.refine(
-					(contents) => !(contents.length === 1 && contents[0]?.kind === 'terminal'),
-					'A Panel whose only content is a terminal spells its Presentations',
-				),
+			content: WorkbenchFileContentSchema,
 			kind: z.literal('panel'),
 			panelId: WorkbenchPanelIdSchema,
 		})
@@ -900,11 +879,11 @@ interface LayoutValidationIdentities {
 	readonly splitIds: Set<WorkbenchAreaSplitId>;
 }
 
-/** A Panel's contents in tab order, whichever way it is spelled. */
-export function panelContents(panel: WorkbenchPanel): readonly WorkbenchPanelContent[] {
-	if ('contents' in panel) return panel.contents;
+/** A Panel's one content, whichever way it is spelled. */
+export function panelContent(panel: WorkbenchPanel): WorkbenchPanelContent {
+	if ('content' in panel) return panel.content;
 	const { childPresentations, primaryPresentation } = panel;
-	return [{ childPresentations, kind: 'terminal', primaryPresentation }];
+	return { childPresentations, kind: 'terminal', primaryPresentation };
 }
 
 /** The identity a command names a content by: a file's own, or its main terminal's Presentation's. */
@@ -912,20 +891,19 @@ export function workbenchContentId(content: WorkbenchPanelContent): string {
 	return content.kind === 'file' ? content.contentId : content.primaryPresentation.presentationId;
 }
 
-/** A Panel's terminals, in tab order. */
-export function panelTerminals(panel: WorkbenchPanel): WorkbenchTerminalContent[] {
-	return panelContents(panel).filter(
-		(content): content is WorkbenchTerminalContent => content.kind === 'terminal',
-	);
-}
-
-/** A Panel's terminal while it holds exactly one, whatever else it holds. */
+/** A Panel's terminal, when it holds one. */
 export function panelSoleTerminal(panel: WorkbenchPanel): WorkbenchTerminalContent | undefined {
-	const [terminal, ...others] = panelTerminals(panel);
-	return others.length === 0 ? terminal : undefined;
+	const content = panelContent(panel);
+	return content.kind === 'terminal' ? content : undefined;
 }
 
-/** Every Presentation a Panel holds: each terminal's main terminal before its children. */
+/** A Panel's terminal, when it holds one, as a list of at most one. */
+export function panelTerminals(panel: WorkbenchPanel): WorkbenchTerminalContent[] {
+	const terminal = panelSoleTerminal(panel);
+	return terminal === undefined ? [] : [terminal];
+}
+
+/** Every Presentation a Panel holds: its terminal's main terminal before its children. */
 export function panelPresentations(panel: WorkbenchPanel): WorkbenchPresentation[] {
 	return panelTerminals(panel).flatMap((terminal) => [
 		terminal.primaryPresentation,
@@ -1085,15 +1063,14 @@ function validatePanelNode(
 	}
 	if (node.kind === 'panel') {
 		requireUnique(identities.panelIds, node.panelId, 'Panel', context);
-		for (const content of panelContents(node)) {
-			if (content.kind === 'file') {
-				requireUnique(identities.contentIdentities, content.contentId, 'content', context);
-				continue;
-			}
-			validatePresentation(content.primaryPresentation, identities, context);
-			for (const presentation of content.childPresentations) {
-				validatePresentation(presentation, identities, context);
-			}
+		const content = panelContent(node);
+		if (content.kind === 'file') {
+			requireUnique(identities.contentIdentities, content.contentId, 'content', context);
+			return;
+		}
+		validatePresentation(content.primaryPresentation, identities, context);
+		for (const presentation of content.childPresentations) {
+			validatePresentation(presentation, identities, context);
 		}
 		return;
 	}

@@ -36,7 +36,6 @@ pub const MAXIMUM_TERMINAL_CONTEXTS: usize = 4096;
 /// The Areas of Tabs of one Workspace, in its split tree and floating.
 pub const MAXIMUM_AREAS_PER_WORKSPACE: usize = 256;
 pub const MAXIMUM_AREA_NODE_DEPTH: usize = 16;
-pub const MAXIMUM_CONTENTS_PER_PANEL: usize = 256;
 pub const MAXIMUM_TAB_GROUPS_PER_CONTEXT: usize = 64;
 pub const MAXIMUM_TABS_PER_CONTEXT: usize = 256;
 pub const MAXIMUM_PANEL_NODE_DEPTH: usize = 16;
@@ -560,20 +559,18 @@ fn validate_panel_node(
             if !identities.panel_ids.insert(panel.panel_id.clone()) {
                 return Err(ValidationError);
             }
-            for content in &panel.contents {
-                match content {
-                    PanelContent::Terminal(terminal) => {
-                        for presentation in terminal.presentations() {
-                            validate_presentation(presentation, identities)?;
-                        }
+            match &panel.content {
+                PanelContent::Terminal(terminal) => {
+                    for presentation in terminal.presentations() {
+                        validate_presentation(presentation, identities)?;
                     }
-                    PanelContent::File(file) => {
-                        if !identities
-                            .content_identities
-                            .insert(file.content_id.as_str().to_owned())
-                        {
-                            return Err(ValidationError);
-                        }
+                }
+                PanelContent::File(file) => {
+                    if !identities
+                        .content_identities
+                        .insert(file.content_id.as_str().to_owned())
+                    {
+                        return Err(ValidationError);
                     }
                 }
             }
@@ -624,20 +621,15 @@ fn validate_panel_node_structure(
     Ok(())
 }
 
-/// A Panel holds 1 through `MAXIMUM_CONTENTS_PER_PANEL` contents, each well formed.
+/// A Panel's one content is well formed.
 fn validate_panel_structure(panel: &Panel) -> Result<(), ValidationError> {
-    if panel.contents.is_empty() || panel.contents.len() > MAXIMUM_CONTENTS_PER_PANEL {
-        return Err(ValidationError);
-    }
-    for content in &panel.contents {
-        match content {
-            PanelContent::Terminal(terminal) => {
-                for presentation in terminal.presentations() {
-                    validate_presentation_structure(presentation)?;
-                }
+    match &panel.content {
+        PanelContent::Terminal(terminal) => {
+            for presentation in terminal.presentations() {
+                validate_presentation_structure(presentation)?;
             }
-            PanelContent::File(file) => validate_label(&file.label)?,
         }
+        PanelContent::File(file) => validate_label(&file.label)?,
     }
     Ok(())
 }

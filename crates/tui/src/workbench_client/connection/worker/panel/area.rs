@@ -215,12 +215,6 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         request: WorkbenchPanelRelocateRequest,
         cutoff: Instant,
     ) -> Result<PanelResult> {
-        let joins = matches!(
-            operation.intent(),
-            PanelIntent::Relocate {
-                destination: WorkbenchPanelRelocateDestination::Panel { .. },
-            }
-        );
         let commit = match self
             .carrier
             .exchanges()
@@ -250,34 +244,6 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             WorkbenchPanelRelocateSubmission::OutcomeUnknown { .. } => {
                 self.ensure_unknown_is_request_scoped()?;
                 return Ok(PanelResult::OutcomeUnknown);
-            }
-            // Only a `panel` destination answers these.
-            WorkbenchPanelRelocateSubmission::Unchanged { revision } if joins => {
-                return Ok(PanelResult::Unchanged(revision));
-            }
-            WorkbenchPanelRelocateSubmission::Joined {
-                revision,
-                terminal_context_id: landing_context,
-                tab_id: landing_tab,
-                panel_id: landing_panel,
-            } if joins => PanelCommit::Area {
-                revision,
-                terminal_context_id: operation
-                    .baseline()
-                    .terminal_context_id()
-                    .ok_or(CarrierFailure::Protocol)?
-                    .clone(),
-                tab_id: operation.target().tab_id().clone(),
-                panel_id: operation.panel_id().clone(),
-                landing: Some(ContentLanding {
-                    terminal_context_id: landing_context,
-                    tab_id: landing_tab,
-                    panel_id: landing_panel,
-                }),
-            },
-            WorkbenchPanelRelocateSubmission::Unchanged { .. }
-            | WorkbenchPanelRelocateSubmission::Joined { .. } => {
-                return Err(CarrierFailure::Protocol);
             }
             // The Panel lands in the commit's target Tab: in the Area a transfer names, as a float's
             // or an emptied Tab's does, else in its own Area.

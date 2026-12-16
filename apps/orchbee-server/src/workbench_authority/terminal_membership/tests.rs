@@ -156,11 +156,7 @@ fn strict_membership_rejects_a_non_head_child_presentation_or_unbound_member() {
         let PanelNode::Panel(found_panel) = &mut second.root else {
             panic!("simple member expected")
         };
-        let Some(found_terminal) = found_panel
-            .contents
-            .iter_mut()
-            .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-        else {
+        let Some(found_terminal) = found_panel.content.terminal_mut() else {
             panic!("simple member expected")
         };
         let primary_presentation = &mut found_terminal.primary_presentation;
@@ -422,11 +418,7 @@ fn tree_membership_preserves_unbound_layouts_and_enumerates_only_bound_members()
                 let PanelNode::Panel(found_panel) = &mut children[0].node else {
                     panic!("panel leaf expected")
                 };
-                let Some(found_terminal) = found_panel
-                    .contents
-                    .iter_mut()
-                    .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-                else {
+                let Some(found_terminal) = found_panel.content.terminal_mut() else {
                     panic!("panel leaf expected")
                 };
                 let primary_presentation = &mut found_terminal.primary_presentation;
@@ -480,11 +472,7 @@ fn unbound_primary_never_borrows_a_bound_child_and_bootstrap_preserves_occupied_
     let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[0].tabs[0].root else {
         panic!()
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-    else {
+    let Some(found_terminal) = found_panel.content.terminal_mut() else {
         panic!()
     };
     let panel_id = &mut found_panel.panel_id;
@@ -510,11 +498,7 @@ fn unbound_primary_never_borrows_a_bound_child_and_bootstrap_preserves_occupied_
     let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[0].tabs[0].root else {
         panic!()
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-    else {
+    let Some(found_terminal) = found_panel.content.terminal_mut() else {
         panic!()
     };
     let child_presentations = &mut found_terminal.child_presentations;

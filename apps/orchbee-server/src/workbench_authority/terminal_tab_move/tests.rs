@@ -318,11 +318,7 @@ fn unbound_presentations_preserve_context_refusal_missing_tab_and_boundary_noop(
             else {
                 unreachable!()
             };
-            let Some(found_terminal) = found_panel
-                .contents
-                .iter_mut()
-                .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-            else {
+            let Some(found_terminal) = found_panel.sole_terminal_mut() else {
                 unreachable!()
             };
             let primary_presentation = &mut found_terminal.primary_presentation;

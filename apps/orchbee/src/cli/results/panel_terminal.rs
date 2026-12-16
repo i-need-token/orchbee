@@ -1,18 +1,14 @@
 //! The terminal a Panel stands for wherever a command names a Panel to reach a terminal: a
 //! `--panel` option, a `@panel:` handle or bare Panel ID, or a Panel command that acts on its main
-//! terminal. A Panel stands for its one terminal content, whatever else it stacks. One with several
-//! terminals is ambiguous and lists each one's main terminal, and one with none fails on its own, so
-//! the CLI never picks a terminal; a child terminal is always named by its own ID.
+//! terminal. A Panel holding a terminal stands for it, and one holding a file fails on its own; a
+//! child terminal is always named by its own ID.
 
 use orchbee_workbench_protocol::{Panel, Snapshot, Tab, TerminalContent, TerminalContext};
-use serde_json::{Map, json};
+use serde_json::json;
 
 use super::{Failure, FailureKind, panel_entries, resolve_or_fail, target_details};
 use crate::cli_outcome::PANEL_WITHOUT_TERMINAL;
 use crate::invocation::{Resource, Target};
-
-/// The most candidates an ambiguity failure lists; its `totalCount` keeps the true number.
-const LISTED_CANDIDATES: usize = 8;
 
 /// A Panel `snapshot` holds, where it sits.
 pub(crate) struct LocatedPanel<'a> {
@@ -70,13 +66,13 @@ pub(crate) fn panel_terminal<'a>(
     Ok(PanelTerminal { located, terminal })
 }
 
-/// Refuses `panel`, which `target` names, while it holds no terminal content: none of its
-/// terminals can be read.
+/// Refuses `panel`, which `target` names, while it holds no terminal: none of its terminals can
+/// be read.
 ///
 /// # Errors
 /// `not-found` with the reason [`PANEL_WITHOUT_TERMINAL`].
 pub(crate) fn holds_terminal(panel: &Panel, target: &str) -> Result<(), Failure> {
-    match panel.terminals().next() {
+    match panel.sole_terminal() {
         Some(_) => Ok(()),
         None => Err(without_terminal(target)),
     }
@@ -89,52 +85,12 @@ fn without_terminal(target: &str) -> Failure {
     Failure::new(FailureKind::NotFound).details(details)
 }
 
-/// The one terminal content `panel`, which `target` named, holds.
+/// The terminal `panel`, which `target` named, holds.
 ///
 /// # Errors
-/// `ambiguous` over the main terminals of a Panel with several terminals, listing the ones a
-/// handle can name, those bound to a terminal; `not-found` with the reason
-/// [`PANEL_WITHOUT_TERMINAL`] for a Panel with none.
+/// `not-found` with the reason [`PANEL_WITHOUT_TERMINAL`] for a Panel holding a file.
 pub(crate) fn sole<'a>(panel: &'a Panel, target: &Target) -> Result<&'a TerminalContent, Failure> {
-    let mut terminals = panel.terminals();
-    let Some(first) = terminals.next() else {
-        return Err(without_terminal(target.text()));
-    };
-    if terminals.next().is_none() {
-        return Ok(first);
-    }
-    let total = panel.terminals().count();
-    let named: Vec<(&str, &str)> = panel
-        .terminals()
-        .filter_map(|terminal| {
-            let main = &terminal.primary_presentation;
-            main.binding
-                .as_ref()
-                .map(|binding| (binding.terminal_id.as_str(), main.display_label()))
-        })
-        .take(LISTED_CANDIDATES)
-        .collect();
-    let mut failure = Failure::new(FailureKind::Ambiguous).details(Map::from_iter([
-        ("resource".to_owned(), json!(Resource::Terminal.as_str())),
-        ("target".to_owned(), json!(target.text())),
-        (
-            "candidates".to_owned(),
-            json!(named.iter().map(|(id, _)| *id).collect::<Vec<_>>()),
-        ),
-        ("totalCount".to_owned(), json!(total)),
-    ]));
-    failure.candidate_display(
-        named
-            .iter()
-            .map(|(id, label)| {
-                let handle = crate::invocation::handles::terminal(id);
-                if label.is_empty() {
-                    handle
-                } else {
-                    format!("{handle} ({})", crate::cli_text::escape::quoted(label))
-                }
-            })
-            .collect(),
-    );
-    Err(failure)
+    panel
+        .sole_terminal()
+        .ok_or_else(|| without_terminal(target.text()))
 }

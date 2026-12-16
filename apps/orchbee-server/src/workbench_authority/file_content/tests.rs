@@ -1,14 +1,14 @@
-//! `content.file.open` and `content.file.update`: the same view opens nothing, a Panel takes a new
-//! file content at its boundary, a floating Area mints its own identities, and an update that
-//! changes nothing commits nothing.
+//! `content.file.open` and `content.file.update`: the same view opens nothing, a new Tab takes a
+//! new file content at its boundary among the Area's Tabs, a floating Area mints its own
+//! identities, and an update that changes nothing commits nothing.
 
 use super::*;
 use crate::test_support::WorkbenchFixture;
 use crate::workbench_authority::{WorkbenchGrant, WorkbenchReadOrNavigationRequest};
 use orchbee_workbench_protocol::{
     PresentationBinding, ProtocolVersion, SessionId, TerminalId, WorkbenchAction, WorkbenchCommand,
-    WorkbenchContentIndex, WorkbenchMachineId, WorkbenchRequest, WorkbenchRequestId,
-    WorkbenchResponse, WorkerId,
+    WorkbenchMachineId, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
+    WorkbenchTabInsertIndex, WorkerId,
 };
 
 fn execute(
@@ -63,32 +63,21 @@ fn the_same_view_opens_nothing_and_an_update_changes_only_what_it_names() {
     let workspace_id = snapshot.navigation.workspaces[0].workspace_id.clone();
     assert!(snapshot.navigation.workspaces[0].layout.is_none());
     let context = &snapshot.terminal_contexts[0];
-    let (context_id, tab_id) = (
-        context.terminal_context_id.clone(),
-        context.tabs[0].tab_id.clone(),
-    );
-    let panel = context.tabs[0].root.panels()[0];
-    let (panel_id, terminal) = (
-        panel.panel_id.clone(),
-        panel.contents[0].identity().to_owned(),
-    );
-    let in_panel = |index| WorkbenchFileOpenDestination::Panel {
+    let context_id = context.terminal_context_id.clone();
+    let terminal = context.tabs[0].root.panels()[0]
+        .content
+        .identity()
+        .to_owned();
+    let at = |index| WorkbenchFileOpenDestination::NewTab {
         terminal_context_id: context_id.clone(),
-        tab_id: tab_id.clone(),
-        panel_id: panel_id.clone(),
-        index: Some(WorkbenchContentIndex::new(index).unwrap()),
+        index: Some(WorkbenchTabInsertIndex::new(index).unwrap()),
     };
 
-    let past_end = open(
-        &workspace_id,
-        WorkbenchPlacement::Local,
-        "notes.md",
-        in_panel(2),
-    );
+    let past_end = open(&workspace_id, WorkbenchPlacement::Local, "notes.md", at(2));
     assert!(matches!(
         execute(&mut authority, &grant, 10, past_end),
         WorkbenchCommandOutcome::Rejected {
-            reason: WorkbenchRejectionReason::ContentUnavailable,
+            reason: WorkbenchRejectionReason::TabUnavailable,
             ..
         }
     ));
@@ -97,33 +86,26 @@ fn the_same_view_opens_nothing_and_an_update_changes_only_what_it_names() {
         &mut authority,
         &grant,
         11,
-        open(
-            &workspace_id,
-            WorkbenchPlacement::Local,
-            "notes.md",
-            in_panel(0),
-        ),
+        open(&workspace_id, WorkbenchPlacement::Local, "notes.md", at(1)),
     );
     let WorkbenchCommandOutcome::FileContentOpened {
         content_id,
-        panel_id: opened_in,
+        tab_id: opened_tab,
         existing: false,
         ..
     } = outcome
     else {
         panic!("expected a new file content: {outcome:?}")
     };
-    assert_eq!(
-        (opened_in, authority.last_identity),
-        (panel_id.clone(), cursor + 1)
-    );
+    assert_eq!(authority.last_identity, cursor + 3);
     let snapshot = authority.projection.snapshot();
-    let order: Vec<_> = snapshot.terminal_contexts[0].tabs[0].root.panels()[0]
-        .contents
+    let tabs: Vec<_> = snapshot.terminal_contexts[0]
+        .tabs
         .iter()
-        .map(PanelContent::identity)
+        .map(|tab| (tab.tab_id.clone(), tab.root.panels()[0].content.identity()))
         .collect();
-    assert_eq!(order, [content_id.as_str(), terminal.as_str()]);
+    assert_eq!(tabs.len(), 2);
+    assert_eq!(tabs[1], (opened_tab, content_id.as_str()));
 
     // The same editor text on the same machine is the open view, wherever the request points.
     let revision = snapshot.revision;
@@ -139,7 +121,7 @@ fn the_same_view_opens_nothing_and_an_update_changes_only_what_it_names() {
         WorkbenchCommandOutcome::FileContentOpened { content_id: named, existing: true, revision: at, .. }
             if named == &content_id && *at == revision
     ));
-    assert_eq!(authority.last_identity, cursor + 1);
+    assert_eq!(authority.last_identity, cursor + 3);
 
     // On another machine it is another view, here in a new floating Area that first gives the
     // Workspace the layout it shows.
@@ -163,7 +145,7 @@ fn the_same_view_opens_nothing_and_an_update_changes_only_what_it_names() {
     else {
         panic!("expected a floating file content: {outcome:?}")
     };
-    assert_eq!(authority.last_identity, cursor + 1 + 8);
+    assert_eq!(authority.last_identity, cursor + 3 + 8);
     let workspace = &authority.projection.snapshot().navigation.workspaces[0];
     assert!(workspace.floats(&floating));
 

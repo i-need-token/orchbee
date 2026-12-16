@@ -250,15 +250,17 @@ pub(crate) fn agent_focus_target(
         .into_iter()
         .find(|row| panel == Target::Id(row.panel_id.clone()))
         .ok_or_else(|| results::not_found(Resource::Panel, &panel))?;
-    // The Agent runs in one of the main terminals the Panel stacks, never in a child.
-    let main = match &resolved.target {
-        AgentNameTarget::Terminal { binding } => row
-            .main_presentations()
-            .find(|main| main.presentation_id == binding.presentation_id.as_str()),
-        AgentNameTarget::Session { .. } => row
-            .main_presentations()
-            .find(|main| Some(main.presentation_id.as_str()) == session_presentation.as_deref()),
-    };
+    // The Agent runs in the Panel's main terminal, never in a child.
+    let main = row
+        .main_presentation()
+        .filter(|main| match &resolved.target {
+            AgentNameTarget::Terminal { binding } => {
+                main.presentation_id == binding.presentation_id.as_str()
+            }
+            AgentNameTarget::Session { .. } => {
+                Some(main.presentation_id.as_str()) == session_presentation.as_deref()
+            }
+        });
     let Some(main) = main else {
         return Err(
             results::not_found(Resource::Panel, &panel).source(results::snapshot_source(snapshot))
@@ -275,8 +277,7 @@ pub(crate) fn agent_focus_target(
     })
 }
 
-/// The Panel whose main terminal, one of those it stacks, shows the Agent session, with that main
-/// terminal's Presentation.
+/// The Panel whose main terminal shows the Agent session, with that main terminal's Presentation.
 fn select_primary_panel(
     snapshot: &Snapshot,
     session: &AgentSessionDetail,
@@ -294,7 +295,7 @@ fn select_primary_panel(
     };
     let matches: Vec<(String, String)> = rows
         .iter()
-        .flat_map(|panel| panel.main_presentations().map(move |main| (panel, main)))
+        .filter_map(|panel| panel.main_presentation().map(|main| (panel, main)))
         .filter(|(_, main)| {
             session.snapshot.lifecycle == AgentLifecycle::Live
                 && main.terminal_id.is_some()

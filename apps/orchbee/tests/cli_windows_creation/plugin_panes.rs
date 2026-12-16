@@ -35,11 +35,7 @@ fn plugin_overlay_open_pins_actual_source_member_and_preserves_creation_on_focus
                 let PanelNode::Panel(found_panel) = &mut children[0].node else {
                     panic!()
                 };
-                let Some(found_terminal) = found_panel
-                    .contents
-                    .iter_mut()
-                    .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-                else {
+                let Some(found_terminal) = found_panel.sole_terminal_mut() else {
                     panic!()
                 };
                 let child_presentations = &mut found_terminal.child_presentations;
@@ -131,11 +127,7 @@ fn plugin_overlay_open_pins_actual_source_member_and_preserves_creation_on_focus
                 let PanelNode::Panel(found_panel) = &mut children[0].node else {
                     panic!()
                 };
-                let Some(found_terminal) = found_panel
-                    .contents
-                    .iter_mut()
-                    .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-                else {
+                let Some(found_terminal) = found_panel.sole_terminal_mut() else {
                     panic!()
                 };
                 let child_presentations = &mut found_terminal.child_presentations;
@@ -157,11 +149,7 @@ fn plugin_overlay_open_pins_actual_source_member_and_preserves_creation_on_focus
             let PanelNode::Panel(found_panel) = &mut children[1].node else {
                 panic!()
             };
-            let Some(found_terminal) = found_panel
-                .contents
-                .iter_mut()
-                .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-            else {
+            let Some(found_terminal) = found_panel.sole_terminal_mut() else {
                 panic!()
             };
             let primary_presentation = &mut found_terminal.primary_presentation;
@@ -480,11 +468,7 @@ fn plugin_pane_focus_close_require_exact_membership_and_never_repeat_effects() {
             let PanelNode::Panel(found_panel) = &mut children[0].node else {
                 panic!()
             };
-            let Some(found_terminal) = found_panel
-                .contents
-                .iter_mut()
-                .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-            else {
+            let Some(found_terminal) = found_panel.sole_terminal_mut() else {
                 panic!()
             };
             let primary_presentation = &mut found_terminal.primary_presentation;

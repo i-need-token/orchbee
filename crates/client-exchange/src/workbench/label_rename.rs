@@ -31,10 +31,6 @@ impl<X: Exchange> Exchanges<X> {
         let request_id = command.request_id.clone();
         let expected_revision = command.expected_revision;
         let target = match &command.action {
-            WorkbenchAction::PanelRename {
-                presentation_id: Some(_),
-                ..
-            } => Target::Content,
             WorkbenchAction::PanelRename { .. } => Target::Panel,
             // The request admits only Tab and Panel renames.
             _ => Target::Tab,
@@ -237,10 +233,8 @@ impl std::error::Error for WorkbenchLabelRenameOutcomeUnknownReason {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Target {
     Tab,
-    /// A Panel's only terminal content.
+    /// A Panel's terminal.
     Panel,
-    /// One terminal content of a Panel, by its primary Presentation.
-    Content,
 }
 
 fn classify_outcome(
@@ -259,10 +253,8 @@ fn classify_outcome(
                     | WorkbenchRejectionReason::ResourceLimit
                     | WorkbenchRejectionReason::RevisionExhausted
                     | WorkbenchRejectionReason::RequestIdentityConflict
-            ) || (target != Target::Tab
-                && reason == WorkbenchRejectionReason::PanelUnavailable)
-                || (target == Target::Content
-                    && reason == WorkbenchRejectionReason::ContentUnavailable) =>
+            ) || (target == Target::Panel
+                && reason == WorkbenchRejectionReason::PanelUnavailable) =>
         {
             Ok(WorkbenchLabelRenameSubmission::DefinitePrecommit(
                 WorkbenchLabelRenamePrecommit::Rejected { revision, reason },

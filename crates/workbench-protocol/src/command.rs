@@ -117,9 +117,7 @@ pub use client_attention::{
     ClientTerminalAgentAttentionVersion, MAXIMUM_CLIENT_ATTENTION_SESSIONS,
     MAXIMUM_ENCODED_CLIENT_ATTENTION_BYTES,
 };
-pub use content::{
-    WorkbenchContentIndex, WorkbenchContentMoveDestination, WorkbenchFileOpenDestination,
-};
+pub use content::{WorkbenchContentMoveDestination, WorkbenchFileOpenDestination};
 mod client_layout;
 mod client_layout_adjustment;
 pub use client_layout::{
@@ -774,20 +772,12 @@ pub enum WorkbenchAction {
         terminal_context_id: WorkbenchTerminalContextId,
         operation: crate::TabConfiguration,
     },
-    /// Renames the Panel's terminal content whose primary Presentation `presentation_id` names,
-    /// which a Panel with several terminal contents needs; without it, the Panel's only terminal
-    /// content. The member is sent only where the Server lists `workbench-areas`.
+    /// Renames the Panel's terminal.
     #[serde(rename = "panel.rename")]
     PanelRename {
         terminal_context_id: WorkbenchTerminalContextId,
         tab_id: WorkbenchTabId,
         panel_id: WorkbenchPanelId,
-        #[serde(
-            default,
-            skip_serializing_if = "Option::is_none",
-            deserialize_with = "deserialize_present"
-        )]
-        presentation_id: Option<TerminalPresentationId>,
         #[serde(default)]
         label: crate::PanelLabelUpdate,
     },
@@ -997,10 +987,10 @@ pub enum WorkbenchAction {
         panel_id: WorkbenchPanelId,
         destination: WorkbenchPanelRelocateDestination,
     },
-    /// Move one content of a Panel, named by its identity (a terminal content's is its primary
-    /// Presentation's), into another Panel, a new Panel, a new Tab or a new floating Area. An
-    /// emptied source Panel closes, then its emptied Tab, then its emptied floating Area. Sent only
-    /// to a Server that lists `workbench-areas`.
+    /// Move a Panel's content, named by its identity (a terminal content's is its primary
+    /// Presentation's), to a new Panel beside another, a new Tab or a new floating Area. Its source
+    /// Panel closes, then its emptied Tab, then its emptied floating Area. Sent only to a Server
+    /// that lists `workbench-areas`.
     #[serde(rename = "content.move")]
     ContentMove {
         terminal_context_id: WorkbenchTerminalContextId,
@@ -1009,10 +999,10 @@ pub enum WorkbenchAction {
         content_id: WorkbenchContentId,
         destination: WorkbenchContentMoveDestination,
     },
-    /// Close one content of a Panel: a terminal content with its child terminals, or a file
-    /// content, which the Server refuses while a window holds unsaved edits of it. An emptied Panel
-    /// closes, then its emptied Tab, then its emptied floating Area. Sent only to a Server that
-    /// lists `workbench-areas`.
+    /// Close a Panel's content: a terminal content with its child terminals, or a file content,
+    /// which the Server refuses while a window holds unsaved edits of it. Its Panel closes, then
+    /// its emptied Tab, then its emptied floating Area. Sent only to a Server that lists
+    /// `workbench-areas`.
     #[serde(rename = "content.close")]
     ContentClose {
         terminal_context_id: WorkbenchTerminalContextId,
@@ -1078,9 +1068,10 @@ pub enum WorkbenchAction {
         previous_ratio: crate::WorkbenchSplitRatio,
         ratio: crate::WorkbenchSplitRatio,
     },
-    /// Open a file content of a Workspace in one of its Panels or in a new floating Area. A content
-    /// of the Workspace on the same machine with equal `editor` text is the same view: the Server
-    /// names it instead of opening another. Sent only to a Server that lists `workbench-areas`.
+    /// Open a file content of a Workspace as a new Tab of one of its Areas of Tabs or in a new
+    /// floating Area. A content of the Workspace on the same machine with equal `editor` text is
+    /// the same view: the Server names its Tab instead of opening another. Sent only to a Server
+    /// that lists `workbench-areas`.
     #[serde(rename = "content.file.open")]
     FileContentOpen {
         workspace_id: WorkbenchWorkspaceId,
@@ -1212,25 +1203,6 @@ pub enum WorkbenchPanelRelocateDestination {
     /// A new floating Area of the source Workspace, holding one Tab with the Panel. Sent only to a
     /// Server that lists `workbench-areas`.
     Float {},
-    /// An existing Panel: every content of the moved Panel joins it in order, at the content
-    /// boundary `index` or at its end, and the moved Panel closes. Sent only to a Server that lists
-    /// `workbench-areas`.
-    Panel {
-        #[serde(
-            default,
-            skip_serializing_if = "Option::is_none",
-            deserialize_with = "deserialize_present"
-        )]
-        terminal_context_id: Option<WorkbenchTerminalContextId>,
-        tab_id: WorkbenchTabId,
-        panel_id: WorkbenchPanelId,
-        #[serde(
-            default,
-            skip_serializing_if = "Option::is_none",
-            deserialize_with = "deserialize_present"
-        )]
-        index: Option<WorkbenchContentIndex>,
-    },
 }
 
 /// Additional effects when relocation crosses a context or removes its source
@@ -1336,39 +1308,6 @@ pub enum WorkbenchPanelTerminalTarget {
             deserialize_with = "deserialize_present"
         )]
         agent_start: Option<crate::AgentStartSelector>,
-        /// The terminal content whose child it becomes, by its primary Presentation; a Panel
-        /// holding several terminals needs it. Sent only to a Server that lists `workbench-areas`.
-        #[serde(
-            default,
-            skip_serializing_if = "Option::is_none",
-            deserialize_with = "deserialize_present"
-        )]
-        primary_presentation_id: Option<TerminalPresentationId>,
-    },
-    /// A new terminal content of the Panel, at `index` or at its end. Sent only to a Server that
-    /// lists `workbench-areas`.
-    Content {
-        label: WorkbenchLabel,
-        /// The name a person chose for the new terminal, stored as `panel.rename` stores a Panel's.
-        #[serde(
-            default,
-            skip_serializing_if = "Option::is_none",
-            deserialize_with = "deserialize_present"
-        )]
-        custom_label: Option<crate::PanelCustomLabel>,
-        /// The first command in this new shell.
-        #[serde(
-            default,
-            skip_serializing_if = "Option::is_none",
-            deserialize_with = "deserialize_present"
-        )]
-        agent_start: Option<crate::AgentStartSelector>,
-        #[serde(
-            default,
-            skip_serializing_if = "Option::is_none",
-            deserialize_with = "deserialize_present"
-        )]
-        index: Option<WorkbenchContentIndex>,
     },
     Unbound {
         presentation_id: TerminalPresentationId,
@@ -1815,16 +1754,8 @@ pub enum WorkbenchCommandOutcome {
         )]
         transfer: Option<WorkbenchPanelTransfer>,
     },
-    /// Every content of the relocated Panel now sits, in order, in `panel_id` of `tab_id` in
-    /// `terminal_context_id`: the Panel a `panel` destination named.
-    PanelRelocatedIntoPanel {
-        revision: WorkbenchRevision,
-        terminal_context_id: WorkbenchTerminalContextId,
-        tab_id: WorkbenchTabId,
-        panel_id: WorkbenchPanelId,
-    },
-    /// The content now sits in `panel_id` of `tab_id` in `terminal_context_id`: the Panel it
-    /// joined, or the Panel, Tab or floating Area the move made.
+    /// The content now sits in `panel_id` of `tab_id` in `terminal_context_id`: the Panel, Tab or
+    /// floating Area the move made.
     ContentMoved {
         revision: WorkbenchRevision,
         content_id: WorkbenchContentId,
@@ -1866,8 +1797,8 @@ pub enum WorkbenchCommandOutcome {
     AreaRelocated {
         revision: WorkbenchRevision,
     },
-    /// The file content sits in `panel_id`: opened there, or, with `existing`, the same view that
-    /// was already open, left where it was.
+    /// The file content sits in `panel_id` of `tab_id`: opened there, or, with `existing`, the same
+    /// view that was already open, left where it was.
     FileContentOpened {
         revision: WorkbenchRevision,
         content_id: WorkbenchContentId,

@@ -34,7 +34,6 @@ fn fixture(shape: usize) -> (WorkbenchAuthority, WorkbenchGrant, WorkbenchTabId)
                 terminal_context_id: initial_workspace_context(&authority),
                 tab_id: tab.clone(),
                 panel_id: leaf_panel_id(panel),
-                presentation_id: None,
                 label: PanelLabelUpdate::parse(Some(&format!("标题 {index}"))).unwrap(),
             },
         );

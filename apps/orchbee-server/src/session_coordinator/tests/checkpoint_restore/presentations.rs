@@ -26,7 +26,6 @@ fn panel_member_creation_dispatches_literal_launch_and_preserves_original_member
             ),
             custom_label: None,
             label: WorkbenchLabel::parse("new child").unwrap(),
-            primary_presentation_id: None,
         },
         WorkbenchPanelTerminalTarget::Unbound {
             presentation_id: targets[0].presentation_id().clone(),

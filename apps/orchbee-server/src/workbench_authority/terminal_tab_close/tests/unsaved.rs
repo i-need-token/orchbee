@@ -1,5 +1,6 @@
 //! A file content some Client holds unsaved changes for refuses every close over it before any
-//! effect, while closing a terminal beside it and moving it go ahead, until its Client lets it go.
+//! effect, while closing a terminal of another Tab and moving it go ahead, until its Client lets it
+//! go.
 
 use super::*;
 use crate::workbench_authority::WorkbenchReadOrNavigationRequest;
@@ -41,10 +42,10 @@ fn an_unsaved_file_content_refuses_every_close_over_it_until_its_client_lets_it_
     let snapshot = authority.snapshot();
     let workspace_id = snapshot.navigation.workspaces[0].workspace_id.clone();
     let context_id = snapshot.terminal_contexts[0].terminal_context_id.clone();
-    let tab_id = snapshot.terminal_contexts[0].tabs[0].tab_id.clone();
+    let terminal_tab = snapshot.terminal_contexts[0].tabs[0].tab_id.clone();
     let panel = snapshot.terminal_contexts[0].tabs[0].root.panels()[0];
-    let panel_id = panel.panel_id.clone();
-    let terminal = WorkbenchContentId::parse(panel.contents[0].identity()).unwrap();
+    let terminal_panel = panel.panel_id.clone();
+    let terminal = WorkbenchContentId::parse(panel.content.identity()).unwrap();
     let opened = execute(
         &mut authority,
         &grant,
@@ -55,15 +56,19 @@ fn an_unsaved_file_content_refuses_every_close_over_it_until_its_client_lets_it_
             label: WorkbenchLabel::parse("notes.md").unwrap(),
             editor: FileContentEditor::parse(r#"{"resource":"notes.md"}"#).unwrap(),
             path: None,
-            destination: WorkbenchFileOpenDestination::Panel {
+            destination: WorkbenchFileOpenDestination::NewTab {
                 terminal_context_id: context_id.clone(),
-                tab_id: tab_id.clone(),
-                panel_id: panel_id.clone(),
                 index: None,
             },
         },
     );
-    let WorkbenchCommandOutcome::FileContentOpened { content_id, .. } = opened else {
+    let WorkbenchCommandOutcome::FileContentOpened {
+        content_id,
+        tab_id,
+        panel_id,
+        ..
+    } = opened
+    else {
         panic!("a file content: {opened:?}")
     };
     let client = WorkbenchClientId::parse(&identity(60)).unwrap();
@@ -74,14 +79,17 @@ fn an_unsaved_file_content_refuses_every_close_over_it_until_its_client_lets_it_
     );
     let revision = authority.snapshot().revision;
 
-    let content_close = |content_id: &WorkbenchContentId| WorkbenchAction::ContentClose {
-        terminal_context_id: context_id.clone(),
-        tab_id: tab_id.clone(),
-        panel_id: panel_id.clone(),
-        content_id: content_id.clone(),
-    };
+    let content_close =
+        |tab_id: &WorkbenchTabId, panel_id: &WorkbenchPanelId, content_id: &WorkbenchContentId| {
+            WorkbenchAction::ContentClose {
+                terminal_context_id: context_id.clone(),
+                tab_id: tab_id.clone(),
+                panel_id: panel_id.clone(),
+                content_id: content_id.clone(),
+            }
+        };
     for (id, action) in [
-        (11, content_close(&content_id)),
+        (11, content_close(&tab_id, &panel_id, &content_id)),
         (
             12,
             WorkbenchAction::PanelCloseIfIdle {
@@ -156,8 +164,12 @@ fn an_unsaved_file_content_refuses_every_close_over_it_until_its_client_lets_it_
     );
     assert_eq!(authority.snapshot().revision, revision);
 
-    // The terminal beside it closes as a content of its own, leaving the file content.
-    let close = command(&authority, 17, content_close(&terminal));
+    // The terminal of the other Tab closes as before.
+    let close = command(
+        &authority,
+        17,
+        content_close(&terminal_tab, &terminal_panel, &terminal),
+    );
     let WorkbenchTabCloseBegin::Admitted(admission) =
         authority.begin_terminal_tab_close(Some(&grant), close)
     else {

@@ -2,54 +2,6 @@
 	"contractVersion": 1,
 	"valid": [
 		{
-			"name": "content-move-into-panel",
-			"direction": "request",
-			"document": {
-				"kind": "workbench.command",
-				"protocolVersion": 1,
-				"requestId": "00000000000000000000000000000009",
-				"sessionId": "00000000000000000000000000000001",
-				"expectedRevision": "7",
-				"action": {
-					"kind": "content.move",
-					"terminalContextId": "00000000000000000000000000000004",
-					"tabId": "00000000000000000000000000000005",
-					"panelId": "00000000000000000000000000000006",
-					"contentId": "0000000000000000000000000000000a",
-					"destination": {
-						"kind": "panel",
-						"tabId": "00000000000000000000000000000007",
-						"panelId": "00000000000000000000000000000008",
-						"index": 0
-					}
-				}
-			}
-		},
-		{
-			"name": "content-move-into-panel-end",
-			"direction": "request",
-			"document": {
-				"kind": "workbench.command",
-				"protocolVersion": 1,
-				"requestId": "00000000000000000000000000000009",
-				"sessionId": "00000000000000000000000000000001",
-				"expectedRevision": "7",
-				"action": {
-					"kind": "content.move",
-					"terminalContextId": "00000000000000000000000000000004",
-					"tabId": "00000000000000000000000000000005",
-					"panelId": "00000000000000000000000000000006",
-					"contentId": "0000000000000000000000000000000a",
-					"destination": {
-						"kind": "panel",
-						"terminalContextId": "0000000000000000000000000000000c",
-						"tabId": "00000000000000000000000000000007",
-						"panelId": "00000000000000000000000000000008"
-					}
-				}
-			}
-		},
-		{
 			"name": "content-move-split",
 			"direction": "request",
 			"document": {
@@ -67,7 +19,7 @@
 					"destination": {
 						"kind": "split",
 						"tabId": "00000000000000000000000000000005",
-						"targetPanelId": "00000000000000000000000000000006",
+						"targetPanelId": "00000000000000000000000000000008",
 						"direction": "right"
 					}
 				}
@@ -259,7 +211,7 @@
 			}
 		},
 		{
-			"name": "file-content-open-panel",
+			"name": "file-content-open-new-tab",
 			"direction": "request",
 			"document": {
 				"kind": "workbench.command",
@@ -274,12 +226,33 @@
 					"label": "main.rs",
 					"editor": "{\"kind\":\"file\",\"uri\":\"file:///src/main.rs\"}",
 					"destination": {
-						"kind": "panel",
+						"kind": "new-tab",
 						"terminalContextId": "00000000000000000000000000000004",
-						"tabId": "00000000000000000000000000000005",
-						"panelId": "00000000000000000000000000000006",
 						"index": 256
 					}
+				}
+			}
+		},
+		{
+			"name": "file-content-open-new-tab-end",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.file.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"machine": "local",
+					"label": "main.rs",
+					"editor": "{\"kind\":\"file\",\"uri\":\"file:///src/main.rs\"}",
+					"destination": {
+						"kind": "new-tab",
+						"terminalContextId": "00000000000000000000000000000004"
+					},
+					"path": "/src/main.rs"
 				}
 			}
 		},
@@ -355,159 +328,6 @@
 						"label": "logs",
 						"index": 0
 					}
-				}
-			}
-		},
-		{
-			"name": "panel-relocate-into-panel",
-			"direction": "request",
-			"document": {
-				"kind": "workbench.command",
-				"protocolVersion": 1,
-				"requestId": "00000000000000000000000000000009",
-				"sessionId": "00000000000000000000000000000001",
-				"expectedRevision": "7",
-				"action": {
-					"kind": "panel.relocate",
-					"terminalContextId": "00000000000000000000000000000004",
-					"tabId": "00000000000000000000000000000005",
-					"panelId": "00000000000000000000000000000006",
-					"destination": {
-						"kind": "panel",
-						"tabId": "00000000000000000000000000000007",
-						"panelId": "00000000000000000000000000000008",
-						"index": 0
-					}
-				}
-			}
-		},
-		{
-			"name": "panel-relocate-into-panel-end",
-			"direction": "request",
-			"document": {
-				"kind": "workbench.command",
-				"protocolVersion": 1,
-				"requestId": "00000000000000000000000000000009",
-				"sessionId": "00000000000000000000000000000001",
-				"expectedRevision": "7",
-				"action": {
-					"kind": "panel.relocate",
-					"terminalContextId": "00000000000000000000000000000004",
-					"tabId": "00000000000000000000000000000005",
-					"panelId": "00000000000000000000000000000006",
-					"destination": {
-						"kind": "panel",
-						"terminalContextId": "0000000000000000000000000000000c",
-						"tabId": "00000000000000000000000000000007",
-						"panelId": "00000000000000000000000000000008"
-					}
-				}
-			}
-		},
-		{
-			"name": "panel-create-terminal-content",
-			"direction": "request",
-			"document": {
-				"kind": "workbench.command",
-				"protocolVersion": 1,
-				"requestId": "00000000000000000000000000000009",
-				"sessionId": "00000000000000000000000000000001",
-				"expectedRevision": "7",
-				"action": {
-					"kind": "panel.create-terminal",
-					"terminalContextId": "00000000000000000000000000000004",
-					"tabId": "00000000000000000000000000000005",
-					"panelId": "00000000000000000000000000000006",
-					"target": {
-						"kind": "content",
-						"label": "2",
-						"customLabel": "server",
-						"agentStart": "codex",
-						"index": 1
-					},
-					"geometry": {
-						"columns": 120,
-						"rows": 36,
-						"cellPixelWidth": 9,
-						"cellPixelHeight": 18
-					},
-					"options": {
-						"machine": "0000000000000000000000000000000b"
-					}
-				}
-			}
-		},
-		{
-			"name": "panel-create-terminal-content-bare",
-			"direction": "request",
-			"document": {
-				"kind": "workbench.command",
-				"protocolVersion": 1,
-				"requestId": "00000000000000000000000000000009",
-				"sessionId": "00000000000000000000000000000001",
-				"expectedRevision": "7",
-				"action": {
-					"kind": "panel.create-terminal",
-					"terminalContextId": "00000000000000000000000000000004",
-					"tabId": "00000000000000000000000000000005",
-					"panelId": "00000000000000000000000000000006",
-					"target": {
-						"kind": "content",
-						"label": "2"
-					},
-					"geometry": {
-						"columns": 120,
-						"rows": 36,
-						"cellPixelWidth": 9,
-						"cellPixelHeight": 18
-					}
-				}
-			}
-		},
-		{
-			"name": "panel-create-terminal-child-of-content",
-			"direction": "request",
-			"document": {
-				"kind": "workbench.command",
-				"protocolVersion": 1,
-				"requestId": "00000000000000000000000000000009",
-				"sessionId": "00000000000000000000000000000001",
-				"expectedRevision": "7",
-				"action": {
-					"kind": "panel.create-terminal",
-					"terminalContextId": "00000000000000000000000000000004",
-					"tabId": "00000000000000000000000000000005",
-					"panelId": "00000000000000000000000000000006",
-					"target": {
-						"kind": "child",
-						"label": "child",
-						"primaryPresentationId": "0000000000000000000000000000000d"
-					},
-					"geometry": {
-						"columns": 120,
-						"rows": 36,
-						"cellPixelWidth": 9,
-						"cellPixelHeight": 18
-					}
-				}
-			}
-		},
-		{
-			"name": "panel-rename-terminal-content",
-			"direction": "request",
-			"document": {
-				"kind": "workbench.command",
-				"protocolVersion": 1,
-				"requestId": "00000000000000000000000000000009",
-				"sessionId": "00000000000000000000000000000001",
-				"expectedRevision": "7",
-				"action": {
-					"kind": "panel.rename",
-					"terminalContextId": "00000000000000000000000000000004",
-					"tabId": "00000000000000000000000000000005",
-					"panelId": "00000000000000000000000000000006",
-					"presentationId": "0000000000000000000000000000000d",
-					"label": "build"
 				}
 			}
 		},
@@ -790,22 +610,6 @@
 			}
 		},
 		{
-			"name": "panel-relocated-into-panel",
-			"direction": "response",
-			"document": {
-				"kind": "workbench.command.result",
-				"protocolVersion": 1,
-				"requestId": "00000000000000000000000000000009",
-				"outcome": {
-					"kind": "panel-relocated-into-panel",
-					"revision": "8",
-					"terminalContextId": "0000000000000000000000000000000c",
-					"tabId": "00000000000000000000000000000007",
-					"panelId": "00000000000000000000000000000008"
-				}
-			}
-		},
-		{
 			"name": "content-moved",
 			"direction": "response",
 			"document": {
@@ -1028,7 +832,7 @@
 			}
 		},
 		{
-			"name": "content-move-index-past-full-panel",
+			"name": "content-move-into-panel",
 			"direction": "request",
 			"document": {
 				"kind": "workbench.command",
@@ -1046,79 +850,7 @@
 						"kind": "panel",
 						"tabId": "00000000000000000000000000000007",
 						"panelId": "00000000000000000000000000000008",
-						"index": 257
-					}
-				}
-			}
-		},
-		{
-			"name": "content-move-negative-index",
-			"direction": "request",
-			"document": {
-				"kind": "workbench.command",
-				"protocolVersion": 1,
-				"requestId": "00000000000000000000000000000009",
-				"sessionId": "00000000000000000000000000000001",
-				"expectedRevision": "7",
-				"action": {
-					"kind": "content.move",
-					"terminalContextId": "00000000000000000000000000000004",
-					"tabId": "00000000000000000000000000000005",
-					"panelId": "00000000000000000000000000000006",
-					"contentId": "0000000000000000000000000000000a",
-					"destination": {
-						"kind": "panel",
-						"tabId": "00000000000000000000000000000007",
-						"panelId": "00000000000000000000000000000008",
-						"index": -1
-					}
-				}
-			}
-		},
-		{
-			"name": "content-move-fractional-index",
-			"direction": "request",
-			"document": {
-				"kind": "workbench.command",
-				"protocolVersion": 1,
-				"requestId": "00000000000000000000000000000009",
-				"sessionId": "00000000000000000000000000000001",
-				"expectedRevision": "7",
-				"action": {
-					"kind": "content.move",
-					"terminalContextId": "00000000000000000000000000000004",
-					"tabId": "00000000000000000000000000000005",
-					"panelId": "00000000000000000000000000000006",
-					"contentId": "0000000000000000000000000000000a",
-					"destination": {
-						"kind": "panel",
-						"tabId": "00000000000000000000000000000007",
-						"panelId": "00000000000000000000000000000008",
-						"index": 1.5
-					}
-				}
-			}
-		},
-		{
-			"name": "content-move-null-index",
-			"direction": "request",
-			"document": {
-				"kind": "workbench.command",
-				"protocolVersion": 1,
-				"requestId": "00000000000000000000000000000009",
-				"sessionId": "00000000000000000000000000000001",
-				"expectedRevision": "7",
-				"action": {
-					"kind": "content.move",
-					"terminalContextId": "00000000000000000000000000000004",
-					"tabId": "00000000000000000000000000000005",
-					"panelId": "00000000000000000000000000000006",
-					"contentId": "0000000000000000000000000000000a",
-					"destination": {
-						"kind": "panel",
-						"tabId": "00000000000000000000000000000007",
-						"panelId": "00000000000000000000000000000008",
-						"index": null
+						"index": 0
 					}
 				}
 			}
@@ -1231,7 +963,7 @@
 			}
 		},
 		{
-			"name": "panel-relocate-into-panel-null-index",
+			"name": "panel-relocate-into-panel",
 			"direction": "request",
 			"document": {
 				"kind": "workbench.command",
@@ -1247,75 +979,7 @@
 					"destination": {
 						"kind": "panel",
 						"tabId": "00000000000000000000000000000007",
-						"panelId": "00000000000000000000000000000008",
-						"index": null
-					}
-				}
-			}
-		},
-		{
-			"name": "panel-relocate-into-panel-index-past-full-panel",
-			"direction": "request",
-			"document": {
-				"kind": "workbench.command",
-				"protocolVersion": 1,
-				"requestId": "00000000000000000000000000000009",
-				"sessionId": "00000000000000000000000000000001",
-				"expectedRevision": "7",
-				"action": {
-					"kind": "panel.relocate",
-					"terminalContextId": "00000000000000000000000000000004",
-					"tabId": "00000000000000000000000000000005",
-					"panelId": "00000000000000000000000000000006",
-					"destination": {
-						"kind": "panel",
-						"tabId": "00000000000000000000000000000007",
-						"panelId": "00000000000000000000000000000008",
-						"index": 257
-					}
-				}
-			}
-		},
-		{
-			"name": "panel-relocate-into-panel-without-panel",
-			"direction": "request",
-			"document": {
-				"kind": "workbench.command",
-				"protocolVersion": 1,
-				"requestId": "00000000000000000000000000000009",
-				"sessionId": "00000000000000000000000000000001",
-				"expectedRevision": "7",
-				"action": {
-					"kind": "panel.relocate",
-					"terminalContextId": "00000000000000000000000000000004",
-					"tabId": "00000000000000000000000000000005",
-					"panelId": "00000000000000000000000000000006",
-					"destination": {
-						"kind": "panel",
-						"tabId": "00000000000000000000000000000007"
-					}
-				}
-			}
-		},
-		{
-			"name": "panel-relocate-into-panel-with-direction",
-			"direction": "request",
-			"document": {
-				"kind": "workbench.command",
-				"protocolVersion": 1,
-				"requestId": "00000000000000000000000000000009",
-				"sessionId": "00000000000000000000000000000001",
-				"expectedRevision": "7",
-				"action": {
-					"kind": "panel.relocate",
-					"terminalContextId": "00000000000000000000000000000004",
-					"tabId": "00000000000000000000000000000005",
-					"panelId": "00000000000000000000000000000006",
-					"destination": {
-						"kind": "panel",
-						"tabId": "00000000000000000000000000000007",
-						"panelId": "00000000000000000000000000000008",
-						"direction": "right"
+						"panelId": "00000000000000000000000000000008"
 					}
 				}
 			}
@@ -1464,7 +1128,77 @@
 			}
 		},
 		{
-			"name": "file-content-open-panel-without-context",
+			"name": "file-content-open-new-tab-without-context",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.file.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"machine": "local",
+					"label": "main.rs",
+					"editor": "{\"kind\":\"file\",\"uri\":\"file:///src/main.rs\"}",
+					"path": "/src/main.rs",
+					"destination": {
+						"kind": "new-tab"
+					}
+				}
+			}
+		},
+		{
+			"name": "file-content-open-new-tab-null-index",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.file.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"machine": "local",
+					"label": "main.rs",
+					"editor": "{\"kind\":\"file\",\"uri\":\"file:///src/main.rs\"}",
+					"path": "/src/main.rs",
+					"destination": {
+						"kind": "new-tab",
+						"terminalContextId": "00000000000000000000000000000004",
+						"index": null
+					}
+				}
+			}
+		},
+		{
+			"name": "file-content-open-new-tab-index-past-full-area",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.file.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"machine": "local",
+					"label": "main.rs",
+					"editor": "{\"kind\":\"file\",\"uri\":\"file:///src/main.rs\"}",
+					"path": "/src/main.rs",
+					"destination": {
+						"kind": "new-tab",
+						"terminalContextId": "00000000000000000000000000000004",
+						"index": 257
+					}
+				}
+			}
+		},
+		{
+			"name": "file-content-open-panel",
 			"direction": "request",
 			"document": {
 				"kind": "workbench.command",
@@ -1481,6 +1215,7 @@
 					"path": "/src/main.rs",
 					"destination": {
 						"kind": "panel",
+						"terminalContextId": "00000000000000000000000000000004",
 						"tabId": "00000000000000000000000000000005",
 						"panelId": "00000000000000000000000000000006"
 					}
@@ -1579,7 +1314,7 @@
 			}
 		},
 		{
-			"name": "panel-create-terminal-content-null-index",
+			"name": "panel-create-terminal-content",
 			"direction": "request",
 			"document": {
 				"kind": "workbench.command",
@@ -1594,8 +1329,7 @@
 					"panelId": "00000000000000000000000000000006",
 					"target": {
 						"kind": "content",
-						"label": "2",
-						"index": null
+						"label": "2"
 					},
 					"geometry": {
 						"columns": 120,
@@ -1607,7 +1341,35 @@
 			}
 		},
 		{
-			"name": "panel-rename-null-presentation",
+			"name": "panel-create-terminal-child-of-content",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.create-terminal",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"target": {
+						"kind": "child",
+						"label": "child",
+						"primaryPresentationId": "0000000000000000000000000000000d"
+					},
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					}
+				}
+			}
+		},
+		{
+			"name": "panel-rename-presentation",
 			"direction": "request",
 			"document": {
 				"kind": "workbench.command",
@@ -1620,7 +1382,7 @@
 					"terminalContextId": "00000000000000000000000000000004",
 					"tabId": "00000000000000000000000000000005",
 					"panelId": "00000000000000000000000000000006",
-					"presentationId": null,
+					"presentationId": "0000000000000000000000000000000d",
 					"label": "build"
 				}
 			}
@@ -2001,7 +1763,7 @@
 			}
 		},
 		{
-			"name": "panel-relocated-into-panel-without-panel",
+			"name": "panel-relocated-into-panel",
 			"direction": "response",
 			"document": {
 				"kind": "workbench.command.result",
@@ -2011,7 +1773,8 @@
 					"kind": "panel-relocated-into-panel",
 					"revision": "8",
 					"terminalContextId": "0000000000000000000000000000000c",
-					"tabId": "00000000000000000000000000000007"
+					"tabId": "00000000000000000000000000000007",
+					"panelId": "00000000000000000000000000000008"
 				}
 			}
 		},

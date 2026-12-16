@@ -228,9 +228,8 @@ pub(crate) struct TabDoc {
     pub(crate) root: Value,
 }
 
-/// A Panel. Its terminal members describe its first terminal content, as a Client that reads one
-/// terminal per Panel sees it; a Panel without a terminal has none, and takes its label from its
-/// first content. `contents` lists everything it stacks.
+/// A Panel and the one content it holds. Its terminal members describe its terminal; a Panel
+/// holding a file has none, and takes its label from the file.
 #[derive(Clone, Debug)]
 pub(crate) struct PanelRow {
     pub(crate) workspace_id: String,
@@ -247,37 +246,35 @@ pub(crate) struct PanelRow {
     pub(crate) primary_terminal_id: Option<String>,
     /// The saved directory a restore held the unbound primary Presentation for.
     pub(crate) primary_unavailable_directory: Option<String>,
-    pub(crate) contents: Vec<ContentRow>,
+    pub(crate) content: ContentRow,
 }
 
 impl PanelRow {
-    /// Whether the Panel stands for one terminal: it holds exactly one terminal content.
-    pub(crate) fn stands_for_one_terminal(&self) -> bool {
-        self.main_presentations().count() == 1
+    /// Whether the Panel stands for one terminal: it holds a terminal.
+    pub(crate) const fn stands_for_one_terminal(&self) -> bool {
+        matches!(self.content, ContentRow::Terminal { .. })
     }
 
-    /// The main terminal of each terminal content, in the Panel's order.
-    pub(crate) fn main_presentations(&self) -> impl Iterator<Item = &PresentationRow> {
-        self.contents.iter().filter_map(|content| match content {
+    /// The main terminal of the Panel's terminal, when it holds one.
+    pub(crate) const fn main_presentation(&self) -> Option<&PresentationRow> {
+        match &self.content {
             ContentRow::Terminal { primary, .. } => Some(primary),
             ContentRow::File { .. } => None,
-        })
+        }
     }
 
-    /// Every terminal of every terminal content, each main terminal before its children.
+    /// Every terminal of the Panel's terminal, the main terminal before its children.
     pub(crate) fn presentations(&self) -> impl Iterator<Item = &PresentationRow> {
-        self.contents.iter().flat_map(|content| {
-            let (primary, children): (Option<&PresentationRow>, &[PresentationRow]) = match content
-            {
+        let (primary, children): (Option<&PresentationRow>, &[PresentationRow]) =
+            match &self.content {
                 ContentRow::Terminal { primary, children } => (Some(primary), children),
                 ContentRow::File { .. } => (None, &[]),
             };
-            primary.into_iter().chain(children)
-        })
+        primary.into_iter().chain(children)
     }
 }
 
-/// One content a Panel stacks, in the Panel's order.
+/// The one content a Panel holds.
 #[derive(Clone, Debug)]
 pub(crate) enum ContentRow {
     /// A main terminal with its child terminals.
@@ -299,7 +296,7 @@ pub(crate) struct PanelDoc {
     pub(crate) row: PanelRow,
     pub(crate) context: ContextRef,
     pub(crate) slot_path: Vec<String>,
-    /// The first terminal content's main terminal; none for a Panel without a terminal.
+    /// The main terminal of the Panel's terminal; none for a Panel holding a file.
     pub(crate) primary_presentation: Option<PresentationRow>,
     pub(crate) child_presentations: Vec<PresentationRow>,
 }
@@ -1679,11 +1676,7 @@ impl Projection {
                             "presentationCount": row.presentation_count,
                             "primaryTerminalId": row.primary_terminal_id,
                             "primaryUnavailableDirectory": row.primary_unavailable_directory,
-                            "contents": row
-                                .contents
-                                .iter()
-                                .map(|content| content_json(content, false))
-                                .collect::<Vec<_>>(),
+                            "content": content_json(&row.content, false),
                         })
                     })
                     .collect::<Vec<_>>(),
@@ -1705,12 +1698,7 @@ impl Projection {
                         .iter()
                         .map(presentation_json)
                         .collect::<Vec<_>>(),
-                    "contents": doc
-                        .row
-                        .contents
-                        .iter()
-                        .map(|content| content_json(content, true))
-                        .collect::<Vec<_>>(),
+                    "content": content_json(&doc.row.content, true),
                 },
             }),
             Self::TerminalList(doc) => json!({
@@ -2677,16 +2665,12 @@ pub(crate) fn project(command: &QueryCommand, snapshot: &Snapshot) -> Result<Pro
             let Some((row, slot_path)) = found else {
                 return Err(Failure::new(FailureKind::InternalFailure));
             };
-            let (primary_presentation, child_presentations) = row
-                .contents
-                .iter()
-                .find_map(|content| match content {
-                    ContentRow::Terminal { primary, children } => {
-                        Some((Some(primary.clone()), children.clone()))
-                    }
-                    ContentRow::File { .. } => None,
-                })
-                .unwrap_or_default();
+            let (primary_presentation, child_presentations) = match &row.content {
+                ContentRow::Terminal { primary, children } => {
+                    (Some(primary.clone()), children.clone())
+                }
+                ContentRow::File { .. } => (None, Vec::new()),
+            };
             Ok(Projection::PanelGet(PanelDoc {
                 row,
                 context: index.reference(context)?,
@@ -3049,17 +3033,13 @@ fn collect_panels<'a>(
 ) {
     match node {
         PanelNode::Panel(panel) => {
-            let terminal = panel.first_terminal();
+            let terminal = panel.sole_terminal();
             let main = terminal.map(|terminal| &terminal.primary_presentation);
-            // A Panel holds at least one content, so one without a terminal holds a file.
             let file_label = || {
                 panel
-                    .contents
-                    .iter()
-                    .find_map(|content| match content {
-                        PanelContent::File(file) => Some(file.label.clone()),
-                        PanelContent::Terminal(_) => None,
-                    })
+                    .content
+                    .file()
+                    .map(|file| file.label.clone())
                     .unwrap_or_default()
             };
             visit(
@@ -3083,7 +3063,7 @@ fn collect_panels<'a>(
                         .and_then(|main| main.binding.as_ref())
                         .map(|binding| binding.terminal_id.as_str().to_owned()),
                     primary_unavailable_directory: main.and_then(unavailable_directory),
-                    contents: panel.contents.iter().map(content_row).collect(),
+                    content: content_row(&panel.content),
                 },
                 path,
             );
@@ -3098,7 +3078,7 @@ fn collect_panels<'a>(
     }
 }
 
-/// One content of a Panel as the Panel documents show it.
+/// The content of a Panel as the Panel documents show it.
 fn content_row(content: &PanelContent) -> ContentRow {
     match content {
         PanelContent::Terminal(terminal) => ContentRow::Terminal {

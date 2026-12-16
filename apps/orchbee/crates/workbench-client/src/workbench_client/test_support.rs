@@ -519,10 +519,7 @@ pub(crate) fn two_tabs() -> Snapshot {
     let PanelNode::Panel(found_panel) = &mut second.root else {
         unreachable!()
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
+    let Some(found_terminal) = found_panel.content.terminal_mut()
     else {
         unreachable!()
     };

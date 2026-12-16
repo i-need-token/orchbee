@@ -233,11 +233,7 @@ fn graphics_prepared_file_open_preserves_pixels_and_rechecks_primary_identity_be
     let PanelNode::Panel(found_panel) = &mut changed.terminal_contexts[0].tabs[0].root else {
         panic!("Panel");
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-    else {
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
         panic!("Panel");
     };
     let primary_presentation = &mut found_terminal.primary_presentation;

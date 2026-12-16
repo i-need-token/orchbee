@@ -38,8 +38,8 @@ pub(crate) fn validate_created_tab(
             .ok_or(ClientProjectionDivergence)?
             .tabs[index];
         let Some(primary_presentation) = (match &created.root {
-            PanelNode::Panel(panel) if panel.is_sole_terminal() => panel
-                .first_terminal()
+            PanelNode::Panel(panel) => panel
+                .sole_terminal()
                 .map(|terminal| &terminal.primary_presentation),
             _ => None,
         }) else {

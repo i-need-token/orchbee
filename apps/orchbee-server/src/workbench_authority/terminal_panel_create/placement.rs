@@ -3,13 +3,11 @@ use super::{
     PanelSplitReplacement, PlanFailure, allocate, count_panel_nodes, identity, replace_panel,
     split_ids,
 };
-use crate::workbench_authority::panel_contents;
 use orchbee_workbench_protocol::{
-    MAXIMUM_CONTENTS_PER_PANEL, MAXIMUM_PANEL_NODES_PER_CONTEXT, PanelContent, PanelNode,
-    Presentation, PresentationBinding, PresentationLaunchProgram, TerminalContent, TerminalContext,
-    TerminalPresentationId, WorkbenchAction, WorkbenchPanelId, WorkbenchPanelSlotId,
-    WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget, WorkbenchPlacement,
-    WorkbenchRejectionReason, WorkbenchSplitId,
+    MAXIMUM_PANEL_NODES_PER_CONTEXT, PanelNode, Presentation, PresentationBinding,
+    PresentationLaunchProgram, TerminalContext, TerminalPresentationId, WorkbenchAction,
+    WorkbenchPanelId, WorkbenchPanelSlotId, WorkbenchPanelSplitDirection,
+    WorkbenchPanelTerminalTarget, WorkbenchPlacement, WorkbenchRejectionReason, WorkbenchSplitId,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -22,10 +20,6 @@ pub(super) enum TerminalPlacement {
         direction: WorkbenchPanelSplitDirection,
     },
     Child,
-    /// A new terminal content at this insertion boundary among the Panel's contents.
-    Content {
-        index: usize,
-    },
     Unbound,
 }
 
@@ -50,14 +44,14 @@ impl TerminalPlacement {
     ) -> &'a WorkbenchPanelId {
         match self {
             Self::Split { new_panel_id, .. } => new_panel_id,
-            Self::Child | Self::Content { .. } | Self::Unbound => existing,
+            Self::Child | Self::Unbound => existing,
         }
     }
 
     pub(super) const fn direction(&self) -> Option<WorkbenchPanelSplitDirection> {
         match self {
             Self::Split { direction, .. } => Some(*direction),
-            Self::Child | Self::Content { .. } | Self::Unbound => None,
+            Self::Child | Self::Unbound => None,
         }
     }
 
@@ -112,17 +106,14 @@ impl TerminalPlacement {
                         WorkbenchPanelTerminalTarget::Child {
                             label,
                             custom_label,
-                            primary_presentation_id,
                             ..
                         },
                     ..
                 },
             ) => {
-                let Some(panel) = root.panel_mut(panel_id) else {
-                    return false;
-                };
-                let Some(terminal) =
-                    panel_contents::child_parent_mut(panel, primary_presentation_id.as_ref())
+                let Some(terminal) = root
+                    .panel_mut(panel_id)
+                    .and_then(|panel| panel.sole_terminal_mut())
                 else {
                     return false;
                 };
@@ -137,43 +128,6 @@ impl TerminalPlacement {
                     agent_start_failure: None,
                     launch_program,
                 });
-                true
-            }
-            (
-                Self::Content { index },
-                WorkbenchAction::PanelCreateTerminal {
-                    target:
-                        WorkbenchPanelTerminalTarget::Content {
-                            label,
-                            custom_label,
-                            ..
-                        },
-                    ..
-                },
-            ) => {
-                let Some(panel) = root.panel_mut(panel_id) else {
-                    return false;
-                };
-                if *index > panel.contents.len() {
-                    return false;
-                }
-                panel.contents.insert(
-                    *index,
-                    PanelContent::Terminal(TerminalContent {
-                        child_presentations: Vec::new(),
-                        primary_presentation: Presentation {
-                            machine,
-                            presentation_id: presentation_id.clone(),
-                            label: label.as_str().to_owned(),
-                            custom_label: custom_label.clone(),
-                            binding: Some(binding),
-                            launch_failure: None,
-                            agent_not_resumed: None,
-                            agent_start_failure: None,
-                            launch_program,
-                        },
-                    }),
-                );
                 true
             }
             (
@@ -246,45 +200,18 @@ pub(super) fn prepare(
             })
         }
         WorkbenchAction::PanelCreateTerminal {
-            target:
-                WorkbenchPanelTerminalTarget::Child {
-                    primary_presentation_id,
-                    ..
-                },
+            target: WorkbenchPanelTerminalTarget::Child { .. },
             ..
         } => {
-            if panel_contents::child_parent(panel, primary_presentation_id.as_ref()).is_none() {
-                // A named terminal content the Panel lacks is unavailable; without a name, the
-                // Panel needs exactly one terminal content.
+            // A child joins the Panel's terminal; a Panel holding a file has none.
+            if panel.sole_terminal().is_none() {
                 return Err(PlanFailure::Rejected(
-                    if primary_presentation_id.is_some() {
-                        WorkbenchRejectionReason::ContentUnavailable
-                    } else {
-                        WorkbenchRejectionReason::PanelUnavailable
-                    },
+                    WorkbenchRejectionReason::PanelUnavailable,
                 ));
             }
             let last_identity = allocate(last_identity, 1)?;
             Ok(PreparedPlacement {
                 placement: TerminalPlacement::Child,
-                presentation_id: TerminalPresentationId::parse(&identity(last_identity))
-                    .map_err(|_| PlanFailure::Internal)?,
-                last_identity,
-            })
-        }
-        WorkbenchAction::PanelCreateTerminal {
-            target: WorkbenchPanelTerminalTarget::Content { index, .. },
-            ..
-        } => {
-            let index = panel_contents::insertion_index(panel, *index)?;
-            if panel.contents.len() >= MAXIMUM_CONTENTS_PER_PANEL {
-                return Err(PlanFailure::Rejected(
-                    WorkbenchRejectionReason::ResourceLimit,
-                ));
-            }
-            let last_identity = allocate(last_identity, 1)?;
-            Ok(PreparedPlacement {
-                placement: TerminalPlacement::Content { index },
                 presentation_id: TerminalPresentationId::parse(&identity(last_identity))
                     .map_err(|_| PlanFailure::Internal)?,
                 last_identity,

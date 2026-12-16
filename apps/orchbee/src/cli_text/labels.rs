@@ -307,14 +307,6 @@ impl super::CliText {
         }
     }
 
-    /// A `panel list` terminal cell of a Panel that stacks `more` contents besides the one shown.
-    pub(crate) fn cli_more_contents(self, cell: &str, more: usize) -> String {
-        match self.locale {
-            Locale::EnUs => format!("{cell}, +{more} more"),
-            Locale::ZhCn => format!("{cell}，另有 {more} 项"),
-        }
-    }
-
     pub(crate) const fn cli_current_panel_label(self) -> &'static str {
         match self.locale {
             Locale::EnUs => "Current panel",

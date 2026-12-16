@@ -1,5 +1,5 @@
-//! `content.move` across its destinations: a reorder within the Panel, a new Panel beside the Tab,
-//! a new Tab, a new floating Area and another Panel, with emptied containers closing behind it.
+//! `content.move` across its destinations: a new Panel beside a Tab, a new Tab and a new floating
+//! Area, with the source Panel closing behind it and the containers that leaves empty.
 
 use super::*;
 use crate::test_support::WorkbenchFixture;
@@ -8,23 +8,30 @@ use crate::workbench_projection::WorkbenchProjectionStore;
 use orchbee_workbench_protocol::{
     FileContent, FileContentEditor, Presentation, PresentationBinding, ProtocolVersion, SessionId,
     TerminalContent, TerminalId, TerminalPresentationId, WorkbenchAction, WorkbenchCommand,
-    WorkbenchCommandOutcome, WorkbenchContentIndex, WorkbenchLabel, WorkbenchPanelSplitDirection,
-    WorkbenchPlacement, WorkbenchProtocolDocument, WorkbenchRequest, WorkbenchRequestId,
-    WorkbenchResponse, WorkerId, serialize_document,
+    WorkbenchCommandOutcome, WorkbenchLabel, WorkbenchPanelSplitDirection, WorkbenchPlacement,
+    WorkbenchProtocolDocument, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse, WorkerId,
+    serialize_document,
 };
+
+/// A Tab of the fixture, its only Panel, and the content that Panel holds.
+#[derive(Clone)]
+struct Held {
+    tab_id: WorkbenchTabId,
+    panel_id: WorkbenchPanelId,
+    content_id: WorkbenchContentId,
+}
 
 struct Fixture {
     authority: WorkbenchAuthority,
     grant: WorkbenchGrant,
     context_id: WorkbenchTerminalContextId,
-    tab_id: WorkbenchTabId,
-    panel_id: WorkbenchPanelId,
-    terminal: WorkbenchContentId,
-    second: WorkbenchContentId,
-    file: WorkbenchContentId,
+    terminal: Held,
+    second: Held,
+    file: Held,
 }
 
-/// One Workspace whose only Panel stacks its terminal, a second terminal and a file.
+/// One Workspace whose Area holds three Tabs, each with one Panel: a terminal, a second terminal
+/// and a file.
 fn fixture() -> Fixture {
     let mut authority =
         WorkbenchAuthority::workspace_fixture(SessionId::parse(&identity(100)).unwrap()).unwrap();
@@ -38,38 +45,69 @@ fn fixture() -> Fixture {
     let mut snapshot = authority.projection.snapshot().clone();
     let context = &mut snapshot.terminal_contexts[0];
     let context_id = context.terminal_context_id.clone();
-    let tab_id = context.tabs[0].tab_id.clone();
-    let PanelNode::Panel(panel) = &mut context.tabs[0].root else {
+    let PanelNode::Panel(panel) = &context.tabs[0].root else {
         panic!("one Panel")
     };
-    let terminal = WorkbenchContentId::parse(panel.contents[0].identity()).unwrap();
-    let second = TerminalPresentationId::parse(&identity(5000)).unwrap();
-    panel.contents.push(PanelContent::Terminal(TerminalContent {
-        child_presentations: Vec::new(),
-        primary_presentation: Presentation {
-            machine: None,
-            custom_label: None,
-            binding: Some(PresentationBinding {
-                worker_id: WorkerId::parse(&identity(2000)).unwrap(),
-                terminal_id: TerminalId::parse(&identity(750)).unwrap(),
-            }),
-            label: "second".to_owned(),
-            presentation_id: second.clone(),
-            launch_failure: None,
-            agent_not_resumed: None,
-            agent_start_failure: None,
-            launch_program: None,
-        },
-    }));
-    let file = WorkbenchContentId::parse(&identity(5001)).unwrap();
-    panel.contents.push(PanelContent::File(FileContent {
-        content_id: file.clone(),
-        editor: FileContentEditor::parse("{}").unwrap(),
-        label: "notes.md".to_owned(),
-        machine: WorkbenchPlacement::of(None),
-        path: None,
-    }));
-    let panel_id = panel.panel_id.clone();
+    let terminal = Held {
+        tab_id: context.tabs[0].tab_id.clone(),
+        panel_id: panel.panel_id.clone(),
+        content_id: WorkbenchContentId::parse(panel.content.identity()).unwrap(),
+    };
+    let second_presentation = TerminalPresentationId::parse(&identity(5000)).unwrap();
+    let second = Held {
+        tab_id: WorkbenchTabId::parse(&identity(5002)).unwrap(),
+        panel_id: WorkbenchPanelId::parse(&identity(5003)).unwrap(),
+        content_id: WorkbenchContentId::parse(second_presentation.as_str()).unwrap(),
+    };
+    let file = Held {
+        tab_id: WorkbenchTabId::parse(&identity(5004)).unwrap(),
+        panel_id: WorkbenchPanelId::parse(&identity(5005)).unwrap(),
+        content_id: WorkbenchContentId::parse(&identity(5001)).unwrap(),
+    };
+    let tab = |held: &Held, label: &str, content| Tab {
+        machine: None,
+        automatic_label: false,
+        label: label.to_owned(),
+        tab_id: held.tab_id.clone(),
+        group_id: None,
+        pinned: false,
+        root: PanelNode::Panel(Panel {
+            content,
+            panel_id: held.panel_id.clone(),
+        }),
+    };
+    context.tabs.push(tab(
+        &second,
+        "second",
+        PanelContent::Terminal(TerminalContent {
+            child_presentations: Vec::new(),
+            primary_presentation: Presentation {
+                machine: None,
+                custom_label: None,
+                binding: Some(PresentationBinding {
+                    worker_id: WorkerId::parse(&identity(2000)).unwrap(),
+                    terminal_id: TerminalId::parse(&identity(750)).unwrap(),
+                }),
+                label: "second".to_owned(),
+                presentation_id: second_presentation,
+                launch_failure: None,
+                agent_not_resumed: None,
+                agent_start_failure: None,
+                launch_program: None,
+            },
+        }),
+    ));
+    context.tabs.push(tab(
+        &file,
+        "notes.md",
+        PanelContent::File(FileContent {
+            content_id: file.content_id.clone(),
+            editor: FileContentEditor::parse("{}").unwrap(),
+            label: "notes.md".to_owned(),
+            machine: WorkbenchPlacement::of(None),
+            path: None,
+        }),
+    ));
     authority.projection = WorkbenchProjectionStore::load(
         &serialize_document(&WorkbenchProtocolDocument::Snapshot(snapshot)).unwrap(),
     )
@@ -78,10 +116,8 @@ fn fixture() -> Fixture {
         authority,
         grant,
         context_id,
-        tab_id,
-        panel_id,
         terminal,
-        second: WorkbenchContentId::parse(second.as_str()).unwrap(),
+        second,
         file,
     }
 }
@@ -135,108 +171,78 @@ fn moved(outcome: WorkbenchCommandOutcome) -> (WorkbenchTabId, WorkbenchPanelId)
     (tab_id, panel_id)
 }
 
-fn contents(
+/// The identity of the content `panel_id` holds.
+fn content(
     snapshot: &Snapshot,
     context_id: &WorkbenchTerminalContextId,
     panel_id: &WorkbenchPanelId,
-) -> Vec<String> {
+) -> String {
     area(snapshot, context_id)
         .tabs
         .iter()
         .find_map(|tab| tab.root.panel(panel_id))
         .unwrap()
-        .contents
-        .iter()
-        .map(|content| content.identity().to_owned())
-        .collect()
-}
-
-fn index(value: usize) -> Option<WorkbenchContentIndex> {
-    Some(WorkbenchContentIndex::new(value).unwrap())
+        .content
+        .identity()
+        .to_owned()
 }
 
 #[test]
 fn a_content_moves_to_every_destination_and_emptied_containers_close() {
     let mut fixture = fixture();
-    let (tab_id, panel_id) = (fixture.tab_id.clone(), fixture.panel_id.clone());
     let (terminal, second, file) = (
         fixture.terminal.clone(),
         fixture.second.clone(),
         fixture.file.clone(),
     );
-    let in_panel = |index| WorkbenchContentMoveDestination::Panel {
-        terminal_context_id: None,
-        tab_id: tab_id.clone(),
-        panel_id: panel_id.clone(),
-        index,
-    };
 
-    // Within its own Panel the content reorders around its own position.
-    let outcome = move_content(
-        &mut fixture,
-        10,
-        (&tab_id, &panel_id),
-        &file,
-        in_panel(index(0)),
-    );
-    assert_eq!(moved(outcome), (tab_id.clone(), panel_id.clone()));
-    let order = |fixture: &Fixture| {
-        contents(
-            fixture.authority.projection.snapshot(),
-            &fixture.context_id,
-            &fixture.panel_id,
-        )
-    };
-    assert_eq!(
-        order(&fixture),
-        [file.as_str(), terminal.as_str(), second.as_str()]
-    );
-    assert!(matches!(
-        move_content(
-            &mut fixture,
-            11,
-            (&tab_id, &panel_id),
-            &file,
-            in_panel(index(1))
-        ),
-        WorkbenchCommandOutcome::Unchanged { .. }
-    ));
-    assert!(matches!(
-        move_content(
-            &mut fixture,
-            12,
-            (&tab_id, &panel_id),
-            &file,
-            in_panel(index(4))
-        ),
-        WorkbenchCommandOutcome::Rejected {
-            reason: WorkbenchRejectionReason::ContentUnavailable,
-            ..
-        }
-    ));
-
-    // A new Panel beside the whole Tab takes the second terminal, running where it ran.
-    let cursor = fixture.authority.last_identity;
-    let split = WorkbenchContentMoveDestination::Split {
+    // Beside the whole Tab its own Panel fills, a content would stand where it stood.
+    let beside_own_tab = WorkbenchContentMoveDestination::Split {
         terminal_context_id: None,
-        tab_id: tab_id.clone(),
+        tab_id: file.tab_id.clone(),
         target_panel_id: None,
         direction: WorkbenchPanelSplitDirection::Right,
     };
-    let (_, beside) = moved(move_content(
+    assert!(matches!(
+        move_content(
+            &mut fixture,
+            10,
+            (&file.tab_id, &file.panel_id),
+            &file.content_id,
+            beside_own_tab,
+        ),
+        WorkbenchCommandOutcome::Unchanged { .. }
+    ));
+
+    // A new Panel beside the first Tab takes the second terminal, running where it ran, and its
+    // emptied Tab closes.
+    let cursor = fixture.authority.last_identity;
+    let split = WorkbenchContentMoveDestination::Split {
+        terminal_context_id: None,
+        tab_id: terminal.tab_id.clone(),
+        target_panel_id: None,
+        direction: WorkbenchPanelSplitDirection::Right,
+    };
+    let (split_tab, beside) = moved(move_content(
         &mut fixture,
-        13,
-        (&tab_id, &panel_id),
-        &second,
+        11,
+        (&second.tab_id, &second.panel_id),
+        &second.content_id,
         split,
     ));
+    assert_eq!(split_tab, terminal.tab_id);
     assert_eq!(fixture.authority.last_identity, cursor + 4);
     let snapshot = fixture.authority.projection.snapshot();
     assert_eq!(
-        contents(snapshot, &fixture.context_id, &beside),
-        [second.as_str()]
+        content(snapshot, &fixture.context_id, &beside),
+        second.content_id.as_str()
     );
-    assert_eq!(order(&fixture), [file.as_str(), terminal.as_str()]);
+    let tabs: Vec<_> = area(snapshot, &fixture.context_id)
+        .tabs
+        .iter()
+        .map(|tab| tab.tab_id.clone())
+        .collect();
+    assert_eq!(tabs, [terminal.tab_id.clone(), file.tab_id.clone()]);
 
     // A new Tab takes the file under the label it names.
     let new_tab = WorkbenchContentMoveDestination::NewTab {
@@ -244,31 +250,32 @@ fn a_content_moves_to_every_destination_and_emptied_containers_close() {
         label: Some(WorkbenchLabel::parse("notes").unwrap()),
         index: None,
     };
-    let (notes_tab, notes_panel) = moved(move_content(
+    let (notes_tab, _) = moved(move_content(
         &mut fixture,
-        14,
-        (&tab_id, &panel_id),
-        &file,
+        12,
+        (&file.tab_id, &file.panel_id),
+        &file.content_id,
         new_tab,
     ));
     let snapshot = fixture.authority.projection.snapshot();
-    let notes = area(snapshot, &fixture.context_id)
-        .tabs
-        .iter()
-        .find(|tab| tab.tab_id == notes_tab)
-        .unwrap();
+    let tabs = &area(snapshot, &fixture.context_id).tabs;
+    assert_eq!(tabs.len(), 2);
     assert_eq!(
-        (notes.label.as_str(), notes.automatic_label),
-        ("notes", false)
+        (
+            tabs[1].tab_id.clone(),
+            tabs[1].label.as_str(),
+            tabs[1].automatic_label
+        ),
+        (notes_tab, "notes", false)
     );
 
-    // The second terminal, its Panel's only content, floats: its Panel closes and the split
-    // collapses, and the Workspace keeps the Area of Tabs it leaves.
+    // The second terminal floats: its Panel closes and the split collapses, and the Workspace
+    // keeps the Area of Tabs it leaves.
     let (float_tab, float_panel) = moved(move_content(
         &mut fixture,
-        15,
-        (&tab_id, &beside),
-        &second,
+        13,
+        (&terminal.tab_id, &beside),
+        &second.content_id,
         WorkbenchContentMoveDestination::Float {},
     ));
     let snapshot = fixture.authority.projection.snapshot();
@@ -283,33 +290,12 @@ fn a_content_moves_to_every_destination_and_emptied_containers_close() {
     let float_context = area(snapshot, floating[0]);
     assert_eq!(float_context.tabs[0].tab_id, float_tab);
     assert_eq!(
-        contents(snapshot, floating[0], &float_panel),
-        [second.as_str()]
+        content(snapshot, floating[0], &float_panel),
+        second.content_id.as_str()
     );
     let source = area(snapshot, &fixture.context_id);
-    assert!(matches!(&source.tabs[0].root, PanelNode::Panel(panel) if panel.panel_id == panel_id));
-
-    // The first terminal joins the file's Panel ahead of it; its emptied Panel and Tab close.
-    let outcome = move_content(
-        &mut fixture,
-        16,
-        (&tab_id, &panel_id),
-        &terminal,
-        WorkbenchContentMoveDestination::Panel {
-            terminal_context_id: None,
-            tab_id: notes_tab.clone(),
-            panel_id: notes_panel.clone(),
-            index: index(0),
-        },
-    );
-    assert_eq!(moved(outcome), (notes_tab.clone(), notes_panel.clone()));
-    let snapshot = fixture.authority.projection.snapshot();
-    let source = area(snapshot, &fixture.context_id);
-    assert_eq!(source.tabs.len(), 1);
-    assert_eq!(source.tabs[0].tab_id, notes_tab);
-    assert_eq!(
-        contents(snapshot, &fixture.context_id, &notes_panel),
-        [terminal.as_str(), file.as_str()]
+    assert!(
+        matches!(&source.tabs[0].root, PanelNode::Panel(panel) if panel.panel_id == terminal.panel_id)
     );
 }
 
@@ -322,7 +308,6 @@ fn a_new_tab_takes_its_index_among_the_tabs_before_the_move() {
         TabGroup, TabGroupColor, WorkbenchTabGroupId, WorkbenchTabInsertIndex,
     };
     let mut fixture = fixture();
-    let (tab_id, panel_id) = (fixture.tab_id.clone(), fixture.panel_id.clone());
     let (terminal, second, file) = (
         fixture.terminal.clone(),
         fixture.second.clone(),
@@ -333,20 +318,6 @@ fn a_new_tab_takes_its_index_among_the_tabs_before_the_move() {
         label: None,
         index: index.map(|index| WorkbenchTabInsertIndex::new(index).unwrap()),
     };
-    let (second_tab, _) = moved(move_content(
-        &mut fixture,
-        10,
-        (&tab_id, &panel_id),
-        &second,
-        at(None),
-    ));
-    let (file_tab, file_panel) = moved(move_content(
-        &mut fixture,
-        11,
-        (&tab_id, &panel_id),
-        &file,
-        at(None),
-    ));
     // The first Tab is pinned, and the other two share a group.
     let group = WorkbenchTabGroupId::parse(&identity(6000)).unwrap();
     let mut snapshot = fixture.authority.projection.snapshot().clone();
@@ -372,8 +343,8 @@ fn a_new_tab_takes_its_index_among_the_tabs_before_the_move() {
         let outcome = move_content(
             &mut fixture,
             id,
-            (&file_tab, &file_panel),
-            &file,
+            (&file.tab_id, &file.panel_id),
+            &file.content_id,
             at(Some(index)),
         );
         assert!(
@@ -388,8 +359,8 @@ fn a_new_tab_takes_its_index_among_the_tabs_before_the_move() {
     let (new_tab, _) = moved(move_content(
         &mut fixture,
         14,
-        (&file_tab, &file_panel),
-        &file,
+        (&file.tab_id, &file.panel_id),
+        &file.content_id,
         at(Some(3)),
     ));
     let tabs: Vec<_> = area(fixture.authority.projection.snapshot(), &fixture.context_id)
@@ -400,8 +371,8 @@ fn a_new_tab_takes_its_index_among_the_tabs_before_the_move() {
     assert_eq!(
         tabs,
         [
-            (tab_id.clone(), None),
-            (second_tab, Some(group.clone())),
+            (terminal.tab_id.clone(), None),
+            (second.tab_id.clone(), Some(group.clone())),
             (new_tab, Some(group)),
         ]
     );
@@ -410,8 +381,8 @@ fn a_new_tab_takes_its_index_among_the_tabs_before_the_move() {
     let (first_tab, _) = moved(move_content(
         &mut fixture,
         15,
-        (&tab_id, &panel_id),
-        &terminal,
+        (&terminal.tab_id, &terminal.panel_id),
+        &terminal.content_id,
         at(Some(0)),
     ));
     let snapshot = fixture.authority.projection.snapshot();

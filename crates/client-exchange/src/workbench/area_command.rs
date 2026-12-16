@@ -417,16 +417,6 @@ fn lands_at(
     panel: &WorkbenchPanelId,
 ) -> bool {
     match destination {
-        WorkbenchContentMoveDestination::Panel {
-            terminal_context_id,
-            tab_id,
-            panel_id,
-            ..
-        } => {
-            terminal_context_id.as_ref().unwrap_or(source) == context
-                && tab_id == tab
-                && panel_id == panel
-        }
         WorkbenchContentMoveDestination::Split {
             terminal_context_id,
             tab_id,

@@ -831,9 +831,6 @@
 								},
 								{
 									"$ref": "#/$defs/floatDestination"
-								},
-								{
-									"$ref": "#/$defs/panelDestination"
 								}
 							]
 						}
@@ -1081,7 +1078,6 @@
 				},
 				{
 					"type": "object",
-					"$comment": "presentationId names the terminal content to rename by its primary Presentation, which a Panel with several terminal contents needs. Sent only where the Server lists workbench-areas.",
 					"properties": {
 						"kind": {
 							"const": "panel.rename"
@@ -1098,9 +1094,6 @@
 						},
 						"panelId": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
-						},
-						"presentationId": {
-							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/presentationId"
 						}
 					},
 					"required": ["kind", "terminalContextId", "tabId", "panelId"],
@@ -2505,28 +2498,6 @@
 						}
 					},
 					"required": ["kind", "revision", "terminalContextId", "tabId", "panelId", "newTabId"],
-					"additionalProperties": false
-				},
-				{
-					"type": "object",
-					"properties": {
-						"kind": {
-							"const": "panel-relocated-into-panel"
-						},
-						"revision": {
-							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
-						},
-						"terminalContextId": {
-							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
-						},
-						"tabId": {
-							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
-						},
-						"panelId": {
-							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
-						}
-					},
-					"required": ["kind", "revision", "terminalContextId", "tabId", "panelId"],
 					"additionalProperties": false
 				},
 				{
@@ -4205,31 +4176,6 @@
 						},
 						"customLabel": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelCustomLabel"
-						},
-						"primaryPresentationId": {
-							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/presentationId"
-						}
-					},
-					"required": ["kind", "label"],
-					"additionalProperties": false
-				},
-				{
-					"type": "object",
-					"properties": {
-						"kind": {
-							"const": "content"
-						},
-						"label": {
-							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/label"
-						},
-						"customLabel": {
-							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelCustomLabel"
-						},
-						"agentStart": {
-							"$ref": "#/$defs/agentStartProvider"
-						},
-						"index": {
-							"$ref": "#/$defs/contentIndex"
 						}
 					},
 					"required": ["kind", "label"],
@@ -4250,40 +4196,11 @@
 				}
 			]
 		},
-		"contentIndex": {
-			"$comment": "An insertion boundary among a Panel's contents; the Server checks the Panel's own count.",
-			"type": "integer",
-			"minimum": 0,
-			"maximum": 256
-		},
 		"newTabIndex": {
 			"$comment": "A new Tab's place among its Area's Tabs before the move, counting a source Tab the move closes; sent only to a Server that lists workbench-areas, and the Server checks the Area's own count.",
 			"type": "integer",
 			"minimum": 0,
 			"maximum": 256
-		},
-		"panelDestination": {
-			"$comment": "An existing Panel, at a boundary among its contents or at its end.",
-			"type": "object",
-			"properties": {
-				"kind": {
-					"const": "panel"
-				},
-				"terminalContextId": {
-					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
-				},
-				"tabId": {
-					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
-				},
-				"panelId": {
-					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
-				},
-				"index": {
-					"$ref": "#/$defs/contentIndex"
-				}
-			},
-			"required": ["kind", "tabId", "panelId"],
-			"additionalProperties": false
 		},
 		"floatDestination": {
 			"type": "object",
@@ -4296,11 +4213,8 @@
 			"additionalProperties": false
 		},
 		"contentMoveDestination": {
-			"$comment": "Where content.move puts a content; an omitted terminalContextId is the source's.",
+			"$comment": "Where content.move puts a content; an omitted terminalContextId is the source's. A drop on a Panel's center sends new-tab with that Panel's Area and the boundary after its current Tab.",
 			"oneOf": [
-				{
-					"$ref": "#/$defs/panelDestination"
-				},
 				{
 					"type": "object",
 					"properties": {
@@ -4454,27 +4368,22 @@
 			]
 		},
 		"fileOpenDestination": {
+			"$comment": "Where content.file.open puts a new file content: a new Tab of an Area of Tabs of the Workspace, at a boundary among its Tabs that a window sends as the one after its current Tab there, or at its end; or a new floating Area.",
 			"oneOf": [
 				{
 					"type": "object",
 					"properties": {
 						"kind": {
-							"const": "panel"
+							"const": "new-tab"
 						},
 						"terminalContextId": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
 						},
-						"tabId": {
-							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
-						},
-						"panelId": {
-							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
-						},
 						"index": {
-							"$ref": "#/$defs/contentIndex"
+							"$ref": "#/$defs/newTabIndex"
 						}
 					},
-					"required": ["kind", "terminalContextId", "tabId", "panelId"],
+					"required": ["kind", "terminalContextId"],
 					"additionalProperties": false
 				},
 				{

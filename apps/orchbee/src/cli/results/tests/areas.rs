@@ -1,6 +1,6 @@
-//! The Areas model in every read: a Panel that stacks several terminals and a file, a file-only
-//! Panel, and a Workspace with a floating Area of Tabs. A Panel stands for a terminal only when it
-//! holds exactly one; a child terminal is always named by its own ID.
+//! The Areas model in every read: Panels holding terminals, one with a running child, Panels
+//! holding files, and a Workspace with a floating Area of Tabs. A Panel stands for a terminal only
+//! when it holds one; a child terminal is always named by its own ID.
 
 use super::*;
 use crate::{cli::OutputFormat, localization::Locale};
@@ -10,21 +10,23 @@ fn file(id: u8, label: &str) -> Value {
         "machine": "local", "path": "/a/notes.md"})
 }
 
-fn terminal(primary: u8, terminal: Option<u8>, children: &[(u8, Option<u8>)]) -> Value {
-    json!({"kind": "terminal", "primaryPresentation": presentation(primary, terminal),
+fn holding_file(id: u8, content: Value) -> Value {
+    json!({"kind": "panel", "panelId": hex(id), "content": content})
+}
+
+/// A Panel holding a terminal with running children.
+fn with_children(id: u8, primary: u8, terminal: u8, children: &[(u8, u8)]) -> Value {
+    json!({"kind": "panel", "panelId": hex(id),
+        "primaryPresentation": presentation(primary, Some(terminal)),
         "childPresentations": children
             .iter()
-            .map(|&(child, terminal)| presentation(child, terminal))
+            .map(|&(child, terminal)| presentation(child, Some(terminal)))
             .collect::<Vec<_>>()})
 }
 
-fn stacked(id: u8, contents: &[Value]) -> Value {
-    json!({"kind": "panel", "panelId": hex(id), "contents": contents})
-}
-
-/// One Workspace whose docked Area of Tabs holds a one-terminal Panel beside a Panel stacking two
-/// terminals (the first with a running child) and a file, and whose floating Area of Tabs holds a
-/// file-only Panel and a one-terminal Panel.
+/// One Workspace whose docked Area of Tabs holds a Tab splitting a terminal's Panel beside one
+/// whose terminal runs a child, a Tab holding another terminal and a Tab holding a file, and whose
+/// floating Area of Tabs holds a file's Panel beside a terminal's.
 pub(super) fn areas_snapshot() -> Snapshot {
     let document = json!({
         "kind": "workbench.snapshot",
@@ -44,21 +46,21 @@ pub(super) fn areas_snapshot() -> Snapshot {
             },
         }]},
         "terminalContexts": [
-            {"terminalContextId": hex(0x01), "groups": [], "tabs": [tab(0x21, "main", json!({
-                "kind": "split", "splitId": hex(0x22), "orientation": "horizontal",
-                "children": [
-                    {"slotId": hex(0x23), "node": panel(0x81, 0xa1, &[], Some(0xb1))},
-                    {"slotId": hex(0x24), "node": stacked(0x82, &[
-                        terminal(0xa2, Some(0xb2), &[(0xa3, Some(0xb3))]),
-                        terminal(0xa4, Some(0xb4), &[]),
-                        file(0xc1, "notes.md"),
-                    ])},
-                ],
-            }))]},
+            {"terminalContextId": hex(0x01), "groups": [], "tabs": [
+                tab(0x21, "main", json!({
+                    "kind": "split", "splitId": hex(0x22), "orientation": "horizontal",
+                    "children": [
+                        {"slotId": hex(0x23), "node": panel(0x81, 0xa1, &[], Some(0xb1))},
+                        {"slotId": hex(0x24), "node": with_children(0x82, 0xa2, 0xb2, &[(0xa3, 0xb3)])},
+                    ],
+                })),
+                tab(0x25, "second", panel(0x85, 0xa4, &[], Some(0xb4))),
+                tab(0x26, "notes", holding_file(0x86, file(0xc1, "notes.md"))),
+            ]},
             {"terminalContextId": hex(0x02), "groups": [], "tabs": [tab(0x31, "float", json!({
                 "kind": "split", "splitId": hex(0x32), "orientation": "vertical",
                 "children": [
-                    {"slotId": hex(0x33), "node": stacked(0x83, &[file(0xc2, "plan.md")])},
+                    {"slotId": hex(0x33), "node": holding_file(0x83, file(0xc2, "plan.md"))},
                     {"slotId": hex(0x34), "node": panel(0x84, 0xa5, &[], Some(0xb5))},
                 ],
             }))]},
@@ -81,25 +83,14 @@ fn failure_document(failure: Failure) -> (Value, String) {
 }
 
 #[test]
-fn a_panel_names_a_terminal_only_when_it_holds_exactly_one() {
+fn a_panel_names_a_terminal_only_when_it_holds_one() {
     let state = areas_snapshot();
     let handle = |id: u8| Target::Selector(crate::invocation::handles::panel(&hex(id)));
-    for (panel, terminal) in [(0x81, 0xb1), (0x84, 0xb5)] {
+    for (panel, terminal) in [(0x81, 0xb1), (0x82, 0xb2), (0x84, 0xb5), (0x85, 0xb4)] {
         let row = terminal_select(&state, &handle(panel)).expect("one terminal");
         assert_eq!(row.terminal_id, hex(terminal));
         let row = terminal_select(&state, &Target::TerminalOrPanelId(hex(panel))).unwrap();
         assert_eq!(row.terminal_id, hex(terminal));
-    }
-
-    for target in [handle(0x82), Target::TerminalOrPanelId(hex(0x82))] {
-        let failure = terminal_select(&state, &target).expect_err("never picks a terminal");
-        assert_eq!(failure.kind, FailureKind::Ambiguous);
-        let (document, text) = failure_document(failure);
-        let details = &document["failure"]["details"];
-        assert_eq!(details["resource"], "terminal");
-        assert_eq!(details["candidates"], json!([hex(0xb2), hex(0xb4)]));
-        assert_eq!(details["totalCount"], 2);
-        assert!(text.contains(&crate::invocation::handles::terminal(&hex(0xb4))));
     }
 
     let failure = terminal_select(&state, &handle(0x83)).expect_err("a file holds no terminal");
@@ -111,15 +102,13 @@ fn a_panel_names_a_terminal_only_when_it_holds_exactly_one() {
     );
     assert!(text.contains("holds no terminal"), "{text}");
 
-    // A child terminal and every terminal of a stacked Panel stay addressable by their own IDs.
-    for terminal in [0xb3, 0xb4] {
-        let row = terminal_select(&state, &Target::TerminalOrPanelId(hex(terminal))).unwrap();
-        assert_eq!(row.panel_id, hex(0x82));
-    }
+    // A child terminal stays addressable by its own ID.
+    let row = terminal_select(&state, &Target::TerminalOrPanelId(hex(0xb3))).unwrap();
+    assert_eq!(row.panel_id, hex(0x82));
 }
 
 /// Every read of the Areas model completes, validates against its published schema and renders as
-/// text: every Area of Tabs counts toward its Workspace, and a Panel lists each content it stacks.
+/// text: every Area of Tabs counts toward its Workspace, and a Panel shows the content it holds.
 #[test]
 fn every_read_of_the_areas_model_validates_and_renders() {
     use crate::cli::{output::render_text, present};
@@ -197,7 +186,7 @@ fn every_read_of_the_areas_model_validates_and_renders() {
         _,
         panels,
         _,
-        stacked,
+        parent,
         file,
         terminals,
         _,
@@ -205,8 +194,8 @@ fn every_read_of_the_areas_model_validates_and_renders() {
     else {
         panic!("one result per read");
     };
-    assert_eq!(workspaces["workspaces"][0]["tabCount"], 2);
-    assert_eq!(workspaces["workspaces"][0]["panelCount"], 4);
+    assert_eq!(workspaces["workspaces"][0]["tabCount"], 4);
+    assert_eq!(workspaces["workspaces"][0]["panelCount"], 6);
     assert_eq!(
         workspace["workspace"]["tabs"]
             .as_array()
@@ -216,6 +205,8 @@ fn every_read_of_the_areas_model_validates_and_renders() {
             .collect::<Vec<_>>(),
         [
             (json!(hex(0x21)), json!(hex(0x01))),
+            (json!(hex(0x25)), json!(hex(0x01))),
+            (json!(hex(0x26)), json!(hex(0x01))),
             (json!(hex(0x31)), json!(hex(0x02)))
         ]
     );
@@ -225,39 +216,31 @@ fn every_read_of_the_areas_model_validates_and_renders() {
         .iter()
         .map(|row| row["panelId"].clone())
         .collect();
-    assert_eq!(listed, [0x81, 0x82, 0x83, 0x84].map(|n| json!(hex(n))));
-    let kinds = |panel: &Value| {
-        panel["contents"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|content| content["kind"].clone())
-            .collect::<Vec<_>>()
-    };
     assert_eq!(
-        kinds(&panels["panels"][1]),
-        ["terminal", "terminal", "file"]
+        listed,
+        [0x81, 0x82, 0x85, 0x86, 0x83, 0x84].map(|n| json!(hex(n)))
     );
-    assert_eq!(kinds(&stacked["panel"]), ["terminal", "terminal", "file"]);
-    // The legacy members describe the first terminal content, or none for a file-only Panel.
+    assert_eq!(panels["panels"][1]["content"]["kind"], "terminal");
+    assert_eq!(parent["panel"]["content"]["kind"], "terminal");
+    // The terminal members describe the Panel's terminal, or none for a Panel holding a file.
     assert_eq!(panels["panels"][1]["primaryPresentationId"], hex(0xa2));
     assert_eq!(
-        stacked["panel"]["primaryPresentation"]["presentationId"],
+        parent["panel"]["primaryPresentation"]["presentationId"],
         hex(0xa2)
     );
-    assert_eq!(panels["panels"][2]["primaryPresentationId"], Value::Null);
-    assert_eq!(panels["panels"][2]["presentationCount"], 0);
-    assert_eq!(kinds(&file["panel"]), ["file"]);
+    assert_eq!(panels["panels"][3]["content"]["kind"], "file");
+    assert_eq!(panels["panels"][3]["primaryPresentationId"], Value::Null);
+    assert_eq!(panels["panels"][3]["presentationCount"], 0);
+    assert_eq!(file["panel"]["content"]["kind"], "file");
     assert_eq!(file["panel"]["primaryPresentation"], Value::Null);
     assert_eq!(terminals["terminals"].as_array().unwrap().len(), 5);
 
-    let command = QueryCommand::PanelGet(id(0x82));
+    let command = QueryCommand::PanelGet(id(0x83));
     let projection = project(&command, &state).unwrap();
     let text = render_text(|out| present::render(out, &projection, &command, Locale::EnUs))
         .expect("text fits");
     let text = String::from_utf8(text).unwrap();
-    assert!(text.contains("notes.md"), "{text}");
-    assert!(text.contains(&hex(0xb4)), "{text}");
+    assert!(text.contains("plan.md"), "{text}");
 }
 
 /// A new Tab of a Workspace opens in its origin's own Area of Tabs when the origin sits in that
