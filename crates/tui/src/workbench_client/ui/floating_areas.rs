@@ -5,12 +5,11 @@
 //! any of it. `apps/orchbee/docs/workbench-client-runtime.md` owns the rules.
 
 use super::{WorkbenchClientUi, WorkbenchClientView};
-use crate::area_snapshot::AreaSnapshot;
 use crate::client_view::ClientActionDisposition;
 use crate::localization::Locale;
 use crate::read_only_view::ReadOnlyTarget;
 use crate::tui_hit_map::FloatingAreaControl;
-use crate::workbench_projection::{ClientPanel, ShownContent};
+use crate::workbench_projection::ShownContent;
 use crate::workbench_state::{
     AreaRequest, AreaSummary, FloatingBox, FloatingMode, WorkbenchClientState,
 };
@@ -21,16 +20,6 @@ impl<'a> WorkbenchClientView<'a> {
     /// The terminal `target` as a pane's read-only view last read it, once the view holds a frame.
     pub(crate) fn panel_view(&self, target: &ReadOnlyTarget) -> Option<&'a TerminalTextFrame> {
         self.panel_views?.frame(target)
-    }
-
-    /// The terminal `panel` shows, as a read-only view reads it: its shown terminal's binding.
-    pub(crate) fn read_only_target(&self, panel: &ClientPanel) -> Option<ReadOnlyTarget> {
-        let binding = self.selected_presentation(panel)?.binding()?;
-        Some(ReadOnlyTarget {
-            session: self.state.as_ref()?.session_id().clone(),
-            worker: binding.worker_id().clone(),
-            terminal: binding.terminal_id().clone(),
-        })
     }
 
     /// `summary` with the names this window shows for it: its Tab's as the Tab's strip names it,
@@ -148,19 +137,6 @@ impl WorkbenchClientView<'_> {
         self.state.as_ref()?.shown_area_id()
     }
 
-    /// The current Workspace's first Area of Tabs, which the layout shows.
-    pub(crate) fn docked_area_id(&self) -> Option<&WorkbenchTerminalContextId> {
-        self.state.as_ref()?.docked_terminal_context_id()
-    }
-
-    /// Whether the current Workspace has another Area of Tabs than the one this window shows,
-    /// which what that Area draws may stand in for while it shows the other.
-    pub(crate) fn shows_one_of_areas(&self) -> bool {
-        self.state
-            .as_ref()
-            .is_some_and(|state| state.area_count() > 1)
-    }
-
     /// The name and contents of the current Workspace's Area of Tabs `terminal_context_id`.
     pub(crate) fn area_named(
         &self,
@@ -169,14 +145,6 @@ impl WorkbenchClientView<'_> {
     ) -> Option<AreaSummary> {
         let summary = self.state.as_ref()?.area_named(terminal_context_id)?;
         Some(self.named(summary, locale))
-    }
-
-    /// What the Area of Tabs `terminal_context_id` drew the last time this window showed it.
-    pub(crate) fn area_snapshot(
-        &self,
-        terminal_context_id: &WorkbenchTerminalContextId,
-    ) -> Option<&AreaSnapshot> {
-        self.area_snapshots?.get(terminal_context_id)
     }
 }
 
@@ -209,6 +177,14 @@ impl WorkbenchClientUi {
             FloatingAreaControl::Close => self.close_floating_area(),
             FloatingAreaControl::Restore(terminal_context_id) => {
                 self.restore_floating_area(terminal_context_id)
+            }
+            FloatingAreaControl::FocusPanel { area, tab, panel } => {
+                if let Some(state) = self.state.as_mut()
+                    && let Some(location) = state.cache().location_of(area)
+                {
+                    state.prefer_panel(&location, tab, panel);
+                }
+                self.restore_floating_area(area)
             }
         }
     }

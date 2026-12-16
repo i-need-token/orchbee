@@ -11,13 +11,14 @@ use orchbee_workbench_protocol::{
 use ratatui::layout::Rect;
 
 use super::{
-    PaneFrame, ShellAreas, ViewportTier, native_terminal_area, project_panel_tree,
+    CompanionPlace, PaneFrame, ShellAreas, ViewportTier, native_terminal_area, project_panel_tree,
     project_shell_areas, shown_terminal_area, terminal_area,
 };
 use crate::{
     client_view::{ClientView, SidebarSurface},
     host_graphics::WindowDimensions,
     workbench_client::ClientPanelTree,
+    workbench_state::CompanionArea,
 };
 
 /// What pane geometry reads from a Workbench Client. The Client view implements it in the
@@ -47,6 +48,16 @@ pub(crate) trait PaneArrangement {
     /// them in a floating window's box over the layout.
     fn located(&self, areas: ShellAreas) -> ShellAreas {
         areas
+    }
+
+    /// The visible Areas of Tabs the Client draws in `areas` without the focus, each with where
+    /// it draws; `sessions_stopped` hides them with every floating window.
+    fn companion_areas(
+        &self,
+        _areas: &ShellAreas,
+        _sessions_stopped: bool,
+    ) -> Vec<(CompanionArea, CompanionPlace)> {
+        Vec::new()
     }
 }
 
@@ -272,7 +283,7 @@ fn area_geometry(dimensions: WindowDimensions, area: Option<Rect>) -> io::Result
 }
 
 /// Each cell's pixel size, or `(0, 0)` — pixels unknown — when the host reports none.
-fn cell_pixels(dimensions: WindowDimensions) -> (u16, u16) {
+pub(super) fn cell_pixels(dimensions: WindowDimensions) -> (u16, u16) {
     match (
         dimensions
             .pixel_width
@@ -288,6 +299,6 @@ fn cell_pixels(dimensions: WindowDimensions) -> (u16, u16) {
     }
 }
 
-const fn to_area(dimensions: WindowDimensions) -> Rect {
+pub(super) const fn to_area(dimensions: WindowDimensions) -> Rect {
     Rect::new(0, 0, dimensions.columns, dimensions.rows)
 }

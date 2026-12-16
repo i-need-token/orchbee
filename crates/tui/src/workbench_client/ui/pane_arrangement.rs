@@ -12,8 +12,11 @@ use super::{ClientTabView, WorkbenchClientView};
 use crate::{
     client_view::{ClientView, SidebarSurface},
     host_graphics::WindowDimensions,
-    tui_layout::{self, PaneArrangement, PaneFrame, ShellAreas, TabPanes, ViewportTier},
+    tui_layout::{
+        self, CompanionPlace, PaneArrangement, PaneFrame, ShellAreas, TabPanes, ViewportTier,
+    },
     workbench_client::{ClientPanel, ClientPanelTree},
+    workbench_state::{CompanionArea, CompanionLeaves},
 };
 use ratatui::layout::Rect;
 
@@ -62,6 +65,75 @@ impl WorkbenchClientView<'_> {
     ) -> io::Result<Vec<(WorkbenchPanelId, usize, Geometry)>> {
         tui_layout::pane_geometries(dimensions, view, self)
     }
+
+    /// Every visible Area of Tabs this window draws without the focus, with each leaf of the Tab
+    /// it shows: the observation that keeps those panes live.
+    pub fn companion_geometries(
+        &self,
+        dimensions: WindowDimensions,
+        view: &ClientView,
+    ) -> Vec<CompanionLeaves> {
+        tui_layout::companion_geometries(dimensions, view, self)
+    }
+
+    /// Whether the current Workspace's floating windows and picture-in-picture show at `tier`:
+    /// at Full alone, while the Session runs and no new Workspace's setup replaces the content.
+    pub(crate) fn floats_shown(&self, tier: ViewportTier, sessions_stopped: bool) -> bool {
+        tier == ViewportTier::Full
+            && !sessions_stopped
+            && self.state.is_some()
+            && self
+                .workspace_creation_preview()
+                .is_none_or(|preview| !preview.replaces_content())
+    }
+
+    /// The visible Areas of Tabs this window draws in `areas` without the focus, in the order
+    /// they paint: the layout beneath the box of the floating window it focuses, then the boxes
+    /// of the other floating windows, the bottom of the stack first. None shows while it shows
+    /// a floating window expanded over the layout.
+    pub(crate) fn companion_places(
+        &self,
+        areas: &ShellAreas,
+        sessions_stopped: bool,
+    ) -> Vec<(CompanionArea, CompanionPlace)> {
+        let Some(state) = self
+            .state
+            .as_ref()
+            .filter(|_| self.floats_shown(areas.tier, sessions_stopped))
+        else {
+            return Vec::new();
+        };
+        let live_box = self.shown_box_area(areas);
+        if live_box.is_none() && state.shows_floating_area() {
+            return Vec::new();
+        }
+        let mut places = Vec::new();
+        if live_box.is_some()
+            && let Some(docked) = state.companion_area(state.docked_location())
+        {
+            places.push((
+                docked,
+                CompanionPlace::Layout {
+                    strip: areas.tabs,
+                    panel: areas.panel,
+                },
+            ));
+        }
+        let shown = state.shown_area_id();
+        for floating in state.floating_boxes() {
+            if Some(&floating.terminal_context_id) == shown {
+                continue;
+            }
+            if let Some(area) = state
+                .area_location(&floating.terminal_context_id)
+                .and_then(|location| state.companion_area(&location))
+            {
+                let area_box = tui_layout::floating_box(areas.panel, floating.frame, floating.slot);
+                places.push((area, CompanionPlace::Box(area_box)));
+            }
+        }
+        places
+    }
 }
 
 impl<'a> PaneArrangement for WorkbenchClientView<'a> {
@@ -89,6 +161,14 @@ impl<'a> PaneArrangement for WorkbenchClientView<'a> {
 
     fn child_drawer(&self, panel: &WorkbenchPanelId) -> Option<crate::child_drawer::DrawerStart> {
         Self::shows_child(self, panel).then(|| self.child_drawer_start(panel))
+    }
+
+    fn companion_areas(
+        &self,
+        areas: &ShellAreas,
+        sessions_stopped: bool,
+    ) -> Vec<(CompanionArea, CompanionPlace)> {
+        Self::companion_places(self, areas, sessions_stopped)
     }
 }
 

@@ -3,6 +3,7 @@
 // module-layer: presentation
 
 mod child_drawer;
+mod companion_area;
 mod divider;
 mod floating_box;
 mod pane_geometry;
@@ -10,6 +11,7 @@ mod resize;
 mod sidebar;
 pub use crate::sidebar_width::SidebarWidth;
 pub use child_drawer::{DrawerEdgeDrag, DrawnDrawerEdge};
+pub(crate) use companion_area::{CompanionLayout, companion_geometries, companion_layout};
 pub use divider::{DividerDrag, DividerSource, DrawnDivider};
 pub use floating_box::{BoxGrip, DrawnFloatingBox, FloatingBoxDrag};
 pub(crate) use floating_box::{box_areas, floating_box};
@@ -563,6 +565,24 @@ pub const fn native_terminal_area(panel: Rect, frame: PaneFrame) -> Rect {
         PaneFrame::Bare => scrollbar_content(panel),
         PaneFrame::Zoomed => scrollbar_content(terminal_area(panel, true)),
         PaneFrame::Split => terminal_area(panel, true),
+    }
+}
+
+/// Where the window draws an Area of Tabs it does not focus: in the layout's strip and Panel,
+/// beneath the box of the floating window it focuses, or in a floating window's box.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum CompanionPlace {
+    Layout { strip: Rect, panel: Rect },
+    Box(Rect),
+}
+
+impl CompanionPlace {
+    /// The cells the Area covers.
+    pub(crate) fn rects(self) -> Vec<Rect> {
+        match self {
+            Self::Layout { strip, panel } => vec![strip, panel],
+            Self::Box(area) => vec![area],
+        }
     }
 }
 

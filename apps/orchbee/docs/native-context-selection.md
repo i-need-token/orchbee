@@ -200,18 +200,20 @@ current membership before bootstrap. Failure preserves terminal state.
 While the Session serves the Area commands, a Workspace's floating Areas of Tabs are locations too.
 This window shows and focuses one Area of Tabs at a time: the Workspace's first, in the layout, or
 one of its floating Areas, in its box or expanded over the layout. Every other floating Area is a
-box it shows as it last drew, or a picture-in-picture, as the
-[shell layout](tui-shell-layout.md#floating-windows) draws them; focusing one switches to it as a
-Tab switch does, so the terminals it leaves keep their size. Which one it shows, how each floating
+box that draws live, or a picture-in-picture, as the
+[shell layout](tui-shell-layout.md#floating-windows) draws them; focusing one moves the keyboard
+there, and the Area it leaves goes on drawing live while this window still shows it, or else keeps
+its terminals' size, as a Tab it leaves does. Which one it shows, how each floating
 Area shows, where its box stands and their order are this window's alone and never reach the Server:
 a floating Area another window creates starts here as picture-in-picture, a reconnect to the same
 Session keeps them as they were, a restart shows the first Area, and the sidebar and navigator list
 each Workspace once, at its first Area. An expanded floating
 Area returns to its box when the focus leaves it. Selecting a Workspace there, or with the Workspace keys, shows it again on
 the Area of Tabs this window showed there last, while that Area still floats; one that stopped
-floating meanwhile leaves the first Area to show. A picture-in-picture, for the last line it shows,
-and the panes of an Area shown without the focus attach at most read-only viewers, so their
-terminals keep their size and take no input. While a
+floating meanwhile leaves the first Area to show. A picture-in-picture attaches at most a read-only
+viewer, for the last line it shows, so its terminal keeps its size and takes no input. The panes of
+an Area shown without the focus attach as the focused Area's do, so this window sizes their
+terminals, while keys go only to the focused Area. While a
 floating Area shows, the Tabs, Panel and focus this window reports are its own.
 
 `Ctrl+b F` (Focus next Area) walks the current Workspace's first Area, then each floating Area,

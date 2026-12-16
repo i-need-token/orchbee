@@ -13,6 +13,7 @@ fn recovery_copies_burned_allocator_cursors_without_copying_live_mailbox_work() 
         state.next_command_serial = 15;
         state.next_ui_wait_serial = 19;
         state.desired = MailboxMembership::Live {
+            companions: Default::default(),
             desired: None,
             panes: Vec::new(),
         };
@@ -25,6 +26,7 @@ fn recovery_copies_burned_allocator_cursors_without_copying_live_mailbox_work() 
     assert_eq!(
         state.desired,
         MailboxMembership::Live {
+            companions: Default::default(),
             desired: None,
             panes: Vec::new(),
         }

@@ -36,6 +36,7 @@ fn fixture_viewer_id() -> ViewerId {
 fn live_empty_mailbox_admits_and_dispatches_refresh_without_rebootstrapping() {
     let mailbox = bootstrapped_mailbox(7, 9);
     mailbox.lock().desired = MailboxMembership::Live {
+        companions: Default::default(),
         desired: None,
         panes: Vec::new(),
     };
@@ -61,6 +62,7 @@ fn live_empty_mailbox_admits_and_dispatches_refresh_without_rebootstrapping() {
 fn live_empty_mailbox_rejects_old_attachment_commands_and_second_bootstrap() {
     let mailbox = bootstrapped_mailbox(7, 9);
     mailbox.lock().desired = MailboxMembership::Live {
+        companions: Default::default(),
         desired: None,
         panes: Vec::new(),
     };
@@ -375,7 +377,7 @@ fn empty_bootstrap_publishes_live_generation_and_admits_refresh_without_a_viewer
     ));
     assert_eq!(mailbox.cursors().0, 1);
     assert!(
-        matches!(&mailbox.lock().desired, MailboxMembership::Live { desired: None, panes } if panes.is_empty())
+        matches!(&mailbox.lock().desired, MailboxMembership::Live { desired: None, panes, .. } if panes.is_empty())
     );
     assert_eq!(
         mailbox.try_enqueue_refresh(base + Duration::from_secs(1), |_| Ok::<_, ()>(())),
@@ -692,6 +694,7 @@ fn input_tail_merge_cannot_bypass_close_or_focus_admission_gates() {
     {
         let mut state = stale_focus.lock();
         state.desired = MailboxMembership::Live {
+            companions: Default::default(),
             desired: Some(new_focus.pane().clone()),
             panes: vec![old_focus.clone(), new_focus],
         };
@@ -2394,6 +2397,7 @@ fn publication_hint_latch_survives_stale_publish_and_captures_once() {
     // The desired moved after the poll leased: the publish is Stale, but the
     // latch was registered before the stale branch and must survive it.
     mailbox.lock().desired = MailboxMembership::Live {
+        companions: Default::default(),
         desired: Some(pane_key(&key(8, 1))),
         panes: vec![pane_ref(&key(8, 1))],
     };
@@ -2557,6 +2561,7 @@ fn peer_resize_requires_exact_membership_and_does_not_open_peer_input() {
         2,
     );
     mailbox.lock().desired = MailboxMembership::Live {
+        companions: Default::default(),
         desired: Some(focus.clone()),
         panes: vec![PaneRef::new(focus.clone(), 1), peer.clone()],
     };
@@ -2592,6 +2597,7 @@ fn bootstrapped_mailbox(generation: u64, identity: u128) -> CommandMailbox {
         let mut state = mailbox.lock();
         state.attachment_generation = generation;
         state.desired = MailboxMembership::Live {
+            companions: Default::default(),
             desired: Some(pane_key(&key(generation, 1))),
             panes: vec![pane_ref(&key(generation, 1))],
         };
@@ -2605,6 +2611,7 @@ fn mailbox_for_desired(desired: PaneKey, identity: u128) -> CommandMailbox {
         let mut state = mailbox.lock();
         state.attachment_generation = desired.anchor().generation();
         state.desired = MailboxMembership::Live {
+            companions: Default::default(),
             desired: Some(desired.clone()),
             panes: vec![PaneRef::new(desired, 1)],
         };

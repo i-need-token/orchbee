@@ -407,7 +407,7 @@ later supported history.
 The accepted `ClientPanelTree` is a strict, depth-first representation of the canonical PanelNode.
 Leaf order is the order used by attachment state; the tree retains split orientation and both slot
 identities so a later snapshot cannot silently replace a leaf or reshape a Tab. Every visible leaf
-owns its own viewer attachment inside the shared per-Client HostViewers budget (8): the Client
+owns its own viewer attachment inside the Host's viewer budget for the Worker connection (24): the Client
 keeps one pane record per leaf under a stable `PaneKey` — the original selection anchor plus the
 leaf's `WorkbenchPanelId` — and each record's physical attachment is a `PaneRef` incarnation minted
 when its attach target was issued. Polls continue for every admitted pane incarnation, so inactive
@@ -474,6 +474,20 @@ Client Connection, viewer, Worker generation, and Host terminal
 input or resize control never authorizes a Workbench mutation, and a read-only attachment cannot
 input or resize regardless of any Workbench grant.
 
+While the Session serves the Area commands, an Area of Tabs this window shows at Full without the
+focus, the layout beneath the focused box or another box, keeps live panes too. Their records form
+a companion lane beside the focus lane: each pane of the Tab such an Area shows has a record under
+an anchor of that Area's own, minted at the mailbox's current attachment generation, and attaches,
+polls, resizes and fences as a focused pane does, but never takes input. The lane holds at most
+twelve panes, the layout's first, then the boxes in their order. Its reconcile is a queued command
+of its own that runs all its detaches in one lease, then one attach per lease, and skips a step
+under the anchor the focus lane holds by then. A focus move onto such an Area while both lanes are
+quiet trades records: the target's become the focus lane's under its anchor, the left Area's join
+the companion lane, and nothing detaches or attaches. Otherwise the target's companion records
+detach first, queued ahead of the ordinary selection. A focus-lane epoch clear keeps the companion
+lane's projections. A controller refused at the Host's bound of eight per Worker connection leaves
+the pane a live read-only one, as for a terminal another Client controls.
+
 ## Startup
 
 An empty selection creates no terminal or attachment. Startup retains its existing startup-wide deadline and never obtains selection from an implicit Open result. Directory creation and recovery follow their owning contracts rather than introducing another terminal creation path.
@@ -514,8 +528,9 @@ the projected panes in rotation. That fallback also carries the Worker-loss and 
 observations an ordinary poll makes. A record on the UI's own snapshot subscription wakes it the
 same way, so a change made outside this Client shows without waiting for a poll or the outer ceiling.
 
-A picture-in-picture's last line, and a pane of an Area this window shows without the focus, come
-from a read-only view instead: a viewer of the terminal the box or pane shows, attached on a lane of
+A picture-in-picture's last line, and a pane of an Area this window shows without the focus that
+the companion lane holds no viewer for, come from a read-only view instead: a viewer of the terminal
+the box or pane shows, attached on a lane of
 its own without control, so it never resizes the terminal or takes its input. The view polls when
 it attaches and after each hint for it, takes the frames waiting behind a record at most ten a
 second, and has no fallback poll: a lost hint leaves the view as it was until the terminal's next

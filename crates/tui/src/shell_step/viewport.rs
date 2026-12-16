@@ -111,6 +111,7 @@ pub fn observe_surface_geometry(
     match client_view {
         Some(native) => {
             let panes = native.pane_geometries(*dimensions, view)?;
+            let companions = native.companion_geometries(*dimensions, view);
             let presentable = crate::tui_layout::project_shell_areas(
                 to_area(*dimensions),
                 native.sidebar_surface(view.sidebar_surface()),
@@ -128,6 +129,7 @@ pub fn observe_surface_geometry(
             // TooSmall withholds geometry; it is not evidence that the canonical panes left.
             if presentable {
                 terminal_input.observe_panes(&panes);
+                terminal_input.observe_companion_panes(&companions);
             }
             {
                 let area = popup_surface_area(*dimensions, view, panel_count, zoomed);

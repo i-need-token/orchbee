@@ -15,10 +15,10 @@ use crate::terminal_viewport::{
 use crate::time::Clock;
 use crate::workbench_client::diagnostics_port::{ContainedCommand, Diagnostics};
 use crate::workbench_client::mailbox::{
-    AdmissionError, BarrierKind, CausalSettlement, CommandLease, CommandMailbox, ControlAction,
-    ControlActionFailure, CreatePrecommitOutcome, EventDeadline, EventError, MailboxClosed,
-    MutationResult, PollKey, QueuedCommand, ReconcileMarker, SetupPollKey, Tagged, UiReply,
-    ViewportOutcome, WorkerEvent,
+    AdmissionError, BarrierKind, CausalSettlement, CommandLease, CommandMailbox, CompanionMarker,
+    ControlAction, ControlActionFailure, CreatePrecommitOutcome, EventDeadline, EventError,
+    MailboxClosed, MutationResult, PollKey, QueuedCommand, ReconcileMarker, SetupPollKey, Tagged,
+    UiReply, ViewportOutcome, WorkerEvent,
 };
 use crate::workbench_projection::{
     ClientTerminalBinding, project_native_context_tabs, project_preferred_workspace,
@@ -1051,6 +1051,9 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     QueuedCommand::ReconcilePanes(marker) => {
                         self.run_reconcile(&lease, marker).await
                     }
+                    QueuedCommand::ReconcileCompanions(marker) => {
+                        self.run_companion_reconcile(&lease, marker).await
+                    }
                     QueuedCommand::WorkspaceCloseRead(read) => {
                         self.run_workspace_close_read(&lease, read).await
                     }
@@ -2049,7 +2052,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             }
             crate::workbench_state::CreateOriginKind::Unattached => None,
             crate::workbench_state::CreateOriginKind::Empty => {
-                if !self.attachments.is_empty() {
+                if self.focus_lane_attached(lease) {
                     return Err(CarrierFailure::Protocol);
                 }
                 None
@@ -3782,7 +3785,12 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             return Ok(());
         };
         let progress = self
-            .run_reconcile_step(lease, &marker, &step, desired.as_ref())
+            .run_reconcile_step(
+                lease,
+                (marker.targets(), marker.deadlines()),
+                &step,
+                desired.as_ref(),
+            )
             .await?;
         let deferred = match progress {
             ReconcileProgress::Done => false,
@@ -3848,6 +3856,112 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         steps
     }
 
+    /// Runs the companion lane's reconcile: its disposals all in this lease, so a focus move that
+    /// follows it in the queue finds their terminals released, then one attach per lease. A step
+    /// under the anchor the focus has since moved to belongs to the focus lane and is skipped.
+    async fn run_companion_reconcile(
+        &mut self,
+        lease: &CommandLease,
+        marker: &CompanionMarker,
+    ) -> Result<()> {
+        let desired = self.execution_desired(lease)?;
+        if self.clock.now() >= marker.deadlines().total() {
+            return Ok(());
+        }
+        let mut marker = marker.clone();
+        if marker.pending().is_none() {
+            let focus = desired.as_ref().map(PaneKey::anchor);
+            let mut steps: VecDeque<ReconcileStep> = self
+                .attachments
+                .iter()
+                .filter(|attached| {
+                    Some(attached.key.anchor()) != focus
+                        && marker.anchors().contains(attached.key.anchor())
+                })
+                .filter(|attached| {
+                    attached.setup.is_some()
+                        || !marker
+                            .targets()
+                            .iter()
+                            .any(|target| target.pane_ref() == &attached.key)
+                })
+                .map(|attached| ReconcileStep::Detach {
+                    key: attached.key.clone(),
+                    announced: attached.announced,
+                })
+                .collect();
+            for (index, target) in marker.targets().iter().enumerate() {
+                let converged = self
+                    .attachments
+                    .iter()
+                    .any(|attached| &attached.key == target.pane_ref() && attached.setup.is_none());
+                if !converged {
+                    steps.push_back(ReconcileStep::Attach(index));
+                }
+            }
+            marker.set_pending(steps);
+        }
+        let mut pending = marker.take_pending().unwrap_or_default();
+        let mut deferred = false;
+        while let Some(step) = pending.pop_front() {
+            let focus = self.execution_desired(lease)?;
+            let anchor = match &step {
+                ReconcileStep::Detach { key, .. } => Some(key.anchor().clone()),
+                ReconcileStep::Attach(index) => marker
+                    .targets()
+                    .get(*index)
+                    .map(|target| target.pane_ref().anchor().clone()),
+            };
+            if anchor.is_none() || anchor.as_ref() == focus.as_ref().map(PaneKey::anchor) {
+                continue;
+            }
+            let attach = matches!(step, ReconcileStep::Attach(_));
+            let progress = self
+                .run_reconcile_step(
+                    lease,
+                    (marker.targets(), marker.deadlines()),
+                    &step,
+                    focus.as_ref(),
+                )
+                .await?;
+            match progress {
+                ReconcileProgress::Done => {}
+                ReconcileProgress::Retry => {
+                    pending.push_back(step);
+                    deferred = true;
+                }
+                ReconcileProgress::Expired => return Ok(()),
+            }
+            if attach || deferred {
+                break;
+            }
+        }
+        if pending.is_empty() {
+            return Ok(());
+        }
+        marker.set_pending(pending);
+        let retry_at = if deferred {
+            (self.deferral_clock)() + RECONCILE_BUSY_RETRY
+        } else {
+            (self.deferral_clock)()
+        };
+        match self.mailbox.requeue_companion_reconcile(marker, retry_at) {
+            Ok(()) | Err(AdmissionError::Full | AdmissionError::StaleAttachment) => {}
+            Err(AdmissionError::Closed(closed)) => return Err(closed.failure()),
+            Err(_) => return Err(CarrierFailure::Protocol),
+        }
+        Ok(())
+    }
+
+    /// Whether an attachment outside the companion lane's anchors is held: the focus lane's
+    /// gates read only its own viewers.
+    fn focus_lane_attached(&self, lease: &CommandLease) -> bool {
+        let fence = self.mailbox.execution_fence(lease);
+        self.attachments
+            .iter()
+            .any(|attached| !fence.desired().companion_anchor(attached.key.anchor()))
+    }
+
     /// Executes one planned step. Every step re-validates against live
     /// attachments so interleaved changes between executions stay correct:
     /// an evaporated disposal or an already-converged target is consumed
@@ -3857,11 +3971,11 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     async fn run_reconcile_step(
         &mut self,
         lease: &CommandLease,
-        marker: &ReconcileMarker,
+        (targets, deadlines): (&[ReconcileTarget], OperationDeadlines),
         step: &ReconcileStep,
         focus: Option<&PaneKey>,
     ) -> Result<ReconcileProgress> {
-        let total = marker.deadlines().total();
+        let total = deadlines.total();
         match step {
             ReconcileStep::Detach { key, announced } => {
                 if self.attachments.iter().all(|held| &held.key != key) {
@@ -3907,7 +4021,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 Ok(ReconcileProgress::Done)
             }
             ReconcileStep::Attach(index) => {
-                let Some(target) = marker.targets().get(*index) else {
+                let Some(target) = targets.get(*index) else {
                     return Ok(ReconcileProgress::Done);
                 };
                 if let Some(attached) = self
@@ -3935,7 +4049,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 if focus == Some(target.pane_ref().pane()) {
                     return Ok(ReconcileProgress::Done);
                 }
-                match self.attach_reconcile_pane(lease, marker, target).await {
+                match self.attach_reconcile_pane(lease, deadlines, target).await {
                     Ok(()) => Ok(ReconcileProgress::Done),
                     Err(CarrierFailure::Deadline) => Ok(self.reconcile_deadline_progress(total)),
                     Err(failure) => Err(failure),
@@ -4011,10 +4125,10 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     async fn attach_reconcile_pane(
         &mut self,
         lease: &CommandLease,
-        marker: &ReconcileMarker,
+        deadlines: OperationDeadlines,
         target: &ReconcileTarget,
     ) -> Result<()> {
-        let setup = SetupTarget::reconcile(target, marker.deadlines())?;
+        let setup = SetupTarget::reconcile(target, deadlines)?;
         self.setup_target(
             setup,
             SetupOwner::Reconcile(lease),

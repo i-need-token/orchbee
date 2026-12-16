@@ -106,7 +106,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         loop {
             // The cleanup retires the whole anchor: every live attachment must
             // sit under it, exactly as the old single-attachment gate required.
-            if !self.attachments_under(cleanup.old()) {
+            if !self.attachments_under(lease, cleanup.old()) {
                 return Err(CarrierFailure::Protocol);
             }
             let Some(permit) = self.mailbox.authorize_switch_cleanup(

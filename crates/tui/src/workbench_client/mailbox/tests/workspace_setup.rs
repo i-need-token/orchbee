@@ -71,6 +71,7 @@ fn targeted_project_rename_lock_contention_expires_without_draft_or_cursor_alloc
     let clock = Arc::new(clock);
     let mailbox = Arc::new(bootstrapped_mailbox(1, 5));
     mailbox.lock().desired = MailboxMembership::Live {
+        companions: Default::default(),
         desired: None,
         panes: Vec::new(),
     };
@@ -117,6 +118,7 @@ fn targeted_project_rename_rechecks_deadline_after_acquiring_lock() {
     for expire_at_call in [1, 2] {
         let mailbox = bootstrapped_mailbox(1, 5);
         mailbox.lock().desired = MailboxMembership::Live {
+            companions: Default::default(),
             desired: None,
             panes: Vec::new(),
         };

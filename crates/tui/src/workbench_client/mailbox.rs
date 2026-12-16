@@ -274,6 +274,10 @@ pub(super) enum QueuedCommand {
     /// incarnations and canonically disposes every attachment of the anchor it
     /// holds that the list does not name — one absolute deadline, bounded steps.
     ReconcilePanes(ReconcileMarker),
+    /// Set-level reconciliation of the visible Areas this window does not focus: the executor
+    /// attaches the listed incarnations and disposes every attachment under the companion anchors
+    /// the list does not name.
+    ReconcileCompanions(CompanionMarker),
     Switch(SwitchMarker),
     Create(CreateMarker),
     Refresh(RefreshMarker),
@@ -300,6 +304,7 @@ impl QueuedCommand {
             Self::Selection(_) => "selection",
             Self::ClearTerminal(_) => "clear-terminal",
             Self::ReconcilePanes(_) => "reconcile-panes",
+            Self::ReconcileCompanions(_) => "reconcile-companions",
             Self::Switch(_) => "switch",
             Self::Create(_) => "create",
             Self::Refresh(_) => "refresh",
@@ -370,6 +375,52 @@ impl ReconcileMarker {
     }
 }
 
+/// The companion lane's desired pane set, as the state last reported it: the executor re-diffs
+/// it against its attachments under `anchors`, the visible unfocused Areas' anchors and those of
+/// Areas no longer shown whose viewers still wait for disposal. `pending` is the executor's plan
+/// cursor, as for [`ReconcileMarker`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct CompanionMarker {
+    anchors: Vec<AttachmentKey>,
+    targets: Vec<ReconcileTarget>,
+    deadlines: OperationDeadlines,
+    pending: Option<VecDeque<ReconcileStep>>,
+}
+
+impl CompanionMarker {
+    pub(super) fn anchors(&self) -> &[AttachmentKey] {
+        &self.anchors
+    }
+
+    pub(super) fn targets(&self) -> &[ReconcileTarget] {
+        &self.targets
+    }
+
+    pub(super) const fn deadlines(&self) -> OperationDeadlines {
+        self.deadlines
+    }
+
+    pub(super) const fn pending(&self) -> Option<&VecDeque<ReconcileStep>> {
+        self.pending.as_ref()
+    }
+
+    pub(super) fn set_pending(&mut self, pending: VecDeque<ReconcileStep>) {
+        self.pending = Some(pending);
+    }
+
+    pub(super) fn take_pending(&mut self) -> Option<VecDeque<ReconcileStep>> {
+        self.pending.take()
+    }
+}
+
+/// The companion lane's admission: the anchors whose attachments it manages, and the pane
+/// incarnations its latest reconcile snapshot desired, which polls, resizes and setups may serve.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(super) struct CompanionAdmission {
+    anchors: Vec<AttachmentKey>,
+    panes: Vec<PaneRef>,
+}
+
 impl QueuedCommand {
     fn barrier(&self) -> Option<BarrierFence> {
         match self {
@@ -380,7 +431,7 @@ impl QueuedCommand {
             Self::Rename(marker) => Some(marker.barrier()),
             Self::WorkspaceSetup(marker) => Some(marker.barrier()),
             Self::Close(marker) => Some(marker.barrier()),
-            Self::ReconcilePanes(_) => None,
+            Self::ReconcilePanes(_) | Self::ReconcileCompanions(_) => None,
             Self::ReconcileClose(marker) => Some(BarrierFence {
                 kind: BarrierKind::Close,
                 forward_cutoff: marker.deadline(),
@@ -456,6 +507,7 @@ pub(super) struct DesiredFence {
     /// The pane incarnations admitted by the latest reconcile snapshot: the
     /// executor's "still desired" probe for background-pane setup and polls.
     panes: Vec<PaneRef>,
+    companions: CompanionAdmission,
 }
 
 impl DesiredFence {
@@ -470,7 +522,9 @@ impl DesiredFence {
     /// `MailboxMembership::admits`: the focus pane matches logically, every
     /// other pane needs exact-incarnation membership.
     pub(super) fn admits(&self, key: &PaneRef) -> bool {
-        self.key.as_ref() == Some(key.pane()) || self.panes.contains(key)
+        self.key.as_ref() == Some(key.pane())
+            || self.panes.contains(key)
+            || self.companions.panes.contains(key)
     }
 
     /// Whether the newest reconcile snapshot names this exact incarnation —
@@ -478,7 +532,14 @@ impl DesiredFence {
     /// notice. The focus pane's logical admission is deliberately not enough:
     /// a departing focus record still satisfies it.
     pub(super) fn contains(&self, key: &PaneRef) -> bool {
-        self.panes.contains(key)
+        self.panes.contains(key) || self.companions.panes.contains(key)
+    }
+
+    /// Whether the companion lane manages the attachments under `anchor`; the focus lane's gates
+    /// read every other attachment as its own.
+    pub(super) fn companion_anchor(&self, anchor: &AttachmentKey) -> bool {
+        self.key.as_ref().map(PaneKey::anchor) != Some(anchor)
+            && self.companions.anchors.contains(anchor)
     }
 }
 
@@ -492,6 +553,8 @@ enum MailboxMembership {
         /// polls are admitted only for exact members; a reconcile replaces this
         /// set atomically with the command that carries it.
         panes: Vec<PaneRef>,
+        /// The visible unfocused Areas' admission, which every focus-lane change keeps.
+        companions: CompanionAdmission,
     },
 }
 
@@ -515,7 +578,16 @@ impl MailboxMembership {
     /// the mailbox never sees it before the next reconcile snapshot; every
     /// other pane needs exact-incarnation membership from that snapshot.
     fn admits(&self, key: &PaneRef) -> bool {
-        self.key() == Some(key.pane()) || self.panes().contains(key)
+        self.key() == Some(key.pane())
+            || self.panes().contains(key)
+            || self.companions().panes.contains(key)
+    }
+
+    fn companions(&self) -> CompanionAdmission {
+        match self {
+            Self::AwaitingBootstrap => CompanionAdmission::default(),
+            Self::Live { companions, .. } => companions.clone(),
+        }
     }
 
     /// Any admitted incarnation of the pane under `anchor` — test fixtures
@@ -546,6 +618,7 @@ impl MailboxMembership {
         DesiredFence {
             key: self.key().cloned(),
             panes: self.panes().to_vec(),
+            companions: self.companions(),
         }
     }
 }
@@ -1769,6 +1842,7 @@ impl CommandMailbox {
             | QueuedCommand::WorkspaceSetup(_)
             | QueuedCommand::Close(_)
             | QueuedCommand::ReconcilePanes(_)
+            | QueuedCommand::ReconcileCompanions(_)
             | QueuedCommand::ReconcileClose(_) => {
                 return Err(self.close_admission(&mut state, CarrierFailure::Protocol));
             }
@@ -1905,6 +1979,135 @@ impl CommandMailbox {
             command: QueuedCommand::ReconcilePanes(marker),
             retry_at: Some(retry_at),
         });
+        state.changes.note();
+        Ok(())
+    }
+
+    /// Enqueue the companion lane's desired pane set. Its admission is replaced atomically with
+    /// the command, and a companion reconcile already queued takes the newer snapshot in place.
+    pub(super) fn try_enqueue_companion_reconcile(
+        &self,
+        anchors: Vec<AttachmentKey>,
+        targets: Vec<ReconcileTarget>,
+        deadlines: OperationDeadlines,
+    ) -> Result<(u64, Option<PaneKey>), AdmissionError<std::convert::Infallible>> {
+        let mut state = self.lock();
+        Self::ensure_open_for_admission(&state)?;
+        Self::ensure_bootstrapped_for_admission(&state)?;
+        let admitted = CompanionAdmission {
+            anchors: anchors.clone(),
+            panes: targets
+                .iter()
+                .map(|target| target.pane_ref().clone())
+                .collect(),
+        };
+        let marker = CompanionMarker {
+            anchors,
+            targets,
+            deadlines,
+            pending: None,
+        };
+        let queued = state
+            .queue
+            .iter()
+            .position(|record| matches!(&record.command, QueuedCommand::ReconcileCompanions(_)));
+        let serial = if let Some(position) = queued {
+            let record = &mut state.queue[position];
+            record.command = QueuedCommand::ReconcileCompanions(marker);
+            record.serial
+        } else {
+            if state.queue.len() == COMMAND_CAPACITY {
+                return Err(AdmissionError::Full);
+            }
+            let serial = match state.next_command_serial.checked_add(1) {
+                Some(serial) => serial,
+                None => {
+                    return Err(self.close_admission(&mut state, CarrierFailure::IdentityExhausted));
+                }
+            };
+            state.next_command_serial = serial;
+            state.queue.push_back(QueuedRecord {
+                serial,
+                command: QueuedCommand::ReconcileCompanions(marker),
+                retry_at: None,
+            });
+            serial
+        };
+        if let MailboxMembership::Live { companions, .. } = &mut state.desired {
+            *companions = admitted;
+        }
+        let discarded = self
+            .abandon_stale_poll_locked(&mut state)
+            .map_err(|failure| self.close_admission(&mut state, failure))?;
+        state.changes.note();
+        Ok((serial, discarded))
+    }
+
+    /// Re-enqueues the companion reconcile the executor just ran, as [`Self::requeue_reconcile`]
+    /// does for the focus lane's: a companion reconcile already queued is newer and wins.
+    pub(super) fn requeue_companion_reconcile(
+        &self,
+        marker: CompanionMarker,
+        retry_at: Instant,
+    ) -> Result<(), AdmissionError<std::convert::Infallible>> {
+        let mut state = self.lock();
+        Self::ensure_open_for_admission(&state)?;
+        Self::ensure_bootstrapped_for_admission(&state)?;
+        if state
+            .queue
+            .iter()
+            .any(|record| matches!(&record.command, QueuedCommand::ReconcileCompanions(_)))
+        {
+            return Ok(());
+        }
+        if state.queue.len() == COMMAND_CAPACITY {
+            return Err(AdmissionError::Full);
+        }
+        let serial = match state.next_command_serial.checked_add(1) {
+            Some(serial) => serial,
+            None => {
+                return Err(self.close_admission(&mut state, CarrierFailure::IdentityExhausted));
+            }
+        };
+        state.next_command_serial = serial;
+        state.queue.push_back(QueuedRecord {
+            serial,
+            command: QueuedCommand::ReconcileCompanions(marker),
+            retry_at: Some(retry_at),
+        });
+        state.changes.note();
+        Ok(())
+    }
+
+    /// The generation the mailbox minted last: a companion anchor takes it without advancing it,
+    /// so the focus lane's generation order is never disturbed.
+    pub(super) fn attachment_generation(&self) -> u64 {
+        self.lock().attachment_generation
+    }
+
+    /// Installs a focus move between visible Areas that kept every viewer: the focus lane's new
+    /// focus pane and admitted incarnations, and the companion lane's admission, together.
+    pub(super) fn swap_area_focus(
+        &self,
+        swap: crate::workbench_state::AreaSwap,
+    ) -> Result<(), MailboxClosed> {
+        let mut state = self.lock();
+        Self::ensure_open(&state)?;
+        if state.desired.awaiting_bootstrap()
+            || swap.desired.anchor().generation() > state.attachment_generation
+        {
+            return Err(self.close_locked(&mut state, CarrierFailure::Protocol));
+        }
+        state.desired = MailboxMembership::Live {
+            desired: Some(swap.desired),
+            panes: swap.focus_panes,
+            companions: CompanionAdmission {
+                anchors: swap.companion_anchors,
+                panes: swap.companion_panes,
+            },
+        };
+        self.abandon_stale_poll_locked(&mut state)
+            .map_err(|failure| self.close_locked(&mut state, failure))?;
         state.changes.note();
         Ok(())
     }
@@ -2069,6 +2272,7 @@ impl CommandMailbox {
             state.desired = MailboxMembership::Live {
                 desired: Some(marker.target().selected().key().clone()),
                 panes: vec![marker.target().pane_ref()],
+                companions: state.desired.companions(),
             };
             abandoned_causal = self
                 .abandon_stale_poll_locked(&mut state)
@@ -2424,6 +2628,7 @@ impl CommandMailbox {
                 | QueuedCommand::Refresh(_)
                 | QueuedCommand::ReconcileClose(_)
                 | QueuedCommand::ReconcilePanes(_)
+                | QueuedCommand::ReconcileCompanions(_)
                 | QueuedCommand::Panel(_)
                 | QueuedCommand::Rename(_)
                 | QueuedCommand::WorkspaceSetup(_)
@@ -3324,6 +3529,7 @@ impl CommandMailbox {
                 .map(|target| target.pane_ref())
                 .into_iter()
                 .collect(),
+            companions: CompanionAdmission::default(),
         };
         state.event = EventCell::Reply(
             wait_key.clone(),
@@ -3774,6 +3980,7 @@ impl CommandMailbox {
         state.desired = MailboxMembership::Live {
             desired: Some(key),
             panes,
+            companions: state.desired.companions(),
         };
         Ok(())
     }

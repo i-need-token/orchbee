@@ -74,6 +74,9 @@ pub trait ShellSurface: TerminalInputPort {
         )],
     ) {
     }
+    /// Each visible Area of Tabs the next frame draws without the focus, with every leaf of the
+    /// Tab it shows there.
+    fn observe_companion_panes(&mut self, _areas: &[crate::workbench_state::CompanionLeaves]) {}
     /// The Workbench view a frame draws; `None` for a surface that shows none.
     fn view(&self) -> Option<crate::workbench_client::WorkbenchClientView<'_>> {
         None

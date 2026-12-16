@@ -792,6 +792,7 @@ impl Trace {
             let mut raw = mailbox.lock();
             raw.attachment_generation = desired.generation();
             raw.desired = MailboxMembership::Live {
+                companions: Default::default(),
                 desired: Some(desired.clone()),
                 panes: vec![session.focus_pane_ref().unwrap()],
             };
@@ -5469,6 +5470,7 @@ impl PanelSandbox {
             let mut raw = mailbox.lock();
             raw.attachment_generation = desired.generation();
             raw.desired = MailboxMembership::Live {
+                companions: Default::default(),
                 desired: Some(desired.clone()),
                 panes: vec![session.focus_pane_ref().unwrap()],
             };
