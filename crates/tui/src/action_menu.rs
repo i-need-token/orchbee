@@ -37,6 +37,10 @@ pub enum MenuTarget {
     /// Move to… for one content of a Panel of the selected Tab, which its key and the global menu
     /// open on the focused Panel's shown content.
     ContentMoves(crate::workbench_state::DrawnContentTarget),
+    /// Move Tab To… for one Tab of the Area of Tabs this window shows, which its menu opens.
+    TabMoves(orchbee_workbench_protocol::WorkbenchTabId),
+    /// Merge into Area…: the Areas of Tabs the Area this window shows can join.
+    AreaMerges,
     /// The menu a content tab's secondary button opens on its content: the places Move to… lists,
     /// then the content's close.
     Content(crate::workbench_state::DrawnContentTarget),
@@ -99,7 +103,10 @@ impl MenuTarget {
     /// Whether each grey row says why on the row itself rather than as the candidate on the
     /// frame's edge: Move to…, as the GUI's list does.
     pub(crate) const fn reasons_on_rows(&self) -> bool {
-        matches!(self, Self::ContentMoves(_) | Self::Content(_))
+        matches!(
+            self,
+            Self::ContentMoves(_) | Self::Content(_) | Self::TabMoves(_)
+        )
     }
 }
 
@@ -201,6 +208,7 @@ pub(crate) const PANE_ACTIONS: &[MenuAction] = &[
 /// Remove Tab from group and Close other Tabs join only when they apply, Change machine ▸ only
 /// once another machine is saved and the Session changes machines.
 pub(crate) const TAB_ACTIONS: &[MenuAction] = &[
+    MenuAction::TabMoves,
     MenuAction::RenameTab,
     MenuAction::PinTab,
     MenuAction::ManageGroups,
@@ -296,6 +304,10 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::Copy,
     MenuAction::NextArea,
     MenuAction::ToggleAreaZoom,
+    MenuAction::FloatArea,
+    MenuAction::PutBackArea,
+    MenuAction::AreaMerges,
+    MenuAction::CloseArea,
     MenuAction::ShrinkFloatingArea,
     MenuAction::MergeFloatingArea,
     MenuAction::CloseFloatingArea,
@@ -706,7 +718,9 @@ fn global_menu_group(action: &MenuAction) -> GlobalMenuGroup {
         | MenuAction::SelectAllTabs
         | MenuAction::ClearTabSelection
         | MenuAction::CloseTab
-        | MenuAction::CloseTrailingTabs => GlobalMenuGroup::Tab,
+        | MenuAction::CloseTrailingTabs
+        | MenuAction::TabMoves
+        | MenuAction::MoveTab(_) => GlobalMenuGroup::Tab,
         MenuAction::SplitPanel(_)
         | MenuAction::Zoom
         | MenuAction::Copy
@@ -734,6 +748,11 @@ fn global_menu_group(action: &MenuAction) -> GlobalMenuGroup {
         | MenuAction::NewContentTerminal => GlobalMenuGroup::ChildCreation,
         MenuAction::NextArea
         | MenuAction::ToggleAreaZoom
+        | MenuAction::FloatArea
+        | MenuAction::PutBackArea
+        | MenuAction::AreaMerges
+        | MenuAction::MergeArea(_)
+        | MenuAction::CloseArea
         | MenuAction::ShrinkFloatingArea
         | MenuAction::MergeFloatingArea
         | MenuAction::CloseFloatingArea => GlobalMenuGroup::Area,
@@ -790,6 +809,11 @@ fn heading_before(
         let heading = move_heading(&actions[index])?;
         return (previous.and_then(move_heading) != Some(heading)).then_some(heading);
     }
+    // Move Tab To… groups the Areas and Workspaces it lists as the GUI's list does.
+    if matches!(source, MenuTarget::TabMoves(_)) {
+        let heading = tab_move_heading(&actions[index])?;
+        return (previous.and_then(tab_move_heading) != Some(heading)).then_some(heading);
+    }
     // Each list says what its rows are and what choosing one does.
     match (source, &actions[index]) {
         (
@@ -820,6 +844,18 @@ fn move_heading(action: &MenuAction) -> Option<MenuHeading> {
         ContentMove::Area(_) => Some(MenuHeading::NewTabInArea),
         ContentMove::Workspace(_) => Some(MenuHeading::OtherWorkspace),
         ContentMove::NewTab | ContentMove::Split(_) | ContentMove::Float => None,
+    }
+}
+
+/// The group of Move Tab To… a row lists its place under; the new Areas and the new floating window
+/// lead the list under none.
+fn tab_move_heading(action: &MenuAction) -> Option<MenuHeading> {
+    match action {
+        MenuAction::MoveTab(crate::client_actions::TabMove::Area(_)) => Some(MenuHeading::Area),
+        MenuAction::MoveTab(crate::client_actions::TabMove::Workspace(_)) => {
+            Some(MenuHeading::OtherWorkspace)
+        }
+        _ => None,
     }
 }
 

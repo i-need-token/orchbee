@@ -266,9 +266,23 @@ pub(super) fn close_tab_ids(
     action: MenuAction,
 ) -> Option<Vec<WorkbenchTabId>> {
     use crate::workbench_state::{CloseSetKind, close_set_targets};
-    // A floating window closes with all its Tabs, while this window shows it.
-    if action == MenuAction::CloseFloatingArea {
-        return state.cache().shows_floating_area().then(|| {
+    // An Area of Tabs closes with all its Tabs: a floating window while this window shows it, an
+    // Area of the layout while the layout splits another.
+    if matches!(
+        action,
+        MenuAction::CloseFloatingArea | MenuAction::CloseArea
+    ) {
+        let floating = state.cache().shows_floating_area();
+        let admitted = if action == MenuAction::CloseArea {
+            !floating
+                && state
+                    .cache()
+                    .docked_tree()
+                    .is_some_and(|tree| tree.areas().len() > 1)
+        } else {
+            floating
+        };
+        return admitted.then(|| {
             state
                 .cache()
                 .tabs()
@@ -522,7 +536,12 @@ impl WorkbenchClientUi {
         let tab_id = tab.tab_id().clone();
         if matches!(
             action,
-            CloseSelectedTabs | CloseOtherTabs | CloseTrailingTabs | CloseGroup | CloseFloatingArea
+            CloseSelectedTabs
+                | CloseOtherTabs
+                | CloseTrailingTabs
+                | CloseGroup
+                | CloseFloatingArea
+                | CloseArea
         ) && let Some(expected_ids) = close_tab_ids(state, &tab_id, action.clone())
         {
             return self

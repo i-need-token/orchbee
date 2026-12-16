@@ -39,6 +39,8 @@ pub enum MenuHeading {
     NewTabInArea,
     /// Move to…'s other Workspaces, a new Tab of whose layout it becomes.
     OtherWorkspace,
+    /// Move Tab To…'s other Areas of Tabs of the Tab's Workspace, at whose end it goes.
+    Area,
 }
 
 /// Secondary text that ends a row, such as the default launch profile's mark.
@@ -106,6 +108,8 @@ pub enum MenuUnavailable {
     AlreadyFloating,
     /// The content is all its floating window holds, so a new one would only move the window.
     AloneInFloatingWindow,
+    /// The Tab is all its Area of the layout holds, so a new Area would only move that Area.
+    AloneInArea,
 }
 
 impl Locale {
@@ -264,6 +268,8 @@ impl Locale {
                 "Already alone in a floating window"
             }
             (Self::ZhCn, MenuUnavailable::AloneInFloatingWindow) => "已独占一个浮窗",
+            (Self::EnUs, MenuUnavailable::AloneInArea) => "Already alone in its Area",
+            (Self::ZhCn, MenuUnavailable::AloneInArea) => "已独占一个区域",
             _ => return None,
         })
     }
@@ -311,6 +317,8 @@ impl Locale {
             (Self::ZhCn, MenuHeading::NewTabInArea) => "成为区域的新标签页",
             (Self::EnUs, MenuHeading::OtherWorkspace) => "Other Workspace",
             (Self::ZhCn, MenuHeading::OtherWorkspace) => "其他工作区",
+            (Self::EnUs, MenuHeading::Area) => "Area",
+            (Self::ZhCn, MenuHeading::Area) => "区域",
         })
     }
     /// `[v]` beside the Tab strip's `[+]`, which opens the new-Tab menu.

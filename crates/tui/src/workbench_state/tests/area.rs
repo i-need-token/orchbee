@@ -1,6 +1,6 @@
 //! What an Area request a person makes of a Panel sends, against the shared Area command corpus.
 use super::*;
-use crate::workbench_state::{AreaRequest, ContentDestination};
+use crate::workbench_state::{AreaDestination, AreaRequest, ContentDestination, TabDestination};
 use orchbee_workbench_protocol::{
     WorkbenchContentMoveDestination, WorkbenchRequest, WorkbenchRequestId,
     serialize_workbench_request,
@@ -473,6 +473,98 @@ fn a_merge_sends_the_corpus_command_into_the_first_area() {
     );
     document["expectedRevision"] = json!("7");
     assert_eq!(document, case("area-merge"));
+}
+
+#[test]
+fn tab_and_area_moves_send_the_corpus_commands() {
+    let (mut baseline, panel) = file_baseline();
+    let workspace_id = baseline.navigation.workspaces[0].workspace_id.clone();
+    let floating = context_id(9_100);
+    super::floating_areas::float_area(&mut baseline, floating.clone(), tab(30));
+    let docked = ready_with_cache(project_preferred_workspace(&baseline).unwrap());
+    let command = |state: &WorkbenchClientState, panel: &WorkbenchPanelId, request| {
+        state
+            .plan_area(
+                WorkbenchRequestId::parse(&id(REQUEST)).unwrap(),
+                panel,
+                &request,
+                Instant::now() + OPERATION_TOTAL,
+            )
+            .expect("the fixture admits the move")
+            .area_command()
+            .unwrap()
+    };
+    let moved = docked.tab(0).unwrap().tab_id().clone();
+    let tab_move = |destination| {
+        command(
+            &docked,
+            &panel,
+            AreaRequest::RelocateTab {
+                tab: moved.clone(),
+                destination,
+            },
+        )
+    };
+    assert_eq!(
+        in_corpus(&docked, &panel, tab_move(TabDestination::Float), None),
+        case("tab-relocate-float")
+    );
+    assert_eq!(
+        in_corpus(
+            &docked,
+            &panel,
+            tab_move(TabDestination::Area(floating.clone())),
+            Some((floating.as_str(), 0x0c)),
+        ),
+        case("tab-relocate-into-area-end")
+    );
+    // The corpus moves its Area `0c` of Workspace `02`.
+    let area_move = |state: &WorkbenchClientState, destination| {
+        let panel = state.focus_panel_id().unwrap().clone();
+        let mut document: Value = serde_json::from_slice(
+            &serialize_workbench_request(&WorkbenchRequest::Command(command(
+                state,
+                &panel,
+                AreaRequest::RelocateArea(destination),
+            )))
+            .unwrap(),
+        )
+        .unwrap();
+        // The fixture's Workspace and its first Area share one identity, so the Area goes by place.
+        let area = &mut document["action"]["area"]["terminalContextId"];
+        assert_eq!(
+            *area,
+            json!(state.cache().terminal_context_id().unwrap().as_str())
+        );
+        *area = json!(id(0x0c));
+        rename(
+            &mut document,
+            &[
+                (state.cache().session_id().as_str().to_owned(), id(0x01)),
+                (workspace_id.as_str().to_owned(), id(0x02)),
+            ],
+        );
+        document["expectedRevision"] = json!("7");
+        document
+    };
+    assert_eq!(
+        area_move(&docked, AreaDestination::Float),
+        case("area-relocate-float")
+    );
+    let shown = ready_with_cache(
+        crate::workbench_projection::project_native_context_tabs(
+            &baseline,
+            &crate::workbench_projection::ClientContextLocation::Workspace {
+                workspace_id: workspace_id.clone(),
+                terminal_context_id: floating,
+            },
+        )
+        .unwrap(),
+    );
+    assert_eq!(
+        area_move(&shown, AreaDestination::Layout),
+        case("area-relocate-layout")
+    );
 }
 
 #[test]

@@ -277,6 +277,63 @@ fn action_availability(
         {
             return ActionAvailability::Hidden;
         }
+        MenuAction::TabMoves if !facts.areas => {
+            return ActionAvailability::Hidden;
+        }
+        // The layout's Area this window focuses floats or closes while the layout splits another.
+        MenuAction::FloatArea | MenuAction::CloseArea
+            if !facts.areas
+                || !matches!(target, Target::Global)
+                || state.is_none_or(|state| {
+                    state.cache().shows_floating_area()
+                        || state
+                            .cache()
+                            .docked_tree()
+                            .is_none_or(|tree| tree.areas().len() < 2)
+                }) =>
+        {
+            return ActionAvailability::Hidden;
+        }
+        // Over a layout of one Area that holds no Tab, the merge row already reads Put back in
+        // layout and fills that Area.
+        MenuAction::PutBackArea
+            if !facts.areas
+                || !matches!(target, Target::Global)
+                || state.is_none_or(|state| {
+                    !state.cache().shows_floating_area()
+                        || (state.docked_area().is_none()
+                            && state
+                                .cache()
+                                .docked_tree()
+                                .is_none_or(|tree| tree.areas().len() < 2))
+                }) =>
+        {
+            return ActionAvailability::Hidden;
+        }
+        // A choice among the layout's Areas: the neighbours of the one this window focuses, or each
+        // for a floating window, where it stands in for the merge into the one the layout focuses.
+        MenuAction::AreaMerges
+            if !facts.areas
+                || !matches!(target, Target::Global)
+                || state.is_none_or(|state| {
+                    state
+                        .cache()
+                        .docked_tree()
+                        .is_none_or(|tree| tree.areas().len() < 2)
+                }) =>
+        {
+            return ActionAvailability::Hidden;
+        }
+        MenuAction::MergeFloatingArea
+            if state.is_some_and(|state| {
+                state
+                    .cache()
+                    .docked_tree()
+                    .is_some_and(|tree| tree.areas().len() > 1)
+            }) =>
+        {
+            return ActionAvailability::Hidden;
+        }
         MenuAction::ShrinkFloatingArea
         | MenuAction::MergeFloatingArea
         | MenuAction::CloseFloatingArea
@@ -736,7 +793,8 @@ fn intent_availability(
         ActionAvailability::from_disabled_reason(
             sidebar::unavailable(intent.entry(), discovery, &action)
                 .or_else(|| machines::unavailable(intent, &action))
-                .or_else(|| super::content_moves::unavailable(intent.entry(), state, &action)),
+                .or_else(|| super::content_moves::unavailable(intent.entry(), state, &action))
+                .or_else(|| super::area_moves::unavailable(intent.entry(), state, &action)),
         )
     } else {
         availability
@@ -985,6 +1043,31 @@ impl WorkbenchClientUi {
             }
             _ => None,
         };
+        // Move Tab To… and Merge into Area… open only while what they move is still there.
+        let tab_moves = match &target {
+            MenuTarget::TabMoves(tab) => {
+                if !self.menu_carrier_live() || !self.serves_area_commands() {
+                    return false;
+                }
+                let Some(moves) = self.tab_moves(tab) else {
+                    return false;
+                };
+                Some(moves)
+            }
+            _ => None,
+        };
+        let area_merges = match &target {
+            MenuTarget::AreaMerges => {
+                if !self.menu_carrier_live() || !self.serves_area_commands() {
+                    return false;
+                }
+                let Some(merges) = self.area_merges() else {
+                    return false;
+                };
+                Some(merges)
+            }
+            _ => None,
+        };
         let tab_profiles = matches!(target, MenuTarget::TabProfiles(_));
         if let MenuTarget::TabCreate(ref drawn) | MenuTarget::TabProfiles(ref drawn) = target
             && self.view().tab_create_target().as_ref() != Some(drawn)
@@ -1001,7 +1084,9 @@ impl WorkbenchClientUi {
             | MenuTarget::ChildProfiles(_)
             | MenuTarget::PanelTerminals(_)
             | MenuTarget::ContentMoves(_)
-            | MenuTarget::Content(_) => MenuTarget::Global,
+            | MenuTarget::Content(_)
+            | MenuTarget::TabMoves(_)
+            | MenuTarget::AreaMerges => MenuTarget::Global,
             // A Change machine list acts on its level, which it resolves as that level's own menu.
             MenuTarget::Machines(level) => *level,
             target => target,
@@ -1235,6 +1320,8 @@ impl WorkbenchClientUi {
             | MenuTarget::PanelTerminals(_)
             | MenuTarget::ContentMoves(_)
             | MenuTarget::Content(_)
+            | MenuTarget::TabMoves(_)
+            | MenuTarget::AreaMerges
             | MenuTarget::WorkspaceCreation(_)
             | MenuTarget::CreationWorktrees(_)
             | MenuTarget::Machines(_) => {
@@ -1412,6 +1499,8 @@ impl WorkbenchClientUi {
             .then(|| self.floating_rows())
             .flatten();
         let mut move_labels = Vec::new();
+        let mut tab_move_labels = Vec::new();
+        let mut merge_labels = Vec::new();
         let mut move_floating = Vec::new();
         // The Close row names the content it closes: the one a content menu opened on, else the
         // focused Panel's shown content.
@@ -1429,6 +1518,23 @@ impl WorkbenchClientUi {
             title = moves.title;
             move_labels = moves.rows;
             move_floating = moves.floating;
+        } else if let Some(moves) = tab_moves {
+            actions = moves
+                .rows
+                .iter()
+                .map(|(row, _)| MenuAction::MoveTab(row.clone()))
+                .collect();
+            title = moves.title;
+            tab_move_labels = moves.rows;
+            move_floating = moves.floating;
+        } else if let Some(merges) = area_merges {
+            actions = merges
+                .rows
+                .iter()
+                .map(|(area, _)| MenuAction::MergeArea(area.clone()))
+                .collect();
+            title = merges.title;
+            merge_labels = merges.rows;
         } else if matches!(entry, MenuTarget::Global) {
             if self.focused_content_closes_alone() {
                 close_label = self
@@ -1601,6 +1707,14 @@ impl WorkbenchClientUi {
                 .iter()
                 .find(|(listed, _)| *listed == row)
                 .map(|(_, label)| label.clone()),
+            MenuAction::MoveTab(row) => tab_move_labels
+                .iter()
+                .find(|(listed, _)| *listed == row)
+                .map(|(_, label)| label.clone()),
+            MenuAction::MergeArea(area) => merge_labels
+                .iter()
+                .find(|(listed, _)| *listed == area)
+                .map(|(_, label)| label.clone()),
             MenuAction::CloseContent => close_label.clone(),
             MenuAction::MergeFloatingArea => floating_rows.as_ref().map(|(merge, _)| merge.clone()),
             MenuAction::CloseFloatingArea => floating_rows.as_ref().map(|(_, close)| close.clone()),
@@ -1627,6 +1741,7 @@ impl WorkbenchClientUi {
         if !move_floating.is_empty() {
             self.menus.menu.set_notes(|action| match action {
                 MenuAction::MoveContent(crate::client_actions::ContentMove::Area(area))
+                | MenuAction::MoveTab(crate::client_actions::TabMove::Area(area))
                     if move_floating.contains(area) =>
                 {
                     Some(crate::action_menu::MenuRowNote::FloatingWindow)
@@ -2613,6 +2728,10 @@ impl WorkbenchClientUi {
             (Target::Global, MenuAction::ContentMoves) => {
                 Some(MenuTarget::ContentMoves(self.focused_content()?))
             }
+            (Target::Tab { tab, .. }, MenuAction::TabMoves) => {
+                Some(MenuTarget::TabMoves(tab.tab_id().clone()))
+            }
+            (Target::Global, MenuAction::AreaMerges) => Some(MenuTarget::AreaMerges),
             (Target::Workspace { location, .. }, MenuAction::WorkspaceProjects) => {
                 Some(MenuTarget::WorkspaceProjects(location.clone()))
             }
@@ -2762,6 +2881,35 @@ impl WorkbenchClientUi {
                 self.menus.menu.take()?;
                 self.menus.end();
                 let _disposition = self.move_content(&drawn, &row);
+                return None;
+            }
+            MenuAction::MoveTab(row) => {
+                let MenuTarget::TabMoves(tab) = intent.entry() else {
+                    self.fail_action_menu();
+                    return None;
+                };
+                let (tab, row) = (tab.clone(), row.clone());
+                self.menus.menu.take()?;
+                self.menus.end();
+                let _disposition = self.relocate_tab(&tab, &row);
+                return None;
+            }
+            MenuAction::MergeArea(area) => {
+                let area = area.clone();
+                self.menus.menu.take()?;
+                self.menus.end();
+                let _disposition = self.merge_area(&area);
+                return None;
+            }
+            MenuAction::FloatArea | MenuAction::PutBackArea | MenuAction::CloseArea => {
+                let action = action.clone();
+                self.menus.menu.take()?;
+                self.menus.end();
+                let _disposition = match action {
+                    MenuAction::FloatArea => self.float_area(),
+                    MenuAction::PutBackArea => self.put_back_area(),
+                    _ => self.close_area(),
+                };
                 return None;
             }
             // A Panel's menu adds the terminal to its own Panel; the global menu to the focused one.

@@ -40,6 +40,10 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
         N::PanelNotApplied,
         N::ContentNotClosed,
         N::MergeNotApplied,
+        N::AreaNotMerged,
+        N::TabNotMoved,
+        N::AreaNotMoved,
+        N::LastDockedArea,
         N::ContentUnsaved,
         N::TypingStopped,
         N::RenameNotRenamed,
@@ -236,6 +240,10 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
             | N::PanelNotApplied
             | N::ContentNotClosed
             | N::MergeNotApplied
+            | N::AreaNotMerged
+            | N::TabNotMoved
+            | N::AreaNotMoved
+            | N::LastDockedArea
             | N::ContentUnsaved
             | N::TypingStopped
             | N::RenameNotRenamed

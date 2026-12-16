@@ -3,9 +3,33 @@
 //! the window is too small for boxes. The words follow the GUI's.
 
 use super::Locale;
+use crate::client_view::PanelDirection;
 use crate::terminal_text::sanitize_terminal_text;
 
+/// A row of Move Tab To… that names no Area or Workspace of its own.
+#[derive(Clone, Copy)]
+pub(crate) enum TabMoveLabel {
+    NewArea(PanelDirection),
+    Float,
+}
+
 impl Locale {
+    /// The words of a Move Tab To… row that names no Area or Workspace, as the GUI's list says.
+    pub(crate) const fn tab_move_label(self, row: TabMoveLabel) -> &'static str {
+        match (self, row) {
+            (Self::EnUs, TabMoveLabel::NewArea(PanelDirection::Left)) => "New Area left",
+            (Self::ZhCn, TabMoveLabel::NewArea(PanelDirection::Left)) => "新区域（左边）",
+            (Self::EnUs, TabMoveLabel::NewArea(PanelDirection::Right)) => "New Area right",
+            (Self::ZhCn, TabMoveLabel::NewArea(PanelDirection::Right)) => "新区域（右边）",
+            (Self::EnUs, TabMoveLabel::NewArea(PanelDirection::Up)) => "New Area above",
+            (Self::ZhCn, TabMoveLabel::NewArea(PanelDirection::Up)) => "新区域（上边）",
+            (Self::EnUs, TabMoveLabel::NewArea(PanelDirection::Down)) => "New Area below",
+            (Self::ZhCn, TabMoveLabel::NewArea(PanelDirection::Down)) => "新区域（下边）",
+            (Self::EnUs, TabMoveLabel::Float) => "New floating window",
+            (Self::ZhCn, TabMoveLabel::Float) => "新浮窗",
+        }
+    }
+
     /// What leads the strip of the floating window this window shows.
     pub(crate) const fn floating_label(self) -> &'static str {
         match self {

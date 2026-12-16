@@ -1,7 +1,7 @@
 //! Plans the Area requests a person makes of a Panel of the selected Tab, adding a terminal content,
-//! moving or closing one of its contents, placing or floating the Panel whole or merging the
-//! floating Area it sits in, and checks a committed one against the layout read after it. Only a
-//! Session serving the Area commands takes them; the caller asks that first.
+//! moving or closing one of its contents, placing or floating the Panel whole, moving a Tab of its
+//! Area, or moving or merging the Area it sits in, and checks a committed one against the layout
+//! read after it. Only a Session serving the Area commands takes them; the caller asks that first.
 
 use super::{PanelIntent, PanelOperation, PanelRequestKind, wire_direction};
 use crate::client_view::PanelDirection;
@@ -9,10 +9,11 @@ use crate::workbench_projection::{ClientContextTabs, ClientProjectionDivergence}
 use crate::workbench_state::{ContentChoice, WorkbenchClientState};
 use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
-    ProtocolVersion, WorkbenchAction, WorkbenchCommand, WorkbenchContentId, WorkbenchContentIndex,
-    WorkbenchContentMoveDestination, WorkbenchLabel, WorkbenchPanelId,
-    WorkbenchPanelRelocateDestination, WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget,
-    WorkbenchRequestId, WorkbenchTabId, WorkbenchTabInsertIndex, WorkbenchTerminalContextId,
+    ProtocolVersion, WorkbenchAction, WorkbenchAreaReference, WorkbenchAreaRelocateDestination,
+    WorkbenchCommand, WorkbenchContentId, WorkbenchContentIndex, WorkbenchContentMoveDestination,
+    WorkbenchLabel, WorkbenchPanelId, WorkbenchPanelRelocateDestination,
+    WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget, WorkbenchRequestId, WorkbenchTabId,
+    WorkbenchTabInsertIndex, WorkbenchTabRelocateDestination, WorkbenchTerminalContextId,
     WorkbenchTerminalGeometry,
 };
 
@@ -33,9 +34,43 @@ pub(crate) enum AreaRequest {
     PlacePanel(PanelPlace),
     /// Floats the Panel whole into a new floating window.
     FloatPanel,
-    /// Joins the Tabs of the floating Area this window shows to the end of its Workspace's first
-    /// Area of Tabs.
+    /// Joins the Tabs of the floating Area this window shows to the end of the Area of Tabs its
+    /// Workspace's layout takes the focus back on.
     MergeFloating,
+    /// Joins the Tabs of the Area of Tabs this window shows to the end of another of its
+    /// Workspace's.
+    MergeArea(WorkbenchTerminalContextId),
+    /// Moves the Tab `tab` of the Area of Tabs this window shows, with all its Panels, to
+    /// `destination`.
+    RelocateTab {
+        tab: WorkbenchTabId,
+        destination: TabDestination,
+    },
+    /// Moves the Area of Tabs this window shows to `destination`.
+    RelocateArea(AreaDestination),
+}
+
+/// Where a moved Tab goes, as the person chose it from this window.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum TabDestination {
+    /// The end of another Area of Tabs: one of its Workspace's, or another Workspace's first.
+    Area(WorkbenchTerminalContextId),
+    /// A new Area of Tabs on the `direction` side of `beside`, an Area of Tabs the layout splits.
+    NewArea {
+        beside: WorkbenchTerminalContextId,
+        direction: PanelDirection,
+    },
+    /// A new floating window of its Workspace.
+    Float,
+}
+
+/// Where a moved Area of Tabs goes in its Workspace.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum AreaDestination {
+    /// A floating window, from the layout.
+    Float,
+    /// Back into the layout, from a floating window.
+    Layout,
 }
 
 /// Where a moved content goes, as the person chose it from this window.
@@ -87,7 +122,8 @@ pub(crate) enum PanelPlace {
     },
 }
 
-/// Where a committed `content.move`, `panel.relocate` or `area.merge` put what it moved.
+/// Where a committed `content.move`, `panel.relocate`, `tab.relocate`, `area.relocate` or
+/// `area.merge` put what it moved.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ContentLanding {
     pub(crate) terminal_context_id: WorkbenchTerminalContextId,
@@ -272,6 +308,71 @@ impl WorkbenchClientState {
                     target: self.layout_location().terminal_context_id()?.clone(),
                 }
             }
+            AreaRequest::MergeArea(target) => {
+                (Some(target) != self.cache.terminal_context_id()).then_some(())?;
+                self.cache.location_of(target)?;
+                PanelIntent::Merge {
+                    target: target.clone(),
+                }
+            }
+            AreaRequest::RelocateTab {
+                tab: moved,
+                destination,
+            } => {
+                let moved_tab = self.cache.tabs().get(self.cache.tab_index(moved)?)?;
+                // The moved Tab shows where it lands at the Panel this window focuses there.
+                let landing_panel = if moved == tab.tab_id() {
+                    panel.panel_id().clone()
+                } else {
+                    shown = None;
+                    let index = self
+                        .navigation_memory
+                        .panel_index(self.cache.location(), moved_tab);
+                    moved_tab
+                        .panel(index)
+                        .or_else(|| moved_tab.panel(0))?
+                        .panel_id()
+                        .clone()
+                };
+                let destination = match destination {
+                    TabDestination::Area(context) => {
+                        (Some(context) != self.cache.terminal_context_id()).then_some(())?;
+                        WorkbenchTabRelocateDestination::Area {
+                            terminal_context_id: context.clone(),
+                            index: None,
+                        }
+                    }
+                    TabDestination::NewArea { beside, direction } => {
+                        WorkbenchTabRelocateDestination::NewArea {
+                            target: Some(WorkbenchAreaReference::Tabs {
+                                terminal_context_id: beside.clone(),
+                            }),
+                            direction: wire_direction(*direction),
+                        }
+                    }
+                    TabDestination::Float => WorkbenchTabRelocateDestination::Float {},
+                };
+                PanelIntent::TabRelocate {
+                    tab_id: moved.clone(),
+                    panel_id: landing_panel,
+                    destination,
+                }
+            }
+            AreaRequest::RelocateArea(destination) => {
+                let floating = self.cache.shows_floating_area();
+                PanelIntent::AreaRelocate {
+                    destination: match destination {
+                        AreaDestination::Float => {
+                            (!floating).then_some(())?;
+                            WorkbenchAreaRelocateDestination::Float {}
+                        }
+                        AreaDestination::Layout => {
+                            floating.then_some(())?;
+                            WorkbenchAreaRelocateDestination::Layout {}
+                        }
+                    },
+                }
+            }
         };
         let mut operation = PanelOperation::new(
             request_id,
@@ -292,9 +393,9 @@ impl WorkbenchClientState {
 impl PanelOperation {
     /// The command an Area request sends at its baseline's revision: `panel.create-terminal` of a
     /// new terminal content, `content.move`, `content.close`, `content.close-if-idle`,
-    /// `panel.relocate`, or `area.merge` of the floating Area. A Panel moved within its Tab sends
-    /// `panel.move` instead, as a keyboard move does. A new terminal content's directory is the
-    /// sender's to add.
+    /// `panel.relocate`, `tab.relocate`, `area.relocate`, or `area.merge` of its Area. A Panel
+    /// moved within its Tab sends `panel.move` instead, as a keyboard move does. A new terminal
+    /// content's directory is the sender's to add.
     pub(crate) fn area_command(&self) -> Option<WorkbenchCommand> {
         let terminal_context_id = self.baseline.terminal_context_id()?.clone();
         let tab_id = self.target.tab_id().clone();
@@ -355,6 +456,32 @@ impl PanelOperation {
                 terminal_context_id,
                 target_terminal_context_id: target.clone(),
             },
+            PanelIntent::TabRelocate {
+                tab_id: moved,
+                destination,
+                ..
+            } => WorkbenchAction::TabRelocate {
+                terminal_context_id,
+                tab_id: Some(moved.clone()),
+                group_id: None,
+                destination: destination.clone(),
+            },
+            PanelIntent::AreaRelocate { destination } => {
+                let crate::workbench_projection::ClientContextLocation::Workspace {
+                    workspace_id,
+                    ..
+                } = self.baseline.location()
+                else {
+                    return None;
+                };
+                WorkbenchAction::AreaRelocate {
+                    workspace_id: workspace_id.clone(),
+                    area: WorkbenchAreaReference::Tabs {
+                        terminal_context_id,
+                    },
+                    destination: destination.clone(),
+                }
+            }
             _ => return None,
         };
         Some(WorkbenchCommand {
@@ -409,6 +536,16 @@ pub(super) fn validate_projection(
                 .and_then(|index| candidate.tabs().get(index))
                 .is_none_or(|tab| tab.panel_index(source_panel).is_none());
             (!here || landed) && left
+        }
+        // The Tab left the Area for another.
+        (PanelIntent::TabRelocate { tab_id, .. }, Some(landing)) => {
+            candidate.terminal_context_id() != Some(&landing.terminal_context_id)
+                && candidate.tab_index(tab_id).is_none()
+        }
+        // The Area keeps its Tabs wherever it stands.
+        (PanelIntent::AreaRelocate { .. }, Some(landing)) => {
+            candidate.terminal_context_id() == Some(&landing.terminal_context_id)
+                && candidate.tab_index(&landing.tab_id).is_some()
         }
         _ => false,
     };
