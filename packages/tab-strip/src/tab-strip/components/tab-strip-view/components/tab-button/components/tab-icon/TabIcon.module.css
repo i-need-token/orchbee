@@ -33,3 +33,7 @@
 .ct-tab-icon__status-mark {
 	composes: ct-tab-icon__status-mark from '../../../../TabStripView.module.css';
 }
+
+.ct-tab-icon__unsaved {
+	composes: ct-tab-icon__unsaved from '../../../../TabStripView.module.css';
+}

@@ -13,6 +13,8 @@ interface TabIconProps {
 	discardRingTreatmentEnabled?: boolean;
 	identityIcon?: ReactNode | undefined;
 	statusAdornment?: Readonly<TabStatusAdornment> | undefined;
+	/** Marks unsaved changes on the icon's corner, as VS Code's pinned-dirty glyph does. */
+	unsaved?: boolean | undefined;
 }
 
 export function TabIcon(props: TabIconProps): ReactNode {
@@ -92,6 +94,9 @@ export function TabIcon(props: TabIconProps): ReactNode {
 			) : null}
 			{props.statusAdornment && !statusSymbolDrawn ? (
 				<span className={styles['ct-tab-icon__status']} data-tab-icon-status='' />
+			) : null}
+			{props.unsaved === true ? (
+				<span className={styles['ct-tab-icon__unsaved']} data-tab-icon-unsaved='' />
 			) : null}
 		</span>
 	);

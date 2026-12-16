@@ -221,7 +221,9 @@
 	height: var(--ob-comp-tab-strip-length-16);
 	place-items: center;
 }
-.ct-tab-icon__status {
+/* A pinned or narrow Tab with no close button for its unsaved dot wears the dot on its icon. */
+.ct-tab-icon__status,
+.ct-tab-icon__unsaved {
 	position: absolute;
 	right: var(--ob-comp-tab-strip-length-negative-3);
 	bottom: var(--ob-comp-tab-strip-length-negative-3);

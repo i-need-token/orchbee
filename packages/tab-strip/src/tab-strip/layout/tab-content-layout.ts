@@ -51,7 +51,10 @@ interface HorizontalTabChildVisibilityInput {
 	hasFavicon: boolean;
 	hasAlert: boolean;
 	closeAllowed?: boolean;
-	/** A host's unsaved Tab, whose close button carries its dot, keeps it as if hovered. */
+	/**
+	 * A host's unsaved Tab, whose close button carries its dot, keeps it as if hovered, and wherever
+	 * it fits beside the icon, as VS Code keeps a modified tab's dot.
+	 */
 	unsaved?: boolean;
 }
 
@@ -144,7 +147,9 @@ export function calculateHorizontalTabChildVisibility(
 		if (showFavicon) availableWidth -= TAB_FAVICON_DESIGN_WIDTH;
 		const decluttered =
 			declutterEnabled && availableWidth <= HORIZONTAL_TAB_DECLUTTER_CLOSE_HIDE_WIDTH;
-		showClose = closeAllowed && largeEnoughForClose && (!decluttered || closeKept);
+		const roomForClose =
+			largeEnoughForClose || (input.unsaved === true && closeWidth <= availableWidth);
+		showClose = closeAllowed && roomForClose && (!decluttered || closeKept);
 		if (showClose) availableWidth -= closeWidth;
 
 		if (!showClose && !showAlert && !showFavicon) {
@@ -246,7 +251,10 @@ interface VerticalTabChildVisibilityInput {
 	hasFavicon: boolean;
 	hasAlert: boolean;
 	closeAllowed?: boolean;
-	/** A host's unsaved Tab, whose close button carries its dot, keeps it as if hovered. */
+	/**
+	 * A host's unsaved Tab, whose close button carries its dot, keeps it as if hovered where Close
+	 * stands beside the icon; a narrower Tab's icon carries the dot.
+	 */
 	unsaved?: boolean;
 }
 
@@ -269,7 +277,7 @@ export function calculateVerticalTabChildVisibility(
 		(input.closeAllowed ?? true) &&
 		!input.pinned &&
 		(input.width < VERTICAL_TAB_CLOSE_APPEARANCE_THRESHOLD
-			? input.active && closeKept
+			? input.active && interacted
 			: input.active || closeKept);
 	const candidates: VerticalChildCandidate[] = [
 		{ kind: 'close', visible: closeVisible, minWidth: 16, padding: 4 },
