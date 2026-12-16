@@ -2145,6 +2145,27 @@ pub(super) fn content_json(content: &ContentRow, presentations: bool) -> Value {
     }
 }
 
+/// A Tab's split tree as `tab get` and `panel structure` give it: the protocol's spelling, except
+/// that a page is the one the Panel documents give, without the query, fragment, profile or opener
+/// its address and its page may carry.
+pub(in crate::cli) fn tree_json(node: &PanelNode) -> Result<Value, Failure> {
+    let mut value =
+        serde_json::to_value(node).map_err(|_| Failure::new(FailureKind::InternalFailure))?;
+    match node {
+        PanelNode::Panel(panel) => {
+            if panel.content.web().is_some() {
+                value["content"] = content_json(&content_row(&panel.content), false);
+            }
+        }
+        PanelNode::Split { children, .. } => {
+            for (index, child) in children.iter().enumerate() {
+                value["children"][index]["node"] = tree_json(&child.node)?;
+            }
+        }
+    }
+    Ok(value)
+}
+
 pub(super) fn presentation_json(row: &PresentationRow) -> Value {
     json!({
         "presentationId": row.presentation_id,
@@ -2606,8 +2627,7 @@ pub(crate) fn project(command: &QueryCommand, snapshot: &Snapshot) -> Result<Pro
             )?;
             Ok(Projection::TabGet(TabDoc {
                 row: tab_row(tab, position, index.reference(context)?),
-                root: serde_json::to_value(&tab.root)
-                    .map_err(|_| Failure::new(FailureKind::InternalFailure))?,
+                root: tree_json(&tab.root)?,
             }))
         }
         QueryCommand::PanelList { tab, workspace } => {
