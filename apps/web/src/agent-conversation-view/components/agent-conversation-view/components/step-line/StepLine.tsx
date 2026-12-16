@@ -1,11 +1,12 @@
 import {
 	agentConversationMessages,
+	agentConversationNavigationMessages,
 	useOrchbeeIntl,
 	type IntlShape,
 	type MessageDescriptor,
 } from '@orchbee/i18n';
 import { ProductIcon } from '@orchbee/ui/components';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 
 import type {
 	ConversationFailureReason,
@@ -209,11 +210,19 @@ function StepDetails({ row }: StepLineProps): ReactNode {
 	}
 }
 
+/** Whether the person selected text in an element, as a drag over it does, rather than clicked it. */
+function selectedIn(element: Element): boolean {
+	const selection = element.ownerDocument.getSelection();
+	return selection !== null && !selection.isCollapsed && selection.containsNode(element, true);
+}
+
 /**
  * One step the Agent took, in a line: what it did to what, the lines it changed, how it ended where
  * that was out of the ordinary, and how long it took where that was long. It opens to the details
  * its kind has: the command, the change, the matches, the pages, the message it sent, or what the
  * tool was given and gave back. A step under way spins in place of its icon and counts its time.
+ *
+ * A line that opens does so on a click, while a drag over it selects its text as in any line.
  */
 export function StepLine({ row }: StepLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -224,7 +233,12 @@ export function StepLine({ row }: StepLineProps): ReactNode {
 	const header = (
 		<>
 			{outcome.kind === 'running' ? (
-				<BusyIcon />
+				<>
+					<BusyIcon />
+					<span className={styles['hidden']}>
+						{intl.formatMessage(agentConversationNavigationMessages.stepRunning)}
+					</span>
+				</>
 			) : (
 				<ProductIcon name={stepIcon(presentation)} size='menu-leading' />
 			)}
@@ -255,18 +269,30 @@ export function StepLine({ row }: StepLineProps): ReactNode {
 			) : null}
 		</>
 	);
+	const click = (event: MouseEvent<HTMLDivElement>): void => {
+		if (!selectedIn(event.currentTarget)) toggle(row, !row.open);
+	};
+	const keyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+		if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) {
+			return;
+		}
+		event.preventDefault();
+		toggle(row, !row.open);
+	};
 	return (
 		<div className={styles['root']}>
 			{expandable ? (
-				<button
+				<div
 					aria-expanded={row.open}
 					className={styles['header']}
 					data-awaiting={outcome.kind === 'awaiting' ? '' : undefined}
-					type='button'
-					onClick={() => toggle(row, !row.open)}
+					role='button'
+					tabIndex={0}
+					onClick={click}
+					onKeyDown={keyDown}
 				>
 					{header}
-				</button>
+				</div>
 			) : (
 				<div
 					className={styles['header']}

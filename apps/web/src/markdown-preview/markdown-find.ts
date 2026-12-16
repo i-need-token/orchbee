@@ -57,6 +57,20 @@ function foldCharacter(character: string): string {
 	return folded;
 }
 
+/** Text in which no character folds to anything but its lower case. */
+const ASCII = /^\p{ASCII}*$/u;
+
+/**
+ * A text kept as data rather than shown, as find compares it: each character folded as in a preview,
+ * so what finds a text in its data finds it where it shows.
+ */
+export function foldFindText(text: string): string {
+	if (ASCII.test(text)) return text.toLowerCase();
+	const folded: string[] = [];
+	for (const character of text) folded.push(foldCharacter(character));
+	return folded.join('');
+}
+
 /** The text of a preview as find compares it, which holds while the preview does not change. */
 export function readFindText(root: Element): MarkdownFindText {
 	const folded: string[] = [];

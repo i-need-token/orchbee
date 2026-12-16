@@ -25,7 +25,10 @@
 		linear-gradient(var(--ob-sys-color-surface-subtle) 0 0), var(--ob-sys-color-surface-canvas);
 }
 
+/* The language takes the room before the copy button, and what the button says of a failed copy
+   stands beside the button. */
 .language {
+	flex: 1;
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 }

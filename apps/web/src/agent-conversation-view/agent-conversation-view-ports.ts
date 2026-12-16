@@ -172,6 +172,12 @@ export interface AgentConversationViewPorts {
 	readonly highlight: MarkdownMessagePorts['highlight'];
 	/** Opens what a link in a message names. */
 	readonly openLink: MarkdownMessagePorts['openLink'];
+	/** Opens a file the conversation names, as the product opens one from its other lists. */
+	readonly openFile: (path: string) => void;
+	/** Shows a file the conversation names in the File Bar. */
+	readonly revealFile: (path: string) => void;
+	/** Copies the path of a file the conversation names, as the product's Copy Path does. */
+	readonly copyPath: (path: string) => void;
 	/** The platform whose keys the view's shortcuts take and show. */
 	readonly shortcutPlatform: KeyboardShortcutPlatform;
 }

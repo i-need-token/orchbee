@@ -57,8 +57,9 @@
 	flex: none;
 }
 
+/* Shown only under the pointer where there is one; on a screen without hover, always shown. */
 @media (hover: hover) {
-	.command:not(:hover) > .copy:not(:focus-within) {
+	.command:not(:hover, [data-touch] *) > .copy:not(:focus-within) {
 		opacity: 0;
 	}
 }

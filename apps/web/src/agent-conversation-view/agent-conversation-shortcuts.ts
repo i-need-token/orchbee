@@ -1,4 +1,8 @@
-import { agentConversationComposerMessages, type MessageDescriptor } from '@orchbee/i18n';
+import {
+	agentConversationComposerMessages,
+	agentConversationNavigationMessages,
+	type MessageDescriptor,
+} from '@orchbee/i18n';
 import {
 	formatKeyboardShortcutChord,
 	matchesKeyboardShortcutChord,
@@ -7,8 +11,16 @@ import {
 	type KeyboardShortcutPlatform,
 } from '@orchbee/keyboard-shortcuts';
 
-/** What a key does in a conversation view: stop the Agent's turn, or go to what it asks of the person. */
-export type ConversationShortcutAction = 'focus-request' | 'stop';
+/**
+ * What a key does in a conversation view: stop the Agent's turn, go to what it asks of the person,
+ * find in the conversation, or go to the person's message before or after the one at the top.
+ */
+export type ConversationShortcutAction =
+	| 'find'
+	| 'focus-request'
+	| 'next-message'
+	| 'previous-message'
+	| 'stop';
 
 interface ConversationShortcut {
 	readonly action: ConversationShortcutAction;
@@ -16,6 +28,8 @@ interface ConversationShortcut {
 	readonly shortcutId: string;
 	readonly name: MessageDescriptor;
 	readonly defaults: Readonly<Record<KeyboardShortcutPlatform, KeyboardShortcutChord>>;
+	/** Whether it acts while a text box has focus, whose own keys it would otherwise take. */
+	readonly inText: boolean;
 }
 
 function chord(code: string, modifiers: KeyboardShortcutChord['modifiers']): KeyboardShortcutChord {
@@ -24,8 +38,8 @@ function chord(code: string, modifiers: KeyboardShortcutChord['modifiers']): Key
 
 /**
  * The conversation view's shortcuts, which act while focus is anywhere in the view, its input box
- * included. Neither takes Escape, which in the view closes a menu or leaves a card, nor Shift+Tab,
- * which moves focus back.
+ * included unless a key moves the caret there. None takes Escape, which in the view closes a menu or
+ * leaves a card, nor Shift+Tab, which moves focus back.
  */
 const CONVERSATION_SHORTCUTS: readonly ConversationShortcut[] = [
 	// VS Code's Cancel Chat Request is Alt+Backspace on Windows and Control+Escape on macOS and Linux.
@@ -35,6 +49,7 @@ const CONVERSATION_SHORTCUTS: readonly ConversationShortcut[] = [
 	{
 		action: 'stop',
 		defaults: { apple: chord('Period', ['mod']), standard: chord('Backspace', ['alt']) },
+		inText: true,
 		name: agentConversationComposerMessages.shortcutStop,
 		shortcutId: 'agent-conversation.turn.stop',
 	},
@@ -42,17 +57,48 @@ const CONVERSATION_SHORTCUTS: readonly ConversationShortcut[] = [
 	{
 		action: 'focus-request',
 		defaults: { apple: chord('KeyA', ['mod', 'shift']), standard: chord('KeyA', ['mod', 'shift']) },
+		inText: true,
 		name: agentConversationComposerMessages.shortcutFocusRequest,
 		shortcutId: 'agent-conversation.request.focus',
 	},
+	// The key of find in a page and in VS Code's editor and chat. The conversation sends no keys to a
+	// program, so Control+F stays free outside macOS too, unlike a terminal's Control+Shift+F.
+	{
+		action: 'find',
+		defaults: { apple: chord('KeyF', ['mod']), standard: chord('KeyF', ['mod']) },
+		inText: true,
+		name: agentConversationNavigationMessages.find,
+		shortcutId: 'agent-conversation.find.open',
+	},
+	// A terminal's keys for its previous and next prompt, which the person's messages are here. In a
+	// text box they move the caret, so they act only outside one.
+	{
+		action: 'previous-message',
+		defaults: { apple: chord('ArrowUp', ['mod']), standard: chord('ArrowUp', ['mod']) },
+		inText: false,
+		name: agentConversationNavigationMessages.previousMessage,
+		shortcutId: 'agent-conversation.message.previous',
+	},
+	{
+		action: 'next-message',
+		defaults: { apple: chord('ArrowDown', ['mod']), standard: chord('ArrowDown', ['mod']) },
+		inText: false,
+		name: agentConversationNavigationMessages.nextMessage,
+		shortcutId: 'agent-conversation.message.next',
+	},
 ];
 
-/** What a key pressed in a conversation view asks for; null for a key the view leaves alone. */
+/**
+ * What a key pressed in a conversation view asks for; null for a key the view leaves alone, as one
+ * that moves the caret of the text box `inText` says has focus.
+ */
 export function conversationShortcutAction(
 	event: KeyboardShortcutEvent,
 	platform: KeyboardShortcutPlatform,
+	inText: boolean,
 ): ConversationShortcutAction | null {
 	for (const shortcut of CONVERSATION_SHORTCUTS) {
+		if (inText && !shortcut.inText) continue;
 		if (matchesKeyboardShortcutChord(event, shortcut.defaults[platform], platform)) {
 			return shortcut.action;
 		}

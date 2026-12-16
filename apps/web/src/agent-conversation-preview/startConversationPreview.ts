@@ -34,6 +34,7 @@ export function startConversationPreview(view: Window): void {
 		internalSteps: false,
 		locale,
 		theme: view.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+		touch: false,
 		width: 760,
 	});
 	const client = new TranscriptWorkerClient();
@@ -42,15 +43,22 @@ export function startConversationPreview(view: Window): void {
 	const library = new TranscriptLibrary(client);
 	const notice = new PreviewNotice(view);
 	const messagePorts: PreviewMessagePorts = {
+		copyPath: (path) => {
+			view.navigator.clipboard
+				.writeText(path)
+				.catch(() => notice.say(agentConversationPreviewMessages.pathCopyFailed));
+		},
 		// The code editor keeps the language the page first loaded it in.
 		highlight: (code, language) =>
 			loadCodeEditor(locale).then((runtime) => runtime.tokenizeCode(code, language, runtime)),
+		// The page reads no files, so a file the person opens says so instead of doing nothing.
+		openFile: () => notice.say(agentConversationPreviewMessages.fileLinkUnopenable),
 		openLink: (href) => {
 			if (WEB_ADDRESS.test(href)) view.open(href, '_blank', 'noopener,noreferrer');
-			// The page reads no files, so a link to one says so instead of doing nothing.
 			else if (markdownLinkTarget(href).kind === 'path')
 				notice.say(agentConversationPreviewMessages.fileLinkUnopenable);
 		},
+		revealFile: () => notice.say(agentConversationPreviewMessages.fileLinkUnopenable),
 		shortcutPlatform: APPLE_PLATFORM.test(navigator.platform) ? 'apple' : 'standard',
 	};
 	const opened = new OpenedTranscript(client, library, readings, messagePorts);

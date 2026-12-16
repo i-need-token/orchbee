@@ -31,7 +31,7 @@ import type { TranscriptLibrary } from './TranscriptLibrary';
  */
 export type PreviewMessagePorts = Pick<
 	AgentConversationViewPorts,
-	'highlight' | 'openLink' | 'shortcutPlatform'
+	'copyPath' | 'highlight' | 'openFile' | 'openLink' | 'revealFile' | 'shortcutPlatform'
 >;
 
 export type OpenedTranscriptState =
@@ -238,11 +238,14 @@ export class OpenedTranscript {
 		let lines = file;
 		const ports: AgentConversationViewPorts = {
 			canOpenConversation: (link) => this.#summaryOf(link) !== undefined,
+			copyPath: this.#messagePorts.copyPath,
 			highlight: this.#messagePorts.highlight,
 			openConversation: (link, origin) => this.#openConversation(link, origin),
+			openFile: this.#messagePorts.openFile,
 			openLink: this.#messagePorts.openLink,
 			readContent: (reference) => this.#client.readContent(lines, reference.token),
 			readConversation: (link) => this.#readConversation(link),
+			revealFile: this.#messagePorts.revealFile,
 			shortcutPlatform: this.#messagePorts.shortcutPlatform,
 		};
 		const trail = this.#trail();

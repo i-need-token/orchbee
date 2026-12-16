@@ -79,7 +79,7 @@ export function MarkdownCodeBlock({
 				</code>,
 			)}
 			<span className={styles['copy']}>
-				<MarkdownCopyButton text={copied} />
+				<MarkdownCopyButton saysOutcome={false} text={copied} />
 			</span>
 		</div>
 	);

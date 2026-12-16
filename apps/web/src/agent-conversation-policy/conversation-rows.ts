@@ -114,8 +114,9 @@ export interface StepPresentation {
 	/** How many files a change step changed, and how it changed the one where it changed one. */
 	readonly files: number;
 	readonly change: ConversationFileChange['change'] | null;
-	/** A moved file's new name. */
+	/** A moved file's new name, and its whole new path. */
 	readonly movedTo: string | null;
+	readonly movedToPath: string | null;
 	readonly matches: number | null;
 	readonly outcome: StepOutcome;
 	/** Its duration where that is long enough to tell, otherwise null. */

@@ -30,13 +30,23 @@ function named(text: string, key = 'subject'): ReactNode {
 	);
 }
 
+/** A file the step acted on, by its shown name, on which the list opens the file's menu. */
+function file(text: string, path: string | null, key = 'subject'): ReactNode {
+	if (path === null) return named(text, key);
+	return (
+		<span key={key} className={styles['subject']} data-file-path={path}>
+			{text}
+		</span>
+	);
+}
+
 /**
  * A file outside the workspace by its whole path, which gives way in its middle where the line is too
  * narrow, so that where it starts and the file's name stay in sight.
  */
-function wholePath({ folder, name, start }: PathParts): ReactNode {
+function wholePath({ folder, name, start }: PathParts, path: string | null): ReactNode {
 	return (
-		<span key='subject' className={styles['path']}>
+		<span key='subject' className={styles['path']} data-file-path={path ?? undefined}>
 			<span className={styles['pathStart']}>{start}</span>
 			<span className={styles['pathEnd']}>
 				<span className={styles['pathFolder']}>{folder}</span>
@@ -46,9 +56,16 @@ function wholePath({ folder, name, start }: PathParts): ReactNode {
 	);
 }
 
-/** A file or a folder a step acted on, by the name it shows by in the turn. */
-function fileNamed({ subjectPath }: StepPresentation, subject: string): ReactNode {
-	return subjectPath === null ? named(subject) : wholePath(subjectPath);
+/**
+ * A file or a folder a step acted on, by the name it shows by in the turn; on a file named by its
+ * `path`, the list opens the file's menu.
+ */
+function fileNamed(
+	{ subjectPath }: StepPresentation,
+	subject: string,
+	path: string | null,
+): ReactNode {
+	return subjectPath === null ? file(subject, path) : wholePath(subjectPath, path);
 }
 
 /** A command or a pattern, in the code face. */
@@ -66,7 +83,7 @@ function quoted(intl: IntlShape, text: string): ReactNode {
 
 function readTitle(intl: IntlShape, presentation: StepPresentation, subject: string): ReactNode {
 	const { readRange } = presentation;
-	const name = fileNamed(presentation, subject);
+	const name = fileNamed(presentation, subject, presentation.fullSubject);
 	if (readRange?.kind === 'lines') {
 		return intl.formatMessage(messages.stepReadRange, {
 			end: readRange.end,
@@ -129,19 +146,16 @@ function commandTitle(intl: IntlShape, presentation: StepPresentation, subject: 
 }
 
 function changeTitle(intl: IntlShape, presentation: StepPresentation, subject: string): ReactNode {
+	const name = fileNamed(presentation, subject, presentation.fullSubject);
 	if (presentation.movedTo !== null) {
 		return intl.formatMessage(messages.stepMove, {
-			name: fileNamed(presentation, subject),
-			target: named(presentation.movedTo, 'target'),
+			name,
+			target: file(presentation.movedTo, presentation.movedToPath, 'target'),
 		});
 	}
-	if (presentation.change === 'created') {
-		return intl.formatMessage(messages.stepCreate, { name: fileNamed(presentation, subject) });
-	}
-	if (presentation.change === 'deleted') {
-		return intl.formatMessage(messages.stepDelete, { name: fileNamed(presentation, subject) });
-	}
-	return intl.formatMessage(messages.stepEdit, { name: fileNamed(presentation, subject) });
+	if (presentation.change === 'created') return intl.formatMessage(messages.stepCreate, { name });
+	if (presentation.change === 'deleted') return intl.formatMessage(messages.stepDelete, { name });
+	return intl.formatMessage(messages.stepEdit, { name });
 }
 
 function messageTitle(intl: IntlShape, { followUp, target }: StepPresentation): ReactNode {
@@ -192,9 +206,13 @@ function subjectTitle(intl: IntlShape, presentation: StepPresentation, subject: 
 		case 'read':
 			return readTitle(intl, presentation, subject);
 		case 'image':
-			return intl.formatMessage(messages.stepImage, { name: fileNamed(presentation, subject) });
+			return intl.formatMessage(messages.stepImage, {
+				name: fileNamed(presentation, subject, presentation.fullSubject),
+			});
 		case 'list':
-			return intl.formatMessage(messages.stepList, { name: fileNamed(presentation, subject) });
+			return intl.formatMessage(messages.stepList, {
+				name: fileNamed(presentation, subject, null),
+			});
 		case 'search':
 			return searchTitle(intl, presentation, subject);
 		case 'find':
@@ -278,15 +296,21 @@ function runningTitle(intl: IntlShape, presentation: StepPresentation): ReactNod
 		case 'read':
 			return subject === null
 				? null
-				: intl.formatMessage(messages.stepReading, { name: fileNamed(presentation, subject) });
+				: intl.formatMessage(messages.stepReading, {
+						name: fileNamed(presentation, subject, presentation.fullSubject),
+					});
 		case 'image':
 			return subject === null
 				? null
-				: intl.formatMessage(messages.stepViewing, { name: fileNamed(presentation, subject) });
+				: intl.formatMessage(messages.stepViewing, {
+						name: fileNamed(presentation, subject, presentation.fullSubject),
+					});
 		case 'list':
 			return subject === null
 				? null
-				: intl.formatMessage(messages.stepListing, { name: fileNamed(presentation, subject) });
+				: intl.formatMessage(messages.stepListing, {
+						name: fileNamed(presentation, subject, null),
+					});
 		case 'search': {
 			if (subject === null) return null;
 			const query = quoted(intl, subject);
@@ -319,7 +343,7 @@ function runningTitle(intl: IntlShape, presentation: StepPresentation): ReactNod
 			if (presentation.change === 'deleted') return null;
 			return intl.formatMessage(
 				presentation.change === 'created' ? messages.stepWriting : messages.stepEditing,
-				{ name: fileNamed(presentation, subject) },
+				{ name: fileNamed(presentation, subject, presentation.fullSubject) },
 			);
 		case 'web-search':
 			return subject === null

@@ -11,6 +11,8 @@ export interface PreviewSettingsState {
 	readonly internalSteps: boolean;
 	readonly locale: OrchbeeLocale;
 	readonly theme: PreviewTheme;
+	/** Whether the conversation shows as on a touch screen, which has no hover. */
+	readonly touch: boolean;
 	readonly width: PreviewWidth;
 }
 

@@ -29,6 +29,8 @@ interface ConversationRowViewProps {
 	readonly sticky: boolean;
 	/** Follows the drawn row's height; null for one the list does not measure. */
 	readonly rowRef: ((element: HTMLElement | null) => (() => void) | undefined) | null;
+	/** Whether someone just jumped to it, which makes it stand out a moment. */
+	readonly flashed: boolean;
 }
 
 function rowContent(row: ConversationRow, sticky: boolean): ReactNode {
@@ -81,9 +83,11 @@ function rowContent(row: ConversationRow, sticky: boolean): ReactNode {
  * One row of the conversation in its column, indented a step for each level it is nested in so the
  * icons of a level line up, with the room before it that tells a new turn from a step of one. The
  * process of a turn under way stands at the turn's level, spaced as an opened process is.
- * Rows are kept objects, so a row draws again only when it changed.
+ * Rows are kept objects, so a row draws again only when it changed. Each row of the list is an item
+ * the keys move focus to.
  */
 export const ConversationRowView = memo(function ConversationRowView({
+	flashed,
 	row,
 	rowRef,
 	sticky,
@@ -93,10 +97,13 @@ export const ConversationRowView = memo(function ConversationRowView({
 			ref={rowRef}
 			className={styles['row']}
 			data-depth={row.depth}
+			data-flashed={flashed ? '' : undefined}
 			data-kind={row.kind}
 			data-process={row.depth === 0 && row.fold !== null ? '' : undefined}
 			data-row-key={sticky ? undefined : row.key}
 			data-sticky={sticky ? '' : undefined}
+			role={sticky ? undefined : 'listitem'}
+			tabIndex={sticky ? undefined : -1}
 		>
 			<div className={styles['column']}>{rowContent(row, sticky)}</div>
 		</div>

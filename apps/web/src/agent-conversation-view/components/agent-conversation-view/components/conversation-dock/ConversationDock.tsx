@@ -1,11 +1,11 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { useImperativeHandle, useMemo, useRef, type ReactNode, type Ref } from 'react';
+import { memo, useImperativeHandle, useMemo, useRef, type ReactNode, type Ref } from 'react';
 
 import type {
 	ConversationActions,
 	ConversationSnapshot,
 } from '../../../../agent-conversation-view-ports';
-import type { ConversationShortcutAction } from '../../../../agent-conversation-shortcuts';
+
 import { Composer } from './components/composer/Composer';
 import { PendingDock } from './components/pending-dock/PendingDock';
 import type {
@@ -13,6 +13,7 @@ import type {
 	ComposerHost,
 	ConversationDockHandle,
 	ConversationDockLinks,
+	DockShortcutAction,
 	PendingDockHandle,
 } from './types/dock-parts';
 import styles from './ConversationDock.module.css';
@@ -31,7 +32,7 @@ interface ConversationDockProps {
  * What stays below a conversation: what the Agent asks of the person on top, the plan it keeps, then
  * its background tasks and queued messages, and the input box with the Agent's settings.
  */
-export function ConversationDock({
+export const ConversationDock = memo(function ConversationDock({
 	actions,
 	host,
 	ref,
@@ -47,7 +48,7 @@ export function ConversationDock({
 		(): ConversationDockLinks => ({ appendToDraft, focusComposer, focusPending }),
 		[appendToDraft, focusComposer, focusPending],
 	);
-	const run = useMemoizedFn((action: ConversationShortcutAction): boolean => {
+	const run = useMemoizedFn((action: DockShortcutAction): boolean => {
 		switch (action) {
 			case 'focus-request':
 				return focusPending();
@@ -88,4 +89,4 @@ export function ConversationDock({
 			/>
 		</div>
 	);
-}
+});

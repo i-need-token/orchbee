@@ -16,6 +16,9 @@ interface SourceListProps {
 	readonly row: StepRow;
 }
 
+/** An address a link may carry, which the pointer and the system's menu for links show. */
+const WEB_PAGE = /^https?:\/\//iu;
+
 /** The host of a page's address, which says whose page it is; null for an address that is no URL. */
 function domainOf(url: string): string | null {
 	if (!URL.canParse(url)) return null;
@@ -34,17 +37,35 @@ function Source({ source }: { readonly source: ConversationSource }): ReactNode 
 	return (
 		<li className={styles['source']}>
 			<ProductIcon name='globe' size='menu-leading' />
-			<a
-				className={styles['link']}
-				role='link'
-				tabIndex={0}
-				onClick={follow}
-				onKeyDown={(event) => {
-					if (event.key === 'Enter') follow(event);
-				}}
-			>
-				{withoutDirectionControls(title ?? domain ?? source.url)}
-			</a>
+			{WEB_PAGE.test(source.url) ? (
+				<a
+					className={styles['link']}
+					draggable={false}
+					href={source.url}
+					onAuxClick={(event) => {
+						if (event.button === 1) follow(event);
+					}}
+					onClick={follow}
+					// Chromium starts scrolling on a middle press before the click that follows the link.
+					onMouseDown={(event) => {
+						if (event.button === 1) event.preventDefault();
+					}}
+				>
+					{withoutDirectionControls(title ?? domain ?? source.url)}
+				</a>
+			) : (
+				<a
+					className={styles['link']}
+					role='link'
+					tabIndex={0}
+					onClick={follow}
+					onKeyDown={(event) => {
+						if (event.key === 'Enter') follow(event);
+					}}
+				>
+					{withoutDirectionControls(title ?? domain ?? source.url)}
+				</a>
+			)}
 			{title === null || domain === null ? null : (
 				<span className={styles['domain']}>{withoutDirectionControls(domain)}</span>
 			)}

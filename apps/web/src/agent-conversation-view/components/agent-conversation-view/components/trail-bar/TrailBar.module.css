@@ -1,10 +1,7 @@
-/* The path in one line of small text above the list, its parts links back, the last the name of the
-   subagent whose conversation shows. */
+/* The path in one line of small text where the header's title stands, its parts links back, the last
+   the name of the subagent whose conversation shows. */
 .root {
-	flex: none;
-	padding: var(--ob-ref-space-1) var(--ob-ref-space-4);
-	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	background: var(--ob-sys-color-surface-canvas);
+	min-inline-size: 0;
 }
 
 .path {
@@ -12,8 +9,7 @@
 	align-items: center;
 	gap: var(--ob-ref-space-1);
 	min-inline-size: 0;
-	max-inline-size: var(--ob-ref-container-3xl);
-	margin: 0 auto;
+	margin: 0;
 	padding: 0;
 	list-style: none;
 	color: var(--ob-sys-color-text-muted);

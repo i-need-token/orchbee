@@ -82,7 +82,7 @@ export function MarkdownMessageCodeBlock({
 		<div className={styles['root']}>
 			<div className={styles['header']}>
 				<span className={styles['language']}>{language}</span>
-				<MarkdownCopyButton text={copied} />
+				<MarkdownCopyButton saysOutcome text={copied} />
 			</div>
 			{createElement(
 				'pre',

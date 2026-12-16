@@ -4,6 +4,8 @@
    its fold line or still under way at the turn's level. */
 .row {
 	padding-inline: var(--ob-ref-space-4);
+	/* A row someone just jumped to fades back from the selection fill as it leaves. */
+	transition: background-color var(--ob-sys-motion-duration-slow) var(--ob-sys-motion-easing-exit);
 }
 
 .column {
@@ -87,4 +89,16 @@
 
 .row[data-sticky] > .column {
 	flex: 1;
+}
+
+/* A row the keys moved to is ringed inside its edges, which the next row would cover. */
+.row:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+/* A row someone just jumped to takes the selection fill at once. */
+.row[data-flashed] {
+	background: var(--ob-sys-color-surface-selected);
+	transition: none;
 }

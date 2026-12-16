@@ -51,6 +51,7 @@ export function ChangeBlock({ row }: ChangeBlockProps): ReactNode {
 							deleted={change.change === 'deleted'}
 							movedTo={change.movedTo === null ? null : (places.get(change.movedTo) ?? null)}
 							open={open}
+							path={change.path}
 							place={places.get(change.path) ?? { directory: '', name: change.path }}
 							removed={change.removed}
 							toggle={folds ? (next) => togglePart(row, filePart, next) : null}

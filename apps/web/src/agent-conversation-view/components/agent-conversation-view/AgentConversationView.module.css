@@ -6,9 +6,9 @@
    room stands above it, since what stays in sight keeps clear of the list's padding. The list takes
    its size from where it is placed, never from its rows, so rows that come and go lay out only the
    list and never the page around it. */
-/* A subagent's conversation has the way back to the conversations it came from above its list; the
-   way back to the latest floats over the list's bottom corner, and the dock stays below the list.
-   The view is the container whose height a card in the dock measures its own against. */
+/* The header stays above the list and the dock below it; find's box and the ways back to the latest
+   and to where the person read float over the list's corners. The view is the container whose
+   height a card in the dock measures its own against. */
 .frame {
 	display: flex;
 	flex-direction: column;
@@ -33,6 +33,12 @@
 	background: var(--ob-sys-color-surface-canvas);
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-body-md);
+}
+
+/* Room above the first row while find's box floats over the list's top, so that what the first
+   rows hold can show below the box too. */
+.root[data-finding] {
+	padding-block-start: var(--ob-ref-space-16);
 }
 
 .root:focus-visible {
@@ -64,4 +70,51 @@
 
 .lead {
 	block-size: var(--ob-comp-agent-conversation-content-offset);
+}
+
+/* The ways back, side by side in the list's bottom corner, over the rows and clear of the edge;
+   where the list is too narrow for both, the way to the latest goes under the other. */
+.corner {
+	position: absolute;
+	z-index: var(--ob-ref-layer-raised);
+	inset-block-end: var(--ob-ref-space-4);
+	inset-inline-end: var(--ob-ref-space-4);
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--ob-ref-space-2);
+	max-inline-size: calc(100% - var(--ob-ref-space-8));
+}
+
+/* What a screen reader announces, which shows nothing. */
+.announcer {
+	position: absolute;
+	inline-size: var(--ob-ref-border-width-default);
+	block-size: var(--ob-ref-border-width-default);
+	padding: var(--ob-ref-space-0);
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* Find's matches in the row it shows, as find in a Markdown preview paints them. */
+.root ::highlight(conversation-find-matches) {
+	background: color-mix(in srgb, var(--ob-sys-color-status-warning) 35%, transparent);
+}
+
+.root ::highlight(conversation-find-active) {
+	background: var(--ob-sys-color-status-warning);
+	color: var(--ob-sys-color-surface-canvas);
+}
+
+/* On a touch screen a button takes a finger, and text typed is large enough that the browser does
+   not zoom in to it. */
+.frame[data-touch] [data-slot='button'] {
+	min-inline-size: var(--ob-ref-size-control-md);
+	min-block-size: var(--ob-ref-size-control-md);
+}
+
+.frame[data-touch] :is(input:not([type='checkbox'], [type='radio']), textarea) {
+	font: var(--ob-sys-typography-body-lg);
 }

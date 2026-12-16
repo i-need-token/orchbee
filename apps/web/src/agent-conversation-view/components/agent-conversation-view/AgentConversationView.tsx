@@ -32,28 +32,39 @@ import { ConversationContents } from '../../ConversationContents';
 import { ConversationDisclosure } from '../../ConversationDisclosure';
 import { ConversationLinks } from '../../ConversationLinks';
 import { ConversationOutbox } from '../../ConversationOutbox';
+import { ConversationSearch } from '../../ConversationSearch';
 import { ConversationTimeline } from '../../ConversationTimeline';
 import { ConversationViewport } from '../../ConversationViewport';
 import { ShownFeed } from '../../ShownFeed';
 import { withoutWithdrawn } from '../../withoutWithdrawn';
 import styles from './AgentConversationView.module.css';
+import { BackButton } from './components/back-button/BackButton';
 import { ConversationRowView } from './components/conversation-row-view/ConversationRowView';
 import { ConversationDock } from './components/conversation-dock/ConversationDock';
 import type {
 	ComposerHost,
 	ConversationDockHandle,
 } from './components/conversation-dock/types/dock-parts';
+import { ConversationHeader } from './components/conversation-header/ConversationHeader';
+import { EmptyConversation } from './components/empty-conversation/EmptyConversation';
+import { FileMenu } from './components/file-menu/FileMenu';
+import { FindBar } from './components/find-bar/FindBar';
 import { LatestButton } from './components/latest-button/LatestButton';
-import { TrailBar } from './components/trail-bar/TrailBar';
 import {
 	ConversationViewContext,
 	type ConversationViewCapabilities,
 } from './contexts/conversation-view-context';
 import { ConversationWaitsContext } from './contexts/conversation-waits-context';
 import { useAutoOpenHolds } from './hooks/useAutoOpenHolds';
+import { useConversationAnnouncement } from './hooks/useConversationAnnouncement';
+import { useConversationFind } from './hooks/useConversationFind';
+import { useConversationJumps } from './hooks/useConversationJumps';
 import { useConversationRows } from './hooks/useConversationRows';
 import { useConversationViewport } from './hooks/useConversationViewport';
+import { useFileMenu } from './hooks/useFileMenu';
+import { useHoverless } from './hooks/useHoverless';
 import { useMarkdownMessage } from './hooks/useMarkdownMessage';
+import { useRowKeyboard } from './hooks/useRowKeyboard';
 import { useStickyLineOffset } from './hooks/useStickyLineOffset';
 
 export interface AgentConversationViewProps {
@@ -73,12 +84,19 @@ export interface AgentConversationViewProps {
 	 * comes into sight once it is read.
 	 */
 	readonly revealRequest: ConversationRevealRequest | null;
+	/**
+	 * Shows the view as on a screen without hover, as a touch screen, whatever the device: what shows
+	 * on hover always shows, and a long press is the system's.
+	 */
+	readonly hoverless: boolean;
 }
 
 /** How many code blocks' highlighting the view keeps, for blocks scrolled back into sight. */
 const HIGHLIGHTS_KEPT = 256;
 /** Where the disclosure keeps whether the conversation's thinking shows, which is the conversation's own. */
 const THINKING = 'thinking';
+/** Where focus is in a text box, whose keys the shortcuts that move through the list leave to it. */
+const TEXT_FIELD = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 
 /** The last entry of a conversation as it stood when the list stopped following the end. */
 interface LeftAt {
@@ -103,6 +121,7 @@ interface ViewState {
 	readonly feed: ShownFeed;
 	readonly links: ConversationLinks;
 	readonly outbox: ConversationOutbox;
+	readonly search: ConversationSearch;
 	readonly timeline: ConversationTimeline;
 	readonly viewport: ConversationViewport;
 }
@@ -117,10 +136,14 @@ interface ViewState {
  * what they then read stays as it is. A view off screen takes nothing from its feed and counts no
  * time, and takes the feed as it stands once back.
  *
+ * Above the list, the header names the conversation and has the ways to the person's messages and
+ * find; jumps leave a way back to where the person read before.
+ *
  * Another conversation is another view: its parent keys it by the feed.
  */
 export function AgentConversationView({
 	feed,
+	hoverless,
 	ports,
 	revealRequest,
 	showInternalSteps,
@@ -128,6 +151,7 @@ export function AgentConversationView({
 }: AgentConversationViewProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const markdown = useMarkdownMessage();
+	const touch = useHoverless() || hoverless;
 	const [state] = useState((): ViewState => {
 		const disclosure = new ConversationDisclosure();
 		return {
@@ -137,6 +161,7 @@ export function AgentConversationView({
 			feed: new ShownFeed(feed),
 			links: new ConversationLinks((link) => ports.readConversation(link)),
 			outbox: new ConversationOutbox(),
+			search: new ConversationSearch(),
 			timeline: new ConversationTimeline(disclosure),
 			viewport: new ConversationViewport(),
 		};
@@ -196,17 +221,40 @@ export function AgentConversationView({
 		for (const open of opens) disclosure.set(scope, open, true);
 		viewport.reveal(key);
 	});
+	const jumps = useConversationJumps(viewport, rows);
+	// A jump to a place opens what holds it, and the place stands out a moment once there.
 	const revealPlace = useMemoizedFn((place: ConversationPlace) => {
-		if (place.thinking) disclosure.set(THINKING, THINKING, true);
-		reveal(place.scope, place.opens, place.key);
+		jumps.jump(place.key, () => {
+			if (place.thinking) disclosure.set(THINKING, THINKING, true);
+			reveal(place.scope, place.opens, place.key);
+		});
 	});
-	const placeOfItem = useMemoizedFn((itemId: string) =>
-		timeline.placeOfItem({ activity: shown.activity, conversation, showInternalSteps }, itemId),
+	const placeOfItem = useMemoizedFn((itemId: string, offset: number | null = null) =>
+		timeline.placeOfItem(
+			{ activity: shown.activity, conversation, showInternalSteps },
+			itemId,
+			offset,
+		),
 	);
 	const revealItem = useMemoizedFn((itemId: string) => {
 		const place = placeOfItem(itemId);
 		if (place !== null) revealPlace(place);
 	});
+	const find = useConversationFind({
+		conversation,
+		disclosure,
+		keepBack: jumps.keepBack,
+		list: listReference,
+		placeOfItem,
+		rows,
+		search: state.search,
+		thinking: THINKING,
+		view,
+		viewport,
+	});
+	const rowKeyDown = useRowKeyboard(listReference, rows, viewport);
+	const fileMenu = useFileMenu(touch);
+	const announcement = useConversationAnnouncement(snapshot.conversation);
 	const setThinking = useMemoizedFn((row: ConversationRow, on: boolean) => {
 		viewport.hold(row.key);
 		disclosure.set(THINKING, THINKING, on);
@@ -250,6 +298,7 @@ export function AgentConversationView({
 						source: conversation.source,
 						toggle,
 						togglePart,
+						touch,
 						workspace: conversation.workspace,
 					},
 		[
@@ -270,29 +319,54 @@ export function AgentConversationView({
 			setThinking,
 			toggle,
 			togglePart,
+			touch,
 		],
 	);
 	const followEnd = useMemoizedFn(() => viewport.followEnd());
+	// A message the person sends ends the way back: what they read before matters no more.
+	const followEndAfterSending = useMemoizedFn(() => {
+		jumps.forgetBack();
+		followEnd();
+	});
 	// The messages the input box recalls are the conversation's as it stands, not as last drawn.
 	const latestConversation = useMemoizedFn(() => snapshot.conversation);
 	const host = useMemo(
 		(): ComposerHost => ({
 			clock,
 			conversation: latestConversation,
-			followEnd,
+			followEnd: followEndAfterSending,
 			now: feed.now,
 			outbox,
 			ports,
 		}),
-		[clock, feed.now, followEnd, latestConversation, outbox, ports],
+		[clock, feed.now, followEndAfterSending, latestConversation, outbox, ports],
 	);
 	const dock = useRef<ConversationDockHandle>(null);
-	// The view's shortcuts act wherever focus is inside it; a key the dock has nothing to do for is
-	// left to the element that has focus, as Alt+Backspace to a text box while the Agent is idle.
+	// The view's shortcuts act wherever focus is inside it; a key the view has nothing to do for is
+	// left to the element that has focus, as Alt+Backspace to a text box while the Agent is idle, or
+	// the arrows a text box moves its caret with.
 	const keyDown = useMemoizedFn((event: KeyboardEvent<HTMLDivElement>) => {
-		const action = conversationShortcutAction(event.nativeEvent, ports.shortcutPlatform);
-		if (action !== null && dock.current?.run(action) === true) event.preventDefault();
+		const inText = event.target instanceof Element && event.target.closest(TEXT_FIELD) !== null;
+		const action = conversationShortcutAction(event.nativeEvent, ports.shortcutPlatform, inText);
+		if (action === null) return;
+		if (action === 'find') find.show();
+		else if (action === 'previous-message') jumps.toMessage('previous');
+		else if (action === 'next-message') jumps.toMessage('next');
+		else if (dock.current?.run(action) !== true) return;
+		event.preventDefault();
 	});
+	const terminal = feed.actions.switchToTerminal;
+	const switchToTerminal = useMemo(
+		() =>
+			terminal === undefined
+				? null
+				: () => {
+						terminal().catch(() => undefined);
+					},
+		[terminal],
+	);
+	const nextMessage = useMemoizedFn(() => jumps.toMessage('next'));
+	const previousMessage = useMemoizedFn(() => jumps.toMessage('previous'));
 	const list = (
 		<section
 			ref={listReference}
@@ -304,14 +378,17 @@ export function AgentConversationView({
 						})
 			}
 			className={styles['root']}
+			data-finding={find.open ? '' : undefined}
 			tabIndex={0}
+			onContextMenu={fileMenu.ask}
+			onKeyDown={rowKeyDown}
 		>
 			{capabilities === null ? null : (
 				<ConversationViewContext value={capabilities}>
 					<ConversationWaitsContext value={waits}>
 						{view.sticky === null ? null : (
 							<div ref={stickyReference} className={styles['sticky']}>
-								<ConversationRowView row={view.sticky} rowRef={null} sticky />
+								<ConversationRowView flashed={false} row={view.sticky} rowRef={null} sticky />
 							</div>
 						)}
 						<div className={styles['content']}>
@@ -321,8 +398,9 @@ export function AgentConversationView({
 									'--ob-comp-agent-conversation-content-height': `${String(view.height)}px`,
 								}}
 							/>
-							<div ref={windowReference} className={styles['window']}>
+							<div ref={windowReference} className={styles['window']} role='list'>
 								<div
+									aria-hidden
 									className={styles['lead']}
 									style={{
 										'--ob-comp-agent-conversation-content-offset': `${String(view.offset)}px`,
@@ -331,6 +409,7 @@ export function AgentConversationView({
 								{view.rows.map((row) => (
 									<ConversationRowView
 										key={row.key}
+										flashed={row.key === jumps.flashed}
 										row={row}
 										rowRef={viewport.rowRef}
 										sticky={false}
@@ -344,12 +423,38 @@ export function AgentConversationView({
 		</section>
 	);
 	return (
-		<div className={styles['frame']} onKeyDown={keyDown}>
-			{trail === null ? null : <TrailBar trail={trail} />}
+		<div className={styles['frame']} data-touch={touch ? '' : undefined} onKeyDown={keyDown}>
+			<ConversationHeader
+				activity={shown.activity}
+				conversation={conversation}
+				findOpen={find.open}
+				platform={ports.shortcutPlatform}
+				switchToTerminal={switchToTerminal}
+				touch={touch}
+				trail={trail}
+				onFind={find.show}
+				onNextMessage={nextMessage}
+				onPreviousMessage={previousMessage}
+				openLink={ports.openLink}
+			/>
 			<div className={styles['body']}>
 				{list}
-				{view.followsEnd ? null : <LatestButton fresh={fresh} onClick={followEnd} />}
+				{conversation.entries.length === 0 && shown.placeholderHeight === null ? (
+					<EmptyConversation source={conversation.source} />
+				) : null}
+				{find.open ? <FindBar find={find} /> : null}
+				{jumps.canGoBack || !view.followsEnd ? (
+					<div className={styles['corner']}>
+						{jumps.canGoBack ? <BackButton onClick={jumps.goBack} /> : null}
+						{view.followsEnd ? null : <LatestButton fresh={fresh} onClick={followEnd} />}
+					</div>
+				) : null}
 			</div>
+			{/* What a screen reader announces as the conversation goes on, and only that. */}
+			<div aria-live='polite' className={styles['announcer']}>
+				<span key={announcement.serial}>{announcement.text}</span>
+			</div>
+			<FileMenu ports={ports} request={fileMenu.request} onClose={fileMenu.close} />
 			<ConversationViewContext value={capabilities}>
 				<ConversationDock
 					ref={dock}

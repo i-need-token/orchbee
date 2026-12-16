@@ -20,6 +20,7 @@ export type {
 	ConversationOutputCut,
 	ConversationPlan,
 	ConversationPlanEntry,
+	ConversationPullRequest,
 	ConversationReadRange,
 	ConversationRetry,
 	ConversationSchedule,

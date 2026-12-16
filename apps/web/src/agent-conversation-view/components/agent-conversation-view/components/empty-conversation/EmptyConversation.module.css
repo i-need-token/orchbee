@@ -1,0 +1,26 @@
+/* In the middle of the list's room: the Agent's mark above one muted line. It takes no pointer, so
+   the list under it scrolls and takes clicks as it would without it. */
+.root {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-4);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-md);
+	text-align: center;
+	pointer-events: none;
+}
+
+.mark {
+	display: inline-flex;
+	inline-size: var(--ob-ref-size-icon-lg);
+	block-size: var(--ob-ref-size-icon-lg);
+}
+
+.words {
+	margin: 0;
+}

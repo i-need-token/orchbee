@@ -1,0 +1,31 @@
+import type { AgentConversationNavigationMessageId } from '../en-US';
+
+export const zhCNAgentConversationNavigationMessages = {
+	'agentConversationNavigation.announce.error': '出错了：{text}',
+	'agentConversationNavigation.announce.turnEnded': '这一轮结束了',
+	'agentConversationNavigation.backToPlace': '回到刚才的位置',
+	'agentConversationNavigation.empty': '给它发第一条消息',
+	'agentConversationNavigation.file.copyPath': '复制路径',
+	'agentConversationNavigation.file.open': '打开',
+	'agentConversationNavigation.file.reveal': '在文件栏中显示',
+	'agentConversationNavigation.find': '查找',
+	'agentConversationNavigation.find.close': '关闭',
+	'agentConversationNavigation.find.label': '在对话里查找',
+	'agentConversationNavigation.find.next': '下一处',
+	'agentConversationNavigation.find.none': '没有找到',
+	'agentConversationNavigation.find.outputs': '也查输出和思考',
+	'agentConversationNavigation.find.position': '第 {index} 处，共 {total} 处',
+	'agentConversationNavigation.find.previous': '上一处',
+	'agentConversationNavigation.find.searching':
+		'{total, plural, =0 {正在查……} other {已找到 # 处，还在查……}}',
+	'agentConversationNavigation.message.next': '下一条你的消息',
+	'agentConversationNavigation.message.previous': '上一条你的消息',
+	'agentConversationNavigation.more': '更多',
+	'agentConversationNavigation.pullRequest': 'PR #{number}',
+	'agentConversationNavigation.pullRequest.unnumbered': 'PR',
+	'agentConversationNavigation.status.disconnected': '已断开',
+	'agentConversationNavigation.status.ended': '已结束',
+	'agentConversationNavigation.step.running': '进行中',
+	'agentConversationNavigation.switchToTerminal': '切到终端',
+	'agentConversationNavigation.title.new': '新对话',
+} as const satisfies Readonly<Record<AgentConversationNavigationMessageId, string>>;

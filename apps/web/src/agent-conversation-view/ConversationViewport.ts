@@ -24,6 +24,9 @@ interface Anchor {
 	readonly offset: number;
 }
 
+/** Where a list shows: at its end as it grows, or at a row placed below its top edge. */
+export type ConversationListPlace = { readonly kind: 'end' } | ({ readonly kind: 'row' } & Anchor);
+
 /** Where a row someone jumps to shows, below the top edge, clear of a fold line stuck there. */
 const REVEAL_OFFSET = 48;
 /** Half a pixel of leeway, as fractional layout puts an edge a little past where it shows. */
@@ -32,6 +35,8 @@ const LEEWAY = 0.5;
 const END_LEEWAY = 4;
 /** How many times one settling measures and scrolls before it leaves the rest to the next draw. */
 const PASSES = 6;
+/** How much of a screen of rows not drawn yet a jump draws a frame, as a share of the screen. */
+const JUMP_SHARE = 1 / 3;
 
 const EMPTY_VIEW: ConversationRowsView = {
 	first: 0,
@@ -62,9 +67,11 @@ function sameView(one: ConversationRowsView, other: ConversationRowsView): boole
  * the row a person just opened or folded keeps its, and the list starts at the end and keeps to it
  * until scrolled away.
  *
- * Where most of what comes into sight was not drawn, as after a jump or as a long process opens, the
- * list draws only what shows, then the screen below and the screen above a frame apart, so that no
- * frame lays out three screens of new rows at once.
+ * Where most of what comes into sight was not drawn, as after a scroll far away or as a long process
+ * opens, the list draws only what shows, then the screen below and the screen above a frame apart,
+ * so that no frame lays out three screens of new rows at once. A jump, which also opens what holds
+ * the row it goes to, draws less a frame: from that row and what shows above it, down and then up,
+ * as far as a third of a screen of rows not drawn yet, until the screens about what shows are.
  *
  * Views read it through `subscribe` and `viewOf`, which returns the same object until what it
  * describes changes, give each drawn row `rowRef` and the row's key in `data-row-key`, and call
@@ -104,6 +111,18 @@ export class ConversationViewport {
 	#below = true;
 	/** The frame that draws the next screen beside what shows. */
 	#widening: number | null = null;
+	/** Whether a jump waits to be drawn, which it is once the row it goes to is among the rows. */
+	#jumped = false;
+	/**
+	 * How far above and below the top of what shows a jump drew so far, in CSS pixels, while it
+	 * still draws the rows about the row it went to. Kept as distances, it holds as rows about them
+	 * change, as a group that folds once out of sight.
+	 */
+	#reach: { readonly up: number; readonly down: number } | null = null;
+	/** Whether the next draw goes on with the rows about the row jumped to. */
+	#reaching = false;
+	/** How far the person scrolled the list, whichever the way. */
+	#travelled = 0;
 
 	readonly subscribe = (listener: () => void): (() => void) => {
 		this.#listeners.add(listener);
@@ -122,6 +141,39 @@ export class ConversationViewport {
 	/** Whether the list keeps to its end as it grows. */
 	get followsEnd(): boolean {
 		return this.#atEnd;
+	}
+
+	/** How far the person scrolled the list since it showed, whichever the way, in CSS pixels. */
+	get travelled(): number {
+		return this.#travelled;
+	}
+
+	/** How tall the part of the list in sight is, in CSS pixels. */
+	get screen(): number {
+		return this.#height;
+	}
+
+	/** Where the list shows now, which `restore` brings it back to. */
+	place(): ConversationListPlace {
+		if (this.#atEnd) return { kind: 'end' };
+		const index = Math.max(0, this.#heights.indexAt(this.#top - this.#padding));
+		const row = this.#rows[index];
+		if (row === undefined) return { kind: 'end' };
+		const offset = this.#padding + this.#heights.positionOf(index) - this.#top;
+		return { key: row.key, kind: 'row', offset };
+	}
+
+	/** Brings the list back to where it showed. */
+	restore(place: ConversationListPlace): void {
+		if (place.kind === 'end') this.followEnd();
+		else this.reveal(place.key, place.offset);
+	}
+
+	/** The index of the row at the line where a row someone jumps to shows; -1 for none. */
+	atRevealLine(): number {
+		if (this.#heights.count === 0) return -1;
+		const line = this.#clamp(this.#intended()) - this.#padding + REVEAL_OFFSET;
+		return Math.min(this.#heights.indexAt(line), this.#rows.length - 1);
 	}
 
 	/** The rows in sight, not those drawn beside them. */
@@ -156,8 +208,10 @@ export class ConversationViewport {
 			const scrolledTo = this.#scrolledTo;
 			this.#scrolledTo = null;
 			if (scrolledTo !== null && Math.abs(top - scrolledTo) < 1) return;
+			this.#travelled += Math.abs(top - this.#top);
 			this.#top = top;
 			this.#atEnd = top >= this.#maxTop() - END_LEEWAY;
+			this.#endJump();
 			this.#reanchor();
 			this.#stale = true;
 			this.#emit();
@@ -173,8 +227,25 @@ export class ConversationViewport {
 			this.#widening = null;
 			this.#above = true;
 			this.#below = true;
+			this.#jumped = false;
+			this.#reach = null;
+			this.#reaching = false;
 			if (this.#list === list) this.#list = null;
 		};
+	}
+
+	/**
+	 * Reads the room above the first row again, as the list makes some while find's box floats over
+	 * it, keeping what shows where it is.
+	 */
+	repad(): void {
+		const list = this.#list;
+		if (list === null) return;
+		const padding = Number.parseFloat(getComputedStyle(list).paddingBlockStart) || 0;
+		if (padding === this.#padding) return;
+		this.#padding = padding;
+		this.#stale = true;
+		this.#emit();
 	}
 
 	/** Keeps a row where it shows through the change that follows, as one a person opens or folds. */
@@ -193,12 +264,14 @@ export class ConversationViewport {
 	reveal(key: string, offset = REVEAL_OFFSET): void {
 		this.#atEnd = false;
 		this.#anchor = { key, offset };
+		this.#jumped = true;
 		this.#stale = true;
 		this.#emit();
 	}
 
 	/** Scrolls to the end and keeps to it as the list grows. */
 	followEnd(): void {
+		this.#endJump();
 		this.#atEnd = true;
 		this.#anchor = null;
 		this.#stale = true;
@@ -376,14 +449,23 @@ export class ConversationViewport {
 		const top = this.#clamp(this.#intended()) - this.#padding;
 		const shownFirst = heights.indexAt(top);
 		const shownLast = heights.indexAt(top + this.#height);
-		if (this.#mostlyNew(shownFirst, shownLast)) {
+		const target = this.#anchor === null ? undefined : this.#indexes.get(this.#anchor.key);
+		if (this.#jumped && target !== undefined) this.#reachOut(top, target);
+		else if (this.#reaching && this.#reach !== null) this.#reachOut(top, null);
+		else if (this.#reach === null && this.#mostlyNew(shownFirst, shownLast)) {
 			this.#above = false;
 			this.#below = false;
 			this.#widenSoon();
 		}
+		this.#reaching = false;
 		// A screen above and below what shows is drawn, so that a scroll meets rows already there.
-		const first = this.#above ? heights.indexAt(top - this.#height) : shownFirst;
-		const last = this.#below ? heights.indexAt(top + 2 * this.#height) : shownLast;
+		let first = this.#above ? heights.indexAt(top - this.#height) : shownFirst;
+		let last = this.#below ? heights.indexAt(top + 2 * this.#height) : shownLast;
+		const reach = this.#reach;
+		if (reach !== null) {
+			first = Math.max(first, Math.min(shownFirst, heights.indexAt(top - reach.up)));
+			last = Math.min(last, Math.max(shownFirst, heights.indexAt(top + reach.down)));
+		}
 		const view: ConversationRowsView = {
 			first,
 			followsEnd: this.#atEnd,
@@ -393,6 +475,68 @@ export class ConversationViewport {
 			sticky: this.#stickyAt(top),
 		};
 		if (!sameView(view, this.#view)) this.#view = view;
+	}
+
+	/**
+	 * Draws more of the rows about the row a jump went to: where the jump just came, the rows from
+	 * the top of what shows to the `target` row, whatever they cost; then on from what it drew, down
+	 * and then up over the screens about what shows, as far as a share of a screen of rows not drawn
+	 * yet. Rows drawn already cost nothing to keep.
+	 */
+	#reachOut(top: number, target: number | null): void {
+		const heights = this.#heights;
+		const end = {
+			first: heights.indexAt(top - this.#height),
+			last: heights.indexAt(top + 2 * this.#height),
+		};
+		const drawn = new Set(this.#view.rows.map((row) => row.key));
+		const cost = (index: number): number => {
+			const row = this.#rows[index];
+			return row === undefined || drawn.has(row.key) ? 0 : heights.heightOf(index);
+		};
+		const reach = this.#reach ?? { down: 0, up: 0 };
+		let first = Math.max(end.first, heights.indexAt(top - reach.up));
+		let last = Math.min(end.last, heights.indexAt(top + reach.down));
+		const share = this.#height * JUMP_SHARE;
+		let left = share;
+		if (target !== null) {
+			first = Math.max(end.first, Math.min(heights.indexAt(top), target));
+			last = Math.min(end.last, Math.max(first, target));
+			for (let index = first; index <= last; index += 1) left -= cost(index);
+		}
+		// A row taller than the share is drawn alone, so that each frame draws more.
+		const affords = (index: number): boolean => {
+			const spend = cost(index);
+			if (spend > 0 && spend > left && left < share) return false;
+			left -= spend;
+			return true;
+		};
+		while (last < end.last && affords(last + 1)) last += 1;
+		while (first > end.first && affords(first - 1)) first -= 1;
+		this.#jumped = false;
+		this.#above = true;
+		this.#below = true;
+		if (first <= end.first && last >= end.last) {
+			this.#reach = null;
+			return;
+		}
+		this.#reach = { down: heights.positionOf(last) - top, up: top - heights.positionOf(first) };
+		// The frame to come paints what the jump drew first; the rest waits for the frame after.
+		if (target !== null) this.#widenSoon();
+	}
+
+	/**
+	 * Drops a jump that waits or still draws, as a person's scroll does: what shows is drawn at once
+	 * from there on, then the screens beside it.
+	 */
+	#endJump(): void {
+		this.#jumped = false;
+		this.#reaching = false;
+		if (this.#reach === null) return;
+		this.#reach = null;
+		this.#above = false;
+		this.#below = false;
+		this.#widenSoon();
 	}
 
 	/** Whether most of the rows from `first` to `last` were not among those drawn. */
@@ -416,14 +560,20 @@ export class ConversationViewport {
 		});
 	}
 
-	/** Draws the screen below what shows, or the screen above once that one is there. */
+	/**
+	 * Draws more of the rows about the row a jump went to while it draws them, or else the screen
+	 * below what shows, or the screen above once that one is there.
+	 */
 	#widen(): void {
 		this.#widening = null;
-		if (this.#below) this.#above = true;
+		if (this.#reach !== null) this.#reaching = true;
+		else if (this.#below) this.#above = true;
 		else this.#below = true;
 		this.#stale = true;
 		this.#emit();
-		if (!this.#above) this.#widening = requestAnimationFrame(() => this.#widen());
+		if ((this.#reach !== null || !this.#above) && this.#widening === null) {
+			this.#widening = requestAnimationFrame(() => this.#widen());
+		}
 	}
 
 	/** The opened fold line above the row at `top`, where that row is part of its process. */
