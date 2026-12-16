@@ -222,7 +222,8 @@ function selectedIn(element: Element): boolean {
  * its kind has: the command, the change, the matches, the pages, the message it sent, or what the
  * tool was given and gave back. A step under way spins in place of its icon and counts its time.
  *
- * A line that opens does so on a click, while a drag over it selects its text as in any line.
+ * A line that opens does so on a click, while a drag over it selects its text as in any line. The
+ * list's tooltip names the title whole while the line cuts it short.
  */
 export function StepLine({ row }: StepLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -242,7 +243,7 @@ export function StepLine({ row }: StepLineProps): ReactNode {
 			) : (
 				<ProductIcon name={stepIcon(presentation)} size='menu-leading' />
 			)}
-			<span className={styles['title']}>
+			<span className={styles['title']} data-line-title=''>
 				<StepTitle presentation={presentation} />
 			</span>
 			{presentation.added === null ? null : (
