@@ -710,6 +710,8 @@ export const enUSWorkbenchMessages = {
 	'workbench.areas.relocate': 'Move Area',
 	'workbench.areas.mergeAction': 'Merge Area',
 	'workbench.areas.splitResize': 'Resize Areas',
+	'workbench.areas.folded': 'Folded Areas',
+	'workbench.areas.foldedName': '{name}, {state}',
 	'workbench.contents.move.menu': 'Move to',
 	'workbench.contents.move.action': 'Move Content To…',
 	'workbench.contents.move.newTab': 'New Tab',

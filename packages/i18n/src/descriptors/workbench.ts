@@ -2720,6 +2720,18 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Title of the Action that sets the shares of two Areas of the layout, as dragging the divider between them does.',
 	},
+	areasFolded: {
+		id: 'workbench.areas.folded',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.folded'],
+		description:
+			'Accessible name of the row of names at the start of a Tab row that stands for the Areas a narrow window folded away; a name shows its Area over the layout.',
+	},
+	areasFoldedName: {
+		id: 'workbench.areas.foldedName',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.foldedName'],
+		description:
+			"Accessible name of a folded Area's name: {name} is the title of the Tab the Area shows and {state} the most pressing Agent state among its Tabs, such as needing attention.",
+	},
 	contentMoveMenu: {
 		id: 'workbench.contents.move.menu',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.menu'],

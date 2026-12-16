@@ -140,18 +140,22 @@ export const WORKBENCH_AREA_MINIMUM = { height: 240, width: 481 } as const;
 /** A divider between two Areas. */
 const AREA_DIVIDER_SIZE = 1;
 
-/** The least room a part of the layout takes, a File Bar in it left out; null for a File Bar alone. */
+/**
+ * The least room a part of the layout takes, a File Bar and the Areas of Tabs this window leaves out
+ * of it left out; null where nothing in it is left.
+ */
 export function minimumDockedSize(
 	node: WorkbenchDockedArea,
+	hidden: ReadonlySet<string> = new Set(),
 ): { readonly height: number; readonly width: number } | null {
 	switch (node.kind) {
 		case 'tabs':
-			return WORKBENCH_AREA_MINIMUM;
+			return hidden.has(node.terminalContextId) ? null : WORKBENCH_AREA_MINIMUM;
 		case 'file-bar':
 			return null;
 		case 'split': {
-			const first = minimumDockedSize(node.first);
-			const second = minimumDockedSize(node.second);
+			const first = minimumDockedSize(node.first, hidden);
+			const second = minimumDockedSize(node.second, hidden);
 			if (first === null || second === null) return first ?? second;
 			return node.orientation === 'horizontal'
 				? {
@@ -164,4 +168,75 @@ export function minimumDockedSize(
 					};
 		}
 	}
+}
+
+interface DockedRect {
+	readonly height: number;
+	readonly width: number;
+	readonly x: number;
+	readonly y: number;
+}
+
+/** Where each Area of Tabs of a part of the layout stands in its room, by the layout's shares. */
+function placeDockedAreas(
+	node: WorkbenchDockedArea,
+	rect: DockedRect,
+	into: Map<string, DockedRect>,
+) {
+	if (node.kind === 'tabs') into.set(node.terminalContextId, rect);
+	if (node.kind !== 'split') return;
+	if (node.orientation === 'horizontal') {
+		const width = rect.width * node.ratio;
+		placeDockedAreas(node.first, { ...rect, width }, into);
+		placeDockedAreas(node.second, { ...rect, width: rect.width - width, x: rect.x + width }, into);
+		return;
+	}
+	const height = rect.height * node.ratio;
+	placeDockedAreas(node.first, { ...rect, height }, into);
+	placeDockedAreas(
+		node.second,
+		{ ...rect, height: rect.height - height, y: rect.y + height },
+		into,
+	);
+}
+
+/**
+ * The docked Areas of Tabs a window folds to fit the room it has for them: none while every Area keeps
+ * its least size, else the fewest that let the rest keep theirs, the farthest from the kept Area
+ * first. The kept Area, the one the keys act on, never folds; without one the first Area is kept.
+ */
+export function foldDockedAreas(
+	layout: WorkbenchDockedArea,
+	room: { readonly height: number; readonly width: number },
+	kept: string | null,
+): ReadonlySet<string> {
+	const fits = (folded: ReadonlySet<string>): boolean => {
+		const size = minimumDockedSize(layout, folded);
+		return size === null || (size.width <= room.width && size.height <= room.height);
+	};
+	const folded = new Set<string>();
+	// A room not measured yet folds nothing.
+	if (room.width <= 0 || room.height <= 0 || fits(folded)) return folded;
+	const places = new Map<string, DockedRect>();
+	placeDockedAreas(layout, { height: room.height, width: room.width, x: 0, y: 0 }, places);
+	const keptId = kept !== null && places.has(kept) ? kept : places.keys().next().value;
+	const keptPlace = keptId === undefined ? undefined : places.get(keptId);
+	if (keptPlace === undefined) return folded;
+	const centre = (place: DockedRect) => ({
+		x: place.x + place.width / 2,
+		y: place.y + place.height / 2,
+	});
+	const origin = centre(keptPlace);
+	const distance = (place: DockedRect) => {
+		const { x, y } = centre(place);
+		return Math.hypot(x - origin.x, y - origin.y);
+	};
+	const farthestFirst = [...places]
+		.filter(([id]) => id !== keptId)
+		.sort(([, first], [, second]) => distance(second) - distance(first));
+	for (const [id] of farthestFirst) {
+		folded.add(id);
+		if (fits(folded)) break;
+	}
+	return folded;
 }

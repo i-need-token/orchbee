@@ -1,0 +1,59 @@
+/* The folded Areas' names, in a row that gives way to the Tabs beside it. */
+.names {
+	box-sizing: border-box;
+	display: flex;
+	height: 100%;
+	min-width: 0;
+	flex: 0 1 auto;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	padding-inline: var(--ob-ref-space-1);
+}
+
+.name {
+	box-sizing: border-box;
+	display: inline-flex;
+	height: var(--ob-ref-size-control-sm);
+	min-width: 0;
+	max-width: calc(var(--ob-ref-space-24) * 2);
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	padding-inline: var(--ob-ref-space-2);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-md);
+	background: transparent;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	cursor: pointer;
+}
+
+.name:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.name[aria-pressed='true'] {
+	border-color: var(--ob-sys-color-border-focus);
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.name:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-ref-border-width-default) * -1);
+}
+
+.mark {
+	display: inline-flex;
+	flex: none;
+}
+
+.name[data-kind='attention'] .mark {
+	color: var(--ob-sys-color-status-attention);
+}
+
+.title {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
