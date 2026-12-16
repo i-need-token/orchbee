@@ -67,6 +67,7 @@ import {
 import type { DesktopMachinesAttachment, DesktopMachinesProcess } from '../remote-machines';
 import type { DesktopSessionsAttachment, DesktopSessionsProcess } from '../session-switcher';
 import type { DesktopWindowStateAttachment, DesktopWindowStateOwner } from '../window-state';
+import { DesktopWebPages } from '../web-pages';
 import type { DesktopWindowUpdateFocus, DesktopWindowUpdatePort } from '../window-update';
 import { followRendererCrashes } from './followRendererCrashes';
 import { withholdPageCredentials } from './withholdPageCredentials';
@@ -172,6 +173,8 @@ const HIDDEN_WINDOW_BOUNDS = { height: 720, width: 1100 } as const;
 const REJOIN_READ_INTERVAL_MILLISECONDS = 1_000;
 /** What a terminal link may open, as the page's own link policy permits. */
 const EXTERNAL_LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
+/** The capability under which a Session carries web pages, which release builds do not offer yet. */
+const WEB_PAGES_CAPABILITY = 'workbench-web-pages';
 
 /** A link the page opens asks for a window; the person's browser takes it instead. */
 function openExternalLink(address: string): void {
@@ -265,7 +268,7 @@ function hideWindow(window: BrowserWindow, platform: NodeJS.Platform): void {
 /**
  * What Main holds for one document: its Client connection, the folder picker it may open, its
  * background-status port, its window-update port, its machines port, its sessions port, its
- * file-host port, and its notification-claims port.
+ * file-host port, its notification-claims port, and its web-pages port.
  */
 interface DocumentConnection {
 	readonly backgroundStatus: DesktopBackgroundStatusPort;
@@ -276,6 +279,7 @@ interface DocumentConnection {
 	readonly notificationClaims: { close(): void };
 	readonly relay: ServerConnectionRelay;
 	readonly sessions: DesktopSessionsAttachment;
+	readonly webPages: { close(): void };
 	readonly windowUpdate: { close(): void };
 }
 
@@ -490,7 +494,8 @@ export class DesktopServerClientApplication {
 			if (!isSameDesktopRendererOrigin(navigationUrl, options.rendererUrl)) event.preventDefault();
 		});
 		withholdPageCredentials(window.webContents);
-		const endDocumentConnection = this.#serveDocuments(window);
+		const webPages = new DesktopWebPages(window, options.recordEvent);
+		const endDocumentConnection = this.#serveDocuments(window, webPages);
 		options.machines?.setWindow(true);
 		followRendererCrashes(window, options.recordEvent, endDocumentConnection);
 		const { background, quitVeto } = options;
@@ -522,6 +527,7 @@ export class DesktopServerClientApplication {
 			options.machines?.setWindow(false);
 			background?.windowClosed();
 			endDocumentConnection();
+			webPages.dispose();
 			this.#editsLeft = null;
 			quitVeto?.closeSettled();
 			quitVeto?.stay();
@@ -552,7 +558,7 @@ export class DesktopServerClientApplication {
 	 * request that does not parse is dropped, and the window's first such is recorded.
 	 * Returns what ends the current document's connection and folder picker.
 	 */
-	#serveDocuments(window: BrowserWindow): () => void {
+	#serveDocuments(window: BrowserWindow, webPages: DesktopWebPages): () => void {
 		const options = this.#options;
 		let dropRecorded = false;
 		let current: DocumentConnection | undefined;
@@ -566,6 +572,7 @@ export class DesktopServerClientApplication {
 			current?.machines.close();
 			current?.sessions.close();
 			current?.notificationClaims.close();
+			current?.webPages.close();
 			current?.fileHost.dispose();
 			if (this.#document === current) this.#document = undefined;
 			// A folder made for a Project the document never confirmed is reported to the person here.
@@ -607,7 +614,7 @@ export class DesktopServerClientApplication {
 					const { negotiatedCapabilities, restore, session } = answer;
 					const refusal = restore.kind === 'refused' ? restore.refusal : null;
 					if (!everConnected && options.exitsOnFirstStartAnswer(refusal)) return;
-					current = this.#connect(window, {
+					current = this.#connect(window, webPages, {
 						bootstrap: {
 							applicationVersion: options.applicationVersion,
 							// A later document follows a person's own actions; an empty Session may be what they chose.
@@ -710,7 +717,11 @@ export class DesktopServerClientApplication {
 	}
 
 	/** Connects one document; what a failure had already started is ended before it rethrows. */
-	#connect(window: BrowserWindow, reply: DesktopServerConnectionReply): DocumentConnection {
+	#connect(
+		window: BrowserWindow,
+		webPages: DesktopWebPages,
+		reply: DesktopServerConnectionReply,
+	): DocumentConnection {
 		const options = this.#options;
 		const sessionArguments = options.sessionArguments();
 		const session = sessionArguments.join(' ');
@@ -727,6 +738,7 @@ export class DesktopServerClientApplication {
 		const sessions = new MessageChannelMain();
 		const files = new MessageChannelMain();
 		const claims = new MessageChannelMain();
+		const pages = new MessageChannelMain();
 		let lost = (): void => undefined;
 		const relay = new ServerConnectionRelay(
 			relayProcess,
@@ -761,6 +773,7 @@ export class DesktopServerClientApplication {
 		let windowUpdatePort: { close(): void } | undefined;
 		let machinesAttachment: DesktopMachinesAttachment | undefined;
 		let sessionsAttachment: DesktopSessionsAttachment | undefined;
+		let webPagesAttachment: { close(): void } | undefined;
 		try {
 			folderAcquisition.start();
 			fileHost.start();
@@ -788,6 +801,16 @@ export class DesktopServerClientApplication {
 			} else {
 				sessionsAttachment = options.sessions.attach(reply.document, sessions.port1);
 			}
+			// Pages belong to the Session, whose name keeps their logins apart, and only a Session that
+			// carries them shows any; a document of another closes every page the window holds.
+			const { negotiatedCapabilities, sessionName } = reply.bootstrap;
+			if (negotiatedCapabilities?.includes(WEB_PAGES_CAPABILITY) === true && sessionName !== null) {
+				webPagesAttachment = webPages.attach(pages.port1, sessionName);
+			} else {
+				pages.port1.close();
+				webPages.release();
+				webPagesAttachment = { close: () => undefined };
+			}
 			const pagePorts: Readonly<Record<DesktopServerConnectionPortRole, MessagePortMain>> = {
 				'background-status': backgroundStatus.port2,
 				'file-host': files.port2,
@@ -796,6 +819,7 @@ export class DesktopServerClientApplication {
 				'project-folder-acquisition': folders.port2,
 				'server-connection': connection.port2,
 				sessions: sessions.port2,
+				'web-pages': pages.port2,
 				'window-update': windowUpdate.port2,
 			};
 			window.webContents.postMessage(
@@ -810,6 +834,7 @@ export class DesktopServerClientApplication {
 			notificationClaimsPort?.close();
 			machinesAttachment?.close();
 			sessionsAttachment?.close();
+			webPagesAttachment?.close();
 			folderAcquisition.dispose();
 			fileHost.dispose();
 			throw error;
@@ -823,6 +848,7 @@ export class DesktopServerClientApplication {
 			notificationClaims: notificationClaimsPort,
 			relay,
 			sessions: sessionsAttachment,
+			webPages: webPagesAttachment,
 			windowUpdate: windowUpdatePort,
 		};
 		lost = () => {

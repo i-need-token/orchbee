@@ -51,6 +51,7 @@ type DesktopListenerSite =
 	| 'ipc-window-fault'
 	| 'port-background-status'
 	| 'port-server-connection'
+	| 'port-web-pages'
 	| 'tray';
 
 type FaultKind = 'listener' | 'uncaught-exception' | 'unhandled-rejection';

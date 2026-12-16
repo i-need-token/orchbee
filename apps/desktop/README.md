@@ -34,7 +34,7 @@ one quit that stops every Session, and it asks first.
 
 ## Server connection
 
-Each document gets one `orchbee server connect` process and eight transferred ports, in the order
+Each document gets one `orchbee server connect` process and nine transferred ports, in the order
 `DESKTOP_SERVER_CONNECTION_PORT_ROLES` fixes. `ServerConnectionRelay` moves bytes between the
 process and the first port without reading any, bounded both ways: the page reports each chunk
 it has read, and Main pauses the process's output while 4 MiB it relayed are unread, until half is
@@ -71,6 +71,11 @@ The eighth is its notification-claims port. Before the page raises a notificatio
 `src/main/notification-claims/` claims that Agent state among this computer's Clients
 ([claims](../../crates/local-runtime/README.md#agent-notification-claims)) and answers whether the
 window raises it; a claim Main leaves unanswered for two seconds counts as won.
+
+The ninth is its web-pages port, over which `src/main/web-pages/` shows the Session's
+[web pages](#web-pages) over the document. Main serves it only to a document whose Session
+negotiated `workbench-web-pages`, which release builds do not offer yet, and otherwise closes it and
+every page the window holds.
 
 Besides its connections, the page reaches other servers only for the web images of a
 [Markdown preview](../web/docs/markdown-preview.md#links-and-images), and Main keeps cookies and client
@@ -416,6 +421,60 @@ alone. Try Again runs the start, and so the restart, again. A start refused with
 `desktop-too-old` switches the window to the newer version the store names active once that version
 joins the Session; otherwise the page says to update Orchbee with `orchbee update` and try again,
 and the window then switches by itself.
+
+## Web pages
+
+Main shows each web content of the Session as a `WebContentsView` over the document, one display
+for every page of the window. The document lays them out over the web-pages port
+(`desktop-web-pages-contract.ts` in `@orchbee/desktop-client-protocol`): the catalog of the
+Session's web contents, with each one's machine, profile and address, and the pages it shows, bottom
+to top, in its CSS pixels, which Main scales by the document's zoom, each marked when a menu or a
+floating Area covers it. A page starts once the layout first shows it, so a restore loads only the
+pages on screen, and one the layout leaves out hides and keeps running, throttled. Pages outlive a
+document: a reload or a renderer crash hides them until the next document lays them out, and that
+document's first catalog closes those whose content left. A document of another Session closes them
+all, and so does one whose Session does not carry pages. A machine or profile change opens a new
+page instance at the address the page had.
+
+The keyboard stays where the person put it, as the W0 spike settled on Windows. A page never takes
+it by navigating (`focusOnNavigation: false`); a window activated again gives it back to the page
+only when the person was in one; when a page takes it, Main tells the document, so that it lets go of its own focused element and no terminal keeps a caret; and a covered page is swapped for a still:
+Main captures it with `capturePage` and sends it as PNG, and hides the page once the document says
+it shows the still, or after two seconds. A page that stops taking input, covered, hidden, closed or
+showing a card, gives the keyboard back to the document. The keys the document lists, each a
+`KeyboardEvent.code` with its complete set of modifiers, never reach a page: Main passes them to the
+document, giving it the keyboard first for a key that moves the person into it.
+
+Each page runs in a partition of its Session, profile and machine on this computer, so the same
+site keeps separate logins for each, and a Temporary instance's only in memory, cleared once no web
+content uses it. A partition is named by digests, `persist:page-<session>-<profile>-<machine>`, so
+every partition of one Session, or of one of its profiles, shares the start of its name; the Session
+is compared without regard to case. No page uses the window's own session, whose requests carry no
+cookie.
+
+A page is sandboxed and context-isolated, with no preload, Node or `<webview>`, and holds no bridge
+into Orchbee. Its frames navigate only to `http`, `https`, `blob`, `about:blank` and `about:srcdoc`,
+and its subframes also to `data`; no page opens another program through its protocol. A page that
+opens a window gets none: the document hears the request and opens the address as a new page beside
+it, which a hidden page never asks for and a page asks for at most five at once, one more every two
+seconds. A page asks the person through the document for the camera, the microphone,
+notifications, its location or reading the clipboard, only while it shows; the answers hold for that
+page instance and site, and a navigation withdraws what is still asked. A page that shows may write
+to the clipboard, as in Chrome. Every other permission, device chooser, screen capture, full screen,
+pointer and keyboard lock among them, is refused, and so is every client certificate. A certificate
+error fails the load and shows a card; only the person accepts that certificate, for that host and
+error in that partition, until Desktop quits. A site's sign-in request shows a card the person
+answers; a proxy's is refused. Downloads go to this computer's Downloads folder, numbered as Chrome
+numbers a name a file or a running download takes, and the document can cancel one or show it in
+its folder. Pages have no spellchecker, so no dictionary is downloaded, and sites see Chromium's own
+user agent, without Orchbee's and Electron's names, which lead some sites to refuse to sign the
+person in.
+
+A page shows a card instead of itself, drawn by the document, when its load failed, for a
+certificate or a sign-in, when its process ended or stopped answering, and, until pages reach the
+network through their machine, for a page whose machine is not this computer, which never falls
+back to this computer's network. The port's first message says whether Chromium's sandbox contains
+the pages: Linux starts without it, with `--no-sandbox`, where the system refuses it, so that the document can warn on each page.
 
 ## Window
 
