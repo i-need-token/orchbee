@@ -15,7 +15,9 @@ import {
 	type ProjectWorkspaceState,
 	type ProjectWorkspaceTransition,
 	findWorkbenchWorkspace,
+	listWorkspaceDockedContexts,
 	workspaceHoldsArea,
+	type WorkbenchWorkspace,
 } from '../../project-workspace';
 import { neighborDockedAreas, readWorkbenchDockedLayout } from './workbench-docked-layout';
 import {
@@ -124,6 +126,8 @@ export class WorkbenchProjectWorkspaceRuntime {
 	 * null for the Workspace's first docked one.
 	 */
 	private focusedArea: string | null = null;
+	/** The docked Area of Tabs that last held this window's focus; null for the first docked one. */
+	private lastDockedArea: string | null = null;
 	private state = createProjectWorkspaceState();
 	private withheldTabViews: WithheldTabViews = new Map();
 
@@ -292,6 +296,7 @@ export class WorkbenchProjectWorkspaceRuntime {
 			) ?? null;
 		if (this.focusedArea === beside) return;
 		this.focusedArea = beside;
+		this.lastDockedArea = beside;
 		this.clientViewFingerprint = undefined;
 	}
 
@@ -507,6 +512,14 @@ export class WorkbenchProjectWorkspaceRuntime {
 	public focusArea(terminalContextId: string | null): void {
 		if (this.focusedArea === terminalContextId) return;
 		this.focusedArea = terminalContextId;
+		const workspace = this.activeWorkspace();
+		if (
+			terminalContextId === null ||
+			(workspace !== undefined &&
+				listWorkspaceDockedContexts(workspace).includes(terminalContextId))
+		) {
+			this.lastDockedArea = terminalContextId;
+		}
 		// What the window's keys act on changed, though nothing it shows did.
 		this.clientViewFingerprint = undefined;
 		this.emitTopologyAndClientView();
@@ -533,6 +546,28 @@ export class WorkbenchProjectWorkspaceRuntime {
 		const workspace = findWorkbenchWorkspace(this.state, activeLocation.workspaceId);
 		if (workspace === undefined || workspace.terminalContextId === focused) return null;
 		return workspaceHoldsArea(workspace, focused) && this.contexts.has(focused) ? focused : null;
+	}
+
+	/**
+	 * The docked Area of Tabs of the active Workspace that last held this window's focus, which a new
+	 * Area from a floating window stands beside; null for its first docked one, and for one it no
+	 * longer holds in its layout.
+	 */
+	public getLastDockedArea(): string | null {
+		const last = this.lastDockedArea;
+		const workspace = this.activeWorkspace();
+		if (last === null || workspace === undefined || workspace.terminalContextId === last) {
+			return null;
+		}
+		return listWorkspaceDockedContexts(workspace).includes(last) ? last : null;
+	}
+
+	/** The Workspace the window shows; undefined where none is open. */
+	private activeWorkspace(): WorkbenchWorkspace | undefined {
+		const { activeLocation } = this.state;
+		return activeLocation.kind === 'workspace'
+			? findWorkbenchWorkspace(this.state, activeLocation.workspaceId)
+			: undefined;
 	}
 
 	/**
