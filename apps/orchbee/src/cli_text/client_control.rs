@@ -18,7 +18,7 @@ pub(super) const HELP_AGENT_FOCUS_EN: crate::cli_text::HelpDetails =
 pub(super) const HELP_AGENT_FOCUS_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee agent focus [<target> | --panel <id|@panel:0x<hex>> | --terminal <id|@terminal:0x<hex>>] [--client <id>] [--timeout <ms>] [--format text|json]",
-        "在已有终端客户端中聚焦存活智能体唯一对应的主面板。必须选择一个目标：位置参数名称／会话／面板，或 --panel。'@agent:<kind>' 选择唯一提供方；'@agent:<n>' 选择完整智能体列表中的一基序号（不是页内序号）。裸名称仍优先匹配 Server 别名，然后回退到提供方匹配。get、read、prompt、send-keys、wait 和 focus 共用此解析器；部分投影不能证明匹配唯一。拒绝仅有子终端或存在歧义的绑定。\n\n--client 显式选择客户端，否则使用调用者或唯一当前客户端。默认时限 30000 毫秒，范围 1..3600000。\n\n超时或 Ctrl+C 只停止等待，不撤销已接受的聚焦。不启动智能体，也不激活操作系统窗口。成功绘制会确认该客户端观察到的智能体状态，已知窗口未聚焦时除外。",
+        "在已有终端客户端中聚焦存活 Agent 唯一对应的主面板。必须选择一个目标：位置参数名称／会话／面板，或 --panel。'@agent:<kind>' 选择唯一提供方；'@agent:<n>' 选择完整 Agent 列表中的一基序号（不是页内序号）。裸名称仍优先匹配 Server 别名，然后回退到提供方匹配。get、read、prompt、send-keys、wait 和 focus 共用此解析器；部分投影不能证明匹配唯一。拒绝仅有子终端或存在歧义的绑定。\n\n--client 显式选择客户端，否则使用调用者或唯一当前客户端。默认时限 30000 毫秒，范围 1..3600000。\n\n超时或 Ctrl+C 只停止等待，不撤销已接受的聚焦。不启动 Agent，也不激活操作系统窗口。成功绘制会确认该客户端观察到的 Agent 状态，已知窗口未聚焦时除外。",
     );
 
 impl super::CliText {
@@ -530,7 +530,7 @@ impl super::CliText {
             (Locale::EnUs, "popup-closed") => "Popup close completed",
             (Locale::ZhCn, "popup-closed") => "popup 关闭操作已完成",
             (Locale::EnUs, "attention-read") => "Client Agent observation",
-            (Locale::ZhCn, "attention-read") => "客户端智能体观察",
+            (Locale::ZhCn, "attention-read") => "客户端 Agent 观察",
             (Locale::EnUs, "current") => "Current",
             (Locale::ZhCn, "current") => "当前有效",
             (Locale::EnUs, "stale" | "stale-view") => "Stale view",

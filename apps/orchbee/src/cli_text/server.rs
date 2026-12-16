@@ -13,7 +13,7 @@ pub(super) const HELP_SERVER_START_EN: crate::cli_text::HelpDetails =
 pub(super) const HELP_SERVER_START_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee server start [--format text|json]",
-        "在一个 20 秒总预算内确保选中的本地会话正在运行。TUI 使用相同激活和恢复路径。仅当当前清单登记的所有确切 PID／创建时间身份消失、锁空闲且端点缺席时，才自动冷恢复。后台及正常停止 checkpoint 会恢复布局、Launch Profile、采样所得的逐终端 cwd。不可读存档会保留；启动会回退到较早的有效副本，或打开空工作区并在 stderr 警告。活 Host、未知身份和不可读记录均拒绝且不删除数据。请用相同 --session 选择执行 orchbee doctor，或用\norchbee --session recovery-work server start 另开命名会话。新激活会先发布当前版本 1 catalog\n再使用检查点存储；其他记录版本和形状保持不可读，不迁移。活 Host 接管仍另行实现。\n\nJSON 使用 orchbee.server.start：started 表示本次拉起了 Server；\nalready-running 表示既有会话准入了本次调用。不恢复存活智能体状态、终端历史或屏幕内容。",
+        "在一个 20 秒总预算内确保选中的本地会话正在运行。TUI 使用相同激活和恢复路径。仅当当前清单登记的所有确切 PID／创建时间身份消失、锁空闲且端点缺席时，才自动冷恢复。后台及正常停止 checkpoint 会恢复布局、Launch Profile、采样所得的逐终端 cwd。不可读存档会保留；启动会回退到较早的有效副本，或打开空工作区并在 stderr 警告。活 Host、未知身份和不可读记录均拒绝且不删除数据。请用相同 --session 选择执行 orchbee doctor，或用\norchbee --session recovery-work server start 另开命名会话。新激活会先发布当前版本 1 catalog\n再使用检查点存储；其他记录版本和形状保持不可读，不迁移。活 Host 接管仍另行实现。\n\nJSON 使用 orchbee.server.start：started 表示本次拉起了 Server；\nalready-running 表示既有会话准入了本次调用。不恢复存活 Agent 状态、终端历史或屏幕内容。",
     );
 
 pub(super) const HELP_SERVER_CONNECT_EN: crate::cli_text::HelpDetails =
@@ -37,7 +37,7 @@ pub(super) const HELP_SERVER_STOP_EN: crate::cli_text::HelpDetails =
 pub(super) const HELP_SERVER_STOP_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee server stop --confirm [--request-id <id>] [--retry] [--detach] [--timeout <ms>] [--format text|json]",
-        "停止现有托管会话及其终端；先对 Workbench 配置、采样所得的逐终端 cwd 执行最新 final 保存，再结束进程。不保存存活智能体状态、终端历史或屏幕内容。在 Windows 上，停止失败（包括保存失败）会保留此前的有效存档、无效原件及运行中的终端；解决故障后显式重试。在 macOS 和 Linux 上，停止失败仍会结束会话的进程：终端中剩下的程序会被挂断，下次启动按最后保存的布局重开。开发版和测试版必须提供 --confirm；正式版拒绝该选项，只在交互式控制台中由人输入会话名称后执行，每次请求都会记录。不激活会话。--detach 立即返回已准入尝试；否则默认等待 65000 毫秒（范围 1–3600000），开始等待时在 stderr 写出请求标识。取消或超时只停止等待，不取消已接受的停止。\n\n省略请求标识时自动生成非零 32 位小写十六进制标识。重复开始只观察现有尝试；已记录停止时，以其他标识开始会得到 busy，并给出进行中的标识。\n--retry 必须搭配 --request-id，显式重试该失败的 Windows 停止。使用 operation status <id>\n恢复结果。仅准确匹配的已停止记录加空闲生命周期锁能证明完成，管道消失不够。后续 server start 会消费回执。\n\n使用 --machine <name-or-id> 时，先按上述规则在本机确认，再由后台连接进程停止该已保存机器的远端会话及其中的所有终端。此时拒绝 --request-id、--retry、--detach 和 --timeout；'--format json' 输出 orchbee.machine.server-stop 封套。",
+        "停止现有托管会话及其终端；先对 Workbench 配置、采样所得的逐终端 cwd 执行最新 final 保存，再结束进程。不保存存活 Agent 状态、终端历史或屏幕内容。在 Windows 上，停止失败（包括保存失败）会保留此前的有效存档、无效原件及运行中的终端；解决故障后显式重试。在 macOS 和 Linux 上，停止失败仍会结束会话的进程：终端中剩下的程序会被挂断，下次启动按最后保存的布局重开。开发版和测试版必须提供 --confirm；正式版拒绝该选项，只在交互式控制台中由人输入会话名称后执行，每次请求都会记录。不激活会话。--detach 立即返回已准入尝试；否则默认等待 65000 毫秒（范围 1–3600000），开始等待时在 stderr 写出请求标识。取消或超时只停止等待，不取消已接受的停止。\n\n省略请求标识时自动生成非零 32 位小写十六进制标识。重复开始只观察现有尝试；已记录停止时，以其他标识开始会得到 busy，并给出进行中的标识。\n--retry 必须搭配 --request-id，显式重试该失败的 Windows 停止。使用 operation status <id>\n恢复结果。仅准确匹配的已停止记录加空闲生命周期锁能证明完成，管道消失不够。后续 server start 会消费回执。\n\n使用 --machine <name-or-id> 时，先按上述规则在本机确认，再由后台连接进程停止该已保存机器的远端会话及其中的所有终端。此时拒绝 --request-id、--retry、--detach 和 --timeout；'--format json' 输出 orchbee.machine.server-stop 封套。",
     );
 
 pub(super) const HELP_SERVER_RESTART_EN: crate::cli_text::HelpDetails =

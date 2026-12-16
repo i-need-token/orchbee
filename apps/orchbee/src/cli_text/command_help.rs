@@ -273,7 +273,7 @@ impl super::CliText {
             ),
             (Locale::ZhCn, CommandPath::AgentStart) => crate::cli_text::HelpDetails::new(
                 "orchbee agent start <provider> [--new-tab|--here|--split right|down|--child] [--panel <id|@panel:0x<hex>>|--current] [--cwd <abs|follow|home|current|workspace>] [--focus|--no-focus] [--client <id>] [--wait-ready] [--timeout <ms>] [--format text|json] [--arg <value>]... [-- <args>...]",
-                "在新标签页（默认）、向右或向下拆分出的新面板（--split）或新子终端（--child）中启动交互式智能体，或在现有空闲终端的提示符处启动（--here）。参照面板为 --panel、--current 或调用者自己的面板：新标签页加入其工作区，拆分会分割它，子终端在其中打开，--here 在其中输入；--here 不能用于调用者自己的面板，也不能与 --cwd、--focus、--client 或 --no-focus 同时使用。智能体暂时不能在别的机器上启动，所以运行在别的机器上的位置会以 other-machine 拒绝：新标签页看其工作区的机器，拆分看其标签页的机器，--here 与 --child 看面板主终端的机器。\n对于 --new-tab、--split 与 --child，--cwd 设置初始工作目录或目录策略（follow、home、current、workspace）而非工作区默认值；--focus 让已有就绪客户端切换到新面板，或切换到参照面板并显示新子终端（--no-focus 保持原选中项，这也是默认行为）；--client <id> 指定要切换的客户端，且需与 --focus 同用。聚焦未切换时在 focus 中报告，不会使启动失败。\n不带参数时，新标签页、拆分面板或子终端的 shell 把智能体作为第一条命令运行，该终端出现后即返回。否则在已确认的提示符处输入一次启动命令。命令在 3 秒检查后返回：shell 回到提示符则报告找不到命令或智能体已退出。之后的步骤失败时，新标签页、面板或子终端会保留。超时范围 3001–300000 毫秒，默认 30000。可重复使用 --arg=<value> 代替尾随参数。取消或超时不会终止智能体。\n<provider> 为规范的提供方 ID，例如 antigravity。",
+                "在新标签页（默认）、向右或向下拆分出的新面板（--split）或新子终端（--child）中启动交互式 Agent，或在现有空闲终端的提示符处启动（--here）。参照面板为 --panel、--current 或调用者自己的面板：新标签页加入其工作区，拆分会分割它，子终端在其中打开，--here 在其中输入；--here 不能用于调用者自己的面板，也不能与 --cwd、--focus、--client 或 --no-focus 同时使用。Agent 暂时不能在别的机器上启动，所以运行在别的机器上的位置会以 other-machine 拒绝：新标签页看其工作区的机器，拆分看其标签页的机器，--here 与 --child 看面板主终端的机器。\n对于 --new-tab、--split 与 --child，--cwd 设置初始工作目录或目录策略（follow、home、current、workspace）而非工作区默认值；--focus 让已有就绪客户端切换到新面板，或切换到参照面板并显示新子终端（--no-focus 保持原选中项，这也是默认行为）；--client <id> 指定要切换的客户端，且需与 --focus 同用。聚焦未切换时在 focus 中报告，不会使启动失败。\n不带参数时，新标签页、拆分面板或子终端的 shell 把 Agent 作为第一条命令运行，该终端出现后即返回。否则在已确认的提示符处输入一次启动命令。命令在 3 秒检查后返回：shell 回到提示符则报告找不到命令或 Agent 已退出。之后的步骤失败时，新标签页、面板或子终端会保留。超时范围 3001–300000 毫秒，默认 30000。可重复使用 --arg=<value> 代替尾随参数。取消或超时不会终止 Agent。\n<provider> 为规范的提供方 ID，例如 antigravity。",
             ),
             (Locale::EnUs, CommandPath::AgentPrompt) => super::agent::HELP_AGENT_PROMPT_WINDOWS_EN,
             (Locale::ZhCn, CommandPath::AgentPrompt) => super::agent::HELP_AGENT_PROMPT_WINDOWS_ZH,
@@ -339,7 +339,7 @@ impl super::CliText {
             ),
             (Locale::ZhCn, CommandPath::Update) => crate::cli_text::HelpDetails::new(
                 "orchbee update [--format text|json]",
-                "把所配置频道的最新 Orchbee 安装在当前版本旁边，并设为下次启动的版本。\n运行中的终端和智能体会继续运行；重新打开 Orchbee 即可使用新版本。频道没有更新的版本时提示已是最新。\n先读取已签名的 Orchbee 更新源，只有频道提供其他版本时才下载一个压缩包。ORCHBEE_UPDATE_FEED 可指定其他 HTTPS URL 或本地更新源文件绝对路径；{channel} 替换为 stable 或 preview。\nHTTPS_PROXY、ALL_PROXY 和 NO_PROXY 会用于下载。在 Windows 上，未设置 HTTPS_PROXY 和 ALL_PROXY 时，使用 Windows 设置中的手动代理；不读取自动代理脚本。\nORCHBEE_INSTALL_DIR 在 Windows 上默认为 %LOCALAPPDATA%/Programs/Orchbee，在 macOS 和 Linux 上默认为 ~/.local/share/orchbee。解包前按更新源签名的大小和 SHA-256 校验压缩包，发布到 versions/<版本> 之前逐文件按已签名清单校验；随后按 orchbee install 的方式执行 PATH 步骤。尚无适用于当前平台或频道的发布版本时，返回 no-release，不安装任何内容。\n时限 600 秒，不含压缩包下载；下载连续一分钟低于 4 KiB/s 即停止，最长 6 小时。Ctrl+C 取消；回执保留已发布路径和待清理项。",
+                "把所配置频道的最新 Orchbee 安装在当前版本旁边，并设为下次启动的版本。\n运行中的终端和 Agent 会继续运行；重新打开 Orchbee 即可使用新版本。频道没有更新的版本时提示已是最新。\n先读取已签名的 Orchbee 更新源，只有频道提供其他版本时才下载一个压缩包。ORCHBEE_UPDATE_FEED 可指定其他 HTTPS URL 或本地更新源文件绝对路径；{channel} 替换为 stable 或 preview。\nHTTPS_PROXY、ALL_PROXY 和 NO_PROXY 会用于下载。在 Windows 上，未设置 HTTPS_PROXY 和 ALL_PROXY 时，使用 Windows 设置中的手动代理；不读取自动代理脚本。\nORCHBEE_INSTALL_DIR 在 Windows 上默认为 %LOCALAPPDATA%/Programs/Orchbee，在 macOS 和 Linux 上默认为 ~/.local/share/orchbee。解包前按更新源签名的大小和 SHA-256 校验压缩包，发布到 versions/<版本> 之前逐文件按已签名清单校验；随后按 orchbee install 的方式执行 PATH 步骤。尚无适用于当前平台或频道的发布版本时，返回 no-release，不安装任何内容。\n时限 600 秒，不含压缩包下载；下载连续一分钟低于 4 KiB/s 即停止，最长 6 小时。Ctrl+C 取消；回执保留已发布路径和待清理项。",
             ),
             (Locale::EnUs, CommandPath::Install) if cfg!(windows) => crate::cli_text::HelpDetails::new(
                 "orchbee install [<version>] [--no-path] [--allow-downgrade] [--format text|json]",
@@ -358,7 +358,7 @@ A failure says what was done and what remains; running the command again continu
             ),
             (Locale::ZhCn, CommandPath::Uninstall) if cfg!(windows) => crate::cli_text::HelpDetails::new(
                 "orchbee uninstall [--delete-data] [--confirm] [--format text|json]",
-                "完整移除本环境已安装的 Orchbee，顺序为：列出将移除的内容并确认；停止所有会话；停用所有智能体集成；移除用户 Path 条目、开始菜单快捷方式和卸载登记；从数据文件夹移除 logs、internal/integrations、internal/cache、internal/runtime 和 internal/tmp；命令结束几秒后移除程序文件夹（ORCHBEE_INSTALL_DIR，默认 %LOCALAPPDATA%/Programs/Orchbee）。
+                "完整移除本环境已安装的 Orchbee，顺序为：列出将移除的内容并确认；停止所有会话；停用所有 Agent 集成；移除用户 Path 条目、开始菜单快捷方式和卸载登记；从数据文件夹移除 logs、internal/integrations、internal/cache、internal/runtime 和 internal/tmp；命令结束几秒后移除程序文件夹（ORCHBEE_INSTALL_DIR，默认 %LOCALAPPDATA%/Programs/Orchbee）。
 除非加 --delete-data（删除整个数据文件夹），否则设置、会话和数据文件夹中的其余内容都会保留。
 正式版要求在控制台中输入 orchbee；开发和测试构建需要 --confirm。
 失败时会说明已完成和尚余的内容；再次运行命令即可继续。",
@@ -381,7 +381,7 @@ A failure says what was done and what remains; running the command again continu
             ),
             (Locale::ZhCn, CommandPath::Uninstall) => crate::cli_text::HelpDetails::new(
                 "orchbee uninstall [--delete-data] [--confirm] [--format text|json]",
-                "完整移除本环境已安装的 Orchbee，顺序为：列出将移除的内容并确认；停止所有会话；停用所有智能体集成；命令链接 ~/.local/bin/orchbee 指向本安装的版本时移除它，还会移除 install 加入 shell 启动文件的两行 PATH 设置；从数据文件夹移除 logs、internal/integrations、internal/cache、internal/runtime 和 internal/tmp；最后移除程序文件夹（ORCHBEE_INSTALL_DIR，默认 ~/.local/share/orchbee）。
+                "完整移除本环境已安装的 Orchbee，顺序为：列出将移除的内容并确认；停止所有会话；停用所有 Agent 集成；命令链接 ~/.local/bin/orchbee 指向本安装的版本时移除它，还会移除 install 加入 shell 启动文件的两行 PATH 设置；从数据文件夹移除 logs、internal/integrations、internal/cache、internal/runtime 和 internal/tmp；最后移除程序文件夹（ORCHBEE_INSTALL_DIR，默认 ~/.local/share/orchbee）。
 除非加 --delete-data（删除整个数据文件夹），否则设置、会话和数据文件夹中的其余内容都会保留。
 正式版要求在控制台中输入 orchbee；开发和测试构建需要 --confirm。
 失败时会说明已完成和尚余的内容；再次运行命令即可继续。",

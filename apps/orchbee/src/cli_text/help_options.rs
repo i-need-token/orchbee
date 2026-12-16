@@ -33,7 +33,7 @@ impl super::CliText {
             (CommandPath::AgentStart, "--wait-ready") => (
                 "",
                 "After starting, wait within --timeout until the Agent is idle and ready for a prompt.",
-                "启动后在 --timeout 内等到智能体空闲、可以接收提示。",
+                "启动后在 --timeout 内等到 Agent 空闲、可以接收提示。",
             ),
             (CommandPath::AgentStart, "--split") => (
                 "<right|down>",
@@ -93,7 +93,7 @@ impl super::CliText {
             (CommandPath::PanelSetMachine | CommandPath::TerminalSetMachine, "--confirm") => (
                 "",
                 "Start the terminal again, ending the processes and Agents running in it.",
-                "重开终端，结束其中运行的进程和智能体。",
+                "重开终端，结束其中运行的进程和 Agent。",
             ),
             (CommandPath::WorkspaceSetMachine, "--confirm") => (
                 "",
@@ -294,7 +294,7 @@ impl super::CliText {
                 "--agent" => (
                     "<name>",
                     "Agent associated with this terminal.",
-                    "此终端关联的智能体。",
+                    "此终端关联的 Agent。",
                 ),
                 "--allow-downgrade" => (
                     "",
@@ -346,7 +346,7 @@ impl super::CliText {
                 "--clear-display-agent" => (
                     "",
                     "Clear the displayed Agent override.",
-                    "清除显示的智能体覆盖值。",
+                    "清除显示的 Agent 覆盖值。",
                 ),
                 "--clear-state-labels" => {
                     ("", "Clear the custom state labels.", "清除自定义状态标签。")
@@ -438,7 +438,7 @@ impl super::CliText {
                     "Register the plugin as disabled.",
                     "注册插件并将其设为禁用。",
                 ),
-                "--display-agent" => ("<text>", "Agent name to display.", "要显示的智能体名称。"),
+                "--display-agent" => ("<text>", "Agent name to display.", "要显示的 Agent 名称。"),
                 "--dry-run" => (
                     "",
                     "Preview the change without writing it.",
@@ -514,7 +514,7 @@ impl super::CliText {
                 "--include-ended" => (
                     "",
                     "Include ended Agent sessions.",
-                    "包含已结束的智能体会话。",
+                    "包含已结束的 Agent 会话。",
                 ),
                 "--insert-index" => (
                     "<n>",
@@ -673,11 +673,11 @@ impl super::CliText {
                     "Command specification; see the command's accepted input form.",
                     "命令定义；输入形式见本命令说明。",
                 ),
-                "--state" => ("<state>", "Agent state to report.", "要报告的智能体状态。"),
+                "--state" => ("<state>", "Agent state to report.", "要报告的 Agent 状态。"),
                 "--state-label" => (
                     "<state=text>",
                     "Custom label for one Agent state; repeatable.",
-                    "某个智能体状态的自定义标签；可重复。",
+                    "某个 Agent 状态的自定义标签；可重复。",
                 ),
                 "--stdin" => (
                     "",

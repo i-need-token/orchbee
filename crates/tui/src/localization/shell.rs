@@ -79,7 +79,7 @@ const EN_US_SHELL: ShellText<'static> = ShellText {
 };
 
 const ZH_CN_SHELL: ShellText<'static> = ShellText {
-    agents: "智能体",
+    agents: "Agent",
     app_title: "ORCHBEE",
     board: Locale::ZhCn.agent_board_text(),
     backend_status: "后端不可用",
@@ -95,7 +95,7 @@ const ZH_CN_SHELL: ShellText<'static> = ShellText {
     prefix_active: "前缀 {prefix}",
     prefix_desc: zh_cn_prefix_desc,
     projects: "项目",
-    shell_only_detail: "连接会话后即可使用终端和智能体。",
+    shell_only_detail: "连接会话后即可使用终端和 Agent。",
     sidebar_hint: "{sidebar} · 边栏",
     session_section: "会话",
     no_workspace: "未打开工作区",
@@ -456,7 +456,7 @@ impl Locale {
             (Self::EnUs, Some(Notice::PasswordNotSaved)) => "Couldn't save the password.",
             (Self::ZhCn, Some(Notice::PasswordNotSaved)) => "没能保存密码。",
             (Self::EnUs, Some(Notice::NoNotificationTarget)) => "No Agent notification",
-            (Self::ZhCn, Some(Notice::NoNotificationTarget)) => "没有智能体通知",
+            (Self::ZhCn, Some(Notice::NoNotificationTarget)) => "没有 Agent 通知",
             (Self::EnUs, Some(Notice::UpdateRestarting)) => "Restarting Session…",
             (Self::ZhCn, Some(Notice::UpdateRestarting)) => "正在重启会话…",
             // The count's sentence is `client_notice`'s; this is its shorter form.

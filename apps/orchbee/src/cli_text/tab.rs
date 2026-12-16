@@ -7,7 +7,7 @@ pub(super) const HELP_TAB_LIST_EN: crate::cli_text::HelpDetails = crate::cli_tex
 
 pub(super) const HELP_TAB_LIST_ZH: crate::cli_text::HelpDetails = crate::cli_text::HelpDetails::new(
     "orchbee tab list [--workspace <t>] [--client <id>] [--format text|json]",
-    "列出标签页。过滤参数可选择一个工作区的上下文（精确 ID、@workspace:0x<hex> 或 label）。字段：各 ID、label、置顶标记、分组与所属上下文类型。\n\n--client <id> 附加指定客户端的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各智能体最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活智能体会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。",
+    "列出标签页。过滤参数可选择一个工作区的上下文（精确 ID、@workspace:0x<hex> 或 label）。字段：各 ID、label、置顶标记、分组与所属上下文类型。\n\n--client <id> 附加指定客户端的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各 Agent 最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活 Agent 会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。",
 );
 
 pub(super) const HELP_TAB_GET_EN: crate::cli_text::HelpDetails = crate::cli_text::HelpDetails::new(
@@ -17,7 +17,7 @@ pub(super) const HELP_TAB_GET_EN: crate::cli_text::HelpDetails = crate::cli_text
 
 pub(super) const HELP_TAB_GET_ZH: crate::cli_text::HelpDetails = crate::cli_text::HelpDetails::new(
     "orchbee tab get <target> [--client <id>] [--format text|json]",
-    "显示一个标签页，包括其完整 PanelNode 根子树。\n\n--client <id> 附加指定客户端的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各智能体最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活智能体会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。",
+    "显示一个标签页，包括其完整 PanelNode 根子树。\n\n--client <id> 附加指定客户端的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各 Agent 最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活 Agent 会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。",
 );
 
 pub(super) const HELP_TAB_CREATE_EN: crate::cli_text::HelpDetails =
@@ -63,5 +63,5 @@ pub(super) const HELP_TAB_CLOSE_EN: crate::cli_text::HelpDetails =
 pub(super) const HELP_TAB_CLOSE_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee tab close <target> (--confirm [--detach | --timeout <ms>] | --dry-run) [--format text|json]",
-        "关闭一个由精确 ID、@tab:0x<hex> 或精确 label 选择的标签页。'--confirm' 为必填。\n默认等待标签页消失（--timeout，默认 30000 毫秒；超时以 7 退出，关闭继续进行）。--detach 在接纳后立即返回，携带已接受修订与关闭请求 ID。--dry-run 无需 --confirm，列出将结束的终端、标题与智能体。",
+        "关闭一个由精确 ID、@tab:0x<hex> 或精确 label 选择的标签页。'--confirm' 为必填。\n默认等待标签页消失（--timeout，默认 30000 毫秒；超时以 7 退出，关闭继续进行）。--detach 在接纳后立即返回，携带已接受修订与关闭请求 ID。--dry-run 无需 --confirm，列出将结束的终端、标题与 Agent。",
     );

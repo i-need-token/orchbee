@@ -120,7 +120,7 @@ const ZH_CN: StatusText = StatusText {
     restore: "恢复",
     zoom_restore: "还原",
     create_tab: "创建标签页",
-    start_agent: "启动智能体",
+    start_agent: "启动 Agent",
     split: "拆分",
     create_workspace: "新建工作区",
     refresh: "刷新",

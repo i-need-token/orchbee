@@ -54,7 +54,7 @@ export const zhCNSessionSwitcherMessages = {
 	'session.switcher.stop': '停止会话…',
 	'session.switcher.stop.failed': '没能停止 {session}。',
 	'session.switcher.stop.here': '这台电脑：{terminals} 个终端',
-	'session.switcher.stop.kept': '布局和工作目录会保存；屏幕内容和智能体进行中的工作不会保存。',
+	'session.switcher.stop.kept': '布局和工作目录会保存；屏幕内容和 Agent 进行中的工作不会保存。',
 	'session.switcher.stop.none': '它的终端都不会停止。',
 	'session.switcher.stop.submit': '停止',
 	'session.switcher.stop.terminals':

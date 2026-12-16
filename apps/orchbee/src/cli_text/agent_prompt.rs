@@ -13,7 +13,7 @@ impl super::CliText {
             (Locale::EnUs, Some(handle)) => handle.to_owned(),
             (Locale::EnUs, None) => "the Agent terminal".to_owned(),
             (Locale::ZhCn, Some(handle)) => format!(" {handle} "),
-            (Locale::ZhCn, None) => "智能体终端".to_owned(),
+            (Locale::ZhCn, None) => "Agent 终端".to_owned(),
         };
         match (self.locale, matched) {
             (Locale::EnUs, false) => format!("Prompt submitted to {target}.\n"),
@@ -33,9 +33,9 @@ impl super::CliText {
             (Locale::EnUs, true) => format!(
                 "Prompt input delivered to the terminal for Agent {session}; a wait condition matched.\n"
             ),
-            (Locale::ZhCn, false) => format!("提示输入已送达智能体 {session} 的终端。\n"),
+            (Locale::ZhCn, false) => format!("提示输入已送达 Agent {session} 的终端。\n"),
             (Locale::ZhCn, true) => {
-                format!("提示输入已送达智能体 {session} 的终端，等待条件已匹配。\n")
+                format!("提示输入已送达 Agent {session} 的终端，等待条件已匹配。\n")
             }
         }
     }
@@ -46,23 +46,23 @@ impl super::CliText {
                 "The Agent is still starting. Wait for agent start to finish before sending a prompt.",
             ),
             (Locale::ZhCn, "agent-launch-pending") => {
-                Some("智能体仍在启动。请等待 agent start 完成后再提交提示。")
+                Some("Agent 仍在启动。请等待 agent start 完成后再提交提示。")
             }
             (Locale::EnUs, "agent-blocked") => Some(
                 "Agent needs attention. Resolve its pending request before submitting a prompt.",
             ),
-            (Locale::ZhCn, "agent-blocked") => Some("智能体需要处理待决请求。处理后再提交提示。"),
+            (Locale::ZhCn, "agent-blocked") => Some("Agent 需要处理待决请求。处理后再提交提示。"),
             (Locale::EnUs, "agent-not-ready") => Some(
                 "Agent state is not fresh and known. Inspect agent get --format json before submitting.",
             ),
             (Locale::ZhCn, "agent-not-ready") => {
-                Some("智能体状态不够新鲜或仍未知。提交前请检查 agent get --format json。")
+                Some("Agent 状态不够新鲜或仍未知。提交前请检查 agent get --format json。")
             }
             (Locale::EnUs, "prompt-stalled" | "effect-deadline") => Some(
                 "Input was accepted but no new Agent activity was observed. Inspect the terminal; do not blindly resend.",
             ),
             (Locale::ZhCn, "prompt-stalled" | "effect-deadline") => {
-                Some("输入已接受，但尚未观察到新的智能体活动。请检查终端，不要盲目重发。")
+                Some("输入已接受，但尚未观察到新的 Agent 活动。请检查终端，不要盲目重发。")
             }
             (Locale::EnUs, "client-read-failed") => Some(
                 "The selected Client could not be read. Inspect the failure and any retained input receipt before retrying.",

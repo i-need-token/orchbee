@@ -152,7 +152,7 @@ impl Locale {
                 self.setting("Off", "关闭")
             }
             Choice::AgentReminders(AgentReminderMode::Hidden) => {
-                self.setting("When the Agent isn’t visible", "智能体不在视野内时")
+                self.setting("When the Agent isn’t visible", "Agent 不在视野内时")
             }
             Choice::CompletionReminders(CompletionReminderMode::Unfocused) => {
                 self.setting("When the terminal isn’t focused", "终端未聚焦时")

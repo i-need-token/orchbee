@@ -100,7 +100,7 @@ impl super::CliText {
                 "cyan、teal、sky、blue、indigo、violet、purple、magenta、pink、brown、slate、grey 或 #rrggbb"
             }
             (Locale::EnUs, ExpectedValue::ReportAgent) => "a nonempty Agent label",
-            (Locale::ZhCn, ExpectedValue::ReportAgent) => "非空智能体标签",
+            (Locale::ZhCn, ExpectedValue::ReportAgent) => "非空 Agent 标签",
             (Locale::EnUs, ExpectedValue::ReportState) => {
                 "idle, working, blocked, done, error, or unknown"
             }
@@ -112,12 +112,12 @@ impl super::CliText {
             (Locale::EnUs, ExpectedValue::ReportSize) => {
                 "an Agent report within the 16 KiB request limit"
             }
-            (Locale::ZhCn, ExpectedValue::ReportSize) => "完整请求不超过 16 KiB 的智能体上报",
+            (Locale::ZhCn, ExpectedValue::ReportSize) => "完整请求不超过 16 KiB 的 Agent 上报",
             (Locale::EnUs, ExpectedValue::MetadataAgent) => {
                 "a nonempty Agent label, at most 80 Unicode scalars without control characters"
             }
             (Locale::ZhCn, ExpectedValue::MetadataAgent) => {
-                "非空智能体标签，至多 80 个 Unicode 标量且不含控制字符"
+                "非空 Agent 标签，至多 80 个 Unicode 标量且不含控制字符"
             }
             (Locale::EnUs, ExpectedValue::MetadataStateLabel) => {
                 "STATE=TEXT with nonempty text; state is idle, working, blocked, done, error or unknown"
@@ -388,7 +388,7 @@ impl super::CliText {
                 "an Agent session ID or name, a Panel ID, or @panel:0x<hex>; for a terminal, pass the Panel that shows it"
             }
             (Locale::ZhCn, ExpectedValue::AgentTarget) => {
-                "智能体会话 ID 或名称、面板 ID 或 @panel:0x<hex>；如要指定终端，请传入显示它的面板"
+                "Agent 会话 ID 或名称、面板 ID 或 @panel:0x<hex>；如要指定终端，请传入显示它的面板"
             }
             (Locale::EnUs, ExpectedValue::AgentListLimit) => "a decimal integer from 1 to 100",
             (Locale::ZhCn, ExpectedValue::AgentListLimit) => "1–100 的十进制整数",

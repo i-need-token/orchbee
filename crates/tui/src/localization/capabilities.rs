@@ -40,7 +40,7 @@ impl Locale {
             (Self::EnUs, Capability::Worktrees) => "Git worktrees",
             (Self::ZhCn, Capability::Worktrees) => "Git 工作树",
             (Self::EnUs, Capability::AgentLaunch) => "Local Agent launch",
-            (Self::ZhCn, Capability::AgentLaunch) => "启动本地智能体",
+            (Self::ZhCn, Capability::AgentLaunch) => "启动本地 Agent",
             (Self::EnUs, Capability::PositionStorage) => "Saving the window position",
             (Self::ZhCn, Capability::PositionStorage) => "保存窗口位置",
             (Self::EnUs, Capability::ConfigurationFile) => "Local configuration files",

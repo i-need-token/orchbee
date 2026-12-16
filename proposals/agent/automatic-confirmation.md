@@ -366,16 +366,16 @@ Both Clients use the same words. English and Simplified Chinese ship together.
 | Place                | English                                                                                   | Chinese                                                     |
 | -------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | Offer                | Let Orchbee allow routine {agent} confirmations?                                          | 让 Orchbee 自动允许 {agent} 的常规确认？                    |
-| Offer answers        | This Agent only · Always for {agent} · No                                                 | 仅此智能体 · {agent} 始终允许 · 不用                        |
-| Row menu             | Allow confirmations: Off · This Agent only · Always for {agent}                           | 自动允许确认：关闭 · 仅此智能体 · {agent} 始终允许          |
+| Offer answers        | This Agent only · Always for {agent} · No                                                 | 仅此 Agent · {agent} 始终允许 · 不用                        |
+| Row menu             | Allow confirmations: Off · This Agent only · Always for {agent}                           | 自动允许确认：关闭 · 仅此 Agent · {agent} 始终允许          |
 | After a press        | Allowed: {command}                                                                        | 已允许：{command}                                           |
 | Stopped              | Stopped allowing: the same confirmation keeps coming back.                                | 已停止自动允许：同一个确认反复出现。                        |
 | Hover reason         | Needs attention · protected file, waiting for you                                         | 需要处理 · 受保护的文件，等你确认                           |
 | Settings group       | Allow routine confirmations                                                               | 自动允许常规确认                                            |
 | Change not applied   | Couldn't apply the change.                                                                | 没能应用更改。                                              |
-| Settings description | Presses the Agent's allow-once for you.                                                   | 替你按下智能体的单次允许。                                  |
+| Settings description | Presses the Agent's allow-once for you.                                                   | 替你按下 Agent 的单次允许。                                 |
 | Settings switch      | {agent}, described: Commands are not checked: one that deletes or uploads files runs too. | {agent}，说明：不检查命令内容，删除、上传等命令同样会执行。 |
-| Settings last line   | Request more Agents in a GitHub issue.                                                    | 可在 GitHub issue 中申请更多智能体。                        |
+| Settings last line   | Request more Agents in a GitHub issue.                                                    | 可在 GitHub issue 中申请更多 Agent。                        |
 
 - **Offer.** A status notice, never a dialog: the person may be typing, and a surface that takes
   the keyboard could turn an Enter meant for the Agent into an answer. The GUI notice carries the

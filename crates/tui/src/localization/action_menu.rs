@@ -253,7 +253,7 @@ impl Locale {
             (Self::EnUs, MenuUnavailable::OtherMachine) => {
                 "Agents can’t start on another machine yet"
             }
-            (Self::ZhCn, MenuUnavailable::OtherMachine) => "暂时不能在别的机器上启动智能体",
+            (Self::ZhCn, MenuUnavailable::OtherMachine) => "暂时不能在别的机器上启动 Agent",
             (Self::EnUs, MenuUnavailable::OnlyContent) => "The Panel holds only this",
             (Self::ZhCn, MenuUnavailable::OnlyContent) => "面板里只有它",
             (Self::EnUs, MenuUnavailable::AloneInTab) => "Already alone in its Tab",
@@ -291,7 +291,7 @@ impl Locale {
             (Self::EnUs, MenuHeading::OpenWorktree) => "Open existing Worktree",
             (Self::ZhCn, MenuHeading::OpenWorktree) => "打开已有工作树",
             (Self::EnUs, MenuHeading::Agents) => "Agents",
-            (Self::ZhCn, MenuHeading::Agents) => "智能体",
+            (Self::ZhCn, MenuHeading::Agents) => "Agent",
             (Self::EnUs, MenuHeading::RunsOn) => "Runs on",
             (Self::ZhCn, MenuHeading::RunsOn) => "运行在",
             (Self::EnUs, MenuHeading::NewTerminalsOpenOn) => "New terminals open on",

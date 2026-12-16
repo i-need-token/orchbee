@@ -57,7 +57,7 @@ impl super::CliText {
                     "Start a panel's main terminal again on another machine. --to names a saved machine by its ID or exact name, or local for this computer. The new terminal starts in the same folder relative to home when it exists there, otherwise in home, and runs that machine's default shell; the old terminal and the processes and Agents running in it end, and files are not moved. The panel's other terminals keep running, and terminals created in the panel later follow its main terminal. A disconnected machine must be connected first. --confirm is required because the restart ends what the terminal runs. '--format json' emits orchbee.mutation.result."
                 }
                 Locale::ZhCn => {
-                    "在另一台机器上重开面板的主终端。--to 用 ID 或完整名称指定一台已保存的机器，或用 local 表示这台电脑。新终端从那台机器上相对主目录的同一文件夹开始（存在时），否则从主目录开始，运行那台机器的默认 shell；原来的终端及其中运行的进程和智能体会结束，文件不会被移动。面板里的其他终端继续运行，之后在面板里新建的终端跟随主终端。已断开的机器要先连接。重开会结束终端里运行的内容，所以必须加 --confirm。'--format json' 输出 orchbee.mutation.result。"
+                    "在另一台机器上重开面板的主终端。--to 用 ID 或完整名称指定一台已保存的机器，或用 local 表示这台电脑。新终端从那台机器上相对主目录的同一文件夹开始（存在时），否则从主目录开始，运行那台机器的默认 shell；原来的终端及其中运行的进程和 Agent 会结束，文件不会被移动。面板里的其他终端继续运行，之后在面板里新建的终端跟随主终端。已断开的机器要先连接。重开会结束终端里运行的内容，所以必须加 --confirm。'--format json' 输出 orchbee.mutation.result。"
                 }
             },
         )
@@ -71,7 +71,7 @@ impl super::CliText {
                     "Start a terminal again on another machine. --to names a saved machine by its ID or exact name, or local for this computer. The new terminal takes the old one's place in its panel, starts in the same folder relative to home when it exists there, otherwise in home, and runs that machine's default shell; the old terminal and the processes and Agents running in it end, and files are not moved. A disconnected machine must be connected first. --confirm is required because the restart ends what the terminal runs. '--format json' emits orchbee.mutation.result."
                 }
                 Locale::ZhCn => {
-                    "在另一台机器上重开一个终端。--to 用 ID 或完整名称指定一台已保存的机器，或用 local 表示这台电脑。新终端在面板里接替原来的终端，从那台机器上相对主目录的同一文件夹开始（存在时），否则从主目录开始，运行那台机器的默认 shell；原来的终端及其中运行的进程和智能体会结束，文件不会被移动。已断开的机器要先连接。重开会结束终端里运行的内容，所以必须加 --confirm。'--format json' 输出 orchbee.mutation.result。"
+                    "在另一台机器上重开一个终端。--to 用 ID 或完整名称指定一台已保存的机器，或用 local 表示这台电脑。新终端在面板里接替原来的终端，从那台机器上相对主目录的同一文件夹开始（存在时），否则从主目录开始，运行那台机器的默认 shell；原来的终端及其中运行的进程和 Agent 会结束，文件不会被移动。已断开的机器要先连接。重开会结束终端里运行的内容，所以必须加 --confirm。'--format json' 输出 orchbee.mutation.result。"
                 }
             },
         )

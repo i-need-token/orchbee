@@ -56,7 +56,7 @@ impl super::CliText {
     pub(crate) const fn cli_workbench_agents_heading(self) -> &'static str {
         match self.locale {
             Locale::EnUs => "Agent summary: resource / status / Agents",
-            Locale::ZhCn => "智能体汇总：资源 / 状态 / 智能体数",
+            Locale::ZhCn => "Agent 汇总：资源 / 状态 / Agent 数",
         }
     }
 
@@ -102,19 +102,19 @@ impl super::CliText {
                 "The Agent list exceeds the bounded Workbench query capacity. Query Agent pages with orchbee agent list.\n"
             }
             (Locale::ZhCn, Some("agent-capacity")) => {
-                "智能体列表超过工作台查询容量。请使用 orchbee agent list 分页查询。\n"
+                "Agent 列表超过工作台查询容量。请使用 orchbee agent list 分页查询。\n"
             }
             (Locale::EnUs, Some("agent-page-invalid")) => {
                 "The Agent list returned inconsistent page data. No Workbench summary was published.\n"
             }
             (Locale::ZhCn, Some("agent-page-invalid")) => {
-                "智能体列表返回了不一致的分页数据，未输出工作台汇总。\n"
+                "Agent 列表返回了不一致的分页数据，未输出工作台汇总。\n"
             }
             (Locale::EnUs, Some("agent-revision-changed")) => {
                 "Agent state changed between query pages. Run the query again.\n"
             }
             (Locale::ZhCn, Some("agent-revision-changed")) => {
-                "智能体状态在分页查询期间发生变化，请重新查询。\n"
+                "Agent 状态在分页查询期间发生变化，请重新查询。\n"
             }
             (Locale::EnUs, Some("metadata-changed")) => {
                 "Workspace metadata changed or expired during the query. Run the query again.\n"
