@@ -221,7 +221,10 @@ impl WorkbenchClientUi {
                 }
             }
             TabMove::Float => TabDestination::Float,
-            TabMove::Area(area) | TabMove::Workspace(area) => TabDestination::Area(area.clone()),
+            TabMove::Area(area) | TabMove::Workspace(area) => TabDestination::Area {
+                area: area.clone(),
+                index: None,
+            },
         };
         self.focused_area_operation(AreaRequest::RelocateTab {
             tab: tab.clone(),
@@ -248,7 +251,10 @@ impl WorkbenchClientUi {
             return ClientActionDisposition::KeepNavigator;
         }
         let destination = match destination {
-            TabDrop::Area(area) => TabDestination::Area(area.clone()),
+            TabDrop::Area { area, index } => TabDestination::Area {
+                area: area.clone(),
+                index: *index,
+            },
             TabDrop::NewArea { beside, direction } => TabDestination::NewArea {
                 beside: beside.clone(),
                 direction: *direction,

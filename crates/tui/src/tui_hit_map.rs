@@ -26,7 +26,7 @@ pub(crate) mod tabs;
 pub(crate) mod tooltip;
 
 pub use crate::workbench_state::{DrawnContentTarget, DrawnPresentationTarget, PointerUnboundPane};
-pub(crate) use area_drop::{AreaDrop, AreaDrops};
+pub(crate) use area_drop::{AreaDrop, AreaDrops, AreaRow, AreaRowSlot};
 pub use content_drop::{ContentDragPreview, DragSubject, DrawnPanelTitle, DropDestination};
 pub(crate) use content_drop::{DropZones, PanelDrop};
 pub use interaction::InteractionTarget;

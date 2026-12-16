@@ -296,8 +296,12 @@ pub enum TabAction<'a> {
 /// Where a Tab dragged off its row lands.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum TabDrop {
-    /// The end of the Area of Tabs beneath.
-    Area(orchbee_workbench_protocol::WorkbenchTerminalContextId),
+    /// The Area of Tabs beneath, at the boundary `index` among its Tabs, else at the end of the
+    /// moved Tab's segment.
+    Area {
+        area: orchbee_workbench_protocol::WorkbenchTerminalContextId,
+        index: Option<orchbee_workbench_protocol::WorkbenchTabInsertIndex>,
+    },
     /// A new Area of Tabs on the `direction` side of `beside`.
     NewArea {
         beside: orchbee_workbench_protocol::WorkbenchTerminalContextId,

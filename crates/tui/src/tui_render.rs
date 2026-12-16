@@ -613,6 +613,7 @@ pub fn render_terminal_shell_with_resize<'a>(
                                         .area_named(area, locale)
                                         .map(|summary| summary.name)
                                         .unwrap_or_default(),
+                                    row: None,
                                 })
                                 .collect()
                         },
