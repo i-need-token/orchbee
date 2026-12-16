@@ -10,6 +10,8 @@ use std::collections::BTreeMap;
 /// More pages than any fixed allowance, within a popup's lifecycle step ceiling.
 pub(in crate::local_terminal_service::viewer_connection::tests) const POPUP_INVENTORY_PAGES: u64 =
     12;
+/// The popup's target index, past every Tab a fixture adds, so no Tab is taken for the popup.
+pub(in crate::local_terminal_service::viewer_connection::tests) const POPUP_TARGET: usize = 200;
 /// Fault: every viewer's terminal has exited, so a poll answers its exit record and the Host's
 /// inventory says it ended, as a real Worker attaches an ended terminal.
 pub(in crate::local_terminal_service::viewer_connection::tests) const SOURCE_EXITED: u8 = 20;
@@ -76,7 +78,9 @@ pub(super) fn run(
                 } else {
                     match request.action {
                         WorkerAction::Attach { terminal_id, .. } => {
-                            if viewers.len() == 8 {
+                            // As many as one Connection holds, so a generated frontier reaches
+                            // either bound: one Connection's, or this Worker's across two.
+                            if viewers.len() == MAXIMUM_CONNECTION_VIEWERS {
                                 effects.lock().unwrap().push(Effect::Capacity);
                                 WorkerOutcome::Rejected(ViewerRejection::CapacityExceeded)
                             } else {
@@ -275,7 +279,7 @@ pub(super) fn run(
             CapabilityNodeMessage::TerminalLifecycleRequest(request) => {
                 let target = usize::from(request.target.terminal_id().as_bytes()[0] - 5);
                 let outcome = match request.action {
-                    TerminalLifecycleAction::Force if target >= 10 => {
+                    TerminalLifecycleAction::Force if target == POPUP_TARGET => {
                         effects.lock().unwrap().push(Effect::PopupForce(target));
                         if fault.load(std::sync::atomic::Ordering::Acquire) == 2 {
                             return;
@@ -283,7 +287,7 @@ pub(super) fn run(
                         TerminalLifecycleOutcome::ForceAccepted
                     }
                     TerminalLifecycleAction::InventoryPage { cursor } => {
-                        if target >= 10 {
+                        if target == POPUP_TARGET {
                             effects
                                 .lock()
                                 .unwrap()
@@ -292,7 +296,7 @@ pub(super) fn run(
                         // Fault 12 spreads a popup's inventory over `POPUP_INVENTORY_PAGES` pages of
                         // one entry, its target on the last.
                         let offset = cursor.map_or(0, |cursor| cursor.offset);
-                        let pending = target >= 10
+                        let pending = target == POPUP_TARGET
                             && fault.load(std::sync::atomic::Ordering::Acquire) == 12
                             && offset + 1 < POPUP_INVENTORY_PAGES;
                         TerminalLifecycleOutcome::InventoryPage(LifecycleInventoryPage {
@@ -336,9 +340,11 @@ pub(super) fn run(
                     return;
                 }
                 let identity = HostTerminalIdentity::new(
-                    HostCreationId::from_bytes([20; 16]).unwrap(),
+                    HostCreationId::from_bytes([u8::try_from(POPUP_TARGET + 3).unwrap(); 16])
+                        .unwrap(),
                     orchbee_capability_node_protocol::HostEpoch::from_bytes([4; 16]).unwrap(),
-                    HostTerminalId::from_bytes([15; 16]).unwrap(),
+                    HostTerminalId::from_bytes([u8::try_from(POPUP_TARGET + 5).unwrap(); 16])
+                        .unwrap(),
                 );
                 CapabilityNodeMessage::TerminalLaunchResult(
                     TerminalLaunchResult::new(

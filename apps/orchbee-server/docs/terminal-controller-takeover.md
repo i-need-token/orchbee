@@ -8,8 +8,9 @@ Acquire still refuses an occupied terminal. OBCS `takeover` carries only the sub
 `attachmentId`; Server selects the incumbent and allocates fresh operation/controller identities.
 Clients cannot name another Session's controller or supply their own grant.
 
-Server owns an eight-entry reservation map keyed by Worker identity/generation and Host
-epoch/terminal. A reservation contains its Viewer, controller and Pending or Active phase.
+Server owns a reservation map keyed by Worker identity/generation and Host epoch/terminal, which
+holds no more of one Worker's reservations than the protocol's `MAXIMUM_CONTROLLER_GRANTS`. A
+reservation contains its Viewer, controller and Pending or Active phase.
 Worker owns the corresponding Host attachment and serializes whole control operations; Host owns
 the actual input capabilities and resize lease. Registry, Session and reservation locks are acquired
 in that order and released before any transport wait.

@@ -638,10 +638,13 @@ fn handle_candidate_control(
     drop(admission_lease);
 
     let viewer_ready = Arc::new(ConnectionViewerReady::default());
+    // A lane holds its viewer slots in place; boxed, the lane map's nodes stay small.
     let terminal_connection = || {
-        terminals
-            .client_connection()
-            .with_viewer_ready(Arc::clone(&viewer_ready))
+        Box::new(
+            terminals
+                .client_connection()
+                .with_viewer_ready(Arc::clone(&viewer_ready)),
+        )
     };
     let connections = std::cell::RefCell::new(std::collections::BTreeMap::new());
     // A connection whose answer lists `files` relays its File Bar streams to the Session's.

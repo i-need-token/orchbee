@@ -34,7 +34,10 @@ pub(super) use process_sampling::{
 };
 pub(super) use shown::ShownTerminals;
 
-const MAXIMUM_CONNECTION_VIEWERS: usize = 8;
+/// The viewers one Connection lane holds: room for a window's visible terminals with its
+/// picture-in-picture and read-only viewers. A lane holds every slot in place from its first
+/// request.
+const MAXIMUM_CONNECTION_VIEWERS: usize = 32;
 /// How often an attach waiting for a terminal's start looks again; a start answers in hundreds of
 /// milliseconds.
 const START_RECHECK_INTERVAL: Duration = Duration::from_millis(10);

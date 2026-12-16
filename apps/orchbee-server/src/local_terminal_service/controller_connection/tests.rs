@@ -351,8 +351,9 @@ fn each_worker_keeps_its_own_reservations() -> Result<(), Box<dyn std::error::Er
     drop_ended_generations(&mut owners, replaced);
     assert_eq!(owners.get(&node), Some(&node_grant));
     assert_eq!(owners.get(&local), None);
-    // Eight reservations on the node leave room on this computer's Worker.
-    for terminal in 10..17 {
+    // A full set of reservations on the node leaves room on this computer's Worker.
+    let full = u8::try_from(MAXIMUM_CONTROLLER_GRANTS)?;
+    for terminal in 10..9 + full {
         let target = ControlTarget {
             terminal: [terminal; 16],
             ..node
@@ -367,14 +368,14 @@ fn each_worker_keeps_its_own_reservations() -> Result<(), Box<dyn std::error::Er
             .is_ok()
         );
     }
-    let ninth = ControlTarget {
+    let past_bound = ControlTarget {
         terminal: [9; 16],
         ..node
     };
     assert_eq!(
         reserve(
             &mut owners,
-            ninth,
+            past_bound,
             reservation(OperationId::from_bytes([30; 16])?),
             false
         ),

@@ -148,7 +148,7 @@ fn run_inner(steps: &[Step]) -> Result<Coverage, Failure> {
             });
         }
     }
-    let fixture = Fixture::new();
+    let fixture = Fixture::new().with_targets(TARGETS);
     let mut connections = [
         Some(fixture.service.client_connection()),
         Some(fixture.service.client_connection()),
@@ -210,7 +210,7 @@ fn run_inner(steps: &[Step]) -> Result<Coverage, Failure> {
                     .viewers
                     .values()
                     .any(|v| v.live && v.owner == s.connection && v.target == s.target);
-                expected = if count == 8 {
+                expected = if count == MAXIMUM_CONNECTION_VIEWERS {
                     oracle.coverage.insert("local-capacity");
                     if duplicate {
                         oracle.coverage.insert("full-duplicate");
@@ -235,7 +235,7 @@ fn run_inner(steps: &[Step]) -> Result<Coverage, Failure> {
                     .values()
                     .filter(|v| v.live && !oracle.disposed.contains(&v.target))
                     .count()
-                    == 8
+                    == MAXIMUM_CONNECTION_VIEWERS
                 {
                     effects.push(Effect::Capacity);
                     oracle.coverage.insert("worker-capacity");

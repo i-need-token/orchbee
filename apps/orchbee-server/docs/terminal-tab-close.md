@@ -539,7 +539,7 @@ no fictional global drain or successful Detach. Other terminals stay usable. Tar
 errors remain distinct from existing protocol corruption that may retire the shared carrier.
 
 Host Dispose alone does not clear Worker `HostViewers`/`HostControllers` or Server controller
-reservations, each currently bounded to eight slots. Closed must release target slots without idle
+reservations, each a bounded set of slots. Closed must release target slots without idle
 Clients polling or dropping, and preserve unrelated entries.
 
 1. Before Dispose, prepare bounded exact-target cleanup storage/seal. Worker validates the Host
@@ -594,8 +594,9 @@ current exact controller ID under one controller gate, release that gate, then m
 cleanup complete. An absent reservation is already clear. This local cut allocates no target/map
 storage, performs no transport or lease Drop, and requires no live Worker. Failed proof or controller
 access retains target-cleanup-pending. Old lease settlement preserves unrelated/newer IDs; it never
-holds controllers while acquiring Session. Actual eight-idle-Client capacity release and late Attach/
-Acquire process/carrier traces must exercise the maintenance consumer before delivery is claimed.
+holds controllers while acquiring Session. Actual capacity release with idle Clients holding every
+controller slot, and late Attach/Acquire process/carrier traces, must exercise the maintenance
+consumer before delivery is claimed.
 
 For a new Attach/AttachBinding, an existing exactly known-disposed Viewer may settle locally before
 fresh attachment. Without that full old-target proof, preserve AlreadyAttached. First prepare the
@@ -604,16 +605,18 @@ leaves the old owner intact. Only successful inert preparation permits taking th
 clearing its Detach intent and disarming its controller's Host Release from the monotonic disposal
 proof. Drop those old values outside every owner gate, preserving exact controller-ID removal,
 then dispatch the prepared fresh Attach with its normal late-install checks. No old Host cleanup
-is sent; failed fresh attachment cannot restore the disposed Viewer. This reuses one of the eight
-Client ReadySlots without Poll, explicit Detach or Client Drop. Its process witness is paired with
-an actual service/carrier eight-owner observation of seven reservations immediately after Closed,
-before any old-session action: implicit local settlement alone cannot prove maintenance freed it.
+is sent; failed fresh attachment cannot restore the disposed Viewer. This reuses one of the
+controller slots that idle Clients fill, without Poll, explicit Detach or Client Drop. Its process
+witness is paired with an actual service/carrier observation, with every slot owned, of all other
+reservations immediately after Closed, before any old-session action: implicit local settlement
+alone cannot prove maintenance freed it.
 
-The Linux Server process witness holds eight original admitted Client connections, closes one
-target, observes its exact canonical removal, and creates/attaches/acquires a fresh target on the
-same connection without old Poll, Detach or Client Drop. An unrelated original controller still
-executes a shell command. The separate actual service/carrier witness observes the seven original
-unrelated reservations immediately after Closed, before any old-session action. Carrier tests also
+The Linux Server process witness holds eight original admitted Client connections whose terminals
+hold every controller slot of the Worker, closes one target, observes its exact canonical removal,
+and creates/attaches/acquires a fresh target on the same connection without old Poll, Detach or
+Client Drop. An unrelated original controller still executes a shell command. The separate actual
+service/carrier witness observes every other original reservation immediately after Closed, before
+any old-session action. Carrier tests also
 hold Attach/Acquire and already-admitted Input/Resize across Close, and check that later fenced
 effects spend no sequence or identity. Run `cargo test --locked -p orchbee-server` with the exact
 Host/Worker prerequisites described by the Server test harness. These are Server protocol-client

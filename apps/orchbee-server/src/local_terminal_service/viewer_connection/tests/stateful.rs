@@ -1,4 +1,4 @@
-use super::super::{Action, Outcome};
+use super::super::{Action, MAXIMUM_CONNECTION_VIEWERS, Outcome};
 use super::fixture::{Effect, Fixture, client_id};
 use orchbee_client_server_protocol::{
     ClientMessage, ControlInput, ControllerId, Geometry, ServerMessage,
@@ -54,6 +54,12 @@ struct Failure {
     detail: String,
 }
 type Coverage = BTreeSet<&'static str>;
+/// One Connection's full set of viewers, plus a target for a duplicate and one past the bound.
+const TARGETS: usize = MAXIMUM_CONNECTION_VIEWERS + 2;
+/// Generated steps after the explicit prefix and before the Worker replacement tail.
+const RANDOM_STEPS: usize = 76;
+/// Frontier viewers whose grants, controls and polls the prefix correlates.
+const CORRELATED_SLOTS: usize = 8;
 const REQUIRED: &[&str] = &[
     "two-live",
     "duplicate",
@@ -85,6 +91,7 @@ fn generated_connections_match_independent_routing_oracle_with_shrinking_and_rep
     let mut interleaved = 0;
     for seed in 1..=64 {
         let trace = generate(seed);
+        let steps = trace.len();
         let serialized = encode(&trace);
         let decoded = decode(&serialized).expect("valid serialized trace");
         assert_eq!(encode(&decoded), serialized, "seed={seed}");
@@ -95,14 +102,14 @@ fn generated_connections_match_independent_routing_oracle_with_shrinking_and_rep
                 if failure.fingerprint.0 == "fixture" || failure.fingerprint.1 == "fixture:barrier"
                 {
                     panic!(
-                        "routing-v2 fixture failure; xorshift64 seed={seed} steps=128; original={serialized}; failure={failure:?}"
+                        "routing-v2 fixture failure; xorshift64 seed={seed} steps={steps}; original={serialized}; failure={failure:?}"
                     );
                 }
                 let reduced = shrink(decoded, &failure.fingerprint, |steps| {
                     run(steps).err().map(|error| error.fingerprint)
                 });
                 panic!(
-                    "routing-v2 xorshift64 seed={seed} steps=128; original={serialized}; failure={failure:?}; reduced={}; reduced_failure={:?}",
+                    "routing-v2 xorshift64 seed={seed} steps={steps}; original={serialized}; failure={failure:?}; reduced={}; reduced_failure={:?}",
                     encode(&reduced),
                     run(&reduced)
                 );
@@ -146,13 +153,13 @@ fn generate(seed: u64) -> Vec<Step> {
     let mut slots: Vec<(usize, usize, usize)> = Vec::new();
     let mut grants = Vec::new();
     let owner = (random(&mut rng) % 2) as usize;
-    let mut targets: Vec<_> = (0..10).collect();
-    for i in (1..10).rev() {
+    let mut targets: Vec<_> = (0..TARGETS).collect();
+    for i in (1..TARGETS).rev() {
         let j = (random(&mut rng) % (i + 1) as u64) as usize;
         targets.swap(i, j);
     }
     // Generate a capacity frontier with randomized targets and Connection distribution.
-    for (i, target) in targets.iter().take(8).enumerate() {
+    for (i, target) in targets.iter().take(MAXIMUM_CONNECTION_VIEWERS).enumerate() {
         let s = if seed.is_multiple_of(2) { owner } else { i % 2 };
         let step = Step {
             kind: Kind::Attach,
@@ -168,7 +175,7 @@ fn generate(seed: u64) -> Vec<Step> {
     trace.push(Step {
         kind: Kind::Attach,
         connection: owner,
-        viewer: 8,
+        viewer: MAXIMUM_CONNECTION_VIEWERS,
         target: targets[0],
         alternate: true,
         ..Step::new(Kind::Attach)
@@ -176,12 +183,12 @@ fn generate(seed: u64) -> Vec<Step> {
     trace.push(Step {
         kind: Kind::Attach,
         connection: 1 - owner,
-        viewer: 9,
-        target: targets[8],
+        viewer: MAXIMUM_CONNECTION_VIEWERS + 1,
+        target: targets[MAXIMUM_CONNECTION_VIEWERS],
         ..Step::new(Kind::Attach)
     });
-    // Correlated generated commands exercise each independent live grant and frame route.
-    for &(viewer, connection, target) in &slots {
+    // Correlated generated commands exercise independent live grants and frame routes.
+    for &(viewer, connection, target) in slots.iter().take(CORRELATED_SLOTS) {
         let grant = 1000 + viewer;
         grants.push(grant);
         trace.push(Step {
@@ -258,31 +265,33 @@ fn generate(seed: u64) -> Vec<Step> {
         viewer: second,
         ..Step::new(Kind::Detach)
     });
+    let fresh = MAXIMUM_CONNECTION_VIEWERS + 8;
     trace.push(Step {
         kind: Kind::Attach,
         connection: second_session,
-        viewer: 40,
+        viewer: fresh,
         target: second_target,
         alternate: true,
         ..Step::new(Kind::Attach)
     });
-    slots.push((40, second_session, second_target));
+    slots.push((fresh, second_session, second_target));
     trace.push(Step {
         kind: Kind::Acquire,
         connection: second_session,
-        viewer: 40,
-        grant: 1040,
+        viewer: fresh,
+        grant: 1000 + fresh,
         ..Step::new(Kind::Acquire)
     });
-    grants.push(1040);
+    grants.push(1000 + fresh);
     trace.push(Step {
         kind: Kind::Control,
         connection: second_session,
-        viewer: 40,
+        viewer: fresh,
         grant: 1000 + second,
         ..Step::new(Kind::Control)
     });
-    for index in trace.len()..120 {
+    let end = trace.len() + RANDOM_STEPS;
+    for index in trace.len()..end {
         let roll = random(&mut rng) % 100;
         let (viewer, connection, target) = slots[(random(&mut rng) % slots.len() as u64) as usize];
         let mut step = Step {
@@ -309,7 +318,7 @@ fn generate(seed: u64) -> Vec<Step> {
         match step.kind {
             Kind::Attach => {
                 step.viewer = index;
-                step.target = targets[(random(&mut rng) % 10) as usize];
+                step.target = targets[(random(&mut rng) % TARGETS as u64) as usize];
                 slots.push((index, step.connection, step.target));
             }
             Kind::Acquire => {
@@ -334,52 +343,53 @@ fn generate(seed: u64) -> Vec<Step> {
         connection: 1,
         ..Step::new(Kind::Drop)
     });
+    let (controlled, detached) = (end + 2, end + 3);
     trace.push(Step {
         kind: Kind::Attach,
         connection: 0,
-        viewer: 122,
-        target: targets[9],
+        viewer: controlled,
+        target: targets[MAXIMUM_CONNECTION_VIEWERS + 1],
         ..Step::new(Kind::Attach)
     });
     trace.push(Step {
         kind: Kind::Acquire,
         connection: 0,
-        viewer: 122,
-        grant: 1123,
+        viewer: controlled,
+        grant: 1000 + detached,
         ..Step::new(Kind::Acquire)
     });
     trace.push(Step {
         kind: Kind::Attach,
         connection: 0,
-        viewer: 123,
-        target: targets[8],
+        viewer: detached,
+        target: targets[MAXIMUM_CONNECTION_VIEWERS],
         ..Step::new(Kind::Attach)
     });
     trace.push(Step::new(Kind::ReplaceWorker));
     trace.push(Step {
         kind: Kind::Detach,
         connection: 0,
-        viewer: 123,
+        viewer: detached,
         ..Step::new(Kind::Detach)
     });
     trace.push(Step {
         kind: Kind::Control,
         connection: 0,
-        viewer: 122,
-        grant: 1123,
+        viewer: controlled,
+        grant: 1000 + detached,
         value: 2,
         ..Step::new(Kind::Control)
     });
     trace.push(Step {
         kind: Kind::Poll,
         connection: 0,
-        viewer: 122,
+        viewer: controlled,
         ..Step::new(Kind::Poll)
     });
     trace.push(Step {
         kind: Kind::Detach,
         connection: 0,
-        viewer: 122,
+        viewer: controlled,
         ..Step::new(Kind::Detach)
     });
     trace

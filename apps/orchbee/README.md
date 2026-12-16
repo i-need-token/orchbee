@@ -413,7 +413,7 @@ own frames. Same-Tab `h`/`j`/`k`/`l` focus movement is a local selection change 
 detaches, re-attaches, or re-tags work already accepted — and cross-Tab selection still runs the
 existing switch cleanup/attach chain. A detached-and-rebound pane fences every late input, frame,
 feedback, and settlement tagged with its retired incarnation, and viewer capacity stays bounded by
-the shared HostViewers limit (8).
+the Server's per-lane viewer bound, `MAXIMUM_CONNECTION_VIEWERS`.
 
 Worker completion wakes the active shell's input wait, and a Server hint polls a pane at once.
 Revisiting a Tab can immediately paint its own retained live text at the same
