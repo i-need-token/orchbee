@@ -16,6 +16,7 @@ import {
 import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import type { TabStripDragDetach, TabTitleMark } from '@orchbee/tab-strip';
 import * as React from 'react';
+import { flushSync } from 'react-dom';
 
 import type { WorkbenchAgentNavigationSubscription } from './model/project-workbench-agent-overview';
 import type { CSSProperties } from 'react';
@@ -1159,7 +1160,8 @@ export function Workbench({
 	// beside one, it moves the File Bar to the other side, as it always has. Its ⋯ keeps its press.
 	// Over the layout, the File Bar and its scrim step away while it is dragged, as a floating window
 	// does for its only Panel, so the layout beneath takes the drop; a move that applies leaves it where
-	// it went, and anything else brings it back as it was.
+	// it went, and anything else brings it back as it was, with the keys where they were as the press
+	// began, before the press and its stepping away took them.
 	const placeFileBar = fileBarOverlay?.placed;
 	const fileBarRowPress =
 		areaDrags === undefined || dockedTreeAreas.length < 2
@@ -1167,6 +1169,8 @@ export function Workbench({
 			: (event: React.PointerEvent<HTMLElement>) => {
 					const menu = event.target instanceof Element && event.target.closest(AREA_MENU) !== null;
 					if (menu) return;
+					const areaBefore = projectWorkspaceRuntime.getFocusedArea();
+					const { activeElement: keys, body } = event.currentTarget.ownerDocument;
 					areaDrags.pressArea(
 						{ kind: 'file-bar' },
 						event,
@@ -1175,8 +1179,17 @@ export function Workbench({
 							: {
 									ended: (move) => {
 										const settle = (moved: boolean) => {
-											if (moved) placeFileBar();
-											setFileBarAway(false);
+											if (moved) {
+												placeFileBar();
+												setFileBarAway(false);
+												return;
+											}
+											// Out of sight it takes no keys, so it shows again first.
+											flushSync(() => setFileBarAway(false));
+											projectWorkspaceRuntime.focusArea(areaBefore);
+											if (keys instanceof HTMLElement && keys !== body && keys.isConnected) {
+												keys.focus({ preventScroll: true });
+											}
 										};
 										if (move === null) settle(false);
 										else
