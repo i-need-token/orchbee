@@ -28,10 +28,19 @@ export interface WorkbenchAreaLayout {
 	 * Tabs; empty without the Area commands.
 	 */
 	readonly floatingRows: (terminalContextId: string) => readonly WorkbenchActionMenuEntry[];
+	/** The floating File Bar's window rows that move it: Put back in layout, at the side it left. */
+	readonly floatingFileBarRows: () => readonly WorkbenchActionMenuEntry[];
 	/** The docked Area each Workspace shows over its whole layout in this window. */
 	readonly maximizedAreas: WorkbenchMaximizedAreas;
 	/** Moves the File Bar to that side of the shown Workspace's layout; absent without the commands. */
 	readonly moveFileBar: ((side: 'left' | 'right') => Promise<ActionResult<void>>) | undefined;
+	/**
+	 * Floats the File Bar of the Workspace the window shows, or puts it back at the side it left, telling
+	 * a refusal or failure itself; absent where the Session cannot change Areas.
+	 */
+	readonly relocateFileBar:
+		| ((destination: 'float' | 'layout', source: 'context-menu' | 'menu') => void)
+		| undefined;
 	/** Whether the authority moves whole Areas, which their menus and dividers need. */
 	readonly serves: boolean;
 	/**
@@ -181,6 +190,29 @@ export function useWorkbenchAreaLayout({
 		const location = projectWorkspaceRuntime.getSnapshot().activeLocation;
 		return location.kind === 'workspace' ? location.workspaceId : null;
 	};
+	const relocateFileBar = useMemoizedFn(
+		(destination: 'float' | 'layout', invocationSource: 'context-menu' | 'menu'): void => {
+			const workspaceId = shownWorkspaceId();
+			if (workspaceId === null) return;
+			invoke(
+				WORKBENCH_ACTION_IDS.relocateArea,
+				{ area: { kind: 'file-bar' }, destination: { kind: destination }, workspaceId },
+				invocationSource,
+			);
+		},
+	);
+	const floatingFileBarRows = useMemoizedFn((): readonly WorkbenchActionMenuEntry[] => {
+		if (!serves || shownWorkspaceId() === null) return [];
+		return [
+			{
+				icon: 'layout',
+				id: 'put-back-file-bar',
+				kind: 'command',
+				label: intl.formatMessage(workbenchMessages.floatingWindowPutBack),
+				onSelect: () => relocateFileBar('layout', source),
+			},
+		];
+	});
 	const moveFileBar = useMemoizedFn(async (side: 'left' | 'right'): Promise<ActionResult<void>> => {
 		const workspaceId = shownWorkspaceId();
 		if (workspaceId === null) return { code: 'area-unavailable', kind: 'blocked' };
@@ -208,12 +240,23 @@ export function useWorkbenchAreaLayout({
 	return React.useMemo(
 		() => ({
 			dockedMenu,
+			floatingFileBarRows,
 			floatingRows,
 			maximizedAreas,
 			moveFileBar: serves ? moveFileBar : undefined,
+			relocateFileBar: serves ? relocateFileBar : undefined,
 			resizeSplit: serves ? resizeSplit : undefined,
 			serves,
 		}),
-		[dockedMenu, floatingRows, maximizedAreas, moveFileBar, resizeSplit, serves],
+		[
+			dockedMenu,
+			floatingFileBarRows,
+			floatingRows,
+			maximizedAreas,
+			moveFileBar,
+			relocateFileBar,
+			resizeSplit,
+			serves,
+		],
 	);
 }

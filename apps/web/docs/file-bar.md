@@ -230,6 +230,17 @@ is 4 ms.
   docks only where the docked Areas beside it keep their least width, 481 px for each Area of Tabs
   side by side; otherwise it steps aside as the Sidebar does, as it does while an Area is maximized,
   and only a docked choice persists, so regained room docks it as it was left.
+- The toggles row ends in ⋯, the File Bar's Area menu, whose items also end the row's right-click
+  menu: Float File Bar, or Put back in layout while it floats, where the authority lays Workspaces
+  out; Move File Bar Left or Right while it docks; and Hide File Bar. Floating, by any window, it shows
+  in a window over the layout as a floating Area of Tabs does, with its name where an Area's Tab row
+  stands. That window's menu holds Put back in layout, which docks it at the side it left, and its
+  Close is Hide File Bar, because a File Bar never closes. Its place, stacking and picture in picture
+  are this window's as every floating window's are, and its picture in picture names the view it
+  shows. Shown again in this window, or asked for the keys by the region cycle or a view's command,
+  it comes out of picture in picture above the other windows, and shrinking it while it holds the
+  keys gives them back to the terminal; a press in it leaves the keys' Area of Tabs as it was. The
+  mobile layout never floats it.
 - Whether the File Bar shows is each Workspace's own, so its button, keys and menus act on the
   Workspace the window shows; its width, view and hidden toggles are the device's. A Workspace without
   a state of its own shows it as it was last left anywhere, which is how a layout kept before

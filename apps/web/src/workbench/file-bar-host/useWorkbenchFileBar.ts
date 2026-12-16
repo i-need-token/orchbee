@@ -5,7 +5,7 @@ import {
 	type ActionScope,
 } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { fileBarMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { fileBarMessages, useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
 import type { ResizablePanelHandle } from '@orchbee/ui/components';
 import * as React from 'react';
 
@@ -46,7 +46,13 @@ import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/wo
 import type { WorkbenchFileBarMachineDeletedState } from '../components/workbench-file-bar-machine-deleted/WorkbenchFileBarMachineDeleted';
 import type { WorkbenchQuestions } from '../components/workbench-question-dialog/model/WorkbenchQuestions';
 import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
-import { buildFileBarRowMenu, showFileBarViewActionId } from './file-bar-row-menu';
+import {
+	buildFileBarAreaMenu,
+	buildFileBarRowMenu,
+	fileBarViewLabel,
+	showFileBarViewActionId,
+	type FileBarMenuSource,
+} from './file-bar-row-menu';
 import { isUnclaimedEscape } from '../utils/isUnclaimedEscape';
 import { resolveWorkbenchFocusRegionFromTarget } from '../utils/workbench-focus-dom';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
@@ -81,12 +87,20 @@ interface ResizablePanelSize {
 	readonly inPixels: number;
 }
 
-/** Where the File Bar shows: docked on a side of the terminal area, over it, or nowhere. */
-type FileBarPlacement = FileBarPosition | 'hidden' | 'overlay';
+/**
+ * Where the File Bar shows: docked on a side of the terminal area, over it, floating in a window over
+ * the layout, or nowhere.
+ */
+type FileBarPlacement = FileBarPosition | 'floating' | 'hidden' | 'overlay';
 
 /** What the File Bar shows wherever it shows: its views, their toggles and the row's menu. */
 interface WorkbenchFileBarContent {
 	readonly activeView: FileBarViewId;
+	/**
+	 * Its Area menu as it opens, which a button ending the toggles row shows: Float or Put back in
+	 * layout, the move to the other side and Hide; null in a floating window, whose own menu has it.
+	 */
+	readonly areaMenu: (() => readonly FileBarRowMenuEntry[]) | null;
 	/** Attaches the File Bar's landmark, which tells whether focus is inside the File Bar. */
 	readonly attachElement: (element: HTMLElement | null) => (() => void) | undefined;
 	/** The loaded column, or null while its chunk loads or after it failed to. */
@@ -163,6 +177,14 @@ interface WorkbenchFileBarOverlay extends WorkbenchFileBarContent {
 	readonly width: number;
 }
 
+/** The File Bar floating in a window over the layout. */
+interface WorkbenchFileBarFloating extends WorkbenchFileBarContent {
+	/** Shows its active view with the keys, as its window does when it restores from a card. */
+	readonly focus: () => void;
+	/** Its active view's name, which its window's picture in picture says. */
+	readonly viewName: string;
+}
+
 /** Source Control's part of the window, from the File Bar's chunk. */
 interface WorkbenchFileBarGitSession {
 	readonly Blame: FileBarModule['Blame'];
@@ -206,6 +228,8 @@ export interface WorkbenchFileBarView {
 	readonly fileOpened: () => boolean;
 	/** Shows the Search view with a text's results, at a place in them or at the search box. */
 	readonly findText: (pattern: string, at: TextSearchPlace | null) => void;
+	/** Present while it floats in a window over the layout and shows in this window. */
+	readonly floating: WorkbenchFileBarFloating | null;
 	/**
 	 * Present from the load of the File Bar's chunk on, shown or hidden, so Git's questions for the
 	 * Workspace whose session the File Bar holds reach the window, and what Source Control told about
@@ -244,11 +268,20 @@ export interface WorkbenchFileBarLayoutPlace {
 	readonly areasMinimumWidth: number;
 	/** Whether an Area maximized over the layout covers its place too, so it steps aside meanwhile. */
 	readonly covered: boolean;
+	/** Whether it floats in a window over the layout, which needs no room to dock. */
+	readonly floats: boolean;
 	/**
 	 * Moves it to the other side of the layout; absent where the layout gives it no side of its own,
 	 * where the device's side setting places it and a move writes that setting.
 	 */
 	readonly moveTo: ((side: FileBarPosition) => Promise<ActionResult<void>>) | undefined;
+	/**
+	 * Floats it, or puts it back in the layout at the side it left, telling a refusal or failure
+	 * itself; absent where the layout gives it no place of its own.
+	 */
+	readonly relocate:
+		| ((destination: 'float' | 'layout', source: FileBarMenuSource) => void)
+		| undefined;
 	/** The side the layout gives it; null where the device's side setting places it. */
 	readonly side: FileBarPosition | null;
 }
@@ -512,7 +545,8 @@ export function useWorkbenchFileBar({
 	const [overlayOpen, setOverlayOpen] = React.useState(false);
 	// The mobile layout never docks it, whatever room its panel group reports.
 	// An Area maximized over the layout covers the File Bar's place too.
-	const stepsAside = mobile || layoutPlace.covered || !roomToDock;
+	const { floats } = layoutPlace;
+	const stepsAside = !floats && (mobile || layoutPlace.covered || !roomToDock);
 	// Gaining or losing the room to dock closes the File Bar over the terminal area or the window, so
 	// it docks again as it was left, as the Sidebar does across its docking width, while crossing the
 	// mobile width alone keeps it open in the other form, as it keeps the Sidebar; a surface opening
@@ -527,10 +561,12 @@ export function useWorkbenchFileBar({
 		setSurfacesSeen(surfacesOverContent);
 		if (surfacesOverContent) setOverlayOpen(false);
 	}
+	// Floating, it shows and hides as it does docked, in a window that needs no room.
 	const dockable = !stepsAside;
-	const docked = dockable && visible;
+	const docked = !floats && dockable && visible;
+	const floatingShown = floats && visible;
 	const overlayShown = stepsAside && overlayOpen;
-	const shown = docked || overlayShown;
+	const shown = docked || floatingShown || overlayShown;
 	// Over the terminal area the File Bar takes the keys as it opens, as the Sidebar over the content
 	// does, and the Sidebar and the Tab list give way to it.
 	const openOverlay = useMemoizedFn(() => {
@@ -731,18 +767,25 @@ export function useWorkbenchFileBar({
 		commit(keepFileBarToggle(current, view));
 		setViewFocusRequest((request) => request + 1);
 	});
-	const rowMenu = useMemoizedFn((sections: readonly FileBarRowMenuEntry[]) =>
-		buildFileBarRowMenu({
-			formatMessage: (descriptor) => intl.formatMessage(descriptor),
-			layout: layoutReference.current,
-			position,
-			report: reportActionOutcome,
-			scope: actionScope,
-			sections,
-			setToggleShown,
-			shortcutLabelForAction,
-			typedRuntime,
-		}).map((entry) =>
+	const { relocate } = layoutPlace;
+	const areaMenuOptions = () => ({
+		formatMessage: (descriptor: MessageDescriptor) => intl.formatMessage(descriptor),
+		position,
+		// Where the layout gives it a place of its own, it floats from there and goes back there.
+		relocation:
+			relocate === undefined
+				? null
+				: {
+						floats,
+						relocate: (source: FileBarMenuSource) => relocate(floats ? 'layout' : 'float', source),
+					},
+		report: reportActionOutcome,
+		scope: actionScope,
+		shortcutLabelForAction,
+		typedRuntime,
+	});
+	const uncovering = (entries: readonly FileBarRowMenuEntry[]): readonly FileBarRowMenuEntry[] =>
+		entries.map((entry) =>
 			entry.kind === 'separator'
 				? entry
 				: {
@@ -752,8 +795,18 @@ export function useWorkbenchFileBar({
 							entry.run();
 						},
 					},
+		);
+	const rowMenu = useMemoizedFn((sections: readonly FileBarRowMenuEntry[]) =>
+		uncovering(
+			buildFileBarRowMenu({
+				...areaMenuOptions(),
+				layout: layoutReference.current,
+				sections,
+				setToggleShown,
+			}),
 		),
 	);
+	const areaMenu = useMemoizedFn(() => uncovering(buildFileBarAreaMenu(areaMenuOptions(), 'menu')));
 	const toggles = React.useMemo(() => shownFileBarToggles(layout), [layout]);
 	// The button also uncovers a hidden File Bar's place, so the File Bar it shows is not beneath the
 	// full tier.
@@ -918,6 +971,7 @@ export function useWorkbenchFileBar({
 	// request made as it shows from hiding survives.
 	let placement: FileBarPlacement = 'hidden';
 	if (docked) placement = position;
+	else if (floatingShown) placement = 'floating';
 	else if (overlayShown) placement = 'overlay';
 	const [placementForFocus, setPlacementForFocus] = React.useState(placement);
 	if (placementForFocus !== placement) {
@@ -1045,6 +1099,7 @@ export function useWorkbenchFileBar({
 	};
 	const content = (): WorkbenchFileBarContent => ({
 		activeView: layout.activeView,
+		areaMenu: floats ? null : areaMenu,
 		attachElement,
 		content: load.kind === 'ready' ? load.module.FileBarColumn : null,
 		explorerRequest,
@@ -1060,6 +1115,18 @@ export function useWorkbenchFileBar({
 		toggles,
 		viewFocusRequest,
 	});
+	if (floatingShown) {
+		return {
+			...base,
+			column: null,
+			floating: {
+				...content(),
+				focus: focusFileBar,
+				viewName: intl.formatMessage(fileBarViewLabel(layout.activeView)),
+			},
+			overlay: null,
+		};
+	}
 	if (docked) {
 		return {
 			...base,
@@ -1076,10 +1143,11 @@ export function useWorkbenchFileBar({
 				panelReference,
 				terminalAreaMinSize: `${areasMinimumWidth}px`,
 			},
+			floating: null,
 			overlay: null,
 		};
 	}
-	if (!overlayShown) return { ...base, column: null, overlay: null };
+	if (!overlayShown) return { ...base, column: null, floating: null, overlay: null };
 	const overlayContent = {
 		...content(),
 		onKeyDown: onOverlayKeyDown,
@@ -1087,12 +1155,18 @@ export function useWorkbenchFileBar({
 		width: layout.width,
 	};
 	if (mobile) {
-		return { ...base, column: null, overlay: { ...overlayContent, fill: true, inlineStart: 0 } };
+		return {
+			...base,
+			column: null,
+			floating: null,
+			overlay: { ...overlayContent, fill: true, inlineStart: 0 },
+		};
 	}
-	if (overlayStart === null) return { ...base, column: null, overlay: null };
+	if (overlayStart === null) return { ...base, column: null, floating: null, overlay: null };
 	return {
 		...base,
 		column: null,
+		floating: null,
 		overlay: { ...overlayContent, fill: false, inlineStart: overlayStart },
 	};
 }

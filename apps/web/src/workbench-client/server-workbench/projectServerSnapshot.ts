@@ -1,5 +1,5 @@
 import { workbenchTabMessages, type IntlShape } from '@orchbee/i18n';
-import type { WorkbenchDockedArea } from '../../project-workspace';
+import type { WorkbenchDockedArea, WorkbenchWorkspace } from '../../project-workspace';
 import type {
 	WorkbenchPublication,
 	WorkbenchPublishedTab,
@@ -28,6 +28,7 @@ type Navigation = WorkbenchSnapshot['navigation'];
 type Directory = Navigation['directories'][number];
 type Workspace = Navigation['workspaces'][number];
 type AreaNode = NonNullable<Workspace['layout']>['root'];
+type FloatingAreas = NonNullable<Workspace['layout']>['floating'];
 type Tab = WorkbenchTerminalContext['tabs'][number];
 type PanelNode = WorkbenchPublishedTab['root'];
 type WorkbenchPanelContent = Extract<PanelNode, { readonly kind: 'panel' }>['contents'][number];
@@ -104,6 +105,7 @@ export function projectServerSnapshot(
 			floatingTerminalContextIds: (workspace.layout?.floating ?? []).flatMap((area) =>
 				area.kind === 'tabs' ? [area.terminalContextId] : [],
 			),
+			...projectFloatingFileBar(workspace.layout?.floating),
 			id: workspace.workspaceId,
 			...(workspace.layout === undefined
 				? {}
@@ -113,6 +115,18 @@ export function projectServerSnapshot(
 			terminalContextId: workspace.terminalContextId,
 		})),
 	};
+}
+
+/** A Workspace's File Bar while it floats, which goes back to the right unless it names a side. */
+function projectFloatingFileBar(
+	floating: FloatingAreas,
+): Pick<WorkbenchWorkspace, 'floatingFileBar'> {
+	for (const area of floating ?? []) {
+		if (area.kind === 'file-bar') {
+			return { floatingFileBar: { areaId: area.areaId, side: area.side ?? 'right' } };
+		}
+	}
+	return {};
 }
 
 /** A Workspace's split tree, whose splits share their space evenly where they name no ratio. */

@@ -171,3 +171,15 @@
 	opacity: var(--ob-sys-opacity-disabled);
 	pointer-events: none;
 }
+
+/* The File Bar's name, where an Area's Tab row stands, which a press on moves the window. */
+.title {
+	min-width: 0;
+	flex: 1;
+	overflow: hidden;
+	padding-inline: var(--ob-ref-space-3);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
