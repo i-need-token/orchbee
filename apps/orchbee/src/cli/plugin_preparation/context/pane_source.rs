@@ -131,7 +131,7 @@ impl<'a> Source<'a> {
             {
                 None
             } else {
-                Some(selection::select(&clients, self.explicit, None)?.clone())
+                Some(selection::select(&clients, self.explicit, None, snapshot)?.clone())
             }
         } else {
             None

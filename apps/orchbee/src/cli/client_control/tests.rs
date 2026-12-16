@@ -333,6 +333,8 @@ fn client_control_grammar_validates_all_paths_and_conflicts_before_runtime() {
 
 #[test]
 fn client_control_selection_is_exact_fresh_and_never_guesses_between_clients() {
+    use orchbee_workbench_protocol::{ShownTabs, WorkbenchTabId};
+    let snapshot = snapshot();
     let first = record();
     let mut second = first.clone();
     second.client_id = WorkbenchClientId::parse("00000000000000000000000000000009").unwrap();
@@ -342,17 +344,21 @@ fn client_control_selection_is_exact_fresh_and_never_guesses_between_clients() {
     );
     let clients = vec![first.clone(), second.clone()];
     assert_eq!(
-        selection::select(&[], None, None).unwrap_err().kind,
+        selection::select(&[], None, None, &snapshot)
+            .unwrap_err()
+            .kind,
         FailureKind::NotFound
     );
     assert_eq!(
-        selection::select(std::slice::from_ref(&first), None, None)
+        selection::select(std::slice::from_ref(&first), None, None, &snapshot)
             .unwrap()
             .client_id,
         first.client_id
     );
     assert_eq!(
-        selection::select(&clients, None, None).unwrap_err().kind,
+        selection::select(&clients, None, None, &snapshot)
+            .unwrap_err()
+            .kind,
         FailureKind::Ambiguous
     );
     let caller = Target::Id(
@@ -367,26 +373,59 @@ fn client_control_selection_is_exact_fresh_and_never_guesses_between_clients() {
             .to_string(),
     );
     assert_eq!(
-        selection::select(&clients, None, Some(&caller))
+        selection::select(&clients, None, Some(&caller), &snapshot)
             .unwrap()
             .client_id,
         first.client_id
     );
     assert_eq!(
-        selection::select(&clients, Some(&second.client_id), Some(&caller))
+        selection::select(&clients, Some(&second.client_id), Some(&caller), &snapshot)
             .unwrap()
             .client_id,
         second.client_id
     );
-    second.availability = ClientViewAvailability::Stale;
+    // Without a view focused on the caller's Panel, the one whose Areas of Tabs show the Panel's Tab
+    // is found, a view naming no shown Tabs showing its selection's, and two such views are ambiguous.
+    let tab = |value: u64| WorkbenchTabId::parse(&format!("{value:032x}")).unwrap();
+    let mut beside = second.clone();
+    beside.view.selection.as_mut().unwrap().tab_id = Some(tab(9));
+    beside.view.shown_tab_ids = Some(ShownTabs::new(vec![tab(9), tab(5)]).unwrap());
+    let mut elsewhere = beside.clone();
+    elsewhere.client_id = WorkbenchClientId::parse("0000000000000000000000000000000b").unwrap();
+    elsewhere.view.shown_tab_ids = None;
+    let found = |clients: &[ClientViewRecord]| {
+        selection::select(clients, None, Some(&caller), &snapshot)
+            .map(|client| client.client_id.clone())
+    };
     assert_eq!(
-        selection::select(std::slice::from_ref(&second), Some(&second.client_id), None)
+        found(&[elsewhere.clone(), beside.clone()]).unwrap(),
+        beside.client_id
+    );
+    elsewhere.view.selection.as_mut().unwrap().tab_id = Some(tab(5));
+    assert_eq!(
+        found(&[elsewhere.clone(), beside.clone()])
             .unwrap_err()
             .kind,
+        FailureKind::Ambiguous
+    );
+    assert_eq!(
+        found(&[elsewhere, beside, first.clone()]).unwrap(),
+        first.client_id
+    );
+    second.availability = ClientViewAvailability::Stale;
+    assert_eq!(
+        selection::select(
+            std::slice::from_ref(&second),
+            Some(&second.client_id),
+            None,
+            &snapshot
+        )
+        .unwrap_err()
+        .kind,
         FailureKind::ServiceUnavailable
     );
     assert_eq!(
-        selection::select(&[first.clone(), second], None, None)
+        selection::select(&[first.clone(), second], None, None, &snapshot)
             .unwrap()
             .client_id,
         first.client_id
@@ -401,7 +440,7 @@ fn client_control_selection_is_exact_fresh_and_never_guesses_between_clients() {
             },
             &inactive,
             None,
-            &snapshot()
+            &snapshot
         )
         .unwrap(),
         ClientViewIntent::ToggleZoom { .. }

@@ -359,7 +359,7 @@ fn created_from_receipt(receipt: &mutation::Receipt, split: bool) -> Result<Crea
 
 pub(in crate::cli) fn select_ready_client(
     client: &mut LocalClient,
-    session: &SessionId,
+    snapshot: &Snapshot,
     explicit: Option<&orchbee_workbench_protocol::WorkbenchClientId>,
     caller: Option<&Target>,
     deadline: Instant,
@@ -367,7 +367,7 @@ pub(in crate::cli) fn select_ready_client(
 ) -> Result<ClientViewRecord, Failure> {
     let reply = control::exchange(
         client,
-        session,
+        &snapshot.session_id,
         ClientViewAction::List {},
         deadline,
         signals,
@@ -386,7 +386,7 @@ pub(in crate::cli) fn select_ready_client(
             return Err(Failure::new(FailureKind::ProtocolInvalid));
         }
     };
-    let selected = selection::select(&clients, explicit, caller)?.clone();
+    let selected = selection::select(&clients, explicit, caller, snapshot)?.clone();
     if selected.view.phase != ClientViewPhase::Ready {
         return Err(Failure::new(FailureKind::ServiceUnavailable));
     }
@@ -689,7 +689,7 @@ fn prepare(
         if needs_client(command) || (targeting::needs_source(command) && caller.is_none()) {
             Some(select_ready_client(
                 client,
-                &snapshot.session_id,
+                snapshot,
                 command.client.as_ref(),
                 caller.as_ref(),
                 deadline,

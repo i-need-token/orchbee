@@ -167,7 +167,7 @@ fn execute(
             }
         };
         selection::current_panel(
-            selection::select(&clients, command.client.as_ref(), None)?,
+            selection::select(&clients, command.client.as_ref(), None, &snapshot)?,
             &snapshot,
         )?
     };

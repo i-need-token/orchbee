@@ -147,7 +147,7 @@ pub(super) fn create(
         Some(
             super::super::creation::workflow::select_ready_client(
                 client,
-                &snapshot.session_id,
+                snapshot,
                 placement.client,
                 caller.as_ref(),
                 deadline,

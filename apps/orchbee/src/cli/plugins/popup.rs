@@ -102,7 +102,8 @@ fn execute(
     let ClientViewOutcome::Listed { clients } = listed.outcome else {
         return Err(Reason::ClientListingUnavailable.failure());
     };
-    let selected = client_control::selection::select(&clients, explicit, caller.as_ref())?.clone();
+    let selected =
+        client_control::selection::select(&clients, explicit, caller.as_ref(), &snapshot)?.clone();
     let id = query::request_id()?;
     let answer = if let Some(command) = command {
         // A busy Client still answers the passive source reads and names why it refuses the

@@ -54,10 +54,14 @@ pub(in crate::cli) fn terminal_unavailable(
     )
     .client_panel(client.client_kind, panel.to_string())
 }
+/// The Client a command addresses: the one `explicit` names; else, for a command run in a terminal,
+/// the one current view that focuses the caller's Panel, or failing that the one whose Areas of Tabs
+/// show the Panel's Tab; else the sole current view. Several equally matching views are ambiguous.
 pub(in crate::cli) fn select<'a>(
     clients: &'a [ClientViewRecord],
     explicit: Option<&WorkbenchClientId>,
     caller: Option<&Target>,
+    snapshot: &Snapshot,
 ) -> Result<&'a ClientViewRecord, Failure> {
     if let Some(id) = explicit {
         let client = clients
@@ -73,20 +77,29 @@ pub(in crate::cli) fn select<'a>(
         }
         return Ok(client);
     }
-    let candidates: Vec<_> = clients
+    let current = clients
         .iter()
-        .filter(|client| {
-            client.availability == ClientViewAvailability::Current
-                && caller.is_none_or(|caller| {
-                    client.view.selection.as_ref().is_some_and(|selection| {
-                        selection
-                            .panel_id
-                            .as_ref()
-                            .is_some_and(|panel| panel.as_str() == caller.text())
-                    })
-                })
-        })
-        .collect();
+        .filter(|client| client.availability == ClientViewAvailability::Current);
+    let candidates: Vec<_> = match caller {
+        None => current.collect(),
+        Some(caller) => {
+            let focusing: Vec<_> = current
+                .clone()
+                .filter(|client| focuses(client, caller))
+                .collect();
+            if focusing.is_empty() {
+                let tab = results::panel_entries(snapshot)
+                    .into_iter()
+                    .find(|(panel, ..)| panel.as_str() == caller.text())
+                    .map(|(_, _, tab)| &tab.tab_id);
+                current
+                    .filter(|client| tab.is_some_and(|tab| shows(client, tab)))
+                    .collect()
+            } else {
+                focusing
+            }
+        }
+    };
     match candidates.as_slice() {
         [client] => Ok(client),
         [] => Err(failure(FailureKind::NotFound, "client-not-found", vec![])),
@@ -95,6 +108,29 @@ pub(in crate::cli) fn select<'a>(
             "client-ambiguous",
             &candidates,
         )),
+    }
+}
+
+/// Whether `client`'s view focuses the caller's Panel.
+fn focuses(client: &ClientViewRecord, caller: &Target) -> bool {
+    client
+        .view
+        .selection
+        .as_ref()
+        .and_then(|selection| selection.panel_id.as_ref())
+        .is_some_and(|panel| panel.as_str() == caller.text())
+}
+
+/// Whether one of `client`'s Areas of Tabs shows `tab`, as its view's shown Tabs name it, or as the
+/// selection of a view that names none does.
+fn shows(client: &ClientViewRecord, tab: &WorkbenchTabId) -> bool {
+    match &client.view.shown_tab_ids {
+        Some(shown) => shown.ids().contains(tab),
+        None => client
+            .view
+            .selection
+            .as_ref()
+            .is_some_and(|selection| selection.tab_id.as_ref() == Some(tab)),
     }
 }
 /// A read must not silently follow a moved Panel away from the observed Client location.

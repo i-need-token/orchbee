@@ -103,7 +103,7 @@ fn collect(
             PanelQueryTarget::Client(id) => Some(id),
             _ => None,
         };
-        let selected = selection::select(&clients, explicit, None)?;
+        let selected = selection::select(&clients, explicit, None, &snapshot)?;
         let panel = if matches!(command, QueryCommand::PanelCurrent(_)) {
             selection::observed_panel(selected, &snapshot)?
         } else {

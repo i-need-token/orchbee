@@ -84,7 +84,8 @@ fn observe(
                 return Err(Failure::new(FailureKind::ProtocolInvalid));
             }
         };
-        let selected = selection::select(&clients, command.client.as_ref(), caller.as_ref())?;
+        let selected =
+            selection::select(&clients, command.client.as_ref(), caller.as_ref(), snapshot)?;
         if selected.view.phase != ClientViewPhase::Ready {
             return Err(failure(FailureKind::ServiceUnavailable, "client-not-ready"));
         }

@@ -2,10 +2,10 @@
 use super::error;
 use crate::{
     cli::{Failure, FailureKind, results},
-    invocation::{LayoutApplyCommand, LayoutDestination, Resource, TabContext},
+    invocation::{LayoutApplyCommand, LayoutDestination, Resource, TabContext, Target},
 };
 use orchbee_workbench_protocol::{
-    ClientViewRecord, Snapshot, Tab, WorkbenchLabel, WorkbenchTerminalContextId,
+    ClientViewRecord, Snapshot, Tab, WorkbenchLabel, WorkbenchPanelId, WorkbenchTerminalContextId,
 };
 pub(super) struct Destination {
     pub(super) context: WorkbenchTerminalContextId,
@@ -13,13 +13,25 @@ pub(super) struct Destination {
     pub(super) label: WorkbenchLabel,
     pub(super) automatic: bool,
     pub(super) focus: bool,
+    /// The Panel in the destination Area whose directory a new Tab starts in when the layout names
+    /// none: the caller's, else the selected Client's focused one.
+    pub(super) source: Option<WorkbenchPanelId>,
 }
+/// Where the layout goes. A new Tab without a destination opens in the caller's Area of Tabs, else
+/// in the selected Client's focused one.
 pub(super) fn resolve(
     command: &LayoutApplyCommand,
     snapshot: &Snapshot,
     client: Option<&ClientViewRecord>,
+    caller: Option<&Target>,
 ) -> Result<Destination, Failure> {
     let selected = client.and_then(|client| client.view.selection.as_ref());
+    let caller = caller.and_then(|caller| {
+        results::panel_entries(snapshot)
+            .into_iter()
+            .find(|(panel, ..)| panel.as_str() == caller.text())
+            .map(|(panel, context, _)| (panel, &context.terminal_context_id))
+    });
     let (context, old) = match &command.destination {
         LayoutDestination::Replace(target) => {
             let (context, tab) = results::resolve_or_fail(
@@ -53,10 +65,13 @@ pub(super) fn resolve(
                 .terminal_context_id
                 .clone(),
                 Some(TabContext::Area(id)) => id.clone(),
-                None => selected
-                    .ok_or_else(|| error(FailureKind::NotFound, "destination-unavailable"))?
-                    .terminal_context_id
-                    .clone(),
+                None => match caller {
+                    Some((_, context)) => context.clone(),
+                    None => selected
+                        .ok_or_else(|| error(FailureKind::NotFound, "destination-unavailable"))?
+                        .terminal_context_id
+                        .clone(),
+                },
             };
             (context, None)
         }
@@ -90,11 +105,18 @@ pub(super) fn resolve(
         || old.as_ref().is_some_and(|old| {
             selected.is_some_and(|selection| selection.tab_id.as_ref() == Some(&old.tab_id))
         });
+    let source = match caller {
+        Some((panel, area)) if *area == context => Some(panel.clone()),
+        _ => selected
+            .filter(|selection| selection.terminal_context_id == context)
+            .and_then(|selection| selection.panel_id.clone()),
+    };
     Ok(Destination {
         context,
         old,
         label,
         automatic,
         focus,
+        source,
     })
 }

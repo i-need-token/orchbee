@@ -199,11 +199,7 @@ impl<'a> Engine<'a> {
                     .cloned()
             }
         } else {
-            self.selected
-                .as_ref()
-                .and_then(|client| client.view.selection.as_ref())
-                .filter(|selection| selection.terminal_context_id == self.destination.context)
-                .and_then(|selection| selection.panel_id.clone())
+            self.destination.source.clone()
         };
         if let Some(panel) = panel {
             self.default_directory = self.directory(&panel, 0)?;

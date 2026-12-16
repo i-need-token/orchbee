@@ -144,8 +144,12 @@ fn execute(
             return Err(super::Reason::ClientListingUnavailable.failure());
         }
     };
-    let selected =
-        client_control::selection::select(&clients, command.client.as_ref(), caller.as_ref())?;
+    let selected = client_control::selection::select(
+        &clients,
+        command.client.as_ref(),
+        caller.as_ref(),
+        &snapshot,
+    )?;
     let answer = client_control::exchange::submit_control(
         &mut client,
         &snapshot.session_id,
