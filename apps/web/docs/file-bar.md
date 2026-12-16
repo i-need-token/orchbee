@@ -230,7 +230,9 @@ is 4 ms.
   docks only where each docked Area of Tabs beside it keeps 481 px at the layout's shares, wherever
   the layout holds it; otherwise it steps aside as the Sidebar does, as it does while an Area is
   maximized, and opens over the layout from the side it stands on, and only a docked choice
-  persists, so regained room docks it as it was left.
+  persists, so regained room docks it as it was left; open over the layout as the room comes back,
+  from a wider window or an Area another window closed, it stays shown where it now fits, with the
+  keys it held.
 - The toggles row ends in ⋯, the File Bar's Area menu, whose items also end the row's right-click
   menu: Float File Bar, or Put back in layout while it floats, where the authority lays Workspaces
   out; Move File Bar Left or Right while it docks; and Hide File Bar. Floating, by any window, it shows

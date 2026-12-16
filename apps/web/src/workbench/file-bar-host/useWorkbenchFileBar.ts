@@ -238,6 +238,8 @@ export interface WorkbenchFileBarView {
 	readonly fileOpened: () => boolean;
 	/** Shows the Search view with a text's results, at a place in them or at the search box. */
 	readonly findText: (pattern: string, at: TextSearchPlace | null) => void;
+	/** Shows the File Bar wherever it fits, its active view taking the keys. */
+	readonly focus: () => void;
 	/** Present while it floats in a window over the layout and shows in this window. */
 	readonly floating: WorkbenchFileBarFloating | null;
 	/**
@@ -565,13 +567,17 @@ export function useWorkbenchFileBar({
 	// An Area maximized over the layout covers the File Bar's place too.
 	const { floats } = layoutPlace;
 	const stepsAside = !floats && (mobile || layoutPlace.covered || !roomToDock);
-	// Gaining or losing the room to dock closes the File Bar over the terminal area or the window, so
-	// it docks again as it was left, as the Sidebar does across its docking width, while crossing the
-	// mobile width alone keeps it open in the other form, as it keeps the Sidebar; a surface opening
-	// over the content in its place closes it too.
+	// Losing the room to dock puts the docked File Bar aside, and regained room docks it again as it
+	// was left, as the Sidebar does across its docking width, while crossing the mobile width alone
+	// keeps it open in the other form, as it keeps the Sidebar; a surface opening over the content in
+	// its place closes it too. Open over the terminal area or the window as the room comes back, as a
+	// wider window or an Area another window closed gives it, it stays shown where it now fits, so the
+	// keys it held stay in it.
 	const [stepsAsideSeen, setStepsAsideSeen] = React.useState(stepsAside);
+	const [keptFromOverlay, setKeptFromOverlay] = React.useState(false);
 	if (stepsAsideSeen !== stepsAside) {
 		setStepsAsideSeen(stepsAside);
+		setKeptFromOverlay(!stepsAside && overlayOpen);
 		setOverlayOpen(false);
 	}
 	const [surfacesSeen, setSurfacesSeen] = React.useState(surfacesOverContent);
@@ -581,10 +587,20 @@ export function useWorkbenchFileBar({
 	}
 	// Floating, it shows and hides as it does docked, in a window that needs no room.
 	const dockable = !stepsAside;
-	const docked = !floats && dockable && visible;
-	const floatingShown = floats && visible;
+	const docked = !floats && dockable && (visible || keptFromOverlay);
+	const floatingShown = floats && (visible || keptFromOverlay);
 	const overlayShown = stepsAside && overlayOpen;
 	const shown = docked || floatingShown || overlayShown;
+	// The File Bar kept from over the terminal area shows from then on as any shown File Bar does.
+	const keepShownFromOverlay = useMemoizedFn(() => {
+		setKeptFromOverlay(false);
+		if (visibleNow()) return;
+		prepareShow();
+		commitVisible(true);
+	});
+	React.useLayoutEffect(() => {
+		if (keptFromOverlay) keepShownFromOverlay();
+	}, [keepShownFromOverlay, keptFromOverlay]);
 	// Over the terminal area the File Bar takes the keys as it opens, as the Sidebar over the content
 	// does, and the Sidebar and the Tab list give way to it.
 	const openOverlay = useMemoizedFn(() => {
@@ -1140,6 +1156,7 @@ export function useWorkbenchFileBar({
 		askExplorer,
 		fileOpened,
 		findText,
+		focus: focusFileBar,
 		gitSession,
 		moveCatcher: moveDrag.catcher,
 		onLayoutChanged,
