@@ -4,6 +4,56 @@
 	color: var(--ob-sys-color-text-primary);
 }
 
+/* Words beside a whole path, each keeping the spaces at its edges, in a line its holder narrows. */
+.beside {
+	display: flex;
+	min-inline-size: 0;
+	white-space: pre;
+}
+
+/* Beside a whole path, another name, such as where a file moved to, gives way at its end. */
+.beside > .subject {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* A whole path gives way in its middle, one part at a time: first its start, then the folder the file
+   is in, and the file's name only where the line cannot hold even that. */
+.path {
+	display: inline-flex;
+	min-inline-size: 0;
+	color: var(--ob-sys-color-text-primary);
+}
+
+.pathStart,
+.pathFolder,
+.pathName {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* A line keeps its first character in place of an ellipsis, so a start too narrow for one and an
+   ellipsis begins with a space of no width, and shows the ellipsis alone. */
+.pathStart::before {
+	content: '\200B';
+}
+
+/* The folder and the name keep their room until they would take most of the path's, and then leave
+   its start enough to show where the path starts and that some of it is left out. */
+.pathEnd {
+	display: flex;
+	flex: none;
+	max-inline-size: 85%;
+}
+
+.pathName {
+	flex: none;
+	max-inline-size: 100%;
+}
+
 .code {
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-code-sm);

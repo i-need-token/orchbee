@@ -42,6 +42,7 @@ export type {
 	GroupRow,
 	MessageRow,
 	NoticeRow,
+	PathParts,
 	PlaceholderRow,
 	PlanRow,
 	RequestRow,
