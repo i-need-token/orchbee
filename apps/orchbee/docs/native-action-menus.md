@@ -81,7 +81,7 @@ closes with the Panel's own Close, and **Close panel…** closes every content i
 
 A Session that serves the Area commands also offers the [floating
 windows](native-context-selection.md#floating-areas). **Float Panel** (`workbench.panel.float`, the
-GUI's) follows New terminal in this Panel in the Panel menu and Close {name}… in the global menu; it
+GUI's) follows the child terminal rows in the Panel menu and Close {name}… in the global menu; it
 sends `panel.relocate` to a new floating window, which this window then shows, and stays grey for a
 Panel that is already all a floating window holds. The global menu's Area group holds **Focus next
 Area** (`Ctrl+b F`, `workbench.focus.next-region`, the GUI's) while the Workspace holds more than

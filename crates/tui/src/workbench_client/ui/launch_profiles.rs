@@ -60,7 +60,7 @@ pub(super) fn main_elsewhere(
 pub(super) enum NewTerminal<'a> {
     /// A new Tab of the current Workspace, on that Workspace's machine.
     Tab,
-    /// A split of the focused Panel, or a new terminal content of a Panel, on its Tab's machine.
+    /// A split of the focused Panel, on its Tab's machine.
     Split,
     /// A child terminal of the painted Panel, on its main terminal's machine.
     Child(&'a crate::tui_hit_map::DrawnPresentationTarget),

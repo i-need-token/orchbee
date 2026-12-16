@@ -1390,9 +1390,9 @@ binding-only provenance and cannot inherit a primary terminal creation outcome.
 
 Select previous and next child terminal (`Ctrl+b (` and `Ctrl+b )`, `[keys].previous_child_terminal`
 and `[keys].next_child_terminal`) step the focused Panel's selection; it wraps in canonical order and
-is a no-op with one member. A Panel holds one content, which this window shows. Showing a terminal
-shows its main terminal; showing a file attaches nothing and leaves the focus selected without an
-attachment. When the shown content leaves the Panel, the content that takes its place shows. Stable Presentation targeting serves Agent focus. A Panel that shows a
+is a no-op with one member. A Panel holds one content: a terminal shows its main terminal, and a file
+attaches nothing and leaves the focus selected without an attachment. Stable Presentation targeting
+serves Agent focus. A Panel that shows a
 child observes its [drawer's](tui-shell-layout.md#child-terminal-drawer) cells as its pane geometry,
 so the switch resizes the child to the drawer while the detached main terminal keeps its size, as
 moving the drawer's top edge does, and a child created while the main terminal shows asks for the

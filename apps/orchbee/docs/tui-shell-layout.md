@@ -442,8 +442,8 @@ another or to a new Tab shows there what it showed. While a Panel is maximized, 
 drop. A Panel dropped anywhere on itself, its edges and title included, moves nothing. The dragged
 title takes a dragged Tab's tint; the place a release takes is outlined in the bold focus color
 around what the release does, such as `Move to a new Tab` (`移到新标签页`), with a split's new
-divider drawn; and
-the status line reads `Release: Split Panel right · Esc cancel` (`松开：向右拆分面板 · Esc 取消`), or
+divider drawn; and the status line reads `Release: Split Panel right · Esc cancel`
+(`松开：向右拆分面板 · Esc 取消`), or
 `Can't go between pinned Tabs · Esc cancel` or `Release here to cancel · Esc cancel` where a release
 moves nothing. Escape, a modifier, focus loss, an overlay, or a repaint that moves a place cancels
 the drag, and its release then does nothing.

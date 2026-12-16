@@ -10,17 +10,15 @@ use crate::workbench_state::{ContentChoice, WorkbenchClientState};
 use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     ProtocolVersion, WorkbenchAction, WorkbenchAreaReference, WorkbenchAreaRelocateDestination,
-    WorkbenchCommand, WorkbenchContentId, WorkbenchContentMoveDestination, WorkbenchLabel,
-    WorkbenchPanelId, WorkbenchPanelRelocateDestination, WorkbenchPanelSplitDirection,
-    WorkbenchRequestId, WorkbenchTabGroupId, WorkbenchTabId, WorkbenchTabInsertIndex,
-    WorkbenchTabRelocateDestination, WorkbenchTerminalContextId, WorkbenchTerminalGeometry,
+    WorkbenchCommand, WorkbenchContentId, WorkbenchContentMoveDestination, WorkbenchPanelId,
+    WorkbenchPanelRelocateDestination, WorkbenchPanelSplitDirection, WorkbenchRequestId,
+    WorkbenchTabGroupId, WorkbenchTabId, WorkbenchTabInsertIndex, WorkbenchTabRelocateDestination,
+    WorkbenchTerminalContextId,
 };
 
 /// What a person asked of one of a Panel's contents, or of the Panel's own place.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum AreaRequest {
-    /// Adds a new terminal content at the end of the Panel, which this window then shows.
-    NewTerminal,
     /// Moves the content named by `content`, its identity, to `destination`.
     MoveContent {
         content: String,
@@ -152,36 +150,6 @@ impl WorkbenchClientState {
         // A Panel moved whole, or the floating Area it sits in, shows where it lands what it showed.
         let mut shown = self.shown_content(panel).map(ContentChoice::shown);
         let intent = match request {
-            AreaRequest::NewTerminal => {
-                // A folder names a place on one machine, so the new terminal, which runs on its
-                // Tab's machine, starts in the shown terminal's only while that runs there too.
-                let context = self.cache.terminal_context_id()?;
-                let placements =
-                    crate::machine_marks::Placements::of(self.cache.canonical_snapshot(), context);
-                let source = match self.shown_content(panel) {
-                    Some(crate::workbench_projection::ShownContent::Terminal {
-                        terminal, ..
-                    }) => Some(terminal.presentation_id()),
-                    _ => None,
-                }
-                .filter(|main| placements.terminal_mark(main).is_none())
-                .cloned();
-                PanelIntent::CreateContent {
-                    label: WorkbenchLabel::next_child(
-                        panel
-                            .presentations()
-                            .map(|member| member.presentation_label().as_str()),
-                    ),
-                    geometry: WorkbenchTerminalGeometry::new(
-                        self.latest_geometry.columns(),
-                        self.latest_geometry.rows(),
-                        self.latest_geometry.cell_pixel_width(),
-                        self.latest_geometry.cell_pixel_height(),
-                    )
-                    .ok()?,
-                    source,
-                }
-            }
             AreaRequest::MoveContent {
                 content,
                 destination,
@@ -386,18 +354,15 @@ impl WorkbenchClientState {
 }
 
 impl PanelOperation {
-    /// The command an Area request sends at its baseline's revision: `panel.create-terminal` of a
-    /// new terminal content, `content.move`, `content.close`, `content.close-if-idle`,
-    /// `panel.relocate`, `tab.relocate`, `area.relocate`, or `area.merge` of its Area. A Panel
-    /// moved within its Tab sends `panel.move` instead, as a keyboard move does. A new terminal
-    /// content's directory is the sender's to add.
+    /// The command an Area request sends at its baseline's revision: `content.move`,
+    /// `content.close`, `content.close-if-idle`, `panel.relocate`, `tab.relocate`,
+    /// `area.relocate`, or `area.merge` of its Area. A Panel moved within its Tab sends
+    /// `panel.move` instead, as a keyboard move does.
     pub(crate) fn area_command(&self) -> Option<WorkbenchCommand> {
         let terminal_context_id = self.baseline.terminal_context_id()?.clone();
         let tab_id = self.target.tab_id().clone();
         let panel_id = self.panel_id.clone();
         let action = match &self.intent {
-            // A Panel holds one content, so the Server takes no new terminal content.
-            PanelIntent::CreateContent { .. } => return None,
             PanelIntent::ContentMove {
                 content_id,
                 destination,

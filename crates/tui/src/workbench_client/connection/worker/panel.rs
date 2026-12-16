@@ -186,32 +186,6 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 });
                 self.submit_child_terminal(&operation, request, cutoff)?
             }
-            PanelIntent::CreateContent { source, .. } => match operation.area_command() {
-                // A Panel holds one content, so no command adds a terminal to one.
-                None => PanelResult::NotSubmitted,
-                Some(mut request) => {
-                    // It starts in the directory of the terminal the Panel shows, as a child does.
-                    if let Some(source) = source
-                        && let crate::workbench_projection::ClientContextLocation::Workspace {
-                            workspace_id,
-                            ..
-                        } = baseline.location()
-                        && let WorkbenchAction::PanelCreateTerminal { options, .. } =
-                            &mut request.action
-                    {
-                        options.cwd = self.read_current_directory(
-                            baseline.session_id(),
-                            workspace_id,
-                            Some(CurrentDirectoryPanel {
-                                panel_id: operation.panel_id().clone(),
-                                presentation_id: source.clone(),
-                            }),
-                            cutoff,
-                        )?;
-                    }
-                    self.submit_child_terminal(&operation, request, cutoff)?
-                }
-            },
             intent @ (PanelIntent::Close | PanelIntent::CloseIfIdle) => {
                 let terminal_context_id = baseline
                     .terminal_context_id()
