@@ -173,6 +173,11 @@ interface WorkbenchFileBarOverlay extends WorkbenchFileBarContent {
 	readonly onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void;
 	/** A press outside it closes it and gives the terminal the keys. */
 	readonly onScrimPointerDown: (event: React.PointerEvent<HTMLDivElement>) => void;
+	/**
+	 * After a drag of it moved it: it closes and gives the terminal the keys, and shows where it went
+	 * if it fits there.
+	 */
+	readonly placed: () => void;
 	/** Its own width, which it keeps as far as the terminal area reaches. */
 	readonly width: number;
 }
@@ -592,6 +597,13 @@ export function useWorkbenchFileBar({
 		if (!isUnclaimedEscape(event)) return;
 		event.preventDefault();
 		returnFromOverlay();
+	});
+	// A drag of it that moved it leaves it where it went, shown there as far as the room allows.
+	const placedFromOverlay = useMemoizedFn(() => {
+		returnFromOverlay();
+		if (visibleNow()) return;
+		prepareShow();
+		commitVisible(true);
 	});
 	const onOverlayScrimPointerDown = useMemoizedFn((event: React.PointerEvent<HTMLDivElement>) => {
 		// The scrim is gone before the press's mousedown, which would land on the Workbench root and
@@ -1175,6 +1187,7 @@ export function useWorkbenchFileBar({
 		...content(),
 		onKeyDown: onOverlayKeyDown,
 		onScrimPointerDown: onOverlayScrimPointerDown,
+		placed: placedFromOverlay,
 		width: layout.width,
 	};
 	if (mobile) {

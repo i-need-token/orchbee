@@ -1,3 +1,4 @@
+import type { ActionResult } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileBarMessages, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import type { TabStripDragDetach } from '@orchbee/tab-strip';
@@ -25,6 +26,17 @@ import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProject
 import type { WorkbenchAreaReference, WorkbenchAuthority } from '../types/workbench-authority';
 import type { useWorkbenchActions } from './useWorkbenchActions';
 
+/** What the place a whole Area's drag starts from hears of it, to step out of the drag's way. */
+interface WorkbenchAreaDragWatch {
+	/** The drag started. */
+	readonly started: () => void;
+	/**
+	 * The drag is over: `move` is the move its drop sent, which settles as the Session answers it, or
+	 * null where it was cancelled or released where nothing takes it.
+	 */
+	readonly ended: (move: Promise<ActionResult<unknown>> | null) => void;
+}
+
 /** Drags of whole Tabs and Areas in this window, and the places on their way. */
 export interface WorkbenchAreaDrags {
 	/**
@@ -36,11 +48,12 @@ export interface WorkbenchAreaDrags {
 	readonly hover: WorkbenchDragHover;
 	/**
 	 * Follows a press on a docked Area's grip, its Tab row's blank space or the File Bar's toggles row,
-	 * which a drag turns into moving the whole Area.
+	 * which a drag turns into moving the whole Area; `watch` hears the drag start and end.
 	 */
 	readonly pressArea: (
 		area: WorkbenchAreaReference,
 		event: React.PointerEvent<HTMLElement>,
+		watch?: WorkbenchAreaDragWatch,
 	) => void;
 }
 
@@ -82,8 +95,13 @@ export function useWorkbenchAreaDrags({
 			: undefined;
 	};
 	const pressArea = useMemoizedFn(
-		(area: WorkbenchAreaReference, event: React.PointerEvent<HTMLElement>): void => {
+		(
+			area: WorkbenchAreaReference,
+			event: React.PointerEvent<HTMLElement>,
+			watch?: WorkbenchAreaDragWatch,
+		): void => {
 			let endFloat: (() => void) | null = null;
+			let move: Promise<ActionResult<unknown>> | null = null;
 			const start = () => {
 				const workspace = workspaceOf(area);
 				if (workspace === undefined) return null;
@@ -124,27 +142,29 @@ export function useWorkbenchAreaDrags({
 					},
 					merge: (targetTerminalContextId) => {
 						if (area.kind !== 'tabs') return;
-						invoke(
+						move = invoke(
 							WORKBENCH_ACTION_IDS.mergeArea,
 							{ targetTerminalContextId, terminalContextId: area.terminalContextId },
 							'pointer',
-						);
+						).completion;
 					},
 					relocate: (destination) => {
-						invoke(
+						move = invoke(
 							WORKBENCH_ACTION_IDS.relocateArea,
 							{ area, destination, workspaceId },
 							'pointer',
-						);
+						).completion;
 					},
 					workspaceId,
 				};
 				endFloat = float.begin();
+				watch?.started();
 				return WORKBENCH_AREA_DRAG.carry(payload, label);
 			};
 			startPointerDrag(event.nativeEvent, event.currentTarget, start, () => {
 				endFloat?.();
 				endFloat = null;
+				watch?.ended(move);
 			});
 		},
 	);
