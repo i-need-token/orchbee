@@ -1,7 +1,7 @@
 use super::*;
 use orchbee_capability_node_protocol::{
-    ControlRejection, HostCreationId, TerminalViewerAction, TerminalViewerOutcome,
-    TerminalViewerRequest, ViewerRejection, WorkerGeneration, WorkerId,
+    ControlRejection, HostCreationId, MAXIMUM_CONTROLLER_GRANTS, TerminalViewerAction,
+    TerminalViewerOutcome, TerminalViewerRequest, ViewerRejection, WorkerGeneration, WorkerId,
 };
 use orchbee_local_ipc::LocalStream as UnixStream;
 use orchbee_terminal_protocol::{
@@ -95,8 +95,9 @@ fn frame(id: u8, epoch: HostEpoch) -> TestResult<Vec<u8>> {
 }
 
 #[test]
-fn actual_zero_one_twenty_three_twenty_four_slots_are_freed_only_on_commit() -> TestResult {
-    for count in [0, 1, 23, 24] {
+fn actual_zero_one_all_but_one_and_all_slots_are_freed_only_on_commit() -> TestResult {
+    let full = u8::try_from(MAXIMUM_VIEWERS)?;
+    for count in [0, 1, full - 1, full] {
         let (host, _peer) = host()?;
         for id in 1..=count {
             host.viewers
@@ -105,9 +106,9 @@ fn actual_zero_one_twenty_three_twenty_four_slots_are_freed_only_on_commit() -> 
                 .map_err(|e| format!("{e:?}"))?;
             host.receive_event(frame(id, host.host_epoch())?);
         }
-        if count == 24 {
+        if count == full {
             assert_eq!(
-                host.viewers.borrow_mut().admit(&viewer(25, 5)?),
+                host.viewers.borrow_mut().admit(&viewer(full + 1, 5)?),
                 Err(ViewerRejection::CapacityExceeded)
             );
         }
@@ -128,14 +129,14 @@ fn actual_zero_one_twenty_three_twenty_four_slots_are_freed_only_on_commit() -> 
             );
             host.receive_event(frame(id, host.host_epoch())?);
         }
-        for id in 10..34 {
+        for id in 10..10 + full {
             host.viewers
                 .borrow_mut()
                 .admit(&viewer(id, 6)?)
                 .map_err(|e| format!("{e:?}"))?;
         }
         assert_eq!(
-            host.viewers.borrow_mut().admit(&viewer(35, 6)?),
+            host.viewers.borrow_mut().admit(&viewer(11 + full, 6)?),
             Err(ViewerRejection::CapacityExceeded)
         );
     }
@@ -145,8 +146,9 @@ fn actual_zero_one_twenty_three_twenty_four_slots_are_freed_only_on_commit() -> 
 #[test]
 fn prepared_cleanup_captures_all_viewers_and_commit_releases_their_records() -> TestResult {
     let (host, _peer) = host()?;
+    let full = u8::try_from(MAXIMUM_VIEWERS)?;
     let mut retained = 0;
-    for id in 1..=24_u8 {
+    for id in 1..=full {
         host.viewers
             .borrow_mut()
             .admit(&viewer(id, 5)?)
@@ -163,9 +165,12 @@ fn prepared_cleanup_captures_all_viewers_and_commit_releases_their_records() -> 
             <= 1024 * 1024
     );
     let prepared = host.prepare_target_cleanup(identity(5)?)?;
-    assert_eq!(prepared.target.viewers.iter().flatten().count(), 24);
+    assert_eq!(
+        prepared.target.viewers.iter().flatten().count(),
+        MAXIMUM_VIEWERS
+    );
     host.commit_target_cleanup(prepared);
-    for id in 1..=24_u8 {
+    for id in 1..=full {
         let request = viewer(id, 5)?;
         assert!(host.disposed_viewer(request.attachment_id));
         assert_eq!(
@@ -206,9 +211,10 @@ fn retirement_frees_cleanup_cells_for_closes_past_the_binding_bound() -> TestRes
 }
 
 #[test]
-fn target_cleanup_preserves_sibling_flight_and_seven_other_controllers() -> TestResult {
+fn target_cleanup_preserves_sibling_flights_and_every_other_controller() -> TestResult {
     let (host, _peer) = host()?;
-    for id in 1..=8 {
+    let full = u8::try_from(MAXIMUM_CONTROLLER_GRANTS)?;
+    for id in 1..=full {
         let request = viewer(id, id)?;
         host.viewers
             .borrow_mut()
@@ -224,19 +230,20 @@ fn target_cleanup_preserves_sibling_flight_and_seven_other_controllers() -> Test
             )
             .map_err(|e| format!("{e:?}"))?;
     }
+    let next = full + 1;
     assert_eq!(
         host.controllers.borrow_mut().reserve(
-            OperationId::from_bytes([9; 16])?,
-            OperationId::from_bytes([109; 16])?,
-            identity(9)?.terminal_id()
+            OperationId::from_bytes([next; 16])?,
+            OperationId::from_bytes([100 + next; 16])?,
+            identity(next)?.terminal_id()
         ),
         Err(ControlRejection::ControllerBusy)
     );
-    // One target has one controller even though it may have eight viewers.
+    // One target has one controller even though it may have many viewers.
     assert_eq!(
         host.controllers.borrow_mut().reserve(
-            OperationId::from_bytes([19; 16])?,
-            OperationId::from_bytes([119; 16])?,
+            OperationId::from_bytes([next + 10; 16])?,
+            OperationId::from_bytes([110 + next; 16])?,
             identity(1)?.terminal_id()
         ),
         Err(ControlRejection::ControllerBusy)
@@ -248,7 +255,7 @@ fn target_cleanup_preserves_sibling_flight_and_seven_other_controllers() -> Test
             .borrow()
             .contains(OperationId::from_bytes([101; 16])?)
     );
-    for id in 2..=8 {
+    for id in 2..=full {
         assert!(
             host.controllers
                 .borrow()
@@ -264,9 +271,9 @@ fn target_cleanup_preserves_sibling_flight_and_seven_other_controllers() -> Test
     host.controllers
         .borrow_mut()
         .reserve(
-            OperationId::from_bytes([9; 16])?,
-            OperationId::from_bytes([109; 16])?,
-            identity(9)?.terminal_id(),
+            OperationId::from_bytes([next; 16])?,
+            OperationId::from_bytes([100 + next; 16])?,
+            identity(next)?.terminal_id(),
         )
         .map_err(|e| format!("{e:?}"))?;
     // An exact old ID removal does not erase a distinct later reservation.
@@ -276,7 +283,7 @@ fn target_cleanup_preserves_sibling_flight_and_seven_other_controllers() -> Test
     assert!(
         host.controllers
             .borrow()
-            .contains(OperationId::from_bytes([109; 16])?)
+            .contains(OperationId::from_bytes([100 + next; 16])?)
     );
     Ok(())
 }
