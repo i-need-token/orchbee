@@ -58,6 +58,12 @@ export type {
 } from './desktop-notification-claim-contract';
 
 export {
+	DesktopWebPagesRendererMessageSchema,
+	type DesktopWebPagesMainMessage,
+	type DesktopWebPagesRendererMessage,
+} from './desktop-web-pages-contract';
+
+export {
 	DESKTOP_WINDOW_CAPTION_IPC_CHANNEL,
 	DESKTOP_WINDOW_CAPTION_WINDOW_MESSAGE,
 	DesktopWindowCaptionColorSchema,
