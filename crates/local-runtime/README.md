@@ -1507,10 +1507,11 @@ reader, the `orchbee config default` reference, `config check` key knowledge, th
 published key file all derive from it, so adding a key starts there.
 
 A key's `SettingScope` says whose machine's files hold it. `Client` keys describe how one Client
-looks and takes input (`general.language`, `appearance.*`, the terminal font, padding, opacity,
-Option, selection-copy and blank-row keys, `notifications.*`, `keys.*`, and the File Bar's
-`explorer.*` and `git.*`) and are read from the file on that Client's machine. `Server` keys
-describe what the Server does (`terminal.new_cwd`, `scrollback_bytes`, `restore_after_restart`, the
+looks and takes input (`general.language`, `appearance.*` but the File Bar's side, the terminal
+font, padding, opacity, Option, selection-copy and blank-row keys, `notifications.*`, `keys.*`, and
+the File Bar's `explorer.*` and `git.*`) and are read from the file on that Client's machine.
+`Server` keys describe what the Server does (`appearance.file_bar.position`, the File Bar's side in
+a Workspace it creates, `terminal.new_cwd`, `scrollback_bytes`, `restore_after_restart`, the
 launch profiles and default profile, `worktrees.path`, `worktrees.directory`, `worktrees.repositories`, `agents.auto_allow.claude`,
 `agents.auto_allow.codex`, `agents.auto_allow.gemini`, `agents.auto_allow.opencode`,
 `agents.auto_allow.offer`, `update.channel`, `update.automatic`) and are read from the attached

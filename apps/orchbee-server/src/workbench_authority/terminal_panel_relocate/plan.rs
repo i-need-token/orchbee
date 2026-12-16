@@ -206,7 +206,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                 NewTabPlace::default()
             }
         };
-        let last_identity = allocate(self.authority.last_identity, count)?;
+        let mut last_identity = allocate(self.authority.last_identity, count)?;
         let minted = match &self.destination {
             WorkbenchPanelRelocateDestination::Tab { .. } => Some(Minted::Split {
                 split_id: WorkbenchSplitId::parse(&identity(last_identity - 2))
@@ -329,6 +329,9 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                 tabs: Vec::new(),
                 terminal_context_id: target_context_id.clone(),
             });
+            last_identity =
+                self.authority
+                    .place_new_file_bar(&mut candidate, &workspace_id, last_identity)?;
             created_workspace_id = Some(workspace_id);
         }
         if matches!(

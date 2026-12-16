@@ -48,17 +48,23 @@ fn generated_area_moves_keep_every_tab_and_settle_every_area() {
                 }
             })
             .collect();
-        match run(&steps) {
+        // Every other trace gives its second Workspace the File Bar on the left.
+        let file_bar = if seed % 2 == 0 {
+            FileBarSide::Left
+        } else {
+            FileBarSide::Right
+        };
+        match run(&steps, file_bar) {
             Ok(outcomes) => {
                 for (outcome, count) in outcomes {
                     *seen.entry(outcome).or_insert(0) += count;
                 }
             }
             Err(failure) => {
-                let reduced = shrink(steps);
+                let reduced = shrink(steps, file_bar);
                 panic!(
                     "seed={seed}; first={failure}; reduced={reduced:?}; failure={:?}",
-                    run(&reduced)
+                    run(&reduced, file_bar)
                 );
             }
         }
@@ -83,12 +89,12 @@ fn generated_area_moves_keep_every_tab_and_settle_every_area() {
     }
 }
 
-fn shrink(mut steps: Vec<Step>) -> Vec<Step> {
+fn shrink(mut steps: Vec<Step>, file_bar: FileBarSide) -> Vec<Step> {
     let mut index = 0;
     while index < steps.len() {
         let mut candidate = steps.clone();
         candidate.remove(index);
-        if run(&candidate).is_err() {
+        if run(&candidate, file_bar).is_err() {
             steps = candidate;
             index = 0;
         } else {
@@ -99,9 +105,10 @@ fn shrink(mut steps: Vec<Step>) -> Vec<Step> {
 }
 
 /// The fixture Workspace with six Tabs, the first pinned and the third and fourth in a group, and
-/// a second Workspace without a Tab.
-fn fixture() -> (WorkbenchAuthority, WorkbenchGrant) {
+/// a second Workspace without a Tab, its File Bar on the `file_bar` side.
+fn fixture(file_bar: FileBarSide) -> (WorkbenchAuthority, WorkbenchGrant) {
     let (mut authority, grant) = authority();
+    authority.set_new_workspace_file_bar(file_bar);
     for terminal in 0..6 {
         authority
             .append_fixture_tab(PresentationBinding {
@@ -544,9 +551,27 @@ fn relocated(
 
 /// Runs `steps` and counts what they committed, by command and destination, and the refused moves
 /// of a Workspace's last docked Area.
-fn run(steps: &[Step]) -> Result<BTreeMap<&'static str, usize>, String> {
+fn run(steps: &[Step], file_bar: FileBarSide) -> Result<BTreeMap<&'static str, usize>, String> {
     let mut seen = BTreeMap::new();
-    let (mut authority, grant) = fixture();
+    let (mut authority, grant) = fixture(file_bar);
+    let second = authority
+        .snapshot()
+        .navigation
+        .workspaces
+        .iter()
+        .find(|workspace| workspace.label == "Second")
+        .unwrap();
+    require(
+        second.layout.as_ref().map_or(FileBarSide::Right, |layout| {
+            layout
+                .root
+                .side(&AreaNode::FileBar {
+                    area_id: layout.docked_file_bar().unwrap().clone(),
+                })
+                .unwrap()
+        }) == file_bar,
+        "a new Workspace's File Bar is not on the side the settings give",
+    )?;
     let expected_tabs = tabs(authority.snapshot());
     for (offset, step) in steps.iter().enumerate() {
         let before = authority.snapshot().clone();

@@ -398,6 +398,8 @@ pub struct WorkbenchAuthority {
     // The file contents whose text some Client holds unsaved changes for, which the Client view
     // registry fills; no request removes one.
     unsaved: crate::UnsavedEdits,
+    // The side a new Workspace's File Bar takes, which the Session's settings give.
+    new_workspace_file_bar: orchbee_workbench_protocol::FileBarSide,
 }
 
 impl WorkbenchAuthority {
@@ -441,7 +443,41 @@ impl WorkbenchAuthority {
             machine_stops: machine_stops::MachineStops::default(),
             workspace_folders: workspace_folders::WorkspaceFolders::default(),
             unsaved: crate::UnsavedEdits::default(),
+            new_workspace_file_bar: orchbee_workbench_protocol::FileBarSide::Right,
         })
+    }
+
+    /// Sets the side a new Workspace's File Bar takes from now on; Workspaces already open keep
+    /// theirs.
+    pub fn set_new_workspace_file_bar(&mut self, side: orchbee_workbench_protocol::FileBarSide) {
+        self.new_workspace_file_bar = side;
+    }
+
+    /// Gives the Workspace `workspace_id` that `candidate` adds its File Bar on the side new
+    /// Workspaces take, answering `last_identity` past what that takes: on the left a layout from
+    /// the next four identities, on the right none, the layout it shows without one.
+    fn place_new_file_bar(
+        &self,
+        candidate: &mut Snapshot,
+        workspace_id: &WorkbenchWorkspaceId,
+        last_identity: u128,
+    ) -> Result<u128, PlanFailure> {
+        if self.new_workspace_file_bar.is_right() {
+            return Ok(last_identity);
+        }
+        let top = allocate(last_identity, 4)?;
+        let workspace = candidate
+            .navigation
+            .workspaces
+            .iter_mut()
+            .find(|workspace| &workspace.workspace_id == workspace_id)
+            .ok_or(PlanFailure::Internal)?;
+        workspace.layout = Some(docked_area::single(
+            &workspace.terminal_context_id,
+            self.new_workspace_file_bar,
+            top,
+        )?);
+        Ok(top)
     }
 
     #[must_use]
@@ -954,6 +990,8 @@ impl WorkbenchAuthority {
                     candidate
                         .terminal_contexts
                         .push(empty_context(terminal_context_id.clone()));
+                    last_identity =
+                        self.place_new_file_bar(&mut candidate, &workspace_id, last_identity)?;
                     candidate.revision = revision;
                     WorkbenchCommandOutcome::WorkspaceCreated {
                         revision,

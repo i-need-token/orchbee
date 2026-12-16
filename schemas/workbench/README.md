@@ -181,7 +181,9 @@ names belongs to that Workspace alone, the File Bar appears exactly once, the sp
 least one Area of Tabs, and the first of them is the Workspace's `terminalContextId`. A Workspace has
 at most 256 Areas of Tabs. A floating File Bar may carry the `side`, `left` or `right`, of the
 layout edge it goes back to; absent means the right. Without a layout, a Workspace shows its one
-Area of Tabs with its File Bar on its right.
+Area of Tabs with its File Bar on its right. A Workspace the Server creates takes the File Bar side
+that `appearance.file_bar.position` sets in the Session's settings: on the left it comes with a
+layout, on the right without one.
 
 A Server sends `contents` and `layout` only to a Client whose `client-server` handshake answer lists
 `workbench-areas`. The [areas corpus](v1/workbench-areas-conformance-v1.json) holds their cases for

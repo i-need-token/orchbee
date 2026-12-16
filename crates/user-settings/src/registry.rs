@@ -507,8 +507,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         V::Choice(&["right", "left"]),
         D::Text("right"),
         (C::FileBar, G::Placement),
-        CLIENT,
-        "Docking side of the File Bar: right or left of the terminal area.",
+        SERVER,
+        "Docking side of a new Workspace's File Bar: right or left of the terminal area.",
     )
     .page()
     .clients(DESKTOP),

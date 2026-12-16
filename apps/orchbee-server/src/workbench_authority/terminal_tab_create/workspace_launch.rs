@@ -186,6 +186,11 @@ impl WorkbenchAuthority {
         candidate
             .terminal_contexts
             .push(empty_context(terminal_context_id.clone()));
+        let Ok(last_identity) =
+            self.place_new_file_bar(&mut candidate, &workspace_id, last_identity)
+        else {
+            return WorkbenchTabCreateBegin::Ready(self.retire(&command));
+        };
         WorkbenchTabCreateBegin::Admitted(Box::new(WorkbenchTabCreateAdmission {
             authority: self,
             command,

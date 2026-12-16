@@ -153,7 +153,7 @@ export const SETTING_KEY_TABLE = {
 			type: 'choice',
 			choices: ['right', 'left'],
 			default: 'right',
-			scope: 'client',
+			scope: 'server',
 			owner: 'session',
 			clients: 'desktop',
 			effect: 'immediate',

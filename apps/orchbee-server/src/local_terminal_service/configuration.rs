@@ -723,7 +723,27 @@ impl super::LocalTerminalService {
         configuration: &UserSettingsLoad,
     ) -> std::io::Result<()> {
         self.configuration
-            .install_initial(Registry::prepare_initial(configuration)?)
+            .install_initial(Registry::prepare_initial(configuration)?)?;
+        self.new_workspaces_follow_settings();
+        Ok(())
+    }
+    /// Gives the Workbench the side `appearance.file_bar.position` sets for a new Workspace's File
+    /// Bar; before startup installs configuration it stays on the right. Read before the
+    /// coordinator lock is taken.
+    pub(super) fn new_workspaces_follow_settings(&self) {
+        let Some(side) = self.configuration.with_settings(|settings| {
+            match settings.file_values.get("appearance.file_bar.position") {
+                Some(orchbee_local_runtime::Scalar::Text(side)) if side == "left" => {
+                    orchbee_workbench_protocol::FileBarSide::Left
+                }
+                _ => orchbee_workbench_protocol::FileBarSide::Right,
+            }
+        }) else {
+            return;
+        };
+        if let Ok(mut coordinator) = self.coordinator.lock() {
+            coordinator.set_new_workspace_file_bar(side);
+        }
     }
     /// Samples the frozen `config.toml` location and publishes a changed file: a file that cannot
     /// be read or parsed publishes its state and keeps the last valid settings until it changes.
@@ -797,6 +817,7 @@ impl super::LocalTerminalService {
         if output_off {
             self.remove_terminal_output();
         }
+        self.new_workspaces_follow_settings();
         self.hold_agent_confirmations();
     }
 }
