@@ -441,3 +441,80 @@ fn navigation_memory_remembers_ready_focus_across_a_transient_frame_proof_gap() 
     assert_eq!(state.desired().unwrap().panel(), &panel);
     assert_eq!(state.active().unwrap().panel_index(), 1);
 }
+
+/// The file content `file` names.
+fn file_content(file: &str) -> orchbee_workbench_protocol::PanelContent {
+    serde_json::from_value(serde_json::json!({
+        "kind": "file",
+        "contentId": file,
+        "editor": "{\"kind\":\"text\"}",
+        "label": "notes.md",
+        "machine": "local",
+    }))
+    .unwrap()
+}
+
+#[test]
+fn a_replacing_client_shows_again_what_each_panel_of_its_area_showed() {
+    let (notes, plan) = (id(0x0a), id(0x0b));
+    // Each Tab's Panel holds a file beside its terminal: `notes` in the first, `plan` in the second.
+    let mut session = snapshot(2, 1, None);
+    for (tab, file) in session.terminal_contexts[0]
+        .tabs
+        .iter_mut()
+        .zip([&notes, &plan])
+    {
+        let PanelNode::Panel(panel) = &mut tab.root else {
+            unreachable!()
+        };
+        panel.contents.push(file_content(file));
+    }
+    let cache = project_preferred_workspace(&session).unwrap();
+    let location = cache.location().clone();
+    let member = |index: u128| crate::workbench_projection::ClientMemberTarget {
+        tab: tab_id(1_000 + index * 10),
+        panel: panel_id(1_001 + index * 10),
+        presentation: presentation_id(1_002 + index * 10),
+    };
+    // The window showed `notes` in the first Tab, then `plan` in the second.
+    let mut old = super::super::test_support::ready_at(cache.clone(), Some(&member(1)));
+    let first = SelectedTab::new_panel(
+        PaneKey::new(AttachmentKey::new(1, member(0).tab), member(0).panel),
+        0,
+        0,
+    );
+    old.navigation_memory
+        .remember_content(&old.cache, &first, &notes);
+    let target = old
+        .target_for_file(1, &member(1).panel, &plan, 2, deadlines())
+        .unwrap();
+    assert!(old.begin_file_switch(target, &plan));
+    // A start names a terminal, so the replacing Client starts at the terminal beside `plan`.
+    let mut fresh = super::super::test_support::starting_at(cache, Some(&member(1)));
+    assert_eq!(
+        fresh.inherit_navigation_memory(old.navigation_memory()),
+        Some((1, member(1).panel, ContentChoice::File(plan.clone())))
+    );
+    let shown = |index: u128| {
+        let tab = fresh.tab(usize::try_from(index).unwrap()).unwrap();
+        let panel = tab
+            .panel(tab.panel_index(&member(index).panel).unwrap())
+            .unwrap();
+        fresh
+            .navigation_memory
+            .shown(&location, panel)
+            .unwrap()
+            .identity()
+            .to_owned()
+    };
+    assert_eq!(
+        shown(0),
+        notes,
+        "a Panel of another Tab shows its file again"
+    );
+    assert_eq!(
+        shown(1),
+        plan,
+        "the Panel the start stood in shows its file again"
+    );
+}

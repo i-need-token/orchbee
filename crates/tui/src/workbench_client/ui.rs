@@ -90,6 +90,7 @@ mod panel;
 mod panel_close;
 mod presentation_titles;
 mod presentations;
+mod rejoin_focus;
 mod retained_frames;
 /// Volatile Client view data carried across a targeted context surface replacement.
 #[derive(Clone, Default)]
@@ -1834,6 +1835,8 @@ pub struct WorkbenchClientUi {
     settings: settings::Coordinator,
     duplication: tab_duplication::Duplication,
     held_restore: held_restore::HeldRestore,
+    /// The focus the Client this one replaces showed, which this one's start could not name.
+    rejoin_focus: Option<rejoin_focus::RejoinFocus>,
     agent_confirmations: agent_confirmations::AgentConfirmations,
     completion_acknowledgements: agent_completion::CompletionAcknowledgements,
     machine_release: machine_release::MachineRelease,
@@ -2104,6 +2107,7 @@ impl WorkbenchClientUi {
             ),
             duplication: tab_duplication::Duplication::default(),
             held_restore: held_restore::HeldRestore::default(),
+            rejoin_focus: None,
             agent_confirmations: agent_confirmations::AgentConfirmations::default(),
             completion_acknowledgements: agent_completion::CompletionAcknowledgements::default(),
             machine_release: machine_release::MachineRelease::default(),
@@ -2297,10 +2301,10 @@ impl WorkbenchClientUi {
     }
 
     pub fn inherit_retained_frame_bank(&mut self, older: RetainedFrameBank) {
-        let mut shown_file = None;
+        let mut focus = None;
         if let Some(state) = &mut self.state {
             state.inherit_floating_memory(older.floating);
-            shown_file = state.inherit_navigation_memory(older.navigation);
+            focus = state.inherit_navigation_memory(older.navigation);
         }
         if let Some(state) = &self.state {
             self.presentation_titles.inherit_older(older.titles);
@@ -2316,13 +2320,9 @@ impl WorkbenchClientUi {
                 self.history_positions.projections_cleared();
             }
         }
-        // The file the replaced Client showed in the focused Panel shows there again.
-        if let Some((index, panel, file)) = shown_file {
-            let _shown = self.select_content(
-                index,
-                &panel,
-                &crate::workbench_state::ContentChoice::File(file),
-            );
+        // The Tab, Panel and content the replaced Client showed show again.
+        if let Some(focus) = focus {
+            self.owe_rejoin_focus(focus);
         }
     }
 
@@ -2687,6 +2687,7 @@ impl WorkbenchClientUi {
             changed |= self.follow_leaving_area();
             changed |= self.follow_leaving_child();
             changed |= self.follow_shown_terminal(&mailbox);
+            changed |= self.follow_rejoin_focus();
             changed |= self.observe_typed_terminal();
             changed |= self.follow_moved();
             if crate::tui_composition::project_capture(client_capture, self.capture_claims())
@@ -4266,11 +4267,13 @@ impl WorkbenchClientUi {
     }
 
     /// Whether a requested navigation has not landed: the focused pane is the one being left.
+    /// So is the pane a start shows while the focus the replaced Client showed has not returned.
     pub fn navigation_pending(&self) -> bool {
         self.state
             .as_ref()
             .is_some_and(WorkbenchClientState::context_selection_pending)
             || self.held_navigation()
+            || self.rejoin_focus_owed()
     }
 
     fn select_context(&mut self, next: bool) -> ClientActionDisposition {

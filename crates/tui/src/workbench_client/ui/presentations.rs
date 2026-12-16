@@ -369,11 +369,42 @@ impl WorkbenchClientUi {
         )
     }
 
+    /// Shows `choice` in `panel` of the Tab at `index` for a switch nobody asked for with a key or
+    /// click: a refused admission says nothing, and a later tick may try again. True once the
+    /// switch went out.
+    pub(super) fn select_content_unasked(
+        &mut self,
+        index: usize,
+        panel: &WorkbenchPanelId,
+        choice: &ContentChoice,
+    ) -> bool {
+        let shown = match choice {
+            ContentChoice::Terminal(presentation) => ShownSwitch::Presentation {
+                presentation,
+                expected_host: None,
+            },
+            ContentChoice::File(identity) => ShownSwitch::File(identity),
+        };
+        self.admit_shown_switch(index, panel, shown, false)
+    }
+
     fn switch_shown(
         &mut self,
         index: usize,
         panel: &WorkbenchPanelId,
         shown: ShownSwitch<'_>,
+    ) -> bool {
+        self.admit_shown_switch(index, panel, shown, true)
+    }
+
+    /// Admits the switch `shown` names; `reported` shows the outcome on the status line, as for
+    /// an action the person took.
+    fn admit_shown_switch(
+        &mut self,
+        index: usize,
+        panel: &WorkbenchPanelId,
+        shown: ShownSwitch<'_>,
+        reported: bool,
     ) -> bool {
         let Some(deadlines) = OperationDeadlines::from_sample(self.clock.now()) else {
             return false;
@@ -435,7 +466,9 @@ impl WorkbenchClientUi {
                         facts.authorized_cleanup(),
                     );
                 }
-                finish_action(state, result);
+                if reported {
+                    finish_action(state, result);
+                }
             },
         );
         match result {

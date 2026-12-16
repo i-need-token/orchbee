@@ -2,7 +2,9 @@
 //! them against admitted membership. It chooses Client-local remembered selections without
 //! changing canonical display order or creating a missing target.
 
-use super::{ClientContextTabs, ClientPhase, ClientTab, SelectedTab, WorkbenchClientState};
+use super::{
+    ClientContextTabs, ClientPhase, ClientTab, ContentChoice, SelectedTab, WorkbenchClientState,
+};
 use crate::workbench_projection::{
     ClientContent, ClientContextLocation, ClientPanel, ShownContent,
 };
@@ -66,6 +68,28 @@ impl ContextMemory {
                     place,
                 },
             );
+        }
+    }
+
+    /// Takes on what `older`, the memory of the Client this one replaces, holds for this location
+    /// and this one does not. What this one remembers for `stand_in`, the Panel its start showed in
+    /// place of a focus a start cannot name, only stood in, so that Panel shows what `older` says.
+    fn inherit(&mut self, older: Self, stand_in: Option<&WorkbenchPanelId>) {
+        if self.last_tab.is_none() {
+            self.last_tab = older.last_tab;
+        }
+        for (tab, panel) in older.panels {
+            self.panels.entry(tab).or_insert(panel);
+        }
+        if let Some(panel) = stand_in {
+            self.presentations.remove(panel);
+            self.contents.remove(panel);
+        }
+        for (panel, presentation) in older.presentations {
+            self.presentations.entry(panel).or_insert(presentation);
+        }
+        for (panel, content) in older.contents {
+            self.contents.entry(panel).or_insert(content);
         }
     }
 }
@@ -199,16 +223,32 @@ impl NavigationMemory {
         }
     }
 
-    /// Takes on `older`, the memory of the Client this one replaces for the same window, as less
-    /// recent than its own, for each location it holds nothing for yet.
-    fn inherit_older(&mut self, older: Self) {
-        let newer = std::mem::take(&mut self.contexts);
-        let mut contexts: Vec<_> = older
-            .contexts
-            .into_iter()
-            .filter(|entry| !newer.iter().any(|kept| kept.location == entry.location))
-            .collect();
-        contexts.extend(newer);
+    /// Takes on `older`, the memory of the Client this one replaces for the same window: a location
+    /// it holds nothing for yet as less recent than its own, and in one it holds, what it lacks
+    /// there. `stand_in` names the Panel this Client's start showed at its location in place of
+    /// the focus `older` returns to.
+    fn inherit_older(
+        &mut self,
+        older: Self,
+        stand_in: Option<(&ClientContextLocation, &WorkbenchPanelId)>,
+    ) {
+        let mut contexts = Vec::new();
+        for entry in older.contexts {
+            match self
+                .contexts
+                .iter_mut()
+                .find(|kept| kept.location == entry.location)
+            {
+                Some(kept) => {
+                    let stand_in = stand_in
+                        .filter(|(location, _)| **location == entry.location)
+                        .map(|(_, panel)| panel);
+                    kept.inherit(entry, stand_in);
+                }
+                None => contexts.push(entry),
+            }
+        }
+        contexts.append(&mut self.contexts);
         self.contexts = contexts;
     }
 
@@ -305,25 +345,40 @@ impl NavigationMemory {
         })
     }
 
-    /// The Panel this Client focused last in `tab` at `location`, by its index there, while it
-    /// shows one of its files, with that file's identity.
-    fn shown_file(
-        &self,
-        location: &ClientContextLocation,
-        tab: &ClientTab,
-    ) -> Option<(usize, String)> {
+    /// What this memory last showed in the Area `tabs` holds: the Tab, by its index there, the
+    /// Panel it focused in that Tab, by its index, and the content that Panel showed.
+    fn focus(&self, tabs: &ClientContextTabs) -> Option<(usize, usize, ContentChoice)> {
         let entry = self
             .contexts
             .iter()
-            .find(|entry| &entry.location == location)?;
-        let index = tab.panel_index(&entry.panels.get(tab.tab_id())?.id)?;
-        let panel = tab.panel(index)?;
-        let identity = &entry.contents.get(panel.panel_id())?.identity;
-        panel
-            .contents()
-            .get(panel.content_position(identity)?)?
-            .file()?;
-        Some((index, identity.clone()))
+            .find(|entry| &entry.location == tabs.location())?;
+        let tab_index = tabs.tab_index(entry.last_tab.as_ref()?)?;
+        let tab = tabs.tabs().get(tab_index)?;
+        let panel_index = entry.panels.get(tab.tab_id())?.index_in(tab)?;
+        let shown = self.shown(tabs.location(), tab.panel(panel_index)?)?;
+        Some((tab_index, panel_index, ContentChoice::shown(shown)))
+    }
+
+    /// Remembers that `panel` at `location` shows `shown`.
+    fn remember_shown(
+        &mut self,
+        location: &ClientContextLocation,
+        panel: &ClientPanel,
+        shown: ShownContent<'_>,
+    ) {
+        let Some(entry) = self
+            .contexts
+            .iter_mut()
+            .find(|entry| &entry.location == location)
+        else {
+            return;
+        };
+        match shown {
+            ShownContent::Terminal { member, .. } => {
+                entry.show_member(panel, member.presentation_id().clone());
+            }
+            ShownContent::File(_) => entry.show_content(panel, shown.identity()),
+        }
     }
 
     pub(super) fn tab(&self, location: &ClientContextLocation) -> Option<&WorkbenchTabId> {
@@ -548,26 +603,53 @@ impl WorkbenchClientState {
             .prune(&self.cache, &self.retained_contexts);
     }
 
-    /// This Client's selection memory, which the Client that replaces it for this window takes on.
+    /// This Client's selection memory, which the Client that replaces it for this window takes on,
+    /// with the Tab, Panel and content it shows now as the last it showed in its Area of Tabs.
     pub(crate) fn navigation_memory(&self) -> NavigationMemory {
-        self.navigation_memory.clone()
+        let mut memory = self.navigation_memory.clone();
+        if let Some(selected) = self.active() {
+            memory.remember(&self.cache, selected);
+            if let Some(panel) = self
+                .cache
+                .tabs()
+                .get(selected.index())
+                .and_then(|tab| tab.panel(selected.panel_index()))
+                && let Some(shown) = self.shown_content(panel)
+            {
+                memory.remember_shown(self.cache.location(), panel, shown);
+            }
+        }
+        memory
     }
 
     /// Takes on the selection memory of the Client this one replaces for the same window, as the
-    /// Session holds its locations now. A start names a terminal alone, so where that Client's
-    /// focused Panel of the selected Tab showed a file, the Panel and the file return, by the Tab's
-    /// index, for the window to show again.
+    /// Session holds its locations now. A start names a terminal alone, so where that Client
+    /// showed another Tab, Panel or content in this Client's Area of Tabs, the Tab's index, the
+    /// Panel and that content return, for the window to show again; the Panel this Client's start
+    /// showed in their place then shows what that Client showed there.
     pub(crate) fn inherit_navigation_memory(
         &mut self,
         older: NavigationMemory,
-    ) -> Option<(usize, WorkbenchPanelId, String)> {
-        let shown_file = self.active().and_then(|active| {
-            let tab = self.cache.tabs().get(active.index())?;
-            let (panel, file) = older.shown_file(self.cache.location(), tab)?;
-            Some((active.index(), tab.panel(panel)?.panel_id().clone(), file))
+    ) -> Option<(usize, WorkbenchPanelId, ContentChoice)> {
+        let focus = self.active().and_then(|active| {
+            let (tab_index, panel_index, choice) = older.focus(&self.cache)?;
+            let panel = self.cache.tabs().get(tab_index)?.panel(panel_index)?;
+            let shown = (tab_index == active.index() && panel_index == active.panel_index())
+                .then(|| self.shown_content(panel))
+                .flatten();
+            if shown.is_some_and(|shown| choice.is(shown)) {
+                return None;
+            }
+            Some((tab_index, panel.panel_id().clone(), choice))
         });
-        self.navigation_memory.inherit_older(older);
+        let stand_in = focus
+            .as_ref()
+            .and(self.active())
+            .map(|active| active.key().panel().clone());
+        let location = self.cache.location().clone();
+        self.navigation_memory
+            .inherit_older(older, stand_in.as_ref().map(|panel| (&location, panel)));
         self.prune_navigation_memory();
-        shown_file
+        focus
     }
 }

@@ -98,10 +98,14 @@ holds its last Tab ID and each visited Tab's last Panel ID with the place that P
 Labels, ordinals and terminal bindings are not keys; the place only names a stand-in once the Panel
 is gone. The Session is fixed by the owning Session; this history is neither Server state nor
 persistent storage. A Client that replaces a lost one for the same window starts at the member the
-lost one focused, under the restoration rules below, and takes on its history for each location it
-holds none for yet, so every Area shows the Tab it showed. Where the focused Panel showed a file,
-it starts at that Panel's first terminal, else at the first terminal of the Tab, so it still comes
-back on that Tab, and then shows that file in that Panel again.
+lost one focused, under the restoration rules below, and takes on its history: all of it for each
+location it holds none for yet, so every Area shows the Tab it showed, and what it lacks in the one
+it starts in, so every Panel there shows what it showed. A start names a terminal, so where the
+focused Panel showed a file or holds no terminal, it starts at that Panel's first terminal, else at
+the first terminal of the Tab, else at the Area's first Tab. Once that start settles, the Tab, the
+Panel and what that Panel showed come back, and the Panel the start stood in shows what it showed
+before; until then nothing typed reaches a terminal. A focus moved meanwhile, or a start that has
+not settled within five seconds, leaves the focus where it is.
 
 | Input                           | Guard and result                                                                                                                                                                                                                                                                                                                                        |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
