@@ -1889,7 +1889,8 @@ connection's answer does not list, `files-edit`, `files-history` or `files-searc
 unsupported. Reads need the connection's terminal-create grant, and mutations, Puts and prompt
 answers its lifecycle grant as well; a call without them is answered `denied`. A connection holds at
 most 24 File Bar streams, 16 of them carrying Puts or read chunks, and closes one more with
-`capacity`. Each open File Bar stream keeps its reservation in the connection's budget and counts
+`capacity`; like the Client, it stops counting a stream once its Result is written, before its close
+follows. Each open File Bar stream keeps its reservation in the connection's budget and counts
 toward its 64 streams. Records the Client has not taken yet are held up to 8 MiB per connection; a
 call past that closes with `capacity`, or `outcome-unknown` for a mutation, and the process cancels
 it. The dispatcher writes a File Bar record only when no terminal or Workbench record waits, but at

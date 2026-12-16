@@ -171,6 +171,42 @@ fn a_connection_holds_at_most_24_file_bar_streams_of_which_16_carry_data() {
 }
 
 #[test]
+fn a_stream_stops_counting_once_its_result_is_written_though_its_close_still_waits() {
+    let (bar, files) = linked_file_bar();
+    let mut relay = relay(&bar, Some(GrantClass::Lifecycle));
+    let data = u64::try_from(MAXIMUM_DATA_STREAMS).unwrap();
+    for id in 1..=data {
+        assert_eq!(open(&mut relay, id, StreamMode::Request, put()), Ok(()));
+    }
+    // The process answers calls on several threads, so a second call's Result can come between the
+    // first call's Result and its close.
+    let mailbox = Arc::clone(&relay.mailbox);
+    for id in [1, 2] {
+        let result = mailbox.frame(
+            stream(id),
+            NonZeroU64::MIN,
+            StreamFrameKind::Result,
+            vec![0],
+        );
+        assert_eq!(result, Ok(()));
+    }
+    mailbox.close(stream(1), StreamCloseReason::Complete, false);
+    // While terminal records wait, a pass writes one record: the first Result, not its close.
+    assert_eq!(relay.take(Instant::now(), true).len(), 1);
+    // The Client counts that stream done at its Result and opens another in its place.
+    assert_eq!(
+        open(&mut relay, data + 1, StreamMode::Request, put()),
+        Ok(())
+    );
+    assert_eq!(
+        open(&mut relay, data + 2, StreamMode::Request, put()),
+        Err(StreamCloseReason::Capacity)
+    );
+    drop((relay, files));
+    bar.stop_before(Instant::now() + Duration::from_secs(5));
+}
+
+#[test]
 fn a_call_beyond_the_connection_grants_is_denied_and_a_record_the_relay_cannot_route_closes_its_stream()
  {
     let bar = file_bar();
