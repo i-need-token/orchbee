@@ -45,6 +45,7 @@ export const keyboardShortcutMessages = defineMessages({
 		'Inline error when a recorded key is refused on a line that accepts keys without modifiers.',
 	),
 	maximizePanel: message('keyboard.shortcuts.actions.maximizePanel'),
+	switchAgentView: message('keyboard.shortcuts.actions.switchAgentView'),
 	movePanelDown: message('keyboard.shortcuts.actions.movePanelDown'),
 	movePanelLeft: message('keyboard.shortcuts.actions.movePanelLeft'),
 	movePanelRight: message('keyboard.shortcuts.actions.movePanelRight'),
@@ -106,6 +107,7 @@ export const keyboardShortcutMessages = defineMessages({
 	),
 	toggleSidebar: message('keyboard.shortcuts.actions.toggleSidebar'),
 	availabilityActivePanel: message('keyboard.shortcuts.availability.activePanel'),
+	availabilityAgentPanel: message('keyboard.shortcuts.availability.agentPanel'),
 	availabilityActiveTerminal: message('keyboard.shortcuts.availability.activeTerminal'),
 	availabilityFocusedTerminal: message('keyboard.shortcuts.availability.focusedTerminal'),
 	availabilityFocusedTerminalWithSelection: message(

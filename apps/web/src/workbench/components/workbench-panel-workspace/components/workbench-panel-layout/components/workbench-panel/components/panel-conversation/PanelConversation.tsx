@@ -1,0 +1,216 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
+import { useOrchbeeIntl, workbenchMessages, type IntlShape } from '@orchbee/i18n';
+import { Button } from '@orchbee/ui/components';
+import * as React from 'react';
+
+import type { LiveConversationActivity } from '../../../../../../../../../agent-conversation-live';
+import type {
+	WorkbenchConversationHold,
+	WorkbenchConversationShown,
+} from '../../../../../../../../model/WorkbenchConversationSessions';
+import type { WorkbenchConversationAgent } from '../../../../../../../../types/workbench-agent-conversations';
+import type { WorkbenchAgentState } from '../../../../../../../../types/workbench-agent-observation';
+import type { WorkbenchPanelAgentConversations } from '../../../../../../../../types/workbench-panel-agent-conversations';
+import { subscribeToNothing } from '../../../../../../../../utils/subscribeToNothing';
+import { formatWorkbenchAgentProvider } from '../../../../../../../../utils/workbench-agent-names';
+import type { TerminalPresentation } from '../../../../../../model/panel-workspace-state';
+import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
+import type { TerminalTabPresentationLayer } from '../../../../../../types/terminal-tab-presentation-layer';
+import { TerminalLine } from './components/terminal-line/TerminalLine';
+import { useConversationMessagePorts } from './hooks/useConversationMessagePorts';
+import styles from './PanelConversation.module.css';
+
+interface PanelConversationProps {
+	readonly agent: WorkbenchConversationAgent;
+	/** Whether the conversation takes the keys by itself, as the terminal in its place would. */
+	readonly autoFocus: boolean;
+	readonly conversations: WorkbenchPanelAgentConversations;
+	/** Each number larger than the last gives the conversation the keys, as it would the terminal. */
+	readonly focusRequest: number;
+	readonly layer: TerminalTabPresentationLayer;
+	/** Whether the Panel layout has its sizes, before which an incoming Tab is not ready to show. */
+	readonly layoutSettled: boolean;
+	readonly panelId: string;
+	/** The main terminal, whose Agent's conversation shows in its place. */
+	readonly presentation: TerminalPresentation;
+	readonly view: WorkbenchPanelWorkspaceView;
+	readonly onSwitchToTerminal: () => void;
+}
+
+/** What the conversation shows the Agent doing, by the state the Session observes in its terminal. */
+const ACTIVITIES: Readonly<Record<WorkbenchAgentState, LiveConversationActivity>> = {
+	blocked: 'waiting',
+	done: 'idle',
+	error: 'idle',
+	idle: 'idle',
+	opening: 'idle',
+	unknown: 'unknown',
+	working: 'working',
+};
+
+const LOCATING: WorkbenchConversationShown = { kind: 'locating' };
+const locating = (): WorkbenchConversationShown => LOCATING;
+
+/** What the Panel says in the conversation's place while it has none to show, and why. */
+function statusText(
+	intl: IntlShape,
+	shown: Exclude<WorkbenchConversationShown, { kind: 'shown' }>,
+	agent: string,
+): string {
+	switch (shown.kind) {
+		case 'locating':
+			return intl.formatMessage(workbenchMessages.panelConversationLocating);
+		case 'opening':
+			return intl.formatMessage(workbenchMessages.panelConversationOpening);
+		case 'unavailable':
+			return intl.formatMessage(workbenchMessages.panelConversationUnavailable);
+		case 'unreadable':
+			return intl.formatMessage(workbenchMessages.panelConversationUnreadable);
+		case 'load-failed':
+			return intl.formatMessage(workbenchMessages.panelConversationLoadFailed);
+		case 'read-failed':
+			return intl.formatMessage(workbenchMessages.panelConversationShowFailed);
+		case 'absent':
+			switch (shown.reason) {
+				case 'no-agent':
+					return intl.formatMessage(workbenchMessages.panelConversationNoAgent);
+				case 'not-found':
+					return intl.formatMessage(workbenchMessages.panelConversationNotFound, { agent });
+				case 'not-started':
+					return intl.formatMessage(workbenchMessages.panelConversationNotStarted);
+				case 'other-machine':
+					return intl.formatMessage(workbenchMessages.panelConversationOtherMachine);
+				case 'shared-directory':
+					return intl.formatMessage(workbenchMessages.panelConversationSharedDirectory, {
+						agent,
+					});
+				case 'unsupported-agent':
+					return intl.formatMessage(workbenchMessages.panelConversationUnsupportedAgent, {
+						agent,
+					});
+			}
+	}
+}
+
+/**
+ * The conversation of the Agent in a Panel's main terminal, in the terminal's place: read from the
+ * Agent's own record while it shows, and only read, so the line below it switches to the terminal,
+ * where the person types to the Agent. Until there is a conversation to show it says why, in the
+ * Agent's name. It takes the keys as the terminal would, and counts as ready for a Tab to show at
+ * once, so a Tab switch never waits on the Agent's machine.
+ */
+export function PanelConversation({
+	agent,
+	autoFocus,
+	conversations,
+	focusRequest,
+	layer,
+	layoutSettled,
+	onSwitchToTerminal,
+	panelId,
+	presentation,
+	view,
+}: PanelConversationProps): React.ReactNode {
+	const intl = useOrchbeeIntl();
+	const { presentationId } = presentation;
+	const { sessions } = conversations;
+	const activity = ACTIVITIES[agent.state];
+	const opening = useMemoizedFn(() => ({ activity, workspace: presentation.currentCwd }));
+	const [hold, setHold] = React.useState<WorkbenchConversationHold | null>(null);
+	React.useEffect(() => {
+		const start = opening();
+		const held = sessions.hold(presentationId, start.workspace, start.activity);
+		setHold(held);
+		return () => held.release();
+	}, [opening, presentationId, sessions]);
+	React.useEffect(() => hold?.setActivity(activity), [activity, hold]);
+	const shownNow = hold?.getSnapshot ?? locating;
+	const shown = React.useSyncExternalStore(
+		hold?.subscribe ?? subscribeToNothing,
+		shownNow,
+		shownNow,
+	);
+
+	const reportReady = useMemoizedFn(() =>
+		layer.reportPresentationReady(presentationId, 'activation-ready'),
+	);
+	React.useEffect(() => {
+		if (layer.mode === 'retained' || (layer.mode === 'incoming' && !layoutSettled)) return;
+		reportReady();
+	}, [layer.epoch, layer.mode, layoutSettled, reportReady]);
+
+	const root = React.useRef<HTMLDivElement>(null);
+	const status = React.useRef<HTMLDivElement>(null);
+	const [listFocus, setListFocus] = React.useState(0);
+	const takeKeys = useMemoizedFn((): void => {
+		if (shown.kind === 'shown') setListFocus((request) => request + 1);
+		else status.current?.focus({ preventScroll: true });
+	});
+	const appliedFocusRequest = React.useRef(0);
+	React.useEffect(() => {
+		if (layer.mode !== 'active') return;
+		const requested = focusRequest > appliedFocusRequest.current;
+		if (requested) appliedFocusRequest.current = focusRequest;
+		else if (!autoFocus) return;
+		const element = root.current;
+		if (!requested && element?.contains(element.ownerDocument.activeElement) === true) return;
+		takeKeys();
+	}, [autoFocus, focusRequest, layer.mode, takeKeys]);
+	// The status and the conversation take each other's place; the keys one held go to the other.
+	React.useEffect(() => {
+		if (!autoFocus || layer.mode !== 'active') return;
+		const document = root.current?.ownerDocument;
+		if (document !== undefined && document.activeElement === document.body) takeKeys();
+	}, [autoFocus, layer.mode, shown.kind, takeKeys]);
+
+	const ports = useConversationMessagePorts(conversations, panelId, presentationId, view);
+	const agentStatus = view.presentationAgentStatuses.get(presentationId);
+	const line = (
+		<TerminalLine
+			waiting={agent.state === 'blocked' && agentStatus !== undefined ? agentStatus : null}
+			onSwitch={onSwitchToTerminal}
+		/>
+	);
+	if (shown.kind === 'shown') {
+		const { AgentConversationLive } = shown.module;
+		return (
+			<div
+				className={styles['root']}
+				data-conversation-presentation-id={presentationId}
+				data-conversation-shown='true'
+				data-slot='workbench-panel-conversation'
+				ref={root}
+			>
+				<AgentConversationLive
+					conversation={shown.conversation}
+					feed={shown.feed}
+					focusRequest={listFocus}
+					hoverless={conversations.touch}
+					input={line}
+					ports={ports}
+				/>
+			</div>
+		);
+	}
+	const retry = shown.kind === 'load-failed' || shown.kind === 'read-failed' ? hold : null;
+	return (
+		<div
+			className={styles['root']}
+			data-conversation-presentation-id={presentationId}
+			data-slot='workbench-panel-conversation'
+			ref={root}
+		>
+			<div className={styles['status']} ref={status} tabIndex={-1}>
+				<p className={styles['statusText']} role='status'>
+					{statusText(intl, shown, formatWorkbenchAgentProvider(intl, agent.provider))}
+				</p>
+				{retry === null ? null : (
+					<Button size='sm' variant='outline' onClick={() => retry.retry()}>
+						{intl.formatMessage(workbenchMessages.panelConversationRetry)}
+					</Button>
+				)}
+			</div>
+			{line}
+		</div>
+	);
+}

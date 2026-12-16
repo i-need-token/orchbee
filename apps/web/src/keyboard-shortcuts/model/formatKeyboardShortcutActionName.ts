@@ -65,6 +65,8 @@ export function formatKeyboardShortcutActionName(
 			return intl.formatMessage(keyboardShortcutMessages.hints);
 		case 'maximize-panel':
 			return intl.formatMessage(keyboardShortcutMessages.maximizePanel);
+		case 'switch-agent-view':
+			return intl.formatMessage(keyboardShortcutMessages.switchAgentView);
 		case 'move-panel-down':
 			return intl.formatMessage(keyboardShortcutMessages.movePanelDown);
 		case 'move-panel-left':

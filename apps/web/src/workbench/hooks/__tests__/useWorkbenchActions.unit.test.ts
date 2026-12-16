@@ -24,6 +24,7 @@ import {
 import { inertWorkbenchAuthority } from '../../../__tests__/inertWorkbenchAuthority';
 import { WORKBENCH_ACTION_IDS } from '../../actions/workbench-action-ids';
 import type { WorkbenchProjectWorkspaceRuntime } from '../../model/WorkbenchProjectWorkspaceRuntime';
+import { WorkbenchAgentPanelViews } from '../../model/WorkbenchAgentPanelViews';
 import { WorkbenchHiddenDockedAreas } from '../../model/WorkbenchHiddenDockedAreas';
 import { WorkbenchMaximizedAreas } from '../../model/WorkbenchMaximizedAreas';
 import {
@@ -112,7 +113,11 @@ function WorkbenchActionsHarness({
 	const [maximizedAreas] = React.useState(() => new WorkbenchMaximizedAreas());
 	const [hiddenDockedAreas] = React.useState(() => new WorkbenchHiddenDockedAreas());
 	const [floatingAreaModes] = React.useState(() => new WorkbenchFloatingAreaModes());
+	const [agentPanelViews] = React.useState(
+		() => new WorkbenchAgentPanelViews(undefined, () => false),
+	);
 	const actions = useWorkbenchActions({
+		agentPanelViews,
 		agentStartElsewhere: startsHere,
 		authority,
 		configuredCommandCatalog: [],
@@ -368,6 +373,8 @@ describe('useWorkbenchActions', () => {
 						actionId !== WORKBENCH_ACTION_IDS.mergeFloatingArea &&
 						// Only an authority whose Server answers Agent confirmations offers this.
 						actionId !== WORKBENCH_ACTION_IDS.chooseAgentConfirmation &&
+						// Only an authority whose Server reads its Agents' conversations offers this.
+						actionId !== WORKBENCH_ACTION_IDS.toggleActiveAgentPanelView &&
 						// Only an authority that reads the Session's Agent catalog starts an Agent.
 						actionId !== WORKBENCH_ACTION_IDS.openAgentStart &&
 						actionId !== WORKBENCH_ACTION_IDS.startAgent &&

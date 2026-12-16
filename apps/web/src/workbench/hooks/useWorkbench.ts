@@ -117,6 +117,7 @@ import { guardFileContentCloses } from '../model/guardFileContentCloses';
 import { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
 import { WorkbenchFloatingAreaPlaces } from '../model/WorkbenchFloatingAreaPlaces';
 import { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
+import { WorkbenchAgentPanelViews } from '../model/WorkbenchAgentPanelViews';
 import { WorkbenchMaximizedAreas } from '../model/WorkbenchMaximizedAreas';
 import { useWorkbenchAreaFocus } from './useWorkbenchAreaFocus';
 import {
@@ -375,6 +376,8 @@ export interface WorkbenchView {
 	readonly sidebarPresentation: WorkbenchSidebarPresentation;
 	/** Below 481 px wide: the bar replaces the Tab strip and the lists fill the window. */
 	readonly mobileLayout: boolean;
+	/** What each Panel running an Agent shows, its conversation or its terminal. */
+	readonly agentPanelViews: WorkbenchAgentPanelViews;
 	/** Touch sizes, which the mobile layout takes from 408 px high. */
 	readonly touchSizes: boolean;
 	/** The mobile layout's Tab list, filling the window. */
@@ -1255,6 +1258,12 @@ export function useWorkbench({
 	);
 	const [tabMoveMenu] = React.useState(() => new WorkbenchMoveMenu<WorkbenchTabMoveMenuTarget>());
 	const [maximizedAreas] = React.useState(() => new WorkbenchMaximizedAreas());
+	// The mobile layout at the moment a Panel first shows its Agent, which then keeps its view.
+	const mobileLayout = React.useRef(sidebar.mobile);
+	mobileLayout.current = sidebar.mobile;
+	const [agentPanelViews] = React.useState(
+		() => new WorkbenchAgentPanelViews(storage, () => mobileLayout.current),
+	);
 	const [floatDrop] = React.useState(() => new WorkbenchFloatDrop());
 	const returnDragKeys = useMemoizedFn(() => {
 		focusRouting.requestTerminalFocus();
@@ -1337,6 +1346,7 @@ export function useWorkbench({
 	});
 	const actions = useWorkbenchActions({
 		agentObservationSource,
+		agentPanelViews,
 		agentStartElsewhere,
 		authority: authorityNotice.authority,
 		contentMoveMenu,
@@ -2095,6 +2105,7 @@ export function useWorkbench({
 		isSidebarVisible,
 		sidebarPresentation,
 		mobileLayout: sidebar.mobile,
+		agentPanelViews,
 		touchSizes: sidebar.touch,
 		tabListOpen,
 		toggleTabList: sidebar.toggleTabList,

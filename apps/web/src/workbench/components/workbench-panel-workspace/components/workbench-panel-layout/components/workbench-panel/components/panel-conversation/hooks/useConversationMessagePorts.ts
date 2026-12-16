@@ -1,0 +1,85 @@
+import {
+	projectedTerminalMessages,
+	resolveOrchbeeLocale,
+	useOrchbeeIntl,
+	type MessageDescriptor,
+} from '@orchbee/i18n';
+import * as React from 'react';
+
+import type { LiveConversationPorts } from '../../../../../../../../../../agent-conversation-live';
+import { loadCodeEditor } from '../../../../../../../../../../code-editor';
+import { markdownLinkTarget } from '../../../../../../../../../../markdown-preview';
+import type { WorkbenchPanelAgentConversations } from '../../../../../../../../../types/workbench-panel-agent-conversations';
+import type { WorkbenchPanelWorkspaceView } from '../../../../../../../types/panel-workspace-view';
+
+/** What a file that would not open says, by the File Bar's code for why, as a terminal link does. */
+const OPEN_FAILURES: ReadonlyMap<string, MessageDescriptor> = new Map([
+	['link-policy-blocked', projectedTerminalMessages.linkBlocked],
+	['not-found', projectedTerminalMessages.linkFileMissing],
+	['outside-scope', projectedTerminalMessages.linkFileOutside],
+]);
+
+/**
+ * What a Panel's conversation does with the files, links and code its messages name: a file opens as
+ * the terminal's own file links open it, from the terminal's folder on its machine, a web address in
+ * the person's browser, and a failure says why where the terminal's link would.
+ */
+export function useConversationMessagePorts(
+	conversations: WorkbenchPanelAgentConversations,
+	panelId: string,
+	presentationId: string,
+	view: WorkbenchPanelWorkspaceView,
+): LiveConversationPorts {
+	const intl = useOrchbeeIntl();
+	const locale = resolveOrchbeeLocale([intl.locale]);
+	const { openExternal, shortcutPlatform } = conversations;
+	const fileLinks = view.terminalFileLinks;
+	const notifications = view.terminalNotifications;
+	return React.useMemo((): LiveConversationPorts => {
+		const warn = (message: string): void => {
+			notifications?.notify({ message, severity: 'warning' }).catch(() => undefined);
+		};
+		const openFile = (path: string): void => {
+			if (fileLinks === undefined) {
+				warn(intl.formatMessage(projectedTerminalMessages.linkFailed));
+				return;
+			}
+			fileLinks.open({ panelId, presentationId }, { path }, new AbortController().signal).then(
+				(result) => {
+					if (result.kind !== 'failed') return;
+					warn(
+						intl.formatMessage(
+							OPEN_FAILURES.get(result.code) ?? projectedTerminalMessages.linkFailed,
+						),
+					);
+				},
+				() => warn(intl.formatMessage(projectedTerminalMessages.linkFailed)),
+			);
+		};
+		return {
+			copyPath: (path) => {
+				navigator.clipboard
+					.writeText(path)
+					.catch(() => warn(intl.formatMessage(projectedTerminalMessages.clipboardWriteFailed)));
+			},
+			highlight: (code, language) =>
+				loadCodeEditor(locale).then((runtime) => runtime.tokenizeCode(code, language, runtime)),
+			openFile,
+			openLink: (href) => {
+				const target = markdownLinkTarget(href);
+				if (target.kind === 'address') openExternal?.(target.address);
+				else if (target.kind === 'path') openFile(target.path);
+			},
+			shortcutPlatform,
+		};
+	}, [
+		fileLinks,
+		intl,
+		locale,
+		notifications,
+		openExternal,
+		panelId,
+		presentationId,
+		shortcutPlatform,
+	]);
+}

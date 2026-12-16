@@ -10,6 +10,7 @@ import type {
 	WorkbenchTerminalNotifications,
 } from '../../../types/workbench-terminal-surface';
 import type { WorkbenchMachineMarks } from '../../../types/workbench-other-machines';
+import type { WorkbenchPanelAgentConversations } from '../../../types/workbench-panel-agent-conversations';
 import type { WorkbenchPanelFileAttach } from '../../../types/workbench-panel-file';
 import type {
 	WorkbenchActionMenuChoice,
@@ -295,6 +296,8 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly pendingClose: PendingPanelClose | null;
 	/** Each reported Agent's status view by Presentation ID; a Panel header draws its displayed terminal's. */
 	readonly presentationAgentStatuses: ReadonlyMap<string, WorkbenchAgentStatusView>;
+	/** Shows a Panel's Agent's conversation in place of its terminal; absent where none can. */
+	readonly agentConversations?: WorkbenchPanelAgentConversations | undefined;
 	/** Stops showing a released drop once no layer of its revision remains. */
 	readonly releasePanelDragHold: (sourceRevision: string) => void;
 	/** Closes a Panel of the active Tab with every terminal it holds, whichever one it shows. */

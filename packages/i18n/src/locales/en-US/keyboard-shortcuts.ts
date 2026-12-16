@@ -22,6 +22,7 @@ export const enUSKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.hints': 'Quick Select',
 	'keyboard.shortcuts.actions.increaseTerminalFontSize': 'Increase terminal font size',
 	'keyboard.shortcuts.actions.maximizePanel': 'Maximize / Restore',
+	'keyboard.shortcuts.actions.switchAgentView': 'Switch between conversation and terminal',
 	'keyboard.shortcuts.actions.movePanelDown': 'Move active panel down',
 	'keyboard.shortcuts.actions.movePanelLeft': 'Move active panel left',
 	'keyboard.shortcuts.actions.movePanelRight': 'Move active panel right',
@@ -62,6 +63,8 @@ export const enUSKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.swapPanelVisible': 'Visually swap panel',
 	'keyboard.shortcuts.actions.toggleSidebar': 'Toggle sidebar',
 	'keyboard.shortcuts.availability.activePanel': 'When an active terminal panel is available',
+	'keyboard.shortcuts.availability.agentPanel':
+		'When the active panel runs Claude Code, Codex or Antigravity CLI',
 	'keyboard.shortcuts.availability.activeTerminal': 'When a terminal tab is active',
 	'keyboard.shortcuts.availability.codeEditor': 'When focus is in the editor',
 	'keyboard.shortcuts.availability.directionalPanel':

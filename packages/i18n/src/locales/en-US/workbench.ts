@@ -764,6 +764,28 @@ export const enUSWorkbenchMessages = {
 	'workbench.workspaces.agents.subAgentSummary':
 		'{count, plural, one {# sub-Agent} other {# sub-Agents}}: {states}',
 	'workbench.workspaces.agents.terminalNavigationLabel': '{terminal}, {location}',
+	'workbench.panels.agentView.label': 'Show conversation or terminal',
+	'workbench.panels.agentView.conversation': 'Conversation',
+	'workbench.panels.agentView.terminal': 'Terminal',
+	'workbench.panels.actions.agentView': 'Switch Between Conversation and Terminal',
+	'workbench.panels.conversation.locating': 'Finding the conversation…',
+	'workbench.panels.conversation.opening': 'Opening the conversation…',
+	'workbench.panels.conversation.notStarted':
+		'No conversation yet. Send the Agent a message in the terminal.',
+	'workbench.panels.conversation.notFound': "Couldn't find where {agent} keeps this conversation.",
+	'workbench.panels.conversation.sharedDirectory':
+		"Another {agent} runs in the same folder, so Orchbee can't tell which conversation is this one.",
+	'workbench.panels.conversation.otherMachine':
+		"Conversations of Agents on other machines can't show here yet.",
+	'workbench.panels.conversation.unsupportedAgent': "Orchbee can't show conversations of {agent}.",
+	'workbench.panels.conversation.noAgent': 'No Agent runs in this terminal now.',
+	'workbench.panels.conversation.unavailable': "Couldn't read this conversation from the Session.",
+	'workbench.panels.conversation.unreadable': "Couldn't read this conversation's record.",
+	'workbench.panels.conversation.showFailed': "Couldn't show this conversation.",
+	'workbench.panels.conversation.loadFailed': "Couldn't load the conversation view.",
+	'workbench.panels.conversation.retry': 'Try again',
+	'workbench.panels.conversation.typeInTerminal': 'Type in the terminal',
+	'workbench.panels.conversation.waitingInTerminal': 'The Agent is waiting for you in the terminal',
 } as const;
 
 export type WorkbenchMessageId = keyof typeof enUSWorkbenchMessages;

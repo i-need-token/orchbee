@@ -74,6 +74,7 @@ export const WORKBENCH_ACTION_IDS = {
 	closeContentTargetConfirmed: 'workbench.panel.content.target.close-confirmed',
 	deleteWorkspace: 'workbench.workspace.delete',
 	equalizeActivePanels: 'workbench.panel.active.equalize',
+	toggleActiveAgentPanelView: 'workbench.panel.active.agent-view.toggle',
 	focusActiveTerminal: 'workbench.focus.active-terminal',
 	focusActivePanelDown: 'workbench.panel.active.focus-down',
 	focusActivePanelLeft: 'workbench.panel.active.focus-left',
@@ -627,6 +628,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.createWorkspace]: ActionSignature<WorkbenchWorkspaceCreateInput>;
 	readonly [WORKBENCH_ACTION_IDS.deleteWorkspace]: ActionSignature<WorkbenchWorkspaceInput>;
 	readonly [WORKBENCH_ACTION_IDS.equalizeActivePanels]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.toggleActiveAgentPanelView]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.focusActiveTerminal]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.focusActivePanelDown]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.focusActivePanelLeft]: ActionSignature<void>;
