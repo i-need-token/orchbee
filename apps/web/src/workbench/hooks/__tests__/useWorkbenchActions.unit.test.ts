@@ -343,10 +343,6 @@ describe('useWorkbenchActions', () => {
 						actionId !== WORKBENCH_ACTION_IDS.closeTabConfirmed &&
 						// Only a floating window's close names the Tabs this closes.
 						actionId !== WORKBENCH_ACTION_IDS.closeTabSet &&
-						// The shared registry names these for the TUI's menus; a Panel here holds one content.
-						actionId !== WORKBENCH_ACTION_IDS.createContentTerminal &&
-						actionId !== WORKBENCH_ACTION_IDS.selectNextContent &&
-						actionId !== WORKBENCH_ACTION_IDS.selectPreviousContent &&
 						// Only an authority that serves the Area commands closes or moves one content of a
 						// Panel, floats a Panel or moves it to a Tab, moves a whole Tab, or docks, merges,
 						// shrinks or closes a floating window.

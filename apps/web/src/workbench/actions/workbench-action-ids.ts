@@ -50,11 +50,6 @@ export const WORKBENCH_ACTION_IDS = {
 	closeWorkspaceConfirmed: 'workbench.workspace.close-confirmed',
 	closeTabConfirmed: 'workbench.tab.close-confirmed',
 	closeTabSet: 'workbench.tab.set.close',
-	// A Panel holds one content, so this Client registers none of these three; the shared registry
-	// still names them for the TUI's menus.
-	createContentTerminal: 'workbench.panel.content.create-terminal',
-	selectNextContent: 'workbench.panel.content.select-next',
-	selectPreviousContent: 'workbench.panel.content.select-previous',
 	closeFloatingArea: 'workbench.floating.close',
 	dockFloatingArea: 'workbench.floating.dock',
 	floatPanel: 'workbench.panel.float',
