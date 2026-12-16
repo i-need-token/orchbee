@@ -198,3 +198,49 @@ fn semantic_event_projection_records_intermediate_commits_and_noop_revision() {
     );
     assert!(page.gap.is_none());
 }
+
+/// A Client's view names the Tabs of its Workspace's other Areas only to a reader of
+/// `workbench-areas`; any other reader reads the same event without them.
+#[test]
+fn a_client_event_names_shown_tabs_only_to_a_reader_of_areas() {
+    use orchbee_workbench_protocol::{
+        ClientViewObservation, ClientViewPhase, ClientViewSelection, ShownTabs, WorkbenchClientId,
+    };
+    let journal = journal();
+    let start = journal.head().unwrap();
+    let id = |value: u64| format!("{value:032x}");
+    let tab_id = |value| WorkbenchTabId::parse(&id(value)).unwrap();
+    assert!(journal.publish(
+        WorkbenchRevision::new(1),
+        None,
+        K::TabFocused,
+        D::Client {
+            client_id: WorkbenchClientId::parse(&id(5)).unwrap(),
+            view: ClientViewObservation {
+                workbench_revision: WorkbenchRevision::new(1),
+                split_revision: None,
+                phase: ClientViewPhase::Ready,
+                selection: Some(ClientViewSelection {
+                    terminal_context_id: WorkbenchTerminalContextId::parse(&id(1)).unwrap(),
+                    tab_id: Some(tab_id(4)),
+                    panel_id: None,
+                    zoomed: false,
+                    panel_count: 1,
+                }),
+                shown_tab_ids: Some(ShownTabs::new(vec![tab_id(4), tab_id(6)]).unwrap()),
+            },
+            workspace_id: None,
+        }
+    ));
+    let shown = |areas| {
+        journal
+            .read(&start, &[filter(K::TabFocused)], 32, areas)
+            .unwrap()
+            .events
+            .into_iter()
+            .map(|event| matches!(event.data, D::Client { view, .. } if view.shown_tab_ids.is_some()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(shown(true), [true]);
+    assert_eq!(shown(false), [false]);
+}

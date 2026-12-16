@@ -55,12 +55,24 @@ const ClientViewSelectionSchema = z
 		panelCount: z.number().int().min(0).max(65535),
 	})
 	.readonly();
+/**
+ * The 1–16 Tabs a Client shows of its shown Workspace, one for each Area of Tabs, docked or
+ * floating: the selection's Tab first, then the other Areas' in layout order. A Client names them,
+ * and a Server shows them, only where the handshake lists `workbench-areas`.
+ */
+const ShownTabIdsSchema = z
+	.array(WorkbenchTabIdSchema)
+	.min(1)
+	.max(16)
+	.refine((ids) => new Set(ids).size === ids.length)
+	.readonly();
 export const ClientViewObservationSchema = z
 	.strictObject({
 		workbenchRevision: WorkbenchRevisionSchema,
 		splitRevision: WorkbenchRevisionSchema.nullish(),
 		phase: ClientViewPhaseSchema,
 		selection: ClientViewSelectionSchema.nullable(),
+		shownTabIds: ShownTabIdsSchema.optional(),
 	})
 	.superRefine((view, context) => {
 		const selection = view.selection;
@@ -72,6 +84,12 @@ export const ClientViewObservationSchema = z
 					(selection.zoomed && selection.panelId === null)))
 		)
 			context.addIssue({ code: 'custom', message: 'Invalid Client view selection' });
+		// Only a shown Workspace has Areas, and the focused one's Tab leads.
+		if (
+			view.shownTabIds !== undefined &&
+			(selection === null || (selection.tabId !== null && view.shownTabIds[0] !== selection.tabId))
+		)
+			context.addIssue({ code: 'custom', message: 'Invalid Client view shown Tabs' });
 	})
 	.readonly();
 /**

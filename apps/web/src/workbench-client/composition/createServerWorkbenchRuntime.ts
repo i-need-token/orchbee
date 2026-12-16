@@ -427,11 +427,11 @@ export function createServerWorkbenchRuntime({
 	const stopPublication = session.subscribe(adoptPublication);
 	// Registered after the publication's own adoption, so each view it reports holds that publication.
 	const clientView = bindServerClientView({
+		areaCommands,
 		clientKind,
 		connection,
 		runtime: projectWorkspaceRuntime,
 		session,
-		unsavedContents: areaCommands,
 	});
 	const agentCatalog = new ServerAgentCatalog({
 		connection,

@@ -6,6 +6,7 @@ const EVERY_CAPABILITY: ViewCapabilities = ViewCapabilities {
     terminal_focus: true,
     content_focus: true,
     unsaved_contents: true,
+    shown_tabs: true,
 };
 
 fn replay(tape: &[u8]) -> Result<(), String> {

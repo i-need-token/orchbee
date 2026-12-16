@@ -44,6 +44,9 @@ pub(crate) struct ViewCapabilities {
     /// The unsaved file contents a view names, kept under `workbench-areas` and ignored otherwise,
     /// so that only such a Client keeps a removal from going ahead.
     pub(crate) unsaved_contents: bool,
+    /// The Tab each Area of Tabs of a view's Workspace shows, kept under `workbench-areas` and
+    /// dropped otherwise, so that no Client finds a view through Areas its peer never named.
+    pub(crate) shown_tabs: bool,
 }
 impl ViewCapabilities {
     fn decodes(self, intent: &ClientViewIntent) -> bool {
@@ -294,10 +297,14 @@ impl ClientViewRegistry {
                 else {
                     return unavailable(ClientViewUnavailable::SequenceExhausted);
                 };
+                let mut view = *view;
+                if !capabilities.shown_tabs {
+                    view.shown_tab_ids = None;
+                }
                 let view = Synchronized {
                     heartbeat,
                     view_revision,
-                    view: *view,
+                    view,
                     capabilities,
                     client_kind,
                     unsaved_contents: unsaved_contents.filter(|_| capabilities.unsaved_contents),
@@ -689,9 +696,9 @@ struct Synchronized {
     unsaved_contents: Option<orchbee_workbench_protocol::UnsavedContents>,
 }
 
-/// Takes out of every Client record `outcome` carries what a peer cannot read: the kind unless its
-/// handshake answer lists `client-kind`, since one such as 0.1.0-beta.27 refuses a record that names
-/// it, and the unsaved file contents unless it lists `workbench-areas`.
+/// Takes out of every Client record and view `outcome` carries what a peer cannot read: the kind
+/// unless its handshake answer lists `client-kind`, since one such as 0.1.0-beta.27 refuses a record
+/// that names it, and the unsaved file contents and shown Tabs unless it lists `workbench-areas`.
 pub(crate) fn for_peer(outcome: &mut ClientViewOutcome, client_kind: bool, workbench_areas: bool) {
     let clear = |client: &mut ClientViewRecord| {
         if !client_kind {
@@ -699,6 +706,7 @@ pub(crate) fn for_peer(outcome: &mut ClientViewOutcome, client_kind: bool, workb
         }
         if !workbench_areas {
             client.unsaved_contents = None;
+            client.view.shown_tab_ids = None;
         }
     };
     match outcome {
@@ -710,8 +718,12 @@ pub(crate) fn for_peer(outcome: &mut ClientViewOutcome, client_kind: bool, workb
                 clear(client);
             }
         }
-        ClientViewOutcome::Operation { .. }
-        | ClientViewOutcome::NotFound {}
+        ClientViewOutcome::Operation { operation } => {
+            if !workbench_areas && let Some(view) = operation.status.view_mut() {
+                view.shown_tab_ids = None;
+            }
+        }
+        ClientViewOutcome::NotFound {}
         | ClientViewOutcome::Conflict {}
         | ClientViewOutcome::Denied {}
         | ClientViewOutcome::Unavailable { .. } => {}

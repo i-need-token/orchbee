@@ -175,6 +175,7 @@ fn execute(
             terminal_focus: true,
             content_focus: true,
             unsaved_contents: true,
+            shown_tabs: true,
         },
         action,
         now,
@@ -1644,4 +1645,45 @@ fn unsaved_contents_are_kept_only_under_their_capability_and_go_with_the_view() 
     assert!(held());
     registry.disconnect(owner(3), now);
     assert!(!held());
+}
+
+/// A view keeps its shown Tabs only from a Client whose handshake lists `workbench-areas`; any other
+/// Client's view loses them on arrival, so no peer finds a Client through Areas it never named.
+#[test]
+fn shown_tabs_stay_only_in_the_view_of_a_client_that_negotiated_them() {
+    use orchbee_workbench_protocol::{ShownTabs, WorkbenchTabId};
+    let now = Instant::now();
+    let mut registry = ClientViewRegistry::default();
+    let mut action = sample();
+    let ClientViewAction::Synchronize { view, .. } = &mut action else {
+        panic!("a synchronize")
+    };
+    let selected = view
+        .selection
+        .as_ref()
+        .and_then(|selection| selection.tab_id.clone());
+    view.shown_tab_ids = Some(
+        ShownTabs::new(vec![
+            selected.unwrap(),
+            WorkbenchTabId::parse(&format!("{:032x}", 9)).unwrap(),
+        ])
+        .unwrap(),
+    );
+    let mut shown = |shown_tabs| {
+        let capabilities = ViewCapabilities {
+            shown_tabs,
+            ..ViewCapabilities::default()
+        };
+        match registry.execute(
+            owner(if shown_tabs { 3 } else { 2 }),
+            capabilities,
+            action.clone(),
+            now,
+        ) {
+            ClientViewOutcome::Synchronized { client, .. } => client.view.shown_tab_ids.is_some(),
+            outcome => panic!("{outcome:?}"),
+        }
+    };
+    assert!(!shown(false));
+    assert!(shown(true));
 }

@@ -27,6 +27,7 @@ fn record(sequence: u64, phase: ClientViewPhase) -> ClientViewRecord {
                 zoomed: false,
                 panel_count: 1,
             }),
+            shown_tab_ids: None,
         },
     }
 }

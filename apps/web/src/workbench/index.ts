@@ -13,6 +13,7 @@ export {
 	readWorkbenchShownContentId,
 	readWorkbenchShownFileContents,
 	readWorkbenchShownPresentationId,
+	readWorkbenchShownTabIds,
 	showWorkbenchClientTarget,
 } from './model/workbench-client-selection';
 export type { WorkbenchClientTarget } from './model/workbench-client-selection';

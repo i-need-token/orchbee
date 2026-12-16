@@ -38,6 +38,12 @@ export interface ServerClientViewSample {
 		readonly zoomed: boolean;
 	} | null;
 	/**
+	 * The Tab each Area of Tabs of the shown Workspace shows, 1–16 of them, the selection's first; absent
+	 * for none, and always where the Session does not lay its Workspaces out in Areas. Part of the view,
+	 * so a change is a new view.
+	 */
+	readonly shownTabIds?: readonly string[] | undefined;
+	/**
 	 * The file contents whose text the window holds unsaved changes for, 1–256 of them; absent for
 	 * none, and always where the Session does not lay its Workspaces out in Areas.
 	 */
@@ -488,7 +494,12 @@ export class ServerClientView {
 	}
 }
 
-function sampleKey({ phase, selection, workbenchRevision }: ServerClientViewSample): string {
+function sampleKey({
+	phase,
+	selection,
+	shownTabIds,
+	workbenchRevision,
+}: ServerClientViewSample): string {
 	return JSON.stringify([
 		workbenchRevision,
 		phase,
@@ -501,5 +512,6 @@ function sampleKey({ phase, selection, workbenchRevision }: ServerClientViewSamp
 					selection.zoomed,
 					selection.panelCount,
 				],
+		shownTabIds ?? null,
 	]);
 }

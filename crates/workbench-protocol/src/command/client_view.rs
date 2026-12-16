@@ -11,6 +11,7 @@ use super::{
     },
     client_navigation::{ClientNavigationSnapshot, validate_contexts},
     json_fields::{deserialize_nullable, deserialize_present},
+    shown_tabs::ShownTabs,
     unsaved_contents::UnsavedContents,
 };
 use crate::identity::WorkbenchClientId;
@@ -81,6 +82,16 @@ pub struct ClientViewObservation {
     pub phase: ClientViewPhase,
     #[serde(deserialize_with = "deserialize_nullable")]
     pub selection: Option<ClientViewSelection>,
+    /// The Tab each Area of Tabs of the shown Workspace shows, docked or floating, folded or
+    /// picture-in-picture: the selection's Tab first, then the other Areas' in layout order, up to
+    /// [`MAXIMUM_SHOWN_TABS`](crate::MAXIMUM_SHOWN_TABS). Absent where the Client names none, and in
+    /// every view a Server sends to a peer that does not list `workbench-areas`.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_present"
+    )]
+    pub shown_tab_ids: Option<ShownTabs>,
 }
 impl ClientViewObservation {
     pub fn validate(&self) -> Result<(), ContractError> {
@@ -92,6 +103,17 @@ impl ClientViewObservation {
                 || (selection.panel_id.is_some() && selection.tab_id.is_none())
                 || (selection.zoomed && selection.panel_id.is_none())
         }) {
+            return Err(ContractError::InvalidDocument);
+        }
+        // Only a shown Workspace has Areas, and the focused one's Tab leads.
+        if let Some(shown) = &self.shown_tab_ids
+            && self.selection.as_ref().is_none_or(|selection| {
+                selection
+                    .tab_id
+                    .as_ref()
+                    .is_some_and(|tab| shown.ids().first() != Some(tab))
+            })
+        {
             return Err(ContractError::InvalidDocument);
         }
         Ok(())
@@ -719,6 +741,28 @@ impl ClientViewControlStatus {
     #[must_use]
     pub fn pending(&self) -> bool {
         matches!(self, Self::Queued {} | Self::Delivered {})
+    }
+
+    /// The view the Client answered in, which a Server trims for a peer that cannot read all of it.
+    pub fn view_mut(&mut self) -> Option<&mut ClientViewObservation> {
+        match self {
+            Self::PopupOpened { view, .. }
+            | Self::PopupClosed { view, .. }
+            | Self::PresentationRead { view, .. }
+            | Self::ViewportRead { view, .. }
+            | Self::NavigationRead { view, .. }
+            | Self::TerminalAttentionRead { view, .. }
+            | Self::AttentionRead { view, .. }
+            | Self::LayoutAdjusted { view, .. }
+            | Self::DirectionFocused { view, .. }
+            | Self::DirectionUnchanged { view, .. }
+            | Self::LayoutRead { view, .. }
+            | Self::Applied { view }
+            | Self::ZoomUnchanged { view }
+            | Self::ZoomToggled { view, .. } => Some(view),
+            Self::Incomplete { view, .. } => view.as_mut(),
+            Self::Queued {} | Self::Delivered {} | Self::Rejected { .. } => None,
+        }
     }
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
