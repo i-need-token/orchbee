@@ -1,0 +1,99 @@
+/* A quiet line above the input box that opens to the queued messages, one row each: the message's
+   start cut to the row, how it reaches the Agent, then the actions. Where there is a pointer and the
+   column has room, the actions wait for the pointer on the row's own line; otherwise they show, and
+   wrap below the text on a narrow column. */
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+}
+
+.summary {
+	display: inline-flex;
+	align-items: center;
+	align-self: flex-start;
+	gap: var(--ob-ref-space-1);
+	min-block-size: var(--ob-ref-size-control-xs);
+	padding: 0 var(--ob-ref-space-1-5);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-md);
+}
+
+.summary:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.summary:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.list {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-ui-md);
+	list-style: none;
+}
+
+.message {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--ob-ref-space-2);
+	min-block-size: var(--ob-ref-size-control-sm);
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-1) var(--ob-ref-space-0-5)
+		var(--ob-ref-space-2-5);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.message + .message {
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.text {
+	flex: 1 1 var(--ob-ref-container-3xs);
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-primary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.delivery,
+.work {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.actions {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	margin-inline-start: auto;
+}
+
+.note {
+	margin: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+@media (hover: hover) {
+	@container (min-inline-size: 24rem) {
+		.message {
+			flex-wrap: nowrap;
+		}
+
+		.message:not(:hover, :focus-within) > .actions {
+			opacity: 0;
+		}
+	}
+}

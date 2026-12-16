@@ -1,0 +1,24 @@
+/* The buttons in a row at the box's bottom end; the default way to send and the menu of the others
+   join into one button. */
+.root {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	margin-inline-start: auto;
+}
+
+.split {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-border-width-default);
+}
+
+.stopping {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	min-block-size: var(--ob-ref-size-control-sm);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-md);
+}

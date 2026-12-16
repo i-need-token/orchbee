@@ -1,20 +1,30 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useImperativeHandle, useMemo, useRef, type ReactNode, type Ref } from 'react';
 
 import type {
 	ConversationActions,
 	ConversationSnapshot,
 } from '../../../../agent-conversation-view-ports';
+import type { ConversationShortcutAction } from '../../../../agent-conversation-shortcuts';
 import { Composer } from './components/composer/Composer';
 import { PendingDock } from './components/pending-dock/PendingDock';
-import type { ComposerHandle, ConversationDockLinks, PendingDockHandle } from './types/dock-parts';
+import type {
+	ComposerHandle,
+	ComposerHost,
+	ConversationDockHandle,
+	ConversationDockLinks,
+	PendingDockHandle,
+} from './types/dock-parts';
 import styles from './ConversationDock.module.css';
 
 interface ConversationDockProps {
+	readonly ref?: Ref<ConversationDockHandle> | undefined;
 	readonly snapshot: ConversationSnapshot;
 	readonly actions: Partial<ConversationActions>;
 	/** Brings an item of the conversation into sight. */
 	readonly revealItem: (itemId: string) => void;
+	/** What the input box takes from the view around it. */
+	readonly host: ComposerHost;
 }
 
 /**
@@ -23,6 +33,8 @@ interface ConversationDockProps {
  */
 export function ConversationDock({
 	actions,
+	host,
+	ref,
 	revealItem,
 	snapshot,
 }: ConversationDockProps): ReactNode {
@@ -35,6 +47,16 @@ export function ConversationDock({
 		(): ConversationDockLinks => ({ appendToDraft, focusComposer, focusPending }),
 		[appendToDraft, focusComposer, focusPending],
 	);
+	const run = useMemoizedFn((action: ConversationShortcutAction): boolean => {
+		switch (action) {
+			case 'focus-request':
+				return focusPending();
+			case 'stop':
+				return composer.current?.stop() ?? false;
+		}
+	});
+	useImperativeHandle(ref, () => ({ run }), [run]);
+	const { activity } = snapshot;
 	return (
 		<div className={styles['root']}>
 			<PendingDock
@@ -49,9 +71,20 @@ export function ConversationDock({
 			<Composer
 				ref={composer}
 				actions={actions}
-				links={links}
+				agentState={activity?.state ?? null}
+				autoAllow={snapshot.autoAllow}
+				background={snapshot.background}
+				capabilities={snapshot.capabilities}
+				controls={snapshot.controls}
+				host={host}
+				queue={snapshot.queue}
 				revealItem={revealItem}
-				snapshot={snapshot}
+				source={snapshot.conversation.source}
+				stopping={activity?.stopping ?? false}
+				usage={snapshot.usage}
+				waitsOnQuestion={snapshot.pending.some(
+					(request) => request.kind === 'question' && request.blocking,
+				)}
 			/>
 		</div>
 	);

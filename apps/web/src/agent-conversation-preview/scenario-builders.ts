@@ -35,8 +35,12 @@ export function scenarioConversation(
 	};
 }
 
-/** A message the person typed and sent. */
-function scenarioUserMessage(id: string, time: number, text: string): ConversationUserMessage {
+/** A message the person typed and sent, which the Agent took. */
+export function scenarioUserMessage(
+	id: string,
+	time: number,
+	text: string,
+): ConversationUserMessage {
 	return {
 		files: [],
 		id,
@@ -44,6 +48,7 @@ function scenarioUserMessage(id: string, time: number, text: string): Conversati
 		kind: 'user-message',
 		output: null,
 		parts: [],
+		sending: null,
 		text: { kind: 'inline', text },
 		time,
 		via: 'typed',

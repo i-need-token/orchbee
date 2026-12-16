@@ -57,5 +57,14 @@ export function readingLines(intl: IntlShape, snapshot: PreviewReadingsSnapshot)
 	if (snapshot.lastClickMs !== null) {
 		lines.push(intl.formatMessage(messages.lastClick, { ms: milliseconds(snapshot.lastClickMs) }));
 	}
+	if (snapshot.typing !== null) {
+		lines.push(
+			intl.formatMessage(messages.readingsTyping, {
+				count: snapshot.typing.count,
+				median: milliseconds(snapshot.typing.medianMs),
+				slowest: milliseconds(snapshot.typing.slowestMs),
+			}),
+		);
+	}
 	return lines;
 }

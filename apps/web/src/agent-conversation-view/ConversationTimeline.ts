@@ -7,6 +7,7 @@ import type {
 import {
 	type ConversationPlace,
 	type ConversationRow,
+	type DividerRow,
 	itemLocation,
 	measureKeyOf,
 	turnRows,
@@ -61,6 +62,18 @@ const IDLE_WAIT_MS = 50;
 
 const NO_PARTS: ReadonlySet<string> = new Set();
 const NOT_AUTO_OPEN: readonly string[] = [];
+
+/** The line a separator draws between turns. */
+function separatorDivider(separator: ConversationSeparator): DividerRow['divider'] {
+	switch (separator.separator) {
+		case 'compaction':
+			return { kind: 'compaction', summary: separator.compaction?.summary ?? null };
+		case 'rewind':
+			return { kind: 'rewind', turns: separator.turns.length };
+		case 'settings':
+			return { changes: separator.settings, kind: 'settings' };
+	}
+}
 
 function dayOf(time: number): string {
 	const date = new Date(time);
@@ -414,10 +427,7 @@ export class ConversationTimeline {
 		const row: ConversationRow = {
 			autoOpen: NOT_AUTO_OPEN,
 			depth: 0,
-			divider:
-				separator.separator === 'rewind'
-					? { kind: 'rewind', turns: separator.turns.length }
-					: { kind: 'compaction', summary: separator.compaction?.summary ?? null },
+			divider: separatorDivider(separator),
 			fold: null,
 			key,
 			kind: 'divider',

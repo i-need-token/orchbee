@@ -2,6 +2,7 @@ import type {
 	AgentConversation,
 	ConversationErrorCause,
 	ConversationNoticeTopic,
+	ConversationSeparator,
 	ConversationSubagentState,
 	ConversationTurn,
 } from '../agent-conversation-model';
@@ -105,6 +106,8 @@ export const CONVERSATION_FORMS = [
 	'changes-many',
 	'divider-compaction',
 	'divider-rewind',
+	'divider-settings',
+	'notice-auto-allow-stopped',
 	'notice-recap',
 	'notice-command',
 	'notice-hook',
@@ -174,6 +177,7 @@ const SUBAGENT_FORMS: Readonly<Record<ConversationSubagentState, ConversationFor
 };
 
 const NOTICE_FORMS: Readonly<Record<ConversationNoticeTopic, ConversationForm>> = {
+	'auto-allow-stopped': 'notice-auto-allow-stopped',
 	command: 'notice-command',
 	goal: 'notice-goal',
 	hook: 'notice-hook',
@@ -183,6 +187,12 @@ const NOTICE_FORMS: Readonly<Record<ConversationNoticeTopic, ConversationForm>> 
 	'subagents-stopped': 'notice-subagents-stopped',
 	system: 'notice-system',
 	task: 'notice-task',
+};
+
+const SEPARATOR_FORMS: Readonly<Record<ConversationSeparator['separator'], ConversationForm>> = {
+	compaction: 'divider-compaction',
+	rewind: 'divider-rewind',
+	settings: 'divider-settings',
 };
 
 const ERROR_FORMS: Readonly<Record<ConversationErrorCause, ConversationForm>> = {
@@ -376,7 +386,7 @@ export function conversationForms(conversation: AgentConversation): Conversation
 	for (const entry of conversation.entries) {
 		if (entry.kind === 'separator') {
 			const key = `sep:${entry.id}`;
-			count(entry.separator === 'rewind' ? 'divider-rewind' : 'divider-compaction', key, () => ({
+			count(SEPARATOR_FORMS[entry.separator], key, () => ({
 				key,
 				opens: [],
 				scope: key,

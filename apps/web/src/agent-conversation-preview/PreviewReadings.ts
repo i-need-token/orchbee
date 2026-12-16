@@ -5,6 +5,13 @@ export interface PreviewRecordReading {
 	readonly entries: number;
 }
 
+/** How long keys pressed in a text box took to show, over the presses counted. */
+interface PreviewTypingReading {
+	readonly medianMs: number;
+	readonly slowestMs: number;
+	readonly count: number;
+}
+
 /** What the page reads of itself while a conversation shows, for the requirements' numbers. */
 export interface PreviewReadingsSnapshot {
 	/** From choosing a conversation to its first rows on screen; null until they show. */
@@ -24,6 +31,8 @@ export interface PreviewReadingsSnapshot {
 	readonly longestTaskMs: number;
 	/** From the last click to the screen that followed it. */
 	readonly lastClickMs: number | null;
+	/** From each key pressed in a text box to the screen that showed it, since the last opening or reset. */
+	readonly typing: PreviewTypingReading | null;
 }
 
 /** How often the page counts its rows and elements and reads its memory. */
@@ -32,6 +41,8 @@ const SAMPLE_INTERVAL_MS = 1000;
 const FIRST_SCREEN_WAIT_MS = 60_000;
 /** A conversation row with content, which the part still being read is not. */
 const CONTENT_ROW = "[data-row-key]:not([data-kind='placeholder'])";
+/** How many of the last key presses the typing reading counts. */
+const KEYS_KEPT = 1000;
 
 const EMPTY: PreviewReadingsSnapshot = {
 	elements: 0,
@@ -44,6 +55,7 @@ const EMPTY: PreviewReadingsSnapshot = {
 	memory: null,
 	record: null,
 	rows: 0,
+	typing: null,
 };
 
 /** The script memory Chromium reports for the page, which other browsers do not give. */
@@ -66,8 +78,22 @@ function sameSnapshot(one: PreviewReadingsSnapshot, other: PreviewReadingsSnapsh
 		one.memory?.used === other.memory?.used &&
 		one.memory?.peak === other.memory?.peak &&
 		one.record === other.record &&
-		one.rows === other.rows
+		one.rows === other.rows &&
+		one.typing?.count === other.typing?.count &&
+		one.typing?.medianMs === other.typing?.medianMs &&
+		one.typing?.slowestMs === other.typing?.slowestMs
 	);
+}
+
+/** The median and the slowest of `durations`; null for none. */
+function typingReading(durations: readonly number[]): PreviewTypingReading | null {
+	if (durations.length === 0) return null;
+	const sorted = [...durations].sort((one, other) => one - other);
+	const middle = sorted.length / 2;
+	const medianMs = Number.isInteger(middle)
+		? ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2
+		: (sorted[Math.floor(middle)] ?? 0);
+	return { count: sorted.length, medianMs, slowestMs: sorted.at(-1) ?? 0 };
 }
 
 /**
@@ -82,6 +108,8 @@ export class PreviewReadings {
 	#openedAt: number | null = null;
 	#frame: number | null = null;
 	#peak = 0;
+	/** How long each key counted took to show, the last {@link KEYS_KEPT}. */
+	#keys: number[] = [];
 
 	constructor(view: Window) {
 		this.#view = view;
@@ -121,6 +149,17 @@ export class PreviewReadings {
 		};
 		view.addEventListener('click', onClick, { capture: true });
 		stops.push(() => view.removeEventListener('click', onClick, { capture: true }));
+		// A key typed into a text box, such as the input box, counts once the frame it changed is
+		// painted, which a timer after the frame follows; keys held down to repeat do not count.
+		const onKey = (event: KeyboardEvent): void => {
+			if (!(event.target instanceof HTMLTextAreaElement) || event.repeat) return;
+			const start = event.timeStamp;
+			view.requestAnimationFrame(() => {
+				view.setTimeout(() => this.#key(view.performance.now() - start), 0);
+			});
+		};
+		view.addEventListener('keydown', onKey, { capture: true });
+		stops.push(() => view.removeEventListener('keydown', onKey, { capture: true }));
 		const interval = view.setInterval(() => this.#sample(), SAMPLE_INTERVAL_MS);
 		stops.push(() => view.clearInterval(interval));
 		this.#sample();
@@ -137,6 +176,7 @@ export class PreviewReadings {
 		const start = view.performance.now();
 		this.#openedAt = start;
 		this.#peak = heapUsed(view.performance) ?? 0;
+		this.#keys = [];
 		this.#update({
 			firstScreenMs: null,
 			fullReadMs: null,
@@ -144,6 +184,7 @@ export class PreviewReadings {
 			longestTaskMs: 0,
 			longTasks: 0,
 			record: null,
+			typing: null,
 		});
 		const look = (): void => {
 			this.#frame = null;
@@ -175,11 +216,18 @@ export class PreviewReadings {
 		this.#update({ fullReading: false });
 	}
 
-	/** Counts long tasks, the peak memory and the last click from now on, to read one action alone. */
+	/** Counts long tasks, the peak memory, the last click and typing from now on, to read one action alone. */
 	reset(): void {
 		this.#peak = heapUsed(this.#view.performance) ?? 0;
-		this.#update({ lastClickMs: null, longestTaskMs: 0, longTasks: 0 });
+		this.#keys = [];
+		this.#update({ lastClickMs: null, longestTaskMs: 0, longTasks: 0, typing: null });
 		this.#sample();
+	}
+
+	#key(ms: number): void {
+		this.#keys.push(ms);
+		if (this.#keys.length > KEYS_KEPT) this.#keys.shift();
+		this.#update({ typing: typingReading(this.#keys) });
 	}
 
 	#sample(): void {

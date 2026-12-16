@@ -17,6 +17,8 @@ import { TranscriptLibrary } from './TranscriptLibrary';
 
 /** A link a message gives that the page opens, in the browser: a web address. */
 const WEB_ADDRESS = /^https?:\/\//iu;
+/** The platforms that write keys as Apple's do. */
+const APPLE_PLATFORM = /^(?:Mac|iPhone|iPad|iPod)/u;
 
 /**
  * Starts the page that shows Agent records a person picks on this computer as conversations, which
@@ -49,6 +51,7 @@ export function startConversationPreview(view: Window): void {
 			else if (markdownLinkTarget(href).kind === 'path')
 				notice.say(agentConversationPreviewMessages.fileLinkUnopenable);
 		},
+		shortcutPlatform: APPLE_PLATFORM.test(navigator.platform) ? 'apple' : 'standard',
 	};
 	const opened = new OpenedTranscript(client, library, readings, messagePorts);
 	const scan = new CoverageScan(library, view);

@@ -4,6 +4,7 @@ import type {
 	ConversationFeed,
 	ConversationSnapshot,
 } from '../agent-conversation-view';
+import { scenarioDraft } from './composer-scenario-agent';
 import type { OpenedTranscript } from './OpenedTranscript';
 import { TurnReplay } from './TurnReplay';
 
@@ -69,8 +70,11 @@ class ReplayRun implements ConversationFeed {
 		this.#snapshot = replay.at(this.#time);
 	}
 
-	/** A replay takes nothing from the person: it only shows what happened. */
-	readonly actions: Partial<ConversationActions> = {};
+	/**
+	 * A replay takes nothing from the person but a draft, which it keeps while it shows, so that
+	 * typing into the input box can be timed while the turn plays.
+	 */
+	readonly actions: Partial<ConversationActions> = scenarioDraft('');
 
 	readonly current = (): ConversationSnapshot => this.#snapshot;
 

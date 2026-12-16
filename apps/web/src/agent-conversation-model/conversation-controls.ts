@@ -1,4 +1,4 @@
-import type { ConversationLink } from './agent-conversation';
+import type { ConversationLink, ConversationSending } from './agent-conversation';
 
 /**
  * How a message reaches an Agent that is busy: after the turn under way, into it now, or by stopping
@@ -23,6 +23,8 @@ export interface QueuedMessage {
 	readonly canEdit: boolean;
 	readonly canRemove: boolean;
 	readonly canSendNow: boolean;
+	/** For a message just sent from the view that the Agent has not confirmed queueing; null once it has. */
+	readonly sending: ConversationSending | null;
 }
 
 /** Something the Agent started and went on without waiting for: a command, a subagent, a watch or a schedule. */
@@ -63,7 +65,7 @@ type ConversationControlValue =
 	/** A value outside the options, as a mode set up by hand; null where the Agent gives no name. */
 	| { readonly kind: 'other'; readonly name: string | null };
 
-interface ConversationControlOption {
+export interface ConversationControlOption {
 	readonly id: string;
 	/** The value's name as the Agent gives it, which Orchbee translates where it knows the value. */
 	readonly original: string;
@@ -113,4 +115,31 @@ export interface ConversationCapabilities {
 	readonly messagesSubagents: boolean;
 	/** Whether the Agent still takes an answer to a question it asked without waiting once the turn ends. */
 	readonly answersAfterTurn: boolean;
+}
+
+/**
+ * Whether Orchbee presses the Agent's allow-once for its routine confirmations, which is Orchbee's
+ * own and not one of the Agent's modes: never, for this run of the Agent, or for every Agent of its
+ * kind.
+ */
+export type ConversationAutoAllow = 'agent-type' | 'off' | 'run';
+
+/** A file to mention after `@`, or one of the Agent's commands after `/`. */
+export interface ConversationSuggestion {
+	/** Unique among the suggestions for one query. */
+	readonly id: string;
+	readonly kind: 'command' | 'file' | 'folder';
+	/** What the typed text matches, as `src/cart/totals.ts` or `compact`. */
+	readonly name: string;
+	/** What the Agent says of a command; null for a file or where it says nothing. */
+	readonly description: string | null;
+	/** What takes the place of the typed text, written as the Agent reads it, as `@src/cart/totals.ts`. */
+	readonly insert: string;
+}
+
+/** Suggestions as one of the Agent's sources answers, each batch after the one before. */
+export interface ConversationSuggestionBatch {
+	readonly suggestions: readonly ConversationSuggestion[];
+	/** Whether another batch follows. */
+	readonly more: boolean;
 }

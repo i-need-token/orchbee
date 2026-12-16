@@ -92,16 +92,25 @@ export interface ConversationRetry {
 /**
  * A mark between turns. `compaction` is where the Agent summarized what came before to free its
  * context; `rewind` holds the turns the person went back past, which the conversation no longer
- * follows.
+ * follows; `settings` is where the Agent's model, effort or a mode changed.
  */
 export interface ConversationSeparator {
 	readonly kind: 'separator';
 	readonly id: string;
-	readonly separator: 'compaction' | 'rewind';
+	readonly separator: 'compaction' | 'rewind' | 'settings';
 	readonly time: number | null;
 	readonly compaction: ConversationCompaction | null;
 	/** For a rewind, the turns left behind. */
 	readonly turns: readonly ConversationTurn[];
+	/** For a settings change, each value that changed at once, in the order the Agent reported them. */
+	readonly settings: readonly ConversationSettingChange[];
+}
+
+/** One of the Agent's settings that took a new value. */
+export interface ConversationSettingChange {
+	readonly category: 'effort' | 'mode' | 'model';
+	/** The new value as the Agent names it, such as `Opus 5.5`, `high` or `plan`. */
+	readonly value: string;
 }
 
 export interface ConversationCompaction {
@@ -147,6 +156,17 @@ export interface ConversationUserMessage extends ConversationItemBase {
 	readonly via: 'command' | 'queued' | 'shell' | 'typed';
 	/** What a shell command the person ran printed. */
 	readonly output: ConversationText | null;
+	/** For a message sent from the view that the Agent has not taken yet, how it was sent; null once taken. */
+	readonly sending: ConversationSending | null;
+}
+
+/**
+ * A message the view sent that its Agent has not confirmed taking: the view's own id for it, which
+ * the Agent's copy of the message replaces in place, and when it was sent.
+ */
+export interface ConversationSending {
+	readonly localId: string;
+	readonly sentAt: number;
 }
 
 /** Part of a person's message: what they typed, or a block they pasted, which shows folded. */
@@ -430,11 +450,13 @@ export interface ConversationNotice extends ConversationItemBase {
 }
 
 /**
- * What a notice is about: a command's output, a goal, a hook's message, a message from another
- * Agent, a recap of what happened while the person was away, a schedule that fired, all subagents
- * stopped, a background task or subagent that finished, or anything else the Agent showed.
+ * What a notice is about: Orchbee stopped allowing the Agent's routine confirmations, a command's
+ * output, a goal, a hook's message, a message from another Agent, a recap of what happened while the
+ * person was away, a schedule that fired, all subagents stopped, a background task or subagent that
+ * finished, or anything else the Agent showed.
  */
 export type ConversationNoticeTopic =
+	| 'auto-allow-stopped'
 	| 'command'
 	| 'goal'
 	| 'hook'

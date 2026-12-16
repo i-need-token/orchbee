@@ -1,4 +1,9 @@
-import { agentConversationMessages, useOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
+import {
+	agentConversationMessages,
+	useOrchbeeIntl,
+	workbenchMessages,
+	type IntlShape,
+} from '@orchbee/i18n';
 import { ProductIcon, type ProductIconName } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
@@ -25,6 +30,7 @@ interface NoticeLineProps {
 }
 
 const ICONS: Readonly<Record<ConversationNoticeTopic, ProductIconName>> = {
+	'auto-allow-stopped': 'keyboard',
 	command: 'terminal',
 	goal: 'target',
 	hook: 'tools',
@@ -101,6 +107,8 @@ function noticeText(
 	code: (text: string) => ReactNode,
 ): ReactNode {
 	switch (notice.topic) {
+		case 'auto-allow-stopped':
+			return intl.formatMessage(workbenchMessages.agentConfirmationStopped);
 		case 'recap':
 			return intl.formatMessage(messages.noticeRecap);
 		case 'command':
@@ -136,6 +144,7 @@ function opens(notice: ConversationNotice, task: TaskNotice | null): boolean {
 		case 'message':
 		case 'recap':
 			return true;
+		case 'auto-allow-stopped':
 		case 'goal':
 		case 'subagents-stopped':
 			return false;

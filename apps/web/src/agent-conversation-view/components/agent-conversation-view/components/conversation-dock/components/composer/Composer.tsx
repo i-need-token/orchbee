@@ -1,26 +1,681 @@
-import { useImperativeHandle, type ReactNode, type Ref } from 'react';
+import { useMemoizedFn } from '@orchbee/foundation/react';
+import {
+	agentConversationComposerMessages,
+	useOrchbeeIntl,
+	type IntlShape,
+	type MessageDescriptor,
+} from '@orchbee/i18n';
+import {
+	memo,
+	useEffect,
+	useId,
+	useImperativeHandle,
+	useMemo,
+	useRef,
+	useState,
+	useSyncExternalStore,
+	type ClipboardEvent,
+	type DragEvent,
+	type KeyboardEvent,
+	type ReactNode,
+	type Ref,
+} from 'react';
 
 import type {
+	AgentConversationSource,
+	BackgroundTask,
+	ConversationActivity,
+	ConversationAutoAllow,
+	ConversationCapabilities,
+	ConversationControl,
+	ConversationSendMode,
+	ConversationSuggestion,
+	ConversationUsage,
+	QueuedMessage,
+} from '../../../../../../../agent-conversation-model';
+import type {
+	ConversationActionResult,
 	ConversationActions,
-	ConversationSnapshot,
+	ConversationOutgoingMessage,
 } from '../../../../../../agent-conversation-view-ports';
-import type { ComposerHandle, ConversationDockLinks } from '../../types/dock-parts';
+import { conversationShortcutKeys } from '../../../../../../agent-conversation-shortcuts';
+import type { OutboxReturn } from '../../../../../../ConversationOutbox';
+import { controlValueName } from '../../../../utils/control-names';
+import type { ComposerHandle, ComposerHost } from '../../types/dock-parts';
+import styles from './Composer.module.css';
+import { AttachmentStrip } from './components/attachment-strip/AttachmentStrip';
+import { BackgroundList } from './components/background-list/BackgroundList';
+import { ComposerInput } from './components/composer-input/ComposerInput';
+import { ComposerNotes } from './components/composer-notes/ComposerNotes';
+import { ControlBar } from './components/control-bar/ControlBar';
+import { QueueList, type QueueWork } from './components/queue-list/QueueList';
+import { SendControls } from './components/send-controls/SendControls';
+import { SuggestionMenu } from './components/suggestion-menu/SuggestionMenu';
+import { UsageDetails } from './components/usage-details/UsageDetails';
+import { useComposerAttachments } from './hooks/useComposerAttachments';
+import { useComposerDraft } from './hooks/useComposerDraft';
+import { useComposerSuggestions } from './hooks/useComposerSuggestions';
+import { useStopRequest } from './hooks/useStopRequest';
+import type { ComposerNote } from './types/composer-parts';
+import { agentName } from './utils/agentName';
+import {
+	joinBefore,
+	mentionAt,
+	suggestionTrigger,
+	type SuggestionTrigger,
+} from './utils/composer-text';
+import { sentHistory } from './utils/sentHistory';
 
 interface ComposerProps {
 	readonly ref?: Ref<ComposerHandle> | undefined;
-	readonly snapshot: ConversationSnapshot;
 	readonly actions: Partial<ConversationActions>;
-	/** Hands focus to the request that shows. */
-	readonly links: ConversationDockLinks;
 	/** Brings an item of the conversation into sight, as the step that started a background task. */
 	readonly revealItem: (itemId: string) => void;
+	readonly host: ComposerHost;
+	readonly source: AgentConversationSource;
+	/** What the Agent is doing now; null for a conversation read from a record. */
+	readonly agentState: ConversationActivity['state'] | null;
+	/** Whether the Agent says it is stopping. */
+	readonly stopping: boolean;
+	/** Whether a question the Agent stopped for waits for its answer. */
+	readonly waitsOnQuestion: boolean;
+	readonly queue: readonly QueuedMessage[];
+	readonly background: readonly BackgroundTask[];
+	readonly controls: readonly ConversationControl[];
+	readonly usage: ConversationUsage | null;
+	readonly capabilities: ConversationCapabilities;
+	readonly autoAllow: ConversationAutoAllow | null;
+}
+
+/** A message the box recalled with ↑: which, counting back from the last, and its text. */
+interface Recall {
+	readonly index: number;
+	readonly text: string;
+}
+
+/** Whether the person stopped the Agent with messages queued: just now, and since it went idle. */
+type StoppedQueue = 'confirmed' | 'none' | 'shown';
+
+const messages = agentConversationComposerMessages;
+const NO_MENTIONS: ReadonlySet<string> = new Set();
+const NO_SWITCHING: ReadonlyMap<string, string> = new Map();
+const NO_WORK: ReadonlyMap<string, QueueWork> = new Map();
+const NO_TASKS: ReadonlySet<string> = new Set();
+
+const PLACEHOLDERS: Readonly<Record<ConversationSendMode, MessageDescriptor>> = {
+	'after-turn': messages.placeholderAfterTurn,
+	'into-turn': messages.placeholderIntoTurn,
+	'stop-and-send': messages.placeholderStopAndSend,
+};
+
+/** What did not happen, with the Agent's reason where it gave one. */
+function failure(intl: IntlShape, text: string, reason: string | null): string {
+	return reason === null ? text : intl.formatMessage(messages.withReason, { reason, text });
+}
+
+function without<Key, Value>(
+	map: ReadonlyMap<Key, Value>,
+	key: Key,
+	value: Value,
+): ReadonlyMap<Key, Value> {
+	if (map.get(key) !== value) return map;
+	const next = new Map(map);
+	next.delete(key);
+	return next;
 }
 
 /**
- * The input box with the Agent's background tasks and queued messages above it, and its model,
- * effort, modes, context and usage below.
+ * The input box with the Agent's background tasks, queued messages and what did not work above it,
+ * and its model, effort, modes, context and usage below. The box shares its draft with the Agent's
+ * own; Enter sends as the Agent's own box would, which its placeholder says, and Shift+Enter starts a
+ * line. A message sent shows at once, and comes back into the box if it does not reach the Agent.
  */
-export function Composer({ ref }: ComposerProps): ReactNode {
-	useImperativeHandle(ref, () => ({ appendToDraft: () => undefined, focus: () => undefined }), []);
-	return null;
-}
+export const Composer = memo(function Composer({
+	actions,
+	agentState,
+	autoAllow,
+	background,
+	capabilities,
+	controls,
+	host,
+	queue,
+	ref,
+	revealItem,
+	source,
+	stopping,
+	usage,
+	waitsOnQuestion,
+}: ComposerProps): ReactNode {
+	const intl = useOrchbeeIntl();
+	const input = useRef<HTMLTextAreaElement>(null);
+	const menuId = useId();
+	const reasonId = useId();
+	const usageId = useId();
+	const [text, setText] = useState('');
+	const [caret, setCaret] = useState(0);
+	const [mentions, setMentions] = useState<ReadonlySet<string>>(NO_MENTIONS);
+	const [recall, setRecall] = useState<Recall | null>(null);
+	const [notes, setNotes] = useState<readonly ComposerNote[]>([]);
+	const [queueOpen, setQueueOpen] = useState(false);
+	const [backgroundOpen, setBackgroundOpen] = useState(false);
+	const [usageOpen, setUsageOpen] = useState(false);
+	const [stoppedQueue, setStoppedQueue] = useState<StoppedQueue>('none');
+	const [switching, setSwitching] = useState<ReadonlyMap<string, string>>(NO_SWITCHING);
+	const [autoAllowPending, setAutoAllowPending] = useState<ConversationAutoAllow | null>(null);
+	const [queueWork, setQueueWork] = useState<ReadonlyMap<string, QueueWork>>(NO_WORK);
+	const [stoppingTasks, setStoppingTasks] = useState<ReadonlySet<string>>(NO_TASKS);
+	const [dragging, setDragging] = useState(false);
+	const noteSerial = useRef(0);
+	const withdrawn = useSyncExternalStore(host.outbox.subscribe, host.outbox.withdrawn);
+
+	const busy = agentState === 'working' || agentState === 'waiting';
+	const ended = agentState === 'ended';
+	const disconnected = agentState === 'disconnected';
+	const canType =
+		!ended && !disconnected && (actions.send !== undefined || actions.writeDraft !== undefined);
+	const modes = busy ? capabilities.busySendModes : [];
+	const canSend =
+		canType && actions.send !== undefined && !waitsOnQuestion && (!busy || modes.length > 0);
+	const canStop = busy && actions.stop !== undefined;
+
+	const note = useMemoizedFn((said: string, tone: ComposerNote['tone'] = 'error') => {
+		noteSerial.current += 1;
+		const id = noteSerial.current;
+		setNotes((current) => [...current, { id, text: said, tone }]);
+	});
+	const dismissNote = useMemoizedFn((id: number) =>
+		setNotes((current) => current.filter((one) => one.id !== id)),
+	);
+
+	const restoreDraft = useMemoizedFn((saved: string) => {
+		if (text !== '') return;
+		setText(saved);
+		setCaret(saved.length);
+	});
+	const draft = useComposerDraft(actions, restoreDraft);
+	const change = useMemoizedFn((next: string, at: number) => {
+		setText(next);
+		setCaret(at);
+		draft.change(next);
+	});
+	/** Changes the text and puts the caret at `at` at once, as for what the person chose. */
+	const place = useMemoizedFn((next: string, at: number) => {
+		change(next, at);
+		const element = input.current;
+		if (element === null) return;
+		element.value = next;
+		element.setSelectionRange(at, at);
+	});
+
+	const attachments = useComposerAttachments(actions.attach, capabilities, note);
+	const filled = text.trim() !== '' || attachments.items.length > 0;
+
+	const trigger = useMemo(
+		() => (canType ? suggestionTrigger(text, caret, capabilities) : null),
+		[canType, capabilities, caret, text],
+	);
+	const take = useMemoizedFn((at: SuggestionTrigger, suggestion: ConversationSuggestion) => {
+		const end = at.start + 1 + at.query.length;
+		const insert = `${suggestion.insert} `;
+		place(text.slice(0, at.start) + insert + text.slice(end), at.start + insert.length);
+		if (suggestion.kind !== 'command') {
+			setMentions((current) => new Set([...current, suggestion.insert]));
+		}
+	});
+	const suggestions = useComposerSuggestions(actions.suggest, trigger, take);
+	const elementIds = useMemo(
+		() =>
+			new Map(
+				suggestions.suggestions.map((suggestion, index) => [
+					suggestion.id,
+					`${menuId}-${String(index)}`,
+				]),
+			),
+		[menuId, suggestions.suggestions],
+	);
+	const elementId = useMemoizedFn((id: string) => elementIds.get(id) ?? menuId);
+
+	const restore = useMemoizedFn((message: OutboxReturn) => {
+		const next = joinBefore(message.text, text);
+		change(next, next.length);
+		attachments.restore(message.attachments);
+	});
+	useEffect(() => host.outbox.connect({ restore }), [host.outbox, restore]);
+
+	const stopRequest = useStopRequest(actions.stop, host.now, (answer) => {
+		if (answer.stopped) setStoppedQueue('confirmed');
+		else note(failure(intl, intl.formatMessage(messages.stopFailed), answer.reason));
+	});
+	// The queued messages a stop kept from going say so once the Agent is idle, until its next turn.
+	if (stoppedQueue === 'confirmed' && !busy) setStoppedQueue('shown');
+	else if (stoppedQueue === 'shown' && busy) setStoppedQueue('none');
+	const requestStop = useMemoizedFn((): boolean => {
+		if (!canStop) return false;
+		return stopRequest.since !== null || stopRequest.request();
+	});
+	const stopAgain = useMemoizedFn(() => {
+		stopRequest.request();
+	});
+
+	const send = useMemoizedFn((chosen: ConversationSendMode | null): void => {
+		const deliver = actions.send;
+		if (deliver === undefined || !canSend || !filled) return;
+		const taken = attachments.taken();
+		if (taken.kind === 'failed') {
+			note(intl.formatMessage(messages.attachmentBlocks));
+			return;
+		}
+		if (taken.kind === 'reading') {
+			attachments.whenRead(() => send(chosen));
+			return;
+		}
+		let mode: ConversationSendMode | null = null;
+		if (busy) mode = chosen !== null && modes.includes(chosen) ? chosen : (modes[0] ?? null);
+		const message: ConversationOutgoingMessage = {
+			attachments: taken.attachments,
+			localId: globalThis.crypto.randomUUID(),
+			mode,
+			text: text.trim(),
+		};
+		host.outbox.sent(message);
+		draft.drop();
+		setText('');
+		setCaret(0);
+		setMentions(NO_MENTIONS);
+		setRecall(null);
+		setNotes([]);
+		setStoppedQueue('none');
+		attachments.clear();
+		if (mode === 'after-turn') setQueueOpen(true);
+		else host.followEnd();
+		// The box that shows when the answer comes takes the message back, though the person may have
+		// switched away and back since.
+		const failed = (reason: string | null): void => {
+			host.outbox.putBack(message.localId, message.text);
+			note(failure(intl, intl.formatMessage(messages.notSent), reason));
+		};
+		deliver(message)
+			.then((result) => {
+				if (result.kind === 'failed') failed(result.reason);
+			})
+			.catch(() => failed(null));
+	});
+
+	/** Recalls the message sent before the one recalled, or the last; false where ↑ only moves the caret. */
+	const recallOlder = (at: number): boolean => {
+		const continuing = recall !== null && text !== '' && text === recall.text;
+		if (text !== '' && (!continuing || text.slice(0, at).includes('\n'))) return false;
+		const index = continuing ? recall.index + 1 : 0;
+		const older = sentHistory(host.conversation())[index];
+		if (older === undefined) return false;
+		setRecall({ index, text: older });
+		place(older, older.length);
+		return true;
+	};
+	/** Recalls the message sent after the one recalled, or empties the box past the last. */
+	const recallNewer = (at: number): boolean => {
+		if (recall === null || text !== recall.text || text.slice(at).includes('\n')) return false;
+		const newer = recall.index === 0 ? '' : sentHistory(host.conversation())[recall.index - 1];
+		if (newer === undefined) return false;
+		setRecall(newer === '' ? null : { index: recall.index - 1, text: newer });
+		place(newer, newer.length);
+		return true;
+	};
+
+	const keyDown = useMemoizedFn((event: KeyboardEvent<HTMLTextAreaElement>) => {
+		// A key that finishes composing text in an input method belongs to the input method.
+		if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+		const element = event.currentTarget;
+		const at = element.selectionStart;
+		const collapsed = at === element.selectionEnd;
+		const plain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+		if (suggestions.trigger !== null) {
+			const listed = suggestions.suggestions.length > 0;
+			if (plain && listed && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+				event.preventDefault();
+				suggestions.move(event.key === 'ArrowDown' ? 1 : -1);
+				return;
+			}
+			if (plain && (listed || suggestions.more) && (event.key === 'Enter' || event.key === 'Tab')) {
+				event.preventDefault();
+				suggestions.accept();
+				return;
+			}
+			if (event.key === 'Escape') {
+				event.preventDefault();
+				event.stopPropagation();
+				suggestions.dismiss();
+				return;
+			}
+		}
+		if (plain && collapsed && (event.key === 'Backspace' || event.key === 'Delete')) {
+			const direction = event.key === 'Backspace' ? 'backward' : 'forward';
+			const mention = mentionAt(text, at, mentions, direction);
+			if (mention !== null) {
+				event.preventDefault();
+				place(text.slice(0, mention.start) + text.slice(mention.end), mention.start);
+				return;
+			}
+		}
+		if (plain && collapsed && event.key === 'ArrowUp' && recallOlder(at)) {
+			event.preventDefault();
+			return;
+		}
+		if (plain && collapsed && event.key === 'ArrowDown' && recallNewer(at)) {
+			event.preventDefault();
+			return;
+		}
+		if (plain && event.key === 'Enter') {
+			event.preventDefault();
+			send(null);
+		}
+	});
+
+	const paste = useMemoizedFn((event: ClipboardEvent<HTMLTextAreaElement>) => {
+		const files = [...event.clipboardData.files];
+		if (files.length === 0) return;
+		if (event.clipboardData.getData('text/plain') === '') event.preventDefault();
+		attachments.add(files);
+	});
+	const dragOver = useMemoizedFn((event: DragEvent<HTMLDivElement>) => {
+		if (!canType || !event.dataTransfer.types.includes('Files')) return;
+		event.preventDefault();
+		if (!dragging) setDragging(true);
+	});
+	const dragLeave = useMemoizedFn((event: DragEvent<HTMLDivElement>) => {
+		const into = event.relatedTarget;
+		if (into instanceof Node && event.currentTarget.contains(into)) return;
+		setDragging(false);
+	});
+	const drop = useMemoizedFn((event: DragEvent<HTMLDivElement>) => {
+		setDragging(false);
+		const files = [...event.dataTransfer.files];
+		if (!canType || files.length === 0) return;
+		event.preventDefault();
+		attachments.add(files);
+	});
+
+	const choose = useMemoizedFn((control: ConversationControl, optionId: string) => {
+		const { setControl } = actions;
+		if (setControl === undefined) return;
+		setSwitching((current) => new Map(current).set(control.id, optionId));
+		const settle = (failed: boolean, reason: string | null): void => {
+			setSwitching((current) => without(current, control.id, optionId));
+			if (!failed) return;
+			const option = control.options?.find(({ id }) => id === optionId);
+			const value =
+				option === undefined
+					? optionId
+					: controlValueName(intl, source, control, option.original).name;
+			note(failure(intl, intl.formatMessage(messages.controlFailed, { value }), reason));
+		};
+		setControl(control.id, optionId)
+			.then((result) =>
+				settle(result.kind === 'failed', result.kind === 'failed' ? result.reason : null),
+			)
+			.catch(() => settle(true, null));
+	});
+	const chooseAutoAllow = useMemoizedFn((choice: ConversationAutoAllow) => {
+		const { setAutoAllow } = actions;
+		if (setAutoAllow === undefined) return;
+		setAutoAllowPending(choice);
+		const settle = (failed: boolean, reason: string | null): void => {
+			setAutoAllowPending((current) => (current === choice ? null : current));
+			if (failed) note(failure(intl, intl.formatMessage(messages.autoAllowFailed), reason));
+		};
+		setAutoAllow(choice)
+			.then((result) =>
+				settle(result.kind === 'failed', result.kind === 'failed' ? result.reason : null),
+			)
+			.catch(() => settle(true, null));
+	});
+	const toTerminal = useMemoizedFn(() => {
+		const { switchToTerminal } = actions;
+		if (switchToTerminal === undefined) return;
+		const failed = (reason: string | null): void =>
+			note(failure(intl, intl.formatMessage(messages.terminalFailed), reason));
+		switchToTerminal()
+			.then((result) => {
+				if (result.kind === 'failed') failed(result.reason);
+			})
+			.catch(() => failed(null));
+	});
+	const toggleUsage = useMemoizedFn(() => setUsageOpen((open) => !open));
+	const toggleQueue = useMemoizedFn(() => setQueueOpen((open) => !open));
+	const toggleBackground = useMemoizedFn(() => setBackgroundOpen((open) => !open));
+
+	/** Does what the person asked of a queued message, which waits until the Agent answers. */
+	const actOnQueued = useMemoizedFn(
+		(
+			message: QueuedMessage,
+			work: QueueWork,
+			act: (messageId: string) => Promise<ConversationActionResult>,
+			failed: MessageDescriptor,
+			done: () => void,
+		) => {
+			setQueueWork((current) => new Map(current).set(message.id, work));
+			const settle = (result: ConversationActionResult): void => {
+				setQueueWork((current) => without(current, message.id, work));
+				if (result.kind === 'done') done();
+				else note(failure(intl, intl.formatMessage(failed), result.reason));
+			};
+			act(message.id)
+				.then(settle)
+				.catch(() => settle({ kind: 'failed', reason: null }));
+		},
+	);
+	const editQueued = useMemoizedFn((message: QueuedMessage) => {
+		const { editQueued: edit } = actions;
+		if (edit === undefined) return;
+		actOnQueued(message, 'taking', edit, messages.queueEditFailed, () => {
+			change(message.text, message.text.length);
+			attachments.restore(message.attachments);
+			input.current?.focus();
+		});
+	});
+	const removeQueued = useMemoizedFn((message: QueuedMessage) => {
+		const { removeQueued: remove } = actions;
+		if (remove !== undefined) {
+			actOnQueued(message, 'removing', remove, messages.queueRemoveFailed, () => undefined);
+		}
+	});
+	const sendQueuedNow = useMemoizedFn((message: QueuedMessage) => {
+		const { sendQueuedNow: sendNow } = actions;
+		if (sendNow !== undefined) {
+			actOnQueued(message, 'sending', sendNow, messages.queueSendNowFailed, host.followEnd);
+		}
+	});
+	const putBackQueued = useMemoizedFn((message: QueuedMessage) => {
+		if (message.sending !== null) host.outbox.putBack(message.sending.localId, message.text);
+	});
+	const queueActions = useMemo(
+		() => ({
+			edit: actions.editQueued === undefined ? null : editQueued,
+			putBack: putBackQueued,
+			remove: actions.removeQueued === undefined ? null : removeQueued,
+			sendNow: actions.sendQueuedNow === undefined ? null : sendQueuedNow,
+			switchToTerminal: actions.switchToTerminal ?? null,
+		}),
+		[actions, editQueued, putBackQueued, removeQueued, sendQueuedNow],
+	);
+	const shownQueue = useMemo(
+		() => queue.filter(({ sending }) => sending === null || !withdrawn.has(sending.localId)),
+		[queue, withdrawn],
+	);
+
+	const stopTask = useMemoizedFn((task: BackgroundTask) => {
+		const { stopBackground } = actions;
+		if (stopBackground === undefined) return;
+		setStoppingTasks((current) => new Set([...current, task.id]));
+		const settle = (result: ConversationActionResult): void => {
+			setStoppingTasks((current) => new Set([...current].filter((id) => id !== task.id)));
+			if (result.kind === 'done') return;
+			const said = intl.formatMessage(messages.backgroundStopFailed, { title: task.title });
+			note(failure(intl, said, result.reason));
+		};
+		stopBackground(task.id)
+			.then(settle)
+			.catch(() => settle({ kind: 'failed', reason: null }));
+	});
+	const openTask = useMemoizedFn((task: BackgroundTask): (() => void) | null => {
+		const { conversation: link, stepId } = task;
+		if (link === null || stepId === null || !host.ports.canOpenConversation(link)) return null;
+		return () =>
+			host.ports.openConversation(link, { itemId: stepId, name: task.title, siblings: [] });
+	});
+	const backgroundActions = useMemo(
+		() => ({
+			open: openTask,
+			reveal: revealItem,
+			stop: actions.stopBackground === undefined ? null : stopTask,
+		}),
+		[actions.stopBackground, openTask, revealItem, stopTask],
+	);
+
+	const focus = useMemoizedFn(() => input.current?.focus());
+	const appendToDraft = useMemoizedFn((appended: string) => {
+		const next = joinBefore(text, appended);
+		change(next, next.length);
+	});
+	useImperativeHandle(ref, () => ({ appendToDraft, focus, stop: requestStop }), [
+		appendToDraft,
+		focus,
+		requestStop,
+	]);
+
+	let reason: string | null = null;
+	if (ended) reason = intl.formatMessage(messages.disabledEnded);
+	else if (disconnected) reason = intl.formatMessage(messages.disabledDisconnected);
+	else if (actions.send === undefined) reason = intl.formatMessage(messages.disabledReplay);
+	else if (waitsOnQuestion) reason = intl.formatMessage(messages.answerFirst);
+	else if (busy && modes.length === 0 && filled) reason = intl.formatMessage(messages.waitForTurn);
+	// The placeholder says what Enter does; where nothing can go, the reason above says why.
+	let placeholder = '';
+	const defaultMode = modes[0];
+	if (!canType || actions.send === undefined || waitsOnQuestion) placeholder = '';
+	else if (!busy) {
+		placeholder = intl.formatMessage(messages.placeholderIdle, { agent: agentName(intl, source) });
+	} else if (defaultMode === undefined) placeholder = intl.formatMessage(messages.waitForTurn);
+	else placeholder = intl.formatMessage(PLACEHOLDERS[defaultMode]);
+	const highlight = suggestions.highlight;
+	return (
+		<div className={styles['root']}>
+			<div className={styles['column']}>
+				{background.length === 0 ? null : (
+					<BackgroundList
+						actions={backgroundActions}
+						clock={host.clock}
+						open={backgroundOpen}
+						stopping={stoppingTasks}
+						tasks={background}
+						onToggle={toggleBackground}
+					/>
+				)}
+				{shownQueue.length === 0 ? null : (
+					<QueueList
+						actions={queueActions}
+						clock={host.clock}
+						editBlocked={text !== ''}
+						messages={shownQueue}
+						open={queueOpen}
+						work={queueWork}
+						onToggle={toggleQueue}
+					/>
+				)}
+				<ComposerNotes
+					clock={host.clock}
+					notes={notes}
+					stoppedQueue={stoppedQueue === 'shown' ? shownQueue.length : 0}
+					stoppingSince={busy ? stopRequest.since : null}
+					waitingFiles={attachments.waiting}
+					onDismiss={dismissNote}
+					onStopAgain={stopAgain}
+					onTerminal={actions.switchToTerminal === undefined ? null : toTerminal}
+				/>
+				<div
+					className={styles['box']}
+					data-disabled={canType ? undefined : ''}
+					data-dragging={dragging ? '' : undefined}
+					onDragLeave={dragLeave}
+					onDragOver={dragOver}
+					onDrop={drop}
+				>
+					{suggestions.trigger === null ? null : (
+						<SuggestionMenu
+							highlight={highlight?.id ?? null}
+							id={menuId}
+							more={suggestions.more}
+							optionId={elementId}
+							suggestions={suggestions.suggestions}
+							trigger={suggestions.trigger.trigger}
+							onPoint={suggestions.point}
+							onTake={(suggestion) => {
+								if (suggestions.trigger !== null) take(suggestions.trigger, suggestion);
+							}}
+						/>
+					)}
+					{reason === null ? null : (
+						<p className={styles['reason']} id={reasonId}>
+							{reason}
+						</p>
+					)}
+					{attachments.items.length === 0 ? null : (
+						<AttachmentStrip
+							items={attachments.items}
+							onRemove={attachments.remove}
+							onRetry={attachments.retry}
+						/>
+					)}
+					<ComposerInput
+						describedBy={reason === null ? undefined : reasonId}
+						disabled={!canType}
+						inputRef={input}
+						label={intl.formatMessage(messages.inputLabel, { agent: agentName(intl, source) })}
+						menu={
+							suggestions.trigger === null
+								? null
+								: { active: highlight === null ? null : elementId(highlight.id), id: menuId }
+						}
+						placeholder={placeholder}
+						value={text}
+						onCaret={setCaret}
+						onChange={change}
+						onKeyDown={keyDown}
+						onPaste={paste}
+					/>
+					<div className={styles['footer']}>
+						<ControlBar
+							autoAllow={autoAllow}
+							autoAllowPending={autoAllowPending}
+							controls={controls}
+							now={host.now}
+							source={source}
+							switching={switching}
+							usage={usage}
+							usageId={usageId}
+							usageOpen={usageOpen}
+							onChoose={actions.setControl === undefined ? null : choose}
+							onChooseAutoAllow={actions.setAutoAllow === undefined ? null : chooseAutoAllow}
+							onTerminal={actions.switchToTerminal === undefined ? null : toTerminal}
+							onToggleUsage={toggleUsage}
+						/>
+						<SendControls
+							busy={busy}
+							canSend={canSend}
+							canStop={canStop}
+							filled={filled}
+							modes={modes}
+							stopKeys={conversationShortcutKeys('stop', host.ports.shortcutPlatform)}
+							stopping={stopping || stopRequest.since !== null}
+							onSend={send}
+							onStop={requestStop}
+						/>
+					</div>
+				</div>
+				{usageOpen && usage !== null ? (
+					<UsageDetails id={usageId} now={host.now} usage={usage} />
+				) : null}
+			</div>
+		</div>
+	);
+});

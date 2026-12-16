@@ -1,0 +1,54 @@
+/* The files in a wrapping row at the top of the input box, each a small tag: a thumbnail or icon, its
+   name cut short, what became of it, and the way to take it out. */
+.root {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ob-ref-space-1-5);
+	margin: 0;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3) 0;
+	list-style: none;
+}
+
+.item {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-0-5) var(--ob-ref-space-0-5)
+		var(--ob-ref-space-1-5);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-subtle);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.item[data-state='failed'] {
+	border-color: var(--ob-sys-color-status-danger-border);
+}
+
+.thumbnail {
+	flex: none;
+	inline-size: var(--ob-ref-size-control-xs);
+	block-size: var(--ob-ref-size-control-xs);
+	border-radius: var(--ob-ref-radius-sm);
+	object-fit: cover;
+}
+
+.name {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.progress {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.failed {
+	color: var(--ob-sys-color-status-danger-text);
+}

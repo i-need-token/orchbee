@@ -1,0 +1,194 @@
+import {
+	agentConversationComposerMessages,
+	type IntlShape,
+	type MessageDescriptor,
+} from '@orchbee/i18n';
+
+import type {
+	AgentConversationSource,
+	ConversationControl,
+	ConversationSettingChange,
+} from '../../../../agent-conversation-model';
+
+/** How the view writes one of the Agent's setting values. */
+export interface ControlValueName {
+	/** Orchbee's name where it knows the value, the Agent's otherwise. */
+	readonly name: string;
+	/** The Agent's own name beside Orchbee's, where the two differ; null otherwise. */
+	readonly original: string | null;
+	/** Orchbee's plain words for what the value does; null where Orchbee does not know the value. */
+	readonly description: string | null;
+}
+
+interface KnownValue {
+	readonly name: MessageDescriptor;
+	readonly description: MessageDescriptor | null;
+}
+
+type ModeGroup = 'collaboration' | 'permissions';
+
+const messages = agentConversationComposerMessages;
+
+const EFFORTS: Readonly<Record<string, KnownValue>> = {
+	high: { description: null, name: messages.effortHigh },
+	low: { description: null, name: messages.effortLow },
+	max: { description: null, name: messages.effortMax },
+	medium: { description: null, name: messages.effortMedium },
+	xhigh: { description: null, name: messages.effortXhigh },
+};
+
+const ASKS_FIRST: KnownValue = {
+	description: messages.modeDefaultDescription,
+	name: messages.modeDefault,
+};
+const ACCEPT_EDITS: KnownValue = {
+	description: messages.modeAcceptEditsDescription,
+	name: messages.modeAcceptEdits,
+};
+const PLAN: KnownValue = { description: messages.modePlanDescription, name: messages.modePlan };
+
+/**
+ * The modes Orchbee knows of each Agent, by group, keyed by their names as the Agents give them; the
+ * Agents' own names win where they change them.
+ */
+const MODES: Readonly<
+	Record<AgentConversationSource, Readonly<Record<ModeGroup, Readonly<Record<string, KnownValue>>>>>
+> = {
+	antigravity: {
+		collaboration: {},
+		permissions: {
+			acceptedits: ACCEPT_EDITS,
+			auto: { description: messages.modeSandboxAutoDescription, name: messages.modeAuto },
+			default: ASKS_FIRST,
+			plan: PLAN,
+		},
+	},
+	'claude-code': {
+		collaboration: {},
+		permissions: {
+			acceptedits: ACCEPT_EDITS,
+			auto: { description: messages.modeAutoDescription, name: messages.modeAuto },
+			bypasspermissions: {
+				description: messages.modeAsksNothing,
+				name: messages.modeBypassPermissions,
+			},
+			default: ASKS_FIRST,
+			plan: PLAN,
+		},
+	},
+	codex: {
+		collaboration: {
+			default: {
+				description: messages.collaborationDefaultDescription,
+				name: messages.modeDefault,
+			},
+			plan: { description: messages.collaborationPlanDescription, name: messages.modePlan },
+		},
+		permissions: {
+			auto: { description: messages.modeWorkspaceAutoDescription, name: messages.modeAuto },
+			fullaccess: {
+				description: messages.modeFullAccessDescription,
+				name: messages.modeFullAccess,
+			},
+			readonly: { description: messages.modeReadOnlyDescription, name: messages.modeReadOnly },
+		},
+	},
+};
+
+/** A name as a key: without case, spaces, hyphens or underscores, so `acceptEdits` is `accept-edits`. */
+function nameKey(name: string): string {
+	return name.toLowerCase().replaceAll(/[\s_-]+/gu, '');
+}
+
+/** The group of modes a control's label names, which is permissions where it names none. */
+function modeGroup(label: string | null): ModeGroup {
+	return label !== null && nameKey(label).includes('collab') ? 'collaboration' : 'permissions';
+}
+
+function knownValue(
+	source: AgentConversationSource,
+	category: ConversationControl['category'],
+	group: ModeGroup | null,
+	original: string,
+): KnownValue | null {
+	const key = nameKey(original);
+	switch (category) {
+		case 'effort':
+			return EFFORTS[key] ?? null;
+		case 'mode': {
+			const groups = MODES[source];
+			if (group !== null) return groups[group][key] ?? null;
+			return groups.permissions[key] ?? groups.collaboration[key] ?? null;
+		}
+		case 'model':
+			return null;
+	}
+}
+
+/** How the view writes `original`, one of the values of the Agent's control. */
+export function controlValueName(
+	intl: IntlShape,
+	source: AgentConversationSource,
+	control: Pick<ConversationControl, 'category' | 'groupLabel'>,
+	original: string,
+): ControlValueName {
+	const group =
+		control.category === 'mode' && control.groupLabel !== null
+			? modeGroup(control.groupLabel)
+			: null;
+	const known = knownValue(source, control.category, group, original);
+	if (known === null) return { description: null, name: original, original: null };
+	const name = intl.formatMessage(known.name);
+	return {
+		description: known.description === null ? null : intl.formatMessage(known.description),
+		name,
+		original: nameKey(name) === nameKey(original) ? null : original,
+	};
+}
+
+/** What the view calls the Agent's control: its model, its effort, or a group of its modes. */
+export function controlGroupName(
+	intl: IntlShape,
+	control: Pick<ConversationControl, 'category' | 'groupLabel'>,
+): string {
+	switch (control.category) {
+		case 'effort':
+			return intl.formatMessage(messages.groupEffort);
+		case 'model':
+			return intl.formatMessage(messages.groupModel);
+		case 'mode':
+			if (control.groupLabel === null) return intl.formatMessage(messages.groupMode);
+			return modeGroup(control.groupLabel) === 'collaboration'
+				? intl.formatMessage(messages.groupCollaboration)
+				: intl.formatMessage(messages.groupPermissions);
+	}
+}
+
+/** Whether `original` is the mode in which the Agent only plans. */
+export function isPlanMode(category: ConversationControl['category'], original: string): boolean {
+	return category === 'mode' && nameKey(original) === 'plan';
+}
+
+/** What a line between turns says of settings that changed at once. */
+export function settingChangesLabel(
+	intl: IntlShape,
+	source: AgentConversationSource,
+	changes: readonly ConversationSettingChange[],
+): string {
+	const parts = changes.map(({ category, value }) => {
+		const { name } = controlValueName(intl, source, { category, groupLabel: null }, value);
+		switch (category) {
+			case 'effort':
+				return intl.formatMessage(messages.dividerEffort, { value: name });
+			case 'mode':
+				return intl.formatMessage(messages.dividerMode, { value: name });
+			case 'model':
+				return intl.formatMessage(messages.dividerModel, { value: name });
+		}
+	});
+	let label = parts[0] ?? '';
+	for (const after of parts.slice(1)) {
+		label = intl.formatMessage(messages.dividerJoin, { after, before: label });
+	}
+	return label;
+}

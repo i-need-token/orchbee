@@ -31,6 +31,7 @@ export function recordedSnapshot(
 ): ConversationSnapshot {
 	return {
 		activity,
+		autoAllow: null,
 		background: NONE,
 		capabilities: NO_CAPABILITIES,
 		controls: NONE,

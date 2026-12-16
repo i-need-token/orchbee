@@ -91,6 +91,16 @@ export const CONVERSATION_LIMITS = {
 	parameterCharacters: 200,
 	/** A thumbnail is at most this tall, in CSS pixels, and keeps its proportions. */
 	thumbnailHeight: 160,
+	/** A message sent that the Agent has not confirmed in this long may not have reached it. */
+	unconfirmedMs: 10_000,
+	/** A stop the Agent has not confirmed in this long is one it does not answer. */
+	stopUnansweredMs: 10_000,
+	/** The input box names how much of its context the Agent uses past this share... */
+	contextShown: 0.7,
+	/** ...and warns past this one. */
+	contextWarning: 0.9,
+	/** The input box names how much of the person's quota is used past this share. */
+	quotaShown: 0.8,
 } as const;
 
 /** The steps an Agent takes to find its own tools and Agents, which say nothing to a person. */

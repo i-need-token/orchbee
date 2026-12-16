@@ -1,95 +1,302 @@
-import { agentConversationPreviewMessages } from '@orchbee/i18n';
+import { agentConversationPreviewMessages, type MessageDescriptor } from '@orchbee/i18n';
 
-import type { QueuedMessage } from '../agent-conversation-model';
-import type { PreviewScenario } from './preview-scenario';
+import type {
+	AgentConversation,
+	ConversationActivity,
+	ConversationNotice,
+} from '../agent-conversation-model';
+import type { ConversationActions, ConversationSnapshot } from '../agent-conversation-view';
 import {
-	DONE,
-	scenarioActivity,
-	scenarioAnswer,
-	scenarioConversation,
-	scenarioSnapshot,
-	scenarioTurn,
-} from './scenario-builders';
+	scenarioAttach,
+	scenarioDraft,
+	scenarioQueueActions,
+	scenarioSend,
+	scenarioSetAutoAllow,
+	scenarioSetControl,
+	scenarioStop,
+	scenarioStopBackground,
+	scenarioSuggest,
+	scenarioSwitchToTerminal,
+} from './composer-scenario-agent';
+import {
+	backgroundTasks,
+	CAPABLE,
+	cartConversation,
+	claudeControls,
+	codexControls,
+	queuedMessage,
+} from './composer-scenario-data';
+import type { PreviewScenario, PreviewScenarioArea, ScenarioStage } from './preview-scenario';
+import { scenarioActivity, scenarioSnapshot, scenarioUserMessage } from './scenario-builders';
 
-/** How long the made-up Agent takes to confirm what the person does. */
-const CONFIRM_MS = 600;
+const MINUTE = 60_000;
+const messages = agentConversationPreviewMessages;
 
-function queued(id: string, text: string): QueuedMessage {
+/** How the made-up Agent stands, and what the person sees of it beyond the conversation. */
+interface ComposerSetup {
+	readonly conversation: AgentConversation;
+	readonly activity: ConversationActivity;
+	readonly snapshot?: Partial<Omit<ConversationSnapshot, 'activity' | 'conversation'>>;
+	/** The Agent's draft, which the input box shows when the scenario starts. */
+	readonly draft?: string;
+	/** What the Agent does otherwise than take everything at once. */
+	readonly actions?: Partial<ConversationActions>;
+}
+
+/** The actions of a made-up Claude Code that takes everything the person does after a moment. */
+function capableActions(stage: ScenarioStage, draft: string): Partial<ConversationActions> {
 	return {
-		attachments: [],
-		canEdit: true,
-		canRemove: true,
-		canSendNow: true,
-		delivery: 'after-turn',
+		...scenarioDraft(draft),
+		...scenarioQueueActions(stage),
+		attach: scenarioAttach(stage),
+		send: scenarioSend(stage, { kind: 'taken' }),
+		setAutoAllow: scenarioSetAutoAllow(stage),
+		setControl: scenarioSetControl(stage, null),
+		stop: scenarioStop(stage, true),
+		stopBackground: scenarioStopBackground(stage),
+		suggest: scenarioSuggest(stage),
+		switchToTerminal: scenarioSwitchToTerminal(stage),
+	};
+}
+
+function scenario(
+	area: PreviewScenarioArea,
+	id: string,
+	title: MessageDescriptor,
+	setup: (stage: ScenarioStage) => ComposerSetup,
+): PreviewScenario {
+	return {
+		area,
 		id,
-		text,
+		start: (stage) => {
+			const { actions = {}, activity, conversation, draft = '', snapshot = {} } = setup(stage);
+			return {
+				actions: { ...capableActions(stage, draft), ...actions },
+				snapshot: scenarioSnapshot(conversation, activity, {
+					autoAllow: 'off',
+					capabilities: CAPABLE,
+					controls: claudeControls(),
+					...snapshot,
+				}),
+			};
+		},
+		title,
+	};
+}
+
+/** An idle Agent at the end of the made-up conversation. */
+function idleAgent(
+	id: string,
+	stage: ScenarioStage,
+): Pick<ComposerSetup, 'activity' | 'conversation'> {
+	return { activity: scenarioActivity('idle', null), conversation: cartConversation(id, stage) };
+}
+
+/** A busy Agent, a minute and a half into its turn. */
+function busyAgent(
+	id: string,
+	stage: ScenarioStage,
+): Pick<ComposerSetup, 'activity' | 'conversation'> {
+	return {
+		activity: scenarioActivity('working', stage.now() - 90_000),
+		conversation: cartConversation(id, stage, { busy: true }),
+	};
+}
+
+/** A notice that Orchbee stopped allowing the Agent's routine confirmations. */
+function autoAllowStopped(time: number): ConversationNotice {
+	return {
+		command: null,
+		goal: null,
+		id: 'turn-2:auto-allow-stopped',
+		kind: 'notice',
+		task: null,
+		text: { kind: 'inline', text: '' },
+		time,
+		topic: 'auto-allow-stopped',
 	};
 }
 
 /**
  * Scenarios of the input box and what goes with it: sending and stopping, the queue, the Agent's
- * model, effort and modes, its context and usage, and its background tasks.
+ * model, effort and modes, Orchbee's auto-allow, its context and usage, and its background tasks.
  */
 export const composerScenarios: readonly PreviewScenario[] = [
-	{
-		area: 'composer',
-		id: 'composer-queued',
-		start: (stage) => {
-			const startedAt = stage.now() - 95_000;
-			const remove = async (messageId: string) => {
-				const result = await stage.reply(CONFIRM_MS, DONE);
-				stage.update((snapshot) => ({
-					...snapshot,
-					queue: snapshot.queue.filter(({ id }) => id !== messageId),
-				}));
-				return result;
-			};
-			return {
-				actions: {
-					editQueued: remove,
-					removeQueued: remove,
-					send: () => stage.reply(CONFIRM_MS, DONE),
-					sendQueuedNow: remove,
-					stop: () => stage.reply(CONFIRM_MS, DONE),
-				},
-				snapshot: scenarioSnapshot(
-					scenarioConversation('composer-queued', [
-						scenarioTurn(
-							'turn-1',
-							startedAt,
-							'Move the cart totals into their own module.',
-							[
-								scenarioAnswer(
-									'turn-1:answer',
-									startedAt + 80_000,
-									'I moved the totals into `cart/totals.ts` and am updating the callers',
-									true,
-								),
-							],
-							null,
-						),
-					]),
-					scenarioActivity('working', startedAt),
-					{
-						capabilities: {
-							answersAfterTurn: false,
-							attachesFiles: true,
-							attachesImages: true,
-							attachmentBytes: null,
-							busySendModes: ['after-turn', 'into-turn', 'stop-and-send'],
-							commands: true,
-							mentions: true,
-							messagesSubagents: false,
-						},
-						queue: [
-							queued('queued-1', 'Also rename `sumLines` to `lineTotal`.'),
-							queued('queued-2', 'Keep the old export for one release.'),
-							queued('queued-3', 'Then run the cart tests.'),
-						],
-					},
-				),
-			};
+	scenario('composer', 'composer-idle', messages.scenarioComposerIdle, (stage) => ({
+		...idleAgent('composer-idle', stage),
+		draft: 'Also check what happens when a coupon makes the total negative.',
+	})),
+	scenario('composer', 'composer-send-modes', messages.scenarioComposerSendModes, (stage) => ({
+		...busyAgent('composer-send-modes', stage),
+		draft: 'Use the shared money formatter for the totals.',
+	})),
+	scenario('composer', 'composer-queued', messages.scenarioComposerQueued, (stage) => ({
+		...busyAgent('composer-queued', stage),
+		snapshot: {
+			queue: [
+				queuedMessage('queued-1', 'Also rename `sumLines` to `lineTotal`.'),
+				queuedMessage('queued-2', 'Keep the old export for one release.'),
+				queuedMessage('queued-3', 'Then run the cart tests.'),
+			],
 		},
-		title: agentConversationPreviewMessages.scenarioComposerQueued,
-	},
+	})),
+	scenario(
+		'composer',
+		'composer-stopped-queue',
+		messages.scenarioComposerStoppedQueue,
+		(stage) => ({
+			...busyAgent('composer-stopped-queue', stage),
+			snapshot: {
+				queue: [
+					queuedMessage('queued-1', 'Keep the old export for one release.'),
+					queuedMessage('queued-2', 'Then run the cart tests.'),
+				],
+			},
+		}),
+	),
+	scenario('composer', 'composer-send-failed', messages.scenarioComposerSendFailed, (stage) => ({
+		...idleAgent('composer-send-failed', stage),
+		actions: {
+			send: scenarioSend(stage, {
+				afterMs: 5_000,
+				kind: 'failed',
+				reason: 'The terminal did not take the text',
+			}),
+		},
+		draft: 'Rename `sumLines` to `lineTotal` as well.',
+	})),
+	scenario('composer', 'composer-send-unsure', messages.scenarioComposerSendUnsure, (stage) => {
+		const sentAt = stage.now() - 8_000;
+		const base = cartConversation('composer-send-unsure', stage);
+		const prompt = {
+			...scenarioUserMessage('unsure:prompt', sentAt, 'Run the checkout tests again.'),
+			sending: { localId: 'unsure-1', sentAt },
+		};
+		return {
+			actions: { send: scenarioSend(stage, { kind: 'unanswered' }) },
+			activity: scenarioActivity('working', sentAt),
+			conversation: {
+				...base,
+				entries: [
+					...base.entries,
+					{
+						continued: false,
+						durationMs: null,
+						ending: null,
+						id: 'unsure',
+						items: [],
+						kind: 'turn',
+						prompt,
+						startedAt: sentAt,
+						unrecognized: [],
+					},
+				],
+			},
+		};
+	}),
+	scenario('composer', 'composer-model-changed', messages.scenarioComposerModelChanged, (stage) =>
+		idleAgent('composer-model-changed', stage),
+	),
+	scenario('composer', 'composer-model-failed', messages.scenarioComposerModelFailed, (stage) => ({
+		...idleAgent('composer-model-failed', stage),
+		actions: { setControl: scenarioSetControl(stage, 'This model is not included in your plan') },
+	})),
+	scenario('composer', 'composer-locked', messages.scenarioComposerLocked, (stage) => ({
+		...busyAgent('composer-locked', stage),
+		snapshot: { controls: claudeControls({ state: 'locked' }) },
+	})),
+	scenario('composer', 'composer-no-model-list', messages.scenarioComposerNoModelList, (stage) => ({
+		...idleAgent('composer-no-model-list', stage),
+		snapshot: {
+			controls: claudeControls({ model: { kind: 'other', name: 'Opus 5.5' }, modelList: false }),
+		},
+	})),
+	scenario(
+		'composer',
+		'composer-two-mode-groups',
+		messages.scenarioComposerTwoModeGroups,
+		(stage) => ({
+			activity: scenarioActivity('idle', null),
+			conversation: cartConversation('composer-two-mode-groups', stage, { source: 'codex' }),
+			snapshot: { controls: codexControls() },
+		}),
+	),
+	scenario('composer', 'composer-danger', messages.scenarioComposerDanger, (stage) => ({
+		...idleAgent('composer-danger', stage),
+		snapshot: { controls: claudeControls({ mode: 'bypassPermissions' }) },
+	})),
+	scenario('composer', 'composer-plan-mode', messages.scenarioComposerPlanMode, (stage) => ({
+		...idleAgent('composer-plan-mode', stage),
+		snapshot: { controls: claudeControls({ mode: 'plan' }) },
+	})),
+	scenario('composer', 'composer-custom-mode', messages.scenarioComposerCustomMode, (stage) => ({
+		...idleAgent('composer-custom-mode', stage),
+		snapshot: { controls: claudeControls({ mode: { kind: 'other', name: null } }) },
+	})),
+	scenario('composer', 'composer-auto-allow', messages.scenarioComposerAutoAllow, (stage) => ({
+		activity: scenarioActivity('idle', null),
+		conversation: cartConversation('composer-auto-allow', stage, {
+			extra: [autoAllowStopped(stage.now() - 8 * MINUTE - 20_000)],
+		}),
+		snapshot: { autoAllow: 'run' },
+	})),
+	scenario('composer', 'composer-attachments', messages.scenarioComposerAttachments, (stage) => ({
+		...idleAgent('composer-attachments', stage),
+		draft: 'The screenshot shows the wrong total.',
+	})),
+	scenario('composer', 'composer-mentions', messages.scenarioComposerMentions, (stage) =>
+		idleAgent('composer-mentions', stage),
+	),
+	scenario('composer', 'composer-context-high', messages.scenarioComposerContextHigh, (stage) => ({
+		...idleAgent('composer-context-high', stage),
+		snapshot: {
+			usage: {
+				context: 0.82,
+				cost: { amount: 3.12, currency: 'USD' },
+				durationMs: 47 * MINUTE,
+				quota: null,
+			},
+		},
+	})),
+	scenario('composer', 'composer-context-full', messages.scenarioComposerContextFull, (stage) => ({
+		...idleAgent('composer-context-full', stage),
+		snapshot: {
+			usage: {
+				context: 0.93,
+				cost: { amount: 4.57, currency: 'USD' },
+				durationMs: 72 * MINUTE,
+				quota: null,
+			},
+		},
+	})),
+	scenario('composer', 'composer-quota', messages.scenarioComposerQuota, (stage) => ({
+		...idleAgent('composer-quota', stage),
+		snapshot: {
+			usage: {
+				context: 0.41,
+				cost: null,
+				durationMs: 26 * MINUTE,
+				quota: { resetsAt: stage.now() + 135 * MINUTE, used: 0.91 },
+			},
+		},
+	})),
+	scenario('composer', 'composer-background', messages.scenarioComposerBackground, (stage) => ({
+		activity: scenarioActivity('idle', null),
+		conversation: cartConversation('composer-background', stage, { devServer: true }),
+		snapshot: { background: backgroundTasks(stage) },
+	})),
+	scenario('composer', 'composer-ended', messages.scenarioComposerEnded, (stage) => ({
+		activity: scenarioActivity('ended', null),
+		conversation: cartConversation('composer-ended', stage),
+		draft: 'Check the coupon path.',
+	})),
+	scenario(
+		'running',
+		'running-stop-no-response',
+		messages.scenarioRunningStopNoResponse,
+		(stage) => ({
+			...busyAgent('running-stop-no-response', stage),
+			actions: { stop: scenarioStop(stage, false) },
+		}),
+	),
 ];

@@ -1,0 +1,590 @@
+import type {
+	ConversationActivity,
+	ConversationAttachment,
+	ConversationControl,
+	ConversationEntry,
+	ConversationSending,
+	ConversationSuggestion,
+	ConversationTurn,
+	ConversationUserMessage,
+	QueuedMessage,
+} from '../agent-conversation-model';
+import type {
+	ConversationActionResult,
+	ConversationActions,
+	ConversationAttachResult,
+	ConversationOutgoingMessage,
+	ConversationSnapshot,
+} from '../agent-conversation-view';
+import type { ScenarioStage } from './preview-scenario';
+import { DONE, scenarioAnswer, scenarioUserMessage } from './scenario-builders';
+
+/** How long the made-up Agent takes to confirm what the person does. */
+const CONFIRM_MS = 600;
+/** How long it takes to answer a message once it took it. */
+const ANSWER_MS = 2_500;
+/** How long it takes to change a setting. */
+const SWITCH_MS = 900;
+/** How long each quarter of a file takes to read. */
+const READ_STEP_MS = 350;
+
+/** What happens to a message the person sends: the Agent takes it, says it did not, or never answers. */
+export type ScenarioSendOutcome =
+	| { readonly kind: 'failed'; readonly afterMs: number; readonly reason: string }
+	| { readonly kind: 'taken' }
+	| { readonly kind: 'unanswered' };
+
+/** An answer that never comes, as from an Agent that stopped responding. */
+function never<Value>(): Promise<Value> {
+	return new Promise<Value>(() => undefined);
+}
+
+function busy(activity: ConversationActivity | null): boolean {
+	return activity?.state === 'working' || activity?.state === 'waiting';
+}
+
+function lastTurn(snapshot: ConversationSnapshot): ConversationTurn | null {
+	const last = snapshot.conversation.entries.at(-1);
+	return last?.kind === 'turn' ? last : null;
+}
+
+/** `snapshot` with its last turn changed by `change`. */
+function withLastTurn(
+	snapshot: ConversationSnapshot,
+	change: (turn: ConversationTurn) => ConversationTurn,
+): ConversationSnapshot {
+	const { entries } = snapshot.conversation;
+	const turn = lastTurn(snapshot);
+	if (turn === null) return snapshot;
+	return {
+		...snapshot,
+		conversation: { ...snapshot.conversation, entries: [...entries.slice(0, -1), change(turn)] },
+	};
+}
+
+function withEntries(
+	snapshot: ConversationSnapshot,
+	entries: readonly ConversationEntry[],
+): ConversationSnapshot {
+	return { ...snapshot, conversation: { ...snapshot.conversation, entries } };
+}
+
+function sentMessage(
+	id: string,
+	message: ConversationOutgoingMessage,
+	sending: ConversationSending,
+	via: ConversationUserMessage['via'],
+): ConversationUserMessage {
+	return {
+		...scenarioUserMessage(id, sending.sentAt, message.text),
+		files: message.attachments.filter(({ kind }) => kind === 'file').map(({ name }) => name),
+		images: message.attachments
+			.filter(({ kind }) => kind === 'image')
+			.map(({ name }) => ({ kind: 'file', path: name })),
+		sending,
+		via,
+	};
+}
+
+/** The turn under way ended as `ending`, at `now`. */
+function ended(
+	turn: ConversationTurn,
+	ending: 'completed' | 'interrupted',
+	now: number,
+): ConversationTurn {
+	return {
+		...turn,
+		durationMs: turn.startedAt === null ? null : now - turn.startedAt,
+		ending,
+		items: turn.items.map((item) =>
+			item.kind === 'assistant-message' && item.writing ? { ...item, writing: false } : item,
+		),
+	};
+}
+
+function idle(snapshot: ConversationSnapshot): ConversationSnapshot {
+	const { activity } = snapshot;
+	return {
+		...snapshot,
+		activity:
+			activity === null
+				? null
+				: { ...activity, state: 'idle', stopping: false, turnStartedAt: null },
+	};
+}
+
+function working(snapshot: ConversationSnapshot, startedAt: number): ConversationSnapshot {
+	const { activity } = snapshot;
+	return {
+		...snapshot,
+		activity:
+			activity === null
+				? null
+				: { ...activity, state: 'working', stopping: false, turnStartedAt: startedAt },
+	};
+}
+
+/** Where a message the Agent has not confirmed stands: which entry holds it. */
+type Placed =
+	| { readonly kind: 'item'; readonly id: string }
+	| { readonly kind: 'queue'; readonly id: string }
+	| { readonly kind: 'turn'; readonly id: string };
+
+/** `snapshot` with the message no longer waiting for the Agent, which took it. */
+function confirmed(snapshot: ConversationSnapshot, placed: Placed): ConversationSnapshot {
+	switch (placed.kind) {
+		case 'queue':
+			return {
+				...snapshot,
+				queue: snapshot.queue.map((entry) =>
+					entry.id === placed.id ? { ...entry, sending: null } : entry,
+				),
+			};
+		case 'item':
+			return withLastTurn(snapshot, (turn) => ({
+				...turn,
+				items: turn.items.map((item) =>
+					item.id === placed.id && item.kind === 'user-message' ? { ...item, sending: null } : item,
+				),
+			}));
+		case 'turn':
+			return withLastTurn(snapshot, (turn) =>
+				turn.id === placed.id && turn.prompt !== null
+					? { ...turn, prompt: { ...turn.prompt, sending: null } }
+					: turn,
+			);
+	}
+}
+
+/** `snapshot` without the message the Agent did not take. */
+function withdrawn(snapshot: ConversationSnapshot, placed: Placed): ConversationSnapshot {
+	switch (placed.kind) {
+		case 'queue':
+			return { ...snapshot, queue: snapshot.queue.filter(({ id }) => id !== placed.id) };
+		case 'item':
+			return withLastTurn(snapshot, (turn) => ({
+				...turn,
+				items: turn.items.filter(({ id }) => id !== placed.id),
+			}));
+		case 'turn':
+			return idle(
+				withEntries(
+					snapshot,
+					snapshot.conversation.entries.filter(({ id }) => id !== placed.id),
+				),
+			);
+	}
+}
+
+/**
+ * Sends as a made-up Claude Code would: an idle Agent starts a turn with the message and answers it;
+ * a busy one queues it, takes it into the turn under way, or stops and starts again, as the person
+ * chose. `outcome` decides whether it confirms, fails, or never answers.
+ */
+export function scenarioSend(
+	stage: ScenarioStage,
+	outcome: ScenarioSendOutcome,
+): ConversationActions['send'] {
+	let serial = 0;
+	return (message) => {
+		serial += 1;
+		const sending: ConversationSending = { localId: message.localId, sentAt: stage.now() };
+		const id = `sent-${String(serial)}`;
+		let placed: Placed;
+		const current = stage.current();
+		if (busy(current.activity) && message.mode === 'after-turn') {
+			placed = { id, kind: 'queue' };
+			const queued: QueuedMessage = {
+				attachments: message.attachments,
+				canEdit: true,
+				canRemove: true,
+				canSendNow: true,
+				delivery: 'after-turn',
+				id,
+				sending,
+				text: message.text,
+			};
+			stage.update((snapshot) => ({ ...snapshot, queue: [...snapshot.queue, queued] }));
+		} else if (busy(current.activity) && message.mode === 'into-turn') {
+			placed = { id, kind: 'item' };
+			stage.update((snapshot) =>
+				withLastTurn(snapshot, (turn) => ({
+					...turn,
+					items: [...turn.items, sentMessage(id, message, sending, 'queued')],
+				})),
+			);
+		} else {
+			placed = { id, kind: 'turn' };
+			const turn: ConversationTurn = {
+				continued: false,
+				durationMs: null,
+				ending: null,
+				id,
+				items: [],
+				kind: 'turn',
+				prompt: sentMessage(`${id}:prompt`, message, sending, 'typed'),
+				startedAt: sending.sentAt,
+				unrecognized: [],
+			};
+			stage.update((snapshot) => {
+				const stopped = busy(snapshot.activity)
+					? withLastTurn(snapshot, (last) => ended(last, 'interrupted', sending.sentAt))
+					: snapshot;
+				return working(
+					withEntries(stopped, [...stopped.conversation.entries, turn]),
+					sending.sentAt,
+				);
+			});
+		}
+		switch (outcome.kind) {
+			case 'unanswered':
+				return never();
+			case 'failed':
+				return stage
+					.reply(outcome.afterMs, { kind: 'failed', reason: outcome.reason } as const)
+					.then((result) => {
+						stage.update((snapshot) => withdrawn(snapshot, placed));
+						return result;
+					});
+			case 'taken':
+				return stage.reply(CONFIRM_MS, DONE).then((result) => {
+					stage.update((snapshot) => confirmed(snapshot, placed));
+					if (placed.kind === 'turn') answerLater(stage, placed.id);
+					return result;
+				});
+		}
+	};
+}
+
+/** Answers the turn the Agent started, and ends it, once a moment has passed. */
+function answerLater(stage: ScenarioStage, turnId: string): void {
+	stage.after(ANSWER_MS, () =>
+		stage.update((snapshot) => {
+			const turn = lastTurn(snapshot);
+			if (turn?.id !== turnId || turn.ending !== null) return snapshot;
+			const now = stage.now();
+			const answer = scenarioAnswer(
+				`${turnId}:answer`,
+				now,
+				'Done. The totals now round once, after tax, and the cart tests pass.',
+			);
+			return idle(
+				withLastTurn(snapshot, (last) =>
+					ended({ ...last, items: [...last.items, answer] }, 'completed', now),
+				),
+			);
+		}),
+	);
+}
+
+/** Stops the turn under way once a moment has passed, leaving the queue as it is; or never answers. */
+export function scenarioStop(stage: ScenarioStage, answers: boolean): ConversationActions['stop'] {
+	return () => {
+		if (!answers) return never();
+		return stage.reply(CONFIRM_MS, DONE).then((result) => {
+			stage.update((snapshot) =>
+				idle(withLastTurn(snapshot, (turn) => ended(turn, 'interrupted', stage.now()))),
+			);
+			return result;
+		});
+	};
+}
+
+/** The Agent's draft, which it keeps while the scenario shows. */
+export function scenarioDraft(
+	initial: string,
+): Pick<ConversationActions, 'readDraft' | 'writeDraft'> {
+	let draft = initial;
+	return {
+		readDraft: () => Promise.resolve(draft),
+		writeDraft: (text) => {
+			draft = text;
+			return Promise.resolve(DONE);
+		},
+	};
+}
+
+function optionOf(control: ConversationControl, optionId: string) {
+	return control.options?.find(({ id }) => id === optionId);
+}
+
+/**
+ * Changes a setting once a moment has passed and marks the change between turns; or, where `failure`
+ * gives a reason, keeps the value and says why.
+ */
+export function scenarioSetControl(
+	stage: ScenarioStage,
+	failure: string | null,
+): ConversationActions['setControl'] {
+	return (controlId, optionId) => {
+		const change = (
+			state: ConversationControl['state'],
+			value: ConversationControl['current'] | null,
+		): void =>
+			stage.update((snapshot) => ({
+				...snapshot,
+				controls: snapshot.controls.map((control) =>
+					control.id === controlId
+						? { ...control, current: value ?? control.current, state }
+						: control,
+				),
+			}));
+		change('switching', null);
+		const result: ConversationActionResult =
+			failure === null ? DONE : { kind: 'failed', reason: failure };
+		return stage.reply(SWITCH_MS, result).then((answer) => {
+			if (answer.kind === 'failed') {
+				change('ready', null);
+				return answer;
+			}
+			change('ready', { kind: 'option', optionId });
+			stage.update((snapshot) => {
+				const control = snapshot.controls.find(({ id }) => id === controlId);
+				const option = control === undefined ? undefined : optionOf(control, optionId);
+				if (control === undefined || option === undefined) return snapshot;
+				const separator: ConversationEntry = {
+					compaction: null,
+					id: `settings-${String(stage.now())}`,
+					kind: 'separator',
+					separator: 'settings',
+					settings: [{ category: control.category, value: option.original }],
+					time: stage.now(),
+					turns: [],
+				};
+				return withEntries(snapshot, [...snapshot.conversation.entries, separator]);
+			});
+			return answer;
+		});
+	};
+}
+
+/** Takes a queued message out of the queue once a moment has passed, to edit, to drop, or to send now. */
+export function scenarioQueueActions(
+	stage: ScenarioStage,
+): Pick<ConversationActions, 'editQueued' | 'removeQueued' | 'sendQueuedNow'> {
+	const take = (messageId: string, sendNow: boolean): Promise<ConversationActionResult> =>
+		stage.reply(CONFIRM_MS, DONE).then((result) => {
+			stage.update((snapshot) => {
+				const message = snapshot.queue.find(({ id }) => id === messageId);
+				const queue = snapshot.queue.filter(({ id }) => id !== messageId);
+				if (!sendNow || message === undefined) return { ...snapshot, queue };
+				const item: ConversationUserMessage = {
+					...scenarioUserMessage(message.id, stage.now(), message.text),
+					via: 'queued',
+				};
+				return withLastTurn({ ...snapshot, queue }, (turn) => ({
+					...turn,
+					items: [...turn.items, item],
+				}));
+			});
+			return result;
+		});
+	return {
+		editQueued: (messageId) => take(messageId, false),
+		removeQueued: (messageId) => take(messageId, false),
+		sendQueuedNow: (messageId) => take(messageId, true),
+	};
+}
+
+/** The files the made-up editor has open, which the Agent lists first. */
+const OPEN_FILES: readonly ConversationSuggestion[] = [
+	{
+		description: null,
+		id: 'open-summary',
+		insert: '@src/cart/CartSummary.tsx',
+		kind: 'file',
+		name: 'src/cart/CartSummary.tsx',
+	},
+	{
+		description: null,
+		id: 'open-totals',
+		insert: '@src/cart/totals.ts',
+		kind: 'file',
+		name: 'src/cart/totals.ts',
+	},
+	{
+		description: null,
+		id: 'open-checkout',
+		insert: '@src/checkout/CheckoutPage.tsx',
+		kind: 'file',
+		name: 'src/checkout/CheckoutPage.tsx',
+	},
+];
+
+/** The rest of the made-up project, which a search of its files finds later. */
+const PROJECT_FILES: readonly ConversationSuggestion[] = [
+	{ description: null, id: 'folder-cart', insert: '@src/cart/', kind: 'folder', name: 'src/cart' },
+	{
+		description: null,
+		id: 'file-totals-test',
+		insert: '@src/cart/totals.test.ts',
+		kind: 'file',
+		name: 'src/cart/totals.test.ts',
+	},
+	{
+		description: null,
+		id: 'file-discounts',
+		insert: '@src/cart/discounts.ts',
+		kind: 'file',
+		name: 'src/cart/discounts.ts',
+	},
+	{
+		description: null,
+		id: 'file-shipping',
+		insert: '@src/checkout/shipping.ts',
+		kind: 'file',
+		name: 'src/checkout/shipping.ts',
+	},
+	{
+		description: null,
+		id: 'file-rounding',
+		insert: '@docs/cart-rounding.md',
+		kind: 'file',
+		name: 'docs/cart-rounding.md',
+	},
+	{
+		description: null,
+		id: 'file-package',
+		insert: '@package.json',
+		kind: 'file',
+		name: 'package.json',
+	},
+];
+
+const COMMANDS: readonly ConversationSuggestion[] = [
+	{
+		description: 'Summarize the conversation so far to free up context',
+		id: 'command-compact',
+		insert: '/compact',
+		kind: 'command',
+		name: 'compact',
+	},
+	{
+		description: 'Start a new conversation',
+		id: 'command-clear',
+		insert: '/clear',
+		kind: 'command',
+		name: 'clear',
+	},
+	{
+		description: 'Review the changes on this branch',
+		id: 'command-review',
+		insert: '/review',
+		kind: 'command',
+		name: 'review',
+	},
+	{
+		description: 'Show how much of the usage limit is left',
+		id: 'command-usage',
+		insert: '/usage',
+		kind: 'command',
+		name: 'usage',
+	},
+	{
+		description: 'Write notes for this project that every conversation reads',
+		id: 'command-init',
+		insert: '/init',
+		kind: 'command',
+		name: 'init',
+	},
+];
+
+function matching(
+	suggestions: readonly ConversationSuggestion[],
+	query: string,
+): ConversationSuggestion[] {
+	const needle = query.toLowerCase();
+	return suggestions.filter(({ name }) => name.toLowerCase().includes(needle));
+}
+
+/**
+ * Lists files after `@` in two batches, the open files first and the project's later, and the
+ * Agent's commands after `/` at once.
+ */
+export function scenarioSuggest(stage: ScenarioStage): ConversationActions['suggest'] {
+	return (trigger, query, receive) => {
+		let live = true;
+		const send = (ms: number, suggestions: ConversationSuggestion[], more: boolean): void =>
+			stage.after(ms, () => {
+				if (live) receive({ more, suggestions });
+			});
+		if (trigger === '/') send(120, matching(COMMANDS, query), false);
+		else {
+			send(150, matching(OPEN_FILES, query), true);
+			send(1_200, matching(PROJECT_FILES, query), false);
+		}
+		return () => {
+			live = false;
+		};
+	};
+}
+
+/**
+ * Reads a file a quarter at a time. The first file read fails halfway, and reads once tried again;
+ * an archive the Agent does not take.
+ */
+export function scenarioAttach(stage: ScenarioStage): ConversationActions['attach'] {
+	let reads = 0;
+	return (file, progress) => {
+		reads += 1;
+		const failsHalfway = reads === 1;
+		if (file.name.endsWith('.zip')) {
+			return stage.reply<ConversationAttachResult>(READ_STEP_MS, {
+				kind: 'refused',
+				reason: 'Archives are not read; attach the files inside',
+			});
+		}
+		return new Promise((resolve) => {
+			const step = (share: number): void =>
+				stage.after(READ_STEP_MS, () => {
+					if (failsHalfway && share >= 0.5) {
+						resolve({ kind: 'failed', reason: 'The file changed while it was read' });
+						return;
+					}
+					if (share < 1) {
+						progress(share);
+						step(share + 0.25);
+						return;
+					}
+					const attachment: ConversationAttachment = {
+						bytes: file.size,
+						id: `attachment-${String(reads)}`,
+						kind: file.type.startsWith('image/') ? 'image' : 'file',
+						name: file.name,
+					};
+					resolve({ attachment, kind: 'done' });
+				});
+			step(0.25);
+		});
+	};
+}
+
+/** Changes Orchbee's auto-allow once a moment has passed. */
+export function scenarioSetAutoAllow(stage: ScenarioStage): ConversationActions['setAutoAllow'] {
+	return (choice) =>
+		stage.reply(CONFIRM_MS, DONE).then((result) => {
+			stage.update((snapshot) => ({ ...snapshot, autoAllow: choice }));
+			return result;
+		});
+}
+
+/** Stops a background task once a moment has passed. */
+export function scenarioStopBackground(
+	stage: ScenarioStage,
+): ConversationActions['stopBackground'] {
+	return (taskId) =>
+		stage.reply(CONFIRM_MS, DONE).then((result) => {
+			stage.update((snapshot) => ({
+				...snapshot,
+				background: snapshot.background.filter(({ id }) => id !== taskId),
+			}));
+			return result;
+		});
+}
+
+/** Brings the Agent's terminal to the front, which the page has none of, so it only confirms. */
+export function scenarioSwitchToTerminal(
+	stage: ScenarioStage,
+): ConversationActions['switchToTerminal'] {
+	return () => stage.reply(CONFIRM_MS, DONE);
+}

@@ -23,7 +23,9 @@ export type {
 	ConversationReadRange,
 	ConversationRetry,
 	ConversationSchedule,
+	ConversationSending,
 	ConversationSeparator,
+	ConversationSettingChange,
 	ConversationSource,
 	ConversationStepFailure,
 	ConversationSubagent,
@@ -42,9 +44,13 @@ export type {
 export type {
 	BackgroundTask,
 	ConversationAttachment,
+	ConversationAutoAllow,
 	ConversationCapabilities,
 	ConversationControl,
+	ConversationControlOption,
 	ConversationSendMode,
+	ConversationSuggestion,
+	ConversationSuggestionBatch,
 	ConversationUsage,
 	QueuedMessage,
 } from './conversation-controls';

@@ -1,0 +1,51 @@
+/* The box and a hidden copy of its text share one grid cell and one text layout, so the copy's height,
+   up to ten lines, is the box's. Text is at least 16 pixels where the pointer is coarse, which keeps a
+   phone's browser from zooming into the page when the box takes focus. */
+.root {
+	display: grid;
+	min-inline-size: 0;
+}
+
+.root::after {
+	content: attr(data-replica) ' ';
+	visibility: hidden;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.root::after,
+.input {
+	grid-area: 1 / 1;
+	box-sizing: border-box;
+	max-block-size: calc(10lh + 2 * var(--ob-ref-space-2));
+	margin: 0;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	overflow: hidden;
+	font: var(--ob-sys-typography-body-md);
+}
+
+.input {
+	min-inline-size: 0;
+	overflow-y: auto;
+	border: none;
+	outline: none;
+	background: transparent;
+	color: var(--ob-sys-color-text-primary);
+	resize: none;
+	overflow-wrap: anywhere;
+}
+
+.input::placeholder {
+	color: var(--ob-sys-color-text-placeholder);
+}
+
+.input:disabled {
+	color: var(--ob-sys-color-text-disabled);
+}
+
+@media (pointer: coarse) {
+	.root::after,
+	.input {
+		font: var(--ob-sys-typography-body-lg);
+	}
+}
