@@ -21,10 +21,15 @@ impl WorkbenchClientView<'_> {
         {
             return None;
         }
-        let location = self
+        // Navigation marks a Workspace at its first Area; the position names the Area of Tabs the
+        // layout shows the focus in.
+        let marked = self
             .context_at(self.active_context_position()?.checked_sub(1)?)?
-            .location()
-            .clone();
+            .location();
+        let location = match self.state.as_ref() {
+            Some(state) if marked == state.docked_location() => state.location().clone(),
+            _ => marked.clone(),
+        };
         if self.phase() == DisplayPhase::Empty {
             return Some(Draw {
                 position: Position {

@@ -40,14 +40,14 @@ impl WorkbenchClientView<'_> {
     }
 
     /// Where a reconnect to the same Session shows again: the context the view shows now, at the
-    /// floating Area it shows there in place of the layout, and the member it focuses there. A
+    /// Area of Tabs it focuses there, docked or floating, and the member it focuses there. A
     /// focused Panel that shows a file names its Tab by the Panel's first terminal, or else by the
     /// first terminal of the Tab, so the reconnect still comes back on that Tab.
     #[must_use]
     pub fn rejoin_position(&self) -> Option<(ClientContextTarget, Option<ClientMemberTarget>)> {
         let mut target = self.active_context_target()?;
         let state = self.state.as_ref()?;
-        if state.shows_floating_area() && state.docked_location() == &target.location {
+        if state.docked_location() == &target.location {
             state.location().clone_into(&mut target.location);
         }
         let member = (&target.location == state.location())

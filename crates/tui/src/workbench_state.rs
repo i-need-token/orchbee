@@ -3871,6 +3871,19 @@ impl WorkbenchClientState {
         self.plan_panel_focus_local_at(tab.panel(index)?.panel_id())
     }
 
+    /// Whether the focused Panel has no Panel of its Tab on its `direction` side.
+    pub(crate) fn panel_focus_at_edge(
+        &self,
+        direction: crate::client_view::PanelDirection,
+    ) -> bool {
+        self.active().is_some_and(|active| {
+            self.cache.tabs().get(active.index()).is_some_and(|tab| {
+                tab.panel_focus_target(active.panel_index(), direction)
+                    .is_none_or(|index| index == active.panel_index())
+            })
+        })
+    }
+
     pub(crate) fn plan_panel_focus_local_at(&self, panel: &WorkbenchPanelId) -> Option<PaneKey> {
         if self.mutation_blocks_structure()
             || self.rename_draft_blocks_structure()
@@ -4691,6 +4704,17 @@ impl<'a> WorkbenchClientView<'a> {
     /// The Area of Tabs this window shows.
     pub(crate) fn shown_area_id(&self) -> Option<&WorkbenchTerminalContextId> {
         self.state.cache.terminal_context_id()
+    }
+
+    /// The current Workspace's split tree of Areas of Tabs.
+    pub(crate) fn docked_tree(&self) -> Option<crate::workbench_projection::DockedNode> {
+        self.state.cache.docked_tree()
+    }
+
+    /// The Area of Tabs the current Workspace's layout splits that this window focused last in
+    /// its place.
+    pub(crate) fn layout_focus(&self) -> Option<&WorkbenchTerminalContextId> {
+        self.state.layout_focus()
     }
 
     /// Whether the floating Area this window shows holds one Tab of one Panel.

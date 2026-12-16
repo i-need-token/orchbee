@@ -1954,6 +1954,8 @@ pub struct WorkbenchClientUi {
     retirement_poll_serial: Option<u64>,
     retired_peer: Option<crate::workbench_state::retired_membership::RetiredMembershipOrigin>,
     retired_peer_attempt: Option<retired_membership::RetiredMembershipAttempt>,
+    /// The shell areas the last frame laid the current Workspace's Areas of Tabs out in.
+    layout_areas: Option<crate::tui_layout::ShellAreas>,
 }
 
 mod scrollbar;
@@ -2174,6 +2176,7 @@ impl WorkbenchClientUi {
             retirement_poll_serial: None,
             retired_peer: None,
             retired_peer_attempt: None,
+            layout_areas: None,
         }
     }
 
@@ -4540,6 +4543,10 @@ impl WorkbenchClientUi {
         else {
             return ClientActionDisposition::KeepNavigator;
         };
+        // At its Area's edge the focus crosses into the Area beside it on that side.
+        if state.panel_focus_at_edge(direction) {
+            return self.cross_area(direction);
+        }
         let Some(pane) = state.plan_panel_focus_local(direction) else {
             return ClientActionDisposition::KeepNavigator;
         };

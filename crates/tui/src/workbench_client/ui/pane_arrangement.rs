@@ -47,13 +47,95 @@ impl WorkbenchClientView<'_> {
         )
     }
 
-    /// The shell areas the active Tab's strip and Panels take: those of `areas`, or those inside
-    /// the box this window shows the floating Area it shows in.
+    /// The shell areas the active Tab's strip and Panels take: those inside the box this window
+    /// shows the floating Area it shows in, those of the Area of Tabs it focuses in its place in
+    /// the layout, or else those of `areas`, as for one Area alone, a floating Area expanded over
+    /// the layout or a folded Area shown over it.
     pub(crate) fn located(&self, areas: ShellAreas) -> ShellAreas {
-        match self.shown_box_area(&areas) {
-            Some(area) => tui_layout::box_areas(&areas, area, self.box_pane_frame()),
+        if let Some(area) = self.shown_box_area(&areas) {
+            return tui_layout::box_areas(&areas, area, self.box_pane_frame());
+        }
+        match self
+            .docked_layout(&areas)
+            .zip(self.state.as_ref().and_then(|state| state.shown_area_id()))
+            .and_then(|(layout, focused)| layout.place(focused))
+        {
+            Some(place) => tui_layout::docked_shell_areas(&areas, place),
             None => areas,
         }
+    }
+
+    /// How the current Workspace's layout divides among its Areas of Tabs in `areas`, while it
+    /// splits more than one and their Tab rows have room: at Full every Area that fits stands in
+    /// its place, at Compact only the one this window keeps there, and the rest fold. The Area
+    /// kept is the one this window focused last in its place, else the one it focuses.
+    pub(crate) fn docked_layout(&self, areas: &ShellAreas) -> Option<tui_layout::DockedLayout> {
+        let state = self.state.as_ref()?;
+        if !matches!(areas.tier, ViewportTier::Full | ViewportTier::Compact)
+            || self
+                .workspace_creation_preview()
+                .is_some_and(|preview| preview.replaces_content())
+        {
+            return None;
+        }
+        let tree = state.docked_tree()?;
+        let held = tree.areas();
+        if held.len() < 2
+            || areas.tabs.height != 1
+            || areas.tabs.x != areas.panel.x
+            || areas.tabs.width != areas.panel.width
+            || areas.tabs.bottom() != areas.panel.y
+        {
+            return None;
+        }
+        let region = Rect::new(
+            areas.tabs.x,
+            areas.tabs.y,
+            areas.tabs.width,
+            areas.tabs.height + areas.panel.height,
+        );
+        let focused = state
+            .shown_area_id()
+            .filter(|_| !state.shows_floating_area());
+        let keep = state
+            .layout_focus()
+            .or(focused)
+            .filter(|keep| held.contains(keep))
+            .or_else(|| held.first().copied())?
+            .clone();
+        Some(tui_layout::dock_areas(
+            &tree,
+            region,
+            &keep,
+            areas.tier != ViewportTier::Full,
+        ))
+    }
+
+    /// The Areas of Tabs of the current Workspace's layout that stand in their place in `areas`,
+    /// with their Tab row and Panel: its one Area alone takes the whole layout.
+    pub(crate) fn docked_places(
+        &self,
+        areas: &ShellAreas,
+    ) -> Vec<(
+        orchbee_workbench_protocol::WorkbenchTerminalContextId,
+        Rect,
+        Rect,
+    )> {
+        if let Some(layout) = self.docked_layout(areas) {
+            return layout
+                .places
+                .into_iter()
+                .map(|(area, place)| {
+                    let (strip, panel) = tui_layout::area_rows(place);
+                    (area, strip, panel)
+                })
+                .collect();
+        }
+        self.state
+            .as_ref()
+            .and_then(|state| state.docked_location().terminal_context_id())
+            .map(|first| vec![(first.clone(), areas.tabs, areas.panel)])
+            .unwrap_or_default()
     }
 
     /// Every visible leaf's `(panel_id, panel_index, geometry)` under this Client, projected by
@@ -104,20 +186,26 @@ impl WorkbenchClientView<'_> {
             return Vec::new();
         };
         let live_box = self.shown_box_area(areas);
-        if live_box.is_none() && state.shows_floating_area() {
+        let docked = self.docked_places(areas);
+        let focused = state.shown_area_id();
+        // A floating Area expanded over the layout, or a folded Area shown over it, covers the rest.
+        if live_box.is_none()
+            && (state.shows_floating_area()
+                || !docked.iter().any(|(area, ..)| Some(area) == focused))
+        {
             return Vec::new();
         }
         let mut places = Vec::new();
-        if live_box.is_some()
-            && let Some(docked) = state.companion_area(state.docked_location())
-        {
-            places.push((
-                docked,
-                CompanionPlace::Layout {
-                    strip: areas.tabs,
-                    panel: areas.panel,
-                },
-            ));
+        for (area, strip, panel) in docked {
+            if live_box.is_none() && Some(&area) == focused {
+                continue;
+            }
+            if let Some(companion) = state
+                .area_location(&area)
+                .and_then(|location| state.companion_area(&location))
+            {
+                places.push((companion, CompanionPlace::Layout { strip, panel }));
+            }
         }
         let shown = state.shown_area_id();
         for floating in state.floating_boxes() {

@@ -28,6 +28,9 @@ pub(in crate::tui_render) struct GroupTabDisplay<'a> {
     pub(in crate::tui_render) selected: bool,
     pub(in crate::tui_render) pinned: bool,
     pub(in crate::tui_render) agent: Option<TabAgent>,
+    /// The strip is the Tab row of the Area that holds the focus beside other Areas, whose current
+    /// Tab takes the focus color.
+    pub(in crate::tui_render) focused: bool,
 }
 
 /// The painted part of a token that a pointer projection or hit region belongs to.
@@ -76,6 +79,8 @@ const MINIMUM_LABEL_CELLS: usize = 3;
 pub(super) enum Kind {
     Tab {
         active: bool,
+        /// The current Tab of the Area that holds the focus beside other Areas.
+        focused: bool,
         checked: bool,
         label: String,
         /// The whole label before the strip's 24-cell limit.
@@ -318,6 +323,7 @@ pub(super) fn tokens(
             agent: item.agent,
             kind: Kind::Tab {
                 active: item.tab.active,
+                focused: item.focused && item.tab.active,
                 checked: item.selected,
                 label: truncate_display(&full, LABEL_LIMIT, theme.glyphs.ellipsis),
                 full,
@@ -863,7 +869,10 @@ fn piece_style(
             theme.style(Role::FrameDivider),
         ),
         Kind::Tab {
-            active, checked, ..
+            active,
+            focused,
+            checked,
+            ..
         } => {
             let surface = pointer_surface
                 .or_else(|| checked.then_some(Role::SurfaceSelection))
@@ -882,7 +891,9 @@ fn piece_style(
                 Piece::Label if accent_label.is_some() => (None, accent_label.unwrap_or_default()),
                 Piece::Label => {
                     // Hover raises an inactive label to primary text; bold stays with current and press.
-                    let role = if *active || pointer != ProjectedPointer::Rest {
+                    let role = if *focused {
+                        Role::AccentFocus
+                    } else if *active || pointer != ProjectedPointer::Rest {
                         Role::TextPrimary
                     } else {
                         Role::TextSecondary

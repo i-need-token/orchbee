@@ -56,7 +56,7 @@ impl WorkbenchClientUi {
 
     /// What Move to… lists for `drawn`, in the order the GUI's list has: a new Tab, a new floating
     /// window, the splits, the other Panels of its Tab, the other Tabs of its Area, the other Areas
-    /// of its Workspace, the layout's first and then each floating window, and the other
+    /// of its Workspace, the layout's in its order and then each floating window, and the other
     /// Workspaces; a Tab with no other Panel and an Area with no other Tab say so on a grey row.
     /// Nothing while the content is no longer where the list names it.
     pub(super) fn content_moves(&self, drawn: &DrawnContentTarget) -> Option<ContentMoves> {
@@ -130,7 +130,7 @@ impl WorkbenchClientUi {
         // An Area of Tabs goes by the Tab it shows, as its strip names that Tab.
         let here = state.cache().terminal_context_id();
         let mut floating = Vec::new();
-        for (index, location) in state.cache().area_locations().into_iter().enumerate() {
+        for location in state.cache().area_locations() {
             let Some(area) = location
                 .terminal_context_id()
                 .filter(|area| Some(*area) != here)
@@ -138,7 +138,7 @@ impl WorkbenchClientUi {
                 continue;
             };
             let name = view.area_named(area, locale).map(|summary| summary.name);
-            if index > 0 {
+            if state.cache().floats(area) {
                 floating.push(area.clone());
             }
             rows.push((

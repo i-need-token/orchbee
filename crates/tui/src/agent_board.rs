@@ -270,14 +270,8 @@ fn navigation_locations(
     let mut locations = Vec::with_capacity(snapshot.navigation.workspaces.len());
     if let Ok(ordered) = snapshot.navigation.ordered_workspaces() {
         for (_, workspace) in ordered {
-            // A Workspace's first Area of Tabs, then its floating Areas.
-            let floating = workspace
-                .layout
-                .iter()
-                .flat_map(orchbee_workbench_protocol::WorkspaceLayout::floating_terminal_contexts);
-            for terminal_context_id in
-                std::iter::once(&workspace.terminal_context_id).chain(floating)
-            {
+            // A Workspace's Areas of Tabs in its layout's order, then its floating Areas.
+            for terminal_context_id in workspace.terminal_contexts() {
                 locations.push(ClientContextLocation::Workspace {
                     workspace_id: workspace.workspace_id.clone(),
                     terminal_context_id: terminal_context_id.clone(),

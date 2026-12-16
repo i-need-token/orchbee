@@ -14,7 +14,9 @@ use std::collections::{HashMap, HashSet};
 
 mod closed;
 mod created;
+mod docked_areas;
 pub(crate) use created::validate_created_tab;
+pub(crate) use docked_areas::DockedNode;
 mod menu_source;
 pub(crate) use menu_source::{MenuContextSource, settled_workspace};
 mod presentations;
@@ -129,10 +131,25 @@ impl ClientContextTabs {
 
     /// Whether this window shows one of the current Workspace's floating Areas.
     pub(crate) fn shows_floating_area(&self) -> bool {
-        self.docked_location() != &self.location
+        self.location
+            .terminal_context_id()
+            .is_some_and(|area| self.floats(area))
     }
 
-    /// Whether `location` is a navigation entry, or a floating Area of one of its Workspaces.
+    /// Whether `terminal_context_id` names one of the current Workspace's floating Areas.
+    pub(crate) fn floats(&self, terminal_context_id: &WorkbenchTerminalContextId) -> bool {
+        let ClientContextLocation::Workspace { workspace_id, .. } = &self.location else {
+            return false;
+        };
+        self.canonical
+            .navigation
+            .workspace(workspace_id)
+            .and_then(|workspace| workspace.layout.as_ref())
+            .is_some_and(|layout| layout.floats(terminal_context_id))
+    }
+
+    /// Whether `location` is a navigation entry, or another Area of Tabs of one of its
+    /// Workspaces, docked or floating.
     pub(crate) fn holds_location(&self, location: &ClientContextLocation) -> bool {
         self.navigation
             .iter()
@@ -144,13 +161,12 @@ impl ClientContextTabs {
                         .canonical
                         .navigation
                         .workspace(workspace_id)
-                        .and_then(|workspace| workspace.layout.as_ref())
-                        .is_some_and(|layout| layout.floats(terminal_context_id))
+                        .is_some_and(|workspace| workspace.holds_terminal_context(terminal_context_id))
             )
     }
 
-    /// Where a window shows the Area of Tabs `terminal_context_id`: a Workspace's first Area, or
-    /// one of its floating Areas.
+    /// Where a window shows the Area of Tabs `terminal_context_id`: an Area of one Workspace,
+    /// docked in its layout or floating.
     pub(crate) fn location_of(
         &self,
         terminal_context_id: &WorkbenchTerminalContextId,
@@ -164,12 +180,7 @@ impl ClientContextTabs {
                     .navigation
                     .workspaces
                     .iter()
-                    .find(|workspace| {
-                        workspace
-                            .layout
-                            .as_ref()
-                            .is_some_and(|layout| layout.floats(terminal_context_id))
-                    })
+                    .find(|workspace| workspace.holds_terminal_context(terminal_context_id))
                     .map(|workspace| ClientContextLocation::Workspace {
                         workspace_id: workspace.workspace_id.clone(),
                         terminal_context_id: terminal_context_id.clone(),
@@ -177,8 +188,8 @@ impl ClientContextTabs {
             })
     }
 
-    /// The current Workspace's Areas of Tabs in the order Next Area visits them: its first Area,
-    /// then its floating Areas, oldest first.
+    /// The current Workspace's Areas of Tabs in the order Next Area visits them: those its layout
+    /// splits, left to right and top to bottom, then its floating Areas, oldest first.
     pub(crate) fn area_locations(&self) -> Vec<ClientContextLocation> {
         let ClientContextLocation::Workspace { workspace_id, .. } = &self.location else {
             return Vec::new();
@@ -186,7 +197,12 @@ impl ClientContextTabs {
         let Some(workspace) = self.canonical.navigation.workspace(workspace_id) else {
             return Vec::new();
         };
-        std::iter::once(&workspace.terminal_context_id)
+        let docked = match &workspace.layout {
+            Some(layout) => layout.docked_terminal_contexts(),
+            None => vec![&workspace.terminal_context_id],
+        };
+        docked
+            .into_iter()
             .chain(
                 workspace.layout.iter().flat_map(
                     orchbee_workbench_protocol::WorkspaceLayout::floating_terminal_contexts,
@@ -200,7 +216,7 @@ impl ClientContextTabs {
     }
 
     /// The Tabs of the current Workspace's Area of Tabs `terminal_context_id`, which this window
-    /// may not show: its first Area beneath a floating one, or a floating Area as picture-in-picture.
+    /// may not focus: an Area of its layout, or a floating Area as picture-in-picture.
     pub(crate) fn area_tabs(
         &self,
         terminal_context_id: &WorkbenchTerminalContextId,
@@ -908,7 +924,7 @@ pub(crate) fn project_native_context_tabs(
     }
     let admitted_location = match location {
         ClientContextLocation::NoWorkspace => snapshot.navigation.workspaces.is_empty(),
-        // A window shows a Workspace's first Area of Tabs, or one of its floating Areas instead.
+        // A window shows one Area of Tabs of a Workspace: docked in its layout, or floating.
         ClientContextLocation::Workspace {
             workspace_id,
             terminal_context_id,
@@ -917,8 +933,7 @@ pub(crate) fn project_native_context_tabs(
                 || snapshot
                     .navigation
                     .workspace(workspace_id)
-                    .and_then(|workspace| workspace.layout.as_ref())
-                    .is_some_and(|layout| layout.floats(terminal_context_id))
+                    .is_some_and(|workspace| workspace.holds_terminal_context(terminal_context_id))
         }
     };
     if !admitted_location

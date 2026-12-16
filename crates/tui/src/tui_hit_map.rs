@@ -390,6 +390,12 @@ pub enum FloatingAreaControl {
         tab: orchbee_workbench_protocol::WorkbenchTabId,
         panel: orchbee_workbench_protocol::WorkbenchPanelId,
     },
+    /// Shows the Tab `tab` in the Area of Tabs `area` this window shows without the focus, and
+    /// focuses that Area.
+    SelectTab {
+        area: orchbee_workbench_protocol::WorkbenchTerminalContextId,
+        tab: orchbee_workbench_protocol::WorkbenchTabId,
+    },
 }
 
 /// A button on the card of a content the TUI cannot show itself.

@@ -199,7 +199,7 @@ pub(in crate::tui_render) fn render(
         halos.text(Rect::new(area.x, name_y, area.width, 1));
     }
 
-    let (shown, displayed) = super::shown_tabs(native, view, locale);
+    let (shown, displayed) = super::shown_tabs(native, view, locale, false);
     let tokens = groups::tokens(&displayed, locale.shell().unnamed_tab_group, theme);
     let mut entries = Vec::new();
     let mut entry_of = vec![None; tokens.len()];
