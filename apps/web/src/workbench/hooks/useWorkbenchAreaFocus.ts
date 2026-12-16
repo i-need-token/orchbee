@@ -120,6 +120,8 @@ export function useWorkbenchAreaFocus(
 		const take = (event: Event): void => {
 			const { target } = event;
 			if (!(target instanceof Element) || !root.contains(target)) return;
+			// A folded Area's name moves the keys itself, to that Area or back.
+			if (target.closest('[data-slot="workbench-folded-areas"]') !== null) return;
 			const floating = target.closest('[data-slot="workbench-floating-window"]');
 			const docked = floating === null ? target.closest(DOCKED_AREA) : null;
 			if (floating !== null) {

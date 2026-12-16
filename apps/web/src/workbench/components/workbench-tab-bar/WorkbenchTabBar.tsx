@@ -79,6 +79,8 @@ interface WorkbenchTabBarProps {
 	 * place for the window's own controls and starts no new Tab.
 	 */
 	readonly floating?: boolean | undefined;
+	/** The names of the Areas a narrow window folded, at the row's start after the Sidebar button's place. */
+	readonly foldedAreas?: ReactNode;
 	/** The keyboard's Move to menu of one of the row's Tabs, open below it; absent while closed. */
 	readonly moveMenu?:
 		| {
@@ -120,6 +122,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	contentDrops,
 	fill = false,
 	floating = false,
+	foldedAreas,
 	newTabSections,
 	onNewTerminal,
 	onCloseTabs,
@@ -201,12 +204,17 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 						)
 					}
 					horizontalLeadingActions={
-						reserveSidebarToggleSpace ? (
-							<div
-								className={styles['leadingActions']}
-								data-sidebar-toggle-place=''
-								data-slot='workbench-tab-bar-leading-actions'
-							/>
+						reserveSidebarToggleSpace || foldedAreas !== undefined ? (
+							<>
+								{reserveSidebarToggleSpace ? (
+									<div
+										className={styles['leadingActions']}
+										data-sidebar-toggle-place=''
+										data-slot='workbench-tab-bar-leading-actions'
+									/>
+								) : null}
+								{foldedAreas}
+							</>
 						) : null
 					}
 					messages={tabStripMessages}

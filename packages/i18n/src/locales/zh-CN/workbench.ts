@@ -661,6 +661,8 @@ export const zhCNWorkbenchMessages = {
 	'workbench.areas.relocate': '移动区域',
 	'workbench.areas.mergeAction': '合并区域',
 	'workbench.areas.splitResize': '调整区域大小',
+	'workbench.areas.folded': '收起的区域',
+	'workbench.areas.foldedName': '{name}，{state}',
 	'workbench.contents.move.menu': '移到',
 	'workbench.contents.move.action': '把内容移到…',
 	'workbench.contents.move.newTab': '新标签页',
