@@ -50,6 +50,7 @@ import { EmptyConversation } from './components/empty-conversation/EmptyConversa
 import { FileMenu } from './components/file-menu/FileMenu';
 import { FindBar } from './components/find-bar/FindBar';
 import { LatestButton } from './components/latest-button/LatestButton';
+import { TitleTooltip } from './components/title-tooltip/TitleTooltip';
 import {
 	ConversationViewContext,
 	type ConversationViewCapabilities,
@@ -66,6 +67,7 @@ import { useHoverless } from './hooks/useHoverless';
 import { useMarkdownMessage } from './hooks/useMarkdownMessage';
 import { useRowKeyboard } from './hooks/useRowKeyboard';
 import { useStickyLineOffset } from './hooks/useStickyLineOffset';
+import { useTitleTooltip } from './hooks/useTitleTooltip';
 
 export interface AgentConversationViewProps {
 	/**
@@ -254,6 +256,7 @@ export function AgentConversationView({
 	});
 	const rowKeyDown = useRowKeyboard(listReference, rows, viewport);
 	const fileMenu = useFileMenu(touch);
+	const titleTooltip = useTitleTooltip();
 	const announcement = useConversationAnnouncement(snapshot.conversation);
 	const setThinking = useMemoizedFn((row: ConversationRow, on: boolean) => {
 		viewport.hold(row.key);
@@ -380,8 +383,13 @@ export function AgentConversationView({
 			className={styles['root']}
 			data-finding={find.open ? '' : undefined}
 			tabIndex={0}
+			onBlur={titleTooltip.close}
 			onContextMenu={fileMenu.ask}
+			onFocus={titleTooltip.focus}
 			onKeyDown={rowKeyDown}
+			onPointerLeave={titleTooltip.close}
+			onPointerOver={titleTooltip.pointerOver}
+			onScroll={titleTooltip.close}
 		>
 			{capabilities === null ? null : (
 				<ConversationViewContext value={capabilities}>
@@ -455,6 +463,7 @@ export function AgentConversationView({
 				<span key={announcement.serial}>{announcement.text}</span>
 			</div>
 			<FileMenu ports={ports} request={fileMenu.request} onClose={fileMenu.close} />
+			<TitleTooltip shown={titleTooltip.shown} onClose={titleTooltip.close} />
 			<ConversationViewContext value={capabilities}>
 				<ConversationDock
 					ref={dock}

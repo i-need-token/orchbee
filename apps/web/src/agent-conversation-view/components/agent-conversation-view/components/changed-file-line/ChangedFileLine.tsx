@@ -3,6 +3,7 @@ import { ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/u
 import { useRef, useState, type ReactNode } from 'react';
 
 import type { FilePlace } from '../../../../../agent-conversation-policy';
+import { isCutShort } from '../../utils/isCutShort';
 
 import styles from './ChangedFileLine.module.css';
 
@@ -19,14 +20,6 @@ interface ChangedFileLineProps {
 	readonly open: boolean;
 	/** Shows or hides the change; null for a line whose change always shows. */
 	readonly toggle: ((open: boolean) => void) | null;
-}
-
-/** Whether the path's text, or a part of it, is cut short by its box. */
-function isCutShort(element: HTMLElement | null): boolean {
-	if (element === null) return false;
-	return [element, ...element.querySelectorAll('*')].some(
-		(node) => node.scrollWidth > node.clientWidth,
-	);
 }
 
 /**
