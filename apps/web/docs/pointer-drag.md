@@ -12,7 +12,8 @@ the targets that take them. The API and its contracts are the TSDoc of `startPoi
 `pointer-drag-types.ts`. A drag that moves by its own pointer and draws its own image, as a whole
 Panel's does, lets the targets hear it through a `PointerDragCarrier` without a label; once it stops
 drawing that image, it shows the carrier's label and hands the drag to `carryPointerDrag`, which
-runs it to its end as `startPointerDrag` runs one.
+runs it to its end as `startPointerDrag` runs one. A Tab Strip drag that leaves its strip is handed
+over the same way, through the strip's `onDragDetach`.
 
 ## Dragging from a surface and dropping on one
 

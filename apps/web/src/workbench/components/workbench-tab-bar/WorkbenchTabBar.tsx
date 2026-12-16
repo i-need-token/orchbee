@@ -9,6 +9,7 @@ import {
 	type TabModel,
 	type TabStripChangeCallback,
 	type TabStripCloseCallback,
+	type TabStripDragDetach,
 	type TabStripMessages,
 	type TabStripNewTabSection,
 	type TabStripNewTabRequest,
@@ -90,6 +91,11 @@ interface WorkbenchTabBarProps {
 		  }
 		| undefined;
 	readonly onDraggingChange?: ((dragging: boolean) => void) | undefined;
+	/**
+	 * Carries on a drag of a Tab, or of a Tab Group by its name, that left the row, and answers whether
+	 * it does; absent, such a drag stays in the row.
+	 */
+	readonly onTabDragDetach?: ((detach: TabStripDragDetach) => boolean) | undefined;
 	readonly onSelectTab?: TabStripSelectCallback | undefined;
 	readonly onSetTabTitle: (tabId: string) => void;
 	readonly onTabsChange: TabStripChangeCallback | undefined;
@@ -127,6 +133,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	onNewTerminal,
 	onCloseTabs,
 	onDraggingChange,
+	onTabDragDetach,
 	focusRequest,
 	getTabCreationAvailability,
 	moveMenu,
@@ -225,6 +232,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					onNewTab={onNewTerminal}
 					onCloseTabs={onCloseTabs}
 					onDraggingChange={onDraggingChange}
+					onDragDetach={onTabDragDetach}
 					getTabCreationAvailability={getTabCreationAvailability}
 					onNameGroup={groupName.open}
 					onSelectTab={onSelectTab}

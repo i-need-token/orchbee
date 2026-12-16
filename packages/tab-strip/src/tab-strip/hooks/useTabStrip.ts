@@ -106,6 +106,8 @@ import {
 } from '../utils/tab-strip-internals';
 
 const HORIZONTAL_DRAG_SETTLE_FALLBACK_DELAY_MS = TAB_BOUNDS_ANIMATION_DURATION_MS + 50;
+/** Chromium's kVerticalDetachMagnetism: how far across the strip a drag strays and stays in it. */
+const DETACH_MAGNETISM = 15;
 
 interface DragPointerUpdate {
 	readonly pointerId: number;
@@ -136,6 +138,7 @@ export function useTabStrip(
 		verticalFill = false,
 		tabStripDeclutter = true,
 		onDraggingChange,
+		onDragDetach,
 		onTabKeyboardFocusChanged,
 		ariaLabel,
 		onNewTab,
@@ -276,6 +279,7 @@ export function useTabStrip(
 	const suppressGroupToggleResetTimer = useRef<number | null>(null);
 	const previousDraggingRef = useRef(false);
 	const onDraggingChangeRef = useRef(onDraggingChange);
+	const onDragDetachRef = useRef(onDragDetach);
 	const currentModelRef = useRef(model);
 	const groupEditorTrackerRef = useRef<TabGroupEditorBubbleTracker | null>(null);
 	const previousOrientationRef = useRef(orientation);
@@ -303,6 +307,7 @@ export function useTabStrip(
 	});
 	dragRef.current = drag;
 	onDraggingChangeRef.current = onDraggingChange;
+	onDragDetachRef.current = onDragDetach;
 	currentModelRef.current = model;
 	const closeHostedTabs = useMemoizedFn<
 		void,
@@ -2069,7 +2074,75 @@ export function useTabStrip(
 				lastReorderCoordinate,
 			});
 		};
+		/**
+		 * Puts the Tabs back where the drag found them and ends it, as Escape does; a drag the host
+		 * carries on says no cancel.
+		 */
+		const restoreDrag = (current: DragState, canceled: boolean) => {
+			cancelVerticalGroupPickupFrame();
+			if (touchLongPressTimer.current !== null) window.clearTimeout(touchLongPressTimer.current);
+			touchLongPressTimer.current = null;
+			if (dragSettleTimer.current !== null) window.clearTimeout(dragSettleTimer.current);
+			if (horizontal && current.horizontalGroupDrag !== null) {
+				const restored = transitionHorizontalGroupDrag(current.horizontalGroupDrag, {
+					type: 'cancel',
+				});
+				applyHorizontalGroupDragCommands(model, current.restoreState, restored.commands);
+				assertHorizontalGroupDragRefinement(model, restored.state);
+			} else {
+				model.restoreCanceledDrag(current.restoreState);
+				if (
+					!horizontal &&
+					current.groupHeaderId !== null &&
+					!current.groupWasCollapsedBeforeDrag &&
+					model.getIndexOfTab(current.sourceId) !== null
+				) {
+					model.setSelection([current.sourceId], current.sourceId, { expandGroups: false });
+				}
+			}
+			if (current.groupHeaderId !== null) {
+				suppressGroupToggleRef.current = null;
+				if (suppressGroupToggleResetTimer.current !== null) {
+					window.clearTimeout(suppressGroupToggleResetTimer.current);
+					suppressGroupToggleResetTimer.current = null;
+				}
+			}
+			if (canceled) announce(messages.tabMoveCanceled);
+			setDrag(null);
+		};
+		/** Hands a started drag that left the strip to a host that carries it on. */
+		const offerDetach = (event: PointerEvent): boolean => {
+			const offer = onDragDetachRef.current;
+			const current = dragRef.current;
+			const strip = stripRef.current;
+			if (
+				offer === undefined ||
+				strip === null ||
+				current === null ||
+				!current.started ||
+				current.settling ||
+				current.pointerId !== event.pointerId ||
+				verticalGroupPickupFrameRef.current !== null
+			) {
+				return false;
+			}
+			const bounds = strip.getBoundingClientRect();
+			const across = horizontal ? DETACH_MAGNETISM : 0;
+			const along = horizontal ? 0 : DETACH_MAGNETISM;
+			const inside =
+				event.clientX >= bounds.left - along &&
+				event.clientX <= bounds.right + along &&
+				event.clientY >= bounds.top - across &&
+				event.clientY <= bounds.bottom + across;
+			if (inside) return false;
+			if (!offer({ groupId: current.groupHeaderId, pointer: event, tabIds: current.tabIds })) {
+				return false;
+			}
+			restoreDrag(current, false);
+			return true;
+		};
 		const move = (event: PointerEvent) => {
+			if (offerDetach(event)) return;
 			moveDrag(event);
 		};
 		const repositionAfterScroll = () => {
@@ -2226,36 +2299,7 @@ export function useTabStrip(
 			const current = dragRef.current;
 			if (!current || current.settling || event.key !== 'Escape') return;
 			event.preventDefault();
-			cancelVerticalGroupPickupFrame();
-			if (touchLongPressTimer.current !== null) window.clearTimeout(touchLongPressTimer.current);
-			touchLongPressTimer.current = null;
-			if (dragSettleTimer.current !== null) window.clearTimeout(dragSettleTimer.current);
-			if (horizontal && current.horizontalGroupDrag !== null) {
-				const canceled = transitionHorizontalGroupDrag(current.horizontalGroupDrag, {
-					type: 'cancel',
-				});
-				applyHorizontalGroupDragCommands(model, current.restoreState, canceled.commands);
-				assertHorizontalGroupDragRefinement(model, canceled.state);
-			} else {
-				model.restoreCanceledDrag(current.restoreState);
-				if (
-					!horizontal &&
-					current.groupHeaderId !== null &&
-					!current.groupWasCollapsedBeforeDrag &&
-					model.getIndexOfTab(current.sourceId) !== null
-				) {
-					model.setSelection([current.sourceId], current.sourceId, { expandGroups: false });
-				}
-			}
-			if (current.groupHeaderId !== null) {
-				suppressGroupToggleRef.current = null;
-				if (suppressGroupToggleResetTimer.current !== null) {
-					window.clearTimeout(suppressGroupToggleResetTimer.current);
-					suppressGroupToggleResetTimer.current = null;
-				}
-			}
-			announce(messages.tabMoveCanceled);
-			setDrag(null);
+			restoreDrag(current, true);
 		};
 		window.addEventListener('keydown', keydown);
 		return () => {

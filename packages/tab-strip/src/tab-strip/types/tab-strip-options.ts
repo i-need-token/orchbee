@@ -124,6 +124,19 @@ export interface TabStripNewTabSection {
 }
 
 /**
+ * A started drag that left the strip by more than the detach distance, which the strip offers its host
+ * as Chromium's TabDragController detaches a drag from its strip.
+ */
+export interface TabStripDragDetach {
+	/** The group whose header the drag holds, which carries all its Tabs; null for a drag of Tabs. */
+	readonly groupId: string | null;
+	/** The pointer's move that left the strip, whose button is still down. */
+	readonly pointer: PointerEvent;
+	/** The Tabs the drag carries, in the strip's order. */
+	readonly tabIds: readonly string[];
+}
+
+/**
  * New group… and a group's Rename ask the composing application for a name, prefilled with `title`.
  * `commit` runs the Tab Strip Action with the name as typed, blank included; a cancelled request
  * never calls it.
@@ -215,6 +228,14 @@ export interface TabStripOptions {
 	tabStripDeclutter?: boolean;
 	/** Host bridge for Chromium's immersive-reveal drag lock lifecycle. */
 	onDraggingChange?: ((dragging: boolean) => void) | undefined;
+	/**
+	 * Offers the host a started drag once it leaves the strip by more than Chromium's 15 px detach
+	 * magnetism across the strip, or at all along it. A host that answers true carries the drag on
+	 * from there: the strip puts its Tabs back where the drag found them and ends its own drag, whose
+	 * release then selects nothing. A host that answers false leaves the drag to the strip, which asks
+	 * again on the next move outside it. Absent, a drag stays in the strip.
+	 */
+	onDragDetach?: ((detach: TabStripDragDetach) => boolean) | undefined;
 	/** Host bridge for BrowserCommandController::TabKeyboardFocusChangedTo. */
 	onTabKeyboardFocusChanged?: (tabId: string | null) => void;
 	ariaLabel?: string;

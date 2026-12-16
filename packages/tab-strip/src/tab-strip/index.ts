@@ -8,6 +8,7 @@ export type {
 	TabStripArrangementChange,
 	TabStripChangeCallback,
 	TabStripCloseCallback,
+	TabStripDragDetach,
 	TabStripGroupNameRequest,
 	TabStripMessages,
 	TabStripNewTabRequest,

@@ -10,10 +10,11 @@ import {
 	sessionSwitcherMessages,
 	terminalSettingsMessages,
 	useOrchbeeIntl,
+	workbenchMessages,
 	workbenchTabMessages,
 } from '@orchbee/i18n';
 import type { ActionRuntime, ActionScope } from '@orchbee/actions';
-import type { TabTitleMark } from '@orchbee/tab-strip';
+import type { TabStripDragDetach, TabTitleMark } from '@orchbee/tab-strip';
 import * as React from 'react';
 
 import type { WorkbenchAgentNavigationSubscription } from './model/project-workbench-agent-overview';
@@ -50,6 +51,7 @@ import { WorkbenchPanelWorkspace } from './components/workbench-panel-workspace/
 import { WorkbenchSearchSurface } from './components/workbench-search-surface/WorkbenchSearchSurface';
 import { WorkbenchSessionDialogs } from './components/workbench-session-dialogs/WorkbenchSessionDialogs';
 import { WorkbenchSessionSwitcher } from './components/workbench-session-switcher/WorkbenchSessionSwitcher';
+import { WorkbenchAreaDrop } from './components/workbench-area-drop/WorkbenchAreaDrop';
 import { WorkbenchFloatDropZone } from './components/workbench-float-drop-zone/WorkbenchFloatDropZone';
 import {
 	WorkbenchFloatingAreas,
@@ -86,7 +88,7 @@ import type { WorkbenchConfiguredCommandKeysView } from './hooks/useWorkbenchCon
 import { useWorkbenchTabStripMessages } from './hooks/useWorkbenchTabStripMessages';
 import { FoldedAreaNames } from './components/workbench-tab-bar/components/folded-area-names/FoldedAreaNames';
 import { describeFoldedArea } from './utils/describeFoldedArea';
-import type { WorkbenchAuthority } from './types/workbench-authority';
+import type { WorkbenchAreaReference, WorkbenchAuthority } from './types/workbench-authority';
 import type { WorkbenchClientUpdate } from './types/workbench-client-update';
 import type { WorkbenchTerminalActionShortcutLabels } from './types/workbench-terminal-action-shortcut-labels';
 import type {
@@ -495,8 +497,35 @@ export function Workbench({
 	});
 	const fileBar = fileBarView?.fileBar;
 	const fileOverlay = fileBarView?.fileOverlay;
-	// An Area's Tab row takes a dragged content or Panel as a new Tab where the authority moves them.
+	// An Area's Tab row takes a dragged content or Panel as a new Tab where the authority moves them,
+	// and hands a Tab dragged out of it to the window, which carries it to the other Areas.
 	const movesContents = view.authority.changeAreas !== undefined;
+	const areaDrags = view.mobileLayout ? undefined : view.areaDrags;
+	const carryTabFrom = (terminalContextId: string) =>
+		areaDrags === undefined
+			? undefined
+			: (detach: TabStripDragDetach) => areaDrags.carryTab(terminalContextId, detach);
+	// A docked Area, or the docked File Bar, takes a whole Tab dragged to it.
+	const renderAreaDrop = (area: WorkbenchAreaReference): React.ReactNode => {
+		if (areaDrags === undefined || shownWorkspace === undefined) return null;
+		const areaName = () => {
+			if (area.kind === 'file-bar') return '';
+			const tabs = projectWorkspaceRuntime.getTerminalContext(area.terminalContextId)?.tabModel;
+			const { activeTabId, tabs: shown } = tabs?.getSnapshot() ?? { activeTabId: null, tabs: [] };
+			return (
+				(shown.find((tab) => tab.id === activeTabId) ?? shown[0])?.title ??
+				intl.formatMessage(workbenchMessages.contentMoveLayout)
+			);
+		};
+		return (
+			<WorkbenchAreaDrop
+				area={area}
+				areaName={areaName}
+				float={areaDrags.float}
+				workspaceId={shownWorkspace.id}
+			/>
+		);
+	};
 	const { float: contentFloat, hover: contentHover } = view.contentMoves;
 	const tabRowContentDrops = React.useMemo<WorkbenchTabRowDrops | undefined>(
 		() => (movesContents ? { float: contentFloat, hover: contentHover } : undefined),
@@ -940,6 +969,7 @@ export function Workbench({
 				contentDrops={tabRowContentDrops}
 				newTabSections={view.newTabSections}
 				onNewTerminal={view.newTab}
+				onTabDragDetach={carryTabFrom(terminalContextId)}
 				onCloseTabs={
 					first
 						? view.onCloseTabs
@@ -1054,6 +1084,7 @@ export function Workbench({
 				floating
 				focusRequest={0}
 				onNewTerminal={undefined}
+				onTabDragDetach={carryTabFrom(terminalContextId)}
 				onCloseTabs={(actionContext, request) =>
 					floatingAreas.close(terminalContextId, actionContext, request)
 				}
@@ -1088,6 +1119,7 @@ export function Workbench({
 			readonly leadingPlace: React.ReactElement | null;
 			readonly trailingPlaces: boolean;
 		} | null,
+		docked = false,
 	): React.ReactNode =>
 		fileBarView === null || fileBarContent === null ? null : (
 			<aside
@@ -1160,6 +1192,7 @@ export function Workbench({
 						focusRequest={fileBarContent.viewFocusRequest}
 					/>
 				</div>
+				{docked && placedByLayout ? renderAreaDrop({ kind: 'file-bar' }) : null}
 			</aside>
 		);
 	const fileBarHandle =
@@ -1199,6 +1232,7 @@ export function Workbench({
 														trailingPlaces: place.end,
 													}
 												: null,
+											true,
 										),
 									terminalAreaMinSize: fileBarColumn.terminalAreaMinSize,
 								},
@@ -1346,6 +1380,9 @@ export function Workbench({
 						<ViewProgress label={intl.formatMessage(progress.label)} />
 					)}
 					{context !== null && shown ? renderPanelWorkspace(context, false) : null}
+					{context === null
+						? null
+						: renderAreaDrop({ kind: 'tabs', terminalContextId: context.terminalContextId })}
 					{!first || (context !== null && shown) ? null : (
 						<div
 							className={styles['emptyWindow']}

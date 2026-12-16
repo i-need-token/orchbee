@@ -330,7 +330,14 @@ export function registerWorkbenchAreaActions({
 				execution,
 				getAvailability: (_context, input) =>
 					hiddenWithoutAreas() ??
-					(tabsOf(input.terminalContextId).some(({ tabId }) => tabId === input.tabId)
+					((
+						input.groupId === undefined
+							? tabsOf(input.terminalContextId).some(({ tabId }) => tabId === input.tabId)
+							: (projectWorkspaceRuntime
+									.getTerminalContext(input.terminalContextId)
+									?.tabModel.getSnapshot()
+									.groups.some(({ id }) => id === input.groupId) ?? false)
+					)
 						? { kind: 'enabled' }
 						: { kind: 'disabled' }),
 				handler: {
@@ -339,7 +346,10 @@ export function registerWorkbenchAreaActions({
 							context,
 							{
 								destination: input.destination,
-								moved: { kind: 'tab', tabId: input.tabId },
+								moved:
+									input.groupId === undefined
+										? { kind: 'tab', tabId: input.tabId }
+										: { groupId: input.groupId, kind: 'group' },
 								terminalContextId: input.terminalContextId,
 								type: 'tab-relocate',
 							},

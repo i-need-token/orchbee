@@ -1,0 +1,34 @@
+/* The place a dragged Tab or Area would take in this Area, over everything the Area draws, letting
+   the pointer through to the drag's targets. Hidden, it only marks the Area that takes the drops. */
+.root {
+	position: absolute;
+	z-index: var(--ob-ref-layer-overlay);
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	inset: 0;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-focus);
+	background: color-mix(in oklch, var(--ob-sys-color-border-focus) 14%, transparent);
+	pointer-events: none;
+}
+
+.root[hidden] {
+	display: none;
+}
+
+.root[data-zone='left'] {
+	right: 50%;
+}
+
+.root[data-zone='right'] {
+	left: 50%;
+}
+
+.root[data-zone='above'] {
+	bottom: 50%;
+}
+
+.root[data-zone='below'] {
+	top: 50%;
+}
