@@ -131,12 +131,26 @@ export function useWorkbenchAreaDrop(
 					? workbenchMessages.areaDropFileBarLeft
 					: workbenchMessages.areaDropFileBarRight,
 			);
+		// The File Bar beside this Area names both.
+		const fileBarBesideHint = (side: WorkbenchAreaSide) =>
+			intl.formatMessage(
+				{
+					above: workbenchMessages.areaDropFileBarBesideAbove,
+					below: workbenchMessages.areaDropFileBarBesideBelow,
+					left: workbenchMessages.areaDropFileBarBesideLeft,
+					right: workbenchMessages.areaDropFileBarBesideRight,
+				}[side],
+				{ name: nameOf() },
+			);
 		const answerArea = (payload: WorkbenchAreaDragPayload, point: PointerDragPoint) => {
 			if (payload.workspaceId !== workspaceId) return REFUSED;
 			const side = sideOf(point);
 			if (side !== null) {
 				const drop = payload.edgeDrop(target, side);
 				if (drop === null) return REFUSED;
+				let hint = areaSideHint(side);
+				if (drop.kind === 'layout-edge') hint = fileBarEdgeHint(drop.side);
+				else if (payload.area.kind === 'file-bar') hint = fileBarBesideHint(side);
 				return {
 					kind: 'lands',
 					land: () => {
@@ -146,11 +160,7 @@ export function useWorkbenchAreaDrop(
 								: { direction: drop.side, kind: 'edge', target: drop.target },
 						);
 					},
-					zone: {
-						hint: drop.kind === 'layout-edge' ? fileBarEdgeHint(drop.side) : areaSideHint(side),
-						kind: 'side',
-						side,
-					},
+					zone: { hint, kind: 'side', side },
 				} as const;
 			}
 			const { area: moved } = payload;
