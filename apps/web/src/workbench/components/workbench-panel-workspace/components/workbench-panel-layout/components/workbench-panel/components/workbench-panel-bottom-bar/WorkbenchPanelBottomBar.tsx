@@ -14,7 +14,7 @@ import * as React from 'react';
 
 import { WorkbenchActionContextMenuContent } from '../../../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import { WorkbenchActionDropdownMenuContent } from '../../../../../../../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
-import { WorkbenchAgentStateGlyph } from '../../../../../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
+import { AgentStateGlyph } from '../../../../../../../../../agent-state-glyph';
 import { WorkbenchChildTerminalButton } from '../../../../../../../workbench-child-terminal-button/WorkbenchChildTerminalButton';
 import { WorkbenchMachineMarkText } from '../../../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import type { WorkbenchMachineMark } from '../../../../../../../../types/workbench-other-machines';
@@ -102,7 +102,7 @@ export function WorkbenchPanelBottomBar({
 		return status === undefined ? (
 			<ProductIcon name='terminal' />
 		) : (
-			<WorkbenchAgentStateGlyph status={status} />
+			<AgentStateGlyph status={status} />
 		);
 	};
 	const describe = (terminal: BottomBarTerminal) => {

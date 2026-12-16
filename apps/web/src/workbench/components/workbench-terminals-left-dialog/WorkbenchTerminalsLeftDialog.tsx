@@ -15,7 +15,7 @@ import type {
 	WorkbenchTerminalLeftRow,
 	WorkbenchTerminalsLeftList,
 } from '../../hooks/useWorkbenchTerminalsLeft';
-import { WorkbenchAgentStateGlyph } from '../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
+import { AgentStateGlyph } from '../../../agent-state-glyph';
 import styles from './WorkbenchTerminalsLeftDialog.module.css';
 
 interface WorkbenchTerminalsLeftDialogProps {
@@ -102,7 +102,7 @@ function TerminalLeftRow({ row }: { readonly row: WorkbenchTerminalLeftRow }): R
 				{row.agent === null ? (
 					<ProductIcon name='terminal' />
 				) : (
-					<WorkbenchAgentStateGlyph status={row.agent.status} />
+					<AgentStateGlyph status={row.agent.status} />
 				)}
 			</span>
 			<span className={styles['text']}>

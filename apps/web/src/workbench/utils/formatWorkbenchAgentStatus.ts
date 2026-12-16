@@ -1,12 +1,11 @@
 import { agentObservationMessages, type IntlShape, type MessageDescriptor } from '@orchbee/i18n';
 
+import type { AgentStateLook } from '../../agent-state-glyph';
 import type { WorkbenchAgentState } from '../types/workbench-agent-observation';
 
-export interface WorkbenchAgentStatusView {
-	/** The sidebar's drawn glyph: a filled hexagon, its outline, or a dot (ORC-320). */
-	readonly shape: 'dot' | 'hex' | 'ring';
+/** The sidebar's drawn glyph, a filled hexagon, its outline or a dot (ORC-320), and its words. */
+export interface WorkbenchAgentStatusView extends AgentStateLook {
 	readonly status: string;
-	readonly tone: 'attention' | 'danger' | 'working' | 'idle' | 'neutral' | 'success';
 }
 
 interface WorkbenchAgentStateView extends Pick<WorkbenchAgentStatusView, 'shape' | 'tone'> {

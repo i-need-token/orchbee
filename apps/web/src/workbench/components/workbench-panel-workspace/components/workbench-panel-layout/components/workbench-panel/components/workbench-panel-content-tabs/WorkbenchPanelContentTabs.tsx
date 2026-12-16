@@ -15,7 +15,7 @@ import * as React from 'react';
 import { runningPointerDrags } from '../../../../../../../../../pointer-drag';
 import { WorkbenchActionContextMenuContent } from '../../../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import { WorkbenchActionDropdownMenuContent } from '../../../../../../../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
-import { WorkbenchAgentStateGlyph } from '../../../../../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
+import { AgentStateGlyph } from '../../../../../../../../../agent-state-glyph';
 import { WorkbenchMachineMarkText } from '../../../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import type { WorkbenchMachineMark } from '../../../../../../../../types/workbench-other-machines';
 import { isTextCutShort } from '../../../../../../../../utils/isTextCutShort';
@@ -118,7 +118,7 @@ export function WorkbenchPanelContentTabs({
 		return status === undefined ? (
 			<ProductIcon name='terminal' />
 		) : (
-			<WorkbenchAgentStateGlyph status={status} />
+			<AgentStateGlyph status={status} />
 		);
 	};
 	const describe = (tab: ContentTab) => {

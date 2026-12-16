@@ -2,7 +2,7 @@ import { ProductIcon } from '@orchbee/ui/components';
 import { useId, type ReactNode } from 'react';
 
 import { AgentProviderIcon, hasAgentProductMark } from '../../../../../../../agent-provider-icon';
-import { WorkbenchAgentStateGlyph } from '../../../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
+import { AgentStateGlyph } from '../../../../../../../agent-state-glyph';
 import { WorkbenchMachineMarkText } from '../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import type { WorkbenchMachineMark } from '../../../../../../types/workbench-other-machines';
 import type { WorkbenchMainAgentRowView } from '../../../../../../types/workbench-agent-overview';
@@ -52,7 +52,7 @@ export function WorkspaceMainAgentLine({ mark, row }: WorkspaceMainAgentLineProp
 		>
 			<span className={styles['glyph']}>
 				{main.kind === 'agent' ? (
-					<WorkbenchAgentStateGlyph status={main.status} />
+					<AgentStateGlyph status={main.status} />
 				) : (
 					<ProductIcon name='terminal' />
 				)}

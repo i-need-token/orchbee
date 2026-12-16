@@ -11,7 +11,7 @@ import * as React from 'react';
 
 import { ViewSectionSash } from '../../../../../../../../../view-section';
 import { WorkbenchActionContextMenuContent } from '../../../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
-import { WorkbenchAgentStateGlyph } from '../../../../../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
+import { AgentStateGlyph } from '../../../../../../../../../agent-state-glyph';
 import { WorkbenchMachineMarkText } from '../../../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import {
 	getTerminalDisplayTitle,
@@ -91,7 +91,7 @@ export function WorkbenchChildTerminalDrawer({
 			<div className={styles['titleGroup']}>
 				{agentStatus === undefined ? null : (
 					<span aria-label={agentStatus.status} className={styles['agentGlyph']} role='img'>
-						<WorkbenchAgentStateGlyph status={agentStatus} />
+						<AgentStateGlyph status={agentStatus} />
 					</span>
 				)}
 				<div className={styles['title']}>{title}</div>

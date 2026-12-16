@@ -3,7 +3,7 @@ import { FileIcon } from '@orchbee/ui/file-icon';
 import * as React from 'react';
 
 import { SearchMatchText } from '../../../../../../../search-match';
-import { WorkbenchAgentStateGlyph } from '../../../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
+import { AgentStateGlyph } from '../../../../../../../agent-state-glyph';
 import type { WorkbenchQuickPickListPort } from '../../../../model/workbench-quick-pick-list-port';
 import type { WorkbenchQuickPickRow } from '../../../../model/workbench-quick-pick-row';
 import { keepFocus } from '../../../../utils/keepFocus';
@@ -160,7 +160,7 @@ function RowIcon({ icon }: { readonly icon: QuickPickItem['icon'] }): React.Reac
 		case undefined:
 			return null;
 		case 'agent':
-			return <WorkbenchAgentStateGlyph status={icon.status} />;
+			return <AgentStateGlyph status={icon.status} />;
 		case 'file':
 			return <FileIcon name={icon.name} path={icon.path} />;
 		case 'product':
