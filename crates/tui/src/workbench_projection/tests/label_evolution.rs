@@ -2,7 +2,7 @@ use super::*;
 
 const TRACE_SEEDS: u64 = 64;
 const STEPS_PER_TRACE: usize = 38;
-const ACTION_COUNT: usize = 24;
+const ACTION_COUNT: usize = 23;
 
 #[derive(Clone, Copy, Debug)]
 enum Action {
@@ -29,7 +29,6 @@ enum Action {
     ChangeWorkerId,
     ChangeTerminalId,
     DuplicateTabId,
-    SwapAllMembers,
 }
 
 impl Action {
@@ -57,7 +56,6 @@ impl Action {
         Self::ChangeWorkerId,
         Self::ChangeTerminalId,
         Self::DuplicateTabId,
-        Self::SwapAllMembers,
     ];
 
     const fn must_be_accepted(self) -> bool {
@@ -219,8 +217,8 @@ fn apply(
         }
         Action::MigrateMemberToFreshOwner => {
             // The one authorized delta: a legal member-owner migration —
-            // the Tab gains a fresh identity (the original id vanishes,
-            // exempting the floor) while every member tuple stays exact.
+            // the Tab gains a fresh identity (the original id vanishes)
+            // while every member tuple stays exact.
             // The fresh id comes from a deterministic domain that provably
             // never collides with a live Tab, not from a lucky random draw.
             let owner = tab_id(fresh_id(fresh));
@@ -263,12 +261,6 @@ fn apply(
             let mut twin = candidate.tabs[first].clone();
             replace_members_with_fresh(&mut twin, fresh);
             candidate.tabs.push(twin);
-        }
-        Action::SwapAllMembers => {
-            // Minimal surviving-Tab floor violation: the Tab keeps its
-            // identity but every member is replaced, so no original member
-            // remains under the same Tab and the (c) floor must reject.
-            replace_members_with_fresh(&mut candidate.tabs[first], fresh);
         }
     }
     candidate
@@ -323,11 +315,9 @@ fn generated_label(value: u64) -> WorkbenchLabel {
 /// Terminal identities each stay injective across the candidate's leaf
 /// panels, and any overlap with a current member on any of the three
 /// domains requires the complete immutable tuple — the owning Tab is the
-/// one authorized delta. (c) surviving-Tab floor: a Tab identity still
-/// present in the candidate must still own at least one of its original
-/// members under that same identity; a vanished Tab is exempt. The oracle
-/// quantifies over the same member tuples the validator enumerates but
-/// expresses every rule relationally, not as the production three-map loop.
+/// one authorized delta. The oracle quantifies over the same member tuples
+/// the validator enumerates but expresses every rule relationally, not as
+/// the production three-map loop.
 fn reference_accepts(current: &ClientContextTabs, candidate: &ClientContextTabs) -> bool {
     // (a) Envelope: same Session/context and a nondecreasing revision; the
     // same revision requires the complete projection — Tabs, navigation
@@ -395,25 +385,6 @@ fn reference_accepts(current: &ClientContextTabs, candidate: &ClientContextTabs)
             {
                 return false;
             }
-        }
-    }
-    // (c) Surviving-Tab floor: a Tab identity still present must still own
-    // at least one of its original members under that same identity.
-    for tab in &current.tabs {
-        if !candidate_tab_ids.contains(&tab.tab_id) {
-            continue;
-        }
-        let retains = member_tuples(tab).any(|old| {
-            new_members.iter().any(|member| {
-                member.0 == old.0
-                    && (member.1 == old.1
-                        || member.2 == old.2
-                        || member.4.as_ref().unwrap().terminal_id
-                            == old.4.as_ref().unwrap().terminal_id)
-            })
-        });
-        if !retains {
-            return false;
         }
     }
     true

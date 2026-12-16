@@ -3,11 +3,10 @@ use super::*;
 #[test]
 fn removed_member_cannot_disguise_retained_structural_identity_as_a_fresh_add() {
     let current = projected(1, 10);
-    for retained in 0..4 {
+    for retained in 1..4 {
         let mut candidate = projected(2, 11);
         candidate.tabs.remove(0);
         match retained {
-            0 => candidate.tabs[0].tab_id = current.tabs[0].tab_id.clone(),
             1 => candidate.tabs[0].panels[0].panel_id = current.tabs[0].panel_id().clone(),
             2 => {
                 candidate.tabs[0].panels[0].primary_mut().presentation_id =

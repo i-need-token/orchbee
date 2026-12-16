@@ -265,15 +265,6 @@ fn canonical_refresh_accepts_a_close_history_that_collapsed_two_leaves() {
 fn canonical_refresh_rejects_contraction_candidates_that_reassign_retained_identity() {
     let current = project_preferred_workspace(&split_snapshot(2, 10)).unwrap();
 
-    // A replacement leaf that was never a member of the baseline: the surviving Tab identity
-    // retains no member, so this is reassignment disguised as retention, not a folded close.
-    let mut stranger = split_snapshot(2, 11);
-    stranger.terminal_contexts[0].tabs[0].root = panel(60, 61, 62, 63, "stranger");
-    assert_eq!(
-        validate_canonical_refresh(&current, project_preferred_workspace(&stranger).unwrap()),
-        Err(ClientProjectionDivergence)
-    );
-
     // The surviving leaf mutated: same shape, different binding.
     let mut relabeled = split_snapshot(2, 11);
     relabeled.terminal_contexts[0].tabs[0].root = panel(30, 31, 32, 63, "left");

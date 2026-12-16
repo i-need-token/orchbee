@@ -99,6 +99,37 @@ fn canonical_refresh_accepts_a_member_relocated_into_a_fresh_tab() {
 }
 
 #[test]
+fn canonical_refresh_accepts_surviving_tabs_whose_members_all_moved_elsewhere() {
+    let current = project_preferred_workspace(&two_tab_split_snapshot(10)).unwrap();
+
+    // Folded legal moves exchange every member between the two Tabs: Tab 1 holds only Tab 2's
+    // leaf, and Tab 2 holds `right` and `left` under a fresh Split. Both Tab identities survive
+    // with none of their original members; a Tab ID is never reused, so each is still that Tab.
+    let mut candidate_snapshot = two_tab_split_snapshot(13);
+    candidate_snapshot.terminal_contexts[0].tabs[0].root = panel(1011, 1012, 1013, 1014, "2");
+    candidate_snapshot.terminal_contexts[0].tabs[1].root = PanelNode::Split {
+        ratio: Default::default(),
+        children: Box::new([
+            PanelSlot {
+                node: panel(35, 36, 37, 38, "right"),
+                slot_id: slot_id(91),
+            },
+            PanelSlot {
+                node: panel(30, 31, 32, 33, "left"),
+                slot_id: slot_id(92),
+            },
+        ]),
+        orientation: PanelOrientation::Vertical,
+        split_id: split_id(90),
+    };
+    let candidate = project_preferred_workspace(&candidate_snapshot).unwrap();
+    assert_eq!(
+        validate_canonical_refresh(&current, candidate.clone()),
+        Ok(candidate)
+    );
+}
+
+#[test]
 fn canonical_refresh_rejects_a_relocated_member_whose_identity_mutated() {
     let current = project_preferred_workspace(&two_tab_split_snapshot(10)).unwrap();
 
@@ -136,60 +167,6 @@ fn canonical_refresh_rejects_a_relocated_member_whose_identity_mutated() {
             "mutated member fields must diverge"
         );
     }
-}
-
-#[test]
-fn canonical_refresh_rejects_a_surviving_tab_that_keeps_no_member() {
-    let current = project_preferred_workspace(&two_tab_split_snapshot(10)).unwrap();
-
-    // Tab 1's identity survives but both original members left: `right` moved
-    // into Tab 2 and `left` was replaced by a fresh leaf. The consumer cannot
-    // establish member continuity for this surviving Tab identity and treats
-    // the refresh as divergence.
-    let mut candidate_snapshot = two_tab_split_snapshot(11);
-    candidate_snapshot.terminal_contexts[0].tabs[0].root = panel(60, 61, 62, 63, "new");
-    candidate_snapshot.terminal_contexts[0].tabs[1].root = grafted_destination(false);
-    assert_eq!(
-        validate_canonical_refresh(
-            &current,
-            project_preferred_workspace(&candidate_snapshot).unwrap()
-        ),
-        Err(ClientProjectionDivergence)
-    );
-}
-
-#[test]
-fn canonical_refresh_keeps_a_tab_whose_terminals_moved_away_by_its_files() {
-    // Tab 1's `left` Panel also holds a file; `right` and the terminal of `left` move to another
-    // Area of Tabs, leaving Tab 1 holding only that file.
-    let mut current_snapshot = two_tab_split_snapshot(10);
-    let file: orchbee_workbench_protocol::PanelContent =
-        serde_json::from_value(serde_json::json!({
-            "kind": "file",
-            "contentId": id(70),
-            "editor": "{\"kind\":\"text\"}",
-            "label": "notes.md",
-            "machine": "local",
-        }))
-        .unwrap();
-    let PanelNode::Split { children, .. } = &mut current_snapshot.terminal_contexts[0].tabs[0].root
-    else {
-        unreachable!("Tab 1 is a split")
-    };
-    let PanelNode::Panel(left) = &mut children[0].node else {
-        unreachable!("its first child is a Panel")
-    };
-    left.contents.push(file.clone());
-    let mut kept = left.clone();
-    kept.contents = vec![file];
-    let current = project_preferred_workspace(&current_snapshot).unwrap();
-    let mut candidate_snapshot = two_tab_split_snapshot(11);
-    candidate_snapshot.terminal_contexts[0].tabs[0].root = PanelNode::Panel(kept);
-    let candidate = project_preferred_workspace(&candidate_snapshot).unwrap();
-    assert_eq!(
-        validate_canonical_refresh(&current, candidate.clone()),
-        Ok(candidate)
-    );
 }
 
 #[test]
