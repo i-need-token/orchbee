@@ -199,6 +199,8 @@ pub struct GlyphSet {
     pub(crate) middle_dot: &'static str,
     /// Status glyph used in the sidebar session section.
     pub(crate) status_bullet: &'static str,
+    /// A Tab whose file has unsaved changes, in its close control's place on the Tab row.
+    pub(crate) unsaved_mark: &'static str,
     /// One character of a secret field, shown in place of each typed character.
     pub(crate) secret_mask: &'static str,
     /// The sign before the lines uncommitted changes remove: a minus sign, as wide as the `+`
@@ -263,6 +265,7 @@ impl GlyphSet {
         ellipsis: "…",
         middle_dot: "·",
         status_bullet: "•",
+        unsaved_mark: "•",
         secret_mask: "•",
         git_removed: "−",
         active_marker: "*",
@@ -298,6 +301,7 @@ impl GlyphSet {
         ellipsis: "..",
         middle_dot: "-",
         status_bullet: "*",
+        unsaved_mark: "*",
         secret_mask: "*",
         git_removed: "-",
         active_marker: "*",

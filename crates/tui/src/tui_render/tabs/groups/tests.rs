@@ -84,6 +84,7 @@ fn tab<'a>(label: &str, active: bool, group: Option<&'a TabGroup>) -> GroupTabDi
             active,
             label: label.to_owned().into(),
             mark: None,
+            unsaved: false,
         },
         group,
         collapsed: false,

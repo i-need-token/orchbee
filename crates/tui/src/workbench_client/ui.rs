@@ -449,6 +449,21 @@ impl<'a> WorkbenchClientView<'a> {
         self.unsaved_contents.contains(content)
     }
 
+    /// Whether a Panel among `panels` shows a file another window holds unsaved changes to; this
+    /// window holds no unsaved text of its own.
+    pub(crate) fn holds_unsaved<'p>(
+        &self,
+        mut panels: impl Iterator<Item = &'p super::ClientPanel>,
+    ) -> bool {
+        panels.any(|panel| {
+            panel
+                .contents()
+                .iter()
+                .filter_map(crate::workbench_projection::ClientContent::file)
+                .any(|file| self.unsaved_elsewhere(file.content_id()))
+        })
+    }
+
     /// The version the Update control offers, while it is Ready.
     pub(crate) const fn update_version(&self) -> Option<&'a str> {
         self.update

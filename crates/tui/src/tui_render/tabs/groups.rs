@@ -87,6 +87,9 @@ pub(super) enum Kind {
         full: String,
         /// The machine the Tab opens new terminals on, where that differs from its Workspace's.
         mark: Option<Mark>,
+        /// A file of the Tab has unsaved changes, which its close control's place shows until the
+        /// pointer rests on that control.
+        unsaved: bool,
     },
     Header {
         color: TabGroupColor,
@@ -147,6 +150,10 @@ impl Token {
             Kind::Header { name, .. } => name,
             Kind::Divider => "",
         }
+    }
+
+    const fn unsaved(&self) -> bool {
+        matches!(self.kind, Kind::Tab { unsaved: true, .. })
     }
 
     const fn mark(&self) -> Option<&Mark> {
@@ -328,6 +335,7 @@ pub(super) fn tokens(
                 label: truncate_display(&full, LABEL_LIMIT, theme.glyphs.ellipsis),
                 full,
                 mark: item.tab.mark.clone(),
+                unsaved: item.tab.unsaved,
             },
         });
         // Pinned Tabs lead the strip; one rule separates them from the rest.
@@ -789,9 +797,15 @@ fn paint_token<C, P, R>(
             working_frame,
         )
     };
+    let unsaved = format!(" {} ", theme.glyphs.unsaved_mark);
     let mut x = rect.x;
     for (text, piece) in pieces {
         let text = match piece {
+            // An unsaved Tab's mark stands in its close control's place, as VS Code's editor tab
+            // shows it, until the pointer rests on that control.
+            Piece::Close if token.unsaved() && close_pointer == ProjectedPointer::Rest => {
+                unsaved.as_str()
+            }
             Piece::Close if revealed => "[x]",
             Piece::Arrow => match &token.kind {
                 Kind::Header {
@@ -872,6 +886,7 @@ fn piece_style(
             active,
             focused,
             checked,
+            unsaved,
             ..
         } => {
             let surface = pointer_surface
@@ -936,6 +951,17 @@ fn piece_style(
                         theme.agent_style(agent.state, working_frame),
                     )
                 }),
+                // The unsaved mark reads in its label's hue at regular weight.
+                Piece::Close if *unsaved && close_pointer == ProjectedPointer::Rest => {
+                    let role = if *focused {
+                        Role::AccentFocus
+                    } else if *active || pointer != ProjectedPointer::Rest {
+                        Role::TextPrimary
+                    } else {
+                        Role::TextSecondary
+                    };
+                    (Some(role), theme.style(role))
+                }
                 Piece::Close if revealed => {
                     return match close_pointer {
                         ProjectedPointer::Rest => theme.content_on_surface(
