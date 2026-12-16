@@ -1,4 +1,5 @@
-//! One bounded read-only join. Temporary viewers never take terminal control.
+//! One bounded read-only join. Temporary viewers never take terminal control, and a Client is
+//! only observed through the view it publishes.
 use super::{failure, model};
 use crate::{
     cli::{
@@ -16,8 +17,7 @@ use orchbee_client_server_protocol::{
     TerminalId, TerminalLaunchReadOutcome, TerminalLaunchReadRequest, TerminalLaunchState,
 };
 use orchbee_workbench_protocol::{
-    ClientPanelLayout, ClientViewAction, ClientViewControl, ClientViewControlStatus,
-    ClientViewIntent, ClientViewOutcome, ClientViewPhase, ClientViewRecord, Snapshot,
+    ClientViewAction, ClientViewOutcome, ClientViewPhase, ClientViewRecord, Snapshot,
     WorkbenchDirectoryPath,
 };
 use serde_json::{Value, json};
@@ -106,10 +106,22 @@ fn observe(
     }
     let leaves =
         model::leaves(&tab.root).map_err(|reason| failure(FailureKind::CheckFailed, reason))?;
-    let layout = selected
+    // A selected Client's view reports the maximized state and the focused Panel of the Tab its
+    // focused Area of Tabs shows, and reports any other Tab neither maximized nor focused.
+    let shown = selected
         .as_ref()
-        .map(|selected| read_layout(client, snapshot, selected, &target, deadline, signals))
-        .transpose()?;
+        .and_then(|client| client.view.selection.as_ref())
+        .filter(|selection| {
+            selection.terminal_context_id == context.terminal_context_id
+                && selection.tab_id.as_ref() == Some(&tab.tab_id)
+        });
+    let maximized = selected
+        .as_ref()
+        .map(|_| shown.is_some_and(|selection| selection.zoomed));
+    let focused = shown
+        .and_then(|selection| selection.panel_id.as_ref())
+        .filter(|panel| leaves.iter().any(|(id, _)| id == panel))
+        .cloned();
     let mut facts = BTreeMap::new();
     for (panel_id, presentation) in leaves {
         signals.check_before(deadline)?;
@@ -181,11 +193,8 @@ fn observe(
             },
         );
     }
-    let root = match &layout {
-        Some(layout) => model::tree(&tab.root, &layout.splits, &facts),
-        None => model::shared_tree(&tab.root, &facts),
-    }
-    .map_err(|reason| failure(FailureKind::Denied, reason))?;
+    let root = model::shared_tree(&tab.root, &facts)
+        .map_err(|reason| failure(FailureKind::Denied, reason))?;
     let after = query::refresh_snapshot(
         client,
         &snapshot.session_id,
@@ -205,7 +214,7 @@ fn observe(
             "clientId":selected.as_ref().map(|client| &client.client_id),"viewRevision":selected.as_ref().map(|client| client.view_revision)},
         "result":{"layout":{"workspaceId":&workspace.workspace_id,
             "terminalContextId":context.terminal_context_id,"tabId":tab.tab_id,
-            "maximized":layout.as_ref().map(|layout| layout.zoomed),"focusedPanelId":layout.as_ref().and_then(|layout| layout.focused_panel_id.as_ref()),"root":root}}});
+            "maximized":maximized,"focusedPanelId":focused,"root":root}}});
     if !crate::cli::output::encode_document(&document)
         .is_ok_and(|bytes| bytes.len() <= super::template::MAX_BYTES)
     {
@@ -233,62 +242,4 @@ fn target<'a>(
     } else {
         crate::cli::layout_topology::resolve(snapshot, target)
     }
-}
-
-fn read_layout(
-    client: &mut LocalClient,
-    snapshot: &Snapshot,
-    selected: &ClientViewRecord,
-    target: &LayoutTarget<'_>,
-    deadline: Instant,
-    signals: &mut ArmedSignals,
-) -> Result<ClientPanelLayout, Failure> {
-    let context = target.context;
-    let tab = target.tab;
-    let panel = &target.panel;
-    let answer = control::submit_control(
-        client,
-        &snapshot.session_id,
-        ClientViewControl {
-            operation_id: query::request_id()?,
-            client_id: selected.client_id.clone(),
-            expected_view_revision: selected.view_revision,
-            minimum_workbench_revision: snapshot.revision,
-            intent: ClientViewIntent::Layout {
-                terminal_context_id: context.terminal_context_id.clone(),
-                tab_id: tab.tab_id.clone(),
-                panel_id: panel.clone(),
-            },
-        },
-        deadline,
-        signals,
-    )?;
-    signals.check_before(deadline)?;
-    if answer.exit_code() != 0 {
-        let kind = match answer.exit_code() {
-            130 => FailureKind::Cancelled,
-            7 => FailureKind::Timeout,
-            4 => FailureKind::ServiceUnavailable,
-            5 | 8 => FailureKind::TransportLoss,
-            _ => FailureKind::Denied,
-        };
-        return Err(failure(kind, "layout-unavailable"));
-    }
-    let Some(reply) = answer.reply else {
-        return Err(failure(FailureKind::TransportLoss, "layout-unavailable"));
-    };
-    let ClientViewOutcome::Operation { operation } = reply.outcome else {
-        return Err(failure(FailureKind::Denied, "layout-unavailable"));
-    };
-    let ClientViewControlStatus::LayoutRead { layout, .. } = operation.status else {
-        return Err(failure(FailureKind::Denied, "layout-unavailable"));
-    };
-    if layout.workbench_revision != snapshot.revision
-        || layout.terminal_context_id != context.terminal_context_id
-        || layout.tab_id != tab.tab_id
-        || layout.source_panel_id != *panel
-    {
-        return Err(failure(FailureKind::Denied, "layout-changed"));
-    }
-    Ok(*layout)
 }

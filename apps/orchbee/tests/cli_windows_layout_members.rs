@@ -70,27 +70,7 @@ fn unbound_export_preserves_members_without_runtime_reads_or_focus_changes() {
     let listener = LocalListener::bind(rendezvous.client_socket_path()).unwrap();
     let handler = peer(&fixture, listener, move |mut stream| {
         setup(&mut stream);
-        let WorkbenchRequest::ClientView(request) = read_workbench_request(&mut stream).unwrap()
-        else {
-            panic!("layout read");
-        };
-        let ClientViewAction::Submit { command } = &request.action else {
-            panic!();
-        };
-        assert!(
-            matches!(&command.intent,ClientViewIntent::Layout { tab_id,panel_id,.. } if tab_id.as_str()==id(5) && panel_id.as_str()==id(6))
-        );
-        let rect = json!({"x":0,"y":0,"width":80,"height":24});
-        let layout = json!({"terminalContextId":id(4),"tabId":id(5),"sourcePanelId":id(6),"workbenchRevision":"12",
-            "viewport":rect,"area":rect,"selected":true,"zoomed":false,"focusedPanelId":id(6),"sourceAvailable":true,
-            "neighbors":{"left":null,"right":null,"up":null,"down":null},"splits":[],
-            "panels":[{"panelId":id(6),"unzoomed":rect,"terminal":rect,"displayed":rect}]});
-        view_reply(
-            &mut stream,
-            &request,
-            json!({"kind":"operation","operation":{"command":command,
-            "status":{"kind":"layout-read","layout":layout,"view":client()["view"]}}}),
-        );
+        // The Client's view answers for its focus; it is never asked for its layout.
         snapshot_reply(&mut stream, snapshot());
         assert_closed(&mut stream);
     });
@@ -115,6 +95,9 @@ fn unbound_export_preserves_members_without_runtime_reads_or_focus_changes() {
         include_str!("../src/cli/schemas/orchbee.layout.export.json"),
     );
     assert_eq!(document["version"], 1);
+    assert_eq!(document["source"]["scope"], "client");
+    assert_eq!(document["result"]["layout"]["maximized"], false);
+    assert_eq!(document["result"]["layout"]["focusedPanelId"], id(6));
     let root = &document["result"]["layout"]["root"];
     assert_eq!(root["primary"]["start"], false);
     assert_eq!(root["children"][0]["start"], false);

@@ -1,5 +1,4 @@
 use super::*;
-use orchbee_workbench_protocol::{ClientSplitRatio, WorkbenchSplitId};
 
 fn id(value: usize) -> String {
     format!("{value:032x}")
@@ -26,34 +25,8 @@ fn balanced(count: usize, next: &mut usize) -> PanelNode {
     let second = balanced(count - count / 2, next);
     branch(first, second, next)
 }
-fn observations(
-    root: &PanelNode,
-) -> (Vec<ClientSplitArea>, BTreeMap<TerminalPresentationId, Leaf>) {
-    fn walk(node: &PanelNode, out: &mut Vec<ClientSplitArea>) {
-        if let PanelNode::Split {
-            split_id,
-            children,
-            orientation,
-            ..
-        } = node
-        {
-            out.push(ClientSplitArea {
-                split_id: split_id.clone(),
-                first_slot_id: children[0].slot_id.clone(),
-                second_slot_id: children[1].slot_id.clone(),
-                orientation: *orientation,
-                ratio: ClientSplitRatio::new(0.3).unwrap(),
-                area: None,
-                divider: None,
-            });
-            for child in children.iter() {
-                walk(&child.node, out);
-            }
-        }
-    }
-    let mut splits = Vec::new();
-    walk(root, &mut splits);
-    let facts = leaves(root)
+fn observations(root: &PanelNode) -> BTreeMap<TerminalPresentationId, Leaf> {
+    leaves(root)
         .unwrap()
         .iter()
         .filter(|(_, member)| member.binding.is_some())
@@ -66,12 +39,11 @@ fn observations(
                 },
             )
         })
-        .collect();
-    (splits, facts)
+        .collect()
 }
 
 #[test]
-fn export_preserves_order_orientation_observed_ratio_manual_label_and_literal_argv() {
+fn export_preserves_order_orientation_shared_ratio_manual_label_and_literal_argv() {
     let mut next = 0;
     let mut root = balanced(3, &mut next);
     let PanelNode::Split { children, .. } = &mut root else {
@@ -81,7 +53,7 @@ fn export_preserves_order_orientation_observed_ratio_manual_label_and_literal_ar
         panic!()
     };
     *orientation = PanelOrientation::Vertical;
-    let (splits, mut facts) = observations(&root);
+    let mut facts = observations(&root);
     let first = leaves(&root).unwrap()[0].0.clone();
     facts.insert(
         leaves(&root).unwrap()[0].1.presentation_id.clone(),
@@ -96,7 +68,7 @@ fn export_preserves_order_orientation_observed_ratio_manual_label_and_literal_ar
             ),
         },
     );
-    let result = tree(&root, &splits, &facts).unwrap();
+    let result = shared_tree(&root, &facts).unwrap();
     assert_eq!(result["direction"], "right");
     assert_eq!(result["ratio"], 0.3);
     assert_eq!(result["second"]["direction"], "down");
@@ -123,22 +95,11 @@ fn export_preserves_order_orientation_observed_ratio_manual_label_and_literal_ar
 #[test]
 fn export_refuses_missing_extra_or_replaced_observations_instead_of_guessing() {
     let root = balanced(3, &mut 0);
-    let (mut splits, mut facts) = observations(&root);
-    let removed = splits.pop().unwrap();
-    assert_eq!(tree(&root, &splits, &facts), Err("layout-changed"));
-    splits.push(removed.clone());
-    splits[0].first_slot_id = removed.first_slot_id.clone();
-    assert_eq!(tree(&root, &splits, &facts), Err("layout-changed"));
-    let (mut splits, _) = observations(&root);
-    splits[1].split_id = WorkbenchSplitId::parse(&id(888)).unwrap();
-    assert_eq!(tree(&root, &splits, &facts), Err("layout-changed"));
-    splits[1] = splits[0].clone();
-    assert_eq!(tree(&root, &splits, &facts), Err("layout-changed"));
-    let (splits, _) = observations(&root);
+    let mut facts = observations(&root);
     let removed = facts.pop_first().unwrap();
-    assert_eq!(tree(&root, &splits, &facts), Err("layout-changed"));
+    assert_eq!(shared_tree(&root, &facts), Err("layout-changed"));
     facts.insert(TerminalPresentationId::parse(&id(777)).unwrap(), removed.1);
-    assert_eq!(tree(&root, &splits, &facts), Err("layout-changed"));
+    assert_eq!(shared_tree(&root, &facts), Err("layout-changed"));
 }
 
 #[test]
@@ -176,8 +137,7 @@ fn portable_bounds_are_checked_before_terminal_reads_and_never_drop_child_presen
     child.binding = None;
     child_presentations.push(child);
     assert_eq!(leaves(&root).unwrap().len(), 2);
-    let (splits, facts) = observations(&root);
-    let value = tree(&root, &splits, &facts).unwrap();
+    let value = shared_tree(&root, &observations(&root)).unwrap();
     assert_eq!(value["primary"]["start"], true);
     assert_eq!(value["children"][0]["start"], false);
     assert!(value["children"][0].get("command").unwrap().is_null());

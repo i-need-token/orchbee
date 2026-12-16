@@ -13,7 +13,10 @@ Ctrl+C exits 130 and releases owned temporary viewers and the admitted session.
 An explicit Tab/Panel without `--client` reads canonical shared structure without a TUI.
 Its source has `scope:shared`, null `clientId`/`viewRevision`, and null maximized-state and focus observations.
 With `--client` or an omitted target, select the explicit, caller-matched or sole Ready Client; its source uses `scope:client`.
-Missing or ambiguous required Client observations fail. Ratios always come from the shared tree. An omitted target uses the validated caller Panel or
+A missing, ambiguous or unready Client fails. Ratios always come from the shared tree. The
+maximized state and focused Panel are those the Client's view reports when its focused Area of
+Tabs shows the exported Tab; otherwise `maximized` is false and `focusedPanelId` null. Export never
+asks a Client for its layout, so a Desktop window serves it as a TUI does. An omitted target uses the validated caller Panel or
 selected Client Panel. Explicit targets ignore caller metadata. Tab targets admit ID, suffix or
 unique label; Panel targets admit ID or suffix. Exporting a Panel exports its containing Tab.
 Export never activates a Tab, changes focus, resizes a Host or acquires terminal control.
@@ -29,7 +32,7 @@ and immutable explicit command argv; unavailable cwd and default-shell command a
 and cause neither terminal reads nor a later default-shell launch. No environment values are exported.
 
 At most 24 Panels, 16 levels including the root, 16 children per Panel and 1 MiB are admitted.
-Split IDs, ordered slots and every bound primary/child must match the captured tree. Runtime facts
+Split IDs are unique and every bound primary/child must match the captured tree. Runtime facts
 are joined by exact Presentation identity and binding. Unknown launch facts or unavailable runtime
 observations fail without partial success. The source contains Session/revision and, for Client export, the Client/view
 revision used for preflight, not a later publication revision. Sequential cwd samples are not an
