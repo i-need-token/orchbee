@@ -40,7 +40,9 @@ impl WorkbenchClientView<'_> {
     }
 
     /// Where a reconnect to the same Session shows again: the context the view shows now, at the
-    /// floating Area it shows there in place of the layout, and the member it focuses there.
+    /// floating Area it shows there in place of the layout, and the member it focuses there. A
+    /// focused Panel that shows a file names its Tab by the Panel's first terminal, or else by the
+    /// first terminal of the Tab, so the reconnect still comes back on that Tab.
     #[must_use]
     pub fn rejoin_position(&self) -> Option<(ClientContextTarget, Option<ClientMemberTarget>)> {
         let mut target = self.active_context_target()?;
@@ -49,8 +51,27 @@ impl WorkbenchClientView<'_> {
             state.location().clone_into(&mut target.location);
         }
         let member = (&target.location == state.location())
-            .then(|| self.shown_member())
+            .then(|| self.shown_member().or_else(|| self.focused_tab_terminal()))
             .flatten();
         Some((target, member))
+    }
+
+    /// The focused Tab's terminal nearest the focus: the focused Panel's first, else the first
+    /// one any of the Tab's Panels holds.
+    fn focused_tab_terminal(&self) -> Option<ClientMemberTarget> {
+        let tab = self.tab(self.active_position()?.checked_sub(1)?)?;
+        let panels: Vec<_> = (0..tab.panel_count())
+            .filter_map(|index| tab.panel(index))
+            .collect();
+        let focused = panels
+            .iter()
+            .find(|panel| Some(panel.panel_id()) == self.focus_panel_id());
+        focused.into_iter().chain(panels.iter()).find_map(|panel| {
+            Some(ClientMemberTarget {
+                tab: tab.tab_id().clone(),
+                panel: panel.panel_id().clone(),
+                presentation: panel.first_primary()?.presentation_id().clone(),
+            })
+        })
     }
 }
