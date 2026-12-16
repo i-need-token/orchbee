@@ -136,6 +136,13 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     }),
                 }
             }
+            // A Panel operation never sends a Tab's or an Area's move.
+            WorkbenchAreaCommandSubmission::Committed(
+                WorkbenchAreaCommandCommit::TabRelocated { .. }
+                | WorkbenchAreaCommandCommit::AreaRelocated { .. }
+                | WorkbenchAreaCommandCommit::SplitRatioConfigured { .. }
+                | WorkbenchAreaCommandCommit::Unchanged { .. },
+            ) => return Err(CarrierFailure::Protocol),
         };
         self.keep_area_commit(operation, commit, cutoff)
     }

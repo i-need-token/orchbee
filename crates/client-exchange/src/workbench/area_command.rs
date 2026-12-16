@@ -1,8 +1,8 @@
-//! Submits one Area command, `content.move`, `content.close`, `content.close-if-idle` or
-//! `area.merge`, and checks that its outcome answers it: the correlated request, a committed
-//! revision that succeeds the expected one, and the identities the command named. It sends only
-//! what the caller admitted for a Server that lists `workbench-areas`, and it does not authorize
-//! replay after unknown delivery.
+//! Submits one Area command, `content.move`, `content.close`, `content.close-if-idle`,
+//! `area.merge`, `tab.relocate`, `area.relocate` or `area.set-split-ratio`, and checks that its
+//! outcome answers it: the correlated request, a committed revision that succeeds the expected one,
+//! and the identities the command named. It sends only what the caller admitted for a Server that
+//! lists `workbench-areas`, and it does not authorize replay after unknown delivery.
 
 use crate::time::Instant;
 use std::{fmt, io};
@@ -11,8 +11,8 @@ use orchbee_workbench_protocol::{
     WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason,
     WorkbenchContentMoveDestination, WorkbenchPanelId, WorkbenchRejectionReason, WorkbenchRequest,
     WorkbenchRequestId, WorkbenchResponse, WorkbenchRevision, WorkbenchTabId,
-    WorkbenchTerminalContextId, WorkbenchWireError, read_workbench_response,
-    write_workbench_request,
+    WorkbenchTabRelocateDestination, WorkbenchTerminalContextId, WorkbenchWireError,
+    read_workbench_response, write_workbench_request,
 };
 
 use crate::{Exchange, ExchangeAttempt, Exchanges};
@@ -104,6 +104,9 @@ impl TryFrom<WorkbenchCommand> for WorkbenchAreaCommandRequest {
                 | WorkbenchAction::ContentClose { .. }
                 | WorkbenchAction::ContentCloseIfIdle { .. }
                 | WorkbenchAction::AreaMerge { .. }
+                | WorkbenchAction::TabRelocate { .. }
+                | WorkbenchAction::AreaRelocate { .. }
+                | WorkbenchAction::AreaSplitRatioSet { .. }
         ) {
             Ok(Self(command))
         } else {
@@ -142,8 +145,21 @@ pub enum WorkbenchAreaCommandCommit {
     },
     /// A file content closed at once.
     ContentClosed { revision: WorkbenchRevision },
-    /// The floating Area's Tabs joined the target Area of Tabs.
+    /// The source Area's Tabs joined the target Area of Tabs.
     AreaMerged { revision: WorkbenchRevision },
+    /// The Tab, or the moved group's first Tab, now sits in `terminal_context_id`: the Area the
+    /// command named, or the new Area it made.
+    TabRelocated {
+        revision: WorkbenchRevision,
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+    },
+    /// The Area stands where the destination put it.
+    AreaRelocated { revision: WorkbenchRevision },
+    /// The split of the layout took the requested ratio.
+    SplitRatioConfigured { revision: WorkbenchRevision },
+    /// The split of the layout already had the requested ratio, at the expected revision.
+    Unchanged { revision: WorkbenchRevision },
 }
 
 #[derive(Debug)]
@@ -333,6 +349,59 @@ pub fn classify_area_outcome(
         ) if successor(revision) && &target_terminal_context_id == target => {
             Commit::AreaMerged { revision }
         }
+        (
+            WorkbenchAction::TabRelocate {
+                terminal_context_id: source,
+                tab_id: moved,
+                destination,
+                ..
+            },
+            WorkbenchCommandOutcome::TabRelocated {
+                revision,
+                terminal_context_id,
+                tab_id,
+            },
+        ) if successor(revision)
+            // A moved group answers with its first Tab, which the command does not name.
+            && moved.as_ref().is_none_or(|moved| moved == &tab_id)
+            && match destination {
+                WorkbenchTabRelocateDestination::Area {
+                    terminal_context_id: target,
+                    ..
+                } => target == &terminal_context_id,
+                // A new Area is a Terminal Context of its own, never the source's.
+                WorkbenchTabRelocateDestination::NewArea { .. }
+                | WorkbenchTabRelocateDestination::Float {} => &terminal_context_id != source,
+            } =>
+        {
+            Commit::TabRelocated {
+                revision,
+                terminal_context_id,
+                tab_id,
+            }
+        }
+        (
+            WorkbenchAction::AreaRelocate { .. },
+            WorkbenchCommandOutcome::AreaRelocated { revision },
+        ) if successor(revision) => Commit::AreaRelocated { revision },
+        (
+            WorkbenchAction::AreaSplitRatioSet {
+                previous_ratio,
+                ratio,
+                ..
+            },
+            WorkbenchCommandOutcome::SplitRatioConfigured { revision },
+        ) if ratio != previous_ratio && successor(revision) => {
+            Commit::SplitRatioConfigured { revision }
+        }
+        (
+            WorkbenchAction::AreaSplitRatioSet {
+                previous_ratio,
+                ratio,
+                ..
+            },
+            WorkbenchCommandOutcome::Unchanged { revision },
+        ) if ratio == previous_ratio && revision == expected => Commit::Unchanged { revision },
         _ => return Err(WorkbenchAreaCommandOutcomeUnknownReason::ActionIncompatible),
     };
     Ok(WorkbenchAreaCommandSubmission::Committed(committed))
