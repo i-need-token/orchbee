@@ -1205,7 +1205,7 @@ export function useWorkbench({
 				);
 			if (workspace === undefined) return [];
 			const docked = projectWorkspaceRuntime
-				.getTerminalContext(workspace.terminalContextId)
+				.getTerminalContext(projectWorkspaceRuntime.getCurrentDockedArea(workspace))
 				?.tabModel.getSnapshot();
 			const dockedTab =
 				docked?.tabs.find((tab) => tab.id === docked.activeTabId) ?? docked?.tabs[0];

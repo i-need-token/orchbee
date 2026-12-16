@@ -549,9 +549,8 @@ export class WorkbenchProjectWorkspaceRuntime {
 	}
 
 	/**
-	 * The docked Area of Tabs of the active Workspace that last held this window's focus, which a new
-	 * Area from a floating window stands beside; null for its first docked one, and for one it no
-	 * longer holds in its layout.
+	 * The docked Area of Tabs of the active Workspace that last held this window's focus; null for its
+	 * first docked one, and for one it no longer holds in its layout.
 	 */
 	public getLastDockedArea(): string | null {
 		const last = this.lastDockedArea;
@@ -560,6 +559,18 @@ export class WorkbenchProjectWorkspaceRuntime {
 			return null;
 		}
 		return listWorkspaceDockedContexts(workspace).includes(last) ? last : null;
+	}
+
+	/**
+	 * The docked Area of Tabs of a Workspace that its floating windows' moves go to: the one that last
+	 * held this window's focus, else its first. A new Area from a floating window stands beside it, and
+	 * Dock to current Tab docks into its current Tab.
+	 */
+	public getCurrentDockedArea(workspace: WorkbenchWorkspace): string {
+		const last = this.getLastDockedArea();
+		return last !== null && listWorkspaceDockedContexts(workspace).includes(last)
+			? last
+			: workspace.terminalContextId;
 	}
 
 	/** The Workspace the window shows; undefined where none is open. */

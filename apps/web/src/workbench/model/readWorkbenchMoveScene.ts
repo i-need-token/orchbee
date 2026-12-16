@@ -15,9 +15,9 @@ export interface WorkbenchMoveScene {
 	readonly areas: readonly WorkbenchMoveArea[];
 	/**
 	 * The docked Area of Tabs a new Area stands beside: the own one, or, from a floating window, the
-	 * one this window's keys last acted on; null where the layout holds none.
+	 * one this window's keys last acted on, else the first.
 	 */
-	readonly beside: string | null;
+	readonly beside: string;
 	/** Whether the own Area is a floating window. */
 	readonly floating: boolean;
 	/** The own Area's Tabs in its Tab row's order, with their titles. */
@@ -59,13 +59,9 @@ export function readWorkbenchMoveScene(
 	}
 	const { projects, workspaces } = runtime.getSnapshot();
 	const floating = workspace.floatingTerminalContextIds?.includes(terminalContextId) === true;
-	const docked = listWorkspaceDockedContexts(workspace);
-	const last = runtime.getLastDockedArea();
-	let beside: string | null = terminalContextId;
-	if (floating) beside = last !== null && docked.includes(last) ? last : (docked[0] ?? null);
 	return {
 		areas,
-		beside,
+		beside: floating ? runtime.getCurrentDockedArea(workspace) : terminalContextId,
 		floating,
 		tabs: own.tabModel.getSnapshot().tabs.map((tab) => ({ tabId: tab.id, title: tab.title })),
 		workspaces: workspaces
