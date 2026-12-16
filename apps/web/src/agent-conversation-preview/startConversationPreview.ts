@@ -10,6 +10,7 @@ import { CoverageScan } from './CoverageScan';
 import { OpenedTranscript, type PreviewMessagePorts } from './OpenedTranscript';
 import { PreviewReadings } from './PreviewReadings';
 import { PreviewReplay } from './PreviewReplay';
+import { PreviewScenarios } from './PreviewScenarios';
 import { PreviewSettings } from './PreviewSettings';
 import { TranscriptLibrary } from './TranscriptLibrary';
 
@@ -47,6 +48,8 @@ export function startConversationPreview(view: Window): void {
 	const opened = new OpenedTranscript(client, library, readings, messagePorts);
 	const scan = new CoverageScan(library, view);
 	const replay = new PreviewReplay(view, opened);
+	const scenarios = new PreviewScenarios(view, messagePorts);
+	const stopFollowing = scenarios.followRecord(opened, replay);
 	// A conversation's messages need the Markdown chunk and their code the code editor. Both load
 	// while the page waits for a pick, so neither holds up the first conversation or its scrolling.
 	prefetchCodeEditor(locale);
@@ -62,11 +65,21 @@ export function startConversationPreview(view: Window): void {
 			stopReadings();
 			scan.cancel();
 			replay.stop();
+			stopFollowing();
+			scenarios.leave();
 			client.dispose();
 		},
 		{ once: true },
 	);
 	createRoot(container).render(
-		createElement(ConversationPreview, { library, opened, readings, replay, scan, settings }),
+		createElement(ConversationPreview, {
+			library,
+			opened,
+			readings,
+			replay,
+			scan,
+			scenarios,
+			settings,
+		}),
 	);
 }

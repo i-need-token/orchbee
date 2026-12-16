@@ -1,5 +1,7 @@
 export type {
 	AgentConversationViewPorts,
+	ConversationActionResult,
+	ConversationActions,
 	ConversationFeed,
 	ConversationOrigin,
 	ConversationRevealRequest,
@@ -8,4 +10,5 @@ export type {
 	ConversationTrail,
 } from './agent-conversation-view-ports';
 export { AgentConversationView } from './components/agent-conversation-view/AgentConversationView';
+export { recordedSnapshot } from './recordedSnapshot';
 export { useCopyFeedback } from './components/agent-conversation-view/hooks/useCopyFeedback';

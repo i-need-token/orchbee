@@ -1,5 +1,10 @@
 import type { AgentConversation } from '../agent-conversation-model';
-import type { ConversationFeed, ConversationSnapshot } from '../agent-conversation-view';
+import {
+	recordedSnapshot,
+	type ConversationActions,
+	type ConversationFeed,
+	type ConversationSnapshot,
+} from '../agent-conversation-view';
 
 /**
  * A record's conversation as its view takes it: the end of a large record first, then all of it. A
@@ -10,8 +15,11 @@ export class RecordFeed implements ConversationFeed {
 	#snapshot: ConversationSnapshot;
 
 	constructor(conversation: AgentConversation, placeholderHeight: number | null) {
-		this.#snapshot = { activity: null, conversation, placeholderHeight };
+		this.#snapshot = recordedSnapshot(conversation, null, placeholderHeight);
 	}
+
+	/** A record takes nothing from the person. */
+	readonly actions: Partial<ConversationActions> = {};
 
 	readonly current = (): ConversationSnapshot => this.#snapshot;
 
@@ -26,7 +34,7 @@ export class RecordFeed implements ConversationFeed {
 
 	/** More of the record is read: `placeholderHeight` stands for what is still to read, null for none. */
 	show(conversation: AgentConversation, placeholderHeight: number | null): void {
-		this.#snapshot = { activity: null, conversation, placeholderHeight };
+		this.#snapshot = recordedSnapshot(conversation, null, placeholderHeight);
 		for (const listener of this.#listeners) listener();
 	}
 }

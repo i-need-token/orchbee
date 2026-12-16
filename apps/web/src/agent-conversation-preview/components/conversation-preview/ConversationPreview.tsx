@@ -6,6 +6,7 @@ import type { CoverageScan } from '../../CoverageScan';
 import type { OpenedTranscript } from '../../OpenedTranscript';
 import type { PreviewReadings } from '../../PreviewReadings';
 import type { PreviewReplay } from '../../PreviewReplay';
+import type { PreviewScenarios } from '../../PreviewScenarios';
 import type { PreviewSettings } from '../../PreviewSettings';
 import type { TranscriptLibrary } from '../../TranscriptLibrary';
 import { PreviewLayout } from './components/preview-layout/PreviewLayout';
@@ -16,6 +17,7 @@ interface ConversationPreviewProps {
 	readonly readings: PreviewReadings;
 	readonly replay: PreviewReplay;
 	readonly scan: CoverageScan;
+	readonly scenarios: PreviewScenarios;
 	readonly settings: PreviewSettings;
 }
 
@@ -26,6 +28,7 @@ export function ConversationPreview({
 	readings,
 	replay,
 	scan,
+	scenarios,
 	settings,
 }: ConversationPreviewProps): ReactNode {
 	const { locale } = useSyncExternalStore(settings.subscribe, settings.state);
@@ -38,6 +41,7 @@ export function ConversationPreview({
 					readings={readings}
 					replay={replay}
 					scan={scan}
+					scenarios={scenarios}
 					settings={settings}
 				/>
 			</TooltipProvider>

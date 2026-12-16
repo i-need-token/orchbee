@@ -30,6 +30,7 @@ import { ConversationViewport } from '../../ConversationViewport';
 import { ShownFeed } from '../../ShownFeed';
 import styles from './AgentConversationView.module.css';
 import { ConversationRowView } from './components/conversation-row-view/ConversationRowView';
+import { ConversationDock } from './components/conversation-dock/ConversationDock';
 import { LatestButton } from './components/latest-button/LatestButton';
 import { TrailBar } from './components/trail-bar/TrailBar';
 import {
@@ -300,6 +301,7 @@ export function AgentConversationView({
 				{list}
 				{view.followsEnd ? null : <LatestButton fresh={fresh} onClick={followEnd} />}
 			</div>
+			<ConversationDock actions={feed.actions} revealItem={revealItem} snapshot={snapshot} />
 		</div>
 	);
 }

@@ -6,7 +6,7 @@ import type {
 	ConversationToolStep,
 	ConversationTurn,
 } from '../agent-conversation-model';
-import type { ConversationSnapshot } from '../agent-conversation-view';
+import { recordedSnapshot, type ConversationSnapshot } from '../agent-conversation-view';
 
 /** The longest a replay waits between two moments of its record, in the record's milliseconds. */
 const LONGEST_WAIT_MS = 10_000;
@@ -131,11 +131,11 @@ export class TurnReplay {
 		}
 		this.#replayTimes = replayTimes;
 		this.#activity = { ...IDLE, state: 'working', turnStartedAt: start };
-		this.#final = {
-			activity: IDLE,
-			conversation: { ...conversation, entries: [...this.#prefix, turn] },
-			placeholderHeight: null,
-		};
+		this.#final = recordedSnapshot(
+			{ ...conversation, entries: [...this.#prefix, turn] },
+			IDLE,
+			null,
+		);
 	}
 
 	/** How long the replay lasts on its own clock, in milliseconds. */
@@ -192,11 +192,11 @@ export class TurnReplay {
 			return previous;
 		}
 		const turn: ConversationTurn = { ...this.#turn, durationMs: null, ending: null, items };
-		const snapshot: ConversationSnapshot = {
-			activity: this.#activity,
-			conversation: { ...this.#conversation, entries: [...this.#prefix, turn] },
-			placeholderHeight: null,
-		};
+		const snapshot = recordedSnapshot(
+			{ ...this.#conversation, entries: [...this.#prefix, turn] },
+			this.#activity,
+			null,
+		);
 		this.#snapshot = snapshot;
 		return snapshot;
 	}

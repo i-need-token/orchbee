@@ -38,3 +38,13 @@ export type {
 	ConversationUnrecognized,
 	ConversationUserMessage,
 } from './agent-conversation';
+export type {
+	BackgroundTask,
+	ConversationAttachment,
+	ConversationCapabilities,
+	ConversationControl,
+	ConversationSendMode,
+	ConversationUsage,
+	QueuedMessage,
+} from './conversation-controls';
+export type { PendingApproval, PendingRequest, PlanProgress } from './conversation-requests';
