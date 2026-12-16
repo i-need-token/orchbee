@@ -5,6 +5,7 @@ import { useSyncExternalStore, type ReactNode } from 'react';
 import type { CoverageScan } from '../../CoverageScan';
 import type { OpenedTranscript } from '../../OpenedTranscript';
 import type { PreviewReadings } from '../../PreviewReadings';
+import type { PreviewReplay } from '../../PreviewReplay';
 import type { PreviewSettings } from '../../PreviewSettings';
 import type { TranscriptLibrary } from '../../TranscriptLibrary';
 import { PreviewLayout } from './components/preview-layout/PreviewLayout';
@@ -13,6 +14,7 @@ interface ConversationPreviewProps {
 	readonly library: TranscriptLibrary;
 	readonly opened: OpenedTranscript;
 	readonly readings: PreviewReadings;
+	readonly replay: PreviewReplay;
 	readonly scan: CoverageScan;
 	readonly settings: PreviewSettings;
 }
@@ -22,6 +24,7 @@ export function ConversationPreview({
 	library,
 	opened,
 	readings,
+	replay,
 	scan,
 	settings,
 }: ConversationPreviewProps): ReactNode {
@@ -33,6 +36,7 @@ export function ConversationPreview({
 					library={library}
 					opened={opened}
 					readings={readings}
+					replay={replay}
 					scan={scan}
 					settings={settings}
 				/>

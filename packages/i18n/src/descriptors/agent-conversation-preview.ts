@@ -560,6 +560,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.readings.fullReading',
 		'While the whole record is read.',
 	),
+	hidden: message(
+		'agentConversationPreview.hidden',
+		'Switch on the conversation preview page that hides the conversation, as a Tab that is not in front is hidden, to check that a hidden conversation does no work.',
+	),
 	internalSteps: message(
 		'agentConversationPreview.internalSteps',
 		'Switch that shows the steps an Agent takes to find its own tools, for debugging.',
@@ -688,6 +692,39 @@ export const agentConversationPreviewMessages = defineMessages({
 	readingsTitle: message(
 		'agentConversationPreview.readings.title',
 		'Heading of the panel of performance readings.',
+	),
+	replayEnded: message(
+		'agentConversationPreview.replay.ended',
+		"Shown under the replay's buttons once the replay has reached the end of the turn.",
+	),
+	replayPause: message('agentConversationPreview.replay.pause', 'Button that pauses the replay.'),
+	replayResume: message(
+		'agentConversationPreview.replay.resume',
+		'Button that resumes a paused replay.',
+	),
+	replaySpeed: message(
+		'agentConversationPreview.replay.speed',
+		'Label of the choice of how fast the replay goes.',
+	),
+	replaySpeedTimes: message(
+		'agentConversationPreview.replay.speedTimes',
+		'One speed of the replay, as a multiple of how fast the Agent worked; speed is 1, 10 or 100.',
+	),
+	replayStart: message(
+		'agentConversationPreview.replay.start',
+		'Button that starts replaying the turn of the shown conversation with the most items.',
+	),
+	replayStep: message(
+		'agentConversationPreview.replay.step',
+		'Button that pauses the replay and moves it on to the next moment at which something changes.',
+	),
+	replayStop: message(
+		'agentConversationPreview.replay.stop',
+		'Button that ends the replay and shows the conversation as read from its record again.',
+	),
+	replayTitle: message(
+		'agentConversationPreview.replay.title',
+		"Heading of the preview page's panel that plays one turn of a record again as if it happened now.",
 	),
 	reset: message(
 		'agentConversationPreview.readings.reset',

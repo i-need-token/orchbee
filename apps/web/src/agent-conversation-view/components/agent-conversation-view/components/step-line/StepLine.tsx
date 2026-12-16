@@ -19,8 +19,10 @@ import {
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { formatDuration } from '../../utils/conversation-format';
 import { stepIcon } from '../../utils/stepIcon';
+import { BusyIcon } from '../busy-icon/BusyIcon';
 import { FoldedMarkdown } from '../folded-markdown/FoldedMarkdown';
 import { ImageThumbnails } from '../image-thumbnails/ImageThumbnails';
+import { RunningTime } from '../running-time/RunningTime';
 import { StepTitle } from '../step-title/StepTitle';
 import { ChangeBlock } from './components/change-block/ChangeBlock';
 import { CommandBlock } from './components/command-block/CommandBlock';
@@ -102,6 +104,7 @@ function stepStatus(intl: IntlShape, presentation: StepPresentation): ReactNode 
 			}
 			break;
 		case 'done':
+		case 'running':
 			break;
 	}
 	if (failure !== null) {
@@ -209,16 +212,21 @@ function StepDetails({ row }: StepLineProps): ReactNode {
  * One step the Agent took, in a line: what it did to what, the lines it changed, how it ended where
  * that was out of the ordinary, and how long it took where that was long. It opens to the details
  * its kind has: the command, the change, the matches, the pages, the message it sent, or what the
- * tool was given and gave back.
+ * tool was given and gave back. A step under way spins in place of its icon and counts its time.
  */
 export function StepLine({ row }: StepLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { toggle } = useConversationView();
 	const { presentation, step } = row;
+	const { outcome } = presentation;
 	const expandable = hasDetails(step, presentation);
 	const header = (
 		<>
-			<ProductIcon name={stepIcon(presentation)} size='menu-leading' />
+			{outcome.kind === 'running' ? (
+				<BusyIcon />
+			) : (
+				<ProductIcon name={stepIcon(presentation)} size='menu-leading' />
+			)}
 			<span className={styles['title']}>
 				<StepTitle presentation={presentation} />
 			</span>
@@ -238,6 +246,9 @@ export function StepLine({ row }: StepLineProps): ReactNode {
 			{presentation.durationMs === null ? null : (
 				<span className={styles['fact']}>{formatDuration(intl, presentation.durationMs)}</span>
 			)}
+			{outcome.kind === 'running' && outcome.since !== null ? (
+				<RunningTime since={outcome.since} />
+			) : null}
 			{expandable ? (
 				<ProductIcon name={row.open ? 'chevron-down' : 'chevron-right'} size='disclosure' />
 			) : null}

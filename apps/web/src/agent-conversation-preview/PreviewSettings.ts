@@ -6,6 +6,8 @@ export type PreviewTheme = 'dark' | 'light';
 export type PreviewWidth = 320 | 480 | 760 | 'full';
 
 export interface PreviewSettingsState {
+	/** Whether the conversation is hidden, as in a Tab that is not in front. */
+	readonly hidden: boolean;
 	readonly internalSteps: boolean;
 	readonly locale: OrchbeeLocale;
 	readonly theme: PreviewTheme;

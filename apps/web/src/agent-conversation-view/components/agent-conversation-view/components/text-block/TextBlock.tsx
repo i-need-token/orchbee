@@ -15,7 +15,8 @@ interface TextBlockProps {
 /**
  * Text the Agent wrote, in Markdown: its answer, a note it left the person while it went on, under a
  * small label, or a remark among its steps. A long answer shows as rows of its own pieces, the last
- * of which copies all of it and says when it was written.
+ * of which copies all of it and says when it was written, once it is. Text still being written grows
+ * at its end.
  */
 export function TextBlock({ row }: TextBlockProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -49,7 +50,9 @@ export function TextBlock({ row }: TextBlockProps): ReactNode {
 	} else if (Markdown === null) {
 		body = <p className={styles['plain']}>{shown}</p>;
 	} else {
-		body = <Markdown folding={folding} ports={messagePorts} text={shown} />;
+		body = (
+			<Markdown folding={folding} ports={messagePorts} text={shown} writing={row.writing && last} />
+		);
 	}
 	return (
 		<div className={styles['root']} data-role={row.role}>
@@ -57,7 +60,7 @@ export function TextBlock({ row }: TextBlockProps): ReactNode {
 				<p className={styles['label']}>{intl.formatMessage(agentConversationMessages.textNote)}</p>
 			) : null}
 			{body}
-			{row.role === 'answer' && last && whole !== null ? (
+			{row.role === 'answer' && last && !row.writing && whole !== null ? (
 				<div className={styles['actions']}>
 					<CopyButton
 						label={intl.formatMessage(agentConversationMessages.copyAnswer)}

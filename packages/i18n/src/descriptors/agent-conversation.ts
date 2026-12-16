@@ -7,6 +7,110 @@ const message = createMessageDescriptorFactory(enUSAgentConversationMessages);
 
 /** The view of an Agent’s conversation: its turns, steps, answers and the lines between them. */
 export const agentConversationMessages = defineMessages({
+	activityCompacting: message(
+		'agentConversation.activity.compacting',
+		'Activity line: the Agent is compacting the earlier part of the conversation.',
+	),
+	activityLine: message(
+		'agentConversation.activity.line',
+		'Activity line of a turn under way: what the Agent is doing, then how long the turn has gone on, as "2 min 05 s".',
+	),
+	activityRetryIn: message(
+		'agentConversation.activity.retryIn',
+		'Activity line: the model failed and the Agent retries in {seconds} seconds; attempt {attempt} of {attempts}.',
+	),
+	activityRetryInOpen: message(
+		'agentConversation.activity.retryInOpen',
+		'Activity line: the model failed and the Agent retries in {seconds} seconds; attempt {attempt}, with no limit given.',
+	),
+	activityRetryNow: message(
+		'agentConversation.activity.retryNow',
+		'Activity line: the model failed and the Agent is retrying now; attempt {attempt} of {attempts}.',
+	),
+	activityRetryNowOpen: message(
+		'agentConversation.activity.retryNowOpen',
+		'Activity line: the model failed and the Agent is retrying now; attempt {attempt}, with no limit given.',
+	),
+	activityStepChange: message(
+		'agentConversation.activity.step.change',
+		'Activity line: the Agent is changing files.',
+	),
+	activityStepFind: message(
+		'agentConversation.activity.step.find',
+		'Activity line: the Agent is looking for files by name.',
+	),
+	activityStepGenerate: message(
+		'agentConversation.activity.step.generate',
+		'Activity line: the Agent is generating an image.',
+	),
+	activityStepImage: message(
+		'agentConversation.activity.step.image',
+		'Activity line: the Agent is looking at an image.',
+	),
+	activityStepList: message(
+		'agentConversation.activity.step.list',
+		'Activity line: the Agent is listing a folder.',
+	),
+	activityStepRead: message(
+		'agentConversation.activity.step.read',
+		'Activity line: the Agent is reading a file.',
+	),
+	activityStepRun: message(
+		'agentConversation.activity.step.run',
+		'Activity line: the Agent is running a command.',
+	),
+	activityStepSearch: message(
+		'agentConversation.activity.step.search',
+		'Activity line: the Agent is searching file contents.',
+	),
+	activityStepTool: message(
+		'agentConversation.activity.step.tool',
+		'Activity line: the Agent is calling a tool.',
+	),
+	activityStepWait: message(
+		'agentConversation.activity.step.wait',
+		'Activity line: the Agent is waiting for something it started.',
+	),
+	activityStepWebOpen: message(
+		'agentConversation.activity.step.webOpen',
+		'Activity line: the Agent is opening a web page.',
+	),
+	activityStepWebSearch: message(
+		'agentConversation.activity.step.webSearch',
+		'Activity line: the Agent is searching the web.',
+	),
+	activityStopping: message(
+		'agentConversation.activity.stopping',
+		'Activity line: the person asked the Agent to stop and it has not stopped yet.',
+	),
+	activitySubagents: message(
+		'agentConversation.activity.subagents',
+		'Activity line: the Agent is waiting for the subagents it started, {count} of them under way.',
+	),
+	activityThinking: message(
+		'agentConversation.activity.thinking',
+		'Activity line: the Agent is thinking.',
+	),
+	activityThinkingHeading: message(
+		'agentConversation.activity.thinkingHeading',
+		'Activity line: the Agent is thinking, under the heading it gave its thinking, in its own words.',
+	),
+	activityUnknown: message(
+		'agentConversation.activity.unknown',
+		'Activity line: what the Agent is doing cannot be known, as when the connection to it is lost.',
+	),
+	activityWaiting: message(
+		'agentConversation.activity.waiting',
+		'Activity line: the Agent waits for the person to answer or allow something.',
+	),
+	activityWorking: message(
+		'agentConversation.activity.working',
+		'Activity line: the Agent is working and says nothing more specific.',
+	),
+	activityWriting: message(
+		'agentConversation.activity.writing',
+		'Activity line: the Agent is writing text.',
+	),
 	backgroundFailed: message(
 		'agentConversation.trigger.backgroundFailed',
 		'Line that starts a turn after a background command failed.',
@@ -322,6 +426,14 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.view.label',
 		'Accessible name of a conversation view; {title} is the conversation’s title.',
 	),
+	latestJump: message(
+		'agentConversation.latest.jump',
+		'Button at the bottom of a conversation scrolled away from its end: scrolls to the latest and follows it again.',
+	),
+	latestJumpNew: message(
+		'agentConversation.latest.jumpNew',
+		'Accessible name of the jump-to-latest button while new content has arrived below.',
+	),
 	lineCut: message('agentConversation.details.lineCut', 'At the end of a cut long line of output.'),
 	linesAdded: message('agentConversation.lines.added', 'Lines added to files, in green.'),
 	linesRemoved: message('agentConversation.lines.removed', 'Lines removed from files.'),
@@ -499,6 +611,14 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.step.background',
 		'Step row: the Agent started a command that kept running in the background.',
 	),
+	stepCalling: message(
+		'agentConversation.step.calling',
+		'Step row under way: the Agent is calling a tool {tool} of the tool server {server}.',
+	),
+	stepCallingTool: message(
+		'agentConversation.step.callingTool',
+		'Step row under way: the Agent is calling a tool named {tool}.',
+	),
 	stepChangeFiles: message(
 		'agentConversation.step.changeFiles',
 		'Step row: one step of the Agent changed several files.',
@@ -506,6 +626,14 @@ export const agentConversationMessages = defineMessages({
 	stepCreate: message('agentConversation.step.create', 'Step row: the Agent created a file.'),
 	stepDelete: message('agentConversation.step.delete', 'Step row: the Agent deleted a file.'),
 	stepEdit: message('agentConversation.step.edit', 'Step row: the Agent edited a file.'),
+	stepEditing: message(
+		'agentConversation.step.editing',
+		'Step row under way: the Agent is changing a file; {name} is the file.',
+	),
+	stepEditingFiles: message(
+		'agentConversation.step.editingFiles',
+		'Step row under way: the Agent is changing {count} files in one step.',
+	),
 	stepFind: message(
 		'agentConversation.step.find',
 		'Step row: the Agent looked for files by a name pattern.',
@@ -513,6 +641,14 @@ export const agentConversationMessages = defineMessages({
 	stepFindScoped: message(
 		'agentConversation.step.findScoped',
 		'Step row: the Agent looked for files by name in one folder; {pattern} is the name pattern, {scope} the folder.',
+	),
+	stepFinding: message(
+		'agentConversation.step.finding',
+		'Step row under way: the Agent is looking for files by name; {pattern} is the name pattern.',
+	),
+	stepFindingScoped: message(
+		'agentConversation.step.findingScoped',
+		'Step row under way: the Agent is looking for files by name in a folder; {pattern} is the name pattern, {scope} the folder.',
 	),
 	stepFollowUp: message(
 		'agentConversation.step.followUp',
@@ -534,11 +670,19 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.step.generate',
 		'Step row: the Agent generated an image.',
 	),
+	stepGenerating: message(
+		'agentConversation.step.generating',
+		'Step row under way: the Agent is generating an image.',
+	),
 	stepImage: message(
 		'agentConversation.step.image',
 		'Step row: the Agent looked at an image file.',
 	),
 	stepList: message('agentConversation.step.list', 'Step row: the Agent listed a folder.'),
+	stepListing: message(
+		'agentConversation.step.listing',
+		'Step row under way: the Agent is listing a folder; {name} is the folder.',
+	),
 	stepMcp: message(
 		'agentConversation.step.mcp',
 		'Step row: the Agent called a tool of a connected tool server.',
@@ -560,6 +704,10 @@ export const agentConversationMessages = defineMessages({
 		'Step row: the Agent started watching something the record does not name.',
 	),
 	stepMove: message('agentConversation.step.move', 'Step row: the Agent renamed or moved a file.'),
+	stepOpening: message(
+		'agentConversation.step.opening',
+		'Step row under way: the Agent is opening a web page; {url} is the page.',
+	),
 	stepPlan: message(
 		'agentConversation.step.plan',
 		'Step row: the Agent updated its plan; {done} of {total} entries are finished.',
@@ -576,7 +724,15 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.step.readRange',
 		'Step row: the Agent read lines {start} to {end} of a file; {name} is the file.',
 	),
+	stepReading: message(
+		'agentConversation.step.reading',
+		'Step row under way: the Agent is reading a file; {name} is the file.',
+	),
 	stepRun: message('agentConversation.step.run', 'Step row: the Agent ran a command.'),
+	stepRunning: message(
+		'agentConversation.step.running',
+		'Step row under way: the Agent is running a command.',
+	),
 	stepSchedule: message(
 		'agentConversation.step.schedule',
 		"Step row: the Agent set a task to run later; {schedule} is when, in the Agent's words.",
@@ -608,6 +764,18 @@ export const agentConversationMessages = defineMessages({
 	stepSearchScopedFound: message(
 		'agentConversation.step.searchScopedFound',
 		'Step row: the Agent searched file contents in one folder and found {count} matches; {scope} is the folder.',
+	),
+	stepSearching: message(
+		'agentConversation.step.searching',
+		'Step row under way: the Agent is searching file contents; {query} is the quoted search term.',
+	),
+	stepSearchingScoped: message(
+		'agentConversation.step.searchingScoped',
+		'Step row under way: the Agent is searching file contents in a folder; {query} is the quoted search term, {scope} the folder.',
+	),
+	stepSearchingWeb: message(
+		'agentConversation.step.searchingWeb',
+		'Step row under way: the Agent is searching the web; {query} is the quoted search term.',
 	),
 	stepSkill: message(
 		'agentConversation.step.skill',
@@ -642,6 +810,10 @@ export const agentConversationMessages = defineMessages({
 		'Step row for a subagent whose card the record cannot make, without a description of its task.',
 	),
 	stepTool: message('agentConversation.step.tool', 'Step row: the Agent called another tool.'),
+	stepViewing: message(
+		'agentConversation.step.viewing',
+		'Step row under way: the Agent is looking at an image; {name} is the file.',
+	),
 	stepWaited: message(
 		'agentConversation.step.waited',
 		'Step row: the Agent waited for another Agent or a task; {duration} is how long, as "4 min 05 s".',
@@ -650,10 +822,22 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.step.waitedUnknown',
 		'Step row: the Agent waited for another Agent or a task, for a time the record does not give.',
 	),
+	stepWaiting: message(
+		'agentConversation.step.waiting',
+		'Step row under way: the Agent is waiting, for something the record does not name.',
+	),
+	stepWaitingFor: message(
+		'agentConversation.step.waitingFor',
+		'Step row under way: the Agent is waiting for {name}, a subagent or task it started, to finish.',
+	),
 	stepWebOpen: message('agentConversation.step.webOpen', 'Step row: the Agent fetched a web page.'),
 	stepWebSearch: message(
 		'agentConversation.step.webSearch',
 		'Step row: the Agent searched the web; {query} is the quoted search.',
+	),
+	stepWriting: message(
+		'agentConversation.step.writing',
+		'Step row under way: the Agent is writing a new file; {name} is the file.',
 	),
 	subagentBackground: message(
 		'agentConversation.subagent.background',

@@ -239,13 +239,102 @@ function kindTitle(intl: IntlShape, presentation: StepPresentation): ReactNode {
 	}
 }
 
+/** The title of a step under way, in the words of its kind; null for a kind that has none. */
+function runningTitle(intl: IntlShape, presentation: StepPresentation): ReactNode {
+	const subject = presentation.subject === '' ? null : presentation.subject;
+	switch (presentation.kind) {
+		case 'read':
+			return subject === null
+				? null
+				: intl.formatMessage(messages.stepReading, { name: named(subject) });
+		case 'image':
+			return subject === null
+				? null
+				: intl.formatMessage(messages.stepViewing, { name: named(subject) });
+		case 'list':
+			return subject === null
+				? null
+				: intl.formatMessage(messages.stepListing, { name: named(subject) });
+		case 'search': {
+			if (subject === null) return null;
+			const query = quoted(intl, subject);
+			return presentation.scope === null
+				? intl.formatMessage(messages.stepSearching, { query })
+				: intl.formatMessage(messages.stepSearchingScoped, {
+						query,
+						scope: named(presentation.scope, 'scope'),
+					});
+		}
+		case 'find': {
+			if (subject === null) return null;
+			const pattern = code(subject);
+			return presentation.scope === null
+				? intl.formatMessage(messages.stepFinding, { pattern })
+				: intl.formatMessage(messages.stepFindingScoped, {
+						pattern,
+						scope: named(presentation.scope, 'scope'),
+					});
+		}
+		case 'run':
+			return subject === null
+				? null
+				: intl.formatMessage(messages.stepRunning, { command: code(subject) });
+		case 'change':
+			if (presentation.files > 1) {
+				return intl.formatMessage(messages.stepEditingFiles, { count: presentation.files });
+			}
+			if (subject === null || presentation.movedTo !== null) return null;
+			if (presentation.change === 'deleted') return null;
+			return intl.formatMessage(
+				presentation.change === 'created' ? messages.stepWriting : messages.stepEditing,
+				{ name: named(subject) },
+			);
+		case 'web-search':
+			return subject === null
+				? null
+				: intl.formatMessage(messages.stepSearchingWeb, { query: quoted(intl, subject) });
+		case 'web-open':
+			return subject === null
+				? null
+				: intl.formatMessage(messages.stepOpening, {
+						url: named(subject.replace(/^https?:\/\//iu, '')),
+					});
+		case 'tool':
+			return presentation.server === null
+				? intl.formatMessage(messages.stepCallingTool, { tool: named(presentation.tool) })
+				: intl.formatMessage(messages.stepCalling, {
+						server: presentation.server,
+						tool: named(presentation.tool),
+					});
+		case 'wait': {
+			const name = presentation.target?.name ?? null;
+			return name === null
+				? intl.formatMessage(messages.stepWaiting)
+				: intl.formatMessage(messages.stepWaitingFor, { name: named(name) });
+		}
+		case 'generate':
+			return intl.formatMessage(messages.stepGenerating);
+		case 'background':
+		case 'message':
+		case 'monitor':
+		case 'plan':
+		case 'schedule':
+		case 'skill':
+		case 'stop':
+		case 'subagent':
+			return null;
+	}
+}
+
 /**
- * What a step did to what, in the words of its kind, with what it acted on set apart; a step whose
- * kind cannot word it is named by its tool.
+ * What a step did to what, in the words of its kind, with what it acted on set apart, or what it is
+ * doing while it is under way; a step whose kind cannot word it is named by its tool.
  */
 export function StepTitle({ presentation }: StepTitleProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { subject } = presentation;
+	const running = presentation.outcome.kind === 'running' ? runningTitle(intl, presentation) : null;
+	if (running !== null) return running;
 	const titled =
 		subject === null || subject === ''
 			? kindTitle(intl, presentation)

@@ -1,0 +1,39 @@
+/* A small raised button in the conversation's bottom corner, over the rows and clear of the edge;
+   the dot of something new sits on its corner in the color of what can be followed. */
+.root {
+	position: absolute;
+	z-index: var(--ob-ref-layer-raised);
+	inset-block-end: var(--ob-ref-space-4);
+	inset-inline-end: var(--ob-ref-space-4);
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	box-sizing: border-box;
+	min-block-size: var(--ob-ref-size-control-sm);
+	padding: 0 var(--ob-ref-space-3);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-surface-raised);
+	box-shadow: var(--ob-sys-shadow-raised);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.root:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.root:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+.dot {
+	position: absolute;
+	inset-block-start: calc(var(--ob-ref-space-0-5) * -1);
+	inset-inline-end: calc(var(--ob-ref-space-0-5) * -1);
+	inline-size: var(--ob-ref-space-2);
+	block-size: var(--ob-ref-space-2);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-text-link);
+}

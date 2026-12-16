@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 
 import { createMessageMarkdownEngine } from '../../createMessageMarkdownEngine';
 import {
@@ -16,6 +16,7 @@ import {
 } from '../../markdown-message-folding';
 import type { MarkdownMessagePorts } from '../../markdown-preview-ports';
 import { sanitizeMarkdown } from '../../sanitizeMarkdown';
+import { WrittenMarkdown, type RenderedMarkdown } from '../../WrittenMarkdown';
 import { MarkdownLink } from '../markdown-link/MarkdownLink';
 import { MarkdownMessageCodeBlock } from '../markdown-message-code-block/MarkdownMessageCodeBlock';
 import { MarkdownMessageTable } from '../markdown-message-table/MarkdownMessageTable';
@@ -27,6 +28,8 @@ interface MarkdownMessageProps {
 	readonly ports: MarkdownMessagePorts;
 	/** The message's Markdown. */
 	readonly text: string;
+	/** Whether the Agent is still writing it, so that what shows of it grows at its end. */
+	readonly writing: boolean;
 }
 
 const renderMessage = createMessageMarkdownEngine();
@@ -40,8 +43,15 @@ const renderImage: MarkdownImageRenderer = ({ alt, source }, key) => (
 	</MarkdownLink>
 );
 
-/** The message's elements, with each code block and table named by its place among its kind. */
-function messageElements(text: string): ReactNode {
+/**
+ * A message's elements, or a part's, with each code block and table named by its place among its
+ * kind in the whole message: after `codeBlocksBefore` and `tablesBefore` of the parts before it.
+ */
+function messageElements(
+	text: string,
+	codeBlocksBefore: number,
+	tablesBefore: number,
+): RenderedMarkdown {
 	let codeBlocks = 0;
 	let tables = 0;
 	const renderBlock: MarkdownBlockRenderer = (block, key) => {
@@ -50,7 +60,7 @@ function messageElements(text: string): ReactNode {
 			return (
 				<MarkdownMessageCodeBlock
 					key={key}
-					block={`c${codeBlocks}`}
+					block={`c${codeBlocksBefore + codeBlocks}`}
 					code={block.code}
 					language={block.language}
 					properties={block.properties}
@@ -61,26 +71,35 @@ function messageElements(text: string): ReactNode {
 		return (
 			<MarkdownMessageTable
 				key={key}
-				block={`t${tables}`}
+				block={`t${tablesBefore + tables}`}
 				element={block.element}
 				renderImage={renderImage}
 			/>
 		);
 	};
-	return renderMarkdownChildren(
+	const elements = renderMarkdownChildren(
 		sanitizeMarkdown(renderMessage(text)),
 		false,
 		renderImage,
 		renderBlock,
 	);
+	return { codeBlocks, elements, tables };
 }
 
 /**
  * One message an Agent wrote, in Markdown as the preview sets it, with headings no larger than the
  * conversation's: links ask the application to open them, code blocks color as the editor does and
  * fold with long tables to their first lines and rows, and nothing the message names loads by itself.
+ *
+ * A message that shows while it is written renders block by block as it grows, and keeps those
+ * blocks once it is written.
  */
-export function MarkdownMessage({ folding, ports, text }: MarkdownMessageProps): ReactNode {
+export function MarkdownMessage({
+	folding,
+	ports,
+	text,
+	writing,
+}: MarkdownMessageProps): ReactNode {
 	const elementPorts = useMemo(
 		(): MarkdownElementPorts => ({
 			highlight: ports.highlight,
@@ -90,7 +109,13 @@ export function MarkdownMessage({ folding, ports, text }: MarkdownMessageProps):
 		}),
 		[ports.highlight, ports.openLink],
 	);
-	const elements = useMemo(() => messageElements(text), [text]);
+	// Whether the message showed while it was written stays as it first rendered.
+	const [written] = useState(() => (writing ? new WrittenMarkdown(messageElements) : null));
+	const whole = useMemo(
+		() => (written === null ? messageElements(text, 0, 0).elements : null),
+		[text, written],
+	);
+	const elements = whole ?? written?.elements(text, writing);
 	return (
 		<MarkdownElementPortsContext value={elementPorts}>
 			<MarkdownMessageFoldingContext value={folding}>

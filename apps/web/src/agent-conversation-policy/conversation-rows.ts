@@ -1,5 +1,6 @@
 import type {
 	ConversationAssistantMessage,
+	ConversationRetry,
 	ConversationError,
 	ConversationFailureReason,
 	ConversationFileChange,
@@ -72,6 +73,8 @@ export type StepOutcome =
 			readonly httpStatus: number | null;
 	  }
 	| { readonly kind: 'interrupted' }
+	/** Under way in a turn that goes on, since the step started where the source says when. */
+	| { readonly kind: 'running'; readonly since: number | null }
 	| { readonly kind: 'timed-out' }
 	| { readonly kind: 'unknown' };
 
@@ -122,6 +125,8 @@ export interface StepGroupSummary {
 	readonly removed: number | null;
 	/** How long the waits of a group of waits lasted together. */
 	readonly durationMs: number | null;
+	/** Whether a step of it is under way, in a turn that goes on. */
+	readonly running: boolean;
 }
 
 export interface FoldCount {
@@ -244,6 +249,12 @@ interface RowBase {
 	readonly open: boolean;
 	/** The parts inside it that the person opened, such as a long output in full. */
 	readonly parts: ReadonlySet<string>;
+	/**
+	 * The rows that show it and are open only by default while the turn goes on: the turn's process,
+	 * by the fold line that folds it once the turn ends, and a group of steps under way. A view keeps
+	 * them open while it is in sight and the view does not follow the latest.
+	 */
+	readonly autoOpen: readonly string[];
 }
 
 export interface DividerRow extends RowBase {
@@ -296,6 +307,8 @@ export interface TextRow extends RowBase {
 	readonly role: 'answer' | 'note' | 'process';
 	/** Where the row shows only part of a long text. */
 	readonly piece: TextPiece | null;
+	/** Whether the Agent is still writing it, which shows the text as it comes. */
+	readonly writing: boolean;
 }
 
 export interface NoticeRow extends RowBase {
@@ -387,8 +400,37 @@ export interface ThoughtRow extends RowBase {
 	readonly thinking: readonly ConversationThinking[];
 }
 
+/**
+ * What the Agent of a turn under way is doing, as its activity line says it: in its own words where
+ * it says, or from what the turn shows last.
+ */
+export type ActivityPresentation =
+	| { readonly kind: 'agent'; readonly label: string }
+	| { readonly kind: 'compacting'; readonly since: number }
+	| { readonly kind: 'retrying'; readonly retry: ConversationRetry }
+	/** Running a step of a kind, as the last step under way. */
+	| { readonly kind: 'step'; readonly step: StepKind }
+	| { readonly kind: 'stopping' }
+	/** Waiting for the subagents it started, as many as are under way. */
+	| { readonly kind: 'subagents'; readonly count: number }
+	/** Thinking, under the heading the Agent gave its thinking where it gave one. */
+	| { readonly kind: 'thinking'; readonly heading: string | null }
+	| { readonly kind: 'unknown' }
+	| { readonly kind: 'waiting' }
+	| { readonly kind: 'working' }
+	| { readonly kind: 'writing' };
+
+/** The last row of a turn under way: what the Agent is doing, and how long the turn has gone on. */
+export interface ActivityRow extends RowBase {
+	readonly kind: 'activity';
+	readonly activity: ActivityPresentation;
+	/** When the turn started, from which its time counts; null where the source does not say. */
+	readonly since: number | null;
+}
+
 /** One row of a conversation's list, the unit it draws and measures. */
 export type ConversationRow =
+	| ActivityRow
 	| ChangesRow
 	| DividerRow
 	| ErrorRow

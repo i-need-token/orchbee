@@ -1219,7 +1219,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 					events.push({ item: errorItem(id, time, shown, cause, resetsAt), kind: 'item' });
 				} else {
 					events.push({
-						item: { id, kind: 'assistant-message', role: null, text: shown, time },
+						item: { id, kind: 'assistant-message', role: null, text: shown, time, writing: false },
 						kind: 'item',
 					});
 				}

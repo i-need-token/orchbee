@@ -371,6 +371,7 @@ export class AntigravityTranscript implements TranscriptReader {
 				role: null,
 				text: lineText(line, content, ['content'], 'text', TEXT_LIMITS.reply),
 				time,
+				writing: false,
 			});
 		}
 		const calls = record.tool_calls ?? [];

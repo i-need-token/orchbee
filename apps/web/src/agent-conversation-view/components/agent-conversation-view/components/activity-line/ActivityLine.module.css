@@ -1,0 +1,28 @@
+/* A line of small gray text under the turn under way, on the line its steps' icons stand on; its
+   numbers keep their width as they count, so the line never shifts. Waiting for the person is the
+   one state in the yellow of something that waits for them. */
+.root {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+	min-block-size: var(--ob-ref-size-control-sm);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.root[data-waiting] {
+	color: var(--ob-sys-color-status-warning-text);
+}
+
+.text {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.time {
+	font-variant-numeric: tabular-nums;
+}

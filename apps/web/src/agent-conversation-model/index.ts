@@ -1,5 +1,6 @@
 export type {
 	AgentConversation,
+	ConversationActivity,
 	AgentConversationSource,
 	ConversationAssistantMessage,
 	ConversationCompaction,
@@ -19,6 +20,7 @@ export type {
 	ConversationOutputCut,
 	ConversationPlanEntry,
 	ConversationReadRange,
+	ConversationRetry,
 	ConversationSchedule,
 	ConversationSeparator,
 	ConversationSource,

@@ -22,6 +22,7 @@ import type {
 	TranscriptWorkerClient,
 } from '../agent-transcripts';
 import type { PreviewReadings, PreviewRecordReading } from './PreviewReadings';
+import { RecordFeed } from './RecordFeed';
 import type { TranscriptLibrary } from './TranscriptLibrary';
 
 /** What the page asks of the application for a message's code and links, whichever conversation shows. */
@@ -34,13 +35,14 @@ export type OpenedTranscriptState =
 	| {
 			readonly kind: 'shown';
 			readonly summary: TranscriptSummary;
-			readonly conversation: AgentConversation;
+			/** The conversation as read so far, which the same feed gives each time more is read. */
+			readonly feed: RecordFeed;
+			/** Whether all of the record is read. */
+			readonly complete: boolean;
 			/** What the whole record holds by type, once all of it is read. */
 			readonly census: readonly CensusEntry[] | null;
 			/** The forms the view shows of the whole conversation, once they are counted. */
 			readonly forms: readonly ConversationFormCount[] | null;
-			/** How tall the start still being read is guessed to be; null once all of it is read. */
-			readonly placeholderHeight: number | null;
 			readonly ports: AgentConversationViewPorts;
 			/** Tells one opening from the next, each of which shows in a view of its own. */
 			readonly opening: number;
@@ -248,19 +250,23 @@ export class OpenedTranscript {
 			title: summary.title,
 			workspace: summary.workspace,
 		};
+		let feed: RecordFeed | null = null;
 		this.#request = this.#client.open(file, summary.source, context, {
 			conversation: (conversation, stage, census) => {
-				if (stage === 'final') this.#readings.read(recordReading(conversation, file.size));
+				const complete = stage === 'final';
+				if (complete) this.#readings.read(recordReading(conversation, file.size));
+				const placeholderHeight = complete
+					? null
+					: Math.round((file.size / MEGABYTE) * PLACEHOLDER_PIXELS_PER_MEGABYTE);
+				if (feed === null) feed = new RecordFeed(conversation, placeholderHeight);
+				else feed.show(conversation, placeholderHeight);
 				this.#set({
 					census,
-					conversation,
+					complete,
+					feed,
 					forms: null,
 					kind: 'shown',
 					opening,
-					placeholderHeight:
-						stage === 'final'
-							? null
-							: Math.round((file.size / MEGABYTE) * PLACEHOLDER_PIXELS_PER_MEGABYTE),
 					ports,
 					revealRequest,
 					summary,

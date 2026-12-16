@@ -17,6 +17,8 @@ export {
 	type ConversationDisclosureView,
 } from './conversation-display-policy';
 export type {
+	ActivityPresentation,
+	ActivityRow,
 	ChangedFile,
 	ChangesRow,
 	ConversationPlace,

@@ -8,7 +8,9 @@ import type {
 	StepGroupSummary,
 } from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
+import { useSteadyValue } from '../../hooks/useSteadyValue';
 import { formatDuration } from '../../utils/conversation-format';
+import { BusyIcon } from '../busy-icon/BusyIcon';
 import styles from './GroupLine.module.css';
 
 interface GroupLineProps {
@@ -47,11 +49,23 @@ function groupTitle(intl: IntlShape, group: StepGroupSummary): string {
 	return intl.formatMessage(TITLES[group.kind], { count: group.count });
 }
 
-/** Steps of one kind that followed one another, in one line that opens to each of them. */
+/**
+ * Steps of one kind that followed one another, in one line that opens to each of them. While a step
+ * of it is under way it spins, and its title, which counts on as steps come, changes no faster than
+ * it can be read.
+ */
 export function GroupLine({ row }: GroupLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { toggle } = useConversationView();
 	const { group } = row;
+	const title =
+		group.failed > 0
+			? intl.formatMessage(agentConversationMessages.failedCount, {
+					count: group.failed,
+					text: groupTitle(intl, group),
+				})
+			: groupTitle(intl, group);
+	const shownTitle = useSteadyValue(title, title);
 	return (
 		<button
 			aria-expanded={row.open}
@@ -59,15 +73,8 @@ export function GroupLine({ row }: GroupLineProps): ReactNode {
 			type='button'
 			onClick={() => toggle(row, !row.open)}
 		>
-			<ProductIcon name={ICONS[group.kind]} size='menu-leading' />
-			<span className={styles['title']}>
-				{group.failed > 0
-					? intl.formatMessage(agentConversationMessages.failedCount, {
-							count: group.failed,
-							text: groupTitle(intl, group),
-						})
-					: groupTitle(intl, group)}
-			</span>
+			{group.running ? <BusyIcon /> : <ProductIcon name={ICONS[group.kind]} size='menu-leading' />}
+			<span className={styles['title']}>{shownTitle}</span>
 			{group.added === null ? null : (
 				<span className={styles['added']}>
 					{intl.formatMessage(agentConversationMessages.linesAdded, { count: group.added })}
