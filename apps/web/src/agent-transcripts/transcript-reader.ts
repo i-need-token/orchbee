@@ -183,7 +183,18 @@ export function userMessageItem(
 	via: ConversationUserMessage['via'],
 	images: readonly ConversationImage[] = [],
 ): DraftUserMessage {
-	return { files: [], id, images, kind: 'user-message', output: null, parts: [], text, time, via };
+	return {
+		files: [],
+		id,
+		images,
+		kind: 'user-message',
+		output: null,
+		parts: [],
+		sending: null,
+		text,
+		time,
+		via,
+	};
 }
 
 export function noticeItem(

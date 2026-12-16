@@ -1,0 +1,301 @@
+import type {
+	AgentConversation,
+	AgentConversationSource,
+	BackgroundTask,
+	ConversationCapabilities,
+	ConversationControl,
+	ConversationControlOption,
+	ConversationItem,
+	ConversationToolStep,
+	ConversationTurn,
+	QueuedMessage,
+} from '../agent-conversation-model';
+import type { ScenarioStage } from './preview-scenario';
+import { scenarioAnswer, scenarioConversation, scenarioTurn } from './scenario-builders';
+
+const MINUTE = 60_000;
+
+/** An Agent that takes everything the input box offers, as Claude Code does. */
+export const CAPABLE: ConversationCapabilities = {
+	answersAfterTurn: false,
+	attachesFiles: true,
+	attachesImages: true,
+	attachmentBytes: 5 * 1024 * 1024,
+	// Claude Code shows a message sent while it works at its next step, which is its Enter.
+	busySendModes: ['into-turn', 'after-turn', 'stop-and-send'],
+	commands: true,
+	mentions: true,
+	messagesSubagents: false,
+};
+
+/** The step of the turn under way that started the dev server, which a background task names. */
+const DEV_SERVER_STEP = 'turn-3:dev-server';
+
+function option(
+	id: string,
+	original: string,
+	extra: Partial<Omit<ConversationControlOption, 'id' | 'original'>> = {},
+): ConversationControlOption {
+	return { danger: false, description: null, id, original, unavailable: null, ...extra };
+}
+
+function control(
+	id: string,
+	category: ConversationControl['category'],
+	groupLabel: string | null,
+	current: string | ConversationControl['current'],
+	options: readonly ConversationControlOption[] | null,
+): ConversationControl {
+	return {
+		category,
+		current: typeof current === 'string' ? { kind: 'option', optionId: current } : current,
+		groupLabel,
+		id,
+		lockedReason: null,
+		options,
+		state: 'ready',
+	};
+}
+
+const CLAUDE_MODELS: readonly ConversationControlOption[] = [
+	option('opus', 'Opus 5.5', { description: 'Most capable for complex work' }),
+	option('sonnet', 'Sonnet 5', { description: 'Best for everyday tasks' }),
+	option('haiku', 'Haiku 5', { description: 'Fastest for quick answers' }),
+];
+
+const CLAUDE_EFFORTS: readonly ConversationControlOption[] = [
+	option('low', 'low'),
+	option('medium', 'medium'),
+	option('high', 'high'),
+	option('xhigh', 'xhigh'),
+	option('max', 'max'),
+];
+
+const CLAUDE_MODES: readonly ConversationControlOption[] = [
+	option('default', 'default'),
+	option('acceptEdits', 'acceptEdits'),
+	option('plan', 'plan'),
+	option('auto', 'auto'),
+	option('bypassPermissions', 'bypassPermissions', { danger: true }),
+];
+
+/**
+ * Claude Code's model, effort and permission mode, set as `values` says, each changeable where
+ * `state` is ready.
+ */
+export function claudeControls(
+	values: {
+		readonly model?: string | ConversationControl['current'];
+		readonly mode?: string | ConversationControl['current'];
+		readonly state?: ConversationControl['state'];
+		/** Whether the Agent gives its list of models. */
+		readonly modelList?: boolean;
+	} = {},
+): readonly ConversationControl[] {
+	const state = values.state ?? 'ready';
+	const controls = [
+		control(
+			'model',
+			'model',
+			null,
+			values.model ?? 'opus',
+			values.modelList === false ? null : CLAUDE_MODELS,
+		),
+		control('effort', 'effort', null, 'high', CLAUDE_EFFORTS),
+		control('mode', 'mode', null, values.mode ?? 'default', CLAUDE_MODES),
+	];
+	return controls.map((one) => ({ ...one, state }));
+}
+
+/** Codex's model and effort, and its two groups of modes: permissions, and how it works with the person. */
+export function codexControls(): readonly ConversationControl[] {
+	return [
+		control('model', 'model', null, 'codex-large', [
+			option('codex-large', 'gpt-codex-large', { description: 'For long, careful work' }),
+			option('codex-small', 'gpt-codex-small', { description: 'For quick edits' }),
+		]),
+		control('effort', 'effort', null, 'medium', [
+			option('low', 'low'),
+			option('medium', 'medium'),
+			option('high', 'high'),
+			option('xhigh', 'xhigh'),
+		]),
+		control('permissions', 'mode', 'Permissions', 'auto', [
+			option('read-only', 'Read Only'),
+			option('auto', 'Auto'),
+			option('full-access', 'Full Access', { danger: true }),
+		]),
+		control('collaboration', 'mode', 'Collaboration', 'default', [
+			option('default', 'Default'),
+			option('plan', 'Plan'),
+		]),
+	];
+}
+
+/** A queued message, which the Agent lets the person edit, remove or send now. */
+export function queuedMessage(id: string, text: string): QueuedMessage {
+	return {
+		attachments: [],
+		canEdit: true,
+		canRemove: true,
+		canSendNow: true,
+		delivery: 'after-turn',
+		id,
+		sending: null,
+		text,
+	};
+}
+
+/** A command the Agent ran, which went on in the background after the step returned. */
+function devServerStep(time: number): ConversationToolStep {
+	return {
+		action: 'run',
+		backgroundId: 'task-dev-server',
+		changes: [],
+		command: {
+			commandLine: 'npm run dev',
+			exitCode: null,
+			exitNote: null,
+			stdin: [],
+			workingDirectory: null,
+		},
+		durationMs: null,
+		failure: null,
+		id: DEV_SERVER_STEP,
+		images: [],
+		input: null,
+		kind: 'tool',
+		matches: null,
+		message: null,
+		output: { kind: 'inline', text: 'Local: http://localhost:5173/' },
+		outputCut: null,
+		plan: null,
+		readRange: null,
+		schedule: null,
+		scope: null,
+		server: null,
+		sources: [],
+		status: 'background',
+		subagent: null,
+		subject: 'npm run dev',
+		target: null,
+		time,
+		toolName: 'Bash',
+	};
+}
+
+/** How the made-up conversation stands now. */
+interface CartConversationShape {
+	/** Whether a turn is under way, which started a minute and a half ago. */
+	readonly busy?: boolean;
+	/** Whether the last turn started a dev server, which goes on in the background. */
+	readonly devServer?: boolean;
+	readonly source?: AgentConversationSource;
+	/** What the second turn holds before its answer. */
+	readonly extra?: readonly ConversationItem[];
+}
+
+/**
+ * A made-up conversation about a storefront's cart: two turns that ended, and a third that started a
+ * dev server, under way where `busy`, its answer still being written.
+ */
+export function cartConversation(
+	id: string,
+	stage: ScenarioStage,
+	shape: CartConversationShape = {},
+): AgentConversation {
+	const now = stage.now();
+	const { busy = false, devServer = busy, extra = [], source = 'claude-code' } = shape;
+	const turns: ConversationTurn[] = [
+		scenarioTurn(
+			'turn-1',
+			now - 24 * MINUTE,
+			'Find why the cart total is off by a cent.',
+			[
+				scenarioAnswer(
+					'turn-1:answer',
+					now - 22 * MINUTE,
+					'The discount was rounded before tax. I now round once, after tax, in `cart/totals.ts`.',
+				),
+			],
+			140_000,
+		),
+		scenarioTurn(
+			'turn-2',
+			now - 9 * MINUTE,
+			'Add a test for the rounding.',
+			[
+				...extra,
+				scenarioAnswer(
+					'turn-2:answer',
+					now - 8 * MINUTE,
+					'Added `totals.test.ts`; all 18 cart tests pass.',
+				),
+			],
+			65_000,
+		),
+	];
+	if (devServer) {
+		const startedAt = now - 90_000;
+		turns.push(
+			scenarioTurn(
+				'turn-3',
+				startedAt,
+				'Move the cart totals into their own module and check the page still loads.',
+				[
+					devServerStep(startedAt + 20_000),
+					scenarioAnswer(
+						'turn-3:answer',
+						startedAt + 80_000,
+						busy
+							? 'I moved the totals into `cart/totals.ts` and am updating the callers'
+							: 'The totals live in `cart/totals.ts` now, and the cart page loads with the dev server still running.',
+						busy,
+					),
+				],
+				busy ? null : 85_000,
+			),
+		);
+	}
+	return { ...scenarioConversation(id, turns), source };
+}
+
+/** What the Agent runs in the background: a dev server, a watch on a log, and a schedule. */
+export function backgroundTasks(stage: ScenarioStage): readonly BackgroundTask[] {
+	const now = stage.now();
+	return [
+		{
+			canStop: true,
+			conversation: null,
+			id: 'task-dev-server',
+			kind: 'command',
+			nextFireAt: null,
+			startedAt: now - 70_000,
+			state: 'running',
+			stepId: DEV_SERVER_STEP,
+			title: 'npm run dev',
+		},
+		{
+			canStop: true,
+			conversation: null,
+			id: 'task-log',
+			kind: 'monitor',
+			nextFireAt: null,
+			startedAt: now - 5 * MINUTE,
+			state: 'unknown',
+			stepId: null,
+			title: 'tail -f logs/checkout.log',
+		},
+		{
+			canStop: false,
+			conversation: null,
+			id: 'task-deploy-check',
+			kind: 'schedule',
+			nextFireAt: now + 7 * MINUTE,
+			startedAt: now - 13 * MINUTE,
+			state: 'waiting',
+			stepId: null,
+			title: 'Check the preview deploy',
+		},
+	];
+}

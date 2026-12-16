@@ -282,6 +282,7 @@ export class AntigravityTranscript implements TranscriptReader {
 					id: `s${id}`,
 					kind: 'separator',
 					separator: 'compaction',
+					settings: [],
 					time,
 					turns: [],
 				});

@@ -1,3 +1,9 @@
+import type { AgentConversation } from '../../../../../../agent-conversation-model';
+import type { AgentConversationViewPorts } from '../../../../../agent-conversation-view-ports';
+import type { ConversationShortcutAction } from '../../../../../agent-conversation-shortcuts';
+import type { ConversationClock } from '../../../../../ConversationClock';
+import type { ConversationOutbox } from '../../../../../ConversationOutbox';
+
 /**
  * What the parts of a conversation's dock do with each other: a request hands focus back to the input
  * box, and what was typed into a request that went void to the box's draft; the input box hands focus
@@ -15,10 +21,35 @@ export interface ComposerHandle {
 	readonly focus: () => void;
 	/** Adds `text` to the end of the draft, a blank line after what the draft holds. */
 	readonly appendToDraft: (text: string) => void;
+	/** Asks the Agent to stop its turn; false where it has none to stop, or cannot be stopped from here. */
+	readonly stop: () => boolean;
 }
 
 /** What the requests at the top of the dock let the rest of it do with them. */
 export interface PendingDockHandle {
 	/** Moves focus to the request that shows; false where none shows. */
 	readonly focus: () => boolean;
+}
+
+/** What a conversation's dock lets the view around it do with it. */
+export interface ConversationDockHandle {
+	/** Does what one of the view's shortcuts asks; false where the dock has nothing to do for it. */
+	readonly run: (action: ConversationShortcutAction) => boolean;
+}
+
+/** What the input box takes from the view around it, the same object while the view shows. */
+export interface ComposerHost {
+	/** The time the counters of what is under way show. */
+	readonly clock: ConversationClock;
+	/** The time the conversation's moment stands at now, as its feed gives it. */
+	readonly now: () => number;
+	readonly outbox: ConversationOutbox;
+	readonly ports: Pick<
+		AgentConversationViewPorts,
+		'canOpenConversation' | 'openConversation' | 'shortcutPlatform'
+	>;
+	/** The conversation as it stands, whose messages the box recalls. */
+	readonly conversation: () => AgentConversation;
+	/** Has the list follow the conversation's end again, as after a message is sent. */
+	readonly followEnd: () => void;
 }

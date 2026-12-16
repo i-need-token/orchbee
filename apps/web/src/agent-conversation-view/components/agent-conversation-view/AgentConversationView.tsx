@@ -8,6 +8,7 @@ import {
 	useRef,
 	useState,
 	useSyncExternalStore,
+	type KeyboardEvent,
 	type ReactNode,
 } from 'react';
 
@@ -21,16 +22,23 @@ import type {
 } from '../../agent-conversation-view-ports';
 import { cachedHighlight } from '../../cachedHighlight';
 import type { ConversationPlace, ConversationRow } from '../../../agent-conversation-policy';
+import { conversationShortcutAction } from '../../agent-conversation-shortcuts';
 import { ConversationClock } from '../../ConversationClock';
 import { ConversationContents } from '../../ConversationContents';
 import { ConversationDisclosure } from '../../ConversationDisclosure';
 import { ConversationLinks } from '../../ConversationLinks';
+import { ConversationOutbox } from '../../ConversationOutbox';
 import { ConversationTimeline } from '../../ConversationTimeline';
 import { ConversationViewport } from '../../ConversationViewport';
 import { ShownFeed } from '../../ShownFeed';
+import { withoutWithdrawn } from '../../withoutWithdrawn';
 import styles from './AgentConversationView.module.css';
 import { ConversationRowView } from './components/conversation-row-view/ConversationRowView';
 import { ConversationDock } from './components/conversation-dock/ConversationDock';
+import type {
+	ComposerHost,
+	ConversationDockHandle,
+} from './components/conversation-dock/types/dock-parts';
 import { LatestButton } from './components/latest-button/LatestButton';
 import { TrailBar } from './components/trail-bar/TrailBar';
 import {
@@ -89,6 +97,7 @@ interface ViewState {
 	readonly disclosure: ConversationDisclosure;
 	readonly feed: ShownFeed;
 	readonly links: ConversationLinks;
+	readonly outbox: ConversationOutbox;
 	readonly timeline: ConversationTimeline;
 	readonly viewport: ConversationViewport;
 }
@@ -122,21 +131,28 @@ export function AgentConversationView({
 			disclosure,
 			feed: new ShownFeed(feed),
 			links: new ConversationLinks((link) => ports.readConversation(link)),
+			outbox: new ConversationOutbox(),
 			timeline: new ConversationTimeline(disclosure),
 			viewport: new ConversationViewport(),
 		};
 	});
-	const { clock, contents, disclosure, links, timeline, viewport } = state;
+	const { clock, contents, disclosure, links, outbox, timeline, viewport } = state;
 	const { onScreen, snapshot } = useSyncExternalStore(state.feed.subscribe, state.feed.state);
 	const changes = useSyncExternalStore(disclosure.subscribe, disclosure.changes);
+	const withdrawn = useSyncExternalStore(outbox.subscribe, outbox.withdrawn);
 	const showThinking = disclosure.isOpen(THINKING, false);
 	// Another reading of the conversation, as when the rest of the record is read, draws in the
 	// background, so that drawing it never holds up scrolling.
 	const shown = useDeferredValue(snapshot);
+	// A message the person took back into the input box leaves the list.
+	const conversation = useMemo(
+		() => withoutWithdrawn(shown.conversation, withdrawn),
+		[shown.conversation, withdrawn],
+	);
 	const rows = useConversationRows(timeline, {
 		activity: shown.activity,
 		changes,
-		conversation: shown.conversation,
+		conversation,
 		placeholderHeight: shown.placeholderHeight,
 		showInternalSteps,
 		showThinking,
@@ -152,9 +168,9 @@ export function AgentConversationView({
 	const [leftAt, setLeftAt] = useState<LeftAt | null>(null);
 	if (view.followsEnd && leftAt !== null) setLeftAt(null);
 	else if (!view.followsEnd && leftAt === null) {
-		setLeftAt({ last: shown.conversation.entries.at(-1) });
+		setLeftAt({ last: conversation.entries.at(-1) });
 	}
-	const fresh = freshSince(leftAt, shown.conversation);
+	const fresh = freshSince(leftAt, conversation);
 	const windowReference = useRef<HTMLDivElement>(null);
 	const stickyReference = useRef<HTMLDivElement>(null);
 	useStickyLineOffset(windowReference, stickyReference, view.sticky !== null);
@@ -180,10 +196,7 @@ export function AgentConversationView({
 		reveal(place.scope, place.opens, place.key);
 	});
 	const placeOfItem = useMemoizedFn((itemId: string) =>
-		timeline.placeOfItem(
-			{ activity: shown.activity, conversation: shown.conversation, showInternalSteps },
-			itemId,
-		),
+		timeline.placeOfItem({ activity: shown.activity, conversation, showInternalSteps }, itemId),
 	);
 	const revealItem = useMemoizedFn((itemId: string) => {
 		const place = placeOfItem(itemId);
@@ -202,7 +215,7 @@ export function AgentConversationView({
 		if (place === null) return;
 		revealed.current = revealRequest.serial;
 		revealPlace(place);
-	}, [placeOfItem, revealPlace, revealRequest, shown.conversation]);
+	}, [conversation, placeOfItem, revealPlace, revealRequest]);
 	const messagePorts = useMemo(
 		(): MarkdownMessagePorts => ({
 			highlight: cachedHighlight(ports.highlight, HIGHLIGHTS_KEPT),
@@ -215,6 +228,7 @@ export function AgentConversationView({
 			markdown.kind === 'loading'
 				? null
 				: {
+						actions: feed.actions,
 						clock,
 						contents,
 						foldFromTop,
@@ -222,23 +236,28 @@ export function AgentConversationView({
 						links,
 						markdown: markdown.kind === 'loaded' ? markdown.component : null,
 						messagePorts,
+						outbox,
 						ports,
 						reveal,
 						revealItem,
 						setThinking,
+						source: conversation.source,
 						toggle,
 						togglePart,
-						workspace: shown.conversation.workspace,
+						workspace: conversation.workspace,
 					},
 		[
 			clock,
 			contents,
-			shown.conversation.workspace,
+			conversation.source,
+			conversation.workspace,
+			feed.actions,
 			foldFromTop,
 			hold,
 			links,
 			markdown,
 			messagePorts,
+			outbox,
 			ports,
 			reveal,
 			revealItem,
@@ -248,6 +267,26 @@ export function AgentConversationView({
 		],
 	);
 	const followEnd = useMemoizedFn(() => viewport.followEnd());
+	// The messages the input box recalls are the conversation's as it stands, not as last drawn.
+	const latestConversation = useMemoizedFn(() => snapshot.conversation);
+	const host = useMemo(
+		(): ComposerHost => ({
+			clock,
+			conversation: latestConversation,
+			followEnd,
+			now: feed.now,
+			outbox,
+			ports,
+		}),
+		[clock, feed.now, followEnd, latestConversation, outbox, ports],
+	);
+	const dock = useRef<ConversationDockHandle>(null);
+	// The view's shortcuts act wherever focus is inside it; a key the dock has nothing to do for is
+	// left to the element that has focus, as Alt+Backspace to a text box while the Agent is idle.
+	const keyDown = useMemoizedFn((event: KeyboardEvent<HTMLDivElement>) => {
+		const action = conversationShortcutAction(event.nativeEvent, ports.shortcutPlatform);
+		if (action !== null && dock.current?.run(action) === true) event.preventDefault();
+	});
 	const list = (
 		<section
 			ref={listReference}
@@ -295,14 +334,20 @@ export function AgentConversationView({
 		</section>
 	);
 	return (
-		<div className={styles['frame']}>
+		<div className={styles['frame']} onKeyDown={keyDown}>
 			{trail === null ? null : <TrailBar trail={trail} />}
 			<div className={styles['body']}>
 				{list}
 				{view.followsEnd ? null : <LatestButton fresh={fresh} onClick={followEnd} />}
 			</div>
 			<ConversationViewContext value={capabilities}>
-				<ConversationDock actions={feed.actions} revealItem={revealItem} snapshot={snapshot} />
+				<ConversationDock
+					ref={dock}
+					actions={feed.actions}
+					host={host}
+					revealItem={revealItem}
+					snapshot={snapshot}
+				/>
 			</ConversationViewContext>
 		</div>
 	);

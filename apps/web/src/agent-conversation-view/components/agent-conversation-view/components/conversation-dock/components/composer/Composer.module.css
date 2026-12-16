@@ -1,0 +1,65 @@
+/* The column the conversation's rows use, under the list: background tasks, queued messages and notes
+   above the box, then the box with its controls along its bottom, and what the usage buttons open
+   below it. The box takes the focus ring while its text has focus, and the selected border while
+   files are dragged over it. Where the column is narrow, the send buttons take a line of their own
+   under the controls. */
+.root {
+	flex: none;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-4) var(--ob-ref-space-3);
+	background: var(--ob-sys-color-surface-canvas);
+}
+
+.column {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
+	box-sizing: border-box;
+	max-inline-size: var(--ob-ref-container-3xl);
+	min-inline-size: 0;
+	margin-inline: auto;
+	container-type: inline-size;
+}
+
+.box {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-xl);
+	background: var(--ob-sys-color-surface-raised);
+}
+
+.box:has(textarea:focus) {
+	border-color: var(--ob-sys-color-border-focus);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.box[data-dragging] {
+	border-color: var(--ob-sys-color-border-selected);
+	background: var(--ob-sys-color-surface-selected);
+}
+
+.box[data-disabled] {
+	background: var(--ob-sys-color-surface-disabled);
+}
+
+.reason {
+	margin: 0;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3) 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-md);
+}
+
+.footer {
+	display: flex;
+	align-items: flex-end;
+	gap: var(--ob-ref-space-2);
+	padding: 0 var(--ob-ref-space-2) var(--ob-ref-space-2);
+}
+
+@container (max-inline-size: 24rem) {
+	.footer {
+		flex-wrap: wrap;
+	}
+}

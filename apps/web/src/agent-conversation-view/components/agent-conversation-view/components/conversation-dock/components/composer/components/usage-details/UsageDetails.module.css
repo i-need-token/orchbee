@@ -1,0 +1,18 @@
+/* A few lines of small secondary text under the input box; what happens as the context fills takes
+   the warning color. */
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-0-5);
+	padding-inline: var(--ob-ref-space-3);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-md);
+}
+
+.line {
+	margin: 0;
+}
+
+.line[data-warning] {
+	color: var(--ob-sys-color-status-warning-text);
+}

@@ -11,6 +11,7 @@ import type {
 	ConversationReadRange,
 	ConversationRequestRecord,
 	ConversationSchedule,
+	ConversationSettingChange,
 	ConversationSubagent,
 	ConversationSubagentState,
 	ConversationTarget,
@@ -217,7 +218,8 @@ type ConversationDivider =
 	| { readonly kind: 'date'; readonly time: number }
 	/** In a subagent's conversation, where what it sent back to the Agent that started it begins. */
 	| { readonly kind: 'handoff' }
-	| { readonly kind: 'rewind'; readonly turns: number };
+	| { readonly kind: 'rewind'; readonly turns: number }
+	| { readonly kind: 'settings'; readonly changes: readonly ConversationSettingChange[] };
 
 /** Where a row shows: what to open for it to show, and its key once it does. */
 export interface ConversationPlace {

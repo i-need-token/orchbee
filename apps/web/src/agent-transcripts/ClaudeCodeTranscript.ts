@@ -753,6 +753,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 						id: `r${String(index)}`,
 						kind: 'separator',
 						separator: 'rewind',
+						settings: [],
 						time: record.time,
 						turns: [],
 					};
@@ -1688,6 +1689,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 						id: `s${id}`,
 						kind: 'separator',
 						separator: 'compaction',
+						settings: [],
 						time,
 						turns: [],
 					},

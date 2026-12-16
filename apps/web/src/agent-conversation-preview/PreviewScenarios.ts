@@ -5,7 +5,7 @@ import type {
 	PreviewMessagePorts,
 } from './OpenedTranscript';
 import type { PreviewReplay, PreviewReplayState } from './PreviewReplay';
-import type { PreviewScenario } from './preview-scenario';
+import type { PreviewScenario, ScenarioCapabilities } from './preview-scenario';
 import { ScenarioFeed } from './ScenarioFeed';
 
 export type PreviewScenarioState =
@@ -38,6 +38,7 @@ export class PreviewScenarios {
 	readonly #ports: AgentConversationViewPorts;
 	readonly #listeners = new Set<() => void>();
 	#state: PreviewScenarioState = { kind: 'none' };
+	#capabilities: ScenarioCapabilities = 'scenario';
 	#serial = 0;
 
 	constructor(view: Window, messagePorts: PreviewMessagePorts) {
@@ -54,6 +55,9 @@ export class PreviewScenarios {
 
 	readonly state = (): PreviewScenarioState => this.#state;
 
+	/** What the page takes away from each scenario's Agent. */
+	readonly capabilities = (): ScenarioCapabilities => this.#capabilities;
+
 	readonly subscribe = (listener: () => void): (() => void) => {
 		this.#listeners.add(listener);
 		return () => {
@@ -61,12 +65,20 @@ export class PreviewScenarios {
 		};
 	};
 
+	/** Takes `capabilities` away from each scenario's Agent, starting the one that shows afresh. */
+	limit(capabilities: ScenarioCapabilities): void {
+		if (capabilities === this.#capabilities) return;
+		this.#capabilities = capabilities;
+		if (this.#state.kind === 'shown') this.choose(this.#state.scenario);
+		else for (const listener of this.#listeners) listener();
+	}
+
 	/** Starts `scenario` afresh in place of what shows. */
 	choose(scenario: PreviewScenario): void {
 		this.#leaveShown();
 		this.#serial += 1;
 		this.#set({
-			feed: new ScenarioFeed(this.#view, scenario),
+			feed: new ScenarioFeed(this.#view, scenario, this.#capabilities),
 			kind: 'shown',
 			ports: this.#ports,
 			scenario,

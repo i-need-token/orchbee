@@ -736,6 +736,7 @@ export class CodexTranscript implements TranscriptReader {
 			id: `s${String(line.start)}`,
 			kind: 'separator',
 			separator: 'compaction',
+			settings: [],
 			time,
 			turns: [],
 		});

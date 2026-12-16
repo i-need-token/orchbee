@@ -1,8 +1,11 @@
+import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
+
 import type {
 	AgentConversation,
 	BackgroundTask,
 	ConversationActivity,
 	ConversationAttachment,
+	ConversationAutoAllow,
 	ConversationCapabilities,
 	ConversationContent,
 	ConversationContentReference,
@@ -10,6 +13,7 @@ import type {
 	ConversationLink,
 	ConversationQuestionAnswer,
 	ConversationSendMode,
+	ConversationSuggestionBatch,
 	ConversationUsage,
 	PendingRequest,
 	PlanProgress,
@@ -49,6 +53,8 @@ export interface ConversationSnapshot {
 	readonly controls: readonly ConversationControl[];
 	readonly usage: ConversationUsage | null;
 	readonly capabilities: ConversationCapabilities;
+	/** Whether Orchbee answers the Agent's routine confirmations; null where it cannot for this Agent. */
+	readonly autoAllow: ConversationAutoAllow | null;
 }
 
 /**
@@ -96,10 +102,37 @@ export interface ConversationActions {
 	readonly fileExists: (path: string) => Promise<boolean>;
 	/** Brings the Agent's terminal to the front, for what only it can do. */
 	readonly switchToTerminal: () => Promise<ConversationActionResult>;
+	/**
+	 * Takes a file the person pasted or dropped for their next message, telling how much of it is read
+	 * as a share from 0 to 1; what it became once read, or why the Agent did not take it.
+	 */
+	readonly attach: (
+		file: File,
+		progress: (share: number) => void,
+	) => Promise<ConversationAttachResult>;
+	/**
+	 * Asks what may follow `@` or `/` as typed so far, which arrives in batches as the Agent's sources
+	 * answer; the function it returns stops the batches still to come.
+	 */
+	readonly suggest: (
+		trigger: '/' | '@',
+		query: string,
+		receive: (batch: ConversationSuggestionBatch) => void,
+	) => () => void;
+	readonly setAutoAllow: (choice: ConversationAutoAllow) => Promise<ConversationActionResult>;
 }
 
+/**
+ * What became of a file the person added to their next message: the Agent took it; it could not be
+ * read this time, which another try may change; or the Agent does not take it.
+ */
+export type ConversationAttachResult =
+	| { readonly kind: 'done'; readonly attachment: ConversationAttachment }
+	| { readonly kind: 'failed'; readonly reason: string | null }
+	| { readonly kind: 'refused'; readonly reason: string | null };
+
 /** A message the person sends. */
-interface ConversationOutgoingMessage {
+export interface ConversationOutgoingMessage {
 	/** The view's own id for it, which the source gives the message until the Agent's record replaces it. */
 	readonly localId: string;
 	readonly text: string;
@@ -139,6 +172,8 @@ export interface AgentConversationViewPorts {
 	readonly highlight: MarkdownMessagePorts['highlight'];
 	/** Opens what a link in a message names. */
 	readonly openLink: MarkdownMessagePorts['openLink'];
+	/** The platform whose keys the view's shortcuts take and show. */
+	readonly shortcutPlatform: KeyboardShortcutPlatform;
 }
 
 /** The way back from a subagent's conversation to the conversations it was opened from. */

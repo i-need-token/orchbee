@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import { CONVERSATION_LIMITS, type DividerRow } from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
+import { settingChangesLabel } from '../../utils/control-names';
 import { FoldedMarkdown } from '../folded-markdown/FoldedMarkdown';
 import styles from './DividerLine.module.css';
 
@@ -36,12 +37,12 @@ function CompactionSummary({ row }: DividerLineProps): ReactNode {
 }
 
 /**
- * A line across the conversation with a word in its middle: a new day, a compaction, a rewind, or in
- * a subagent's conversation, where what it sent back begins.
+ * A line across the conversation with a word in its middle: a new day, a compaction, a rewind, a
+ * change of the Agent's settings, or in a subagent's conversation, where what it sent back begins.
  */
 export function DividerLine({ row }: DividerLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { toggle } = useConversationView();
+	const { source, toggle } = useConversationView();
 	const { divider } = row;
 	let label: ReactNode;
 	switch (divider.kind) {
@@ -58,6 +59,9 @@ export function DividerLine({ row }: DividerLineProps): ReactNode {
 			break;
 		case 'handoff':
 			label = intl.formatMessage(agentConversationMessages.dividerHandoff);
+			break;
+		case 'settings':
+			label = settingChangesLabel(intl, source, divider.changes);
 			break;
 		case 'compaction':
 			label = (

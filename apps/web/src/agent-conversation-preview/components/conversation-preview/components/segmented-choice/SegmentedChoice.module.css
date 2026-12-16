@@ -16,14 +16,14 @@
 
 .options {
 	display: flex;
+	flex-wrap: wrap;
 	padding: var(--ob-ref-space-0-5);
 	border-radius: var(--ob-ref-radius-md);
 	background: var(--ob-sys-color-surface-subtle);
 }
 
 .option {
-	flex: 1;
-	min-inline-size: 0;
+	flex: 1 0 auto;
 	min-block-size: var(--ob-ref-size-control-xs);
 	padding: 0 var(--ob-ref-space-1);
 	border: none;

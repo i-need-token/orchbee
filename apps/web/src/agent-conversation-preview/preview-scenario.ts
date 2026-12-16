@@ -3,7 +3,19 @@ import type { MessageDescriptor } from '@orchbee/i18n';
 import type { ConversationActions, ConversationSnapshot } from '../agent-conversation-view';
 
 /** The groups the page lists scenarios in, by what each tries out. */
-export type PreviewScenarioArea = 'approval' | 'async-question' | 'composer' | 'plan' | 'question';
+export type PreviewScenarioArea =
+	| 'approval'
+	| 'async-question'
+	| 'composer'
+	| 'plan'
+	| 'question'
+	| 'running';
+
+/**
+ * What the page takes away from a scenario's Agent, to see the view without it: nothing, its list of
+ * models, its stop, or its taking messages while it works.
+ */
+export type ScenarioCapabilities = 'no-model-list' | 'no-queue' | 'no-stop' | 'scenario';
 
 /**
  * A conversation written by hand in a state that records seldom or never hold, such as an approval to

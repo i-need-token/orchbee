@@ -2,6 +2,8 @@ export { enUSApplicationRoutingMessages } from './application-routing';
 export type { ApplicationRoutingMessageId } from './application-routing';
 export { enUSAgentConversationMessages } from './agent-conversation';
 export type { AgentConversationMessageId } from './agent-conversation';
+export { enUSAgentConversationComposerMessages } from './agent-conversation-composer';
+export type { AgentConversationComposerMessageId } from './agent-conversation-composer';
 export { enUSAgentConversationPreviewMessages } from './agent-conversation-preview';
 export type { AgentConversationPreviewMessageId } from './agent-conversation-preview';
 export { enUSAgentConversationRequestsMessages } from './agent-conversation-requests';

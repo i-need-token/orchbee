@@ -1,0 +1,94 @@
+/* A quiet line above the input box that opens to the background tasks, one row each: the kind's icon
+   with the name cut to the row, the state in muted text, then the actions; the state and actions wrap
+   below the name on a narrow column. */
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+}
+
+.summary {
+	display: inline-flex;
+	align-items: center;
+	align-self: flex-start;
+	gap: var(--ob-ref-space-1);
+	min-block-size: var(--ob-ref-size-control-xs);
+	padding: 0 var(--ob-ref-space-1-5);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-md);
+}
+
+.summary:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.summary:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.list {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-ui-md);
+	list-style: none;
+}
+
+.task {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--ob-ref-space-2);
+	min-block-size: var(--ob-ref-size-control-sm);
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-1) var(--ob-ref-space-0-5)
+		var(--ob-ref-space-2-5);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.task + .task {
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.head {
+	display: flex;
+	flex: 1 1 var(--ob-ref-container-3xs);
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+}
+
+.kind {
+	display: inline-flex;
+	flex: none;
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.title {
+	flex: 1;
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-primary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.state {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.actions {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	margin-inline-start: auto;
+}

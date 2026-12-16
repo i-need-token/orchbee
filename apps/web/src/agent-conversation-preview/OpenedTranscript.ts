@@ -25,8 +25,14 @@ import type { PreviewReadings, PreviewRecordReading } from './PreviewReadings';
 import { RecordFeed } from './RecordFeed';
 import type { TranscriptLibrary } from './TranscriptLibrary';
 
-/** What the page asks of the application for a message's code and links, whichever conversation shows. */
-export type PreviewMessagePorts = Pick<AgentConversationViewPorts, 'highlight' | 'openLink'>;
+/**
+ * What the page asks of the application for a message's code and links, and how it writes keys,
+ * whichever conversation shows.
+ */
+export type PreviewMessagePorts = Pick<
+	AgentConversationViewPorts,
+	'highlight' | 'openLink' | 'shortcutPlatform'
+>;
 
 export type OpenedTranscriptState =
 	| { readonly kind: 'none' }
@@ -235,6 +241,7 @@ export class OpenedTranscript {
 			openLink: this.#messagePorts.openLink,
 			readContent: (reference) => this.#client.readContent(file, reference.token),
 			readConversation: (link) => this.#readConversation(link),
+			shortcutPlatform: this.#messagePorts.shortcutPlatform,
 		};
 		const trail = this.#trail();
 		let revealRequest: ConversationRevealRequest | null = null;

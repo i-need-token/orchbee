@@ -1,0 +1,66 @@
+/* A floating list just above the input box, as wide as it, that scrolls past ten rows; each row's
+   icon and name, then a command's description in muted text that gives way first. */
+.root {
+	position: absolute;
+	z-index: var(--ob-ref-layer-dropdown);
+	inset-block-end: calc(100% + var(--ob-ref-space-1));
+	inset-inline: 0;
+	display: flex;
+	flex-direction: column;
+	padding: var(--ob-ref-space-1);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-lg);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-overlay);
+}
+
+.list {
+	max-block-size: calc(10 * var(--ob-ref-size-control-sm));
+	overflow-y: auto;
+}
+
+.option {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	min-block-size: var(--ob-ref-size-control-sm);
+	padding-inline: var(--ob-ref-space-2);
+	border-radius: var(--ob-ref-radius-ui-md);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	cursor: default;
+}
+
+.option[aria-selected='true'] {
+	background: var(--ob-sys-color-surface-selected);
+}
+
+.icon {
+	display: inline-flex;
+	flex: none;
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.name {
+	flex: none;
+	max-inline-size: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.description {
+	flex: 1;
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-muted);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.status {
+	margin: 0;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}

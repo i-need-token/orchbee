@@ -14,6 +14,7 @@ export const SCENARIO_AREAS: readonly {
 	{ area: 'async-question', title: agentConversationPreviewMessages.scenarioAreaAsyncQuestion },
 	{ area: 'plan', title: agentConversationPreviewMessages.scenarioAreaPlan },
 	{ area: 'composer', title: agentConversationPreviewMessages.scenarioAreaComposer },
+	{ area: 'running', title: agentConversationPreviewMessages.scenarioAreaRunning },
 ];
 
 export const PREVIEW_SCENARIOS: readonly PreviewScenario[] = [

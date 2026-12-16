@@ -1,10 +1,15 @@
 import { createContext, useContext } from 'react';
 
+import type { AgentConversationSource } from '../../../../agent-conversation-model';
 import type { MarkdownMessagePorts } from '../../../../markdown-preview';
-import type { AgentConversationViewPorts } from '../../../agent-conversation-view-ports';
+import type {
+	AgentConversationViewPorts,
+	ConversationActions,
+} from '../../../agent-conversation-view-ports';
 import type { ConversationClock } from '../../../ConversationClock';
 import type { ConversationContents } from '../../../ConversationContents';
 import type { ConversationLinks } from '../../../ConversationLinks';
+import type { ConversationOutbox } from '../../../ConversationOutbox';
 import type { ConversationRow } from '../../../../agent-conversation-policy';
 import type { MarkdownMessageComponent } from '../hooks/useMarkdownMessage';
 
@@ -19,6 +24,12 @@ export interface ConversationViewCapabilities {
 	readonly markdown: MarkdownMessageComponent | null;
 	readonly messagePorts: MarkdownMessagePorts;
 	readonly ports: AgentConversationViewPorts;
+	/** What the Agent takes from the person now, as the feed gives it. */
+	readonly actions: Partial<ConversationActions>;
+	/** The Agent the conversation is with, whose setting values the view writes in Orchbee's words. */
+	readonly source: AgentConversationSource;
+	/** The messages the view sent that the Agent has not confirmed, which the person can take back. */
+	readonly outbox: ConversationOutbox;
 	/** The folder the Agent worked in, against which a command's own folder shows. */
 	readonly workspace: string | null;
 	/** Keeps a row where it shows while it changes height, as its content loads. */

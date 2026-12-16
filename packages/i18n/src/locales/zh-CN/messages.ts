@@ -3,6 +3,7 @@ import { zhCNWebsiteHomeMessages } from './website-home';
 import { zhCNWebsiteDemoMessages } from './website-demo';
 import type { OrchbeeMessageId } from '../en-US';
 import { zhCNAgentConversationMessages } from './agent-conversation';
+import { zhCNAgentConversationComposerMessages } from './agent-conversation-composer';
 import { zhCNAgentConversationPreviewMessages } from './agent-conversation-preview';
 import { zhCNAgentConversationRequestsMessages } from './agent-conversation-requests';
 import { zhCNAgentObservationMessages } from './agent-observation';
@@ -36,6 +37,7 @@ export const zhCNMessages = {
 	...zhCNWebsiteHomeMessages,
 	...zhCNWebsiteDemoMessages,
 	...zhCNAgentConversationMessages,
+	...zhCNAgentConversationComposerMessages,
 	...zhCNAgentConversationPreviewMessages,
 	...zhCNAgentConversationRequestsMessages,
 	...zhCNAgentObservationMessages,

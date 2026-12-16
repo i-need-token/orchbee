@@ -1,0 +1,46 @@
+/* Small lines stacked just above the input box: an icon, the words, which wrap, and the ways to act on
+   them, on a line of their own on a narrow column; what did not work in the danger color, what waits
+   in secondary text. */
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-0-5);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.note {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--ob-ref-space-1-5);
+	min-block-size: var(--ob-ref-size-control-xs);
+	font: var(--ob-sys-typography-label-md);
+}
+
+.note[data-tone='error'] {
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+.note[data-tone='info'] {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.text {
+	flex: 1 1 0;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.actions {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+}
+
+@container (max-inline-size: 40rem) {
+	.actions {
+		flex-basis: 100%;
+	}
+}

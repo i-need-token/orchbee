@@ -16,6 +16,7 @@ import { FoldedMarkdown } from '../folded-markdown/FoldedMarkdown';
 import { FoldedText } from '../folded-text/FoldedText';
 import { ImageThumbnails } from '../image-thumbnails/ImageThumbnails';
 import { OutputLines } from '../output-lines/OutputLines';
+import { SendingNote } from '../sending-note/SendingNote';
 import styles from './MessageBubble.module.css';
 
 interface MessageBubbleProps {
@@ -130,13 +131,15 @@ function MessageParts({ row }: MessageBubbleProps): ReactNode {
  * A message the person sent, as a bubble on the right with its text as they wrote it: a long one
  * folds to its first lines, a pasted block to a line, a command shows as one with what it printed,
  * and the message read partway through a turn says so. Its images show above it and the files it
- * attached as tags; its time and a copy button show on hover. In a subagent's conversation, the task
- * the main Agent gave it shows as that Agent's text.
+ * attached as tags; its time and a copy button show on hover, and while the Agent has not confirmed
+ * it, that it is being sent. In a subagent's conversation, the task the main Agent gave it shows as
+ * that Agent's text.
  */
 export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { ports, togglePart } = useConversationView();
+	const { actions, clock, outbox, ports, togglePart } = useConversationView();
 	const { message } = row;
+	const { sending } = message;
 	const content = useConversationText(message.text);
 	if (row.task) return <TaskMessage row={row} />;
 	const text = content?.kind === 'read' ? content.text : textAtHand(message.text);
@@ -223,17 +226,26 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 					</button>
 				) : null}
 			</div>
-			<div className={styles['actions']}>
-				{message.time === null ? null : (
-					<span className={styles['time']}>
-						{intl.formatTime(message.time, { hour: 'numeric', minute: '2-digit' })}
-					</span>
-				)}
-				<CopyButton
-					label={intl.formatMessage(agentConversationMessages.copyMessage)}
-					text={() => text}
+			{sending === null ? (
+				<div className={styles['actions']}>
+					{message.time === null ? null : (
+						<span className={styles['time']}>
+							{intl.formatTime(message.time, { hour: 'numeric', minute: '2-digit' })}
+						</span>
+					)}
+					<CopyButton
+						label={intl.formatMessage(agentConversationMessages.copyMessage)}
+						text={() => text}
+					/>
+				</div>
+			) : (
+				<SendingNote
+					clock={clock}
+					putBack={() => outbox.putBack(sending.localId, text)}
+					sentAt={sending.sentAt}
+					switchToTerminal={actions.switchToTerminal ?? null}
 				/>
-			</div>
+			)}
 		</div>
 	);
 }

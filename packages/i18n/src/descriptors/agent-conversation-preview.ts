@@ -11,6 +11,26 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.backToWorkbench',
 		'Link that leaves the page for Orchbee’s workbench.',
 	),
+	capabilities: message(
+		'agentConversationPreview.capabilities',
+		"Heading of the switch that takes capabilities away from a scenario's Agent.",
+	),
+	capabilitiesNoModelList: message(
+		'agentConversationPreview.capabilities.noModelList',
+		'Capability choice: the Agent gives no list of models.',
+	),
+	capabilitiesNoQueue: message(
+		'agentConversationPreview.capabilities.noQueue',
+		'Capability choice: the busy Agent queues no messages.',
+	),
+	capabilitiesNoStop: message(
+		'agentConversationPreview.capabilities.noStop',
+		'Capability choice: the Agent cannot be stopped from the view.',
+	),
+	capabilitiesScenario: message(
+		'agentConversationPreview.capabilities.scenario',
+		'Capability choice: as the scenario has them.',
+	),
 	choose: message(
 		'agentConversationPreview.choose',
 		'In place of a conversation before one is chosen.',
@@ -176,6 +196,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.form.dividerRewind',
 		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: the line where the conversation was rewound.',
 	),
+	formDividerSettings: message(
+		'agentConversationPreview.form.dividerSettings',
+		"In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: the line where the Agent's model, effort or a mode changed.",
+	),
 	formErrorAccount: message(
 		'agentConversationPreview.form.errorAccount',
 		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: an error about the account.',
@@ -259,6 +283,10 @@ export const agentConversationPreviewMessages = defineMessages({
 	formMessageTask: message(
 		'agentConversationPreview.form.messageTask',
 		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: the task the main Agent gave a subagent, at the top of its conversation.',
+	),
+	formNoticeAutoAllowStopped: message(
+		'agentConversationPreview.form.noticeAutoAllowStopped',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: the notice that Orchbee stopped allowing routine confirmations.',
 	),
 	formNoticeCommand: message(
 		'agentConversationPreview.form.noticeCommand',
@@ -697,6 +725,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.readings.title',
 		'Heading of the panel of performance readings.',
 	),
+	readingsTyping: message(
+		'agentConversationPreview.readings.typing',
+		'Performance reading: how long a key pressed in the input box takes to show, as the median and the slowest of the presses counted.',
+	),
 	replayEnded: message(
 		'agentConversationPreview.replay.ended',
 		"Shown under the replay's buttons once the replay has reached the end of the turn.",
@@ -762,9 +794,97 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.area.question',
 		'Heading of the scenarios that try out questions the Agent stops to wait on.',
 	),
+	scenarioAreaRunning: message(
+		'agentConversationPreview.scenario.area.running',
+		'Heading of the scenarios of an Agent at work.',
+	),
+	scenarioComposerAttachments: message(
+		'agentConversationPreview.scenario.composer.attachments',
+		'Scenario: a file too large to add, and one that fails while it is read.',
+	),
+	scenarioComposerAutoAllow: message(
+		'agentConversationPreview.scenario.composer.autoAllow',
+		"Scenario: Orchbee allows the Agent's routine confirmations, then stops.",
+	),
+	scenarioComposerBackground: message(
+		'agentConversationPreview.scenario.composer.background',
+		'Scenario: the Agent runs three tasks in the background after its turn.',
+	),
+	scenarioComposerContextFull: message(
+		'agentConversationPreview.scenario.composer.contextFull',
+		"Scenario: the Agent's context is 93% full.",
+	),
+	scenarioComposerContextHigh: message(
+		'agentConversationPreview.scenario.composer.contextHigh',
+		"Scenario: the Agent's context is 82% full.",
+	),
+	scenarioComposerCustomMode: message(
+		'agentConversationPreview.scenario.composer.customMode',
+		'Scenario: the Agent reports a mode outside its list.',
+	),
+	scenarioComposerDanger: message(
+		'agentConversationPreview.scenario.composer.danger',
+		'Scenario: the Agent in a mode that asks nothing.',
+	),
+	scenarioComposerEnded: message(
+		'agentConversationPreview.scenario.composer.ended',
+		"Scenario: the Agent's program has exited.",
+	),
+	scenarioComposerIdle: message(
+		'agentConversationPreview.scenario.composer.idle',
+		'Scenario: an idle Agent with a draft, which takes a message.',
+	),
+	scenarioComposerLocked: message(
+		'agentConversationPreview.scenario.composer.locked',
+		'Scenario: a busy Agent whose settings cannot change until its turn ends.',
+	),
+	scenarioComposerMentions: message(
+		'agentConversationPreview.scenario.composer.mentions',
+		'Scenario: the files to mention after @ arrive in two batches.',
+	),
+	scenarioComposerModelChanged: message(
+		'agentConversationPreview.scenario.composer.modelChanged',
+		"Scenario: the person changes the Agent's model, and the Agent takes it.",
+	),
+	scenarioComposerModelFailed: message(
+		'agentConversationPreview.scenario.composer.modelFailed',
+		"Scenario: the person changes the Agent's model, and the Agent says why it did not.",
+	),
+	scenarioComposerNoModelList: message(
+		'agentConversationPreview.scenario.composer.noModelList',
+		'Scenario: the Agent gives no list of models.',
+	),
+	scenarioComposerPlanMode: message(
+		'agentConversationPreview.scenario.composer.planMode',
+		'Scenario: the Agent in its plan mode.',
+	),
 	scenarioComposerQueued: message(
 		'agentConversationPreview.scenario.composer.queued',
 		'Scenario: the Agent is busy and three sent messages wait in its queue.',
+	),
+	scenarioComposerQuota: message(
+		'agentConversationPreview.scenario.composer.quota',
+		"Scenario: the person's usage limit is 91% used.",
+	),
+	scenarioComposerSendFailed: message(
+		'agentConversationPreview.scenario.composer.sendFailed',
+		'Scenario: a message the Agent says did not arrive goes back into the input box, which already holds new text.',
+	),
+	scenarioComposerSendModes: message(
+		'agentConversationPreview.scenario.composer.sendModes',
+		'Scenario: a busy Agent that takes a message in three ways.',
+	),
+	scenarioComposerSendUnsure: message(
+		'agentConversationPreview.scenario.composer.sendUnsure',
+		'Scenario: the Agent does not confirm a message within 10 seconds.',
+	),
+	scenarioComposerStoppedQueue: message(
+		'agentConversationPreview.scenario.composer.stoppedQueue',
+		'Scenario: the person stops the Agent while messages wait in its queue, which stay unsent.',
+	),
+	scenarioComposerTwoModeGroups: message(
+		'agentConversationPreview.scenario.composer.twoModeGroups',
+		"Scenario: an Agent with two groups of modes, as Codex's permissions and collaboration.",
 	),
 	scenarioList: message(
 		'agentConversationPreview.scenario.list',
@@ -865,6 +985,10 @@ export const agentConversationPreviewMessages = defineMessages({
 	scenarioRequestTrust: message(
 		'agentConversationPreview.scenario.request.trust',
 		'Scenario: the Agent asks the person to trust a folder.',
+	),
+	scenarioRunningStopNoResponse: message(
+		'agentConversationPreview.scenario.running.stopNoResponse',
+		'Scenario: the person presses Stop and the Agent does not respond.',
 	),
 	subagent: message(
 		'agentConversationPreview.subagent',

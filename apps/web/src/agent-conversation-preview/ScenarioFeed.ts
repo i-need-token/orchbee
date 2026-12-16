@@ -1,9 +1,88 @@
+import type { ConversationControl } from '../agent-conversation-model';
 import type {
 	ConversationActions,
 	ConversationFeed,
 	ConversationSnapshot,
 } from '../agent-conversation-view';
-import type { PreviewScenario, ScenarioStage } from './preview-scenario';
+import { scenarioDraft, scenarioSend } from './composer-scenario-agent';
+import type { PreviewScenario, ScenarioCapabilities, ScenarioStage } from './preview-scenario';
+
+/** A model control as an Agent that gives no list of models reports it: its value by name alone. */
+function withoutList(control: ConversationControl): ConversationControl {
+	if (control.category !== 'model' || control.options === null) return control;
+	const { current } = control;
+	const name =
+		current.kind === 'other'
+			? current.name
+			: (control.options.find(({ id }) => id === current.optionId)?.original ?? null);
+	return { ...control, current: { kind: 'other', name }, options: null };
+}
+
+/** What the scenario's Agent holds once the page took away what `capabilities` says. */
+function limited(
+	snapshot: ConversationSnapshot,
+	capabilities: ScenarioCapabilities,
+): ConversationSnapshot {
+	switch (capabilities) {
+		case 'no-model-list':
+			return snapshot.controls.some(
+				({ category, options }) => category === 'model' && options !== null,
+			)
+				? { ...snapshot, controls: snapshot.controls.map(withoutList) }
+				: snapshot;
+		case 'no-queue':
+			return snapshot.capabilities.busySendModes.length === 0
+				? snapshot
+				: { ...snapshot, capabilities: { ...snapshot.capabilities, busySendModes: [] } };
+		case 'no-stop': {
+			// An Agent that cannot stop cannot stop before a message either.
+			const busySendModes = snapshot.capabilities.busySendModes.filter(
+				(mode) => mode !== 'stop-and-send',
+			);
+			return busySendModes.length === snapshot.capabilities.busySendModes.length
+				? snapshot
+				: { ...snapshot, capabilities: { ...snapshot.capabilities, busySendModes } };
+		}
+		case 'scenario':
+			return snapshot;
+	}
+}
+
+/**
+ * What a scenario's Agent takes, its own actions over what any running Agent takes from the input
+ * box: a draft it keeps, and messages.
+ */
+function withInputBox(
+	stage: ScenarioStage,
+	actions: Partial<ConversationActions>,
+): Partial<ConversationActions> {
+	return { ...scenarioDraft(''), send: scenarioSend(stage, { kind: 'taken' }), ...actions };
+}
+
+/** What the scenario's Agent takes once the page took away what `capabilities` says. */
+function limitedActions(
+	actions: Partial<ConversationActions>,
+	capabilities: ScenarioCapabilities,
+): Partial<ConversationActions> {
+	switch (capabilities) {
+		case 'no-queue': {
+			const {
+				editQueued: _edit,
+				removeQueued: _remove,
+				sendQueuedNow: _sendNow,
+				...kept
+			} = actions;
+			return kept;
+		}
+		case 'no-stop': {
+			const { stop: _stop, ...kept } = actions;
+			return kept;
+		}
+		case 'no-model-list':
+		case 'scenario':
+			return actions;
+	}
+}
 
 /**
  * A scenario's conversation as its view takes it: what the scenario set up, changed by its timers and
@@ -13,13 +92,15 @@ export class ScenarioFeed implements ConversationFeed {
 	readonly #view: Window;
 	readonly #listeners = new Set<() => void>();
 	readonly #timers = new Set<number>();
+	readonly #capabilities: ScenarioCapabilities;
 	#snapshot: ConversationSnapshot;
 	#frame: number | null = null;
 	#left = false;
 	readonly actions: Partial<ConversationActions>;
 
-	constructor(view: Window, scenario: PreviewScenario) {
+	constructor(view: Window, scenario: PreviewScenario, capabilities: ScenarioCapabilities) {
 		this.#view = view;
+		this.#capabilities = capabilities;
 		const stage: ScenarioStage = {
 			after: (ms, task) => this.#after(ms, task),
 			current: () => this.#snapshot,
@@ -28,8 +109,8 @@ export class ScenarioFeed implements ConversationFeed {
 			update: (change) => this.#update(change),
 		};
 		const setup = scenario.start(stage);
-		this.#snapshot = setup.snapshot;
-		this.actions = setup.actions;
+		this.#snapshot = limited(setup.snapshot, capabilities);
+		this.actions = limitedActions(withInputBox(stage, setup.actions), capabilities);
 	}
 
 	readonly current = (): ConversationSnapshot => this.#snapshot;
@@ -63,7 +144,7 @@ export class ScenarioFeed implements ConversationFeed {
 
 	#update(change: (snapshot: ConversationSnapshot) => ConversationSnapshot): void {
 		if (this.#left) return;
-		this.#snapshot = change(this.#snapshot);
+		this.#snapshot = limited(change(this.#snapshot), this.#capabilities);
 		this.#frame ??= this.#view.requestAnimationFrame(() => {
 			this.#frame = null;
 			for (const listener of this.#listeners) listener();

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { enUSMessages } from '../../locales';
 import { agentConversationMessages } from '../agent-conversation';
+import { agentConversationComposerMessages } from '../agent-conversation-composer';
 import { agentConversationPreviewMessages } from '../agent-conversation-preview';
 import { agentConversationRequestsMessages } from '../agent-conversation-requests';
 import { agentObservationMessages } from '../agent-observation';
@@ -40,6 +41,7 @@ const descriptorCollections: readonly (readonly [
 	descriptors: Readonly<Record<string, MessageDescriptor>>,
 ])[] = [
 	['agent conversation', agentConversationMessages],
+	['agent conversation composer', agentConversationComposerMessages],
 	['agent conversation preview', agentConversationPreviewMessages],
 	['agent conversation requests', agentConversationRequestsMessages],
 	['agent observation', agentObservationMessages],
