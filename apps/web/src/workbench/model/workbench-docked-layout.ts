@@ -1,4 +1,5 @@
 import type { WorkbenchDockedArea, WorkbenchWorkspace } from '../../project-workspace';
+import type { PanelFocusDirection } from '../components/workbench-panel-workspace/model/resolveDirectionalPanelFocus';
 
 type WorkbenchDockedSplit = Extract<WorkbenchDockedArea, { readonly kind: 'split' }>;
 
@@ -198,6 +199,85 @@ function placeDockedAreas(
 		{ ...rect, height: rect.height - height, y: rect.y + height },
 		into,
 	);
+}
+
+/** A part of the layout without the File Bar and the Areas of Tabs left out; null where none is left. */
+function shownDockedLayout(
+	node: WorkbenchDockedArea,
+	hidden: ReadonlySet<string>,
+): WorkbenchDockedArea | null {
+	switch (node.kind) {
+		case 'tabs':
+			return hidden.has(node.terminalContextId) ? null : node;
+		case 'file-bar':
+			return null;
+		case 'split': {
+			const first = shownDockedLayout(node.first, hidden);
+			const second = shownDockedLayout(node.second, hidden);
+			if (first === null || second === null) return first ?? second;
+			return { ...node, first, second };
+		}
+	}
+}
+
+/** Shares of the layout closer than this stand at one place. */
+const SHARE_TOLERANCE = 1e-9;
+
+/** How far a place stands past an Area's edge on a side, and how much of that edge it shares. */
+function besideMeasure(
+	from: DockedRect,
+	place: DockedRect,
+	side: PanelFocusDirection,
+): { readonly gap: number; readonly shared: number } {
+	const shared = (start: number, end: number, otherStart: number, otherEnd: number) =>
+		Math.min(end, otherEnd) - Math.max(start, otherStart);
+	const across =
+		side === 'left' || side === 'right'
+			? shared(from.y, from.y + from.height, place.y, place.y + place.height)
+			: shared(from.x, from.x + from.width, place.x, place.x + place.width);
+	switch (side) {
+		case 'down':
+			return { gap: place.y - (from.y + from.height), shared: across };
+		case 'left':
+			return { gap: from.x - (place.x + place.width), shared: across };
+		case 'right':
+			return { gap: place.x - (from.x + from.width), shared: across };
+		case 'up':
+			return { gap: from.y - (place.y + place.height), shared: across };
+	}
+}
+
+/**
+ * The Area of Tabs beside one on a side of the layout as a window shows it, without the File Bar and
+ * the Areas it leaves out: of those past that edge that share some of it, the nearest, then the one
+ * sharing the most, as the TUI chooses. Null where none stands there or the Area has no place in it.
+ */
+export function dockedAreaBeside(
+	layout: WorkbenchDockedArea,
+	hidden: ReadonlySet<string>,
+	terminalContextId: string,
+	side: PanelFocusDirection,
+): string | null {
+	const shown = shownDockedLayout(layout, hidden);
+	if (shown === null) return null;
+	const places = new Map<string, DockedRect>();
+	placeDockedAreas(shown, { height: 1, width: 1, x: 0, y: 0 }, places);
+	const from = places.get(terminalContextId);
+	if (from === undefined) return null;
+	let beside: { readonly gap: number; readonly id: string; readonly shared: number } | null = null;
+	for (const [id, place] of places) {
+		if (id === terminalContextId) continue;
+		const { gap, shared } = besideMeasure(from, place, side);
+		if (gap < -SHARE_TOLERANCE || shared <= SHARE_TOLERANCE) continue;
+		if (
+			beside === null ||
+			gap < beside.gap - SHARE_TOLERANCE ||
+			(gap <= beside.gap + SHARE_TOLERANCE && shared > beside.shared)
+		) {
+			beside = { gap, id, shared };
+		}
+	}
+	return beside?.id ?? null;
 }
 
 /**

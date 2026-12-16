@@ -24,6 +24,7 @@ import {
 import { inertWorkbenchAuthority } from '../../../__tests__/inertWorkbenchAuthority';
 import { WORKBENCH_ACTION_IDS } from '../../actions/workbench-action-ids';
 import type { WorkbenchProjectWorkspaceRuntime } from '../../model/WorkbenchProjectWorkspaceRuntime';
+import { WorkbenchHiddenDockedAreas } from '../../model/WorkbenchHiddenDockedAreas';
 import { WorkbenchMaximizedAreas } from '../../model/WorkbenchMaximizedAreas';
 import {
 	WorkbenchMoveMenu,
@@ -109,6 +110,7 @@ function WorkbenchActionsHarness({
 	);
 	const [tabMoveMenu] = React.useState(() => new WorkbenchMoveMenu<WorkbenchTabMoveMenuTarget>());
 	const [maximizedAreas] = React.useState(() => new WorkbenchMaximizedAreas());
+	const [hiddenDockedAreas] = React.useState(() => new WorkbenchHiddenDockedAreas());
 	const [floatingAreaModes] = React.useState(() => new WorkbenchFloatingAreaModes());
 	const actions = useWorkbenchActions({
 		agentStartElsewhere: startsHere,
@@ -116,6 +118,7 @@ function WorkbenchActionsHarness({
 		configuredCommandCatalog: [],
 		contentMoveMenu,
 		maximizedAreas,
+		hiddenDockedAreas,
 		floatingAreaModes,
 		configuredCommandKeys: NO_CONFIGURED_COMMAND_KEYS,
 		focusRouting,

@@ -422,19 +422,20 @@ export function resolveActiveTerminalCommand({
 		case 'focus-left':
 		case 'focus-right':
 		case 'focus-up': {
-			if (activeTab.maximizedPanelId !== null) {
-				return { kind: 'unavailable', reason: 'panel-maximized' };
-			}
+			// The Tab's edge is its Panels', zoomed or not, where the keys cross into the Area beside.
 			const direction = PANEL_FOCUS_DIRECTION_BY_COMMAND[command];
 			const targetId = resolveDirectionalPanelFocus(activeTab.root, panelId, direction);
-			return targetId === null
-				? { direction, kind: 'unavailable', reason: 'directional-neighbor-unavailable' }
-				: {
+			if (targetId === null) {
+				return { direction, kind: 'unavailable', reason: 'directional-neighbor-unavailable' };
+			}
+			return activeTab.maximizedPanelId === null
+				? {
 						actionId: PANEL_ACTION_IDS.focus,
 						input: { panelId: targetId },
 						kind: 'ready',
 						panelId: targetId,
-					};
+					}
+				: { kind: 'unavailable', reason: 'panel-maximized' };
 		}
 		case 'focus-next':
 		case 'focus-previous': {

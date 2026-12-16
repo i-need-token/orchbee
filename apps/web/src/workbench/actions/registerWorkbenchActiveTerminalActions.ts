@@ -24,6 +24,8 @@ import {
 	type ActiveTerminalCommand,
 	type ActiveTerminalCommandResolution,
 } from '../model/resolveActiveTerminalCommand';
+import { dockedAreaBeside, readWorkbenchDockedLayout } from '../model/workbench-docked-layout';
+import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import { executePreparedDescendantAction } from './executePreparedDescendantAction';
 import { WORKBENCH_DESCENDANT_ACTION_DISCOVERY_INPUTS } from './workbench-descendant-action-discovery';
@@ -39,6 +41,11 @@ import {
 interface RegisterWorkbenchActiveTerminalActionsOptions {
 	/** Whether the authority closes one content of a Panel, as the Close of a Panel of several needs. */
 	readonly closesContents?: boolean | undefined;
+	/**
+	 * The docked Areas this window keeps out of view, where it lays Areas out side by side: a Panel
+	 * focus key at its Tab's edge then crosses into the Area beside in view. Without it the keys stay.
+	 */
+	readonly hiddenDockedAreas?: WorkbenchHiddenDockedAreas | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
@@ -47,6 +54,7 @@ interface RegisterWorkbenchActiveTerminalActionsOptions {
 
 export function registerWorkbenchActiveTerminalActions({
 	closesContents = false,
+	hiddenDockedAreas,
 	projectWorkspaceRuntime,
 	runtime,
 	scope,
@@ -81,6 +89,61 @@ export function registerWorkbenchActiveTerminalActions({
 			runtime,
 			scope,
 		});
+	/**
+	 * The docked Area of Tabs a Panel focus key crosses into from its Tab's edge: the one beside the
+	 * keys' docked Area on that side of the layout as this window shows it; null for none, as from a
+	 * floating window or a folded Area shown over the layout.
+	 */
+	const areaBeside = (resolution: ActiveTerminalCommandResolution): string | null => {
+		if (
+			hiddenDockedAreas === undefined ||
+			resolution.kind !== 'unavailable' ||
+			resolution.reason !== 'directional-neighbor-unavailable'
+		) {
+			return null;
+		}
+		const { activeLocation, workspaces } = projectWorkspaceRuntime.getSnapshot();
+		const workspace =
+			activeLocation.kind === 'workspace'
+				? workspaces.find(({ id }) => id === activeLocation.workspaceId)
+				: undefined;
+		const from = projectWorkspaceRuntime.getFocusedTerminalContext();
+		if (workspace === undefined || from === null) return null;
+		const unplaced = new Set(hiddenDockedAreas.getSnapshot());
+		const over = hiddenDockedAreas.over();
+		if (over !== null) unplaced.add(over);
+		return dockedAreaBeside(
+			readWorkbenchDockedLayout(workspace),
+			unplaced,
+			from.terminalContextId,
+			resolution.direction,
+		);
+	};
+	/** Moves the keys to the Panel on that side, or at the Tab's edge into the Area beside. */
+	const focusToward = (command: 'focus-down' | 'focus-left' | 'focus-right' | 'focus-up') => ({
+		getAvailability: (context: ActionAvailabilityContext) => {
+			const resolution = resolveForContext(
+				projectWorkspaceRuntime,
+				command,
+				context,
+				closesContents,
+			);
+			return resolution.kind === 'ready' || areaBeside(resolution) !== null
+				? ({ kind: 'enabled' } as const)
+				: ({ kind: 'disabled' } as const);
+		},
+		handler: {
+			execute: async (context: ActionExecutionContext): Promise<ActionResult<void>> => {
+				const beside = areaBeside(
+					resolveForContext(projectWorkspaceRuntime, command, context, closesContents),
+				);
+				if (beside === null) return await execute(command)(context);
+				// Its focused Panel's terminal or file then takes the keys, as a Panel focused in a Tab does.
+				projectWorkspaceRuntime.focusArea(beside);
+				return { kind: 'completed' };
+			},
+		},
+	});
 	/** A split can name the Agent its new terminal runs first, as Start Agent asks. */
 	const executeSplit =
 		(command: ActiveTerminalCommand) =>
@@ -445,8 +508,7 @@ export function registerWorkbenchActiveTerminalActions({
 					concurrencyKey: () => 'active-panel-focus-down',
 					mode: 'foreground',
 				},
-				getAvailability: availabilityFor('focus-down'),
-				handler: { execute: execute('focus-down') },
+				...focusToward('focus-down'),
 				id: WORKBENCH_ACTION_IDS.focusActivePanelDown,
 				input: noActionInput,
 				title: workbenchMessages.panelFocusDown,
@@ -461,8 +523,7 @@ export function registerWorkbenchActiveTerminalActions({
 					concurrencyKey: () => 'active-panel-focus-left',
 					mode: 'foreground',
 				},
-				getAvailability: availabilityFor('focus-left'),
-				handler: { execute: execute('focus-left') },
+				...focusToward('focus-left'),
 				id: WORKBENCH_ACTION_IDS.focusActivePanelLeft,
 				input: noActionInput,
 				title: workbenchMessages.panelFocusLeft,
@@ -477,8 +538,7 @@ export function registerWorkbenchActiveTerminalActions({
 					concurrencyKey: () => 'active-panel-focus-right',
 					mode: 'foreground',
 				},
-				getAvailability: availabilityFor('focus-right'),
-				handler: { execute: execute('focus-right') },
+				...focusToward('focus-right'),
 				id: WORKBENCH_ACTION_IDS.focusActivePanelRight,
 				input: noActionInput,
 				title: workbenchMessages.panelFocusRight,
@@ -493,8 +553,7 @@ export function registerWorkbenchActiveTerminalActions({
 					concurrencyKey: () => 'active-panel-focus-up',
 					mode: 'foreground',
 				},
-				getAvailability: availabilityFor('focus-up'),
-				handler: { execute: execute('focus-up') },
+				...focusToward('focus-up'),
 				id: WORKBENCH_ACTION_IDS.focusActivePanelUp,
 				input: noActionInput,
 				title: workbenchMessages.panelFocusUp,

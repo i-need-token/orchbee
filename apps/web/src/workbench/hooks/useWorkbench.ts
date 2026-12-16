@@ -1294,6 +1294,7 @@ export function useWorkbench({
 		authority: authorityNotice.authority,
 		contentMoveMenu,
 		floatingAreaModes,
+		hiddenDockedAreas,
 		maximizedAreas,
 		configuredCommandCatalog,
 		configuredCommandKeys,
