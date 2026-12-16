@@ -89,4 +89,10 @@ export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 export { Switch } from './switch';
 
 export { Toggle } from './toggle';
-export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip';
+export {
+	Tooltip,
+	TooltipContent,
+	TooltipProvider,
+	TooltipTrigger,
+	useTooltipDelay,
+} from './tooltip';

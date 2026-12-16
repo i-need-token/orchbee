@@ -91,4 +91,5 @@ export {
 	TooltipContent,
 	TooltipProvider,
 	TooltipTrigger,
+	useTooltipDelay,
 } from './ui';

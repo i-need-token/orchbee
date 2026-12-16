@@ -6,6 +6,8 @@ Every runnable frontend installs one `TooltipProvider` from `@orchbee/ui` above 
 
 The provider's default open delay is `700ms`, and every tooltip waits all of it: moving the pointer onto the next control starts the wait again, whether another tooltip is showing or has just closed, so sweeping across a toolbar or a list opens nothing. Do not repeat that value at individual triggers. A different delay requires a documented interaction requirement and a focused test; visual preference alone is not an exception. Isolated Stories and tests install their own provider when they do not inherit an application decorator.
 
+A long virtualized list does not give each row a tooltip of its own, because a trigger in every drawn row makes drawing rows slower. The list owns one tooltip and opens it at the row's element through `TooltipContent`'s `anchor`: under the pointer once `useTooltipDelay()` has passed, restarting the wait on each new row, and at once when keyboard focus reaches the row.
+
 ## Admission
 
 A tooltip is admitted in exactly two cases:
