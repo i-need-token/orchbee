@@ -203,6 +203,12 @@ export interface TabStripOptions {
 	statusAdornments?: ReadonlyMap<string, Readonly<TabStatusAdornment>> | undefined;
 	/** Host-owned marks after Tab titles, keyed by Tab identity. */
 	titleMarks?: ReadonlyMap<string, TabTitleMark> | undefined;
+	/**
+	 * Host-owned: the Tabs whose content holds unsaved changes, as the host decides. Each draws a dot
+	 * where its close button stands, which gives way to the close glyph under the pointer, as VS
+	 * Code's editor tabs do, and keeps that button wherever it has room for one, as if hovered.
+	 */
+	unsavedTabIds?: ReadonlySet<string> | undefined;
 	/** Set by the host's layout; the strip offers no way to change it. */
 	orientation?: TabStripOrientation;
 	/** Draws a vertical strip at its collapsed width; the strip offers no control for it. */

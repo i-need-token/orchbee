@@ -48,6 +48,7 @@ export function VerticalContents({
 	snapshot,
 	statusAdornments,
 	titleMarks,
+	unsavedTabIds,
 	tabCountTransitionSuppressed,
 	collapsed,
 	availableWidth,
@@ -79,6 +80,7 @@ export function VerticalContents({
 	snapshot: TabModelSnapshot;
 	statusAdornments: ReadonlyMap<string, Readonly<TabStatusAdornment>>;
 	titleMarks: ReadonlyMap<string, TabTitleMark>;
+	unsavedTabIds: ReadonlySet<string>;
 	tabCountTransitionSuppressed: boolean;
 	collapsed: boolean;
 	availableWidth: number;
@@ -205,6 +207,7 @@ export function VerticalContents({
 					tab={tab}
 					statusAdornment={statusAdornments.get(tab.id)}
 					titleMark={titleMarks.get(tab.id)}
+					unsaved={unsavedTabIds.has(tab.id)}
 					width={width}
 					orientation={TabStripOrientation.Vertical}
 					collapsed={collapsed}

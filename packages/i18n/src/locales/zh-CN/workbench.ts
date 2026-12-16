@@ -503,6 +503,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.tabs.accessibility.groupTabTitle': '，•  {title}',
 	'workbench.tabs.accessibility.tabName':
 		'{title}{groupKind, select, named {，位于“{groupTitle}”组} unnamed {，位于未命名组} other {}}{pinned, select, true {，已固定} other {}}{state, select, discarded {，非活动标签页} other {}}',
+	'workbench.tabs.accessibility.unsaved': '有未保存的更改',
 	'workbench.tabs.announcements.groupMembership':
 		'标签页已{action, select, added {加入} other {移出}}{groupKind, select, named {“{groupTitle}”组} other {未命名组}}，{contents}',
 	'workbench.worktrees.defaultLabel': '工作树 {ordinal}',

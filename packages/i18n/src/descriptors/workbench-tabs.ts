@@ -470,4 +470,8 @@ export const workbenchTabMessages = defineMessages({
 		id: 'workbench.tabs.accessibility.tabName',
 		defaultMessage: enUSWorkbenchMessages['workbench.tabs.accessibility.tabName'],
 	},
+	unsavedAccessibility: {
+		id: 'workbench.tabs.accessibility.unsaved',
+		defaultMessage: enUSWorkbenchMessages['workbench.tabs.accessibility.unsaved'],
+	},
 });

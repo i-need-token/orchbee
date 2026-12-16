@@ -529,6 +529,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.tabs.accessibility.groupTabTitle': ', •  {title}',
 	'workbench.tabs.accessibility.tabName':
 		'{title}{groupKind, select, named {, in group {groupTitle}} unnamed {, in unnamed group} other {}}{pinned, select, true {, pinned} other {}}{state, select, discarded {, inactive tab} other {}}',
+	'workbench.tabs.accessibility.unsaved': 'unsaved changes',
 	'workbench.tabs.announcements.groupMembership':
 		'Tab {action, select, added {added to} other {removed from}} {groupKind, select, named {group {groupTitle}} other {unnamed group}}, {contents}',
 	'workbench.worktrees.defaultLabel': 'Worktree {ordinal}',

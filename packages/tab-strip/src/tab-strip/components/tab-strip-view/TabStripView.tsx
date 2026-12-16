@@ -36,6 +36,7 @@ export function TabStripView({
 		identityIcons,
 		statusAdornments,
 		titleMarks,
+		unsavedTabIds,
 		orientation,
 		verticalCollapsed,
 		showHoverCardPreviews,
@@ -195,6 +196,7 @@ export function TabStripView({
 						snapshot={snapshot}
 						statusAdornments={statusAdornments}
 						titleMarks={titleMarks}
+						unsavedTabIds={unsavedTabIds}
 						tabCountTransitionSuppressed={verticalTabCountTransitionSuppressed}
 						collapsed={verticalCollapsed}
 						availableWidth={

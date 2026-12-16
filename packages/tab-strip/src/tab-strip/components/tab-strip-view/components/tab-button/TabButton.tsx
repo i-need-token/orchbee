@@ -38,6 +38,7 @@ import {
 	joinClassNames,
 } from '../../../../utils/tab-strip-internals';
 import { useTabButton } from './hooks/useTabButton';
+import { DEFAULT_TAB_STRIP_MESSAGES } from '../../../../constants/default-tab-strip-messages';
 import { useTabStripMessages } from '../../../../hooks/useTabStripMessages';
 import type { TabStatusAdornment, TabTitleMark } from '../../../../types/tab-strip-options';
 import type { TabButtonContext } from './utils/tabButtonContext';
@@ -63,6 +64,8 @@ interface TabButtonProps extends TabButtonContext {
 	identityIcon?: ReactNode | undefined;
 	statusAdornment?: Readonly<TabStatusAdornment> | undefined;
 	titleMark?: TabTitleMark | undefined;
+	/** Whether its content holds unsaved changes, which its close button shows as a dot. */
+	unsaved?: boolean | undefined;
 	width: number;
 	orientation: TabStripOrientation;
 	collapsed: boolean;
@@ -97,6 +100,7 @@ export const TabButton = memo(function TabButton({
 	identityIcon,
 	statusAdornment,
 	titleMark,
+	unsaved = false,
 	active,
 	selected,
 	group,
@@ -171,6 +175,7 @@ export const TabButton = memo(function TabButton({
 					hasAlert,
 					closeAllowed: closeButtonAllowed,
 					pinnedWidth: TAB_SIZE.pinnedTabWidth,
+					unsaved,
 				})
 			: calculateVerticalTabChildVisibility({
 					width,
@@ -182,6 +187,7 @@ export const TabButton = memo(function TabButton({
 					hasFavicon,
 					hasAlert,
 					closeAllowed: closeButtonAllowed,
+					unsaved,
 				});
 	const childVisibility: HorizontalTabChildVisibility =
 		orientation === TabStripOrientation.Horizontal
@@ -272,6 +278,7 @@ export const TabButton = memo(function TabButton({
 				<TabCloseButton
 					tabTitle={tab.title}
 					touchUi={touchUi}
+					unsaved={unsaved}
 					onClose={(event, pointerType) =>
 						onClose(event, tab.id, pointerType === 'touch' ? 'touch' : 'mouse')
 					}
@@ -292,6 +299,7 @@ export const TabButton = memo(function TabButton({
 					? messages.formatTabAccessibleLabel(tab, group)
 					: `${messages.formatTabAccessibleLabel(tab, group)} ${titleMark.label}`,
 				...(statusAdornment === undefined ? [] : [statusAdornment.accessibleLabel]),
+				...(unsaved ? [messages.unsavedTab ?? DEFAULT_TAB_STRIP_MESSAGES.unsavedTab] : []),
 			].join(', ')}
 			className={styles['ct-tab']}
 			data-tab-id={tab.id}

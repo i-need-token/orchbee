@@ -108,6 +108,7 @@ import {
 const HORIZONTAL_DRAG_SETTLE_FALLBACK_DELAY_MS = TAB_BOUNDS_ANIMATION_DURATION_MS + 50;
 /** Chromium's kVerticalDetachMagnetism: how far across the strip a drag strays and stays in it. */
 const DETACH_MAGNETISM = 15;
+const NO_UNSAVED_TABS: ReadonlySet<string> = new Set();
 
 interface DragPointerUpdate {
 	readonly pointerId: number;
@@ -124,6 +125,7 @@ export function useTabStrip(
 		model,
 		statusAdornments = new Map(),
 		titleMarks = new Map(),
+		unsavedTabIds = NO_UNSAVED_TABS,
 		orientation = TabStripOrientation.Horizontal,
 		verticalCollapsed = false,
 		hoverCardController: externalHoverCardController,
@@ -2512,6 +2514,7 @@ export function useTabStrip(
 		model,
 		statusAdornments,
 		titleMarks,
+		unsavedTabIds,
 		orientation,
 		verticalCollapsed,
 		showHoverCardPreviews,

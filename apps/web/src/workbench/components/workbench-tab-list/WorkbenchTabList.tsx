@@ -59,6 +59,8 @@ interface WorkbenchTabListProps {
 	readonly tabModel: TabModel;
 	readonly tabStripMessages: TabStripMessages;
 	readonly touch: boolean;
+	/** The file contents with unsaved text, whose Tabs show the unsaved dot. */
+	readonly unsavedContents?: ReadonlySet<string> | undefined;
 	/** The current Workspace's name, which heads its Tabs. */
 	readonly workspaceName: string | null;
 }
@@ -91,6 +93,7 @@ export function WorkbenchTabList({
 	tabModel,
 	tabStripMessages,
 	touch,
+	unsavedContents,
 	workspaceName,
 }: WorkbenchTabListProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -255,6 +258,7 @@ export function WorkbenchTabList({
 					tabModel={tabModel}
 					tabStripMessages={tabStripMessages}
 					touchUi={touch}
+					unsavedContents={unsavedContents}
 				/>
 			</div>
 		</section>

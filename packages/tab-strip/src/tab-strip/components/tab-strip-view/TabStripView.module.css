@@ -476,6 +476,20 @@
 	color: var(--ob-sys-color-icon-primary);
 	background-color: var(--ob-sys-color-surface-pressed);
 }
+/* An unsaved Tab's dot stands in the close glyph's place and gives way to it under the pointer, as
+   VS Code's editor tabs show it. */
+.ct-tab__close-unsaved {
+	display: contents;
+}
+.ct-tab__close-glyph {
+	display: none;
+}
+.ct-tab__close-target:hover .ct-tab__close-unsaved {
+	display: none;
+}
+.ct-tab__close-target:hover .ct-tab__close-glyph {
+	display: contents;
+}
 .ct-tab__close:focus-visible {
 	outline: none;
 }
