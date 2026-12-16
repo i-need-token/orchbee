@@ -62,7 +62,7 @@ export function FileOverlayPanelView({ active, view }: FileOverlayPanelViewProps
 	useLayoutEffect(() => {
 		const root = rootReference.current;
 		if (!active || tabId === null || root === null || focusRequest.count === 0) return;
-		if (focusRequest.take()) handContentFocus(tabId, root);
+		if (focusRequest.take()) handContentFocus(tabId, root, focusRequest.stands);
 	}, [active, focusRequest, handContentFocus, tabId]);
 	return (
 		<div

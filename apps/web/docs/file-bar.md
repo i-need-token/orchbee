@@ -321,8 +321,9 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   content of that file already open.
 - Each Workspace's overlay tabs follow its file contents (`tabs-synced`); a content this Client cannot
   read shows its title. The active tab follows the file the focused Panel shows, and only its view
-  takes the keys the Workbench asks for, also when it shows only after the ask, while the overlay's
-  row leaves such an ask, and publishes its editor to the overlay's commands.
+  takes the keys the Workbench asks for, also when it shows only after the ask, unless the keys act
+  on another Area of Tabs by then, as after a move out of its Area, while the overlay's row leaves
+  such an ask, and publishes its editor to the overlay's commands.
 - Each Panel that shows a file gets the view of its tab, drawn through a portal by the overlay's
   chunk, which loads and draws the views whether or not the overlay shows and keeps the documents of
   every tab a Panel shows held as the active tab's. Each view's content registers its Actions in the

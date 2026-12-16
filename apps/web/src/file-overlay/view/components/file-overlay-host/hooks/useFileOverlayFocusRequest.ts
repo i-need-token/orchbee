@@ -20,7 +20,14 @@ export interface FileOverlayFocusRequest {
 	 * rather than for the view of the active tab, which a Panel may show.
 	 */
 	readonly row: boolean;
-	/** Takes the ask that waits: true once for each ask, then false until the next. */
+	/**
+	 * Whether the last ask still stands, which its content checks again as it takes the keys; always
+	 * for an ask that names no condition.
+	 */
+	readonly stands: () => boolean;
+	/**
+	 * Takes the ask that waits: true once for each ask that still stands, then false until the next.
+	 */
 	readonly take: () => boolean;
 }
 
@@ -37,7 +44,15 @@ interface FileOverlayFocusRequests {
 	readonly focus: FileOverlayFocusRequest;
 }
 
-const NO_ASK = { count: 0, row: false };
+/** One ask for the keys, the Workbench's with the condition it stands on. */
+interface FileOverlayFocusAsk {
+	readonly count: number;
+	readonly row: boolean;
+	readonly stands?: (() => boolean) | undefined;
+}
+
+const NO_ASK: FileOverlayFocusAsk = { count: 0, row: false };
+const STANDS = (): boolean => true;
 const NO_BREADCRUMBS_ASK = { count: 0, select: false };
 
 /**
@@ -51,11 +66,14 @@ export function useFileOverlayFocusRequest(
 	searchSeed: () => CodeEditorSearchSeed | null,
 	heldSearchSeed: () => CodeEditorSearchSeed | null,
 ): FileOverlayFocusRequests {
-	const [asked, setAsked] = useState(NO_ASK);
+	const [asked, setAsked] = useState<FileOverlayFocusAsk>(NO_ASK);
 	const [breadcrumbsAsked, setBreadcrumbsAsked] = useState(NO_BREADCRUMBS_ASK);
 	const taken = useRef(0);
 	const breadcrumbsTaken = useRef(0);
 	const ask = useMemoizedFn(() => setAsked((before) => ({ count: before.count + 1, row: false })));
+	const askWhile = useMemoizedFn((stands?: () => boolean) =>
+		setAsked((before) => ({ count: before.count + 1, row: false, stands })),
+	);
 	const askRow = useMemoizedFn(() =>
 		setAsked((before) => ({ count: before.count + 1, row: true })),
 	);
@@ -64,8 +82,8 @@ export function useFileOverlayFocusRequest(
 	);
 	useImperativeHandle(
 		reference,
-		() => ({ focus: ask, focusBreadcrumbs, focusRow: askRow, heldSearchSeed, searchSeed }),
-		[ask, askRow, focusBreadcrumbs, heldSearchSeed, searchSeed],
+		() => ({ focus: askWhile, focusBreadcrumbs, focusRow: askRow, heldSearchSeed, searchSeed }),
+		[askRow, askWhile, focusBreadcrumbs, heldSearchSeed, searchSeed],
 	);
 	// Each render's own take: the row's layout effects run before this component's, so a callback
 	// that this component's layout effect brings up to date would still hold the previous count.
@@ -75,10 +93,11 @@ export function useFileOverlayFocusRequest(
 			askRow,
 			count: asked.count,
 			row: asked.row,
+			stands: asked.stands ?? STANDS,
 			take: (): boolean => {
 				if (taken.current === asked.count) return false;
 				taken.current = asked.count;
-				return true;
+				return asked.stands?.() !== false;
 			},
 		}),
 		[ask, askRow, asked],

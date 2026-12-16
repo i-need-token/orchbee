@@ -110,9 +110,10 @@ export interface FileOverlayHandle {
 	/**
 	 * Gives the overlay the keys once it shows the change just dispatched: the active tab while the
 	 * overlay is open, as VS Code focuses the editor it opens, or picture-in-picture while it stays
-	 * shrunk. Nothing happens while the overlay is closed.
+	 * shrunk. Nothing happens while the overlay is closed, nor once `stands` answers false, as when the
+	 * keys the ask was for went elsewhere before the view or its content could take them.
 	 */
-	focus(): void;
+	focus(stands?: () => boolean): void;
 	/**
 	 * Gives the overlay's own row the keys as `focus` does, whichever tab is active, where a Panel's
 	 * view would take them for its tab: open, the row's tab, which then acts; shrunk,
