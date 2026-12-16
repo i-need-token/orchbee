@@ -104,6 +104,8 @@ export function useExplorerDrag({
 				if (items === null) return null;
 				return explorerDropReaction(items, item, { copies: copies(active), root, rules });
 			},
+			takes: (active) =>
+				SYSTEM_FILE_DRAG.read(active) !== undefined || FILE_DRAG.read(active) !== undefined,
 		};
 	}, [arrivingPaths, copies, files, intl, itemsOf, root, rules, terminal, workspaceId]);
 }

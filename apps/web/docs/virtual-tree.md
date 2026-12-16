@@ -261,6 +261,9 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
   };
   ```
 
+- `takes` names the drags the tree takes at all. Any other drag goes through to the drop target
+  around the tree, as a whole Tab or Area dragged to the File Bar's edge reaches the File Bar; without
+  `takes` the tree takes every drag and refuses through `over`.
 - `reorder` lets a drag put the rows of a flat list in another order, each row sliding to its place
   as the drag moves; `drag` then makes only what the rows carry elsewhere. Every row of the list
   mounts while such a drag lasts, so give it only to a list that stays short.

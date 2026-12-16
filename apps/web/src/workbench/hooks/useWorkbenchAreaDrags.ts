@@ -1,15 +1,22 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
+import { fileBarMessages, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import type { TabStripDragDetach } from '@orchbee/tab-strip';
 import * as React from 'react';
 
-import { carryPointerDrag, PointerDragCarrier } from '../../pointer-drag';
-import { workspaceHoldsArea } from '../../project-workspace';
+import { carryPointerDrag, PointerDragCarrier, startPointerDrag } from '../../pointer-drag';
+import { findWorkbenchWorkspace, workspaceHoldsArea } from '../../project-workspace';
 import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
-import { WORKBENCH_TAB_DRAG, type WorkbenchTabDragPayload } from '../model/workbench-area-drag';
+import {
+	WORKBENCH_AREA_DRAG,
+	WORKBENCH_TAB_DRAG,
+	type WorkbenchAreaDragPayload,
+	type WorkbenchTabDragPayload,
+} from '../model/workbench-area-drag';
+import { movesDockedArea, readWorkbenchDockedLayout } from '../model/workbench-docked-layout';
 import type { WorkbenchDragHover } from '../model/WorkbenchDragHover';
 import type { WorkbenchFloatDrop } from '../model/WorkbenchFloatDrop';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
-import type { WorkbenchAuthority } from '../types/workbench-authority';
+import type { WorkbenchAreaReference, WorkbenchAuthority } from '../types/workbench-authority';
 import type { useWorkbenchActions } from './useWorkbenchActions';
 
 /** Drags of whole Tabs and Areas in this window, and the places on their way. */
@@ -21,6 +28,14 @@ export interface WorkbenchAreaDrags {
 	readonly carryTab: (terminalContextId: string, detach: TabStripDragDetach) => boolean;
 	readonly float: WorkbenchFloatDrop;
 	readonly hover: WorkbenchDragHover;
+	/**
+	 * Follows a press on a docked Area's grip, its Tab row's blank space or the File Bar's toggles row,
+	 * which a drag turns into moving the whole Area.
+	 */
+	readonly pressArea: (
+		area: WorkbenchAreaReference,
+		event: React.PointerEvent<HTMLElement>,
+	) => void;
 }
 
 interface UseWorkbenchAreaDragsOptions {
@@ -34,7 +49,9 @@ interface UseWorkbenchAreaDragsOptions {
 /**
  * A window's drags of whole Tabs and Areas, absent without the Area commands. A Tab, or a Tab Group by
  * its name, that leaves its Tab row goes on with its name beside the pointer to the places that take
- * it, and a release there moves it through the Tab's move Action, as its Move to list does.
+ * it, and a release there moves it through the Tab's move Action, as its Move to list does. A docked
+ * Area dragged by its grip goes there with its name too, and a release moves or merges it through
+ * the Area's Actions, as its Area menu does.
  */
 export function useWorkbenchAreaDrags({
 	authority,
@@ -43,6 +60,71 @@ export function useWorkbenchAreaDrags({
 	invoke,
 	projectWorkspaceRuntime,
 }: UseWorkbenchAreaDragsOptions): WorkbenchAreaDrags | undefined {
+	const intl = useOrchbeeIntl();
+	/** The Workspace an Area of Tabs belongs to; for the File Bar, the one this window shows. */
+	const workspaceOf = (area: WorkbenchAreaReference) => {
+		const state = projectWorkspaceRuntime.getSnapshot();
+		if (area.kind === 'tabs') {
+			return state.workspaces.find((each) => workspaceHoldsArea(each, area.terminalContextId));
+		}
+		const { activeLocation } = state;
+		return activeLocation.kind === 'workspace'
+			? findWorkbenchWorkspace(state, activeLocation.workspaceId)
+			: undefined;
+	};
+	const pressArea = useMemoizedFn(
+		(area: WorkbenchAreaReference, event: React.PointerEvent<HTMLElement>): void => {
+			let endFloat: (() => void) | null = null;
+			const start = () => {
+				const workspace = workspaceOf(area);
+				if (workspace === undefined) return null;
+				const workspaceId = workspace.id;
+				let label = intl.formatMessage(fileBarMessages.label);
+				if (area.kind === 'tabs') {
+					const tabs = projectWorkspaceRuntime.getTerminalContext(area.terminalContextId)?.tabModel;
+					const { activeTabId, tabs: shown } = tabs?.getSnapshot() ?? {
+						activeTabId: null,
+						tabs: [],
+					};
+					label =
+						(shown.find((tab) => tab.id === activeTabId) ?? shown[0])?.title ??
+						intl.formatMessage(workbenchMessages.contentMoveLayout);
+				}
+				const payload: WorkbenchAreaDragPayload = {
+					area,
+					changesBeside: (target, side) => {
+						const now = findWorkbenchWorkspace(projectWorkspaceRuntime.getSnapshot(), workspaceId);
+						return (
+							now !== undefined &&
+							movesDockedArea(readWorkbenchDockedLayout(now), area, target, side)
+						);
+					},
+					merge: (targetTerminalContextId) => {
+						if (area.kind !== 'tabs') return;
+						invoke(
+							WORKBENCH_ACTION_IDS.mergeArea,
+							{ targetTerminalContextId, terminalContextId: area.terminalContextId },
+							'pointer',
+						);
+					},
+					relocate: (destination) => {
+						invoke(
+							WORKBENCH_ACTION_IDS.relocateArea,
+							{ area, destination, workspaceId },
+							'pointer',
+						);
+					},
+					workspaceId,
+				};
+				endFloat = float.begin();
+				return WORKBENCH_AREA_DRAG.carry(payload, label);
+			};
+			startPointerDrag(event.nativeEvent, event.currentTarget, start, () => {
+				endFloat?.();
+				endFloat = null;
+			});
+		},
+	);
 	const carryTab = useMemoizedFn(
 		(terminalContextId: string, { groupId, pointer, tabIds }: TabStripDragDetach): boolean => {
 			const context = projectWorkspaceRuntime.getTerminalContext(terminalContextId);
@@ -114,7 +196,7 @@ export function useWorkbenchAreaDrags({
 	);
 	const serves = authority.changeAreas !== undefined;
 	return React.useMemo(
-		() => (serves ? { carryTab, float, hover } : undefined),
-		[carryTab, float, hover, serves],
+		() => (serves ? { carryTab, float, hover, pressArea } : undefined),
+		[carryTab, float, hover, pressArea, serves],
 	);
 }

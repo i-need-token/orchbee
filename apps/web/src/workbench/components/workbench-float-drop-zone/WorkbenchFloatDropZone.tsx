@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 
 import { registerPointerDropTarget, type PointerDrag } from '../../../pointer-drag';
 import { useWorkbenchDropLabelPlace } from '../../hooks/useWorkbenchDropLabelPlace';
-import { WORKBENCH_TAB_DRAG } from '../../model/workbench-area-drag';
+import { WORKBENCH_AREA_DRAG, WORKBENCH_TAB_DRAG } from '../../model/workbench-area-drag';
 import { WORKBENCH_CONTENT_DRAG, WORKBENCH_PANEL_DRAG } from '../../model/workbench-content-drag';
 import type { WorkbenchFloatDrop } from '../../model/WorkbenchFloatDrop';
 import styles from './WorkbenchFloatDropZone.module.css';
@@ -19,12 +19,19 @@ function takes(drag: PointerDrag): boolean {
 	return (
 		WORKBENCH_CONTENT_DRAG.read(drag) !== undefined ||
 		WORKBENCH_PANEL_DRAG.read(drag) !== undefined ||
-		WORKBENCH_TAB_DRAG.read(drag) !== undefined
+		WORKBENCH_TAB_DRAG.read(drag) !== undefined ||
+		WORKBENCH_AREA_DRAG.read(drag) !== undefined
 	);
 }
 
 /** What a release here floats, or null where floating it would change nothing. */
 function floatingOf(drag: PointerDrag): (() => void) | null {
+	const area = WORKBENCH_AREA_DRAG.read(drag);
+	if (area !== undefined) {
+		return () => {
+			area.relocate({ kind: 'float' });
+		};
+	}
 	const carried =
 		WORKBENCH_CONTENT_DRAG.read(drag) ??
 		WORKBENCH_PANEL_DRAG.read(drag) ??
@@ -36,13 +43,13 @@ function floatingOf(drag: PointerDrag): (() => void) | null {
 }
 
 /**
- * The place at the top right of the terminal area where a drag of a content, a Panel or a whole Tab
- * drops to become a new floating window, shown while such a drag runs, as VS Code shows a target for
- * a new window. It lights up while a release would float what the drag carries, over it or with Alt
- * held anywhere. Laid out there, it is drawn at that spot above everything in the window, so that a
- * picture in picture standing there never hides it. A drag drops here through this target, except
- * that a Panel's drag finds the place by its slot while its own Tab's layout carries it. What is
- * already alone in a floating window of one Tab stays.
+ * The place at the top right of the terminal area where a drag of a content, a Panel, a whole Tab
+ * or a docked Area drops to become a new floating window, shown while such a drag runs, as VS Code
+ * shows a target for a new window. It lights up while a release would float what the drag carries,
+ * over it or with Alt held anywhere. Laid out there, it is drawn at that spot above everything in
+ * the window, so that a picture in picture standing there never hides it. A drag drops here through
+ * this target, except that a Panel's drag finds the place by its slot while its own Tab's layout
+ * carries it. What is already alone in a floating window of one Tab stays.
  */
 export function WorkbenchFloatDropZone({ float }: WorkbenchFloatDropZoneProps): React.ReactNode {
 	const intl = useOrchbeeIntl();

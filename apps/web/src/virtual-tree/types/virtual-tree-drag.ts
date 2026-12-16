@@ -52,6 +52,12 @@ export interface VirtualTreeDragAndDrop<K, T> {
 		  ) => VirtualTreeDropReaction | null)
 		| undefined;
 	/**
+	 * Whether the tree takes what `drag` carries at all. One it does not take goes through to the drop
+	 * target around the tree, as a whole Tab dragged to the File Bar's edge does. Absent, the tree takes
+	 * every drag and refuses through `over`.
+	 */
+	readonly takes?: ((drag: PointerDrag) => boolean) | undefined;
+	/**
 	 * Drops `drag` on `target`, or on the tree for null, where `over` accepted it. `side` is the half of
 	 * the target's row under the pointer.
 	 */
