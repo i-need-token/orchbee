@@ -34,7 +34,8 @@ struct RemovedTarget {
 const MAXIMUM_DETACHED_ATTACHMENTS: usize = 256;
 /// While this many Detaches wait for cleanup, a request that would open another controller or
 /// transient attachment is refused before it asks the Host. Each controller is released once and
-/// at most eight exist, so the backlog never holds more than seventeen.
+/// at most `MAXIMUM_CONTROLLER_GRANTS` exist, so the backlog never holds more than this limit plus
+/// one release per controller and one more.
 const DETACH_BACKLOG_LIMIT: usize = 8;
 
 #[derive(Default)]

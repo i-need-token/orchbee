@@ -681,12 +681,13 @@ fn delivery_requires_exact_feedback_and_does_not_stall_another_attachment() -> T
 
 #[test]
 fn snapshot_recovery_and_detach_are_attachment_scoped_and_capacity_is_reclaimed() -> TestResult {
+    let full = u8::try_from(MAXIMUM_VIEWERS)?;
     let mut viewers = HostViewers::default();
-    for id in 1..=24 {
+    for id in 1..=full {
         viewers.admit(&request(id)?).map_err(|e| format!("{e:?}"))?;
     }
     assert_eq!(
-        viewers.admit(&request(25)?),
+        viewers.admit(&request(full + 1)?),
         Err(ViewerRejection::CapacityExceeded)
     );
     assert_eq!(
@@ -713,7 +714,9 @@ fn snapshot_recovery_and_detach_are_attachment_scoped_and_capacity_is_reclaimed(
     viewers.receive(delta, epoch);
     assert_eq!(viewers.closed_ids(), vec![[1; 16]]);
     viewers.remove(request(1)?.attachment_id);
-    viewers.admit(&request(25)?).map_err(|e| format!("{e:?}"))?;
+    viewers
+        .admit(&request(full + 1)?)
+        .map_err(|e| format!("{e:?}"))?;
     viewers.receive(frame(1, 3, epoch)?, epoch);
     assert_eq!(
         viewers.poll(request(1)?.attachment_id),

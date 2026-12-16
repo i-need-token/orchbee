@@ -21,7 +21,10 @@ use orchbee_terminal_protocol::{
 use super::validate_event;
 use crate::diagnostic_events::Anomaly;
 
-pub(super) const MAXIMUM_VIEWERS: usize = 24;
+/// The viewers one Host connection admits: room for two windows' visible terminals with their
+/// picture-in-picture and last-line viewers. A retired target's tombstone holds this many viewer
+/// IDs, so the tombstone store's bound also limits it.
+pub(super) const MAXIMUM_VIEWERS: usize = 48;
 const MAXIMUM_VIEWER_EVENTS: usize = 4;
 const MAXIMUM_RETAINED_VIEWER_RECORD_BYTES: usize = 128 * 1024 * 1024;
 

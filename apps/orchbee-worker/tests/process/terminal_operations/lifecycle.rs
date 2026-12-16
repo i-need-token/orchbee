@@ -71,8 +71,12 @@ fn viewer(
     Ok(result.outcome)
 }
 
+/// The viewers one Host connection admits: the Worker's `MAXIMUM_VIEWERS`, which a process test
+/// cannot read.
+const VIEWERS: u8 = 48;
+
 #[test]
-fn real_close_disposes_twenty_four_live_viewer_entries_and_preserves_sibling_and_replay()
+fn real_close_disposes_a_full_set_of_live_viewer_entries_and_preserves_sibling_and_replay()
 -> TestResult {
     let fixture = RuntimeFixture::new()?;
     let _host = RunningHost::start(&fixture)?;
@@ -92,7 +96,7 @@ fn real_close_disposes_twenty_four_live_viewer_entries_and_preserves_sibling_and
     else {
         return Err("sibling launch".into());
     };
-    for id in 1..=24 {
+    for id in 1..=VIEWERS {
         assert_eq!(
             viewer(
                 &mut server,
@@ -109,7 +113,7 @@ fn real_close_disposes_twenty_four_live_viewer_entries_and_preserves_sibling_and
     assert_eq!(
         viewer(
             &mut server,
-            25,
+            VIEWERS + 1,
             TerminalViewerAction::Attach {
                 delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
                 host_epoch: sibling.identity().host_epoch(),
@@ -175,7 +179,7 @@ fn real_close_disposes_twenty_four_live_viewer_entries_and_preserves_sibling_and
         TerminalLifecycleOutcome::TargetObserved(None)
     );
     assert_eq!(step(&mut server, dispose)?, disposed);
-    for id in 1..=24 {
+    for id in 1..=VIEWERS {
         assert_eq!(
             viewer(&mut server, id, TerminalViewerAction::Poll)?,
             TerminalViewerOutcome::Rejected(ViewerRejection::AttachmentUnavailable)
@@ -185,7 +189,7 @@ fn real_close_disposes_twenty_four_live_viewer_entries_and_preserves_sibling_and
             TerminalViewerOutcome::Detached
         );
     }
-    for id in 26..=49 {
+    for id in VIEWERS + 2..=2 * VIEWERS + 1 {
         assert_eq!(
             viewer(
                 &mut server,

@@ -2,11 +2,11 @@
 //! sequences for exact viewer and terminal identities. It admits local grant use without
 //! granting Server authorization or performing Host I/O.
 
-use orchbee_capability_node_protocol::{ControlRejection, HostTerminalId, OperationId};
+use orchbee_capability_node_protocol::{
+    ControlRejection, HostTerminalId, MAXIMUM_CONTROLLER_GRANTS, OperationId,
+};
 use orchbee_terminal_protocol::ProjectionDemand;
 use std::{collections::BTreeMap, num::NonZeroU64};
-
-const MAXIMUM_CONTROLLERS: usize = 8;
 
 #[derive(Clone, Copy)]
 pub(crate) struct ControlGrant {
@@ -37,7 +37,7 @@ impl HostControllers {
         controller_id: OperationId,
         terminal_id: HostTerminalId,
     ) -> Result<(), ControlRejection> {
-        if self.grants.len() >= MAXIMUM_CONTROLLERS
+        if self.grants.len() >= MAXIMUM_CONTROLLER_GRANTS
             || self.contains(controller_id)
             || self
                 .grants
@@ -69,7 +69,7 @@ impl HostControllers {
         terminal_id: HostTerminalId,
         revision: NonZeroU64,
     ) -> bool {
-        if self.grants.len() >= MAXIMUM_CONTROLLERS
+        if self.grants.len() >= MAXIMUM_CONTROLLER_GRANTS
             || self.contains(grant.controller_id)
             || self
                 .grants
@@ -133,7 +133,7 @@ impl HostControllers {
             }
             Some(grant) => Ok(Some(grant)),
             None if self.for_terminal(terminal).is_some() => Err(ControlRejection::NotController),
-            None if self.grants.len() >= MAXIMUM_CONTROLLERS => {
+            None if self.grants.len() >= MAXIMUM_CONTROLLER_GRANTS => {
                 Err(ControlRejection::ControllerBusy)
             }
             None => Ok(None),

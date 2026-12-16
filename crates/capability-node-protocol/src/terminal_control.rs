@@ -12,6 +12,10 @@ pub const MAXIMUM_PASTE_CONTENT_BYTES: usize = 256 * 1024;
 /// it: the event names the content's type and carries a one-time password, whatever the content's
 /// length.
 pub const MAXIMUM_PASTE_EVENT_BYTES: usize = 256;
+/// The most controller grants a Worker holds on one Host connection; an Acquire past them answers
+/// `ControllerBusy`. The Server reserves no more controllers for one Worker, so it refuses such an
+/// Acquire itself.
+pub const MAXIMUM_CONTROLLER_GRANTS: usize = 32;
 
 /// The type of a file a person pasted, which the Host offers a program in a paste event.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

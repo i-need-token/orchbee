@@ -697,9 +697,10 @@ cleanup detaches each closed viewer, and every other viewer keeps its slot and s
 The OBCN viewer carrier and Worker attachment transitions now serve Server's admitted Client
 Session relay, with actual Host process traces. Server owns OBCS viewer messages and Session cleanup;
 bare Linux entry now consumes this path.
-Twenty-four live viewers, at most one retained Host record per viewer, and a 128 MiB aggregate
-retained-record budget are implementation bounds, not release performance budgets; the owning
-model is the [viewer capacity and record budget reference](docs/viewer-capacity-and-record-budget.md).
+The live-viewer bound per Host connection, at most one retained Host record per viewer, and a
+128 MiB aggregate retained-record budget are implementation bounds, not release performance
+budgets; the owning model is the
+[viewer capacity and record budget reference](docs/viewer-capacity-and-record-budget.md).
 A missing or contradictory feedback never acknowledges a Host frame.
 `NeedSnapshot` preserves its reason and sequence; `ProjectionBlocked` remains an attachment event.
 A full delivery slot closes only that viewer and releases its queued bytes, and a valid record
@@ -779,8 +780,9 @@ cleanup detaches with its controller, and writes a `flow` record; a lease event 
 the broker does not hold is dropped and recorded. A release whose Detach the Host
 refuses or answers otherwise still forgets the grant. Exact retired-target events
 after known Dispose are validated and drained. Neither release nor loss promotes another
-viewer or terminates retained execution. Controller grants stay capped at eight regardless of
-viewer count; cleanup and normal operations share the single Host writer.
+viewer or terminates retained execution. Controller grants stay capped by the protocol's
+`MAXIMUM_CONTROLLER_GRANTS` regardless of viewer count; cleanup and normal operations share the
+single Host writer.
 
 Deterministic grant tests cover exclusivity, stale scope, pending acquisition, sequence exhaustion,
 and explicit re-acquisition. The paste process test covers typed Host failures with no replay.
@@ -1462,8 +1464,8 @@ product/Worker/generation/Host epoch/creation/terminal tuple and a distinct mism
 The `target-cleanup` configuration fixes Dispose and explores empty, target, unrelated and full
 (two-slot) viewer caches, target/unrelated controller reservations, distinct old/new controller IDs,
 queued target frame/feedback, old leases and an already admitted Acquire. These finite bounds do
-not establish the actual eight-slot bound. Initial state assumes one authenticated admitted broker
-with immutable epoch/generation; the model has no adoption transition, and a Host terminal an adoption
+not establish the implementation's actual slot bounds. Initial state assumes one authenticated
+admitted broker with immutable epoch/generation; the model has no adoption transition, and a Host terminal an adoption
 quarantines never enters these caches. Configurations use
 no symmetry, state constraint or fairness assumption and claim no eventual cleanup success.
 
@@ -1471,7 +1473,7 @@ no symmetry, state constraint or fairness assumption and claim no eventual clean
 | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Exact fresh authority and one Host request per step/page  | `RejectAuthorization`, `RejectFreshHandoff`, `SubmitHostRequest`; `HandoffRequiresFreshExactAuthorization`, `OneHostRequestPerStep`                                                                                              | Reject every wrong product/Worker/Host field, grant and stale handoff before effects; count actual Host requests for every step kind.                                                                                                  |
 | Known acknowledgment and unknown delivery remain distinct | `ReceiveExactAck`, `ReceiveTypedFailure`, `ReceiveInvalidAck`, timeout/loss actions; `KnownAckRequiresFullCorrelation`, `KnownDisposeNeverRegresses`, `UnknownNeverDispatchesAnotherLifecycleRequest`                            | Check actual success ACK terminal ID plus envelope role/kind/epoch/correlation; typed failure is conservative and needs no invented terminal echo. Check full retained identity and operation/attempt/step separately on OBCN results. |
-| Dispose success waits for exact Worker and Server cleanup | `CommitWorkerTargetCleanup`, `ObserveExactWorkerResult`, `CommitServerTargetCleanup`; `WorkerDisposedResultRequiresTargetCleanup`, `TargetFrameAndFeedbackFreed`, `ServerCompletionRequiresExactReservationRevocation`           | Prepare bounded exact cleanup before Dispose; retain known ACK before nonallocating target removal; exercise all eight slots, queued frames/feedback, unrelated survival, lost Worker result and Server cleanup failure.               |
+| Dispose success waits for exact Worker and Server cleanup | `CommitWorkerTargetCleanup`, `ObserveExactWorkerResult`, `CommitServerTargetCleanup`; `WorkerDisposedResultRequiresTargetCleanup`, `TargetFrameAndFeedbackFreed`, `ServerCompletionRequiresExactReservationRevocation`           | Prepare bounded exact cleanup before Dispose; retain known ACK before nonallocating target removal; exercise every slot, queued frames/feedback, unrelated survival, lost Worker result and Server cleanup failure.                    |
 | Closing fences fresh grants and old cleanup remains exact | `RejectAcquireAfterClose`, `DropOldLeaseExactMatch`, `DropOldLeaseMismatchedReservation`, `DropOldViewer`; `LateAcquireCannotRestoreClosingTarget`, `OldLeaseCannotDeleteDifferentReservation`, `OldLeaseAfterRevocationIsLocal` | Revalidate Acquire after its acknowledgment; old lease Drop after revocation makes no stale Host call and cannot remove a newer controller ID. Unknown Close still permits legitimate exact lease cleanup.                             |
 | Attempt expiry preserves admitted receipts                | `ExpireAttempt`, `ReceiveLateExactAck`; `ExpiryCannotDiscardOutstandingOrKnownReceipt`                                                                                                                                           | Preserve an outstanding result and exact late ACK beyond the 30s attempt admission deadline; settle before Resume or next-step admission.                                                                                              |
 
@@ -1544,25 +1546,25 @@ result delivery, including Host or Server loss after that observation. Inventory
 at most 128 terminals in one page, also subject to the Host control-record byte bound. Every decoded
 row, identity collision, cursor generation and offset is checked before projecting the target.
 
-[Target cleanup](src/host_connection/target_cleanup.rs) captures up to eight exact viewer IDs and
-one exact controller ID before Host I/O. It reserves one generation-local retired-target cell,
-bounded by the existing 1,024 bindings and freed when the Server's `Retire` removes the binding,
+[Target cleanup](src/host_connection/target_cleanup.rs) captures every exact viewer ID of the
+target, up to the viewer bound, and one exact controller ID before Host I/O. It reserves one
+generation-local retired-target cell, bounded by the existing 1,024 bindings and freed when the Server's `Retire` removes the binding,
 so one Host connection can dispose any number of terminals over its life. After the exact Dispose ACK, committing this prepared cell
 and removing existing map entries performs no allocation or further Host exchange. Dropping viewer
 entries releases queued records and feedback flights. Exact retired IDs absorb late validated
 events and make old viewer Detach local; new attachment to the disposed target is rejected.
 Prepared cleanup without an ACK neither removes owners nor establishes disposal.
 
-| Runtime boundary                                              | Executable evidence                                                                                                                                                                                                                                                    |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Receipt ordering, identity, expiry and exhaustion             | [Kernel tests](src/terminal_authorization/lifecycle/tests.rs) cover old mutation replay after multiple queries, changed retained IDs, all later mutation after Unknown, original Launch/Start replay and the `LifecycleActive` fence.                                  |
-| One request, ACK correlation, page validation and result loss | [Adapter tests](src/terminal_lifecycle_operation/tests.rs) exercise the actual dispatch loop with an unrelated closed viewer, all mutation ACK kinds, one fixed-limit page, every target phase, identity conflicts and pre/post-handoff loss.                          |
-| Exact bounded nonallocating cleanup                           | [Cleanup tests](src/host_connection/target_cleanup/tests.rs) exercise zero/one/seven/eight viewers, the ninth refusal, queued record/flight removal, seven surviving controllers, distinct later IDs, the 1,024-cell boundary and a retired cell freeing room past it. |
-| Real Worker and Host                                          | [Process witness](tests/process/terminal_operations/lifecycle.rs) holds eight target viewer entries, forces and observes settlement, disposes the target, replays after inventory, detaches old IDs locally and attaches eight fresh sibling viewers.                  |
+| Runtime boundary                                              | Executable evidence                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Receipt ordering, identity, expiry and exhaustion             | [Kernel tests](src/terminal_authorization/lifecycle/tests.rs) cover old mutation replay after multiple queries, changed retained IDs, all later mutation after Unknown, original Launch/Start replay and the `LifecycleActive` fence.                                                                             |
+| One request, ACK correlation, page validation and result loss | [Adapter tests](src/terminal_lifecycle_operation/tests.rs) exercise the actual dispatch loop with an unrelated closed viewer, all mutation ACK kinds, one fixed-limit page, every target phase, identity conflicts and pre/post-handoff loss.                                                                     |
+| Exact bounded nonallocating cleanup                           | [Cleanup tests](src/host_connection/target_cleanup/tests.rs) exercise zero, one, all but one and all viewers, the refusal past the bound, queued record/flight removal, every other controller surviving at the grant bound, distinct later IDs, the 1,024-cell boundary and a retired cell freeing room past it. |
+| Real Worker and Host                                          | [Process witness](tests/process/terminal_operations/lifecycle.rs) fills the viewer bound with target viewer entries, forces and observes settlement, disposes the target, replays after inventory, detaches old IDs locally and attaches as many fresh sibling viewers.                                           |
 
-These Worker witnesses do not prove Server's eight live Client reservations, delayed Acquire
-revalidation, old Client lease Drop or the final Closed publication gate. Those remain Server-owned
-refinement obligations; no Worker receipt permits automatic recovery from mutating Unknown.
+These Worker witnesses do not prove Server's live Client reservations at its per-Worker bound,
+delayed Acquire revalidation, old Client lease Drop or the final Closed publication gate. Those
+remain Server-owned refinement obligations; no Worker receipt permits automatic recovery from mutating Unknown.
 
 ## Verification
 

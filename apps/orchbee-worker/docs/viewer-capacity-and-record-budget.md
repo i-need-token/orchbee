@@ -1,11 +1,11 @@
 # Viewer capacity and retained record budget
 
 `src/host_connection/viewers.rs` owns the Worker-side bounds for Server-issued
-terminal viewers: at most `MAXIMUM_VIEWERS` (24) admitted attachments, at most
+terminal viewers: at most `MAXIMUM_VIEWERS` admitted attachments, at most
 one retained projection record, four FIFO events and one terminal-settlement record per viewer, and an aggregate
 `MAXIMUM_RETAINED_VIEWER_RECORD_BYTES` (128 MiB) budget over retained record
-payloads. `src/host_connection/controllers.rs` keeps the separate
-`MAXIMUM_CONTROLLERS` (8) grant bound, and `src/host_connection/target_cleanup.rs`
+payloads. `src/host_connection/controllers.rs` keeps the separate grant bound,
+the protocol's `MAXIMUM_CONTROLLER_GRANTS`, and `src/host_connection/target_cleanup.rs`
 sizes each retired-target viewer tombstone array by the same `MAXIMUM_VIEWERS`
 constant so a prepared cleanup still captures every viewer on its terminal.
 These are implementation bounds for the authorized Worker capacity slice, not
@@ -94,20 +94,21 @@ failed or incomplete exchange still ends the connection.
 ## Retired-target propagation
 
 `RemovedTarget.viewers` is `[Option<OperationId>; MAXIMUM_VIEWERS]`, and
-`HostViewers::target_ids` returns that same array type. Raising admission to 24
-grows the tombstone identically, so a prepared cleanup captures all 24 viewers
+`HostViewers::target_ids` returns that same array type. Raising admission
+grows the tombstone identically, so a prepared cleanup captures every viewer
 that may be bound to one terminal with no truncation. Owner tests assert the
 store's bound directly:
 `size_of::<RemovedTarget>() * MAXIMUM_RETAINED_TERMINAL_BINDINGS <= 1 MiB` —
-a separately bounded owner allocation, not a process-RSS claim.
+a separately bounded owner allocation, not a process-RSS claim, and the bound
+that limits how far admission can rise.
 
 ## Evidence
 
 Deterministic owner tests — the mechanism is sequential inside one broker, so
 the evidence gap is accounting correctness, not interleaving:
 
-- Admission: 24 viewers admitted, the 25th returns typed `CapacityExceeded`;
-  the controller grant bound stays at 8.
+- Admission: `MAXIMUM_VIEWERS` viewers admitted, the next returns typed
+  `CapacityExceeded`; the controller grant bound stays separate.
 - Accounting: both record kinds are charged by logical length; equality is
   retained; `poll`, `close`, `remove`, and retired-target commit each release
   exactly once.
@@ -119,7 +120,8 @@ the evidence gap is accounting correctness, not interleaving:
 - Safety: a malformed envelope always returns `InvalidData`, and a
   flow-invalid record for an active empty-slot viewer still fails under
   pressure rather than retiring silently.
-- Tombstone: a 24-viewer terminal's prepared cleanup captures all 24 ids.
+- Tombstone: the prepared cleanup of a terminal with `MAXIMUM_VIEWERS` viewers
+  captures every id.
 - Boundary: one test exercises the real 128 MiB ceiling with frames grown
   through a valid optional extension record that the canonical
   `decode_terminal_text_frame` decoder accepts; smaller budgets reach the
