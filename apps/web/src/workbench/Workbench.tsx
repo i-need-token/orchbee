@@ -1351,6 +1351,7 @@ export function Workbench({
 					onKeyDown={fileBarOverlay.onKeyDown}
 					style={
 						{
+							'--ob-comp-workbench-file-bar-overlay-inline-end': `${fileBarOverlay.inlineEnd}px`,
 							'--ob-comp-workbench-file-bar-overlay-inline-size': `${fileBarOverlay.width}px`,
 							'--ob-comp-workbench-file-bar-overlay-inline-start': `${fileBarOverlay.inlineStart}px`,
 						} satisfies CSSProperties

@@ -116,9 +116,10 @@ button.statusNoticeText {
 	min-width: var(--ob-ref-space-0);
 }
 
-/* Without room to dock, the File Bar opens over the terminal area from its side at its own width, as
-   far as that area reaches, below the Tab bar, as the sidebar opens over the content, on the same
-   surface, so nothing beneath shows through. The terminal area runs from its start to the root's end. */
+/* Without room to dock, the File Bar opens over the terminal area at its own place in the layout, at
+   its own width, below the Tab bar, as the sidebar opens over the content, on the same surface, so
+   nothing beneath shows through. It may take the part of the root between its inline start and end:
+   from its place towards the other side, as far as the terminal area reaches. */
 .fileBarScrim {
 	position: absolute;
 	inset: 0;
@@ -133,7 +134,10 @@ button.statusNoticeText {
 	display: flex;
 	width: min(
 		var(--ob-comp-workbench-file-bar-overlay-inline-size),
-		calc(100% - var(--ob-comp-workbench-file-bar-overlay-inline-start))
+		calc(
+			100% - var(--ob-comp-workbench-file-bar-overlay-inline-start) -
+				var(--ob-comp-workbench-file-bar-overlay-inline-end)
+		)
 	);
 	background: var(--ob-sys-color-surface-raised);
 	box-shadow: var(--ob-sys-shadow-overlay);
@@ -145,7 +149,7 @@ button.statusNoticeText {
 }
 
 .fileBarOverlay[data-side='right'] {
-	inset-inline-end: var(--ob-ref-space-0);
+	inset-inline-end: var(--ob-comp-workbench-file-bar-overlay-inline-end);
 	border-inline-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
 }
 
