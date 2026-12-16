@@ -146,6 +146,20 @@ impl Locale {
         }
     }
 
+    /// What a pane shows while the Server had no room for its viewer. It comes back by itself once
+    /// room frees up, so it asks nothing of the person.
+    pub(crate) const fn not_shown_live(self) -> &'static str {
+        match self {
+            Self::EnUs => {
+                "Not shown live: Orchbee's windows show too many terminals at once. It shows \
+                 here again by itself once fewer are shown."
+            }
+            Self::ZhCn => {
+                "未实时显示：Orchbee 各窗口同时显示的终端太多。少显示几个后，它会自动重新显示在这里。"
+            }
+        }
+    }
+
     /// The one sentence for an action whose result is not known.
     pub(crate) const fn outcome_unknown(self) -> &'static str {
         match self {

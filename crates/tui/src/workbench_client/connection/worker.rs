@@ -193,6 +193,9 @@ struct ClientExecutor<C> {
     /// server-side HostViewers budget (8 slots) bounds this collection; the
     /// reconcile command is the only writer that installs new entries.
     attachments: Vec<AttachedTerminal>,
+    /// The terminals whose attach the Server answered busy, with the first and the latest such
+    /// answer of the stretch, so an attach it has no room for settles past [`ROOM_GRACE`].
+    busy_attaches: Vec<BusyAttach>,
     workbench_baseline: Option<Snapshot>,
     pending_create: Option<PendingCreateCommit>,
     pending_panel: Option<crate::workbench_state::PendingPanelCommit>,
@@ -222,6 +225,25 @@ const VIEWER_BUSY_RETRY_PAUSES: [Duration; 7] = [
     Duration::from_millis(128),
     Duration::from_millis(256),
 ];
+
+/// How long an attach the Server keeps answering busy goes on trying before its pane settles as
+/// waiting for room: about as long as a ready viewer request's busy retries last.
+const ROOM_GRACE: Duration = Duration::from_millis(500);
+
+/// How long after a busy answer for a terminal another one still continues its stretch: longer
+/// than the longest pause between the tries of a pane that waits for room, so such a pane settles
+/// at its first busy answer.
+const BUSY_STRETCH_GAP: Duration = Duration::from_secs(10);
+
+/// How many terminals the executor remembers a stretch of busy attach answers for.
+const BUSY_ATTACHES: usize = 64;
+
+/// A stretch of busy answers to the attaches of one terminal.
+struct BusyAttach {
+    action: TerminalViewerAction,
+    first: Instant,
+    latest: Instant,
+}
 
 /// How a ready-lease viewer request answers `ServerBusy`.
 #[derive(Clone, Copy)]
@@ -413,6 +435,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             launch_directory,
             mailbox,
             attachments: Vec::new(),
+            busy_attaches: Vec::new(),
             workbench_baseline: None,
             pending_create: None,
             pending_panel: None,
@@ -572,7 +595,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
         if !target.provenance.attachable() {
             return self
-                .settle_without_attachment(&target, forward_cutoff)
+                .settle_without_attachment(&target, forward_cutoff, false)
                 .await;
         }
 
@@ -608,7 +631,13 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                         self.settle_attach_fault(&target, &outcome, forward_cutoff)
                             .await
                     } else {
-                        self.settle_without_attachment(&target, forward_cutoff)
+                        let no_room = matches!(
+                            outcome,
+                            TerminalViewerOutcome::Unavailable {
+                                reason: ViewerUnavailableReason::ServerBusy
+                            }
+                        );
+                        self.settle_without_attachment(&target, forward_cutoff, no_room)
                             .await
                     }
                 }
@@ -2504,6 +2533,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         &self,
         target: &SetupTarget,
         cutoff: Instant,
+        no_room: bool,
     ) -> Result<SetupCompletion> {
         let reply = self
             .publish_and_wait(
@@ -2511,6 +2541,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     key: target.key.clone(),
                     target_index: target.index,
                     target_provenance: target.provenance.clone(),
+                    no_room,
                 },
                 EventDeadline::Forward(cutoff),
                 cutoff,
@@ -2544,6 +2575,10 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 | ViewerRejectedReason::FeedbackMismatch
                 | ViewerRejectedReason::HostRejected => PaneFault::AttachRejected,
             },
+            // The Server had no room for the viewer, past a short wait.
+            TerminalViewerOutcome::Unavailable {
+                reason: ViewerUnavailableReason::ServerBusy,
+            } => PaneFault::NoRoom,
             TerminalViewerOutcome::Unavailable { .. } => PaneFault::AttachUnavailable,
             TerminalViewerOutcome::Attached { .. }
             | TerminalViewerOutcome::Empty {}
@@ -2662,6 +2697,10 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         Ok(())
     }
 
+    /// The first answer to a setup's attach of `key` other than a busy Server's, which is asked
+    /// again: a reconcile's after it yields the lease for a deferred retry. Busy answers that go
+    /// on past [`ROOM_GRACE`] for the terminal settle as the last of them, so its pane waits for
+    /// room without holding the lease or failing at the deadline.
     async fn viewer_for_initial_attach(
         &mut self,
         owner: SetupOwner<'_>,
@@ -2709,10 +2748,41 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     reason: ViewerUnavailableReason::ServerBusy
                 }
             ) {
+                self.busy_attaches.retain(|busy| busy.action != action);
+                return Ok(InitialAttachResult::Outcome(outcome));
+            }
+            if self.no_room_for(&action) {
                 return Ok(InitialAttachResult::Outcome(outcome));
             }
             self.await_setup_retry(owner, key, cutoff).await?;
         }
+    }
+
+    /// Notes the Server's busy answer to an attach of `action`'s terminal, and answers whether
+    /// its stretch of busy answers went on past [`ROOM_GRACE`]. A stretch ends at an answer other
+    /// than busy, or once no busy answer came for [`BUSY_STRETCH_GAP`].
+    fn no_room_for(&mut self, action: &TerminalViewerAction) -> bool {
+        let now = self.clock.now();
+        if let Some(busy) = self
+            .busy_attaches
+            .iter_mut()
+            .find(|busy| &busy.action == action)
+        {
+            if now.saturating_duration_since(busy.latest) >= BUSY_STRETCH_GAP {
+                busy.first = now;
+            }
+            busy.latest = now;
+            return now.saturating_duration_since(busy.first) >= ROOM_GRACE;
+        }
+        if self.busy_attaches.len() == BUSY_ATTACHES {
+            self.busy_attaches.remove(0);
+        }
+        self.busy_attaches.push(BusyAttach {
+            action: action.clone(),
+            first: now,
+            latest: now,
+        });
+        false
     }
 
     async fn viewer_for_setup(

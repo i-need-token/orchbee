@@ -814,6 +814,7 @@ fn a_parked_focus_disables_the_terminal_rows_that_need_its_attachment() {
                 key: focus,
                 target_index: 0,
                 target_provenance: provenance,
+                no_room: false,
             },
             EventDeadline::Forward(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             &clock,

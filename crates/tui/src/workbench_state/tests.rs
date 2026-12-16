@@ -30,6 +30,7 @@ mod rename_draft;
 mod reorder;
 mod reorder_history;
 mod retirement_handoff;
+mod room_wait;
 mod startup_preference;
 mod switch_membership;
 mod tab_close;

@@ -3639,6 +3639,96 @@ fn busy_reconcile_attach_yields_lease_for_live_input() -> TestResult {
     harness.finish()
 }
 
+/// A pane whose reconcile attach the Server keeps answering busy past the short wait settles as
+/// waiting for room, shown as not live and why, instead of asking again until the episode expires
+/// and parks it as if it never converged.
+#[test]
+fn busy_reconcile_attach_past_the_wait_settles_as_no_room() -> TestResult {
+    let geometry = fixture_geometry()?;
+    let mut initial = snapshot(1, 1);
+    let first = initial.terminal_contexts[0].tabs[0].root.clone();
+    initial.terminal_contexts[0].tabs[0].root = split_node(
+        first,
+        3_001,
+        panel_node(3_010, 3_013, 3_011, 3_012, "peer"),
+        3_014,
+        PanelOrientation::Horizontal,
+        3_020,
+    );
+    // 6 startup steps + the first-observation focus Resize + two busy Attaches — exact.
+    let mut kinds = vec![WireKind::Workbench];
+    kinds.extend([WireKind::Obcs; 8]);
+    let mut harness = Harness::start(kinds, geometry)?;
+    drive_controlling_ready_from_snapshot(&mut harness, initial, geometry)?;
+    let focus_panel = harness.ui.state().focus_panel_id().unwrap().clone();
+    let peer_panel = WorkbenchPanelId::parse(&identity(3_010))?;
+    harness.ui.observe_panes(&[
+        (focus_panel, 0, geometry),
+        (peer_panel.clone(), 1, geometry),
+    ])?;
+
+    let ClientMessage::TerminalControl(resize) = harness.carrier.take_obcs()? else {
+        return Err(test_error("first observation must Resize the focus pane"));
+    };
+    harness
+        .carrier
+        .respond_obcs(ServerMessage::TerminalControlResult(
+            TerminalControlResult::new(
+                resize.request_id().clone(),
+                TerminalControlOutcome::Resized { geometry },
+            ),
+        ))?;
+    let taken = harness.ui.take_next()?;
+    assert!(matches!(
+        harness.ui.settle_taken(taken, FrameCut::None)?,
+        UiEvent::SetupConfigured { .. }
+    ));
+
+    for elapsed in [0, 600] {
+        let ClientMessage::TerminalViewer(attach) = harness.carrier.take_obcs()? else {
+            return Err(test_error("reconcile must attach the observed peer"));
+        };
+        if !matches!(attach.action(), TerminalViewerAction::AttachBinding { .. }) {
+            return Err(test_error("reconcile must AttachBinding the peer"));
+        }
+        harness
+            .carrier
+            .respond_obcs(ServerMessage::TerminalViewerResult(
+                TerminalViewerResult::new(
+                    attach.request_id().clone(),
+                    TerminalViewerOutcome::Unavailable {
+                        reason: orchbee_client_server_protocol::ViewerUnavailableReason::ServerBusy,
+                    },
+                ),
+            ))?;
+        if elapsed == 0 {
+            // The first busy answer yields the lease for a deferred retry, past the short wait.
+            assert!(
+                harness
+                    .mailbox
+                    .await_condition_waiter_before(Instant::now() + WALL_GUARD)
+            );
+            harness.elapsed_millis.store(600, Ordering::SeqCst);
+        }
+    }
+    let taken = harness.ui.take_next()?;
+    assert!(matches!(
+        harness.ui.settle_taken(taken, FrameCut::None)?,
+        UiEvent::PaneFailed
+    ));
+    let record = harness
+        .ui
+        .state()
+        .pane_by_panel(&peer_panel)
+        .ok_or_else(|| test_error("the peer waits for room as a record"))?;
+    assert_eq!(
+        record.fault(),
+        Some(crate::workbench_state::PaneFault::NoRoom)
+    );
+    assert!(harness.ui.state().pane_waits_for_room(&peer_panel));
+    harness.finish()
+}
+
 /// B4 counterexample: one reconcile execution performs at most one
 /// pane-progress action. Two healthy pending panes behind one live focus
 /// pane: the first attach attempt that yields on ServerBusy must rotate

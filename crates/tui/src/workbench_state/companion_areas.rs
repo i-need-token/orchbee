@@ -12,7 +12,7 @@ use std::collections::VecDeque;
 
 use orchbee_client_exchange::time::Instant;
 use orchbee_client_server_protocol::Geometry;
-use orchbee_workbench_protocol::{WorkbenchPanelId, WorkbenchTabId};
+use orchbee_workbench_protocol::{WorkbenchPanelId, WorkbenchTabId, WorkerId};
 
 use super::{
     AttachedPane, AttachmentKey, ClientPhase, ControllerMode, CreateTerminalProvenance,
@@ -172,6 +172,59 @@ impl CompanionLane {
             }
         }
     }
+
+    /// Whether a pane of the lane the Server had no room for is parked until it tries again.
+    pub(super) fn waits_for_room(&self) -> bool {
+        self.records.iter().any(|record| {
+            !record.departing && !record.attached() && record.fault == Some(PaneFault::NoRoom)
+        })
+    }
+
+    /// Lets the lane's panes that wait for room and that `allowed` admits try again, or only the
+    /// first of them. Returns whether one will.
+    pub(super) fn revive_waiting(
+        &mut self,
+        first_only: bool,
+        allowed: impl Fn(&PaneRecord) -> bool,
+    ) -> bool {
+        let mut revived = false;
+        for record in &mut self.records {
+            if !record.departing
+                && !record.attached()
+                && record.fault == Some(PaneFault::NoRoom)
+                && allowed(record)
+            {
+                record.fault = None;
+                revived = true;
+                if first_only {
+                    break;
+                }
+            }
+        }
+        revived
+    }
+
+    /// Gives up the viewer of the lane's last pane on `worker` for a pane of the focused Area the
+    /// Server had no room for: the pane leaves the lane's targets, so the reconcile detaches it,
+    /// and then waits for room as that one did. None is given up while one given up earlier still
+    /// holds its viewer. Returns whether one was.
+    pub(super) fn give_up_for(&mut self, worker: &WorkerId) -> bool {
+        if self
+            .records
+            .iter()
+            .any(|record| record.attached() && record.fault == Some(PaneFault::NoRoom))
+        {
+            return false;
+        }
+        let Some(record) = self.records.iter_mut().rev().find(|record| {
+            !record.departing && record.attached() && record.binding.worker_id() == worker
+        }) else {
+            return false;
+        };
+        record.fault = Some(PaneFault::NoRoom);
+        record.waits_for_room = true;
+        true
+    }
 }
 
 impl WorkbenchClientState {
@@ -248,7 +301,31 @@ impl WorkbenchClientState {
                     record.key.anchor() == anchor
                         && record.key.panel() == panel
                         && !record.departing
-                        && record.retryable()
+                        && (record.retryable() || record.waits_for_room)
+                })
+            })
+    }
+
+    /// Whether `panel` of the visible Area at `location`, while it shows `tab`, holds no viewer
+    /// because the Server had no room for one: its own wait, or that of a pane of the focused
+    /// Area on its machine, which takes its viewer first.
+    pub(crate) fn companion_waits_for_room(
+        &self,
+        location: &ClientContextLocation,
+        tab: &WorkbenchTabId,
+        panel: &WorkbenchPanelId,
+    ) -> bool {
+        let claim = self.focus_room_claim();
+        self.companions
+            .anchor_of(location)
+            .filter(|anchor| anchor.tab_id() == tab)
+            .is_some_and(|anchor| {
+                self.companions.records.iter().any(|record| {
+                    record.key.anchor() == anchor
+                        && record.key.panel() == panel
+                        && !record.departing
+                        && !record.attached()
+                        && (record.waits_for_room || (record.retryable() && claim.starves(record)))
                 })
             })
     }
@@ -443,22 +520,31 @@ impl WorkbenchClientState {
         &mut self,
         sampled_at: Instant,
     ) -> Option<CompanionReconcile> {
+        // The focused Area's panes take their viewers first: while they claim room, the lane
+        // keeps the viewers it holds and attaches none they would compete with.
+        let claim = self.focus_room_claim();
         let targets: Vec<ReconcileTarget> = self
             .companions
             .targets()
+            .filter(|record| record.attached() || !claim.withholds(record))
             .map(ReconcileTarget::new)
             .collect();
         let named: Vec<PaneRef> = targets
             .iter()
             .map(|target| target.pane_ref().clone())
             .collect();
-        let owed = self.companions.records.iter().any(|record| {
-            (record.departing && record.attached())
-                || (!record.departing
-                    && record.attachable()
-                    && !record.attached()
-                    && record.retryable())
-        });
+        let pending = |record: &PaneRecord| {
+            !record.departing
+                && record.attachable()
+                && !record.attached()
+                && record.retryable()
+                && !claim.withholds(record)
+        };
+        let owed = self
+            .companions
+            .records
+            .iter()
+            .any(|record| (record.departing && record.attached()) || pending(record));
         if !owed && named == self.companions.admitted {
             return None;
         }
@@ -466,11 +552,7 @@ impl WorkbenchClientState {
             Some(deadlines) if deadlines.total() > sampled_at => deadlines,
             Some(_) if named == self.companions.admitted => {
                 for record in &mut self.companions.records {
-                    if !record.departing
-                        && record.attachable()
-                        && !record.attached()
-                        && record.retryable()
-                    {
+                    if pending(record) {
                         record.fault = Some(PaneFault::ConvergenceExpired);
                     }
                 }
@@ -521,17 +603,23 @@ impl WorkbenchClientState {
     /// An `Attached` proof for a companion incarnation: installed while its record still wants
     /// it, superseded otherwise, so the executor disposes the viewer.
     pub(crate) fn settle_companion_attached(&mut self, key: &PaneRef) -> SetupEventDisposition {
-        match self.companions.record_mut(key) {
+        let waited = match self.companions.record_mut(key) {
             Some(record) if !record.departing && !record.attached() => {
                 record.attachment = Some(AttachedPane::installed());
                 record.fault = None;
                 record.refusal.due = None;
-                SetupEventDisposition::Applied
+                std::mem::take(&mut record.waits_for_room)
             }
-            _ => SetupEventDisposition::Superseded {
-                desired: key.pane().clone(),
-            },
+            _ => {
+                return SetupEventDisposition::Superseded {
+                    desired: key.pane().clone(),
+                };
+            }
+        };
+        if waited {
+            self.room_probe.note_attached();
         }
+        SetupEventDisposition::Applied
     }
 
     /// A companion viewer's controller mode and the geometry its setup or a resize applied.
@@ -589,10 +677,12 @@ impl WorkbenchClientState {
         } else {
             self.companions.records[position].attachment = None;
         }
+        self.room_probe.note_freed();
     }
 
     /// A companion viewer's fault. A lost viewer attaches again on the next reconcile, as a pane
-    /// the Area still draws; a lost grant leaves it view-only; an attach failure parks it.
+    /// the Area still draws; a lost grant leaves it view-only; an attach failure parks it, and one
+    /// the Server had no room for waits for room.
     pub(crate) fn settle_companion_fault(&mut self, key: &PaneRef, fault: PaneFault) {
         let Some(record) = self.companions.record_mut(key) else {
             return;
@@ -600,6 +690,7 @@ impl WorkbenchClientState {
         match fault {
             PaneFault::ViewerLost => {
                 record.attachment = None;
+                self.room_probe.note_freed();
             }
             PaneFault::ControlLost => {
                 if let Some(attachment) = &mut record.attachment {
@@ -611,10 +702,12 @@ impl WorkbenchClientState {
             PaneFault::AttachRejected
             | PaneFault::AttachUnavailable
             | PaneFault::CapacityExceeded
+            | PaneFault::NoRoom
             | PaneFault::ConvergenceExpired
             | PaneFault::MachineStopped => {
                 if !record.attached() && record.fault != Some(PaneFault::MachineStopped) {
                     record.fault = Some(fault);
+                    record.waits_for_room |= fault == PaneFault::NoRoom;
                 }
             }
         }
@@ -676,6 +769,9 @@ impl WorkbenchClientState {
             Some(record) if record.projected() => {
                 ClientPhase::Ready(ReadyAttachment::new(selected, record.mode()?.clone()))
             }
+            // A pane that waits for room takes its viewer through an ordinary selection, whose
+            // setup attaches the focus before any other pane.
+            Some(record) if record.waits_for_room => return None,
             Some(record) if !record.attached() && !record.retryable() && record.attachable() => {
                 ClientPhase::RetryableAttachUnavailable(selected)
             }
@@ -720,6 +816,15 @@ impl WorkbenchClientState {
         if let Some(geometry) = latest_geometry {
             self.latest_geometry = geometry;
         }
+        // A pane this Area was giving up for the one the focus left keeps its viewer, and the
+        // Area's panes that wait for room try again, now that it holds the focus.
+        for record in &mut self.panes {
+            if record.attached() && record.fault == Some(PaneFault::NoRoom) {
+                record.fault = None;
+                record.waits_for_room = false;
+            }
+        }
+        self.revive_focus_room(false);
         // The focus lane's records that still owe an attach open its episode now: no change of
         // leaves will.
         self.reconcile_deadlines = self

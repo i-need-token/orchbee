@@ -721,6 +721,7 @@ fn removing_a_focus_parked_by_a_failed_attach_keeps_the_client() {
                 key: focus.clone(),
                 target_index: 0,
                 target_provenance: provenance,
+                no_room: false,
             },
             EventDeadline::Forward(clock.now() + OPERATION_TOTAL),
             &clock,

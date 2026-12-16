@@ -1861,6 +1861,98 @@ fn run_attempted_busy_switch_expiry() -> TestResult {
     harness.finish_after_worker_failure(CarrierFailure::Deadline)
 }
 
+/// A switch whose attach the Server keeps answering busy past the short wait parks its focus
+/// without a viewer, waiting for room, instead of asking again until its deadline retires the
+/// carrier.
+#[test]
+fn busy_switch_attach_past_the_wait_parks_the_focus_for_room() -> TestResult {
+    let geometry = fixture_geometry()?;
+    let mut harness = Harness::start(
+        vec![
+            WireKind::Workbench,
+            WireKind::Obcs,
+            WireKind::Obcs,
+            WireKind::Obcs,
+            WireKind::Obcs,
+            WireKind::Obcs,
+            WireKind::Workbench,
+            WireKind::Obcs,
+            WireKind::Obcs,
+            WireKind::Obcs,
+        ],
+        geometry,
+    )?;
+    drive_controlling_startup(&mut harness, geometry, 3)?;
+    let old = harness.ui.state().desired().unwrap().clone();
+    let switch = harness.ui.admit_switch(1)?;
+    assert!(matches!(
+        drive_switch_snapshot(&mut harness)?,
+        UiEvent::SwitchSnapshot {
+            decision: RefreshDecision::Cleanup(_),
+            ..
+        }
+    ));
+    let ClientMessage::TerminalViewer(detach) = harness.carrier.take_obcs()? else {
+        return Err(test_error("Switch must Detach the old Ready viewer"));
+    };
+    harness
+        .carrier
+        .respond_obcs(ServerMessage::TerminalViewerResult(
+            TerminalViewerResult::new(
+                detach.request_id().clone(),
+                TerminalViewerOutcome::Detached {},
+            ),
+        ))?;
+    assert!(matches!(
+        harness.ui.settle_next(FrameCut::None)?,
+        UiEvent::SwitchOldDetached {
+            work,
+            detached,
+            continuation: SwitchDetachContinuation::Attach(_),
+        } if work == switch.key && detached == old
+    ));
+    let installed = harness.ui.state().desired().unwrap().clone();
+    for elapsed in [0, 600] {
+        let ClientMessage::TerminalViewer(attach) = harness.carrier.take_obcs()? else {
+            return Err(test_error("Switch target must AttachBinding"));
+        };
+        assert_eq!(attach.action(), &attach_action(1)?);
+        harness
+            .carrier
+            .respond_obcs(ServerMessage::TerminalViewerResult(
+                TerminalViewerResult::new(
+                    attach.request_id().clone(),
+                    TerminalViewerOutcome::Unavailable {
+                        reason: ViewerUnavailableReason::ServerBusy,
+                    },
+                ),
+            ))?;
+        if elapsed == 0 {
+            if !harness
+                .mailbox
+                .await_condition_waiter_before(std::time::Instant::now() + Duration::from_secs(2))
+            {
+                return Err(test_error("a busy Attach did not enter its retry wait"));
+            }
+            harness.elapsed_millis.store(600, Ordering::SeqCst);
+            harness.mailbox.wake_waiters();
+        }
+    }
+    assert!(matches!(
+        harness.ui.settle_next(FrameCut::None)?,
+        UiEvent::SetupWithoutAttachment {
+            key,
+            continuation: CleanupContinuation::Stable,
+        } if &key == installed.anchor()
+    ));
+    assert_eq!(
+        harness.ui.state().phase_kind(),
+        ClientPhaseKind::RetryableAttachUnavailable
+    );
+    assert!(harness.ui.state().pane_waits_for_room(installed.panel()));
+    harness.finish()
+}
+
 fn drive_switch_to_pending_unattached(
     harness: &mut Harness,
     target_index: usize,

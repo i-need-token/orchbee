@@ -1907,25 +1907,30 @@ fn paint_companions(
                 .iter()
                 .filter_map(|leaf| {
                     let panel = tab.panel(leaf.panel_index)?;
+                    let name = || match native.companion_content(&area.location, panel) {
+                        Some(ShownContent::File(file)) => file.label().to_owned(),
+                        Some(ShownContent::Terminal { terminal, .. }) => {
+                            terminal.primary().display_label().to_owned()
+                        }
+                        None => String::new(),
+                    };
                     let shows = if let Some(terminal) =
                         native.companion_frame(&area.location, tab.tab_id(), panel.panel_id())
                     {
                         floating_boxes::LeafShows::Live(terminal)
+                    } else if native.companion_waits_for_room(
+                        &area.location,
+                        tab.tab_id(),
+                        panel.panel_id(),
+                    ) {
+                        floating_boxes::LeafShows::NotLive(name())
                     } else if let Some(target) =
                         native.companion_read_only_target(&area.location, tab.tab_id(), panel)
                     {
                         let terminal = native.panel_view(&target);
-                        floating_boxes::LeafShows::View(target, terminal)
+                        floating_boxes::LeafShows::View(target, terminal.ok_or_else(name))
                     } else {
-                        floating_boxes::LeafShows::Name(
-                            match native.companion_content(&area.location, panel) {
-                                Some(ShownContent::File(file)) => file.label().to_owned(),
-                                Some(ShownContent::Terminal { terminal, .. }) => {
-                                    terminal.primary().display_label().to_owned()
-                                }
-                                None => String::new(),
-                            },
-                        )
+                        floating_boxes::LeafShows::Name(name())
                     };
                     Some(floating_boxes::CompanionLeaf {
                         area: *leaf,
@@ -3532,6 +3537,8 @@ fn render_leaf(
             native.pane_projection_status(p.panel_id()) == ClientProjectionStatus::Stopped
         }) {
             locale.terminal_status(TerminalStatus::Unavailable)
+        } else if panel.is_some_and(|p| native.pane_waits_for_room(p.panel_id())) {
+            locale.not_shown_live()
         } else if matches!(
             native.phase(),
             DisplayPhase::Ready

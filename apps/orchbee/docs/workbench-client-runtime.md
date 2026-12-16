@@ -486,8 +486,21 @@ under the anchor the focus lane holds by then. A focus move onto such an Area wh
 quiet trades records: the target's become the focus lane's under its anchor, the left Area's join
 the companion lane, and nothing detaches or attaches. Otherwise the target's companion records
 detach first, queued ahead of the ordinary selection. A focus-lane epoch clear keeps the companion
-lane's projections. A controller refused at the Host's bound of eight per Worker connection leaves
-the pane a live read-only one, as for a terminal another Client controls.
+lane's projections. A controller refused at the machine's bound, `MAXIMUM_CONTROLLER_GRANTS`
+(eight on older Hosts), leaves the pane a live read-only one, as for a terminal another Client
+controls.
+
+Both lanes share one Server lane, whose viewers `MAXIMUM_CONNECTION_VIEWERS` bounds, and the
+focused Area's panes claim its room first: the companion lane attaches no pane while a pane of the focused Area waits to
+attach. An attach the Server keeps refusing as busy for half a second leaves its pane without a
+viewer instead of retrying until the setup deadline, and the pane waits for room: in the focused
+Area as the parked selection of a pane without a viewer, which takes no input. While a pane of the
+focused Area waits, the companion lane lets the viewer of its last pane on that pane's machine go,
+one at a time. A pane waiting for room shows by name that it is not shown live and why, and the
+status line says so for the focused pane. A viewer this window lets go, as when a pane closes or
+an Area stops showing a Tab, tries the waiting panes again; room another window gives up is not
+seen here, so they also try again after one second, two, and then every five, the focused pane
+first, and a focus move onto an Area gives its panes the first claim.
 
 ## Startup
 
@@ -532,7 +545,8 @@ observations an ordinary poll makes. A record on the UI's own snapshot subscript
 same way, so a change made outside this Client shows without waiting for a poll or the outer ceiling.
 
 A picture-in-picture's last line, and a pane of an Area this window shows without the focus that
-the companion lane holds no viewer for, come from a read-only view instead: a viewer of the terminal
+the companion lane holds no viewer for and that does not wait for room, come from a read-only view
+instead: a viewer of the terminal
 the box or pane shows, attached on a lane of
 its own without control, so it never resizes the terminal or takes its input. The view polls when
 it attaches and after each hint for it, takes the frames waiting behind a record at most ten a
