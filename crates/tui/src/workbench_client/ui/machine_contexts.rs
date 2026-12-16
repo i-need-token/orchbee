@@ -42,7 +42,8 @@ impl WorkbenchClientView<'_> {
     /// Where a reconnect to the same Session shows again: the context the view shows now, at the
     /// Area of Tabs it focuses there, docked or floating, and the member it focuses there. A
     /// focused Panel that shows a file names its Tab by the Panel's first terminal, or else by the
-    /// first terminal of the Tab, so the reconnect still comes back on that Tab.
+    /// first terminal of the Tab, so the reconnect still comes back on that Tab, and the Client that
+    /// takes on this one's memory shows the file there again.
     #[must_use]
     pub fn rejoin_position(&self) -> Option<(ClientContextTarget, Option<ClientMemberTarget>)> {
         let mut target = self.active_context_target()?;
