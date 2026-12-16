@@ -59,8 +59,18 @@ pub fn render_tab_drag_preview(
             Rect::new(x, y, 1, 1),
         );
     }
+    // Off the row, a release that lands across says so on the status line the across preview
+    // painted; the row's own hint covers it only where the Tab lands in its row or nowhere.
+    let lands_across = preview.marker.is_none()
+        && preview.across.as_ref().is_some_and(|across| {
+            matches!(
+                across.hint,
+                crate::localization::ContentDropHint::Lands(_)
+                    | crate::localization::ContentDropHint::Pinned
+            )
+        });
     let area = frame.area();
-    if area.height > 0 {
+    if area.height > 0 && !lands_across {
         frame.render_widget(
             Paragraph::new(truncate_display(
                 &locale.tab_drag_hint(preview.count, preview.marker.is_some()),

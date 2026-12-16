@@ -259,3 +259,39 @@ fn navigator_preflights_the_complete_visible_source_before_paint_and_hits() {
             .all(|cell| cell.symbol() == ".")
     );
 }
+
+/// A Tab dragged off its row over a place where a release lands: the status line says what the
+/// release does there, not that a release cancels.
+#[test]
+fn a_tab_over_a_landing_across_says_what_the_release_does() {
+    use crate::localization::{ContentDropHint, ContentDropLabel, Locale};
+    let mut terminal = infallible(Terminal::new(TestBackend::new(60, 4)));
+    let preview = crate::tui_hit_map::TabDragPreview {
+        grabbed: Vec::new(),
+        marker: None,
+        marker_line: None,
+        count: 1,
+        across: Some(crate::tui_hit_map::ContentDragPreview {
+            grabbed: Vec::new(),
+            float: None,
+            outline: Some(Rect::new(30, 0, 30, 3)),
+            divide: None,
+            marker: None,
+            hint: ContentDropHint::Lands(ContentDropLabel::IntoArea("hotel".into())),
+        }),
+    };
+    infallible(terminal.draw(|frame| {
+        super::render_tab_drag_preview(
+            frame,
+            &preview,
+            Locale::EnUs,
+            &crate::tui_theme::Theme::rgb_test_dark(),
+        );
+    }));
+    let buffer = terminal.backend().buffer();
+    let status: String = (0..60).map(|x| buffer[(x, 3)].symbol()).collect();
+    assert!(
+        status.starts_with(&Locale::EnUs.content_drop_hint(&preview.across.unwrap().hint)),
+        "{status:?}"
+    );
+}
