@@ -1,7 +1,8 @@
 //! Generated traces of moves between Areas: whatever `tab.relocate`, `area.relocate`,
 //! `area.merge` or `area.set-split-ratio` commits or refuses, every Tab stays exactly once with its
 //! Panels, every Area of Tabs but a Workspace's lone docked one holds a Tab, a Workspace names its
-//! first docked Area of Tabs, and a refusal changes nothing.
+//! first docked Area of Tabs, a refusal changes nothing, and a checkpoint keeps every layout a
+//! commit leaves.
 
 use super::*;
 use orchbee_workbench_protocol::{
@@ -69,8 +70,9 @@ fn generated_area_moves_keep_every_tab_and_settle_every_area() {
             }
         }
     }
-    // Each command and destination committed somewhere in the traces, and the last docked Area
-    // was refused.
+    // Each command and destination committed somewhere in the traces, the last docked Area was
+    // refused, and a checkpoint kept several docked Areas of Tabs and a floating File Bar bound for
+    // the left.
     for outcome in [
         "tab-area",
         "tab-new-area",
@@ -81,6 +83,8 @@ fn generated_area_moves_keep_every_tab_and_settle_every_area() {
         "area-merge",
         "split-ratio",
         "last-docked-area",
+        "kept-docked-areas",
+        "kept-left-file-bar",
     ] {
         assert!(
             seen.contains_key(outcome),
@@ -112,7 +116,7 @@ fn fixture(file_bar: FileBarSide) -> (WorkbenchAuthority, WorkbenchGrant) {
     for terminal in 0..6 {
         authority
             .append_fixture_tab(PresentationBinding {
-                worker_id: WorkerId::parse(&identity(2000)).unwrap(),
+                worker_id: local_worker(),
                 terminal_id: TerminalId::parse(&identity(700 + terminal)).unwrap(),
             })
             .unwrap();
@@ -735,6 +739,56 @@ fn run(steps: &[Step], file_bar: FileBarSide) -> Result<BTreeMap<&'static str, u
             "a Tab was lost, doubled or changed",
         )?;
         settled(&after)?;
+        // A restore costs as much as a few dozen moves, so only every eighth state and the last
+        // go through a checkpoint.
+        if offset % 8 == 7 || offset + 1 == steps.len() {
+            for shape in kept(&authority)? {
+                *seen.entry(shape).or_insert(0) += 1;
+            }
+        }
     }
     Ok(seen)
+}
+
+/// The Worker of the fixture's Directory, which runs its terminals.
+fn local_worker() -> WorkerId {
+    WorkerId::parse(&"09".repeat(16)).unwrap()
+}
+
+/// Whether a checkpoint of `authority` restores every Workspace as it stands, layout included;
+/// answers the shapes Areas take there that the checkpoint kept.
+fn kept(authority: &WorkbenchAuthority) -> Result<Vec<&'static str>, String> {
+    let worker = local_worker();
+    let encoded = authority
+        .checkpoint(&worker)
+        .map_err(|error| format!("checkpoint failed: {error:?}"))?;
+    let restored =
+        WorkbenchAuthority::from_checkpoint(&encoded, authority.session_id().clone(), &worker)
+            .map_err(|error| format!("restore failed: {error:?}"))?;
+    let workspaces = &authority.snapshot().navigation.workspaces;
+    require(
+        restored.snapshot().navigation.workspaces == *workspaces,
+        "a checkpoint did not keep a Workspace as it stood",
+    )?;
+    let layouts = || {
+        workspaces
+            .iter()
+            .filter_map(|workspace| workspace.layout.as_ref())
+    };
+    let mut shapes = Vec::new();
+    if layouts().any(|layout| layout.docked_terminal_contexts().len() > 1) {
+        shapes.push("kept-docked-areas");
+    }
+    if layouts().flat_map(|layout| &layout.floating).any(|area| {
+        matches!(
+            area,
+            FloatingArea::FileBar {
+                side: FileBarSide::Left,
+                ..
+            }
+        )
+    }) {
+        shapes.push("kept-left-file-bar");
+    }
+    Ok(shapes)
 }
