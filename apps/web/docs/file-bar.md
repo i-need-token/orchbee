@@ -227,9 +227,10 @@ is 4 ms.
   Where the authority lays out no Workspaces, as the demo, the setting places it in every Workspace
   and a move writes the setting. The Sidebar never moves. Its width commits on release, while the
   terminals follow its divider as it moves, a resize per column, as they follow the Sidebar's. It
-  docks only where the docked Areas beside it keep their least width, 481 px for each Area of Tabs
-  side by side; otherwise it steps aside as the Sidebar does, as it does while an Area is maximized,
-  and only a docked choice persists, so regained room docks it as it was left.
+  docks only where each docked Area of Tabs beside it keeps 481 px at the layout's shares, wherever
+  the layout holds it; otherwise it steps aside as the Sidebar does, as it does while an Area is
+  maximized, and opens over the layout from the side it stands on, and only a docked choice
+  persists, so regained room docks it as it was left.
 - The toggles row ends in ⋯, the File Bar's Area menu, whose items also end the row's right-click
   menu: Float File Bar, or Put back in layout while it floats, where the authority lays Workspaces
   out; Move File Bar Left or Right while it docks; and Hide File Bar. Floating, by any window, it shows

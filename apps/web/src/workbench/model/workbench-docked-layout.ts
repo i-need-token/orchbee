@@ -1,4 +1,8 @@
-import type { WorkbenchDockedArea, WorkbenchWorkspace } from '../../project-workspace';
+import {
+	listDockedAreaContexts,
+	type WorkbenchDockedArea,
+	type WorkbenchWorkspace,
+} from '../../project-workspace';
 import type { PanelFocusDirection } from '../components/workbench-panel-workspace/model/resolveDirectionalPanelFocus';
 
 type WorkbenchDockedSplit = Extract<WorkbenchDockedArea, { readonly kind: 'split' }>;
@@ -52,10 +56,10 @@ export function readWorkbenchDockedLayout(workspace: WorkbenchWorkspace): Workbe
  */
 export function placeWorkbenchFileBar(
 	root: WorkbenchDockedArea,
-	fileBarSide: 'left' | 'right',
+	side: 'left' | 'right',
 ): WorkbenchDockedArea {
 	const edge = fileBarEdge(root);
-	if (root.kind !== 'split' || edge === null || edge === fileBarSide) return root;
+	if (root.kind !== 'split' || edge === null || edge === side) return root;
 	return { ...root, first: root.second, ratio: 1 - root.ratio, second: root.first };
 }
 
@@ -264,27 +268,89 @@ interface DockedRect {
 	readonly y: number;
 }
 
-/** Where each Area of Tabs of a part of the layout stands in its room, by the layout's shares. */
+/**
+ * Where each Area of Tabs of a part of the layout stands in its room, by the layout's shares of what
+ * the `divider` between two parts leaves.
+ */
 function placeDockedAreas(
 	node: WorkbenchDockedArea,
 	rect: DockedRect,
 	into: Map<string, DockedRect>,
+	divider = 0,
 ) {
 	if (node.kind === 'tabs') into.set(node.terminalContextId, rect);
 	if (node.kind !== 'split') return;
 	if (node.orientation === 'horizontal') {
-		const width = rect.width * node.ratio;
-		placeDockedAreas(node.first, { ...rect, width }, into);
-		placeDockedAreas(node.second, { ...rect, width: rect.width - width, x: rect.x + width }, into);
+		const width = (rect.width - divider) * node.ratio;
+		placeDockedAreas(node.first, { ...rect, width }, into, divider);
+		placeDockedAreas(
+			node.second,
+			{ ...rect, width: rect.width - divider - width, x: rect.x + width + divider },
+			into,
+			divider,
+		);
 		return;
 	}
-	const height = rect.height * node.ratio;
-	placeDockedAreas(node.first, { ...rect, height }, into);
+	const height = (rect.height - divider) * node.ratio;
+	placeDockedAreas(node.first, { ...rect, height }, into, divider);
 	placeDockedAreas(
 		node.second,
-		{ ...rect, height: rect.height - height, y: rect.y + height },
+		{ ...rect, height: rect.height - divider - height, y: rect.y + height + divider },
 		into,
+		divider,
 	);
+}
+
+/**
+ * The least width a part of the layout takes for each Area of Tabs this window shows in it to keep
+ * its least width at the layout's shares, the File Bar and the Areas it leaves out left out; null
+ * where nothing in it is left.
+ */
+function leastDockedWidth(node: WorkbenchDockedArea, hidden: ReadonlySet<string>): number | null {
+	switch (node.kind) {
+		case 'tabs':
+			return hidden.has(node.terminalContextId) ? null : WORKBENCH_AREA_MINIMUM.width;
+		case 'file-bar':
+			return null;
+		case 'split': {
+			const first = leastDockedWidth(node.first, hidden);
+			const second = leastDockedWidth(node.second, hidden);
+			if (first === null || second === null) return first ?? second;
+			if (node.orientation === 'vertical') return Math.max(first, second);
+			return Math.ceil(Math.max(first / node.ratio, second / (1 - node.ratio)) + AREA_DIVIDER_SIZE);
+		}
+	}
+}
+
+/** The split that holds the File Bar beside a neighbor, where it keeps its own width; null for none. */
+function fileBarSplit(node: WorkbenchDockedArea): WorkbenchDockedSplit | null {
+	if (node.kind !== 'split') return null;
+	if (holdsFileBar(node)) return node.orientation === 'horizontal' ? node : null;
+	return fileBarSplit(node.first) ?? fileBarSplit(node.second);
+}
+
+/**
+ * The least width of the part of the layout beside the File Bar, which it docks only beside: wide
+ * enough for each Area of Tabs this window shows there to keep its least width at the layout's
+ * shares. Null where the File Bar has no neighbor side by side or nothing shows there.
+ */
+export function leastWidthBesideFileBar(
+	layout: WorkbenchDockedArea,
+	hidden: ReadonlySet<string>,
+): number | null {
+	const split = fileBarSplit(layout);
+	if (split === null) return null;
+	return leastDockedWidth(split.first.kind === 'file-bar' ? split.second : split.first, hidden);
+}
+
+/**
+ * The side the File Bar stands on beside its neighbor, wherever the layout holds it, which it opens
+ * from when it steps aside; null where it stands beside none side by side.
+ */
+export function fileBarSide(layout: WorkbenchDockedArea): 'left' | 'right' | null {
+	const split = fileBarSplit(layout);
+	if (split === null) return null;
+	return split.first.kind === 'file-bar' ? 'left' : 'right';
 }
 
 /** A part of the layout without the File Bar and the Areas of Tabs left out; null where none is left. */
@@ -366,43 +432,63 @@ export function dockedAreaBeside(
 	return beside?.id ?? null;
 }
 
+/** Where each Area of Tabs a window shows of a layout stands in its room, the rest left out. */
+function placeShownAreas(
+	layout: WorkbenchDockedArea,
+	room: { readonly height: number; readonly width: number },
+	folded: ReadonlySet<string>,
+): ReadonlyMap<string, DockedRect> {
+	const places = new Map<string, DockedRect>();
+	const shown = shownDockedLayout(layout, folded);
+	if (shown !== null) {
+		placeDockedAreas(shown, { ...room, x: 0, y: 0 }, places, AREA_DIVIDER_SIZE);
+	}
+	return places;
+}
+
 /**
- * The docked Areas of Tabs a window folds to fit the room it has for them: none while every Area keeps
- * its least size, else the fewest that let the rest keep theirs, the farthest from the kept Area
- * first. The kept Area, the one the keys act on, never folds; without one the first Area is kept.
+ * The docked Areas of Tabs a window folds to fit the room it has for them, the File Bar stepped aside
+ * first. The Areas shrink by the layout's shares, which stay as they are; while one is narrower or
+ * lower than its least size, the one farthest from the kept Area folds, its room going to its
+ * neighbor. The kept Area, the one the keys act on, never folds; without one the first is kept.
  */
 export function foldDockedAreas(
 	layout: WorkbenchDockedArea,
 	room: { readonly height: number; readonly width: number },
 	kept: string | null,
 ): ReadonlySet<string> {
-	const fits = (folded: ReadonlySet<string>): boolean => {
-		const size = minimumDockedSize(layout, folded);
-		return size === null || (size.width <= room.width && size.height <= room.height);
-	};
 	const folded = new Set<string>();
 	// A room not measured yet folds nothing.
-	if (room.width <= 0 || room.height <= 0 || fits(folded)) return folded;
-	const places = new Map<string, DockedRect>();
-	placeDockedAreas(layout, { height: room.height, width: room.width, x: 0, y: 0 }, places);
-	const keptId = kept !== null && places.has(kept) ? kept : places.keys().next().value;
-	const keptPlace = keptId === undefined ? undefined : places.get(keptId);
-	if (keptPlace === undefined) return folded;
-	const centre = (place: DockedRect) => ({
-		x: place.x + place.width / 2,
-		y: place.y + place.height / 2,
-	});
-	const origin = centre(keptPlace);
-	const distance = (place: DockedRect) => {
-		const { x, y } = centre(place);
-		return Math.hypot(x - origin.x, y - origin.y);
-	};
-	const farthestFirst = [...places]
-		.filter(([id]) => id !== keptId)
-		.sort(([, first], [, second]) => distance(second) - distance(first));
-	for (const [id] of farthestFirst) {
-		folded.add(id);
-		if (fits(folded)) break;
+	if (room.width <= 0 || room.height <= 0) return folded;
+	const areas = listDockedAreaContexts(layout);
+	const keptId = kept !== null && areas.includes(kept) ? kept : areas[0];
+	for (;;) {
+		const places = placeShownAreas(layout, room, folded);
+		const keptPlace = keptId === undefined ? undefined : places.get(keptId);
+		if (
+			keptPlace === undefined ||
+			[...places.values()].every(
+				(place) =>
+					place.width >= WORKBENCH_AREA_MINIMUM.width &&
+					place.height >= WORKBENCH_AREA_MINIMUM.height,
+			)
+		) {
+			return folded;
+		}
+		const centre = (place: DockedRect) => ({
+			x: place.x + place.width / 2,
+			y: place.y + place.height / 2,
+		});
+		const origin = centre(keptPlace);
+		let farthest: { readonly distance: number; readonly id: string } | null = null;
+		for (const [id, place] of places) {
+			if (id === keptId) continue;
+			const { x, y } = centre(place);
+			const distance = Math.hypot(x - origin.x, y - origin.y);
+			if (farthest === null || distance > farthest.distance) farthest = { distance, id };
+		}
+		// The kept Area alone keeps the whole room, whatever its size.
+		if (farthest === null) return folded;
+		folded.add(farthest.id);
 	}
-	return folded;
 }

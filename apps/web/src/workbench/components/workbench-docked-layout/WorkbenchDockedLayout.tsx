@@ -137,6 +137,7 @@ export function WorkbenchDockedLayout({
 					/>
 				) : (
 					<AreaSplit
+						hiddenAreas={hiddenAreas}
 						key={node.splitId}
 						place={place}
 						renderNode={renderNode}
@@ -221,12 +222,16 @@ function FileBarSplit({
 /** A share closer than this to the layout's own is the same. */
 const RATIO_TOLERANCE = 0.0005;
 
-/** The least room a part of a split keeps along it while both parts show, in pixels. */
+/**
+ * The least room a part of a split keeps along it while both parts show, in pixels, the Areas this
+ * window leaves out left out.
+ */
 function minimumAlong(
 	node: WorkbenchDockedArea,
 	orientation: WorkbenchDockedSplit['orientation'],
+	hiddenAreas: ReadonlySet<string>,
 ): number | undefined {
-	const size = minimumDockedSize(node);
+	const size = minimumDockedSize(node, hiddenAreas);
 	if (size === null) return undefined;
 	return orientation === 'horizontal' ? size.width : size.height;
 }
@@ -234,15 +239,18 @@ function minimumAlong(
 /**
  * Two parts by their shares, which a drag or the keys on the divider between them change for every
  * window. A part that shows nothing gives its neighbor the whole space: the File Bar above or below an
- * Area while this window does not dock it, or Areas a maximized one covers.
+ * Area while this window does not dock it, or Areas a maximized one covers or this window folds. The
+ * divider keeps to the layout's share as the room changes, wherever a narrower room moved it.
  */
 function AreaSplit({
+	hiddenAreas,
 	place,
 	renderNode,
 	resizeSplit,
 	shows,
 	split,
 }: {
+	readonly hiddenAreas: ReadonlySet<string>;
 	readonly place: WorkbenchDockedAreaPlace;
 	readonly renderNode: RenderNode;
 	readonly resizeSplit: WorkbenchDockedLayoutProps['resizeSplit'];
@@ -250,6 +258,7 @@ function AreaSplit({
 	readonly split: WorkbenchDockedSplit;
 }): React.ReactNode {
 	const groupReference = React.useRef<ResizablePanelGroupHandle | null>(null);
+	const [groupElement, setGroupElement] = React.useState<HTMLDivElement | null>(null);
 	// Counts the shares the layout refused, each of which returns the divider to the layout's share.
 	const [refusals, setRefusals] = React.useState(0);
 	const firstId = `${split.splitId}:first`;
@@ -260,10 +269,32 @@ function AreaSplit({
 	else if (!shows(split.second)) hidden = 'second';
 	let firstShare = split.ratio * 100;
 	if (hidden !== null) firstShare = hidden === 'first' ? 0 : 100;
-	React.useLayoutEffect(() => {
-		groupReference.current?.setLayout({ [firstId]: firstShare, [secondId]: 100 - firstShare });
-	}, [firstId, firstShare, refusals, secondId]);
 	const resizable = resizeSplit !== undefined && hidden === null;
+	const firstMinimum = resizable
+		? minimumAlong(split.first, split.orientation, hiddenAreas)
+		: undefined;
+	const secondMinimum = resizable
+		? minimumAlong(split.second, split.orientation, hiddenAreas)
+		: undefined;
+	React.useLayoutEffect(() => {
+		const group = groupReference.current;
+		if (group === null) return undefined;
+		const restore = () => group.setLayout({ [firstId]: firstShare, [secondId]: 100 - firstShare });
+		restore();
+		// A room too narrow for both parts' least sizes moves the divider; the share comes back with the
+		// room, a frame later, once the group has measured its parts' least sizes in the new room.
+		if (groupElement === null || typeof ResizeObserver !== 'function') return undefined;
+		let frame = 0;
+		const observer = new ResizeObserver(() => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(restore);
+		});
+		observer.observe(groupElement);
+		return () => {
+			cancelAnimationFrame(frame);
+			observer.disconnect();
+		};
+	}, [firstId, firstMinimum, firstShare, groupElement, refusals, secondId, secondMinimum]);
 	const onLayoutChanged: GroupLayoutChanged = (layout, meta) => {
 		const share = layout[firstId];
 		if (!resizable || !meta.isUserInteraction || share === undefined) return;
@@ -278,17 +309,14 @@ function AreaSplit({
 			defaultLayout={{ [firstId]: firstShare, [secondId]: 100 - firstShare }}
 			disableCursor
 			disabled={!resizable}
+			elementRef={setGroupElement}
 			groupRef={groupReference}
 			id={split.splitId}
 			onLayoutChanged={onLayoutChanged}
 			orientation={split.orientation}
 			resizeTargetMinimumSize={WORKBENCH_RESIZE_TARGET_SIZE_PX}
 		>
-			<ResizablePanel
-				hidden={hidden === 'first'}
-				id={firstId}
-				minSize={resizable ? minimumAlong(split.first, split.orientation) : undefined}
-			>
+			<ResizablePanel hidden={hidden === 'first'} id={firstId} minSize={firstMinimum}>
 				{renderNode(split.first, hidden === 'second' ? place : firstPlace)}
 			</ResizablePanel>
 			<ResizableHandle
@@ -298,11 +326,7 @@ function AreaSplit({
 				disabled={!resizable}
 				hidden={hidden !== null}
 			/>
-			<ResizablePanel
-				hidden={hidden === 'second'}
-				id={secondId}
-				minSize={resizable ? minimumAlong(split.second, split.orientation) : undefined}
-			>
+			<ResizablePanel hidden={hidden === 'second'} id={secondId} minSize={secondMinimum}>
 				{renderNode(split.second, hidden === 'first' ? place : secondPlace)}
 			</ResizablePanel>
 		</ResizablePanelGroup>

@@ -31,9 +31,9 @@ function sameAreas(first: ReadonlySet<string>, second: ReadonlySet<string>): boo
 
 /**
  * Folds the docked Areas of Tabs a window has no room for. As the window narrows the Areas shrink by
- * their shares until each keeps its least size, then those farthest from the Area the keys last acted
- * on fold, so that one never does; a wider window unfolds them. Only a change of what folds renders
- * the Workbench again.
+ * the layout's shares, which stay as they are; once one would be smaller than its least size, the File
+ * Bar steps aside, and then those farthest from the Area the keys last acted on fold, so that one never
+ * does; a wider window unfolds them. Only a change of what folds renders the Workbench again.
  */
 export function useWorkbenchAreaFolds({
 	enabled,
