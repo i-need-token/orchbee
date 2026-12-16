@@ -53,6 +53,7 @@ import {
 	countServerMachineTerminals,
 	createServerTerminalColorsSource,
 	createServerWorkbenchRuntime,
+	loadServerAgentRecords,
 	loadServerFileSessions,
 	ProjectedTerminalSurface,
 	ServerConnection,
@@ -377,11 +378,18 @@ async function run(
 
 	// The File Bar's code loads before anything that lists its shortcuts, opens its sessions or shows
 	// it, so nothing ever shows part of it.
-	const [openFileSessions, fileBarHost, scopedShortcutRules] = await Promise.all([
-		loadServerFileSessions(),
-		loadWorkbenchFileBarHost(),
-		loadKeyboardShortcutScopedRules(),
-	]);
+	const conversationsServed = serverSessionServes(
+		bootstrap.negotiatedCapabilities,
+		'follow-agent-conversations',
+	);
+	const [openFileSessions, fileBarHost, scopedShortcutRules, followAgentRecord] = await Promise.all(
+		[
+			loadServerFileSessions(),
+			loadWorkbenchFileBarHost(),
+			loadKeyboardShortcutScopedRules(),
+			conversationsServed ? loadServerAgentRecords() : undefined,
+		],
+	);
 	const environmentMarker =
 		bootstrap.distribution === 'release'
 			? undefined
@@ -503,6 +511,11 @@ async function run(
 			bootstrap.negotiatedCapabilities,
 			'follow-agent-confirmations',
 		),
+		// Main's Server runs on this computer.
+		agentConversations:
+			followAgentRecord === undefined
+				? undefined
+				: { followRecord: followAgentRecord, remote: false },
 		machineHome: serverSessionServes(bootstrap.negotiatedCapabilities, 'name-machine-home'),
 		machinePlacement: serverSessionServes(bootstrap.negotiatedCapabilities, 'change-machine'),
 		worktreesPath: serverSessionServes(bootstrap.negotiatedCapabilities, 'place-worktrees-by-rule'),

@@ -8,6 +8,7 @@ import type {
 } from '@orchbee/workbench-client-protocol';
 
 import type { WorkbenchAgentConfirmations } from './workbench-agent-confirmations';
+import type { WorkbenchAgentConversations } from './workbench-agent-conversations';
 import type { WorkbenchAgentCatalogSource } from './workbench-agent-start';
 import type { WorkbenchConfiguredCommands } from './workbench-configured-commands';
 import type { WorkbenchFocusedPanel, WorkbenchPanelTerminal } from './workbench-focused-panel';
@@ -617,6 +618,8 @@ export interface WorkbenchAuthority {
 	readonly agentCatalog?: WorkbenchAgentCatalogSource | undefined;
 	/** Absent where no Server answers Agent confirmations for the person. */
 	readonly agentConfirmations?: WorkbenchAgentConfirmations | undefined;
+	/** Absent where no Server reads the conversations of the Agents in its terminals. */
+	readonly agentConversations?: WorkbenchAgentConversations | undefined;
 	/** Absent where no Server resumes Agent conversations after a restart. */
 	readonly agentResumeNotices?: WorkbenchAgentResumeNotices | undefined;
 	/** Absent where no Server delivers the Agent start a new terminal carries. */
