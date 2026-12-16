@@ -34,7 +34,7 @@ export const enUSKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.newWorkspace': 'New workspace',
 	'keyboard.shortcuts.actions.nextChildTerminal': 'Select next child terminal',
 	'keyboard.shortcuts.actions.nextContent': 'Select next content',
-	'keyboard.shortcuts.actions.moveContent': 'Move content to…',
+	'keyboard.shortcuts.actions.moveContent': 'Move content or Tab to…',
 	'keyboard.shortcuts.actions.nextTab': 'Select next tab',
 	'keyboard.shortcuts.actions.nextPrompt': 'Scroll to next shell prompt',
 	'keyboard.shortcuts.actions.paste': 'Paste into terminal',

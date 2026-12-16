@@ -2,13 +2,14 @@ import {
 	defineAction,
 	noActionInput,
 	type ActionAvailability,
+	type ActionAvailabilityContext,
 	type ActionDisposable,
 	type ActionExecutionContext,
 	type ActionResult,
 	type ActionScope,
 	type TypedActionRuntime,
 } from '@orchbee/actions';
-import { workbenchMessages } from '@orchbee/i18n';
+import { workbenchMessages, workbenchTabMessages } from '@orchbee/i18n';
 
 import { listWorkspaceDockedContexts } from '../../project-workspace';
 import {
@@ -21,7 +22,7 @@ import {
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import { showWorkbenchClientTarget } from '../model/workbench-client-selection';
 import { workbenchActiveLocationsEqual } from '../model/workbench-terminal-location-activation';
-import type { WorkbenchContentMoveMenu } from '../model/WorkbenchContentMoveMenu';
+import type { WorkbenchContentMoveMenu, WorkbenchTabMoveMenu } from '../model/WorkbenchMoveMenu';
 import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type {
@@ -43,6 +44,7 @@ import {
 	workbenchPanelNewTabInput,
 	workbenchPanelTargetInput,
 	workbenchPanelToTabInput,
+	workbenchTabRelocateInput,
 } from './workbench-action-ids';
 
 interface RegisterWorkbenchAreaActionsOptions {
@@ -52,6 +54,7 @@ interface RegisterWorkbenchAreaActionsOptions {
 	readonly floatingAreaModes: WorkbenchFloatingAreaModes;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly scope: ActionScope;
+	readonly tabMoveMenu: WorkbenchTabMoveMenu;
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
 }
 
@@ -65,8 +68,9 @@ interface AreaChangeOptions {
 }
 
 /**
- * The Area commands of the Panel and content layers: a content's move, the keyboard's Move to menu, a
- * new terminal content, a whole Panel's float and moves to a Tab or into a Panel, and a floating
+ * The Area commands of the content, Panel and Tab layers: a content's move, the keyboard's Move to
+ * menus of a content and of a Tab, a new terminal content, a whole Panel's float and moves to a Tab or
+ * into a Panel, a whole Tab's move to another Area, a new Area or a floating window, and a floating
  * window's dock and merge. Each sends its source by its full place, then shows where the change left
  * what it moved and gives that the keyboard, in a floating window too, unless the person moved on
  * while the authority decided; a floating window the change made or filled shows as a window.
@@ -79,9 +83,11 @@ export function registerWorkbenchAreaActions({
 	floatingAreaModes,
 	projectWorkspaceRuntime,
 	scope,
+	tabMoveMenu,
 	typedRuntime,
 }: RegisterWorkbenchAreaActionsOptions): readonly ActionDisposable[] {
 	const category = { id: 'panels', title: workbenchMessages.actionCategoryPanels };
+	const tabsCategory = { id: 'tabs', title: workbenchTabMessages.actionCategoryTabs };
 	const tabsOf = (terminalContextId: string) =>
 		projectWorkspaceRuntime.getTerminalContext(terminalContextId)?.panelWorkspaceStore.getSnapshot()
 			.tabs ?? [];
@@ -201,6 +207,24 @@ export function registerWorkbenchAreaActions({
 			terminalContextId: terminalContext.terminalContextId,
 		};
 	};
+	/**
+	 * The Tab a Tab's Move to list moves: the one a key pressed in a Tab row stands on, as the keys
+	 * name it, else the active Tab of the Area the keys act on.
+	 */
+	const keyedTab = (context: ActionAvailabilityContext) => {
+		const tabId = context.focus?.['tabId'];
+		const terminalContextId = context.focus?.['terminalContextId'];
+		if (typeof tabId === 'string' && typeof terminalContextId === 'string') {
+			return tabsOf(terminalContextId).some((tab) => tab.tabId === tabId)
+				? { tabId, terminalContextId }
+				: null;
+		}
+		const terminalContext = projectWorkspaceRuntime.getFocusedTerminalContext();
+		const activeTabId = terminalContext?.panelWorkspaceStore.getActiveTabId() ?? null;
+		return terminalContext === null || activeTabId === null
+			? null
+			: { tabId: activeTabId, terminalContextId: terminalContext.terminalContextId };
+	};
 	/** The Panel a new terminal content joins, and the directory its shown terminal reported. */
 	const contentTerminalTarget = (input: WorkbenchContentTerminalCreateInput) => {
 		const target = input ?? activeContent();
@@ -303,6 +327,59 @@ export function registerWorkbenchAreaActions({
 		typedRuntime.register(
 			scope,
 			defineAction({
+				category: tabsCategory,
+				execution,
+				getAvailability: (_context, input) =>
+					hiddenWithoutAreas() ??
+					(tabsOf(input.terminalContextId).some(({ tabId }) => tabId === input.tabId)
+						? { kind: 'enabled' }
+						: { kind: 'disabled' }),
+				handler: {
+					execute: (context, input) =>
+						change(
+							context,
+							{
+								destination: input.destination,
+								moved: { kind: 'tab', tabId: input.tabId },
+								terminalContextId: input.terminalContextId,
+								type: 'tab-relocate',
+							},
+							{ makesWindow: input.destination.kind === 'float' },
+						),
+				},
+				id: WORKBENCH_ACTION_IDS.relocateTab,
+				input: workbenchTabRelocateInput,
+				title: workbenchTabMessages.tabMoveMenu,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: tabsCategory,
+				execution: {
+					concurrency: 'parallel',
+					concurrencyKey: () => 'active-tab-move-menu',
+					mode: 'foreground',
+				},
+				getAvailability: (context) =>
+					hiddenWithoutAreas() ??
+					(keyedTab(context) === null ? { kind: 'disabled' } : { kind: 'enabled' }),
+				handler: {
+					execute: (context) => {
+						const target = keyedTab(context);
+						if (target === null) return { code: 'active-tab-unavailable', kind: 'blocked' };
+						tabMoveMenu.open(target);
+						return { kind: 'completed' };
+					},
+				},
+				id: WORKBENCH_ACTION_IDS.moveActiveTab,
+				input: noActionInput,
+				title: workbenchTabMessages.tabMoveAction,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
 				category,
 				execution: {
 					concurrency: 'parallel',
@@ -391,11 +468,15 @@ export function registerWorkbenchAreaActions({
 					// A Panel stands beside another of its own Tab by that Tab's own move.
 					(input.targetTerminalContextId === input.terminalContextId &&
 						input.targetTabId === input.tabId) ||
-					panelAt({
-						panelId: input.targetPanelId,
-						tabId: input.targetTabId,
-						terminalContextId: input.targetTerminalContextId,
-					}) === null
+					(input.targetPanelId === undefined
+						? !tabsOf(input.targetTerminalContextId).some(
+								({ tabId }) => tabId === input.targetTabId,
+							)
+						: panelAt({
+								panelId: input.targetPanelId,
+								tabId: input.targetTabId,
+								terminalContextId: input.targetTerminalContextId,
+							}) === null)
 						? { kind: 'disabled' }
 						: { kind: 'enabled' }),
 				handler: {

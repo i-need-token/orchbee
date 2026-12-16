@@ -1,0 +1,153 @@
+import type { ProductIconName } from '@orchbee/ui/components';
+
+import type { WorkbenchMoveScene } from '../model/readWorkbenchMoveScene';
+import type {
+	WorkbenchActionMenuCommand,
+	WorkbenchActionMenuGroup,
+} from '../types/workbench-action-menu';
+import type { WorkbenchTabDestination } from '../types/workbench-authority';
+
+/** The words of a Tab's Move to list. */
+export interface WorkbenchTabMoveMessages {
+	readonly aloneInArea: string;
+	readonly aloneInWindow: string;
+	readonly area: string;
+	readonly float: string;
+	readonly floatingWindow: string;
+	readonly intoTab: string;
+	readonly layout: string;
+	readonly newAreaBelow: string;
+	readonly newAreaRight: string;
+	readonly noOtherTab: string;
+	readonly workspace: string;
+}
+
+interface WorkbenchTabMoveGroupsOptions {
+	/**
+	 * Joins the Tab's one Panel to another Tab of its Area, right of all that Tab's Panels; absent
+	 * while the Tab holds more than one Panel, which only a whole Tab's move takes along.
+	 */
+	readonly joinTab: ((targetTabId: string) => void) | undefined;
+	readonly messages: WorkbenchTabMoveMessages;
+	readonly move: (destination: WorkbenchTabDestination) => void;
+	readonly scene: WorkbenchMoveScene;
+	readonly tabId: string;
+	readonly terminalContextId: string;
+}
+
+/**
+ * A Tab's Move to list, the same for its right-click menu and the keyboard's menu: a new Area on the
+ * right or below, beside its own docked Area or, from a floating window, beside the layout's first
+ * Area of Tabs; a new floating window; for a Tab of one Panel, Into Tab lists the Area's other Tabs,
+ * which its Panel joins on the right; Area lists the Workspace's other Areas of Tabs and Other
+ * Workspace the other Workspaces, whose first Area of Tabs it ends. A row that would change nothing
+ * stays, dimmed, and says why.
+ */
+export function buildWorkbenchTabMoveGroups({
+	joinTab,
+	messages,
+	move,
+	scene,
+	tabId,
+	terminalContextId,
+}: WorkbenchTabMoveGroupsOptions): readonly WorkbenchActionMenuGroup[] {
+	// A row whose destination is null changes nothing; its detail says why, where its label does not.
+	const command = (
+		id: string,
+		icon: ProductIconName,
+		label: string,
+		select: (() => void) | null,
+		detail?: string,
+	): WorkbenchActionMenuCommand => ({
+		detail,
+		disabled: select === null,
+		icon,
+		id,
+		kind: 'command',
+		label,
+		onSelect: () => select?.(),
+	});
+	const moveTo = (destination: WorkbenchTabDestination | null) =>
+		destination === null ? null : () => move(destination);
+	const alone = scene.tabs.length === 1;
+	// A new Area stands beside a docked one: the Tab's own, else the layout's first Area of Tabs.
+	const beside = scene.floating
+		? (scene.areas.find((area) => !area.floating)?.terminalContextId ?? null)
+		: terminalContextId;
+	const newArea = (direction: 'below' | 'right') =>
+		command(
+			`new-area-${direction}`,
+			direction === 'right' ? 'panels' : 'split-down',
+			direction === 'right' ? messages.newAreaRight : messages.newAreaBelow,
+			moveTo(
+				// The only Tab of a docked Area would only leave it empty beside itself.
+				(alone && !scene.floating) || beside === null
+					? null
+					: { direction, kind: 'new-area', target: { kind: 'tabs', terminalContextId: beside } },
+			),
+			alone && !scene.floating ? messages.aloneInArea : undefined,
+		);
+	const otherTabs = scene.tabs.filter((each) => each.tabId !== tabId);
+	return [
+		{
+			commands: [
+				newArea('right'),
+				newArea('below'),
+				alone && scene.floating
+					? command('float', 'open-in-window', messages.float, null, messages.aloneInWindow)
+					: command('float', 'open-in-window', messages.float, moveTo({ kind: 'float' })),
+			],
+			id: 'move-tab-places',
+		},
+		...(joinTab === undefined
+			? []
+			: [
+					{
+						commands:
+							otherTabs.length === 0
+								? [command('into-tab-none', 'tabs', messages.noOtherTab, null)]
+								: otherTabs.map((each) =>
+										command(`into-tab-${each.tabId}`, 'tabs', each.title, () =>
+											joinTab(each.tabId),
+										),
+									),
+						id: 'move-tab-tabs',
+						label: messages.intoTab,
+					},
+				]),
+		...(scene.areas.length === 0
+			? []
+			: [
+					{
+						commands: scene.areas.map((area) =>
+							command(
+								`area-${area.terminalContextId}`,
+								area.floating ? 'open-in-window' : 'layout',
+								area.name === '' ? messages.layout : area.name,
+								moveTo({ kind: 'area', terminalContextId: area.terminalContextId }),
+								area.floating ? messages.floatingWindow : undefined,
+							),
+						),
+						id: 'move-tab-areas',
+						label: messages.area,
+					},
+				]),
+		...(scene.workspaces.length === 0
+			? []
+			: [
+					{
+						commands: scene.workspaces.map((workspace) =>
+							command(
+								`workspace-${workspace.terminalContextId}`,
+								'layout',
+								workspace.name,
+								moveTo({ kind: 'area', terminalContextId: workspace.terminalContextId }),
+								workspace.project ?? undefined,
+							),
+						),
+						id: 'move-tab-workspaces',
+						label: messages.workspace,
+					},
+				]),
+	];
+}

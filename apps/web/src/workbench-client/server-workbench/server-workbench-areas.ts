@@ -73,6 +73,30 @@ export function areaAction(
 				targetTerminalContextId: change.targetTerminalContextId,
 				terminalContextId: change.terminalContextId,
 			} as const;
+		case 'tab-relocate':
+			return {
+				destination: change.destination,
+				kind: 'tab.relocate',
+				terminalContextId: change.terminalContextId,
+				...(change.moved.kind === 'tab'
+					? { tabId: change.moved.tabId }
+					: { groupId: change.moved.groupId }),
+			} as const;
+		case 'area-relocate':
+			return {
+				area: change.area,
+				destination: change.destination,
+				kind: 'area.relocate',
+				workspaceId: change.workspaceId,
+			} as const;
+		case 'area-split-ratio':
+			return {
+				kind: 'area.set-split-ratio',
+				previousRatio: change.previousRatio,
+				ratio: change.ratio,
+				splitId: change.splitId,
+				workspaceId: change.workspaceId,
+			} as const;
 	}
 }
 
@@ -121,6 +145,15 @@ export function areaChanged(
 			};
 		case 'area-merged':
 			return { kind: 'completed', value: { terminalContextId: outcome.targetTerminalContextId } };
+		case 'tab-relocated':
+			return {
+				kind: 'completed',
+				value: { tabId: outcome.tabId, terminalContextId: outcome.terminalContextId },
+			};
+		// An Area keeps what it shows wherever it goes, and a share names no place.
+		case 'area-relocated':
+		case 'split-ratio-configured':
+			return { kind: 'completed' };
 		default:
 			return { failure: { code: 'unexpected-outcome' }, kind: 'failed' };
 	}

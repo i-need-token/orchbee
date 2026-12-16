@@ -580,16 +580,19 @@ export function workbenchTabDuplicationFailureNotice(
 }
 
 /**
- * A refusal or failure of a move of a content, a Panel or a floating window; one refused because the
- * layout changed elsewhere first says so, since nothing moved.
+ * A refusal or failure of a move of a content, a Panel, a Tab or an Area, or of a new share of two
+ * Areas; one refused because the layout changed elsewhere first says so, since nothing moved.
  */
 const AREA_CHANGE_NOT_APPLIED = {
 	'area-merge': workbenchMessages.floatingWindowMergeNotApplied,
+	'area-relocate': workbenchMessages.areasMoveNotApplied,
+	'area-split-ratio': workbenchMessages.areasResizeNotApplied,
 	'content-move': workbenchMessages.contentMoveNotApplied,
 	'panel-float': workbenchMessages.panelsMoveNotApplied,
 	'panel-join': workbenchMessages.panelsMoveNotApplied,
 	'panel-new-tab': workbenchMessages.panelsMoveNotApplied,
 	'panel-to-tab': workbenchMessages.panelsMoveNotApplied,
+	'tab-relocate': workbenchMessages.tabsMoveNotApplied,
 } as const satisfies Record<WorkbenchAreaChange['type'], unknown>;
 
 export function workbenchAreaChangeFailureNotice(
@@ -601,7 +604,14 @@ export function workbenchAreaChangeFailureNotice(
 		if (result.code === 'tab-move-order-conflict') {
 			return { descriptor: workbenchMessages.tabRowDropPinnedRefused, lifetime: 'until-press' };
 		}
-		if (result.code === 'tab-unavailable') {
+		// What this window offered was there as it last saw the layout, so another Client changed it
+		// first: a Tab or an Area that left, or a last docked Area of Tabs that another move made so.
+		if (
+			result.code === 'tab-unavailable' ||
+			result.code === 'area-unavailable' ||
+			result.code === 'last-docked-area' ||
+			result.code === 'split-unavailable'
+		) {
 			return { descriptor: workbenchMessages.areasStale, lifetime: 'until-press' };
 		}
 	}

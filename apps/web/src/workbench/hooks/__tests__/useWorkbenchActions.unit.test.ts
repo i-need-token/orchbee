@@ -24,7 +24,11 @@ import {
 import { inertWorkbenchAuthority } from '../../../__tests__/inertWorkbenchAuthority';
 import { WORKBENCH_ACTION_IDS } from '../../actions/workbench-action-ids';
 import type { WorkbenchProjectWorkspaceRuntime } from '../../model/WorkbenchProjectWorkspaceRuntime';
-import { WorkbenchContentMoveMenu } from '../../model/WorkbenchContentMoveMenu';
+import {
+	WorkbenchMoveMenu,
+	type WorkbenchContentMoveMenuTarget,
+	type WorkbenchTabMoveMenuTarget,
+} from '../../model/WorkbenchMoveMenu';
 import { WorkbenchFloatingAreaModes } from '../../model/WorkbenchFloatingAreaModes';
 import type { WorkbenchAuthority } from '../../types/workbench-authority';
 import { WORKBENCH_SEARCH_FILTERS } from '../../types/workbench-search';
@@ -99,7 +103,10 @@ function WorkbenchActionsHarness({
 		projectWorkspaceRuntime.getSnapshot,
 		projectWorkspaceRuntime.getSnapshot,
 	);
-	const [contentMoveMenu] = React.useState(() => new WorkbenchContentMoveMenu());
+	const [contentMoveMenu] = React.useState(
+		() => new WorkbenchMoveMenu<WorkbenchContentMoveMenuTarget>(),
+	);
+	const [tabMoveMenu] = React.useState(() => new WorkbenchMoveMenu<WorkbenchTabMoveMenuTarget>());
 	const [floatingAreaModes] = React.useState(() => new WorkbenchFloatingAreaModes());
 	const actions = useWorkbenchActions({
 		agentStartElsewhere: startsHere,
@@ -126,6 +133,7 @@ function WorkbenchActionsHarness({
 		requestWorktreeRemoval: () => Promise.resolve(null),
 		runtime,
 		searchFilters: WORKBENCH_SEARCH_FILTERS,
+		tabMoveMenu,
 		tabStripOrientation: 'horizontal',
 		toggleSidebar: () => setIsSidebarVisible((visible) => !visible),
 		worktreeLabel: worktreeTestLabel,
@@ -331,11 +339,13 @@ describe('useWorkbenchActions', () => {
 						actionId !== WORKBENCH_ACTION_IDS.closeTabSet &&
 						// Only an authority that serves the Area commands closes or moves one content of a
 						// Panel, adds a terminal content, floats a Panel or moves it to a Tab or into another
-						// Panel, or docks, merges, shrinks or closes a floating window.
+						// Panel, moves a whole Tab, or docks, merges, shrinks or closes a floating window.
 						actionId !== WORKBENCH_ACTION_IDS.closeContentTarget &&
 						actionId !== WORKBENCH_ACTION_IDS.closeContentTargetConfirmed &&
 						actionId !== WORKBENCH_ACTION_IDS.moveContent &&
 						actionId !== WORKBENCH_ACTION_IDS.moveActiveContent &&
+						actionId !== WORKBENCH_ACTION_IDS.relocateTab &&
+						actionId !== WORKBENCH_ACTION_IDS.moveActiveTab &&
 						actionId !== WORKBENCH_ACTION_IDS.createContentTerminal &&
 						actionId !== WORKBENCH_ACTION_IDS.floatPanel &&
 						actionId !== WORKBENCH_ACTION_IDS.movePanelToNewTab &&

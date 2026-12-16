@@ -2653,7 +2653,19 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.areas.stale',
 		defaultMessage: enUSWorkbenchMessages['workbench.areas.stale'],
 		description:
-			'Notice after a move of a content, a Panel or a floating window was refused because the layout changed elsewhere first.',
+			'Notice after a move of a content, a Panel, a Tab or an Area was refused because the layout changed elsewhere first.',
+	},
+	areasMoveNotApplied: {
+		id: 'workbench.areas.move.notApplied',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.move.notApplied'],
+		description:
+			'Notice after moving a whole Area, an Area of Tabs or the File Bar, within the layout, out of it into a floating window, or back into it was refused or failed.',
+	},
+	areasResizeNotApplied: {
+		id: 'workbench.areas.resize.notApplied',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.resize.notApplied'],
+		description:
+			'Notice after dragging the divider between two Areas of the layout was refused or failed; the divider goes back to where it was.',
 	},
 	contentMoveMenu: {
 		id: 'workbench.contents.move.menu',

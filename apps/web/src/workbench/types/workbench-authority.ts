@@ -476,6 +476,43 @@ export type WorkbenchContentDestination =
 	/** A new floating Area of the content's Workspace. */
 	| { readonly kind: 'float' };
 
+/** An Area of a Workspace: an Area of Tabs by its terminal context, or the Workspace's File Bar. */
+export type WorkbenchAreaReference =
+	| { readonly kind: 'file-bar' }
+	| { readonly kind: 'tabs'; readonly terminalContextId: string };
+
+/** Where a Tab, or a whole Tab Group, moves out of its Area of Tabs. */
+export type WorkbenchTabDestination =
+	/**
+	 * Another Area of Tabs, of any Workspace, at `index`, a boundary among its Tabs before the move,
+	 * or at its end.
+	 */
+	| {
+			readonly index?: number | undefined;
+			readonly kind: 'area';
+			readonly terminalContextId: string;
+	  }
+	/** A new Area of the source's Workspace on that side of a docked Area, or of the whole layout. */
+	| {
+			readonly direction: WorkbenchAuthorityPanelDirection;
+			readonly kind: 'new-area';
+			readonly target?: WorkbenchAreaReference | undefined;
+	  }
+	/** A new floating Area of the source's Workspace. */
+	| { readonly kind: 'float' };
+
+/** Where a whole Area moves. */
+type WorkbenchAreaDestination =
+	/** Docked on that side of a docked Area, or along that edge of the whole layout. */
+	| {
+			readonly direction: WorkbenchAuthorityPanelDirection;
+			readonly kind: 'edge';
+			readonly target?: WorkbenchAreaReference | undefined;
+	  }
+	| { readonly kind: 'float' }
+	/** A floating Area back into the layout. */
+	| { readonly kind: 'layout' };
+
 /**
  * A change to a Workspace's Areas. Each names its source by its full place, so what moved already
  * never moves again from where this Client last saw it.
@@ -520,11 +557,35 @@ export type WorkbenchAreaChange =
 			readonly targetTerminalContextId: string;
 			readonly type: 'panel-join';
 	  })
-	/** A floating Area's Tabs join the end of another Area of Tabs, and the floating Area leaves. */
+	/** An Area's Tabs join the end of another Area of Tabs, and the Area leaves. */
 	| {
 			readonly targetTerminalContextId: string;
 			readonly terminalContextId: string;
 			readonly type: 'area-merge';
+	  }
+	/** One Tab, or a whole Tab Group by its group, moves out of its Area of Tabs. */
+	| {
+			readonly destination: WorkbenchTabDestination;
+			readonly moved:
+				| { readonly groupId: string; readonly kind: 'group' }
+				| { readonly kind: 'tab'; readonly tabId: string };
+			readonly terminalContextId: string;
+			readonly type: 'tab-relocate';
+	  }
+	/** A whole Area of the Workspace moves in its layout, floats, or goes back into the layout. */
+	| {
+			readonly area: WorkbenchAreaReference;
+			readonly destination: WorkbenchAreaDestination;
+			readonly type: 'area-relocate';
+			readonly workspaceId: string;
+	  }
+	/** The share of a split's first part, from the one this Client last saw. */
+	| {
+			readonly previousRatio: number;
+			readonly ratio: number;
+			readonly splitId: string;
+			readonly type: 'area-split-ratio';
+			readonly workspaceId: string;
 	  };
 
 /** Where a change left what it moved: its Area of Tabs, with the Tab, Panel and content it names. */
@@ -556,7 +617,10 @@ export interface WorkbenchAuthority {
 				request: WorkbenchFileContentOpen,
 		  ) => Promise<ActionResult<WorkbenchFileContentOpened>>)
 		| undefined;
-	/** Moves a content, floats or docks a Panel, or merges a floating Area. Offered only with the Area commands. */
+	/**
+	 * Moves a content, a Panel, a Tab or a whole Area, merges an Area of Tabs into another, or shares
+	 * the space of two Areas anew. Offered only with the Area commands.
+	 */
 	readonly changeAreas?:
 		| ((
 				context: WorkbenchAuthorityContext,

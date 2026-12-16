@@ -23,7 +23,11 @@ import type { WorkbenchAgentConfirmationAnswer } from '../types/workbench-agent-
 import { WORKBENCH_SEARCH_FILTERS, type WorkbenchSearchFilter } from '../types/workbench-search';
 import type { WorkbenchProjectCreationReceipt } from '../types/workbench-project-folder-acquisition';
 import type { WorkbenchWorktreeFailureCause } from '../types/workbench-worktrees';
-import type { WorkbenchContentDestination } from '../types/workbench-authority';
+import type {
+	WorkbenchAreaReference,
+	WorkbenchContentDestination,
+	WorkbenchTabDestination,
+} from '../types/workbench-authority';
 
 export const WORKBENCH_ACTION_IDS = {
 	chooseAgentConfirmation: 'workbench.agent.confirmation.choose',
@@ -56,6 +60,8 @@ export const WORKBENCH_ACTION_IDS = {
 	shrinkFloatingArea: 'workbench.floating.shrink',
 	moveActiveContent: 'workbench.panel.content.move',
 	moveContent: 'workbench.panel.content.move-to',
+	moveActiveTab: 'workbench.tab.move',
+	relocateTab: 'workbench.tab.relocate',
 	closePanelTarget: 'workbench.panel.target.close',
 	closePanelTargetConfirmed: 'workbench.panel.target.close-confirmed',
 	closeChildTerminalTarget: 'workbench.panel.child-terminal.target.close',
@@ -395,10 +401,13 @@ export type WorkbenchPanelNewTabInput = WorkbenchPanelTargetInput & {
 	readonly targetTerminalContextId: string;
 };
 
-/** A whole Panel's move into another Tab, on `direction` of that Tab's Panel `targetPanelId`. */
+/**
+ * A whole Panel's move into another Tab, on `direction` of that Tab's Panel `targetPanelId`, or of all
+ * its Panels together without one.
+ */
 export type WorkbenchPanelToTabInput = WorkbenchPanelTargetInput & {
 	readonly direction: 'above' | 'below' | 'left' | 'right';
-	readonly targetPanelId: string;
+	readonly targetPanelId?: string | undefined;
 	readonly targetTabId: string;
 	readonly targetTerminalContextId: string;
 };
@@ -431,6 +440,13 @@ export type WorkbenchContentTargetInput = WorkbenchPanelTargetInput & {
 export type WorkbenchContentMoveInput = WorkbenchContentTargetInput & {
 	readonly destination: WorkbenchContentDestination;
 };
+
+/** One Tab's move out of its Area of Tabs, from where this Client last saw it. */
+export interface WorkbenchTabRelocateInput {
+	readonly destination: WorkbenchTabDestination;
+	readonly tabId: string;
+	readonly terminalContextId: string;
+}
 
 /** A floating Area of Tabs, by its Terminal Context. */
 export interface WorkbenchFloatingAreaInput {
@@ -587,6 +603,8 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.shrinkFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.moveActiveContent]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.moveContent]: ActionSignature<WorkbenchContentMoveInput>;
+	readonly [WORKBENCH_ACTION_IDS.moveActiveTab]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.relocateTab]: ActionSignature<WorkbenchTabRelocateInput>;
 	readonly [WORKBENCH_ACTION_IDS.createTerminal]: ActionSignature<WorkbenchTerminalCreateInput>;
 	readonly [WORKBENCH_ACTION_IDS.createTerminalInCurrentDirectory]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.decreaseTerminalFontSize]: ActionSignature<void>;
@@ -1192,6 +1210,52 @@ function parseContentDestination(value: unknown): WorkbenchContentDestination | 
 	}
 }
 
+function isDirection(value: unknown): value is 'above' | 'below' | 'left' | 'right' {
+	return value === 'above' || value === 'below' || value === 'left' || value === 'right';
+}
+
+function parseAreaReference(value: unknown): WorkbenchAreaReference | null {
+	if (!isRecord(value)) return null;
+	if (value['kind'] === 'file-bar') return { kind: 'file-bar' };
+	const { terminalContextId } = value;
+	return value['kind'] === 'tabs' && isId(terminalContextId)
+		? { kind: 'tabs', terminalContextId }
+		: null;
+}
+
+/** A Tab's destination as `WorkbenchTabDestination` spells it, else null. */
+function parseTabDestination(value: unknown): WorkbenchTabDestination | null {
+	if (!isRecord(value)) return null;
+	const { direction, index, target, terminalContextId } = value;
+	switch (value['kind']) {
+		case 'float':
+			return { kind: 'float' };
+		case 'area':
+			if (!isId(terminalContextId) || !isBoundary(index)) return null;
+			return { kind: 'area', terminalContextId, ...(index === undefined ? {} : { index }) };
+		case 'new-area': {
+			if (!isDirection(direction)) return null;
+			if (target === undefined) return { direction, kind: 'new-area' };
+			const reference = parseAreaReference(target);
+			return reference === null ? null : { direction, kind: 'new-area', target: reference };
+		}
+		default:
+			return null;
+	}
+}
+
+export const workbenchTabRelocateInput: ActionInputValidation<WorkbenchTabRelocateInput> = {
+	name: 'WorkbenchTabRelocateInput',
+	parse: (input) => {
+		if (!isRecord(input)) return { success: false, code: 'expected-tab-relocate-input' };
+		const { tabId, terminalContextId } = input;
+		const destination = parseTabDestination(input['destination']);
+		if (!isId(tabId) || !isId(terminalContextId) || destination === null)
+			return { success: false, code: 'expected-tab-relocate-input' };
+		return { success: true, data: { destination, tabId, terminalContextId } };
+	},
+};
+
 export const workbenchContentMoveInput: ActionInputValidation<WorkbenchContentMoveInput> = {
 	name: 'WorkbenchContentMoveInput',
 	parse: (input) => {
@@ -1234,18 +1298,21 @@ export const workbenchPanelToTabInput: ActionInputValidation<WorkbenchPanelToTab
 			return { success: false, code: 'expected-panel-to-tab-input' };
 		const { direction, targetPanelId, targetTabId, targetTerminalContextId } = input;
 		if (
-			typeof targetPanelId !== 'string' ||
+			(targetPanelId !== undefined && typeof targetPanelId !== 'string') ||
 			typeof targetTabId !== 'string' ||
 			typeof targetTerminalContextId !== 'string' ||
-			(direction !== 'above' &&
-				direction !== 'below' &&
-				direction !== 'left' &&
-				direction !== 'right')
+			!isDirection(direction)
 		)
 			return { success: false, code: 'expected-panel-to-tab-input' };
 		return {
 			success: true,
-			data: { ...panel.data, direction, targetPanelId, targetTabId, targetTerminalContextId },
+			data: {
+				...panel.data,
+				direction,
+				...(targetPanelId === undefined ? {} : { targetPanelId }),
+				targetTabId,
+				targetTerminalContextId,
+			},
 		};
 	},
 };

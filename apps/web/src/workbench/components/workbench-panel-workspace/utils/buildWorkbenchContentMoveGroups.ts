@@ -1,6 +1,6 @@
 import type { ProductIconName } from '@orchbee/ui/components';
 
-import type { WorkbenchContentMoveScene } from '../../../model/readWorkbenchContentMoveScene';
+import type { WorkbenchMoveScene } from '../../../model/readWorkbenchMoveScene';
 import type {
 	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuGroup,
@@ -39,7 +39,7 @@ interface WorkbenchContentMoveGroupsOptions {
 	readonly messages: WorkbenchContentMoveMessages;
 	readonly move: (destination: WorkbenchContentDestination) => void;
 	readonly panel: PanelLeaf;
-	readonly scene: WorkbenchContentMoveScene;
+	readonly scene: WorkbenchMoveScene;
 	readonly tab: TabPanelWorkspace;
 }
 

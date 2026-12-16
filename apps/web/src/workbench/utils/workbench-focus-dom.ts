@@ -47,6 +47,29 @@ export function resolveWorkbenchFloatingAreaFromTarget(target: EventTarget | nul
 	);
 }
 
+/**
+ * The Area of Tabs whose Tab row holds `target`, docked or floating, and the Tab it stands on; null
+ * on the row's other controls, such as a group's name or the New Tab button.
+ */
+export function resolveWorkbenchTabRowFocus(
+	target: EventTarget | null,
+): { readonly tabId: string | null; readonly terminalContextId: string } | null {
+	if (!(target instanceof Element)) return null;
+	const row = target.closest(
+		'[data-slot="workbench-tab-bar"], [data-slot="workbench-floating-tab-bar"]',
+	);
+	const terminalContextId =
+		row === null
+			? null
+			: (resolveWorkbenchDockedAreaFromTarget(row) ?? resolveWorkbenchFloatingAreaFromTarget(row));
+	if (row === null || terminalContextId === null) return null;
+	const tab = target.closest('[data-tab-id]');
+	return {
+		tabId: tab !== null && row.contains(tab) ? tab.getAttribute('data-tab-id') : null,
+		terminalContextId,
+	};
+}
+
 /** The docked Area of Tabs that holds `target`, its Tab row included, by its context. */
 export function resolveWorkbenchDockedAreaFromTarget(target: EventTarget | null): string | null {
 	if (!(target instanceof Element)) return null;

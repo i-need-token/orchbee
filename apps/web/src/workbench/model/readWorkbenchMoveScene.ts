@@ -1,25 +1,25 @@
 import { listWorkspaceDockedContexts, workspaceHoldsArea } from '../../project-workspace';
 import type { WorkbenchProjectWorkspaceRuntime } from './WorkbenchProjectWorkspaceRuntime';
 
-/** An Area of Tabs a content can become a new Tab of, named as its Tab row shows it now. */
-interface WorkbenchContentMoveArea {
+/** An Area of Tabs a content or a Tab can move into, named as its Tab row shows it now. */
+interface WorkbenchMoveArea {
 	readonly floating: boolean;
 	/** The title of the Tab the Area shows; empty while it holds no Tab. */
 	readonly name: string;
 	readonly terminalContextId: string;
 }
 
-/** What a content's Move to list offers beyond its own Panel. */
-export interface WorkbenchContentMoveScene {
+/** What a Move to list of a content or a Tab offers beyond its own Panel or Tab. */
+export interface WorkbenchMoveScene {
 	/** The Workspace's other Areas of Tabs: those in its layout first, then its floating windows. */
-	readonly areas: readonly WorkbenchContentMoveArea[];
-	/** Whether the content's own Area is a floating window. */
+	readonly areas: readonly WorkbenchMoveArea[];
+	/** Whether the own Area is a floating window. */
 	readonly floating: boolean;
 	/** The own Area's Tabs in its Tab row's order, with their titles. */
 	readonly tabs: readonly { readonly tabId: string; readonly title: string }[];
 	/**
-	 * The other Workspaces, whose layout's Area of Tabs a content can become a new Tab of, by name and
-	 * Project as the Sidebar shows them.
+	 * The other Workspaces, whose first Area of Tabs in the layout a content or a Tab can move into, by
+	 * name and Project as the Sidebar shows them.
 	 */
 	readonly workspaces: readonly {
 		readonly name: string;
@@ -29,19 +29,19 @@ export interface WorkbenchContentMoveScene {
 }
 
 /**
- * Where a content of an Area of Tabs can move, read as its menu opens: the Area's Tabs, and the
- * Workspace's other Areas, each named by the Tab it shows, as an Area menu names one.
+ * Where a content or a Tab of an Area of Tabs can move, read as its menu opens: the Area's Tabs, and
+ * the Workspace's other Areas, each named by the Tab it shows, as an Area menu names one.
  */
-export function readWorkbenchContentMoveScene(
+export function readWorkbenchMoveScene(
 	runtime: WorkbenchProjectWorkspaceRuntime,
 	terminalContextId: string,
-): WorkbenchContentMoveScene | null {
+): WorkbenchMoveScene | null {
 	const workspace = runtime
 		.getSnapshot()
 		.workspaces.find((each) => workspaceHoldsArea(each, terminalContextId));
 	const own = runtime.getTerminalContext(terminalContextId);
 	if (workspace === undefined || own === null) return null;
-	const areas: WorkbenchContentMoveArea[] = [];
+	const areas: WorkbenchMoveArea[] = [];
 	for (const [id, floating] of [
 		...listWorkspaceDockedContexts(workspace).map((each) => [each, false] as const),
 		...(workspace.floatingTerminalContextIds ?? []).map((each) => [each, true] as const),

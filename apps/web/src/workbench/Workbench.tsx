@@ -10,6 +10,7 @@ import {
 	sessionSwitcherMessages,
 	terminalSettingsMessages,
 	useOrchbeeIntl,
+	workbenchTabMessages,
 } from '@orchbee/i18n';
 import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import type { TabTitleMark } from '@orchbee/tab-strip';
@@ -33,6 +34,7 @@ import type { WorkbenchTerminalsLeftChannel } from './model/WorkbenchTerminalsLe
 import { WorkbenchTerminalsLeftDialog } from './components/workbench-terminals-left-dialog/WorkbenchTerminalsLeftDialog';
 import { WorkbenchAgentStartDialog } from './components/workbench-agent-start-dialog/WorkbenchAgentStartDialog';
 import { WorkbenchActionContextMenuItems } from './components/workbench-action-context-menu-items/WorkbenchActionContextMenuItems';
+import type { WorkbenchActionMenuEntry } from './types/workbench-action-menu';
 import { WorkbenchColumnToggle } from './components/workbench-column-toggle/WorkbenchColumnToggle';
 import { WorkbenchConfirmationDialog } from './components/workbench-confirmation-dialog/WorkbenchConfirmationDialog';
 import { WorkbenchEmptyWorkspace } from './components/workbench-empty-workspace/WorkbenchEmptyWorkspace';
@@ -516,23 +518,53 @@ export function Workbench({
 					),
 		[machineMarks],
 	);
-	const tabMenuItems = React.useMemo(() => {
-		if (machineMenu === undefined || terminalContext === null) return undefined;
-		const { terminalContextId } = terminalContext;
-		return (tabId: string): React.ReactNode => {
-			const entry = machineMenu({ kind: 'tab', tabId, terminalContextId });
-			return entry === undefined ? null : <WorkbenchActionContextMenuItems entries={[entry]} />;
+	// The Workbench's own rows of a Tab's menu, in the row of any Area, docked or floating: Move to,
+	// which lists where the whole Tab can go, then Change machine. Each Area keeps its function while
+	// what the rows read stays the same, so its Tab row draws again only for its own reasons.
+	const tabMoveGroups = view.tabMoves?.groups;
+	const tabMenuItemsOf = React.useMemo(() => {
+		if (machineMenu === undefined && tabMoveGroups === undefined) return () => undefined;
+		const moveLabel = intl.formatMessage(workbenchTabMessages.tabMoveMenu);
+		const byArea = new Map<string, (tabId: string) => React.ReactNode>();
+		return (terminalContextId: string): ((tabId: string) => React.ReactNode) => {
+			const known = byArea.get(terminalContextId);
+			if (known !== undefined) return known;
+			const items = (tabId: string): React.ReactNode => {
+				const machine = machineMenu?.({ kind: 'tab', tabId, terminalContextId });
+				const entries: readonly WorkbenchActionMenuEntry[] = [
+					...(tabMoveGroups === undefined
+						? []
+						: [
+								{
+									groups: tabMoveGroups(terminalContextId, tabId, 'context-menu'),
+									icon: 'arrow-swap',
+									id: 'move-tab',
+									kind: 'submenu',
+									label: moveLabel,
+								} as const,
+							]),
+					...(machine === undefined ? [] : [machine]),
+				];
+				return entries.length === 0 ? null : <WorkbenchActionContextMenuItems entries={entries} />;
+			};
+			byArea.set(terminalContextId, items);
+			return items;
 		};
-	}, [machineMenu, terminalContext]);
-	// The same rows in the Tab row of any other Area, docked or floating.
-	const tabMenuItemsOf = (
-		terminalContextId: string,
-	): ((tabId: string) => React.ReactNode) | undefined => {
-		if (terminalContextId === terminalContext?.terminalContextId) return tabMenuItems;
-		if (machineMenu === undefined) return undefined;
-		return (tabId) => {
-			const entry = machineMenu({ kind: 'tab', tabId, terminalContextId });
-			return entry === undefined ? null : <WorkbenchActionContextMenuItems entries={[entry]} />;
+	}, [intl, machineMenu, tabMoveGroups]);
+	// The keyboard's Move to menu of a Tab of this Area, open below the Tab in its row; a Tab that left
+	// the Area closes it.
+	const tabMoveMenuOf = (
+		context: WorkbenchTerminalContext,
+	): React.ComponentProps<typeof WorkbenchTabBar>['moveMenu'] => {
+		const { tabMoves } = view;
+		const target = tabMoves?.menuTarget;
+		if (tabMoves === undefined || target?.terminalContextId !== context.terminalContextId) {
+			return undefined;
+		}
+		return {
+			groups: tabMoves.groups(target.terminalContextId, target.tabId, 'menu'),
+			onClose: tabMoves.closeMenu,
+			tabId: target.tabId,
 		};
 	};
 	const agentMenuHandlers = React.useMemo(
@@ -807,6 +839,7 @@ export function Workbench({
 				tabModel={context.tabModel}
 				statusAdornments={agentPresentation.tabStatusAdornments}
 				tabIdentityIcons={agentPresentation.tabIdentityIcons}
+				moveMenu={tabMoveMenuOf(context)}
 				tabMenuItems={tabMenuItemsOf(terminalContextId)}
 				tabTitleMarks={tabTitleMarks}
 				tabStripMessages={tabStripMessages}
@@ -884,6 +917,7 @@ export function Workbench({
 				tabModel={context.tabModel}
 				statusAdornments={agentPresentation.tabStatusAdornments}
 				tabIdentityIcons={agentPresentation.tabIdentityIcons}
+				moveMenu={tabMoveMenuOf(context)}
 				tabMenuItems={tabMenuItemsOf(terminalContextId)}
 				tabTitleMarks={tabTitleMarks}
 				tabStripMessages={tabStripMessages}
@@ -1302,7 +1336,7 @@ export function Workbench({
 					open={tabListShown}
 					parentActionScope={view.actionScope}
 					statusAdornments={agentPresentation.tabStatusAdornments}
-					tabMenuItems={tabMenuItems}
+					tabMenuItems={tabMenuItemsOf(terminalContext.terminalContextId)}
 					tabModel={terminalContext.tabModel}
 					tabStripMessages={tabStripMessages}
 					touch={view.touchSizes}

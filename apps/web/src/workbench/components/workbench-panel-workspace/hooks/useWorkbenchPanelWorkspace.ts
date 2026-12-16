@@ -79,7 +79,7 @@ import type {
 } from '../types/panel-workspace-view';
 import { createPanelDragSnapshot } from '../utils/createPanelDragSnapshot';
 import { buildWorkbenchContentMoveGroups } from '../utils/buildWorkbenchContentMoveGroups';
-import type { WorkbenchContentMoveMenuTarget } from '../../../model/WorkbenchContentMoveMenu';
+import type { WorkbenchContentMoveMenuTarget } from '../../../model/WorkbenchMoveMenu';
 import type { WorkbenchDragHover } from '../../../model/WorkbenchDragHover';
 import type { WorkbenchFloatDrop } from '../../../model/WorkbenchFloatDrop';
 import {

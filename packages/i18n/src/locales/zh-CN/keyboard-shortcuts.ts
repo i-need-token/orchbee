@@ -36,7 +36,7 @@ export const zhCNKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.newWorkspace': '新建工作区',
 	'keyboard.shortcuts.actions.nextChildTerminal': '选择下一个子终端',
 	'keyboard.shortcuts.actions.nextContent': '选择下一个内容',
-	'keyboard.shortcuts.actions.moveContent': '把内容移到…',
+	'keyboard.shortcuts.actions.moveContent': '把内容或标签页移到…',
 	'keyboard.shortcuts.actions.nextTab': '选择下一个标签页',
 	'keyboard.shortcuts.actions.nextPrompt': '滚动到下一个 Shell 提示符',
 	'keyboard.shortcuts.actions.paste': '粘贴到终端',
