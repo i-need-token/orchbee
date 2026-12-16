@@ -2766,6 +2766,30 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Hint while the File Bar, dragged by its views row onto the right edge of an Area at the layout's own right edge, would dock along the whole layout's right side as a full-height column, as Move File Bar Right does.",
 	},
+	areaDropFileBarBesideAbove: {
+		id: 'workbench.areas.drop.fileBarBesideAbove',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.fileBarBesideAbove'],
+		description:
+			'Hint while the File Bar, dragged by its views row onto the top edge of an Area of Tabs, would move above that Area, beside it in the layout. {name} names that Area by the title of the Tab it shows.',
+	},
+	areaDropFileBarBesideBelow: {
+		id: 'workbench.areas.drop.fileBarBesideBelow',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.fileBarBesideBelow'],
+		description:
+			'Hint while the File Bar, dragged by its views row onto the bottom edge of an Area of Tabs, would move below that Area, beside it in the layout. {name} names that Area by the title of the Tab it shows.',
+	},
+	areaDropFileBarBesideLeft: {
+		id: 'workbench.areas.drop.fileBarBesideLeft',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.fileBarBesideLeft'],
+		description:
+			"Hint while the File Bar, dragged by its views row onto an Area of Tabs' left edge inside the layout, would move left of that Area, beside it in the layout. {name} names that Area by the title of the Tab it shows.",
+	},
+	areaDropFileBarBesideRight: {
+		id: 'workbench.areas.drop.fileBarBesideRight',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.fileBarBesideRight'],
+		description:
+			"Hint while the File Bar, dragged by its views row onto an Area of Tabs' right edge inside the layout, would move right of that Area, beside it in the layout. {name} names that Area by the title of the Tab it shows.",
+	},
 	areaDropMerge: {
 		id: 'workbench.areas.drop.merge',
 		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.merge'],
