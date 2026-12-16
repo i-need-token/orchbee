@@ -69,6 +69,8 @@ const FILE_BAR_PANEL_ID = 'file-bar';
 const DIVIDER_KEY_STEP = 10;
 /** The divider between the docked File Bar and the terminal area. */
 const DIVIDER_WIDTH = 1;
+/** The Workbench's terminal area, the room of the docked layout, which the File Bar over it never passes. */
+const TERMINAL_AREA = '[data-slot="workbench-right-panel"]';
 
 type FileBarLoad =
 	| { readonly kind: 'failed' }
@@ -164,9 +166,12 @@ interface WorkbenchFileBarColumn extends WorkbenchFileBarContent {
 interface WorkbenchFileBarOverlay extends WorkbenchFileBarContent {
 	/** Whether it fills the window, as the sidebar list does in the mobile layout. */
 	readonly fill: boolean;
+	/** How far the part of the Workbench root it may take stands from the root's end; see `inlineStart`. */
+	readonly inlineEnd: number;
 	/**
-	 * Where the terminal area starts in the Workbench root: it opens from there on the left, and on
-	 * either side reaches no further.
+	 * How far the part of the Workbench root it may take stands from the root's start. That part runs
+	 * from its own place in the layout towards the other side, as far as the terminal area reaches: it
+	 * opens from the part's start on the left and from its end on the right.
 	 */
 	readonly inlineStart: number;
 	/** Esc that nothing inside has taken closes it and gives the terminal the keys. */
@@ -958,23 +963,35 @@ export function useWorkbenchFileBar({
 			observer.disconnect();
 		};
 	}, [area, areasMinimumWidth, fitColumn, minimumWidth]);
-	// Over the terminal area the File Bar opens from where that area starts in the Workbench root, which
-	// changes only as the Sidebar docks or stops docking, so a window resize renders nothing.
-	const [overlayStart, setOverlayStart] = React.useState<number | null>(null);
+	// Over the terminal area the File Bar opens at its own place in the layout, the part of the layout
+	// that holds it beside its neighbor: on the left from that part's start, towards the root's end,
+	// and on the right from its end, back towards the terminal area's start. A measure that finds the
+	// same span renders nothing.
+	const [overlaySpan, setOverlaySpan] = React.useState<{
+		readonly end: number;
+		readonly start: number;
+	} | null>(null);
 	React.useLayoutEffect(() => {
 		const root = rootReference.current;
 		if (!overlayShown || mobile || area === null || root === null) return undefined;
+		const terminalArea = area.closest<HTMLElement>(TERMINAL_AREA) ?? area;
 		const measure = (): void => {
-			setOverlayStart(
-				Math.round(area.getBoundingClientRect().left - root.getBoundingClientRect().left),
+			const rootBox = root.getBoundingClientRect();
+			const place = area.getBoundingClientRect();
+			const left = position === 'left';
+			const start = Math.round(
+				(left ? place.left : terminalArea.getBoundingClientRect().left) - rootBox.left,
 			);
+			const end = left ? 0 : Math.round(rootBox.right - place.right);
+			setOverlaySpan((last) => (last?.start === start && last.end === end ? last : { end, start }));
 		};
 		measure();
 		const observer = new ResizeObserver(measure);
 		observer.observe(area);
 		observer.observe(root);
+		if (terminalArea !== area) observer.observe(terminalArea);
 		return () => observer.disconnect();
-	}, [area, mobile, overlayShown, rootReference]);
+	}, [area, mobile, overlayShown, position, rootReference]);
 	// Filling the window, it covers the terminal, which never takes the keys beneath it, so the
 	// terminal taking them closes it, as it closes the lists that fill the window.
 	React.useEffect(() => {
@@ -1195,14 +1212,19 @@ export function useWorkbenchFileBar({
 			...base,
 			column: null,
 			floating: null,
-			overlay: { ...overlayContent, fill: true, inlineStart: 0 },
+			overlay: { ...overlayContent, fill: true, inlineEnd: 0, inlineStart: 0 },
 		};
 	}
-	if (overlayStart === null) return { ...base, column: null, floating: null, overlay: null };
+	if (overlaySpan === null) return { ...base, column: null, floating: null, overlay: null };
 	return {
 		...base,
 		column: null,
 		floating: null,
-		overlay: { ...overlayContent, fill: false, inlineStart: overlayStart },
+		overlay: {
+			...overlayContent,
+			fill: false,
+			inlineEnd: overlaySpan.end,
+			inlineStart: overlaySpan.start,
+		},
 	};
 }

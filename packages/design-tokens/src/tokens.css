@@ -1025,8 +1025,11 @@
 	   button's place in the chrome beneath it while it floats there, which the Workbench measures. */
 	--ob-comp-workbench-session-switcher-max-inline-size: 12.5rem;
 	--ob-comp-workbench-session-switcher-inline-size: 0px;
-	/* The File Bar opened over the terminal area without room to dock: its own width, and where
-	   the terminal area starts, which it opens from on the left and never passes on either side. */
+	/* The File Bar opened over the terminal area without room to dock: its own width, and how far
+	   the part of the Workbench it may take stands from the Workbench's start and end. That part runs
+	   from its own place in the layout towards the other side, as far as the terminal area reaches;
+	   it opens from the part's start on the left and from its end on the right. */
+	--ob-comp-workbench-file-bar-overlay-inline-end: 0px;
 	--ob-comp-workbench-file-bar-overlay-inline-size: 18.75rem;
 	--ob-comp-workbench-file-bar-overlay-inline-start: 0px;
 	/* Where a drag of the File Bar's toggles row would move it: its width, and where that place
