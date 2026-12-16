@@ -46,6 +46,10 @@ fn classify(command: &WorkbenchCommand, outcome: WorkbenchCommandOutcome) -> &'s
             WorkbenchAreaCommandCommit::ContentCloseAccepted { .. } => "close-accepted",
             WorkbenchAreaCommandCommit::ContentClosed { .. } => "closed",
             WorkbenchAreaCommandCommit::AreaMerged { .. } => "merged",
+            WorkbenchAreaCommandCommit::TabRelocated { .. } => "tab-relocated",
+            WorkbenchAreaCommandCommit::AreaRelocated { .. } => "area-relocated",
+            WorkbenchAreaCommandCommit::SplitRatioConfigured { .. } => "ratio-configured",
+            WorkbenchAreaCommandCommit::Unchanged { .. } => "unchanged",
         },
         Ok(WorkbenchAreaCommandSubmission::DefinitePrecommit(
             WorkbenchAreaCommandPrecommit::Rejected { .. },
@@ -54,6 +58,26 @@ fn classify(command: &WorkbenchCommand, outcome: WorkbenchCommandOutcome) -> &'s
         Err(WorkbenchAreaCommandOutcomeUnknownReason::ActionIncompatible) => "incompatible",
         Err(_) => "unknown",
     }
+}
+
+/// `command`, a `tab.relocate`, sent from the Area of Tabs the corpus outcome names.
+fn from_tab_area(mut command: WorkbenchCommand) -> WorkbenchCommand {
+    let WorkbenchAction::TabRelocate {
+        terminal_context_id,
+        ..
+    } = &mut command.action
+    else {
+        panic!("{:?} is no tab.relocate", command.action);
+    };
+    let WorkbenchCommandOutcome::TabRelocated {
+        terminal_context_id: landing,
+        ..
+    } = outcome("tab-relocated")
+    else {
+        panic!("tab-relocated is no Tab's move");
+    };
+    *terminal_context_id = landing;
+    command
 }
 
 #[test]
@@ -111,6 +135,53 @@ fn an_area_outcome_commits_only_the_command_whose_identities_it_names() {
         (
             command("area-merge"),
             "rejected-area-unavailable",
+            "rejected",
+        ),
+        (
+            command("tab-relocate-into-area"),
+            "tab-relocated",
+            "tab-relocated",
+        ),
+        (
+            command("tab-relocate-group-new-area"),
+            "tab-relocated",
+            "tab-relocated",
+        ),
+        (
+            command("tab-relocate-new-area-layout-edge"),
+            "tab-relocated",
+            "tab-relocated",
+        ),
+        // A new Area is a Terminal Context of its own, never the source's.
+        (
+            from_tab_area(command("tab-relocate-float")),
+            "tab-relocated",
+            "incompatible",
+        ),
+        (
+            from_tab_area(command("tab-relocate-new-area-layout-edge")),
+            "tab-relocated",
+            "incompatible",
+        ),
+        (
+            command("area-relocate-float"),
+            "area-relocated",
+            "area-relocated",
+        ),
+        (
+            command("area-relocate-float"),
+            "tab-relocated",
+            "incompatible",
+        ),
+        (
+            command("tab-relocate-float"),
+            "area-relocated",
+            "incompatible",
+        ),
+        (command("area-merge"), "tab-relocated", "incompatible"),
+        (
+            command("area-relocate-layout"),
+            "rejected-last-docked-area",
             "rejected",
         ),
     ] {
