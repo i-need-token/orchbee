@@ -3,7 +3,6 @@
 //! every Client reads from the snapshot. What the window has not worked out reads unknown.
 use super::{
     client_layout::MAXIMUM_ENCODED_CLIENT_LAYOUT_BYTES,
-    client_view::ClientViewObservation,
     json_fields::{deserialize_nullable, deserialize_present},
 };
 use crate::{
@@ -219,27 +218,6 @@ impl ClientWorkspaceView {
             return Err(ContractError::InvalidDocument);
         }
         Ok(())
-    }
-
-    /// Whether this answers a read of `workspace_id` made at `minimum` in the view the Client
-    /// answered in, whose selected Area shows the selected Tab.
-    #[must_use]
-    pub fn answers(
-        &self,
-        workspace_id: &WorkbenchWorkspaceId,
-        view: &ClientViewObservation,
-        minimum: WorkbenchRevision,
-    ) -> bool {
-        self.validate().is_ok()
-            && self.workspace_id == *workspace_id
-            && self.workbench_revision >= minimum
-            && self.workbench_revision >= view.workbench_revision
-            && view.selection.as_ref().is_none_or(|selection| {
-                self.areas
-                    .iter()
-                    .find(|area| area.terminal_context_id == selection.terminal_context_id)
-                    .is_none_or(|area| area.shown_tab_id == selection.tab_id)
-            })
     }
 }
 
