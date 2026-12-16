@@ -1165,19 +1165,12 @@ export function Workbench({
 	// it went, and anything else brings it back as it was, with the keys where they were as the press
 	// began, before the press and its stepping away took them.
 	const placeFileBar = fileBarOverlay?.placed;
-	const fileBarRowPress =
+	const fileBarRowDrag =
 		areaDrags === undefined || dockedTreeAreas.length < 2
 			? (fileBarColumn?.onRowPointerDown ?? null)
 			: (event: React.PointerEvent<HTMLElement>) => {
 					const menu = event.target instanceof Element && event.target.closest(AREA_MENU) !== null;
 					if (menu) return;
-					// A press on the docked row's blank space gives the keys to nothing; over the layout it
-					// leaves them where they are, so neither the page nor the terminal beneath takes them.
-					const blank =
-						event.button === 0 &&
-						event.isPrimary &&
-						!(event.target instanceof Element && event.target.closest(ROW_CONTROL) !== null);
-					if (placeFileBar !== undefined && blank) event.preventDefault();
 					const areaBefore = projectWorkspaceRuntime.getFocusedArea();
 					const { activeElement: keys, body } = event.currentTarget.ownerDocument;
 					areaDrags.pressArea(
@@ -1210,6 +1203,20 @@ export function Workbench({
 									started: () => setFileBarAway(true),
 								},
 					);
+				};
+	// A press on the docked row's blank space gives the keys to nothing; over the layout it leaves them
+	// where they are, whether or not the row drags, so neither the page nor the terminal beneath takes
+	// them.
+	const fileBarRowPress =
+		fileBarOverlay === null
+			? fileBarRowDrag
+			: (event: React.PointerEvent<HTMLElement>) => {
+					const blank =
+						event.button === 0 &&
+						event.isPrimary &&
+						!(event.target instanceof Element && event.target.closest(ROW_CONTROL) !== null);
+					if (blank) event.preventDefault();
+					fileBarRowDrag?.(event);
 				};
 
 	// The File Bar's landmark, docked in the layout, opened over the terminal area or filling the window.
