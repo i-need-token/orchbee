@@ -133,6 +133,17 @@ take the destination group. Untouched groups remain contiguous. An expanded memb
 target; a header selects the before/after collection boundary, including collapsed groups.
 Terminal cell geometry has no hover-expansion or animation timing.
 
+While the Session serves the Area commands, one dragged Tab may also leave its row, as the GUI's
+does. Over another Area of the layout, its Tab row or the middle of its Panel moves the Tab to the
+end of that Area's Tabs, `Move to Area “{name}”` (`移到“{name}”区域`), named by the Tab it shows;
+the quarter of any Area's Panel at each edge makes a new Area on that side, `Move to a new Area on
+the right` (`移到新区域（右边）`), except beside its own Area while it is all that Area holds; and the
+`Make a floating window` place at the layout's top right floats it, except out of a floating window
+it is all of. The Area or the half a new Area would take is outlined in the bold focus color with
+what a release does written inside, and the status line says so with `Esc cancel`; the release sends
+`tab.relocate`. A box over the layout takes the pointer from the Areas beneath it, and a selection
+or a group drags only within its row.
+
 Escape, outside release, modified pointer input, focus loss, capture release, competing overlays, resize, changed
 source or changed painted rectangles cancels without a write. Cancelled gestures consume their
 remaining release. Ordinary clicks activate or disclose on release. As with native marking,

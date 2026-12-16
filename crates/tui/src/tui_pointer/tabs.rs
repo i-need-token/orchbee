@@ -4,12 +4,14 @@ use super::{
     FrameHitMap, Gesture, HitTarget, MouseAction, MouseButton, MouseEvent, PointerOutcome,
     PointerState, TabDragPreview, contains,
 };
+use crate::localization::{ContentDropHint, ContentDropLabel};
 use crate::tui_hit_map::tabs::{exposed_regions, tab_regions};
+use crate::tui_hit_map::{AreaDrops, ContentDragPreview};
 use crate::{
     action_menu::DrawnTabCreate,
     client_view::{ClientAction, ClientView, Modifiers},
     workbench_client::input::{
-        SurfaceAction, SurfaceInput, TabAction, TabDragSource, TerminalInputPort,
+        SurfaceAction, SurfaceInput, TabAction, TabDragSource, TabDrop, TerminalInputPort,
     },
 };
 use orchbee_workbench_protocol::{
@@ -40,6 +42,24 @@ struct Drop {
     line: Option<u16>,
 }
 
+/// Where the one Tab a drag carries may land off its row: the Areas of the layout as the press
+/// found them, named as they were then, and the place that floats it unless it is all the floating
+/// window it sits in holds.
+struct Across {
+    tab: WorkbenchTabId,
+    drops: AreaDrops,
+    float: Option<Rect>,
+    /// It is all its Area holds, which a new Area beside that Area would only move.
+    alone: bool,
+}
+
+/// What a release off the Tab row does where the pointer is.
+struct AreaLanding {
+    destination: TabDrop,
+    outline: Option<Rect>,
+    label: ContentDropLabel,
+}
+
 pub(super) struct TabDrag {
     pub(super) source: TabDragSource,
     target: HitTarget,
@@ -54,6 +74,9 @@ pub(super) struct TabDrag {
     /// The drag runs down the Mobile tier's Tab list, whose rows stand for the strip's tokens.
     vertical: bool,
     phase: Phase,
+    across: Option<Across>,
+    /// Where a release off the row lands, as the last motion found it.
+    landing: Option<AreaLanding>,
 }
 
 impl TabDrag {
@@ -101,6 +124,21 @@ impl TabDrag {
             .filter(|(_, painted)| **painted == target)
             .map(|(rect, _)| rect)
             .collect();
+        // One Tab may leave its row for another Area, a new one or a floating window.
+        let across = match &target {
+            HitTarget::Tab(tab) if !vertical && ids.len() == 1 => {
+                map.area_drops().map(|drops| Across {
+                    tab: tab.clone(),
+                    float: map
+                        .drop_zones()
+                        .and_then(|zones| zones.float)
+                        .filter(|_| drops.own.is_some() || source.tabs.len() > 1),
+                    alone: source.tabs.len() == 1,
+                    drops: drops.clone(),
+                })
+            }
+            _ => None,
+        };
         Some(Self {
             source,
             target,
@@ -114,7 +152,58 @@ impl TabDrag {
             phase: Phase::Pressed {
                 activation_cancelled: false,
             },
+            across,
+            landing: None,
         })
+    }
+
+    /// Where a release at `(column, row)` off the Tab row lands: the place that floats the Tab;
+    /// another Area's Tab row, or the middle of its Panel, moves it there; the quarter of an Area's
+    /// Panel at each edge makes a new Area on that side. A box painted over the Areas takes the
+    /// pointer from them.
+    fn area_landing(&self, map: &FrameHitMap, column: u16, row: u16) -> Option<AreaLanding> {
+        let across = self.across.as_ref()?;
+        if across
+            .float
+            .is_some_and(|place| contains(place, column, row))
+        {
+            return Some(AreaLanding {
+                destination: TabDrop::Float,
+                outline: None,
+                label: ContentDropLabel::Float,
+            });
+        }
+        if map.floor(column, row) > map.area_drops()?.stratum {
+            return None;
+        }
+        let drop = across
+            .drops
+            .areas
+            .iter()
+            .find(|drop| contains(drop.frame, column, row))?;
+        let own = across.drops.own.as_ref() == Some(&drop.area);
+        let into = || {
+            (!own).then(|| AreaLanding {
+                destination: TabDrop::Area(drop.area.clone()),
+                outline: Some(drop.frame),
+                label: ContentDropLabel::IntoArea(drop.name.clone()),
+            })
+        };
+        let (strip, body) = crate::tui_layout::area_rows(drop.frame);
+        if contains(strip, column, row) {
+            return into();
+        }
+        match super::content_drag::edge(body, column, row) {
+            Some(direction) if !(own && across.alone) => Some(AreaLanding {
+                destination: TabDrop::NewArea {
+                    beside: drop.area.clone(),
+                    direction,
+                },
+                outline: Some(super::content_drag::half(drop.frame, direction)),
+                label: ContentDropLabel::NewArea(direction),
+            }),
+            _ => into(),
+        }
     }
 
     pub(super) fn painted_in(&self, map: &FrameHitMap) -> bool {
@@ -122,6 +211,10 @@ impl TabDrag {
             && map.tab_list_paint().is_some() == self.vertical
             && map.menu_source.as_ref() == Some(&self.source.drawn.source)
             && tab_regions(map) == self.regions
+            && self.across.as_ref().is_none_or(|across| {
+                map.area_drops()
+                    .is_some_and(|drops| across.drops.same_places(drops))
+            })
     }
 
     pub(super) fn projection_fingerprint(&self) -> Option<crate::tui_hit_map::chrome::Fingerprint> {
@@ -457,7 +550,26 @@ impl TabDrag {
         let Phase::Dragging(drop) = &self.phase else {
             return None;
         };
+        let landing = self.landing.as_ref();
+        let across = self.across.as_ref().map(|across| ContentDragPreview {
+            grabbed: Vec::new(),
+            float: across.float.map(|place| {
+                (
+                    place,
+                    landing.is_some_and(|landing| landing.destination == TabDrop::Float),
+                )
+            }),
+            outline: landing.and_then(|landing| landing.outline),
+            divide: None,
+            marker: None,
+            hint: match (landing, drop) {
+                (Some(landing), _) => ContentDropHint::Lands(landing.label.clone()),
+                (None, Some(_)) => ContentDropHint::Lands(ContentDropLabel::Reorder),
+                (None, None) => ContentDropHint::Nowhere,
+            },
+        });
         Some(TabDragPreview {
+            across,
             grabbed: self
                 .regions
                 .iter()
@@ -622,6 +734,20 @@ impl PointerState {
                         }));
                         return PointerOutcome::TabGestureEnded;
                     }
+                    let landing = self
+                        .map
+                        .as_ref()
+                        .and_then(|map| drag.area_landing(map, event.column, event.row));
+                    if let (Some(landing), Some(across)) = (landing, &drag.across)
+                        && let Some(disposition) =
+                            port.surface_action(SurfaceAction::Tabs(TabAction::Relocate {
+                                source: &drag.source.drawn,
+                                tab: &across.tab,
+                                destination: &landing.destination,
+                            }))
+                    {
+                        view.commit_pointer(disposition);
+                    }
                 }
             }
             return PointerOutcome::TabGestureEnded;
@@ -635,7 +761,16 @@ impl PointerState {
                 drag.origin.0.abs_diff(event.column) >= 2 || drag.origin.1 != event.row
             };
             if matches!(drag.phase, Phase::Dragging(_)) || crossed_drag_threshold {
-                drag.phase = Phase::Dragging(drag.destination(event.column, event.row));
+                let drop = drag.destination(event.column, event.row);
+                drag.landing = drop
+                    .is_none()
+                    .then(|| {
+                        self.map
+                            .as_ref()
+                            .and_then(|map| drag.area_landing(map, event.column, event.row))
+                    })
+                    .flatten();
+                drag.phase = Phase::Dragging(drop);
             } else if let Phase::Pressed {
                 activation_cancelled,
             } = &mut drag.phase

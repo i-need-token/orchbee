@@ -285,6 +285,26 @@ pub enum TabAction<'a> {
         source: &'a DrawnTabCreate,
         operation: orchbee_workbench_protocol::TabConfiguration,
     },
+    /// Moves the Tab a released drag carried off its row of `source`.
+    Relocate {
+        source: &'a DrawnTabCreate,
+        tab: &'a WorkbenchTabId,
+        destination: &'a TabDrop,
+    },
+}
+
+/// Where a Tab dragged off its row lands.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum TabDrop {
+    /// The end of the Area of Tabs beneath.
+    Area(orchbee_workbench_protocol::WorkbenchTerminalContextId),
+    /// A new Area of Tabs on the `direction` side of `beside`.
+    NewArea {
+        beside: orchbee_workbench_protocol::WorkbenchTerminalContextId,
+        direction: crate::client_view::PanelDirection,
+    },
+    /// A new floating window.
+    Float,
 }
 
 /// Committed layout gestures. Divider releases hand off to the asynchronous local

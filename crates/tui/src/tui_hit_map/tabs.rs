@@ -9,6 +9,9 @@ pub struct TabDragPreview {
     /// A drag down the Tab list marks its drop with a line this wide from `marker`.
     pub(crate) marker_line: Option<u16>,
     pub(crate) count: usize,
+    /// While the Tab may leave its row: the place that floats it, the Area a release lands on
+    /// outlined with what it does, and the status line saying so.
+    pub(crate) across: Option<super::ContentDragPreview>,
 }
 
 /// Strip regions exposed at both ends: Tab and group tokens and the create control.
