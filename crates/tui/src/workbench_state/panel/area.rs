@@ -48,6 +48,13 @@ pub(crate) enum AreaRequest {
     },
     /// Moves the Area of Tabs this window shows to `destination`.
     RelocateArea(AreaDestination),
+    /// Sets the share of the first of the two sides the split `split` of the Workspace's layout
+    /// divides, from `previous` to `ratio`.
+    SetSplitRatio {
+        split: orchbee_workbench_protocol::WorkbenchAreaSplitId,
+        previous: orchbee_workbench_protocol::WorkbenchSplitRatio,
+        ratio: orchbee_workbench_protocol::WorkbenchSplitRatio,
+    },
 }
 
 /// Where a moved Tab goes, as the person chose it from this window.
@@ -358,6 +365,18 @@ impl WorkbenchClientState {
                     destination,
                 }
             }
+            AreaRequest::SetSplitRatio {
+                split,
+                previous,
+                ratio,
+            } => {
+                (previous != ratio).then_some(())?;
+                PanelIntent::AreaSplitRatio {
+                    split_id: split.clone(),
+                    previous_ratio: *previous,
+                    ratio: *ratio,
+                }
+            }
             AreaRequest::RelocateArea(destination) => {
                 let floating = self.cache.shows_floating_area();
                 PanelIntent::AreaRelocate {
@@ -482,6 +501,25 @@ impl PanelOperation {
                     destination: destination.clone(),
                 }
             }
+            PanelIntent::AreaSplitRatio {
+                split_id,
+                previous_ratio,
+                ratio,
+            } => {
+                let crate::workbench_projection::ClientContextLocation::Workspace {
+                    workspace_id,
+                    ..
+                } = self.baseline.location()
+                else {
+                    return None;
+                };
+                WorkbenchAction::AreaSplitRatioSet {
+                    workspace_id: workspace_id.clone(),
+                    split_id: split_id.clone(),
+                    previous_ratio: *previous_ratio,
+                    ratio: *ratio,
+                }
+            }
             _ => return None,
         };
         Some(WorkbenchCommand {
@@ -542,8 +580,8 @@ pub(super) fn validate_projection(
             candidate.terminal_context_id() != Some(&landing.terminal_context_id)
                 && candidate.tab_index(tab_id).is_none()
         }
-        // The Area keeps its Tabs wherever it stands.
-        (PanelIntent::AreaRelocate { .. }, Some(landing)) => {
+        // The Area keeps its Tabs wherever it stands, or whatever its share.
+        (PanelIntent::AreaRelocate { .. } | PanelIntent::AreaSplitRatio { .. }, Some(landing)) => {
             candidate.terminal_context_id() == Some(&landing.terminal_context_id)
                 && candidate.tab_index(&landing.tab_id).is_some()
         }

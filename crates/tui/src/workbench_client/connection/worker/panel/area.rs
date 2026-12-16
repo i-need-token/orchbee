@@ -186,10 +186,25 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             WorkbenchAreaCommandSubmission::Committed(WorkbenchAreaCommandCommit::Unchanged {
                 revision,
             }) => return Ok(PanelResult::Unchanged(revision)),
-            // A Panel operation never sets a split's ratio.
+            // A new share of a split of the layout leaves every Area of Tabs where it was.
             WorkbenchAreaCommandSubmission::Committed(
-                WorkbenchAreaCommandCommit::SplitRatioConfigured { .. },
-            ) => return Err(CarrierFailure::Protocol),
+                WorkbenchAreaCommandCommit::SplitRatioConfigured { revision },
+            ) => {
+                let PanelIntent::AreaSplitRatio { .. } = operation.intent() else {
+                    return Err(CarrierFailure::Protocol);
+                };
+                PanelCommit::Area {
+                    revision,
+                    terminal_context_id: terminal_context_id.clone(),
+                    tab_id: tab_id.clone(),
+                    panel_id: panel_id.clone(),
+                    landing: Some(ContentLanding {
+                        terminal_context_id,
+                        tab_id,
+                        panel_id,
+                    }),
+                }
+            }
         };
         self.keep_area_commit(operation, commit, cutoff)
     }

@@ -93,6 +93,7 @@ mod file_card;
 mod find_bar;
 mod floating_areas;
 mod floating_boxes;
+pub use docked_areas::render_area_separator_preview;
 pub use floating_boxes::render_floating_box_preview;
 mod held_restore;
 mod host_replacement;
@@ -598,6 +599,12 @@ pub fn render_terminal_shell_with_resize<'a>(
             if tier != ViewportTier::TooSmall {
                 if layout_shown && let Some(layout) = &docked_layout {
                     docked_areas::paint_separators(frame, &layout.separators, theme);
+                    // A drag of a separator resizes the Areas beside it through the Area commands.
+                    if native.content_drags() {
+                        for separator in &layout.separators {
+                            hits.record_area_separator(separator.clone());
+                        }
+                    }
                 }
                 // The Areas of the layout without the focus, and the boxes below the focused one.
                 companion_views.extend(paint_companions(

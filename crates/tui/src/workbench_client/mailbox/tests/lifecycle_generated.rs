@@ -5113,7 +5113,8 @@ impl Authority {
             | PanelIntent::Relocate { .. }
             | PanelIntent::Merge { .. }
             | PanelIntent::TabRelocate { .. }
-            | PanelIntent::AreaRelocate { .. } => {
+            | PanelIntent::AreaRelocate { .. }
+            | PanelIntent::AreaSplitRatio { .. } => {
                 violation("Area requests are outside this replay")
             }
         }

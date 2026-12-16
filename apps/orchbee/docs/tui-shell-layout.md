@@ -483,6 +483,14 @@ shows that Area over the whole layout, as an expanded floating window shows, its
 Tab's bold `text-primary` on `surface-current`; a press on that name again, or focusing an Area in
 its place, folds it back.
 
+While the Session serves the Area commands, a drag of a line between Areas moves it: the line
+where it would stand follows the pointer in the bold focus color, short of where an Area on either
+side would fall below 60 columns or 12 rows, or past a tenth of the split, and the release sends
+`area.set-split-ratio` with the split's share before and after, which every window then lays out. Shift, an
+overlay, or a repaint without the line cancels the drag; a release where it started changes nothing,
+and one the Server refuses leaves the sizes as they were and says `Couldn't resize the Areas.`
+(`没能调整区域大小。`).
+
 An Area this window [maximized](native-context-selection.md#areas-of-tabs) takes the whole layout
 alone, with no names, and the status line names it as context, `Area maximized` (`区域已最大化`),
 with `Ctrl+b Z` to restore, before a maximized Panel's own `Maximized`.

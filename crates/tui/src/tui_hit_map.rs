@@ -239,6 +239,8 @@ pub enum HitTarget {
     Divider(crate::tui_layout::DrawnDivider),
     /// A child terminal drawer's top edge, which a drag moves.
     ChildDrawerEdge(crate::tui_layout::DrawnDrawerEdge),
+    /// A separator between Areas of Tabs, which a drag moves.
+    AreaSeparator(crate::tui_layout::AreaSeparator),
     /// The focused floating window's title row or corner, which a drag moves or sizes.
     FloatingBoxGrip {
         target: crate::tui_layout::DrawnFloatingBox,
@@ -1147,6 +1149,20 @@ impl HitMapBuilder {
         );
     }
 
+    /// Records a separator between Areas of Tabs after its cells were painted.
+    pub(crate) fn record_area_separator(&mut self, target: crate::tui_layout::AreaSeparator) {
+        self.record(
+            HitLayer::Foreground,
+            target.area,
+            HitTarget::AreaSeparator(target),
+        );
+    }
+
+    /// Only a separator painted where a drag began can keep that drag.
+    pub fn exposes_area_separator(&self, target: &crate::tui_layout::AreaSeparator) -> bool {
+        self.map.exposes_area_separator(target)
+    }
+
     /// Records a drawer's top edge after its complete cells were painted; controls painted on it
     /// before keep their cells.
     pub(crate) fn record_child_drawer_edge(&mut self, target: crate::tui_layout::DrawnDrawerEdge) {
@@ -1547,6 +1563,13 @@ impl FrameHitMap {
                 region.layer == HitLayer::Foreground
                     && matches!(&region.target, HitTarget::FloatingBoxGrip { target: painted, .. } if painted == target)
             })
+    }
+
+    pub(super) fn exposes_area_separator(&self, target: &crate::tui_layout::AreaSeparator) -> bool {
+        !self.overlay_active && self.regions.iter().any(|region| {
+            region.layer == HitLayer::Foreground
+                && matches!(&region.target, HitTarget::AreaSeparator(painted) if painted == target)
+        })
     }
 
     pub(super) fn exposes_divider(&self, target: &crate::tui_layout::DrawnDivider) -> bool {

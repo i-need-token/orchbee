@@ -433,7 +433,8 @@ fn intent_tag(intent: &PanelIntent) -> IntentTag {
         | PanelIntent::Relocate { .. }
         | PanelIntent::Merge { .. }
         | PanelIntent::TabRelocate { .. }
-        | PanelIntent::AreaRelocate { .. } => {
+        | PanelIntent::AreaRelocate { .. }
+        | PanelIntent::AreaSplitRatio { .. } => {
             unreachable!("this trace generates only whole-panel operations")
         }
     }
@@ -2343,7 +2344,8 @@ fn commit_edit(
         | PanelIntent::Relocate { .. }
         | PanelIntent::Merge { .. }
         | PanelIntent::TabRelocate { .. }
-        | PanelIntent::AreaRelocate { .. } => Err("Area requests are outside this trace"),
+        | PanelIntent::AreaRelocate { .. }
+        | PanelIntent::AreaSplitRatio { .. } => Err("Area requests are outside this trace"),
     }
 }
 
@@ -2898,7 +2900,8 @@ fn apply_panel_result(
                 | PanelIntent::Relocate { .. }
                 | PanelIntent::Merge { .. }
                 | PanelIntent::TabRelocate { .. }
-                | PanelIntent::AreaRelocate { .. } => {
+                | PanelIntent::AreaRelocate { .. }
+                | PanelIntent::AreaSplitRatio { .. } => {
                     return Err("child creation and Area requests are outside this trace");
                 }
             }

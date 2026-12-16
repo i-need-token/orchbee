@@ -25,6 +25,32 @@ use orchbee_workbench_protocol::WorkbenchTerminalContextId;
 /// The longest label a folded Area's name keeps before its ellipsis.
 const NAME_LIMIT: usize = 16;
 
+/// The line where a separator drag would put the separator, in the bold focus color.
+pub fn render_area_separator_preview(
+    frame: &mut Frame<'_>,
+    drag: &crate::tui_layout::AreaSeparatorDrag,
+    theme: &Theme,
+) {
+    if !drag.moved() {
+        return;
+    }
+    let line = drag.preview.intersection(frame.area());
+    let style = theme
+        .style(Role::FrameFocused)
+        .add_modifier(ratatui::style::Modifier::BOLD);
+    let glyph = match (drag.target.orientation, theme.glyphs.ellipsis == "..") {
+        (orchbee_workbench_protocol::PanelOrientation::Horizontal, true) => "|",
+        (orchbee_workbench_protocol::PanelOrientation::Vertical, true) => "-",
+        (orchbee_workbench_protocol::PanelOrientation::Horizontal, false) => "│",
+        (orchbee_workbench_protocol::PanelOrientation::Vertical, false) => "─",
+    };
+    for y in line.y..line.bottom() {
+        for x in line.x..line.right() {
+            frame.buffer_mut().set_string(x, y, glyph, style);
+        }
+    }
+}
+
 /// Paints the lines between Areas side by side, joined where they meet.
 pub(super) fn paint_separators(frame: &mut Frame<'_>, separators: &[AreaSeparator], theme: &Theme) {
     let mut cells = BTreeSet::new();

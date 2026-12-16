@@ -41,6 +41,9 @@ pub enum MenuTarget {
     TabMoves(orchbee_workbench_protocol::WorkbenchTabId),
     /// Merge into Area…: the Areas of Tabs the Area this window shows can join.
     AreaMerges,
+    /// The menu of the Area of Tabs this window focuses, from its Tab row's blank cells or a
+    /// floating window's title row. Without one, a Tab row's opens its new-Tab menu instead.
+    AreaMenu(Option<DrawnTabCreate>),
     /// The menu a content tab's secondary button opens on its content: the places Move to… lists,
     /// then the content's close.
     Content(crate::workbench_state::DrawnContentTarget),
@@ -892,8 +895,8 @@ fn separator_before(source: &MenuTarget, actions: &[MenuAction], index: usize) -
         action if agent_row(action) => !agent_row(previous),
         // The pane's copy row is its own group above the split and close commands.
         MenuAction::SplitPanel(_) => matches!(previous, MenuAction::CopySelection),
-        // A Tab menu's close section starts before its first close row.
-        MenuAction::CloseSelectedTabs => true,
+        // A Tab menu's close section starts before its first close row, as an Area menu's does.
+        MenuAction::CloseSelectedTabs | MenuAction::CloseArea => true,
         MenuAction::CreateWorkspaceProject
         | MenuAction::RenameWorkspace
         | MenuAction::DeleteWorkspace

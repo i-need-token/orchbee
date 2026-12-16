@@ -277,6 +277,9 @@ impl WorkbenchClientUi {
                 }
                 None
             }
+            SurfaceAction::Layout(LayoutAction::AreaSeparator { target, ratio }) => {
+                Some(self.resize_area_split(target, ratio))
+            }
             SurfaceAction::Presentation(target) => Some(self.activate_drawn_presentation(target)),
             SurfaceAction::PanelContent(target) => Some(self.activate_drawn_content(target)),
             SurfaceAction::ContentDrop {

@@ -4,7 +4,9 @@
 //! it never folds that one, and the space a folded Area leaves goes to its neighbor. Paint and PTY
 //! geometry both consume the result; nothing here is stored.
 
-use orchbee_workbench_protocol::{PanelOrientation, WorkbenchTerminalContextId};
+use orchbee_workbench_protocol::{
+    PanelOrientation, WorkbenchAreaSplitId, WorkbenchSplitRatio, WorkbenchTerminalContextId,
+};
 use ratatui::layout::Rect;
 
 use super::ShellAreas;
@@ -14,11 +16,98 @@ use crate::workbench_projection::DockedNode;
 pub(crate) const MINIMUM_DOCKED_AREA: (u16, u16) = (60, 12);
 
 /// A line between two Areas of Tabs: a column between Areas side by side, a row between Areas one
-/// above the other.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) struct AreaSeparator {
+/// above the other. A drag moves it within `region`, the cells of the split it divides, short of
+/// `least`, the cells each side needs for its Areas to keep their smallest size.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AreaSeparator {
     pub(crate) area: Rect,
     pub(crate) orientation: PanelOrientation,
+    pub(crate) split: WorkbenchAreaSplitId,
+    pub(crate) ratio: WorkbenchSplitRatio,
+    pub(crate) region: Rect,
+    least: (u16, u16),
+}
+
+/// A drag of a separator between Areas of Tabs: the share its split would give the first side,
+/// and the line where the separator would then stand.
+#[derive(Clone, Debug)]
+pub struct AreaSeparatorDrag {
+    pub(crate) target: AreaSeparator,
+    pressed: (u16, u16),
+    pub(crate) ratio: WorkbenchSplitRatio,
+    pub(crate) preview: Rect,
+}
+
+impl AreaSeparatorDrag {
+    /// Begins only on the painted separator.
+    pub(crate) fn begin(target: AreaSeparator, column: u16, row: u16) -> Option<Self> {
+        if !target.area.contains((column, row).into()) {
+            return None;
+        }
+        Some(Self {
+            ratio: target.ratio,
+            preview: target.area,
+            pressed: (column, row),
+            target,
+        })
+    }
+
+    /// Follows the pointer by its whole displacement since the press, short of where a side would
+    /// fold one of its Areas while the split has room for both, and within the shares a split
+    /// admits.
+    // Cell extents are u16 and the shares stay between a tenth and nine tenths of one.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    pub(crate) fn update(&mut self, column: u16, row: u16) {
+        let target = &self.target;
+        let (position, pressed, start, line, share) = match target.orientation {
+            PanelOrientation::Horizontal => (
+                column,
+                self.pressed.0,
+                target.region.x,
+                target.area.x,
+                target.region.width.saturating_sub(1),
+            ),
+            PanelOrientation::Vertical => (
+                row,
+                self.pressed.1,
+                target.region.y,
+                target.area.y,
+                target.region.height.saturating_sub(1),
+            ),
+        };
+        let (first_least, second_least) = if target.least.0.saturating_add(target.least.1) <= share
+        {
+            target.least
+        } else {
+            (1, 1)
+        };
+        let lowest = ((f64::from(share) * 0.1).ceil() as u16).max(first_least);
+        let highest =
+            ((f64::from(share) * 0.9).floor() as u16).min(share.saturating_sub(second_least));
+        if share == 0 || lowest > highest {
+            return;
+        }
+        let first =
+            i32::from(line.saturating_sub(start)) + i32::from(position) - i32::from(pressed);
+        let first = first.clamp(i32::from(lowest), i32::from(highest)) as u16;
+        let Ok(ratio) = WorkbenchSplitRatio::new(f64::from(first) / f64::from(share)) else {
+            return;
+        };
+        self.ratio = ratio;
+        self.preview = match target.orientation {
+            PanelOrientation::Horizontal => {
+                Rect::new(start + first, target.area.y, 1, target.area.height)
+            }
+            PanelOrientation::Vertical => {
+                Rect::new(target.area.x, start + first, target.area.width, 1)
+            }
+        };
+    }
+
+    /// Whether the separator would stand anywhere else.
+    pub(crate) fn moved(&self) -> bool {
+        self.preview != self.target.area
+    }
 }
 
 /// The Areas of Tabs of a Workspace's layout as this window lays them out.
@@ -141,10 +230,10 @@ fn place(node: &DockedNode, area: Rect, layout: &mut DockedLayout) {
             layout.places.push((terminal_context_id.clone(), area));
         }
         DockedNode::Split {
+            split_id,
             orientation,
             ratio,
             children,
-            ..
         } => {
             let [first, second] = &**children;
             let (first_area, separator, second_area) = divide(area, *orientation, ratio.value());
@@ -152,8 +241,36 @@ fn place(node: &DockedNode, area: Rect, layout: &mut DockedLayout) {
             layout.separators.push(AreaSeparator {
                 area: separator,
                 orientation: *orientation,
+                split: split_id.clone(),
+                ratio: *ratio,
+                region: area,
+                least: (least(first, *orientation), least(second, *orientation)),
             });
             place(second, second_area, layout);
+        }
+    }
+}
+
+/// The fewest cells along `axis` that `node` needs for each of its Areas to keep
+/// [`MINIMUM_DOCKED_AREA`].
+fn least(node: &DockedNode, axis: PanelOrientation) -> u16 {
+    match node {
+        DockedNode::Area(_) => match axis {
+            PanelOrientation::Horizontal => MINIMUM_DOCKED_AREA.0,
+            PanelOrientation::Vertical => MINIMUM_DOCKED_AREA.1,
+        },
+        DockedNode::Split {
+            orientation,
+            children,
+            ..
+        } => {
+            let [first, second] = &**children;
+            let (first, second) = (least(first, axis), least(second, axis));
+            if *orientation == axis {
+                first.saturating_add(second).saturating_add(1)
+            } else {
+                first.max(second)
+            }
         }
     }
 }
