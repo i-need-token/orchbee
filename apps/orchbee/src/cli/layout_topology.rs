@@ -221,7 +221,7 @@ fn execute(
                     "source":results::snapshot_source(&snapshot),
                     "result":{"scope":"shared", "terminalContextId":resolved.context.terminal_context_id,
                         "tabId":resolved.tab.tab_id,"sourcePanelId":resolved.panel,
-                        "root":resolved.tab.root,"observerFailure":null}
+                        "root":results::tree_json(&resolved.tab.root)?,"observerFailure":null}
                 }),
                 0,
             ))

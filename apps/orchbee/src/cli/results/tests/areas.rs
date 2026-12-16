@@ -261,3 +261,52 @@ fn a_new_tab_opens_in_its_origin_area_of_tabs() {
     assert_eq!(area(None), hex(0x01));
     assert_eq!(area(Some(0x99)), hex(0x01));
 }
+
+/// `tab get` gives a page in its Tab's tree as the Panel documents do: by the address it shows
+/// without the query and fragment, which may hold tokens, and with no profile or opener.
+#[test]
+fn a_tab_gives_its_page_without_the_query_profile_or_opener() {
+    let page = json!({"kind": "panel", "panelId": hex(0x87), "content": {"kind": "web",
+        "contentId": hex(0xc3), "machine": "local", "title": "Preview",
+        "profile": {"kind": "named", "profileId": hex(0xc4)},
+        "opener": {"kind": "terminal", "presentationId": hex(0xa1)},
+        "url": "http://localhost:5173/app?token=secret#top"}});
+    let document = json!({
+        "kind": "workbench.snapshot", "protocolVersion": 1, "revision": "9", "sessionId": hex(0xaa),
+        "navigation": {"projects": [], "directories": [], "workspaces": [{
+            "workspaceId": hex(0x01), "terminalContextId": hex(0x01), "projectId": null,
+            "primaryDirectoryId": null, "label": "Workspace"}],
+            "browserProfiles": [{"profileId": hex(0xc4), "name": "Work"}]},
+        "terminalContexts": [{"terminalContextId": hex(0x01), "groups": [], "tabs": [
+            tab(0x21, "main", json!({
+                "kind": "split", "splitId": hex(0x22), "orientation": "horizontal",
+                "children": [
+                    {"slotId": hex(0x23), "node": panel(0x81, 0xa1, &[], Some(0xb1))},
+                    {"slotId": hex(0x24), "node": page},
+                ],
+            })),
+        ]}],
+    });
+    let state = parse_snapshot(&serde_json::to_vec(&document).expect("fixture encodes"))
+        .expect("fixture snapshot validates");
+    let command = QueryCommand::TabGet(Target::Id(hex(0x21)));
+    let projection = project(&command, &state).expect("the read completes");
+    let result = complete(&command, projection.result());
+    let source = json!({"kind": "workbench-snapshot", "sessionId": hex(0xaa), "revision": "9"});
+    let document = json!({"schema": schema_id(&command), "version": 1, "source": source,
+        "result": result});
+    let definition: Value =
+        serde_json::from_str(include_str!("../../schemas/orchbee.tab.get.json")).unwrap();
+    if let Err(error) = jsonschema::validator_for(&definition)
+        .unwrap()
+        .validate(&document)
+    {
+        panic!("{error} at {}: {document:#}", error.instance_path());
+    }
+    let content = &document["result"]["tab"]["root"]["children"][1]["node"]["content"];
+    assert_eq!(content["url"], "http://localhost:5173/app");
+    let text = document.to_string();
+    for hidden in ["secret", "#top", "profile", "opener"] {
+        assert!(!text.contains(hidden), "{hidden}: {document:#}");
+    }
+}
