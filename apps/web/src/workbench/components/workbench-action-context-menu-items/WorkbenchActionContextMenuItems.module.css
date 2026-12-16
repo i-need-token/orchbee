@@ -2,3 +2,11 @@
 .menu {
 	composes: menu from '../workbench-action-menu-columns-group/WorkbenchActionMenuColumnsGroup.module.css';
 }
+
+.label {
+	composes: label from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent.module.css';
+}
+
+.trailing {
+	composes: trailing from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent.module.css';
+}

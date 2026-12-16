@@ -772,10 +772,6 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.actions.newContentTerminal': 'New terminal in this Panel',
 	'workbench.floating.menu': 'Floating window menu',
 	'workbench.floating.merge': 'Merge into Area “{name}”',
-	'workbench.floating.mergePlaced':
-		'Merge into Area “{name}” {cell, select, left {on the left} right {on the right} top {at the top} bottom {at the bottom} topLeft {at the top left} topRight {at the top right} bottomLeft {at the bottom left} bottomRight {at the bottom right} other {in the middle}}',
-	'workbench.floating.mergeOrdered':
-		'Merge into the {order, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} Area “{name}” {cell, select, left {on the left} right {on the right} top {at the top} bottom {at the bottom} topLeft {at the top left} topRight {at the top right} bottomLeft {at the bottom left} bottomRight {at the bottom right} other {in the middle}}',
 	'workbench.floating.putBack': 'Put back in layout',
 	'workbench.floating.dock': 'Dock to current Tab',
 	'workbench.floating.newTerminal': 'New terminal in this floating window',

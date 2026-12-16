@@ -3032,19 +3032,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.floating.merge',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.merge'],
 		description:
-			"Floating window and Area menu row that appends the Area's Tabs to another Area of Tabs; {name} is the Tab that other Area shows.",
-	},
-	floatingWindowMergePlaced: {
-		id: 'workbench.floating.mergePlaced',
-		defaultMessage: enUSWorkbenchMessages['workbench.floating.mergePlaced'],
-		description:
-			"Merge row of a floating window or Area menu where another row names an Area with the same name: {name} is the Tab that other Area shows and {cell} the third of the window's layout, across and down, that its center falls in: left, right, top, bottom, topLeft, topRight, bottomLeft, bottomRight or middle.",
-	},
-	floatingWindowMergeOrdered: {
-		id: 'workbench.floating.mergeOrdered',
-		defaultMessage: enUSWorkbenchMessages['workbench.floating.mergeOrdered'],
-		description:
-			"Merge row of a floating window or Area menu where another row names an Area with the same name in the same third of the layout: {name} and {cell} as for the placed row, and {order} the Area's place among them in reading order, top to bottom, then left to right, counted from 1.",
+			"Floating window and Area menu row that appends the Area's Tabs to another Area of Tabs; {name} is the Tab that other Area shows. Where two docked Areas show Tabs of the same name, the row's trailing slot says where that Area sits.",
 	},
 	floatingWindowPutBack: {
 		id: 'workbench.floating.putBack',

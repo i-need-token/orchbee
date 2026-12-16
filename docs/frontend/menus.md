@@ -99,6 +99,11 @@ Facts that rows are compared by, such as what each machine has free, stand in co
 heading names, each figure in digits of one width, rather than in the trailing slot, which keeps a
 single short value. A row's accessible name says its cells in words.
 
+A row stays on one line. Where its label and its trailing slot do not both fit, the label gives way
+first, down to two fifths of the row, then the trailing slot, each cut with an ellipsis, while the
+row's accessible name keeps both whole. What tells rows apart, such as where an Area sits, stands in
+the trailing slot, so a name gives way before it.
+
 Use separators to express meaningful groups, including separation of destructive commands when
 their consequence requires it. Do not add lines around individual menu items.
 
