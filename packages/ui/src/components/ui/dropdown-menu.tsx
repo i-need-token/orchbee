@@ -27,15 +27,23 @@ function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {
 	return <MenuPrimitive.Trigger data-slot='dropdown-menu-trigger' {...props} />;
 }
 
+/*
+ * Orchbee adaptation: `anchor` places a menu that opens without a trigger, as one a list opens at the
+ * pointer for the item under it.
+ */
 function DropdownMenuContent({
 	align = 'start',
 	alignOffset = 0,
+	anchor,
 	side = 'bottom',
 	sideOffset = 4,
 	className,
 	...props
 }: MenuPrimitive.Popup.Props &
-	Pick<MenuPrimitive.Positioner.Props, 'align' | 'alignOffset' | 'side' | 'sideOffset'>) {
+	Pick<
+		MenuPrimitive.Positioner.Props,
+		'align' | 'alignOffset' | 'anchor' | 'side' | 'sideOffset'
+	>) {
 	const collisionPadding = usePopupCollisionPadding();
 	const container = usePopupContainer();
 	return (
@@ -44,6 +52,7 @@ function DropdownMenuContent({
 				className='isolate z-(--ob-ref-layer-modal) outline-none'
 				align={align}
 				alignOffset={alignOffset}
+				anchor={anchor}
 				collisionPadding={collisionPadding}
 				side={side}
 				sideOffset={sideOffset}

@@ -44,6 +44,11 @@ interface TurnShape {
 interface TurnRows extends TurnShape {
 	readonly version: number;
 	readonly rows: readonly ConversationRow[];
+	/**
+	 * Whether the rows hold a thinking switch, as a process open with thinking in it does: only such
+	 * rows come out otherwise when thinking shows or hides.
+	 */
+	readonly switches: boolean;
 }
 
 /** What of a conversation shows while another reading of it is built. */
@@ -141,7 +146,8 @@ function sameInput(one: ConversationTimelineInput, other: ConversationTimelineIn
  * conversation was compacted or rewound.
  *
  * A turn's rows are built once and kept until the turn or what is open in it changes, so opening one
- * process builds only what changed. Another reading of the conversation, as when the rest of the
+ * process builds only what changed, and showing the thinking builds only the turns open where they
+ * thought. Another reading of the conversation, as when the rest of the
  * record is read, is built a slice at a time while the page is idle, and the reading that shows
  * stays, with what opens and folds in it, until all its rows are built.
  *
@@ -229,6 +235,7 @@ export class ConversationTimeline {
 	placeOfItem(
 		input: Pick<ConversationTimelineInput, 'activity' | 'conversation' | 'showInternalSteps'>,
 		itemId: string,
+		offset: number | null = null,
 	): ConversationPlace | null {
 		const ends = subagentEnds(input.conversation);
 		for (const entry of input.conversation.entries) {
@@ -249,6 +256,7 @@ export class ConversationTimeline {
 					workspace: shape.workspace,
 				},
 				itemId,
+				offset,
 			);
 		}
 		return null;
@@ -398,7 +406,8 @@ export class ConversationTimeline {
 		} else if (live?.id === turn.id) {
 			this.#live = null;
 		}
-		this.#turns.set(turn, { ...shape, rows, version });
+		const switches = rows.some((row) => row.kind === 'thinking-switch');
+		this.#turns.set(turn, { ...shape, rows, switches, version });
 		return rows;
 	}
 
@@ -408,7 +417,7 @@ export class ConversationTimeline {
 		return kept !== undefined &&
 			kept.version === this.#disclosure.version(turn.id) &&
 			kept.internal === shape.internal &&
-			kept.thinking === shape.thinking &&
+			(kept.thinking === shape.thinking || !kept.switches) &&
 			kept.workspace === shape.workspace &&
 			kept.task === shape.task &&
 			kept.handoff === shape.handoff &&

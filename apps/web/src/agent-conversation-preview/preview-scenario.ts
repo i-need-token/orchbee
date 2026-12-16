@@ -7,6 +7,7 @@ export type PreviewScenarioArea =
 	| 'approval'
 	| 'async-question'
 	| 'composer'
+	| 'conversation'
 	| 'plan'
 	| 'question'
 	| 'running';

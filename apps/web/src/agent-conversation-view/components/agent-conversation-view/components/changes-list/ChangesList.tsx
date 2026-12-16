@@ -63,6 +63,7 @@ export function ChangesList({ row }: ChangesListProps): ReactNode {
 								deleted={file.deleted}
 								movedTo={file.movedTo}
 								open={open}
+								path={file.path}
 								place={file.place}
 								removed={file.removed}
 								toggle={(next) => togglePart(row, filePart, next)}

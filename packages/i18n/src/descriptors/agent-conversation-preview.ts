@@ -805,6 +805,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'When a chosen conversation’s record could not be read.',
 	),
 	opening: message('agentConversationPreview.opening', 'While a chosen conversation is read.'),
+	pathCopyFailed: message(
+		'agentConversationPreview.pathCopy.failed',
+		'Notice shown for a few seconds after a person chooses Copy Path in a file’s menu in the conversation and the path could not be written to the clipboard.',
+	),
 	readingsTitle: message(
 		'agentConversationPreview.readings.title',
 		'Heading of the panel of performance readings.',
@@ -869,6 +873,10 @@ export const agentConversationPreviewMessages = defineMessages({
 	scenarioAreaComposer: message(
 		'agentConversationPreview.scenario.area.composer',
 		'Heading of the scenarios that try out the input box, sending, the queue and the Agent’s settings.',
+	),
+	scenarioAreaConversation: message(
+		'agentConversationPreview.scenario.area.conversation',
+		'Heading of the scenarios of the conversation as a whole: its header, and what it shows with nothing in it.',
 	),
 	scenarioAreaPlan: message(
 		'agentConversationPreview.scenario.area.plan',
@@ -969,6 +977,22 @@ export const agentConversationPreviewMessages = defineMessages({
 	scenarioComposerTwoModeGroups: message(
 		'agentConversationPreview.scenario.composer.twoModeGroups',
 		"Scenario: an Agent with two groups of modes, as Codex's permissions and collaboration.",
+	),
+	scenarioConversationDisconnected: message(
+		'agentConversationPreview.scenario.conversation.disconnected',
+		'Scenario: Orchbee lost touch with the Agent in the middle of a turn.',
+	),
+	scenarioConversationNew: message(
+		'agentConversationPreview.scenario.conversation.new',
+		'Scenario: a new conversation that holds nothing yet.',
+	),
+	scenarioConversationPullRequest: message(
+		'agentConversationPreview.scenario.conversation.pullRequest',
+		"Scenario: the Agent opened a pull request, which the conversation's header links to.",
+	),
+	scenarioConversationUnknown: message(
+		'agentConversationPreview.scenario.conversation.unknown',
+		"Scenario: Orchbee cannot tell the Agent's state in the middle of a turn.",
 	),
 	scenarioList: message(
 		'agentConversationPreview.scenario.list',
@@ -1084,6 +1108,10 @@ export const agentConversationPreviewMessages = defineMessages({
 	title: message(
 		'agentConversationPreview.title',
 		'Title of the development page that shows local Agent records as conversations.',
+	),
+	touch: message(
+		'agentConversationPreview.touch',
+		'Switch that shows the conversation as a device without hover shows it, such as a phone or a tablet.',
 	),
 	untitled: message(
 		'agentConversationPreview.untitled',

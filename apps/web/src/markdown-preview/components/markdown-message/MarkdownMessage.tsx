@@ -103,6 +103,7 @@ export function MarkdownMessage({
 	const elementPorts = useMemo(
 		(): MarkdownElementPorts => ({
 			highlight: ports.highlight,
+			linksShowTarget: true,
 			openLink: ports.openLink,
 			// A message has no headings to link to that its view could scroll to.
 			scrollToFragment: () => undefined,

@@ -92,7 +92,7 @@
 			flex-wrap: nowrap;
 		}
 
-		.message:not(:hover, :focus-within) > .actions {
+		.message:not(:hover, :focus-within, [data-touch] *) > .actions {
 			opacity: 0;
 		}
 	}

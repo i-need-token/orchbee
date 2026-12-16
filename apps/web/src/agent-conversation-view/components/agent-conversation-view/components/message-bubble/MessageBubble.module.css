@@ -165,8 +165,9 @@
 	font: var(--ob-sys-typography-label-sm);
 }
 
+/* Shown only under the pointer where there is one; on a screen without hover, always shown. */
 @media (hover: hover) {
-	.root:not(:hover) > .actions:not(:focus-within) {
+	.root:not(:hover, [data-touch] *) > .actions:not(:focus-within) {
 		opacity: 0;
 	}
 }

@@ -35,7 +35,7 @@ import {
 	controlValueName,
 	isPlanMode,
 } from '../../../../../../utils/control-names';
-import { agentName } from '../../utils/agentName';
+import { agentName } from '../../../../../../utils/agentName';
 import { contextLabel, quotaLabel } from '../../utils/usage-labels';
 import styles from './ControlBar.module.css';
 import { useControlFit } from './hooks/useControlFit';

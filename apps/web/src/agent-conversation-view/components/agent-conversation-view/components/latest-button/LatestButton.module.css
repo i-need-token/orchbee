@@ -1,10 +1,7 @@
-/* A small raised button in the conversation's bottom corner, over the rows and clear of the edge;
-   the dot of something new sits on its corner in the color of what can be followed. */
+/* A small raised button in the conversation's bottom corner; the dot of something new sits on its
+   corner in the color of what can be followed. */
 .root {
-	position: absolute;
-	z-index: var(--ob-ref-layer-raised);
-	inset-block-end: var(--ob-ref-space-4);
-	inset-inline-end: var(--ob-ref-space-4);
+	position: relative;
 	display: inline-flex;
 	align-items: center;
 	gap: var(--ob-ref-space-1-5);
@@ -17,6 +14,7 @@
 	box-shadow: var(--ob-sys-shadow-raised);
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
+	white-space: nowrap;
 }
 
 .root:hover {

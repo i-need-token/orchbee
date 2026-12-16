@@ -4,6 +4,8 @@ export { enUSAgentConversationMessages } from './agent-conversation';
 export type { AgentConversationMessageId } from './agent-conversation';
 export { enUSAgentConversationComposerMessages } from './agent-conversation-composer';
 export type { AgentConversationComposerMessageId } from './agent-conversation-composer';
+export { enUSAgentConversationNavigationMessages } from './agent-conversation-navigation';
+export type { AgentConversationNavigationMessageId } from './agent-conversation-navigation';
 export { enUSAgentConversationPreviewMessages } from './agent-conversation-preview';
 export type { AgentConversationPreviewMessageId } from './agent-conversation-preview';
 export { enUSAgentConversationRequestsMessages } from './agent-conversation-requests';

@@ -35,7 +35,10 @@ export function ConversationPane({
 	const state = useSyncExternalStore(opened.subscribe, opened.state);
 	const replayed = useSyncExternalStore(replay.subscribe, replay.state).replay;
 	const scenario = useSyncExternalStore(scenarios.subscribe, scenarios.state);
-	const { hidden, internalSteps, width } = useSyncExternalStore(settings.subscribe, settings.state);
+	const { hidden, internalSteps, touch, width } = useSyncExternalStore(
+		settings.subscribe,
+		settings.state,
+	);
 	const messages = agentConversationPreviewMessages;
 	let content: ReactNode;
 	if (scenario.kind === 'shown') {
@@ -43,6 +46,7 @@ export function ConversationPane({
 			<AgentConversationView
 				key={`scenario-${String(scenario.serial)}`}
 				feed={scenario.feed}
+				hoverless={touch}
 				ports={scenario.ports}
 				revealRequest={null}
 				showInternalSteps={internalSteps}
@@ -80,6 +84,7 @@ export function ConversationPane({
 							shown === null ? `record-${String(state.opening)}` : `replay-${String(shown.serial)}`
 						}
 						feed={shown?.feed ?? state.feed}
+						hoverless={touch}
 						ports={state.ports}
 						revealRequest={state.revealRequest}
 						showInternalSteps={internalSteps}

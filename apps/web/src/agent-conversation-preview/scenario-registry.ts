@@ -1,6 +1,7 @@
 import { agentConversationPreviewMessages, type MessageDescriptor } from '@orchbee/i18n';
 
 import { composerScenarios } from './composer-scenarios';
+import { conversationScenarios } from './conversation-scenarios';
 import type { PreviewScenario, PreviewScenarioArea } from './preview-scenario';
 import { requestScenarios } from './request-scenarios';
 
@@ -15,9 +16,11 @@ export const SCENARIO_AREAS: readonly {
 	{ area: 'plan', title: agentConversationPreviewMessages.scenarioAreaPlan },
 	{ area: 'composer', title: agentConversationPreviewMessages.scenarioAreaComposer },
 	{ area: 'running', title: agentConversationPreviewMessages.scenarioAreaRunning },
+	{ area: 'conversation', title: agentConversationPreviewMessages.scenarioAreaConversation },
 ];
 
 export const PREVIEW_SCENARIOS: readonly PreviewScenario[] = [
 	...requestScenarios,
 	...composerScenarios,
+	...conversationScenarios,
 ];

@@ -24,17 +24,28 @@
 
 /* A step that waits for the person to allow it is in the yellow of what waits for them. */
 .header[data-awaiting],
-button.header[data-awaiting]:hover {
+.header[role='button'][data-awaiting]:hover {
 	color: var(--ob-sys-color-status-warning-text);
 }
 
-button.header:hover {
+.header[role='button']:hover {
 	background: var(--ob-sys-color-surface-hovered);
 	color: var(--ob-sys-color-text-primary);
 }
 
-button.header:focus-visible {
+.header[role='button']:focus-visible {
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+/* What a screen reader says of a step under way, which its spinner shows. */
+.hidden {
+	position: absolute;
+	inline-size: var(--ob-ref-border-width-default);
+	block-size: var(--ob-ref-border-width-default);
+	padding: var(--ob-ref-space-0);
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 
 .title {

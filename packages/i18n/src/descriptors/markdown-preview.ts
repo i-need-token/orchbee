@@ -11,6 +11,10 @@ export const markdownPreviewMessages = defineMessages({
 		'markdownPreview.actions.category',
 		'Group in Action search that lists the Markdown preview’s commands.',
 	),
+	copied: message(
+		'markdownPreview.content.copied',
+		'What a screen reader hears, in a conversation, once a code block was copied.',
+	),
 	copy: message(
 		'markdownPreview.menu.copy',
 		'Item of the preview’s context menu that copies the selected text.',
@@ -18,6 +22,10 @@ export const markdownPreviewMessages = defineMessages({
 	copyCodeBlock: message(
 		'markdownPreview.content.copyCodeBlock',
 		'Accessible name of the button in the corner of a code block that copies the block’s code.',
+	),
+	copyFailed: message(
+		'markdownPreview.content.copyFailed',
+		'Beside a message’s code block copy button, when the code could not be written to the clipboard.',
 	),
 	copyImage: message(
 		'markdownPreview.menu.copyImage',

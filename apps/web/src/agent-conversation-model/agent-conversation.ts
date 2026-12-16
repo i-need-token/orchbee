@@ -24,6 +24,15 @@ export interface AgentConversation {
 	readonly truncatedStart: boolean;
 	/** For a subagent's conversation, the conversation of the Agent that started it. */
 	readonly parent: ConversationLink | null;
+	/** The pull request the Agent opened, the last where it opened several; null for none. */
+	readonly pullRequest: ConversationPullRequest | null;
+}
+
+/** A pull request an Agent opened, as it recorded it. */
+export interface ConversationPullRequest {
+	readonly url: string;
+	/** Null where the record gives none. */
+	readonly number: number | null;
 }
 
 /** Which Agent wrote a conversation. */

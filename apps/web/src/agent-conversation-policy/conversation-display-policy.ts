@@ -613,6 +613,7 @@ function stepPresentation(
 	let added: number | null = null;
 	let removed: number | null = null;
 	let movedTo: string | null = null;
+	let movedToPath: string | null = null;
 	if (kind === 'run' || kind === 'background') {
 		const command = step.command?.commandLine ?? step.subject ?? '';
 		const lines = command.split('\n');
@@ -634,6 +635,7 @@ function stepPresentation(
 		}
 		if (only?.movedTo !== null && only?.movedTo !== undefined) {
 			movedTo = names.get(only.movedTo) ?? withoutDirectionControls(baseName(only.movedTo));
+			movedToPath = only.movedTo;
 		}
 	} else if ((kind === 'read' || kind === 'image' || kind === 'list') && step.subject !== null) {
 		subject = names.get(step.subject) ?? withoutDirectionControls(baseName(step.subject));
@@ -666,6 +668,7 @@ function stepPresentation(
 		kind,
 		matches: step.matches,
 		movedTo,
+		movedToPath,
 		outcome,
 		plan,
 		readRange: kind === 'read' ? step.readRange : null,
@@ -1294,6 +1297,19 @@ class TurnRowWriter {
 }
 
 /**
+ * Whether nothing the Agent started can be said to go on: Orchbee lost touch with it, cannot tell its
+ * state, or it exited. What it was doing then shows as unknown, never as still under way.
+ */
+function outOfTouch(activity: ConversationActivity | null): boolean {
+	return (
+		activity !== null &&
+		(activity.state === 'disconnected' ||
+			activity.state === 'ended' ||
+			activity.state === 'unknown')
+	);
+}
+
+/**
  * What the Agent of a turn under way is doing: what it says it is doing where it says, otherwise
  * what the turn shows last, a step on its way, text being written or thinking.
  */
@@ -1303,9 +1319,7 @@ function activityPresentation(
 ): ActivityPresentation {
 	if (activity !== null) {
 		if (activity.stopping) return { kind: 'stopping' };
-		if (activity.state === 'unknown' || activity.state === 'disconnected') {
-			return { kind: 'unknown' };
-		}
+		if (outOfTouch(activity)) return { kind: 'unknown' };
 		if (activity.retry !== null) return { kind: 'retrying', retry: activity.retry };
 		if (activity.compactingSince !== null) {
 			return { kind: 'compacting', since: activity.compactingSince };
@@ -1374,7 +1388,7 @@ export function turnRows({
 		names,
 		workspace,
 		showThinking,
-		turn.ending === null,
+		turn.ending === null && !outOfTouch(activity),
 	);
 	if (turn.prompt !== null) writer.message(turn.prompt, false, task, null);
 	else if (trigger !== null) {
@@ -1685,10 +1699,24 @@ export function placeOf(
 export function itemLocation(
 	input: Omit<TurnRowsInput, 'disclosure' | 'showThinking'>,
 	itemId: string,
+	offset: number | null = null,
 ): ConversationPlace | null {
 	const rows = turnRows({ ...input, disclosure: EVERYTHING_OPEN, showThinking: true });
 	const index = rows.findIndex((row) => rowItemId(row) === itemId);
-	return index < 0 ? null : placeOf(rows, index, input.turn.id);
+	if (index < 0) return null;
+	// A long text shows in pieces of their own: the place at `offset` is in the piece that holds it.
+	const piece =
+		offset === null
+			? -1
+			: rows.findIndex(
+					(row) =>
+						row.kind === 'text' &&
+						row.message.id === itemId &&
+						row.piece !== null &&
+						offset >= row.piece.start &&
+						offset < row.piece.end,
+				);
+	return placeOf(rows, piece < 0 ? index : piece, input.turn.id);
 }
 
 /** Every step of a conversation that shows, the latest first. */

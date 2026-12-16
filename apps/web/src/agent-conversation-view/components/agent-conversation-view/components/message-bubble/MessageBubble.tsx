@@ -1,6 +1,6 @@
 import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ProductIcon } from '@orchbee/ui/components';
-import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 
 import {
 	CONVERSATION_LIMITS,
@@ -26,7 +26,10 @@ interface MessageBubbleProps {
 /** A web address in a message, up to the space or the closing mark that ends it. */
 const ADDRESS = /https?:\/\/[^\s<>"'`）」』】]+[^\s<>"'`）」』】.,;:!?。，；：！？)\]]/gu;
 
-/** A message's text with its web addresses as links the application opens. */
+/**
+ * A message's text with its web addresses as links the application opens, which carry their address
+ * so that the pointer and the system's menu for links show where each leads.
+ */
 function linkedText(text: string, openLink: (href: string) => void): ReactNode[] {
 	const nodes: ReactNode[] = [];
 	let end = 0;
@@ -34,7 +37,7 @@ function linkedText(text: string, openLink: (href: string) => void): ReactNode[]
 		const start = match.index;
 		const address = match[0];
 		if (start > end) nodes.push(text.slice(end, start));
-		const follow = (event: KeyboardEvent | MouseEvent): void => {
+		const follow = (event: MouseEvent): void => {
 			event.preventDefault();
 			openLink(address);
 		};
@@ -42,11 +45,15 @@ function linkedText(text: string, openLink: (href: string) => void): ReactNode[]
 			<a
 				key={start}
 				className={styles['link']}
-				role='link'
-				tabIndex={0}
+				draggable={false}
+				href={address}
+				onAuxClick={(event) => {
+					if (event.button === 1) follow(event);
+				}}
 				onClick={follow}
-				onKeyDown={(event) => {
-					if (event.key === 'Enter') follow(event);
+				// Chromium starts scrolling on a middle press before the click that follows the link.
+				onMouseDown={(event) => {
+					if (event.button === 1) event.preventDefault();
 				}}
 			>
 				{address}

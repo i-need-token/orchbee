@@ -19,8 +19,8 @@ interface TrailBarProps {
 }
 
 /**
- * Above a subagent's conversation, the way back: the main conversation, any subagent between, then
- * this one, whose part lists the subagents started with it to switch to.
+ * In a subagent's conversation's header, the way back: the main conversation, any subagent between,
+ * then this one, whose part lists the subagents started with it to switch to.
  */
 export function TrailBar({ trail }: TrailBarProps): ReactNode {
 	const intl = useOrchbeeIntl();

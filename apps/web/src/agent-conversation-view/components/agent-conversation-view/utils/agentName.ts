@@ -1,6 +1,6 @@
 import { agentObservationMessages, type IntlShape, type MessageDescriptor } from '@orchbee/i18n';
 
-import type { AgentConversationSource } from '../../../../../../../../agent-conversation-model';
+import type { AgentConversationSource } from '../../../../agent-conversation-model';
 
 const NAMES: Readonly<Record<AgentConversationSource, MessageDescriptor>> = {
 	antigravity: agentObservationMessages.providerAntigravityCli,

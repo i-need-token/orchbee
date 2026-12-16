@@ -2,6 +2,7 @@ export {
 	enUSApplicationRoutingMessages,
 	enUSAgentConversationMessages,
 	enUSAgentConversationComposerMessages,
+	enUSAgentConversationNavigationMessages,
 	enUSAgentConversationPreviewMessages,
 	enUSAgentConversationRequestsMessages,
 	enUSAgentObservationMessages,

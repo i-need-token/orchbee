@@ -8,6 +8,12 @@ export interface MarkdownElementPorts {
 	readonly openLink: MarkdownPreviewPorts['openLink'];
 	/** Scrolls to a place in the document itself, empty for its start. */
 	readonly scrollToFragment: (fragment: string) => void;
+	/**
+	 * Whether a link to a web page carries its address, so that a pointer over it and the system's
+	 * menu for links show where it leads, as a conversation's messages do; a document's preview keeps
+	 * every address to itself.
+	 */
+	readonly linksShowTarget: boolean;
 }
 
 export const MarkdownElementPortsContext = createContext<MarkdownElementPorts | null>(null);

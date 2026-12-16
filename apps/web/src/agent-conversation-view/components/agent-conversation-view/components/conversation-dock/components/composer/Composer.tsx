@@ -57,7 +57,7 @@ import { useComposerDraft } from './hooks/useComposerDraft';
 import { useComposerSuggestions } from './hooks/useComposerSuggestions';
 import { useStopRequest } from './hooks/useStopRequest';
 import type { ComposerNote } from './types/composer-parts';
-import { agentName } from './utils/agentName';
+import { agentName } from '../../../../utils/agentName';
 import {
 	joinBefore,
 	mentionAt,

@@ -28,6 +28,7 @@ export function scenarioConversation(
 		entries,
 		id,
 		parent: null,
+		pullRequest: null,
 		source: 'claude-code',
 		title: null,
 		truncatedStart: false,

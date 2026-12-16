@@ -18,8 +18,8 @@ interface PreviewSwitchesProps {
 const WIDTHS: readonly PreviewWidth[] = [320, 480, 760, 'full'];
 
 /**
- * The theme, language and width the conversation shows in, whether internal steps show, and whether
- * the conversation is hidden.
+ * The theme, language and width the conversation shows in, whether internal steps show, whether it
+ * shows as on a touch screen, and whether the conversation is hidden.
  */
 export function PreviewSwitches({ settings }: PreviewSwitchesProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -67,6 +67,14 @@ export function PreviewSwitches({ settings }: PreviewSwitchesProps): ReactNode {
 					onCheckedChange={(internalSteps) => settings.change({ internalSteps })}
 				/>
 				{intl.formatMessage(messages.internalSteps)}
+			</label>
+			<label className={styles['switch']}>
+				<Switch
+					checked={state.touch}
+					size='sm'
+					onCheckedChange={(touch) => settings.change({ touch })}
+				/>
+				{intl.formatMessage(messages.touch)}
 			</label>
 			<label className={styles['switch']}>
 				<Switch

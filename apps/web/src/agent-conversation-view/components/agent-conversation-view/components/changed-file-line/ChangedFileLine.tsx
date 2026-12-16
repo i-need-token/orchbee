@@ -3,9 +3,12 @@ import { ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/u
 import { useRef, useState, type ReactNode } from 'react';
 
 import type { FilePlace } from '../../../../../agent-conversation-policy';
+
 import styles from './ChangedFileLine.module.css';
 
 interface ChangedFileLineProps {
+	/** The file's whole path, as the Agent named it, on which the list opens the file's menu. */
+	readonly path: string;
 	readonly place: FilePlace;
 	readonly added: number | null;
 	readonly removed: number | null;
@@ -29,7 +32,8 @@ function isCutShort(element: HTMLElement | null): boolean {
 /**
  * A changed file in one line: its folders in gray, which give way first when the line is short, its
  * name, what became of it, and its lines added and removed at the end. A line that opens takes the
- * hover fill, and names its whole path in a tooltip while the line cuts it short.
+ * hover fill, and names its whole path in a tooltip while the line cuts it short. The list opens the
+ * file's menu on its path.
  */
 export function ChangedFileLine({
 	added,
@@ -37,6 +41,7 @@ export function ChangedFileLine({
 	deleted,
 	movedTo,
 	open,
+	path,
 	place,
 	removed,
 	toggle,
@@ -59,7 +64,7 @@ export function ChangedFileLine({
 			: intl.formatMessage(agentConversationMessages.linesRemoved, { count: removed });
 	const content = (
 		<>
-			<span ref={pathReference} className={styles['path']}>
+			<span ref={pathReference} className={styles['path']} data-file-path={path}>
 				{place.directory === '' ? null : (
 					<span className={styles['directory']}>{place.directory}</span>
 				)}

@@ -1,0 +1,61 @@
+/* In the corner under the header, clear of the list's scrollbar, as VS Code's find widget and the
+   Markdown preview's find box: the text with the count and the ways to the matches on one line, and
+   the option on a line below. */
+.root {
+	box-sizing: border-box;
+	position: absolute;
+	z-index: var(--ob-ref-layer-overlay);
+	inset-block-start: var(--ob-ref-space-2);
+	inset-inline-end: var(--ob-ref-space-4);
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+	width: min(var(--ob-ref-container-sm), calc(100% - var(--ob-ref-space-8)));
+	padding: var(--ob-ref-space-1);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-overlay);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.line {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+}
+
+.root .input {
+	flex: 1;
+	min-width: var(--ob-ref-space-0);
+	font: var(--ob-sys-typography-label-md);
+}
+
+.root .input:focus-visible {
+	box-shadow: none;
+}
+
+.position {
+	flex: none;
+	padding: 0 var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	white-space: nowrap;
+}
+
+.position:empty {
+	display: none;
+}
+
+.action {
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.option {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}

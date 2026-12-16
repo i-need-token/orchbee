@@ -31,10 +31,13 @@ export interface PendingDockHandle {
 	readonly focus: () => boolean;
 }
 
+/** The view's shortcuts that act on the dock: the rest act on the conversation above it. */
+export type DockShortcutAction = Extract<ConversationShortcutAction, 'focus-request' | 'stop'>;
+
 /** What a conversation's dock lets the view around it do with it. */
 export interface ConversationDockHandle {
 	/** Does what one of the view's shortcuts asks; false where the dock has nothing to do for it. */
-	readonly run: (action: ConversationShortcutAction) => boolean;
+	readonly run: (action: DockShortcutAction) => boolean;
 }
 
 /** What the input box takes from the view around it, the same object while the view shows. */

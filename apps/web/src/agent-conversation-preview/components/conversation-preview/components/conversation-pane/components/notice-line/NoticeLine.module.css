@@ -1,10 +1,14 @@
-/* Over the top of the conversation, where none of its own controls float, in the look of the
+/* Over the top of the conversation just under its header, whose two lines of a control's height
+   and padding it keeps clear of, where none of its own controls float, in the look of the
    Workbench's status notice. */
 .root {
 	position: absolute;
 	display: flex;
 	justify-content: center;
-	inset-block-start: var(--ob-ref-space-2);
+	inset-block-start: calc(
+		var(--ob-ref-size-control-sm) + var(--ob-ref-size-control-2xs) + var(--ob-ref-space-4) +
+			var(--ob-ref-border-width-default)
+	);
 	inset-inline: var(--ob-ref-space-2);
 	z-index: var(--ob-ref-layer-toast);
 	pointer-events: none;

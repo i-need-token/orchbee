@@ -366,6 +366,7 @@ export class AntigravityTranscript implements TranscriptReader {
 			entries,
 			id: this.#context.id ?? 'antigravity',
 			parent: null,
+			pullRequest: null,
 			source: 'antigravity',
 			title: this.#context.title ?? this.#firstPrompt,
 			truncatedStart: this.#context.partial,

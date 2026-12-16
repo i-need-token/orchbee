@@ -14,6 +14,7 @@ import type {
 	ConversationNotice,
 	ConversationNoticeTopic,
 	ConversationPlanEntry,
+	ConversationPullRequest,
 	ConversationQuestion,
 	ConversationRequestRecord,
 	ConversationStepFailure,
@@ -94,8 +95,6 @@ const BOOKKEEPING: ReadonlyMap<string, RecordLanding> = new Map([
 	['last-prompt', 'later'],
 	['mode', 'controls'],
 	['permission-mode', 'controls'],
-	// The pull request the conversation opened, which the header links.
-	['pr-link', 'header'],
 	// The queued messages a turn took up arrive as attachments of their own.
 	['queue-operation', 'duplicate'],
 	['session-owner', 'internal'],
@@ -220,6 +219,8 @@ const TRIGGERS: ReadonlyMap<string, 'automatic' | 'manual'> = new Map([
 ]);
 
 const REJECTED = "The user doesn't want to proceed with this tool use";
+/** An address the header may link, which a pull request's is: no other scheme is followed. */
+const WEB_ADDRESS = /^https?:\/\//iu;
 const INTERRUPTED = '[Request interrupted by user';
 /** What comes before the words a person said as they turned a tool use down. */
 const FEEDBACK = 'the user said:\n';
@@ -273,6 +274,18 @@ const claudeRecord = z.object({
 });
 
 type ClaudeRecordValue = z.infer<typeof claudeRecord>;
+
+/** What a `pr-link` record holds besides what every record does, parsed only for those. */
+const pullRequestRecord = z.object({ prNumber: optionalNumber, prUrl: optionalString });
+
+/** The pull request a `pr-link` record names, where its address is a web page's; null otherwise. */
+function pullRequestOf(value: unknown): ConversationPullRequest | null {
+	const parsed = pullRequestRecord.safeParse(value);
+	if (!parsed.success) return null;
+	const { prNumber, prUrl } = parsed.data;
+	if (prUrl === undefined || !WEB_ADDRESS.test(prUrl)) return null;
+	return { number: prNumber ?? null, url: prUrl };
+}
 
 const userMessage = z.object({ content: z.union([z.string(), z.array(z.unknown())]) });
 const assistantMessage = z.object({
@@ -801,6 +814,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 	#customTitle: string | null = null;
 	#id: string | null = null;
 	#parent: ConversationLink | null = null;
+	#pullRequest: ConversationPullRequest | null = null;
 	#summaryTitle: string | null = null;
 	#workspace: string | null = null;
 
@@ -870,6 +884,11 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				this.#census.count(record.type, 'header');
 				this.#summaryTitle = record.summary ?? this.#summaryTitle;
 				break;
+			// The pull request the conversation opened, which the header links.
+			case 'pr-link':
+				this.#census.count(record.type, 'header');
+				this.#pullRequest = pullRequestOf(value) ?? this.#pullRequest;
+				break;
 			default:
 				events.push(this.#unrecognized(line, record.type, 'record'));
 		}
@@ -929,6 +948,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			entries,
 			id: this.#id ?? this.#context.id ?? 'claude-code',
 			parent: this.#parent,
+			pullRequest: this.#pullRequest,
 			source: 'claude-code',
 			title: this.#customTitle ?? this.#aiTitle ?? this.#summaryTitle ?? this.#context.title,
 			truncatedStart: this.#context.partial,
