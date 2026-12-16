@@ -61,11 +61,13 @@ orchbee --session work tui
 
 ## 解析目标并检查状态
 
-Workspace 拥有目录，可属于 Project；Project 分组是可选的。Workspace 的 Tab 位于一个或多个标签页区域中，每个区域停靠在布局里或浮于其上；Tab 包含 Panel，每个 Panel 只放一项内容：一个终端（主终端连同其子终端）或一个文件。`panel list` 和 `panel get` 在 `content` 中给出每个 Panel 的内容，其他字段描述它的终端。每个客户端（桌面端窗口或 TUI）各自保存选择与视图。
+Workspace 拥有目录，可属于 Project；Project 分组是可选的。Workspace 的 Tab 位于一个或多个标签页区域中，每个区域停靠在布局里或浮于其上；Tab 包含 Panel，每个 Panel 只放一项内容：一个终端（主终端连同其子终端）、一个文件或一个网页。`panel list` 和 `panel get` 在 `content` 中给出每个 Panel 的内容，其他字段描述它的终端；网页的地址不含 `?` 之后的查询参数和 `#` 之后的片段。每个客户端（桌面端窗口或 TUI）各自保存选择与视图。
 
 先用 `api snapshot`，再使用相关的 `project`、`workspace`、`tab`、`panel`、`terminal`、`launch-profile`、`client` 或 `agent` list/get 命令。复用返回的 ID。优先使用打印的 `@panel:0x1` 等稳定句柄：它只省略 ID 的前导零，其他资源增删不会改变其含义。PowerShell 中给句柄加引号。ID 和紧凑句柄受所选 Session 及底层身份寿命约束；Server 重启后重新发现运行时终端 ID。
 
-在 Orchbee 终端内，调用者元数据可以选择其 Panel；在外部，`panel current` 可使用唯一当前客户端。存在多个客户端时传入 `--client <id>`；无界面查找可使用位置参数 Panel ID。客户端的当前 Panel 只有文件时以 `not-found` 失败，`reason` 为 `"panel-without-terminal"`；客户端未显示该 Panel 的任何终端（例如正在显示文件）时以 `client-terminal-unavailable` 失败。`agent start` 省略 `--panel` 时明确要求有效调用者元数据。部分或过期元数据不会授权回退；从终端启动的后台进程会保留该终端的 `ORCHBEE_TERMINAL_ID` 和 `ORCHBEE_WORKER_ID`，启动时请去掉它们，或显式传入目标。只有一个就绪客户端时，`workspace`、`tab` 与 `panel` 的 list/get 按它给出 `focused`；否则传入 `--client <id>`，不然 `focused` 为 null。
+在 Orchbee 终端内，调用者元数据可以选择其 Panel；在外部，`panel current` 可使用唯一当前客户端。存在多个客户端时传入 `--client <id>`；无界面查找可使用位置参数 Panel ID。客户端的当前 Panel 放的是文件或网页时，在 `content` 中报告它，`currentPresentation` 为 null；用位置参数 Panel ID 指定这样的 Panel 时以 `not-found` 失败，`reason` 为 `"panel-without-terminal"`；客户端未显示其当前 Panel 的任何终端时以 `client-terminal-unavailable` 失败。`agent start` 省略 `--panel` 时明确要求有效调用者元数据。部分或过期元数据不会授权回退；从终端启动的后台进程会保留该终端的 `ORCHBEE_TERMINAL_ID` 和 `ORCHBEE_WORKER_ID`，启动时请去掉它们，或显式传入目标。只有一个就绪客户端时，`workspace`、`tab` 与 `panel` 的 list/get 按它给出 `focused`；否则传入 `--client <id>`，不然 `focused` 为 null。
+
+`workspace layout [<workspace>]` 不需要任何窗口在运行就能显示整个工作区：区域怎样拆分、哪些浮着、文件栏在哪，每个区域的 Tab、每个 Tab 的分屏和 Panel，以及每个 Panel 的内容，并标出运行它的终端，最后列出可以指定的就绪窗口。加上 `--client <id>` 可看该窗口怎样显示它：每个区域显示的 Tab、焦点、最大化的 Panel 和区域、被遮住、收起和隐藏的区域、文件栏的视图、浮窗的模式、位置和叠放顺序，以及它握着哪些所显示终端的输入；窗口还没得出的项为 `unknown`。
 
 `terminal list` 标出运行它的终端（`caller: true`；文本中为 `*`），并给出每行在 Tab 中的位置：`tabLabel` 是 Tab 名称，`panelPosition` 由外向内列出 Panel 在每层分割中的一侧，例如 `["right", "top"]`。调用者 Tab 右侧的终端，就是 `boundTo.tabId` 与调用者相同且 `panelPosition` 以 `right` 开头的行。
 
