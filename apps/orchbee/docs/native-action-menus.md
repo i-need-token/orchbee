@@ -99,29 +99,32 @@ one Area of Tabs, **Maximize / Restore Area** (`Ctrl+b Z`, `workbench.area.maxim
 GUI's) while its layout splits more than one or this window shows a floating window. While the
 layout splits more than one Area and this window focuses one of them, it also holds **Float Area**
 (`workbench.area.relocate`, the GUI's), which sends `area.relocate` to a floating window that this
-window then shows, **Merge into Area… ▸** (`workbench.area.merge`, the GUI's), which lists a
-**Merge into Area “{name}”** row for each Area that shares an edge with it, named by the Tab that
-Area shows, and sends `area.merge`, and **Close Area** (`workbench.area.close`, the GUI's), which
-closes all its Tabs as a [Tab close set](native-tab-close-sets.md) does. While this window shows a
-floating window, the group holds **Put back in layout** (`workbench.area.relocate`), which sends
-`area.relocate` into the layout unless the merge row already reads so, **Shrink to Picture in Picture** (`workbench.floating.shrink`, the
-GUI's), the merge, and **Close Floating Window** (`workbench.floating.close`, the GUI's), which
-counts the contents it closes when there are several and closes all its Tabs as a Tab close set
-does. The merge is **Merge into Area “{name}”** (`workbench.floating.merge`, the GUI's) while the
-layout splits one Area, naming the Tab the Area this window focused last in the layout shows, or
-**Put back in layout** while that Area holds no Tab; while the layout splits several, Merge into
-Area… lists each of them instead. A move or merge the Server refuses because it would leave the
-layout without an Area of Tabs says so; one that no longer changes anything says it was not
-applied.
+window then shows, **Merge into Area… ▸** (`workbench.area.merge`, the GUI's), which lists a **Merge
+into Area “{name}”** row for each Area that shares an edge with it, named by the Tab that Area
+shows, and sends `area.merge`, and **Close Area** (`workbench.area.close`, the GUI's), which closes
+all its Tabs as a [Tab close set](native-tab-close-sets.md) does. While this window shows a floating
+window, the group holds **Put back in layout** (`workbench.area.relocate`), which sends
+`area.relocate` into the layout unless the merge row already reads so, **Shrink to Picture in
+Picture** (`workbench.floating.shrink`, the GUI's), the merge, **Dock to current Tab**
+(`workbench.floating.dock`, the GUI's) while the window holds one Tab with one Panel and the Area
+this window focused last in the layout shows a Tab, which sends `panel.relocate` to put that Panel
+right of that Tab's Panels and then shows it there, and **Close Floating Window**
+(`workbench.floating.close`, the GUI's), which counts the contents it closes when there are several
+and closes all its Tabs as a Tab close set does. The merge is **Merge into Area “{name}”**
+(`workbench.floating.merge`, the GUI's) while the layout splits one Area, naming the Tab the Area
+this window focused last in the layout shows, or **Put back in layout** while that Area holds no
+Tab; while the layout splits several, Merge into Area… lists each of them instead. A move or merge
+the Server refuses because it would leave the layout without an Area of Tabs says so; one that no
+longer changes anything says it was not applied.
 
 An Area's own menu, titled with its name, opens by a right-click on the blank cells of the focused
 Area's Tab row while the layout splits several Areas, and on the blank cells of the focused floating
 window's title row; the blank cells of the only Area's Tab row keep listing the new-Tab profiles as
 its `+` does. For an Area of the layout it holds Maximize / Restore Area, Float Area, a **Merge into
 Area “{name}”** row for each Area beside it that shows a Tab, and a separated Close Area, as the
-GUI's Area menu does; for a floating window, Put back in layout and a merge row for each Area of the
-layout that shows a Tab, or only Put back in layout, which merges, while the layout's one Area holds
-none.
+GUI's Area menu does; for a floating window, Put back in layout, a merge row for each Area of the
+layout that shows a Tab and, while the window holds one Tab with one Panel, Dock to current Tab, or
+only Put back in layout, which merges, while the layout's one Area holds none.
 
 The main Agent row and the main terminal it represents offer Rename and Close for the whole
 Panel. Allow confirmations appears when the Server can answer for that Agent. A sub-Agent row

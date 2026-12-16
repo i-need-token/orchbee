@@ -129,9 +129,9 @@ impl WorkbenchClientUi {
 
     /// The menu of the Area of Tabs this window focuses, as the GUI's has it: for an Area of the
     /// layout, Maximize / Restore Area, Float Area, a merge into each Area that shares an edge with
-    /// it and shows a Tab, and Close Area; for a floating window, Put back in layout and a merge
-    /// into each Area of the layout that shows a Tab, or only the merge that fills the layout's one
-    /// Area while it holds none.
+    /// it and shows a Tab, and Close Area; for a floating window, Put back in layout, a merge into
+    /// each Area of the layout that shows a Tab and, while it holds one Tab with one Panel, Dock to
+    /// current Tab, or only the merge that fills the layout's one Area while it holds none.
     pub(super) fn area_menu(&self) -> Option<Places<MenuAction>> {
         let state = self.state.as_ref()?;
         let merges = self.area_merges()?;
@@ -154,6 +154,9 @@ impl WorkbenchClientUi {
             } else {
                 let mut rows = vec![(MenuAction::PutBackArea, String::new())];
                 rows.extend(named(merges.rows));
+                if state.floating_dock().is_some() {
+                    rows.push((MenuAction::DockFloatingArea, String::new()));
+                }
                 rows
             }
         } else {

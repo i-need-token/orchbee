@@ -280,6 +280,20 @@ impl WorkbenchClientUi {
         }
     }
 
+    /// Puts the one Panel of the floating Area this window shows right of the Panels of the Tab the
+    /// layout's Area it takes the focus back on shows.
+    pub(super) fn dock_floating_area(&mut self) -> ClientActionDisposition {
+        match self
+            .state
+            .as_ref()
+            .and_then(WorkbenchClientState::focus_panel_id)
+            .cloned()
+        {
+            Some(panel) => self.area_operation(&panel, AreaRequest::DockFloating),
+            None => ClientActionDisposition::KeepNavigator,
+        }
+    }
+
     /// The merge and close rows while this window shows a floating Area: the merge names the Tab
     /// the Area of Tabs the layout takes the focus back on shows, and the close how many contents
     /// it closes.

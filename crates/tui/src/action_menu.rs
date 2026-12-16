@@ -314,6 +314,7 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::CloseArea,
     MenuAction::ShrinkFloatingArea,
     MenuAction::MergeFloatingArea,
+    MenuAction::DockFloatingArea,
     MenuAction::CloseFloatingArea,
     MenuAction::NewWorkspace,
     MenuAction::WorkspaceAtDirectory,
@@ -760,6 +761,7 @@ fn global_menu_group(action: &MenuAction) -> GlobalMenuGroup {
         | MenuAction::CloseArea
         | MenuAction::ShrinkFloatingArea
         | MenuAction::MergeFloatingArea
+        | MenuAction::DockFloatingArea
         | MenuAction::CloseFloatingArea => GlobalMenuGroup::Area,
         MenuAction::NewWorkspace
         | MenuAction::WorkspaceAtDirectory

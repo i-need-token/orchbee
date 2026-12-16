@@ -748,6 +748,15 @@ impl MenuAction {
                     &[alias::FLOATING, alias::AREA],
                 ),
             ),
+            // Shares the GUI's dock of a floating window's one Panel into the current Tab.
+            Self::DockFloatingArea => declared(
+                words("Dock to current Tab", "停靠到当前标签页"),
+                built_in(
+                    "workbench.floating.dock",
+                    C::Tab,
+                    &[alias::FLOATING, alias::AREA],
+                ),
+            ),
             // Shares the GUI's move of a Tab to another Area, a new one or a floating window.
             Self::TabMoves | Self::MoveTab(_) => declared(
                 words("Move Tab To…", "把标签页移到…"),

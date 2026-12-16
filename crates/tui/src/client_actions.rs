@@ -298,6 +298,10 @@ pub enum MenuAction {
     /// Joins the floating Area this window shows to the end of the Area of Tabs its Workspace's
     /// layout takes the focus back on.
     MergeFloatingArea,
+    /// Puts the one Panel of the floating Area this window shows, while that Area holds one Tab
+    /// with one Panel, right of the Panels of the Tab its Workspace's layout takes the focus back
+    /// on shows.
+    DockFloatingArea,
     /// Closes the floating Area this window shows, with all its Tabs.
     CloseFloatingArea,
     /// A Tab's Move Tab To…: lists where the Tab can go.
@@ -701,10 +705,12 @@ impl MenuAction {
             | Self::ContentMoves
             | Self::MoveContent(_)
             | Self::CloseContent
-            // The menu's owner floats the Panel, and shrinks, merges or closes the floating Area.
+            // The menu's owner floats the Panel, and shrinks, merges, docks or closes the floating
+            // Area.
             | Self::FloatPanel
             | Self::ShrinkFloatingArea
             | Self::MergeFloatingArea
+            | Self::DockFloatingArea
             | Self::CloseFloatingArea
             // The menu's owner moves the Tab, the group or the Area of Tabs its list opened on.
             | Self::TabMoves

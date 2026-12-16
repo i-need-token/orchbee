@@ -343,6 +343,14 @@ fn action_availability(
         {
             return ActionAvailability::Hidden;
         }
+        // Only a floating window of one Tab with one Panel docks, into a Tab the layout shows.
+        MenuAction::DockFloatingArea
+            if !facts.areas
+                || !matches!(target, Target::Global)
+                || state.is_none_or(|state| state.floating_dock().is_none()) =>
+        {
+            return ActionAvailability::Hidden;
+        }
         _ => {}
     }
     if action == MenuAction::ReopenTerminal {
@@ -2991,6 +2999,7 @@ impl WorkbenchClientUi {
             }
             MenuAction::ShrinkFloatingArea
             | MenuAction::MergeFloatingArea
+            | MenuAction::DockFloatingArea
             | MenuAction::CloseFloatingArea => {
                 let action = action.clone();
                 self.menus.menu.take()?;
@@ -2998,6 +3007,7 @@ impl WorkbenchClientUi {
                 let _disposition = match action {
                     MenuAction::ShrinkFloatingArea => self.shrink_floating_area(),
                     MenuAction::MergeFloatingArea => self.merge_floating_area(),
+                    MenuAction::DockFloatingArea => self.dock_floating_area(),
                     _ => self.close_floating_area(),
                 };
                 return None;
