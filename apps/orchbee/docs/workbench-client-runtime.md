@@ -523,7 +523,9 @@ effect. Transport framing and its backpressure are unchanged.
 
 Terminal output reaches this scheduler as a hint. The Server's `ViewerRecordReady` names a viewer
 holding something to Poll; the connection actor records it in the mailbox and wakes the UI, which
-polls that pane at once, the focused pane first. A hint is advice: it moves no record and grants
+polls that pane at once: the focused pane first, then the others in turn from the one after the
+pane served last, so however busy some panes are, every other pane's records keep coming. A hint
+is advice: it moves no record and grants
 nothing, so a pane whose hint was lost recovers through a fallback poll every 250 ms, shared among
 the projected panes in rotation. That fallback also carries the Worker-loss and publication
 observations an ordinary poll makes. A record on the UI's own snapshot subscription wakes it the
