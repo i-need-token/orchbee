@@ -531,6 +531,11 @@ application policy may then produce a device-scoped notification command.
   channel.
 - Hook setup and failure are observable and reversible. Orchbee unavailability cannot block, deny,
   approve, or alter the provider's Agent operation.
+- The GUI conversation view reads an Agent's own conversation record on its terminal's machine
+  only while a Client shows that conversation, through the Panel Agent `conversation` stream and
+  the files process's `fs.follow`, as the owner decided on 2026-12-16. That path is not
+  observation: the canonical model, Agent state, notifications and Sidebar rows still carry no
+  transcript path or content, and nothing here takes either from it.
 
 ## Claims and evidence
 
