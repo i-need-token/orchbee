@@ -11,7 +11,9 @@ use super::{
 use crate::workbench_projection::{
     ClientContextLocation, preferred_workspace_location, project_native_context_tabs,
 };
-use orchbee_workbench_protocol::{Snapshot, WorkbenchRevision};
+use orchbee_workbench_protocol::{
+    Snapshot, WorkbenchRevision, WorkbenchTerminalContextId, Workspace,
+};
 
 /// Cross-context install authority minted only by the removal classifier: the
 /// candidate may land on a navigation location the session never selected
@@ -176,25 +178,14 @@ impl WorkbenchClientState {
             && let Some(workspace) = snapshot.navigation.workspace(workspace_id)
         {
             let remaining = workspace.terminal_contexts();
-            let nearest = self.cache.docked_tree().and_then(|tree| {
-                tree.areas()
-                    .into_iter()
-                    .filter(|area| remaining.contains(area))
-                    .filter_map(|area| Some((tree.distance(terminal_context_id, area)?, area)))
-                    .min_by_key(|(splits, _)| *splits)
-                    .map(|(_, area)| area.clone())
-            });
-            let kept = self
-                .layout_focus()
-                .filter(|area| remaining.contains(area))
-                .cloned();
+            let landing = self.neighbour_area(workspace, terminal_context_id, |area| {
+                remaining.contains(&area)
+            })?;
             return project_native_context_tabs(
                 snapshot,
                 &ClientContextLocation::Workspace {
                     workspace_id: workspace_id.clone(),
-                    terminal_context_id: nearest
-                        .or(kept)
-                        .unwrap_or_else(|| workspace.terminal_context_id.clone()),
+                    terminal_context_id: landing,
                 },
             )
             .ok();
@@ -204,6 +195,123 @@ impl WorkbenchClientState {
             None => preferred_workspace_location(snapshot).ok()?,
         };
         project_native_context_tabs(snapshot, &landing).ok()
+    }
+
+    /// The Area of `workspace` that takes the keys when the Area of Tabs `from` leaves: the one
+    /// nearest it in the layout this window showed, by the splits between them; for a floating
+    /// one, the Area this window focused last in the layout; else the Workspace's first Area. Only
+    /// Areas `remains` admits count.
+    fn neighbour_area(
+        &self,
+        workspace: &Workspace,
+        from: &WorkbenchTerminalContextId,
+        remains: impl Fn(&WorkbenchTerminalContextId) -> bool,
+    ) -> Option<WorkbenchTerminalContextId> {
+        let nearest = self.cache.docked_tree().and_then(|tree| {
+            tree.areas()
+                .into_iter()
+                .filter(|area| remains(area))
+                .filter_map(|area| Some((tree.distance(from, area)?, area)))
+                .min_by_key(|(splits, _)| *splits)
+                .map(|(_, area)| area.clone())
+        });
+        let kept = self.layout_focus().filter(|area| remains(area)).cloned();
+        nearest.or(kept).or_else(|| {
+            std::iter::once(&workspace.terminal_context_id)
+                .chain(workspace.terminal_contexts())
+                .find(|area| remains(area))
+                .cloned()
+        })
+    }
+
+    /// Whether the Area of Tabs `area` leaves with this window's closes: it holds Tabs, the
+    /// Server accepted the close of each, and it floats or shares its Workspace's layout with
+    /// another; a Workspace's lone docked Area stays, empty. It leaves the layout and the keys
+    /// then, before the Session takes it away, and comes back when a close fails.
+    pub(crate) fn area_leaves_with_close(&self, area: &WorkbenchTerminalContextId) -> bool {
+        let snapshot = self.cache.canonical_snapshot();
+        let Some(context) = snapshot
+            .terminal_contexts
+            .iter()
+            .find(|context| &context.terminal_context_id == area)
+        else {
+            return false;
+        };
+        !context.tabs.is_empty()
+            && context
+                .tabs
+                .iter()
+                .all(|tab| self.close.tab_close_accepted(&tab.tab_id))
+            && snapshot
+                .navigation
+                .workspaces
+                .iter()
+                .find(|workspace| workspace.holds_terminal_context(area))
+                .and_then(|workspace| workspace.layout.as_ref())
+                .is_some_and(|layout| {
+                    layout
+                        .floating_terminal_contexts()
+                        .any(|floating| floating == area)
+                        || layout.docked_terminal_contexts().len() > 1
+                })
+    }
+
+    /// The current Workspace's split tree of Areas of Tabs as this window draws it: an Area that
+    /// [leaves with this window's closes](Self::area_leaves_with_close) is gone, its sibling
+    /// taking the split's place.
+    pub(crate) fn shown_docked_tree(&self) -> Option<crate::workbench_projection::DockedNode> {
+        let mut tree = self.cache.docked_tree()?;
+        let areas: Vec<_> = tree.areas().into_iter().cloned().collect();
+        for area in areas {
+            if self.area_leaves_with_close(&area)
+                && let Some(rest) = tree.without(&area)
+            {
+                tree = rest;
+            }
+        }
+        Some(tree)
+    }
+
+    /// Where the keys go once the Area of Tabs this window shows [leaves with its
+    /// closes](Self::area_leaves_with_close): the Area beside it, as for an Area the Session
+    /// takes away.
+    pub(crate) fn leaving_area_neighbour(&self) -> Option<ClientContextLocation> {
+        let ClientContextLocation::Workspace {
+            workspace_id,
+            terminal_context_id,
+        } = self.cache.location()
+        else {
+            return None;
+        };
+        if !self.area_leaves_with_close(terminal_context_id) {
+            return None;
+        }
+        let workspace = self
+            .cache
+            .canonical_snapshot()
+            .navigation
+            .workspace(workspace_id)?;
+        let held = workspace.terminal_contexts();
+        let landing = self.neighbour_area(workspace, terminal_context_id, |area| {
+            area != terminal_context_id
+                && held.contains(&area)
+                && !self.area_leaves_with_close(area)
+        })?;
+        Some(ClientContextLocation::Workspace {
+            workspace_id: workspace_id.clone(),
+            terminal_context_id: landing,
+        })
+    }
+
+    /// Whether this window's close work leaves the membership of the Area of Tabs it shows free:
+    /// the close of a Tab in any other Area holds none of it, and with `leaving`, nor does the
+    /// close of its own Tabs once it [leaves with them](Self::area_leaves_with_close), so the
+    /// window can leave it for another.
+    pub(super) fn close_permits_membership(&self, leaving: bool) -> bool {
+        let shown = self.cache.terminal_context_id();
+        let left = leaving && shown.is_some_and(|area| self.area_leaves_with_close(area));
+        self.close
+            .permits_membership_of(|area| !left && shown.is_none_or(|shown| shown == area))
     }
 
     /// Every structural guard must be quiet before the permit mints: no pending
@@ -219,7 +327,7 @@ impl WorkbenchClientState {
             && self.pending_membership.is_none()
             && !self.recovery_fences(RecoveryFence::Removal)
             && !self.rename_draft_blocks_structure()
-            && self.close.permits_retired_membership()
+            && self.close_permits_membership(true)
             && self.panel_close.confirmation().is_none()
             && self.committed_target().is_none()
             && self.provenance.iter().all(|provenance| {

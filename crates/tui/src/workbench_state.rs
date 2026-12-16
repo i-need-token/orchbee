@@ -3995,7 +3995,7 @@ impl WorkbenchClientState {
         deadlines: OperationDeadlines,
     ) -> Option<AttachTarget> {
         if !self.focused_viewer_lost()
-            || !self.close.permits_retired_membership()
+            || !self.close_permits_membership(false)
             || self.panel_close.confirmation().is_some()
         {
             return None;
@@ -4048,7 +4048,7 @@ impl WorkbenchClientState {
     ) -> Option<AttachTarget> {
         if !self.runtime_reattach_needed()
             || self.pending_refresh.is_some()
-            || !self.close.permits_retired_membership()
+            || !self.close_permits_membership(false)
             || self.panel_close.confirmation().is_some()
         {
             return None;
@@ -4706,9 +4706,10 @@ impl<'a> WorkbenchClientView<'a> {
         self.state.cache.terminal_context_id()
     }
 
-    /// The current Workspace's split tree of Areas of Tabs.
+    /// The current Workspace's split tree of Areas of Tabs, without an Area that leaves with this
+    /// window's closes.
     pub(crate) fn docked_tree(&self) -> Option<crate::workbench_projection::DockedNode> {
-        self.state.cache.docked_tree()
+        self.state.shown_docked_tree()
     }
 
     /// The Area of Tabs the current Workspace's layout splits that this window focused last in

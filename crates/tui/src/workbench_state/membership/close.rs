@@ -35,6 +35,32 @@ impl WorkbenchClientState {
             .map(Some)
     }
 
+    /// Whether the close `marker` reconciles took a Tab of an Area of Tabs this window does not
+    /// keep showing: another Area, which the window left as the close took its Tabs away, or the
+    /// one it shows when that Area [leaves with its closes](Self::area_leaves_with_close) and the
+    /// keys go beside it. No membership here changes, so the reconciliation only consumes the
+    /// close.
+    pub(crate) fn close_left_with_area(&self, marker: &CloseReconciliationMarker) -> bool {
+        let area = marker.origin().key().target().terminal_context_id();
+        self.cache
+            .terminal_context_id()
+            .is_some_and(|shown| shown != area)
+            || self.area_leaves_with_close(area)
+    }
+
+    /// Consumes the reconciliation of a close that [left with its Area](Self::close_left_with_area).
+    pub(crate) fn consume_left_close_reconciliation(
+        &mut self,
+        marker: &CloseReconciliationMarker,
+    ) -> Result<(), CarrierFailure> {
+        let prepared = self
+            .close
+            .prepare_consumption(marker)
+            .map_err(|_| CarrierFailure::Protocol)?;
+        self.close.commit_consumption(prepared);
+        Ok(())
+    }
+
     pub(crate) fn stage_close_membership_cleanup(
         &mut self,
         marker: &CloseReconciliationMarker,

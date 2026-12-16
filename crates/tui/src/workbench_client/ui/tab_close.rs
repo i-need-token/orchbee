@@ -910,6 +910,27 @@ impl WorkbenchClientUi {
         }
     }
 
+    /// Moves the keys off the Area of Tabs this window shows once the Server accepted the close of
+    /// every Tab it holds, onto the Area beside it, in the tick that applies the acceptance, as
+    /// the Area leaves the layout with its Tabs. The move is the Client's own: a refused admission
+    /// reports nothing and a later tick tries again while the close is on its way.
+    pub(super) fn follow_leaving_area(&mut self) -> bool {
+        // A close consumed while the Area that left with it still showed ends once it no longer
+        // does.
+        if let Some(state) = self.state.as_mut() {
+            state.prune_consumed_close_records();
+        }
+        let Some(neighbour) = self
+            .state
+            .as_ref()
+            .filter(|state| state.context_selection_available())
+            .and_then(WorkbenchClientState::leaving_area_neighbour)
+        else {
+            return false;
+        };
+        self.select_location(neighbour).is_some()
+    }
+
     pub(super) fn apply_close_event(
         &mut self,
         mailbox: &Arc<CommandMailbox>,

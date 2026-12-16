@@ -132,7 +132,7 @@ impl WorkbenchClientState {
             && self.pending_membership.is_none()
             && !self.recovery_fences(RecoveryFence::Navigation)
             && !self.rename_draft_blocks_structure()
-            && self.close.permits_retired_membership()
+            && self.close_permits_membership(true)
             && matches!(
                 self.phase,
                 ClientPhase::Empty
@@ -244,12 +244,17 @@ impl WorkbenchClientState {
     }
 
     /// Whether this window can start showing `location`: a displayed navigation entry, or a
-    /// floating Area of a Workspace an accepted close does not take out of navigation.
+    /// floating Area of a Workspace an accepted close does not take out of navigation, unless
+    /// the Area itself [leaves with this window's closes](Self::area_leaves_with_close).
     pub(crate) fn selectable_location(&self, location: &ClientContextLocation) -> bool {
         match location {
-            ClientContextLocation::Workspace { workspace_id, .. } => {
+            ClientContextLocation::Workspace {
+                workspace_id,
+                terminal_context_id,
+            } => {
                 self.cache.holds_location(location)
                     && !self.leaving_workspace_ids().contains(workspace_id)
+                    && !self.area_leaves_with_close(terminal_context_id)
             }
             ClientContextLocation::NoWorkspace => self
                 .display_navigation()
@@ -362,7 +367,16 @@ impl WorkbenchClientState {
             .project_snapshot(snapshot)
             .ok()
             .and_then(|candidate| validate_canonical_refresh(&self.cache, candidate).ok());
-        if valid_baseline.is_none() {
+        // An Area of Tabs that leaves with this window's closes may already be gone: the Session
+        // took it away with its Tabs.
+        let taken_away = self.cache.terminal_context_id().is_some_and(|area| {
+            self.area_leaves_with_close(area)
+                && snapshot
+                    .terminal_contexts
+                    .iter()
+                    .all(|context| &context.terminal_context_id != area)
+        });
+        if valid_baseline.is_none() && !taken_away {
             return PreparedRefresh::Divergent { generation };
         }
         let candidate = project_native_context_tabs(snapshot, &intent.target).or_else(|error| {

@@ -199,11 +199,12 @@ publication. While the set runs, no other Tab Close or set begins on this Client
 
 When the Server accepts the set, every member leaves the strip at once, and next, previous and
 numbered Tab selection skip the members. A selected member moves the selection in the same tick to
-the next Tab outside the set, else the previous one; when no Tab stays, the last removal empties the
-Workbench. A focus or mark change afterwards stops nothing, and the set holds back no refresh: each
-publication installs as it lands, and a focused viewer lost meanwhile parks and re-attaches without
-waiting for the set. The members the Server leaves open come back with its report, and the selection
-stays where it moved.
+the next Tab outside the set, else the previous one; when no Tab stays in its Area of Tabs, the Area
+[leaves with them](native-context-selection.md) and the keys go beside it, unless it is its
+Workspace's lone docked Area, which the last removal empties. A focus or mark change afterwards
+stops nothing, and the set holds back no refresh: each publication installs as it lands, and a
+focused viewer lost meanwhile parks and re-attaches without waiting for the set. The members the
+Server leaves open come back with its report, and the selection stays where it moved.
 
 The Client reads the accepted set 250 ms apart, or at once after a Workbench publication, one
 exchange per Close lease. A Start that a revision race refused closed nothing: once this Client

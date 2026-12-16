@@ -251,7 +251,7 @@ impl WorkbenchClientState {
             && self.pending_membership.is_none()
             && !self.recovery_fences(RecoveryFence::Setup)
             && !self.rename_draft_blocks_structure()
-            && self.close.permits_retired_membership()
+            && self.close_permits_membership(false)
             && self.panel_close.confirmation().is_none()
             && matches!(
                 self.phase,
