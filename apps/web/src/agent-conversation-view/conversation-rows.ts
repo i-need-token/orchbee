@@ -103,20 +103,32 @@ export interface FoldSummary {
 	readonly expandable: boolean;
 }
 
-/** A file a turn changed, with every change the turn made to it summed up. */
+/** Where a list of files shows a file: its folders from where the list starts, then its name. */
+export interface FilePlace {
+	/** The folders, each followed by its separator; empty for a file in the folder the list starts from. */
+	readonly directory: string;
+	readonly name: string;
+}
+
+/** Where a list of files starts from, and where in it each file is. */
+export interface FilePlaces {
+	/** The folder the list starts from, where that is not the workspace. */
+	readonly base: string | null;
+	/** Each path the list was given, by that path. */
+	readonly places: ReadonlyMap<string, FilePlace>;
+}
+
+/** A file a turn changed: every change the turn made to it, in order, and their lines summed up. */
 export interface ChangedFile {
 	readonly path: string;
-	/** The name the list shows. */
-	readonly name: string;
+	readonly place: FilePlace;
 	readonly added: number | null;
 	readonly removed: number | null;
 	readonly created: boolean;
 	readonly deleted: boolean;
-	readonly movedTo: string | null;
-	/** The row of the last step that changed it, which shows the change. */
-	readonly step: string;
-	/** The rows to open, outermost first, for the step's row to show: its fold, then its group. */
-	readonly opens: readonly string[];
+	/** Where it was renamed to, as the list shows that path. */
+	readonly movedTo: FilePlace | null;
+	readonly changes: readonly ConversationFileChange[];
 }
 
 /**
@@ -237,6 +249,8 @@ export interface ErrorRow extends RowBase {
 export interface ChangesRow extends RowBase {
 	readonly kind: 'changes';
 	readonly files: readonly ChangedFile[];
+	/** The folder the files' places start from, where that is not the workspace. */
+	readonly base: string | null;
 	readonly added: number | null;
 	readonly removed: number | null;
 }

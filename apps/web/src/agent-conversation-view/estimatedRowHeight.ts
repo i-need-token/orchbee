@@ -63,7 +63,16 @@ export function estimatedRowHeight(row: ConversationRow, width: number): number 
 			const shown = row.open
 				? row.files.length
 				: Math.min(row.files.length, CONVERSATION_LIMITS.changedFiles);
-			return 44 + 24 * Math.min(shown, 12);
+			const more = row.files.length > CONVERSATION_LIMITS.changedFiles ? ROW_LINE : 0;
+			let opened = 0;
+			for (const part of row.parts) if (part.startsWith('f')) opened += 1;
+			return (
+				40 +
+				(row.base === null ? 0 : BODY_LINE) +
+				ROW_LINE * shown +
+				more +
+				CODE_LINE * CONVERSATION_LIMITS.diffLines * opened
+			);
 		}
 		case 'message': {
 			const text = shownText(row.message.text);

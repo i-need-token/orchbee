@@ -18,6 +18,12 @@
 	font: var(--ob-sys-typography-label-sm);
 }
 
+.box {
+	min-inline-size: 0;
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-subtle);
+}
+
 .plan {
 	display: flex;
 	flex-direction: column;

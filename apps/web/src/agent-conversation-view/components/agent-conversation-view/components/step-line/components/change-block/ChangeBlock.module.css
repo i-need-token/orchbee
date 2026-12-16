@@ -1,6 +1,22 @@
+/* The files a step changed, one under another, with the folder they share above them when that is
+   not the workspace. */
 .root {
 	display: flex;
 	flex-direction: column;
 	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+}
+
+.base {
+	margin: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-code-sm);
+	overflow-wrap: anywhere;
+}
+
+.file {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
 	min-inline-size: 0;
 }

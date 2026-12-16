@@ -1,0 +1,23 @@
+/* A copy icon button, with what its last copy came to: read out after a copy that worked, and shown
+   in the danger color after one that did not. */
+.root {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-muted);
+}
+
+.status:not([data-failed]) {
+	position: absolute;
+	inline-size: var(--ob-ref-border-width-default);
+	block-size: var(--ob-ref-border-width-default);
+	padding: var(--ob-ref-space-0);
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.status[data-failed] {
+	color: var(--ob-sys-color-status-danger-text);
+	font: var(--ob-sys-typography-label-sm);
+}

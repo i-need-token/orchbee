@@ -1,19 +1,21 @@
 export const enUSAgentConversationMessages = {
-	'agentConversation.changes.more': '{count} more',
+	'agentConversation.changes.more': 'Show {count, plural, one {# more file} other {# more files}}',
 	'agentConversation.changes.title': 'Changed {count, plural, one {# file} other {# files}}',
 	'agentConversation.details.copied': 'Copied',
-	'agentConversation.details.copy': 'Copy',
+	'agentConversation.details.copyAnswer': 'Copy answer',
 	'agentConversation.details.copyCommand': 'Copy command',
 	'agentConversation.details.copyFailed': 'Couldn’t copy',
-	'agentConversation.details.exitCode': 'Exit code {code}',
+	'agentConversation.details.copyMessage': 'Copy message',
+	'agentConversation.details.copyOutput': 'Copy output',
 	'agentConversation.details.input': 'Input',
 	'agentConversation.details.lineCut':
 		'({count, plural, one {# more character} other {# more characters}} on this line)',
 	'agentConversation.details.noOutput': 'No output',
-	'agentConversation.details.omitted': '… {count, plural, one {# line} other {# lines}} omitted …',
 	'agentConversation.details.output': 'Result',
-	'agentConversation.details.ranIn': 'Ran in {directory}',
-	'agentConversation.details.ranInBackground': 'Ran in the background',
+	'agentConversation.details.outputEarlier':
+		'Show {count, plural, one {# earlier line} other {# earlier lines}}',
+	'agentConversation.details.outputMore':
+		'Show {count, plural, one {# more line} other {# more lines}}',
 	'agentConversation.details.reading': 'Reading…',
 	'agentConversation.details.showAll': 'Show all ({count, plural, one {# line} other {# lines}})',
 	'agentConversation.details.showLess': 'Show less',

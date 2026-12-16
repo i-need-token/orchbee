@@ -21,7 +21,7 @@ export const agentConversationMessages = defineMessages({
 	),
 	changesMore: message(
 		'agentConversation.changes.more',
-		'Link under the list of files a turn changed that shows the rest.',
+		'Row across the bottom of the list of files a turn changed that shows the rest of them.',
 	),
 	changesTitle: message(
 		'agentConversation.changes.title',
@@ -41,19 +41,27 @@ export const agentConversationMessages = defineMessages({
 	),
 	copied: message(
 		'agentConversation.details.copied',
-		'What a copy button says for a moment once the copy is on the clipboard.',
+		'What a copy icon button’s tooltip and screen reader say for a moment once the copy is on the clipboard.',
 	),
-	copy: message(
-		'agentConversation.details.copy',
-		'Button that copies a message, an answer or an output.',
+	copyAnswer: message(
+		'agentConversation.details.copyAnswer',
+		'Tooltip and accessible name of the icon button under an Agent’s answer that copies all of it.',
 	),
 	copyCommand: message(
 		'agentConversation.details.copyCommand',
-		'Accessible name of the button that copies a command a step ran.',
+		'Tooltip and accessible name of the icon button that copies a command a step ran.',
 	),
 	copyFailed: message(
 		'agentConversation.details.copyFailed',
-		'What a copy button says for a moment when the clipboard refused the copy.',
+		'Beside a copy icon button for a moment when the clipboard refused the copy.',
+	),
+	copyMessage: message(
+		'agentConversation.details.copyMessage',
+		'Tooltip and accessible name of the icon button under a person’s message that copies it.',
+	),
+	copyOutput: message(
+		'agentConversation.details.copyOutput',
+		'Tooltip and accessible name of the icon button over a command’s output that copies all of it.',
 	),
 	diffCreated: message('agentConversation.diff.created', 'Mark beside a file the Agent created.'),
 	diffDeleted: message('agentConversation.diff.deleted', 'Mark beside a file the Agent deleted.'),
@@ -88,10 +96,6 @@ export const agentConversationMessages = defineMessages({
 	errorTitle: message(
 		'agentConversation.error.title',
 		'Title of a card for an error that stopped the Agent.',
-	),
-	exitCode: message(
-		'agentConversation.details.exitCode',
-		'Under a command that exited with another code than 0.',
 	),
 	failedCount: message(
 		'agentConversation.fold.failedCount',
@@ -209,23 +213,19 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.notice.recap',
 		'Line that opens the recap the Agent wrote of what happened while the person was away.',
 	),
-	omitted: message(
-		'agentConversation.details.omitted',
-		'Between the first and last lines of a long output, how many lines are not shown.',
+	outputEarlier: message(
+		'agentConversation.details.outputEarlier',
+		'Button above the last lines of a long output that shows the lines before them in place.',
+	),
+	outputMore: message(
+		'agentConversation.details.outputMore',
+		'Button between the first and last lines of a long output that shows the lines between them in place.',
 	),
 	output: message('agentConversation.details.output', 'Heading of what a tool returned.'),
 	quoted: message('agentConversation.step.quoted', 'A search term on a step row, in quotes.'),
 	ranCommand: message(
 		'agentConversation.message.ranCommand',
 		'In place of a message that was a command the person ran themselves.',
-	),
-	ranIn: message(
-		'agentConversation.details.ranIn',
-		'Under a command, where it ran, shown only when that differs from the conversation’s folder.',
-	),
-	ranInBackground: message(
-		'agentConversation.details.ranInBackground',
-		'Under a command that kept running in the background.',
 	),
 	reading: message(
 		'agentConversation.details.reading',
@@ -245,7 +245,7 @@ export const agentConversationMessages = defineMessages({
 	),
 	showLess: message(
 		'agentConversation.details.showLess',
-		'Link under content shown in full that folds it again.',
+		'Button under content shown in full that folds it again.',
 	),
 	statusBackground: message(
 		'agentConversation.status.background',
@@ -343,7 +343,10 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.trigger.subagentStopped',
 		'Line that starts a turn after a subagent was stopped.',
 	),
-	took: message('agentConversation.details.took', 'Under a command, how long it ran.'),
+	took: message(
+		'agentConversation.details.took',
+		'At the end of a command’s box, how long it ran, where the step’s line does not say it.',
+	),
 	unreadable: message(
 		'agentConversation.details.unreadable',
 		'In place of content the record no longer holds readable.',

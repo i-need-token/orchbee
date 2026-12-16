@@ -1,5 +1,6 @@
 /* A step: its icon on the line every icon of its level stands on, small gray text with what it
-   acted on in the primary color, and its details under the text, clear of the icon. */
+   acted on in the primary color, and its details under the text, clear of the icon. A row that opens
+   takes the hover fill under the pointer, reaching a little past its text on either side. */
 .root {
 	min-inline-size: 0;
 }
@@ -9,10 +10,12 @@
 	align-items: center;
 	gap: var(--ob-ref-space-2);
 	box-sizing: border-box;
-	inline-size: 100%;
+	inline-size: calc(100% + var(--ob-ref-space-2) * 2);
 	min-block-size: var(--ob-ref-size-control-sm);
-	padding: 0;
+	margin-inline: calc(var(--ob-ref-space-2) * -1);
+	padding: 0 var(--ob-ref-space-2);
 	border: none;
+	border-radius: var(--ob-ref-radius-sm);
 	background: none;
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-body-sm);
@@ -20,11 +23,11 @@
 }
 
 button.header:hover {
+	background: var(--ob-sys-color-surface-hovered);
 	color: var(--ob-sys-color-text-primary);
 }
 
 button.header:focus-visible {
-	border-radius: var(--ob-ref-radius-xs);
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 }
 

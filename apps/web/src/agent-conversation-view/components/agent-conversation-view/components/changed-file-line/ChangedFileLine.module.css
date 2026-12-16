@@ -1,0 +1,74 @@
+/* A changed file in one line, which never wraps: the folders give way first, then the name, and the
+   counts keep to the end. A line that opens reaches a little past its text on either side, where its
+   hover fill shows. */
+.root {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	box-sizing: border-box;
+	inline-size: calc(100% + var(--ob-ref-space-2) * 2);
+	min-block-size: var(--ob-ref-size-control-sm);
+	margin-inline: calc(var(--ob-ref-space-2) * -1);
+	padding: 0 var(--ob-ref-space-2);
+	border: none;
+	border-radius: var(--ob-ref-radius-sm);
+	background: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+	text-align: start;
+}
+
+button.root:hover {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+button.root:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+.path {
+	display: flex;
+	flex: 0 100 auto;
+	min-inline-size: 0;
+	font: var(--ob-sys-typography-code-md);
+	white-space: nowrap;
+}
+
+.directory,
+.name,
+.tag {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.directory {
+	flex: 0 1000 auto;
+}
+
+.name {
+	flex: 0 1 auto;
+	color: var(--ob-sys-color-text-primary);
+}
+
+.tag {
+	flex: 0 10 auto;
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.counts {
+	display: flex;
+	flex: none;
+	gap: var(--ob-ref-space-2);
+	margin-inline-start: auto;
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.added {
+	color: var(--ob-sys-color-status-success-text);
+}
+
+.removed {
+	color: var(--ob-sys-color-text-muted);
+}

@@ -1,27 +1,35 @@
-/* Output in monospace: lines run on and the block scrolls sideways; a long output shown in full
-   scrolls in a viewer of its own, which lays out only the blocks of lines in sight. */
+/* Output in monospace on its parent's surface: lines run on and scroll sideways, the button that
+   shows the lines left out keeps to the visible start as they do, and a long output shown in full
+   scrolls in a viewer of its own, which lays out only the blocks of lines in sight. A copy button
+   waits in the top corner, over the lines on a surface of the same color, until the pointer comes. */
 .root {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
-	gap: var(--ob-ref-space-1);
 	min-inline-size: 0;
 }
 
-.lines,
+.scroller,
 .viewer {
 	box-sizing: border-box;
 	inline-size: 100%;
 	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
 	overflow-x: auto;
-	border-radius: var(--ob-ref-radius-sm);
-	background: var(--ob-sys-color-surface-subtle);
 }
 
 .viewer {
 	max-block-size: 30lh;
 	overflow-y: auto;
 	font: var(--ob-sys-typography-code-md);
+}
+
+.lines {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	inline-size: max-content;
+	min-inline-size: 100%;
 }
 
 .text,
@@ -37,11 +45,38 @@
 	contain-intrinsic-block-size: auto 100lh;
 }
 
-.omitted {
-	margin: 0;
-	padding-block: var(--ob-ref-space-0-5);
-	color: var(--ob-sys-color-text-muted);
+.more,
+.less {
+	box-sizing: border-box;
+	min-block-size: var(--ob-ref-size-control-2xs);
+	padding: 0 var(--ob-ref-space-2);
+	border: none;
+	border-radius: var(--ob-ref-radius-sm);
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
+	text-align: start;
+}
+
+.more {
+	position: sticky;
+	inset-inline-start: 0;
+	margin: var(--ob-ref-space-0-5) calc(var(--ob-ref-space-2) * -1);
+}
+
+.less {
+	margin: 0 var(--ob-ref-space-1) var(--ob-ref-space-1);
+}
+
+.more:hover,
+.less:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.more:focus-visible,
+.less:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 }
 
 .cut {
@@ -51,23 +86,25 @@
 
 .status {
 	margin: 0;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-body-sm);
 }
 
-.toggle {
-	padding: 0;
-	border: none;
-	background: none;
-	color: var(--ob-sys-color-text-link);
-	font: var(--ob-sys-typography-label-sm);
+.copy {
+	position: absolute;
+	inset-block-start: var(--ob-ref-space-1);
+	inset-inline-end: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-sm);
+	background: linear-gradient(
+			var(--ob-sys-color-surface-subtle),
+			var(--ob-sys-color-surface-subtle)
+		)
+		var(--ob-sys-color-surface-canvas);
 }
 
-.toggle:hover {
-	color: var(--ob-sys-color-text-link-hover);
-}
-
-.toggle:focus-visible {
-	border-radius: var(--ob-ref-radius-xs);
-	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+@media (hover: hover) {
+	.root:not(:hover) > .copy:not(:focus-within) {
+		opacity: 0;
+	}
 }

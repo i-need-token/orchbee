@@ -58,12 +58,3 @@ function normalizedFolder(path: string): string {
 export function sameFolder(one: string, other: string | null): boolean {
 	return other !== null && normalizedFolder(one) === normalizedFolder(other);
 }
-
-/** A path as a person in the workspace reads it: inside the workspace from it, otherwise whole. */
-export function workspacePath(path: string, workspace: string | null): string {
-	if (workspace === null) return path;
-	const folder = normalizedFolder(workspace);
-	const normalized = path.replaceAll('\\', '/');
-	const compared = /^[a-z]:/iu.test(normalized) ? normalized.toLowerCase() : normalized;
-	return compared.startsWith(`${folder}/`) ? normalized.slice(folder.length + 1) : path;
-}
