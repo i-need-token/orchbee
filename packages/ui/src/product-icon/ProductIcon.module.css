@@ -467,6 +467,10 @@
 	composes: codicon-terminal from global;
 }
 
+.thinking {
+	composes: codicon-lightbulb from global;
+}
+
 .tools {
 	composes: codicon-tools from global;
 }

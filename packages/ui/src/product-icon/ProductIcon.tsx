@@ -121,6 +121,7 @@ export type ProductIconName =
 	| 'tag'
 	| 'target'
 	| 'terminal'
+	| 'thinking'
 	| 'tools'
 	| 'trash'
 	| 'ungroup'
@@ -258,6 +259,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'tag' && styles['tag'],
 				name === 'target' && styles['target'],
 				name === 'terminal' && styles['terminal'],
+				name === 'thinking' && styles['thinking'],
 				name === 'tools' && styles['tools'],
 				name === 'trash' && styles['trash'],
 				name === 'ungroup' && styles['ungroup'],
