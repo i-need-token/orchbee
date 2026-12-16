@@ -2215,3 +2215,17 @@ fn panel_menu_copy_selection_is_offered_only_for_a_settled_host_selection_and_ex
     let row = copy_selection_row(&ui);
     assert!(ui.view().action_menu().unwrap().unavailable[row].is_some());
 }
+
+/// The menus of Tabs, group headers and Panels open in every Area of Tabs of a Workspace, not only
+/// in its first.
+#[test]
+fn every_area_of_a_workspace_is_a_menu_source() {
+    let (ui, _, _, _) = tests::ready::ready_ui_with_snapshot(
+        crate::workbench_state::test_support::two_docked_areas(),
+    );
+    let cache = ui.state.as_ref().unwrap().cache();
+    let beside = cache
+        .location_of(&crate::workbench_state::test_support::context_id(30))
+        .unwrap();
+    assert!(cache.menu_context_source(&beside).is_some());
+}
