@@ -1,0 +1,29 @@
+/* Thinking is gray, a step's small text, beside the steps it came between, its icon where a step's is
+   and level with its first line. */
+.root {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.icon {
+	display: flex;
+	flex: none;
+	align-items: center;
+	block-size: 1lh;
+}
+
+.body {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+.heading {
+	margin: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

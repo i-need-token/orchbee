@@ -1075,6 +1075,9 @@
 	--ob-comp-agent-conversation-content-height: 0px;
 	--ob-comp-agent-conversation-content-offset: 0px;
 	--ob-comp-agent-conversation-placeholder-height: 0px;
+	/* The box every thumbnail of an image in an Agent conversation keeps, which the image fits inside
+	   in its own proportions. */
+	--ob-comp-agent-conversation-thumbnail-height: 10rem;
 	/* The conversation preview page's runtime geometry: its list of conversations draws the entries
 	   in sight from where the first of them starts, in a layer as tall as all of them, and the
 	   conversation stands as wide as the page's width switch says. */

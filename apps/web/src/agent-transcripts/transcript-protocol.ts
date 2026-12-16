@@ -1,4 +1,5 @@
 import type { CensusEntry } from '../agent-conversation-coverage';
+import type { ConversationFormCount } from '../agent-conversation-policy';
 import type {
 	AgentConversation,
 	AgentConversationSource,
@@ -54,6 +55,8 @@ export type TranscriptRequest =
 	| {
 			readonly context: TranscriptOpenContext;
 			readonly file: File;
+			/** Whether to count the forms the view shows of the whole conversation, after it is sent. */
+			readonly forms: boolean;
 			readonly kind: 'open';
 			readonly requestId: number;
 			readonly source: AgentConversationSource;
@@ -71,7 +74,12 @@ export type TranscriptRequest =
 	  };
 
 export type TranscriptResponse =
-	| { readonly census: readonly CensusEntry[]; readonly kind: 'census'; readonly requestId: number }
+	| {
+			readonly census: readonly CensusEntry[];
+			readonly forms: readonly ConversationFormCount[];
+			readonly kind: 'census';
+			readonly requestId: number;
+	  }
 	| { readonly kind: 'content'; readonly requestId: number; readonly result: ConversationContent }
 	| {
 			/** What the reader met in the whole record; null for a stage that read only part of it. */
@@ -92,6 +100,12 @@ export type TranscriptResponse =
 			readonly stage: ConversationStage;
 	  }
 	| { readonly kind: 'failed'; readonly message: string; readonly requestId: number }
+	| {
+			/** The forms the view shows of an opened conversation, after its final stage. */
+			readonly forms: readonly ConversationFormCount[];
+			readonly kind: 'forms';
+			readonly requestId: number;
+	  }
 	| {
 			readonly kind: 'progress';
 			readonly read: number;

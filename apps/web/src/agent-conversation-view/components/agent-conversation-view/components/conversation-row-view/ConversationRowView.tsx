@@ -1,6 +1,6 @@
 import { memo, type ReactNode } from 'react';
 
-import type { ConversationRow } from '../../../../conversation-rows';
+import type { ConversationRow } from '../../../../../agent-conversation-policy';
 import { ChangesList } from '../changes-list/ChangesList';
 import { DividerLine } from '../divider-line/DividerLine';
 import { ErrorCard } from '../error-card/ErrorCard';
@@ -10,7 +10,12 @@ import { MessageBubble } from '../message-bubble/MessageBubble';
 import { NoticeLine } from '../notice-line/NoticeLine';
 import { ReadingPlaceholder } from '../reading-placeholder/ReadingPlaceholder';
 import { StepLine } from '../step-line/StepLine';
+import { SubagentCard } from '../subagent-card/SubagentCard';
+import { SubagentGroupLine } from '../subagent-group-line/SubagentGroupLine';
 import { TextBlock } from '../text-block/TextBlock';
+import { ThinkingLine } from '../thinking-line/ThinkingLine';
+import { ThinkingSwitch } from '../thinking-switch/ThinkingSwitch';
+import { ThoughtLine } from '../thought-line/ThoughtLine';
 import { UnrecognizedLine } from '../unrecognized-line/UnrecognizedLine';
 import styles from './ConversationRowView.module.css';
 
@@ -43,8 +48,18 @@ function rowContent(row: ConversationRow, sticky: boolean): ReactNode {
 			return <ReadingPlaceholder row={row} />;
 		case 'step':
 			return <StepLine row={row} />;
+		case 'subagent':
+			return <SubagentCard row={row} />;
+		case 'subagents':
+			return <SubagentGroupLine row={row} />;
 		case 'text':
 			return <TextBlock row={row} />;
+		case 'thinking':
+			return <ThinkingLine row={row} />;
+		case 'thinking-switch':
+			return <ThinkingSwitch row={row} />;
+		case 'thought':
+			return <ThoughtLine row={row} />;
 		case 'unrecognized':
 			return <UnrecognizedLine row={row} />;
 	}

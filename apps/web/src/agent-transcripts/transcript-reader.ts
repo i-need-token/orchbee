@@ -1,11 +1,20 @@
 import type {
 	AgentConversation,
+	ConversationError,
+	ConversationErrorCause,
+	ConversationImage,
 	ConversationItem,
+	ConversationNotice,
+	ConversationNoticeTopic,
+	ConversationSubagent,
 	ConversationText,
+	ConversationToolAction,
 	ConversationToolStatus,
+	ConversationToolStep,
+	ConversationUserMessage,
 } from '../agent-conversation-model';
 import type { CensusEntry } from '../agent-conversation-coverage';
-import type { DraftToolStep, DraftTurn } from './ConversationAssembler';
+import type { DraftToolStep, DraftTurn, DraftUserMessage } from './ConversationAssembler';
 import type { JsonlLine } from './jsonl-lines';
 import { conversationText, type ContentMode, type TextLimits } from './transcript-content';
 
@@ -100,9 +109,149 @@ export function commandText(argv: readonly string[]): string {
 	return argv.map((word) => (/[\s"]/u.test(word) ? JSON.stringify(word) : word)).join(' ');
 }
 
+/** A step of which nothing is known yet but what it is; its result fills in the rest. */
+export function toolStep(
+	id: string,
+	time: number | null,
+	action: ConversationToolAction,
+	toolName: string,
+	subject: string | null,
+): DraftToolStep {
+	return {
+		action,
+		backgroundId: null,
+		changes: [],
+		command: null,
+		durationMs: null,
+		failure: null,
+		id,
+		images: [],
+		input: null,
+		kind: 'tool',
+		matches: null,
+		message: null,
+		output: null,
+		outputCut: null,
+		plan: null,
+		readRange: null,
+		schedule: null,
+		scope: null,
+		server: null,
+		sources: [],
+		status: 'unknown',
+		subagent: null,
+		subject,
+		target: null,
+		time,
+		toolName,
+	};
+}
+
+/** A command as a step asks to run it, before its result. */
+export function stepCommand(
+	commandLine: string,
+	workingDirectory: string | null,
+): NonNullable<ConversationToolStep['command']> {
+	return { commandLine, exitCode: null, exitNote: null, stdin: [], workingDirectory };
+}
+
+/** A subagent as the step that starts it names it, before any report of how it went. */
+export function startedSubagent(
+	name: string | null,
+	fields: Partial<ConversationSubagent> = {},
+): ConversationSubagent {
+	return {
+		agentType: null,
+		background: false,
+		conversation: null,
+		effort: null,
+		model: null,
+		name,
+		result: null,
+		spawned: null,
+		state: 'running',
+		task: null,
+		...fields,
+	};
+}
+
+/** A person's message as its record first says it; any files, parts or output follow. */
+export function userMessageItem(
+	id: string,
+	time: number | null,
+	text: ConversationText,
+	via: ConversationUserMessage['via'],
+	images: readonly ConversationImage[] = [],
+): DraftUserMessage {
+	return { files: [], id, images, kind: 'user-message', output: null, parts: [], text, time, via };
+}
+
+export function noticeItem(
+	id: string,
+	time: number | null,
+	topic: ConversationNoticeTopic,
+	text: ConversationText,
+	fields: Partial<Pick<ConversationNotice, 'command' | 'goal' | 'task'>> = {},
+): ConversationNotice {
+	return {
+		command: null,
+		goal: null,
+		id,
+		kind: 'notice',
+		task: null,
+		text,
+		time,
+		topic,
+		...fields,
+	};
+}
+
+export function errorItem(
+	id: string,
+	time: number | null,
+	text: ConversationText,
+	cause: ConversationErrorCause,
+	resetsAt: number | null = null,
+): ConversationError {
+	return { cause, id, kind: 'error', resetsAt, text, time };
+}
+
+const ERROR_CAUSES: readonly (readonly [RegExp, ConversationErrorCause])[] = [
+	[/usage limit|rate.?limit|hit your limit|limit reached|quota|too many requests/iu, 'usage-limit'],
+	[/too long|context.(?:length|window)|maximum context|too many tokens/iu, 'too-long'],
+	[/billing|credit balance|payment|subscription|not allowed for (?:this|your) org/iu, 'account'],
+	[
+		/log ?in again|sign.?in|re-?authenticat|unauthori[sz]ed|token (?:has )?expired|\b401\b/iu,
+		'sign-in',
+	],
+	[
+		/overloaded|server error|internal error|service unavailable|stream disconnected|\b5\d\d\b/iu,
+		'server',
+	],
+];
+
+/** What an error an Agent recorded only in its own words was, by the words it uses. */
+export function errorCause(text: string): ConversationErrorCause {
+	const head = text.slice(0, 500);
+	for (const [pattern, cause] of ERROR_CAUSES) if (pattern.test(head)) return cause;
+	return 'other';
+}
+
+/**
+ * Whether a turn is only a shell or slash command the person ran, which ends with its output and
+ * no word from the model.
+ */
+export function quietTurn(turn: DraftTurn): boolean {
+	const via = turn.prompt?.via;
+	return (
+		(via === 'shell' || via === 'command') && turn.items.every((item) => item.kind === 'notice')
+	);
+}
+
 /**
  * Settles the steps of a turn whose record ends before their result: on their way while the turn is,
- * cut short where the person stopped it, and otherwise not known.
+ * cut short where the person stopped it, and otherwise not known. A subagent that no report says
+ * ended is on its way while the turn is, and otherwise in a state the records no longer tell.
  */
 export function settleUnresolvedSteps(
 	turn: DraftTurn,
@@ -112,8 +261,16 @@ export function settleUnresolvedSteps(
 	if (turn.ending === 'unfinished') status = 'running';
 	else if (turn.ending === 'interrupted') status = 'interrupted';
 	for (const item of turn.items) {
-		if (item.kind !== 'tool' || resolved.has(item) || item.status !== 'unknown') continue;
+		if (item.kind !== 'tool') continue;
 		const step: DraftToolStep = item;
-		step.status = status;
+		const state = step.subagent?.state;
+		if (
+			step.subagent !== null &&
+			turn.ending !== 'unfinished' &&
+			(state === 'running' || state === 'starting')
+		) {
+			step.subagent = { ...step.subagent, state: 'unknown' };
+		}
+		if (!resolved.has(item) && item.status === 'unknown') step.status = status;
 	}
 }

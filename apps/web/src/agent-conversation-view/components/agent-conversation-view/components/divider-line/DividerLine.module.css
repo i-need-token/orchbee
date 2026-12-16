@@ -59,25 +59,11 @@
 }
 
 .summary {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: var(--ob-ref-space-1);
 	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
 	border-radius: var(--ob-ref-radius-md);
 	background: var(--ob-sys-color-surface-subtle);
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-body-sm);
-}
-
-.summary .toggle {
-	color: var(--ob-sys-color-text-link);
-}
-
-.plain {
-	margin: 0;
-	white-space: pre-wrap;
-	overflow-wrap: anywhere;
 }
 
 .status {

@@ -1,0 +1,18 @@
+.root {
+	flex: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	white-space: nowrap;
+}
+
+.root[data-state='waiting'] {
+	color: var(--ob-sys-color-status-warning-text);
+}
+
+.root[data-state='failed'] {
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+.root:is([data-state='stopped'], [data-state='unknown']) {
+	color: var(--ob-sys-color-text-muted);
+}

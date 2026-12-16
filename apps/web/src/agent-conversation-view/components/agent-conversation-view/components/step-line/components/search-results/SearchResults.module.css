@@ -1,0 +1,36 @@
+/* A search's results, a line each in the code face, on a quiet surface that scrolls sideways for a
+   long line rather than wrapping it. */
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+}
+
+.box {
+	min-inline-size: 0;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	overflow-x: auto;
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-subtle);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-code-sm);
+}
+
+.line {
+	white-space: pre;
+}
+
+.cut,
+.note {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.cut {
+	margin-inline-start: var(--ob-ref-space-2);
+}
+
+.note {
+	margin: 0;
+}

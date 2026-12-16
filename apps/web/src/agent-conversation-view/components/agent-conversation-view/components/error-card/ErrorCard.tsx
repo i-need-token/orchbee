@@ -1,9 +1,18 @@
-import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import {
+	agentConversationMessages,
+	useOrchbeeIntl,
+	type IntlShape,
+	type MessageDescriptor,
+} from '@orchbee/i18n';
 import { ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
-import { CONVERSATION_LIMITS } from '../../../../conversation-display-policy';
-import type { ErrorRow } from '../../../../conversation-rows';
+import type {
+	ConversationError,
+	ConversationErrorCause,
+} from '../../../../../agent-conversation-model';
+import { CONVERSATION_LIMITS, type ErrorRow } from '../../../../../agent-conversation-policy';
+import { useConversationView } from '../../contexts/conversation-view-context';
 import { FoldedText } from '../folded-text/FoldedText';
 import styles from './ErrorCard.module.css';
 
@@ -11,23 +20,87 @@ interface ErrorCardProps {
 	readonly row: ErrorRow;
 }
 
-/** An error that stopped the Agent, with the Agent's own words under it. */
+const TITLES: Readonly<Record<ConversationErrorCause, MessageDescriptor>> = {
+	account: agentConversationMessages.errorAccount,
+	'cut-off': agentConversationMessages.errorCutOff,
+	other: agentConversationMessages.errorTitle,
+	refused: agentConversationMessages.errorRefused,
+	server: agentConversationMessages.errorServer,
+	'sign-in': agentConversationMessages.errorSignIn,
+	'too-long': agentConversationMessages.errorTooLong,
+	'usage-limit': agentConversationMessages.errorUsageLimit,
+};
+
+const CURRENT_DAY = new Date().toDateString();
+
+/** What the person can do, or when it will right itself; null where only the Agent's words tell. */
+function nextStep(intl: IntlShape, error: ConversationError): string | null {
+	switch (error.cause) {
+		case 'usage-limit': {
+			if (error.resetsAt === null) return null;
+			const time =
+				new Date(error.resetsAt).toDateString() === CURRENT_DAY
+					? intl.formatTime(error.resetsAt, { hour: 'numeric', minute: '2-digit' })
+					: intl.formatDate(error.resetsAt, {
+							day: 'numeric',
+							hour: 'numeric',
+							minute: '2-digit',
+							month: 'short',
+						});
+			return intl.formatMessage(agentConversationMessages.errorResetsAt, { time });
+		}
+		case 'server':
+			return intl.formatMessage(agentConversationMessages.errorSendAgain);
+		case 'sign-in':
+			return intl.formatMessage(agentConversationMessages.errorSignInNext);
+		case 'cut-off':
+			return intl.formatMessage(agentConversationMessages.errorContinue);
+		case 'account':
+		case 'other':
+		case 'refused':
+		case 'too-long':
+			return null;
+	}
+}
+
+/**
+ * An error that stopped the Agent, in a card that says what happened, whether it rights itself and
+ * what the person can do. The Agent's own words fold under it; where they are all that tells what
+ * happened, they show.
+ */
 export function ErrorCard({ row }: ErrorCardProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	const { toggle } = useConversationView();
+	const { error } = row;
+	const next = nextStep(intl, error);
+	// An error of no kind we know, or of an account, says what happened only in the Agent's words.
+	const wordsShown = error.cause === 'other' || error.cause === 'account';
+	const words = (
+		<FoldedText lines={CONVERSATION_LIMITS.messageLines} part='all' row={row} text={error.text} />
+	);
 	return (
 		<div className={styles['root']}>
 			<p className={styles['title']}>
 				<ProductIcon name='error' size='menu-leading' />
-				{intl.formatMessage(agentConversationMessages.errorTitle)}
+				{intl.formatMessage(TITLES[error.cause])}
 			</p>
-			<div className={styles['text']}>
-				<FoldedText
-					lines={CONVERSATION_LIMITS.messageLines}
-					part='all'
-					row={row}
-					text={row.error.text}
-				/>
-			</div>
+			{next === null ? null : <p className={styles['next']}>{next}</p>}
+			{wordsShown ? (
+				<div className={styles['text']}>{words}</div>
+			) : (
+				<>
+					<button
+						aria-expanded={row.open}
+						className={styles['toggle']}
+						type='button'
+						onClick={() => toggle(row, !row.open)}
+					>
+						{intl.formatMessage(agentConversationMessages.errorOwnWords)}
+						<ProductIcon name={row.open ? 'chevron-down' : 'chevron-right'} size='disclosure' />
+					</button>
+					{row.open ? <div className={styles['text']}>{words}</div> : null}
+				</>
+			)}
 		</div>
 	);
 }

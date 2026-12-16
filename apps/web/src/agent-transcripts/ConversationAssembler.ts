@@ -24,6 +24,9 @@ export interface DraftTurn extends Mutable<Omit<ConversationTurn, 'items' | 'unr
 /** A step while a reader builds it: its result arrives in a later record. */
 export type DraftToolStep = Mutable<ConversationToolStep>;
 
+/** A person's message while a reader builds it: its files and output arrive in later records. */
+export type DraftUserMessage = Mutable<ConversationUserMessage>;
+
 /** A separator while a reader builds it, whose summary or turns may arrive later. */
 export interface DraftSeparator extends Mutable<
 	Omit<ConversationSeparator, 'compaction' | 'turns'>

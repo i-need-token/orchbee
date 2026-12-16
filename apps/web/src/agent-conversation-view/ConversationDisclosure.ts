@@ -1,4 +1,4 @@
-import type { ConversationDisclosureView } from './conversation-display-policy';
+import type { ConversationDisclosureView } from '../agent-conversation-policy';
 
 const NO_PARTS: ReadonlySet<string> = new Set();
 

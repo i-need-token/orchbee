@@ -1,6 +1,5 @@
 import type { ConversationText } from '../agent-conversation-model';
-import { CONVERSATION_LIMITS } from './conversation-display-policy';
-import type { ConversationRow } from './conversation-rows';
+import { CONVERSATION_LIMITS, type ConversationRow } from '../agent-conversation-policy';
 
 /** A line of body text, of a step row, and of code, in CSS pixels. */
 const BODY_LINE = 20;
@@ -52,7 +51,16 @@ export function estimatedRowHeight(row: ConversationRow, width: number): number 
 		case 'fold':
 			return ROW_LINE + 8;
 		case 'group':
+		case 'subagents':
+		case 'thinking-switch':
 			return ROW_LINE;
+		case 'thought':
+			return row.open ? ROW_LINE + BODY_LINE * CONVERSATION_LIMITS.messageLines : ROW_LINE;
+		case 'thinking':
+			return row.thinking.heading ? ROW_LINE : BODY_LINE * 3 + 8;
+		case 'subagent':
+			if (row.member && !row.open) return ROW_LINE;
+			return row.open ? 220 : ROW_LINE * 2 + 12;
 		case 'notice':
 			return row.open ? ROW_LINE + CODE_LINE * CONVERSATION_LIMITS.messageLines : ROW_LINE;
 		case 'error':

@@ -1,0 +1,16 @@
+/* What a step acted on stands out of its title in the primary color; a command or a pattern is in
+   the code face, and a fact about it in the muted label face. */
+.subject {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.code {
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-code-sm);
+}
+
+.fact {
+	margin-inline-start: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}

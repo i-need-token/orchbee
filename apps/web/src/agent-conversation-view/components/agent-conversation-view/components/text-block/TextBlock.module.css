@@ -11,6 +11,12 @@
 	color: var(--ob-sys-color-text-secondary);
 }
 
+.label {
+	margin: 0 0 var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
 .plain {
 	margin: 0;
 	white-space: pre-wrap;

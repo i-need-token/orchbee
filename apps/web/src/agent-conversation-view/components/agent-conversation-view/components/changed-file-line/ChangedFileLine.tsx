@@ -2,7 +2,7 @@ import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
 import { useRef, useState, type ReactNode } from 'react';
 
-import type { FilePlace } from '../../../../conversation-rows';
+import type { FilePlace } from '../../../../../agent-conversation-policy';
 import styles from './ChangedFileLine.module.css';
 
 interface ChangedFileLineProps {

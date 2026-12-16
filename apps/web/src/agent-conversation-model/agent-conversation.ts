@@ -17,6 +17,8 @@ export interface AgentConversation {
 	 * turn may lack its start.
 	 */
 	readonly truncatedStart: boolean;
+	/** For a subagent's conversation, the conversation of the Agent that started it. */
+	readonly parent: ConversationLink | null;
 }
 
 /** Which Agent wrote a conversation. */
@@ -92,25 +94,45 @@ export interface ConversationUserMessage extends ConversationItemBase {
 	readonly kind: 'user-message';
 	readonly text: ConversationText;
 	readonly images: readonly ConversationImage[];
-	/** Typed and sent, sent while the Agent was busy, or a command such as `/compact`. */
-	readonly via: 'command' | 'queued' | 'typed';
+	/** Files the person attached, by the path the Agent names each by. */
+	readonly files: readonly string[];
+	/**
+	 * The message in the order it was written, where it holds text the Agent marks as pasted; empty
+	 * for a message without any.
+	 */
+	readonly parts: readonly ConversationMessagePart[];
+	/**
+	 * Typed and sent, sent while the Agent was busy, a command of the Agent's such as `/compact`, or a
+	 * shell command the person ran through the Agent.
+	 */
+	readonly via: 'command' | 'queued' | 'shell' | 'typed';
+	/** What a shell command the person ran printed. */
+	readonly output: ConversationText | null;
 }
+
+/** Part of a person's message: what they typed, or a block they pasted, which shows folded. */
+export type ConversationMessagePart =
+	| { readonly kind: 'pasted'; readonly text: ConversationText; readonly lines: number }
+	| { readonly kind: 'typed'; readonly text: string };
 
 export interface ConversationAssistantMessage extends ConversationItemBase {
 	readonly kind: 'assistant-message';
 	/** Markdown. */
 	readonly text: ConversationText;
 	/**
-	 * Whether the Agent marked the message as its answer or as a remark along the way; null where its
-	 * records do not say, and the view takes the messages after the last step as the answer.
+	 * Whether the Agent marked the message as its answer, as a remark along the way, or as a note to
+	 * the person that it wrote while it went on working; null where its records do not say, and the
+	 * view takes the messages after the last step as the answer.
 	 */
-	readonly role: 'answer' | 'commentary' | null;
+	readonly role: 'answer' | 'commentary' | 'note' | null;
 }
 
-interface ConversationThinking extends ConversationItemBase {
+export interface ConversationThinking extends ConversationItemBase {
 	readonly kind: 'thinking';
 	/** Null where the Agent keeps its thinking unreadable, as encrypted or redacted. */
 	readonly text: ConversationText | null;
+	/** Whether the text is only a heading the Agent gave its thinking, with nothing more to read. */
+	readonly heading: boolean;
 	readonly durationMs: number | null;
 }
 
@@ -119,27 +141,43 @@ export type ConversationToolAction =
 	| 'create'
 	| 'delete'
 	| 'edit'
+	/** Made an image. */
+	| 'image'
 	| 'mcp'
+	/** Sent another Agent a message or a further task. */
+	| 'message'
+	/** Started watching something in the background, such as a log. */
+	| 'monitor'
 	| 'other'
 	| 'plan'
 	| 'read'
 	| 'run'
+	/** Set or cancelled a schedule. */
+	| 'schedule'
 	| 'search'
+	| 'skill'
+	/** Stopped another Agent or a background task. */
+	| 'stop'
 	| 'subagent'
+	/** Waited a while, or for another Agent. */
+	| 'wait'
 	| 'web';
 
 /**
  * How a step stands. `background` is a command or Agent that went on after the step returned;
- * `running` is a step whose record ends before its result.
+ * `running` is a step whose record ends before its result; `denied` is a step the person declined;
+ * `blocked` one that a rule of the Agent's or a hook stopped.
  */
 export type ConversationToolStatus =
 	| 'background'
+	| 'blocked'
 	| 'cancelled'
 	| 'denied'
 	| 'failed'
 	| 'interrupted'
 	| 'running'
 	| 'succeeded'
+	| 'timed-out'
 	| 'unknown';
 
 /** A tool the Agent used, with its result. */
@@ -164,12 +202,99 @@ export interface ConversationToolStep extends ConversationItemBase {
 	readonly input: ConversationText | null;
 	/** What the tool returned, as the Agent saw it. */
 	readonly output: ConversationText | null;
+	/** Where the output is not all the tool printed. */
+	readonly outputCut: ConversationOutputCut | null;
+	/** Why the step failed or was blocked, where the record says. */
+	readonly failure: ConversationStepFailure | null;
+	/** The part of a file a read took, where it took only part of it. */
+	readonly readRange: ConversationReadRange | null;
+	/** Images the step's result holds: a file it looked at, or one it made. */
+	readonly images: readonly ConversationImage[];
+	/** The pages a web step found or opened. */
+	readonly sources: readonly ConversationSource[];
+	/** Where a search looked, where the Agent limited it: a folder or a pattern of file names. */
+	readonly scope: string | null;
+	/** What a message step sent another Agent. */
+	readonly message: ConversationStepMessage | null;
+	/** The other Agent or background task a step messaged, stopped or waited for. */
+	readonly target: ConversationTarget | null;
+	/** The schedule a schedule step set or cancelled. */
+	readonly schedule: ConversationSchedule | null;
+	/** The id of the background task the step started, which the notices about the task name. */
+	readonly backgroundId: string | null;
 }
 
 interface ConversationCommand {
 	readonly commandLine: string;
 	readonly exitCode: number | null;
+	/** The Agent's word that a nonzero exit code is no failure, as when a search finds nothing. */
+	readonly exitNote: string | null;
 	readonly workingDirectory: string | null;
+	/** What the Agent wrote to the running command, in order. */
+	readonly stdin: readonly string[];
+}
+
+/** How a step's output falls short: the Agent kept only part of it, or saved all of it to a file. */
+export type ConversationOutputCut =
+	| { readonly kind: 'agent' }
+	| { readonly kind: 'file'; readonly path: string };
+
+/**
+ * Why a step did not do what it set out to: a cause the view words itself where the Agent's words
+ * follow a known pattern, the status code of a page that did not open, and the Agent's own words.
+ */
+export interface ConversationStepFailure {
+	readonly reason: ConversationFailureReason | null;
+	readonly httpStatus: number | null;
+	/** One line. */
+	readonly text: string | null;
+}
+
+export type ConversationFailureReason =
+	| 'changed-since-read'
+	| 'file-not-found'
+	| 'file-too-large'
+	| 'no-change'
+	| 'not-read'
+	| 'text-ambiguous'
+	| 'text-not-found';
+
+/** The lines a read took, or only that it took part of the file where the record does not say which. */
+export type ConversationReadRange =
+	| { readonly kind: 'lines'; readonly start: number; readonly end: number }
+	| { readonly kind: 'cut' };
+
+/** A web page a step found or opened. */
+export interface ConversationSource {
+	readonly url: string;
+	readonly title: string | null;
+}
+
+interface ConversationStepMessage {
+	/** Markdown. */
+	readonly text: ConversationText;
+	/** Whether it gave the other Agent a further task rather than only telling it something. */
+	readonly task: boolean;
+}
+
+/**
+ * Another Agent, every subagent at once, or a background task, by its name and, where the record has
+ * one, its id.
+ */
+export interface ConversationTarget {
+	readonly kind: 'subagent' | 'subagents' | 'task';
+	/** A subagent's name, or a task's command. */
+	readonly name: string | null;
+	/** A subagent's conversation id, or a task's id. */
+	readonly id: string | null;
+}
+
+export interface ConversationSchedule {
+	readonly change: 'cancelled' | 'set';
+	/** When it fires, in the Agent's words. */
+	readonly description: string | null;
+	/** For a timer that fires once, how long after it was set. */
+	readonly afterMs: number | null;
 }
 
 export interface ConversationFileChange {
@@ -188,12 +313,39 @@ export interface ConversationPlanEntry {
 	readonly status: 'completed' | 'in-progress' | 'pending';
 }
 
-interface ConversationSubagent {
-	readonly description: string | null;
+export interface ConversationSubagent {
+	/** What the Agent calls it: a short description of its task, a nickname or a role. */
+	readonly name: string | null;
 	readonly agentType: string | null;
+	/** What the main Agent asked of it, Markdown. */
+	readonly task: ConversationText | null;
+	readonly state: ConversationSubagentState;
+	/** What it sent back, Markdown. */
+	readonly result: ConversationText | null;
+	/** Whether it ran on while the main Agent went on. */
+	readonly background: boolean;
+	/** The model and reasoning effort it was started with, where the main Agent chose them. */
+	readonly model: string | null;
+	readonly effort: string | null;
+	/** How many subagents it started itself, where the record says. */
+	readonly spawned: number | null;
 	/** Where the subagent's own conversation is; the host decides whether it can open it. */
 	readonly conversation: ConversationLink | null;
 }
+
+/**
+ * How a subagent stands, as the last report of the Agent's says: `idle` is one that finished and can
+ * take more work; `unknown` one whose last report is too old to tell.
+ */
+export type ConversationSubagentState =
+	| 'failed'
+	| 'finished'
+	| 'idle'
+	| 'running'
+	| 'starting'
+	| 'stopped'
+	| 'unknown'
+	| 'waiting';
 
 /** A conversation the host can find by this id. */
 export interface ConversationLink {
@@ -206,15 +358,69 @@ export interface ConversationLink {
  */
 export interface ConversationNotice extends ConversationItemBase {
 	readonly kind: 'notice';
-	readonly topic: 'command' | 'message' | 'recap' | 'system' | 'task';
+	readonly topic: ConversationNoticeTopic;
 	readonly text: ConversationText;
+	/** For a command's output, the command, as `/cost`. */
+	readonly command: string | null;
+	/** For a goal, how it stands: being worked on, paused or reached. */
+	readonly goal: 'active' | 'complete' | 'paused' | null;
+	/**
+	 * For a notice about a background task or a subagent, the id of the step that started it; and how
+	 * the task ended, where the notice says.
+	 */
+	readonly task: ConversationTaskReport | null;
+}
+
+/**
+ * What a notice is about: a command's output, a goal, a hook's message, a message from another
+ * Agent, a recap of what happened while the person was away, a schedule that fired, all subagents
+ * stopped, a background task or subagent that finished, or anything else the Agent showed.
+ */
+export type ConversationNoticeTopic =
+	| 'command'
+	| 'goal'
+	| 'hook'
+	| 'message'
+	| 'recap'
+	| 'schedule'
+	| 'subagents-stopped'
+	| 'system'
+	| 'task';
+
+/** What a notice says of a background task or subagent: which, and how it ended. */
+export interface ConversationTaskReport {
+	/** The step that started it, which the view takes the person to. */
+	readonly stepId: string | null;
+	readonly target: ConversationTarget | null;
+	readonly state: 'failed' | 'finished' | 'stopped' | null;
+	readonly exitCode: number | null;
+	/** What it sent back, Markdown. */
+	readonly result: ConversationText | null;
 }
 
 export interface ConversationError extends ConversationItemBase {
 	readonly kind: 'error';
+	readonly cause: ConversationErrorCause;
+	/** When a usage limit lifts, where the Agent said. */
+	readonly resetsAt: number | null;
 	/** The error as the Agent recorded it. */
 	readonly text: ConversationText;
 }
+
+/**
+ * What an error was: a usage limit, a failure of the model's service, a sign-in that expired, an
+ * account or billing problem, a conversation too long for the model, an answer cut off at its
+ * length limit, a request the model declined, or anything else.
+ */
+export type ConversationErrorCause =
+	| 'account'
+	| 'cut-off'
+	| 'other'
+	| 'refused'
+	| 'server'
+	| 'sign-in'
+	| 'too-long'
+	| 'usage-limit';
 
 /** A record no reader recognizes, by the type name it carries. */
 export interface ConversationUnrecognized {

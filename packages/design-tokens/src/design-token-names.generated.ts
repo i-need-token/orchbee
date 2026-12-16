@@ -6,6 +6,7 @@ export const designTokenNames = [
 	'--ob-comp-agent-conversation-preview-list-height',
 	'--ob-comp-agent-conversation-preview-list-offset',
 	'--ob-comp-agent-conversation-preview-width',
+	'--ob-comp-agent-conversation-thumbnail-height',
 	'--ob-comp-code-editor-multi-diff-content-height',
 	'--ob-comp-code-editor-multi-diff-frame-height',
 	'--ob-comp-code-editor-multi-diff-item-height',

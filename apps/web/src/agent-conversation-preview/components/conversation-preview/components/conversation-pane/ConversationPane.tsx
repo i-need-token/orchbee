@@ -48,7 +48,9 @@ export function ConversationPane({ opened, settings }: ConversationPaneProps): R
 					conversation={state.conversation}
 					placeholderHeight={state.placeholderHeight}
 					ports={state.ports}
+					revealRequest={state.revealRequest}
 					showInternalSteps={internalSteps}
+					trail={state.trail}
 				/>
 			);
 			break;

@@ -63,6 +63,32 @@
 	}
 }
 
+/* What the Agent typed into the command, under it, before the output's rule. */
+.stdin {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-0-5);
+	padding: 0 var(--ob-ref-space-3) var(--ob-ref-space-2);
+}
+
+.label {
+	margin: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.typed {
+	margin: 0;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-code-sm);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.note {
+	padding: 0 var(--ob-ref-space-3) var(--ob-ref-space-2);
+}
+
 .output {
 	min-inline-size: 0;
 	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);

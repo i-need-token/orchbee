@@ -1,4 +1,5 @@
 import type { CensusEntry } from '../agent-conversation-coverage';
+import type { ConversationForm } from '../agent-conversation-policy';
 import {
 	TranscriptWorkerClient,
 	type TranscriptRequestHandle,
@@ -6,10 +7,22 @@ import {
 } from '../agent-transcripts';
 import type { TranscriptLibrary } from './TranscriptLibrary';
 
+/** The record that holds the most of something, and how many it holds. */
+interface ScannedMost {
+	readonly fileId: number;
+	readonly count: number;
+}
+
 /** Records of one type that landed in one place, across every record scanned. */
 export interface ScannedEntry extends CensusEntry {
-	/** The record that holds the most of them, and how many it holds. */
-	readonly most: { readonly fileId: number; readonly count: number };
+	readonly most: ScannedMost;
+}
+
+/** How often a form of the view's shows across every record scanned. */
+export interface ScannedForm {
+	readonly form: ConversationForm;
+	readonly count: number;
+	readonly most: ScannedMost;
 }
 
 export type CoverageScanState =
@@ -21,6 +34,7 @@ export type CoverageScanState =
 			/** Records that could not be read. */
 			readonly failed: number;
 			readonly entries: readonly ScannedEntry[];
+			readonly forms: readonly ScannedForm[];
 	  };
 
 /** At most this many records are read at once, each on a thread of its own. */
@@ -60,8 +74,9 @@ export class CoverageScan {
 		const total = queue.length;
 		const counts = new Map<
 			string,
-			{ readonly entry: CensusEntry; count: number; most: ScannedEntry['most'] }
+			{ readonly entry: CensusEntry; count: number; most: ScannedMost }
 		>();
+		const forms = new Map<ConversationForm, { count: number; most: ScannedMost }>();
 		let done = 0;
 		let failed = 0;
 		let reported = 0;
@@ -71,7 +86,8 @@ export class CoverageScan {
 			for (const { count, entry, most } of counts.values()) {
 				entries.push({ count, landing: entry.landing, most, type: entry.type });
 			}
-			this.#set({ done, entries, failed, kind, total });
+			const scanned = [...forms].map(([form, { count, most }]) => ({ count, form, most }));
+			this.#set({ done, entries, failed, forms: scanned, kind, total });
 		};
 		const readers = Math.max(
 			1,
@@ -107,11 +123,20 @@ export class CoverageScan {
 				next(client);
 				return;
 			}
-			const request = client.census(file, summary.source, (census) => {
+			const request = client.census(file, summary.source, (record) => {
 				requests.delete(request);
 				done += 1;
-				if (census === null) failed += 1;
-				for (const entry of census ?? []) {
+				if (record === null) failed += 1;
+				for (const { count, form } of record?.forms ?? []) {
+					const known = forms.get(form);
+					if (known === undefined) {
+						forms.set(form, { count, most: { count, fileId: summary.fileId } });
+						continue;
+					}
+					known.count += count;
+					if (count > known.most.count) known.most = { count, fileId: summary.fileId };
+				}
+				for (const entry of record?.census ?? []) {
 					const key = `${entry.landing}\u0000${entry.type}`;
 					const known = counts.get(key);
 					if (known === undefined) {

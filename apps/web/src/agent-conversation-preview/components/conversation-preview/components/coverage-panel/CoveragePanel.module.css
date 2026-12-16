@@ -10,6 +10,12 @@
 	font: var(--ob-sys-typography-label-sm-strong);
 }
 
+.section {
+	margin: var(--ob-ref-space-2) 0 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm-strong);
+}
+
 .note,
 .summary {
 	margin: 0;

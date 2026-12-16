@@ -1,0 +1,72 @@
+/* The pages, a line each: the title as a link, then the site in muted small text. */
+.root {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+}
+
+.sources {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-0-5);
+	align-self: stretch;
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.source {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.link {
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-link);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.link:hover {
+	color: var(--ob-sys-color-text-link-hover);
+	text-decoration: var(--ob-sys-text-decoration-link-hover);
+}
+
+.link:focus-visible,
+.toggle:focus-visible {
+	border-radius: var(--ob-ref-radius-xs);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+.domain {
+	flex: none;
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.toggle {
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-link);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.toggle:hover {
+	color: var(--ob-sys-color-text-link-hover);
+}
+
+.box {
+	align-self: stretch;
+	min-inline-size: 0;
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-subtle);
+}

@@ -2,7 +2,7 @@ import { agentConversationMessages, useOrchbeeIntl, type IntlShape } from '@orch
 import { Button, ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
-import type { FoldCount, FoldRow } from '../../../../conversation-rows';
+import type { FoldCount, FoldRow } from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { formatDuration } from '../../utils/conversation-format';
 import styles from './FoldLine.module.css';

@@ -1,9 +1,14 @@
-import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { agentConversationMessages, useOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
 import { ProductIcon, type ProductIconName } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
-import type { GroupRow, StepGroupKind } from '../../../../conversation-rows';
+import type {
+	GroupRow,
+	StepGroupKind,
+	StepGroupSummary,
+} from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
+import { formatDuration } from '../../utils/conversation-format';
 import styles from './GroupLine.module.css';
 
 interface GroupLineProps {
@@ -12,21 +17,35 @@ interface GroupLineProps {
 
 const ICONS: Readonly<Record<StepGroupKind, ProductIconName>> = {
 	change: 'edit',
+	message: 'output',
 	read: 'eye',
 	run: 'terminal',
 	search: 'search',
 	tool: 'tools',
+	wait: 'history',
 	web: 'globe',
 };
 
 const TITLES = {
 	change: agentConversationMessages.groupChange,
+	message: agentConversationMessages.groupMessage,
 	read: agentConversationMessages.groupRead,
 	run: agentConversationMessages.groupRun,
 	search: agentConversationMessages.groupSearch,
 	tool: agentConversationMessages.groupTool,
+	wait: agentConversationMessages.groupWait,
 	web: agentConversationMessages.groupWeb,
-} as const;
+} as const satisfies Readonly<Record<StepGroupKind, unknown>>;
+
+/** What the group did: how many steps of its kind, or for waits, how long they lasted together. */
+function groupTitle(intl: IntlShape, group: StepGroupSummary): string {
+	if (group.kind === 'wait' && group.durationMs !== null) {
+		return intl.formatMessage(agentConversationMessages.stepWaited, {
+			duration: formatDuration(intl, group.durationMs),
+		});
+	}
+	return intl.formatMessage(TITLES[group.kind], { count: group.count });
+}
 
 /** Steps of one kind that followed one another, in one line that opens to each of them. */
 export function GroupLine({ row }: GroupLineProps): ReactNode {
@@ -45,9 +64,9 @@ export function GroupLine({ row }: GroupLineProps): ReactNode {
 				{group.failed > 0
 					? intl.formatMessage(agentConversationMessages.failedCount, {
 							count: group.failed,
-							text: intl.formatMessage(TITLES[group.kind], { count: group.count }),
+							text: groupTitle(intl, group),
 						})
-					: intl.formatMessage(TITLES[group.kind], { count: group.count })}
+					: groupTitle(intl, group)}
 			</span>
 			{group.added === null ? null : (
 				<span className={styles['added']}>

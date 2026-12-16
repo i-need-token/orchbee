@@ -1,0 +1,91 @@
+/* Values a line each, a name in muted text and its value after it; the values a value holds sit a
+   step in under it. A text wraps, and a long one folds to its start. */
+.root {
+	min-inline-size: 0;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	font: var(--ob-sys-typography-code-sm);
+}
+
+.tree {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-0-5);
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.tree .tree {
+	padding-inline-start: var(--ob-ref-space-4);
+}
+
+.entry {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	min-inline-size: 0;
+}
+
+.leaf {
+	display: flex;
+	align-items: baseline;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+}
+
+.name {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+}
+
+.value {
+	min-inline-size: 0;
+	color: var(--ob-sys-color-text-primary);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.value[data-kind='literal'] {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.branch {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	margin-inline-start: calc(var(--ob-ref-space-1) * -1);
+	padding: 0 var(--ob-ref-space-1);
+	border: none;
+	border-radius: var(--ob-ref-radius-xs);
+	background: none;
+	color: inherit;
+	font: var(--ob-sys-typography-code-sm);
+}
+
+.branch:hover {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.count,
+.more {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.toggle {
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-link);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.toggle:hover {
+	color: var(--ob-sys-color-text-link-hover);
+}
+
+.branch:focus-visible,
+.toggle:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
