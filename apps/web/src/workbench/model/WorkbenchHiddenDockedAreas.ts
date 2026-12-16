@@ -6,6 +6,7 @@
  */
 export class WorkbenchHiddenDockedAreas {
 	private areas: ReadonlySet<string> = new Set();
+	private shownOver: string | null = null;
 	private readonly listeners = new Set<() => void>();
 
 	public readonly getSnapshot = (): ReadonlySet<string> => this.areas;
@@ -15,10 +16,25 @@ export class WorkbenchHiddenDockedAreas {
 		return () => this.listeners.delete(listener);
 	};
 
-	/** Keeps the Areas hidden now; the same ones again tell no one. */
-	public set(areas: readonly string[]): void {
-		if (areas.length === this.areas.size && areas.every((id) => this.areas.has(id))) return;
+	/**
+	 * The folded Area shown over the layout, in view but in no place of it, so beside no other Area;
+	 * null for none.
+	 */
+	public over(): string | null {
+		return this.shownOver;
+	}
+
+	/** Keeps the Areas hidden now and the folded one shown over the layout; the same tell no one. */
+	public set(areas: readonly string[], over: string | null): void {
+		if (
+			over === this.shownOver &&
+			areas.length === this.areas.size &&
+			areas.every((id) => this.areas.has(id))
+		) {
+			return;
+		}
 		this.areas = new Set(areas);
+		this.shownOver = over;
 		for (const listener of this.listeners) listener();
 	}
 }

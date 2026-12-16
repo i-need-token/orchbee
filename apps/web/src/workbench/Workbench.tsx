@@ -438,6 +438,7 @@ export function Workbench({
 			shownWorkspace === undefined
 				? []
 				: listWorkspaceDockedContexts(shownWorkspace).filter((id) => !shown.has(id)),
+			folds.shown,
 		);
 	});
 	// The folded Areas' names start the first shown Area's Tab row; a press shows one with the keys,

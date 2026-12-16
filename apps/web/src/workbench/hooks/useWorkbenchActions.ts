@@ -31,6 +31,7 @@ import { registerWorkbenchAreaActions } from '../actions/registerWorkbenchAreaAc
 import type { WorkbenchContentMoveMenu, WorkbenchTabMoveMenu } from '../model/WorkbenchMoveMenu';
 import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
 import type { WorkbenchMaximizedAreas } from '../model/WorkbenchMaximizedAreas';
+import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import {
 	registerWorkbenchTabTitleAction,
 	type WorkbenchTabTitleEditorRequest,
@@ -101,6 +102,8 @@ interface UseWorkbenchActionsOptions {
 	readonly floatingAreaModes: WorkbenchFloatingAreaModes;
 	/** The docked Area each Workspace shows over its whole layout in this window. */
 	readonly maximizedAreas: WorkbenchMaximizedAreas;
+	/** The docked Areas this window keeps out of view, which the Panel focus keys never cross into. */
+	readonly hiddenDockedAreas: WorkbenchHiddenDockedAreas;
 	/** The configured commands as the window last read them, and what its keys do with them. */
 	readonly configuredCommandCatalog: readonly WorkbenchConfiguredCommand[];
 	readonly configuredCommandKeys: WorkbenchConfiguredCommandKeys;
@@ -172,6 +175,7 @@ export function useWorkbenchActions({
 	authority,
 	contentMoveMenu,
 	floatingAreaModes,
+	hiddenDockedAreas,
 	maximizedAreas,
 	configuredCommandCatalog,
 	configuredCommandKeys,
@@ -335,6 +339,7 @@ export function useWorkbenchActions({
 			}),
 			...registerWorkbenchActiveTerminalActions({
 				closesContents: authority.areaCommands === true,
+				hiddenDockedAreas,
 				projectWorkspaceRuntime,
 				runtime,
 				scope,
@@ -617,6 +622,7 @@ export function useWorkbenchActions({
 		authority,
 		contentMoveMenu,
 		floatingAreaModes,
+		hiddenDockedAreas,
 		maximizedAreas,
 		focusAfterTabClose,
 		focusRouting,
