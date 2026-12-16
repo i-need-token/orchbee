@@ -5109,8 +5109,7 @@ impl Authority {
             }
             PanelIntent::Close | PanelIntent::CloseIfIdle => violation("panel close has no commit"),
             PanelIntent::CreateChild { .. } => violation("child creation is outside this replay"),
-            PanelIntent::CreateContent { .. }
-            | PanelIntent::ContentMove { .. }
+            PanelIntent::ContentMove { .. }
             | PanelIntent::ContentClose { .. }
             | PanelIntent::Relocate { .. }
             | PanelIntent::Merge { .. }

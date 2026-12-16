@@ -74,14 +74,13 @@ pub(crate) fn validate_renamed_tab(
     })
 }
 
-/// A Panel rename changes only the override of the primary Presentation it names, including when a
-/// child is shown: that of the terminal content `content` names, else the Panel's only terminal.
+/// A Panel rename changes only the override of the primary Presentation of the Panel's terminal,
+/// including when a child is shown.
 pub(crate) fn validate_renamed_panel(
     baseline: &ClientContextTabs,
     revision: WorkbenchRevision,
     tab_id: &WorkbenchTabId,
     panel_id: &orchbee_workbench_protocol::WorkbenchPanelId,
-    content: Option<&orchbee_workbench_protocol::TerminalPresentationId>,
     label: &orchbee_workbench_protocol::PanelLabelUpdate,
     candidate: ClientContextTabs,
 ) -> Result<ValidatedRenamedProjection, ClientProjectionDivergence> {
@@ -100,7 +99,7 @@ pub(crate) fn validate_renamed_panel(
         .ok_or(ClientProjectionDivergence)?;
     let requested = label.custom_label().cloned();
     if baseline.tabs[target].panels[panel]
-        .renamed_primary(content)
+        .sole_primary()
         .is_none_or(|primary| primary.custom_label == requested)
     {
         return Err(ClientProjectionDivergence);
@@ -108,7 +107,7 @@ pub(crate) fn validate_renamed_panel(
     if candidate.revision == revision {
         let mut expected_tabs = baseline.tabs.clone();
         expected_tabs[target].panels[panel]
-            .renamed_primary_mut(content)
+            .sole_primary_mut()
             .ok_or(ClientProjectionDivergence)?
             .custom_label = requested;
         if candidate.tabs != expected_tabs {

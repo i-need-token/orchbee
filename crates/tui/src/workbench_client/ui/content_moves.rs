@@ -25,6 +25,14 @@ pub(super) struct ContentMoves {
 }
 
 impl WorkbenchClientUi {
+    /// The Panel the selected Tab focuses, which the global menu's Panel rows act on.
+    pub(super) fn focused_panel_id(&self) -> Option<orchbee_workbench_protocol::WorkbenchPanelId> {
+        let state = self.state.as_ref()?;
+        let active = state.active()?;
+        let tab = state.cache().tabs().get(active.index())?;
+        Some(tab.panel(active.panel_index())?.panel_id().clone())
+    }
+
     /// The focused Panel's shown content, which Move to… opens on from its key or the global menu.
     pub(super) fn focused_content(&self) -> Option<DrawnContentTarget> {
         let state = self.state.as_ref()?;
@@ -169,17 +177,6 @@ impl WorkbenchClientUi {
         panel: &orchbee_workbench_protocol::WorkbenchPanelId,
         request: AreaRequest,
     ) -> ClientActionDisposition {
-        self.area_operation_launching(panel, request, None)
-    }
-
-    /// [`Self::area_operation`] of a request that starts a terminal with `launch`, the launch
-    /// profile its new shell runs.
-    pub(super) fn area_operation_launching(
-        &mut self,
-        panel: &orchbee_workbench_protocol::WorkbenchPanelId,
-        request: AreaRequest,
-        launch: Option<orchbee_workbench_protocol::LaunchSelection>,
-    ) -> ClientActionDisposition {
         if !self.serves_area_commands() || self.panel_close_confirmation_armed() {
             return ClientActionDisposition::KeepNavigator;
         }
@@ -202,7 +199,6 @@ impl WorkbenchClientUi {
             |state, request_id| {
                 state
                     .plan_area(request_id, panel, &request, deadline)
-                    .map(|operation| operation.with_child_launch(launch))
                     .ok_or(ActionBuildError::Busy)
             },
             |state, operation| {

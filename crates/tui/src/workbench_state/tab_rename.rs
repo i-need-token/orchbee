@@ -225,7 +225,7 @@ impl RenameOperation {
                         tab_id,
                         label: label.clone(),
                     },
-                    RenameUpdate::Panel { panel, label, .. } => WorkbenchAction::PanelRename {
+                    RenameUpdate::Panel { panel, label } => WorkbenchAction::PanelRename {
                         terminal_context_id,
                         tab_id,
                         panel_id: panel.clone(),
@@ -283,14 +283,10 @@ impl RenameOperation {
         };
         match self.update() {
             RenameUpdate::Tab(label) => !tab.automatic_label() && tab.tab_label() == label,
-            RenameUpdate::Panel {
-                panel,
-                content,
-                label,
-            } => tab
+            RenameUpdate::Panel { panel, label } => tab
                 .panel_index(panel)
                 .and_then(|index| tab.panel(index))
-                .and_then(|panel| panel.renamed_primary(content.as_ref()))
+                .and_then(crate::workbench_projection::ClientPanel::sole_primary)
                 .is_some_and(|primary| {
                     primary.custom_label() == label.custom_label().map(|label| label.as_str())
                 }),
@@ -385,16 +381,11 @@ impl PendingRenameCommit {
                 ),
                 candidate,
             ),
-            RenameUpdate::Panel {
-                panel,
-                content,
-                label,
-            } => validate_renamed_panel(
+            RenameUpdate::Panel { panel, label } => validate_renamed_panel(
                 self.operation.baseline(),
                 self.revision(),
                 self.operation.target().tab_id(),
                 panel,
-                content.as_ref(),
                 label,
                 candidate,
             ),

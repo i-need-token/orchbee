@@ -128,7 +128,7 @@ fn panel_rename_uses_the_canonical_primary_override_set_and_clear_request() {
     for text in ["  Review 雪  ", " \t "] {
         let mut state = ready(2);
         let panel = state.desired().unwrap().panel().clone();
-        let token = state.open_panel_rename_draft(false).unwrap();
+        let token = state.open_panel_rename_draft().unwrap();
         assert!(
             state.plan_rename_draft(token).is_none(),
             "hidden drafts cannot submit"

@@ -427,7 +427,6 @@ fn intent_tag(intent: &PanelIntent) -> IntentTag {
         PanelIntent::Move { .. } => IntentTag::Move,
         PanelIntent::Close | PanelIntent::CloseIfIdle => IntentTag::Close,
         PanelIntent::CreateChild { .. }
-        | PanelIntent::CreateContent { .. }
         | PanelIntent::ContentMove { .. }
         | PanelIntent::ContentClose { .. }
         | PanelIntent::Relocate { .. }
@@ -2338,8 +2337,7 @@ fn commit_edit(
             unreachable!("this trace generates only whole-panel operations")
         }
         PanelIntent::Close | PanelIntent::CloseIfIdle => Err("close has no commit"),
-        PanelIntent::CreateContent { .. }
-        | PanelIntent::ContentMove { .. }
+        PanelIntent::ContentMove { .. }
         | PanelIntent::ContentClose { .. }
         | PanelIntent::Relocate { .. }
         | PanelIntent::Merge { .. }
@@ -2894,7 +2892,6 @@ fn apply_panel_result(
                 }
                 PanelIntent::Close | PanelIntent::CloseIfIdle => return Err("close committed"),
                 PanelIntent::CreateChild { .. }
-                | PanelIntent::CreateContent { .. }
                 | PanelIntent::ContentMove { .. }
                 | PanelIntent::ContentClose { .. }
                 | PanelIntent::Relocate { .. }

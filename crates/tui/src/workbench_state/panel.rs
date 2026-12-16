@@ -88,14 +88,6 @@ pub(crate) enum PanelIntent {
         geometry: WorkbenchTerminalGeometry,
         source: TerminalPresentationId,
     },
-    /// `panel.create-terminal` of a new terminal content at the end of the Panel. `source` names
-    /// the main terminal whose directory it starts in: the one the Panel shows, while that runs on
-    /// its Tab's machine, where the new terminal runs.
-    CreateContent {
-        label: WorkbenchLabel,
-        geometry: WorkbenchTerminalGeometry,
-        source: Option<TerminalPresentationId>,
-    },
     Move {
         target_panel_id: WorkbenchPanelId,
         direction: WorkbenchPanelSplitDirection,
@@ -159,7 +151,7 @@ impl PanelIntent {
                 PanelCommit::Move(commit),
             ) => *target_panel_id == commit.target_panel_id,
             (Self::Split { .. }, PanelCommit::Split(_))
-            | (Self::CreateChild { .. } | Self::CreateContent { .. }, PanelCommit::Child { .. })
+            | (Self::CreateChild { .. }, PanelCommit::Child { .. })
             | (
                 Self::ContentMove { .. }
                 | Self::Relocate { .. }
@@ -501,17 +493,15 @@ impl PendingPanelCommit {
                     .commit
                     .new_panel_id()
                     .is_some_and(|panel_id| tab.panel_index(panel_id).is_none()),
-                PanelIntent::CreateChild { .. } | PanelIntent::CreateContent { .. } => {
-                    match &self.commit {
-                        PanelCommit::Child { member, .. } => tab
-                            .panel_index(&member.panel)
-                            .and_then(|index| tab.panel(index))
-                            .is_some_and(|panel| {
-                                panel.presentation_index(&member.presentation).is_none()
-                            }),
-                        _ => false,
-                    }
-                }
+                PanelIntent::CreateChild { .. } => match &self.commit {
+                    PanelCommit::Child { member, .. } => tab
+                        .panel_index(&member.panel)
+                        .and_then(|index| tab.panel(index))
+                        .is_some_and(|panel| {
+                            panel.presentation_index(&member.presentation).is_none()
+                        }),
+                    _ => false,
+                },
                 PanelIntent::ContentMove { content_id, .. }
                 | PanelIntent::ContentClose { content_id, .. } => tab
                     .panel_index(&self.operation.panel_id)
@@ -549,18 +539,6 @@ impl PendingPanelCommit {
                     revision, member, ..
                 },
             ) => crate::workbench_projection::validate_created_child(
-                &self.operation.baseline,
-                candidate,
-                *revision,
-                member,
-                label,
-            ),
-            (
-                PanelIntent::CreateContent { label, .. },
-                PanelCommit::Child {
-                    revision, member, ..
-                },
-            ) => crate::workbench_projection::validate_created_content(
                 &self.operation.baseline,
                 candidate,
                 *revision,
@@ -753,8 +731,7 @@ pub(crate) struct PreparedPanel {
     result: PreparedPanelResult,
 }
 
-/// What a split, a new child terminal or a new terminal content refused for a disconnected machine
-/// names: the machine its new terminal would run on, its main terminal's for a child terminal and
+/// What a split or a new child terminal refused for a disconnected machine names: the machine its new terminal would run on, its main terminal's for a child terminal and
 /// its Tab's otherwise.
 fn machine_refusal(operation: &PanelOperation) -> crate::machine_refusal::Refusal {
     use crate::machine_refusal::{Refusal, Refused};
@@ -769,12 +746,8 @@ fn machine_refusal(operation: &PanelOperation) -> crate::machine_refusal::Refusa
                 .and_then(|placements| placements.terminal(source))
                 .map(|(machine, _)| machine.clone()),
         ),
-        intent => (
-            if matches!(intent, PanelIntent::CreateContent { .. }) {
-                Refused::NewTerminal
-            } else {
-                Refused::SplitPanel
-            },
+        _ => (
+            Refused::SplitPanel,
             placements
                 .as_ref()
                 .and_then(|placements| placements.tab(operation.target.tab_id()))

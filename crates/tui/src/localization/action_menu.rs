@@ -100,8 +100,6 @@ pub enum MenuUnavailable {
     AloneInTab,
     /// The row says itself that its list holds nothing.
     NothingListed,
-    /// Rename names the terminal a Panel shows; this one shows a file beside several terminals.
-    ShowTerminalToRename,
     /// The Panel is all its floating window holds, so floating it changes nothing.
     AlreadyFloating,
     /// The content is all its floating window holds, so a new one would only move the window.
@@ -255,10 +253,6 @@ impl Locale {
             (Self::ZhCn, MenuUnavailable::OtherMachine) => "暂时不能在别的机器上启动 Agent",
             (Self::EnUs, MenuUnavailable::AloneInTab) => "Already alone in its Tab",
             (Self::ZhCn, MenuUnavailable::AloneInTab) => "已独占一个标签页",
-            (Self::EnUs, MenuUnavailable::ShowTerminalToRename) => {
-                "Show the terminal to rename first"
-            }
-            (Self::ZhCn, MenuUnavailable::ShowTerminalToRename) => "请先显示要重命名的终端",
             (Self::EnUs, MenuUnavailable::AlreadyFloating) => "Already a floating window",
             (Self::ZhCn, MenuUnavailable::AlreadyFloating) => "已经是浮窗",
             (Self::EnUs, MenuUnavailable::AloneInFloatingWindow) => {

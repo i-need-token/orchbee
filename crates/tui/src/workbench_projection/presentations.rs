@@ -142,20 +142,6 @@ impl ClientPanel {
             _ => None,
         }
     }
-    /// The main terminal a `panel.rename` names: that of the terminal content `content` names by
-    /// its main terminal, else the Panel's only content when that is one terminal.
-    pub(crate) fn renamed_primary(
-        &self,
-        content: Option<&TerminalPresentationId>,
-    ) -> Option<&ClientPresentation> {
-        match content {
-            Some(id) => self
-                .terminals()
-                .map(ClientTerminal::primary)
-                .find(|primary| primary.presentation_id() == id),
-            None => self.sole_primary(),
-        }
-    }
     /// The main terminal of the first terminal of a test Panel, which holds one.
     #[cfg(test)]
     pub(crate) fn primary(&self) -> &ClientPresentation {
@@ -180,18 +166,6 @@ impl ClientPanel {
         match self.contents.as_mut() {
             [ClientContent::Terminal(terminal)] => Some(&mut terminal.primary),
             _ => None,
-        }
-    }
-    pub(super) fn renamed_primary_mut(
-        &mut self,
-        content: Option<&TerminalPresentationId>,
-    ) -> Option<&mut ClientPresentation> {
-        match content {
-            Some(id) => self
-                .terminals_mut()
-                .map(|terminal| &mut terminal.primary)
-                .find(|primary| primary.presentation_id() == id),
-            None => self.sole_primary_mut(),
         }
     }
     pub(super) fn terminals_mut(&mut self) -> impl Iterator<Item = &mut ClientTerminal> {

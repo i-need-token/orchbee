@@ -6,10 +6,9 @@ use super::field_window::{FieldWindow, field_window};
 use super::line_editor::{LengthLimit, LineEditor, LineKey};
 use super::{AttachmentKey, ClientContextTabs, ClientPhase, PaneKey, WorkbenchClientState};
 use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
-use crate::workbench_projection::{ClientPanel, ClientPresentation, ShownContent};
+use crate::workbench_projection::ClientPanel;
 use orchbee_workbench_protocol::{
-    MAXIMUM_LABEL_LENGTH, PanelLabelUpdate, TerminalPresentationId, WorkbenchLabel,
-    WorkbenchPanelId,
+    MAXIMUM_LABEL_LENGTH, PanelLabelUpdate, WorkbenchLabel, WorkbenchPanelId,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -27,9 +26,6 @@ struct RenameDraft {
     target: AttachmentKey,
     target_index: usize,
     panel: Option<WorkbenchPanelId>,
-    /// The terminal content a Panel rename names by its main terminal, where the Session serves
-    /// the Area commands.
-    content: Option<TerminalPresentationId>,
     editor: LineEditor,
     presentation: PresentationPhase,
     shown: bool,
@@ -63,10 +59,6 @@ impl<'a> RenameDraftView<'a> {
     pub(crate) fn panel(&self) -> Option<&'a WorkbenchPanelId> {
         self.draft.panel.as_ref()
     }
-    /// The terminal content a Panel rename names, by its main terminal.
-    pub(crate) fn content(&self) -> Option<&'a TerminalPresentationId> {
-        self.draft.content.as_ref()
-    }
     pub(crate) const fn token(&self) -> DraftToken {
         self.draft.token
     }
@@ -85,7 +77,7 @@ impl<'a> RenameDraftView<'a> {
             Some(panel) => tab
                 .panel_index(panel)
                 .and_then(|index| tab.panel(index))
-                .and_then(|panel| panel.renamed_primary(self.content()))
+                .and_then(ClientPanel::sole_primary)
                 .map(|primary| std::borrow::Cow::Borrowed(primary.presentation_label().as_str()))
                 .unwrap_or_default(),
             None => tab.display_label(self.draft.target_index),
@@ -143,11 +135,9 @@ pub(crate) struct RenameDraftIntent {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum RenameUpdate {
     Tab(WorkbenchLabel),
+    /// The Panel's terminal, the one `panel.rename` names.
     Panel {
         panel: WorkbenchPanelId,
-        /// The terminal content it names by its main terminal; without one, the Panel's only
-        /// content, a terminal.
-        content: Option<TerminalPresentationId>,
         label: PanelLabelUpdate,
     },
 }
@@ -208,35 +198,15 @@ impl WorkbenchClientState {
     }
 
     pub(crate) fn open_rename_draft(&mut self) -> Option<DraftToken> {
-        self.open_label_draft(false, false)
+        self.open_label_draft(false)
     }
 
-    /// Opens the focused Panel's name; `areas` is whether the Session serves the Area commands,
-    /// where the name goes to one terminal content of a Panel that holds several.
-    pub(crate) fn open_panel_rename_draft(&mut self, areas: bool) -> Option<DraftToken> {
-        self.open_label_draft(true, areas)
+    /// Opens the name of the focused Panel's terminal.
+    pub(crate) fn open_panel_rename_draft(&mut self) -> Option<DraftToken> {
+        self.open_label_draft(true)
     }
 
-    /// The main terminal Rename of `panel` names. Where the Session serves the Area commands, that
-    /// is the terminal content this Client shows there, else the Panel's only terminal content;
-    /// elsewhere the Panel's only content, a terminal.
-    pub(crate) fn panel_rename_target<'a>(
-        &self,
-        panel: &'a ClientPanel,
-        areas: bool,
-    ) -> Option<&'a ClientPresentation> {
-        if !areas {
-            return panel.sole_primary();
-        }
-        if let Some(ShownContent::Terminal { terminal, .. }) = self.shown_content(panel) {
-            return Some(terminal.primary());
-        }
-        let mut terminals = panel.terminals();
-        let only = terminals.next()?;
-        terminals.next().is_none().then(|| only.primary())
-    }
-
-    fn open_label_draft(&mut self, panel_name: bool, areas: bool) -> Option<DraftToken> {
+    fn open_label_draft(&mut self, panel_name: bool) -> Option<DraftToken> {
         if self.rename.draft.is_some()
             || !self.rename_authority_available()
             || !self.invariant_holds()
@@ -254,12 +224,8 @@ impl WorkbenchClientState {
         let panel = panel_name
             .then(|| self.desired.as_ref().map(|key| key.panel().clone()))
             .flatten();
-        let mut content = None;
         let text = if let Some(panel) = &panel {
-            let primary = self.panel_rename_target(tab.panel(tab.panel_index(panel)?)?, areas)?;
-            // Where the Session serves the Area commands the name says which terminal content it
-            // goes to, so it reaches that one wherever it stands when submitted.
-            content = areas.then(|| primary.presentation_id().clone());
+            let primary = tab.panel(tab.panel_index(panel)?)?.sole_primary()?;
             primary.custom_label().unwrap_or_default().to_owned()
         } else if tab.automatic_label() {
             String::new()
@@ -272,7 +238,6 @@ impl WorkbenchClientState {
             target,
             target_index,
             panel,
-            content,
             // Automatic positions are presentation-only, so keep the editor
             // empty and let the modal show the localized display name as a
             // placeholder. Fixed labels remain exact and open wholly selected, so typing
@@ -423,7 +388,6 @@ impl WorkbenchClientState {
             update: match &draft.panel {
                 Some(panel) => RenameUpdate::Panel {
                     panel: panel.clone(),
-                    content: draft.content.clone(),
                     label: PanelLabelUpdate::parse(Some(draft.editor.text())).ok()?,
                 },
                 // The name is trimmed of leading and trailing whitespace on submit, as the GUI

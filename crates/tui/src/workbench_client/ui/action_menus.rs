@@ -170,8 +170,7 @@ struct RowFacts {
     /// The Session serves the Area commands and the focused Panel shows a content, so the global
     /// menu offers Move to… and, beside another content, that content's close.
     content_moves: bool,
-    /// The Session serves the Area commands, where Rename names one terminal content of a Panel
-    /// that holds several.
+    /// The Session serves the Area commands.
     areas: bool,
 }
 
@@ -233,10 +232,6 @@ fn action_availability(
     if matches!(action, MenuAction::ContentMoves | MenuAction::CloseContent)
         && !(matches!(target, Target::Global) && facts.content_moves)
     {
-        return ActionAvailability::Hidden;
-    }
-    // A Panel holds one content, so no terminal joins one.
-    if action == MenuAction::NewContentTerminal {
         return ActionAvailability::Hidden;
     }
     // Floating windows come from a Session that serves the Area commands. Next Area needs one to
@@ -495,7 +490,6 @@ fn action_availability(
             action,
             MenuAction::ChildTerminalCreation
                 | MenuAction::ChildTerminalChoices
-                | MenuAction::NewContentTerminal
                 | MenuAction::PanelTerminals
                 | MenuAction::NextChildTerminal
                 | MenuAction::PreviousChildTerminal
@@ -522,7 +516,6 @@ fn action_availability(
             }
             (
                 MenuAction::ChildTerminalCreation
-                | MenuAction::NewContentTerminal
                 | MenuAction::NextChildTerminal
                 | MenuAction::PreviousChildTerminal,
                 None,
@@ -567,24 +560,21 @@ fn action_availability(
     {
         return ActionAvailability::Disabled(MenuUnavailable::FocusedPanelRequired);
     }
-    // Rename names the terminal the focused Panel shows, else its only terminal: one showing a file
-    // beside several terminals asks for one of them first, and one holding none has nothing to
-    // name. A pane's own menu opens on a terminal it shows.
+    // Rename names the focused Panel's terminal; a Panel holding a file has nothing to name. A
+    // pane's own menu opens on a terminal it shows.
     if let (Some(state), Target::Global, MenuAction::RenamePanel) = (state, target, &action)
-        && let Some(panel) = state.active().and_then(|active| {
-            state
-                .cache()
-                .tabs()
-                .get(active.index())?
-                .panel(active.panel_index())
-        })
-        && state.panel_rename_target(panel, facts.areas).is_none()
+        && state
+            .active()
+            .and_then(|active| {
+                state
+                    .cache()
+                    .tabs()
+                    .get(active.index())?
+                    .panel(active.panel_index())
+            })
+            .is_some_and(|panel| panel.sole_primary().is_none())
     {
-        return if panel.terminals().next().is_some() {
-            ActionAvailability::Disabled(MenuUnavailable::ShowTerminalToRename)
-        } else {
-            ActionAvailability::Hidden
-        };
+        return ActionAvailability::Hidden;
     }
     // The move admission refuses by the same rule, so an enabled row always has a Panel to trade
     // places with.
@@ -2929,26 +2919,6 @@ impl WorkbenchClientUi {
                     MenuAction::PutBackArea => self.put_back_area(),
                     _ => self.close_area(),
                 };
-                return None;
-            }
-            // A Panel's menu adds the terminal to its own Panel; the global menu to the focused one.
-            MenuAction::NewContentTerminal => {
-                let panel = match intent.target() {
-                    Target::Pane { pane, .. } => Some(pane.pane().panel().clone()),
-                    Target::Global => self.focused_panel_id(),
-                    _ => None,
-                };
-                let Some(panel) = panel else {
-                    self.fail_action_menu();
-                    return None;
-                };
-                self.menus.menu.take()?;
-                self.menus.end();
-                if self.new_content_terminal(&panel)
-                    != crate::client_view::ClientActionDisposition::DismissNavigator
-                {
-                    self.note_action_menu_unavailable();
-                }
                 return None;
             }
             // A Panel's menu floats its own Panel; the global menu the focused one.

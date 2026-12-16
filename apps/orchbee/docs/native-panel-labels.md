@@ -25,9 +25,8 @@ The dialog uses the shared rename draw, input-capture, suspension, single-submis
 outcome recovery owners, which Tab renames share in their modal Rename Tab dialog, and the one name
 dialog every rename and group name paints; a prefilled override opens wholly selected.
 
-Where the Session serves the
-[Area commands](../../../schemas/workbench/README.md#area-commands), the TUI rename names the
-Panel's terminal, as the GUI's does, and a Panel holding a file offers no Rename.
+The TUI rename names the Panel's terminal, as the GUI's does, and a Panel holding a file offers no
+Rename.
 
 The Server owns the shared override. `Presentation.label` remains the immutable creation fallback,
 and required `Presentation.customLabel` holds a nonempty, trimmed override or explicit `null`.
