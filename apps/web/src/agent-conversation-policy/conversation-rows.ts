@@ -1,9 +1,17 @@
 import type {
 	ConversationAssistantMessage,
 	ConversationError,
+	ConversationFailureReason,
 	ConversationFileChange,
+	ConversationLink,
 	ConversationNotice,
+	ConversationReadRange,
+	ConversationSchedule,
+	ConversationSubagent,
+	ConversationSubagentState,
+	ConversationTarget,
 	ConversationText,
+	ConversationThinking,
 	ConversationToolStep,
 	ConversationUnrecognized,
 	ConversationUserMessage,
@@ -17,19 +25,34 @@ export type StepKind =
 	| 'background'
 	| 'change'
 	| 'find'
+	| 'generate'
 	| 'image'
 	| 'list'
+	| 'message'
+	| 'monitor'
 	| 'plan'
 	| 'read'
 	| 'run'
+	| 'schedule'
 	| 'search'
+	| 'skill'
+	| 'stop'
 	| 'subagent'
 	| 'tool'
+	| 'wait'
 	| 'web-open'
 	| 'web-search';
 
 /** The kinds of step that merge into one row where two or more follow one another. */
-export type StepGroupKind = 'change' | 'read' | 'run' | 'search' | 'tool' | 'web';
+export type StepGroupKind =
+	| 'change'
+	| 'message'
+	| 'read'
+	| 'run'
+	| 'search'
+	| 'tool'
+	| 'wait'
+	| 'web';
 
 /** What a fold line counts, in the order it names them. */
 export type FoldCategory = 'change' | 'read' | 'run' | 'search' | 'subagent' | 'web';
@@ -37,11 +60,19 @@ export type FoldCategory = 'change' | 'read' | 'run' | 'search' | 'subagent' | '
 /** How a step ended, where that is out of the ordinary; `done` says nothing. */
 export type StepOutcome =
 	| { readonly kind: 'background' }
+	/** Something the Agent runs stopped it, with the reason it gave. */
+	| { readonly kind: 'blocked'; readonly reason: string | null }
 	| { readonly kind: 'declined' }
 	| { readonly kind: 'done' }
 	| { readonly kind: 'exit-code'; readonly code: number }
-	| { readonly kind: 'failed' }
+	/** The tool did not do it: for a reason the view names, a page's HTTP status, or neither. */
+	| {
+			readonly kind: 'failed';
+			readonly reason: ConversationFailureReason | null;
+			readonly httpStatus: number | null;
+	  }
 	| { readonly kind: 'interrupted' }
+	| { readonly kind: 'timed-out' }
 	| { readonly kind: 'unknown' };
 
 /** A step as its row shows it, decided once so that the row only words it. */
@@ -68,6 +99,17 @@ export interface StepPresentation {
 	readonly server: string | null;
 	/** A plan's finished and total entries. */
 	readonly plan: { readonly done: number; readonly total: number } | null;
+	/** The lines a read covered, where it read only part of a file. */
+	readonly readRange: ConversationReadRange | null;
+	/** The folder a search looked in, as the row names it. */
+	readonly scope: string | null;
+	/** Whom a message, a wait or a stop was for, its name cleaned for the row. */
+	readonly target: ConversationTarget | null;
+	/** Whether a message to a subagent gave it more work. */
+	readonly followUp: boolean;
+	readonly schedule: ConversationSchedule | null;
+	/** How long a wait lasted, which its title says. */
+	readonly waitedMs: number | null;
 }
 
 /** Steps of one kind that follow one another, as their one row sums them up. */
@@ -78,6 +120,8 @@ export interface StepGroupSummary {
 	readonly failed: number;
 	readonly added: number | null;
 	readonly removed: number | null;
+	/** How long the waits of a group of waits lasted together. */
+	readonly durationMs: number | null;
 }
 
 export interface FoldCount {
@@ -139,13 +183,16 @@ export type TaskNotice =
 	| {
 			readonly kind: 'background';
 			readonly state: 'failed' | 'finished' | 'stopped';
-			readonly command: string;
+			readonly command: string | null;
 			readonly exitCode: number | null;
+			/** The step that started it, which "see where it came from" brings into sight. */
+			readonly stepId: string | null;
 	  }
 	| {
 			readonly kind: 'subagent';
 			readonly state: 'failed' | 'finished' | 'stopped';
-			readonly name: string;
+			readonly name: string | null;
+			readonly stepId: string | null;
 	  };
 
 /** What started a turn that the person did not start: a notice the Agent took up. */
@@ -158,7 +205,20 @@ export interface TurnTrigger {
 type ConversationDivider =
 	| { readonly kind: 'compaction'; readonly summary: ConversationText | null }
 	| { readonly kind: 'date'; readonly time: number }
+	/** In a subagent's conversation, where what it sent back to the Agent that started it begins. */
+	| { readonly kind: 'handoff' }
 	| { readonly kind: 'rewind'; readonly turns: number };
+
+/** Where a row shows: what to open for it to show, and its key once it does. */
+export interface ConversationPlace {
+	/** The turn the row is in, or for a line between turns, its own key; what opens is kept by it. */
+	readonly scope: string;
+	readonly key: string;
+	/** The rows to open, outermost first. */
+	readonly opens: readonly string[];
+	/** Whether it shows only while the conversation's thinking shows. */
+	readonly thinking: boolean;
+}
 
 /** Part of a long answer that shows as a row of its own, from one block boundary to the next. */
 export interface TextPiece {
@@ -202,6 +262,8 @@ export interface MessageRow extends RowBase {
 	readonly message: ConversationUserMessage;
 	/** Whether the Agent read it partway through its turn. */
 	readonly midTurn: boolean;
+	/** Whether it is the task the Agent that started a subagent gave it, which no person wrote. */
+	readonly task: boolean;
 }
 
 export interface TriggerRow extends RowBase {
@@ -230,7 +292,8 @@ export interface GroupRow extends RowBase {
 export interface TextRow extends RowBase {
 	readonly kind: 'text';
 	readonly message: ConversationAssistantMessage;
-	readonly role: 'answer' | 'process';
+	/** An answer, a note the Agent left for the person while it went on, or a remark among its steps. */
+	readonly role: 'answer' | 'note' | 'process';
 	/** Where the row shows only part of a long text. */
 	readonly piece: TextPiece | null;
 }
@@ -260,6 +323,70 @@ export interface UnrecognizedRow extends RowBase {
 	readonly record: ConversationUnrecognized;
 }
 
+/** Another subagent started with one, which its conversation switches to. */
+export interface SubagentSibling {
+	readonly stepId: string;
+	readonly name: string | null;
+	readonly state: ConversationSubagentState;
+	readonly link: ConversationLink | null;
+}
+
+/** A subagent as its card shows it, decided once so that the card only words it. */
+export interface SubagentPresentation {
+	readonly name: string | null;
+	readonly state: ConversationSubagentState;
+	readonly durationMs: number | null;
+	/** How it ended, in a line: its result's first line, or why it failed. */
+	readonly now: string | null;
+	/** The model and effort it was given, where the Agent chose them for it. */
+	readonly model: string | null;
+	readonly effort: string | null;
+	readonly agentType: string | null;
+	/** The subagents started with it, itself among them; empty for one started alone. */
+	readonly siblings: readonly SubagentSibling[];
+}
+
+export interface SubagentRow extends RowBase {
+	readonly kind: 'subagent';
+	readonly step: ConversationToolStep;
+	readonly subagent: ConversationSubagent;
+	readonly presentation: SubagentPresentation;
+	/** Whether it is one of several started together, which shows in one line until opened. */
+	readonly member: boolean;
+}
+
+/** Subagents started together, in one line that counts them by state and opens to each. */
+export interface SubagentGroupRow extends RowBase {
+	readonly kind: 'subagents';
+	readonly count: number;
+	/** How many are in each state, the most first. */
+	readonly states: readonly {
+		readonly state: ConversationSubagentState;
+		readonly count: number;
+	}[];
+}
+
+/** At the top of an opened process with thinking in it, the switch that shows the conversation's thinking. */
+export interface ThinkingSwitchRow extends RowBase {
+	readonly kind: 'thinking-switch';
+	/** How many parts of the process's thinking have words. */
+	readonly count: number;
+	readonly on: boolean;
+}
+
+/** One part of the Agent's thinking, where its process shows it. */
+export interface ThinkingRow extends RowBase {
+	readonly kind: 'thinking';
+	readonly thinking: ConversationThinking;
+}
+
+/** A turn that thought and took no step, in a line above its answer that opens to the thinking. */
+export interface ThoughtRow extends RowBase {
+	readonly kind: 'thought';
+	readonly durationMs: number | null;
+	readonly thinking: readonly ConversationThinking[];
+}
+
 /** One row of a conversation's list, the unit it draws and measures. */
 export type ConversationRow =
 	| ChangesRow
@@ -271,6 +398,11 @@ export type ConversationRow =
 	| NoticeRow
 	| PlaceholderRow
 	| StepRow
+	| SubagentGroupRow
+	| SubagentRow
 	| TextRow
+	| ThinkingRow
+	| ThinkingSwitchRow
+	| ThoughtRow
 	| TriggerRow
 	| UnrecognizedRow;

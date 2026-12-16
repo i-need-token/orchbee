@@ -1,0 +1,260 @@
+import { agentConversationMessages, useOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
+import type { ReactNode } from 'react';
+
+import type { StepPresentation } from '../../../../../agent-conversation-policy';
+import { formatDuration } from '../../utils/conversation-format';
+import styles from './StepTitle.module.css';
+
+interface StepTitleProps {
+	readonly presentation: StepPresentation;
+}
+
+const messages = agentConversationMessages;
+
+/** What a step acted on, as its title names it: a file, a name or a folder. */
+function named(text: string, key = 'subject'): ReactNode {
+	return (
+		<span key={key} className={styles['subject']}>
+			{text}
+		</span>
+	);
+}
+
+/** A command or a pattern, in the code face. */
+function code(text: string): ReactNode {
+	return (
+		<code key='subject' className={styles['code']}>
+			{text}
+		</code>
+	);
+}
+
+function quoted(intl: IntlShape, text: string): ReactNode {
+	return named(intl.formatMessage(messages.quoted, { text }));
+}
+
+function readTitle(intl: IntlShape, { readRange }: StepPresentation, subject: string): ReactNode {
+	const name = named(subject);
+	if (readRange?.kind === 'lines') {
+		return intl.formatMessage(messages.stepReadRange, {
+			end: readRange.end,
+			name,
+			start: readRange.start,
+		});
+	}
+	if (readRange?.kind === 'cut') return intl.formatMessage(messages.stepReadCut, { name });
+	return intl.formatMessage(messages.stepRead, { name });
+}
+
+function searchTitle(
+	intl: IntlShape,
+	{ matches, scope }: StepPresentation,
+	subject: string,
+): ReactNode {
+	const query = quoted(intl, subject);
+	if (scope === null) {
+		return matches === null
+			? intl.formatMessage(messages.stepSearch, { query })
+			: intl.formatMessage(messages.stepSearchFound, { count: matches, query });
+	}
+	const place = named(scope, 'scope');
+	return matches === null
+		? intl.formatMessage(messages.stepSearchScoped, { query, scope: place })
+		: intl.formatMessage(messages.stepSearchScopedFound, { count: matches, query, scope: place });
+}
+
+function findTitle(
+	intl: IntlShape,
+	{ matches, scope }: StepPresentation,
+	subject: string,
+): ReactNode {
+	const pattern = code(subject);
+	if (scope === null) {
+		return matches === null
+			? intl.formatMessage(messages.stepFind, { pattern })
+			: intl.formatMessage(messages.stepFound, { count: matches, pattern });
+	}
+	const place = named(scope, 'scope');
+	return matches === null
+		? intl.formatMessage(messages.stepFindScoped, { pattern, scope: place })
+		: intl.formatMessage(messages.stepFoundScoped, { count: matches, pattern, scope: place });
+}
+
+function commandTitle(intl: IntlShape, presentation: StepPresentation, subject: string): ReactNode {
+	const title = intl.formatMessage(
+		presentation.kind === 'run' ? messages.stepRun : messages.stepBackground,
+		{ command: code(subject) },
+	);
+	if (presentation.commandLines <= 1) return title;
+	return (
+		<>
+			{title}
+			<span className={styles['fact']}>
+				{intl.formatMessage(messages.commandLines, { count: presentation.commandLines })}
+			</span>
+		</>
+	);
+}
+
+function changeTitle(intl: IntlShape, presentation: StepPresentation, subject: string): ReactNode {
+	if (presentation.movedTo !== null) {
+		return intl.formatMessage(messages.stepMove, {
+			name: named(subject),
+			target: named(presentation.movedTo, 'target'),
+		});
+	}
+	if (presentation.change === 'created') {
+		return intl.formatMessage(messages.stepCreate, { name: named(subject) });
+	}
+	if (presentation.change === 'deleted') {
+		return intl.formatMessage(messages.stepDelete, { name: named(subject) });
+	}
+	return intl.formatMessage(messages.stepEdit, { name: named(subject) });
+}
+
+function messageTitle(intl: IntlShape, { followUp, target }: StepPresentation): ReactNode {
+	const name = target?.name ?? null;
+	if (followUp) {
+		return name === null
+			? intl.formatMessage(messages.stepFollowUpUnnamed)
+			: intl.formatMessage(messages.stepFollowUp, { name: named(name) });
+	}
+	return name === null
+		? intl.formatMessage(messages.stepMessageUnnamed)
+		: intl.formatMessage(messages.stepMessage, { name: named(name) });
+}
+
+/** What a stop step stopped; null where the record does not say, and the tool's name stands for it. */
+function stopTitle(intl: IntlShape, { target }: StepPresentation): ReactNode {
+	switch (target?.kind) {
+		case undefined:
+			return null;
+		case 'subagents':
+			return intl.formatMessage(messages.stepStopSubagents);
+		case 'subagent':
+			return target.name === null
+				? intl.formatMessage(messages.stepStopSubagentUnnamed)
+				: intl.formatMessage(messages.stepStopSubagent, { name: named(target.name) });
+		case 'task':
+			return target.name === null
+				? intl.formatMessage(messages.stepStopTaskUnnamed)
+				: intl.formatMessage(messages.stepStopTask, { command: code(target.name) });
+	}
+}
+
+function scheduleTitle(intl: IntlShape, { schedule }: StepPresentation): ReactNode {
+	if (schedule?.change === 'cancelled') return intl.formatMessage(messages.stepScheduleCancelled);
+	const description = schedule?.description ?? null;
+	if (description !== null && description !== '') {
+		return intl.formatMessage(messages.stepSchedule, { schedule: named(description) });
+	}
+	const afterMs = schedule?.afterMs ?? null;
+	return afterMs === null
+		? intl.formatMessage(messages.stepScheduleUnnamed)
+		: intl.formatMessage(messages.stepScheduleAfter, { duration: formatDuration(intl, afterMs) });
+}
+
+/** The title of a step whose kind names what it acted on, which it has. */
+function subjectTitle(intl: IntlShape, presentation: StepPresentation, subject: string): ReactNode {
+	switch (presentation.kind) {
+		case 'read':
+			return readTitle(intl, presentation, subject);
+		case 'image':
+			return intl.formatMessage(messages.stepImage, { name: named(subject) });
+		case 'list':
+			return intl.formatMessage(messages.stepList, { name: named(subject) });
+		case 'search':
+			return searchTitle(intl, presentation, subject);
+		case 'find':
+			return findTitle(intl, presentation, subject);
+		case 'run':
+		case 'background':
+			return commandTitle(intl, presentation, subject);
+		case 'change':
+			return presentation.files > 1 ? null : changeTitle(intl, presentation, subject);
+		case 'web-search':
+			return intl.formatMessage(messages.stepWebSearch, { query: quoted(intl, subject) });
+		case 'web-open':
+			return intl.formatMessage(messages.stepWebOpen, {
+				url: named(subject.replace(/^https?:\/\//iu, '')),
+			});
+		case 'skill':
+			return intl.formatMessage(messages.stepSkill, { name: named(subject) });
+		case 'monitor':
+			return intl.formatMessage(messages.stepMonitor, { subject: named(subject) });
+		case 'subagent':
+			return intl.formatMessage(messages.stepSubagent, { description: named(subject) });
+		case 'generate':
+		case 'message':
+		case 'plan':
+		case 'schedule':
+		case 'stop':
+		case 'tool':
+		case 'wait':
+			return null;
+	}
+}
+
+/** The title of a step whose kind words it without what it acted on. */
+function kindTitle(intl: IntlShape, presentation: StepPresentation): ReactNode {
+	switch (presentation.kind) {
+		case 'change':
+			return presentation.files > 1
+				? intl.formatMessage(messages.stepChangeFiles, { count: presentation.files })
+				: null;
+		case 'plan':
+			return presentation.plan === null
+				? null
+				: intl.formatMessage(messages.stepPlan, presentation.plan);
+		case 'message':
+			return messageTitle(intl, presentation);
+		case 'wait':
+			return presentation.waitedMs === null
+				? intl.formatMessage(messages.stepWaitedUnknown)
+				: intl.formatMessage(messages.stepWaited, {
+						duration: formatDuration(intl, presentation.waitedMs),
+					});
+		case 'stop':
+			return stopTitle(intl, presentation);
+		case 'schedule':
+			return scheduleTitle(intl, presentation);
+		case 'generate':
+			return intl.formatMessage(messages.stepGenerate);
+		case 'monitor':
+			return intl.formatMessage(messages.stepMonitorUnnamed);
+		case 'subagent':
+			return intl.formatMessage(messages.stepSubagentUntitled);
+		case 'background':
+		case 'find':
+		case 'image':
+		case 'list':
+		case 'read':
+		case 'run':
+		case 'search':
+		case 'skill':
+		case 'tool':
+		case 'web-open':
+		case 'web-search':
+			return null;
+	}
+}
+
+/**
+ * What a step did to what, in the words of its kind, with what it acted on set apart; a step whose
+ * kind cannot word it is named by its tool.
+ */
+export function StepTitle({ presentation }: StepTitleProps): ReactNode {
+	const intl = useOrchbeeIntl();
+	const { subject } = presentation;
+	const titled =
+		subject === null || subject === ''
+			? kindTitle(intl, presentation)
+			: (subjectTitle(intl, presentation, subject) ?? kindTitle(intl, presentation));
+	if (titled !== null) return titled;
+	return presentation.server === null
+		? intl.formatMessage(messages.stepTool, { tool: named(presentation.tool) })
+		: intl.formatMessage(messages.stepMcp, {
+				server: presentation.server,
+				tool: named(presentation.tool),
+			});
+}

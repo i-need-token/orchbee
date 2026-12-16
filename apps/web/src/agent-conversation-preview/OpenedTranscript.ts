@@ -1,6 +1,21 @@
 import type { CensusEntry } from '../agent-conversation-coverage';
-import type { AgentConversation, ConversationTurn } from '../agent-conversation-model';
-import type { AgentConversationViewPorts } from '../agent-conversation-view';
+import type {
+	AgentConversation,
+	ConversationLink,
+	ConversationTurn,
+} from '../agent-conversation-model';
+import type {
+	ConversationForm,
+	ConversationFormCount,
+	SubagentSibling,
+} from '../agent-conversation-policy';
+import type {
+	AgentConversationViewPorts,
+	ConversationOrigin,
+	ConversationRevealRequest,
+	ConversationRevealTarget,
+	ConversationTrail,
+} from '../agent-conversation-view';
 import type {
 	TranscriptRequestHandle,
 	TranscriptSummary,
@@ -22,12 +37,32 @@ export type OpenedTranscriptState =
 			readonly conversation: AgentConversation;
 			/** What the whole record holds by type, once all of it is read. */
 			readonly census: readonly CensusEntry[] | null;
+			/** The forms the view shows of the whole conversation, once they are counted. */
+			readonly forms: readonly ConversationFormCount[] | null;
 			/** How tall the start still being read is guessed to be; null once all of it is read. */
 			readonly placeholderHeight: number | null;
 			readonly ports: AgentConversationViewPorts;
 			/** Tells one opening from the next, each of which shows in a view of its own. */
 			readonly opening: number;
+			/** The way back, for a subagent's conversation opened from its card. */
+			readonly trail: ConversationTrail | null;
+			readonly revealRequest: ConversationRevealRequest | null;
 	  };
+
+/**
+ * A conversation on the way to the one that shows: the main one first, then each subagent's opened
+ * from a card in the one before, which `origin` names until the next one closes.
+ */
+interface TrailLevel {
+	readonly summary: TranscriptSummary;
+	readonly name: string | null;
+	readonly origin: ConversationOrigin | null;
+}
+
+/** Where to go once a conversation shows: an item, or the first example of a form. */
+type PendingReveal =
+	| { readonly kind: 'form'; readonly form: ConversationForm }
+	| { readonly kind: 'target'; readonly target: ConversationRevealTarget };
 
 const MEGABYTE = 1024 * 1024;
 /** How tall the part of a record still being read is guessed to be, for each megabyte of it. */
@@ -49,7 +84,8 @@ function recordReading(conversation: AgentConversation, size: number): PreviewRe
 
 /**
  * The conversation the page shows: read from its record on the reader's thread, the end of a large
- * record first and then all of it, and read again on request where reading failed.
+ * record first and then all of it, and read again on request where reading failed. A subagent's
+ * conversation opened from its card shows with the way back to the conversations before it.
  */
 export class OpenedTranscript {
 	readonly #client: TranscriptWorkerClient;
@@ -59,6 +95,8 @@ export class OpenedTranscript {
 	readonly #listeners = new Set<() => void>();
 	#request: TranscriptRequestHandle | null = null;
 	#openings = 0;
+	#reveals = 0;
+	#levels: readonly TrailLevel[] = [];
 	#state: OpenedTranscriptState = { kind: 'none' };
 
 	constructor(
@@ -82,19 +120,127 @@ export class OpenedTranscript {
 		};
 	};
 
-	open(summary: TranscriptSummary): void {
+	/** Shows a conversation from the list, and once it shows, the first example of `form`. */
+	open(summary: TranscriptSummary, form: ConversationForm | null = null): void {
+		this.#levels = [{ name: null, origin: null, summary }];
+		this.#show(summary, form === null ? null : { form, kind: 'form' });
+	}
+
+	retry(): void {
+		const state = this.#state;
+		if (state.kind === 'failed') this.#show(state.summary, null);
+	}
+
+	/** Brings a place of the conversation that shows into sight. */
+	reveal(target: ConversationRevealTarget): void {
+		const state = this.#state;
+		if (state.kind !== 'shown') return;
+		this.#reveals += 1;
+		this.#set({ ...state, revealRequest: { serial: this.#reveals, target } });
+	}
+
+	#summaryOf(link: ConversationLink): TranscriptSummary | undefined {
+		return this.#library.state().summaries.find(({ conversationId }) => conversationId === link.id);
+	}
+
+	#openConversation(link: ConversationLink, origin: ConversationOrigin): void {
+		const summary = this.#summaryOf(link);
+		const levels = this.#levels;
+		const current = levels.at(-1);
+		if (summary === undefined || current === undefined) return;
+		this.#levels = [
+			...levels.slice(0, -1),
+			{ ...current, origin },
+			{ name: origin.name, origin: null, summary },
+		];
+		this.#show(summary, null);
+	}
+
+	#back(index: number): void {
+		const level = this.#levels[index];
+		if (level === undefined) return;
+		this.#levels = [...this.#levels.slice(0, index), { ...level, origin: null }];
+		this.#show(
+			level.summary,
+			level.origin === null
+				? null
+				: { kind: 'target', target: { itemId: level.origin.itemId, kind: 'item' } },
+		);
+	}
+
+	#switchTo(sibling: SubagentSibling): void {
+		const levels = this.#levels;
+		const parent = levels.at(-2);
+		const origin = parent?.origin ?? null;
+		const summary = sibling.link === null ? undefined : this.#summaryOf(sibling.link);
+		if (parent === undefined || origin === null || summary === undefined) return;
+		this.#levels = [
+			...levels.slice(0, -2),
+			{ ...parent, origin: { ...origin, itemId: sibling.stepId, name: sibling.name } },
+			{ name: sibling.name, origin: null, summary },
+		];
+		this.#show(summary, null);
+	}
+
+	#trail(): ConversationTrail | null {
+		const levels = this.#levels;
+		const current = levels.at(-1);
+		const origin = levels.at(-2)?.origin;
+		if (current === undefined || origin === undefined || origin === null) return null;
+		return {
+			ancestors: levels.slice(0, -1).map((level, index) => ({
+				back: () => this.#back(index),
+				name: level.name,
+			})),
+			name: current.name,
+			siblings: origin.siblings,
+			stepId: origin.itemId,
+			switchTo: (sibling) => this.#switchTo(sibling),
+		};
+	}
+
+	/** Reads a conversation a card links to, all of it, for what the card shows of it. */
+	#readConversation(link: ConversationLink): Promise<AgentConversation | null> {
+		const summary = this.#summaryOf(link);
+		const file = summary === undefined ? undefined : this.#library.fileOf(summary.fileId);
+		if (summary === undefined || file === undefined) return Promise.resolve(null);
+		const context = {
+			id: summary.conversationId,
+			title: summary.title,
+			workspace: summary.workspace,
+		};
+		return new Promise((resolve) => {
+			this.#client.open(file, summary.source, context, {
+				conversation: (conversation, stage) => {
+					if (stage === 'final') resolve(conversation);
+				},
+				failed: () => resolve(null),
+				progress: () => undefined,
+			});
+		});
+	}
+
+	#show(summary: TranscriptSummary, pending: PendingReveal | null): void {
 		const file = this.#library.fileOf(summary.fileId);
 		if (file === undefined) return;
 		this.#request?.cancel();
 		this.#openings += 1;
 		const opening = this.#openings;
 		const ports: AgentConversationViewPorts = {
-			canOpenConversation: () => false,
+			canOpenConversation: (link) => this.#summaryOf(link) !== undefined,
 			highlight: this.#messagePorts.highlight,
-			openConversation: () => undefined,
+			openConversation: (link, origin) => this.#openConversation(link, origin),
 			openLink: this.#messagePorts.openLink,
 			readContent: (reference) => this.#client.readContent(file, reference.token),
+			readConversation: (link) => this.#readConversation(link),
 		};
+		const trail = this.#trail();
+		let revealRequest: ConversationRevealRequest | null = null;
+		const request = (target: ConversationRevealTarget): ConversationRevealRequest => {
+			this.#reveals += 1;
+			return { serial: this.#reveals, target };
+		};
+		if (pending?.kind === 'target') revealRequest = request(pending.target);
 		this.#set({ kind: 'opening', summary });
 		this.#readings.opening();
 		const context = {
@@ -108,6 +254,7 @@ export class OpenedTranscript {
 				this.#set({
 					census,
 					conversation,
+					forms: null,
 					kind: 'shown',
 					opening,
 					placeholderHeight:
@@ -115,20 +262,27 @@ export class OpenedTranscript {
 							? null
 							: Math.round((file.size / MEGABYTE) * PLACEHOLDER_PIXELS_PER_MEGABYTE),
 					ports,
+					revealRequest,
 					summary,
+					trail,
 				});
 			},
 			failed: () => {
 				this.#readings.failed();
 				this.#set({ kind: 'failed', summary });
 			},
+			forms: (forms) => {
+				const state = this.#state;
+				if (state.kind !== 'shown' || state.opening !== opening) return;
+				const place =
+					pending?.kind === 'form'
+						? forms.find(({ form }) => form === pending.form)?.examples[0]
+						: undefined;
+				if (place !== undefined) revealRequest = request({ kind: 'place', place });
+				this.#set({ ...state, forms, revealRequest });
+			},
 			progress: () => undefined,
 		});
-	}
-
-	retry(): void {
-		const state = this.#state;
-		if (state.kind === 'failed') this.open(state.summary);
 	}
 
 	#set(state: OpenedTranscriptState): void {

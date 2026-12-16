@@ -45,3 +45,9 @@
 .entry[data-status='pending'] {
 	color: var(--ob-sys-color-text-muted);
 }
+
+/* The copy button's icon lines up with the start of the boxes above it. */
+.actions {
+	display: flex;
+	margin-inline-start: calc((var(--ob-ref-size-control-xs) - var(--ob-ref-size-icon-md)) / -2);
+}

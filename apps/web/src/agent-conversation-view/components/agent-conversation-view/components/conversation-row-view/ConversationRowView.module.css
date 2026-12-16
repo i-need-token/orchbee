@@ -28,11 +28,21 @@
 	padding-block: var(--ob-ref-space-4) 0;
 }
 
-.row:is([data-kind='fold'], [data-kind='notice'], [data-kind='unrecognized'])[data-depth='0'] {
+.row:is(
+	[data-kind='fold'],
+	[data-kind='notice'],
+	[data-kind='thought'],
+	[data-kind='unrecognized']
+)[data-depth='0'] {
 	padding-block-start: var(--ob-ref-space-2);
 }
 
-.row:is([data-kind='text'], [data-kind='changes'], [data-kind='error'])[data-depth='0'] {
+.row:is(
+	[data-kind='text'],
+	[data-kind='changes'],
+	[data-kind='error'],
+	[data-kind='subagent']
+)[data-depth='0'] {
 	padding-block-start: var(--ob-ref-space-3);
 }
 
@@ -41,8 +51,17 @@
 }
 
 .row[data-kind='message'][data-depth='1'],
-.row:is([data-kind='text'], [data-kind='error'])[data-depth='1'] {
+.row:is([data-kind='text'], [data-kind='error'], [data-kind='subagent'])[data-depth='1'] {
 	padding-block: var(--ob-ref-space-1-5);
+}
+
+.row[data-kind='thinking'] {
+	padding-block: var(--ob-ref-space-1);
+}
+
+/* A subagent opened out of its group is a card among one-line rows, with room around it. */
+.row[data-kind='subagent'][data-depth='2'] {
+	padding-block: var(--ob-ref-space-0-5);
 }
 
 /* The fold line that stays above its opened process: one line of a set height. */

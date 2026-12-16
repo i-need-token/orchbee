@@ -1,0 +1,75 @@
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-3);
+}
+
+.group {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+}
+
+.heading {
+	margin: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.forms {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1-5);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* The form and its count on one line, the way to an example under them. */
+.form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	column-gap: var(--ob-ref-space-2);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.name,
+.count {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.form[data-unrecognized] .name {
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+.count {
+	font-variant-numeric: tabular-nums;
+}
+
+/* The way to an example is a link in small muted text, as the record that holds the most is. */
+.action {
+	grid-column: 1 / -1;
+	justify-self: start;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	padding: 0;
+	overflow: hidden;
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	text-align: start;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.action:hover {
+	color: var(--ob-sys-color-text-primary);
+	text-decoration: var(--ob-sys-text-decoration-link-hover);
+}
+
+.action:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: var(--ob-sys-focus-ring-width);
+}

@@ -1,0 +1,8 @@
+.root {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	min-block-size: var(--ob-ref-size-control-sm);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}

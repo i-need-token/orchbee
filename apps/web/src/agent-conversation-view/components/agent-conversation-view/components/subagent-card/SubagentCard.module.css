@@ -1,0 +1,188 @@
+/* A subagent's card: a box of two lines, its name and how it stands, then in muted text what it does
+   now or how it ended. Opened, its task, last steps and result follow under a rule. One of several
+   started together is a single line like a step's until opened. */
+.card {
+	container-type: inline-size;
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-md);
+}
+
+.header,
+.member {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	box-sizing: border-box;
+	min-inline-size: 0;
+	min-block-size: var(--ob-ref-size-control-sm);
+	padding: 0 var(--ob-ref-space-1);
+	border: none;
+	border-radius: var(--ob-ref-radius-sm);
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	text-align: start;
+}
+
+.member {
+	inline-size: calc(100% + var(--ob-ref-space-2) * 2);
+	margin-inline: calc(var(--ob-ref-space-2) * -1);
+	padding: 0 var(--ob-ref-space-2);
+}
+
+.header:hover,
+.member:hover {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.header:focus-visible,
+.member:focus-visible,
+.toggle:focus-visible,
+.open:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+.name {
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-primary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.inline {
+	flex: 1;
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-muted);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.fact {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.tag {
+	flex: none;
+	padding-inline: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-xs);
+	background: var(--ob-sys-color-surface-subtle);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	white-space: nowrap;
+}
+
+/* The second line and the opened body start under the name, past the icon. */
+.now {
+	margin: 0;
+	padding: 0 var(--ob-ref-space-1) var(--ob-ref-space-1)
+		calc(var(--ob-ref-space-1) + var(--ob-ref-size-icon-md) + var(--ob-ref-space-2));
+	overflow: hidden;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.body {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--ob-ref-space-3);
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-1) var(--ob-ref-space-2)
+		calc(var(--ob-ref-space-1) + var(--ob-ref-size-icon-md) + var(--ob-ref-space-2));
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.section {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+}
+
+.heading {
+	margin: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.toggle {
+	display: inline-flex;
+	align-items: center;
+	align-self: flex-start;
+	gap: var(--ob-ref-space-1);
+	padding: 0;
+	border: none;
+	border-radius: var(--ob-ref-radius-xs);
+	background: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.toggle:hover {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.steps {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-0-5);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.step {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.stepTitle {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.status {
+	margin: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.open {
+	align-self: flex-start;
+	padding: 0;
+	border: none;
+	border-radius: var(--ob-ref-radius-xs);
+	background: none;
+	color: var(--ob-sys-color-text-link);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.open:hover {
+	color: var(--ob-sys-color-text-link-hover);
+	text-decoration: var(--ob-sys-text-decoration-link-hover);
+}
+
+/* In a narrow card the second line and the body start at its edge, to keep their room. */
+@container (max-inline-size: 24rem) {
+	.now,
+	.body {
+		padding-inline-start: var(--ob-ref-space-1);
+	}
+}

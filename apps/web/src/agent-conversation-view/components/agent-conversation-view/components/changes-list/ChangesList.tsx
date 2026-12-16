@@ -2,8 +2,11 @@ import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
-import { CONVERSATION_LIMITS } from '../../../../conversation-display-policy';
-import type { ChangedFile, ChangesRow } from '../../../../conversation-rows';
+import {
+	type ChangedFile,
+	type ChangesRow,
+	CONVERSATION_LIMITS,
+} from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { ChangedFileLine } from '../changed-file-line/ChangedFileLine';
 import { FileChangeBody } from '../file-change-body/FileChangeBody';

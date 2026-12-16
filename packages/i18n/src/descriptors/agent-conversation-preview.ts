@@ -44,9 +44,37 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.coverage.conversation',
 		'Option of the coverage panel that counts the open conversation’s record.',
 	),
+	coverageExample: message(
+		'agentConversationPreview.coverage.example',
+		'Button beside a form in the coverage panel that brings an example of it into sight in the conversation.',
+	),
+	coverageFormMost: message(
+		'agentConversationPreview.coverage.formMost',
+		'Button under a form, after scanning every record, that opens the record showing it the most and brings an example into sight; file is the end of its path.',
+	),
+	coverageFormSeparator: message(
+		'agentConversationPreview.coverage.formSeparator',
+		'Between the names of forms in a list.',
+	),
+	coverageForms: message(
+		'agentConversationPreview.coverage.forms',
+		'Heading of the coverage panel section that counts the forms the conversation view shows, by component.',
+	),
+	coverageFormsReading: message(
+		'agentConversationPreview.coverage.formsReading',
+		'In the coverage panel, while the forms of the open conversation are still being counted.',
+	),
 	coverageMost: message(
 		'agentConversationPreview.coverage.most',
 		'Button under a record type that opens the record holding the most of that type; file is the end of its path.',
+	),
+	coverageNeverSeen: message(
+		'agentConversationPreview.coverage.neverSeen',
+		'After scanning every record, the forms no record shows, in a list; forms is the list.',
+	),
+	coverageNextExample: message(
+		'agentConversationPreview.coverage.nextExample',
+		"The same button once an example shows: it brings the next one into sight; at is that next one's place among them, count how many examples there are.",
 	),
 	coverageNoConversation: message(
 		'agentConversationPreview.coverage.noConversation',
@@ -107,6 +135,422 @@ export const agentConversationPreviewMessages = defineMessages({
 	firstScreen: message(
 		'agentConversationPreview.readings.firstScreen',
 		'How long the chosen conversation took from the click to its first screen.',
+	),
+	formChangesMany: message(
+		'agentConversationPreview.form.changesMany',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a turn that changed more files than show at once.',
+	),
+	formDetailsImages: message(
+		'agentConversationPreview.form.detailsImages',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step result with images.',
+	),
+	formDetailsNoOutput: message(
+		'agentConversationPreview.form.detailsNoOutput',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a command that printed nothing.',
+	),
+	formDetailsOutputCut: message(
+		'agentConversationPreview.form.detailsOutputCut',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: output the Agent cut short.',
+	),
+	formDetailsOutputFile: message(
+		'agentConversationPreview.form.detailsOutputFile',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: output the Agent saved to a file.',
+	),
+	formDetailsSources: message(
+		'agentConversationPreview.form.detailsSources',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step result with web sources.',
+	),
+	formDetailsStdin: message(
+		'agentConversationPreview.form.detailsStdin',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: text the Agent typed into a running command.',
+	),
+	formDividerCompaction: message(
+		'agentConversationPreview.form.dividerCompaction',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: the line where the Agent compacted the conversation.',
+	),
+	formDividerRewind: message(
+		'agentConversationPreview.form.dividerRewind',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: the line where the conversation was rewound.',
+	),
+	formErrorAccount: message(
+		'agentConversationPreview.form.errorAccount',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: an error about the account.',
+	),
+	formErrorCutOff: message(
+		'agentConversationPreview.form.errorCutOff',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: an error when an answer was cut off.',
+	),
+	formErrorOther: message(
+		'agentConversationPreview.form.errorOther',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: any other error.',
+	),
+	formErrorRefused: message(
+		'agentConversationPreview.form.errorRefused',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: an error when the model refused.',
+	),
+	formErrorServer: message(
+		'agentConversationPreview.form.errorServer',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: an error from the model’s service.',
+	),
+	formErrorSignIn: message(
+		'agentConversationPreview.form.errorSignIn',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: an error that asks to sign in again.',
+	),
+	formErrorTooLong: message(
+		'agentConversationPreview.form.errorTooLong',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: an error when the conversation grew too long.',
+	),
+	formErrorUsageLimit: message(
+		'agentConversationPreview.form.errorUsageLimit',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: an error when the usage limit was reached.',
+	),
+	formFoldFailed: message(
+		'agentConversationPreview.form.foldFailed',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a turn that failed.',
+	),
+	formFoldInterrupted: message(
+		'agentConversationPreview.form.foldInterrupted',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a turn that was interrupted.',
+	),
+	formFoldLonger: message(
+		'agentConversationPreview.form.foldLonger',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a turn ending the Agent explained at length.',
+	),
+	formFoldNoAnswer: message(
+		'agentConversationPreview.form.foldNoAnswer',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a turn that ended without an answer.',
+	),
+	formFoldTruncated: message(
+		'agentConversationPreview.form.foldTruncated',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a turn whose record ends before it did.',
+	),
+	formMessageCommand: message(
+		'agentConversationPreview.form.messageCommand',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a slash command the person gave.',
+	),
+	formMessageFiles: message(
+		'agentConversationPreview.form.messageFiles',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a message from the person with attached files.',
+	),
+	formMessageImages: message(
+		'agentConversationPreview.form.messageImages',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a message from the person with images.',
+	),
+	formMessageLong: message(
+		'agentConversationPreview.form.messageLong',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a message from the person long enough to fold.',
+	),
+	formMessageMidTurn: message(
+		'agentConversationPreview.form.messageMidTurn',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a message the Agent read partway through a turn.',
+	),
+	formMessagePasted: message(
+		'agentConversationPreview.form.messagePasted',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a message from the person with pasted blocks.',
+	),
+	formMessageShell: message(
+		'agentConversationPreview.form.messageShell',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a shell command the person ran through the Agent.',
+	),
+	formMessageTask: message(
+		'agentConversationPreview.form.messageTask',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: the task the main Agent gave a subagent, at the top of its conversation.',
+	),
+	formNoticeCommand: message(
+		'agentConversationPreview.form.noticeCommand',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: the output of a command the person ran.',
+	),
+	formNoticeGoal: message(
+		'agentConversationPreview.form.noticeGoal',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a notice about the conversation’s goal.',
+	),
+	formNoticeHook: message(
+		'agentConversationPreview.form.noticeHook',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: output of a hook.',
+	),
+	formNoticeMessage: message(
+		'agentConversationPreview.form.noticeMessage',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a message from another Agent.',
+	),
+	formNoticeRecap: message(
+		'agentConversationPreview.form.noticeRecap',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a recap the Agent was shown.',
+	),
+	formNoticeSchedule: message(
+		'agentConversationPreview.form.noticeSchedule',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a notice from a schedule.',
+	),
+	formNoticeSubagentsStopped: message(
+		'agentConversationPreview.form.noticeSubagentsStopped',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a notice that subagents were stopped.',
+	),
+	formNoticeSystem: message(
+		'agentConversationPreview.form.noticeSystem',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a notice from the Agent itself.',
+	),
+	formNoticeTask: message(
+		'agentConversationPreview.form.noticeTask',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a notice that a background task or subagent ended.',
+	),
+	formStatusBackground: message(
+		'agentConversationPreview.form.statusBackground',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that went on in the background.',
+	),
+	formStatusBlocked: message(
+		'agentConversationPreview.form.statusBlocked',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step something blocked.',
+	),
+	formStatusDeclined: message(
+		'agentConversationPreview.form.statusDeclined',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step the person declined.',
+	),
+	formStatusExitCode: message(
+		'agentConversationPreview.form.statusExitCode',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a command that ended with a nonzero exit code.',
+	),
+	formStatusExitExplained: message(
+		'agentConversationPreview.form.statusExitExplained',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a command with a nonzero exit code the Agent explained.',
+	),
+	formStatusFailed: message(
+		'agentConversationPreview.form.statusFailed',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that failed.',
+	),
+	formStatusFailedReason: message(
+		'agentConversationPreview.form.statusFailedReason',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a failed step whose reason the view knows.',
+	),
+	formStatusInterrupted: message(
+		'agentConversationPreview.form.statusInterrupted',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that was interrupted.',
+	),
+	formStatusPageFailed: message(
+		'agentConversationPreview.form.statusPageFailed',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a web page that failed to load.',
+	),
+	formStatusTimedOut: message(
+		'agentConversationPreview.form.statusTimedOut',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that timed out.',
+	),
+	formStatusUnknown: message(
+		'agentConversationPreview.form.statusUnknown',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step whose result the record does not tell.',
+	),
+	formStepBackground: message(
+		'agentConversationPreview.form.stepBackground',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that started a background task.',
+	),
+	formStepChange: message(
+		'agentConversationPreview.form.stepChange',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that changed a file.',
+	),
+	formStepCreated: message(
+		'agentConversationPreview.form.stepCreated',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a change that created a file.',
+	),
+	formStepDeleted: message(
+		'agentConversationPreview.form.stepDeleted',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a change that deleted a file.',
+	),
+	formStepFind: message(
+		'agentConversationPreview.form.stepFind',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that found files by name.',
+	),
+	formStepFollowUp: message(
+		'agentConversationPreview.form.stepFollowUp',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a message sent to a subagent already running.',
+	),
+	formStepGenerate: message(
+		'agentConversationPreview.form.stepGenerate',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that generated an image.',
+	),
+	formStepGroup: message(
+		'agentConversationPreview.form.stepGroup',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: steps of one kind shown together in one line.',
+	),
+	formStepImage: message(
+		'agentConversationPreview.form.stepImage',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that looked at an image.',
+	),
+	formStepList: message(
+		'agentConversationPreview.form.stepList',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that listed a folder.',
+	),
+	formStepManyFiles: message(
+		'agentConversationPreview.form.stepManyFiles',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a change of more files than show at once.',
+	),
+	formStepMcp: message(
+		'agentConversationPreview.form.stepMcp',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step of a tool from an MCP server.',
+	),
+	formStepMessage: message(
+		'agentConversationPreview.form.stepMessage',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that sent a message to another Agent.',
+	),
+	formStepMonitor: message(
+		'agentConversationPreview.form.stepMonitor',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that watched something.',
+	),
+	formStepMoved: message(
+		'agentConversationPreview.form.stepMoved',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a change that moved a file.',
+	),
+	formStepMultilineCommand: message(
+		'agentConversationPreview.form.stepMultilineCommand',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a command of more than one line.',
+	),
+	formStepPlan: message(
+		'agentConversationPreview.form.stepPlan',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that wrote a plan.',
+	),
+	formStepRead: message(
+		'agentConversationPreview.form.stepRead',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that read a file.',
+	),
+	formStepReadCut: message(
+		'agentConversationPreview.form.stepReadCut',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a read the Agent cut short.',
+	),
+	formStepReadPart: message(
+		'agentConversationPreview.form.stepReadPart',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a read of some lines of a file.',
+	),
+	formStepRun: message(
+		'agentConversationPreview.form.stepRun',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that ran a command.',
+	),
+	formStepSchedule: message(
+		'agentConversationPreview.form.stepSchedule',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that scheduled a task.',
+	),
+	formStepSearch: message(
+		'agentConversationPreview.form.stepSearch',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that searched file contents.',
+	),
+	formStepSearchScope: message(
+		'agentConversationPreview.form.stepSearchScope',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a search limited to some folder or files.',
+	),
+	formStepSkill: message(
+		'agentConversationPreview.form.stepSkill',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that used a skill.',
+	),
+	formStepStop: message(
+		'agentConversationPreview.form.stepStop',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that stopped a subagent or a task.',
+	),
+	formStepTool: message(
+		'agentConversationPreview.form.stepTool',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step of a tool the view has no wording of its own for.',
+	),
+	formStepWait: message(
+		'agentConversationPreview.form.stepWait',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that waited.',
+	),
+	formStepWebOpen: message(
+		'agentConversationPreview.form.stepWebOpen',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that opened a web page.',
+	),
+	formStepWebSearch: message(
+		'agentConversationPreview.form.stepWebSearch',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a step that searched the web.',
+	),
+	formSubagentBackground: message(
+		'agentConversationPreview.form.subagentBackground',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a subagent running in the background.',
+	),
+	formSubagentConversation: message(
+		'agentConversationPreview.form.subagentConversation',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a subagent whose own conversation can open.',
+	),
+	formSubagentFailed: message(
+		'agentConversationPreview.form.subagentFailed',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a subagent that failed.',
+	),
+	formSubagentFinished: message(
+		'agentConversationPreview.form.subagentFinished',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a subagent that finished.',
+	),
+	formSubagentGroup: message(
+		'agentConversationPreview.form.subagentGroup',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: subagents started together, shown in one line.',
+	),
+	formSubagentIdle: message(
+		'agentConversationPreview.form.subagentIdle',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a subagent that finished and can take more work.',
+	),
+	formSubagentModel: message(
+		'agentConversationPreview.form.subagentModel',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a subagent with its own model or reasoning effort.',
+	),
+	formSubagentRunning: message(
+		'agentConversationPreview.form.subagentRunning',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a subagent running.',
+	),
+	formSubagentStarting: message(
+		'agentConversationPreview.form.subagentStarting',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a subagent starting.',
+	),
+	formSubagentStopped: message(
+		'agentConversationPreview.form.subagentStopped',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a subagent that was stopped.',
+	),
+	formSubagentType: message(
+		'agentConversationPreview.form.subagentType',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a subagent of a named type.',
+	),
+	formSubagentUnknown: message(
+		'agentConversationPreview.form.subagentUnknown',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a subagent whose state the record does not tell.',
+	),
+	formSubagentWaiting: message(
+		'agentConversationPreview.form.subagentWaiting',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a subagent waiting for the person.',
+	),
+	formTextLongAnswer: message(
+		'agentConversationPreview.form.textLongAnswer',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a long answer shown as several rows.',
+	),
+	formTextNote: message(
+		'agentConversationPreview.form.textNote',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a note the Agent left the person while it went on.',
+	),
+	formThinkingHeading: message(
+		'agentConversationPreview.form.thinkingHeading',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: thinking the Agent kept only a heading of.',
+	),
+	formThinkingOnly: message(
+		'agentConversationPreview.form.thinkingOnly',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: the line above an answer of a turn that only thought.',
+	),
+	formThinkingWords: message(
+		'agentConversationPreview.form.thinkingWords',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a part of the Agent’s thinking shown where it happened.',
+	),
+	formTriggerBackground: message(
+		'agentConversationPreview.form.triggerBackground',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a turn the end of a background task started.',
+	),
+	formTriggerMessage: message(
+		'agentConversationPreview.form.triggerMessage',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a turn a message from another Agent started.',
+	),
+	formTriggerOther: message(
+		'agentConversationPreview.form.triggerOther',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a turn something else started.',
+	),
+	formTriggerSchedule: message(
+		'agentConversationPreview.form.triggerSchedule',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a turn a schedule started.',
+	),
+	formTriggerSubagent: message(
+		'agentConversationPreview.form.triggerSubagent',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a turn a subagent ending started.',
+	),
+	formUnrecognized: message(
+		'agentConversationPreview.form.unrecognized',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a record the reader does not recognize.',
 	),
 	fullRead: message(
 		'agentConversationPreview.readings.fullRead',

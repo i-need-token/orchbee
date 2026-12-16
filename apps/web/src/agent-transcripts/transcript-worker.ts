@@ -1,5 +1,6 @@
 import type { CensusEntry } from '../agent-conversation-coverage';
 import type { AgentConversation, AgentConversationSource } from '../agent-conversation-model';
+import { conversationForms } from '../agent-conversation-policy';
 import { AntigravityTranscript } from './AntigravityTranscript';
 import { ClaudeCodeTranscript } from './ClaudeCodeTranscript';
 import { CodexTranscript } from './CodexTranscript';
@@ -68,6 +69,7 @@ async function open(
 	file: File,
 	source: AgentConversationSource,
 	context: TranscriptOpenContext,
+	forms: boolean,
 ): Promise<void> {
 	const isCancelled = (): boolean => cancelled.has(requestId);
 	if (file.size > PROVISIONAL_FILE_BYTES) {
@@ -93,9 +95,13 @@ async function open(
 	if (isCancelled()) return;
 	const conversation = reader.finish();
 	sendConversation(requestId, 'final', conversation, reader.census());
+	// Counted after the conversation is sent, so the page shows it no later for the count.
+	if (forms && !isCancelled()) {
+		post({ forms: conversationForms(conversation), kind: 'forms', requestId });
+	}
 }
 
-/** Reads a whole record only to count what it holds. */
+/** Reads a whole record only to count what it holds and the forms the view shows of it. */
 async function countRecord(
 	requestId: number,
 	file: File,
@@ -106,8 +112,13 @@ async function countRecord(
 		cancelled: () => cancelled.has(requestId),
 	});
 	if (cancelled.has(requestId)) return;
-	reader.finish();
-	post({ census: reader.census(), kind: 'census', requestId });
+	const conversation = reader.finish();
+	post({
+		census: reader.census(),
+		forms: conversationForms(conversation),
+		kind: 'census',
+		requestId,
+	});
 }
 
 async function summarize(requestId: number, files: readonly PickedTranscriptFile[]): Promise<void> {
@@ -159,7 +170,7 @@ async function handle(request: TranscriptRequest): Promise<void> {
 			await countRecord(request.requestId, request.file, request.source);
 			return;
 		case 'open':
-			await open(request.requestId, request.file, request.source, request.context);
+			await open(request.requestId, request.file, request.source, request.context, request.forms);
 			return;
 		case 'read-content':
 			post({

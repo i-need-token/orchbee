@@ -1,0 +1,207 @@
+import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { ProductIcon } from '@orchbee/ui/components';
+import type { ReactNode } from 'react';
+
+import type { ConversationSubagent } from '../../../../../agent-conversation-model';
+import {
+	CONVERSATION_LIMITS,
+	type SubagentRow,
+	withoutDirectionControls,
+} from '../../../../../agent-conversation-policy';
+import { useConversationView } from '../../contexts/conversation-view-context';
+import { useLinkedConversation } from '../../hooks/useLinkedConversation';
+import { formatDuration } from '../../utils/conversation-format';
+import { stepIcon } from '../../utils/stepIcon';
+import { FoldedMarkdown } from '../folded-markdown/FoldedMarkdown';
+import { StepTitle } from '../step-title/StepTitle';
+import { SubagentState } from '../subagent-state/SubagentState';
+import styles from './SubagentCard.module.css';
+
+interface SubagentCardProps {
+	readonly row: SubagentRow;
+}
+
+/** The tags a subagent has only where it is out of the ordinary: in the background, its model, its type. */
+function SubagentTags({
+	agentType,
+	subagent,
+}: {
+	readonly agentType: string | null;
+	readonly subagent: ConversationSubagent;
+}): ReactNode {
+	const intl = useOrchbeeIntl();
+	const tags: string[] = [];
+	if (subagent.background)
+		tags.push(intl.formatMessage(agentConversationMessages.subagentBackground));
+	if (subagent.model !== null) {
+		tags.push(
+			intl.formatMessage(agentConversationMessages.subagentModel, { model: subagent.model }),
+		);
+	}
+	if (subagent.effort !== null) {
+		tags.push(
+			intl.formatMessage(agentConversationMessages.subagentEffort, { effort: subagent.effort }),
+		);
+	}
+	if (agentType !== null) tags.push(agentType);
+	return tags.map((tag) => (
+		<span key={tag} className={styles['tag']}>
+			{withoutDirectionControls(tag)}
+		</span>
+	));
+}
+
+/** What an opened card shows of the subagent's own conversation: its last steps, and its own subagents. */
+function SubagentLatest({ row }: SubagentCardProps): ReactNode {
+	const intl = useOrchbeeIntl();
+	const linked = useLinkedConversation(row.subagent.conversation);
+	let body: ReactNode;
+	let started = row.subagent.spawned ?? 0;
+	if (linked.kind === 'read') {
+		started = linked.summary.started;
+		body = (
+			<ul className={styles['steps']}>
+				{linked.summary.latest.map((presentation, index) => (
+					// The steps keep their order and are only shown, never opened from here.
+					<li key={index} className={styles['step']}>
+						<ProductIcon name={stepIcon(presentation)} size='menu-leading' />
+						<span className={styles['stepTitle']}>
+							<StepTitle presentation={presentation} />
+						</span>
+					</li>
+				))}
+			</ul>
+		);
+	} else {
+		body = (
+			<p className={styles['status']}>
+				{intl.formatMessage(
+					linked.kind === 'unreadable'
+						? agentConversationMessages.subagentStepsUnreadable
+						: agentConversationMessages.subagentReading,
+				)}
+			</p>
+		);
+	}
+	return (
+		<section className={styles['section']}>
+			<h4 className={styles['heading']}>
+				{intl.formatMessage(agentConversationMessages.subagentLatest)}
+			</h4>
+			{body}
+			{started > 0 ? (
+				<p className={styles['status']}>
+					{intl.formatMessage(agentConversationMessages.subagentNested, { count: started })}
+				</p>
+			) : null}
+		</section>
+	);
+}
+
+/**
+ * A subagent where the Agent started it, in a card of two lines: its name, how it stands and how long
+ * it took, then what it is doing or how it ended. Opened, it shows the task it was given, its last
+ * steps, what it sent back, and a way into its own conversation. One of several started together
+ * shows in a single line until it is opened.
+ */
+export function SubagentCard({ row }: SubagentCardProps): ReactNode {
+	const intl = useOrchbeeIntl();
+	const { ports, toggle, togglePart } = useConversationView();
+	const { presentation, step, subagent } = row;
+	const link = subagent.conversation;
+	const openable = link !== null && ports.canOpenConversation(link);
+	const name = presentation.name ?? intl.formatMessage(agentConversationMessages.subagentUntitled);
+	if (row.member && !row.open) {
+		return (
+			<button
+				aria-expanded={false}
+				className={styles['member']}
+				type='button'
+				onClick={() => toggle(row, true)}
+			>
+				<ProductIcon name='agent' size='menu-leading' />
+				<span className={styles['name']}>{name}</span>
+				{presentation.now === null ? null : (
+					<span className={styles['inline']}>{presentation.now}</span>
+				)}
+				<SubagentState state={presentation.state} />
+				<ProductIcon name='chevron-right' size='disclosure' />
+			</button>
+		);
+	}
+	const taskOpen = row.parts.has('task');
+	return (
+		<div className={styles['card']}>
+			<button
+				aria-expanded={row.open}
+				className={styles['header']}
+				type='button'
+				onClick={() => toggle(row, !row.open)}
+			>
+				<ProductIcon name='agent' size='menu-leading' />
+				<span className={styles['name']}>{name}</span>
+				<SubagentState state={presentation.state} />
+				{presentation.durationMs === null ? null : (
+					<span className={styles['fact']}>{formatDuration(intl, presentation.durationMs)}</span>
+				)}
+				<SubagentTags agentType={presentation.agentType} subagent={subagent} />
+				<ProductIcon name={row.open ? 'chevron-down' : 'chevron-right'} size='disclosure' />
+			</button>
+			{presentation.now === null ? null : <p className={styles['now']}>{presentation.now}</p>}
+			{row.open ? (
+				<div className={styles['body']}>
+					{subagent.task === null ? null : (
+						<section className={styles['section']}>
+							<button
+								aria-expanded={taskOpen}
+								className={styles['toggle']}
+								type='button'
+								onClick={() => togglePart(row, 'task', !taskOpen)}
+							>
+								{intl.formatMessage(agentConversationMessages.subagentTask)}
+								<ProductIcon name={taskOpen ? 'chevron-down' : 'chevron-right'} size='disclosure' />
+							</button>
+							{taskOpen ? (
+								<FoldedMarkdown
+									lines={CONVERSATION_LIMITS.messageLines}
+									part='task-text'
+									row={row}
+									text={subagent.task}
+								/>
+							) : null}
+						</section>
+					)}
+					{openable ? <SubagentLatest row={row} /> : null}
+					{subagent.result === null ? null : (
+						<section className={styles['section']}>
+							<h4 className={styles['heading']}>
+								{intl.formatMessage(agentConversationMessages.subagentResult)}
+							</h4>
+							<FoldedMarkdown
+								lines={CONVERSATION_LIMITS.messageLines}
+								part='result'
+								row={row}
+								text={subagent.result}
+							/>
+						</section>
+					)}
+					{openable ? (
+						<button
+							className={styles['open']}
+							type='button'
+							onClick={() =>
+								ports.openConversation(link, {
+									itemId: step.id,
+									name: presentation.name,
+									siblings: presentation.siblings,
+								})
+							}
+						>
+							{intl.formatMessage(agentConversationMessages.subagentOpen)}
+						</button>
+					) : null}
+				</div>
+			) : null}
+		</div>
+	);
+}

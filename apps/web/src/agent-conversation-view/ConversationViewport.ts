@@ -1,5 +1,5 @@
 import { HeightIndex } from '../list-scrolling';
-import type { ConversationRow } from './conversation-rows';
+import type { ConversationRow } from '../agent-conversation-policy';
 import { estimatedRowHeight } from './estimatedRowHeight';
 
 /** The rows a view draws, one after another from where the first of them starts. */
@@ -207,7 +207,10 @@ export class ConversationViewport {
 				return;
 			}
 			if (!changed) {
-				if (Math.abs(this.#top - target) < 1) this.#reanchor();
+				// A row asked for that is not among the rows yet, as one the thinking just turned on
+				// adds, stays asked for until it is.
+				const waiting = this.#anchor !== null && !this.#indexes.has(this.#anchor.key);
+				if (Math.abs(this.#top - target) < 1 && !waiting) this.#reanchor();
 				return;
 			}
 		}

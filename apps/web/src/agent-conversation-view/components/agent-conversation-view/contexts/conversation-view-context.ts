@@ -3,12 +3,15 @@ import { createContext, useContext } from 'react';
 import type { MarkdownMessagePorts } from '../../../../markdown-preview';
 import type { AgentConversationViewPorts } from '../../../agent-conversation-view-ports';
 import type { ConversationContents } from '../../../ConversationContents';
-import type { ConversationRow } from '../../../conversation-rows';
+import type { ConversationLinks } from '../../../ConversationLinks';
+import type { ConversationRow } from '../../../../agent-conversation-policy';
 import type { MarkdownMessageComponent } from '../hooks/useMarkdownMessage';
 
 /** What every row of one conversation view reads, which stays the same while the view shows. */
 export interface ConversationViewCapabilities {
 	readonly contents: ConversationContents;
+	/** What the cards show of the conversations they link to, as a subagent's last steps. */
+	readonly links: ConversationLinks;
 	/** Shows a message's Markdown; null where its chunk failed to load, and messages show as text. */
 	readonly markdown: MarkdownMessageComponent | null;
 	readonly messagePorts: MarkdownMessagePorts;
@@ -25,6 +28,10 @@ export interface ConversationViewCapabilities {
 	readonly foldFromTop: (row: ConversationRow) => void;
 	/** Opens the rows that hold a row, outermost first, and brings that row into sight. */
 	readonly reveal: (scope: string, opens: readonly string[], key: string) => void;
+	/** Brings an item of the conversation into sight, opening what holds it; nothing where none shows it. */
+	readonly revealItem: (itemId: string) => void;
+	/** Shows or hides the thinking in every opened process of the conversation, from a row's switch. */
+	readonly setThinking: (row: ConversationRow, on: boolean) => void;
 }
 
 export const ConversationViewContext = createContext<ConversationViewCapabilities | null>(null);

@@ -3,8 +3,13 @@ import type {
 	ConversationSeparator,
 	ConversationTurn,
 } from '../agent-conversation-model';
-import { measureKeyOf, turnRows } from './conversation-display-policy';
-import type { ConversationRow } from './conversation-rows';
+import {
+	type ConversationPlace,
+	type ConversationRow,
+	itemLocation,
+	measureKeyOf,
+	turnRows,
+} from '../agent-conversation-policy';
 import type { ConversationDisclosure } from './ConversationDisclosure';
 
 /** What a conversation's rows are built from. */
@@ -13,14 +18,24 @@ export interface ConversationTimelineInput {
 	/** How tall the part still being read before the entries is guessed to be; null for none. */
 	readonly placeholderHeight: number | null;
 	readonly showInternalSteps: boolean;
+	/** Shows the thinking with words in each opened process. */
+	readonly showThinking: boolean;
 	/** The disclosure's count of changes, which tells when what is open has changed. */
 	readonly changes: number;
 }
 
-interface TurnRows {
-	readonly version: number;
+/** What a turn's rows show besides the turn and what is open in it. */
+interface TurnShape {
 	readonly internal: boolean;
+	readonly thinking: boolean;
 	readonly workspace: string | null;
+	/** In a subagent's conversation, whether the turn starts with its task, and whether it ends it. */
+	readonly task: boolean;
+	readonly handoff: boolean;
+}
+
+interface TurnRows extends TurnShape {
+	readonly version: number;
 	readonly rows: readonly ConversationRow[];
 }
 
@@ -54,11 +69,42 @@ function whenIdle(work: () => void): () => void {
 	return () => clearTimeout(handle);
 }
 
+/** In a subagent's conversation, its first and last turns: its task, and what it sent back. */
+function subagentEnds(conversation: AgentConversation): {
+	readonly first: ConversationTurn | null;
+	readonly last: ConversationTurn | null;
+} {
+	if (conversation.parent === null) return { first: null, last: null };
+	let first: ConversationTurn | null = null;
+	let last: ConversationTurn | null = null;
+	for (const entry of conversation.entries) {
+		if (entry.kind !== 'turn') continue;
+		first ??= entry;
+		last = entry;
+	}
+	return { first, last };
+}
+
+function turnShape(
+	input: Pick<ConversationTimelineInput, 'conversation' | 'showInternalSteps' | 'showThinking'>,
+	ends: ReturnType<typeof subagentEnds>,
+	turn: ConversationTurn,
+): TurnShape {
+	return {
+		handoff: turn === ends.last,
+		internal: input.showInternalSteps,
+		task: turn === ends.first,
+		thinking: input.showThinking,
+		workspace: input.conversation.workspace,
+	};
+}
+
 function sameInput(one: ConversationTimelineInput, other: ConversationTimelineInput): boolean {
 	return (
 		one.conversation === other.conversation &&
 		one.placeholderHeight === other.placeholderHeight &&
 		one.showInternalSteps === other.showInternalSteps &&
+		one.showThinking === other.showThinking &&
 		one.changes === other.changes
 	);
 }
@@ -140,25 +186,59 @@ export class ConversationTimeline {
 	 * Builds the rows of the turns of `input` not built yet, for `budget` milliseconds once one is
 	 * built; answers whether all of them are.
 	 */
+	/**
+	 * Where an item of the conversation shows once what holds it is open; null where no row shows it,
+	 * as an item of a turn that was rewound past.
+	 */
+	placeOfItem(
+		input: Pick<ConversationTimelineInput, 'conversation' | 'showInternalSteps'>,
+		itemId: string,
+	): ConversationPlace | null {
+		const ends = subagentEnds(input.conversation);
+		for (const entry of input.conversation.entries) {
+			if (
+				entry.kind !== 'turn' ||
+				(entry.prompt?.id !== itemId && !entry.items.some((item) => item.id === itemId))
+			) {
+				continue;
+			}
+			const shape = turnShape({ ...input, showThinking: true }, ends, entry);
+			return itemLocation(
+				{
+					handoff: shape.handoff,
+					showInternalSteps: shape.internal,
+					task: shape.task,
+					turn: entry,
+					workspace: shape.workspace,
+				},
+				itemId,
+			);
+		}
+		return null;
+	}
+
 	#buildTurns(input: ConversationTimelineInput, budget: number): boolean {
 		const pending = this.#pending;
 		if (
 			pending === null ||
 			pending.conversation !== input.conversation ||
-			pending.showInternalSteps !== input.showInternalSteps
+			pending.showInternalSteps !== input.showInternalSteps ||
+			pending.showThinking !== input.showThinking
 		) {
 			this.#next = 0;
 		}
 		this.#pending = input;
 		const end = performance.now() + budget;
-		const { entries, workspace } = input.conversation;
+		const { entries } = input.conversation;
+		const ends = subagentEnds(input.conversation);
 		let built = false;
 		for (; this.#next < entries.length; this.#next += 1) {
 			const entry = entries[this.#next];
 			if (entry === undefined || entry.kind === 'separator') continue;
-			if (this.#kept(entry, workspace, input.showInternalSteps) !== null) continue;
+			const shape = turnShape(input, ends, entry);
+			if (this.#kept(entry, shape) !== null) continue;
 			if (built && performance.now() >= end) return false;
-			this.#turnRows(entry, workspace, input.showInternalSteps);
+			this.#turnRows(entry, shape);
 			built = true;
 		}
 		return true;
@@ -186,11 +266,9 @@ export class ConversationTimeline {
 		this.#cancelSlice = null;
 	}
 
-	#build({
-		conversation,
-		placeholderHeight,
-		showInternalSteps,
-	}: ConversationTimelineInput): ConversationRow[] {
+	#build(input: ConversationTimelineInput): ConversationRow[] {
+		const { conversation, placeholderHeight } = input;
+		const ends = subagentEnds(conversation);
 		const rows: ConversationRow[] = [];
 		if (placeholderHeight !== null) {
 			rows.push({
@@ -229,42 +307,38 @@ export class ConversationTimeline {
 					});
 				}
 			}
-			for (const row of this.#turnRows(entry, conversation.workspace, showInternalSteps)) {
-				rows.push(row);
-			}
+			for (const row of this.#turnRows(entry, turnShape(input, ends, entry))) rows.push(row);
 		}
 		return rows;
 	}
 
-	#turnRows(
-		turn: ConversationTurn,
-		workspace: string | null,
-		internal: boolean,
-	): readonly ConversationRow[] {
-		const kept = this.#kept(turn, workspace, internal);
+	#turnRows(turn: ConversationTurn, shape: TurnShape): readonly ConversationRow[] {
+		const kept = this.#kept(turn, shape);
 		if (kept !== null) return kept;
 		const version = this.#disclosure.version(turn.id);
 		const rows = turnRows({
 			disclosure: this.#disclosure,
-			showInternalSteps: internal,
+			handoff: shape.handoff,
+			showInternalSteps: shape.internal,
+			showThinking: shape.thinking,
+			task: shape.task,
 			turn,
-			workspace,
+			workspace: shape.workspace,
 		});
-		this.#turns.set(turn, { internal, rows, version, workspace });
+		this.#turns.set(turn, { ...shape, rows, version });
 		return rows;
 	}
 
 	/** A turn's rows as built before, while nothing they show has changed since. */
-	#kept(
-		turn: ConversationTurn,
-		workspace: string | null,
-		internal: boolean,
-	): readonly ConversationRow[] | null {
+	#kept(turn: ConversationTurn, shape: TurnShape): readonly ConversationRow[] | null {
 		const kept = this.#turns.get(turn);
 		return kept !== undefined &&
 			kept.version === this.#disclosure.version(turn.id) &&
-			kept.internal === internal &&
-			kept.workspace === workspace
+			kept.internal === shape.internal &&
+			kept.thinking === shape.thinking &&
+			kept.workspace === shape.workspace &&
+			kept.task === shape.task &&
+			kept.handoff === shape.handoff
 			? kept.rows
 			: null;
 	}

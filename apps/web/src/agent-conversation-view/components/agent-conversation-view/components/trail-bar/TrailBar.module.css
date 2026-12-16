@@ -1,0 +1,77 @@
+/* The path in one line of small text above the list, its parts links back, the last the name of the
+   subagent whose conversation shows. */
+.root {
+	flex: none;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-4);
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	background: var(--ob-sys-color-surface-canvas);
+}
+
+.path {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+	max-inline-size: var(--ob-ref-container-3xl);
+	margin: 0 auto;
+	padding: 0;
+	list-style: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.part {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+}
+
+.back,
+.current {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	box-sizing: border-box;
+	min-inline-size: 0;
+	min-block-size: var(--ob-ref-size-control-xs);
+	padding: 0 var(--ob-ref-space-1);
+	border: none;
+	border-radius: var(--ob-ref-radius-sm);
+	background: none;
+	color: inherit;
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.back {
+	color: var(--ob-sys-color-text-link);
+}
+
+.current {
+	color: var(--ob-sys-color-text-primary);
+}
+
+button.back:hover,
+button.current:hover {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.back:focus-visible,
+.current:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+.name {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.sibling {
+	flex: 1;
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

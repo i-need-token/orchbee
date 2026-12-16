@@ -2,38 +2,20 @@ import { agentConversationPreviewMessages, useOrchbeeIntl, type IntlShape } from
 import { Button } from '@orchbee/ui/components';
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 
-import type { CensusEntry, RecordLanding } from '../../../../../agent-conversation-coverage';
-import type { CoverageScan, ScannedEntry } from '../../../../CoverageScan';
+import type { CensusEntry } from '../../../../../agent-conversation-coverage';
+import {
+	CONVERSATION_FORMS,
+	type ConversationForm,
+} from '../../../../../agent-conversation-policy';
+import type { CoverageScan, ScannedEntry, ScannedForm } from '../../../../CoverageScan';
 import type { OpenedTranscript } from '../../../../OpenedTranscript';
 import type { TranscriptLibrary } from '../../../../TranscriptLibrary';
 import { SegmentedChoice } from '../segmented-choice/SegmentedChoice';
+import { FormList } from './components/form-list/FormList';
 import styles from './CoveragePanel.module.css';
+import { FORM_LABELS, LANDING_LABELS } from './utils/conversation-form-labels';
 
 const messages = agentConversationPreviewMessages;
-
-const LANDING_LABELS = {
-	background: messages.landingBackground,
-	controls: messages.landingControls,
-	details: messages.landingDetails,
-	divider: messages.landingDivider,
-	duplicate: messages.landingDuplicate,
-	error: messages.landingError,
-	fold: messages.landingFold,
-	header: messages.landingHeader,
-	internal: messages.landingInternal,
-	later: messages.landingLater,
-	message: messages.landingMessage,
-	'model-context': messages.landingModelContext,
-	notice: messages.landingNotice,
-	plan: messages.landingPlan,
-	question: messages.landingQuestion,
-	step: messages.landingStep,
-	subagent: messages.landingSubagent,
-	text: messages.landingText,
-	thinking: messages.landingThinking,
-	trigger: messages.landingTrigger,
-	unrecognized: messages.landingUnrecognized,
-} as const satisfies Record<RecordLanding, unknown>;
 
 type Scope = 'all' | 'conversation';
 
@@ -69,14 +51,23 @@ function fileLabel(file: File | undefined): string {
 	return path.split('/').slice(-2).join('/');
 }
 
+/** The example of a form last brought into sight, in the opening it belongs to. */
+interface ShownExample {
+	readonly opening: number;
+	readonly form: ConversationForm;
+	readonly at: number;
+}
+
 /**
  * Whether everything shows: what types of record the open conversation and every picked record
- * hold, how many of each, and where each lands, with the unrecognized ones first. It names types
- * and counts only, never what a record says.
+ * hold, how many of each, and where each lands, with the unrecognized ones first; then the forms
+ * the view showed of them, each with a way to its examples. It names types, forms and counts only,
+ * never what a record says.
  */
 export function CoveragePanel({ library, opened, scan }: CoveragePanelProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const [scope, setScope] = useState<Scope>('conversation');
+	const [shown, setShown] = useState<ShownExample | null>(null);
 	const openedState = useSyncExternalStore(opened.subscribe, opened.state);
 	const scanState = useSyncExternalStore(scan.subscribe, scan.state);
 	const libraryState = useSyncExternalStore(library.subscribe, library.state);
@@ -89,10 +80,19 @@ export function CoveragePanel({ library, opened, scan }: CoveragePanelProps): Re
 				<p className={styles['note']}>{intl.formatMessage(messages.coverageNoConversation)}</p>
 			);
 		}
-		const { census } = openedState;
+		const { census, forms, opening } = openedState;
 		if (census === null) {
 			return <p className={styles['note']}>{intl.formatMessage(messages.coverageReading)}</p>;
 		}
+		const showExample = (form: ConversationForm): void => {
+			const examples = forms?.find((count) => count.form === form)?.examples ?? [];
+			const at =
+				shown?.opening === opening && shown.form === form ? (shown.at + 1) % examples.length : 0;
+			const place = examples[at];
+			if (place === undefined) return;
+			opened.reveal({ kind: 'place', place });
+			setShown({ at, form, opening });
+		};
 		return (
 			<>
 				<p className={styles['summary']}>{summaryLine(intl, census)}</p>
@@ -109,6 +109,28 @@ export function CoveragePanel({ library, opened, scan }: CoveragePanelProps): Re
 						</li>
 					))}
 				</ul>
+				<h3 className={styles['section']}>{intl.formatMessage(messages.coverageForms)}</h3>
+				{forms === null ? (
+					<p className={styles['note']}>{intl.formatMessage(messages.coverageFormsReading)}</p>
+				) : (
+					<FormList
+						action={(form) => {
+							const examples = forms.find((count) => count.form === form)?.examples.length ?? 0;
+							const current = shown?.opening === opening && shown.form === form ? shown : null;
+							return {
+								label:
+									current === null
+										? intl.formatMessage(messages.coverageExample)
+										: intl.formatMessage(messages.coverageNextExample, {
+												at: ((current.at + 1) % examples) + 1,
+												count: examples,
+											}),
+								run: () => showExample(form),
+							};
+						}}
+						forms={forms}
+					/>
+				)}
 			</>
 		);
 	};
@@ -116,6 +138,18 @@ export function CoveragePanel({ library, opened, scan }: CoveragePanelProps): Re
 	const openMost = (entry: ScannedEntry): void => {
 		const summary = libraryState.summaries.find(({ fileId }) => fileId === entry.most.fileId);
 		if (summary !== undefined) opened.open(summary);
+	};
+
+	const openFormMost = (form: ScannedForm): void => {
+		const summary = libraryState.summaries.find(({ fileId }) => fileId === form.most.fileId);
+		if (summary !== undefined) opened.open(summary, form.form);
+	};
+
+	const neverSeen = (forms: readonly ScannedForm[]): string => {
+		const seen = new Set(forms.map(({ form }) => form));
+		return CONVERSATION_FORMS.filter((form) => !seen.has(form))
+			.map((form) => intl.formatMessage(FORM_LABELS[form]))
+			.join(intl.formatMessage(messages.coverageFormSeparator));
 	};
 
 	const allBody = (): ReactNode => {
@@ -173,6 +207,29 @@ export function CoveragePanel({ library, opened, scan }: CoveragePanelProps): Re
 								</li>
 							))}
 						</ul>
+						<h3 className={styles['section']}>{intl.formatMessage(messages.coverageForms)}</h3>
+						<FormList
+							action={(form) => {
+								const scanned = scanState.forms.find((one) => one.form === form);
+								return scanned === undefined
+									? null
+									: {
+											label: intl.formatMessage(messages.coverageFormMost, {
+												count: scanned.most.count,
+												file: fileLabel(library.fileOf(scanned.most.fileId)),
+											}),
+											run: () => openFormMost(scanned),
+										};
+							}}
+							forms={scanState.forms}
+						/>
+						{scanState.kind === 'done' && scanState.forms.length < CONVERSATION_FORMS.length ? (
+							<p className={styles['note']}>
+								{intl.formatMessage(messages.coverageNeverSeen, {
+									forms: neverSeen(scanState.forms),
+								})}
+							</p>
+						) : null}
 					</>
 				)}
 			</>

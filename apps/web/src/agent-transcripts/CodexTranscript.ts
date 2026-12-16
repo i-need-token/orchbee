@@ -6,6 +6,11 @@ import type {
 	ConversationFileChange,
 	ConversationImage,
 	ConversationItem,
+	ConversationLink,
+	ConversationNotice,
+	ConversationSubagentState,
+	ConversationTarget,
+	ConversationText,
 	ConversationToolAction,
 	ConversationToolStatus,
 	ConversationUserMessage,
@@ -21,12 +26,20 @@ import {
 } from './transcript-content';
 import {
 	commandText,
+	errorCause,
+	errorItem,
 	firstLine,
 	lineCount,
 	lineText,
+	noticeItem,
+	quietTurn,
 	recordTime,
 	settleUnresolvedSteps,
+	startedSubagent,
+	stepCommand,
 	TEXT_LIMITS,
+	toolStep,
+	userMessageItem as newUserMessage,
 	type TranscriptContext,
 	type TranscriptReader,
 } from './transcript-reader';
@@ -35,6 +48,8 @@ import {
 const SETTINGS: ReadonlyMap<string, RecordLanding> = new Map([
 	// What another Agent's message says shows from the message itself.
 	['inter_agent_communication_metadata', 'duplicate'],
+	['realtime_item', 'internal'],
+	['retained_context', 'internal'],
 	['token_usage_record', 'controls'],
 	['turn_context', 'controls'],
 	['world_state', 'model-context'],
@@ -84,14 +99,42 @@ const CALL_LANDINGS: ReadonlyMap<string, RecordLanding> = new Map([
 const INJECTED =
 	/^(?:<environment_context>|<user_instructions>|<permissions instructions>|# AGENTS\.md)/u;
 
-const SUBAGENT_CALLS: ReadonlySet<string> = new Set([
-	'close_agent',
-	'followup_task',
-	'list_agents',
-	'send_message',
-	'spawn_agent',
-	'wait',
-	'wait_agent',
+/** What a call to another Agent or a wait does, by the call's name without its namespace. */
+const AGENT_CALLS: ReadonlyMap<string, ConversationToolAction> = new Map([
+	['close_agent', 'stop'],
+	['followup_task', 'message'],
+	['interrupt_agent', 'stop'],
+	['send_message', 'message'],
+	['spawn_agent', 'subagent'],
+	['wait', 'wait'],
+	['wait_agent', 'wait'],
+]);
+
+/** How a subagent stands after the activity Codex reports of it. */
+const ACTIVITY_STATES: ReadonlyMap<string, ConversationSubagentState> = new Map([
+	['completed', 'idle'],
+	['interacted', 'running'],
+	['interrupted', 'stopped'],
+	['started', 'running'],
+]);
+
+/** How a subagent stands, by the status a wait on it reports. */
+const AGENT_STATUSES: ReadonlyMap<string, ConversationSubagentState> = new Map([
+	['completed', 'idle'],
+	['errored', 'failed'],
+	['failed', 'failed'],
+	['interrupted', 'stopped'],
+	['pending_init', 'starting'],
+	['running', 'running'],
+	['shutdown', 'stopped'],
+]);
+
+const GOAL_STATES: ReadonlyMap<string, NonNullable<ConversationNotice['goal']>> = new Map([
+	['achieved', 'complete'],
+	['active', 'active'],
+	['complete', 'complete'],
+	['completed', 'complete'],
+	['paused', 'paused'],
 ]);
 
 const optionalString = z.string().optional().catch(undefined);
@@ -103,7 +146,24 @@ const codexLine = z.object({
 	type: z.string(),
 });
 const typedPayload = z.object({ type: z.string() });
-const sessionMeta = z.object({ cwd: optionalString, id: optionalString });
+const sessionMeta = z.object({
+	cwd: optionalString,
+	id: optionalString,
+	parent_thread_id: optionalString,
+	source: z.unknown().optional(),
+});
+/** Where a subagent's thread says the thread that started it is. */
+const spawnSource = z.object({
+	subagent: z.object({ thread_spawn: z.object({ parent_thread_id: z.string() }) }),
+});
+const goalEvent = z.object({ goal: z.unknown().optional() });
+const goalValue = z.object({
+	description: optionalString,
+	objective: optionalString,
+	status: optionalString,
+	text: optionalString,
+	title: optionalString,
+});
 const itemCompleted = z.object({
 	completed_at_ms: optionalNumber,
 	item: z.unknown().optional(),
@@ -124,6 +184,7 @@ const imageUrlBlock = z.object({ image_url: z.string(), type: z.enum(['image', '
 const userMessageItem = z.object({ content: contentBlocks });
 const agentMessageItem = z.object({
 	content: contentBlocks,
+	delivery: optionalString,
 	phase: optionalString,
 	questions: z
 		.array(z.object({ title: z.string() }))
@@ -148,6 +209,8 @@ const commandItem = z.object({
 			}),
 		)
 		.catch([]),
+	process_id: optionalString,
+	source: optionalString,
 	status: optionalString,
 });
 const fileChangeItem = z.object({
@@ -168,27 +231,38 @@ const subagentItem = z.object({
 	agent_path: optionalString,
 	agent_thread_id: optionalString,
 	kind: optionalString,
+	model: optionalString,
+	reasoning_effort: optionalString,
 });
 const extensionItem = z.object({
 	action: z
 		.object({
 			queries: z.array(z.string()).nullable().optional().catch(undefined),
 			query: z.string().nullable().optional().catch(undefined),
+			type: optionalString,
 			url: z.string().nullable().optional().catch(undefined),
 		})
 		.optional()
 		.catch(undefined),
 	durationMs: optionalNumber,
+	failure: z.unknown().optional(),
 	kind: optionalString,
 	query: optionalString,
+	result: optionalString,
 	results: z.array(z.unknown()).optional().catch(undefined),
+	revisedPrompt: optionalString,
+	savedPath: optionalString,
+	status: optionalString,
 });
+const webResult = z.object({ title: optionalString, url: z.string() });
 const imageViewItem = z.object({ path: optionalString });
 const collaborationItem = z.object({
+	agents_states: z.record(z.string(), z.unknown()).optional().catch(undefined),
 	receiver_thread_ids: z.array(z.string()).catch([]),
 	status: optionalString,
 	tool: optionalString,
 });
+const agentState = z.union([z.string(), z.object({ status: z.string() })]);
 const mcpItem = z.object({
 	arguments: z.unknown().optional(),
 	duration: z.object({ nanos: z.number(), secs: z.number() }).optional().catch(undefined),
@@ -230,13 +304,23 @@ const agentMessage = z.object({
 	recipient: optionalString,
 });
 const callArguments = z.object({
+	chars: optionalString,
 	cmd: optionalString,
 	command: z
 		.union([z.array(z.string()), z.string()])
 		.optional()
 		.catch(undefined),
+	duration_ms: optionalNumber,
+	message: optionalString,
+	model: optionalString,
+	reasoning_effort: optionalString,
+	session_id: z.union([z.number(), z.string()]).optional().catch(undefined),
+	target: optionalString,
+	task_name: optionalString,
 	workdir: optionalString,
 });
+type CallArguments = z.infer<typeof callArguments>;
+const spawnOutput = z.object({ agent_path: optionalString, task_name: optionalString });
 const outputMetadata = z.object({
 	metadata: z.object({ exit_code: z.number() }).optional().catch(undefined),
 	output: optionalString,
@@ -247,6 +331,7 @@ const STATUSES: ReadonlyMap<string, ConversationToolStatus> = new Map([
 	['declined', 'denied'],
 	['failed', 'failed'],
 	['in_progress', 'running'],
+	['interrupted', 'interrupted'],
 ]);
 
 const ITEM_PATH = ['payload', 'item'] as const;
@@ -274,6 +359,47 @@ function localPath(folder: string | undefined): string | null {
 	return /^\/[a-z]:/iu.test(path) ? path.slice(1).replaceAll('/', '\\') : path;
 }
 
+/** A subagent's name from the path Codex gives it, as `/root/reviewer`. */
+function agentName(path: string | undefined | null): string | null {
+	if (path === undefined || path === null || path === '') return null;
+	return path.slice(path.lastIndexOf('/') + 1) || path;
+}
+
+/** A call's arguments, which Codex records as JSON text. */
+function callArgumentsOf(input: string): CallArguments {
+	let value: unknown = null;
+	try {
+		value = JSON.parse(input);
+	} catch {
+		value = null;
+	}
+	const parsed = callArguments.safeParse(value);
+	return parsed.success ? parsed.data : {};
+}
+
+/**
+ * Thinking as Codex summarizes it: a summary that is only a bold heading has nothing more to read,
+ * and shows as the heading.
+ */
+function thinkingSummary(text: string): { readonly heading: boolean; readonly text: string } {
+	const heading = /^\*\*([^*\n]+)\*\*$/u.exec(text.trim())?.[1];
+	return heading === undefined ? { heading: false, text } : { heading: true, text: heading.trim() };
+}
+
+/** What a goal says, and how it stands, where Codex names one. */
+function goalOf(value: unknown): {
+	readonly text: string;
+	readonly state: ConversationNotice['goal'];
+} | null {
+	if (typeof value === 'string') return value.trim() === '' ? null : { state: null, text: value };
+	const goal = goalValue.safeParse(value);
+	if (!goal.success) return null;
+	const { description, objective, status, text, title } = goal.data;
+	const said = objective ?? text ?? title ?? description;
+	if (said === undefined || said.trim() === '') return null;
+	return { state: GOAL_STATES.get(status ?? '') ?? null, text: said };
+}
+
 function blockTexts(blocks: readonly unknown[]): string {
 	return blocks
 		.map((block) => {
@@ -292,31 +418,150 @@ interface CodexAssembly {
 	turnId: string | null;
 }
 
-function step(
+/** The text of a call's argument, read on demand where it is long. */
+type ArgumentText = (key: string, value: string | undefined) => ConversationText | null;
+
+/** An item as the reader reads it: where it is, what it is, and where it lands by default. */
+interface CodexItem {
+	readonly elapsed: number | null;
+	readonly id: string;
+	/** Codex's id of the item, which a call it stands for shares. */
+	readonly itemId: string;
+	readonly landing: RecordLanding;
+	readonly line: JsonlLine;
+	readonly time: number | null;
+	readonly turn: DraftTurn;
+	readonly type: string;
+	readonly value: unknown;
+}
+
+function thinkingItem(
+	text: string,
+	line: JsonlLine,
+	path: readonly (number | string)[],
 	id: string,
 	time: number | null,
-	action: ConversationToolAction,
-	toolName: string,
-	subject: string | null,
-): DraftToolStep {
+	durationMs: number | null,
+): ConversationItem {
+	if (text === '') return { durationMs, heading: false, id, kind: 'thinking', text: null, time };
+	const summary = thinkingSummary(text);
 	return {
-		action,
-		changes: [],
-		command: null,
-		durationMs: null,
+		durationMs,
+		heading: summary.heading,
 		id,
-		input: null,
-		kind: 'tool',
-		matches: null,
-		output: null,
-		plan: null,
-		server: null,
-		status: 'unknown',
-		subagent: null,
-		subject,
+		kind: 'thinking',
+		text: summary.heading
+			? inlineText(summary.text)
+			: lineText(line, text, path, 'text', TEXT_LIMITS.thinking),
 		time,
-		toolName,
 	};
+}
+
+/** A shell command the person ran themselves, with what it printed. */
+function shellMessage(
+	item: z.infer<typeof commandItem>,
+	line: JsonlLine,
+	id: string,
+	time: number | null,
+): ConversationUserMessage {
+	const message = newUserMessage(id, time, inlineText(commandText(item.command)), 'shell');
+	const output = item.aggregated_output ?? '';
+	message.output =
+		output === ''
+			? null
+			: lineText(line, output, [...ITEM_PATH, 'aggregated_output'], 'text', TEXT_LIMITS.output);
+	return message;
+}
+
+/** A step of one of Codex's own tools: a web search or page, a wait, a made image, or another. */
+function extensionStep(
+	item: z.infer<typeof extensionItem>,
+	line: JsonlLine,
+	id: string,
+	time: number | null,
+): DraftToolStep {
+	const kind = item.kind ?? 'Extension';
+	switch (kind) {
+		case 'web.search': {
+			const action = item.action;
+			const opens = action?.type === 'openPage' || action?.type === 'findInPage';
+			const query = item.query ?? action?.query ?? action?.queries?.[0] ?? null;
+			const url = action?.url ?? null;
+			const subject = opens ? (url ?? query) : (query ?? url);
+			const search = toolStep(id, time, 'web', kind, subject === '' ? null : subject);
+			search.sources = (item.results ?? []).flatMap((entry) => {
+				const result = webResult.safeParse(entry);
+				return result.success ? [{ title: result.data.title ?? null, url: result.data.url }] : [];
+			});
+			if (opens && url !== null && search.sources.length === 0)
+				search.sources = [{ title: null, url }];
+			search.matches = item.results?.length ?? null;
+			search.status = 'succeeded';
+			return search;
+		}
+		case 'clock.sleep': {
+			const wait = toolStep(id, time, 'wait', kind, null);
+			wait.durationMs = item.durationMs ?? null;
+			wait.status = 'succeeded';
+			return wait;
+		}
+		case 'image_gen.generation': {
+			const image = toolStep(id, time, 'image', kind, null);
+			if (item.result !== undefined && item.result !== '') {
+				const path = [...ITEM_PATH, 'result'];
+				image.images = [
+					{
+						kind: 'content',
+						mediaType: 'image/png',
+						reference: {
+							token: encodeContentToken({ end: line.end, mode: 'image', path, start: line.start }),
+						},
+					},
+				];
+			} else if (item.savedPath !== undefined) {
+				image.images = [{ kind: 'file', path: item.savedPath }];
+			}
+			const failure = plainText(item.failure);
+			if (item.status === 'failed' || failure !== '') {
+				image.status = 'failed';
+				image.failure = { httpStatus: null, reason: null, text: firstLine(failure) || null };
+			} else {
+				image.status = STATUSES.get(item.status ?? '') ?? 'succeeded';
+			}
+			return image;
+		}
+		default: {
+			const other = toolStep(id, time, 'other', kind, null);
+			other.durationMs = item.durationMs ?? null;
+			other.status = 'succeeded';
+			return other;
+		}
+	}
+}
+
+function mcpStep(
+	item: z.infer<typeof mcpItem>,
+	line: JsonlLine,
+	id: string,
+	time: number | null,
+): DraftToolStep {
+	const call = toolStep(id, time, 'mcp', item.tool ?? 'McpToolCall', null);
+	call.server = item.server ?? null;
+	const input = item.arguments === undefined ? '' : JSON.stringify(item.arguments, null, 2);
+	call.input =
+		input === ''
+			? null
+			: lineText(line, input, [...ITEM_PATH, 'arguments'], 'json', TEXT_LIMITS.input);
+	const output = plainText(item.result?.content);
+	call.output =
+		output === ''
+			? null
+			: lineText(line, output, [...ITEM_PATH, 'result', 'content'], 'text', TEXT_LIMITS.output);
+	let status = STATUSES.get(item.status ?? '') ?? 'unknown';
+	if (item.result?.isError === true) status = 'failed';
+	call.status = status;
+	call.durationMs = durationOf(item.duration);
+	return call;
 }
 
 /**
@@ -346,8 +591,18 @@ export class CodexTranscript implements TranscriptReader {
 	readonly #callTurns = new Map<DraftToolStep, DraftTurn>();
 	readonly #itemIds = new Set<string>();
 	readonly #resolved = new Set<ConversationItem>();
+	/** Subagents' steps, by their thread's id, their path and their name. */
+	readonly #subagentCards = new Map<string, DraftToolStep>();
+	/** What the Agent wrote to each running command, by the command's session, with the calls that wrote it. */
+	readonly #stdin = new Map<
+		string,
+		{ readonly chars: string[]; readonly calls: DraftToolStep[] }
+	>();
+	/** The calls whose content a command's own step shows, which have no line of their own. */
+	readonly #merged = new Set<DraftToolStep>();
 	#firstPrompt: string | null = null;
 	#id: string | null = null;
+	#parent: ConversationLink | null = null;
 	#workspace: string | null = null;
 
 	constructor(context: TranscriptContext) {
@@ -375,6 +630,11 @@ export class CodexTranscript implements TranscriptReader {
 			if (meta.success) {
 				this.#id ??= meta.data.id ?? null;
 				this.#workspace ??= localPath(meta.data.cwd);
+				const spawned = spawnSource.safeParse(meta.data.source);
+				const parent =
+					meta.data.parent_thread_id ??
+					(spawned.success ? spawned.data.subagent.thread_spawn.parent_thread_id : undefined);
+				if (parent !== undefined) this.#parent ??= { id: parent };
 			}
 			return;
 		}
@@ -404,12 +664,14 @@ export class CodexTranscript implements TranscriptReader {
 			// A call an item stands for shows as that item.
 			for (const [callId, call] of this.#calls) {
 				const turn = this.#callTurns.get(call);
-				if (turn === undefined || !this.#itemIds.has(callId)) continue;
+				if (turn === undefined || !(this.#itemIds.has(callId) || this.#merged.has(call))) continue;
 				turn.items = turn.items.filter((item) => item !== call);
 			}
 		}
 		const entries = assembler.finish((turn, last) => {
-			if (turn.ending === 'unfinished' && !last) turn.ending = 'interrupted';
+			if (turn.ending === 'unfinished' && !last) {
+				turn.ending = quietTurn(turn) ? 'completed' : 'interrupted';
+			}
 			if (turn.ending === 'completed' && turn.items.at(-1)?.kind === 'error')
 				turn.ending = 'failed';
 			settleUnresolvedSteps(turn, this.#resolved);
@@ -418,12 +680,17 @@ export class CodexTranscript implements TranscriptReader {
 		census.add(this.#census.entries());
 		census.add(this.#fallbackCensus.entries(), fallback === null ? 'duplicate' : null);
 		for (const [callId, { landing, type }] of this.#callCensus) {
-			census.count(type, fallback === null && this.#itemIds.has(callId) ? 'duplicate' : landing);
+			const call = this.#calls.get(callId);
+			let landed = landing;
+			if (fallback === null && this.#itemIds.has(callId)) landed = 'duplicate';
+			else if (call !== undefined && this.#merged.has(call)) landed = 'details';
+			census.count(type, landed);
 		}
 		this.#finishedCensus = census.entries();
 		return {
 			entries,
 			id: this.#id ?? this.#context.id ?? 'codex',
+			parent: this.#parent,
 			source: 'codex',
 			title: this.#context.title ?? this.#firstPrompt,
 			truncatedStart: this.#context.partial,
@@ -511,12 +778,8 @@ export class CodexTranscript implements TranscriptReader {
 				if (kind === 'task_started') continue;
 				const message = event.data.error?.message;
 				if (message !== undefined) {
-					assembly.assembler.add({
-						id: String(line.start),
-						kind: 'error',
-						text: inlineText(message),
-						time,
-					});
+					const cause = errorCause(message);
+					assembly.assembler.add(errorItem(String(line.start), time, inlineText(message), cause));
 				}
 				const ended = assembly.assembler.turn ?? turn;
 				if (kind === 'turn_aborted') ended.ending = 'interrupted';
@@ -524,6 +787,17 @@ export class CodexTranscript implements TranscriptReader {
 				ended.durationMs = event.data.duration_ms ?? ended.durationMs;
 				ended.closed = true;
 			}
+			return;
+		}
+		if (kind === 'thread_goal_updated') {
+			this.#census.count(`event_msg/${kind}`, 'notice');
+			const event = goalEvent.safeParse(payload);
+			const goal = event.success ? goalOf(event.data.goal) : null;
+			if (goal === null) return;
+			const notice = noticeItem(String(line.start), time, 'goal', inlineText(goal.text), {
+				goal: goal.state,
+			});
+			for (const { assembler } of this.#assemblies()) assembler.add(notice);
 			return;
 		}
 		this.#unrecognized(line, `event_msg/${kind}`, time, 'record');
@@ -551,141 +825,124 @@ export class CodexTranscript implements TranscriptReader {
 			assembler.add(item);
 		};
 		const landing = ITEM_LANDINGS.get(type);
-		if (landing !== undefined && this.#readItem(type, value, line, id, time, elapsed, turn, add)) {
-			this.#census.count(`item/${type}`, landing);
+		const read =
+			landing === undefined
+				? null
+				: this.#readItem({ elapsed, id, itemId, landing, line, time, turn, type, value }, add);
+		if (read !== null) {
+			this.#census.count(`item/${type}`, read);
 			return;
 		}
 		this.#unrecognized(line, `item/${type}`, time, 'record');
 	}
 
-	/** Reads an item of a type the reader knows; answers whether it read as its type says. */
-	#readItem(
-		type: string,
-		value: unknown,
-		line: JsonlLine,
-		id: string,
-		time: number | null,
-		elapsed: number | null,
-		turn: DraftTurn,
-		add: (item: ConversationItem) => void,
-	): boolean {
+	/**
+	 * Reads an item of a type the reader knows; answers where it lands, or null where it did not read
+	 * as its type says.
+	 */
+	#readItem(item: CodexItem, add: (item: ConversationItem) => void): RecordLanding | null {
+		const { elapsed, id, itemId, landing, line, time, turn, type, value } = item;
 		switch (type) {
 			case 'UserMessage': {
 				const message = this.#userMessage(value, line, id, time);
-				if (message === null) return false;
-				if (turn.prompt === null && turn.items.length === 0 && !turn.continued) {
-					turn.prompt = message;
-				} else {
-					add({ ...message, via: 'queued' });
-				}
-				return true;
+				if (message === null) return null;
+				this.#place(message, turn, add);
+				return landing;
 			}
 			case 'AgentMessage': {
 				const parsed = agentMessageItem.safeParse(value);
-				if (!parsed.success) return false;
+				if (!parsed.success) return null;
 				const questions = (parsed.data.questions ?? []).map(({ title }) => `- ${title}`);
 				const text = [blockTexts(parsed.data.content), ...questions].join('\n');
-				if (text.trim() === '') return true;
+				if (text.trim() === '') return landing;
+				let role: 'answer' | 'commentary' | 'note' = 'answer';
+				if (parsed.data.delivery === 'async') role = 'note';
+				else if (parsed.data.phase === 'commentary') role = 'commentary';
 				add({
 					id,
 					kind: 'assistant-message',
-					role: parsed.data.phase === 'commentary' ? 'commentary' : 'answer',
+					role,
 					text: lineText(line, text, [...ITEM_PATH, 'content'], 'text', TEXT_LIMITS.reply),
 					time,
 				});
-				return true;
+				return landing;
 			}
 			case 'Reasoning': {
 				const parsed = reasoningItem.safeParse(value);
-				if (!parsed.success) return false;
+				if (!parsed.success) return null;
 				const summary = blockTexts(parsed.data.summary_text);
-				const text = summary === '' ? blockTexts(parsed.data.raw_content) : summary;
 				const field = summary === '' ? 'raw_content' : 'summary_text';
-				add({
-					durationMs: elapsed,
-					id,
-					kind: 'thinking',
-					text:
-						text === ''
-							? null
-							: lineText(line, text, [...ITEM_PATH, field], 'text', TEXT_LIMITS.thinking),
-					time,
-				});
-				return true;
+				const text = summary === '' ? blockTexts(parsed.data.raw_content) : summary;
+				add(thinkingItem(text, line, [...ITEM_PATH, field], id, time, elapsed));
+				return landing;
 			}
 			case 'CommandExecution': {
 				const parsed = commandItem.safeParse(value);
-				if (!parsed.success) return false;
+				if (!parsed.success) return null;
+				if (parsed.data.source === 'user_shell') {
+					this.#place(shellMessage(parsed.data, line, id, time), turn, add);
+					return 'message';
+				}
 				add(this.#command(parsed.data, line, id, time));
-				return true;
+				return landing;
 			}
 			case 'FileChange': {
 				const parsed = fileChangeItem.safeParse(value);
-				if (!parsed.success) return false;
+				if (!parsed.success) return null;
 				add(this.#fileChange(parsed.data, line, id, time));
-				return true;
+				return landing;
 			}
 			case 'SubAgentActivity': {
 				const parsed = subagentItem.safeParse(value);
-				if (!parsed.success) return false;
-				const activity = step(id, time, 'subagent', type, parsed.data.agent_path ?? null);
-				const thread = parsed.data.agent_thread_id;
-				activity.subagent = {
-					agentType: parsed.data.kind ?? null,
-					conversation: thread === undefined ? null : { id: thread },
-					description: parsed.data.agent_path ?? null,
-				};
-				activity.status = 'succeeded';
-				add(activity);
-				return true;
+				if (!parsed.success) return null;
+				const activity = this.#activity(parsed.data, itemId, id, time);
+				if (activity !== null) add(activity);
+				return landing;
 			}
 			case 'Extension': {
 				const parsed = extensionItem.safeParse(value);
-				if (!parsed.success) return false;
-				add(this.#extension(parsed.data, id, time));
-				return true;
+				if (!parsed.success) return null;
+				add(extensionStep(parsed.data, line, id, time));
+				return landing;
 			}
 			case 'ContextCompaction':
 				this.#separate(this.#events, line, time);
-				return true;
+				return landing;
 			case 'ImageView': {
 				const parsed = imageViewItem.safeParse(value);
-				if (!parsed.success) return false;
-				const view = step(id, time, 'read', type, parsed.data.path ?? null);
+				if (!parsed.success) return null;
+				const { path } = parsed.data;
+				const view = toolStep(id, time, 'read', type, path ?? null);
+				if (path !== undefined) view.images = [{ kind: 'file', path }];
 				view.status = 'succeeded';
 				add(view);
-				return true;
+				return landing;
 			}
 			case 'CollabAgentToolCall': {
 				const parsed = collaborationItem.safeParse(value);
-				if (!parsed.success) return false;
-				const thread = parsed.data.receiver_thread_ids[0];
-				const call = step(id, time, 'subagent', parsed.data.tool ?? type, null);
-				call.subagent = {
-					agentType: null,
-					conversation: thread === undefined ? null : { id: thread },
-					description: null,
-				};
-				call.status = STATUSES.get(parsed.data.status ?? '') ?? 'unknown';
-				call.durationMs = elapsed;
-				add(call);
-				return true;
+				if (!parsed.success) return null;
+				const call = this.#collaboration(parsed.data, itemId, id, time);
+				if (call !== null) {
+					call.durationMs = elapsed;
+					add(call);
+				}
+				return landing;
 			}
 			case 'McpToolCall': {
 				const parsed = mcpItem.safeParse(value);
-				if (!parsed.success) return false;
-				add(this.#mcp(parsed.data, line, id, time));
-				return true;
+				if (!parsed.success) return null;
+				add(mcpStep(parsed.data, line, id, time));
+				return landing;
 			}
 			case 'FunctionCallOutput': {
 				const parsed = namedOutput.safeParse(value);
-				if (!parsed.success) return false;
+				if (!parsed.success) return null;
 				add(this.#namedOutput(parsed.data, line, [...ITEM_PATH, 'output'], id, time));
-				return true;
+				return landing;
 			}
 			case 'Plan': {
 				const parsed = planItem.safeParse(value);
-				if (!parsed.success) return false;
+				if (!parsed.success) return null;
 				add({
 					id,
 					kind: 'assistant-message',
@@ -693,11 +950,118 @@ export class CodexTranscript implements TranscriptReader {
 					text: lineText(line, parsed.data.text, [...ITEM_PATH, 'text'], 'text', TEXT_LIMITS.reply),
 					time,
 				});
-				return true;
+				return landing;
 			}
 			default:
-				return false;
+				return null;
 		}
+	}
+
+	/** Puts a person's message where it belongs: as the turn's prompt, or within it as they sent it. */
+	#place(
+		message: ConversationUserMessage,
+		turn: DraftTurn,
+		add: (item: ConversationItem) => void,
+	): void {
+		if (turn.prompt === null && turn.items.length === 0 && !turn.continued) {
+			turn.prompt = message;
+		} else {
+			add(message.via === 'typed' ? { ...message, via: 'queued' } : message);
+		}
+	}
+
+	/** The step a subagent's card stands on, by its thread's id, its path or its name. */
+	#card(key: string | null | undefined): DraftToolStep | undefined {
+		if (key === undefined || key === null || key === '') return undefined;
+		return this.#subagentCards.get(key) ?? this.#subagentCards.get(agentName(key) ?? key);
+	}
+
+	#register(card: DraftToolStep, thread: string | undefined, path: string | undefined): void {
+		if (thread !== undefined) this.#subagentCards.set(thread, card);
+		if (path === undefined) return;
+		this.#subagentCards.set(path, card);
+		const name = agentName(path);
+		if (name !== null) this.#subagentCards.set(name, card);
+	}
+
+	/**
+	 * What Codex reports a subagent doing: the card of the call that started it takes the report, and
+	 * a subagent without one gets a card of its own.
+	 */
+	#activity(
+		item: z.infer<typeof subagentItem>,
+		itemId: string,
+		id: string,
+		time: number | null,
+	): DraftToolStep | null {
+		const { agent_path: path, agent_thread_id: thread, kind, model } = item;
+		const effort = item.reasoning_effort ?? null;
+		const state = ACTIVITY_STATES.get(kind ?? '');
+		const conversation = thread === undefined ? null : { id: thread };
+		const card = this.#card(thread) ?? this.#card(path);
+		const subagent = card?.subagent;
+		if (card !== undefined && subagent !== undefined && subagent !== null) {
+			// The card stands for the subagent: its activity only says how it stands.
+			this.#itemIds.delete(itemId);
+			card.subagent = {
+				...subagent,
+				conversation: conversation ?? subagent.conversation,
+				effort: subagent.effort ?? effort,
+				model: subagent.model ?? model ?? null,
+				state: state ?? subagent.state,
+			};
+			this.#register(card, thread, path);
+			return null;
+		}
+		const activity = toolStep(id, time, 'subagent', 'SubAgentActivity', agentName(path));
+		activity.subagent = startedSubagent(agentName(path), {
+			conversation,
+			effort,
+			model: model ?? null,
+			state: state ?? 'running',
+		});
+		activity.status = 'succeeded';
+		this.#register(activity, thread, path);
+		return activity;
+	}
+
+	/** A call between Agents, which settles how the subagents it names stand. */
+	#collaboration(
+		item: z.infer<typeof collaborationItem>,
+		itemId: string,
+		id: string,
+		time: number | null,
+	): DraftToolStep | null {
+		for (const [thread, value] of Object.entries(item.agents_states ?? {})) {
+			const reported = agentState.safeParse(value);
+			if (!reported.success) continue;
+			const status = typeof reported.data === 'string' ? reported.data : reported.data.status;
+			const state = AGENT_STATUSES.get(status);
+			const card = this.#card(thread);
+			if (state !== undefined && card?.subagent !== undefined && card.subagent !== null) {
+				card.subagent = { ...card.subagent, state };
+			}
+		}
+		const tool = item.tool ?? 'CollabAgentToolCall';
+		const action = AGENT_CALLS.get(tool) ?? 'other';
+		const thread = item.receiver_thread_ids[0];
+		const card = this.#card(thread);
+		if (action === 'subagent' && card !== undefined) {
+			// The card of the call that started the subagent stands for it.
+			this.#itemIds.delete(itemId);
+			return null;
+		}
+		const call = toolStep(id, time, action, tool, null);
+		if (action === 'subagent') {
+			call.subagent = startedSubagent(null, {
+				conversation: thread === undefined ? null : { id: thread },
+			});
+			this.#register(call, thread, undefined);
+		} else if (thread !== undefined) {
+			call.target = { id: thread, kind: 'subagent', name: card?.subagent?.name ?? null };
+		}
+		call.status = STATUSES.get(item.status ?? '') ?? 'unknown';
+		return call;
 	}
 
 	#userMessage(
@@ -733,14 +1097,8 @@ export class CodexTranscript implements TranscriptReader {
 		});
 		const text = texts.join('\n');
 		this.#firstPrompt ??= text === '' ? null : firstLine(text).slice(0, 200);
-		return {
-			id,
-			images,
-			kind: 'user-message',
-			text: lineText(line, text, [...ITEM_PATH, 'content'], 'text', TEXT_LIMITS.prompt),
-			time,
-			via: 'typed',
-		};
+		const shown = lineText(line, text, [...ITEM_PATH, 'content'], 'text', TEXT_LIMITS.prompt);
+		return newUserMessage(id, time, shown, 'typed', images);
 	}
 
 	#command(
@@ -764,12 +1122,18 @@ export class CodexTranscript implements TranscriptReader {
 		} else {
 			subject = firstLine(commandLine);
 		}
-		const command = step(id, time, action, 'CommandExecution', subject);
+		const command = toolStep(id, time, action, 'CommandExecution', subject);
 		const exitCode = item.exit_code ?? null;
 		let status = STATUSES.get(item.status ?? '') ?? 'unknown';
 		if (status === 'succeeded' && exitCode !== null && exitCode !== 0) status = 'failed';
 		command.status = status;
-		command.command = { commandLine, exitCode, workingDirectory: localPath(item.cwd) };
+		const stdin = item.process_id === undefined ? undefined : this.#stdin.get(item.process_id);
+		command.command = {
+			...stepCommand(commandLine, localPath(item.cwd)),
+			exitCode,
+			stdin: stdin?.chars ?? [],
+		};
+		for (const call of stdin?.calls ?? []) this.#merged.add(call);
 		command.durationMs = durationOf(item.duration);
 		const output = item.aggregated_output ?? '';
 		command.output =
@@ -828,51 +1192,10 @@ export class CodexTranscript implements TranscriptReader {
 			action = 'create';
 		if (changes.length > 0 && changes.every(({ change }) => change === 'deleted'))
 			action = 'delete';
-		const fileStep = step(id, time, action, 'FileChange', changes[0]?.path ?? null);
+		const fileStep = toolStep(id, time, action, 'FileChange', changes[0]?.path ?? null);
 		fileStep.changes = changes;
 		fileStep.status = STATUSES.get(item.status ?? '') ?? 'unknown';
 		return fileStep;
-	}
-
-	#extension(item: z.infer<typeof extensionItem>, id: string, time: number | null): DraftToolStep {
-		const kind = item.kind ?? 'Extension';
-		if (kind === 'web.search') {
-			const action = item.action;
-			const subject = item.query ?? action?.query ?? action?.queries?.[0] ?? action?.url ?? null;
-			const search = step(id, time, 'web', kind, subject === '' ? null : subject);
-			search.matches = item.results?.length ?? null;
-			search.status = 'succeeded';
-			return search;
-		}
-		const other = step(id, time, 'other', kind, null);
-		other.durationMs = item.durationMs ?? null;
-		other.status = 'succeeded';
-		return other;
-	}
-
-	#mcp(
-		item: z.infer<typeof mcpItem>,
-		line: JsonlLine,
-		id: string,
-		time: number | null,
-	): DraftToolStep {
-		const call = step(id, time, 'mcp', item.tool ?? 'McpToolCall', null);
-		call.server = item.server ?? null;
-		const input = item.arguments === undefined ? '' : JSON.stringify(item.arguments, null, 2);
-		call.input =
-			input === ''
-				? null
-				: lineText(line, input, [...ITEM_PATH, 'arguments'], 'json', TEXT_LIMITS.input);
-		const output = plainText(item.result?.content);
-		call.output =
-			output === ''
-				? null
-				: lineText(line, output, [...ITEM_PATH, 'result', 'content'], 'text', TEXT_LIMITS.output);
-		let status = STATUSES.get(item.status ?? '') ?? 'unknown';
-		if (item.result?.isError === true) status = 'failed';
-		call.status = status;
-		call.durationMs = durationOf(item.duration);
-		return call;
 	}
 
 	#response(kind: string, payload: unknown, line: JsonlLine, time: number | null): void {
@@ -910,16 +1233,7 @@ export class CodexTranscript implements TranscriptReader {
 				if (!parsed.success) break;
 				this.#fallbackCensus.count(type, 'thinking');
 				const text = blockTexts(parsed.data.summary);
-				fallback.assembler.add({
-					durationMs: null,
-					id,
-					kind: 'thinking',
-					text:
-						text === ''
-							? null
-							: lineText(line, text, ['payload', 'summary'], 'text', TEXT_LIMITS.thinking),
-					time,
-				});
+				fallback.assembler.add(thinkingItem(text, line, ['payload', 'summary'], id, time, null));
 				return;
 			}
 			case 'function_call':
@@ -931,7 +1245,7 @@ export class CodexTranscript implements TranscriptReader {
 				const parsed = callOutput.safeParse(payload);
 				if (parsed.success) {
 					this.#census.count(type, 'details');
-					this.#callOutput(parsed.data, line);
+					this.#callOutput(parsed.data, line, time);
 					return;
 				}
 				const named = namedOutput.safeParse(payload);
@@ -952,19 +1266,14 @@ export class CodexTranscript implements TranscriptReader {
 				this.#census.count(type, 'trigger');
 				const text = blockTexts(parsed.data.content);
 				const from = parsed.data.author ?? '';
-				const notice: ConversationItem = {
-					id,
-					kind: 'notice',
-					text: lineText(
-						line,
-						from === '' ? text : `${from}: ${text}`,
-						['payload', 'content'],
-						'text',
-						TEXT_LIMITS.notice,
-					),
-					time,
-					topic: 'message',
-				};
+				const shown: ConversationText = lineText(
+					line,
+					from === '' ? text : `${from}: ${text}`,
+					['payload', 'content'],
+					'text',
+					TEXT_LIMITS.notice,
+				);
+				const notice = noticeItem(id, time, 'message', shown);
 				for (const { assembler } of this.#assemblies()) assembler.add(notice);
 				return;
 			}
@@ -985,14 +1294,8 @@ export class CodexTranscript implements TranscriptReader {
 		if (message.role === 'user') {
 			if (text === '' || INJECTED.test(text)) return;
 			this.#firstPrompt ??= firstLine(text).slice(0, 200);
-			const prompt: ConversationUserMessage = {
-				id,
-				images: [],
-				kind: 'user-message',
-				text: lineText(line, text, ['payload', 'content'], 'text', TEXT_LIMITS.prompt),
-				time,
-				via: 'typed',
-			};
+			const shown = lineText(line, text, ['payload', 'content'], 'text', TEXT_LIMITS.prompt);
+			const prompt = newUserMessage(id, time, shown, 'typed');
 			const turn = fallback.assembler.turn;
 			if (turn !== null && !turn.closed && turn.prompt === null && turn.items.length === 0) {
 				turn.prompt = prompt;
@@ -1048,8 +1351,12 @@ export class CodexTranscript implements TranscriptReader {
 		const field = kind === 'function_call' ? 'arguments' : 'input';
 		const type = `response_item/${kind}/${name}`;
 		const landing = CALL_LANDINGS.get(name.slice(name.lastIndexOf('.') + 1)) ?? 'step';
+		const argument: ArgumentText = (key, value) =>
+			value === undefined || value.trim() === ''
+				? null
+				: lineText(line, value, ['payload', field, key], 'json-field', TEXT_LIMITS.reply);
 		const make = (): DraftToolStep => {
-			const call = this.#callStep(name, input, id, time);
+			const call = this.#callStep(name, input, id, time, argument);
 			call.input =
 				input === '' ? null : lineText(line, input, ['payload', field], 'text', TEXT_LIMITS.input);
 			return call;
@@ -1070,31 +1377,80 @@ export class CodexTranscript implements TranscriptReader {
 		const call = make();
 		this.#calls.set(callId, call);
 		this.#callTurns.set(call, this.#events.assembler.add(call));
+		if (name.endsWith('write_stdin')) this.#writeStdin(call, input);
 	}
 
-	#callStep(name: string, input: string, id: string, time: number | null): DraftToolStep {
+	/**
+	 * Keeps what the Agent wrote to a running command for the command's own step, which Codex records
+	 * once the command ends.
+	 */
+	#writeStdin(call: DraftToolStep, input: string): void {
+		const { chars, session_id: session } = callArgumentsOf(input);
+		if (session === undefined) return;
+		const key = String(session);
+		const written = this.#stdin.get(key) ?? { calls: [], chars: [] };
+		if (chars !== undefined && chars !== '') written.chars.push(chars);
+		written.calls.push(call);
+		this.#stdin.set(key, written);
+	}
+
+	#callStep(
+		name: string,
+		input: string,
+		id: string,
+		time: number | null,
+		argument: ArgumentText,
+	): DraftToolStep {
 		const bare = name.slice(name.lastIndexOf('.') + 1);
+		const args = callArgumentsOf(input);
 		if (bare === 'shell' || bare === 'exec_command' || bare === 'local_shell') {
-			let argumentsValue: unknown = null;
-			try {
-				argumentsValue = JSON.parse(input);
-			} catch {
-				argumentsValue = null;
-			}
-			const parsed = callArguments.safeParse(argumentsValue);
-			const command = parsed.success ? (parsed.data.command ?? parsed.data.cmd ?? '') : '';
+			const command = args.command ?? args.cmd ?? '';
 			const commandLine = typeof command === 'string' ? command : commandText(command);
-			const run = step(id, time, 'run', name, firstLine(commandLine));
-			run.command = {
-				commandLine,
-				exitCode: null,
-				workingDirectory: parsed.success ? localPath(parsed.data.workdir) : null,
-			};
+			const run = toolStep(id, time, 'run', name, firstLine(commandLine));
+			run.command = stepCommand(commandLine, localPath(args.workdir));
 			return run;
 		}
-		if (bare === 'apply_patch') return step(id, time, 'edit', name, null);
-		if (bare === 'update_plan') return step(id, time, 'plan', name, null);
-		return step(id, time, SUBAGENT_CALLS.has(bare) ? 'subagent' : 'other', name, null);
+		if (bare === 'apply_patch') return toolStep(id, time, 'edit', name, null);
+		if (bare === 'update_plan') return toolStep(id, time, 'plan', name, null);
+		const action = AGENT_CALLS.get(bare);
+		if (action === undefined) return toolStep(id, time, 'other', name, null);
+		const target = args.target ?? null;
+		const card = this.#card(target);
+		const call = toolStep(id, time, action, name, agentName(target));
+		switch (bare) {
+			case 'spawn_agent':
+				call.subject = agentName(args.task_name);
+				call.subagent = startedSubagent(agentName(args.task_name), {
+					effort: args.reasoning_effort ?? null,
+					model: args.model ?? null,
+					task: argument('message', args.message),
+				});
+				this.#register(call, undefined, args.task_name);
+				break;
+			case 'followup_task':
+			case 'send_message': {
+				const text = argument('message', args.message);
+				call.message = text === null ? null : { task: bare === 'followup_task', text };
+				call.target = this.#subagentTarget(card, target);
+				break;
+			}
+			case 'close_agent':
+			case 'interrupt_agent':
+				call.target = this.#subagentTarget(card, target);
+				break;
+			default:
+				if (target !== null) call.target = this.#subagentTarget(card, target);
+				break;
+		}
+		return call;
+	}
+
+	#subagentTarget(card: DraftToolStep | undefined, target: string | null): ConversationTarget {
+		return {
+			id: card?.subagent?.conversation?.id ?? null,
+			kind: 'subagent',
+			name: card?.subagent?.name ?? agentName(target),
+		};
 	}
 
 	/** A step from an output that names its tool, which no call record pairs with. */
@@ -1107,7 +1463,7 @@ export class CodexTranscript implements TranscriptReader {
 	): DraftToolStep {
 		const { namespace } = output;
 		const name = namespace === undefined ? output.name : `${namespace}.${output.name}`;
-		const call = this.#callStep(name, '', id, time);
+		const call = this.#callStep(name, '', id, time, () => null);
 		const text = plainText(output.output);
 		call.output = text === '' ? null : lineText(line, text, outputPath, 'text', TEXT_LIMITS.output);
 		call.status = 'succeeded';
@@ -1115,7 +1471,7 @@ export class CodexTranscript implements TranscriptReader {
 		return call;
 	}
 
-	#callOutput(output: z.infer<typeof callOutput>, line: JsonlLine): void {
+	#callOutput(output: z.infer<typeof callOutput>, line: JsonlLine, time: number | null): void {
 		const text = plainText(output.output);
 		let shown = text;
 		let exitCode: number | null = null;
@@ -1137,6 +1493,19 @@ export class CodexTranscript implements TranscriptReader {
 					: lineText(line, shown, ['payload', 'output'], 'text', TEXT_LIMITS.output);
 			call.status = exitCode !== null && exitCode !== 0 ? 'failed' : 'succeeded';
 			if (call.command !== null) call.command = { ...call.command, exitCode };
+			if (call.time !== null && time !== null) call.durationMs = Math.max(0, time - call.time);
+			if (call.subagent !== null) {
+				// A started subagent is known by the path Codex gave it.
+				let spawned: unknown = null;
+				try {
+					spawned = JSON.parse(shown);
+				} catch {
+					spawned = null;
+				}
+				const named = spawnOutput.safeParse(spawned);
+				if (named.success)
+					this.#register(call, undefined, named.data.agent_path ?? named.data.task_name);
+			}
 		};
 		apply(this.#calls.get(output.call_id));
 		apply(this.#fallbackCalls.get(output.call_id));

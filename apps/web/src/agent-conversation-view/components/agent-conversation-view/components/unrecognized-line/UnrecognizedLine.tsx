@@ -2,8 +2,10 @@ import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
-import { withoutDirectionControls } from '../../../../conversation-display-policy';
-import type { UnrecognizedRow } from '../../../../conversation-rows';
+import {
+	type UnrecognizedRow,
+	withoutDirectionControls,
+} from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { OutputLines } from '../output-lines/OutputLines';
 import styles from './UnrecognizedLine.module.css';

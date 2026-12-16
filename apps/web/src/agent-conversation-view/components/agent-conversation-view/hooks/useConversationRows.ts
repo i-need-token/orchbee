@@ -1,6 +1,6 @@
 import { startTransition, useEffect, useReducer } from 'react';
 
-import type { ConversationRow } from '../../../conversation-rows';
+import type { ConversationRow } from '../../../../agent-conversation-policy';
 import type {
 	ConversationTimeline,
 	ConversationTimelineInput,

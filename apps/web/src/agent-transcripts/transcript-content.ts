@@ -9,17 +9,26 @@ import { readJsonlLine } from './jsonl-lines';
  * line, a replacement as a diff of its two texts, Antigravity's message without the tags around it
  * or its tool output without its time lines, an image as a `data:` address, the record itself, or
  * the line as the file has it.
+ *
+ * Four modes take the last part of the path as their argument instead of a key: `pasted` the index
+ * of a block the person pasted, `tag` the tags, separated by `|`, whose elements' texts it reads one
+ * per line, `after-tag` the tag after whose element the text it reads starts, and `json-field` the
+ * field it reads of the JSON that the text holds, such as a call's arguments.
  */
 export type ContentMode =
+	| 'after-tag'
 	| 'agy-message'
 	| 'agy-output'
 	| 'created'
 	| 'image'
 	| 'json'
+	| 'json-field'
 	| 'line'
+	| 'pasted'
 	| 'patch'
 	| 'record'
 	| 'replace'
+	| 'tag'
 	| 'text';
 
 /** Where content is in a transcript: a line's bytes, the path to a value in it, and its mode. */
@@ -41,15 +50,19 @@ export interface TextLimits {
 }
 
 const MODES: ReadonlySet<string> = new Set<ContentMode>([
+	'after-tag',
 	'agy-message',
 	'agy-output',
 	'created',
 	'image',
 	'json',
+	'json-field',
 	'line',
+	'pasted',
 	'patch',
 	'record',
 	'replace',
+	'tag',
 	'text',
 ]);
 
@@ -94,7 +107,7 @@ function decodeContentToken(token: string): ContentLocation | null {
  * it was cut from, so the few hundred characters a conversation keeps of each long output would keep
  * every output whole until the read ends; a string joined to another and cut again is copied out.
  */
-function detached(text: string): string {
+export function detached(text: string): string {
 	return ` ${text}`.slice(1);
 }
 
@@ -275,9 +288,83 @@ export function antigravityOutputText(content: string): string {
 	return content.replace(/^(?:(?:Created|Completed) At: [^\n]*\n)+/u, '');
 }
 
+const PASTED_OPEN = /<pasted_content(?:\s[^>]*)?>/gu;
+const PASTED_CLOSE = '</pasted_content>';
+
+/** A block a person pasted into a message, which Claude Code wraps in tags: the text inside them. */
+export interface PastedBlock {
+	/** Where the element starts and ends in the message, tags included. */
+	readonly start: number;
+	readonly end: number;
+	readonly text: string;
+}
+
+/** The blocks a person pasted into a message, in order. */
+export function pastedBlocks(text: string): PastedBlock[] {
+	const blocks: PastedBlock[] = [];
+	PASTED_OPEN.lastIndex = 0;
+	for (let open = PASTED_OPEN.exec(text); open !== null; open = PASTED_OPEN.exec(text)) {
+		const inside = open.index + open[0].length;
+		const close = text.indexOf(PASTED_CLOSE, inside);
+		const end = close < 0 ? text.length : close + PASTED_CLOSE.length;
+		blocks.push({
+			end,
+			start: open.index,
+			text: text.slice(inside, close < 0 ? text.length : close).replace(/^\r?\n|\r?\n$/gu, ''),
+		});
+		PASTED_OPEN.lastIndex = end;
+	}
+	return blocks;
+}
+
+/** The text after the end of a tag's first element, as a message reads without what precedes it. */
+function textAfterTag(text: string, tag: string): string {
+	const close = `</${tag}>`;
+	const end = text.indexOf(close);
+	return end < 0 ? text : text.slice(end + close.length).trim();
+}
+
+/** What a mode that takes an argument reads from the text at the rest of the path. */
+function argumentText(text: string, mode: ContentMode, argument: number | string): string {
+	if (mode === 'pasted') {
+		return typeof argument === 'number' ? (pastedBlocks(text)[argument]?.text ?? '') : '';
+	}
+	if (typeof argument !== 'string') return '';
+	if (mode === 'json-field') {
+		try {
+			return plainText(valueAt(JSON.parse(text), [argument]));
+		} catch {
+			return '';
+		}
+	}
+	if (mode === 'tag') {
+		return argument
+			.split('|')
+			.map((tag) => elementText(text, tag))
+			.filter((part) => part !== '')
+			.join('\n');
+	}
+	return textAfterTag(text, argument);
+}
+
+/** The text of a tag's first element, trimmed; empty where there is none. */
+function elementText(text: string, tag: string): string {
+	const open = `<${tag}>`;
+	const start = text.indexOf(open);
+	if (start < 0) return '';
+	const end = text.indexOf(`</${tag}>`, start + open.length);
+	return text.slice(start + open.length, end < 0 ? text.length : end).trim();
+}
+
 /** What a value at a token's path shows as in its mode. */
 function contentText(value: unknown, mode: ContentMode): string {
 	switch (mode) {
+		case 'after-tag':
+		case 'json-field':
+		case 'pasted':
+		case 'tag':
+			// Read with their argument by `readContent`.
+			return plainText(value);
 		case 'agy-message':
 			return antigravityMessageText(plainText(value));
 		case 'agy-output':
@@ -285,6 +372,10 @@ function contentText(value: unknown, mode: ContentMode): string {
 		case 'created':
 			return createdText(plainText(value));
 		case 'image': {
+			// A bare string is an image's own data: an address already, or a PNG's base64.
+			if (typeof value === 'string') {
+				return value.startsWith('data:') ? value : `data:image/png;base64,${value}`;
+			}
 			const image = imageBlock.safeParse(value);
 			return image.success
 				? `data:${image.data.source.media_type};base64,${image.data.source.data}`
@@ -321,5 +412,12 @@ export async function readContent(blob: Blob, token: string): Promise<Conversati
 	} catch {
 		return { kind: 'unreadable' };
 	}
-	return { kind: 'read', text: contentText(valueAt(line, location.path), location.mode) };
+	const { mode, path } = location;
+	if (mode === 'after-tag' || mode === 'json-field' || mode === 'pasted' || mode === 'tag') {
+		const argument = path.at(-1);
+		if (argument === undefined) return { kind: 'unreadable' };
+		const whole = plainText(valueAt(line, path.slice(0, -1)));
+		return { kind: 'read', text: argumentText(whole, mode, argument) };
+	}
+	return { kind: 'read', text: contentText(valueAt(line, path), mode) };
 }

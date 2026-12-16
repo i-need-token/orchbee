@@ -4,16 +4,25 @@
 	font: var(--ob-sys-typography-body-sm);
 }
 
-/* A notice that opens takes the hover fill under the pointer, reaching a little past its text on
-   either side, as a step's row does. */
-.line {
+/* The line, and after it the link to where its task started; a line that opens takes the hover fill
+   under the pointer, reaching a little past its text on either side, as a step's row does. */
+.head {
 	display: flex;
 	align-items: center;
 	gap: var(--ob-ref-space-2);
 	box-sizing: border-box;
 	inline-size: calc(100% + var(--ob-ref-space-2) * 2);
-	min-block-size: var(--ob-ref-size-control-sm);
 	margin-inline: calc(var(--ob-ref-space-2) * -1);
+}
+
+.line {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	box-sizing: border-box;
+	min-inline-size: 0;
+	min-block-size: var(--ob-ref-size-control-sm);
 	padding: 0 var(--ob-ref-space-2);
 	border: none;
 	border-radius: var(--ob-ref-radius-sm);
@@ -41,6 +50,26 @@ button.line:focus-visible {
 
 .code {
 	font: var(--ob-sys-typography-code-sm);
+}
+
+.source {
+	flex: none;
+	margin-inline-end: var(--ob-ref-space-2);
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-link);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.source:hover {
+	color: var(--ob-sys-color-text-link-hover);
+	text-decoration: var(--ob-sys-text-decoration-link-hover);
+}
+
+.source:focus-visible {
+	border-radius: var(--ob-ref-radius-xs);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 }
 
 .details {

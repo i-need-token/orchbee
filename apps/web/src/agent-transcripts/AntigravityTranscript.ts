@@ -18,12 +18,19 @@ import {
 	replacementText,
 } from './transcript-content';
 import {
+	errorCause,
+	errorItem,
 	firstLine,
 	lineCount,
 	lineText,
+	noticeItem,
 	recordTime,
 	settleUnresolvedSteps,
+	startedSubagent,
+	stepCommand,
 	TEXT_LIMITS,
+	toolStep,
+	userMessageItem,
 	type TranscriptContext,
 	type TranscriptReader,
 } from './transcript-reader';
@@ -32,17 +39,20 @@ const ACTIONS: ReadonlyMap<string, ConversationToolAction> = new Map([
 	['ask_question', 'other'],
 	['edit_file', 'edit'],
 	['invoke_subagent', 'subagent'],
-	['manage_subagents', 'subagent'],
+	['manage_subagents', 'stop'],
 	['manage_task', 'other'],
 	['read_file', 'read'],
 	['run_command', 'run'],
-	['schedule', 'other'],
+	['schedule', 'schedule'],
 	['search_web', 'web'],
-	['send_message', 'subagent'],
+	['send_message', 'message'],
 	['swarm', 'subagent'],
 	['update_steps', 'plan'],
 	['write_file', 'create'],
 ]);
+
+/** Calls that only look up what the Agent has, which no line shows, by their action. */
+const LOOKUPS: ReadonlySet<string> = new Set(['manage_subagents:list', 'manage_task:list']);
 
 /** Where a tool's calls land, where that is not a step's line. */
 const TOOL_LANDINGS: ReadonlyMap<string, RecordLanding> = new Map([
@@ -72,6 +82,7 @@ const antigravityRecord = z.object({
 	status: optionalString,
 	step_index: z.number(),
 	thinking: optionalString,
+	truncated_fields: z.array(z.string()).optional().catch(undefined),
 	tool_calls: z
 		.array(z.object({ args: z.unknown().optional(), name: z.string() }))
 		.optional()
@@ -81,21 +92,32 @@ const antigravityRecord = z.object({
 
 type AntigravityRecord = z.infer<typeof antigravityRecord>;
 
+/** A number Antigravity writes as a number or as its digits. */
+const optionalCount = z
+	.union([z.number(), z.string().regex(/^\d+$/u).transform(Number)])
+	.optional()
+	.catch(undefined);
+
 const toolArguments = z.object({
 	Action: optionalString,
 	CommandLine: optionalString,
 	Content: optionalString,
+	DurationSeconds: optionalCount,
+	EndLine: optionalCount,
 	Message: optionalString,
+	Model: optionalString,
 	Overwrite: z.boolean().optional().catch(undefined),
 	Path: optionalString,
 	Prompt: optionalString,
 	Recipient: optionalString,
 	Replacement: optionalString,
 	Role: optionalString,
+	StartLine: optionalCount,
 	Target: optionalString,
 	TaskId: optionalString,
 	TimerCondition: optionalString,
 	TypeName: optionalString,
+	domain: optionalString,
 	query: optionalString,
 	questions: z
 		.array(z.object({ question: optionalString }))
@@ -110,6 +132,21 @@ const FAILED_COMMAND = /(?:exit code|Exit status) (\d+)/iu;
 const EDITED_LINES = /\(\+(\d+)\/-(\d+) lines?\)/u;
 const CREATED_AT = /^Created At: (.+)$/mu;
 const COMPLETED_AT = /^Completed At: (.+)$/mu;
+
+/** Antigravity's arguments, some of whose strings it writes as JSON again, as `"\"list\""`. */
+function unquoted(value: unknown): unknown {
+	if (typeof value === 'string') {
+		if (value.length < 2 || !value.startsWith('"') || !value.endsWith('"')) return value;
+		try {
+			const parsed: unknown = JSON.parse(value);
+			return typeof parsed === 'string' ? parsed : value;
+		} catch {
+			return value;
+		}
+	}
+	if (value === null || typeof value !== 'object' || Array.isArray(value)) return value;
+	return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, unquoted(entry)]));
+}
 
 /** How long a step took, from the times Antigravity writes at the start of its output. */
 function outputDuration(content: string): number | null {
@@ -132,11 +169,32 @@ function toolSubject(args: ToolArguments): string | null {
 	return subject === undefined || subject === '' ? null : subject;
 }
 
+/** An image a record holds as a `data:` address, or names as a file. */
+function mediaImage(
+	address: string,
+	mediaType: string | undefined,
+	line: JsonlLine,
+	index: number,
+): ConversationImage {
+	if (address.startsWith('data:')) {
+		const path = ['media', index, 'uri'];
+		return {
+			kind: 'content',
+			mediaType: mediaType ?? 'image',
+			reference: {
+				token: encodeContentToken({ end: line.end, mode: 'text', path, start: line.start }),
+			},
+		};
+	}
+	return { kind: 'file', path: address.replace(/^file:\/\/\/?/u, '') };
+}
+
 /** A call whose result the record at a later step holds. */
 interface PendingCall {
 	readonly name: string;
 	readonly step: DraftToolStep;
-	readonly turn: DraftTurn;
+	/** The turn the call's line is in; null for a call that no line shows. */
+	readonly turn: DraftTurn | null;
 }
 
 /**
@@ -190,31 +248,22 @@ export class AntigravityTranscript implements TranscriptReader {
 			case 'SYSTEM_MESSAGE': {
 				this.#census.count(record.type, 'notice');
 				const content = record.content ?? '';
-				this.#assembler.add({
-					id,
-					kind: 'notice',
-					text: lineText(
-						line,
-						antigravityMessageText(content),
-						['content'],
-						'agy-message',
-						TEXT_LIMITS.notice,
-					),
-					time,
-					topic: 'system',
-				});
+				const text = lineText(
+					line,
+					antigravityMessageText(content),
+					['content'],
+					'agy-message',
+					TEXT_LIMITS.notice,
+				);
+				this.#assembler.add(noticeItem(id, time, 'system', text));
 				return;
 			}
 			case 'ERROR_MESSAGE': {
 				this.#census.count(record.type, 'error');
 				const field = record.error === undefined ? 'content' : 'error';
 				const text = record.error ?? record.content ?? '';
-				this.#assembler.add({
-					id,
-					kind: 'error',
-					text: lineText(line, text, [field], 'text', TEXT_LIMITS.notice),
-					time,
-				});
+				const shown = lineText(line, text, [field], 'text', TEXT_LIMITS.notice);
+				this.#assembler.add(errorItem(id, time, shown, errorCause(text)));
 				return;
 			}
 			case 'CHECKPOINT': {
@@ -254,6 +303,7 @@ export class AntigravityTranscript implements TranscriptReader {
 		return {
 			entries,
 			id: this.#context.id ?? 'antigravity',
+			parent: null,
 			source: 'antigravity',
 			title: this.#context.title ?? this.#firstPrompt,
 			truncatedStart: this.#context.partial,
@@ -286,20 +336,7 @@ export class AntigravityTranscript implements TranscriptReader {
 		const text = antigravityMessageText(record.content ?? '');
 		this.#firstPrompt ??= text === '' ? null : firstLine(text).slice(0, 200);
 		const images: ConversationImage[] = (record.media ?? []).map(
-			({ mime_type: mediaType, uri }, index) => {
-				const address = uri ?? '';
-				if (address.startsWith('data:')) {
-					const path = ['media', index, 'uri'];
-					return {
-						kind: 'content',
-						mediaType: mediaType ?? 'image',
-						reference: {
-							token: encodeContentToken({ end: line.end, mode: 'text', path, start: line.start }),
-						},
-					};
-				}
-				return { kind: 'file', path: address.replace(/^file:\/\/\/?/u, '') };
-			},
+			({ mime_type: mediaType, uri }, index) => mediaImage(uri ?? '', mediaType, line, index),
 		);
 		// A call whose result never came was cut short by the person's next message.
 		const turn = this.#assembler.turn;
@@ -307,18 +344,8 @@ export class AntigravityTranscript implements TranscriptReader {
 			turn.ending = 'interrupted';
 		}
 		this.#pending.clear();
-		this.#assembler.start(
-			`t${id}`,
-			{
-				id,
-				images,
-				kind: 'user-message',
-				text: lineText(line, text, ['content'], 'agy-message', TEXT_LIMITS.prompt),
-				time,
-				via: 'typed',
-			},
-			time,
-		);
+		const shown = lineText(line, text, ['content'], 'agy-message', TEXT_LIMITS.prompt);
+		this.#assembler.start(`t${id}`, userMessageItem(id, time, shown, 'typed', images), time);
 	}
 
 	#response(record: AntigravityRecord, line: JsonlLine, id: string, time: number | null): void {
@@ -328,6 +355,7 @@ export class AntigravityTranscript implements TranscriptReader {
 			this.#census.count(`${record.type}/thinking`, 'thinking');
 			assembler.add({
 				durationMs: null,
+				heading: false,
 				id: `${id}.thinking`,
 				kind: 'thinking',
 				text: lineText(line, thinking, ['thinking'], 'text', TEXT_LIMITS.thinking),
@@ -347,18 +375,20 @@ export class AntigravityTranscript implements TranscriptReader {
 		}
 		const calls = record.tool_calls ?? [];
 		calls.forEach((call, index) => {
+			const parsed = toolArguments.safeParse(unquoted(call.args));
+			const args: ToolArguments = parsed.success ? parsed.data : {};
+			const lookup = LOOKUPS.has(`${call.name}:${args.Action ?? ''}`);
 			this.#census.count(
 				`${record.type}/tool_call/${call.name}`,
-				TOOL_LANDINGS.get(call.name) ?? 'step',
+				lookup ? 'internal' : (TOOL_LANDINGS.get(call.name) ?? 'step'),
 			);
-			const parsed = toolArguments.safeParse(call.args);
-			const args: ToolArguments = parsed.success ? parsed.data : {};
 			const argsPath = ['tool_calls', index, 'args'];
-			const step = this.#step(call.name, args, `${id}.${String(index)}`, time);
+			const step = this.#step(call.name, args, `${id}.${String(index)}`, time, line, argsPath);
 			const json = call.args === undefined ? '' : JSON.stringify(call.args, null, 2);
 			step.input = json === '' ? null : lineText(line, json, argsPath, 'json', TEXT_LIMITS.input);
 			this.#change(step, call.name, args, line, argsPath);
-			const turn = assembler.add(step);
+			// A lookup's result still arrives, and pairs with the call that no line shows.
+			const turn = lookup ? null : assembler.add(step);
 			this.#pending.set(record.step_index + 1 + index, { name: call.name, step, turn });
 		});
 		const turn = assembler.turn;
@@ -371,43 +401,72 @@ export class AntigravityTranscript implements TranscriptReader {
 		}
 	}
 
-	#step(name: string, args: ToolArguments, id: string, time: number | null): DraftToolStep {
+	#step(
+		name: string,
+		args: ToolArguments,
+		id: string,
+		time: number | null,
+		line: JsonlLine,
+		argsPath: readonly (number | string)[],
+	): DraftToolStep {
 		let action = ACTIONS.get(name) ?? 'other';
 		if (name === 'write_file' && args.Overwrite === true) action = 'edit';
-		const step: DraftToolStep = {
-			action,
-			changes: [],
-			command: null,
-			durationMs: null,
-			id,
-			input: null,
-			kind: 'tool',
-			matches: null,
-			output: null,
-			plan: null,
-			server: null,
-			status: 'unknown',
-			subagent: null,
-			subject: toolSubject(args),
-			time,
-			toolName: name,
-		};
-		if (action === 'run') {
-			step.command = {
-				commandLine: args.CommandLine ?? '',
-				exitCode: null,
-				workingDirectory: null,
-			};
+		if (name === 'manage_task' && args.Action === 'kill') action = 'stop';
+		const step = toolStep(id, time, action, name, toolSubject(args));
+		const markdown = (key: string, value: string | undefined): ReturnType<typeof lineText> | null =>
+			value === undefined || value.trim() === ''
+				? null
+				: lineText(line, value, [...argsPath, key], 'text', TEXT_LIMITS.reply);
+		switch (action) {
+			case 'message': {
+				const text = markdown('Message', args.Message);
+				step.message = text === null ? null : { task: false, text };
+				step.target = { id: null, kind: 'subagent', name: args.Recipient ?? null };
+				break;
+			}
+			case 'plan':
+				step.plan = [];
+				break;
+			case 'read': {
+				const { EndLine: end, StartLine: start } = args;
+				if (start !== undefined && end !== undefined && end >= start) {
+					step.readRange = { end, kind: 'lines', start };
+				}
+				break;
+			}
+			case 'run':
+				step.command = stepCommand(args.CommandLine ?? '', null);
+				break;
+			case 'schedule': {
+				const seconds = args.DurationSeconds;
+				step.schedule = {
+					afterMs: seconds === undefined ? null : seconds * 1000,
+					change: 'set',
+					description: args.TimerCondition ?? null,
+				};
+				step.subject = args.Prompt === undefined ? null : firstLine(args.Prompt);
+				break;
+			}
+			case 'stop':
+				step.subject = null;
+				step.target =
+					name === 'manage_task'
+						? { id: args.TaskId ?? null, kind: 'task', name: null }
+						: { id: null, kind: 'subagents', name: null };
+				break;
+			case 'subagent':
+				step.subagent = startedSubagent(args.Role ?? args.TypeName ?? null, {
+					agentType: args.TypeName ?? null,
+					model: args.Model ?? null,
+					task: markdown('Prompt', args.Prompt),
+				});
+				break;
+			case 'web':
+				step.scope = args.domain ?? null;
+				break;
+			default:
+				break;
 		}
-		if (action === 'subagent') {
-			step.subagent = {
-				agentType: args.TypeName ?? args.Role ?? null,
-				conversation: null,
-				description:
-					args.Prompt === undefined ? (args.Message ?? null) : firstLine(args.Prompt).slice(0, 200),
-			};
-		}
-		if (action === 'plan') step.plan = [];
 		return step;
 	}
 
@@ -466,6 +525,11 @@ export class AntigravityTranscript implements TranscriptReader {
 		const content = record.content ?? '';
 		const shown = antigravityOutputText(content);
 		let status = STATUSES.get(record.status ?? '') ?? 'unknown';
+		if (record.truncated_fields?.includes('content') === true) step.outputCut = { kind: 'agent' };
+		step.images = (record.media ?? []).flatMap(({ mime_type: mediaType, uri }, index) => {
+			if (uri === undefined || uri === '') return [];
+			return [mediaImage(uri, mediaType, line, index)];
+		});
 		const error = record.error;
 		if (status === 'failed' && error !== undefined && error !== '') {
 			step.output = lineText(line, error, ['error'], 'text', TEXT_LIMITS.output);

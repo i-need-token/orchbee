@@ -38,15 +38,6 @@ button.header:focus-visible {
 	white-space: nowrap;
 }
 
-.subject {
-	color: var(--ob-sys-color-text-primary);
-}
-
-.code {
-	color: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-code-sm);
-}
-
 .added {
 	flex: none;
 	color: var(--ob-sys-color-status-success-text);
@@ -60,14 +51,26 @@ button.header:focus-visible {
 	font: var(--ob-sys-typography-label-sm);
 }
 
-.title .fact {
-	margin-inline-start: var(--ob-ref-space-1);
-}
-
 .status {
 	display: inline-flex;
 	align-items: center;
 	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+}
+
+/* A failure's reason keeps its room while the title gives way, up to half the line, and its dot
+   stays. */
+.status[data-failure] {
+	flex: 0 0 auto;
+	max-inline-size: 50%;
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.reason {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .dot {
@@ -79,6 +82,17 @@ button.header:focus-visible {
 }
 
 .details {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
 	padding-block: var(--ob-ref-space-1) var(--ob-ref-space-3);
 	padding-inline-start: var(--ob-ref-space-6);
+}
+
+.failure {
+	margin: 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
 }

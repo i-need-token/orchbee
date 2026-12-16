@@ -1,4 +1,5 @@
 import type { CensusEntry } from '../agent-conversation-coverage';
+import type { ConversationFormCount } from '../agent-conversation-policy';
 import type {
 	AgentConversation,
 	AgentConversationSource,
@@ -33,6 +34,14 @@ export interface TranscriptOpenListener {
 	): void;
 	progress(read: number, total: number): void;
 	failed(message: string): void;
+	/** The forms the view shows of the whole conversation, after its final stage; only where asked for. */
+	forms?(forms: readonly ConversationFormCount[]): void;
+}
+
+/** What a whole record holds by type, and the forms the view shows of it. */
+interface RecordCount {
+	readonly census: readonly CensusEntry[];
+	readonly forms: readonly ConversationFormCount[];
 }
 
 /**
@@ -78,6 +87,7 @@ export class TranscriptWorkerClient {
 	): TranscriptRequestHandle {
 		const requestId = this.#nextRequest++;
 		let assembler: ConversationPieceAssembler | null = null;
+		const forms = listener.forms !== undefined;
 		this.#handlers.set(requestId, (response) => {
 			switch (response.kind) {
 				case 'conversation-start':
@@ -89,12 +99,16 @@ export class TranscriptWorkerClient {
 				case 'conversation-end': {
 					const finished = assembler?.finish();
 					assembler = null;
-					if (response.stage === 'final') this.#handlers.delete(requestId);
+					if (response.stage === 'final' && !forms) this.#handlers.delete(requestId);
 					if (finished !== undefined) {
 						listener.conversation(finished, response.stage, response.census);
 					}
 					return;
 				}
+				case 'forms':
+					this.#handlers.delete(requestId);
+					listener.forms?.(response.forms);
+					return;
 				case 'progress':
 					listener.progress(response.read, response.total);
 					return;
@@ -105,7 +119,7 @@ export class TranscriptWorkerClient {
 				default:
 			}
 		});
-		this.#send({ context, file, kind: 'open', requestId, source });
+		this.#send({ context, file, forms, kind: 'open', requestId, source });
 		return { cancel: () => this.#cancel(requestId) };
 	}
 
@@ -113,11 +127,11 @@ export class TranscriptWorkerClient {
 	census(
 		file: File,
 		source: AgentConversationSource,
-		done: (census: readonly CensusEntry[] | null) => void,
+		done: (count: RecordCount | null) => void,
 	): TranscriptRequestHandle {
 		const requestId = this.#nextRequest++;
 		this.#handlers.set(requestId, (response) => {
-			if (response.kind === 'census') done(response.census);
+			if (response.kind === 'census') done({ census: response.census, forms: response.forms });
 			else if (response.kind === 'failed') done(null);
 			else return;
 			this.#handlers.delete(requestId);

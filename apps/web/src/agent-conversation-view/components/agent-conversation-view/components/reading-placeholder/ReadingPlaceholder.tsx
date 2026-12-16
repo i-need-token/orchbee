@@ -1,7 +1,7 @@
 import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { ReactNode } from 'react';
 
-import type { PlaceholderRow } from '../../../../conversation-rows';
+import type { PlaceholderRow } from '../../../../../agent-conversation-policy';
 import styles from './ReadingPlaceholder.module.css';
 
 interface ReadingPlaceholderProps {

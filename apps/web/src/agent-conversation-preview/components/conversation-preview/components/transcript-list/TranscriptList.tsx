@@ -9,7 +9,7 @@ import { Input } from '@orchbee/ui/components';
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import type { AgentConversationSource } from '../../../../../agent-conversation-model';
-import { withoutDirectionControls } from '../../../../../agent-conversation-view';
+import { withoutDirectionControls } from '../../../../../agent-conversation-policy';
 import type { TranscriptSummary } from '../../../../../agent-transcripts';
 import { fileSizeText } from '../../../../../code-editor';
 import type { OpenedTranscript } from '../../../../OpenedTranscript';

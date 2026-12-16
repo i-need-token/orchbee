@@ -3,11 +3,20 @@ import { z } from 'zod';
 import { RecordCensus, type CensusEntry, type RecordLanding } from '../agent-conversation-coverage';
 import type {
 	AgentConversation,
+	ConversationErrorCause,
+	ConversationFailureReason,
 	ConversationFileChange,
 	ConversationImage,
 	ConversationItem,
+	ConversationLink,
+	ConversationMessagePart,
 	ConversationNotice,
+	ConversationNoticeTopic,
 	ConversationPlanEntry,
+	ConversationStepFailure,
+	ConversationSubagent,
+	ConversationTarget,
+	ConversationTaskReport,
 	ConversationText,
 	ConversationToolAction,
 	ConversationToolStatus,
@@ -19,24 +28,35 @@ import {
 	type DraftSeparator,
 	type DraftToolStep,
 	type DraftTurn,
+	type DraftUserMessage,
 } from './ConversationAssembler';
 import type { JsonlLine } from './jsonl-lines';
 import {
 	createdText,
+	detached,
 	encodeContentToken,
 	inlineText,
+	pastedBlocks,
 	patchText,
 	plainText,
 	replacementText,
 } from './transcript-content';
 import {
+	errorCause,
+	errorItem,
 	firstLine,
 	lineCount,
 	lineText,
+	noticeItem,
+	quietTurn,
 	recordTime,
 	settleUnresolvedSteps,
+	startedSubagent,
+	stepCommand,
 	taggedText,
 	TEXT_LIMITS,
+	toolStep,
+	userMessageItem,
 	type TranscriptContext,
 	type TranscriptReader,
 } from './transcript-reader';
@@ -83,7 +103,6 @@ const HIDDEN_ATTACHMENTS: ReadonlyMap<string, RecordLanding> = new Map([
 	['deferred_tools_record', 'model-context'],
 	['edited_text_file', 'model-context'],
 	['environment', 'model-context'],
-	['file', 'message'],
 	['hook_additional_context', 'model-context'],
 	['instructions', 'model-context'],
 	['invoked_skills', 'model-context'],
@@ -92,7 +111,6 @@ const HIDDEN_ATTACHMENTS: ReadonlyMap<string, RecordLanding> = new Map([
 	['nested_memory', 'model-context'],
 	['plan_mode_exit', 'divider'],
 	['prompt_snapshot', 'model-context'],
-	['read_truncation_notice', 'step'],
 	['remote_session_change', 'model-context'],
 	['session_context', 'model-context'],
 	['session_cron_carry', 'model-context'],
@@ -122,25 +140,61 @@ const TOOL_LANDINGS: ReadonlyMap<string, RecordLanding> = new Map([
 const ACTIONS: ReadonlyMap<string, ConversationToolAction> = new Map([
 	['Agent', 'subagent'],
 	['Bash', 'run'],
+	['CronCreate', 'schedule'],
+	['CronDelete', 'schedule'],
 	['Edit', 'edit'],
 	['ExitPlanMode', 'plan'],
 	['Glob', 'search'],
 	['Grep', 'search'],
-	['ListAgents', 'subagent'],
+	['KillShell', 'stop'],
+	['Monitor', 'monitor'],
 	['MultiEdit', 'edit'],
 	['NotebookEdit', 'edit'],
 	['PowerShell', 'run'],
 	['Read', 'read'],
-	['SendMessage', 'subagent'],
+	['SendMessage', 'message'],
+	['Skill', 'skill'],
 	['Task', 'subagent'],
 	['TaskCreate', 'plan'],
 	['TaskGet', 'plan'],
 	['TaskList', 'plan'],
+	['TaskStop', 'stop'],
 	['TaskUpdate', 'plan'],
 	['TodoWrite', 'plan'],
 	['WebFetch', 'web'],
 	['WebSearch', 'web'],
 	['Write', 'edit'],
+]);
+
+/** Claude Code's words for a tool that failed, by the cause the view words itself. */
+const FAILURE_REASONS: readonly (readonly [RegExp, ConversationFailureReason])[] = [
+	[/^(?:File|Path) does not exist|^ENOENT|no such file or directory/u, 'file-not-found'],
+	[/^String to replace not found/u, 'text-not-found'],
+	[/^Found \d+ matches of the string to replace/u, 'text-ambiguous'],
+	[/^File has not been read yet/u, 'not-read'],
+	[/^File has been modified since read/u, 'changed-since-read'],
+	[/^File content \([^)]*\) exceeds maximum allowed/u, 'file-too-large'],
+	[/^No changes to make/u, 'no-change'],
+];
+/** A tool use that Claude Code's own rules or the permission settings refused to run. */
+const BLOCKED = /^(?:Blocked: |Permission for this tool use was denied)/u;
+const TIMED_OUT = /^(?:Ripgrep search timed out|Command timed out)/u;
+
+/** The errors Claude Code names, by what the view calls them. */
+const ERROR_CAUSES: ReadonlyMap<string, ConversationErrorCause> = new Map([
+	['authentication_failed', 'sign-in'],
+	['billing_error', 'account'],
+	['oauth_org_not_allowed', 'account'],
+	['rate_limit', 'usage-limit'],
+	['server_error', 'server'],
+]);
+
+/** How a background task or subagent ended, as its notice says. */
+const TASK_STATES: ReadonlyMap<string, NonNullable<ConversationTaskReport['state']>> = new Map([
+	['completed', 'finished'],
+	['failed', 'failed'],
+	['killed', 'stopped'],
+	['stopped', 'stopped'],
 ]);
 
 const PLAN_STATUSES: ReadonlyMap<string, ConversationPlanEntry['status']> = new Map([
@@ -162,6 +216,7 @@ const optionalBoolean = z.boolean().optional().catch(undefined);
 const optionalLink = z.string().nullable().optional().catch(undefined);
 
 const claudeRecord = z.object({
+	agentId: optionalString,
 	aiTitle: optionalString,
 	attachment: z.unknown().optional(),
 	compactMetadata: z
@@ -169,9 +224,11 @@ const claudeRecord = z.object({
 		.optional()
 		.catch(undefined),
 	content: z.unknown().optional(),
+	commandRun: z.object({ command: optionalString }).optional().catch(undefined),
 	customTitle: optionalString,
 	cwd: optionalString,
 	durationMs: optionalNumber,
+	error: optionalString,
 	isApiErrorMessage: optionalBoolean,
 	isCompactSummary: optionalBoolean,
 	isMeta: optionalBoolean,
@@ -181,6 +238,7 @@ const claudeRecord = z.object({
 	origin: z.object({ kind: z.string() }).optional().catch(undefined),
 	parentUuid: optionalLink,
 	permissionDecision: z.object({ decision: optionalString }).optional().catch(undefined),
+	quotaLimits: z.object({ resetsAt: optionalNumber }).optional().catch(undefined),
 	sessionId: optionalString,
 	subtype: optionalString,
 	summary: optionalString,
@@ -221,17 +279,24 @@ const imageBlock = z.object({
 const attachmentValue = z.object({
 	commandMode: optionalString,
 	content: z.unknown().optional(),
+	displayPath: optionalString,
+	filename: optionalString,
 	hookName: optionalString,
 	prompt: z.unknown().optional(),
+	toolUseID: optionalString,
 	type: z.string(),
 });
 
 const toolInput = z.object({
 	command: optionalString,
 	content: optionalString,
+	cron: optionalString,
 	description: optionalString,
+	effort: optionalString,
 	file_path: optionalString,
+	glob: optionalString,
 	message: optionalString,
+	model: optionalString,
 	new_string: optionalString,
 	notebook_path: optionalString,
 	old_string: optionalString,
@@ -239,9 +304,13 @@ const toolInput = z.object({
 	pattern: optionalString,
 	prompt: optionalString,
 	query: optionalString,
+	recipient: optionalString,
+	run_in_background: z.union([z.boolean(), z.string()]).optional().catch(undefined),
+	shell_id: optionalString,
 	skill: optionalString,
 	subagent_type: optionalString,
 	summary: optionalString,
+	task_id: optionalString,
 	to: optionalString,
 	todos: z
 		.array(z.object({ content: z.string(), status: z.string() }))
@@ -253,16 +322,47 @@ const toolInput = z.object({
 type ToolInput = z.infer<typeof toolInput>;
 
 const hunkLines = z.array(z.object({ lines: z.array(z.string()) }));
-const commandResult = z.object({ backgroundTaskId: optionalString, interrupted: optionalBoolean });
+const commandResult = z.object({
+	backgroundTaskId: optionalString,
+	interrupted: optionalBoolean,
+	persistedOutputPath: optionalString,
+	returnCodeInterpretation: optionalString,
+});
+const readResult = z.object({
+	file: z.object({
+		numLines: optionalNumber,
+		startLine: optionalNumber,
+		totalLines: optionalNumber,
+		truncatedByTokenCap: optionalBoolean,
+	}),
+});
+const messageResult = z.object({ resumedAgentId: optionalString, revivedAgentId: optionalString });
+const stopResult = z.object({
+	command: optionalString,
+	task_id: optionalString,
+	task_type: optionalString,
+});
+const cronResult = z.object({ humanSchedule: optionalString });
+const monitorResult = z.object({ taskId: optionalString });
+const fetchResult = z.object({ code: optionalNumber, url: optionalString });
+const webSearchResult = z.object({ results: z.array(z.unknown()).catch([]) });
+const webSearchHits = z.object({
+	content: z.array(z.object({ title: optionalString, url: z.string() })).catch([]),
+});
 const fileResult = z.object({
 	content: optionalString,
 	filePath: optionalString,
 	structuredPatch: z.unknown().optional(),
 	type: optionalString,
 });
-const searchResult = z.object({ numFiles: optionalNumber, numLines: optionalNumber });
+const searchResult = z.object({
+	numFiles: optionalNumber,
+	numLines: optionalNumber,
+	numMatches: optionalNumber,
+});
 const agentResult = z.object({
 	agentId: optionalString,
+	content: z.unknown().optional(),
 	status: optionalString,
 	totalDurationMs: optionalNumber,
 });
@@ -300,11 +400,12 @@ const NO_EVENTS: readonly ClaudeEvent[] = [];
 type UserText = { readonly type: string } & (
 	| { readonly kind: 'hidden' }
 	| { readonly kind: 'interrupt' }
-	| { readonly kind: 'notice'; readonly text: string; readonly topic: ConversationNotice['topic'] }
-	| { readonly kind: 'prompt'; readonly text: string; readonly via: 'command' | 'typed' }
+	| { readonly kind: 'notice'; readonly text: string; readonly topic: ConversationNoticeTopic }
+	| { readonly kind: 'prompt'; readonly text: string; readonly via: 'command' | 'shell' | 'typed' }
+	| { readonly kind: 'shell-output'; readonly text: string }
 );
 
-const ORIGIN_TOPICS: ReadonlyMap<string, ConversationNotice['topic']> = new Map([
+const ORIGIN_TOPICS: ReadonlyMap<string, ConversationNoticeTopic> = new Map([
 	['auto-continuation', 'system'],
 	['peer', 'message'],
 	['task-notification', 'task'],
@@ -314,8 +415,12 @@ function userText(text: string, origin: string | undefined): UserText {
 	if (text.startsWith(INTERRUPTED)) return { kind: 'interrupt', type: 'user/interrupt' };
 	if (origin !== undefined && origin !== 'human') {
 		const topic = ORIGIN_TOPICS.get(origin) ?? 'system';
-		const summary = topic === 'task' ? taggedText(text, 'summary') : null;
-		return { kind: 'notice', text: summary ?? text, topic, type: `user/origin/${origin}` };
+		return {
+			kind: 'notice',
+			text: topic === 'task' ? taskSummary(text) : text,
+			topic,
+			type: `user/origin/${origin}`,
+		};
 	}
 	const command = taggedText(text, 'command-name');
 	if (command !== null) {
@@ -329,13 +434,17 @@ function userText(text: string, origin: string | undefined): UserText {
 	}
 	const shell = taggedText(text, 'bash-input');
 	if (shell !== null) {
-		return { kind: 'prompt', text: `! ${shell}`, type: 'user/bash-input', via: 'command' };
+		return { kind: 'prompt', text: shell, type: 'user/bash-input', via: 'shell' };
+	}
+	const shellOutput = [taggedText(text, 'bash-stdout'), taggedText(text, 'bash-stderr')].filter(
+		(part): part is string => part !== null && part !== '',
+	);
+	if (shellOutput.length > 0) {
+		return { kind: 'shell-output', text: shellOutput.join('\n'), type: 'user/bash-output' };
 	}
 	const output = [
 		taggedText(text, 'local-command-stdout'),
 		taggedText(text, 'local-command-stderr'),
-		taggedText(text, 'bash-stdout'),
-		taggedText(text, 'bash-stderr'),
 	].filter((part): part is string => part !== null && part !== '');
 	if (output.length > 0) {
 		return {
@@ -378,6 +487,135 @@ function toolAction(name: string): ConversationToolAction {
 	return ACTIONS.get(name) ?? 'other';
 }
 
+/** The error a tool returned, without the tags Claude Code wraps it in. */
+function toolError(output: string): string {
+	return output
+		.replace(/^\s*<tool_use_error>/u, '')
+		.replace(/<\/tool_use_error>\s*$/u, '')
+		.trim();
+}
+
+/** Why a tool failed, from the error Claude Code returned for it. */
+function failureOf(error: string): ConversationStepFailure {
+	const reason = FAILURE_REASONS.find(([pattern]) => pattern.test(error))?.[1] ?? null;
+	const status = /status code (\d{3})/u.exec(error)?.[1];
+	return {
+		httpStatus: status === undefined ? null : Number(status),
+		reason,
+		text: firstLine(error).slice(0, 300),
+	};
+}
+
+/** A time Claude Code wrote in seconds or milliseconds, in milliseconds. */
+function epochMilliseconds(value: number | undefined): number | null {
+	if (value === undefined) return null;
+	return value < 1e12 ? value * 1000 : value;
+}
+
+/** What a notice about a background task or subagent says in one line. */
+function taskSummary(text: string): string {
+	return (
+		taggedText(text, 'summary') ??
+		taggedText(text, 'event') ??
+		firstLine(text.replace(/<[^>]*>/gu, ' ').trim())
+	);
+}
+
+/** A slash command as Claude Code names it, with its slash. */
+function slashCommand(name: string | undefined): string | null {
+	if (name === undefined || name === '') return null;
+	return name.startsWith('/') ? name : `/${name}`;
+}
+
+/** The images a tool's result holds, by where each sits in the record. */
+function resultImages(
+	line: JsonlLine,
+	content: unknown,
+	path: readonly (number | string)[],
+): ConversationImage[] {
+	if (!Array.isArray(content)) return [];
+	const images: ConversationImage[] = [];
+	content.forEach((block: unknown, index) => {
+		const image = imageBlock.safeParse(block);
+		if (!image.success) return;
+		images.push({
+			kind: 'content',
+			mediaType: image.data.source.media_type,
+			reference: {
+				token: encodeContentToken({
+					end: line.end,
+					mode: 'image',
+					path: [...path, index],
+					start: line.start,
+				}),
+			},
+		});
+	});
+	return images;
+}
+
+/** The other Agent or background task a step stands for, as a notice about it names it. */
+function targetOf(step: DraftToolStep): ConversationTarget {
+	if (step.subagent !== null) {
+		return {
+			id: step.subagent.conversation?.id ?? null,
+			kind: 'subagent',
+			name: step.subagent.name,
+		};
+	}
+	if (step.target !== null) return step.target;
+	return {
+		id: step.backgroundId,
+		kind: 'task',
+		name: step.command === null ? step.subject : firstLine(step.command.commandLine),
+	};
+}
+
+/** A subagent's state from a report that it ended. */
+const ENDED_SUBAGENTS: ReadonlyMap<
+	NonNullable<ConversationTaskReport['state']>,
+	ConversationSubagent['state']
+> = new Map([
+	['failed', 'failed'],
+	['finished', 'finished'],
+	['stopped', 'stopped'],
+]);
+
+/** Whether a subagent's state is still one that a later report may end. */
+function subagentOnItsWay(subagent: ConversationSubagent): boolean {
+	return subagent.state === 'running' || subagent.state === 'starting';
+}
+
+/**
+ * A person's message split at the blocks they pasted, with its text as the line holds it at `path`;
+ * empty where they pasted none.
+ */
+function messageParts(
+	line: JsonlLine,
+	text: string,
+	path: readonly (number | string)[],
+): ConversationMessagePart[] {
+	const blocks = pastedBlocks(text);
+	if (blocks.length === 0) return [];
+	const parts: ConversationMessagePart[] = [];
+	let at = 0;
+	const typed = (end: number): void => {
+		const part = text.slice(at, end).trim();
+		if (part !== '') parts.push({ kind: 'typed', text: detached(part) });
+	};
+	blocks.forEach((block, index) => {
+		typed(block.start);
+		parts.push({
+			kind: 'pasted',
+			lines: lineCount(block.text),
+			text: lineText(line, block.text, [...path, index], 'pasted', TEXT_LIMITS.prompt),
+		});
+		at = block.end;
+	});
+	typed(text.length);
+	return parts;
+}
+
 function toolSubject(input: ToolInput): string | null {
 	const subject =
 		input.file_path ??
@@ -407,9 +645,20 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 	readonly #seen = new Set<string>();
 	readonly #steps = new Map<string, DraftToolStep>();
 	readonly #stepTimes = new Map<DraftToolStep, number>();
+	/** Background commands, monitors and subagents, by the id the notices about them name. */
+	readonly #tasks = new Map<string, DraftToolStep>();
+	/** Subagents by their conversation's id, which a message that wakes one names. */
+	readonly #subagents = new Map<string, DraftToolStep>();
+	/** The person's messages by the records a file they attached may follow: theirs and each file's. */
+	readonly #attaching = new Map<string, DraftUserMessage>();
+	/** The shell command a person ran, until its output arrives. */
+	#shell: DraftUserMessage | null = null;
+	/** The slash command a person ran, until its output arrives. */
+	#command: string | null = null;
 	#aiTitle: string | null = null;
 	#customTitle: string | null = null;
 	#id: string | null = null;
+	#parent: ConversationLink | null = null;
 	#summaryTitle: string | null = null;
 	#workspace: string | null = null;
 
@@ -443,6 +692,11 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				return;
 			}
 			this.#seen.add(record.uuid);
+		}
+		// A subagent's records name its own id, and the session that started it as theirs.
+		if (record.agentId !== undefined) {
+			this.#id ??= record.agentId;
+			if (record.sessionId !== undefined) this.#parent ??= { id: record.sessionId };
 		}
 		this.#id ??= record.sessionId ?? null;
 		this.#workspace ??= record.cwd ?? null;
@@ -514,7 +768,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			const lastItem = turn.items.at(-1);
 			if (turn.ending === 'unfinished') {
 				if (lastItem?.kind === 'error') turn.ending = 'failed';
-				else if (stopped.has(turn)) turn.ending = 'completed';
+				else if (stopped.has(turn) || quietTurn(turn)) turn.ending = 'completed';
 				else if (!last) turn.ending = 'interrupted';
 			} else if (turn.ending === 'completed' && lastItem?.kind === 'error') {
 				turn.ending = 'failed';
@@ -530,6 +784,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		return {
 			entries,
 			id: this.#id ?? this.#context.id ?? 'claude-code',
+			parent: this.#parent,
 			source: 'claude-code',
 			title: this.#customTitle ?? this.#aiTitle ?? this.#summaryTitle ?? this.#context.title,
 			truncatedStart: this.#context.partial,
@@ -682,13 +937,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			case 'compact-summary': {
 				const compaction = assembler.lastSeparator?.compaction;
 				if (compaction === undefined || compaction === null || compaction.summary !== null) {
-					assembler.add({
-						id: event.id,
-						kind: 'notice',
-						text: event.text,
-						time: record.time,
-						topic: 'recap',
-					});
+					assembler.add(noticeItem(event.id, record.time, 'recap', event.text));
 				} else {
 					compaction.summary = event.text;
 				}
@@ -790,6 +1039,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		const origin = record.origin?.kind;
 		const classified = userText(joined, origin);
 		const id = String(line.start);
+		const path = ['message', 'content'];
 		switch (classified.kind) {
 			case 'hidden':
 				this.#census.count(
@@ -801,36 +1051,113 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				this.#census.count(classified.type, 'fold');
 				events.push({ kind: 'interrupt' });
 				return false;
-			case 'notice':
+			case 'notice': {
+				const { text, topic } = classified;
 				this.#census.count(
 					classified.type,
-					classified.topic === 'command' || classified.topic === 'system' ? 'notice' : 'trigger',
+					topic === 'command' || topic === 'system' ? 'notice' : 'trigger',
 				);
-				events.push({
-					item: {
+				let notice: ConversationNotice;
+				if (topic === 'task') {
+					notice = noticeItem(id, time, topic, inlineText(text), {
+						task: this.#taskReport(line, joined, path),
+					});
+				} else if (topic === 'command') {
+					const command = this.#command;
+					this.#command = null;
+					const tags = 'local-command-stdout|local-command-stderr';
+					notice = noticeItem(
 						id,
-						kind: 'notice',
-						text: this.#ownText(line, classified.text, joined, TEXT_LIMITS.notice),
 						time,
-						topic: classified.topic,
-					},
-					kind: 'item',
-				});
+						topic,
+						lineText(line, text, [...path, tags], 'tag', TEXT_LIMITS.notice),
+						{ command },
+					);
+				} else {
+					notice = noticeItem(
+						id,
+						time,
+						topic,
+						this.#ownText(line, text, joined, TEXT_LIMITS.notice),
+					);
+				}
+				events.push({ item: notice, kind: 'item' });
 				return false;
+			}
 			case 'prompt': {
 				this.#census.count(classified.type, 'message');
+				const { via } = classified;
 				const text =
-					classified.via === 'command'
-						? inlineText(classified.text)
-						: lineText(line, joined, ['message', 'content'], 'text', TEXT_LIMITS.prompt);
-				events.push({
-					id,
-					kind: 'prompt',
-					message: { id, images, kind: 'user-message', text, time, via: classified.via },
-				});
+					via === 'typed'
+						? lineText(line, joined, path, 'text', TEXT_LIMITS.prompt)
+						: inlineText(classified.text);
+				const prompt = userMessageItem(id, time, text, via, images);
+				if (via === 'typed') prompt.parts = messageParts(line, joined, path);
+				if (via === 'command') this.#command = classified.text.split(' ', 1)[0] ?? null;
+				this.#shell = via === 'shell' ? prompt : null;
+				if (record.uuid !== undefined) this.#attaching.set(record.uuid, prompt);
+				events.push({ id, kind: 'prompt', message: prompt });
 				return origin === undefined || origin === 'human';
 			}
+			case 'shell-output': {
+				const shell = this.#shell;
+				this.#shell = null;
+				const output = lineText(
+					line,
+					classified.text,
+					[...path, 'bash-stdout|bash-stderr'],
+					'tag',
+					TEXT_LIMITS.output,
+				);
+				if (shell === null) {
+					this.#census.count(classified.type, 'notice');
+					events.push({ item: noticeItem(id, time, 'command', output), kind: 'item' });
+				} else {
+					this.#census.count(classified.type, 'message');
+					shell.output = output;
+				}
+				return false;
+			}
 		}
+	}
+
+	/**
+	 * What a notice about a background task or subagent reports, which also settles the subagent's
+	 * card where the notice says how it ended.
+	 */
+	#taskReport(
+		line: JsonlLine,
+		text: string,
+		path: readonly (number | string)[],
+	): ConversationTaskReport {
+		const callId = taggedText(text, 'tool-use-id');
+		const taskId = taggedText(text, 'task-id');
+		const state = TASK_STATES.get(taggedText(text, 'status') ?? '') ?? null;
+		const resultText = taggedText(text, 'result');
+		const result =
+			resultText === null || resultText === ''
+				? null
+				: lineText(line, resultText, [...path, 'result'], 'tag', TEXT_LIMITS.reply);
+		let step =
+			(callId === null ? undefined : this.#steps.get(callId)) ??
+			(taskId === null ? undefined : this.#tasks.get(taskId));
+		// A message that woke a subagent up reports on the subagent's own card.
+		const woken = step?.subagent === null ? step.target : null;
+		if (woken?.kind === 'subagent' && woken.id !== null) {
+			step = this.#subagents.get(woken.id) ?? step;
+		}
+		const ended = state === null ? undefined : ENDED_SUBAGENTS.get(state);
+		if (step !== undefined && step.subagent !== null && ended !== undefined) {
+			step.subagent = { ...step.subagent, result: result ?? step.subagent.result, state: ended };
+		}
+		const exit = /exit code (\d+)/iu.exec(taggedText(text, 'summary') ?? '')?.[1];
+		return {
+			exitCode: exit === undefined ? null : Number(exit),
+			result,
+			state,
+			stepId: step?.id ?? null,
+			target: step === undefined ? null : targetOf(step),
+		};
 	}
 
 	/**
@@ -865,6 +1192,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				events.push({
 					item: {
 						durationMs: record.thinkingDurationMs ?? null,
+						heading: false,
 						id,
 						kind: 'thinking',
 						text:
@@ -882,13 +1210,19 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				this.#census.count('assistant/text', record.isApiErrorMessage === true ? 'error' : 'text');
 				if (text.data.text.trim() === '') return;
 				const shown = lineText(line, text.data.text, [...path, 'text'], 'text', TEXT_LIMITS.reply);
-				events.push({
-					item:
-						record.isApiErrorMessage === true
-							? { id, kind: 'error', text: shown, time }
-							: { id, kind: 'assistant-message', role: null, text: shown, time },
-					kind: 'item',
-				});
+				if (record.isApiErrorMessage === true) {
+					const cause =
+						message.data.stop_reason === 'refusal'
+							? 'refused'
+							: (ERROR_CAUSES.get(record.error ?? '') ?? errorCause(text.data.text));
+					const resetsAt = epochMilliseconds(record.quotaLimits?.resetsAt);
+					events.push({ item: errorItem(id, time, shown, cause, resetsAt), kind: 'item' });
+				} else {
+					events.push({
+						item: { id, kind: 'assistant-message', role: null, text: shown, time },
+						kind: 'item',
+					});
+				}
 				return;
 			}
 			const toolUse = toolUseBlock.safeParse(block);
@@ -906,7 +1240,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			if (typed.success && typed.data.type === 'redacted_thinking') {
 				this.#census.count('assistant/redacted_thinking', 'thinking');
 				events.push({
-					item: { durationMs: null, id, kind: 'thinking', text: null, time },
+					item: { durationMs: null, heading: false, id, kind: 'thinking', text: null, time },
 					kind: 'item',
 				});
 				return;
@@ -914,7 +1248,13 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			const typeName = `assistant/${typed.success ? typed.data.type : 'block'}`;
 			events.push(this.#unrecognized(line, typeName, 'json', path, `u${id}`));
 		});
-		if (message.data.stop_reason === 'end_turn') events.push({ kind: 'stop' });
+		const stopReason = message.data.stop_reason;
+		if (stopReason === 'end_turn') events.push({ kind: 'stop' });
+		// The model stopped at its length limit: what it wrote is all there is of the answer.
+		if (stopReason === 'max_tokens' && record.isApiErrorMessage !== true) {
+			const id = `${String(line.start)}.cut`;
+			events.push({ item: errorItem(id, time, inlineText(''), 'cut-off'), kind: 'item' });
+		}
 		return message.data.id ?? null;
 	}
 
@@ -930,38 +1270,62 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		const input: ToolInput = parsed.success ? parsed.data : {};
 		const name = block.name;
 		const action = toolAction(name);
+		const step = toolStep(id, time, action, name, toolSubject(input));
 		const json = block.input === undefined ? '' : JSON.stringify(block.input, null, 2);
-		const step: DraftToolStep = {
-			action,
-			changes: [],
-			command: null,
-			durationMs: null,
-			id,
-			input: json === '' ? null : lineText(line, json, inputPath, 'json', TEXT_LIMITS.input),
-			kind: 'tool',
-			matches: null,
-			output: null,
-			plan: null,
-			server: null,
-			status: 'unknown',
-			subagent: null,
-			subject: toolSubject(input),
-			time,
-			toolName: name,
-		};
-		if (action === 'run') {
-			step.command = { commandLine: input.command ?? '', exitCode: null, workingDirectory: null };
-		}
-		if (action === 'mcp') {
-			const [, server = null] = name.split('__');
-			step.server = server;
-		}
-		if (action === 'subagent') {
-			step.subagent = {
-				agentType: input.subagent_type ?? null,
-				conversation: null,
-				description: input.description ?? input.summary ?? input.message ?? null,
-			};
+		if (json !== '') step.input = lineText(line, json, inputPath, 'json', TEXT_LIMITS.input);
+		const markdown = (key: string, value: string | undefined): ConversationText | null =>
+			value === undefined || value.trim() === ''
+				? null
+				: lineText(line, value, [...inputPath, key], 'text', TEXT_LIMITS.reply);
+		switch (action) {
+			case 'monitor':
+				step.command = stepCommand(input.command ?? '', null);
+				step.subject = input.description ?? step.subject;
+				break;
+			case 'mcp': {
+				const [, server = null] = name.split('__');
+				step.server = server;
+				break;
+			}
+			case 'message': {
+				const key = input.message === undefined ? 'content' : 'message';
+				const text = markdown(key, input.message ?? input.content);
+				step.message = text === null ? null : { task: false, text };
+				const to = input.to ?? input.recipient ?? null;
+				const card = to === null ? undefined : this.#subagents.get(to);
+				step.target = {
+					id: card === undefined ? null : to,
+					kind: 'subagent',
+					name: card?.subagent?.name ?? to,
+				};
+				break;
+			}
+			case 'run':
+				step.command = stepCommand(input.command ?? '', null);
+				break;
+			case 'schedule':
+				step.schedule =
+					name === 'CronDelete'
+						? { afterMs: null, change: 'cancelled', description: null }
+						: { afterMs: null, change: 'set', description: input.cron ?? null };
+				break;
+			case 'search':
+				step.scope = input.path ?? input.glob ?? null;
+				break;
+			case 'stop':
+				step.target = { id: input.task_id ?? input.shell_id ?? null, kind: 'task', name: null };
+				break;
+			case 'subagent':
+				step.subagent = startedSubagent(input.description ?? null, {
+					agentType: input.subagent_type ?? null,
+					background: input.run_in_background === true || input.run_in_background === 'true',
+					effort: input.effort ?? null,
+					model: input.model ?? null,
+					task: markdown('prompt', input.prompt),
+				});
+				break;
+			default:
+				break;
 		}
 		if (input.todos !== undefined) {
 			step.plan = input.todos.map(({ content, status }) => ({
@@ -1029,42 +1393,216 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		const outputPath = ['message', 'content', index, 'content'];
 		step.output =
 			output === '' ? null : lineText(line, output, outputPath, 'text', TEXT_LIMITS.output);
+		step.images = resultImages(line, block.content, outputPath);
 		const started = this.#stepTimes.get(step);
 		if (started !== undefined && time !== null) step.durationMs = Math.max(0, time - started);
-		let status: ConversationToolStatus = block.is_error === true ? 'failed' : 'succeeded';
+		let status: ConversationToolStatus = 'succeeded';
 		if (output.startsWith(REJECTED) || record.permissionDecision?.decision === 'reject') {
 			status = 'denied';
 		} else if (output.startsWith(INTERRUPTED)) {
 			status = 'interrupted';
+		} else if (block.is_error === true) {
+			const error = toolError(output);
+			if (BLOCKED.test(error)) {
+				status = 'blocked';
+				const reason = firstLine(error.replace(/^Blocked: /u, '')).slice(0, 300);
+				step.failure = { httpStatus: null, reason: null, text: reason };
+			} else if (TIMED_OUT.test(error)) {
+				status = 'timed-out';
+			} else {
+				status = 'failed';
+				if (step.action !== 'run') step.failure = failureOf(error);
+			}
 		}
 		const result = record.toolUseResult;
 		const command = commandResult.safeParse(result);
 		if (command.success && command.data.interrupted === true) status = 'interrupted';
-		if (step.command !== null) {
-			if (command.success && command.data.backgroundTaskId !== undefined) status = 'background';
-			const exit = /^Exit code (\d+)/u.exec(output);
-			let exitCode: number | null = null;
-			if (exit !== null) exitCode = Number(exit[1]);
-			else if (status === 'succeeded') exitCode = 0;
-			step.command = { ...step.command, exitCode };
+		if (step.command !== null && step.action === 'run') {
+			status = this.#commandResult(step, command.success ? command.data : null, output, status);
 		}
-		if (step.action === 'edit' && status === 'succeeded') this.#fileResult(step, result, line);
-		if (step.action === 'search') {
-			const search = searchResult.safeParse(result);
-			if (search.success) step.matches = search.data.numLines ?? search.data.numFiles ?? null;
-		}
-		if (step.subagent !== null) {
-			const agent = agentResult.safeParse(result);
-			if (agent.success) {
-				const { agentId, status: agentStatus, totalDurationMs } = agent.data;
-				if (agentId !== undefined) {
-					step.subagent = { ...step.subagent, conversation: { id: agentId } };
+		switch (step.action) {
+			case 'edit':
+				if (status === 'succeeded') this.#fileResult(step, result, line);
+				break;
+			case 'message':
+				this.#messageResult(step, result);
+				break;
+			case 'monitor': {
+				const monitor = monitorResult.safeParse(result);
+				if (monitor.success && monitor.data.taskId !== undefined) {
+					step.backgroundId = monitor.data.taskId;
+					this.#tasks.set(monitor.data.taskId, step);
 				}
-				if (agentStatus === 'async_launched') status = 'background';
-				if (totalDurationMs !== undefined) step.durationMs = totalDurationMs;
+				break;
+			}
+			case 'read':
+				this.#readResult(step, result);
+				break;
+			case 'schedule': {
+				const cron = cronResult.safeParse(result);
+				const description = cron.success ? cron.data.humanSchedule : undefined;
+				if (step.schedule?.change === 'set' && description !== undefined) {
+					step.schedule = { afterMs: null, change: 'set', description };
+				}
+				break;
+			}
+			case 'search': {
+				const search = searchResult.safeParse(result);
+				if (search.success) {
+					const { numFiles, numLines, numMatches } = search.data;
+					step.matches = numMatches ?? numLines ?? numFiles ?? null;
+				}
+				break;
+			}
+			case 'stop':
+				this.#stopResult(step, result);
+				break;
+			case 'web':
+				status = this.#webResult(step, result, status);
+				break;
+			default:
+				break;
+		}
+		if (step.subagent !== null) status = this.#agentResult(step, result, status, line);
+		step.status = status;
+	}
+
+	/** What a command's result says: its exit code, and where it went on in the background. */
+	#commandResult(
+		step: DraftToolStep,
+		data: z.infer<typeof commandResult> | null,
+		output: string,
+		status: ConversationToolStatus,
+	): ConversationToolStatus {
+		const command = step.command;
+		if (command === null) return status;
+		let settled = status;
+		const backgroundId = data?.backgroundTaskId;
+		if (backgroundId !== undefined) {
+			settled = 'background';
+			step.backgroundId = backgroundId;
+			this.#tasks.set(backgroundId, step);
+		}
+		const saved = data?.persistedOutputPath;
+		if (saved !== undefined) step.outputCut = { kind: 'file', path: saved };
+		const exitNote = data?.returnCodeInterpretation ?? null;
+		const exit = /^Exit code (\d+)/u.exec(output)?.[1];
+		let exitCode: number | null = null;
+		if (exit !== undefined) exitCode = Number(exit);
+		else if (settled === 'succeeded' && exitNote === null) exitCode = 0;
+		step.command = { ...command, exitCode, exitNote };
+		return settled;
+	}
+
+	/** The lines a read took, where it took only some of the file. */
+	#readResult(step: DraftToolStep, result: unknown): void {
+		const read = readResult.safeParse(result);
+		if (!read.success) return;
+		const { numLines, startLine, totalLines } = read.data.file;
+		if (numLines === undefined || startLine === undefined || totalLines === undefined) return;
+		if (numLines > 0 && numLines < totalLines) {
+			step.readRange = { end: startLine + numLines - 1, kind: 'lines', start: startLine };
+		}
+	}
+
+	/** Which subagent a message went to, waking it up again where it had ended. */
+	#messageResult(step: DraftToolStep, result: unknown): void {
+		const sent = messageResult.safeParse(result);
+		if (!sent.success) return;
+		const woken = sent.data.resumedAgentId ?? sent.data.revivedAgentId;
+		if (woken === undefined) return;
+		const card = this.#subagents.get(woken);
+		step.target = {
+			id: woken,
+			kind: 'subagent',
+			name: card?.subagent?.name ?? step.target?.name ?? null,
+		};
+		if (card?.subagent !== null && card?.subagent !== undefined) {
+			card.subagent = { ...card.subagent, state: 'running' };
+		}
+	}
+
+	/** Which background task or subagent a stop step stopped. */
+	#stopResult(step: DraftToolStep, result: unknown): void {
+		const stopped = stopResult.safeParse(result);
+		if (!stopped.success) return;
+		const { command: commandLine, task_id: taskId, task_type: taskType } = stopped.data;
+		const id = taskId ?? step.target?.id ?? null;
+		const stoppedStep = id === null ? undefined : (this.#subagents.get(id) ?? this.#tasks.get(id));
+		const subagent = stoppedStep?.subagent ?? null;
+		if (taskType === 'local_agent' || subagent !== null) {
+			step.target = { id, kind: 'subagent', name: subagent?.name ?? null };
+			return;
+		}
+		const name = commandLine ?? stoppedStep?.command?.commandLine ?? null;
+		step.target = { id, kind: 'task', name: name === null ? null : firstLine(name) };
+	}
+
+	/** The pages a web step found or opened, and whether a page it opened failed to load. */
+	#webResult(
+		step: DraftToolStep,
+		result: unknown,
+		status: ConversationToolStatus,
+	): ConversationToolStatus {
+		if (step.toolName === 'WebSearch') {
+			const search = webSearchResult.safeParse(result);
+			if (!search.success) return status;
+			step.sources = search.data.results.flatMap((entry) => {
+				const hits = webSearchHits.safeParse(entry);
+				if (!hits.success) return [];
+				return hits.data.content.map(({ title, url }) => ({ title: title ?? null, url }));
+			});
+			return status;
+		}
+		const fetched = fetchResult.safeParse(result);
+		const url = (fetched.success ? fetched.data.url : undefined) ?? step.subject;
+		if (url !== null) step.sources = [{ title: null, url }];
+		const code = fetched.success ? fetched.data.code : undefined;
+		if (code === undefined || code < 400) return status;
+		step.failure = { httpStatus: code, reason: null, text: null };
+		return 'failed';
+	}
+
+	/** What a subagent's step says of it: its conversation, and whether it went on in the background. */
+	#agentResult(
+		step: DraftToolStep,
+		result: unknown,
+		status: ConversationToolStatus,
+		line: JsonlLine,
+	): ConversationToolStatus {
+		let subagent = step.subagent;
+		if (subagent === null) return status;
+		let settled = status;
+		const agent = agentResult.safeParse(result);
+		if (agent.success) {
+			const { agentId, content, status: agentStatus, totalDurationMs } = agent.data;
+			if (agentId !== undefined) {
+				subagent = { ...subagent, conversation: { id: agentId } };
+				this.#subagents.set(agentId, step);
+				this.#tasks.set(agentId, step);
+			}
+			if (agentStatus === 'async_launched' || agentStatus === 'forked') {
+				settled = 'background';
+				subagent = { ...subagent, background: true };
+			} else if (agentStatus === 'completed' && subagentOnItsWay(subagent)) {
+				const text = plainText(content);
+				const path = ['toolUseResult', 'content'];
+				subagent = {
+					...subagent,
+					result: text.trim() === '' ? null : lineText(line, text, path, 'text', TEXT_LIMITS.reply),
+					state: 'finished',
+				};
+			}
+			if (totalDurationMs !== undefined) step.durationMs = totalDurationMs;
+		}
+		if (subagentOnItsWay(subagent)) {
+			if (settled === 'failed') subagent = { ...subagent, state: 'failed' };
+			else if (settled !== 'succeeded' && settled !== 'background') {
+				subagent = { ...subagent, state: 'stopped' };
 			}
 		}
-		step.status = status;
+		step.subagent = subagent;
+		return settled;
 	}
 
 	/** The change an edit made, as its result records it. */
@@ -1118,24 +1656,16 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 	#system(record: ClaudeRecordValue, line: JsonlLine, events: ClaudeEvent[]): void {
 		const time = recordTime(record.timestamp);
 		const id = String(line.start);
-		const notice = (topic: ConversationNotice['topic']): void => {
-			const text = plainText(record.content);
-			events.push({
-				item: {
-					id,
-					kind: 'notice',
-					text: lineText(
-						line,
-						text === '' ? (record.subtype ?? '') : text,
-						['content'],
-						'text',
-						TEXT_LIMITS.notice,
-					),
-					time,
-					topic,
-				},
-				kind: 'item',
-			});
+		const content = plainText(record.content);
+		const notice = (topic: ConversationNoticeTopic): void => {
+			const text = lineText(
+				line,
+				content === '' ? (record.subtype ?? '') : content,
+				['content'],
+				'text',
+				TEXT_LIMITS.notice,
+			);
+			events.push({ item: noticeItem(id, time, topic, text), kind: 'item' });
 		};
 		const type = `system/${record.subtype ?? ''}`;
 		switch (record.subtype) {
@@ -1168,18 +1698,41 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				this.#census.count(type, 'notice');
 				notice('recap');
 				return;
-			case 'local_command':
+			case 'local_command': {
 				this.#census.count(type, 'notice');
-				notice('command');
+				// The command comes first, and its output names it.
+				const named = taggedText(content, 'command-name');
+				if (named !== null) {
+					this.#command = named;
+					return;
+				}
+				const command = slashCommand(record.commandRun?.command) ?? this.#command;
+				this.#command = null;
+				const tags = 'local-command-stdout|local-command-stderr';
+				const output = [
+					taggedText(content, 'local-command-stdout'),
+					taggedText(content, 'local-command-stderr'),
+				]
+					.filter((part): part is string => part !== null && part !== '')
+					.join('\n');
+				const text =
+					output === ''
+						? lineText(line, content, ['content'], 'text', TEXT_LIMITS.notice)
+						: lineText(line, output, ['content', tags], 'tag', TEXT_LIMITS.notice);
+				events.push({ item: noticeItem(id, time, 'command', text, { command }), kind: 'item' });
 				return;
+			}
 			case 'agents_killed':
+				this.#census.count(type, 'notice');
+				notice('subagents-stopped');
+				return;
 			case 'informational':
 				this.#census.count(type, 'notice');
 				notice('system');
 				return;
 			case 'scheduled_task_fire':
 				this.#census.count(type, 'trigger');
-				notice('task');
+				notice('schedule');
 				return;
 			default:
 				events.push(this.#unrecognized(line, type, 'record'));
@@ -1201,43 +1754,56 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		}
 		const time = recordTime(record.timestamp);
 		const id = String(line.start);
-		if (attachment.type === 'queued_command') {
-			this.#census.count(
-				type,
-				attachment.commandMode === 'task-notification' ? 'trigger' : 'message',
-			);
-			const text = plainText(attachment.prompt);
-			const shown = lineText(line, text, ['attachment', 'prompt'], 'text', TEXT_LIMITS.prompt);
-			events.push({
-				item:
-					attachment.commandMode === 'task-notification'
-						? {
-								id,
-								kind: 'notice',
-								text: inlineText(taggedText(text, 'summary') ?? text),
-								time,
-								topic: 'task',
-							}
-						: { id, images: [], kind: 'user-message', text: shown, time, via: 'queued' },
-				kind: 'item',
-			});
-			return;
+		switch (attachment.type) {
+			case 'file': {
+				// A file the person attached follows their message; one restored after a compaction
+				// follows the record of what was compacted, and only the model needs it.
+				const parent = record.parentUuid ?? null;
+				const message = parent === null ? undefined : this.#attaching.get(parent);
+				const path = attachment.displayPath ?? attachment.filename;
+				if (message === undefined || path === undefined) {
+					this.#census.count(type, 'model-context');
+					return;
+				}
+				this.#census.count(type, 'message');
+				if (!message.files.includes(path)) message.files = [...message.files, path];
+				if (record.uuid !== undefined) this.#attaching.set(record.uuid, message);
+				return;
+			}
+			case 'hook_system_message': {
+				this.#census.count(type, 'notice');
+				const text = plainText(attachment.content);
+				const shown = lineText(line, text, ['attachment', 'content'], 'text', TEXT_LIMITS.notice);
+				events.push({ item: noticeItem(id, time, 'hook', shown), kind: 'item' });
+				return;
+			}
+			case 'queued_command': {
+				const text = plainText(attachment.prompt);
+				const path = ['attachment', 'prompt'];
+				if (attachment.commandMode === 'task-notification') {
+					this.#census.count(type, 'trigger');
+					const task = this.#taskReport(line, text, path);
+					const notice = noticeItem(id, time, 'task', inlineText(taskSummary(text)), { task });
+					events.push({ item: notice, kind: 'item' });
+					return;
+				}
+				this.#census.count(type, 'message');
+				const shown = lineText(line, text, path, 'text', TEXT_LIMITS.prompt);
+				const message = userMessageItem(id, time, shown, 'queued');
+				message.parts = messageParts(line, text, path);
+				if (record.uuid !== undefined) this.#attaching.set(record.uuid, message);
+				events.push({ item: message, kind: 'item' });
+				return;
+			}
+			case 'read_truncation_notice': {
+				this.#census.count(type, 'step');
+				const callId = attachment.toolUseID;
+				const step = callId === undefined ? undefined : this.#steps.get(callId);
+				if (step !== undefined && step.readRange === null) step.readRange = { kind: 'cut' };
+				return;
+			}
+			default:
+				events.push(this.#unrecognized(line, type, 'record'));
 		}
-		if (attachment.type === 'hook_system_message') {
-			this.#census.count(type, 'notice');
-			const text = plainText(attachment.content);
-			events.push({
-				item: {
-					id,
-					kind: 'notice',
-					text: lineText(line, text, ['attachment', 'content'], 'text', TEXT_LIMITS.notice),
-					time,
-					topic: 'system',
-				},
-				kind: 'item',
-			});
-			return;
-		}
-		events.push(this.#unrecognized(line, type, 'record'));
 	}
 }

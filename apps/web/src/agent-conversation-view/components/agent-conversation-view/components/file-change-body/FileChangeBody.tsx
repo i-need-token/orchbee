@@ -2,8 +2,10 @@ import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { useMemo, type ReactNode } from 'react';
 
 import type { ConversationFileChange } from '../../../../../agent-conversation-model';
-import { CONVERSATION_LIMITS } from '../../../../conversation-display-policy';
-import type { ConversationRow } from '../../../../conversation-rows';
+import {
+	CONVERSATION_LIMITS,
+	type ConversationRow,
+} from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { useConversationText } from '../../hooks/useConversationText';
 import { diffLines, type DiffLine } from '../../utils/diffLines';

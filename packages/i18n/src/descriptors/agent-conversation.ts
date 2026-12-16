@@ -11,13 +11,25 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.trigger.backgroundFailed',
 		'Line that starts a turn after a background command failed.',
 	),
+	backgroundFailedUnnamed: message(
+		'agentConversation.trigger.backgroundFailedUnnamed',
+		'Line that starts a turn after a background task whose command the record does not give failed; {code} is its exit code.',
+	),
 	backgroundFinished: message(
 		'agentConversation.trigger.backgroundFinished',
 		'Line that starts a turn the Agent took up when a background command finished.',
 	),
+	backgroundFinishedUnnamed: message(
+		'agentConversation.trigger.backgroundFinishedUnnamed',
+		'Line that starts a turn after a background task whose command the record does not give finished.',
+	),
 	backgroundStopped: message(
 		'agentConversation.trigger.backgroundStopped',
 		'Line that starts a turn after a background command was stopped.',
+	),
+	backgroundStoppedUnnamed: message(
+		'agentConversation.trigger.backgroundStoppedUnnamed',
+		'Line that starts a turn after a background task whose command the record does not give was stopped.',
 	),
 	changesMore: message(
 		'agentConversation.changes.more',
@@ -63,6 +75,62 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.details.copyOutput',
 		'Tooltip and accessible name of the icon button over a command’s output that copies all of it.',
 	),
+	detailsCopyRaw: message(
+		'agentConversation.details.copyRaw',
+		'Button that copies what a tool was given and gave back, as recorded.',
+	),
+	detailsExitNote: message(
+		'agentConversation.details.exitNote',
+		"Under a command's output: its exit code, which is not 0, and what the Agent said of it, as that a search found nothing.",
+	),
+	detailsFailure: message(
+		'agentConversation.details.failure',
+		'Heading of what the Agent said of why a step failed.',
+	),
+	detailsFetched: message(
+		'agentConversation.details.fetched',
+		'Button that shows what a web step fetched from the page.',
+	),
+	detailsHideFetched: message(
+		'agentConversation.details.hideFetched',
+		'Button that hides what a web step fetched from the page.',
+	),
+	detailsItems: message(
+		'agentConversation.details.items',
+		'In place of a value that holds other values, folded: how many it holds.',
+	),
+	detailsMoreFiles: message(
+		'agentConversation.details.moreFiles',
+		'Under the first files a search for files by name found: how many more it found.',
+	),
+	detailsMoreItems: message(
+		'agentConversation.details.moreItems',
+		'Under the first values a folded value holds, once opened: how many more it holds.',
+	),
+	detailsMoreMatches: message(
+		'agentConversation.details.moreMatches',
+		'Under the first matches of a search: how many more it found.',
+	),
+	detailsOutputCut: message(
+		'agentConversation.details.outputCut',
+		"Under a command's output that the Agent kept only part of.",
+	),
+	detailsOutputFile: message(
+		'agentConversation.details.outputFile',
+		"Under a command's output whose whole the Agent saved to a file; {path} is the file.",
+	),
+	detailsShowValue: message(
+		'agentConversation.details.showValue',
+		'Button that shows all of a long value; {count} is how many characters it has.',
+	),
+	detailsStdin: message(
+		'agentConversation.details.stdin',
+		'Heading of what the Agent typed into a running command.',
+	),
+	detailsTotalMatches: message(
+		'agentConversation.details.totalMatches',
+		"In place of a search's matches, where the Agent kept only how many it found.",
+	),
 	diffCreated: message('agentConversation.diff.created', 'Mark beside a file the Agent created.'),
 	diffDeleted: message('agentConversation.diff.deleted', 'Mark beside a file the Agent deleted.'),
 	diffDeletedWhole: message(
@@ -76,6 +144,10 @@ export const agentConversationMessages = defineMessages({
 	diffRenamedTo: message(
 		'agentConversation.diff.renamedTo',
 		'Mark beside a file the Agent renamed.',
+	),
+	dividerHandoff: message(
+		'agentConversation.divider.handoff',
+		"Line in a subagent's conversation before what it sent back to the Agent that started it.",
 	),
 	durationHours: message(
 		'agentConversation.duration.hours',
@@ -93,9 +165,57 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.duration.seconds',
 		'How long something took, under a minute; {seconds} is the seconds.',
 	),
+	errorAccount: message(
+		'agentConversation.error.account',
+		'Title of an error card: the account cannot be used, as for billing.',
+	),
+	errorContinue: message(
+		'agentConversation.error.continue',
+		'On a card for an answer that was cut off: what the person can do.',
+	),
+	errorCutOff: message(
+		'agentConversation.error.cutOff',
+		'Title of an error card: the answer reached the most the model writes at once.',
+	),
+	errorOwnWords: message(
+		'agentConversation.error.ownWords',
+		'Button on an error card that shows what the Agent itself said of the error.',
+	),
+	errorRefused: message(
+		'agentConversation.error.refused',
+		'Title of an error card: the model declined the request.',
+	),
+	errorResetsAt: message(
+		'agentConversation.error.resetsAt',
+		'On a usage-limit card: when use opens again; {time} is the date and time.',
+	),
+	errorSendAgain: message(
+		'agentConversation.error.sendAgain',
+		"On an error card for a failure of the model's service, after the Agent stopped trying.",
+	),
+	errorServer: message(
+		'agentConversation.error.server',
+		"Title of an error card: the model's service failed.",
+	),
+	errorSignIn: message(
+		'agentConversation.error.signIn',
+		'Title of an error card: the Agent must be signed in again.',
+	),
+	errorSignInNext: message(
+		'agentConversation.error.signInNext',
+		'On a sign-in error card: what the person can do.',
+	),
 	errorTitle: message(
 		'agentConversation.error.title',
 		'Title of a card for an error that stopped the Agent.',
+	),
+	errorTooLong: message(
+		'agentConversation.error.tooLong',
+		'Title of an error card: the conversation no longer fits what the model reads.',
+	),
+	errorUsageLimit: message(
+		'agentConversation.error.usageLimit',
+		'Title of an error card: the account used up what it may use for now.',
 	),
 	failedCount: message(
 		'agentConversation.fold.failedCount',
@@ -153,6 +273,10 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.group.change',
 		'Row that several changes to files one after another merge into.',
 	),
+	groupMessage: message(
+		'agentConversation.group.message',
+		'Row that several messages to other Agents one after another merge into.',
+	),
 	groupRead: message(
 		'agentConversation.group.read',
 		'Row that several reads one after another merge into.',
@@ -169,13 +293,29 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.group.tool',
 		'Row that several calls of other tools one after another merge into.',
 	),
+	groupWait: message(
+		'agentConversation.group.wait',
+		'Row that several waits one after another merge into, where the record does not give how long they lasted.',
+	),
 	groupWeb: message(
 		'agentConversation.group.web',
 		'Row that several web searches and pages one after another merge into.',
 	),
+	imageClose: message(
+		'agentConversation.image.close',
+		'Accessible name of the button that closes the window showing an image at full size.',
+	),
 	imageGone: message(
 		'agentConversation.message.imageGone',
 		'In place of an image the record no longer holds.',
+	),
+	imageOpen: message(
+		'agentConversation.image.open',
+		'Accessible name of a thumbnail that opens the image at full size.',
+	),
+	imageTitle: message(
+		'agentConversation.image.title',
+		'Accessible title of the window that shows an image at full size.',
 	),
 	input: message('agentConversation.details.input', 'Heading of what a tool was called with.'),
 	label: message(
@@ -185,6 +325,10 @@ export const agentConversationMessages = defineMessages({
 	lineCut: message('agentConversation.details.lineCut', 'At the end of a cut long line of output.'),
 	linesAdded: message('agentConversation.lines.added', 'Lines added to files, in green.'),
 	linesRemoved: message('agentConversation.lines.removed', 'Lines removed from files.'),
+	listSeparator: message(
+		'agentConversation.list.separator',
+		'What goes between the parts of a short list in a line, as the counts in the title of subagents started together.',
+	),
 	longerExplanation: message(
 		'agentConversation.fold.longerExplanation',
 		'Link at the end of a fold line that opens the steps at a text the Agent wrote there, much longer than its answer.',
@@ -192,6 +336,10 @@ export const agentConversationMessages = defineMessages({
 	messageImage: message(
 		'agentConversation.message.image',
 		'Accessible name of an image a message holds.',
+	),
+	messagePasted: message(
+		'agentConversation.message.pasted',
+		"Line in a person's message for content they pasted, which opens it; {count} is how many lines it has.",
 	),
 	midTurn: message(
 		'agentConversation.message.midTurn',
@@ -209,10 +357,39 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.notice.command',
 		'Line that opens the output of one of the Agent’s own commands, such as /cost.',
 	),
+	noticeCommandNamed: message(
+		'agentConversation.notice.commandNamed',
+		'Line that opens what a command the person gave printed; {command} is the command, as /cost.',
+	),
+	noticeGoal: message(
+		'agentConversation.notice.goal',
+		'Line for the goal the person set the Agent, in a state the record does not give; {goal} is the goal.',
+	),
+	noticeGoalActive: message(
+		'agentConversation.notice.goalActive',
+		'Line for the goal the person set the Agent, which it works on; {goal} is the goal.',
+	),
+	noticeGoalComplete: message(
+		'agentConversation.notice.goalComplete',
+		'Line for the goal the person set the Agent, which it reached; {goal} is the goal.',
+	),
+	noticeGoalPaused: message(
+		'agentConversation.notice.goalPaused',
+		'Line for the goal the person set the Agent, which is paused; {goal} is the goal.',
+	),
+	noticeHook: message(
+		'agentConversation.notice.hook',
+		'Line that opens a message a hook the person set up wrote.',
+	),
 	noticeRecap: message(
 		'agentConversation.notice.recap',
 		'Line that opens the recap the Agent wrote of what happened while the person was away.',
 	),
+	noticeSubagentsStopped: message(
+		'agentConversation.notice.subagentsStopped',
+		'Line: every subagent was stopped.',
+	),
+	output: message('agentConversation.details.output', 'Heading of what a tool returned.'),
 	outputEarlier: message(
 		'agentConversation.details.outputEarlier',
 		'Button above the last lines of a long output that shows the lines before them in place.',
@@ -221,7 +398,6 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.details.outputMore',
 		'Button between the first and last lines of a long output that shows the lines between them in place.',
 	),
-	output: message('agentConversation.details.output', 'Heading of what a tool returned.'),
 	quoted: message('agentConversation.step.quoted', 'A search term on a step row, in quotes.'),
 	ranCommand: message(
 		'agentConversation.message.ranCommand',
@@ -234,6 +410,34 @@ export const agentConversationMessages = defineMessages({
 	readingEarlier: message(
 		'agentConversation.placeholder.reading',
 		'In place of the earlier part of a conversation while it is read.',
+	),
+	reasonChangedSinceRead: message(
+		'agentConversation.reason.changedSinceRead',
+		'Why an edit failed: the file changed after the Agent read it.',
+	),
+	reasonFileNotFound: message(
+		'agentConversation.reason.fileNotFound',
+		'Why a step failed: the file does not exist.',
+	),
+	reasonFileTooLarge: message(
+		'agentConversation.reason.fileTooLarge',
+		'Why a read failed: the file is too large to read at once.',
+	),
+	reasonNoChange: message(
+		'agentConversation.reason.noChange',
+		'Why an edit failed: the new text is the same as the old.',
+	),
+	reasonNotRead: message(
+		'agentConversation.reason.notRead',
+		'Why an edit failed: the Agent had not read the file first.',
+	),
+	reasonTextAmbiguous: message(
+		'agentConversation.reason.textAmbiguous',
+		'Why an edit failed: the text to replace appears more than once in the file.',
+	),
+	reasonTextNotFound: message(
+		'agentConversation.reason.textNotFound',
+		'Why an edit failed: the text to replace is not in the file.',
 	),
 	rewind: message(
 		'agentConversation.divider.rewind',
@@ -251,6 +455,14 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.status.background',
 		'After a step that kept running in the background.',
 	),
+	statusBlocked: message(
+		'agentConversation.status.blocked',
+		'After a step that something the Agent runs, as a hook, stopped.',
+	),
+	statusBlockedReason: message(
+		'agentConversation.status.blockedReason',
+		'After a step that something the Agent runs stopped, with the reason it gave.',
+	),
 	statusDeclined: message(
 		'agentConversation.status.declined',
 		'After a step the person declined to allow.',
@@ -263,9 +475,21 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.status.failed',
 		'After a step whose tool failed, beside a red dot.',
 	),
+	statusFailedReason: message(
+		'agentConversation.status.failedReason',
+		'After a step whose tool did not do it, with the reason; {reason} is one of the reason messages.',
+	),
 	statusInterrupted: message(
 		'agentConversation.status.interrupted',
 		'After a step that was interrupted.',
+	),
+	statusPageFailed: message(
+		'agentConversation.status.pageFailed',
+		'After a web step whose page did not open; {status} is the HTTP status code, as 404.',
+	),
+	statusTimedOut: message(
+		'agentConversation.status.timedOut',
+		'After a step that ran out of time.',
 	),
 	statusUnknown: message(
 		'agentConversation.status.unknown',
@@ -286,9 +510,29 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.step.find',
 		'Step row: the Agent looked for files by a name pattern.',
 	),
+	stepFindScoped: message(
+		'agentConversation.step.findScoped',
+		'Step row: the Agent looked for files by name in one folder; {pattern} is the name pattern, {scope} the folder.',
+	),
+	stepFollowUp: message(
+		'agentConversation.step.followUp',
+		"Step row: the Agent gave a subagent more work; {name} is the subagent's name.",
+	),
+	stepFollowUpUnnamed: message(
+		'agentConversation.step.followUpUnnamed',
+		'Step row: the Agent gave a subagent whose name the record does not give more work.',
+	),
 	stepFound: message(
 		'agentConversation.step.found',
 		'Step row: the Agent looked for files by a name pattern and found {count}.',
+	),
+	stepFoundScoped: message(
+		'agentConversation.step.foundScoped',
+		'Step row: the Agent looked for files by name in one folder and found {count}; {scope} is the folder.',
+	),
+	stepGenerate: message(
+		'agentConversation.step.generate',
+		'Step row: the Agent generated an image.',
 	),
 	stepImage: message(
 		'agentConversation.step.image',
@@ -299,6 +543,22 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.step.mcp',
 		'Step row: the Agent called a tool of a connected tool server.',
 	),
+	stepMessage: message(
+		'agentConversation.step.message',
+		"Step row: the Agent sent a message to another Agent; {name} is that Agent's name.",
+	),
+	stepMessageUnnamed: message(
+		'agentConversation.step.messageUnnamed',
+		'Step row: the Agent sent a message to another Agent whose name the record does not give.',
+	),
+	stepMonitor: message(
+		'agentConversation.step.monitor',
+		'Step row: the Agent started watching something, as a log, and is told as it changes; {subject} is what it watches.',
+	),
+	stepMonitorUnnamed: message(
+		'agentConversation.step.monitorUnnamed',
+		'Step row: the Agent started watching something the record does not name.',
+	),
 	stepMove: message('agentConversation.step.move', 'Step row: the Agent renamed or moved a file.'),
 	stepPlan: message(
 		'agentConversation.step.plan',
@@ -308,7 +568,31 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.step.read',
 		'Step row: the Agent read a file; {name} is the file.',
 	),
+	stepReadCut: message(
+		'agentConversation.step.readCut',
+		'Step row: the Agent read only part of a file, as the file was too long; {name} is the file.',
+	),
+	stepReadRange: message(
+		'agentConversation.step.readRange',
+		'Step row: the Agent read lines {start} to {end} of a file; {name} is the file.',
+	),
 	stepRun: message('agentConversation.step.run', 'Step row: the Agent ran a command.'),
+	stepSchedule: message(
+		'agentConversation.step.schedule',
+		"Step row: the Agent set a task to run later; {schedule} is when, in the Agent's words.",
+	),
+	stepScheduleAfter: message(
+		'agentConversation.step.scheduleAfter',
+		'Step row: the Agent set a task to run once after {duration}, as "12 min 00 s".',
+	),
+	stepScheduleCancelled: message(
+		'agentConversation.step.scheduleCancelled',
+		'Step row: the Agent cancelled a task it had set to run later.',
+	),
+	stepScheduleUnnamed: message(
+		'agentConversation.step.scheduleUnnamed',
+		'Step row: the Agent set a task to run later, at a time the record does not give.',
+	),
 	stepSearch: message(
 		'agentConversation.step.search',
 		'Step row: the Agent searched file contents; {query} is the quoted search term.',
@@ -317,35 +601,247 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.step.searchFound',
 		'Step row: the Agent searched file contents and found {count} matches.',
 	),
+	stepSearchScoped: message(
+		'agentConversation.step.searchScoped',
+		'Step row: the Agent searched file contents in one folder; {query} is what it searched for, {scope} the folder.',
+	),
+	stepSearchScopedFound: message(
+		'agentConversation.step.searchScopedFound',
+		'Step row: the Agent searched file contents in one folder and found {count} matches; {scope} is the folder.',
+	),
+	stepSkill: message(
+		'agentConversation.step.skill',
+		"Step row: the Agent used a skill; {name} is the skill's name.",
+	),
+	stepStopSubagent: message(
+		'agentConversation.step.stopSubagent',
+		"Step row: the Agent stopped a subagent; {name} is the subagent's name.",
+	),
+	stepStopSubagentUnnamed: message(
+		'agentConversation.step.stopSubagentUnnamed',
+		'Step row: the Agent stopped a subagent whose name the record does not give.',
+	),
+	stepStopSubagents: message(
+		'agentConversation.step.stopSubagents',
+		'Step row: the Agent stopped every subagent it had started.',
+	),
+	stepStopTask: message(
+		'agentConversation.step.stopTask',
+		"Step row: the Agent stopped a background task; {command} is the task's command.",
+	),
+	stepStopTaskUnnamed: message(
+		'agentConversation.step.stopTaskUnnamed',
+		'Step row: the Agent stopped a background task whose command the record does not give.',
+	),
 	stepSubagent: message(
 		'agentConversation.step.subagent',
-		'Step row: the Agent started a subagent; {description} is its task in the Agent’s words.',
+		"Step row for a subagent whose card the record cannot make: the Agent started it; {description} is its task's short description.",
 	),
 	stepSubagentUntitled: message(
 		'agentConversation.step.subagentUntitled',
-		'Step row: the Agent started a subagent whose task it did not name.',
+		'Step row for a subagent whose card the record cannot make, without a description of its task.',
 	),
 	stepTool: message('agentConversation.step.tool', 'Step row: the Agent called another tool.'),
+	stepWaited: message(
+		'agentConversation.step.waited',
+		'Step row: the Agent waited for another Agent or a task; {duration} is how long, as "4 min 05 s".',
+	),
+	stepWaitedUnknown: message(
+		'agentConversation.step.waitedUnknown',
+		'Step row: the Agent waited for another Agent or a task, for a time the record does not give.',
+	),
 	stepWebOpen: message('agentConversation.step.webOpen', 'Step row: the Agent fetched a web page.'),
 	stepWebSearch: message(
 		'agentConversation.step.webSearch',
 		'Step row: the Agent searched the web; {query} is the quoted search.',
 	),
+	subagentBackground: message(
+		'agentConversation.subagent.background',
+		'Tag on a subagent that runs in the background.',
+	),
+	subagentCountFailed: message(
+		'agentConversation.subagent.countFailed',
+		'In the title of subagents started together: how many failed.',
+	),
+	subagentCountFinished: message(
+		'agentConversation.subagent.countFinished',
+		'In the title of subagents started together: how many finished.',
+	),
+	subagentCountIdle: message(
+		'agentConversation.subagent.countIdle',
+		'In the title of subagents started together: how many are idle and can take more work.',
+	),
+	subagentCountRunning: message(
+		'agentConversation.subagent.countRunning',
+		'In the title of subagents started together: how many are working.',
+	),
+	subagentCountStarting: message(
+		'agentConversation.subagent.countStarting',
+		'In the title of subagents started together: how many are starting.',
+	),
+	subagentCountStopped: message(
+		'agentConversation.subagent.countStopped',
+		'In the title of subagents started together: how many were stopped.',
+	),
+	subagentCountUnknown: message(
+		'agentConversation.subagent.countUnknown',
+		'In the title of subagents started together: how many are in a state nothing tells.',
+	),
+	subagentCountWaiting: message(
+		'agentConversation.subagent.countWaiting',
+		'In the title of subagents started together: how many wait for the person.',
+	),
+	subagentDone: message(
+		'agentConversation.subagent.finished',
+		"A subagent's state: it reported that it finished its task.",
+	),
+	subagentEffort: message(
+		'agentConversation.subagent.effort',
+		'Tag on a subagent the Agent gave an effort of its own; {effort} is the effort, as high.',
+	),
 	subagentFailed: message(
 		'agentConversation.trigger.subagentFailed',
 		'Line that starts a turn after a subagent failed.',
+	),
+	subagentFailedState: message(
+		'agentConversation.subagent.failed',
+		"A subagent's state: it failed.",
+	),
+	subagentFailedUnnamed: message(
+		'agentConversation.trigger.subagentFailedUnnamed',
+		'Line that starts a turn after a subagent whose name the record does not give failed.',
 	),
 	subagentFinished: message(
 		'agentConversation.trigger.subagentFinished',
 		'Line that starts a turn after a subagent finished; {name} is the subagent’s name.',
 	),
+	subagentFinishedUnnamed: message(
+		'agentConversation.trigger.subagentFinishedUnnamed',
+		'Line that starts a turn after a subagent whose name the record does not give finished.',
+	),
+	subagentGroup: message(
+		'agentConversation.subagent.group',
+		'Title of subagents started together; {states} lists how many are in each state, as "2 running, 1 finished".',
+	),
+	subagentIdle: message(
+		'agentConversation.subagent.idle',
+		"A subagent's state: it finished and can be given more work.",
+	),
+	subagentLatest: message(
+		'agentConversation.subagent.latest',
+		"Heading of a subagent's last steps on its opened card.",
+	),
+	subagentModel: message(
+		'agentConversation.subagent.model',
+		'Tag on a subagent the Agent gave a model of its own; {model} is the model.',
+	),
+	subagentNested: message(
+		'agentConversation.subagent.nested',
+		'On an opened subagent card: it started subagents of its own, which its conversation shows.',
+	),
+	subagentOpen: message(
+		'agentConversation.subagent.open',
+		'Button on an opened subagent card that shows its whole conversation.',
+	),
+	subagentReading: message(
+		'agentConversation.subagent.reading',
+		'On an opened subagent card while its conversation is read for its last steps.',
+	),
+	subagentResult: message(
+		'agentConversation.subagent.result',
+		'Heading of what a subagent sent back, on its opened card.',
+	),
+	subagentRunning: message(
+		'agentConversation.subagent.running',
+		"A subagent's state: it is working.",
+	),
+	subagentStarting: message(
+		'agentConversation.subagent.starting',
+		"A subagent's state: it is starting.",
+	),
+	subagentStepsUnreadable: message(
+		'agentConversation.subagent.stepsUnreadable',
+		'On an opened subagent card whose conversation could not be read for its last steps.',
+	),
 	subagentStopped: message(
 		'agentConversation.trigger.subagentStopped',
 		'Line that starts a turn after a subagent was stopped.',
 	),
+	subagentStoppedState: message(
+		'agentConversation.subagent.stopped',
+		"A subagent's state: it was stopped.",
+	),
+	subagentStoppedUnnamed: message(
+		'agentConversation.trigger.subagentStoppedUnnamed',
+		'Line that starts a turn after a subagent whose name the record does not give was stopped.',
+	),
+	subagentTask: message(
+		'agentConversation.subagent.task',
+		'Button on an opened subagent card that shows the task the Agent gave it.',
+	),
+	subagentUnknown: message(
+		'agentConversation.subagent.unknown',
+		"A subagent's state: nothing the Agent reported tells it.",
+	),
+	subagentUntitled: message(
+		'agentConversation.subagent.untitled',
+		"A subagent's name where the Agent gave it none.",
+	),
+	subagentWaiting: message(
+		'agentConversation.subagent.waiting',
+		"A subagent's state: it waits for the person to act.",
+	),
+	taskFromAgent: message(
+		'agentConversation.message.taskFromAgent',
+		"Title of the first message of a subagent's conversation: the task the main Agent gave it.",
+	),
+	textNote: message(
+		'agentConversation.text.note',
+		'Label above a note the Agent left the person while it went on working.',
+	),
+	thinkingHeading: message(
+		'agentConversation.thinking.heading',
+		"A part of the Agent's thinking that it kept only a heading of; {heading} is the heading.",
+	),
+	thinkingShow: message(
+		'agentConversation.thinking.show',
+		"Switch at the top of an opened process that shows the Agent's thinking; {count} is how many parts have words.",
+	),
+	thoughtFor: message(
+		'agentConversation.thinking.thoughtFor',
+		'Line above the answer of a turn that only thought, which opens to the thinking; {duration} is how long.',
+	),
+	thoughtUntimed: message(
+		'agentConversation.thinking.thoughtUntimed',
+		'Line above the answer of a turn that only thought, for a time the record does not give.',
+	),
 	took: message(
 		'agentConversation.details.took',
 		'At the end of a command’s box, how long it ran, where the step’s line does not say it.',
+	),
+	trailLabel: message(
+		'agentConversation.trail.label',
+		"Accessible name of the path from the main conversation to a subagent's.",
+	),
+	trailMain: message(
+		'agentConversation.trail.main',
+		"First part of the path to a subagent's conversation, which goes back to the main conversation.",
+	),
+	trailSiblings: message(
+		'agentConversation.trail.siblings',
+		'Accessible name of the menu of the subagents started together with the one whose conversation shows.',
+	),
+	triggerMessage: message(
+		'agentConversation.trigger.message',
+		'Line that starts a turn a message from another Agent started.',
+	),
+	triggerSchedule: message(
+		'agentConversation.trigger.schedule',
+		"Line that starts a turn a scheduled task started; {task} is the task, in the Agent's words.",
+	),
+	triggerSource: message(
+		'agentConversation.trigger.source',
+		'Link on a line that starts a turn, which brings the step that started the task into sight.',
 	),
 	unreadable: message(
 		'agentConversation.details.unreadable',

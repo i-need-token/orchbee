@@ -2,7 +2,7 @@ import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { ReactNode } from 'react';
 
 import type { ConversationText } from '../../../../../agent-conversation-model';
-import type { ConversationRow } from '../../../../conversation-rows';
+import type { ConversationRow } from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { useConversationText } from '../../hooks/useConversationText';
 import { firstLines, lineCount } from '../../utils/conversation-format';
@@ -22,7 +22,8 @@ export function FoldedText({ lines: limit, part, row, text }: FoldedTextProps): 
 	const intl = useOrchbeeIntl();
 	const { togglePart } = useConversationView();
 	const content = useConversationText(text);
-	const whole = content?.kind === 'read' ? content.text : null;
+	// Blank lines it ends with would show as space under it, as text is shown as written.
+	const whole = content?.kind === 'read' ? content.text.trimEnd() : null;
 	if (whole === null) {
 		return (
 			<p className={styles['status']}>

@@ -1,7 +1,10 @@
 import { useMemo, type ReactNode } from 'react';
 
-import { CONVERSATION_LIMITS, filePlaces } from '../../../../../../conversation-display-policy';
-import type { StepRow } from '../../../../../../conversation-rows';
+import {
+	CONVERSATION_LIMITS,
+	filePlaces,
+	type StepRow,
+} from '../../../../../../../agent-conversation-policy';
 import { useConversationView } from '../../../../contexts/conversation-view-context';
 import { ChangedFileLine } from '../../../changed-file-line/ChangedFileLine';
 import { FileChangeBody } from '../../../file-change-body/FileChangeBody';

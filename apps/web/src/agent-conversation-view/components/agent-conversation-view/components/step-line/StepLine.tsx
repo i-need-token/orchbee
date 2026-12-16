@@ -1,13 +1,31 @@
-import { agentConversationMessages, useOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
-import { ProductIcon, type ProductIconName } from '@orchbee/ui/components';
+import {
+	agentConversationMessages,
+	useOrchbeeIntl,
+	type IntlShape,
+	type MessageDescriptor,
+} from '@orchbee/i18n';
+import { ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
-import type { ConversationToolStep } from '../../../../../agent-conversation-model';
-import type { StepKind, StepPresentation, StepRow } from '../../../../conversation-rows';
+import type {
+	ConversationFailureReason,
+	ConversationToolStep,
+} from '../../../../../agent-conversation-model';
+import {
+	CONVERSATION_LIMITS,
+	type StepPresentation,
+	type StepRow,
+} from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { formatDuration } from '../../utils/conversation-format';
+import { stepIcon } from '../../utils/stepIcon';
+import { FoldedMarkdown } from '../folded-markdown/FoldedMarkdown';
+import { ImageThumbnails } from '../image-thumbnails/ImageThumbnails';
+import { StepTitle } from '../step-title/StepTitle';
 import { ChangeBlock } from './components/change-block/ChangeBlock';
 import { CommandBlock } from './components/command-block/CommandBlock';
+import { SearchResults } from './components/search-results/SearchResults';
+import { SourceList } from './components/source-list/SourceList';
 import { ToolDetails } from './components/tool-details/ToolDetails';
 import styles from './StepLine.module.css';
 
@@ -15,196 +33,195 @@ interface StepLineProps {
 	readonly row: StepRow;
 }
 
-const ICONS: Readonly<Record<StepKind, ProductIconName>> = {
-	background: 'play',
-	change: 'edit',
-	find: 'search',
-	image: 'preview',
-	list: 'folder',
-	plan: 'checklist',
-	read: 'eye',
-	run: 'terminal',
-	search: 'search',
-	subagent: 'agent',
-	tool: 'tools',
-	'web-open': 'globe',
-	'web-search': 'globe',
+const REASONS: Readonly<Record<ConversationFailureReason, MessageDescriptor>> = {
+	'changed-since-read': agentConversationMessages.reasonChangedSinceRead,
+	'file-not-found': agentConversationMessages.reasonFileNotFound,
+	'file-too-large': agentConversationMessages.reasonFileTooLarge,
+	'no-change': agentConversationMessages.reasonNoChange,
+	'not-read': agentConversationMessages.reasonNotRead,
+	'text-ambiguous': agentConversationMessages.reasonTextAmbiguous,
+	'text-not-found': agentConversationMessages.reasonTextNotFound,
 };
 
-function stepIcon(presentation: StepPresentation): ProductIconName {
-	return presentation.kind === 'tool' && presentation.server !== null
-		? 'plug'
-		: ICONS[presentation.kind];
+/** A failure's words after its red dot: why it failed where the view knows, or that it did. */
+function failureText(
+	intl: IntlShape,
+	outcome: Extract<StepPresentation['outcome'], { kind: 'failed' }>,
+): string {
+	if (outcome.httpStatus !== null) {
+		return intl.formatMessage(agentConversationMessages.statusPageFailed, {
+			status: outcome.httpStatus,
+		});
+	}
+	if (outcome.reason !== null) {
+		return intl.formatMessage(agentConversationMessages.statusFailedReason, {
+			reason: intl.formatMessage(REASONS[outcome.reason]),
+		});
+	}
+	return intl.formatMessage(agentConversationMessages.statusFailed);
 }
 
-/** What the row says the step did, with what it acted on set apart. */
-function stepTitle(intl: IntlShape, presentation: StepPresentation): ReactNode {
-	const messages = agentConversationMessages;
-	const named = (text: string): ReactNode => (
-		<span key='subject' className={styles['subject']}>
-			{text}
-		</span>
-	);
-	const code = (text: string): ReactNode => (
-		<code key='subject' className={styles['code']}>
-			{text}
-		</code>
-	);
-	const quoted = (text: string): ReactNode => named(intl.formatMessage(messages.quoted, { text }));
-	const { kind, subject } = presentation;
-	if (subject !== null && subject !== '') {
-		switch (kind) {
-			case 'read':
-				return intl.formatMessage(messages.stepRead, { name: named(subject) });
-			case 'image':
-				return intl.formatMessage(messages.stepImage, { name: named(subject) });
-			case 'list':
-				return intl.formatMessage(messages.stepList, { name: named(subject) });
-			case 'search':
-				return presentation.matches === null
-					? intl.formatMessage(messages.stepSearch, { query: quoted(subject) })
-					: intl.formatMessage(messages.stepSearchFound, {
-							count: presentation.matches,
-							query: quoted(subject),
-						});
-			case 'find':
-				return presentation.matches === null
-					? intl.formatMessage(messages.stepFind, { pattern: code(subject) })
-					: intl.formatMessage(messages.stepFound, {
-							count: presentation.matches,
-							pattern: code(subject),
-						});
-			case 'run':
-			case 'background': {
-				const title = intl.formatMessage(
-					kind === 'run' ? messages.stepRun : messages.stepBackground,
-					{
-						command: code(subject),
-					},
-				);
-				return presentation.commandLines > 1 ? (
-					<>
-						{title}
-						<span className={styles['fact']}>
-							{intl.formatMessage(messages.commandLines, { count: presentation.commandLines })}
-						</span>
-					</>
-				) : (
-					title
-				);
-			}
-			case 'change':
-				if (presentation.files > 1) break;
-				if (presentation.movedTo !== null) {
-					return intl.formatMessage(messages.stepMove, {
-						name: named(subject),
-						target: (
-							<span key='target' className={styles['subject']}>
-								{presentation.movedTo}
-							</span>
-						),
-					});
-				}
-				if (presentation.change === 'created') {
-					return intl.formatMessage(messages.stepCreate, { name: named(subject) });
-				}
-				if (presentation.change === 'deleted') {
-					return intl.formatMessage(messages.stepDelete, { name: named(subject) });
-				}
-				return intl.formatMessage(messages.stepEdit, { name: named(subject) });
-			case 'web-search':
-				return intl.formatMessage(messages.stepWebSearch, { query: quoted(subject) });
-			case 'web-open':
-				return intl.formatMessage(messages.stepWebOpen, {
-					url: named(subject.replace(/^https?:\/\//iu, '')),
-				});
-			case 'subagent':
-				return intl.formatMessage(messages.stepSubagent, { description: named(subject) });
-			case 'plan':
-			case 'tool':
-				break;
-		}
-	}
-	if (kind === 'change' && presentation.files > 1) {
-		return intl.formatMessage(messages.stepChangeFiles, { count: presentation.files });
-	}
-	if (kind === 'plan' && presentation.plan !== null) {
-		return intl.formatMessage(messages.stepPlan, presentation.plan);
-	}
-	if (kind === 'subagent') return intl.formatMessage(messages.stepSubagentUntitled);
-	return presentation.server === null
-		? intl.formatMessage(messages.stepTool, { tool: named(presentation.tool) })
-		: intl.formatMessage(messages.stepMcp, {
-				server: presentation.server,
-				tool: named(presentation.tool),
-			});
-}
-
-/** How the step ended where that is out of the ordinary: a red dot for a failure, gray otherwise. */
+/** How a step ended where that is out of the ordinary: a red dot for a failure, gray otherwise. */
 function stepStatus(intl: IntlShape, presentation: StepPresentation): ReactNode {
 	const { outcome } = presentation;
+	let failure: string | null = null;
+	let note: string | null = null;
 	switch (outcome.kind) {
 		case 'exit-code':
+			failure = intl.formatMessage(agentConversationMessages.statusExitCode, {
+				code: outcome.code,
+			});
+			break;
 		case 'failed':
-			return (
-				<span className={styles['status']}>
-					<span className={styles['dot']} />
-					{outcome.kind === 'exit-code'
-						? intl.formatMessage(agentConversationMessages.statusExitCode, { code: outcome.code })
-						: intl.formatMessage(agentConversationMessages.statusFailed)}
-				</span>
-			);
+			failure = failureText(intl, outcome);
+			break;
+		case 'timed-out':
+			failure = intl.formatMessage(agentConversationMessages.statusTimedOut);
+			break;
+		case 'blocked':
+			failure =
+				outcome.reason === null
+					? intl.formatMessage(agentConversationMessages.statusBlocked)
+					: intl.formatMessage(agentConversationMessages.statusBlockedReason, {
+							reason: outcome.reason,
+						});
+			break;
 		case 'declined':
-			return (
-				<span className={styles['status']}>
-					{intl.formatMessage(agentConversationMessages.statusDeclined)}
-				</span>
-			);
+			note = intl.formatMessage(agentConversationMessages.statusDeclined);
+			break;
 		case 'interrupted':
-			return (
-				<span className={styles['status']}>
-					{intl.formatMessage(agentConversationMessages.statusInterrupted)}
-				</span>
-			);
+			note = intl.formatMessage(agentConversationMessages.statusInterrupted);
+			break;
 		case 'unknown':
-			return (
-				<span className={styles['status']}>
-					{intl.formatMessage(agentConversationMessages.statusUnknown)}
-				</span>
-			);
+			note = intl.formatMessage(agentConversationMessages.statusUnknown);
+			break;
 		case 'background':
-			return presentation.kind === 'background' ? null : (
-				<span className={styles['status']}>
-					{intl.formatMessage(agentConversationMessages.statusBackground)}
-				</span>
-			);
+			// A step started in the background says so in its title already.
+			if (presentation.kind !== 'background') {
+				note = intl.formatMessage(agentConversationMessages.statusBackground);
+			}
+			break;
 		case 'done':
-			return null;
+			break;
+	}
+	if (failure !== null) {
+		return (
+			<span className={styles['status']} data-failure=''>
+				<span className={styles['dot']} />
+				<span className={styles['reason']}>{failure}</span>
+			</span>
+		);
+	}
+	return note === null ? null : <span className={styles['status']}>{note}</span>;
+}
+
+/** What the Agent said of why a step failed, where its row does not say it already. */
+function failureWords(step: ConversationToolStep, presentation: StepPresentation): string | null {
+	if (presentation.outcome.kind === 'blocked') return null;
+	const text = step.failure?.text ?? null;
+	return text === null || text.trim() === '' ? null : text;
+}
+
+/** Whether a step has anything to show below its row, as each kind's details are. */
+function hasDetails(step: ConversationToolStep, presentation: StepPresentation): boolean {
+	switch (presentation.kind) {
+		case 'run':
+		case 'background':
+			return true;
+		case 'change':
+			return step.changes.length > 0;
+		case 'plan':
+			return step.plan !== null && step.plan.length > 0;
+		case 'read':
+		case 'stop':
+		case 'wait':
+		case 'subagent':
+			return failureWords(step, presentation) !== null;
+		case 'image':
+		case 'generate':
+			return step.images.length > 0 || failureWords(step, presentation) !== null;
+		case 'search':
+		case 'find':
+			return step.output !== null || step.matches !== null;
+		case 'web-open':
+		case 'web-search':
+			return step.sources.length > 0 || step.output !== null;
+		case 'message':
+			return step.message !== null;
+		case 'list':
+		case 'monitor':
+		case 'schedule':
+		case 'skill':
+		case 'tool':
+			return step.input !== null || step.output !== null || step.images.length > 0;
 	}
 }
 
-/** Whether a step has anything to show below its row. */
-function hasDetails(step: ConversationToolStep, kind: StepKind): boolean {
-	if (kind === 'run' || kind === 'background') return true;
-	if (kind === 'change') return step.changes.length > 0;
-	if (step.plan !== null) return step.plan.length > 0;
-	return step.input !== null || step.output !== null;
+function StepDetails({ row }: StepLineProps): ReactNode {
+	const { presentation, step } = row;
+	switch (presentation.kind) {
+		case 'run':
+		case 'background':
+			return <CommandBlock row={row} />;
+		case 'change':
+			return <ChangeBlock row={row} />;
+		case 'search':
+		case 'find':
+			return <SearchResults row={row} />;
+		case 'web-open':
+		case 'web-search':
+			return <SourceList row={row} />;
+		case 'message':
+			return step.message === null ? null : (
+				<FoldedMarkdown
+					lines={CONVERSATION_LIMITS.messageLines}
+					part='message'
+					row={row}
+					text={step.message.text}
+				/>
+			);
+		case 'image':
+		case 'generate': {
+			const words = failureWords(step, presentation);
+			return (
+				<>
+					{step.images.length > 0 ? <ImageThumbnails align='start' images={step.images} /> : null}
+					{words === null ? null : <p className={styles['failure']}>{words}</p>}
+				</>
+			);
+		}
+		case 'read':
+		case 'stop':
+		case 'wait':
+		case 'subagent':
+			return <p className={styles['failure']}>{failureWords(step, presentation)}</p>;
+		case 'list':
+		case 'monitor':
+		case 'plan':
+		case 'schedule':
+		case 'skill':
+		case 'tool':
+			return <ToolDetails row={row} />;
+	}
 }
 
 /**
  * One step the Agent took, in a line: what it did to what, the lines it changed, how it ended where
- * that was out of the ordinary, and how long it took where that was long. It opens to the command,
- * the change, or what the tool was given and gave back.
+ * that was out of the ordinary, and how long it took where that was long. It opens to the details
+ * its kind has: the command, the change, the matches, the pages, the message it sent, or what the
+ * tool was given and gave back.
  */
 export function StepLine({ row }: StepLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { toggle } = useConversationView();
 	const { presentation, step } = row;
-	const expandable = hasDetails(step, presentation.kind);
+	const expandable = hasDetails(step, presentation);
 	const header = (
 		<>
 			<ProductIcon name={stepIcon(presentation)} size='menu-leading' />
-			<span className={styles['title']}>{stepTitle(intl, presentation)}</span>
+			<span className={styles['title']}>
+				<StepTitle presentation={presentation} />
+			</span>
 			{presentation.added === null ? null : (
 				<span className={styles['added']}>
 					{intl.formatMessage(agentConversationMessages.linesAdded, { count: presentation.added })}
@@ -226,16 +243,6 @@ export function StepLine({ row }: StepLineProps): ReactNode {
 			) : null}
 		</>
 	);
-	let details: ReactNode = null;
-	if (expandable && row.open) {
-		if (presentation.kind === 'run' || presentation.kind === 'background') {
-			details = <CommandBlock row={row} />;
-		} else if (presentation.kind === 'change') {
-			details = <ChangeBlock row={row} />;
-		} else {
-			details = <ToolDetails row={row} />;
-		}
-	}
 	return (
 		<div className={styles['root']}>
 			{expandable ? (
@@ -250,7 +257,11 @@ export function StepLine({ row }: StepLineProps): ReactNode {
 			) : (
 				<div className={styles['header']}>{header}</div>
 			)}
-			{details === null ? null : <div className={styles['details']}>{details}</div>}
+			{expandable && row.open ? (
+				<div className={styles['details']}>
+					<StepDetails row={row} />
+				</div>
+			) : null}
 		</div>
 	);
 }

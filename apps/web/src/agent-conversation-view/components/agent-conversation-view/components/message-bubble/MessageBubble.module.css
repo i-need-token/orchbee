@@ -14,7 +14,8 @@
 	font: var(--ob-sys-typography-label-sm);
 }
 
-.images {
+.images,
+.files {
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: flex-end;
@@ -22,12 +23,12 @@
 	max-inline-size: 80%;
 }
 
-.image {
+.file {
 	display: inline-flex;
 	align-items: center;
 	gap: var(--ob-ref-space-1);
 	min-inline-size: 0;
-	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-2);
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 	border-radius: var(--ob-ref-radius-sm);
 	color: var(--ob-sys-color-text-secondary);
@@ -47,9 +48,63 @@
 
 @container (max-inline-size: 40rem) {
 	.bubble,
-	.images {
+	.images,
+	.files {
 		max-inline-size: 90%;
 	}
+}
+
+/* What a command the person ran printed, under it in the bubble. */
+.output {
+	margin-block-start: var(--ob-ref-space-2);
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-canvas);
+}
+
+/* A pasted block is a line that opens to it, in the bubble's own text. */
+.pasted {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--ob-ref-space-1);
+	margin-block: var(--ob-ref-space-1);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.pastedLine {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	padding: 0;
+	border: none;
+	border-radius: var(--ob-ref-radius-xs);
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.pastedLine:hover {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.pastedLine:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+/* A subagent's task is the main Agent's text: on the left, without a bubble, under a small title. */
+.task {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-md);
+}
+
+.taskTitle {
+	margin: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
 }
 
 .text {

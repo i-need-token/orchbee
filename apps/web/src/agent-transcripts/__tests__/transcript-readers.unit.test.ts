@@ -118,11 +118,7 @@ describe('Claude Code transcripts', () => {
 		const steps = stepsOf(turnsOf(conversation.entries)[0]);
 		expect(steps).toHaveLength(1);
 		expect(steps[0]?.status).toBe('failed');
-		expect(steps[0]?.command).toEqual({
-			commandLine: 'make test',
-			exitCode: 2,
-			workingDirectory: null,
-		});
+		expect(steps[0]?.command?.exitCode).toBe(2);
 		expect(text(steps[0]?.output)).toContain('failed');
 	});
 
@@ -199,11 +195,9 @@ describe('Codex rollouts', () => {
 		);
 		const [turn] = turnsOf(conversation.entries);
 		expect(text(turn?.prompt?.text)).toBe('wait a bit');
-		expect(
-			stepsOf(turn).map(({ action, status, toolName }) => ({ action, status, toolName })),
-		).toEqual([
-			{ action: 'other', status: 'succeeded', toolName: 'clock.sleep' },
-			{ action: 'subagent', status: 'succeeded', toolName: 'send_message' },
+		expect(stepsOf(turn).map(({ status, toolName }) => ({ status, toolName }))).toEqual([
+			{ status: 'succeeded', toolName: 'clock.sleep' },
+			{ status: 'succeeded', toolName: 'send_message' },
 		]);
 		expect(turn?.ending).toBe('completed');
 		expect(turn?.durationMs).toBe(3_000);

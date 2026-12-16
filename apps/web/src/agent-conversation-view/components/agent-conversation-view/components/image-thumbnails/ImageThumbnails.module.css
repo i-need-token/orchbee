@@ -1,0 +1,94 @@
+/* Thumbnails in a row that wraps, each in a box of one height so that reading an image never moves
+   what is under it; an image keeps its proportions inside the box, and the box is as wide as it. */
+.root {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+}
+
+.root[data-align='end'] {
+	justify-content: flex-end;
+}
+
+.thumbnail,
+.pending {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	block-size: var(--ob-comp-agent-conversation-thumbnail-height);
+	min-inline-size: var(--ob-ref-size-control-md);
+	max-inline-size: 100%;
+	padding: 0;
+	overflow: hidden;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-subtle);
+}
+
+.pending {
+	inline-size: var(--ob-comp-agent-conversation-thumbnail-height);
+}
+
+.thumbnail:hover {
+	border-color: var(--ob-sys-color-border-default);
+}
+
+.thumbnail:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+.image {
+	display: block;
+	max-inline-size: 100%;
+	max-block-size: 100%;
+	object-fit: contain;
+}
+
+.gone,
+.file {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-sm);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	overflow-wrap: anywhere;
+}
+
+.gone {
+	color: var(--ob-sys-color-text-muted);
+}
+
+/* The full-size image fills the window up to its own size, a margin left around it. */
+.lightbox {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	inline-size: auto;
+	max-inline-size: calc(100% - var(--ob-ref-space-8));
+	max-block-size: calc(100% - var(--ob-ref-space-8));
+	padding: var(--ob-ref-space-10) var(--ob-ref-space-4) var(--ob-ref-space-4);
+}
+
+.title {
+	position: absolute;
+	inline-size: var(--ob-ref-border-width-default);
+	block-size: var(--ob-ref-border-width-default);
+	padding: var(--ob-ref-space-0);
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.full {
+	display: block;
+	min-block-size: 0;
+	max-inline-size: 100%;
+	max-block-size: 100%;
+	object-fit: contain;
+}

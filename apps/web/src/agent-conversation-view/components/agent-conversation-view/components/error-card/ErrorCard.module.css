@@ -1,6 +1,9 @@
+/* An error in a card with a danger border: its title in the danger color, then in quieter text what
+   comes next and the Agent's own words, under the title's text. */
 .root {
 	display: flex;
 	flex-direction: column;
+	align-items: flex-start;
 	gap: var(--ob-ref-space-1);
 	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-status-danger-border);
@@ -16,8 +19,32 @@
 	font: var(--ob-sys-typography-label-lg);
 }
 
+.next,
 .text {
+	align-self: stretch;
+	margin: 0;
 	padding-inline-start: var(--ob-ref-space-6);
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-body-sm);
+}
+
+.toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	margin-inline-start: var(--ob-ref-space-6);
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.toggle:hover {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.toggle:focus-visible {
+	border-radius: var(--ob-ref-radius-xs);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 }

@@ -2,8 +2,7 @@ import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { useMemo, type ReactNode } from 'react';
 
 import type { MarkdownMessageFolding } from '../../../../../markdown-preview';
-import { CONVERSATION_LIMITS } from '../../../../conversation-display-policy';
-import type { TextRow } from '../../../../conversation-rows';
+import { CONVERSATION_LIMITS, type TextRow } from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { useConversationText } from '../../hooks/useConversationText';
 import { CopyButton } from '../copy-button/CopyButton';
@@ -14,8 +13,9 @@ interface TextBlockProps {
 }
 
 /**
- * Text the Agent wrote, in Markdown: its answer, or a remark among its steps. A long answer shows as
- * rows of its own pieces, the last of which copies all of it and says when it was written.
+ * Text the Agent wrote, in Markdown: its answer, a note it left the person while it went on, under a
+ * small label, or a remark among its steps. A long answer shows as rows of its own pieces, the last
+ * of which copies all of it and says when it was written.
  */
 export function TextBlock({ row }: TextBlockProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -53,6 +53,9 @@ export function TextBlock({ row }: TextBlockProps): ReactNode {
 	}
 	return (
 		<div className={styles['root']} data-role={row.role}>
+			{row.role === 'note' ? (
+				<p className={styles['label']}>{intl.formatMessage(agentConversationMessages.textNote)}</p>
+			) : null}
 			{body}
 			{row.role === 'answer' && last && whole !== null ? (
 				<div className={styles['actions']}>
