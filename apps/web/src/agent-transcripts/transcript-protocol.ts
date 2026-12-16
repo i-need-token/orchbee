@@ -101,6 +101,15 @@ export type TranscriptResponse =
 	  }
 	| { readonly kind: 'failed'; readonly message: string; readonly requestId: number }
 	| {
+			/**
+			 * A compressed record's content, unpacked before its conversation is read, which later
+			 * reads of the conversation's content take in the record's place.
+			 */
+			readonly file: File;
+			readonly kind: 'unpacked';
+			readonly requestId: number;
+	  }
+	| {
 			/** The forms the view shows of an opened conversation, after its final stage. */
 			readonly forms: readonly ConversationFormCount[];
 			readonly kind: 'forms';

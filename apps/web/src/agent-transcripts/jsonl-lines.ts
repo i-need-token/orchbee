@@ -24,19 +24,29 @@ const CHUNK_BYTES = 2 * 1024 * 1024;
 const NEWLINE = 0x0a;
 const CARRIAGE_RETURN = 0x0d;
 
+/** Splits bytes into lines as they come, a chunk at a time, holding none of the chunks. */
+export interface JsonlLineSplitter {
+	/** The offset of the next byte it takes. */
+	readonly position: () => number;
+	/** Whether the bytes after those it took still belong to a line it hands on. */
+	readonly wanted: () => boolean;
+	/** Takes the next chunk, which it does not keep. */
+	readonly push: (chunk: Uint8Array) => void;
+	/** Hands on the last line, where the bytes end without a newline. */
+	readonly finish: () => void;
+}
+
 /**
- * Reads a file's lines in chunks, handing each line's text with the byte range it occupies, so that
- * the caller can read any line again later without holding the file. The file never becomes one
- * string, and its bytes are never copied: one buffer takes every chunk in turn, and a line that
- * crosses a chunk's end is decoded as its pieces come.
+ * Splits bytes that start at offset `from` into lines and hands each on with the range it spans, until
+ * a line starts at or after `to`. Where `skipFirst` says the first bytes end a line that began
+ * before them, that line is left out.
  */
-export async function readJsonlLines(
-	blob: Blob,
+export function jsonlLineSplitter(
 	onLine: (line: JsonlLine) => void,
-	options: ReadJsonlLinesOptions = {},
-): Promise<void> {
-	const from = Math.max(0, options.from ?? 0);
-	const to = Math.min(blob.size, options.to ?? blob.size);
+	from: number,
+	to: number,
+	skipFirst: boolean,
+): JsonlLineSplitter {
 	const decoder = new TextDecoder();
 	/** Decodes the pieces of a line that crosses chunks, a character split between them included. */
 	const pieceDecoder = new TextDecoder();
@@ -44,25 +54,20 @@ export async function readJsonlLines(
 	let carried: string[] = [];
 	/** How many bytes the pieces in `carried` came from; none while no line is carried. */
 	let carriedBytes = 0;
-	/** The file offset of the line `carried` holds. */
+	/** The offset of the line `carried` holds. */
 	let carriedStart = from;
-	/** A read that starts inside a line skips to the next one. */
-	let skipping =
-		from > 0 && new Uint8Array(await blob.slice(from - 1, from).arrayBuffer())[0] !== NEWLINE;
+	let skipping = skipFirst;
 	let position = from;
+	let stopped = false;
 	/** The length of a line's last bytes without the carriage return that may end them. */
 	const withoutReturn = (bytes: Uint8Array): number =>
 		bytes.length > 0 && bytes[bytes.length - 1] === CARRIAGE_RETURN
 			? bytes.length - 1
 			: bytes.length;
-	const emit = (bytes: Uint8Array, fileStart: number): void => {
+	const emit = (bytes: Uint8Array, start: number): void => {
 		const length = withoutReturn(bytes);
 		if (length === 0) return;
-		onLine({
-			end: fileStart + length,
-			start: fileStart,
-			text: decoder.decode(bytes.subarray(0, length)),
-		});
+		onLine({ end: start + length, start, text: decoder.decode(bytes.subarray(0, length)) });
 	};
 	/** Hands on the carried line, whose last bytes are `rest`. */
 	const emitCarried = (rest: Uint8Array): void => {
@@ -80,10 +85,62 @@ export async function readJsonlLines(
 		if (text.length === 0) return;
 		onLine({ end: carriedStart + bytes, start: carriedStart, text });
 	};
+	return {
+		finish: () => {
+			if (carriedBytes > 0) emitCarried(new Uint8Array(0));
+		},
+		position: () => position,
+		push: (chunk) => {
+			let lineStart = 0;
+			let newline = chunk.indexOf(NEWLINE);
+			while (newline >= 0) {
+				if (skipping) skipping = false;
+				else if (carriedBytes === 0) emit(chunk.subarray(lineStart, newline), position + lineStart);
+				else emitCarried(chunk.subarray(0, newline));
+				lineStart = newline + 1;
+				// A line that starts at or after `to` is not wanted.
+				if (position + lineStart >= to) {
+					stopped = true;
+					position += chunk.length;
+					return;
+				}
+				newline = chunk.indexOf(NEWLINE, lineStart);
+			}
+			if (lineStart < chunk.length && !skipping) {
+				if (carriedBytes === 0) carriedStart = position + lineStart;
+				carried.push(pieceDecoder.decode(chunk.subarray(lineStart), { stream: true }));
+				carriedBytes += chunk.length - lineStart;
+			}
+			position += chunk.length;
+		},
+		wanted: () => !stopped && (position < to || carriedBytes > 0),
+	};
+}
+
+/**
+ * Reads a file's lines in chunks, handing each line's text with the byte range it occupies, so that
+ * the caller can read any line again later without holding the file. The file never becomes one
+ * string, and its bytes are never copied: one buffer takes every chunk in turn, and a line that
+ * crosses a chunk's end is decoded as its pieces come.
+ */
+export async function readJsonlLines(
+	blob: Blob,
+	onLine: (line: JsonlLine) => void,
+	options: ReadJsonlLinesOptions = {},
+): Promise<void> {
+	const from = Math.max(0, options.from ?? 0);
+	const to = Math.min(blob.size, options.to ?? blob.size);
+	// A read that starts inside a line skips to the next one.
+	const lines = jsonlLineSplitter(
+		onLine,
+		from,
+		to,
+		from > 0 && new Uint8Array(await blob.slice(from - 1, from).arrayBuffer())[0] !== NEWLINE,
+	);
 	const reader = blob.slice(from).stream().getReader({ mode: 'byob' });
 	let buffer = new ArrayBuffer(CHUNK_BYTES);
 	try {
-		while (position < blob.size && (position < to || carriedBytes > 0)) {
+		while (lines.position() < blob.size && lines.wanted()) {
 			if (options.cancelled?.() === true) return;
 			// Each read hands the buffer back, to be filled again.
 			let filled = 0;
@@ -98,33 +155,13 @@ export async function readJsonlLines(
 				if (done) break;
 			}
 			if (filled === 0) break;
-			const chunk = new Uint8Array(buffer, 0, filled);
-			let lineStart = 0;
-			let newline = chunk.indexOf(NEWLINE);
-			while (newline >= 0) {
-				if (skipping) skipping = false;
-				else if (carriedBytes === 0) emit(chunk.subarray(lineStart, newline), position + lineStart);
-				else emitCarried(chunk.subarray(0, newline));
-				lineStart = newline + 1;
-				// A line that starts at or after `to` belongs to the next read.
-				if (position + lineStart >= to) {
-					options.onProgress?.(to - from);
-					return;
-				}
-				newline = chunk.indexOf(NEWLINE, lineStart);
-			}
-			if (lineStart < chunk.length && !skipping) {
-				if (carriedBytes === 0) carriedStart = position + lineStart;
-				carried.push(pieceDecoder.decode(chunk.subarray(lineStart), { stream: true }));
-				carriedBytes += chunk.length - lineStart;
-			}
-			position += filled;
-			options.onProgress?.(Math.min(position, to) - from);
+			lines.push(new Uint8Array(buffer, 0, filled));
+			options.onProgress?.(Math.min(lines.position(), to) - from);
 		}
 	} finally {
 		await reader.cancel().catch(() => undefined);
 	}
-	if (carriedBytes > 0) emitCarried(new Uint8Array(0));
+	lines.finish();
 }
 
 /** Reads the bytes a line spans and decodes them. */

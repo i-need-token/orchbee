@@ -234,12 +234,14 @@ export class OpenedTranscript {
 		this.#request?.cancel();
 		this.#openings += 1;
 		const opening = this.#openings;
+		/** What the record's lines are read from: the record, or its content where it is compressed. */
+		let lines = file;
 		const ports: AgentConversationViewPorts = {
 			canOpenConversation: (link) => this.#summaryOf(link) !== undefined,
 			highlight: this.#messagePorts.highlight,
 			openConversation: (link, origin) => this.#openConversation(link, origin),
 			openLink: this.#messagePorts.openLink,
-			readContent: (reference) => this.#client.readContent(file, reference.token),
+			readContent: (reference) => this.#client.readContent(lines, reference.token),
 			readConversation: (link) => this.#readConversation(link),
 			shortcutPlatform: this.#messagePorts.shortcutPlatform,
 		};
@@ -261,10 +263,10 @@ export class OpenedTranscript {
 		this.#request = this.#client.open(file, summary.source, context, {
 			conversation: (conversation, stage, census) => {
 				const complete = stage === 'final';
-				if (complete) this.#readings.read(recordReading(conversation, file.size));
+				if (complete) this.#readings.read(recordReading(conversation, lines.size));
 				const placeholderHeight = complete
 					? null
-					: Math.round((file.size / MEGABYTE) * PLACEHOLDER_PIXELS_PER_MEGABYTE);
+					: Math.round((lines.size / MEGABYTE) * PLACEHOLDER_PIXELS_PER_MEGABYTE);
 				if (feed === null) feed = new RecordFeed(conversation, placeholderHeight);
 				else feed.show(conversation, placeholderHeight);
 				this.#set({
@@ -295,6 +297,9 @@ export class OpenedTranscript {
 				this.#set({ ...state, forms, revealRequest });
 			},
 			progress: () => undefined,
+			unpacked: (unpacked) => {
+				lines = unpacked;
+			},
 		});
 	}
 
