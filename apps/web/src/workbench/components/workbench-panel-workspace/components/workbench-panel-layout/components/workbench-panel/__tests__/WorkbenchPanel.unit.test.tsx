@@ -167,6 +167,7 @@ function renderPanel(
 				noOtherPanel: 'No other Panel in this Tab',
 				noOtherTab: 'No other Tab in this Area',
 				onlyContent: 'The Panel holds only this',
+				place: ({ cell }) => cell,
 				splitBelow: 'Split below',
 				splitRight: 'Split right',
 				workspace: 'Other Workspace',

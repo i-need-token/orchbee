@@ -14,6 +14,7 @@ import {
 	buildWorkbenchTabMoveGroups,
 	type WorkbenchTabMoveMessages,
 } from '../utils/buildWorkbenchTabMoveGroups';
+import { formatWorkbenchAreaPlace } from '../utils/formatWorkbenchAreaPlace';
 import type { useWorkbenchActions } from './useWorkbenchActions';
 
 type WorkbenchTabMoveSource = Extract<ActionInvocationSource, 'context-menu' | 'menu'>;
@@ -63,6 +64,7 @@ export function useWorkbenchTabMoves({
 			newAreaBelow: intl.formatMessage(workbenchTabMessages.tabMoveNewAreaBelow),
 			newAreaRight: intl.formatMessage(workbenchTabMessages.tabMoveNewAreaRight),
 			noOtherTab: intl.formatMessage(workbenchTabMessages.tabMoveNoOtherTab),
+			place: (place) => formatWorkbenchAreaPlace(intl, place),
 			workspace: intl.formatMessage(workbenchTabMessages.tabMoveWorkspace),
 		}),
 		[intl],

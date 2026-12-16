@@ -1,4 +1,9 @@
 import { listWorkspaceDockedContexts, workspaceHoldsArea } from '../../project-workspace';
+import {
+	placeDockedAreasAlike,
+	readWorkbenchDockedLayout,
+	type WorkbenchAreaPlace,
+} from './workbench-docked-layout';
 import type { WorkbenchProjectWorkspaceRuntime } from './WorkbenchProjectWorkspaceRuntime';
 
 /** An Area of Tabs a content or a Tab can move into, named as its Tab row shows it now. */
@@ -6,6 +11,11 @@ interface WorkbenchMoveArea {
 	readonly floating: boolean;
 	/** The title of the Tab the Area shows; empty while it holds no Tab. */
 	readonly name: string;
+	/**
+	 * Where a docked Area sits in the layout, while another docked Area in the list has its name;
+	 * null otherwise.
+	 */
+	readonly place: WorkbenchAreaPlace | null;
 	readonly terminalContextId: string;
 }
 
@@ -35,7 +45,8 @@ export interface WorkbenchMoveScene {
 
 /**
  * Where a content or a Tab of an Area of Tabs can move, read as its menu opens: the Area's Tabs, and
- * the Workspace's other Areas, each named by the Tab it shows, as an Area menu names one.
+ * the Workspace's other Areas, each named by the Tab it shows, as an Area menu names one, and docked
+ * ones named alike told apart by where they sit.
  */
 export function readWorkbenchMoveScene(
 	runtime: WorkbenchProjectWorkspaceRuntime,
@@ -46,7 +57,7 @@ export function readWorkbenchMoveScene(
 		.workspaces.find((each) => workspaceHoldsArea(each, terminalContextId));
 	const own = runtime.getTerminalContext(terminalContextId);
 	if (workspace === undefined || own === null) return null;
-	const areas: WorkbenchMoveArea[] = [];
+	const named: Omit<WorkbenchMoveArea, 'place'>[] = [];
 	for (const [id, floating] of [
 		...listWorkspaceDockedContexts(workspace).map((each) => [each, false] as const),
 		...(workspace.floatingTerminalContextIds ?? []).map((each) => [each, true] as const),
@@ -55,8 +66,20 @@ export function readWorkbenchMoveScene(
 		if (tabs === undefined) continue;
 		const { activeTabId, tabs: shown } = tabs.getSnapshot();
 		const name = (shown.find((tab) => tab.id === activeTabId) ?? shown[0])?.title ?? '';
-		areas.push({ floating, name, terminalContextId: id });
+		named.push({ floating, name, terminalContextId: id });
 	}
+	const places = placeDockedAreasAlike(
+		readWorkbenchDockedLayout(workspace),
+		named.filter((area) => !area.floating),
+	);
+	const areas = named.map(
+		({ floating, name, terminalContextId: id }): WorkbenchMoveArea => ({
+			floating,
+			name,
+			place: places.get(id) ?? null,
+			terminalContextId: id,
+		}),
+	);
 	const { projects, workspaces } = runtime.getSnapshot();
 	const floating = workspace.floatingTerminalContextIds?.includes(terminalContextId) === true;
 	return {

@@ -30,6 +30,7 @@ import type {
 	WorkbenchAuthorityContext,
 } from '../../../types/workbench-authority';
 import type { WorkbenchAgentStatusView } from '../../../utils/formatWorkbenchAgentStatus';
+import { formatWorkbenchAreaPlace } from '../../../utils/formatWorkbenchAreaPlace';
 import type { PanelWorkspaceStore } from '../model/PanelWorkspaceStore';
 import {
 	PANEL_ACTION_IDS,
@@ -353,6 +354,7 @@ export function useWorkbenchPanelWorkspace({
 				noOtherPanel: intl.formatMessage(workbenchMessages.contentMoveNoOtherPanel),
 				noOtherTab: intl.formatMessage(workbenchMessages.contentMoveNoOtherTab),
 				onlyContent: intl.formatMessage(workbenchMessages.contentMoveOnlyContent),
+				place: (place) => formatWorkbenchAreaPlace(intl, place),
 				splitBelow: intl.formatMessage(workbenchMessages.contentMoveSplitBelow),
 				splitRight: intl.formatMessage(workbenchMessages.contentMoveSplitRight),
 			},

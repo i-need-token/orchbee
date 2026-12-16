@@ -1,6 +1,7 @@
 import type { ProductIconName } from '@orchbee/ui/components';
 
 import type { WorkbenchMoveScene } from '../model/readWorkbenchMoveScene';
+import type { WorkbenchAreaPlace } from '../model/workbench-docked-layout';
 import type {
 	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuGroup,
@@ -19,6 +20,8 @@ export interface WorkbenchTabMoveMessages {
 	readonly newAreaBelow: string;
 	readonly newAreaRight: string;
 	readonly noOtherTab: string;
+	/** Where a docked Area sits, after its name where another in the list has the same. */
+	readonly place: (place: WorkbenchAreaPlace) => string;
 	readonly workspace: string;
 }
 
@@ -39,7 +42,8 @@ interface WorkbenchTabMoveGroupsOptions {
  * right or below, beside its own docked Area or, from a floating window, beside the docked Area this
  * window's keys last acted on; a new floating window; for a Tab of one Panel, Into Tab lists the
  * Area's other Tabs, which its Panel joins on the right; Area lists the Workspace's other Areas of
- * Tabs and Other Workspace the other Workspaces, whose first Area of Tabs it ends. A row that would
+ * Tabs, each after its name a floating window or, where another has its name, where a docked one
+ * sits, and Other Workspace the other Workspaces, whose first Area of Tabs it ends. A row that would
  * change nothing stays, dimmed, and says why.
  */
 export function buildWorkbenchTabMoveGroups({
@@ -83,6 +87,10 @@ export function buildWorkbenchTabMoveGroups({
 			alone && !scene.floating ? messages.aloneInArea : undefined,
 		);
 	const otherTabs = scene.tabs.filter((each) => each.tabId !== tabId);
+	const areaDetail = ({ floating, place }: WorkbenchMoveScene['areas'][number]) => {
+		if (floating) return messages.floatingWindow;
+		return place === null ? undefined : messages.place(place);
+	};
 	return [
 		{
 			commands: [
@@ -120,7 +128,7 @@ export function buildWorkbenchTabMoveGroups({
 								area.floating ? 'open-in-window' : 'layout',
 								area.name === '' ? messages.layout : area.name,
 								moveTo({ kind: 'area', terminalContextId: area.terminalContextId }),
-								area.floating ? messages.floatingWindow : undefined,
+								areaDetail(area),
 							),
 						),
 						id: 'move-tab-areas',

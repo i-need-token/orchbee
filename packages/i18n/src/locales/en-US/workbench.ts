@@ -717,6 +717,10 @@ export const enUSWorkbenchMessages = {
 	'workbench.areas.splitResize': 'Resize Areas',
 	'workbench.areas.folded': 'Folded Areas',
 	'workbench.areas.foldedName': '{name}, {state}',
+	'workbench.areas.place':
+		'{cell, select, left {On the left} right {On the right} top {At the top} bottom {At the bottom} topLeft {At the top left} topRight {At the top right} bottomLeft {At the bottom left} bottomRight {At the bottom right} other {In the middle}}',
+	'workbench.areas.placeOrdered':
+		'{order, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} {cell, select, left {on the left} right {on the right} top {at the top} bottom {at the bottom} topLeft {at the top left} topRight {at the top right} bottomLeft {at the bottom left} bottomRight {at the bottom right} other {in the middle}}',
 	'workbench.areas.drop.left': 'Move Area to the left',
 	'workbench.areas.drop.right': 'Move Area to the right',
 	'workbench.areas.drop.above': 'Move Area above',
@@ -768,6 +772,10 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.actions.newContentTerminal': 'New terminal in this Panel',
 	'workbench.floating.menu': 'Floating window menu',
 	'workbench.floating.merge': 'Merge into Area “{name}”',
+	'workbench.floating.mergePlaced':
+		'Merge into Area “{name}” {cell, select, left {on the left} right {on the right} top {at the top} bottom {at the bottom} topLeft {at the top left} topRight {at the top right} bottomLeft {at the bottom left} bottomRight {at the bottom right} other {in the middle}}',
+	'workbench.floating.mergeOrdered':
+		'Merge into the {order, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} Area “{name}” {cell, select, left {on the left} right {on the right} top {at the top} bottom {at the bottom} topLeft {at the top left} topRight {at the top right} bottomLeft {at the bottom left} bottomRight {at the bottom right} other {in the middle}}',
 	'workbench.floating.putBack': 'Put back in layout',
 	'workbench.floating.dock': 'Dock to current Tab',
 	'workbench.floating.newTerminal': 'New terminal in this floating window',

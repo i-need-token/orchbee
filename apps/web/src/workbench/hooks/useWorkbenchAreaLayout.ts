@@ -9,7 +9,12 @@ import {
 	type WorkbenchWorkspace,
 } from '../../project-workspace';
 import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
-import { neighborDockedAreas } from '../model/workbench-docked-layout';
+import {
+	neighborDockedAreas,
+	placeDockedAreasAlike,
+	readWorkbenchDockedLayout,
+	type WorkbenchAreaPlace,
+} from '../model/workbench-docked-layout';
 import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import type { WorkbenchMaximizedAreas } from '../model/WorkbenchMaximizedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
@@ -91,24 +96,41 @@ export function useWorkbenchAreaLayout({
 		const tab = tabs?.tabs.find(({ id }) => id === tabs.activeTabId) ?? tabs?.tabs[0];
 		return tab === undefined ? null : tab.title;
 	};
-	const mergeRow = (terminalContextId: string, target: string): WorkbenchActionMenuEntry[] => {
-		const name = shownTitle(target);
-		return name === null
-			? []
-			: [
-					{
-						icon: 'layout',
-						id: `merge-area-${target}`,
-						kind: 'command',
-						label: intl.formatMessage(workbenchMessages.floatingWindowMerge, { name }),
-						onSelect: () =>
-							invoke(
-								WORKBENCH_ACTION_IDS.mergeArea,
-								{ targetTerminalContextId: target, terminalContextId },
-								source,
-							),
-					},
-				];
+	const mergeLabel = (name: string, place: WorkbenchAreaPlace | undefined): string => {
+		if (place === undefined) {
+			return intl.formatMessage(workbenchMessages.floatingWindowMerge, { name });
+		}
+		const { cell, order } = place;
+		return order === null
+			? intl.formatMessage(workbenchMessages.floatingWindowMergePlaced, { cell, name })
+			: intl.formatMessage(workbenchMessages.floatingWindowMergeOrdered, { cell, name, order });
+	};
+	/**
+	 * A Merge into row for each docked Area of Tabs of `targets` that shows a Tab, by its name, and
+	 * where it sits where another row has the same name.
+	 */
+	const mergeRows = (
+		workspace: WorkbenchWorkspace,
+		terminalContextId: string,
+		targets: readonly string[],
+	): WorkbenchActionMenuEntry[] => {
+		const named = targets.flatMap((target) => {
+			const name = shownTitle(target);
+			return name === null ? [] : [{ name, terminalContextId: target }];
+		});
+		const places = placeDockedAreasAlike(readWorkbenchDockedLayout(workspace), named);
+		return named.map(({ name, terminalContextId: target }) => ({
+			icon: 'layout',
+			id: `merge-area-${target}`,
+			kind: 'command',
+			label: mergeLabel(name, places.get(target)),
+			onSelect: () =>
+				invoke(
+					WORKBENCH_ACTION_IDS.mergeArea,
+					{ targetTerminalContextId: target, terminalContextId },
+					source,
+				),
+		}));
 	};
 	const dockedMenu = useMemoizedFn(
 		(terminalContextId: string): readonly WorkbenchActionMenuEntry[] => {
@@ -148,7 +170,7 @@ export function useWorkbenchAreaLayout({
 							source,
 						),
 				},
-				...neighbors.flatMap((neighbor) => mergeRow(terminalContextId, neighbor)),
+				...mergeRows(workspace, terminalContextId, neighbors),
 				{ id: 'close-area-separator', kind: 'separator' },
 				{
 					icon: 'close',
@@ -187,7 +209,7 @@ export function useWorkbenchAreaLayout({
 									source,
 								),
 				},
-				...(empty ? [] : docked.flatMap((target) => mergeRow(terminalContextId, target))),
+				...(empty ? [] : mergeRows(workspace, terminalContextId, docked)),
 			];
 		},
 	);
