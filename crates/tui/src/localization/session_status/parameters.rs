@@ -74,6 +74,14 @@ pub(crate) enum WorkbenchClientNotice {
     ContentNotClosed,
     /// The floating window did not join the layout: the Server refused, or it was gone.
     MergeNotApplied,
+    /// An Area of Tabs of the layout did not join another: the Server refused, or it was gone.
+    AreaNotMerged,
+    /// A Tab did not move to another Area: the Server refused, or its place was gone.
+    TabNotMoved,
+    /// An Area of Tabs did not move: the Server refused, or its place was gone.
+    AreaNotMoved,
+    /// A move would have taken the Workspace's last Area of Tabs out of its layout.
+    LastDockedArea,
     /// A close did not run because another window holds unsaved changes to a file it would close.
     ContentUnsaved,
     /// The terminal this window typed into moved elsewhere, so typing stopped until the person

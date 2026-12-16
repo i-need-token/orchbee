@@ -127,45 +127,16 @@ impl WorkbenchClientUi {
             rows.push((ContentMove::NoOtherTab, label(ContentMoveLabel::NoOtherTab)));
         }
         rows.extend(others);
-        // An Area of Tabs goes by the Tab it shows, as its strip names that Tab.
-        let here = state.cache().terminal_context_id();
-        let mut floating = Vec::new();
-        for location in state.cache().area_locations() {
-            let Some(area) = location
-                .terminal_context_id()
-                .filter(|area| Some(*area) != here)
-            else {
-                continue;
-            };
-            let name = view.area_named(area, locale).map(|summary| summary.name);
-            if state.cache().floats(area) {
-                floating.push(area.clone());
-            }
-            rows.push((
-                ContentMove::Area(area.clone()),
-                name.unwrap_or_else(|| label(ContentMoveLabel::Layout)),
-            ));
-        }
-        let workspace_id = match state.cache().location() {
-            crate::workbench_projection::ClientContextLocation::Workspace {
-                workspace_id, ..
-            } => Some(workspace_id),
-            _ => None,
-        };
+        let (areas, floating) = self.other_areas(state, locale);
         rows.extend(
-            state
-                .cache()
-                .canonical_snapshot()
-                .navigation
-                .workspaces
-                .iter()
-                .filter(|workspace| Some(&workspace.workspace_id) != workspace_id)
-                .map(|workspace| {
-                    (
-                        ContentMove::Workspace(workspace.terminal_context_id.clone()),
-                        workspace.label.clone(),
-                    )
-                }),
+            areas
+                .into_iter()
+                .map(|(area, name)| (ContentMove::Area(area), name)),
+        );
+        rows.extend(
+            super::area_moves::other_workspaces(state)
+                .into_iter()
+                .map(|(area, name)| (ContentMove::Workspace(area), name)),
         );
         Some(ContentMoves {
             title,

@@ -74,9 +74,9 @@ pub(crate) use membership::{
 };
 pub(crate) use panel::PanelPrecommit;
 pub(crate) use panel::{
-    AreaRequest, ContentDestination, ContentLanding, PanelCommit, PanelDecision, PanelIntent,
-    PanelMoveUnavailable, PanelOperation, PanelPlace, PanelRequestKind, PanelResult,
-    PendingPanelCommit, ZoomUnavailable,
+    AreaDestination, AreaRequest, ContentDestination, ContentLanding, PanelCommit, PanelDecision,
+    PanelIntent, PanelMoveUnavailable, PanelOperation, PanelPlace, PanelRequestKind, PanelResult,
+    PendingPanelCommit, TabDestination, ZoomUnavailable,
 };
 pub(crate) use panel_close::PanelCloseConfirmationToken;
 pub(crate) use panel_close::{PanelCloseConfirmationView, PanelCloseState};

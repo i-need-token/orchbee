@@ -23,6 +23,8 @@ pub(crate) fn action_name(
             | MenuAction::OpenWorktreeAt(_)
             | MenuAction::JoinGroup(_)
             | MenuAction::MoveContent(_)
+            | MenuAction::MoveTab(_)
+            | MenuAction::MergeArea(_)
     );
     // The Child terminals list names the list, not the child terminal its Close row acts on.
     let text = if source.context_menu() && !matches!(source, MenuTarget::PanelTerminals(_)) {

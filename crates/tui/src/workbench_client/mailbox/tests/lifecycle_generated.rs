@@ -5111,7 +5111,11 @@ impl Authority {
             | PanelIntent::ContentMove { .. }
             | PanelIntent::ContentClose { .. }
             | PanelIntent::Relocate { .. }
-            | PanelIntent::Merge { .. } => violation("Area requests are outside this replay"),
+            | PanelIntent::Merge { .. }
+            | PanelIntent::TabRelocate { .. }
+            | PanelIntent::AreaRelocate { .. } => {
+                violation("Area requests are outside this replay")
+            }
         }
     }
 

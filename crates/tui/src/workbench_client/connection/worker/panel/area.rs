@@ -1,5 +1,5 @@
-//! Submits a Panel operation's Area request: a content's move or close, or the merge of the
-//! floating Area it sits in, through the Area command exchange, or the whole Panel's move into
+//! Submits a Panel operation's Area request: a content's move or close, a Tab's move, or the move
+//! or merge of the Area it sits in, through the Area command exchange, or the whole Panel's move into
 //! another Panel, a new Tab or a new floating window through `panel.relocate`. A commit stays
 //! worker-owned with the layout read after it, as a split's does; a terminal content's accepted
 //! close goes to the UI to follow as a child terminal's close is followed.
@@ -136,12 +136,59 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     }),
                 }
             }
-            // A Panel operation never sends a Tab's or an Area's move.
+            // The moved Tab keeps its identity and its Panels, so this window shows it where it
+            // landed at the Panel the operation chose there.
             WorkbenchAreaCommandSubmission::Committed(
-                WorkbenchAreaCommandCommit::TabRelocated { .. }
-                | WorkbenchAreaCommandCommit::AreaRelocated { .. }
-                | WorkbenchAreaCommandCommit::SplitRatioConfigured { .. }
-                | WorkbenchAreaCommandCommit::Unchanged { .. },
+                WorkbenchAreaCommandCommit::TabRelocated {
+                    revision,
+                    terminal_context_id: landing_context,
+                    tab_id: landing_tab,
+                },
+            ) => {
+                let PanelIntent::TabRelocate {
+                    panel_id: landing_panel,
+                    ..
+                } = operation.intent()
+                else {
+                    return Err(CarrierFailure::Protocol);
+                };
+                PanelCommit::Area {
+                    revision,
+                    terminal_context_id,
+                    tab_id,
+                    panel_id,
+                    landing: Some(ContentLanding {
+                        terminal_context_id: landing_context,
+                        tab_id: landing_tab,
+                        panel_id: landing_panel.clone(),
+                    }),
+                }
+            }
+            // A moved Area of Tabs keeps its Terminal Context and its Tabs.
+            WorkbenchAreaCommandSubmission::Committed(
+                WorkbenchAreaCommandCommit::AreaRelocated { revision },
+            ) => {
+                let PanelIntent::AreaRelocate { .. } = operation.intent() else {
+                    return Err(CarrierFailure::Protocol);
+                };
+                PanelCommit::Area {
+                    revision,
+                    terminal_context_id: terminal_context_id.clone(),
+                    tab_id: tab_id.clone(),
+                    panel_id: panel_id.clone(),
+                    landing: Some(ContentLanding {
+                        terminal_context_id,
+                        tab_id,
+                        panel_id,
+                    }),
+                }
+            }
+            WorkbenchAreaCommandSubmission::Committed(WorkbenchAreaCommandCommit::Unchanged {
+                revision,
+            }) => return Ok(PanelResult::Unchanged(revision)),
+            // A Panel operation never sets a split's ratio.
+            WorkbenchAreaCommandSubmission::Committed(
+                WorkbenchAreaCommandCommit::SplitRatioConfigured { .. },
             ) => return Err(CarrierFailure::Protocol),
         };
         self.keep_area_commit(operation, commit, cutoff)

@@ -748,6 +748,44 @@ impl MenuAction {
                     &[alias::FLOATING, alias::AREA],
                 ),
             ),
+            // Shares the GUI's move of a Tab to another Area, a new one or a floating window.
+            Self::TabMoves | Self::MoveTab(_) => declared(
+                words("Move Tab To…", "把标签页移到…"),
+                built_in(
+                    "workbench.tab.relocate",
+                    C::Tab,
+                    &[alias::MOVE, alias::AREA],
+                ),
+            ),
+            // Shares the GUI's move of an Area: out of the layout into a floating window.
+            Self::FloatArea => declared(
+                words("Float Area", "放成浮窗"),
+                built_in(
+                    "workbench.area.relocate",
+                    C::Navigation,
+                    &[alias::AREA, alias::FLOATING],
+                ),
+            ),
+            // Shares the GUI's move of an Area: a floating window back into the layout.
+            Self::PutBackArea => declared(
+                words("Put back in layout", "放回布局"),
+                built_in(
+                    "workbench.area.relocate",
+                    C::Navigation,
+                    &[alias::AREA, alias::FLOATING],
+                ),
+            ),
+            // Shares the GUI's merge of an Area; each row names the Area it joins.
+            Self::AreaMerges | Self::MergeArea(_) => declared(
+                words("Merge into Area…", "并入区域…"),
+                built_in("workbench.area.merge", C::Tab, &[alias::AREA, alias::MOVE]),
+            ),
+            // Shares the GUI's close of an Area, which closes all its Tabs.
+            Self::CloseArea => declared(
+                words("Close Area", "关闭区域"),
+                built_in("workbench.area.close", C::Tab, &[alias::AREA, alias::CLOSE]),
+            )
+            .destructive(),
             // Shares the GUI's close of a floating window, which closes all its Tabs.
             Self::CloseFloatingArea => declared(
                 words("Close Floating Window", "关闭浮窗"),

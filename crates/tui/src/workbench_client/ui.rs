@@ -1960,6 +1960,7 @@ pub struct WorkbenchClientUi {
 
 mod scrollbar;
 
+mod area_moves;
 mod child_drawer;
 mod client_presentation;
 mod client_viewport;

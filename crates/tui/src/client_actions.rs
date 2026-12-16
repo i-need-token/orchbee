@@ -227,6 +227,20 @@ pub enum ContentMove {
     Float,
 }
 
+/// Where a row of Move Tab To… takes one Tab, with all its Panels.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum TabMove {
+    /// A new Area of Tabs on that side of its own Area of the layout, or of the Area the layout
+    /// takes the focus back on from a floating window.
+    NewArea(PanelDirection),
+    /// A new floating window of its Workspace.
+    Float,
+    /// The end of another Area of Tabs of its Workspace: the layout's, or a floating window.
+    Area(orchbee_workbench_protocol::WorkbenchTerminalContextId),
+    /// The end of another Workspace's first Area of Tabs.
+    Workspace(orchbee_workbench_protocol::WorkbenchTerminalContextId),
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MenuAction {
     SplitPanel(PanelDirection),
@@ -278,6 +292,20 @@ pub enum MenuAction {
     MergeFloatingArea,
     /// Closes the floating Area this window shows, with all its Tabs.
     CloseFloatingArea,
+    /// A Tab's Move Tab To…: lists where the Tab can go.
+    TabMoves,
+    /// One place of Move Tab To…, for the Tab its list opened on.
+    MoveTab(TabMove),
+    /// Floats the Area of Tabs this window focuses in its layout.
+    FloatArea,
+    /// Puts the floating Area this window shows back into its Workspace's layout.
+    PutBackArea,
+    /// Merge into Area…: lists the Areas of Tabs the Area this window shows can join.
+    AreaMerges,
+    /// Joins the Area of Tabs this window shows to the end of another of its Workspace's.
+    MergeArea(orchbee_workbench_protocol::WorkbenchTerminalContextId),
+    /// Closes the Area of Tabs this window focuses in its layout, with all its Tabs.
+    CloseArea,
     /// Closes one content of a Panel holding several: the content its menu opened on, or from the
     /// global menu the focused Panel's shown content; a terminal with its child terminals.
     CloseContent,
@@ -528,6 +556,8 @@ impl MenuAction {
                 | Self::ChildTerminalChoices
                 | Self::PanelTerminals
                 | Self::ContentMoves
+                | Self::TabMoves
+                | Self::AreaMerges
                 | Self::WorkspaceProjects
                 | Self::WorkspaceCreation
                 | Self::WorkspaceWorktrees
@@ -665,6 +695,14 @@ impl MenuAction {
             | Self::ShrinkFloatingArea
             | Self::MergeFloatingArea
             | Self::CloseFloatingArea
+            // The menu's owner moves the Tab or the Area of Tabs its list opened on.
+            | Self::TabMoves
+            | Self::MoveTab(_)
+            | Self::FloatArea
+            | Self::PutBackArea
+            | Self::AreaMerges
+            | Self::MergeArea(_)
+            | Self::CloseArea
             // The menu's owner restores the held terminal through its placeholder's owner.
             | Self::ReopenTerminal
             // The menu's owner sends these for the Agent its entry names.

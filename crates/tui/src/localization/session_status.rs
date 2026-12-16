@@ -393,6 +393,13 @@ impl Locale {
             N::PanelNotApplied => say("Couldn't change the Panel.", "没能更改面板。"),
             N::ContentNotClosed => say("Couldn't close the content.", "没能关闭内容。"),
             N::MergeNotApplied => say("Couldn't merge the floating window.", "没能并入浮窗。"),
+            N::AreaNotMerged => say("Couldn't merge the Area.", "没能合并区域。"),
+            N::TabNotMoved => say("Couldn't move the Tab.", "没能移动标签页。"),
+            N::AreaNotMoved => say("Couldn't move the Area.", "没能移动区域。"),
+            N::LastDockedArea => say(
+                "The layout needs at least one Area of Tabs.",
+                "布局里至少要有一块放标签页的区域。",
+            ),
             N::ContentUnsaved => say(
                 "Couldn't close it: a file has unsaved changes in another window.",
                 "没能关闭：有文件在另一个窗口里有未保存的修改。",

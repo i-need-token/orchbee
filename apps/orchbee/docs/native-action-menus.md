@@ -96,13 +96,23 @@ sends `panel.relocate` to a new floating window, which this window then shows, a
 Panel that is already all a floating window holds. The global menu's Area group holds **Focus next
 Area** (`Ctrl+b F`, `workbench.focus.next-region`, the GUI's) while the Workspace holds more than
 one Area of Tabs, **Maximize / Restore Area** (`Ctrl+b Z`, `workbench.area.maximize.toggle`, the
-GUI's) while its layout splits more than one or this window shows a floating window, and, while this
-window shows a floating window, **Shrink to Picture in Picture**
-(`workbench.floating.shrink`, the GUI's), **Merge into Area “{name}”** (`workbench.floating.merge`,
-the GUI's), which names the Tab the first Area shows, or **Put back in layout** while that Area
-holds no Tab, and sends `area.merge`, and **Close Floating Window** (`workbench.floating.close`, the
-GUI's), which counts the contents it closes when there are several and closes all its Tabs as a [Tab
-close set](native-tab-close-sets.md) does.
+GUI's) while its layout splits more than one or this window shows a floating window. While the
+layout splits more than one Area and this window focuses one of them, it also holds **Float Area**
+(`workbench.area.relocate`, the GUI's), which sends `area.relocate` to a floating window that this
+window then shows, **Merge into Area… ▸** (`workbench.area.merge`, the GUI's), which lists a
+**Merge into Area “{name}”** row for each Area that shares an edge with it, named by the Tab that
+Area shows, and sends `area.merge`, and **Close Area** (`workbench.area.close`, the GUI's), which
+closes all its Tabs as a [Tab close set](native-tab-close-sets.md) does. While this window shows a
+floating window, the group holds **Put back in layout** (`workbench.area.relocate`), which sends
+`area.relocate` into the layout unless the merge row already reads so, **Shrink to Picture in Picture** (`workbench.floating.shrink`, the
+GUI's), the merge, and **Close Floating Window** (`workbench.floating.close`, the GUI's), which
+counts the contents it closes when there are several and closes all its Tabs as a Tab close set
+does. The merge is **Merge into Area “{name}”** (`workbench.floating.merge`, the GUI's) while the
+layout splits one Area, naming the Tab the Area this window focused last in the layout shows, or
+**Put back in layout** while that Area holds no Tab; while the layout splits several, Merge into
+Area… lists each of them instead. A move or merge the Server refuses because it would leave the
+layout without an Area of Tabs says so; one that no longer changes anything says it was not
+applied.
 
 The main Agent row and the main terminal it represents offer Rename and Close for the whole
 Panel. Allow confirmations appears when the Server can answer for that Agent. A sub-Agent row
@@ -129,11 +139,22 @@ viewport, locale, theme and owner-derived unavailable reasons. It changes no act
 selection, capture or execution boundary. A refused frame publishes no row or control authority;
 successful context frames expose only their actual content, controls and surface.
 
-A Tab menu holds Rename and Pin or Unpin, then Add to group ▸ and, while a target Tab is grouped,
+A Tab menu holds Move Tab To… ▸ where the Session serves the Area commands, Rename and Pin or
+Unpin, then Add to group ▸ and, while a target Tab is grouped,
 Remove from group, then, where remote nodes run, Change machine ▸ for the Tab the menu opened on,
 then the red close rows: Close and, when it would close something, Close N other
 Tabs…. While the target belongs to a
 selected set, these rows name its count instead, as in Pin selected 2 Tabs.
+**Move Tab To… ▸** (`workbench.tab.relocate`, the GUI's) lists where the Tab goes with all its
+Panels, under its name, as the GUI's list does: **New Area right** and **New Area below** beside its
+Area of the layout, or beside the one this window focused last there from a floating window, **New
+floating window**, then under **Area** each other Area of Tabs of its Workspace, the layout's in its
+order and then each floating window, which ends with `Floating window`, and under **Other
+Workspace** each other Workspace. A row sends `tab.relocate`, and this window then shows the Tab
+where it lands. The new Areas stay grey, with `Already alone in its Area`, for a Tab that is all its
+Area of the layout holds, and the new floating window, with `Already alone in a floating window`,
+for one that is all a floating window holds. The TUI's Tab row takes no keyboard focus, so
+`Ctrl+b .` keeps opening Move to… for the focused Panel's content.
 Add to group ▸ lists the other groups in strip order, then a separated New group…. A group
 header's menu, titled with the group's name and Tab count, holds New Tab in group, Rename and
 Group color ▸, then Ungroup and the red Close; a click on the header already folds the group

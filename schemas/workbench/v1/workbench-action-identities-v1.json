@@ -3,7 +3,10 @@
 	"catalogs": {
 		"workbench": [
 			"workbench.agent.navigate",
+			"workbench.area.close",
 			"workbench.area.maximize.toggle",
+			"workbench.area.merge",
+			"workbench.area.relocate",
 			"workbench.client.update",
 			"workbench.floating.close",
 			"workbench.floating.merge",
@@ -45,6 +48,7 @@
 			"workbench.settings.open",
 			"workbench.settings.open-setting",
 			"workbench.sidebar.toggle",
+			"workbench.tab.relocate",
 			"workbench.tab.select-by-position",
 			"workbench.tab.select-next",
 			"workbench.tab.select-previous",

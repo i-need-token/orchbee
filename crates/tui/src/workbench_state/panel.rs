@@ -23,10 +23,12 @@ use orchbee_workbench_protocol::{
     WorkbenchContentMoveDestination, WorkbenchLabel, WorkbenchPanelId,
     WorkbenchPanelRelocateDestination, WorkbenchPanelSplitDirection, WorkbenchRejectionReason,
     WorkbenchRequestId, WorkbenchRevision, WorkbenchSnapshotOutcome, WorkbenchTabId,
-    WorkbenchTerminalContextId, WorkbenchTerminalGeometry,
+    WorkbenchTabRelocateDestination, WorkbenchTerminalContextId, WorkbenchTerminalGeometry,
 };
 
-pub(crate) use area::{AreaRequest, ContentDestination, ContentLanding, PanelPlace};
+pub(crate) use area::{
+    AreaDestination, AreaRequest, ContentDestination, ContentLanding, PanelPlace, TabDestination,
+};
 
 mod area;
 
@@ -117,10 +119,21 @@ pub(crate) enum PanelIntent {
     Relocate {
         destination: WorkbenchPanelRelocateDestination,
     },
-    /// `area.merge` of the floating Area this window shows into `target`, another Area of Tabs of
+    /// `area.merge` of the Area of Tabs this window shows into `target`, another Area of Tabs of
     /// its Workspace.
     Merge {
         target: WorkbenchTerminalContextId,
+    },
+    /// `tab.relocate` of the Tab `tab_id` of the operation's Area, which this window then shows
+    /// where it lands at its Panel `panel_id`.
+    TabRelocate {
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        destination: WorkbenchTabRelocateDestination,
+    },
+    /// `area.relocate` of the operation's Area of Tabs.
+    AreaRelocate {
+        destination: orchbee_workbench_protocol::WorkbenchAreaRelocateDestination,
     },
 }
 
@@ -145,7 +158,11 @@ impl PanelIntent {
             (Self::Split { .. }, PanelCommit::Split(_))
             | (Self::CreateChild { .. } | Self::CreateContent { .. }, PanelCommit::Child { .. })
             | (
-                Self::ContentMove { .. } | Self::Relocate { .. } | Self::Merge { .. },
+                Self::ContentMove { .. }
+                | Self::Relocate { .. }
+                | Self::Merge { .. }
+                | Self::TabRelocate { .. }
+                | Self::AreaRelocate { .. },
                 PanelCommit::Area {
                     landing: Some(_), ..
                 },
@@ -426,6 +443,14 @@ impl PendingPanelCommit {
                 | PanelIntent::ContentMove {
                     destination: WorkbenchContentMoveDestination::Float {},
                     ..
+                }
+                | PanelIntent::TabRelocate {
+                    destination: WorkbenchTabRelocateDestination::Float {},
+                    ..
+                }
+                | PanelIntent::AreaRelocate {
+                    destination:
+                        orchbee_workbench_protocol::WorkbenchAreaRelocateDestination::Float {},
                 },
                 PanelCommit::Area {
                     revision,
@@ -494,6 +519,17 @@ impl PendingPanelCommit {
                     PanelCommit::Area { landing: Some(landing), .. }
                         if &landing.terminal_context_id == target
                 ),
+                PanelIntent::TabRelocate {
+                    tab_id, panel_id, ..
+                } => {
+                    self.operation.baseline.tab_index(tab_id).is_some()
+                        && matches!(
+                            &self.commit,
+                            PanelCommit::Area { landing: Some(landing), .. }
+                                if &landing.tab_id == tab_id && &landing.panel_id == panel_id
+                        )
+                }
+                PanelIntent::AreaRelocate { .. } => true,
                 PanelIntent::Close | PanelIntent::CloseIfIdle => false,
             }
     }
@@ -768,6 +804,8 @@ enum PreparedPanelResult {
     ConfirmationRequired,
     /// Another window holds unsaved changes to a file the close would remove.
     ContentUnsaved,
+    /// The move would take the Workspace's last Area of Tabs out of its layout.
+    LastDockedArea,
     Unchanged,
     OutcomeUnknown,
     CloseAccepted(WorkbenchPanelCloseAccepted),
@@ -1072,6 +1110,10 @@ impl WorkbenchClientState {
             PanelResult::Precommit(PanelPrecommit::Unavailable {
                 reason: WorkbenchCommandUnavailableReason::MachineDisconnected,
             }) => PreparedPanelResult::MachineDisconnected,
+            PanelResult::Precommit(PanelPrecommit::Rejected {
+                reason: WorkbenchRejectionReason::LastDockedArea,
+                ..
+            }) => PreparedPanelResult::LastDockedArea,
             PanelResult::NotSubmitted | PanelResult::Precommit(_) => {
                 PreparedPanelResult::NotApplied
             }
@@ -1235,9 +1277,19 @@ impl WorkbenchClientState {
             PreparedPanelResult::NotApplied => {
                 self.notice = Some(match prepared.operation.intent {
                     PanelIntent::ContentClose { .. } => WorkbenchClientNotice::ContentNotClosed,
-                    PanelIntent::Merge { .. } => WorkbenchClientNotice::MergeNotApplied,
+                    PanelIntent::Merge { .. }
+                        if prepared.operation.baseline.shows_floating_area() =>
+                    {
+                        WorkbenchClientNotice::MergeNotApplied
+                    }
+                    PanelIntent::Merge { .. } => WorkbenchClientNotice::AreaNotMerged,
+                    PanelIntent::TabRelocate { .. } => WorkbenchClientNotice::TabNotMoved,
+                    PanelIntent::AreaRelocate { .. } => WorkbenchClientNotice::AreaNotMoved,
                     _ => WorkbenchClientNotice::PanelNotApplied,
                 });
+            }
+            PreparedPanelResult::LastDockedArea => {
+                self.notice = Some(WorkbenchClientNotice::LastDockedArea);
             }
             PreparedPanelResult::LaunchRequestTooLarge => {
                 self.notice = Some(WorkbenchClientNotice::LaunchRequestTooLarge)
