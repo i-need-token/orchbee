@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
+import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAgentSnapshot } from '../types/workbench-agent-observation';
 import { listShownTerminalPresentationIds } from '../utils/listShownTerminalPresentationIds';
@@ -22,6 +23,7 @@ export function useWorkbenchAgentPaintWitness(
 	observation: WorkbenchAgentSnapshot,
 	projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime,
 	floatingAreaModes: WorkbenchFloatingAreaModes,
+	hiddenDockedAreas: WorkbenchHiddenDockedAreas,
 	root: React.RefObject<HTMLElement | null>,
 	painted: WorkbenchAgentPaintWitness,
 ): void {
@@ -36,7 +38,11 @@ export function useWorkbenchAgentPaintWitness(
 				frame = requestAnimationFrame(() => {
 					if (document.visibilityState !== 'visible') return;
 					const visiblePresentations = new Set<string>(
-						listShownTerminalPresentationIds(projectWorkspaceRuntime, floatingAreaModes),
+						listShownTerminalPresentationIds(
+							projectWorkspaceRuntime,
+							floatingAreaModes,
+							hiddenDockedAreas,
+						),
 					);
 					// Selection can lead the visual handoff. Only a ready, active terminal
 					// layer from this Workbench can witness a paint.
@@ -60,14 +66,16 @@ export function useWorkbenchAgentPaintWitness(
 		// What shows can change without a terminal layer changing, as a Panel's zoom ending does.
 		const stopView = projectWorkspaceRuntime.subscribeClientView(schedule);
 		const stopModes = floatingAreaModes.subscribe(schedule);
+		const stopHidden = hiddenDockedAreas.subscribe(schedule);
 		schedule();
 		document.addEventListener('visibilitychange', schedule);
 		return () => {
 			observer.disconnect();
 			stopView();
 			stopModes();
+			stopHidden();
 			cancelAnimationFrame(frame);
 			document.removeEventListener('visibilitychange', schedule);
 		};
-	}, [floatingAreaModes, observation, painted, projectWorkspaceRuntime, root]);
+	}, [floatingAreaModes, hiddenDockedAreas, observation, painted, projectWorkspaceRuntime, root]);
 }

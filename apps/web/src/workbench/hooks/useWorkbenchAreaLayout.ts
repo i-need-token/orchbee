@@ -10,6 +10,7 @@ import {
 } from '../../project-workspace';
 import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
 import { neighborDockedAreas } from '../model/workbench-docked-layout';
+import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import type { WorkbenchMaximizedAreas } from '../model/WorkbenchMaximizedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchActionMenuEntry } from '../types/workbench-action-menu';
@@ -30,6 +31,8 @@ export interface WorkbenchAreaLayout {
 	readonly floatingRows: (terminalContextId: string) => readonly WorkbenchActionMenuEntry[];
 	/** The floating File Bar's window rows that move it: Put back in layout, at the side it left. */
 	readonly floatingFileBarRows: () => readonly WorkbenchActionMenuEntry[];
+	/** The docked Areas the window keeps out of view, which its layout tells as it lays them out. */
+	readonly hiddenDockedAreas: WorkbenchHiddenDockedAreas;
 	/** The docked Area each Workspace shows over its whole layout in this window. */
 	readonly maximizedAreas: WorkbenchMaximizedAreas;
 	/** Moves the File Bar to that side of the shown Workspace's layout; absent without the commands. */
@@ -57,6 +60,7 @@ interface UseWorkbenchAreaLayoutOptions {
 	readonly invoke: ReturnType<typeof useWorkbenchActions>['invoke'];
 	/** Runs an Action whose caller tells its outcome, as the File Bar's own move Actions do. */
 	readonly invokeSelfReporting: ReturnType<typeof useWorkbenchActions>['invokeSelfReporting'];
+	readonly hiddenDockedAreas: WorkbenchHiddenDockedAreas;
 	readonly maximizedAreas: WorkbenchMaximizedAreas;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 }
@@ -66,6 +70,7 @@ type MenuSource = Extract<ActionInvocationSource, 'menu'>;
 /** The menus and moves of whole Areas in this window, all through the Area commands' Actions. */
 export function useWorkbenchAreaLayout({
 	authority,
+	hiddenDockedAreas,
 	invoke,
 	invokeSelfReporting,
 	maximizedAreas,
@@ -242,6 +247,7 @@ export function useWorkbenchAreaLayout({
 			dockedMenu,
 			floatingFileBarRows,
 			floatingRows,
+			hiddenDockedAreas,
 			maximizedAreas,
 			moveFileBar: serves ? moveFileBar : undefined,
 			relocateFileBar: serves ? relocateFileBar : undefined,
@@ -252,6 +258,7 @@ export function useWorkbenchAreaLayout({
 			dockedMenu,
 			floatingFileBarRows,
 			floatingRows,
+			hiddenDockedAreas,
 			maximizedAreas,
 			moveFileBar,
 			relocateFileBar,

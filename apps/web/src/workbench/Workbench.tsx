@@ -20,7 +20,11 @@ import type { WorkbenchAgentNavigationSubscription } from './model/project-workb
 import type { CSSProperties } from 'react';
 
 import type { DesktopFileHostPort, FileSessionPort } from '../file-session';
-import { findWorkbenchWorkspace, listDockedAreaContexts } from '../project-workspace';
+import {
+	findWorkbenchWorkspace,
+	listDockedAreaContexts,
+	listWorkspaceDockedContexts,
+} from '../project-workspace';
 import type { UserSettingsControl } from '../user-settings';
 import {
 	MAXIMUM_LEFT_PANEL_WIDTH,
@@ -424,6 +428,18 @@ export function Workbench({
 				: new Set(dockedTreeAreas.filter((id) => id !== maximizedArea)),
 		[dockedTreeAreas, folds.folded, maximizedArea],
 	);
+	// The docked Areas the person cannot see, whose terminals the Agent notices leave out: those the
+	// layout hides, but a folded one shown over it, and those the mobile layout leaves out.
+	const { hiddenDockedAreas } = view.areaLayout;
+	React.useLayoutEffect(() => {
+		const shown = new Set(dockedTreeAreas.filter((id) => !hiddenAreas.has(id)));
+		if (folds.shown !== null) shown.add(folds.shown);
+		hiddenDockedAreas.set(
+			shownWorkspace === undefined
+				? []
+				: listWorkspaceDockedContexts(shownWorkspace).filter((id) => !shown.has(id)),
+		);
+	});
 	// The folded Areas' names start the first shown Area's Tab row; a press shows one with the keys,
 	// and another gives the keys back to that first Area.
 	const namesArea =
@@ -544,6 +560,7 @@ export function Workbench({
 	const agentPresentation = useWorkbenchAgentPresentation({
 		confirmations: view.authority.agentConfirmations,
 		floatingAreaModes: view.floatingAreas.modes,
+		hiddenDockedAreas: view.areaLayout.hiddenDockedAreas,
 		nameSource: agentNameSource,
 		navigateAgent: view.navigateAgent,
 		notificationObserver: agentNotificationObserver,
