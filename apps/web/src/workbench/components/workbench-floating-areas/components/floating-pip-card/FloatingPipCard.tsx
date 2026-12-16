@@ -4,7 +4,7 @@ import * as React from 'react';
 
 import type { WorkbenchFloatingAreaCorner } from '../../../../model/WorkbenchFloatingAreaModes';
 import type { WorkbenchAgentStatusView } from '../../../../utils/formatWorkbenchAgentStatus';
-import { WorkbenchAgentStateGlyph } from '../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
+import { AgentStateGlyph } from '../../../../../agent-state-glyph';
 import styles from './FloatingPipCard.module.css';
 import { useFloatingPipCardDrag } from './hooks/useFloatingPipCardDrag';
 
@@ -90,7 +90,7 @@ export function FloatingPipCard({
 				</span>
 				{agentStatus === undefined ? null : (
 					<span className={styles['status']}>
-						<WorkbenchAgentStateGlyph alignment='start' status={agentStatus} />
+						<AgentStateGlyph alignment='start' status={agentStatus} />
 						<span className={styles['detail']}>{agentStatus.status}</span>
 					</span>
 				)}

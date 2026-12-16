@@ -1,7 +1,7 @@
 import { ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
-import { WorkbenchAgentStateGlyph } from '../../../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
+import { AgentStateGlyph } from '../../../../../../../agent-state-glyph';
 import type {
 	WorkbenchAgentStatusGlyphView,
 	WorkbenchTerminalGlyphView,
@@ -21,7 +21,7 @@ function StatusGlyph({ glyph }: { readonly glyph: StatusLineGlyph }): ReactNode 
 	return (
 		<span className={styles['glyph']} data-current={glyph.current || undefined}>
 			{glyph.kind === 'agent' ? (
-				<WorkbenchAgentStateGlyph status={glyph} />
+				<AgentStateGlyph status={glyph} />
 			) : (
 				<ProductIcon name='terminal' />
 			)}

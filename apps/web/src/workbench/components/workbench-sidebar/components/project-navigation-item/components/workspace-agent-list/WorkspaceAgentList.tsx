@@ -4,7 +4,7 @@ import { useId, type MouseEvent, type ReactNode } from 'react';
 
 import { hasAgentProductMark } from '../../../../../../../agent-provider-icon';
 import { AgentProviderMark } from '../../../../../../../agent-provider-mark';
-import { WorkbenchAgentStateGlyph } from '../../../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
+import { AgentStateGlyph } from '../../../../../../../agent-state-glyph';
 import { WorkbenchMachineMarkText } from '../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import type { WorkbenchMachineMark } from '../../../../../../types/workbench-other-machines';
 import type {
@@ -206,11 +206,7 @@ function WorkspaceAgentRow({
 	};
 	const glyph = (
 		<span className={styles['glyph']}>
-			{agent === null ? (
-				<ProductIcon name='terminal' />
-			) : (
-				<WorkbenchAgentStateGlyph status={agent.status} />
-			)}
+			{agent === null ? <ProductIcon name='terminal' /> : <AgentStateGlyph status={agent.status} />}
 		</span>
 	);
 	const content = (

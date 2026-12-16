@@ -4,7 +4,7 @@ import type { TabStatusAdornment, TabStatusAdornmentKind } from '@orchbee/tab-st
 import * as React from 'react';
 
 import { AgentProviderIcon } from '../../agent-provider-icon';
-import { WorkbenchAgentStateGlyph } from '../components/workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
+import { AgentStateGlyph } from '../../agent-state-glyph';
 import {
 	collectPanelLeaves,
 	getDisplayedTerminal,
@@ -312,7 +312,7 @@ export function useWorkbenchAgentPresentation({
 				state,
 				statusAdornment: {
 					accessibleLabel: `${formatWorkbenchAgentGroupName(intl, agents)}: ${status.status}`,
-					mark: React.createElement(WorkbenchAgentStateGlyph, { status }),
+					mark: React.createElement(AgentStateGlyph, { status }),
 					icon: identityIcon,
 					kind: TAB_ADORNMENT_KINDS[state],
 				},
