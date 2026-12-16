@@ -51,5 +51,7 @@ export function mountTerminalFindSurface({
 			? createElement(OrchbeeI18nProvider, { locale }, surface)
 			: createElement(ApplicationLocaleProvider, { source: applicationLocaleSource }, surface),
 	);
-	return { dispose: () => reactRoot.unmount() };
+	// A terminal ends while React renders, as when its Panel shows its conversation instead, so its
+	// find surface ends once that render is done.
+	return { dispose: () => queueMicrotask(() => reactRoot.unmount()) };
 }
