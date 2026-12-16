@@ -583,6 +583,8 @@ export function Workbench({
 	);
 	const fileBarColumn = fileBar?.column ?? null;
 	const fileBarOverlay = fileBar?.overlay ?? null;
+	// Whether the File Bar over the layout stands out of the way of a drag of it, until that settles.
+	const [fileBarAway, setFileBarAway] = React.useState(false);
 	const fileBarFloating = floatingFileBar === null ? null : (fileBar?.floating ?? null);
 	// The floating File Bar shown again in this window, or asked for the keys by the region cycle or a
 	// view's command, comes out of picture in picture and above the other windows, where its view takes
@@ -1155,12 +1157,37 @@ export function Workbench({
 
 	// Among several docked Areas of Tabs, a drag of the File Bar's toggles row moves it as a whole Area;
 	// beside one, it moves the File Bar to the other side, as it always has. Its ⋯ keeps its press.
+	// Over the layout, the File Bar and its scrim step away while it is dragged, as a floating window
+	// does for its only Panel, so the layout beneath takes the drop; a move that applies leaves it where
+	// it went, and anything else brings it back as it was.
+	const placeFileBar = fileBarOverlay?.placed;
 	const fileBarRowPress =
 		areaDrags === undefined || dockedTreeAreas.length < 2
 			? (fileBarColumn?.onRowPointerDown ?? null)
 			: (event: React.PointerEvent<HTMLElement>) => {
 					const menu = event.target instanceof Element && event.target.closest(AREA_MENU) !== null;
-					if (!menu) areaDrags.pressArea({ kind: 'file-bar' }, event);
+					if (menu) return;
+					areaDrags.pressArea(
+						{ kind: 'file-bar' },
+						event,
+						placeFileBar === undefined
+							? undefined
+							: {
+									ended: (move) => {
+										const settle = (moved: boolean) => {
+											if (moved) placeFileBar();
+											setFileBarAway(false);
+										};
+										if (move === null) settle(false);
+										else
+											void move.then(
+												(result) => settle(result.kind === 'completed'),
+												() => settle(false),
+											);
+									},
+									started: () => setFileBarAway(true),
+								},
+					);
 				};
 
 	// The File Bar's landmark, docked in the layout, opened over the terminal area or filling the window.
@@ -1312,11 +1339,13 @@ export function Workbench({
 				<div
 					aria-hidden='true'
 					className={styles['fileBarScrim']}
+					data-away={fileBarAway || undefined}
 					data-slot='workbench-file-bar-scrim'
 					onPointerDown={fileBarOverlay.onScrimPointerDown}
 				/>
 				<div
 					className={styles['fileBarOverlay']}
+					data-away={fileBarAway || undefined}
 					data-side={fileBar?.position}
 					data-slot='workbench-file-bar-overlay'
 					onKeyDown={fileBarOverlay.onKeyDown}

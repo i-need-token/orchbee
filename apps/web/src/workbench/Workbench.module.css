@@ -149,6 +149,14 @@ button.statusNoticeText {
 	border-inline-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
 }
 
+/* While a drag of the File Bar opened over the layout runs, it and its scrim step aside, as a
+   floating window does from a drag of its only Panel, so the places beneath show and take it; they
+   stay mounted, so the press keeps the pointer, until the drag settles. */
+.fileBarScrim[data-away],
+.fileBarOverlay[data-away] {
+	visibility: hidden;
+}
+
 /* The floating windows' cards while the file overlay's picture-in-picture shows: a layer over the
    whole Workbench, above the file overlay and after it, that takes the pointer only on the cards. */
 .floatingPipLift {
