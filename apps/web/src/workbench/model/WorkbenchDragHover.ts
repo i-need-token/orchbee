@@ -21,6 +21,8 @@ function restKey(rest: WorkbenchDragRest): string {
 
 /** One drag: how to put back, newest last, what its rests showed. */
 interface HoverDrag {
+	/** The Area of Tabs the keys acted on as the drag began; null for the first docked one. */
+	readonly area: string | null;
 	readonly focused: Element | null;
 	readonly undo: (() => void)[];
 }
@@ -28,23 +30,35 @@ interface HoverDrag {
 /**
  * Where a drag of a content or a whole Panel goes on its way. Resting 0.6 s over a Tab of an Area's row or over a
  * Workspace in the Sidebar shows it, so the drag can drop into what it shows. A drag that ends without
- * a drop shows again the Workspace and Tabs it started from, gives the keyboard back to what held it,
- * and puts back how floating windows showed, so it leaves the window as it found it.
+ * a drop shows again the Workspace and Tabs it started from, gives the keys back to the Area they
+ * acted on and the keyboard to what held it, or, where what it showed has gone, to that Area's
+ * terminal, and puts back how floating windows showed, so it leaves the window as it found it.
  */
 export class WorkbenchDragHover {
 	private drag: HoverDrag | null = null;
 	private resting: { readonly key: string; readonly since: number; shown: boolean } | null = null;
 	private readonly modes: WorkbenchFloatingAreaModes;
+	private readonly returnKeys: () => void;
 	private readonly runtime: WorkbenchProjectWorkspaceRuntime;
 
-	public constructor(runtime: WorkbenchProjectWorkspaceRuntime, modes: WorkbenchFloatingAreaModes) {
+	/** `returnKeys` gives the keyboard to the terminal of the Area the keys act on. */
+	public constructor(
+		runtime: WorkbenchProjectWorkspaceRuntime,
+		modes: WorkbenchFloatingAreaModes,
+		returnKeys: () => void,
+	) {
 		this.runtime = runtime;
 		this.modes = modes;
+		this.returnKeys = returnKeys;
 	}
 
 	/** A drag started; the returned function ends it, saying whether it dropped. */
 	public readonly begin = (ownerDocument: Document): ((dropped: boolean) => void) => {
-		const drag: HoverDrag = { focused: ownerDocument.activeElement, undo: [] };
+		const drag: HoverDrag = {
+			area: this.runtime.getFocusedArea(),
+			focused: ownerDocument.activeElement,
+			undo: [],
+		};
 		this.drag = drag;
 		this.resting = null;
 		return (dropped) => {
@@ -53,9 +67,14 @@ export class WorkbenchDragHover {
 			this.resting = null;
 			if (dropped || drag.undo.length === 0) return;
 			for (const undo of drag.undo.reverse()) undo();
+			this.runtime.focusArea(drag.area);
 			const { focused } = drag;
-			if (focused instanceof HTMLElement && focused.isConnected)
+			// What a rest showed instead may have taken the place of what held the keyboard.
+			if (focused instanceof HTMLElement && focused.isConnected) {
 				focused.focus({ preventScroll: true });
+			} else {
+				this.returnKeys();
+			}
 		};
 	};
 

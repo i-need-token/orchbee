@@ -167,8 +167,9 @@ export function bindServerClientView({
 		});
 		/**
 		 * Shows the target in front, with the keys on its Area of Tabs: a floating window out of picture in
-		 * picture and above the others, or the docked Area out from under a window expanded over it. Waits
-		 * until React has drawn it; the reason it could not otherwise.
+		 * picture and above the others, or the docked Area out from under a window expanded over it, which
+		 * the keys also bring out of a fold or from under another docked Area maximized. Waits until React
+		 * has drawn it; the reason it could not otherwise.
 		 */
 		const show = async (next: WorkbenchClientTarget): Promise<Reason | null> => {
 			const navigation = showWorkbenchClientTarget(runtime, next);
@@ -180,7 +181,7 @@ export function bindServerClientView({
 			if (drawn === null && area !== null) return 'projection-unavailable';
 			const refocused =
 				runtime.getFocusedTerminalContext()?.terminalContextId !== next.terminalContextId;
-			if (refocused) runtime.focusArea(area);
+			if (refocused) runtime.focusArea(next.terminalContextId);
 			if (navigation.changed || refocused || drawn === true) {
 				effect = true;
 				// React commits a store change within the task that made it, so the next task sees it drawn.
