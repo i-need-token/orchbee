@@ -1842,7 +1842,7 @@ fn trailing<'a>(
     }
     menu.notes[index]
         .and_then(|note| locale.menu_row_note(note))
-        .map_or_else(Vec::new, |note| vec![(note.into(), Role::TextSecondary)])
+        .map_or_else(Vec::new, |note| vec![(note, Role::TextSecondary)])
 }
 
 fn trailing_width(trailing: &[(Cow<'_, str>, Role)]) -> usize {

@@ -21,8 +21,7 @@ use std::sync::Arc;
 pub(super) struct ContentMoves {
     pub(super) title: String,
     pub(super) rows: Vec<(ContentMove, String)>,
-    /// The floating windows among the Areas of Tabs it lists, whose rows say so.
-    pub(super) floating: Vec<orchbee_workbench_protocol::WorkbenchTerminalContextId>,
+    pub(super) notes: super::area_moves::AreaNotes,
 }
 
 impl WorkbenchClientUi {
@@ -127,7 +126,7 @@ impl WorkbenchClientUi {
             rows.push((ContentMove::NoOtherTab, label(ContentMoveLabel::NoOtherTab)));
         }
         rows.extend(others);
-        let (areas, floating) = self.other_areas(state, locale);
+        let (areas, notes) = self.other_areas(state, locale);
         rows.extend(
             areas
                 .into_iter()
@@ -138,11 +137,7 @@ impl WorkbenchClientUi {
                 .into_iter()
                 .map(|(area, name)| (ContentMove::Workspace(area), name)),
         );
-        Some(ContentMoves {
-            title,
-            rows,
-            floating,
-        })
+        Some(ContentMoves { title, rows, notes })
     }
 
     /// Sends the move a row of Move to… names for the content `drawn` names.

@@ -4,7 +4,7 @@
 //! `area.merge` and a Tab close set. Only a Session that serves the Area commands is offered them.
 
 use super::WorkbenchClientUi;
-use crate::action_menu::{MenuAction, MenuTarget};
+use crate::action_menu::{MenuAction, MenuRowNote, MenuTarget};
 use crate::client_actions::{MovedTabs, TabMove};
 use crate::client_view::{ClientActionDisposition, PanelDirection};
 use crate::localization::{ContentMoveLabel, Locale, MenuUnavailable, TabMoveLabel};
@@ -17,8 +17,19 @@ use ratatui::layout::Rect;
 pub(super) struct Places<T> {
     pub(super) title: String,
     pub(super) rows: Vec<(T, String)>,
-    /// The floating windows among the Areas of Tabs it lists, whose rows say so.
-    pub(super) floating: Vec<WorkbenchTerminalContextId>,
+    pub(super) notes: AreaNotes,
+}
+
+/// What ends the rows of the Areas of Tabs a list of places names: a floating window's says it is
+/// one, and one of the layout's says where it sits while another row reads the same.
+pub(super) type AreaNotes = Vec<(WorkbenchTerminalContextId, MenuRowNote)>;
+
+/// The Areas of the layout a merge reaches from the Area of Tabs this window shows, with the name
+/// of the Tab each shows, `None` while it shows none, under the name of that Area.
+struct MergeTargets {
+    title: String,
+    tree: DockedNode,
+    targets: Vec<(WorkbenchTerminalContextId, Option<String>)>,
 }
 
 impl WorkbenchClientUi {
@@ -59,7 +70,7 @@ impl WorkbenchClientUi {
             })
             .collect();
         rows.push((TabMove::Float, label(TabMoveLabel::Float)));
-        let (areas, floating) = self.other_areas(state, locale);
+        let (areas, notes) = self.other_areas(state, locale);
         rows.extend(
             areas
                 .into_iter()
@@ -70,17 +81,40 @@ impl WorkbenchClientUi {
                 .into_iter()
                 .map(|(area, name)| (TabMove::Workspace(area), name)),
         );
-        Some(Places {
-            title,
-            rows,
-            floating,
-        })
+        Some(Places { title, rows, notes })
     }
 
     /// What Merge into Area… lists for the Area of Tabs this window shows: each Area of the layout
     /// for a floating window, else the Areas that share an edge with it, named by the Tab each
     /// shows.
     pub(super) fn area_merges(&self) -> Option<Places<WorkbenchTerminalContextId>> {
+        let MergeTargets {
+            title,
+            tree,
+            targets,
+        } = self.merge_targets()?;
+        let locale = self.authored_locale();
+        let targets = targets
+            .into_iter()
+            .map(|(area, name)| {
+                let name = name.unwrap_or_else(|| {
+                    locale
+                        .content_move_label(ContentMoveLabel::Layout)
+                        .to_owned()
+                });
+                (area, name)
+            })
+            .collect();
+        Some(Places {
+            title,
+            rows: merge_rows(&tree, targets, locale),
+            notes: Vec::new(),
+        })
+    }
+
+    /// The Areas Merge into Area… reaches from the Area of Tabs this window shows: each Area of the
+    /// layout for a floating window, else the Areas that share an edge with it.
+    fn merge_targets(&self) -> Option<MergeTargets> {
         let state = self.state.as_ref()?;
         let here = state.cache().terminal_context_id()?;
         let tree = state.cache().docked_tree()?;
@@ -92,25 +126,22 @@ impl WorkbenchClientUi {
             neighbours(&tree, here)
         };
         let name = |area: &WorkbenchTerminalContextId| {
-            view.area_named(area, locale).map_or_else(
-                || {
-                    locale
-                        .content_move_label(ContentMoveLabel::Layout)
-                        .to_owned()
-                },
-                |summary| summary.name,
-            )
+            view.area_named(area, locale).map(|summary| summary.name)
         };
-        Some(Places {
-            title: name(here),
-            rows: targets
+        Some(MergeTargets {
+            title: name(here).unwrap_or_else(|| {
+                locale
+                    .content_move_label(ContentMoveLabel::Layout)
+                    .to_owned()
+            }),
+            targets: targets
                 .into_iter()
                 .map(|area| {
-                    let row = locale.floating_merge_row(Some(&name(&area)));
-                    (area, row)
+                    let name = name(&area);
+                    (area, name)
                 })
                 .collect(),
-            floating: Vec::new(),
+            tree,
         })
     }
 
@@ -134,26 +165,25 @@ impl WorkbenchClientUi {
     /// current Tab, or only the merge that fills the layout's one Area while it holds none.
     pub(super) fn area_menu(&self) -> Option<Places<MenuAction>> {
         let state = self.state.as_ref()?;
-        let merges = self.area_merges()?;
-        let named = |rows: Vec<(WorkbenchTerminalContextId, String)>| {
-            let view = self.view();
-            let locale = self.authored_locale();
-            rows.into_iter()
-                .filter(|(area, _)| view.area_named(area, locale).is_some())
-                .map(|(area, label)| (MenuAction::MergeArea(area), label))
-                .collect::<Vec<_>>()
-        };
+        let MergeTargets {
+            title,
+            tree,
+            targets,
+        } = self.merge_targets()?;
+        // The menu merges only into an Area that shows a Tab.
+        let targets = targets
+            .into_iter()
+            .filter_map(|(area, name)| Some((area, name?)))
+            .collect();
+        let merges = merge_rows(&tree, targets, self.authored_locale())
+            .into_iter()
+            .map(|(area, label)| (MenuAction::MergeArea(area), label));
         let rows = if state.cache().shows_floating_area() {
-            if state.docked_area().is_none()
-                && state
-                    .cache()
-                    .docked_tree()
-                    .is_none_or(|tree| tree.areas().len() < 2)
-            {
+            if state.docked_area().is_none() && tree.areas().len() < 2 {
                 vec![(MenuAction::MergeFloatingArea, String::new())]
             } else {
                 let mut rows = vec![(MenuAction::PutBackArea, String::new())];
-                rows.extend(named(merges.rows));
+                rows.extend(merges);
                 if state.floating_dock().is_some() {
                     rows.push((MenuAction::DockFloatingArea, String::new()));
                 }
@@ -164,31 +194,29 @@ impl WorkbenchClientUi {
                 (MenuAction::ToggleAreaZoom, String::new()),
                 (MenuAction::FloatArea, String::new()),
             ];
-            rows.extend(named(merges.rows));
+            rows.extend(merges);
             rows.push((MenuAction::CloseArea, String::new()));
             rows
         };
         Some(Places {
-            title: merges.title,
+            title,
             rows,
-            floating: Vec::new(),
+            notes: Vec::new(),
         })
     }
 
     /// The other Areas of Tabs of the current Workspace, the layout's in its order and then each
-    /// floating window, named by the Tab each shows as its strip names that Tab, with the floating
-    /// ones among them.
+    /// floating window, named by the Tab each shows as its strip names that Tab, with what ends
+    /// their rows: a floating window's says it is one, and one of the layout's says where it sits
+    /// while another of the layout's reads alike.
     pub(super) fn other_areas(
         &self,
         state: &WorkbenchClientState,
         locale: Locale,
-    ) -> (
-        Vec<(WorkbenchTerminalContextId, String)>,
-        Vec<WorkbenchTerminalContextId>,
-    ) {
+    ) -> (Vec<(WorkbenchTerminalContextId, String)>, AreaNotes) {
         let view = self.view();
         let here = state.cache().terminal_context_id();
-        let mut floating = Vec::new();
+        let mut notes = Vec::new();
         let mut areas = Vec::new();
         for location in state.cache().area_locations() {
             let Some(area) = location
@@ -198,7 +226,7 @@ impl WorkbenchClientUi {
                 continue;
             };
             if state.cache().floats(area) {
-                floating.push(area.clone());
+                notes.push((area.clone(), MenuRowNote::FloatingWindow));
             }
             let name = view.area_named(area, locale).map_or_else(
                 || {
@@ -210,7 +238,20 @@ impl WorkbenchClientUi {
             );
             areas.push((area.clone(), name));
         }
-        (areas, floating)
+        // The floating windows lie outside the tree, so they neither take a place nor make one
+        // of the layout's alike.
+        if let Some(tree) = state.cache().docked_tree() {
+            let named: Vec<_> = areas
+                .iter()
+                .map(|(area, name)| (area, name.as_str()))
+                .collect();
+            for ((area, _), place) in named.iter().zip(tree.places_alike(&named)) {
+                if let Some(place) = place {
+                    notes.push(((*area).clone(), MenuRowNote::AreaPlace(place)));
+                }
+            }
+        }
+        (areas, notes)
     }
 
     /// Sends the move a row of Move Tab To… or Move group to… names for what `moved` names. A new
@@ -359,6 +400,31 @@ pub(super) fn other_workspaces(
                 workspace.terminal_context_id.clone(),
                 workspace.label.clone(),
             )
+        })
+        .collect()
+}
+
+/// The merge rows into `targets`, Areas of `tree` each with the name of the Tab it shows; rows that
+/// would read alike say where their Areas sit.
+fn merge_rows(
+    tree: &DockedNode,
+    targets: Vec<(WorkbenchTerminalContextId, String)>,
+    locale: Locale,
+) -> Vec<(WorkbenchTerminalContextId, String)> {
+    let named: Vec<_> = targets
+        .iter()
+        .map(|(area, name)| (area, name.as_str()))
+        .collect();
+    let places = tree.places_alike(&named);
+    targets
+        .into_iter()
+        .zip(places)
+        .map(|((area, name), place)| {
+            let row = match place {
+                Some(place) => locale.merge_row_placed(&name, place),
+                None => locale.floating_merge_row(Some(&name)),
+            };
+            (area, row)
         })
         .collect()
 }

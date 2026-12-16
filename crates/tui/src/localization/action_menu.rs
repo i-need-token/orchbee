@@ -51,6 +51,8 @@ pub(crate) enum MenuRowNote {
     Applied,
     /// The Area of Tabs a Move to… row names is a floating window.
     FloatingWindow,
+    /// Where the Area of the layout a Move to… row names sits, while another row names one alike.
+    AreaPlace(super::AreaPlace),
 }
 
 /// Why the action owner has withheld a menu action; never inferred from translated text. Only a
@@ -172,12 +174,13 @@ impl Locale {
     }
 
     /// The words a note ends its row with; a note shown another way has none.
-    pub(crate) const fn menu_row_note(self, note: MenuRowNote) -> Option<&'static str> {
+    pub(crate) fn menu_row_note(self, note: MenuRowNote) -> Option<Cow<'static, str>> {
         match (self, note) {
-            (Self::EnUs, MenuRowNote::DefaultProfile) => Some("Default"),
-            (Self::ZhCn, MenuRowNote::DefaultProfile) => Some("默认"),
-            (Self::EnUs, MenuRowNote::FloatingWindow) => Some("Floating window"),
-            (Self::ZhCn, MenuRowNote::FloatingWindow) => Some("浮窗"),
+            (Self::EnUs, MenuRowNote::DefaultProfile) => Some("Default".into()),
+            (Self::ZhCn, MenuRowNote::DefaultProfile) => Some("默认".into()),
+            (Self::EnUs, MenuRowNote::FloatingWindow) => Some("Floating window".into()),
+            (Self::ZhCn, MenuRowNote::FloatingWindow) => Some("浮窗".into()),
+            (_, MenuRowNote::AreaPlace(place)) => Some(self.area_place_note(place)),
             (_, MenuRowNote::Applied) => None,
         }
     }
