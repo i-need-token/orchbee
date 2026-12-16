@@ -1,5 +1,6 @@
-//! Moving and sizing the focused floating window's box admit only its painted title row or corner;
-//! the release keeps where the box settled, and two clicks on its title row expand or restore it.
+//! Moving and sizing a floating window's box admit only its painted title row or corner; the
+//! release keeps where the box settled and focuses a box drawn without the focus, and two clicks on
+//! its title row expand or restore it.
 use super::{
     CancelledChromeRelease, Gesture, Instant, LayoutAction, MouseAction, MouseButton, MouseEvent,
     PointerOutcome, PointerState, SurfaceAction, TerminalInputPort,
@@ -86,22 +87,35 @@ impl PointerState {
                     unreachable!()
                 };
                 drag.update(event.column, event.row);
+                let window = &drag.target.terminal_context_id;
+                // A press on a box drawn without the focus focuses it, as a press anywhere on it
+                // does, whatever else its release decides.
+                let focus = drag
+                    .target
+                    .unfocused
+                    .then(|| FloatingAreaControl::Restore(window.clone()));
                 if drag.moved() {
                     self.box_clicks.clear();
                     port.surface_action(SurfaceAction::Layout(LayoutAction::FloatingBox {
-                        terminal_context_id: &drag.target.terminal_context_id,
+                        terminal_context_id: window,
                         frame: drag.frame(),
                     }));
+                    if let Some(focus) = &focus {
+                        port.surface_action(SurfaceAction::FloatingArea(focus));
+                    }
                 } else if drag.grips_title()
-                    && self.box_clicks.click(
-                        drag.target.terminal_context_id.clone(),
-                        (event.column, event.row),
-                        now,
-                    )
+                    && self
+                        .box_clicks
+                        .click(window.clone(), (event.column, event.row), now)
                 {
-                    port.surface_action(SurfaceAction::FloatingArea(&FloatingAreaControl::Resize));
+                    port.surface_action(SurfaceAction::FloatingArea(&FloatingAreaControl::Resize(
+                        window.clone(),
+                    )));
                 } else {
-                    // A click that left the box where it was decides nothing, so it raises no
+                    if let Some(focus) = &focus {
+                        port.surface_action(SurfaceAction::FloatingArea(focus));
+                    }
+                    // A click that left the box where it was decides nothing more, so it raises no
                     // packet fence: a host can deliver the second click of a double-click in the
                     // same read.
                     return PointerOutcome::Handled;

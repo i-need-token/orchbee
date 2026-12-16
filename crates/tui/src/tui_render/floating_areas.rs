@@ -30,9 +30,10 @@ const PICTURE_WIDTH: u16 = 32;
 /// The narrowest strip that still leads with the floating window's name.
 const LABEL_MINIMUM_STRIP: u16 = 40;
 
-/// The floating window this window shows, as its strip ends: the contents its close names, and
-/// whether its `[□]` expands it or returns it to its box.
-pub(super) struct StripFloat {
+/// A floating window as its strip ends: the window its controls act on, the contents its close
+/// names, and whether its `[□]` expands it or returns it to its box.
+pub(super) struct StripFloat<'a> {
+    pub(super) terminal_context_id: &'a orchbee_workbench_protocol::WorkbenchTerminalContextId,
     pub(super) contents: usize,
     /// `Some(true)` while it shows in a box, `Some(false)` while it shows expanded, and `None`
     /// where it cannot show in a box.
@@ -42,13 +43,13 @@ pub(super) struct StripFloat {
     pub(super) labelled: bool,
 }
 
-/// Paints the strip controls of the floating window this window shows at the end of `strip`, and
-/// its name at the start while `shown` says so, and returns what remains for its Tabs. A strip too
-/// narrow for the controls keeps them out; the global menu still reaches them.
+/// Paints the strip controls of the floating window `shown` at the end of `strip`, and its name at
+/// the start while `shown` says so, and returns what remains for its Tabs. A strip too narrow for
+/// the controls keeps them out; the global menu still reaches them.
 pub(super) fn strip_controls(
     frame: &mut Frame<'_>,
     strip: Rect,
-    shown: Option<StripFloat>,
+    shown: Option<StripFloat<'_>>,
     locale: Locale,
     theme: &Theme,
     hits: &mut HitMapBuilder,
@@ -56,21 +57,22 @@ pub(super) fn strip_controls(
     let Some(shown) = shown.filter(|_| strip.height > 0 && strip.width >= 16) else {
         return strip;
     };
+    let window = shown.terminal_context_id;
     let mut controls = vec![(
         controls::IconActionGlyph::Minimize,
-        FloatingAreaControl::Shrink,
+        FloatingAreaControl::Shrink(window.clone()),
         locale.floating_shrink().to_owned(),
     )];
     if let Some(expand) = shown.expand {
         controls.push((
             controls::IconActionGlyph::Resize,
-            FloatingAreaControl::Resize,
+            FloatingAreaControl::Resize(window.clone()),
             locale.floating_resize(expand).to_owned(),
         ));
     }
     controls.push((
         controls::IconActionGlyph::Close,
-        FloatingAreaControl::Close,
+        FloatingAreaControl::Close(window.clone()),
         locale.floating_close(shown.contents),
     ));
     let width = 1 + 3 * u16::try_from(controls.len()).unwrap_or(0);

@@ -2296,6 +2296,13 @@ impl PointerState {
                 {
                     return PointerOutcome::Ignored;
                 }
+                // A divider of an Area this window draws without the focus focuses that Area
+                // first, as a press anywhere on it does, and then drags there.
+                port.surface_action(SurfaceAction::FloatingArea(
+                    &crate::tui_hit_map::FloatingAreaControl::Restore(
+                        target.source.context.clone(),
+                    ),
+                ));
                 if let Err(notice) = port.pointer_divider_ready(target) {
                     view.configuration_notice(notice);
                     return PointerOutcome::Handled;

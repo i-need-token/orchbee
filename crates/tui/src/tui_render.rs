@@ -636,7 +636,7 @@ pub fn render_terminal_shell_with_resize<'a>(
                 // The Areas of the layout without the focus, and the boxes below the focused one.
                 companion_views.extend(paint_companions(
                     frame,
-                    &companions,
+                    (&companions, areas.panel),
                     false,
                     (native, locale),
                     view,
@@ -714,7 +714,7 @@ pub fn render_terminal_shell_with_resize<'a>(
                 );
                 companion_views.extend(paint_companions(
                     frame,
-                    &companions,
+                    (&companions, areas.panel),
                     true,
                     (native, locale),
                     view,
@@ -1847,9 +1847,11 @@ fn folded_names(
 
 /// Paints the visible Areas of Tabs this window draws without the focus that stand `above` the
 /// focused box, or the rest, and returns the terminals their read-only views follow.
+/// Paints the Areas of Tabs this window shows without the focus that stand `above` the one it
+/// focuses, or below it; the boxes among them stand over `boxes_over`, the layout.
 fn paint_companions(
     frame: &mut Frame<'_>,
-    companions: &[(CompanionArea, CompanionPlace, bool)],
+    (companions, boxes_over): (&[(CompanionArea, CompanionPlace, bool)], Rect),
     above: bool,
     (native, locale): (&WorkbenchClientView<'_>, Locale),
     view: &ClientView,
@@ -1860,14 +1862,25 @@ fn paint_companions(
         locale.shell().unnamed_tab_group,
         view.machines.working_frame(),
     );
+    // Their dividers take a press while the focused Area's would: it focuses the Area, whose
+    // divider then drags as the focused Area's does.
+    let divider_source = native.divider_source().filter(|_| {
+        !native.capture_claims().exclusive_any()
+            && !view.navigator_active()
+            && !view.machines.sidebar_navigation_active()
+            && !view.machines.captures()
+            && !view.sessions.captures()
+            && view.overlay().is_none()
+            && !view.prefix_active()
+    });
     companions
         .iter()
         .filter(|(_, _, over)| *over == above)
         .filter_map(|(area, place, _)| {
             let terminal_context_id = area.location.terminal_context_id()?;
             let tab = area.tab();
-            let tabs = area
-                .tabs()
+            let area_tabs = area.tabs();
+            let tabs = area_tabs
                 .iter()
                 .enumerate()
                 .map(|(index, shown)| tabs::groups::GroupTabDisplay {
@@ -1922,12 +1935,59 @@ fn paint_companions(
                     })
                 })
                 .collect();
+            // A divider names the layout the Area takes once the press focuses it: the Tab it
+            // shows, with the Panel it focuses there.
+            let dividers = divider_source
+                .as_ref()
+                .zip(area.active_panel.and_then(|index| tab.panel(index)))
+                .map_or_else(Vec::new, |(source, focus)| {
+                    let source = crate::tui_layout::DividerSource {
+                        context: terminal_context_id.clone(),
+                        tab: tab.tab_id().clone(),
+                        focus: focus.panel_id().clone(),
+                        ..source.clone()
+                    };
+                    layout
+                        .projection
+                        .splits
+                        .iter()
+                        .filter_map(|split| {
+                            crate::tui_layout::DrawnDivider::new(
+                                source.clone(),
+                                frame.area(),
+                                split,
+                            )
+                        })
+                        .collect()
+                });
             let companion = floating_boxes::Companion {
                 terminal_context_id,
                 place: *place,
+                dividers,
+                window: match place {
+                    CompanionPlace::Box(cells) => Some(floating_boxes::CompanionWindow {
+                        drawn: crate::tui_layout::DrawnFloatingBox::new(
+                            frame.area(),
+                            terminal_context_id.clone(),
+                            boxes_over,
+                            *cells,
+                            false,
+                        )
+                        .unfocused(),
+                        // The contents of all its Tabs and Panels, which its close names.
+                        contents: area_tabs
+                            .iter()
+                            .flat_map(|tab| {
+                                (0..tab.panel_count()).filter_map(|panel| tab.panel(panel))
+                            })
+                            .map(|panel| panel.contents().len())
+                            .sum(),
+                    }),
+                    CompanionPlace::Layout { .. } => None,
+                },
                 layout,
                 tabs,
-                tab_ids: area.tabs().iter().map(|shown| shown.tab_id()).collect(),
+                tab_ids: area_tabs.iter().map(|shown| shown.tab_id()).collect(),
                 leaves,
             };
             Some(floating_boxes::paint_companion(
@@ -2041,8 +2101,10 @@ fn render_native_workbench(
     // layout, its strip leads with its name too.
     if areas.tier != ViewportTier::Mobile {
         let shown = native
-            .shows_floating_area()
-            .then(|| floating_areas::StripFloat {
+            .shown_area_id()
+            .filter(|_| native.shows_floating_area())
+            .map(|terminal_context_id| floating_areas::StripFloat {
+                terminal_context_id,
                 contents: native.floating_contents(),
                 expand: (areas.tier == ViewportTier::Full).then_some(boxed),
                 labelled: !boxed,
