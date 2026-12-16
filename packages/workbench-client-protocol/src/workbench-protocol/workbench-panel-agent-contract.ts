@@ -146,7 +146,6 @@ const AgentConversationSchema = z.discriminatedUnion('kind', [
 		})
 		.readonly(),
 ]);
-export type AgentConversation = z.infer<typeof AgentConversationSchema>;
 const PanelAgentActionSchema = z.discriminatedUnion('kind', [
 	z
 		.strictObject({

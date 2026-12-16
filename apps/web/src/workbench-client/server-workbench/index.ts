@@ -7,7 +7,11 @@ export type {
 	ServerClientViewSample,
 } from './ServerClientView';
 export { ServerConfiguredCommands } from './ServerConfiguredCommands';
-export { createServerFilePlaces, loadServerFileSessions } from './file-session';
+export {
+	createServerFilePlaces,
+	loadServerAgentRecords,
+	loadServerFileSessions,
+} from './file-session';
 export type {
 	OpenServerFileSessions,
 	ServerFileSessionOptions,
@@ -20,6 +24,8 @@ export type {
 export { ServerAgentCatalog } from './ServerAgentCatalog';
 export { acknowledgeServerAgentCompletion } from './acknowledgeServerAgentCompletion';
 export { ServerAgentConfirmations } from './ServerAgentConfirmations';
+export { ServerAgentConversations } from './ServerAgentConversations';
+export type { FollowServerAgentRecord } from './ServerAgentConversations';
 export { ServerAgentNameSource } from './ServerAgentNameSource';
 export { ServerTerminalAgentSource } from './ServerTerminalAgentSource';
 export { ServerTerminalDefaultSettingsClient } from './ServerTerminalDefaultSettingsClient';

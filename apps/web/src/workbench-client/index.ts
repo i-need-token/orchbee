@@ -33,6 +33,7 @@ export {
 	ServerUserSettingsClient,
 	ServerWorkbenchSession,
 	askServerUpdateCheck,
+	loadServerAgentRecords,
 	loadServerFileSessions,
 	serverMachineLevels,
 	serverMachineMarks,

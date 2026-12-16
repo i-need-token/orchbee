@@ -2,6 +2,7 @@ import type { ActionResult } from '@orchbee/actions';
 import type {
 	WorkbenchAgentCatalogSource,
 	WorkbenchAgentConfirmations,
+	WorkbenchAgentConversations,
 	WorkbenchAuthority,
 	WorkbenchAuthorityChange,
 	WorkbenchAuthorityContext,
@@ -93,6 +94,8 @@ interface ServerWorkbenchAuthorityOptions {
 	readonly agentCatalog?: WorkbenchAgentCatalogSource | undefined;
 	/** Absent where the Session does not answer Agent confirmations. */
 	readonly agentConfirmations?: WorkbenchAgentConfirmations | undefined;
+	/** Absent where the Session does not read the conversations of its Agents. */
+	readonly agentConversations?: WorkbenchAgentConversations | undefined;
 	/** Absent where this window publishes no view for a command to start from. */
 	readonly configuredCommands?: WorkbenchConfiguredCommands | undefined;
 	/** Where this Client works when nothing it shows names a directory. */
@@ -381,6 +384,7 @@ export function createServerWorkbenchAuthority({
 	acknowledgeAgentCompletion,
 	agentCatalog,
 	agentConfirmations,
+	agentConversations,
 	configuredCommands,
 	defaultDirectory,
 	defaultWorkspaceLabel,
@@ -462,6 +466,7 @@ export function createServerWorkbenchAuthority({
 		...(acknowledgeAgentCompletion === undefined ? {} : { acknowledgeAgentCompletion }),
 		...(agentCatalog === undefined ? {} : { agentCatalog }),
 		...(agentConfirmations === undefined ? {} : { agentConfirmations }),
+		...(agentConversations === undefined ? {} : { agentConversations }),
 		...(configuredCommands === undefined ? {} : { configuredCommands }),
 		...(terminalStopped === undefined ? {} : { terminalStopped }),
 		...(launchProfiles === undefined

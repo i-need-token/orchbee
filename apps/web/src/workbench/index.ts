@@ -161,6 +161,11 @@ export type {
 	WorkbenchAgentConfirmations,
 } from './types/workbench-agent-confirmations';
 export type {
+	WorkbenchAgentConversationFollow,
+	WorkbenchAgentConversations,
+	WorkbenchAgentConversationState,
+} from './types/workbench-agent-conversations';
+export type {
 	WorkbenchAgentNames,
 	WorkbenchAgentNameSource,
 	WorkbenchAgentObservation,

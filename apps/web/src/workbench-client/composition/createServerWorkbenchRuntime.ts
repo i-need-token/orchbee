@@ -71,6 +71,7 @@ import {
 	settledServerTerminalLifecycle,
 	acknowledgeServerAgentCompletion,
 	ServerAgentConfirmations,
+	ServerAgentConversations,
 	ServerAgentNameSource,
 	ServerAgentCatalog,
 	ServerLeaving,
@@ -80,6 +81,7 @@ import {
 	ServerTerminalProjectionClient,
 	ServerTerminalRuntime,
 	ServerTerminalTitleSource,
+	type FollowServerAgentRecord,
 	type OpenServerFileSessions,
 	type ServerFileSessionOptions,
 	type ServerLaunchProfileSource,
@@ -222,6 +224,13 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 */
 	readonly agentConfirmations?: boolean | undefined;
 	/**
+	 * Follows Agents' records where the Session's Server reads the conversations of its Agents, as
+	 * its handshake answer lists `agent-conversation`. Without it, no Panel offers a conversation.
+	 */
+	readonly agentConversations?:
+		| { readonly followRecord: FollowServerAgentRecord; readonly remote: boolean }
+		| undefined;
+	/**
 	 * Whether the Session's Server publishes `workbench.terminal-runtime`, as its handshake answer
 	 * lists `terminal-runtime`. Without it, every terminal keeps its own recovery.
 	 */
@@ -279,6 +288,7 @@ export function createServerWorkbenchRuntime({
 	worktreesPath = false,
 	worktreeRemovalFacts = false,
 	agentConfirmations = false,
+	agentConversations,
 	applicationLocaleSource,
 	connection,
 	defaultDirectory,
@@ -447,6 +457,15 @@ export function createServerWorkbenchRuntime({
 	const confirmations = agentConfirmations
 		? new ServerAgentConfirmations(connection, session)
 		: undefined;
+	const conversations =
+		agentConversations === undefined
+			? undefined
+			: new ServerAgentConversations(
+					connection,
+					session,
+					agentConversations.followRecord,
+					agentConversations.remote,
+				);
 	const terminalRuntimeSource = terminalRuntime
 		? new ServerTerminalRuntime({ connection, sessionId: session.snapshot.sessionId })
 		: undefined;
@@ -462,6 +481,7 @@ export function createServerWorkbenchRuntime({
 			: undefined,
 		agentCatalog,
 		agentConfirmations: confirmations,
+		agentConversations: conversations,
 		configuredCommands: configuredCommands.commands,
 		defaultDirectory,
 		defaultWorkspaceLabel: () =>
@@ -564,6 +584,7 @@ export function createServerWorkbenchRuntime({
 		if (disposed || previous === 'serving' || terminalRuntimeState !== 'serving') return;
 		agentObservationSource.reopenClosed();
 		confirmations?.reopenClosed();
+		conversations?.reopenClosed();
 		titleSource.reopenClosed();
 	});
 	const windowTitle =
@@ -766,6 +787,7 @@ export function createServerWorkbenchRuntime({
 					() => terminalRuntimeSource?.dispose(),
 					() => agentObservationSource.dispose(),
 					() => confirmations?.dispose(),
+					() => conversations?.dispose(),
 					() => titleSource.dispose(),
 					() => workspaceLocationSource.dispose(),
 					() => terminalLastLines.dispose(),

@@ -15,6 +15,7 @@ type ServerSessionAction =
 	| 'name-machine-home'
 	| 'place-worktrees-by-rule'
 	| 'follow-agent-confirmations'
+	| 'follow-agent-conversations'
 	| 'follow-terminal-runtime'
 	| 'follow-update-phases'
 	| 'open-file-sessions'
@@ -28,6 +29,8 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	['agent-completion-acknowledge', ['acknowledge-agent-completion']],
 	// The window reads and changes how the Server answers Agent confirmations only where it is listed.
 	['agent-confirmation', ['follow-agent-confirmations']],
+	// A Panel running an Agent offers its conversation view only where it is listed.
+	['agent-conversation', ['follow-agent-conversations']],
 	// Only the CLI's recent Agent read asks for the input area.
 	['agent-input-area', []],
 	['child-terminal-actions', ['manage-child-terminals']],
