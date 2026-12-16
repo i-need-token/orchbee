@@ -44,9 +44,11 @@ export function WorkbenchActionContextMenuItems({
 			onClick={command.onSelect}
 		>
 			{command.leadingMark ?? <ProductIcon name={command.icon} size='menu-leading' />}
-			{command.label}
+			<span className={styles['label']}>{command.label}</span>
 			{(command.shortcut ?? command.detail) === undefined ? null : (
-				<ContextMenuShortcut>{command.shortcut ?? command.detail}</ContextMenuShortcut>
+				<ContextMenuShortcut className={styles['trailing']}>
+					{command.shortcut ?? command.detail}
+				</ContextMenuShortcut>
 			)}
 		</ContextMenuItem>
 	);
@@ -84,7 +86,7 @@ export function WorkbenchActionContextMenuItems({
 							<ContextMenuSub key={entry.id}>
 								<ContextMenuSubTrigger>
 									<ProductIcon name={entry.icon} size='menu-leading' />
-									{entry.label}
+									<span className={styles['label']}>{entry.label}</span>
 								</ContextMenuSubTrigger>
 								<ContextMenuSubContent aria-label={entry.label}>
 									<ContextMenuRadioGroup value={entry.value}>
@@ -126,7 +128,7 @@ export function WorkbenchActionContextMenuItems({
 							<ContextMenuSub key={entry.id} onOpenChange={entry.onOpenChange}>
 								<ContextMenuSubTrigger>
 									<ProductIcon name={entry.icon} size='menu-leading' />
-									{entry.label}
+									<span className={styles['label']}>{entry.label}</span>
 								</ContextMenuSubTrigger>
 								<ContextMenuSubContent className={styles['menu']}>
 									{groupItems(entry.groups)}

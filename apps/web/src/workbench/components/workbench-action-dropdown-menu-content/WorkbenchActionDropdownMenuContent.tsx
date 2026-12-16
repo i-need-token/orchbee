@@ -67,9 +67,11 @@ export function WorkbenchActionDropdownMenuContent({
 			onClick={command.onSelect}
 		>
 			{command.leadingMark ?? <ProductIcon name={command.icon} size='menu-leading' />}
-			{command.label}
+			<span className={styles['label']}>{command.label}</span>
 			{(command.shortcut ?? command.detail) === undefined ? null : (
-				<DropdownMenuShortcut>{command.shortcut ?? command.detail}</DropdownMenuShortcut>
+				<DropdownMenuShortcut className={styles['trailing']}>
+					{command.shortcut ?? command.detail}
+				</DropdownMenuShortcut>
 			)}
 		</DropdownMenuItem>
 	);
@@ -134,7 +136,7 @@ export function WorkbenchActionDropdownMenuContent({
 							<DropdownMenuSub key={entry.id} onOpenChange={entry.onOpenChange}>
 								<DropdownMenuSubTrigger>
 									<ProductIcon name={entry.icon} size='menu-leading' />
-									{entry.label}
+									<span className={styles['label']}>{entry.label}</span>
 								</DropdownMenuSubTrigger>
 								<DropdownMenuSubContent className={styles['menu']}>
 									{groupItems(entry.groups)}

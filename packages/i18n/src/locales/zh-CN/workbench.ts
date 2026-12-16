@@ -723,10 +723,6 @@ export const zhCNWorkbenchMessages = {
 	'workbench.panels.actions.newContentTerminal': '在这个面板中新建终端',
 	'workbench.floating.menu': '浮窗菜单',
 	'workbench.floating.merge': '并入“{name}”区域',
-	'workbench.floating.mergePlaced':
-		'并入{cell, select, left {左边} right {右边} top {上边} bottom {下边} topLeft {左上角} topRight {右上角} bottomLeft {左下角} bottomRight {右下角} other {中间}}的“{name}”区域',
-	'workbench.floating.mergeOrdered':
-		'并入{cell, select, left {左边} right {右边} top {上边} bottom {下边} topLeft {左上角} topRight {右上角} bottomLeft {左下角} bottomRight {右下角} other {中间}}第 {order} 个“{name}”区域',
 	'workbench.floating.putBack': '放回布局',
 	'workbench.floating.dock': '停靠到当前标签页',
 	'workbench.floating.newTerminal': '在这个浮窗中新建终端',

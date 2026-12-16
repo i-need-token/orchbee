@@ -2,3 +2,20 @@
 .menu {
 	composes: menu from '../workbench-action-menu-columns-group/WorkbenchActionMenuColumnsGroup.module.css';
 }
+
+/* Every row stays on one line: the label gives way first, down to two fifths of the row, then the
+   trailing slot, so a place that tells rows apart outlasts the name before it. */
+.label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.trailing {
+	max-width: 60%;
+	flex: none;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
