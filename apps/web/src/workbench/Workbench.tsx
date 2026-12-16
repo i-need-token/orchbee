@@ -159,6 +159,8 @@ const NO_WORKSPACE_AREA = '';
 const AREA_MENU = '[aria-haspopup="menu"]';
 /** A row's own control, which a press focuses wherever the row stands. */
 const ROW_CONTROL = 'button';
+/** The File Bar's landmark, wherever it shows. */
+const FILE_BAR = '[data-slot="file-bar"]';
 /** A folded Area shown over the layout, below the layout's top row, reaches none of its edges. */
 const FOLDED_AREA_PLACE: WorkbenchDockedAreaPlace = { end: false, start: false, top: false };
 
@@ -1163,7 +1165,8 @@ export function Workbench({
 	// Over the layout, the File Bar and its scrim step away while it is dragged, as a floating window
 	// does for its only Panel, so the layout beneath takes the drop; a move that applies leaves it where
 	// it went, and anything else brings it back as it was, with the keys where they were as the press
-	// began, before the press and its stepping away took them.
+	// began, before the press and its stepping away took them. Where it docked meanwhile, as room came
+	// back, its active view takes keys it held, and the keys' Area comes back only if it is still there.
 	const placeFileBar = fileBarOverlay?.placed;
 	const fileBarRowDrag =
 		areaDrags === undefined || dockedTreeAreas.length < 2
@@ -1173,6 +1176,7 @@ export function Workbench({
 					if (menu) return;
 					const areaBefore = projectWorkspaceRuntime.getFocusedArea();
 					const { activeElement: keys, body } = event.currentTarget.ownerDocument;
+					const keysInFileBar = keys instanceof Element && keys.closest(FILE_BAR) !== null;
 					areaDrags.pressArea(
 						{ kind: 'file-bar' },
 						event,
@@ -1188,9 +1192,16 @@ export function Workbench({
 											}
 											// Out of sight it takes no keys, so it shows again first.
 											flushSync(() => setFileBarAway(false));
-											projectWorkspaceRuntime.focusArea(areaBefore);
+											if (
+												areaBefore === null ||
+												projectWorkspaceRuntime.getTerminalContext(areaBefore) !== null
+											) {
+												projectWorkspaceRuntime.focusArea(areaBefore);
+											}
 											if (keys instanceof HTMLElement && keys !== body && keys.isConnected) {
 												keys.focus({ preventScroll: true });
+											} else if (keysInFileBar) {
+												fileBar?.focus();
 											}
 										};
 										if (move === null) settle(false);
