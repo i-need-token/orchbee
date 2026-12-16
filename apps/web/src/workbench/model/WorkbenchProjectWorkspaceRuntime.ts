@@ -17,6 +17,7 @@ import {
 	findWorkbenchWorkspace,
 	workspaceHoldsArea,
 } from '../../project-workspace';
+import { neighborDockedAreas, readWorkbenchDockedLayout } from './workbench-docked-layout';
 import {
 	PanelWorkspaceStore,
 	type WorkbenchTabTitlePolicy,
@@ -273,6 +274,27 @@ export class WorkbenchProjectWorkspaceRuntime {
 		};
 	}
 
+	/**
+	 * As the Area of Tabs the keys acted on leaves its Workspace, closed, merged or moved by any window,
+	 * the keys go to an Area of Tabs it shared an edge with that stays, else to the first docked one.
+	 */
+	private keepKeysBeside(previous: ProjectWorkspaceState, keysBefore: string | null): void {
+		if (keysBefore === null) return;
+		const before = previous.workspaces.find((workspace) =>
+			workspaceHoldsArea(workspace, keysBefore),
+		);
+		const after = before === undefined ? undefined : findWorkbenchWorkspace(this.state, before.id);
+		if (before === undefined || after === undefined || workspaceHoldsArea(after, keysBefore))
+			return;
+		const beside =
+			neighborDockedAreas(readWorkbenchDockedLayout(before), keysBefore).find((id) =>
+				workspaceHoldsArea(after, id),
+			) ?? null;
+		if (this.focusedArea === beside) return;
+		this.focusedArea = beside;
+		this.clientViewFingerprint = undefined;
+	}
+
 	/** Takes what an outside authority published as the whole shared state of this runtime. */
 	public applyPublishedWorkbench(publication: WorkbenchPublication): void {
 		this.adoptPublication(publication, this.getClientView());
@@ -303,7 +325,10 @@ export class WorkbenchProjectWorkspaceRuntime {
 			view.terminalContexts.map((context) => [context.terminalContextId, context]),
 		);
 		const observedTerminals = collectRuntimeTerminals(this.contexts);
+		const keysBefore = this.getFocusedTerminalContext()?.terminalContextId ?? null;
+		const previous = this.state;
 		this.state = publishedProjectWorkspaceState(this.state, publication, view);
+		this.keepKeysBeside(previous, keysBefore);
 		const previousContexts = new Map(this.contexts);
 		for (const unsubscribe of this.contextSubscriptions.values()) unsubscribe();
 		this.contextSubscriptions.clear();
