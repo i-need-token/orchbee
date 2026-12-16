@@ -5,6 +5,9 @@ import type {
 } from '../agent-conversation-model';
 import type { ConversationSnapshot } from './agent-conversation-view-ports';
 
+/** Shared, so that a part of the view that takes one of them sees no change between snapshots. */
+const NONE: readonly never[] = [];
+
 const NO_CAPABILITIES: ConversationCapabilities = {
 	answersAfterTurn: false,
 	attachesFiles: false,
@@ -28,14 +31,14 @@ export function recordedSnapshot(
 ): ConversationSnapshot {
 	return {
 		activity,
-		background: [],
+		background: NONE,
 		capabilities: NO_CAPABILITIES,
-		controls: [],
+		controls: NONE,
 		conversation,
-		pending: [],
+		pending: NONE,
 		placeholderHeight,
 		plan: null,
-		queue: [],
+		queue: NONE,
 		usage: null,
 	};
 }
