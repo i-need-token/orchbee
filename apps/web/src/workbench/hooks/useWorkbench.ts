@@ -38,6 +38,7 @@ import {
 } from '../../workbench-layout-storage';
 import {
 	findWorkbenchWorkspace,
+	listWorkspaceDockedContexts,
 	type ProjectWorkspaceState,
 	type WorkbenchActiveLocation,
 } from '../../project-workspace';
@@ -305,6 +306,18 @@ interface WorkbenchFloatingAreaTabs {
 	readonly shrinkArea: (terminalContextId: string) => void;
 }
 
+/**
+ * What the Tab row of a docked Area of Tabs after the first does, by the Area: as a floating
+ * window's, it arranges, selects, renames and closes its own Tabs, and a new Tab or a duplicate
+ * starts in it, as the keys act there once a press or focus is in its row.
+ */
+interface WorkbenchDockedAreaTabs {
+	readonly change: WorkbenchFloatingAreaTabs['change'];
+	readonly close: WorkbenchFloatingAreaTabs['close'];
+	readonly rename: WorkbenchFloatingAreaTabs['rename'];
+	readonly select: WorkbenchFloatingAreaTabs['select'];
+}
+
 export interface WorkbenchView {
 	/** Present while Start Agent is open. */
 	readonly agentStart: WorkbenchAgentStartDialogModel | undefined;
@@ -400,6 +413,8 @@ export interface WorkbenchView {
 	readonly onTabsChange: TabStripChangeCallback;
 	/** What the Tab row of a floating Area of Tabs, its window's title bar, does, by the Area. */
 	readonly floatingAreas: WorkbenchFloatingAreaTabs;
+	/** What the Tab row of each docked Area after the first does; the first's follows the route. */
+	readonly dockedAreaTabs: WorkbenchDockedAreaTabs;
 	/** The keyboard's Move to menu, and where a content of an Area can move. */
 	readonly contentMoves: WorkbenchContentMoves;
 	/** The active Workspace's floating Areas of Tabs, oldest first. */
@@ -535,6 +550,8 @@ export interface WorkbenchView {
 	/** Double-clicking the content of a Workspace with no Tab starts one, as the New Tab control does. */
 	readonly onEmptyContentDoubleClick: (event: React.MouseEvent<HTMLElement>) => void;
 	readonly tabStripFocusRequest: number;
+	/** The Area of Tabs whose Tab row that request is for; null for the first docked one. */
+	readonly tabStripFocusArea: string | null;
 	readonly toggleSidebar: () => void;
 	readonly toggleProjectExpansion: (projectId: string) => void;
 	readonly toggleRecentsExpansion: () => void;
@@ -673,11 +690,18 @@ export function useWorkbench({
 		terminalSurfaceAvailable ? resolveActiveTerminalPresentationId(projectWorkspaceRuntime) : null,
 	);
 	const areasLaidOut = guardedAuthority.changeAreas !== undefined;
-	const dockedAreaHasTab = useMemoizedFn(
-		(): boolean =>
-			(projectWorkspaceRuntime.getActiveTerminalContext()?.tabModel.getSnapshot().activeTabId ??
-				null) !== null,
-	);
+	const dockedAreasWithTab = useMemoizedFn((): readonly string[] => {
+		const { activeLocation } = projectWorkspaceRuntime.getSnapshot();
+		const workspace =
+			activeLocation.kind === 'workspace'
+				? findWorkbenchWorkspace(projectWorkspaceRuntime.getSnapshot(), activeLocation.workspaceId)
+				: undefined;
+		return (workspace === undefined ? [] : listWorkspaceDockedContexts(workspace)).filter(
+			(terminalContextId) =>
+				(projectWorkspaceRuntime.getTerminalContext(terminalContextId)?.tabModel.getSnapshot()
+					.activeTabId ?? null) !== null,
+		);
+	});
 	const shownFloatingAreas = useMemoizedFn((): readonly string[] => {
 		const { activeLocation, workspaces } = projectWorkspaceRuntime.getSnapshot();
 		const workspace =
@@ -717,9 +741,14 @@ export function useWorkbench({
 	const focusAreas = React.useMemo(
 		() =>
 			areasLaidOut
-				? { docked: dockedAreaHasTab, enter: enterArea, floating: shownFloatingAreas }
+				? {
+						docked: dockedAreasWithTab,
+						enter: enterArea,
+						floating: shownFloatingAreas,
+						focused: () => projectWorkspaceRuntime.getFocusedArea(),
+					}
 				: undefined,
-		[areasLaidOut, dockedAreaHasTab, enterArea, shownFloatingAreas],
+		[areasLaidOut, dockedAreasWithTab, enterArea, projectWorkspaceRuntime, shownFloatingAreas],
 	);
 	const focusRouting = useWorkbenchFocusRouting({
 		areas: focusAreas,
@@ -1501,6 +1530,77 @@ export function useWorkbench({
 		projectWorkspaceRuntime,
 		selectTab: navigation?.selectTab,
 	});
+	// A docked Area after the first chooses its Tabs in its own model, the route following only the
+	// first, while a plain choice hands the keyboard over as it does there.
+	const selectFocusedAreaTab = useMemoizedFn<
+		void,
+		Parameters<TabStripSelectCallback>,
+		ReturnType<TabStripSelectCallback>
+	>((_context, input) => {
+		const areaTabs = projectWorkspaceRuntime.getFocusedTerminalContext()?.tabModel;
+		if (areaTabs === undefined) return ACTIVE_TAB_UNAVAILABLE;
+		switch (input.mode) {
+			case 'add-range':
+				areaTabs.addSelectionFromAnchorTo(input.tabId);
+				break;
+			case 'extend':
+				areaTabs.extendSelectionTo(input.tabId);
+				break;
+			case 'replace':
+				areaTabs.selectTab(input.tabId);
+				break;
+			case 'toggle':
+				areaTabs.toggleSelected(input.tabId);
+				break;
+		}
+		return { kind: 'completed' };
+	});
+	const selectInFocusedArea = useWorkbenchTabSelectionFocus({
+		beginTerminalHandover: focusRouting.beginTerminalHandover,
+		projectWorkspaceRuntime,
+		selectTab: selectFocusedAreaTab,
+	});
+	const selectDockedAreaTab = useMemoizedFn<
+		void,
+		Parameters<WorkbenchDockedAreaTabs['select']>,
+		ReturnType<WorkbenchDockedAreaTabs['select']>
+	>((terminalContextId, context, input) => {
+		if (
+			selectInFocusedArea === undefined ||
+			projectWorkspaceRuntime.getTerminalContext(terminalContextId) === null
+		) {
+			return ACTIVE_TAB_UNAVAILABLE;
+		}
+		projectWorkspaceRuntime.focusArea(terminalContextId);
+		return selectInFocusedArea(context, input);
+	});
+	const changeDockedAreaTabs = useMemoizedFn<
+		void,
+		Parameters<WorkbenchDockedAreaTabs['change']>,
+		ReturnType<WorkbenchDockedAreaTabs['change']>
+	>((terminalContextId, context, change) => {
+		switch (change.kind) {
+			case 'tab-created-in-new-group':
+			case 'tabs-duplicated':
+				projectWorkspaceRuntime.focusArea(terminalContextId);
+				return changeSharedTabs(context, change);
+			default:
+				return authorityNotice.authority.change(context, {
+					change,
+					terminalContextId,
+					type: 'tabs-changed',
+				});
+		}
+	});
+	const dockedAreaTabs = React.useMemo<WorkbenchDockedAreaTabs>(
+		() => ({
+			change: changeDockedAreaTabs,
+			close: closeFloatingTabs,
+			rename: renameFloatingTab,
+			select: selectDockedAreaTab,
+		}),
+		[changeDockedAreaTabs, closeFloatingTabs, renameFloatingTab, selectDockedAreaTab],
+	);
 	const requestLocationTerminalFocus = useMemoizedFn(
 		(targetLocation: WorkbenchActiveLocation): boolean => {
 			if (
@@ -1985,6 +2085,7 @@ export function useWorkbench({
 		createPanelTerminal,
 		onTabsChange: changeSharedTabs,
 		floatingAreas,
+		dockedAreaTabs,
 		contentMoves,
 		floatingTerminalContexts,
 		focusFileContent,
@@ -2194,6 +2295,7 @@ export function useWorkbench({
 			actions.invoke(WORKBENCH_ACTION_IDS.createTerminal, { groupId: null }, 'pointer');
 		},
 		tabStripFocusRequest: focusRouting.tabStripFocusRequest,
+		tabStripFocusArea: focusRouting.tabStripFocusArea,
 		toggleSidebar: invokeToggleSidebar,
 		toggleProjectExpansion,
 		toggleRecentsExpansion,

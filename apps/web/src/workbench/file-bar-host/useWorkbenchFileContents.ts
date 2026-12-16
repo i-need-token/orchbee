@@ -15,7 +15,11 @@ import {
 	type FileTabContentSync,
 	type FileTabInput,
 } from '../../file-overlay';
-import { findWorkbenchWorkspace, type WorkbenchWorkspace } from '../../project-workspace';
+import {
+	findWorkbenchWorkspace,
+	workspaceHoldsArea,
+	type WorkbenchWorkspace,
+} from '../../project-workspace';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
 import {
 	collectPanelLeaves,
@@ -602,10 +606,7 @@ export function useWorkbenchFileContents({
 			const current = findWorkbenchWorkspace(runtime.getSnapshot(), workspace.id) ?? workspace;
 			const floating =
 				current.floatingTerminalContextIds?.includes(place.terminalContextId) === true;
-			if (
-				current.id !== workspaceId ||
-				(!floating && place.terminalContextId !== current.terminalContextId)
-			) {
+			if (current.id !== workspaceId || !workspaceHoldsArea(current, place.terminalContextId)) {
 				return false;
 			}
 			const context = runtime.getTerminalContext(place.terminalContextId);
@@ -622,7 +623,7 @@ export function useWorkbenchFileContents({
 			if (transition.outcome === 'rejected') return false;
 			// A floating window a file opened into comes in front, as a request that names it does.
 			if (floating) runtime.showArea(place.terminalContextId);
-			runtime.focusArea(floating ? place.terminalContextId : null);
+			runtime.focusArea(place.terminalContextId);
 			// The content's tab is the active one before the opening asks for the keys, which the
 			// overlay's own row, closed, would otherwise let lapse.
 			sync();

@@ -61,6 +61,10 @@ interface WorkbenchTabBarProps {
 	/** Keeps a place at the end for the File Bar button, which floats over it. */
 	readonly reserveFileBarToggleSpace?: boolean | undefined;
 	readonly reserveSidebarToggleSpace: boolean;
+	/** Keeps a place at the end for a desktop window's own controls, which draw over it there. */
+	readonly reserveWindowControlsSpace?: boolean | undefined;
+	/** Whether the row stands at the window's top, where its free space is part of the title bar. */
+	readonly titleBar?: boolean | undefined;
 	readonly tabIdentityIcons?: ReadonlyMap<string, ReactNode> | undefined;
 	/** The Area's Panels, whose focused Panel's file gives its Tab the file's icon. */
 	readonly panelWorkspaceStore?: PanelWorkspaceStore | undefined;
@@ -94,6 +98,8 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	parentActionScope,
 	reserveFileBarToggleSpace = false,
 	reserveSidebarToggleSpace,
+	reserveWindowControlsSpace = false,
+	titleBar = false,
 	tabIdentityIcons,
 	panelWorkspaceStore,
 	tabMenuItems,
@@ -118,6 +124,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 				data-fill={fill || undefined}
 				data-orientation={orientation}
 				data-reserve-sidebar-toggle-space={reserveSidebarToggleSpace || undefined}
+				data-title-bar={(titleBar && !floating) || undefined}
 				ref={setRoot}
 			>
 				<TabStrip
@@ -135,7 +142,12 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 										data-slot='workbench-tab-bar-file-bar-toggle-place'
 									/>
 								) : null}
-								<div className={styles['trailingActions']} data-slot='workbench-tab-bar-trailing' />
+								{reserveWindowControlsSpace ? (
+									<div
+										className={styles['trailingActions']}
+										data-slot='workbench-tab-bar-trailing'
+									/>
+								) : null}
 							</>
 						)
 					}

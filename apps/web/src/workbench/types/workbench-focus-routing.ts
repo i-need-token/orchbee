@@ -37,13 +37,15 @@ export interface WorkbenchFileFocusTarget {
  * Area in the layout and the shown Workspace's floating windows.
  */
 export interface WorkbenchFocusAreas {
-	/** Whether the shown Workspace's docked Area has a Tab to take the keys. */
-	readonly docked: () => boolean;
+	/** The shown Workspace's docked Areas of Tabs that have a Tab to take the keys. */
+	readonly docked: () => readonly string[];
 	/**
-	 * Brings an Area of Tabs in front with the keys on it, a floating one by its context or null for
-	 * the docked one, whose focused Panel's terminal or file the region cycle then gives the keyboard.
+	 * Brings an Area of Tabs in front with the keys on it, by its context or null for the first docked
+	 * one, whose focused Panel's terminal or file the region cycle then gives the keyboard.
 	 */
 	readonly enter: (terminalContextId: string | null) => void;
+	/** The Area of Tabs the keys act on, by its context; null for the first docked one. */
+	readonly focused: () => string | null;
 	/** The shown Workspace's floating windows, picture in picture included, in the order they opened. */
 	readonly floating: () => readonly string[];
 }
@@ -99,6 +101,11 @@ export interface WorkbenchFocusRouting {
 	 */
 	readonly supplyRegion: (region: WorkbenchSuppliedFocusRegion, focus: () => void) => () => void;
 	readonly tabStripFocusRequest: number;
+	/**
+	 * The Area of Tabs whose Tab row the last request is for, the one the keys acted on as it was made;
+	 * null for the first docked one.
+	 */
+	readonly tabStripFocusArea: string | null;
 	readonly terminalAutoFocusAllowed: boolean;
 	readonly terminalFocusRequest: WorkbenchTerminalFocusRequest | null;
 	/**

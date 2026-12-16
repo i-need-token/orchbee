@@ -195,8 +195,11 @@ interface WorkbenchFileBarToggle {
 }
 
 export interface WorkbenchFileBarView {
-	/** The panel group the File Bar shares with the terminal area, whose width decides the dock. */
-	readonly areaReference: React.RefObject<HTMLDivElement | null>;
+	/**
+	 * Takes the panel group the File Bar shares with its neighbor in the layout, whose width decides
+	 * the dock.
+	 */
+	readonly areaReference: React.RefCallback<HTMLDivElement>;
 	/** Shows the Explorer, which the ask then reaches. */
 	readonly askExplorer: (ask: ExplorerAsk) => void;
 	/** Present while it shows docked. */
@@ -402,6 +405,12 @@ export function useWorkbenchFileBar({
 	const lastWidthShare = React.useRef<number | undefined>(undefined);
 	const panelReference = React.useRef<ResizablePanelHandle>(null);
 	const areaReference = React.useRef<HTMLDivElement>(null);
+	// The group shares the File Bar's place in the layout, which may move to another group.
+	const [area, setArea] = React.useState<HTMLDivElement | null>(null);
+	const attachArea = useMemoizedFn((element: HTMLDivElement | null) => {
+		areaReference.current = element;
+		setArea(element);
+	});
 	const elementReference = React.useRef<HTMLElement>(null);
 	// Whether the keys were inside the File Bar when it last left the document, as it leaves its place.
 	const focusLeftWithColumn = React.useRef(false);
@@ -842,7 +851,6 @@ export function useWorkbenchFileBar({
 	// group then keeps as the room widens again, so the File Bar widens back itself, a frame later,
 	// once the group has followed the room, which no group reports while a divider drags.
 	React.useLayoutEffect(() => {
-		const area = areaReference.current;
 		if (area === null) return undefined;
 		let frame = 0;
 		const measure = (): void => {
@@ -860,12 +868,11 @@ export function useWorkbenchFileBar({
 			cancelAnimationFrame(frame);
 			observer.disconnect();
 		};
-	}, [fitColumn, minimumWidth]);
+	}, [area, fitColumn, minimumWidth]);
 	// Over the terminal area the File Bar opens from where that area starts in the Workbench root, which
 	// changes only as the Sidebar docks or stops docking, so a window resize renders nothing.
 	const [overlayStart, setOverlayStart] = React.useState<number | null>(null);
 	React.useLayoutEffect(() => {
-		const area = areaReference.current;
 		const root = rootReference.current;
 		if (!overlayShown || mobile || area === null || root === null) return undefined;
 		const measure = (): void => {
@@ -878,7 +885,7 @@ export function useWorkbenchFileBar({
 		observer.observe(area);
 		observer.observe(root);
 		return () => observer.disconnect();
-	}, [mobile, overlayShown, rootReference]);
+	}, [area, mobile, overlayShown, rootReference]);
 	// Filling the window, it covers the terminal, which never takes the keys beneath it, so the
 	// terminal taking them closes it, as it closes the lists that fill the window.
 	React.useEffect(() => {
@@ -1007,7 +1014,7 @@ export function useWorkbenchFileBar({
 					session,
 				};
 	const base = {
-		areaReference,
+		areaReference: attachArea,
 		askExplorer,
 		fileOpened,
 		findText,

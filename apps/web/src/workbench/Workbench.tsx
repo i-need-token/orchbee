@@ -19,6 +19,7 @@ import type { WorkbenchAgentNavigationSubscription } from './model/project-workb
 import type { CSSProperties } from 'react';
 
 import type { DesktopFileHostPort, FileSessionPort } from '../file-session';
+import { findWorkbenchWorkspace, listDockedAreaContexts } from '../project-workspace';
 import type { UserSettingsControl } from '../user-settings';
 import {
 	MAXIMUM_LEFT_PANEL_WIDTH,
@@ -103,6 +104,16 @@ import type {
 } from './model/WorkbenchProjectWorkspaceRuntime';
 import { workbenchEnvironmentMarkerView } from './model/workbenchEnvironmentMarkerView';
 import { WORKBENCH_RESIZE_TARGET_SIZE_PX } from './model/workbench-resize-target';
+import {
+	implicitWorkbenchDockedLayout,
+	placeWorkbenchFileBar,
+	readWorkbenchDockedLayout,
+	type WorkbenchDockedAreaPlace,
+} from './model/workbench-docked-layout';
+import {
+	WorkbenchDockedLayout,
+	type WorkbenchDockedFileBar,
+} from './components/workbench-docked-layout/WorkbenchDockedLayout';
 import { notificationSessionLabel } from './model/workbench-session-rows';
 import type { WorkbenchEnvironmentMarker } from './types/workbench-environment-marker';
 import {
@@ -126,8 +137,8 @@ function useNoFileBarView(): null {
 	return null;
 }
 
-/** The terminal area's group without the File Bar has no layout of its own to follow. */
-const ignoreTerminalAreaLayout = (): undefined => undefined;
+/** Stands for the one Area the window shows while no Workspace is open. */
+const NO_WORKSPACE_AREA = '';
 
 interface WorkbenchProps {
 	readonly actionRuntime: ActionRuntime;
@@ -404,11 +415,6 @@ export function Workbench({
 	const FileOverlayHost = fileOverlayHost?.content ?? null;
 	// The save question asked before a quit or a Workspace's close.
 	const FileSaveQuestion = fileOverlay?.SaveQuestion ?? null;
-	// Where the File Bar is offered, the Tab bar spans the File Bar docked on either side of the terminal
-	// area as well as that area, so both start below it, while the Sidebar beside them keeps its own top
-	// row, surface and divider from the window's top. The mobile layout keeps its bar over the terminal
-	// area alone.
-	const tabBarSpans = fileBar !== undefined && !view.mobileLayout;
 	const notificationSession = useMemoizedFn(() =>
 		notificationSessionLabel(
 			sessions?.getSnapshot() ?? null,
@@ -518,6 +524,17 @@ export function Workbench({
 			return entry === undefined ? null : <WorkbenchActionContextMenuItems entries={[entry]} />;
 		};
 	}, [machineMenu, terminalContext]);
+	// The same rows in the Tab row of any other Area, docked or floating.
+	const tabMenuItemsOf = (
+		terminalContextId: string,
+	): ((tabId: string) => React.ReactNode) | undefined => {
+		if (terminalContextId === terminalContext?.terminalContextId) return tabMenuItems;
+		if (machineMenu === undefined) return undefined;
+		return (tabId) => {
+			const entry = machineMenu({ kind: 'tab', tabId, terminalContextId });
+			return entry === undefined ? null : <WorkbenchActionContextMenuItems entries={[entry]} />;
+		};
+	};
 	const agentMenuHandlers = React.useMemo(
 		() => ({
 			canCloseChildTerminal: authority.childTerminalActions === true,
@@ -694,61 +711,110 @@ export function Workbench({
 		view.sidebarPresentation === 'overlay' ||
 		view.sidebarPresentation === 'fill' ||
 		fileBarOverlay?.fill === true;
-	// No Workspace has no Tab Strip, so its row keeps the toggle's place and the window's drag. The
-	// mobile layout's bar takes the strip's place.
-	let tabChrome: React.ReactNode;
-	if (terminalContext === null) {
-		tabChrome = (
-			<div
-				aria-hidden='true'
-				className={styles['noWorkspaceChrome']}
-				data-slot='workbench-window-drag-region'
-			>
-				{view.sidebarPresentation === 'docked' ? null : sidebarTogglePlace}
-			</div>
-		);
-	} else if (view.mobileLayout) {
-		tabChrome = (
-			<WorkbenchMobileBar
-				covered={tabListShown || view.sidebarPresentation === 'fill' || fileBarOverlay !== null}
-				fileBarTogglePlace={fileBar !== undefined}
-				identityIcons={agentPresentation.tabIdentityIcons}
-				panelWorkspaceStore={terminalContext.panelWorkspaceStore}
-				onOpenTabList={view.toggleTabList}
-				statusAdornments={agentPresentation.tabStatusAdornments}
-				tabListOpen={view.tabListOpen}
-				tabModel={terminalContext.tabModel}
-				touch={view.touchSizes}
-				tabStripMessages={tabStripMessages}
-			/>
-		);
-	} else {
-		tabChrome = (
+	// The shown Workspace's docked Areas as this window lays them out. The mobile layout shows its first
+	// Area alone, and no Workspace shows one empty Area.
+	const { activeLocation } = view.projectWorkspaceState;
+	const shownWorkspace =
+		activeLocation.kind === 'workspace'
+			? findWorkbenchWorkspace(view.projectWorkspaceState, activeLocation.workspaceId)
+			: undefined;
+	const dockedLayout = placeWorkbenchFileBar(
+		terminalContext === null || shownWorkspace === undefined || view.mobileLayout
+			? implicitWorkbenchDockedLayout(terminalContext?.terminalContextId ?? NO_WORKSPACE_AREA)
+			: readWorkbenchDockedLayout(shownWorkspace),
+		fileBar?.position ?? 'right',
+	);
+	const dockedAreas = listDockedAreaContexts(dockedLayout);
+	// With several docked Areas, the one the keys act on marks its Tab row.
+	const markedArea = dockedAreas.length > 1 ? keysArea : null;
+	// A request to focus the Tab row reaches the docked Area the keys acted on as it was made, else the
+	// first.
+	const tabRowFocusArea =
+		view.tabStripFocusArea !== null && dockedAreas.includes(view.tabStripFocusArea)
+			? view.tabStripFocusArea
+			: (dockedAreas[0] ?? null);
+	// Each docked Area's own Tab row. The first Area's follows the window's route; every other one acts
+	// on its own Area, as a floating window's does. Only the rows along the window's top keep the places
+	// of the buttons floating over the title bar. No Workspace has no Tab Strip, so its row keeps the
+	// toggle's place and the window's drag. The mobile layout's bar takes the strip's place.
+	const renderDockedTabRow = (
+		context: WorkbenchTerminalContext | null,
+		place: WorkbenchDockedAreaPlace,
+	): React.ReactNode => {
+		if (context === null) {
+			return (
+				<div
+					aria-hidden='true'
+					className={styles['noWorkspaceChrome']}
+					data-slot='workbench-window-drag-region'
+				>
+					{view.sidebarPresentation === 'docked' ? null : sidebarTogglePlace}
+				</div>
+			);
+		}
+		if (view.mobileLayout) {
+			return (
+				<WorkbenchMobileBar
+					covered={tabListShown || view.sidebarPresentation === 'fill' || fileBarOverlay !== null}
+					fileBarTogglePlace={fileBar !== undefined}
+					identityIcons={agentPresentation.tabIdentityIcons}
+					panelWorkspaceStore={context.panelWorkspaceStore}
+					onOpenTabList={view.toggleTabList}
+					statusAdornments={agentPresentation.tabStatusAdornments}
+					tabListOpen={view.tabListOpen}
+					tabModel={context.tabModel}
+					touch={view.touchSizes}
+					tabStripMessages={tabStripMessages}
+				/>
+			);
+		}
+		const { terminalContextId } = context;
+		const first = context === terminalContext;
+		const areaTabs = view.dockedAreaTabs;
+		return (
 			<WorkbenchTabBar
 				actionRuntime={actionRuntime}
 				contentDrops={tabRowContentDrops}
 				newTabSections={view.newTabSections}
 				onNewTerminal={view.newTab}
-				onCloseTabs={view.onCloseTabs}
-				focusRequest={view.tabStripFocusRequest}
+				onCloseTabs={
+					first
+						? view.onCloseTabs
+						: (actionContext, request) => areaTabs.close(terminalContextId, actionContext, request)
+				}
+				focusRequest={tabRowFocusArea === terminalContextId ? view.tabStripFocusRequest : 0}
 				getTabCreationAvailability={view.getTabCreationAvailability}
-				onSelectTab={view.selectTab}
-				onSetTabTitle={view.setTabTitle}
-				onTabsChange={view.onTabsChange}
+				onSelectTab={
+					first
+						? view.selectTab
+						: (actionContext, input) => areaTabs.select(terminalContextId, actionContext, input)
+				}
+				onSetTabTitle={
+					first ? view.setTabTitle : (tabId) => areaTabs.rename(terminalContextId, tabId)
+				}
+				onTabsChange={
+					first
+						? view.onTabsChange
+						: (actionContext, change) => areaTabs.change(terminalContextId, actionContext, change)
+				}
 				parentActionScope={view.actionScope}
-				reserveFileBarToggleSpace={fileBar !== undefined}
-				reserveSidebarToggleSpace={view.sidebarPresentation !== 'docked'}
-				panelWorkspaceStore={terminalContext.panelWorkspaceStore}
-				tabModel={terminalContext.tabModel}
+				reserveFileBarToggleSpace={fileBar !== undefined && place.top && place.end}
+				reserveSidebarToggleSpace={
+					place.top && place.start && view.sidebarPresentation !== 'docked'
+				}
+				reserveWindowControlsSpace={place.top && place.end}
+				panelWorkspaceStore={context.panelWorkspaceStore}
+				tabModel={context.tabModel}
 				statusAdornments={agentPresentation.tabStatusAdornments}
 				tabIdentityIcons={agentPresentation.tabIdentityIcons}
-				tabMenuItems={tabMenuItems}
+				tabMenuItems={tabMenuItemsOf(terminalContextId)}
 				tabTitleMarks={tabTitleMarks}
 				tabStripMessages={tabStripMessages}
-				terminalContextId={terminalContext.terminalContextId}
+				terminalContextId={terminalContextId}
+				titleBar={place.top}
 			/>
 		);
-	}
+	};
 
 	// The Panels of an Area's active Tab, docked or in a floating window, where the terminal keeps the
 	// keys first while the keys act on that Area.
@@ -818,16 +884,7 @@ export function Workbench({
 				tabModel={context.tabModel}
 				statusAdornments={agentPresentation.tabStatusAdornments}
 				tabIdentityIcons={agentPresentation.tabIdentityIcons}
-				tabMenuItems={
-					machineMenu === undefined
-						? undefined
-						: (tabId) => {
-								const entry = machineMenu({ kind: 'tab', tabId, terminalContextId });
-								return entry === undefined ? null : (
-									<WorkbenchActionContextMenuItems entries={[entry]} />
-								);
-							}
-				}
+				tabMenuItems={tabMenuItemsOf(terminalContextId)}
 				tabTitleMarks={tabTitleMarks}
 				tabStripMessages={tabStripMessages}
 				terminalContextId={terminalContextId}
@@ -835,10 +892,16 @@ export function Workbench({
 		);
 	};
 
-	// The File Bar's landmark, docked in its panel, opened over the terminal area or filling the window.
-	// Docked or over the terminal area it starts below the Tab bar; filling the window, its own top row
-	// takes the Tab bar's place and holds the places of the buttons floating over it.
-	const fileBarLandmark =
+	// The File Bar's landmark, docked in the layout, opened over the terminal area or filling the window.
+	// At the window's top, docked or filling the window, its own top row is its part of the title bar
+	// and holds the places of the buttons floating over it; over the terminal area it starts below the
+	// Tab row.
+	const renderFileBarLandmark = (
+		topRow: {
+			readonly leadingPlace: React.ReactElement | null;
+			readonly trailingPlaces: boolean;
+		} | null,
+	): React.ReactNode =>
 		fileBarView === null || fileBarContent === null ? null : (
 			<aside
 				aria-label={fileBarContent.label}
@@ -893,7 +956,7 @@ export function Workbench({
 							textFiles={fileBarView.textFiles}
 							timelineFollowing={fileBarView.timelineFollowing}
 							toggles={fileBarContent.toggles}
-							topRowLeadingPlace={fileBarOverlay?.fill === true ? sidebarTogglePlace : null}
+							topRow={topRow}
 							unsavedFiles={fileBarView.unsavedFiles}
 							viewFocusRequest={fileBarContent.viewFocusRequest}
 							worktrees={fileBarView.worktrees}
@@ -920,20 +983,39 @@ export function Workbench({
 				onKeyDown={fileBarColumn.onDividerKeyDown}
 			/>
 		);
-	const fileBarPanel =
-		fileBarColumn === null ? null : (
-			<ResizablePanel
-				id={fileBarColumn.id}
-				defaultSize={fileBarColumn.defaultSize}
-				minSize={fileBarColumn.minSize}
-				maxSize={fileBarColumn.maxSize}
-				groupResizeBehavior='preserve-pixel-size'
-				onResize={fileBarColumn.onResize}
-				panelRef={fileBarColumn.panelReference}
-			>
-				{fileBarLandmark}
-			</ResizablePanel>
-		);
+	// The File Bar's place in the docked layout, which this window docks it in while it has the room.
+	const dockedFileBar: WorkbenchDockedFileBar | null =
+		fileBar === undefined
+			? null
+			: {
+					areaReference: fileBar.areaReference,
+					column:
+						fileBarColumn === null
+							? null
+							: {
+									defaultSize: fileBarColumn.defaultSize,
+									handle: fileBarHandle,
+									id: fileBarColumn.id,
+									maxSize: fileBarColumn.maxSize,
+									minSize: fileBarColumn.minSize,
+									onResize: fileBarColumn.onResize,
+									panelReference: fileBarColumn.panelReference,
+									renderContent: (place) =>
+										renderFileBarLandmark(
+											place.top
+												? {
+														leadingPlace:
+															place.start && view.sidebarPresentation !== 'docked'
+																? sidebarTogglePlace
+																: null,
+														trailingPlaces: place.end,
+													}
+												: null,
+										),
+									terminalAreaMinSize: fileBarColumn.terminalAreaMinSize,
+								},
+					onLayoutChanged: fileBar.onLayoutChanged,
+				};
 	const fileBarMoveCatcher = fileBar?.moveCatcher ?? null;
 	// Without room to dock, the File Bar opens over the terminal area from its side, past a scrim that
 	// takes the press closing it; in the mobile layout it fills the window, as the sidebar list does.
@@ -945,7 +1027,7 @@ export function Workbench({
 				data-slot='workbench-file-bar-fill'
 				onKeyDown={fileBarOverlay.onKeyDown}
 			>
-				{fileBarLandmark}
+				{renderFileBarLandmark({ leadingPlace: sidebarTogglePlace, trailingPlaces: true })}
 			</div>
 		);
 	} else if (fileBarOverlay !== null) {
@@ -970,7 +1052,7 @@ export function Workbench({
 						} satisfies CSSProperties
 					}
 				>
-					{fileBarLandmark}
+					{renderFileBarLandmark(null)}
 				</div>
 			</>
 		);
@@ -1038,6 +1120,96 @@ export function Workbench({
 		target.kind === 'terminal'
 			? target.terminalContextId === terminalContext?.terminalContextId
 			: !view.isSidebarVisible,
+	);
+	// One docked Area of Tabs: its Tab row over the Panels of its shown Tab. The first Area holds what
+	// the window shows while its Workspace has no Tab, and no Workspace leaves it empty; another Area
+	// leaves the layout with its last Tab.
+	const renderDockedArea = (
+		terminalContextId: string,
+		place: WorkbenchDockedAreaPlace,
+	): React.ReactNode => {
+		const context =
+			terminalContextId === NO_WORKSPACE_AREA
+				? null
+				: projectWorkspaceRuntime.getTerminalContext(terminalContextId);
+		const first = context === terminalContext;
+		const progress = first
+			? terminalProgress
+			: view.progress.find(
+					({ target }) =>
+						target.kind === 'terminal' && target.terminalContextId === terminalContextId,
+				);
+		const shown = !first || view.hasVisibleTerminalTabs;
+		return (
+			<div
+				className={styles['dockedArea']}
+				data-marked={markedArea === terminalContextId || undefined}
+				data-slot='workbench-docked-area'
+				data-terminal-context-id={context?.terminalContextId}
+				key={terminalContextId}
+			>
+				{renderDockedTabRow(context, place)}
+				<div
+					className={styles['tabContent']}
+					data-slot='workbench-tab-content'
+					data-workbench-focus-region='terminal'
+				>
+					{progress === undefined ? null : (
+						<ViewProgress label={intl.formatMessage(progress.label)} />
+					)}
+					{context !== null && shown ? renderPanelWorkspace(context, false) : null}
+					{!first || (context !== null && shown) ? null : (
+						<div
+							className={styles['emptyWindow']}
+							data-slot='workbench-empty-window'
+							onDoubleClick={context === null ? undefined : view.onEmptyContentDoubleClick}
+						>
+							{view.emptyWorkspace === null ? null : (
+								<WorkbenchEmptyWorkspace
+									fact={view.emptyWorkspace.fact}
+									newTabLabel={view.emptyWorkspace.newTabLabel}
+									newTabShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.createTerminal)}
+									startAgentLabel={view.emptyWorkspace.startAgentLabel}
+									startAgentShortcutLabel={shortcutLabelForAction(
+										WORKBENCH_ACTION_IDS.openAgentStart,
+									)}
+								/>
+							)}
+						</div>
+					)}
+				</div>
+			</div>
+		);
+	};
+	// The floating windows lie over the docked Areas below their Tab rows, where a drag that can float
+	// what it carries drops it too. The File Bar's file overlay lays out over the same place.
+	const dockedLayer = (
+		<div
+			className={styles['dockedLayer']}
+			data-slot='workbench-docked-layer'
+			data-touch={(view.mobileLayout && view.touchSizes) || undefined}
+			data-workbench-focus-region='terminal'
+			ref={fileOverlay?.terminalAreaReference}
+		>
+			{view.floatingTerminalContexts.length === 0 ? null : (
+				<WorkbenchFloatingAreas
+					agentStatuses={agentPresentation.presentationAgentStatuses}
+					areas={view.floatingTerminalContexts}
+					beside={overlayPip}
+					lastLines={terminalLastLines}
+					lift={floatingPipLift}
+					menuEntries={view.floatingAreas.menu}
+					modes={view.floatingAreas.modes}
+					onClose={view.floatingAreas.closeArea}
+					onRestore={view.floatingAreas.restoreArea}
+					onShrink={view.floatingAreas.shrinkArea}
+					places={view.floatingAreas.places}
+					renderBody={(context) => renderPanelWorkspace(context, true)}
+					renderTabRow={renderFloatingTabRow}
+				/>
+			)}
+			{movesContents ? <WorkbenchFloatDropZone float={contentFloat} /> : null}
+		</div>
 	);
 	const workbench = (
 		<div
@@ -1169,96 +1341,17 @@ export function Workbench({
 							/>
 						</>
 					)}
-					{/* The terminal area and the File Bar share their own group, so resizing the Sidebar or the
-					    window leaves the File Bar's width as it was, whichever side it takes. */}
-					<ResizablePanel
-						className={tabBarSpans ? styles['tabBarSpanArea'] : undefined}
-						id='workbench-main'
-					>
-						<ResizablePanelGroup
-							disableCursor
-							elementRef={fileBar?.areaReference}
-							onLayoutChanged={fileBar?.onLayoutChanged ?? ignoreTerminalAreaLayout}
-							orientation='horizontal'
-							resizeTargetMinimumSize={WORKBENCH_RESIZE_TARGET_SIZE_PX}
-						>
-							{fileBarPanel === null || fileBar?.position !== 'left' ? null : (
-								<>
-									{fileBarPanel}
-									{fileBarHandle}
-								</>
-							)}
-							<ResizablePanel id='terminal-area' minSize={fileBarColumn?.terminalAreaMinSize}>
-								<div className={styles['rightPanel']} data-slot='workbench-right-panel'>
-									{/* Spanning, the Tab bar lies over the top of the whole group while it stays here in
-									    the document, so the focus order and its mounting stay as they are. */}
-									{tabBarSpans ? (
-										<div className={styles['tabBarSpan']}>{tabChrome}</div>
-									) : (
-										tabChrome
-									)}
-									<div
-										className={styles['tabContent']}
-										data-slot='workbench-tab-content'
-										data-workbench-focus-region='terminal'
-										ref={fileOverlay?.terminalAreaReference}
-									>
-										{terminalProgress === undefined ? null : (
-											<ViewProgress label={intl.formatMessage(terminalProgress.label)} />
-										)}
-										{terminalContext !== null && view.hasVisibleTerminalTabs ? (
-											renderPanelWorkspace(terminalContext, false)
-										) : (
-											<div
-												className={styles['emptyWindow']}
-												data-slot='workbench-empty-window'
-												onDoubleClick={
-													terminalContext === null ? undefined : view.onEmptyContentDoubleClick
-												}
-											>
-												{view.emptyWorkspace === null ? null : (
-													<WorkbenchEmptyWorkspace
-														fact={view.emptyWorkspace.fact}
-														newTabLabel={view.emptyWorkspace.newTabLabel}
-														newTabShortcutLabel={shortcutLabelForAction(
-															WORKBENCH_ACTION_IDS.createTerminal,
-														)}
-														startAgentLabel={view.emptyWorkspace.startAgentLabel}
-														startAgentShortcutLabel={shortcutLabelForAction(
-															WORKBENCH_ACTION_IDS.openAgentStart,
-														)}
-													/>
-												)}
-											</div>
-										)}
-										{view.floatingTerminalContexts.length === 0 ? null : (
-											<WorkbenchFloatingAreas
-												agentStatuses={agentPresentation.presentationAgentStatuses}
-												areas={view.floatingTerminalContexts}
-												beside={overlayPip}
-												lastLines={terminalLastLines}
-												lift={floatingPipLift}
-												menuEntries={view.floatingAreas.menu}
-												modes={view.floatingAreas.modes}
-												onClose={view.floatingAreas.closeArea}
-												onRestore={view.floatingAreas.restoreArea}
-												onShrink={view.floatingAreas.shrinkArea}
-												places={view.floatingAreas.places}
-												renderBody={(context) => renderPanelWorkspace(context, true)}
-												renderTabRow={renderFloatingTabRow}
-											/>
-										)}
-										{movesContents ? <WorkbenchFloatDropZone float={contentFloat} /> : null}
-									</div>
-								</div>
-							</ResizablePanel>
-							{fileBarPanel === null || fileBar?.position !== 'right' ? null : (
-								<>
-									{fileBarHandle}
-									{fileBarPanel}
-								</>
-							)}
-						</ResizablePanelGroup>
+					{/* The docked Areas and the File Bar share their own group, so resizing the Sidebar or the
+					    window leaves the File Bar's width as it was, wherever it stands. */}
+					<ResizablePanel id='workbench-main'>
+						<div className={styles['rightPanel']} data-slot='workbench-right-panel'>
+							<WorkbenchDockedLayout
+								fileBar={dockedFileBar}
+								layer={dockedLayer}
+								layout={dockedLayout}
+								renderArea={renderDockedArea}
+							/>
+						</div>
 					</ResizablePanel>
 				</ResizablePanelGroup>
 			</div>

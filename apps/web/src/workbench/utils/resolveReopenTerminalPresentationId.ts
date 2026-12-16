@@ -1,6 +1,6 @@
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
-import { findWorkbenchWorkspace } from '../../project-workspace';
+import { findWorkbenchWorkspace, listWorkspaceAreaContexts } from '../../project-workspace';
 import {
 	collectPanelLeaves,
 	getDisplayedTerminal,
@@ -48,7 +48,7 @@ export function resolveReopenTerminalPresentationId(
 	if (activeLocation.kind !== 'workspace') return null;
 	const workspace = findWorkbenchWorkspace(state, activeLocation.workspaceId);
 	if (workspace === undefined) return null;
-	const areas = [workspace.terminalContextId, ...(workspace.floatingTerminalContextIds ?? [])]
+	const areas = listWorkspaceAreaContexts(workspace)
 		.map((id) => projectWorkspaceRuntime.getTerminalContext(id))
 		.filter((context) => context !== null);
 	const keyed = projectWorkspaceRuntime.getFocusedTerminalContext()?.terminalContextId;

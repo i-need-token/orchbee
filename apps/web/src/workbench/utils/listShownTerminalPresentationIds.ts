@@ -1,5 +1,6 @@
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
+import { listWorkspaceDockedContexts } from '../../project-workspace';
 import {
 	collectPanelLeaves,
 	getDisplayedTerminal,
@@ -26,29 +27,27 @@ function shownIn(context: WorkbenchTerminalContext): TerminalPresentationId[] {
 
 /**
  * Every terminal the person can see in the active Workspace: those its floating windows show, as
- * windows or expanded, and those its docked Area shows unless an expanded window covers them. A
+ * windows or expanded, and those its docked Areas show unless an expanded window covers them. A
  * window shrunk to picture in picture shows no terminal. None where no Workspace is open.
  */
 export function listShownTerminalPresentationIds(
 	projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime,
 	modes: WorkbenchFloatingAreaModes,
 ): readonly TerminalPresentationId[] {
-	const docked = projectWorkspaceRuntime.getActiveTerminalContext();
-	if (docked === null) return [];
 	const { activeLocation, workspaces } = projectWorkspaceRuntime.getSnapshot();
 	const workspace =
 		activeLocation.kind === 'workspace'
 			? workspaces.find(({ id }) => id === activeLocation.workspaceId)
 			: undefined;
-	const windows = (workspace?.floatingTerminalContextIds ?? []).filter(
+	if (workspace === undefined) return [];
+	const windows = (workspace.floatingTerminalContextIds ?? []).filter(
 		(id) => modes.modeOf(id) !== 'pip',
 	);
 	const covered = windows.some((id) => modes.modeOf(id) === 'expanded');
-	return [
-		...(covered ? [] : [docked]),
-		...windows.flatMap((id) => {
+	return [...(covered ? [] : listWorkspaceDockedContexts(workspace)), ...windows]
+		.flatMap((id) => {
 			const context = projectWorkspaceRuntime.getTerminalContext(id);
 			return context === null ? [] : [context];
-		}),
-	].flatMap(shownIn);
+		})
+		.flatMap(shownIn);
 }

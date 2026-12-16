@@ -4,6 +4,22 @@ interface WorkbenchDirectory {
 	readonly path: string;
 }
 
+/** A part of a Workspace's layout: one of its docked Areas, or a split of the space two parts share. */
+export type WorkbenchDockedArea =
+	| { readonly kind: 'tabs'; readonly terminalContextId: string }
+	/** The Workspace's one File Bar, which this window shows or hides. */
+	| { readonly kind: 'file-bar' }
+	| {
+			readonly first: WorkbenchDockedArea;
+			readonly kind: 'split';
+			/** Horizontal lays the two parts side by side, vertical one above the other. */
+			readonly orientation: 'horizontal' | 'vertical';
+			/** The first part's share of the space both take, above 0 and below 1. */
+			readonly ratio: number;
+			readonly second: WorkbenchDockedArea;
+			readonly splitId: string;
+	  };
+
 export interface WorkbenchWorkspace {
 	/** Null while the Workspace records no folder, so no Tab can start in it. */
 	readonly directory: WorkbenchDirectory | null;
@@ -13,9 +29,49 @@ export interface WorkbenchWorkspace {
 	 */
 	readonly floatingTerminalContextIds?: readonly string[] | undefined;
 	readonly id: string;
+	/**
+	 * Its docked Areas as the authority lays them out, whose first Area of Tabs is the one
+	 * `terminalContextId` names; absent while that Area is its only one, with the File Bar beside it.
+	 */
+	readonly layout?: WorkbenchDockedArea | undefined;
 	readonly name: string;
 	readonly projectId: string | null;
 	readonly terminalContextId: string;
+}
+
+/** The Areas of Tabs a part of a layout holds, from left to right and from top to bottom. */
+export function listDockedAreaContexts(area: WorkbenchDockedArea): readonly string[] {
+	switch (area.kind) {
+		case 'tabs':
+			return [area.terminalContextId];
+		case 'file-bar':
+			return [];
+		case 'split':
+			return [...listDockedAreaContexts(area.first), ...listDockedAreaContexts(area.second)];
+	}
+}
+
+/** A Workspace's docked Areas of Tabs in their layout order; the first is `terminalContextId`. */
+export function listWorkspaceDockedContexts(workspace: WorkbenchWorkspace): readonly string[] {
+	return workspace.layout === undefined
+		? [workspace.terminalContextId]
+		: listDockedAreaContexts(workspace.layout);
+}
+
+/** Every Area of Tabs of a Workspace: the docked ones in their layout order, then the floating ones. */
+export function listWorkspaceAreaContexts(workspace: WorkbenchWorkspace): readonly string[] {
+	return [
+		...listWorkspaceDockedContexts(workspace),
+		...(workspace.floatingTerminalContextIds ?? []),
+	];
+}
+
+/** Whether `terminalContextId` is one of the Workspace's Areas of Tabs, docked or floating. */
+export function workspaceHoldsArea(
+	workspace: WorkbenchWorkspace,
+	terminalContextId: string,
+): boolean {
+	return listWorkspaceAreaContexts(workspace).includes(terminalContextId);
 }
 
 /** A folder one of a Project's Workspaces stands in, on the machine that Workspace runs on. */

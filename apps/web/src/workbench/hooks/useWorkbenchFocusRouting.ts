@@ -1,7 +1,10 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
-import { resolveWorkbenchAreaFocusTarget } from '../model/resolveWorkbenchAreaFocusTarget';
+import {
+	resolveWorkbenchAreaFocusTarget,
+	type WorkbenchLayoutStop,
+} from '../model/resolveWorkbenchAreaFocusTarget';
 import {
 	resolveWorkbenchFocusTarget,
 	type WorkbenchFocusIntent,
@@ -20,7 +23,8 @@ import {
 	hasWorkbenchCommandSurface,
 	hasWorkbenchExclusiveFocusSurface,
 	isWorkbenchExclusiveFocusTarget,
-	orderWorkbenchLayoutRegions,
+	orderWorkbenchLayoutStops,
+	resolveWorkbenchDockedAreaFromTarget,
 	resolveWorkbenchFloatingAreaFromTarget,
 	resolveWorkbenchFocusOwnerFromTarget,
 	resolveWorkbenchFocusRegionFromTarget,
@@ -75,7 +79,10 @@ export function useWorkbenchFocusRouting({
 	const coverReference = React.useRef<{ readonly takeKeys: () => boolean } | null>(null);
 	const [terminalCovered, setTerminalCovered] = React.useState(false);
 	const [sidebarFocusRequest, setSidebarFocusRequest] = React.useState(0);
-	const [tabStripFocusRequest, setTabStripFocusRequest] = React.useState(0);
+	const [tabStripFocus, setTabStripFocus] = React.useState<{
+		readonly area: string | null;
+		readonly request: number;
+	}>({ area: null, request: 0 });
 	const [exclusiveSurfaceMounted, setExclusiveSurfaceMounted] = React.useState(false);
 	const terminalFocusSequenceReference = React.useRef(0);
 	const [terminalFocusRequest, setTerminalFocusRequest] =
@@ -87,6 +94,8 @@ export function useWorkbenchFocusRouting({
 	const focusReturnRegionReference = React.useRef<WorkbenchFocusRegion | null>(null);
 	/** The floating window that last focus outside any menu or dialog was in; null outside one. */
 	const focusReturnFloatingReference = React.useRef<string | null>(null);
+	/** The docked Area that last focus outside any menu or dialog was in; null outside one. */
+	const focusReturnDockedReference = React.useRef<string | null>(null);
 	/** How each region that shows only at times takes the keys, while it shows. */
 	const [suppliedRegions] = React.useState(
 		() => new Map<WorkbenchSuppliedFocusRegion, () => void>(),
@@ -186,12 +195,19 @@ export function useWorkbenchFocusRouting({
 				: resolveWorkbenchFocusRegionFromTarget(activeElement);
 			if (areas !== undefined && intent.kind === 'cycle') {
 				const supplied = [...suppliedRegions.keys()];
-				const layout = [
-					...(areas.docked() ? (['terminal'] as const) : []),
-					...(supplied.includes('file-bar') ? (['file-bar'] as const) : []),
+				const layout: readonly WorkbenchLayoutStop[] = [
+					...areas
+						.docked()
+						.map(
+							(terminalContextId): WorkbenchLayoutStop => ({ kind: 'docked', terminalContextId }),
+						),
+					...(supplied.includes('file-bar') ? [{ kind: 'file-bar' } as const] : []),
 				];
 				return resolveWorkbenchAreaFocusTarget({
 					current: {
+						docked: fromCommandSurface
+							? focusReturnDockedReference.current
+							: resolveWorkbenchDockedAreaFromTarget(activeElement),
 						floating: fromCommandSurface
 							? focusReturnFloatingReference.current
 							: resolveWorkbenchFloatingAreaFromTarget(activeElement),
@@ -201,9 +217,7 @@ export function useWorkbenchFocusRouting({
 					exclusiveSurfaceActive,
 					floating: areas.floating(),
 					layout:
-						typeof document === 'undefined'
-							? layout
-							: orderWorkbenchLayoutRegions(document, layout),
+						typeof document === 'undefined' ? layout : orderWorkbenchLayoutStops(document, layout),
 					overlay: supplied.includes('file-overlay'),
 					sidebar: isSidebarVisible,
 				});
@@ -223,9 +237,11 @@ export function useWorkbenchFocusRouting({
 			case 'sidebar':
 				setSidebarFocusRequest((current) => current + 1);
 				break;
-			case 'tab-strip':
-				setTabStripFocusRequest((current) => current + 1);
+			case 'tab-strip': {
+				const area = areas?.focused() ?? null;
+				setTabStripFocus((current) => ({ area, request: current.request + 1 }));
 				break;
+			}
 			case 'terminal':
 				requestTerminalFocus();
 				break;
@@ -245,7 +261,7 @@ export function useWorkbenchFocusRouting({
 			return;
 		}
 		updateOwner('terminal');
-		areas.enter(target.floating ?? null);
+		areas.enter(target.area ?? null);
 		requestTerminalFocus();
 	};
 	const supplyRegion = useMemoizedFn(
@@ -284,6 +300,7 @@ export function useWorkbenchFocusRouting({
 		if (!event.currentTarget.contains(event.target)) return;
 		focusReturnRegionReference.current = resolveWorkbenchFocusRegionFromTarget(event.target);
 		focusReturnFloatingReference.current = resolveWorkbenchFloatingAreaFromTarget(event.target);
+		focusReturnDockedReference.current = resolveWorkbenchDockedAreaFromTarget(event.target);
 		updateOwner(resolveWorkbenchFocusOwnerFromTarget(event.target));
 	});
 	const onBlurCapture = useMemoizedFn((event: React.FocusEvent<HTMLDivElement>): void => {
@@ -354,7 +371,8 @@ export function useWorkbenchFocusRouting({
 		returnKeyboard,
 		sidebarFocusRequest,
 		supplyRegion,
-		tabStripFocusRequest,
+		tabStripFocusArea: tabStripFocus.area,
+		tabStripFocusRequest: tabStripFocus.request,
 		terminalAutoFocusAllowed:
 			!exclusiveSurfaceMounted &&
 			(ownerAutoFocus === 'allowed' || (ownerAutoFocus === 'uncovered' && !terminalCovered)),

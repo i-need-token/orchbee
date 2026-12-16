@@ -8,7 +8,7 @@ import {
 	splitFileTabPath,
 	type FileTabInput,
 } from '../../file-overlay';
-import type { WorkbenchWorkspace } from '../../project-workspace';
+import { listWorkspaceAreaContexts, type WorkbenchWorkspace } from '../../project-workspace';
 import {
 	collectPanelLeaves,
 	type PanelLeaf,
@@ -40,8 +40,7 @@ export function workspacePanels(
 	runtime: WorkbenchProjectWorkspaceRuntime,
 	workspace: WorkbenchWorkspace,
 ): PlacedPanel[] {
-	const contexts = [workspace.terminalContextId, ...(workspace.floatingTerminalContextIds ?? [])];
-	return contexts.flatMap((terminalContextId) =>
+	return listWorkspaceAreaContexts(workspace).flatMap((terminalContextId) =>
 		(
 			runtime.getTerminalContext(terminalContextId)?.panelWorkspaceStore.getSnapshot().tabs ?? []
 		).flatMap(({ root, tabId }) =>

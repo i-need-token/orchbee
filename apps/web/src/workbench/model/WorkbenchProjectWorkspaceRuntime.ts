@@ -15,6 +15,7 @@ import {
 	type ProjectWorkspaceState,
 	type ProjectWorkspaceTransition,
 	findWorkbenchWorkspace,
+	workspaceHoldsArea,
 } from '../../project-workspace';
 import {
 	PanelWorkspaceStore,
@@ -117,7 +118,10 @@ export class WorkbenchProjectWorkspaceRuntime {
 	private unsavedContents: readonly string[] = [];
 	/** The file contents other Clients hold unsaved, as the Session last listed them. */
 	private heldElsewhere: ReadonlySet<string> = new Set();
-	/** The floating Area of Tabs that holds this window's focus; null for the docked one. */
+	/**
+	 * The Area of Tabs of the active Workspace that holds this window's focus, docked or floating;
+	 * null for the Workspace's first docked one.
+	 */
 	private focusedArea: string | null = null;
 	private state = createProjectWorkspaceState();
 	private withheldTabViews: WithheldTabViews = new Map();
@@ -473,7 +477,7 @@ export class WorkbenchProjectWorkspaceRuntime {
 
 	/**
 	 * Keeps which of the active Workspace's Areas of Tabs holds this window's focus, as a press or
-	 * focus inside it gives it: a floating one by its context, or null for the docked one.
+	 * focus inside it gives it: any of its Areas by its context, or null for its first docked one.
 	 */
 	public focusArea(terminalContextId: string | null): void {
 		if (this.focusedArea === terminalContextId) return;
@@ -484,26 +488,32 @@ export class WorkbenchProjectWorkspaceRuntime {
 	}
 
 	/**
-	 * The Area of Tabs this window's keys act on: the floating one of the active Workspace that holds
-	 * its focus, else the docked one; null where no Workspace is open.
+	 * The Area of Tabs this window's keys act on: the one of the active Workspace that holds its focus,
+	 * docked or floating, else its first docked one; null where no Workspace is open.
 	 */
 	public getFocusedTerminalContext(): WorkbenchTerminalContext | null {
 		const docked = this.getActiveTerminalContext();
-		const { activeLocation } = this.state;
-		if (this.focusedArea === null || docked === null || activeLocation.kind !== 'workspace') {
-			return docked;
-		}
-		const workspace = findWorkbenchWorkspace(this.state, activeLocation.workspaceId);
-		if (workspace?.floatingTerminalContextIds?.includes(this.focusedArea) !== true) return docked;
-		return this.contexts.get(this.focusedArea) ?? docked;
+		const focused = this.getFocusedArea();
+		return focused === null || docked === null ? docked : (this.contexts.get(focused) ?? docked);
 	}
 
-	/** The floating Area of Tabs that holds this window's focus; null for the docked one. */
+	/**
+	 * The Area of Tabs of the active Workspace that holds this window's focus, docked or floating; null
+	 * for its first docked one, and for an Area it no longer holds.
+	 */
 	public getFocusedArea(): string | null {
-		return this.focusedArea;
+		const { activeLocation } = this.state;
+		const focused = this.focusedArea;
+		if (focused === null || activeLocation.kind !== 'workspace') return null;
+		const workspace = findWorkbenchWorkspace(this.state, activeLocation.workspaceId);
+		if (workspace === undefined || workspace.terminalContextId === focused) return null;
+		return workspaceHoldsArea(workspace, focused) && this.contexts.has(focused) ? focused : null;
 	}
 
-	/** The active Workspace's docked context; null where no Workspace is open, which has none. */
+	/**
+	 * The active Workspace's first docked Area of Tabs, which the window's route follows; null where no
+	 * Workspace is open, which has none.
+	 */
 	public getActiveTerminalContext(): WorkbenchTerminalContext | null {
 		const activeLocation = this.state.activeLocation;
 		if (activeLocation.kind === 'no-workspace') return null;
