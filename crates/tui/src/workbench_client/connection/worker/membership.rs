@@ -23,7 +23,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
         // Epoch teardown: every live attachment must sit under the retiring
         // anchor, and the focus pane must still name that anchor.
-        if !self.attachments_under(cleanup.old())
+        if !self.attachments_under(lease, cleanup.old())
             || self.execution_desired(lease)?.as_ref().map(PaneKey::anchor) != Some(cleanup.old())
         {
             return Err(CarrierFailure::Protocol);
@@ -91,12 +91,19 @@ impl<C: SessionCarrier> ClientExecutor<C> {
 
     /// True when every live attachment sits under `anchor` — the multi-pane
     /// form of the old "the attached key is the retiring one" gate.
-    pub(super) fn attachments_under(&self, anchor: &crate::workbench_state::AttachmentKey) -> bool {
-        !self.attachments.is_empty()
-            && self
-                .attachments
-                .iter()
-                .all(|attached| attached.key.pane().anchor() == anchor)
+    pub(super) fn attachments_under(
+        &self,
+        lease: &CommandLease,
+        anchor: &crate::workbench_state::AttachmentKey,
+    ) -> bool {
+        let fence = self.mailbox.execution_fence(lease);
+        let mut focus_lane = self
+            .attachments
+            .iter()
+            .filter(|attached| !fence.desired().companion_anchor(attached.key.anchor()))
+            .peekable();
+        focus_lane.peek().is_some()
+            && focus_lane.all(|attached| attached.key.pane().anchor() == anchor)
     }
 
     /// Detaches and canonically disposes every pane under `anchor`, publishing

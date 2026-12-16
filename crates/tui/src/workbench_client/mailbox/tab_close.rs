@@ -144,6 +144,7 @@ impl CommandMailbox {
             state.desired = MailboxMembership::Live {
                 desired: None,
                 panes: Vec::new(),
+                companions: super::CompanionAdmission::default(),
             };
             state.attachment_generation = seed.attachment_generation;
             state.refresh_generation = seed.refresh_generation;

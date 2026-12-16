@@ -101,8 +101,6 @@ pub struct RetainedFrameBank {
     floating: crate::workbench_state::FloatingMemory,
     /// The Tab, Panel and content this window last showed in each Area of Tabs.
     navigation: crate::workbench_state::NavigationMemory,
-    /// What each Area of Tabs drew the last time this window showed it.
-    areas: crate::area_snapshot::AreaSnapshots,
 }
 
 #[cfg(test)]
@@ -398,8 +396,6 @@ pub struct WorkbenchClientView<'a> {
     /// Whether a drag of a content tab or a Panel's title moves it, which the Session's Area
     /// commands carry out.
     content_drags: bool,
-    /// What the Areas of Tabs this window showed last drew.
-    area_snapshots: Option<&'a crate::area_snapshot::AreaSnapshots>,
     /// The version the Update control offers while it is Ready.
     update: Option<&'a str>,
     /// Whether the Session's terminals are served, or the Server is replacing a lost Worker or
@@ -1669,7 +1665,6 @@ impl<'a> WorkbenchClientView<'a> {
             pictures: None,
             panel_views: None,
             content_drags: false,
-            area_snapshots: None,
             update: None,
             terminal_runtime: TerminalRuntimeState::Serving,
             terminal_machines: &[],
@@ -1726,7 +1721,6 @@ impl<'a> WorkbenchClientView<'a> {
             pictures: None,
             panel_views: None,
             content_drags: false,
-            area_snapshots: None,
             update: None,
             terminal_runtime: TerminalRuntimeState::Serving,
             terminal_machines: &[],
@@ -1913,9 +1907,6 @@ pub struct WorkbenchClientUi {
     /// The read-only views behind the panes of the Areas this window shows without the focus,
     /// which follow what the last frame drew.
     panel_views: crate::read_only_view::ReadOnlyViews,
-    /// What the Areas of Tabs this window showed last drew, which stand for them while it shows
-    /// another Area of their Workspace in front.
-    area_snapshots: crate::area_snapshot::AreaSnapshots,
     command_notice: super::command_notice::CommandNotice,
     /// The terminal this window types into, and whether typing stopped once it moved elsewhere.
     typing: typing_hold::TypingHold,
@@ -1970,6 +1961,7 @@ mod scrollbar;
 mod child_drawer;
 mod client_presentation;
 mod client_viewport;
+mod companion_areas;
 mod completion_reminders;
 mod content_close;
 mod content_moves;
@@ -2139,7 +2131,6 @@ impl WorkbenchClientUi {
             panel_views: crate::read_only_view::ReadOnlyViews::new(
                 crate::read_only_view::MAXIMUM_PANEL_VIEWS,
             ),
-            area_snapshots: crate::area_snapshot::AreaSnapshots::default(),
             command_notice: super::command_notice::CommandNotice::default(),
             typing: typing_hold::TypingHold::default(),
             image_pastes: super::image_pastes::ImagePastes::default(),
@@ -2252,7 +2243,6 @@ impl WorkbenchClientUi {
             pictures: Some(&self.pictures),
             panel_views: Some(&self.panel_views),
             content_drags: self.serves_area_commands(),
-            area_snapshots: Some(&self.area_snapshots),
             update: self.update_version.as_deref(),
             terminal_runtime: self.terminal_runtime_state,
             terminal_machines: &self.terminal_machines,
@@ -2299,7 +2289,6 @@ impl WorkbenchClientUi {
                 .as_ref()
                 .map(WorkbenchClientState::navigation_memory)
                 .unwrap_or_default(),
-            areas: self.area_snapshots.clone(),
         }
     }
 
@@ -2315,13 +2304,6 @@ impl WorkbenchClientUi {
                     self.agent_index.binding(presentation)
                 });
             self.retained_frames.inherit_older(older.frames, state);
-            // A Session started again runs its terminals anew, so each pane follows the terminal
-            // its Panel shows now.
-            self.area_snapshots.inherit_older(
-                older.areas,
-                |area| state.cache().location_of(area).is_some(),
-                |area, panel| state.panel_terminal(area, panel),
-            );
             {
                 self.history_positions
                     .bank
@@ -4330,6 +4312,14 @@ impl WorkbenchClientUi {
         location: crate::workbench_projection::ClientContextLocation,
         moved: Option<crate::workbench_state::MovedTarget>,
     ) -> Option<u64> {
+        // A visible Area keeps its viewers when the focus moves to it, unless it must show what a
+        // move put there.
+        if moved.is_none()
+            && let Some(generation) = self.swap_area_focus(&location)
+        {
+            return Some(generation);
+        }
+        self.retire_companion_area(&location);
         let Some(deadlines) = OperationDeadlines::from_sample(self.clock.now()) else {
             self.retire(CarrierFailure::Deadline);
             return None;
@@ -4729,6 +4719,14 @@ impl WorkbenchClientUi {
                     .is_some_and(|state| state.observe_controller(&key, mode, geometry)),
                 WorkerEvent::PaneDetached { key } => {
                     self.clear_pane_projection(&key);
+                    if let Some(state) = self
+                        .state
+                        .as_mut()
+                        .filter(|state| state.companion_holds(&key))
+                    {
+                        state.settle_companion_detached(&key);
+                        return self.validate_state();
+                    }
                     if self
                         .state
                         .as_ref()
@@ -4743,6 +4741,17 @@ impl WorkbenchClientUi {
                         .is_some_and(|state| state.settle_pane_detached(&key))
                 }
                 WorkerEvent::PaneFailed { key, fault } => {
+                    if let Some(state) = self
+                        .state
+                        .as_mut()
+                        .filter(|state| state.companion_holds(&key))
+                    {
+                        state.settle_companion_fault(&key, fault);
+                        if fault == crate::workbench_state::PaneFault::ViewerLost {
+                            self.clear_pane_projection(&key);
+                        }
+                        return self.validate_state();
+                    }
                     if self.state.as_ref().is_some_and(|state| {
                         state
                             .pane_record(key.pane())
@@ -4947,11 +4956,13 @@ impl WorkbenchClientUi {
                     key,
                     mode,
                     applied_geometry,
-                } => UiReply::SetupConfigurationSettled(
+                } => UiReply::SetupConfigurationSettled(if state.companion_holds(&key) {
+                    state.settle_companion_configuration(&key, mode, applied_geometry)
+                } else {
                     state
                         .settle_setup_configuration_event(&key, mode, applied_geometry)
-                        .ok_or(CarrierFailure::Protocol)?,
-                ),
+                        .ok_or(CarrierFailure::Protocol)?
+                }),
                 WorkerEvent::SwitchEntryExpired {
                     key,
                     target_index,
@@ -5036,9 +5047,13 @@ impl WorkbenchClientUi {
                     .ok_or(CarrierFailure::Protocol)?,
                 WorkerEvent::CreateSnapshotResult { .. } => return Err(CarrierFailure::Protocol),
                 WorkerEvent::Attached { key, projection } => {
-                    let disposition = state
-                        .settle_attached_event(&key)
-                        .ok_or(CarrierFailure::Protocol)?;
+                    let disposition = if state.companion_holds(&key) {
+                        state.settle_companion_attached(&key)
+                    } else {
+                        state
+                            .settle_attached_event(&key)
+                            .ok_or(CarrierFailure::Protocol)?
+                    };
                     if disposition == SetupEventDisposition::Applied {
                         install_projection = Some(KeyedProjection {
                             effect_stream: super::terminal_effects::Stream::new(
@@ -5062,9 +5077,13 @@ impl WorkbenchClientUi {
                     UiReply::AttachedSettled(disposition)
                 }
                 WorkerEvent::FeedbackAccepted { key, frame } => {
-                    let disposition = state
-                        .settle_feedback_event(&key, frame)
-                        .ok_or(CarrierFailure::Protocol)?;
+                    let disposition = if state.companion_holds(&key) {
+                        state.settle_companion_feedback(&key, frame)
+                    } else {
+                        state
+                            .settle_feedback_event(&key, frame)
+                            .ok_or(CarrierFailure::Protocol)?
+                    };
                     if disposition == SetupEventDisposition::Applied
                         && self.ordinary_poll_serial.map(FrameIdentity::new) == Some(frame)
                     {
@@ -5815,8 +5834,16 @@ impl WorkbenchClientUi {
         self.copy_mode.cancel_episode();
         self.effects.close();
         self.terminal_effect.take();
-        self.projections.clear();
-        self.pending_draws.clear();
+        // The visible Areas this window does not focus keep their viewers through the focus
+        // lane's epochs; retirement takes them too.
+        let retiring = self.retirement_failure.is_some();
+        let state = self.state.as_ref();
+        let companion =
+            |key: &PaneRef| !retiring && state.is_some_and(|state| state.companion_holds(key));
+        self.projections
+            .retain(|projection| companion(&projection.key));
+        self.pending_draws
+            .retain(|pending| companion(pending.poll_key.pane_ref()));
         self.ordinary_poll_serial = None;
         self.poll_cursor = 0;
         self.next_empty_poll = None;

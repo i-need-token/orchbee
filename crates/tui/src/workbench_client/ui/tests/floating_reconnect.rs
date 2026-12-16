@@ -3,7 +3,6 @@
 //! the Areas it does not focus keep what they last drew, each pane over the terminal its Panel runs
 //! in the restarted Session.
 use super::super::*;
-use crate::area_snapshot::AreaSnapshot;
 use crate::read_only_view::target::ReadOnlyTarget;
 use crate::startup_preference::{Position, resolve};
 use crate::workbench_projection::{
@@ -17,7 +16,6 @@ use orchbee_workbench_protocol::{
     AreaNode, FloatingArea, PanelNode, Snapshot, TerminalContext, WorkbenchWorkspaceId,
     WorkspaceLayout,
 };
-use ratatui::{buffer::Buffer, layout::Rect};
 
 /// The Workspace's first Area of Tabs, and the one Area it floats.
 const DOCKED: u128 = 2;
@@ -179,32 +177,5 @@ fn a_reconnect_keeps_the_tab_the_first_area_showed_beneath_the_floating_one() {
         beneath(&restarted),
         (member(0).tab, Some(terminal(0, true))),
         "a Tab closed meanwhile leaves the first Tab to show"
-    );
-}
-
-#[test]
-fn a_reconnect_keeps_what_an_area_drew_over_the_terminal_its_panel_runs_now() {
-    let mut old = showing(&session(false), FLOATING, None);
-    // The first Area beneath the floating one, as this window last drew it.
-    let rects = [Rect::new(0, 0, 80, 1), Rect::new(0, 1, 80, 23)];
-    old.area_snapshots.remember(AreaSnapshot::capture(
-        &Buffer::empty(Rect::new(0, 0, 80, 24)),
-        &context_id(DOCKED),
-        &rects,
-        vec![(rects[1], member(0).panel, terminal(0, false))],
-    ));
-    old.retire(CarrierFailure::Transport);
-    let mut fresh = showing(&session(true), FLOATING, None);
-    fresh.inherit_retained_frame_bank(old.retained_frame_bank());
-    let kept = fresh
-        .area_snapshots
-        .get(&context_id(DOCKED))
-        .expect("the first Area keeps what it drew");
-    assert!(kept.fits(&rects));
-    assert_eq!(
-        kept.panes(&rects)
-            .map(|(pane, terminal)| (pane, terminal.clone()))
-            .collect::<Vec<_>>(),
-        [(rects[1], terminal(0, true))]
     );
 }

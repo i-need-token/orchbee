@@ -383,6 +383,13 @@ pub enum FloatingAreaControl {
     /// Shows and focuses an Area of Tabs this window does not show: the floating window a
     /// picture-in-picture stands for, another floating window's box, or the layout beneath.
     Restore(orchbee_workbench_protocol::WorkbenchTerminalContextId),
+    /// Focuses the Panel `panel` of the Tab `tab` that an Area of Tabs this window shows without
+    /// the focus draws, and that Area with it.
+    FocusPanel {
+        area: orchbee_workbench_protocol::WorkbenchTerminalContextId,
+        tab: orchbee_workbench_protocol::WorkbenchTabId,
+        panel: orchbee_workbench_protocol::WorkbenchPanelId,
+    },
 }
 
 /// A button on the card of a content the TUI cannot show itself.

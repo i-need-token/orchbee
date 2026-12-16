@@ -40,6 +40,7 @@ impl PreparedDesiredInstall<'_> {
         self.state.desired = MailboxMembership::Live {
             desired: self.desired,
             panes: self.panes,
+            companions: self.state.desired.companions(),
         };
         self.state.attachment_generation = self.generation;
     }

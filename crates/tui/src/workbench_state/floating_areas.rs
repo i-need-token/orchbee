@@ -449,22 +449,11 @@ impl WorkbenchClientState {
         })
     }
 
-    /// The terminal the Panel `panel_id` of the Area of Tabs `terminal_context_id`, of any
-    /// Workspace, shows in this window, as a read-only view reads it: `None` once that Area no
-    /// longer holds the Panel, and while the Panel shows a file or no running terminal.
-    pub(crate) fn panel_terminal(
-        &self,
-        terminal_context_id: &WorkbenchTerminalContextId,
-        panel_id: &WorkbenchPanelId,
-    ) -> Option<ReadOnlyTarget> {
-        let location = self.cache.location_of(terminal_context_id)?;
-        let tabs = self.cache.context_tabs(terminal_context_id)?;
-        let panel = tabs.iter().find_map(|tab| tab.panel_by_id(panel_id))?;
-        self.terminal_target(self.navigation_memory.shown(&location, panel))
-    }
-
     /// The running terminal `shown` shows, as a read-only view reads it.
-    fn terminal_target(&self, shown: Option<ShownContent<'_>>) -> Option<ReadOnlyTarget> {
+    pub(super) fn terminal_target(
+        &self,
+        shown: Option<ShownContent<'_>>,
+    ) -> Option<ReadOnlyTarget> {
         let Some(ShownContent::Terminal { member, .. }) = shown else {
             return None;
         };

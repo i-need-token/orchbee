@@ -1,9 +1,10 @@
 //! The Areas of Tabs of the current Workspace that this window shows at Full but does not focus:
 //! the boxes of floating windows over the layout, and the layout beneath the box it focuses. Each
-//! shows the cells it drew the last time it held the focus, its panes' terminals as their
-//! read-only views read them, or, where those cells no longer fit, a card naming the Tab it shows.
-//! A press anywhere on one focuses it. The focused box's own chrome, its strip row and the frame a
-//! bare pane lacks, is painted here too; its Tabs and Panels draw live.
+//! draws its shown Tab live, from the viewers the companion lane holds for its panes; a pane without
+//! one shows its terminal as a read-only view reads it, else the name of what it shows. A press on
+//! a pane focuses that Area and that pane, and a press elsewhere on it focuses the Area. The
+//! focused box's own chrome, its strip row and the frame a bare pane lacks, is painted here too;
+//! its Tabs and Panels draw live.
 
 use ratatui::{
     Frame,
@@ -12,78 +13,134 @@ use ratatui::{
     widgets::{Block, Borders, Clear},
 };
 
-use crate::area_snapshot::AreaSnapshot;
+use super::tabs::groups::{self, GroupInteractions, GroupTabDisplay, PartCue, StripPart};
 use crate::localization::Locale;
 use crate::read_only_view::ReadOnlyTarget;
 use crate::terminal_live_view::LiveView;
 use crate::terminal_text::{sanitize_terminal_text, truncate_display};
 use crate::tui_hit_map::{
     FloatingAreaControl, HitLayer, HitMapBuilder, InteractionSpec, InteractionTarget,
-    PrimaryContract,
+    PrimaryContract, ProjectedPointer,
 };
+use crate::tui_layout::{CompanionLayout, CompanionPlace, LeafArea, PaneFrame};
 use crate::tui_theme::{Role, Theme};
-use crate::workbench_state::AreaSummary;
 use orchbee_terminal_protocol::TerminalTextFrame;
+use orchbee_workbench_protocol::{WorkbenchPanelId, WorkbenchTabId, WorkbenchTerminalContextId};
 
-/// An Area of Tabs this window does not focus, where it stands: the layout's strip and Panel, or
-/// a floating window's box.
-pub(super) struct Frozen<'a> {
-    pub(super) summary: &'a AreaSummary,
-    pub(super) snapshot: Option<&'a AreaSnapshot>,
-    pub(super) place: FrozenPlace,
+/// An Area of Tabs this window draws without the focus, laid out where it stands.
+pub(super) struct Companion<'a> {
+    pub(super) terminal_context_id: &'a WorkbenchTerminalContextId,
+    pub(super) place: CompanionPlace,
+    pub(super) layout: CompanionLayout<'a>,
+    /// Its Tabs, as its strip names them.
+    pub(super) tabs: Vec<GroupTabDisplay<'a>>,
+    /// What each leaf of the Tab it shows draws, in the layout's leaf order.
+    pub(super) leaves: Vec<CompanionLeaf<'a>>,
 }
 
-#[derive(Clone, Copy)]
-pub(super) enum FrozenPlace {
-    Layout { strip: Rect, panel: Rect },
-    Box(Rect),
+/// One leaf of an Area of Tabs this window draws without the focus.
+pub(super) struct CompanionLeaf<'a> {
+    pub(super) area: LeafArea,
+    pub(super) tab: WorkbenchTabId,
+    pub(super) panel: WorkbenchPanelId,
+    pub(super) shows: LeafShows<'a>,
 }
 
-impl FrozenPlace {
-    fn rects(self) -> Vec<Rect> {
-        match self {
-            Self::Layout { strip, panel } => vec![strip, panel],
-            Self::Box(area) => vec![area],
-        }
-    }
+/// What a leaf of an Area of Tabs this window does not focus draws.
+pub(super) enum LeafShows<'a> {
+    /// The frame its live viewer drew last.
+    Live(&'a TerminalTextFrame),
+    /// Its terminal as a read-only view reads it, where the Area holds no viewer for it: the
+    /// view's last frame, once it read one.
+    View(ReadOnlyTarget, Option<&'a TerminalTextFrame>),
+    /// The name of what it shows, while nothing draws it.
+    Name(String),
 }
 
-/// Paints `frozen` over what lies beneath it, and makes a press on it focus it. A box hides the
-/// presses on what it covers. Over its last cells, each pane that showed a terminal shows it as
-/// `view` reads it; the terminals of those panes return, in their order, for their views to follow.
-pub(super) fn paint_frozen<'v>(
+/// Paints `companion` over what lies beneath it. A box hides the presses on what it covers. The
+/// terminals of the panes a read-only view draws return, in their order, for those views to
+/// follow.
+pub(super) fn paint_companion(
     frame: &mut Frame<'_>,
-    frozen: &Frozen<'_>,
-    view: &dyn Fn(&ReadOnlyTarget) -> Option<&'v TerminalTextFrame>,
+    companion: &Companion<'_>,
+    (unnamed_group, working_frame): (&str, usize),
     locale: Locale,
     theme: &Theme,
     hits: &mut HitMapBuilder,
 ) -> Vec<ReadOnlyTarget> {
-    let rects = frozen.place.rects();
-    if let FrozenPlace::Box(area) = frozen.place {
+    let rects = companion.place.rects();
+    if let CompanionPlace::Box(area) = companion.place {
         hits.occlude(area);
     }
     for rect in &rects {
         super::clear_crossing_wide_cells(frame, *rect);
         frame.render_widget(Clear, *rect);
+        frame
+            .buffer_mut()
+            .set_style(*rect, theme.style(Role::SurfaceCanvas));
     }
-    let painted = frozen
-        .snapshot
-        .filter(|snapshot| snapshot.paint(frame.buffer_mut(), &rects));
-    let mut panes = Vec::new();
-    match painted {
-        Some(snapshot) => {
-            for (pane, target) in snapshot.panes(&rects) {
-                if let Some(terminal) = view(target) {
-                    paint_view(frame, pane, terminal, locale, theme);
-                }
-                panes.push(target.clone());
-            }
+    let layout = &companion.layout;
+    frame
+        .buffer_mut()
+        .set_style(layout.strip, theme.style(Role::SurfaceStrip));
+    groups::render(
+        frame,
+        layout.strip,
+        &companion.tabs,
+        theme,
+        unnamed_group,
+        working_frame,
+        None,
+        GroupInteractions::new(
+            &mut (),
+            &mut |(): &(), _: usize, _: StripPart, _: Rect| ProjectedPointer::Rest,
+            &mut |(): &mut (), _: usize, _: StripPart, _: Rect, _: PartCue<'_>| {},
+        ),
+    );
+    match (layout.frame, layout.body) {
+        (PaneFrame::Bare, Some(body)) => {
+            frame.render_widget(frame_block(theme, Role::FrameUnfocused), body);
         }
-        None => paint_card(frame, frozen.summary, frozen.place, theme),
+        (PaneFrame::Bare, None) => {}
+        (PaneFrame::Split | PaneFrame::Zoomed, _) => {
+            frame.render_widget(frame_block(theme, Role::FrameUnfocused), layout.panel);
+            super::render_dividers(
+                frame,
+                &layout.projection.dividers,
+                layout.panel,
+                theme,
+                &[],
+                hits,
+            );
+        }
+    }
+    let mut views = Vec::new();
+    for leaf in &companion.leaves {
+        let content = leaf.area.content;
+        match &leaf.shows {
+            LeafShows::Live(terminal) => paint_view(frame, content, terminal, locale, theme),
+            LeafShows::View(target, terminal) => {
+                if let Some(terminal) = terminal {
+                    paint_view(frame, content, terminal, locale, theme);
+                }
+                views.push(target.clone());
+            }
+            LeafShows::Name(name) => paint_name(frame, content, name, theme),
+        }
+        hits.record_interaction(
+            HitLayer::Foreground,
+            leaf.area.leaf,
+            leaf.area.leaf,
+            InteractionTarget::FloatingArea(FloatingAreaControl::FocusPanel {
+                area: companion.terminal_context_id.clone(),
+                tab: leaf.tab.clone(),
+                panel: leaf.panel.clone(),
+            }),
+            InteractionSpec::enabled(PrimaryContract::ActivateOnRelease),
+        );
     }
     let target = InteractionTarget::FloatingArea(FloatingAreaControl::Restore(
-        frozen.summary.terminal_context_id.clone(),
+        companion.terminal_context_id.clone(),
     ));
     for rect in rects {
         hits.record_interaction(
@@ -94,11 +151,11 @@ pub(super) fn paint_frozen<'v>(
             InteractionSpec::enabled(PrimaryContract::ActivateOnRelease),
         );
     }
-    panes
+    views
 }
 
-/// Paints a pane's terminal as its read-only view last read it: cropped to the pane as a live
-/// pane crops a larger terminal, or padded with blank cells, never stretched, and with no cursor.
+/// Paints a pane's terminal as its viewer last read it: cropped to the pane as a live pane crops
+/// a larger terminal, or padded with blank cells, never stretched, and with no cursor.
 fn paint_view(
     frame: &mut Frame<'_>,
     pane: Rect,
@@ -112,33 +169,22 @@ fn paint_view(
     super::viewport::render_live(frame, pane, terminal, view, false, None, locale, theme);
 }
 
-/// The card that stands for an Area of Tabs whose last cells no longer fit where it stands: its
-/// strip names the Tab it shows, over an empty Panel, framed in a box.
-fn paint_card(frame: &mut Frame<'_>, summary: &AreaSummary, place: FrozenPlace, theme: &Theme) {
-    let (strip, panel) = match place {
-        FrozenPlace::Layout { strip, panel } => (strip, panel),
-        FrozenPlace::Box(area) => {
-            let (strip, body) = box_rows(area);
-            frame.render_widget(frame_block(theme, Role::FrameUnfocused), body);
-            (strip, Rect::default())
-        }
-    };
-    let buffer = frame.buffer_mut();
-    buffer.set_style(panel, theme.style(Role::SurfaceCanvas));
-    buffer.set_style(strip, theme.style(Role::SurfaceStrip));
-    if strip.width > 2 {
-        let name = truncate_display(
-            &sanitize_terminal_text(&summary.name),
-            usize::from(strip.width - 2),
-            theme.glyphs.ellipsis,
-        );
-        buffer.set_line(
-            strip.x + 1,
-            strip.y,
-            &Line::styled(name, theme.style(Role::TextSecondary)),
-            strip.width - 2,
-        );
+/// Names what a pane shows on its first row while nothing draws it.
+fn paint_name(frame: &mut Frame<'_>, pane: Rect, name: &str, theme: &Theme) {
+    if pane.width <= 2 || pane.height == 0 {
+        return;
     }
+    let name = truncate_display(
+        &sanitize_terminal_text(name),
+        usize::from(pane.width - 2),
+        theme.glyphs.ellipsis,
+    );
+    frame.buffer_mut().set_line(
+        pane.x + 1,
+        pane.y,
+        &Line::styled(name, theme.style(Role::TextSecondary)),
+        pane.width - 2,
+    );
 }
 
 /// Clears the box `area` of the floating window this window focuses for its Tabs and Panels to

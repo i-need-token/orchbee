@@ -887,6 +887,15 @@ impl<H: ClientHost> WorkbenchClient<H> {
         self.finalize_native_retirement();
     }
 
+    /// Reports each visible Area of Tabs the next frame draws without the focus, so the Client
+    /// keeps a live viewer for every pane it draws there.
+    pub fn observe_companion_panes(&mut self, areas: &[crate::workbench_state::CompanionLeaves]) {
+        match &mut self.backend {
+            ClientBackend::Native(native) => native.observe_companion_panes(areas),
+        }
+        self.finalize_native_retirement();
+    }
+
     /// Applies one measured host geometry, then settles any retirement it made due.
     pub(crate) fn observe_geometry(&mut self, geometry: Geometry) {
         match &mut self.backend {
@@ -1383,6 +1392,9 @@ impl<H: ClientHost> ShellSurface for WorkbenchClient<H> {
         )],
     ) {
         self.observe_panes(panes)
+    }
+    fn observe_companion_panes(&mut self, areas: &[crate::workbench_state::CompanionLeaves]) {
+        self.observe_companion_panes(areas)
     }
     fn after_close_draw(&mut self, receipt: crate::workbench_client::DrawReceipt) {
         self.after_close_draw(receipt)

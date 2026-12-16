@@ -467,12 +467,14 @@ over the layout: its Tab strip on the top row and its Panel below in a rounded f
 frame of a split Panel's own; a bare pane's frame takes the focus color while it holds the keyboard.
 A box is half the layout wide and three fifths of it high at its right, one cell from the top, each
 later box two cells down and left of the one before, at least 24 by 6 cells, and never on the
-layout's last row. Only the Area the window focuses, the layout or one box, draws live and takes the
-keyboard; the others show the cells they drew when they last held the focus, or, where those no
-longer fit, their strip names the Tab they show over an empty Panel. Over those cells, the first
-four panes that showed a terminal, the front-most Area's first, show it as a read-only view reads
-it, cropped as a live pane crops a larger terminal or padded with blank cells, with no cursor; other
-panes keep their cells. A press anywhere on one focuses it and raises a box to the top. A drag of
+layout's last row. The layout and every box draw the Tab they show live, but only the Area the
+window focuses takes the keyboard and shows the caret; the others draw their strip without
+controls and their Panel in the unfocused frame. Their panes attach as the focused Area's do, up to
+twelve of them; a further pane, or one whose viewer failed, shows its terminal as a read-only view
+reads it, the first four such panes, the front-most Area's first, cropped as a live pane crops a
+larger terminal or padded with blank cells, with no cursor, and any other names what it shows. A
+press on a pane of one focuses that Area and that pane and raises a box to the top; a press
+elsewhere on it focuses the Area. A drag of
 the focused box's strip cells that hold no Tab or control
 moves it, and a drag of its bottom-right corner sizes it, both inside the layout and off its last
 row, an outline showing where it lands until the release; this window keeps the box there until it

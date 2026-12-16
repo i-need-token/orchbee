@@ -66,13 +66,14 @@ use crate::tui_hit_map::{
     ProjectedPointer,
 };
 use crate::tui_layout::{
-    PaneFrame, ShellAreas, SidebarArea, SidebarLayer, ViewportTier, native_terminal_area,
-    place_overlay, project_shell_areas, status_chip_area, terminal_area,
+    CompanionPlace, PaneFrame, ShellAreas, SidebarArea, SidebarLayer, ViewportTier,
+    native_terminal_area, place_overlay, project_shell_areas, status_chip_area, terminal_area,
 };
 use crate::tui_presentation::ModalPresentation;
 use crate::tui_theme::{Role, Theme};
 use crate::workbench_client::{ClientTabView, DrawReceipt, WorkbenchClientView};
-use crate::workbench_state::CloseStatusToken;
+use crate::workbench_projection::ShownContent;
+use crate::workbench_state::{CloseStatusToken, CompanionArea};
 
 use crate::localization::TerminalStatus;
 
@@ -307,13 +308,9 @@ pub fn render_terminal_shell_with_resize<'a>(
         && areas.sidebar.is_none_or(|sidebar| !sidebar.covers());
     // Floating windows' boxes and picture-in-picture boxes show at Full alone, over the panes; a
     // smaller window, and boxes that do not fit, count on the status line instead.
-    let floats_shown = tier == ViewportTier::Full
-        && !view.sessions.stopped()
-        && workbench_client.as_ref().is_some_and(|native| {
-            native
-                .workspace_creation_preview()
-                .is_none_or(|preview| !preview.replaces_content())
-        });
+    let floats_shown = workbench_client
+        .as_ref()
+        .is_some_and(|native| native.floats_shown(tier, view.sessions.stopped()));
     let pictures = workbench_client
         .as_ref()
         .map_or_else(Vec::new, |native| native.pictures_in_picture(locale));
@@ -344,35 +341,46 @@ pub fn render_terminal_shell_with_resize<'a>(
         .iter()
         .filter(|shown| Some(&shown.terminal_context_id) != shown_area.as_ref())
         .count();
-    let mut frozen_boxes = Vec::new();
-    if let Some(native) = workbench_client
-        .as_ref()
-        .filter(|native| floats_shown && (live_box.is_some() || !native.shows_floating_area()))
-    {
-        let mut above = live_box.is_none();
-        for shown in &floating_boxes {
-            if Some(&shown.terminal_context_id) == shown_area.as_ref() {
-                above = true;
-            } else if let Some(summary) = native.area_named(&shown.terminal_context_id, locale) {
-                let area = crate::tui_layout::floating_box(areas.panel, shown.frame, shown.slot);
-                frozen_boxes.push((summary, area, above));
-            }
+    // The other visible Areas draw live as well: the layout beneath the focused box, then the
+    // boxes in their order, below the focused box or above it.
+    let companions = match workbench_client.as_ref() {
+        Some(native) => {
+            let order =
+                |terminal_context_id: &orchbee_workbench_protocol::WorkbenchTerminalContextId| {
+                    floating_boxes
+                        .iter()
+                        .position(|shown| &shown.terminal_context_id == terminal_context_id)
+                };
+            let shown_order = shown_area.as_ref().and_then(order);
+            native
+                .companion_places(&areas, view.sessions.stopped())
+                .into_iter()
+                .map(|(area, place)| {
+                    let above = matches!(place, CompanionPlace::Box(_))
+                        && (live_box.is_none()
+                            || area.location.terminal_context_id().and_then(order) > shown_order);
+                    (area, place, above)
+                })
+                .collect()
         }
-    }
+        None => Vec::new(),
+    };
     let floating_marked =
         pictures.len() - placed_pictures.len() + if floats_shown { 0 } else { unshown_boxes };
     let mut picture_views = Vec::new();
-    // The terminals of the panes of Areas shown without the focus, in the order they paint.
-    let mut frozen_panes: Vec<Vec<ReadOnlyTarget>> = Vec::new();
-    let mut area_snapshot = None;
+    // The terminals of the panes of Areas shown without the focus that read-only views draw, in
+    // the order they paint.
+    let mut companion_views: Vec<Vec<ReadOnlyTarget>> = Vec::new();
     let picture_surfaces: Vec<Rect> = placed_pictures
         .iter()
         .map(|picture| picture.area)
         .chain(
-            frozen_boxes
-                .iter()
-                .filter(|(_, _, above)| *above)
-                .map(|(_, area, _)| *area),
+            companions.iter().filter(|(_, _, above)| *above).filter_map(
+                |(_, place, _)| match place {
+                    CompanionPlace::Box(area) => Some(*area),
+                    CompanionPlace::Layout { .. } => None,
+                },
+            ),
         )
         .collect();
     // Host image placements would show through a box, so boxes cover them as any overlay does.
@@ -531,35 +539,14 @@ pub fn render_terminal_shell_with_resize<'a>(
                 );
             }
             if tier != ViewportTier::TooSmall {
-                let mut terminal_panes = Vec::new();
                 if let Some(live) = live_box {
-                    // The layout beneath the focused box, as its Area last drew.
-                    if let Some(docked) = native
-                        .docked_area_id()
-                        .and_then(|docked| native.area_named(docked, locale))
-                    {
-                        let frozen = floating_boxes::Frozen {
-                            summary: &docked,
-                            snapshot: native.area_snapshot(&docked.terminal_context_id),
-                            place: floating_boxes::FrozenPlace::Layout {
-                                strip: areas.tabs,
-                                panel: areas.panel,
-                            },
-                        };
-                        frozen_panes.push(floating_boxes::paint_frozen(
-                            frame,
-                            &frozen,
-                            &|target| native.panel_view(target),
-                            locale,
-                            theme,
-                            hits,
-                        ));
-                    }
-                    frozen_panes.extend(paint_frozen_boxes(
+                    // The layout beneath the focused box, and the boxes below it.
+                    companion_views.extend(paint_companions(
                         frame,
-                        &frozen_boxes,
+                        &companions,
                         false,
                         (native, locale),
+                        view,
                         theme,
                         hits,
                     ));
@@ -598,7 +585,6 @@ pub fn render_terminal_shell_with_resize<'a>(
                     &mut pane_cursor,
                     &mut copy_crop,
                     live_box.is_some(),
-                    &mut terminal_panes,
                 );
                 // A drag floats what it carries on the place at the layout's top right.
                 if let Some(place) = content_drag::float_place(areas.panel, locale) {
@@ -623,27 +609,12 @@ pub fn render_terminal_shell_with_resize<'a>(
                     );
                     hits.record_floating_box_grip(drawn, crate::tui_layout::BoxGrip::Title);
                 }
-                // What the focused Area drew stands for it once another Area takes the focus.
-                if floats_shown
-                    && native.shows_one_of_areas()
-                    && let Some(shown) = shown_area.as_ref()
-                {
-                    let rects = match live_box {
-                        Some(live) => vec![live],
-                        None => vec![areas.tabs, areas.panel],
-                    };
-                    area_snapshot = Some(crate::area_snapshot::AreaSnapshot::capture(
-                        frame.buffer_mut(),
-                        shown,
-                        &rects,
-                        terminal_panes,
-                    ));
-                }
-                frozen_panes.extend(paint_frozen_boxes(
+                companion_views.extend(paint_companions(
                     frame,
-                    &frozen_boxes,
+                    &companions,
                     true,
                     (native, locale),
+                    view,
                     theme,
                     hits,
                 ));
@@ -1205,9 +1176,7 @@ pub fn render_terminal_shell_with_resize<'a>(
         .with_agent_board(board_draw)
         .with_copy_crop(copy_crop)
         .with_hidden_caret(hidden_caret);
-    let receipt = receipt
-        .with_worktree(worktree)
-        .with_area_snapshot(area_snapshot);
+    let receipt = receipt.with_worktree(worktree);
     let receipt = receipt.with_attention(match workbench_client.as_ref() {
         Some(native)
             if capture_owner.is_none()
@@ -1522,7 +1491,7 @@ pub fn render_terminal_shell_with_resize<'a>(
         })
         .with_pictures(picture_views)
         // The front-most Area's panes hold the views first.
-        .with_panel_views(frozen_panes.into_iter().rev().flatten().collect())
+        .with_panel_views(companion_views.into_iter().rev().flatten().collect())
 }
 
 fn render_popup(
@@ -1735,31 +1704,92 @@ fn render_unavailable_workbench(
 /// Paints the boxes of floating windows this window does not focus, those above the focused Area
 /// while `above` and those below it otherwise, bottom first, each as it last drew; returns each
 /// one's pane terminals in that order.
-fn paint_frozen_boxes(
+/// Paints the visible Areas of Tabs this window draws without the focus that stand `above` the
+/// focused box, or the rest, and returns the terminals their read-only views follow.
+fn paint_companions(
     frame: &mut Frame<'_>,
-    boxes: &[(crate::workbench_state::AreaSummary, Rect, bool)],
+    companions: &[(CompanionArea, CompanionPlace, bool)],
     above: bool,
     (native, locale): (&WorkbenchClientView<'_>, Locale),
+    view: &ClientView,
     theme: &Theme,
     hits: &mut HitMapBuilder,
 ) -> Vec<Vec<ReadOnlyTarget>> {
-    boxes
+    let strip = (
+        locale.shell().unnamed_tab_group,
+        view.machines.working_frame(),
+    );
+    companions
         .iter()
         .filter(|(_, _, over)| *over == above)
-        .map(|(summary, area, _)| {
-            let frozen = floating_boxes::Frozen {
-                summary,
-                snapshot: native.area_snapshot(&summary.terminal_context_id),
-                place: floating_boxes::FrozenPlace::Box(*area),
+        .filter_map(|(area, place, _)| {
+            let terminal_context_id = area.location.terminal_context_id()?;
+            let tab = area.tab();
+            let tabs = area
+                .tabs()
+                .iter()
+                .enumerate()
+                .map(|(index, shown)| tabs::groups::GroupTabDisplay {
+                    tab: tabs::TabDisplay {
+                        position: index + 1,
+                        active: index == area.shown(),
+                        label: shown.display_label(index),
+                        mark: None,
+                    },
+                    group: shown.group(),
+                    collapsed: shown
+                        .group()
+                        .is_some_and(|group| native.group_collapsed(&group.group_id)),
+                    selected: false,
+                    pinned: shown.pinned(),
+                    agent: view.machines.tab_agent(shown.tab_id()),
+                })
+                .collect();
+            let layout = crate::tui_layout::companion_layout(*place, area);
+            let leaves = layout
+                .projection
+                .leaves
+                .iter()
+                .filter_map(|leaf| {
+                    let panel = tab.panel(leaf.panel_index)?;
+                    let shows = if let Some(terminal) =
+                        native.companion_frame(&area.location, tab.tab_id(), panel.panel_id())
+                    {
+                        floating_boxes::LeafShows::Live(terminal)
+                    } else if let Some(target) =
+                        native.companion_read_only_target(&area.location, tab.tab_id(), panel)
+                    {
+                        let terminal = native.panel_view(&target);
+                        floating_boxes::LeafShows::View(target, terminal)
+                    } else {
+                        floating_boxes::LeafShows::Name(
+                            match native.companion_content(&area.location, panel) {
+                                Some(ShownContent::File(file)) => file.label().to_owned(),
+                                Some(ShownContent::Terminal { terminal, .. }) => {
+                                    terminal.primary().display_label().to_owned()
+                                }
+                                None => String::new(),
+                            },
+                        )
+                    };
+                    Some(floating_boxes::CompanionLeaf {
+                        area: *leaf,
+                        tab: tab.tab_id().clone(),
+                        panel: panel.panel_id().clone(),
+                        shows,
+                    })
+                })
+                .collect();
+            let companion = floating_boxes::Companion {
+                terminal_context_id,
+                place: *place,
+                layout,
+                tabs,
+                leaves,
             };
-            floating_boxes::paint_frozen(
-                frame,
-                &frozen,
-                &|target| native.panel_view(target),
-                locale,
-                theme,
-                hits,
-            )
+            Some(floating_boxes::paint_companion(
+                frame, &companion, strip, locale, theme, hits,
+            ))
         })
         .collect()
 }
@@ -1781,11 +1811,6 @@ fn render_native_workbench(
     pane_cursor: &mut Option<Caret>,
     copy_crop: &mut Option<crate::terminal_copy_mode::CopyCrop>,
     boxed: bool,
-    terminal_panes: &mut Vec<(
-        Rect,
-        orchbee_workbench_protocol::WorkbenchPanelId,
-        ReadOnlyTarget,
-    )>,
 ) {
     if let Some(preview) = native
         .workspace_creation_preview()
@@ -2054,11 +2079,6 @@ fn render_native_workbench(
             // incarnation — a press resolves it bit for bit, so it can
             // never migrate onto a re-minted record of the same panel.
             if let Some(panel) = tab.panel(leaf.panel_index) {
-                if !terminal_runtime::covers(Some(panel), native)
-                    && let Some(target) = native.read_only_target(panel)
-                {
-                    terminal_panes.push((leaf.content, panel.panel_id().clone(), target));
-                }
                 if native
                     .retained_pane_frame(panel.panel_id(), leaf.content.width, leaf.content.height)
                     .is_some()
@@ -2332,12 +2352,6 @@ fn render_native_workbench(
                 .and_then(|panel_id| native.pane_viewport(panel_id))
         });
         let shown = active_tab.and_then(|tab| tab.active_panel().and_then(|i| tab.panel(i)));
-        if !terminal_runtime::covers(shown, native)
-            && let Some(panel) = shown
-            && let Some(target) = native.read_only_target(panel)
-        {
-            terminal_panes.push((content_area, panel.panel_id().clone(), target));
-        }
         let shown_file = shown
             .and_then(|panel| native.shown_content(panel))
             .and_then(crate::workbench_projection::ShownContent::file);

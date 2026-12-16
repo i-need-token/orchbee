@@ -31,7 +31,7 @@ pub(super) struct ContextSelection {
 
 impl ContextSelection {
     /// Whether the selection may land in `location`: its target, or the fallback for it.
-    fn lands_in(&self, location: &ClientContextLocation) -> bool {
+    pub(super) fn lands_in(&self, location: &ClientContextLocation) -> bool {
         &self.target == location || self.fallback.as_ref() == Some(location)
     }
 }
@@ -463,6 +463,35 @@ impl WorkbenchClientState {
             tabs: &retained.tabs,
             provenance: &retained.provenance,
         }))
+    }
+
+    /// The provenance each Tab of `candidate` keeps from this window's retained history of its
+    /// context, else `BindingOnly`.
+    pub(super) fn retained_provenance(
+        &self,
+        candidate: &ClientContextTabs,
+    ) -> Vec<CreateTerminalProvenance> {
+        let retained = self.retained_contexts.iter().find(|retained| {
+            &retained.session_id == candidate.session_id()
+                && retained.location.terminal_context_id() == candidate.terminal_context_id()
+                && retained.revision <= candidate.revision()
+        });
+        candidate
+            .tabs()
+            .iter()
+            .map(|tab| {
+                retained
+                    .and_then(|retained| {
+                        ContextProvenance {
+                            tabs: &retained.tabs,
+                            provenance: &retained.provenance,
+                        }
+                        .for_tab(tab)
+                        .cloned()
+                    })
+                    .unwrap_or(CreateTerminalProvenance::BindingOnly)
+            })
+            .collect()
     }
 
     pub(super) fn prepare_retained_contexts(

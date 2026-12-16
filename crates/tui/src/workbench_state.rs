@@ -23,7 +23,9 @@ use std::time::Duration;
 #[cfg(test)]
 use crate::workbench_projection::project_preferred_workspace;
 mod close_impact;
+mod companion_areas;
 pub(crate) use close_impact::ObservedEnds;
+pub(crate) use companion_areas::{AreaSwap, CompanionArea, CompanionLeaves};
 mod context_removal;
 mod context_selection;
 pub(crate) mod control_takeover;
@@ -1313,6 +1315,8 @@ pub struct WorkbenchClientState {
     phase: ClientPhase,
     desired: Option<PaneKey>,
     panes: Vec<PaneRecord>,
+    /// The visible Areas of Tabs this window does not focus, with their live viewers.
+    companions: companion_areas::CompanionLane,
     next_incarnation: u32,
     reconcile_deadlines: Option<OperationDeadlines>,
     latest_geometry: Geometry,
@@ -1479,6 +1483,7 @@ impl WorkbenchClientState {
             phase: ClientPhase::Empty,
             desired: None,
             panes: Vec::new(),
+            companions: companion_areas::CompanionLane::default(),
             next_incarnation: 1,
             reconcile_deadlines: None,
             latest_geometry: geometry,
@@ -1553,16 +1558,25 @@ impl WorkbenchClientState {
         self.panes.iter_mut().find(|record| &record.key == pane)
     }
 
+    /// The record of the exact incarnation `key`, in the focus lane or the companion lane.
     fn live_pane_record(&self, key: &PaneRef) -> Option<&PaneRecord> {
         self.panes
             .iter()
             .find(|record| &record.key == key.pane() && record.incarnation == key.incarnation())
+            .or_else(|| self.companions.record(key))
     }
 
     fn live_pane_record_mut(&mut self, key: &PaneRef) -> Option<&mut PaneRecord> {
-        self.panes
-            .iter_mut()
-            .find(|record| &record.key == key.pane() && record.incarnation == key.incarnation())
+        if self
+            .panes
+            .iter()
+            .any(|record| &record.key == key.pane() && record.incarnation == key.incarnation())
+        {
+            return self.panes.iter_mut().find(|record| {
+                &record.key == key.pane() && record.incarnation == key.incarnation()
+            });
+        }
+        self.companions.record_mut(key)
     }
 
     /// Whether any pane record — including departing ones awaiting disposal
@@ -1843,6 +1857,7 @@ impl WorkbenchClientState {
             .iter()
             .filter(|record| record.projected() && !record.departing && record.mode().is_some())
             .map(PaneRecord::pane_ref)
+            .chain(self.companion_pollable())
             .collect()
     }
 
@@ -4607,6 +4622,54 @@ impl<'a> WorkbenchClientView<'a> {
         self.state.shown_box()
     }
 
+    /// Where the current Workspace's Area of Tabs `terminal_context_id` stands.
+    pub(crate) fn area_location(
+        &self,
+        terminal_context_id: &WorkbenchTerminalContextId,
+    ) -> Option<crate::client_context::ClientContextLocation> {
+        self.state.cache.location_of(terminal_context_id)
+    }
+
+    /// The Area of Tabs at `location` as this window draws it while it does not focus it.
+    pub(crate) fn companion_area(
+        &self,
+        location: &crate::client_context::ClientContextLocation,
+    ) -> Option<CompanionArea> {
+        self.state.companion_area(location)
+    }
+
+    /// What `panel` of the Area of Tabs at `location` shows in this window.
+    pub(crate) fn companion_content<'p>(
+        &self,
+        location: &crate::client_context::ClientContextLocation,
+        panel: &'p crate::workbench_projection::ClientPanel,
+    ) -> Option<crate::workbench_projection::ShownContent<'p>> {
+        self.state.companion_content(location, panel)
+    }
+
+    /// The terminal `panel` of the Area of Tabs at `location` shows, as a read-only view reads
+    /// it, while that Area shows `tab` without the focus and keeps no viewer of its own coming
+    /// for the pane.
+    pub(crate) fn companion_view_target(
+        &self,
+        location: &crate::client_context::ClientContextLocation,
+        tab: &WorkbenchTabId,
+        panel: &crate::workbench_projection::ClientPanel,
+    ) -> Option<crate::read_only_view::ReadOnlyTarget> {
+        self.state.companion_view_target(location, tab, panel)
+    }
+
+    /// The live viewer that draws `panel` of the Area of Tabs at `location` while it shows `tab`
+    /// without the focus.
+    pub(crate) fn companion_pane(
+        &self,
+        location: &crate::client_context::ClientContextLocation,
+        tab: &WorkbenchTabId,
+        panel: &WorkbenchPanelId,
+    ) -> Option<PaneRef> {
+        self.state.companion_pane(location, tab, panel)
+    }
+
     /// The name and contents of the current Workspace's Area of Tabs `terminal_context_id`.
     pub(crate) fn area_named(
         &self,
@@ -4625,19 +4688,9 @@ impl<'a> WorkbenchClientView<'a> {
         self.state.read_area_shown(terminal_context_id, read)
     }
 
-    /// The current Workspace's first Area of Tabs.
-    pub(crate) fn docked_terminal_context_id(&self) -> Option<&WorkbenchTerminalContextId> {
-        self.state.cache.docked_location().terminal_context_id()
-    }
-
     /// The Area of Tabs this window shows.
     pub(crate) fn shown_area_id(&self) -> Option<&WorkbenchTerminalContextId> {
         self.state.cache.terminal_context_id()
-    }
-
-    /// How many Areas of Tabs the current Workspace has.
-    pub(crate) fn area_count(&self) -> usize {
-        self.state.cache.area_locations().len()
     }
 
     /// Whether the floating Area this window shows holds one Tab of one Panel.

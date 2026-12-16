@@ -371,7 +371,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             }
             PanelDecision::AttachRecovered(target) => {
                 if settlement.desired() != Some(target.selected().key())
-                    || !self.attachments.is_empty()
+                    || self.focus_lane_attached(lease)
                 {
                     return Err(CarrierFailure::Protocol);
                 }
@@ -383,7 +383,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 .await
                 .map(|_| ())
             }
-            PanelDecision::SettledWithoutAttachment if self.attachments.is_empty() => Ok(()),
+            PanelDecision::SettledWithoutAttachment if !self.focus_lane_attached(lease) => Ok(()),
             PanelDecision::SettledWithoutAttachment => Err(CarrierFailure::Protocol),
             PanelDecision::Retire => Err(CarrierFailure::AuthorityDivergence),
         };
