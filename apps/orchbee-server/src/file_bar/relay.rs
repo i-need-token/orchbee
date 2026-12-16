@@ -2,8 +2,9 @@
 //! operation, the capability it needs, its Workspace and its grant class, then travels to
 //! `orchbee-files` unchanged; Put records are never parsed. A request that needs a capability the
 //! connection's handshake answer did not list closes as unsupported, as on a Server without it. A
-//! connection holds at most 24 File Bar streams, 16 of them carrying Puts or read chunks. Its
-//! dispatcher writes a File Bar record only when no terminal or Workbench record waits, but at
+//! connection holds at most 24 File Bar streams, 16 of them carrying Puts or read chunks, and a
+//! stream stops counting once its Result is written, as the Client counts it, not once its close
+//! follows. Its dispatcher writes a File Bar record only when no terminal or Workbench record waits, but at
 //! least one every 100 milliseconds, so neither starves the other. A request goes to the bar of
 //! its Workspace's machine, and a Put to the bar of the request that brings its transfer. An
 //! `fs.follow` opens only for a file the connection's [`FollowAdmission`] admits for its
@@ -18,7 +19,7 @@ use orchbee_files_protocol::{
 };
 use orchbee_server::SessionChangeSignal;
 use orchbee_workbench_protocol::{
-    MultiplexLaneId, MultiplexStreamId, StreamCloseReason, StreamMode,
+    MultiplexLaneId, MultiplexStreamId, StreamCloseReason, StreamFrameKind, StreamMode,
 };
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
@@ -54,6 +55,8 @@ struct Open {
     call: CallId,
     lane: MultiplexLaneId,
     data: bool,
+    /// Its Result is written, so the Client no longer counts it, though its close may still wait.
+    answered: bool,
     /// The bar the call went to.
     bar: Arc<FileBar>,
 }
@@ -138,7 +141,7 @@ impl Relay {
         mode: StreamMode,
         record: Vec<u8>,
     ) -> Result<(), StreamCloseReason> {
-        if self.streams.len() >= MAXIMUM_STREAMS {
+        if self.streams.values().filter(|open| !open.answered).count() >= MAXIMUM_STREAMS {
             return Err(StreamCloseReason::Capacity);
         }
         let (place, events) = match mode {
@@ -187,7 +190,11 @@ impl Relay {
             ),
             Ok(_) | Err(_) => return Err(StreamCloseReason::InvalidRequest),
         };
-        if data && self.streams.values().filter(|open| open.data).count() >= MAXIMUM_DATA_STREAMS {
+        let carrying = self
+            .streams
+            .values()
+            .filter(|open| open.data && !open.answered);
+        if data && carrying.count() >= MAXIMUM_DATA_STREAMS {
             return Err(StreamCloseReason::Capacity);
         }
         let lane_id = LaneId::new(lane.value()).ok_or(StreamCloseReason::InvalidRequest)?;
@@ -198,6 +205,7 @@ impl Relay {
                 call: id,
                 lane,
                 data,
+                answered: false,
                 bar: Arc::clone(&bar),
             },
         );
@@ -327,7 +335,12 @@ impl Relay {
         };
         for item in self.mailbox.take(frames, PASS_BYTES) {
             let open = match &item {
-                Outbound::Frame { stream, .. } => self.streams.contains_key(stream),
+                Outbound::Frame { stream, kind, .. } => {
+                    self.streams.get_mut(stream).is_some_and(|open| {
+                        open.answered |= *kind == StreamFrameKind::Result;
+                        true
+                    })
+                }
                 Outbound::Close { stream, .. } => {
                     self.followed.remove(stream);
                     self.streams.remove(stream).is_some()
