@@ -513,10 +513,25 @@ fn tab_and_area_moves_send_the_corpus_commands() {
         in_corpus(
             &docked,
             &panel,
-            tab_move(TabDestination::Area(floating.clone())),
+            tab_move(TabDestination::Area {
+                area: floating.clone(),
+                index: None,
+            }),
             Some((floating.as_str(), 0x0c)),
         ),
         case("tab-relocate-into-area-end")
+    );
+    assert_eq!(
+        in_corpus(
+            &docked,
+            &panel,
+            tab_move(TabDestination::Area {
+                area: floating.clone(),
+                index: Some(orchbee_workbench_protocol::WorkbenchTabInsertIndex::new(0).unwrap()),
+            }),
+            Some((floating.as_str(), 0x0c)),
+        ),
+        case("tab-relocate-into-area")
     );
     // The corpus moves its Area `0c` of Workspace `02`.
     let area_move = |state: &WorkbenchClientState, destination| {

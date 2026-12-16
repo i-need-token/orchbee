@@ -19,8 +19,8 @@ use crate::read_only_view::ReadOnlyTarget;
 use crate::terminal_live_view::LiveView;
 use crate::terminal_text::{sanitize_terminal_text, truncate_display};
 use crate::tui_hit_map::{
-    FloatingAreaControl, HitLayer, HitMapBuilder, InteractionSpec, InteractionTarget,
-    PrimaryContract, ProjectedPointer,
+    AreaRow, AreaRowSlot, FloatingAreaControl, HitLayer, HitMapBuilder, InteractionSpec,
+    InteractionTarget, PrimaryContract, ProjectedPointer,
 };
 use crate::tui_layout::{CompanionLayout, CompanionPlace, LeafArea, PaneFrame};
 use crate::tui_theme::{Role, Theme};
@@ -85,6 +85,7 @@ pub(super) fn paint_companion(
     frame
         .buffer_mut()
         .set_style(layout.strip, theme.style(Role::SurfaceStrip));
+    let mut painted = Vec::new();
     groups::render(
         frame,
         layout.strip,
@@ -101,6 +102,9 @@ pub(super) fn paint_companion(
                   part: StripPart,
                   cells: Rect,
                   _: PartCue<'_>| {
+                if matches!(part, StripPart::Tab | StripPart::Header | StripPart::Close) {
+                    painted.push((index, cells));
+                }
                 if part == StripPart::Tab
                     && let Some(tab) = companion.tab_ids.get(index)
                 {
@@ -117,6 +121,10 @@ pub(super) fn paint_companion(
                 }
             },
         ),
+    );
+    hits.record_area_row(
+        companion.terminal_context_id,
+        area_row(&companion.tabs, &painted),
     );
     match (layout.frame, layout.body) {
         (PaneFrame::Bare, Some(body)) => {
@@ -173,6 +181,51 @@ pub(super) fn paint_companion(
         );
     }
     views
+}
+
+/// The Tab row of an Area holding `tabs` as its strip painted them, each painted part with the
+/// Tab it stands for: a Tab Group's name and Tabs stand as one stretch.
+fn area_row(tabs: &[GroupTabDisplay<'_>], painted: &[(usize, Rect)]) -> AreaRow {
+    let mut slots: Vec<AreaRowSlot> = Vec::new();
+    for (index, cells) in painted {
+        let Some(tab) = tabs.get(*index) else {
+            continue;
+        };
+        let (before, after) = match tab.group {
+            Some(group) => {
+                let member = |tab: &GroupTabDisplay<'_>| {
+                    tab.group
+                        .is_some_and(|other| other.group_id == group.group_id)
+                };
+                let Some(first) = tabs.iter().position(member) else {
+                    continue;
+                };
+                (
+                    first,
+                    first + tabs[first..].iter().take_while(|tab| member(tab)).count(),
+                )
+            }
+            None => (*index, *index + 1),
+        };
+        let (first, last) = (cells.x, cells.right().saturating_sub(1));
+        match slots.iter_mut().find(|slot| slot.before == before) {
+            Some(slot) => {
+                slot.first = slot.first.min(first);
+                slot.last = slot.last.max(last);
+            }
+            None => slots.push(AreaRowSlot {
+                first,
+                last,
+                before,
+                after,
+            }),
+        }
+    }
+    slots.sort_by_key(|slot| slot.first);
+    AreaRow {
+        slots,
+        pinned: tabs.iter().take_while(|tab| tab.pinned).count(),
+    }
 }
 
 /// Paints a pane's terminal as its viewer last read it: cropped to the pane as a live pane crops

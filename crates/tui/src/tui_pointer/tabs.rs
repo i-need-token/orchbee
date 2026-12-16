@@ -57,6 +57,8 @@ struct Across {
 struct AreaLanding {
     destination: TabDrop,
     outline: Option<Rect>,
+    /// The boundary on another Area's Tab row it lands at.
+    marker: Option<(u16, u16)>,
     label: ContentDropLabel,
 }
 
@@ -158,9 +160,9 @@ impl TabDrag {
     }
 
     /// Where a release at `(column, row)` off the Tab row lands: the place that floats the Tab;
-    /// another Area's Tab row, or the middle of its Panel, moves it there; the quarter of an Area's
-    /// Panel at each edge makes a new Area on that side. A box painted over the Areas takes the
-    /// pointer from them.
+    /// another Area's Tab row takes it where the pointer is, and the middle of its Panel at its
+    /// end; the quarter of an Area's Panel at each edge makes a new Area on that side. A box
+    /// painted over the Areas takes the pointer from them.
     fn area_landing(&self, map: &FrameHitMap, column: u16, row: u16) -> Option<AreaLanding> {
         let across = self.across.as_ref()?;
         if across
@@ -170,10 +172,12 @@ impl TabDrag {
             return Some(AreaLanding {
                 destination: TabDrop::Float,
                 outline: None,
+                marker: None,
                 label: ContentDropLabel::Float,
             });
         }
-        if map.floor(column, row) > map.area_drops()?.stratum {
+        let painted = map.area_drops()?;
+        if map.floor(column, row) > painted.stratum {
             return None;
         }
         let drop = across
@@ -182,16 +186,31 @@ impl TabDrag {
             .iter()
             .find(|drop| contains(drop.frame, column, row))?;
         let own = across.drops.own.as_ref() == Some(&drop.area);
-        let into = || {
+        let into = |index, marker: Option<u16>| {
             (!own).then(|| AreaLanding {
-                destination: TabDrop::Area(drop.area.clone()),
-                outline: Some(drop.frame),
+                destination: TabDrop::Area {
+                    area: drop.area.clone(),
+                    index,
+                },
+                outline: marker.is_none().then_some(drop.frame),
+                marker: marker.map(|marker| (marker, drop.frame.y)),
                 label: ContentDropLabel::IntoArea(drop.name.clone()),
             })
         };
         let (strip, body) = crate::tui_layout::area_rows(drop.frame);
         if contains(strip, column, row) {
-            return into();
+            // Its Tab row as this frame painted it takes the Tab where the pointer is.
+            let (index, marker) = painted
+                .areas
+                .iter()
+                .find(|painted| painted.area == drop.area)
+                .and_then(|painted| painted.row.as_ref())
+                .map_or((None, None), |strip| strip.place(column, self.pinned));
+            let index = match index.map(WorkbenchTabInsertIndex::new).transpose() {
+                Ok(index) => index,
+                Err(_) => return None,
+            };
+            return into(index, marker);
         }
         match super::content_drag::edge(body, column, row) {
             Some(direction) if !(own && across.alone) => Some(AreaLanding {
@@ -200,9 +219,10 @@ impl TabDrag {
                     direction,
                 },
                 outline: Some(super::content_drag::half(drop.frame, direction)),
+                marker: None,
                 label: ContentDropLabel::NewArea(direction),
             }),
-            _ => into(),
+            _ => into(None, None),
         }
     }
 
@@ -561,7 +581,7 @@ impl TabDrag {
             }),
             outline: landing.and_then(|landing| landing.outline),
             divide: None,
-            marker: None,
+            marker: landing.and_then(|landing| landing.marker),
             hint: match (landing, drop) {
                 (Some(landing), _) => ContentDropHint::Lands(landing.label.clone()),
                 (None, Some(_)) => ContentDropHint::Lands(ContentDropLabel::Reorder),

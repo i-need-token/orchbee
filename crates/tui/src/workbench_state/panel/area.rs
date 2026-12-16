@@ -60,8 +60,12 @@ pub(crate) enum AreaRequest {
 /// Where a moved Tab goes, as the person chose it from this window.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum TabDestination {
-    /// The end of another Area of Tabs: one of its Workspace's, or another Workspace's first.
-    Area(WorkbenchTerminalContextId),
+    /// Another Area of Tabs, one of its Workspace's or another Workspace's first, at the boundary
+    /// `index` among its Tabs, else at the end of the moved Tab's segment.
+    Area {
+        area: WorkbenchTerminalContextId,
+        index: Option<WorkbenchTabInsertIndex>,
+    },
     /// A new Area of Tabs on the `direction` side of `beside`, an Area of Tabs the layout splits.
     NewArea {
         beside: WorkbenchTerminalContextId,
@@ -342,11 +346,14 @@ impl WorkbenchClientState {
                         .clone()
                 };
                 let destination = match destination {
-                    TabDestination::Area(context) => {
+                    TabDestination::Area {
+                        area: context,
+                        index,
+                    } => {
                         (Some(context) != self.cache.terminal_context_id()).then_some(())?;
                         WorkbenchTabRelocateDestination::Area {
                             terminal_context_id: context.clone(),
-                            index: None,
+                            index: *index,
                         }
                     }
                     TabDestination::NewArea { beside, direction } => {
