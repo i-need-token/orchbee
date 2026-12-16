@@ -1,6 +1,6 @@
 import styles from './TabStripView.module.css';
 import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
-import { type ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { HoverCardUpdateType } from './components/hover-card/model/tab-hover-card-controller';
 import { LAYOUT_CONSTANTS } from '../../layout/layout-constants';
 import { TabStripContextMenu } from './components/tab-strip-context-menu/TabStripContextMenu';
@@ -12,11 +12,21 @@ import type { TabStripViewModel } from '../../types/tab-strip-view-model';
 
 // TabContainerImpl::AnimateViewTo uses the configured rich-animation duration.
 
+/** A press on these belongs to a Tab, a group or a control, never to the strip's blank space. */
+const NOT_BLANK = '[role="tab"], button, input, [data-tab-id], [data-group-id]';
+
+/** Whether a press lands on the strip's blank space. */
+function onBlankSpace(target: EventTarget | null): boolean {
+	return target instanceof Element && target.closest(NOT_BLANK) === null;
+}
+
 export function TabStripView({
+	blankContextMenu,
 	horizontalLeadingActions,
 	horizontalTrailingActions,
 	view,
 }: {
+	readonly blankContextMenu: (() => ReactNode) | undefined;
 	readonly horizontalLeadingActions: ReactNode;
 	readonly horizontalTrailingActions: ReactNode;
 	readonly view: TabStripViewModel;
@@ -77,6 +87,9 @@ export function TabStripView({
 	const closeMenu = () => {
 		setMenu(null);
 	};
+	// The host's menu for the strip's blank space, which the strip's own trigger opens there.
+	const [blankMenuOpen, setBlankMenuOpen] = useState(false);
+	const blankMenu = blankMenuOpen ? (blankContextMenu?.() ?? null) : null;
 	const openGroupEditorFromControl = (id: string, x: number, y: number) => {
 		openGroupEditor(id, x, y);
 		const groupRegion = Array.from(
@@ -96,9 +109,17 @@ export function TabStripView({
 
 	return (
 		<ContextMenu
-			open={menu !== null}
-			onOpenChange={(open) => {
-				if (!open) closeMenu();
+			open={menu !== null || blankMenu !== null}
+			onOpenChange={(open, { event }) => {
+				if (!open) {
+					closeMenu();
+					setBlankMenuOpen(false);
+					return;
+				}
+				// A Tab, a group or a control opens its own menu; the blank space, the host's.
+				const blank = blankContextMenu !== undefined && onBlankSpace(event.target);
+				if (blank) closeMenu();
+				setBlankMenuOpen(blank);
 			}}
 		>
 			<ContextMenuTrigger
@@ -243,7 +264,8 @@ export function TabStripView({
 					{announcement.text}
 				</span>
 			</ContextMenuTrigger>
-			{menu ? (
+			{blankMenu}
+			{menu && blankMenu === null ? (
 				<TabStripContextMenu
 					actions={actions}
 					state={menu}
