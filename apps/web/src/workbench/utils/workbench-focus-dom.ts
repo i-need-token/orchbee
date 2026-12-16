@@ -81,45 +81,25 @@ export function resolveWorkbenchDockedAreaFromTarget(target: EventTarget | null)
 }
 
 /**
- * The layout's stops in the order the layout draws them, its docked Areas and the File Bar docked
- * among them; a docked Area not drawn has no stop. The File Bar opened over the layout stands at the
- * side it opens from. Without a document to read, the stops keep the order given.
+ * The layout's stops in its order, given as the layout holds them, with the File Bar where it takes
+ * the keys: in its place in the layout, docked, opened over the layout from there, or behind a
+ * maximized Area; a floating File Bar, which the layout does not hold, stands at the side of the
+ * layout its window is on. Without a document to read, it stands last.
  */
 export function orderWorkbenchLayoutStops(
-	root: ParentNode,
+	root: ParentNode | null,
 	stops: readonly WorkbenchLayoutStop[],
+	fileBar: boolean,
 ): readonly WorkbenchLayoutStop[] {
-	const docked = new Map(
-		[...root.querySelectorAll('[data-slot="workbench-docked-area"]')].map((element, index) => [
-			element.getAttribute('data-terminal-context-id'),
-			{ element, index },
-		]),
-	);
-	const areas = stops
-		.flatMap((stop) => {
-			if (stop.kind !== 'docked') return [];
-			const drawn = docked.get(stop.terminalContextId);
-			return drawn === undefined ? [] : [{ drawn, stop }];
-		})
-		.sort((first, second) => first.drawn.index - second.drawn.index);
-	const ordered: WorkbenchLayoutStop[] = areas.map(({ stop }) => stop);
-	if (!stops.some((stop) => stop.kind === 'file-bar')) return ordered;
-	const fileBar = root.querySelector('[data-workbench-focus-region="file-bar"]');
+	if (!fileBar) return stops.filter((stop) => stop.kind !== 'file-bar');
+	if (stops.some((stop) => stop.kind === 'file-bar')) return stops;
 	const fileBarStop: WorkbenchLayoutStop = { kind: 'file-bar' };
-	const [first] = areas;
-	if (fileBar === null || first === undefined) return [...ordered, fileBarStop];
-	// Docked, the File Bar takes its place among the Areas; opened over them, the side it opens from.
-	const before = areas.findIndex(
-		({ drawn }) =>
-			(fileBar.compareDocumentPosition(drawn.element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
-	);
-	if (fileBar.closest('[data-slot="workbench-right-panel"]') !== null) {
-		ordered.splice(before < 0 ? ordered.length : before, 0, fileBarStop);
-		return ordered;
-	}
-	return fileBar.getBoundingClientRect().left < first.drawn.element.getBoundingClientRect().left
-		? [fileBarStop, ...ordered]
-		: [...ordered, fileBarStop];
+	const window = root?.querySelector('[data-workbench-focus-region="file-bar"]') ?? null;
+	const first = root?.querySelector('[data-slot="workbench-docked-area"]') ?? null;
+	if (window === null || first === null) return [...stops, fileBarStop];
+	return window.getBoundingClientRect().left < first.getBoundingClientRect().left
+		? [fileBarStop, ...stops]
+		: [...stops, fileBarStop];
 }
 
 /**

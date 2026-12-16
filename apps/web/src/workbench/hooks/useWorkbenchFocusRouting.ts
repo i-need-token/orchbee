@@ -1,10 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
-import {
-	resolveWorkbenchAreaFocusTarget,
-	type WorkbenchLayoutStop,
-} from '../model/resolveWorkbenchAreaFocusTarget';
+import { resolveWorkbenchAreaFocusTarget } from '../model/resolveWorkbenchAreaFocusTarget';
 import {
 	resolveWorkbenchFocusTarget,
 	type WorkbenchFocusIntent,
@@ -195,14 +192,6 @@ export function useWorkbenchFocusRouting({
 				: resolveWorkbenchFocusRegionFromTarget(activeElement);
 			if (areas !== undefined && intent.kind === 'cycle') {
 				const supplied = [...suppliedRegions.keys()];
-				const layout: readonly WorkbenchLayoutStop[] = [
-					...areas
-						.docked()
-						.map(
-							(terminalContextId): WorkbenchLayoutStop => ({ kind: 'docked', terminalContextId }),
-						),
-					...(supplied.includes('file-bar') ? [{ kind: 'file-bar' } as const] : []),
-				];
 				return resolveWorkbenchAreaFocusTarget({
 					current: {
 						docked: fromCommandSurface
@@ -216,8 +205,11 @@ export function useWorkbenchFocusRouting({
 					direction: intent.direction,
 					exclusiveSurfaceActive,
 					floating: areas.floating(),
-					layout:
-						typeof document === 'undefined' ? layout : orderWorkbenchLayoutStops(document, layout),
+					layout: orderWorkbenchLayoutStops(
+						typeof document === 'undefined' ? null : document,
+						areas.layout(),
+						supplied.includes('file-bar'),
+					),
 					overlay: supplied.includes('file-overlay'),
 					sidebar: isSidebarVisible,
 				});

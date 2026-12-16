@@ -432,17 +432,46 @@ export function Workbench({
 				: new Set(dockedTreeAreas.filter((id) => id !== maximizedArea)),
 		[dockedTreeAreas, folds.folded, maximizedArea],
 	);
+	// The File Bar taking the keyboard puts the folded Area shown over the layout away, as a floating
+	// window taking the keys does. The keys stay with that Area, so the File Bar goes on following its
+	// terminal, and the next request for the keyboard's return to a terminal shows it again.
+	const focusRequestSequence = view.terminalFocusRequest?.sequence ?? 0;
+	const [foldPutAway, setFoldPutAway] = React.useState<{
+		readonly area: string;
+		readonly sequence: number;
+	} | null>(null);
+	if (foldPutAway !== null && foldPutAway.area !== folds.shown) setFoldPutAway(null);
+	const shownFold =
+		folds.shown !== null &&
+		(foldPutAway?.area !== folds.shown || foldPutAway.sequence !== focusRequestSequence)
+			? folds.shown
+			: null;
+	React.useEffect(() => {
+		if (shownFold === null) return undefined;
+		const putAway = (event: FocusEvent): void => {
+			const { target } = event;
+			if (
+				target instanceof Element &&
+				target.closest('[data-workbench-focus-region="file-bar"]') !== null
+			) {
+				setFoldPutAway({ area: shownFold, sequence: focusRequestSequence });
+			}
+		};
+		document.addEventListener('focusin', putAway, true);
+		return () => document.removeEventListener('focusin', putAway, true);
+	}, [focusRequestSequence, shownFold]);
 	// The docked Areas the person cannot see, whose terminals the Agent notices leave out: those the
 	// layout hides, but a folded one shown over it, and those the mobile layout leaves out.
 	const { hiddenDockedAreas } = view.areaLayout;
 	React.useLayoutEffect(() => {
 		const shown = new Set(dockedTreeAreas.filter((id) => !hiddenAreas.has(id)));
-		if (folds.shown !== null) shown.add(folds.shown);
+		if (shownFold !== null) shown.add(shownFold);
 		hiddenDockedAreas.set(
 			shownWorkspace === undefined
 				? []
 				: listWorkspaceDockedContexts(shownWorkspace).filter((id) => !shown.has(id)),
-			folds.shown,
+			shownFold,
+			maximizedArea,
 		);
 	});
 	// The folded Areas' names start the first shown Area's Tab row; a press shows one with the keys,
@@ -451,7 +480,7 @@ export function Workbench({
 		folds.folded.size === 0 ? null : (dockedTreeAreas.find((id) => !hiddenAreas.has(id)) ?? null);
 	const toggleFold = useMemoizedFn((terminalContextId: string) => {
 		projectWorkspaceRuntime.focusArea(
-			folds.shown === terminalContextId ? namesArea : terminalContextId,
+			shownFold === terminalContextId ? namesArea : terminalContextId,
 		);
 		requestAnimationFrame(() => view.returnToTerminal());
 	});
@@ -471,6 +500,10 @@ export function Workbench({
 		moveTo: placedByLayout ? view.areaLayout.moveFileBar : undefined,
 		relocate: placedByLayout ? view.areaLayout.relocateFileBar : undefined,
 		side: placedByLayout ? (floatingFileBar?.side ?? fileBarSide(dockedTree) ?? 'right') : null,
+		uncover:
+			maximizedArea === null || shownWorkspace === undefined
+				? undefined
+				: () => maximizedAreas.set(shownWorkspace.id, null),
 	};
 	const useFileBarView: (options: WorkbenchFileBarHostOptions) => WorkbenchFileBarHostView | null =
 		mountedFileBarHost?.useView ?? useNoFileBarView;
@@ -1022,7 +1055,7 @@ export function Workbench({
 									return describeFoldedArea({
 										activeTabId: tabs?.activeTabId ?? null,
 										adornments: agentPresentation.tabStatusAdornments,
-										shown: folds.shown === id,
+										shown: shownFold === id,
 										tabs: tabs?.tabs ?? [],
 										terminalContextId: id,
 									});
@@ -1454,9 +1487,9 @@ export function Workbench({
 			data-workbench-focus-region='terminal'
 			ref={fileOverlay?.terminalAreaReference}
 		>
-			{folds.shown === null ? null : (
+			{shownFold === null ? null : (
 				<div className={styles['foldedArea']} data-slot='workbench-folded-area'>
-					{renderDockedArea(folds.shown, FOLDED_AREA_PLACE)}
+					{renderDockedArea(shownFold, FOLDED_AREA_PLACE)}
 				</div>
 			)}
 			{view.floatingTerminalContexts.length === 0 && floatingFileBarWindow === null ? null : (
