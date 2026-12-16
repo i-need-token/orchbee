@@ -1,0 +1,32 @@
+/* A full-width line in the label face, as the dock's other lines, its hover in the hovered fill. */
+.line {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	box-sizing: border-box;
+	inline-size: 100%;
+	min-block-size: var(--ob-ref-size-control-md);
+	padding-inline: var(--ob-ref-space-2);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-raised);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-md);
+	text-align: start;
+}
+
+.line:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.line:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.text {
+	flex: 1;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}

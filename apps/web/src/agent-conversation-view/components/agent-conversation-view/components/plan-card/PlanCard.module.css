@@ -1,0 +1,48 @@
+/* A plan in a box: a line with its title, where the person stands on it and the copy button, then
+   the plan as an answer is laid out. A plan that waits for the person has the yellow bar of what
+   waits for them, and its state in yellow; a settled one's state is gray. */
+.card {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-3) var(--ob-ref-space-3);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-md);
+}
+
+.card[data-review='awaiting'] {
+	border-inline-start: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-status-warning);
+}
+
+.header {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+	min-block-size: var(--ob-ref-size-control-md);
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.title {
+	flex: 1;
+	min-inline-size: 0;
+	margin: 0;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-md);
+}
+
+.state {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.card[data-review='awaiting'] .state {
+	color: var(--ob-sys-color-status-warning-text);
+}
+
+.body {
+	min-inline-size: 0;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-md);
+}

@@ -18,6 +18,7 @@ export type {
 	ConversationNotice,
 	ConversationNoticeTopic,
 	ConversationOutputCut,
+	ConversationPlan,
 	ConversationPlanEntry,
 	ConversationReadRange,
 	ConversationRetry,
@@ -47,4 +48,25 @@ export type {
 	ConversationUsage,
 	QueuedMessage,
 } from './conversation-controls';
-export type { PendingApproval, PendingRequest, PlanProgress } from './conversation-requests';
+export type {
+	ApprovalOption,
+	ConversationApprovalSubject,
+	ConversationAskedQuestions,
+	ConversationQuestion,
+	ConversationQuestionAnswer,
+	ConversationQuestionOption,
+	ConversationRequestOrigin,
+	ConversationRequestOutcome,
+	ConversationRequestRecord,
+	RecordedRequest,
+} from './conversation-request-items';
+export type {
+	ConversationApproval,
+	ConversationQuestionSet,
+	PendingApproval,
+	PendingPlanReview,
+	PendingQuestions,
+	PendingRequest,
+	PlanProgress,
+	PlanProgressItem,
+} from './conversation-requests';

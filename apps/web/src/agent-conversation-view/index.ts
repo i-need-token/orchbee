@@ -8,6 +8,7 @@ export type {
 	ConversationRevealTarget,
 	ConversationSnapshot,
 	ConversationTrail,
+	PendingAnswer,
 } from './agent-conversation-view-ports';
 export { AgentConversationView } from './components/agent-conversation-view/AgentConversationView';
 export { recordedSnapshot } from './recordedSnapshot';

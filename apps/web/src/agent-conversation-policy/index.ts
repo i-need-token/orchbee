@@ -16,9 +16,18 @@ export {
 	withoutDirectionControls,
 	type ConversationDisclosureView,
 } from './conversation-display-policy';
+export {
+	awaitingSubject,
+	landingOption,
+	markedInvisibles,
+	outsideFolder,
+	planProgressSummary,
+	recordOpens,
+} from './conversation-request-policy';
 export type {
 	ActivityPresentation,
 	ActivityRow,
+	AskedRow,
 	ChangedFile,
 	ChangesRow,
 	ConversationPlace,
@@ -32,6 +41,8 @@ export type {
 	MessageRow,
 	NoticeRow,
 	PlaceholderRow,
+	PlanRow,
+	RequestRow,
 	StepGroupKind,
 	StepGroupSummary,
 	StepKind,

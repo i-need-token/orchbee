@@ -1,0 +1,117 @@
+/* A record of what the Agent asked: gray small text on the line every row of its level stands on,
+   what it names in the primary color, how it ended in the muted label face after it, and the
+   subagent it came from as a link to where that subagent started. A line that opens takes the hover
+   fill under the pointer, reaching a little past its text on either side, as a step's row does. */
+.root {
+	min-inline-size: 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.head {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	box-sizing: border-box;
+	inline-size: calc(100% + var(--ob-ref-space-2) * 2);
+	margin-inline: calc(var(--ob-ref-space-2) * -1);
+}
+
+.line {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	box-sizing: border-box;
+	min-inline-size: 0;
+	min-block-size: var(--ob-ref-size-control-sm);
+	padding: 0 var(--ob-ref-space-2);
+	border: none;
+	border-radius: var(--ob-ref-radius-sm);
+	background: none;
+	color: inherit;
+	font: var(--ob-sys-typography-body-sm);
+	text-align: start;
+}
+
+button.line:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}
+
+button.line:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+.text {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.fact {
+	margin-inline-start: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.origin,
+.source {
+	flex: none;
+	margin-inline-end: var(--ob-ref-space-2);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.origin {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.source {
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-link);
+}
+
+.source:hover {
+	color: var(--ob-sys-color-text-link-hover);
+	text-decoration: var(--ob-sys-text-decoration-link-hover);
+}
+
+.source:focus-visible {
+	border-radius: var(--ob-ref-radius-xs);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+.details {
+	padding-block: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	padding-inline-start: var(--ob-ref-space-6);
+}
+
+.answers {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.answer {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-0-5);
+	min-inline-size: 0;
+}
+
+.question {
+	color: var(--ob-sys-color-text-primary);
+	overflow-wrap: anywhere;
+}
+
+.said {
+	margin: 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}

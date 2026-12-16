@@ -3,6 +3,7 @@ export type { IntlShape, MessageDescriptor } from 'react-intl';
 export {
 	agentConversationMessages,
 	agentConversationPreviewMessages,
+	agentConversationRequestsMessages,
 	agentObservationMessages,
 	agentStartMessages,
 	applicationRoutingMessages,

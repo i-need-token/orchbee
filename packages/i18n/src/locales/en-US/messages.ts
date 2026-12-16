@@ -4,6 +4,7 @@ import { enUSWebsiteDemoMessages } from './website-demo';
 import { enUSApplicationRoutingMessages } from './application-routing';
 import { enUSAgentConversationMessages } from './agent-conversation';
 import { enUSAgentConversationPreviewMessages } from './agent-conversation-preview';
+import { enUSAgentConversationRequestsMessages } from './agent-conversation-requests';
 import { enUSAgentObservationMessages } from './agent-observation';
 import { enUSAgentStartMessages } from './agent-start';
 import { enUSCodeEditorMessages } from './code-editor';
@@ -36,6 +37,7 @@ export const enUSMessages = {
 	...enUSApplicationRoutingMessages,
 	...enUSAgentConversationMessages,
 	...enUSAgentConversationPreviewMessages,
+	...enUSAgentConversationRequestsMessages,
 	...enUSAgentObservationMessages,
 	...enUSAgentStartMessages,
 	...enUSCodeEditorMessages,

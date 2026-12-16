@@ -338,8 +338,11 @@ function rowForms(row: ConversationRow, add: (form: ConversationForm) => void): 
 		case 'unrecognized':
 			add('unrecognized');
 			return;
+		case 'asked':
 		case 'divider':
 		case 'placeholder':
+		case 'plan':
+		case 'request':
 		case 'thinking-switch':
 			return;
 	}

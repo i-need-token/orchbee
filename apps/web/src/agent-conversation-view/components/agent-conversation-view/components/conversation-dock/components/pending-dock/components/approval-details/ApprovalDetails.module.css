@@ -1,0 +1,46 @@
+/* The Agent's words in the body face, facts about where it runs muted, paths in the code face, and
+   what lies outside the folder or the sandbox in the warning text color. The command box being
+   edited takes the code face and the card's width. */
+.words,
+.fact,
+.path,
+.warning {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.words {
+	white-space: pre-wrap;
+}
+
+.fact {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.path {
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-code-sm);
+}
+
+.warning {
+	color: var(--ob-sys-color-status-warning-text);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.edit {
+	box-sizing: border-box;
+	inline-size: 100%;
+	padding: var(--ob-ref-space-2);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-canvas);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-code-md);
+	resize: vertical;
+}
+
+.edit:focus-visible {
+	border-color: var(--ob-sys-color-border-focus);
+	outline: none;
+}

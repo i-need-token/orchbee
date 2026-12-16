@@ -1,0 +1,7 @@
+/* The time left in the warning text color, in the small body face. */
+.root {
+	margin: 0;
+	color: var(--ob-sys-color-status-warning-text);
+	font: var(--ob-sys-typography-body-sm);
+	font-variant-numeric: tabular-nums;
+}

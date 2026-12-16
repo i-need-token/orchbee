@@ -1,0 +1,107 @@
+/* A request in a raised box with the yellow bar of what waits for the person, three fifths of the
+   view's height at most: the head and the foot keep their room, and the content between them
+   scrolls. */
+.card {
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	max-block-size: 60cqb;
+	min-inline-size: 0;
+	margin: 0;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-inline-start: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-status-warning);
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-raised);
+}
+
+.head {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3) 0;
+}
+
+.title {
+	margin: 0;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-heading-sm);
+	overflow-wrap: anywhere;
+}
+
+.origin,
+.source {
+	align-self: flex-start;
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.origin {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.source {
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-link);
+	text-align: start;
+}
+
+.source:hover {
+	color: var(--ob-sys-color-text-link-hover);
+	text-decoration: var(--ob-sys-text-decoration-link-hover);
+}
+
+.source:focus-visible {
+	border-radius: var(--ob-ref-radius-xs);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+.body {
+	display: flex;
+	flex: 0 1 auto;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
+	min-block-size: 0;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	overflow-y: auto;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-md);
+}
+
+/* The body scrolls as a whole: a part that scrolls on its own, such as a command box, keeps its height. */
+.body > * {
+	flex: none;
+}
+
+/* What the content's end is seen by: a line of no height after it. */
+.end {
+	flex: none;
+	block-size: var(--ob-ref-border-width-default);
+	margin-block-start: calc(var(--ob-ref-space-2) * -1);
+}
+
+.foot {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.status {
+	flex: 1 1 auto;
+	min-inline-size: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	overflow-wrap: anywhere;
+}
+
+.status:empty {
+	display: none;
+}

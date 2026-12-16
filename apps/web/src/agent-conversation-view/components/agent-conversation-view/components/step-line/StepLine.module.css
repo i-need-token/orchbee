@@ -22,6 +22,12 @@
 	text-align: start;
 }
 
+/* A step that waits for the person to allow it is in the yellow of what waits for them. */
+.header[data-awaiting],
+button.header[data-awaiting]:hover {
+	color: var(--ob-sys-color-status-warning-text);
+}
+
 button.header:hover {
 	background: var(--ob-sys-color-surface-hovered);
 	color: var(--ob-sys-color-text-primary);

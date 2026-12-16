@@ -1,0 +1,97 @@
+/* The line in the label face, its step under way cut to one line at its end; the steps below it in
+   two columns, how each stands in the small label face as wide as the widest, done steps in the
+   success color, failed ones in the danger color, and skipped ones muted. */
+.root {
+	display: flex;
+	flex-direction: column;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-raised);
+}
+
+.line {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	min-inline-size: 0;
+	min-block-size: var(--ob-ref-size-control-md);
+	padding-inline: var(--ob-ref-space-2);
+	border: none;
+	border-radius: var(--ob-ref-radius-md);
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-md);
+	text-align: start;
+}
+
+.line:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.line:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.count {
+	flex: none;
+	font-variant-numeric: tabular-nums;
+}
+
+.now {
+	flex: 1;
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-muted);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.now::before {
+	content: '·';
+	margin-inline-end: var(--ob-ref-space-1-5);
+}
+
+.items {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	margin: 0;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-3) var(--ob-ref-space-2);
+	list-style: none;
+}
+
+.item {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	align-items: baseline;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.state {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.text {
+	overflow-wrap: anywhere;
+}
+
+.item[data-state='done'] .state {
+	color: var(--ob-sys-color-status-success-text);
+}
+
+.item[data-state='doing'] .state {
+	color: var(--ob-sys-color-text-link);
+}
+
+.item[data-state='failed'] .state {
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+.item[data-state='skipped'] .text {
+	color: var(--ob-sys-color-text-muted);
+}

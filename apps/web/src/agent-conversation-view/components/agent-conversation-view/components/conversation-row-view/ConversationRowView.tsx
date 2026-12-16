@@ -2,6 +2,7 @@ import { memo, type ReactNode } from 'react';
 
 import type { ConversationRow } from '../../../../../agent-conversation-policy';
 import { ActivityLine } from '../activity-line/ActivityLine';
+import { AskedQuestionsLine } from '../asked-questions-line/AskedQuestionsLine';
 import { ChangesList } from '../changes-list/ChangesList';
 import { DividerLine } from '../divider-line/DividerLine';
 import { ErrorCard } from '../error-card/ErrorCard';
@@ -9,7 +10,9 @@ import { FoldLine } from '../fold-line/FoldLine';
 import { GroupLine } from '../group-line/GroupLine';
 import { MessageBubble } from '../message-bubble/MessageBubble';
 import { NoticeLine } from '../notice-line/NoticeLine';
+import { PlanCard } from '../plan-card/PlanCard';
 import { ReadingPlaceholder } from '../reading-placeholder/ReadingPlaceholder';
+import { RequestRecordLine } from '../request-record-line/RequestRecordLine';
 import { StepLine } from '../step-line/StepLine';
 import { SubagentCard } from '../subagent-card/SubagentCard';
 import { SubagentGroupLine } from '../subagent-group-line/SubagentGroupLine';
@@ -32,6 +35,8 @@ function rowContent(row: ConversationRow, sticky: boolean): ReactNode {
 	switch (row.kind) {
 		case 'activity':
 			return <ActivityLine row={row} />;
+		case 'asked':
+			return <AskedQuestionsLine row={row} />;
 		case 'changes':
 			return <ChangesList row={row} />;
 		case 'divider':
@@ -49,6 +54,10 @@ function rowContent(row: ConversationRow, sticky: boolean): ReactNode {
 			return <NoticeLine row={row} />;
 		case 'placeholder':
 			return <ReadingPlaceholder row={row} />;
+		case 'plan':
+			return <PlanCard row={row} />;
+		case 'request':
+			return <RequestRecordLine row={row} />;
 		case 'step':
 			return <StepLine row={row} />;
 		case 'subagent':

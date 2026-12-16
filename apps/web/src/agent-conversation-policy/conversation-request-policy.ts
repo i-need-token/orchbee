@@ -1,0 +1,176 @@
+import type {
+	ConversationApprovalSubject,
+	ConversationAskedQuestions,
+	ConversationItem,
+	ConversationPlan,
+	ConversationRequestRecord,
+	PendingRequest,
+	PlanProgress,
+	PlanProgressItem,
+} from '../agent-conversation-model';
+import type { StepPresentation } from './conversation-rows';
+
+/**
+ * Whether an item stays in sight outside the fold of its turn's process: questions and what the
+ * person answered, a plan and where they stand on it, and what they wrote back to an approval. An
+ * approval that only let a step through folds with the step.
+ */
+export function staysOutsideFold(
+	item: ConversationItem,
+): item is ConversationAskedQuestions | ConversationPlan | ConversationRequestRecord {
+	if (item.kind === 'asked' || item.kind === 'plan') return true;
+	if (item.kind !== 'request') return false;
+	return item.request.kind !== 'approval' || item.request.note !== null;
+}
+
+/** What a step that waits for the person's approval would do, as the request names it. */
+export function awaitingSubject(presentation: StepPresentation): ConversationApprovalSubject {
+	const subject = presentation.subject ?? presentation.tool;
+	if (presentation.kind === 'run' || presentation.kind === 'background') {
+		return { command: subject, kind: 'command' };
+	}
+	if (presentation.kind !== 'change') {
+		return { kind: 'tool', name: presentation.tool, server: presentation.server };
+	}
+	if (presentation.movedTo !== null) {
+		return { destination: presentation.movedTo, kind: 'move', path: subject };
+	}
+	if (presentation.change === 'created') return { kind: 'create', path: subject };
+	if (presentation.change === 'deleted') return { kind: 'delete', path: subject };
+	return { kind: 'edit', path: subject };
+}
+
+/** Whether a record's line opens to more: the questions and answers, or what the person wrote. */
+export function recordOpens(record: ConversationRequestRecord): boolean {
+	return record.request.kind === 'questions' || record.request.note !== null;
+}
+
+function isPlanUpdate(item: ConversationItem): boolean {
+	return item.kind === 'tool' && item.action === 'plan' && item.plan !== null;
+}
+
+/**
+ * A turn's items without the plan updates that another update followed before anything else did,
+ * thinking aside: of updates in a row, only the last shows, which holds where the plan stands.
+ */
+export function withoutReplacedPlanUpdates(
+	items: readonly ConversationItem[],
+): readonly ConversationItem[] {
+	const replaced = new Set<ConversationItem>();
+	let previous: ConversationItem | null = null;
+	for (const item of items) {
+		if (item.kind === 'thinking') continue;
+		if (!isPlanUpdate(item)) {
+			previous = null;
+			continue;
+		}
+		if (previous !== null) replaced.add(previous);
+		previous = item;
+	}
+	return replaced.size === 0 ? items : items.filter((item) => !replaced.has(item));
+}
+
+/**
+ * The option focus lands on first in a request's card, or on a question of it: the one the cursor
+ * is on in the Agent's terminal, so that Enter does what it would do there, otherwise the first.
+ */
+export function landingOption(request: PendingRequest, question = 0): string | null {
+	const ids =
+		request.kind === 'question'
+			? (request.questions.questions[question]?.options ?? []).map((option) => option.id)
+			: (request.kind === 'approval' ? request.approval.options : request.review.options).map(
+					(option) => option.id,
+				);
+	if (request.cursor !== null && ids.includes(request.cursor)) return request.cursor;
+	return ids[0] ?? null;
+}
+
+/** Where the Agent's plan stands, as one line sums it up. */
+export interface PlanProgressSummary {
+	readonly done: number;
+	readonly total: number;
+	/** The step under way, where one is. */
+	readonly current: PlanProgressItem | null;
+}
+
+export function planProgressSummary(progress: PlanProgress): PlanProgressSummary {
+	let done = 0;
+	let current: PlanProgressItem | null = null;
+	for (const item of progress.items) {
+		if (item.state === 'done') done += 1;
+		if (item.state === 'doing' && current === null) current = item;
+	}
+	return { current, done, total: progress.items.length };
+}
+
+/** Part of a text as a card shows it: as written, or a character no one could see, by its code. */
+export type MarkedTextPart =
+	| { readonly kind: 'text'; readonly text: string }
+	| { readonly kind: 'invisible'; readonly code: string };
+
+/**
+ * Whether a character shows nothing, or looks like another, where what runs must be read exactly:
+ * control characters other than tab and line feed, spaces other than the plain one, zero-width
+ * characters and joiners, direction controls, and tag characters.
+ */
+function invisible(code: number): boolean {
+	return (
+		(code <= 0x1f && code !== 0x09 && code !== 0x0a) ||
+		(code >= 0x7f && code <= 0xa0) ||
+		code === 0xad ||
+		code === 0x34f ||
+		code === 0x61c ||
+		code === 0x115f ||
+		code === 0x1160 ||
+		code === 0x17b4 ||
+		code === 0x17b5 ||
+		code === 0x180e ||
+		(code >= 0x2000 && code <= 0x200f) ||
+		(code >= 0x2028 && code <= 0x202f) ||
+		(code >= 0x205f && code <= 0x206f) ||
+		code === 0x3000 ||
+		code === 0x3164 ||
+		code === 0xfeff ||
+		code === 0xffa0 ||
+		(code >= 0xfff9 && code <= 0xfffb) ||
+		(code >= 0xe0000 && code <= 0xe007f)
+	);
+}
+
+/** A text with each character no one could see marked by its code, so that it reads exactly. */
+export function markedInvisibles(text: string): readonly MarkedTextPart[] {
+	const parts: MarkedTextPart[] = [];
+	let start = 0;
+	let index = 0;
+	for (const character of text) {
+		const code = character.codePointAt(0) ?? 0;
+		if (invisible(code)) {
+			if (index > start) parts.push({ kind: 'text', text: text.slice(start, index) });
+			parts.push({
+				code: `U+${code.toString(16).toUpperCase().padStart(4, '0')}`,
+				kind: 'invisible',
+			});
+			start = index + character.length;
+		}
+		index += character.length;
+	}
+	if (start < text.length) parts.push({ kind: 'text', text: text.slice(start) });
+	return parts;
+}
+
+function folderPath(path: string): string {
+	const slashed = path.replaceAll('\\', '/').replace(/\/+$/u, '');
+	return /^[a-z]:/iu.test(slashed) ? slashed.toLowerCase() : slashed;
+}
+
+/**
+ * Whether a path lies outside the folder the Agent works in, which a request to write there says;
+ * false where the conversation names no folder or the path is relative to it.
+ */
+export function outsideFolder(path: string, folder: string | null): boolean {
+	if (folder === null) return false;
+	const file = folderPath(path);
+	if (!file.startsWith('/') && !/^[a-z]:/iu.test(file)) return false;
+	const root = folderPath(folder);
+	return file !== root && !file.startsWith(`${root}/`);
+}

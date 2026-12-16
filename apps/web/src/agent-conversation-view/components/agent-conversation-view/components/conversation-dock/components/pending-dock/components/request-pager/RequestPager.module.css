@@ -1,0 +1,15 @@
+/* How many wait, in the muted label face, and the buttons to page through them at the line's end. */
+.pager {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+	color: var(--ob-sys-color-status-warning-text);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.count {
+	flex: 1;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}

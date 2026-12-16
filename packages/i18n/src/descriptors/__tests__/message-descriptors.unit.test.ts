@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { enUSMessages } from '../../locales';
 import { agentConversationMessages } from '../agent-conversation';
 import { agentConversationPreviewMessages } from '../agent-conversation-preview';
+import { agentConversationRequestsMessages } from '../agent-conversation-requests';
 import { agentObservationMessages } from '../agent-observation';
 import { agentStartMessages } from '../agent-start';
 import { applicationRoutingMessages } from '../application-routing';
@@ -40,6 +41,7 @@ const descriptorCollections: readonly (readonly [
 ])[] = [
 	['agent conversation', agentConversationMessages],
 	['agent conversation preview', agentConversationPreviewMessages],
+	['agent conversation requests', agentConversationRequestsMessages],
 	['agent observation', agentObservationMessages],
 	['agent start', agentStartMessages],
 	['application routing', applicationRoutingMessages],

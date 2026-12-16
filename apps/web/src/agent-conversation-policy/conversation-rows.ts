@@ -1,4 +1,5 @@
 import type {
+	ConversationAskedQuestions,
 	ConversationAssistantMessage,
 	ConversationRetry,
 	ConversationError,
@@ -6,7 +7,9 @@ import type {
 	ConversationFileChange,
 	ConversationLink,
 	ConversationNotice,
+	ConversationPlan,
 	ConversationReadRange,
+	ConversationRequestRecord,
 	ConversationSchedule,
 	ConversationSubagent,
 	ConversationSubagentState,
@@ -60,6 +63,8 @@ export type FoldCategory = 'change' | 'read' | 'run' | 'search' | 'subagent' | '
 
 /** How a step ended, where that is out of the ordinary; `done` says nothing. */
 export type StepOutcome =
+	/** Waiting for the person to allow it. */
+	| { readonly kind: 'awaiting' }
 	| { readonly kind: 'background' }
 	/** Something the Agent runs stopped it, with the reason it gave. */
 	| { readonly kind: 'blocked'; readonly reason: string | null }
@@ -428,9 +433,28 @@ export interface ActivityRow extends RowBase {
 	readonly since: number | null;
 }
 
+/** What became of something the Agent asked of the person, in a line that opens to the answers. */
+export interface RequestRow extends RowBase {
+	readonly kind: 'request';
+	readonly record: ConversationRequestRecord;
+}
+
+/** A plan the Agent wrote, in a card of its own with where the person stands on it. */
+export interface PlanRow extends RowBase {
+	readonly kind: 'plan';
+	readonly plan: ConversationPlan;
+}
+
+/** Questions the Agent asked without stopping to wait, where it asked them. */
+export interface AskedRow extends RowBase {
+	readonly kind: 'asked';
+	readonly asked: ConversationAskedQuestions;
+}
+
 /** One row of a conversation's list, the unit it draws and measures. */
 export type ConversationRow =
 	| ActivityRow
+	| AskedRow
 	| ChangesRow
 	| DividerRow
 	| ErrorRow
@@ -439,6 +463,8 @@ export type ConversationRow =
 	| MessageRow
 	| NoticeRow
 	| PlaceholderRow
+	| PlanRow
+	| RequestRow
 	| StepRow
 	| SubagentGroupRow
 	| SubagentRow

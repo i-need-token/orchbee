@@ -301,7 +301,9 @@ export function AgentConversationView({
 				{list}
 				{view.followsEnd ? null : <LatestButton fresh={fresh} onClick={followEnd} />}
 			</div>
-			<ConversationDock actions={feed.actions} revealItem={revealItem} snapshot={snapshot} />
+			<ConversationViewContext value={capabilities}>
+				<ConversationDock actions={feed.actions} revealItem={revealItem} snapshot={snapshot} />
+			</ConversationViewContext>
 		</div>
 	);
 }

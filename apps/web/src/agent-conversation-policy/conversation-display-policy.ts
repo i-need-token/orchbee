@@ -1,10 +1,13 @@
 import type {
 	AgentConversation,
 	ConversationActivity,
+	ConversationAskedQuestions,
 	ConversationAssistantMessage,
 	ConversationFileChange,
 	ConversationItem,
 	ConversationNotice,
+	ConversationPlan,
+	ConversationRequestRecord,
 	ConversationSubagent,
 	ConversationSubagentState,
 	ConversationText,
@@ -34,6 +37,7 @@ import type {
 	TextPiece,
 	TurnTrigger,
 } from './conversation-rows';
+import { staysOutsideFold, withoutReplacedPlanUpdates } from './conversation-request-policy';
 
 /**
  * Every limit the view shows content up to, in one place: what a row shows before "show all", and
@@ -513,6 +517,8 @@ function stepOutcome(step: ConversationToolStep): StepOutcome {
 			return { kind: 'interrupted' };
 		case 'background':
 			return { kind: 'background' };
+		case 'awaiting-approval':
+			return { kind: 'awaiting' };
 		// A record that ends before a step's result tells nothing of how it went.
 		case 'running':
 		case 'unknown':
@@ -527,6 +533,7 @@ function failed(outcome: StepOutcome): boolean {
 		case 'failed':
 		case 'timed-out':
 			return true;
+		case 'awaiting':
 		case 'background':
 		case 'declined':
 		case 'done':
@@ -1080,6 +1087,29 @@ class TurnRowWriter {
 		});
 	}
 
+	/** What the Agent asked of the person and what came of it: a record, a plan, or questions it asked. */
+	request(
+		item: ConversationAskedQuestions | ConversationPlan | ConversationRequestRecord,
+		fold: string | null,
+		depth: 0 | 1,
+	): void {
+		switch (item.kind) {
+			case 'request':
+				this.rows.push({
+					...this.base(`r:${item.id}`, fold, depth),
+					kind: 'request',
+					record: item,
+				});
+				break;
+			case 'plan':
+				this.rows.push({ ...this.base(`pl:${item.id}`, fold, depth), kind: 'plan', plan: item });
+				break;
+			case 'asked':
+				this.rows.push({ ...this.base(`q:${item.id}`, fold, depth), asked: item, kind: 'asked' });
+				break;
+		}
+	}
+
 	/**
 	 * A process, a row for each step, group, text and notice in the order they happened: opened under
 	 * its fold line at `depth` 1, or open as it happens at `depth` 0 in a turn under way, where the
@@ -1160,6 +1190,11 @@ class TurnRowWriter {
 			case 'user-message':
 				this.message(item, true, false, fold);
 				break;
+			case 'asked':
+			case 'plan':
+			case 'request':
+				this.request(item, fold, depth);
+				break;
 			case 'thinking':
 				if (this.#showThinking && hasWords(item)) {
 					this.rows.push({
@@ -1207,6 +1242,9 @@ class TurnRowWriter {
 			} else if (item.kind === 'assistant-message' && item.role === 'note') {
 				writePart(false);
 				this.text(item, 'note', null, 0);
+			} else if (staysOutsideFold(item)) {
+				writePart(false);
+				this.request(item, null, 0);
 			} else {
 				part.push(item);
 			}
@@ -1278,8 +1316,10 @@ export function turnRows({
 	turn,
 	workspace,
 }: TurnRowsInput): ConversationRow[] {
-	const items = turn.items.filter(
-		(item) => item.kind !== 'tool' || showInternalSteps || !INTERNAL_TOOLS.has(item.toolName),
+	const items = withoutReplacedPlanUpdates(
+		turn.items.filter(
+			(item) => item.kind !== 'tool' || showInternalSteps || !INTERNAL_TOOLS.has(item.toolName),
+		),
 	);
 	const firstShown = items.find((item) => item.kind !== 'thinking');
 	const trigger = turnTrigger(turn, firstShown);
@@ -1347,6 +1387,7 @@ export function turnRows({
 			item.kind === 'user-message' ||
 			(item.kind === 'assistant-message' && answers.has(item.id)) ||
 			isNote(item) ||
+			staysOutsideFold(item) ||
 			item === endingError ||
 			item === lastStep;
 		if (outside) {
@@ -1489,6 +1530,11 @@ export function turnRows({
 				writer.step(item, null, 0, failed(outcome) && stepKind(item) === 'run');
 				break;
 			}
+			case 'asked':
+			case 'plan':
+			case 'request':
+				writer.request(item, null, 0);
+				break;
 			case 'notice':
 			case 'thinking':
 				break;
@@ -1523,21 +1569,32 @@ export function turnRows({
 	return writer.rows;
 }
 
-/** A notice or an error outside any fold, as a turn of an Agent's own command shows its output. */
+/**
+ * A notice, an error or a request's record outside any fold, as a turn of an Agent's own command
+ * shows its output.
+ */
 function writeLoose(writer: TurnRowWriter, item: ConversationItem): void {
 	if (item.kind === 'notice') writer.notice(item, null, 0);
 	else if (item.kind === 'error') {
 		writer.rows.push({ ...writer.base(`e:${item.id}`, null, 0), error: item, kind: 'error' });
+	} else if (item.kind === 'request' || item.kind === 'plan' || item.kind === 'asked') {
+		writer.request(item, null, 0);
 	}
 }
 
 /** The item a row shows, which a jump to that item looks for; null for a row of none. */
 function rowItemId(row: ConversationRow): string | null {
 	switch (row.kind) {
+		case 'asked':
+			return row.asked.id;
 		case 'error':
 			return row.error.id;
 		case 'message':
 			return row.message.id;
+		case 'plan':
+			return row.plan.id;
+		case 'request':
+			return row.record.id;
 		case 'notice':
 			return row.notice.id;
 		case 'step':

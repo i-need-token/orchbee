@@ -8,6 +8,7 @@ import type {
 	ConversationContentReference,
 	ConversationControl,
 	ConversationLink,
+	ConversationQuestionAnswer,
 	ConversationSendMode,
 	ConversationUsage,
 	PendingRequest,
@@ -108,7 +109,7 @@ interface ConversationOutgoingMessage {
 }
 
 /** The person's answer to a request: the option chosen, or the answers to its questions. */
-interface PendingAnswer {
+export interface PendingAnswer {
 	readonly requestId: string;
 	/** For an approval or a plan review, the option chosen. */
 	readonly optionId: string | null;
@@ -117,15 +118,7 @@ interface PendingAnswer {
 	/** For an approval that lets the command change, the command as the person changed it. */
 	readonly command: string | null;
 	/** For questions, an answer to each the person answered. */
-	readonly answers: readonly QuestionAnswer[];
-}
-
-interface QuestionAnswer {
-	readonly questionId: string;
-	readonly optionIds: readonly string[];
-	/** An answer of the person's own, where they wrote one. */
-	readonly other: string | null;
-	readonly note: string | null;
+	readonly answers: readonly ConversationQuestionAnswer[];
 }
 
 /** What the view asks of the application that shows it. */

@@ -1,0 +1,47 @@
+/* The tabs in a row that wraps, each in the label face with its check in the success color; the one
+   that shows takes the selected fill. */
+.tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ob-ref-space-1);
+}
+
+.tab {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	max-inline-size: 100%;
+	min-block-size: var(--ob-ref-size-control-sm);
+	padding-inline: var(--ob-ref-space-2);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-full);
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.tab:hover {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.tab[aria-selected='true'] {
+	border-color: var(--ob-sys-color-border-selected);
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.tab:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.label {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.check {
+	display: inline-flex;
+	flex: none;
+	color: var(--ob-sys-color-status-success-text);
+}
