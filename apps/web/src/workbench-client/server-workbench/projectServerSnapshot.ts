@@ -1,5 +1,9 @@
 import { workbenchTabMessages, type IntlShape } from '@orchbee/i18n';
-import type { WorkbenchDockedArea, WorkbenchWorkspace } from '../../project-workspace';
+import {
+	listDockedAreaContexts,
+	type WorkbenchDockedArea,
+	type WorkbenchWorkspace,
+} from '../../project-workspace';
 import type {
 	WorkbenchPublication,
 	WorkbenchPublishedTab,
@@ -66,7 +70,8 @@ const EVEN_SPLIT_RATIO = 0.5;
  * window saw end. What `leaving` names is left out: a Workspace with its terminal context; a Tab, as
  * the TUI leaves out a Tab whose close is progressing; a Panel, as the Server removes it, its
  * sibling taking the split's place; and one child terminal of a Panel. A Tab left with no Panel
- * leaves too, and so does a group it leaves empty.
+ * leaves too, and so does a group it leaves empty, and an Area of Tabs it leaves with none, as the
+ * Server prunes it once the close commits.
  */
 export function projectServerSnapshot(
 	snapshot: WorkbenchSnapshot,
@@ -87,6 +92,14 @@ export function projectServerSnapshot(
 		navigation.workspaceOrder,
 		(workspace) => workspace.workspaceId,
 	);
+	const terminalContexts = snapshot.terminalContexts
+		.filter((context) => !leavingContextIds.has(context.terminalContextId))
+		.map((context) => projectTerminalContext(context, intl, observedEnds, leaving));
+	const emptiedAreas = new Set(
+		terminalContexts
+			.filter((context) => context.tabs.length === 0 && context.withheldTabIds.length > 0)
+			.map((context) => context.terminalContextId),
+	);
 	return {
 		projects: inDisplayOrder(
 			navigation.projects,
@@ -97,24 +110,65 @@ export function projectServerSnapshot(
 			id: project.projectId,
 			name: project.label,
 		})),
-		terminalContexts: snapshot.terminalContexts
-			.filter((context) => !leavingContextIds.has(context.terminalContextId))
-			.map((context) => projectTerminalContext(context, intl, observedEnds, leaving)),
-		workspaces: workspaces.map((workspace) => ({
-			directory: projectWorkspaceDirectory(workspace, directories),
-			floatingTerminalContextIds: (workspace.layout?.floating ?? []).flatMap((area) =>
-				area.kind === 'tabs' ? [area.terminalContextId] : [],
-			),
-			...projectFloatingFileBar(workspace.layout?.floating),
-			id: workspace.workspaceId,
-			...(workspace.layout === undefined
-				? {}
-				: { layout: projectDockedArea(workspace.layout.root) }),
-			name: workspace.label,
-			projectId: workspace.projectId,
-			terminalContextId: workspace.terminalContextId,
-		})),
+		terminalContexts,
+		workspaces: workspaces.map((workspace) => {
+			const layout =
+				workspace.layout === undefined
+					? undefined
+					: shownDockedLayout(projectDockedArea(workspace.layout.root), emptiedAreas);
+			return {
+				directory: projectWorkspaceDirectory(workspace, directories),
+				floatingTerminalContextIds: (workspace.layout?.floating ?? []).flatMap((area) =>
+					area.kind === 'tabs' && !emptiedAreas.has(area.terminalContextId)
+						? [area.terminalContextId]
+						: [],
+				),
+				...projectFloatingFileBar(workspace.layout?.floating),
+				id: workspace.workspaceId,
+				...(layout === undefined ? {} : { layout }),
+				name: workspace.label,
+				projectId: workspace.projectId,
+				// The first docked Area of Tabs the window shows.
+				terminalContextId:
+					(layout === undefined ? undefined : listDockedAreaContexts(layout)[0]) ??
+					workspace.terminalContextId,
+			};
+		}),
 	};
+}
+
+/**
+ * A Workspace's docked split tree without the Areas of Tabs whose every Tab a close takes out, each
+ * leaving as the Server prunes it, its sibling taking the split's place. The last docked Area of
+ * Tabs stays, empty, as on the Server, and where every one would leave, the first one stays.
+ */
+function shownDockedLayout(
+	layout: WorkbenchDockedArea,
+	emptied: ReadonlySet<string>,
+): WorkbenchDockedArea {
+	const docked = listDockedAreaContexts(layout);
+	const leaving = new Set(docked.filter((terminalContextId) => emptied.has(terminalContextId)));
+	const [first] = docked;
+	if (first !== undefined && leaving.size === docked.length) leaving.delete(first);
+	return withoutDockedAreas(layout, leaving) ?? layout;
+}
+
+/** A docked split tree without the Areas of Tabs in `leaving`; null when nothing else is left. */
+function withoutDockedAreas(
+	node: WorkbenchDockedArea,
+	leaving: ReadonlySet<string>,
+): WorkbenchDockedArea | null {
+	switch (node.kind) {
+		case 'tabs':
+			return leaving.has(node.terminalContextId) ? null : node;
+		case 'file-bar':
+			return node;
+		case 'split': {
+			const first = withoutDockedAreas(node.first, leaving);
+			const second = withoutDockedAreas(node.second, leaving);
+			return first === null || second === null ? (first ?? second) : { ...node, first, second };
+		}
+	}
 }
 
 /** A Workspace's File Bar while it floats, which goes back to the right unless it names a side. */
