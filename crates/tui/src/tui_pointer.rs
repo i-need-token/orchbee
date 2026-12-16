@@ -2138,10 +2138,12 @@ impl PointerState {
                         crate::action_menu::MenuTarget::TabProfiles(target.clone())
                     })
                 }
+                // The menu is the focused Area's, so only the title of the box with the focus
+                // opens it.
                 HitResolution::Region(HitTarget::FloatingBoxGrip {
+                    target,
                     grip: crate::tui_layout::BoxGrip::Title,
-                    ..
-                }) if event.button == MouseButton::Right => {
+                }) if event.button == MouseButton::Right && !target.unfocused => {
                     Some(crate::action_menu::MenuTarget::AreaMenu(None))
                 }
                 // A content tab's own menu is Move to… for that content.
