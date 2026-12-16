@@ -3,13 +3,16 @@
    fills the top stays above it, in a layer that takes no room. How tall the rows are together and
    where the drawn ones start change as the list scrolls, so they size elements beside the rows
    rather than ones around them, whose every row the browser would style again. The first row's own
-   room stands above it, since what stays in sight keeps clear of the list's padding. */
+   room stands above it, since what stays in sight keeps clear of the list's padding. The list takes
+   its size from where it is placed, never from its rows, so rows that come and go lay out only the
+   list and never the page around it. */
 .root {
 	position: relative;
 	box-sizing: border-box;
 	block-size: 100%;
 	padding-block: 0 var(--ob-ref-space-8);
 	overflow: hidden auto;
+	contain: size layout;
 	overflow-anchor: none;
 	background: var(--ob-sys-color-surface-canvas);
 	color: var(--ob-sys-color-text-primary);
