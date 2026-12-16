@@ -184,11 +184,26 @@ pub(crate) fn dock_areas(
     }
 }
 
+/// An Area's Tab row `strip` as the shell's Tab row `tabs` leaves it: on the shell's first row the
+/// hidden sidebar's controls keep the columns before `tabs`, and the Tab row starts after them.
+pub(crate) fn inset_strip(strip: Rect, tabs: Rect) -> Rect {
+    if strip.y == tabs.y && strip.x < tabs.x {
+        Rect::new(
+            tabs.x,
+            strip.y,
+            strip.right().saturating_sub(tabs.x),
+            strip.height,
+        )
+    } else {
+        strip
+    }
+}
+
 /// The shell areas the Area of Tabs at `area` takes: its Tab row and its Panel.
 pub(crate) fn docked_shell_areas(areas: &ShellAreas, area: Rect) -> ShellAreas {
     let (tabs, panel) = area_rows(area);
     ShellAreas {
-        tabs,
+        tabs: inset_strip(tabs, areas.tabs),
         panel,
         workbench: area,
         body: area,

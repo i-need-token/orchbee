@@ -480,13 +480,13 @@ Each Area keeps at least 60 columns by 12 rows. Where the layout has no room for
 farthest from the Area this window keeps fold, by the splits between them and then by the distance
 between their centers, until the rest fit; the Area kept never folds. Compact folds every Area but
 the kept one, and Mobile and Minimal draw the focused Area alone with no names. The folded Areas'
-names lead the layout's top row in the layout's order, within half the row: each `‹name glyph›`
-(`<name glyph>` in ASCII) in `text-secondary`, the label of the Tab the Area shows, cut with an
-ellipsis past 16 cells, and the state glyph of the Agent among its Tabs that most needs a person,
-attention pulsing as on a Tab; the strip that starts there begins after them. A press on a name
-shows that Area over the whole layout, as an expanded floating window shows, its name in the current
-Tab's bold `text-primary` on `surface-current`; a press on that name again, or focusing an Area in
-its place, folds it back.
+names lead the layout's top row, after the hidden sidebar's controls where those lead it, in the
+layout's order, within half the row: each `‹name glyph›` (`<name glyph>` in ASCII) in
+`text-secondary`, the label of the Tab the Area shows, cut with an ellipsis past 16 cells, and the
+state glyph of the Agent among its Tabs that most needs a person, attention pulsing as on a Tab; the
+strip that starts there begins after them. A press on a name shows that Area over the whole layout,
+as an expanded floating window shows, its name in the current Tab's bold `text-primary` on
+`surface-current`; a press on that name again, or focusing an Area in its place, folds it back.
 
 While the Session serves the Area commands, a drag of a line between Areas moves it: the line
 where it would stand follows the pointer in the bold focus color, short of where an Area on either
