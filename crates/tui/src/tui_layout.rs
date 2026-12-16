@@ -910,6 +910,7 @@ impl From<DrawnDividerFixture> for DrawnDivider {
             ratio,
             area,
             divider,
+            unfocused: false,
         }
     }
 }

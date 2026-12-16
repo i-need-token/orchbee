@@ -41,6 +41,9 @@ pub struct DrawnDivider {
     pub(crate) ratio: ClientSplitRatio,
     pub(crate) area: Rect,
     pub(crate) divider: Rect,
+    /// Whether this window draws it in an Area of Tabs without the focus, which a press on it
+    /// then focuses first. A split's identity leaves it out.
+    pub(crate) unfocused: bool,
 }
 
 impl DrawnDivider {
@@ -65,7 +68,14 @@ impl DrawnDivider {
             ratio: split.ratio,
             area,
             divider,
+            unfocused: false,
         })
+    }
+
+    /// This divider as an Area of Tabs this window draws without the focus paints it.
+    pub(crate) const fn unfocused(mut self) -> Self {
+        self.unfocused = true;
+        self
     }
 
     /// Whether `other` paints the same split at the same place, whatever the Workbench revision

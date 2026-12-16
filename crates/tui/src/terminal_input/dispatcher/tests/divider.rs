@@ -73,6 +73,7 @@ fn fixture() -> (InputDispatcher, ClientView, Port) {
         ratio: ClientSplitRatio::default(),
         area: Rect::new(0, 0, 101, 30),
         divider: Rect::new(50, 0, 1, 30),
+        unfocused: false,
     };
     let mut hits = HitMapBuilder::new();
     hits.record(

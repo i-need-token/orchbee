@@ -12,6 +12,7 @@ struct Port {
     failed: bool,
     captured: bool,
     submissions: Vec<(DrawnDivider, ClientSplitRatio)>,
+    restores: Vec<WorkbenchTerminalContextId>,
 }
 impl Port {
     fn pointer_divider_resize(&mut self, target: &DrawnDivider, ratio: ClientSplitRatio) {
@@ -30,6 +31,12 @@ impl TerminalInputPort for Port {
         match action {
             SurfaceAction::Layout(LayoutAction::Divider { target, ratio }) => {
                 self.pointer_divider_resize(target, ratio);
+                None
+            }
+            SurfaceAction::FloatingArea(crate::tui_hit_map::FloatingAreaControl::Restore(
+                context,
+            )) => {
+                self.restores.push(context.clone());
                 None
             }
             _ => None,
@@ -80,6 +87,7 @@ fn target() -> DrawnDivider {
         ratio,
         area,
         divider: divide_panes(area, orientation, ratio).unwrap().divider,
+        unfocused: false,
     }
 }
 fn map(target: &DrawnDivider) -> FrameHitMap {
@@ -101,6 +109,7 @@ fn fixture() -> (PointerState, ClientView, Port) {
             failed: false,
             captured: false,
             submissions: Vec::new(),
+            restores: Vec::new(),
         },
     )
 }
@@ -173,6 +182,24 @@ fn divider_projection_uses_exact_painted_source_and_clears_on_transport_loss() {
 
     pointer.set_host_focus(false);
     assert_eq!(projected(&pointer, &target), ProjectedPointer::Rest);
+}
+
+/// A press on a divider of an Area this window draws without the focus focuses that Area and
+/// drags there once it holds the focus; a focus that has to wait for its selection leaves the
+/// press at that, with no refusal to report.
+#[test]
+fn another_areas_divider_focuses_its_area_and_drags_once_it_holds_the_focus() {
+    for focus_waits in [false, true] {
+        let (mut pointer, mut view, mut port) = fixture();
+        let painted = port.target.clone().unfocused();
+        pointer.publish(map(&painted));
+        port.failed = focus_waits;
+        let (x, y) = (painted.divider.x, painted.divider.y);
+        report(&mut pointer, &mut view, &mut port, MouseAction::Press, x, y);
+        assert_eq!(port.restores, std::slice::from_ref(&painted.source.context));
+        assert_eq!(pointer.divider_preview().is_some(), !focus_waits);
+        assert_eq!(view.notice(), None);
+    }
 }
 
 #[test]

@@ -1958,6 +1958,7 @@ fn paint_companions(
                                 split,
                             )
                         })
+                        .map(crate::tui_layout::DrawnDivider::unfocused)
                         .collect()
                 });
             let companion = floating_boxes::Companion {
