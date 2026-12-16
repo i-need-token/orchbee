@@ -222,6 +222,23 @@ function durationOf(
 	return duration === undefined ? null : duration.secs * 1000 + Math.round(duration.nanos / 1e6);
 }
 
+/**
+ * A folder as a path on the computer that ran Codex: its app writes a command's folder as a `file:`
+ * address, and the rest of a record as a path, so the two compare as the same folder.
+ */
+function localPath(folder: string | undefined): string | null {
+	if (folder === undefined) return null;
+	if (!folder.startsWith('file:')) return folder;
+	let path: string;
+	try {
+		path = decodeURIComponent(new URL(folder).pathname);
+	} catch {
+		return folder;
+	}
+	// A Windows drive's address keeps a slash before the drive, which its path does not.
+	return /^\/[a-z]:/iu.test(path) ? path.slice(1).replaceAll('/', '\\') : path;
+}
+
 function blockTexts(blocks: readonly unknown[]): string {
 	return blocks
 		.map((block) => {
@@ -309,7 +326,7 @@ export class CodexTranscript implements TranscriptReader {
 			const meta = sessionMeta.safeParse(payload);
 			if (meta.success) {
 				this.#id ??= meta.data.id ?? null;
-				this.#workspace ??= meta.data.cwd ?? null;
+				this.#workspace ??= localPath(meta.data.cwd);
 			}
 			return;
 		}
@@ -662,7 +679,7 @@ export class CodexTranscript implements TranscriptReader {
 		let status = STATUSES.get(item.status ?? '') ?? 'unknown';
 		if (status === 'succeeded' && exitCode !== null && exitCode !== 0) status = 'failed';
 		command.status = status;
-		command.command = { commandLine, exitCode, workingDirectory: item.cwd ?? null };
+		command.command = { commandLine, exitCode, workingDirectory: localPath(item.cwd) };
 		command.durationMs = durationOf(item.duration);
 		const output = item.aggregated_output ?? '';
 		command.output =
@@ -952,7 +969,7 @@ export class CodexTranscript implements TranscriptReader {
 			run.command = {
 				commandLine,
 				exitCode: null,
-				workingDirectory: parsed.success ? (parsed.data.workdir ?? null) : null,
+				workingDirectory: parsed.success ? localPath(parsed.data.workdir) : null,
 			};
 			return run;
 		}
