@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { RecordCensus, type CensusEntry, type RecordLanding } from '../agent-conversation-coverage';
 import type {
 	AgentConversation,
 	ConversationImage,
@@ -41,6 +42,14 @@ const ACTIONS: ReadonlyMap<string, ConversationToolAction> = new Map([
 	['swarm', 'subagent'],
 	['update_steps', 'plan'],
 	['write_file', 'create'],
+]);
+
+/** Where a tool's calls land, where that is not a step's line. */
+const TOOL_LANDINGS: ReadonlyMap<string, RecordLanding> = new Map([
+	['ask_question', 'question'],
+	['invoke_subagent', 'subagent'],
+	['swarm', 'subagent'],
+	['update_steps', 'plan'],
 ]);
 
 const STATUSES: ReadonlyMap<string, ConversationToolStatus> = new Map([
@@ -137,6 +146,7 @@ interface PendingCall {
  * finishing wakes the Agent.
  */
 export class AntigravityTranscript implements TranscriptReader {
+	readonly #census = new RecordCensus();
 	readonly #context: TranscriptContext;
 	readonly #assembler = new ConversationAssembler();
 	readonly #pending = new Map<number, PendingCall>();
@@ -167,15 +177,18 @@ export class AntigravityTranscript implements TranscriptReader {
 		const id = String(line.start);
 		switch (record.type) {
 			case 'USER_INPUT':
+				this.#census.count(record.type, 'message');
 				this.#userInput(record, line, id, time);
 				return;
 			case 'PLANNER_RESPONSE':
 				this.#response(record, line, id, time);
 				return;
 			case 'GENERIC':
-				if (!this.#result(record, line)) this.#unrecognized(line, 'GENERIC', time, 'record');
+				if (this.#result(record, line)) this.#census.count(record.type, 'details');
+				else this.#unrecognized(line, 'GENERIC', time, 'record');
 				return;
 			case 'SYSTEM_MESSAGE': {
+				this.#census.count(record.type, 'notice');
 				const content = record.content ?? '';
 				this.#assembler.add({
 					id,
@@ -193,6 +206,7 @@ export class AntigravityTranscript implements TranscriptReader {
 				return;
 			}
 			case 'ERROR_MESSAGE': {
+				this.#census.count(record.type, 'error');
 				const field = record.error === undefined ? 'content' : 'error';
 				const text = record.error ?? record.content ?? '';
 				this.#assembler.add({
@@ -204,6 +218,7 @@ export class AntigravityTranscript implements TranscriptReader {
 				return;
 			}
 			case 'CHECKPOINT': {
+				this.#census.count(record.type, 'divider');
 				const content = record.content ?? '';
 				this.#assembler.separate({
 					compaction: {
@@ -246,12 +261,17 @@ export class AntigravityTranscript implements TranscriptReader {
 		};
 	}
 
+	census(): readonly CensusEntry[] {
+		return this.#census.entries();
+	}
+
 	#unrecognized(
 		line: JsonlLine,
 		typeName: string,
 		time: number | null,
 		mode: 'line' | 'record',
 	): void {
+		this.#census.count(typeName, 'unrecognized');
 		this.#assembler.unrecognized(
 			{
 				id: `u${String(line.start)}`,
@@ -305,6 +325,7 @@ export class AntigravityTranscript implements TranscriptReader {
 		const assembler = this.#assembler;
 		const thinking = record.thinking ?? '';
 		if (thinking.trim() !== '') {
+			this.#census.count(`${record.type}/thinking`, 'thinking');
 			assembler.add({
 				durationMs: null,
 				id: `${id}.thinking`,
@@ -315,6 +336,7 @@ export class AntigravityTranscript implements TranscriptReader {
 		}
 		const content = record.content ?? '';
 		if (content.trim() !== '') {
+			this.#census.count(`${record.type}/content`, 'text');
 			assembler.add({
 				id: `${id}.message`,
 				kind: 'assistant-message',
@@ -325,6 +347,10 @@ export class AntigravityTranscript implements TranscriptReader {
 		}
 		const calls = record.tool_calls ?? [];
 		calls.forEach((call, index) => {
+			this.#census.count(
+				`${record.type}/tool_call/${call.name}`,
+				TOOL_LANDINGS.get(call.name) ?? 'step',
+			);
 			const parsed = toolArguments.safeParse(call.args);
 			const args: ToolArguments = parsed.success ? parsed.data : {};
 			const argsPath = ['tool_calls', index, 'args'];

@@ -1,3 +1,4 @@
+import type { CensusEntry } from '../agent-conversation-coverage';
 import type {
 	AgentConversation,
 	AgentConversationSource,
@@ -45,6 +46,12 @@ export type ConversationPiece =
 export type TranscriptRequest =
 	| { readonly kind: 'cancel'; readonly requestId: number }
 	| {
+			readonly file: File;
+			readonly kind: 'census';
+			readonly requestId: number;
+			readonly source: AgentConversationSource;
+	  }
+	| {
 			readonly context: TranscriptOpenContext;
 			readonly file: File;
 			readonly kind: 'open';
@@ -64,8 +71,11 @@ export type TranscriptRequest =
 	  };
 
 export type TranscriptResponse =
+	| { readonly census: readonly CensusEntry[]; readonly kind: 'census'; readonly requestId: number }
 	| { readonly kind: 'content'; readonly requestId: number; readonly result: ConversationContent }
 	| {
+			/** What the reader met in the whole record; null for a stage that read only part of it. */
+			readonly census: readonly CensusEntry[] | null;
 			readonly kind: 'conversation-end';
 			readonly requestId: number;
 			readonly stage: ConversationStage;

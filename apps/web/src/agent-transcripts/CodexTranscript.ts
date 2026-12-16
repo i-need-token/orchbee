@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { RecordCensus, type CensusEntry, type RecordLanding } from '../agent-conversation-coverage';
 import type {
 	AgentConversation,
 	ConversationFileChange,
@@ -30,20 +31,54 @@ import {
 	type TranscriptReader,
 } from './transcript-reader';
 
-/** Records that hold the session's settings and accounts, which show nothing. */
-const SETTINGS: ReadonlySet<string> = new Set([
-	'inter_agent_communication_metadata',
-	'session_meta',
-	'token_usage_record',
-	'turn_context',
-	'world_state',
+/** Records that hold the session's settings and accounts, which no line shows, by where they land. */
+const SETTINGS: ReadonlyMap<string, RecordLanding> = new Map([
+	// What another Agent's message says shows from the message itself.
+	['inter_agent_communication_metadata', 'duplicate'],
+	['token_usage_record', 'controls'],
+	['turn_context', 'controls'],
+	['world_state', 'model-context'],
 ]);
 
-/** Events that only account for the session, which show nothing. */
-const ACCOUNTING_EVENTS: ReadonlySet<string> = new Set(['thread_settings_applied', 'token_count']);
+/** Events that only account for the session, which no line shows. */
+const ACCOUNTING_EVENTS: ReadonlyMap<string, RecordLanding> = new Map([
+	['thread_settings_applied', 'controls'],
+	['token_count', 'controls'],
+]);
 
 /** Response items that set up the model rather than say anything. */
-const SETUP_ITEMS: ReadonlySet<string> = new Set(['additional_tools', 'configuration_update']);
+const SETUP_ITEMS: ReadonlyMap<string, RecordLanding> = new Map([
+	['additional_tools', 'model-context'],
+	['configuration_update', 'controls'],
+]);
+
+/** Where an item lands, by its type. */
+const ITEM_LANDINGS: ReadonlyMap<string, RecordLanding> = new Map([
+	['AgentMessage', 'text'],
+	['CollabAgentToolCall', 'step'],
+	['CommandExecution', 'step'],
+	['ContextCompaction', 'divider'],
+	['Extension', 'step'],
+	['FileChange', 'step'],
+	['FunctionCallOutput', 'details'],
+	['ImageView', 'step'],
+	['McpToolCall', 'step'],
+	['Plan', 'plan'],
+	['Reasoning', 'thinking'],
+	['SubAgentActivity', 'subagent'],
+	['UserMessage', 'message'],
+]);
+
+/** Where a call lands, by its name without its namespace, where that is not a step's line. */
+const CALL_LANDINGS: ReadonlyMap<string, RecordLanding> = new Map([
+	['list_agents', 'internal'],
+	['request_user_input', 'question'],
+	['request_user_input_async', 'question'],
+	['send_message_to_user_async', 'text'],
+	['spawn_agent', 'subagent'],
+	['tool_search', 'internal'],
+	['update_plan', 'plan'],
+]);
 
 /** Text Codex puts in a user message for the model, which the person did not write. */
 const INJECTED =
@@ -290,6 +325,18 @@ function step(
  * that no item stands for, such as a wait on another Agent, shows as a step of its own.
  */
 export class CodexTranscript implements TranscriptReader {
+	readonly #census = new RecordCensus();
+	/**
+	 * The records only the messages and calls show, which repeat the items where the rollout records
+	 * items.
+	 */
+	readonly #fallbackCensus = new RecordCensus();
+	/** Each call's type and landing, which is a repeat where an item stands for the call. */
+	readonly #callCensus = new Map<
+		string,
+		{ readonly type: string; readonly landing: RecordLanding }
+	>();
+	#finishedCensus: readonly CensusEntry[] = [];
 	readonly #context: TranscriptContext;
 	readonly #events: CodexAssembly = { assembler: new ConversationAssembler(), turnId: null };
 	/** The messages and calls, until an item shows that the rollout records items. */
@@ -323,6 +370,7 @@ export class CodexTranscript implements TranscriptReader {
 		const { payload, timestamp, type } = parsed.data;
 		const time = recordTime(timestamp);
 		if (type === 'session_meta') {
+			this.#census.count(type, 'header');
 			const meta = sessionMeta.safeParse(payload);
 			if (meta.success) {
 				this.#id ??= meta.data.id ?? null;
@@ -330,9 +378,16 @@ export class CodexTranscript implements TranscriptReader {
 			}
 			return;
 		}
-		if (SETTINGS.has(type)) return;
+		const setting = SETTINGS.get(type);
+		if (setting !== undefined) {
+			this.#census.count(type, setting);
+			return;
+		}
 		if (type === 'compacted') {
-			if (this.#fallback !== null) this.#separate(this.#fallback, line, time);
+			if (this.#fallback !== null) {
+				this.#fallbackCensus.count(type, 'divider');
+				this.#separate(this.#fallback, line, time);
+			}
 			return;
 		}
 		const typed = typedPayload.safeParse(payload);
@@ -359,6 +414,13 @@ export class CodexTranscript implements TranscriptReader {
 				turn.ending = 'failed';
 			settleUnresolvedSteps(turn, this.#resolved);
 		});
+		const census = new RecordCensus();
+		census.add(this.#census.entries());
+		census.add(this.#fallbackCensus.entries(), fallback === null ? 'duplicate' : null);
+		for (const [callId, { landing, type }] of this.#callCensus) {
+			census.count(type, fallback === null && this.#itemIds.has(callId) ? 'duplicate' : landing);
+		}
+		this.#finishedCensus = census.entries();
 		return {
 			entries,
 			id: this.#id ?? this.#context.id ?? 'codex',
@@ -367,6 +429,10 @@ export class CodexTranscript implements TranscriptReader {
 			truncatedStart: this.#context.partial,
 			workspace: this.#workspace ?? this.#context.workspace,
 		};
+	}
+
+	census(): readonly CensusEntry[] {
+		return this.#finishedCensus;
 	}
 
 	#assemblies(): CodexAssembly[] {
@@ -379,6 +445,7 @@ export class CodexTranscript implements TranscriptReader {
 		time: number | null,
 		mode: 'line' | 'record',
 	): void {
+		this.#census.count(typeName, 'unrecognized');
 		const record = {
 			id: `u${String(line.start)}`,
 			record: { token: encodeContentToken({ end: line.end, mode, path: [], start: line.start }) },
@@ -408,7 +475,11 @@ export class CodexTranscript implements TranscriptReader {
 	}
 
 	#event(kind: string, payload: unknown, line: JsonlLine, time: number | null): void {
-		if (ACCOUNTING_EVENTS.has(kind)) return;
+		const accounting = ACCOUNTING_EVENTS.get(kind);
+		if (accounting !== undefined) {
+			this.#census.count(`event_msg/${kind}`, accounting);
+			return;
+		}
 		const id = `t${String(line.start)}`;
 		if (kind === 'item_completed') {
 			const completed = itemCompleted.safeParse(payload);
@@ -434,6 +505,7 @@ export class CodexTranscript implements TranscriptReader {
 				this.#unrecognized(line, `event_msg/${kind}`, time, 'record');
 				return;
 			}
+			this.#census.count(`event_msg/${kind}`, 'fold');
 			for (const assembly of this.#assemblies()) {
 				const turn = this.#turnOf(assembly, event.data.turn_id, id, time);
 				if (kind === 'task_started') continue;
@@ -478,23 +550,42 @@ export class CodexTranscript implements TranscriptReader {
 			if (item.kind === 'tool') this.#resolved.add(item);
 			assembler.add(item);
 		};
+		const landing = ITEM_LANDINGS.get(type);
+		if (landing !== undefined && this.#readItem(type, value, line, id, time, elapsed, turn, add)) {
+			this.#census.count(`item/${type}`, landing);
+			return;
+		}
+		this.#unrecognized(line, `item/${type}`, time, 'record');
+	}
+
+	/** Reads an item of a type the reader knows; answers whether it read as its type says. */
+	#readItem(
+		type: string,
+		value: unknown,
+		line: JsonlLine,
+		id: string,
+		time: number | null,
+		elapsed: number | null,
+		turn: DraftTurn,
+		add: (item: ConversationItem) => void,
+	): boolean {
 		switch (type) {
 			case 'UserMessage': {
 				const message = this.#userMessage(value, line, id, time);
-				if (message === null) return;
+				if (message === null) return false;
 				if (turn.prompt === null && turn.items.length === 0 && !turn.continued) {
 					turn.prompt = message;
 				} else {
 					add({ ...message, via: 'queued' });
 				}
-				return;
+				return true;
 			}
 			case 'AgentMessage': {
 				const parsed = agentMessageItem.safeParse(value);
-				if (!parsed.success) break;
+				if (!parsed.success) return false;
 				const questions = (parsed.data.questions ?? []).map(({ title }) => `- ${title}`);
 				const text = [blockTexts(parsed.data.content), ...questions].join('\n');
-				if (text.trim() === '') return;
+				if (text.trim() === '') return true;
 				add({
 					id,
 					kind: 'assistant-message',
@@ -502,11 +593,11 @@ export class CodexTranscript implements TranscriptReader {
 					text: lineText(line, text, [...ITEM_PATH, 'content'], 'text', TEXT_LIMITS.reply),
 					time,
 				});
-				return;
+				return true;
 			}
 			case 'Reasoning': {
 				const parsed = reasoningItem.safeParse(value);
-				if (!parsed.success) break;
+				if (!parsed.success) return false;
 				const summary = blockTexts(parsed.data.summary_text);
 				const text = summary === '' ? blockTexts(parsed.data.raw_content) : summary;
 				const field = summary === '' ? 'raw_content' : 'summary_text';
@@ -520,23 +611,23 @@ export class CodexTranscript implements TranscriptReader {
 							: lineText(line, text, [...ITEM_PATH, field], 'text', TEXT_LIMITS.thinking),
 					time,
 				});
-				return;
+				return true;
 			}
 			case 'CommandExecution': {
 				const parsed = commandItem.safeParse(value);
-				if (!parsed.success) break;
+				if (!parsed.success) return false;
 				add(this.#command(parsed.data, line, id, time));
-				return;
+				return true;
 			}
 			case 'FileChange': {
 				const parsed = fileChangeItem.safeParse(value);
-				if (!parsed.success) break;
+				if (!parsed.success) return false;
 				add(this.#fileChange(parsed.data, line, id, time));
-				return;
+				return true;
 			}
 			case 'SubAgentActivity': {
 				const parsed = subagentItem.safeParse(value);
-				if (!parsed.success) break;
+				if (!parsed.success) return false;
 				const activity = step(id, time, 'subagent', type, parsed.data.agent_path ?? null);
 				const thread = parsed.data.agent_thread_id;
 				activity.subagent = {
@@ -546,28 +637,28 @@ export class CodexTranscript implements TranscriptReader {
 				};
 				activity.status = 'succeeded';
 				add(activity);
-				return;
+				return true;
 			}
 			case 'Extension': {
 				const parsed = extensionItem.safeParse(value);
-				if (!parsed.success) break;
+				if (!parsed.success) return false;
 				add(this.#extension(parsed.data, id, time));
-				return;
+				return true;
 			}
 			case 'ContextCompaction':
 				this.#separate(this.#events, line, time);
-				return;
+				return true;
 			case 'ImageView': {
 				const parsed = imageViewItem.safeParse(value);
-				if (!parsed.success) break;
+				if (!parsed.success) return false;
 				const view = step(id, time, 'read', type, parsed.data.path ?? null);
 				view.status = 'succeeded';
 				add(view);
-				return;
+				return true;
 			}
 			case 'CollabAgentToolCall': {
 				const parsed = collaborationItem.safeParse(value);
-				if (!parsed.success) break;
+				if (!parsed.success) return false;
 				const thread = parsed.data.receiver_thread_ids[0];
 				const call = step(id, time, 'subagent', parsed.data.tool ?? type, null);
 				call.subagent = {
@@ -578,23 +669,23 @@ export class CodexTranscript implements TranscriptReader {
 				call.status = STATUSES.get(parsed.data.status ?? '') ?? 'unknown';
 				call.durationMs = elapsed;
 				add(call);
-				return;
+				return true;
 			}
 			case 'McpToolCall': {
 				const parsed = mcpItem.safeParse(value);
-				if (!parsed.success) break;
+				if (!parsed.success) return false;
 				add(this.#mcp(parsed.data, line, id, time));
-				return;
+				return true;
 			}
 			case 'FunctionCallOutput': {
 				const parsed = namedOutput.safeParse(value);
-				if (!parsed.success) break;
+				if (!parsed.success) return false;
 				add(this.#namedOutput(parsed.data, line, [...ITEM_PATH, 'output'], id, time));
-				return;
+				return true;
 			}
 			case 'Plan': {
 				const parsed = planItem.safeParse(value);
-				if (!parsed.success) break;
+				if (!parsed.success) return false;
 				add({
 					id,
 					kind: 'assistant-message',
@@ -602,12 +693,11 @@ export class CodexTranscript implements TranscriptReader {
 					text: lineText(line, parsed.data.text, [...ITEM_PATH, 'text'], 'text', TEXT_LIMITS.reply),
 					time,
 				});
-				return;
+				return true;
 			}
 			default:
-				break;
+				return false;
 		}
-		this.#unrecognized(line, `item/${type}`, time, 'record');
 	}
 
 	#userMessage(
@@ -786,21 +876,39 @@ export class CodexTranscript implements TranscriptReader {
 	}
 
 	#response(kind: string, payload: unknown, line: JsonlLine, time: number | null): void {
-		if (SETUP_ITEMS.has(kind)) return;
+		const type = `response_item/${kind}`;
+		const setup = SETUP_ITEMS.get(kind);
+		if (setup !== undefined) {
+			this.#census.count(type, setup);
+			return;
+		}
 		const id = String(line.start);
 		const fallback = this.#fallback;
 		switch (kind) {
 			case 'message': {
-				if (fallback === null) return;
 				const parsed = responseMessage.safeParse(payload);
 				if (!parsed.success) break;
+				const { role } = parsed.data;
+				if (role === 'developer') {
+					this.#census.count(`${type}/${role}`, 'model-context');
+					return;
+				}
+				if (fallback === null) {
+					this.#census.count(`${type}/${role}`, 'duplicate');
+					return;
+				}
+				this.#fallbackCensus.count(`${type}/${role}`, role === 'user' ? 'message' : 'text');
 				this.#fallbackMessage(fallback, parsed.data, line, id, time);
 				return;
 			}
 			case 'reasoning': {
-				if (fallback === null) return;
+				if (fallback === null) {
+					this.#census.count(type, 'duplicate');
+					return;
+				}
 				const parsed = responseReasoning.safeParse(payload);
 				if (!parsed.success) break;
+				this.#fallbackCensus.count(type, 'thinking');
 				const text = blockTexts(parsed.data.summary);
 				fallback.assembler.add({
 					durationMs: null,
@@ -822,13 +930,16 @@ export class CodexTranscript implements TranscriptReader {
 			case 'custom_tool_call_output': {
 				const parsed = callOutput.safeParse(payload);
 				if (parsed.success) {
+					this.#census.count(type, 'details');
 					this.#callOutput(parsed.data, line);
 					return;
 				}
 				const named = namedOutput.safeParse(payload);
 				if (!named.success) break;
 				// Recorded items hold the same output as an item of its own.
-				if (fallback !== null) {
+				if (fallback === null) this.#census.count(type, 'duplicate');
+				else {
+					this.#fallbackCensus.count(type, 'details');
 					fallback.assembler.add(
 						this.#namedOutput(named.data, line, ['payload', 'output'], id, time),
 					);
@@ -838,6 +949,7 @@ export class CodexTranscript implements TranscriptReader {
 			case 'agent_message': {
 				const parsed = agentMessage.safeParse(payload);
 				if (!parsed.success) break;
+				this.#census.count(type, 'trigger');
 				const text = blockTexts(parsed.data.content);
 				const from = parsed.data.author ?? '';
 				const notice: ConversationItem = {
@@ -934,6 +1046,8 @@ export class CodexTranscript implements TranscriptReader {
 			input = parsed.data.input ?? '';
 		}
 		const field = kind === 'function_call' ? 'arguments' : 'input';
+		const type = `response_item/${kind}/${name}`;
+		const landing = CALL_LANDINGS.get(name.slice(name.lastIndexOf('.') + 1)) ?? 'step';
 		const make = (): DraftToolStep => {
 			const call = this.#callStep(name, input, id, time);
 			call.input =
@@ -947,7 +1061,12 @@ export class CodexTranscript implements TranscriptReader {
 			fallback.assembler.add(call);
 		}
 		// A shell command a script runs shows as the command's own item.
-		if (kind === 'custom_tool_call' && name === 'exec') return;
+		if (kind === 'custom_tool_call' && name === 'exec') {
+			if (fallback === null) this.#census.count(type, 'duplicate');
+			else this.#fallbackCensus.count(type, landing);
+			return;
+		}
+		this.#callCensus.set(callId, { landing, type });
 		const call = make();
 		this.#calls.set(callId, call);
 		this.#callTurns.set(call, this.#events.assembler.add(call));

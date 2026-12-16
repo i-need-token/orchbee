@@ -36,6 +36,58 @@ export const agentConversationPreviewMessages = defineMessages({
 		'Button that copies the readings as text.',
 	),
 	count: message('agentConversationPreview.count', 'How many conversations the list holds.'),
+	coverageAll: message(
+		'agentConversationPreview.coverage.all',
+		'Option of the coverage panel that counts every picked record.',
+	),
+	coverageConversation: message(
+		'agentConversationPreview.coverage.conversation',
+		'Option of the coverage panel that counts the open conversation’s record.',
+	),
+	coverageMost: message(
+		'agentConversationPreview.coverage.most',
+		'Button under a record type that opens the record holding the most of that type; file is the end of its path.',
+	),
+	coverageNoConversation: message(
+		'agentConversationPreview.coverage.noConversation',
+		'In the coverage panel before a conversation is open.',
+	),
+	coverageNoRecords: message(
+		'agentConversationPreview.coverage.noRecords',
+		'In the coverage panel before any record is picked.',
+	),
+	coverageReading: message(
+		'agentConversationPreview.coverage.reading',
+		'In the coverage panel while the open conversation’s record is still being read.',
+	),
+	coverageScan: message(
+		'agentConversationPreview.coverage.scan',
+		'Button that reads every picked record to count its types.',
+	),
+	coverageScanned: message(
+		'agentConversationPreview.coverage.scanned',
+		'How many of the picked records the scan has read.',
+	),
+	coverageScope: message(
+		'agentConversationPreview.coverage.scope',
+		'Label of the switch between the open conversation and every picked record.',
+	),
+	coverageStop: message(
+		'agentConversationPreview.coverage.stop',
+		'Button that stops the scan where it is.',
+	),
+	coverageSummary: message(
+		'agentConversationPreview.coverage.summary',
+		'How many record types the count found, and how many records no reader recognizes.',
+	),
+	coverageTitle: message(
+		'agentConversationPreview.coverage.title',
+		'Title of the panel that tells whether every type of record shows.',
+	),
+	coverageUnreadable: message(
+		'agentConversationPreview.coverage.unreadable',
+		'How many picked records the scan could not read.',
+	),
 	elements: message(
 		'agentConversationPreview.readings.elements',
 		'How many elements the page has now.',
@@ -67,6 +119,90 @@ export const agentConversationPreviewMessages = defineMessages({
 	internalSteps: message(
 		'agentConversationPreview.internalSteps',
 		'Switch that shows the steps an Agent takes to find its own tools, for debugging.',
+	),
+	landingBackground: message(
+		'agentConversationPreview.landing.background',
+		'Where a record type shows: the list of background tasks (D6).',
+	),
+	landingControls: message(
+		'agentConversationPreview.landing.controls',
+		'Where a record type shows: the values of the model, effort, mode and usage controls (C3–C6).',
+	),
+	landingDetails: message(
+		'agentConversationPreview.landing.details',
+		'Where a record type shows: a step’s details (T6).',
+	),
+	landingDivider: message(
+		'agentConversationPreview.landing.divider',
+		'Where a record type shows: a divider across the conversation (T10).',
+	),
+	landingDuplicate: message(
+		'agentConversationPreview.landing.duplicate',
+		'A record type that shows nothing because another record says the same.',
+	),
+	landingError: message(
+		'agentConversationPreview.landing.error',
+		'Where a record type shows: an error card (T12).',
+	),
+	landingFold: message(
+		'agentConversationPreview.landing.fold',
+		'Where a record type shows: a turn’s fold line, which says how it ended and how long it took (T9).',
+	),
+	landingHeader: message(
+		'agentConversationPreview.landing.header',
+		'Where a record type shows: the conversation’s header (H1).',
+	),
+	landingInternal: message(
+		'agentConversationPreview.landing.internal',
+		'A record type that shows nothing because it is the Agent’s own bookkeeping.',
+	),
+	landingLater: message(
+		'agentConversationPreview.landing.later',
+		'A record type that shows nothing yet, kept for a feature to come.',
+	),
+	landingMessage: message(
+		'agentConversationPreview.landing.message',
+		'Where a record type shows: a person’s message (T1).',
+	),
+	landingModelContext: message(
+		'agentConversationPreview.landing.modelContext',
+		'A record type that shows nothing because it is what the Agent tells its model.',
+	),
+	landingNotice: message(
+		'agentConversationPreview.landing.notice',
+		'Where a record type shows: a notice line (T11).',
+	),
+	landingPlan: message(
+		'agentConversationPreview.landing.plan',
+		'Where a record type shows: a plan card (T13).',
+	),
+	landingQuestion: message(
+		'agentConversationPreview.landing.question',
+		'Where a record type shows: the record of a question and its answer (T14).',
+	),
+	landingStep: message(
+		'agentConversationPreview.landing.step',
+		'Where a record type shows: a step line (T5).',
+	),
+	landingSubagent: message(
+		'agentConversationPreview.landing.subagent',
+		'Where a record type shows: a subagent card (T7).',
+	),
+	landingText: message(
+		'agentConversationPreview.landing.text',
+		'Where a record type shows: what the Agent said along the way or as its answer (T3, T8).',
+	),
+	landingThinking: message(
+		'agentConversationPreview.landing.thinking',
+		'Where a record type shows: thinking (T4).',
+	),
+	landingTrigger: message(
+		'agentConversationPreview.landing.trigger',
+		'Where a record type shows: the line that says what started a turn the person did not start (T2).',
+	),
+	landingUnrecognized: message(
+		'agentConversationPreview.landing.unrecognized',
+		'Where a record type shows: as an unrecognized record, which no reader knows (T18).',
 	),
 	language: message(
 		'agentConversationPreview.language',

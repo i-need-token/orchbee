@@ -6,6 +6,7 @@ import { TranscriptWorkerClient } from '../agent-transcripts';
 import { loadCodeEditor, prefetchCodeEditor } from '../code-editor';
 import { loadMarkdownPreview } from '../markdown-preview';
 import { ConversationPreview } from './components/conversation-preview/ConversationPreview';
+import { CoverageScan } from './CoverageScan';
 import { OpenedTranscript, type PreviewMessagePorts } from './OpenedTranscript';
 import { PreviewReadings } from './PreviewReadings';
 import { PreviewSettings } from './PreviewSettings';
@@ -42,6 +43,7 @@ export function startConversationPreview(view: Window): void {
 		},
 	};
 	const opened = new OpenedTranscript(client, library, readings, messagePorts);
+	const scan = new CoverageScan(library, view);
 	// A conversation's messages need the Markdown chunk and their code the code editor. Both load
 	// while the page waits for a pick, so neither holds up the first conversation or its scrolling.
 	prefetchCodeEditor(locale);
@@ -55,11 +57,12 @@ export function startConversationPreview(view: Window): void {
 		'pagehide',
 		() => {
 			stopReadings();
+			scan.cancel();
 			client.dispose();
 		},
 		{ once: true },
 	);
 	createRoot(container).render(
-		createElement(ConversationPreview, { library, opened, readings, settings }),
+		createElement(ConversationPreview, { library, opened, readings, scan, settings }),
 	);
 }
