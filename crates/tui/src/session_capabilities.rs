@@ -12,8 +12,8 @@ use orchbee_connection_handshake::{
     RECONNECT, STREAM_OUTCOME_UNKNOWN, TERMINAL_FILE_TRANSFER, TERMINAL_FOCUS,
     TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, TERMINAL_RUNTIME_HUB_ELEVATED,
     TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
-    UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK, UPDATE_PHASES, WORKBENCH_AREAS, WORKSPACE_GIT_CHANGES,
-    WORKSPACE_IDLE, WORKTREE_BRANCH_REMOVAL, WORKTREES_PATH,
+    UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK, UPDATE_PHASES, WORKBENCH_AREAS, WORKBENCH_WEB_PAGES,
+    WORKSPACE_GIT_CHANGES, WORKSPACE_IDLE, WORKTREE_BRANCH_REMOVAL, WORKTREES_PATH,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -33,7 +33,8 @@ pub enum SessionAction {
     ChangeMachine,
 }
 
-/// Every capability this build's `client-server` offer lists, with the TUI actions that need it.
+/// Every capability this build's `client-server` offer lists, with the TUI actions that need it,
+/// those a release switch withholds included.
 const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // Without it, a double-click on a finished Agent's row only opens the Agent; typing into its
     // terminal still acknowledges it.
@@ -131,6 +132,9 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // offers none of them, and the Server shows it each Workspace's first Area of Tabs alone and
     // each Panel's first terminal.
     (WORKBENCH_AREAS, &[]),
+    // The Server reads it itself: without it, each Workspace shows without its web pages, and
+    // closing what holds one is refused. The TUI shows a page as a card, as it shows a file.
+    (WORKBENCH_WEB_PAGES, &[]),
     // The Server reads it itself: without it, a Workspace's Git answer carries no line counts,
     // and its sidebar row shows none.
     (WORKSPACE_GIT_CHANGES, &[]),

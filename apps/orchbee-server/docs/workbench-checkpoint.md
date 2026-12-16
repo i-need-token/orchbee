@@ -25,12 +25,12 @@ text.
 
 ## Model
 
-| Operation              | Preconditions                                                                                                                            | Result and invariant                                                                                                                                              |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Capture                | Authority is not retired; committed graph is valid; every Directory and bound Presentation belongs to the supplied local Worker.         | One bounded checkpoint; source authority is unchanged; process bindings and Worker identities are removed.                                                        |
-| Decode                 | Strict version 3, 2 or 1 document (version 1 for its step), bounded bytes, normalized navigation, valid graph, counters and directories. | Complete retained configuration or a typed rejection; never partial or empty fallback.                                                                            |
-| Reconstruct            | Caller supplies a fresh boot Session identity and its admitted local Worker.                                                             | Retained structural IDs and local paths, fresh directory ownership, unbound Presentations, fresh profile Session prefixes, revision 0 and empty transient owners. |
-| Allocate after restore | Restored high-water counter permits advancement.                                                                                         | IDs remain above all previously allocated counters; exhaustion keeps the ordinary typed rejection.                                                                |
+| Operation              | Preconditions                                                                                                                               | Result and invariant                                                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Capture                | Authority is not retired; committed graph is valid; every Directory and bound Presentation belongs to the supplied local Worker.            | One bounded checkpoint; source authority is unchanged; process bindings and Worker identities are removed.                                                        |
+| Decode                 | Strict version 4, 3, 2 or 1 document (version 1 for its step), bounded bytes, normalized navigation, valid graph, counters and directories. | Complete retained configuration or a typed rejection; never partial or empty fallback.                                                                            |
+| Reconstruct            | Caller supplies a fresh boot Session identity and its admitted local Worker.                                                                | Retained structural IDs and local paths, fresh directory ownership, unbound Presentations, fresh profile Session prefixes, revision 0 and empty transient owners. |
+| Allocate after restore | Restored high-water counter permits advancement.                                                                                            | IDs remain above all previously allocated counters; exhaustion keeps the ordinary typed rejection.                                                                |
 
 The caller owns freshness of the new Session identity. Profile IDs are `<sessionHex>:<counterHex>`:
 the stored form retains only the counter, name and launch definition, and reconstruction uses
@@ -41,8 +41,10 @@ Names need not be unique; their existing ambiguous-selector semantics remain unc
 
 ### Current normalized navigation
 
-The writer writes `orchbee.workbench.checkpoint` with numeric `version: 2`, or `version: 3` for
-[Areas and Panel contents](#areas-and-panel-contents); the reader also takes `version: 1`, for its
+The writer writes `orchbee.workbench.checkpoint` with numeric `version: 2`, `version: 3` for
+[Areas and Panel contents](#areas-and-panel-contents), or `version: 4` for
+[Web pages and browser profiles](#web-pages-and-browser-profiles); the reader also takes
+`version: 1`, for its
 [step](#project-identities). All retained fields are required, including
 `terminalDirectories`, `projectOrder` and `workspaceOrder`; the exceptions are `agentSessions`,
 `layoutLineage`, `recentAgents`, `machineStops` and `workspaceFolders`, described below. `checkpoint/navigation.rs` has one DTO:
@@ -117,6 +119,17 @@ anew: the first content stays in the Panel, since no window's shown content is s
 other becomes a Tab of its own right after the Panel's Tab, in the same Area of Tabs and in their
 order, with that Tab's group, pinned state and machine, an automatic label, and the next identities
 after `lastIdentity`. A list that is empty, or whose only content is a terminal, is invalid.
+
+### Web pages and browser profiles
+
+Version 4 adds a Panel's `web` content and the navigation's `browserProfiles`, spelled as the
+[Workbench projection](../../../schemas/workbench/README.md#web-pages) spells them, profiles being
+deleted included. A version 3 document is a version 4 document without them, so no step converts it.
+The writer writes version 4 only while some Panel holds a page or the Session keeps a named profile,
+and an earlier version otherwise. A page of a Temporary profile is never written: the writer leaves
+it out with what only it filled, as a Client without `workbench-web-pages` reads the Session, so
+such pages end with the Session, and a document holding one is invalid. Every page and profile
+identity lies within `lastIdentity` and is unique among the document's identities.
 
 Canonical split ratios remain retained; see [shared ratios](shared-split-ratios.md).
 `lastIdentity` and each profile `counter` are canonical nonzero 32-character lowercase hex.

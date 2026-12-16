@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use orchbee_connection_handshake::{
     AGENT_INPUT_AREA, CapabilityName, CapabilitySet, ConnectionKind, PROMPT_GATED_INPUT,
+    WORKBENCH_WEB_PAGES,
 };
 
 use super::{NEEDED_BY, SessionAction, serves};
@@ -19,10 +20,14 @@ fn answer_without(missing: &[&str]) -> CapabilitySet {
 }
 
 /// A capability added to the offer is classified here before it ships, and no row names one the
-/// offer lacks, which no answer could then list.
+/// offer lacks, which no answer could then list. The offer is a test build's, where every release
+/// switch holds: the registry's and `workbench-web-pages`.
 #[test]
 fn the_table_classifies_exactly_the_capabilities_the_offer_lists() {
-    let offer = ConnectionKind::ClientServer.capabilities();
+    let offer = ConnectionKind::ClientServer
+        .capabilities()
+        .with(CapabilityName::new(WORKBENCH_WEB_PAGES).unwrap())
+        .unwrap();
     let offered: BTreeSet<&str> = offer.iter().map(CapabilityName::as_str).collect();
     let classified: BTreeSet<&str> = NEEDED_BY.iter().map(|(name, _)| *name).collect();
     assert_eq!(classified, offered);

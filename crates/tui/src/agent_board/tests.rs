@@ -204,6 +204,7 @@ fn presentation_snapshot() -> Snapshot {
                 .collect(),
                 workspace_order: Vec::new(),
                 projects: Vec::new(),
+                browser_profiles: Vec::new(),
             }
         },
         protocol_version: ProtocolVersion,

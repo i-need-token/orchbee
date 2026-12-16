@@ -120,16 +120,19 @@ impl WorkbenchService {
         }
     }
 
-    /// Executes `request` for a Client that reads `workbench-areas`.
+    /// Executes `request` for a Client that reads all of the projection.
     #[cfg(test)]
     pub(crate) fn execute(&self, request: WorkbenchRequest) -> WorkbenchExecution {
-        self.execute_for(request, true)
+        self.execute_for(request, orchbee_server::PublicationReader::Full)
     }
 
-    /// Executes `request` for a Client that reads `workbench-areas` when `areas`, else for one
-    /// that reads each Workspace's first Area of Tabs alone and each Panel as its first terminal:
-    /// its reads answer that, and a close of something it cannot read is answered busy.
-    pub(crate) fn execute_for(&self, request: WorkbenchRequest, areas: bool) -> WorkbenchExecution {
+    /// Executes `request` for a Client that reads the projection as `reader` does: its reads
+    /// answer that, and a close of something it cannot read is answered busy.
+    pub(crate) fn execute_for(
+        &self,
+        request: WorkbenchRequest,
+        reader: orchbee_server::PublicationReader,
+    ) -> WorkbenchExecution {
         let permitted = match &request {
             WorkbenchRequest::PaneGraphics(_) | WorkbenchRequest::ConfiguredCommand(_) | WorkbenchRequest::Events(_) => false,
             // Only the Client connection's lifecycle owner records a Session stop.
@@ -288,8 +291,8 @@ impl WorkbenchService {
         if withheld_agent_integration_enable(&request) {
             return WorkbenchExecution::Response(unavailable_or_denied(request, false));
         }
-        if !areas && self.terminals.workbench_closes_unread_areas(&request) {
-            return WorkbenchExecution::Response(busy_over_unread_areas(request));
+        if self.terminals.workbench_closes_unread(&request, reader) {
+            return WorkbenchExecution::Response(busy_over_unread(request));
         }
         match &request {
             WorkbenchRequest::PaneGraphics(_) | WorkbenchRequest::ConfiguredCommand(_) | WorkbenchRequest::Events(_) | WorkbenchRequest::SessionStop(_) | WorkbenchRequest::UpdateCheck(_) | WorkbenchRequest::MachineRelease(_) | WorkbenchRequest::WorkspaceGit(_) => return WorkbenchExecution::Response(unavailable_or_denied(request, true)),
@@ -522,10 +525,7 @@ impl WorkbenchService {
         match WorkbenchReadOrNavigationRequest::try_from(request) {
             Ok(pure) => WorkbenchExecution::Response(
                 self.terminals
-                    .execute_workbench(
-                        if areas { pure } else { pure.without_areas() },
-                        self.policy.manage_navigation,
-                    )
+                    .execute_workbench(pure.for_reader(reader), self.policy.manage_navigation)
                     .unwrap_or_else(|| unavailable_or_denied(fallback, false)),
             ),
             Err(WorkbenchRequest::Command(command))
@@ -620,9 +620,9 @@ impl WorkbenchService {
     }
 }
 
-/// The busy answer each closing request takes, given to a Client without `workbench-areas` whose
-/// close would take something it cannot read; the Client keeps what it shows.
-fn busy_over_unread_areas(request: WorkbenchRequest) -> WorkbenchResponse {
+/// The busy answer each closing request takes, given to a Client whose close would take something
+/// it cannot read; the Client keeps what it shows.
+fn busy_over_unread(request: WorkbenchRequest) -> WorkbenchResponse {
     let mut response = unavailable_or_denied(request, false);
     match &mut response {
         WorkbenchResponse::Command(result) => {
@@ -1566,8 +1566,7 @@ impl WorkbenchClientConnection<'_> {
                 },
             ));
         }
-        self.service
-            .execute_for(request, self.named.workbench_areas)
+        self.service.execute_for(request, self.named.reader())
     }
 }
 impl Drop for WorkbenchClientConnection<'_> {
@@ -1638,8 +1637,15 @@ pub(crate) struct Naming {
     /// `workbench-areas`: Areas of Tabs beside a Workspace's first, Panels whose contents are not
     /// one terminal, the commands over them and the `content-focus` control.
     pub(crate) workbench_areas: bool,
+    /// `workbench-web-pages`: web pages and browser profiles.
+    pub(crate) workbench_web_pages: bool,
 }
 impl Naming {
+    /// How this Client reads the projection.
+    pub(crate) const fn reader(self) -> orchbee_server::PublicationReader {
+        orchbee_server::PublicationReader::of(self.workbench_areas, self.workbench_web_pages)
+    }
+
     /// What this Client's view depends on that its handshake answer lists.
     pub(crate) fn view_capabilities(self) -> crate::client_view_registry::ViewCapabilities {
         crate::client_view_registry::ViewCapabilities {

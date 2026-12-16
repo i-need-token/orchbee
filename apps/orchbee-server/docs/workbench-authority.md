@@ -184,6 +184,10 @@ Its event subscriptions read the one Session event journal with one cursor. Whil
 
 Such a Client's `tab.close`, `panel.close` without `presentationId`, `workspace.close` and their `if-idle` forms, a Tab set close, a Workspace group close and a Worktree removal are answered with their own busy form, `terminal-busy` or `busy`, when they would close a floating Area of Tabs or a file content: it closes those from a Client that shows them. The check reads the snapshot just before the request runs.
 
+## Clients without web pages
+
+A Client whose handshake answer lists `workbench-areas` but not `workbench-web-pages` reads the Session without its browser profiles and web pages: a Panel holding a page leaves its split, a Tab left without a Panel leaves its Area of Tabs with any Tab group only it held, and an Area of Tabs left without a Tab leaves its Workspace's layout as an emptied one does. A Client without `workbench-areas` reads that projection as [Clients without Areas](#clients-without-areas) states. The journal keeps such a Client's publications and events beside the others, by the same rules, and its closes, `content.close` included, are refused alike when they would close a page.
+
 ## Accepted Workspace ordering model
 
 Users reorder a Session-wide Workspace list without moving Projects, directories, terminal contexts,

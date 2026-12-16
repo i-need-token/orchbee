@@ -181,6 +181,15 @@ impl CapabilitySet {
         Self(self.0.intersection(&other.0).cloned().collect())
     }
 
+    /// This set with `name`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InvalidValue`] when the set would hold more than [`MAXIMUM_CAPABILITIES`] names.
+    pub fn with(&self, name: CapabilityName) -> Result<Self, InvalidValue> {
+        Self::new(self.0.iter().cloned().chain([name]))
+    }
+
     /// This set without `name`.
     #[must_use]
     pub fn without(&self, name: &str) -> Self {

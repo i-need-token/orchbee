@@ -3,6 +3,7 @@
 //! process supervision or a stable application-library API.
 
 mod pane_graphics;
+mod publication_reader;
 mod semantic_events;
 pub use pane_graphics::{
     DecodedGraphicsImage, PaneGraphicsAuthority, PaneGraphicsFrameCommit, PaneGraphicsOpen,
@@ -12,6 +13,7 @@ mod served_session;
 mod unsaved_edits;
 mod workbench_authority;
 mod workbench_projection;
+pub use publication_reader::PublicationReader;
 pub use semantic_events::{
     SessionChangeSignal, SessionChangeSource, SessionEventJournal, SessionEventPage,
     matches_filter, semantic_pane, semantic_panes_for_binding,

@@ -34,6 +34,7 @@ fn near_limit_snapshot() -> Snapshot {
             workspace_order: Vec::new(),
             project_order: Vec::new(),
             projects: Vec::new(),
+            browser_profiles: Vec::new(),
         },
         terminal_contexts: Vec::new(),
     };

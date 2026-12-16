@@ -20,6 +20,9 @@ const ENDED_BEFORE_RESTART_CORPUS: &str = include_str!(
 /// The `workbench-areas` cases: Panel contents and Workspace layouts.
 const AREAS_CORPUS: &str =
     include_str!("../../../schemas/workbench/v1/workbench-areas-conformance-v1.json");
+/// The `workbench-web-pages` cases: web contents and the Session's browser profiles.
+const WEB_PAGES_CORPUS: &str =
+    include_str!("../../../schemas/workbench/v1/workbench-web-pages-conformance-v1.json");
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -70,6 +73,7 @@ fn consumes_every_canonical_document() -> Result<(), Box<dyn Error>> {
             true,
         ),
         (serde_json::from_str::<Corpus>(AREAS_CORPUS)?, true),
+        (serde_json::from_str::<Corpus>(WEB_PAGES_CORPUS)?, true),
     ] {
         assert_eq!(corpus.contract_version, 1);
         for name in &corpus.valid_documents {
@@ -103,6 +107,7 @@ fn applies_every_canonical_delta_transition_atomically() -> Result<(), Box<dyn E
     for corpus in [
         read_corpus()?,
         serde_json::from_str::<Corpus>(AREAS_CORPUS)?,
+        serde_json::from_str::<Corpus>(WEB_PAGES_CORPUS)?,
     ] {
         apply_transitions(&corpus)?;
     }

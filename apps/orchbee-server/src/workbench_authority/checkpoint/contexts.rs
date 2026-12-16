@@ -3,9 +3,10 @@
 use orchbee_workbench_protocol::{
     FileContent, FileContentEditor, Panel, PanelContent, PanelCustomLabel, PanelNode,
     PanelOrientation, PanelSlot, Presentation, PresentationBinding, Tab, TabGroup, TerminalContent,
-    TerminalContext, TerminalPresentationId, WorkbenchContentId, WorkbenchDirectoryPath,
-    WorkbenchPanelId, WorkbenchPanelSlotId, WorkbenchPlacement, WorkbenchSplitId,
-    WorkbenchSplitRatio, WorkbenchTabGroupId, WorkbenchTabId, WorkbenchTerminalContextId,
+    TerminalContext, TerminalPresentationId, WebContent, WebContentOpener, WebContentProfile,
+    WebContentTitle, WebContentUrl, WorkbenchContentId, WorkbenchDirectoryPath, WorkbenchPanelId,
+    WorkbenchPanelSlotId, WorkbenchPlacement, WorkbenchSplitId, WorkbenchSplitRatio,
+    WorkbenchTabGroupId, WorkbenchTabId, WorkbenchTerminalContextId,
 };
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -61,11 +62,12 @@ enum StoredPanel {
         )]
         retired_right_click: (),
         /// A Panel holding a terminal spells it as every Panel was spelled before Panels held
-        /// files: its main terminal and child terminals. A Panel holding a file spells `content`.
+        /// files: its main terminal and child terminals. A Panel holding a file or a web page
+        /// spells `content`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         child_presentations: Option<Vec<StoredPresentation>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        content: Option<StoredContent>,
+        content: Option<Box<StoredContent>>,
         /// Development builds of version 3 stacked several contents in a Panel, which reading
         /// splits into Tabs of their own; nothing writes it.
         #[serde(default, skip_serializing)]
@@ -82,8 +84,8 @@ enum StoredPanel {
     },
 }
 
-/// The content of a Panel that spells it: a file, or a terminal among a development build's
-/// stacked contents.
+/// The content of a Panel that spells it: a file or a web page, or a terminal among a development
+/// build's stacked contents.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -103,6 +105,18 @@ enum StoredContent {
         machine: WorkbenchPlacement,
         #[serde(deserialize_with = "Option::deserialize")]
         path: Option<WorkbenchDirectoryPath>,
+    },
+    /// A web page of a named profile or the Default one, which only version 4 spells; a page of a
+    /// Temporary profile is never written.
+    Web {
+        content_id: WorkbenchContentId,
+        machine: WorkbenchPlacement,
+        #[serde(deserialize_with = "Option::deserialize")]
+        opener: Option<WebContentOpener>,
+        profile: WebContentProfile,
+        title: WebContentTitle,
+        #[serde(deserialize_with = "Option::deserialize")]
+        url: Option<WebContentUrl>,
     },
 }
 
@@ -134,17 +148,27 @@ struct StoredPresentation {
 }
 
 impl StoredContext {
-    /// Whether a Panel holds a file, which only version 3 spells.
+    /// Whether a Panel holds a web page, which only version 4 spells.
+    pub(super) fn holds_pages(&self) -> bool {
+        self.holds(|content| matches!(content, StoredContent::Web { .. }))
+    }
+
+    /// Whether a Panel holds a file, which version 3 and later spell.
     pub(super) fn holds_files(&self) -> bool {
-        fn holds(node: &StoredPanel) -> bool {
+        self.holds(|content| matches!(content, StoredContent::File { .. }))
+    }
+
+    /// Whether some Panel spells a content `kind` accepts.
+    fn holds(&self, kind: fn(&StoredContent) -> bool) -> bool {
+        fn holds(node: &StoredPanel, kind: fn(&StoredContent) -> bool) -> bool {
             match node {
-                StoredPanel::Panel { content, .. } => content.is_some(),
+                StoredPanel::Panel { content, .. } => content.as_deref().is_some_and(kind),
                 StoredPanel::Split { children, .. } => {
-                    children.iter().any(|child| holds(&child.node))
+                    children.iter().any(|child| holds(&child.node, kind))
                 }
             }
         }
-        self.tabs.iter().any(|tab| holds(&tab.root))
+        self.tabs.iter().any(|tab| holds(&tab.root, kind))
     }
 
     /// Splits each Panel in which a development build stacked several contents: its first content
@@ -322,10 +346,10 @@ impl StoredPanel {
                 panel_id,
                 primary_presentation: Some(primary_presentation),
             },
-            content @ StoredContent::File { .. } => Self::Panel {
+            content @ (StoredContent::File { .. } | StoredContent::Web { .. }) => Self::Panel {
                 retired_right_click: (),
                 child_presentations: None,
-                content: Some(content),
+                content: Some(Box::new(content)),
                 contents: None,
                 panel_id,
                 primary_presentation: None,
@@ -368,14 +392,22 @@ impl TryFrom<StoredPanel> for PanelNode {
                 panel_id,
                 primary_presentation,
             } => {
-                let content = match (primary_presentation, child_presentations, content) {
+                let content = match (
+                    primary_presentation,
+                    child_presentations,
+                    content.map(|content| *content),
+                ) {
                     (Some(primary), Some(children), None) => StoredContent::Terminal {
                         child_presentations: children,
                         primary_presentation: primary,
                     },
                     // A terminal keeps the earlier spelling, so spelling it as content is no
                     // document this or an earlier build wrote.
-                    (None, None, Some(content @ StoredContent::File { .. })) => content,
+                    (
+                        None,
+                        None,
+                        Some(content @ (StoredContent::File { .. } | StoredContent::Web { .. })),
+                    ) => content,
                     _ => return Err(WorkbenchCheckpointError::InvalidDocument),
                 };
                 Self::Panel(Panel {
@@ -423,6 +455,14 @@ impl From<PanelContent> for StoredContent {
                 machine: file.machine,
                 path: file.path,
             },
+            PanelContent::Web(web) => Self::Web {
+                content_id: web.content_id,
+                machine: web.machine,
+                opener: web.opener,
+                profile: web.profile,
+                title: web.title,
+                url: web.url,
+            },
         }
     }
 }
@@ -452,6 +492,21 @@ impl From<StoredContent> for PanelContent {
                 label,
                 machine,
                 path,
+            }),
+            StoredContent::Web {
+                content_id,
+                machine,
+                opener,
+                profile,
+                title,
+                url,
+            } => Self::Web(WebContent {
+                content_id,
+                machine,
+                opener,
+                profile,
+                title,
+                url,
             }),
         }
     }

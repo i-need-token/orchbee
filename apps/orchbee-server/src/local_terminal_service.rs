@@ -280,15 +280,19 @@ impl LocalTerminalService {
         self.coordinator.lock().ok()?.unsaved_edits()
     }
 
-    pub(crate) fn workbench_closes_unread_areas(
+    /// Whether `request` would close something a Client that reads the projection as `reader`
+    /// does cannot read.
+    pub(crate) fn workbench_closes_unread(
         &self,
         request: &orchbee_workbench_protocol::WorkbenchRequest,
+        reader: orchbee_server::PublicationReader,
     ) -> bool {
-        orchbee_server::WorkbenchAuthority::may_close_unread_areas(request)
+        reader != orchbee_server::PublicationReader::Full
+            && orchbee_server::WorkbenchAuthority::may_close_unread(request)
             && self
                 .coordinator
                 .lock()
-                .is_ok_and(|coordinator| coordinator.workbench_closes_unread_areas(request))
+                .is_ok_and(|coordinator| coordinator.workbench_closes_unread(request, reader))
     }
 
     pub(crate) fn workbench_session_matches(

@@ -80,6 +80,7 @@ fn snapshot(empty: bool) -> Snapshot {
                     terminal_context_id: workspace.clone(),
                 }])
                 .collect(),
+                browser_profiles: Vec::new(),
             }
         },
         terminal_contexts: vec![

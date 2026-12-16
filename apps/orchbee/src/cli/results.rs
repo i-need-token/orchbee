@@ -3033,6 +3033,9 @@ fn collect_panels<'a>(
 ) {
     match node {
         PanelNode::Panel(panel) => {
+            let Some(content) = content_row(&panel.content) else {
+                return;
+            };
             let terminal = panel.sole_terminal();
             let main = terminal.map(|terminal| &terminal.primary_presentation);
             let file_label = || {
@@ -3063,7 +3066,7 @@ fn collect_panels<'a>(
                         .and_then(|main| main.binding.as_ref())
                         .map(|binding| binding.terminal_id.as_str().to_owned()),
                     primary_unavailable_directory: main.and_then(unavailable_directory),
-                    content: content_row(&panel.content),
+                    content,
                 },
                 path,
             );
@@ -3078,23 +3081,24 @@ fn collect_panels<'a>(
     }
 }
 
-/// The content of a Panel as the Panel documents show it.
-fn content_row(content: &PanelContent) -> ContentRow {
+/// The content of a Panel as the Panel documents show it, which show no web page yet.
+fn content_row(content: &PanelContent) -> Option<ContentRow> {
     match content {
-        PanelContent::Terminal(terminal) => ContentRow::Terminal {
+        PanelContent::Terminal(terminal) => Some(ContentRow::Terminal {
             primary: presentation_row(&terminal.primary_presentation),
             children: terminal
                 .child_presentations
                 .iter()
                 .map(presentation_row)
                 .collect(),
-        },
-        PanelContent::File(file) => ContentRow::File {
+        }),
+        PanelContent::File(file) => Some(ContentRow::File {
             content_id: file.content_id.as_str().to_owned(),
             label: file.label.clone(),
             machine: file.machine.as_str().to_owned(),
             path: file.path.as_ref().map(|path| path.as_str().to_owned()),
-        },
+        }),
+        PanelContent::Web(_) => None,
     }
 }
 

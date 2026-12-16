@@ -43,6 +43,7 @@ pub fn fixture() -> Snapshot {
                 .collect(),
                 projects: Vec::new(),
                 workspace_order: Vec::new(),
+                browser_profiles: Vec::new(),
             }
         },
         terminal_contexts: vec![TerminalContext {

@@ -457,6 +457,7 @@ pub(crate) fn snapshot(count: usize, revision: u64) -> Snapshot {
                 .collect(),
                 workspace_order: Vec::new(),
                 projects: Vec::new(),
+                browser_profiles: Vec::new(),
             }
         },
         protocol_version: ProtocolVersion,

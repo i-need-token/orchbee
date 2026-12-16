@@ -1,10 +1,11 @@
 //! Session-lifetime semantic history. Actual owners publish; readers never infer lost commits.
+use crate::publication_reader::PublicationReader;
 use orchbee_workbench_protocol::{
     MAXIMUM_EVENT_PAGE, MAXIMUM_EVENTS_BYTES, SemanticEvent, SemanticEventCursor,
     SemanticEventData, SemanticEventFilter, SemanticEventGap, SemanticEventKind,
     SemanticEventPosition, SemanticEventsFailure as Failure, SemanticPane, Snapshot,
     TerminalPresentationId, WorkbenchPanelId, WorkbenchRequestId, WorkbenchRevision,
-    WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
+    WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorkspaceId, WorkspaceLayout,
 };
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
@@ -31,42 +32,59 @@ struct State {
     exhausted: bool,
     events: VecDeque<(SemanticEvent, usize, Audience)>,
     workspaces: BTreeMap<WorkbenchTerminalContextId, WorkbenchWorkspaceId>,
-    /// What a reader without `workbench-areas` reads of the committed projection, while that
-    /// differs from the projection itself.
-    readable: Option<Readable>,
+    /// What each partial reader reads of the committed projection, while that differs from the
+    /// projection itself.
+    readable: Vec<Readable>,
     /// The Workspaces of the latest Agent completions, oldest first, each with its position.
     completions: VecDeque<(u64, WorkbenchWorkspaceId)>,
     /// The position of the latest Agent completion.
     completed: u64,
 }
-/// The readers of one retained event. Both read one sequence, so one cursor serves either; each
-/// skips the events of the other as it skips those its filters leave out.
+/// The readers of one retained event. Every reader reads one sequence, so one cursor serves each;
+/// each skips the events of the others as it skips those its filters leave out.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Audience {
-    Every,
-    Areas,
-    WithoutAreas,
-}
+struct Audience(u8);
 impl Audience {
-    fn reads(self, areas: bool) -> bool {
-        match self {
-            Self::Every => true,
-            Self::Areas => areas,
-            Self::WithoutAreas => !areas,
-        }
+    const EVERY: Self = Self(u8::MAX);
+    const fn of(reader: PublicationReader) -> Self {
+        Self(1 << reader as u8)
+    }
+    const fn with(self, reader: PublicationReader) -> Self {
+        Self(self.0 | Self::of(reader).0)
+    }
+    const fn without(self, reader: PublicationReader) -> Self {
+        Self(self.0 & !Self::of(reader).0)
+    }
+    const fn reads(self, reader: PublicationReader) -> bool {
+        self.0 & Self::of(reader).0 != 0
     }
 }
-/// The identities a reader without `workbench-areas` reads: those its projection keeps.
-#[derive(Debug, Default)]
+/// The identities a partial reader reads: those its projection keeps.
+#[derive(Debug)]
 struct Readable {
+    reader: PublicationReader,
     contexts: BTreeSet<WorkbenchTerminalContextId>,
     tabs: BTreeSet<WorkbenchTabId>,
     panels: BTreeSet<WorkbenchPanelId>,
     presentations: BTreeSet<TerminalPresentationId>,
+    /// Each Workspace's layout as the reader reads it.
+    layouts: BTreeMap<WorkbenchWorkspaceId, Option<WorkspaceLayout>>,
 }
 impl Readable {
-    fn of(projection: &Snapshot) -> Self {
-        let mut readable = Self::default();
+    fn of(reader: PublicationReader, projection: &Snapshot) -> Self {
+        let mut readable = Self {
+            reader,
+            contexts: BTreeSet::new(),
+            tabs: BTreeSet::new(),
+            panels: BTreeSet::new(),
+            presentations: BTreeSet::new(),
+            layouts: projection
+                .navigation
+                .workspaces
+                .iter()
+                .map(|workspace| (workspace.workspace_id.clone(), workspace.layout.clone()))
+                .collect(),
+        };
         for context in &projection.terminal_contexts {
             readable
                 .contexts
@@ -85,14 +103,26 @@ impl Readable {
         }
         readable
     }
-    /// Whether such a reader reads an event with `data` published outside a commit.
+    /// Whether the reader reads an event with `data` published outside a commit.
     fn reads(&self, data: &SemanticEventData) -> bool {
         use SemanticEventData as D;
         match data {
-            D::Workspace { workspace } => workspace.layout.is_none(),
+            D::Workspace { workspace } => self
+                .layouts
+                .get(&workspace.workspace_id)
+                .is_some_and(|layout| *layout == workspace.layout),
             D::WorkspaceOrder { .. } | D::WorkspaceMetadata { .. } | D::Worktree { .. } => true,
             D::Tab { tab_id, .. } => self.tabs.contains(tab_id),
-            D::Layout { .. } => false,
+            // A reader without `workbench-areas` reads no Panel tree of its own; one without
+            // `workbench-web-pages` reads one that holds no page.
+            D::Layout { tab_id, root, .. } => {
+                self.reader == PublicationReader::WithoutPages
+                    && self.tabs.contains(tab_id)
+                    && root
+                        .panels()
+                        .into_iter()
+                        .all(|panel| panel.content.web().is_none())
+            }
             D::Pane { pane }
             | D::Agent { pane, .. }
             | D::Output { pane, .. }
@@ -119,11 +149,11 @@ pub struct SessionEventPage {
     pub more: bool,
 }
 impl SessionEventJournal {
-    /// A journal over `snapshot`; `without_areas` is what a reader without `workbench-areas` reads
-    /// of it, while that differs.
+    /// A journal over `snapshot`; `partial` holds what each partial reader reads of it, while that
+    /// differs.
     pub(crate) fn new(
         snapshot: &Snapshot,
-        without_areas: Option<&Snapshot>,
+        partial: &[(PublicationReader, Snapshot)],
     ) -> Result<Self, orchbee_workbench_protocol::ContractError> {
         let mut bytes = [0u8; 16];
         getrandom::fill(&mut bytes)
@@ -134,7 +164,10 @@ impl SessionEventJournal {
                 .map_err(|_| orchbee_workbench_protocol::ContractError::InvalidDocument)?,
         );
         if let Ok(mut state) = journal.0.lock() {
-            state.readable = without_areas.map(Readable::of);
+            state.readable = partial
+                .iter()
+                .map(|(reader, projection)| Readable::of(*reader, projection))
+                .collect();
         }
         Ok(journal)
     }
@@ -148,7 +181,7 @@ impl SessionEventJournal {
                 exhausted: false,
                 events: VecDeque::new(),
                 workspaces: workspace_index(snapshot),
-                readable: None,
+                readable: Vec::new(),
                 completions: VecDeque::new(),
                 completed: 0,
             })),
@@ -208,10 +241,13 @@ impl SessionEventJournal {
         data: SemanticEventData,
     ) -> bool {
         let published = self.0.lock().is_ok_and(|mut state| {
-            let audience = match &state.readable {
-                Some(readable) if !readable.reads(&data) => Audience::Areas,
-                Some(_) | None => Audience::Every,
-            };
+            let audience = state
+                .readable
+                .iter()
+                .filter(|readable| !readable.reads(&data))
+                .fold(Audience::EVERY, |audience, readable| {
+                    audience.without(readable.reader)
+                });
             state.publish(revision, (workspace, kind, data), audience)
         });
         if kind == SemanticEventKind::PaneOutputChanged {
@@ -221,45 +257,55 @@ impl SessionEventJournal {
         }
         published
     }
-    /// Publishes the events of the commit from `before` to `after`. `without_areas` holds what a
-    /// reader without `workbench-areas` reads of each while either differs; that reader then reads
-    /// the events between those instead.
+    /// Publishes the events of the commit from `before` to `after`. `partial` holds what each
+    /// partial reader reads of each while either differs; that reader then reads the events
+    /// between those instead.
     pub(crate) fn projection_committed(
         &self,
         before: &Snapshot,
         after: &Snapshot,
-        without_areas: Option<(&Snapshot, &Snapshot)>,
+        partial: &[(PublicationReader, &Snapshot, &Snapshot)],
     ) {
         if let Ok(mut state) = self.0.lock() {
-            let changes = projection::changes(before, after);
-            let read = without_areas.map(|(before, after)| projection::changes(before, after));
-            match read {
-                Some(read) if read != changes => {
-                    for change in changes {
-                        state.publish(after.revision, change, Audience::Areas);
-                    }
-                    for change in read {
-                        state.publish(after.revision, change, Audience::WithoutAreas);
-                    }
-                }
-                Some(_) | None => {
-                    for change in changes {
-                        state.publish(after.revision, change, Audience::Every);
-                    }
+            // Readers that read the same events share them.
+            let mut groups = vec![(
+                projection::changes(before, after),
+                Audience::of(PublicationReader::Full),
+            )];
+            for reader in PublicationReader::PARTIAL {
+                let read = partial
+                    .iter()
+                    .find(|(partial, ..)| *partial == reader)
+                    .map_or_else(
+                        || groups[0].0.clone(),
+                        |(_, current, candidate)| projection::changes(current, candidate),
+                    );
+                match groups.iter_mut().find(|(changes, _)| *changes == read) {
+                    Some((_, audience)) => *audience = audience.with(reader),
+                    None => groups.push((read, Audience::of(reader))),
                 }
             }
-            state.readable = without_areas.map(|(_, after)| Readable::of(after));
+            let shared = groups.len() == 1;
+            for (changes, audience) in groups {
+                let audience = if shared { Audience::EVERY } else { audience };
+                for change in changes {
+                    state.publish(after.revision, change, audience);
+                }
+            }
+            state.readable = partial
+                .iter()
+                .map(|(reader, _, candidate)| Readable::of(*reader, candidate))
+                .collect();
             state.workspaces = workspace_index(after);
         }
         self.1.notify();
     }
-    /// Whether a reader without `workbench-areas` cannot read `pane`.
-    pub fn withholds(&self, pane: &SemanticPane) -> bool {
+    /// Whether `reader` cannot read `pane`.
+    pub fn withholds(&self, pane: &SemanticPane, reader: PublicationReader) -> bool {
         self.0.lock().is_ok_and(|state| {
-            state
-                .readable
-                .as_ref()
-                .is_some_and(|readable| !readable.presentations.contains(&pane.presentation_id))
+            state.readable.iter().any(|readable| {
+                readable.reader == reader && !readable.presentations.contains(&pane.presentation_id)
+            })
         })
     }
     /// A terminal's sampled working directory changed, which no commit records.
@@ -269,14 +315,13 @@ impl SessionEventJournal {
     pub fn watch(&self, signal: &Arc<SessionChangeSignal>) {
         self.1.watch(signal);
     }
-    /// Reads the events after `after` that match `filters`; `areas` tells whether the reader reads
-    /// `workbench-areas`.
+    /// Reads the events after `after` that match `filters` as `reader` reads them.
     pub fn read(
         &self,
         after: &SemanticEventCursor,
         filters: &[SemanticEventFilter],
         limit: usize,
-        areas: bool,
+        reader: PublicationReader,
     ) -> Result<SessionEventPage, Failure> {
         if limit == 0 || limit > MAXIMUM_EVENT_PAGE || filters.is_empty() || filters.len() > 32 {
             return Err(Failure::InvalidIntent);
@@ -298,8 +343,8 @@ impl SessionEventJournal {
             if cursor.sequence.value() <= scanned {
                 continue;
             }
-            let selected =
-                audience.reads(areas) && filters.iter().any(|filter| matches_filter(event, filter));
+            let selected = audience.reads(reader)
+                && filters.iter().any(|filter| matches_filter(event, filter));
             if selected
                 && (events.len() >= limit
                     || bytes.saturating_add(*length) > MAXIMUM_EVENTS_BYTES - 4096)
@@ -312,7 +357,9 @@ impl SessionEventJournal {
                 bytes += *length;
                 let mut event = event.clone();
                 // A view names the Tabs of other Areas only to a reader of `workbench-areas`.
-                if !areas && let SemanticEventData::Client { view, .. } = &mut event.data {
+                if reader == PublicationReader::WithoutAreas
+                    && let SemanticEventData::Client { view, .. } = &mut event.data
+                {
                     view.shown_tab_ids = None;
                 }
                 events.push(event);

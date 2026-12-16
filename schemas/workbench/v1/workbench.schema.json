@@ -46,6 +46,16 @@
 			"$comment": "A machine of the Session's own catalog, as the id of its record names it.",
 			"$ref": "#/$defs/identity"
 		},
+		"browserProfileId": {
+			"title": "WorkbenchBrowserProfileId",
+			"$comment": "A named browser profile of the Session's catalog.",
+			"$ref": "#/$defs/identity"
+		},
+		"temporaryProfileId": {
+			"title": "WorkbenchTemporaryProfileId",
+			"$comment": "A Temporary profile instance, which the pages opened from one another share.",
+			"$ref": "#/$defs/identity"
+		},
 		"placement": {
 			"title": "WorkbenchPlacement",
 			"$comment": "Where a level places its terminals: local for this computer, else a machine of the Session's own catalog through its remote node.",
@@ -436,6 +446,9 @@
 			"oneOf": [
 				{
 					"$ref": "#/$defs/fileContent"
+				},
+				{
+					"$ref": "#/$defs/webContent"
 				}
 			]
 		},
@@ -463,6 +476,151 @@
 				"path": {
 					"$ref": "#/$defs/directoryPath"
 				}
+			}
+		},
+		"webContent": {
+			"$comment": "A web page, sent only to a Client that reads workbench-web-pages. A named profile must be listed in the snapshot's navigation.browserProfiles, which the independent bindings enforce; opener may name what has closed since. url is absent for a new blank page.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["contentId", "kind", "machine", "profile", "title"],
+			"properties": {
+				"contentId": {
+					"$ref": "#/$defs/contentId"
+				},
+				"kind": {
+					"const": "web"
+				},
+				"machine": {
+					"$ref": "#/$defs/placement"
+				},
+				"opener": {
+					"$ref": "#/$defs/webContentOpener"
+				},
+				"profile": {
+					"$ref": "#/$defs/webContentProfile"
+				},
+				"title": {
+					"$ref": "#/$defs/webContentTitle"
+				},
+				"url": {
+					"$ref": "#/$defs/webContentUrl"
+				}
+			}
+		},
+		"webContentUrl": {
+			"$comment": "An absolute http or https address as a browser serializes it: printable ASCII, a lowercase scheme, then a host.",
+			"type": "string",
+			"maxLength": 8192,
+			"pattern": "^https?://[!\"$-.0->@-~][!-~]*$"
+		},
+		"webContentTitle": {
+			"$comment": "The title the page last named, empty while it names none. The page host replaces control characters and line breaks before reporting it.",
+			"type": "string",
+			"maxLength": 512,
+			"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\uD800-\\uDFFF]*$"
+		},
+		"webContentProfile": {
+			"$comment": "Whose logins the page uses: the Session's Default profile, a named profile of its catalog, or a Temporary instance.",
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"const": "default"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "profileId"],
+					"properties": {
+						"kind": {
+							"const": "named"
+						},
+						"profileId": {
+							"$ref": "#/$defs/browserProfileId"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "temporaryId"],
+					"properties": {
+						"kind": {
+							"const": "temporary"
+						},
+						"temporaryId": {
+							"$ref": "#/$defs/temporaryProfileId"
+						}
+					}
+				}
+			]
+		},
+		"webContentOpener": {
+			"$comment": "What opened the page: a terminal by the Presentation it runs in, or another page.",
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "presentationId"],
+					"properties": {
+						"kind": {
+							"const": "terminal"
+						},
+						"presentationId": {
+							"$ref": "#/$defs/presentationId"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["contentId", "kind"],
+					"properties": {
+						"contentId": {
+							"$ref": "#/$defs/contentId"
+						},
+						"kind": {
+							"const": "page"
+						}
+					}
+				}
+			]
+		},
+		"browserProfile": {
+			"$comment": "A named browser profile. deleting, omitted while false, marks one that no new page takes while Desktop clears its logins on every machine; it leaves the catalog once they are cleared.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["name", "profileId"],
+			"properties": {
+				"deleting": {
+					"type": "boolean"
+				},
+				"name": {
+					"$ref": "#/$defs/browserProfileName"
+				},
+				"profileId": {
+					"$ref": "#/$defs/browserProfileId"
+				}
+			}
+		},
+		"browserProfileName": {
+			"$comment": "Never Default, Temporary, 默认 or 临时 in any case. The independent bindings bound it to 128 UTF-8 bytes and keep a catalog's names distinct without regard to case.",
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 128,
+			"pattern": "^[^\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff](?:[\\s\\S]*[^\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff])?(?![\\s\\S])",
+			"allOf": [
+				{
+					"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\uD800-\\uDFFF]*$"
+				}
+			],
+			"not": {
+				"pattern": "^(?:[Dd][Ee][Ff][Aa][Uu][Ll][Tt]|[Tt][Ee][Mm][Pp][Oo][Rr][Aa][Rr][Yy]|默认|临时)$"
 			}
 		},
 		"fileContentEditor": {
@@ -846,9 +1004,17 @@
 					"items": {
 						"$ref": "#/$defs/projectId"
 					}
+				},
+				"browserProfiles": {
+					"$comment": "The Session's named browser profiles, sent only to a Client that reads workbench-web-pages and omitted while there are none.",
+					"type": "array",
+					"maxItems": 64,
+					"items": {
+						"$ref": "#/$defs/browserProfile"
+					}
 				}
 			},
-			"$comment": "Global identity-sorted registries. Bindings enforce unique Context ownership, resolving nullable Project/Directory references, 256 Workspaces per Project, and exact nonempty workspaceOrder and projectOrder permutations. Omitted or empty ordering uses canonical ID order. Encoded projection budget remains independent of collection limits."
+			"$comment": "Global identity-sorted registries. Bindings enforce unique Context ownership, resolving nullable Project/Directory references, 256 Workspaces per Project, exact nonempty workspaceOrder and projectOrder permutations, and browserProfiles in strictly ascending profileId order with names distinct without regard to case. Omitted or empty ordering uses canonical ID order. Encoded projection budget remains independent of collection limits."
 		},
 		"snapshotReadIntent": {
 			"type": "object",

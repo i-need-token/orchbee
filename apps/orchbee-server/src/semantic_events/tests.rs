@@ -50,7 +50,12 @@ fn semantic_event_journal_paging_preserves_filters_full_width_and_gap() {
         ));
     }
     let first = journal
-        .read(&start, &[filter(K::TabRenamed)], 2, true)
+        .read(
+            &start,
+            &[filter(K::TabRenamed)],
+            2,
+            crate::PublicationReader::Full,
+        )
         .unwrap();
     assert_eq!(
         first.gap,
@@ -70,7 +75,12 @@ fn semantic_event_journal_paging_preserves_filters_full_width_and_gap() {
                 && event.workbench_revision.value() == u64::MAX)
     );
     let empty = journal
-        .read(&first.cursor, &[filter(K::PaneExited)], 32, true)
+        .read(
+            &first.cursor,
+            &[filter(K::PaneExited)],
+            32,
+            crate::PublicationReader::Full,
+        )
         .unwrap();
     assert!(empty.events.is_empty());
     assert!(!empty.more);
@@ -95,7 +105,12 @@ fn semantic_event_journal_rejects_foreign_future_and_exhausted_cursors() {
     let mut cursor = journal.head().unwrap();
     cursor.sequence = WorkbenchRevision::new(1);
     assert!(matches!(
-        journal.read(&cursor, &[filter(K::TabCreated)], 1, true),
+        journal.read(
+            &cursor,
+            &[filter(K::TabCreated)],
+            1,
+            crate::PublicationReader::Full,
+        ),
         Err(Failure::CursorAhead)
     ));
     cursor.sequence = WorkbenchRevision::new(0);
@@ -117,7 +132,12 @@ fn semantic_event_invalid_or_over_budget_publication_marks_loss_without_fabricat
         tab("incompatible")
     ));
     let page = journal
-        .read(&start, &[filter(K::TabCreated)], 32, true)
+        .read(
+            &start,
+            &[filter(K::TabCreated)],
+            32,
+            crate::PublicationReader::Full,
+        )
         .unwrap();
     assert!(page.events.is_empty());
     assert_eq!(page.gap.unwrap().through.value(), 2);
@@ -183,7 +203,7 @@ fn semantic_event_projection_records_intermediate_commits_and_noop_revision() {
             &cursor,
             &[filter(K::TabRenamed), filter(K::TabCreated)],
             32,
-            true,
+            crate::PublicationReader::Full,
         )
         .unwrap();
     assert_eq!(
@@ -232,15 +252,16 @@ fn a_client_event_names_shown_tabs_only_to_a_reader_of_areas() {
             workspace_id: None,
         }
     ));
-    let shown = |areas| {
+    let shown = |reader| {
         journal
-            .read(&start, &[filter(K::TabFocused)], 32, areas)
+            .read(&start, &[filter(K::TabFocused)], 32, reader)
             .unwrap()
             .events
             .into_iter()
             .map(|event| matches!(event.data, D::Client { view, .. } if view.shown_tab_ids.is_some()))
             .collect::<Vec<_>>()
     };
-    assert_eq!(shown(true), [true]);
-    assert_eq!(shown(false), [false]);
+    assert_eq!(shown(crate::PublicationReader::Full), [true]);
+    assert_eq!(shown(crate::PublicationReader::WithoutPages), [true]);
+    assert_eq!(shown(crate::PublicationReader::WithoutAreas), [false]);
 }

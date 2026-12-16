@@ -22,8 +22,8 @@ struct Source {
     presentation_id: TerminalPresentationId,
     expected: ProcessObservationTarget,
 }
-/// The committed source `selector` names, as the connection's Client reads it: one without
-/// `workbench-areas` finds nothing where its projection shows nothing.
+/// The committed source `selector` names, as the connection's Client reads it: one that reads less
+/// than all of the projection finds nothing where its projection shows nothing.
 fn event_source(
     connection: &WorkbenchClientConnection<'_>,
     session: &SessionId,
@@ -33,12 +33,11 @@ fn event_source(
         .service
         .terminals
         .event_source(session, selector)?;
-    if !connection.named.workbench_areas
-        && connection
-            .service
-            .terminals
-            .event_journal()
-            .is_some_and(|journal| journal.withholds(&source.0))
+    if connection
+        .service
+        .terminals
+        .event_journal()
+        .is_some_and(|journal| journal.withholds(&source.0, connection.named.reader()))
     {
         return Err(Failure::NotFound);
     }

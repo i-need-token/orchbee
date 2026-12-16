@@ -37,6 +37,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         worktrees_path: true,
         worktree_branch_removal: true,
         workbench_areas: true,
+        workbench_web_pages: true,
     };
     for (reason, named, older) in [
         (
@@ -424,6 +425,7 @@ fn a_launch_failure_names_its_cause_and_an_ended_hold_only_to_a_client_that_nego
                 workspaces: Vec::new(),
                 workspace_order: Vec::new(),
                 project_order: Vec::new(),
+                browser_profiles: Vec::new(),
             },
             protocol_version: ProtocolVersion,
             revision: WorkbenchRevision::new(2),
@@ -606,6 +608,7 @@ fn client_kinds_unsaved_contents_and_shown_tabs_reach_only_a_peer_that_negotiate
             Naming {
                 client_kind: true,
                 workbench_areas: true,
+                workbench_web_pages: true,
                 ..Naming::default()
             },
             listed(kinds.0, kinds.1, true),
@@ -805,6 +808,7 @@ fn an_agent_start_failure_names_a_later_provider_only_to_a_client_that_negotiate
                         workspaces: Vec::new(),
                         workspace_order: Vec::new(),
                         project_order: Vec::new(),
+                        browser_profiles: Vec::new(),
                     },
                     protocol_version: ProtocolVersion,
                     revision: WorkbenchRevision::new(2),
