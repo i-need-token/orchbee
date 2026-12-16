@@ -19,7 +19,6 @@ import {
 	type TabStripTabCreationIntent,
 	type TabTitleMark,
 } from '@orchbee/tab-strip';
-import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
 import { memo, useState, type PointerEvent, type ReactNode, type SyntheticEvent } from 'react';
 
 import { useWorkbenchTabIcons } from '../../hooks/useWorkbenchTabIcons';
@@ -166,14 +165,9 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	const [root, setRoot] = useState<HTMLDivElement | null>(null);
 	const drop = useWorkbenchTabRowDrop(root, contentDrops, terminalContextId, tabModel, fill);
 	const orientation = fill ? TabStripOrientation.Vertical : TabStripOrientation.Horizontal;
-	const [areaMenuOpen, setAreaMenuOpen] = useState(false);
 	return (
-		<ContextMenu
-			disabled={areaMenu === undefined}
-			onOpenChange={setAreaMenuOpen}
-			open={areaMenuOpen}
-		>
-			<ContextMenuTrigger
+		<>
+			<div
 				className={styles['root']}
 				data-slot={floating ? 'workbench-floating-tab-bar' : 'workbench-tab-bar'}
 				data-workbench-focus-region={floating ? undefined : 'tab-strip'}
@@ -181,10 +175,6 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 				data-orientation={orientation}
 				data-reserve-sidebar-toggle-space={reserveSidebarToggleSpace || undefined}
 				data-title-bar={(titleBar && !floating) || undefined}
-				// Only the row's blank space opens the Area's menu; a Tab and a control keep theirs.
-				onContextMenu={(event) => {
-					if (!onBlankSpace(event)) event.preventBaseUIHandler();
-				}}
 				onPointerDown={(event) => {
 					if (onBlankSpace(event)) onBlankPointerDown?.(event);
 				}}
@@ -192,6 +182,12 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 			>
 				<TabStrip
 					actionRuntime={actionRuntime}
+					// Only the row's blank space opens the Area's menu; a Tab and a control keep theirs.
+					blankContextMenu={
+						areaMenu === undefined
+							? undefined
+							: () => <WorkbenchActionContextMenuContent entries={areaMenu()} />
+					}
 					focusRequest={focusRequest}
 					// The File Bar button's place, then a desktop window's own controls at the top end, where
 					// they draw over the page.
@@ -275,10 +271,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 						<WorkbenchDropHint>{drop.hint}</WorkbenchDropHint>
 					</div>
 				)}
-			</ContextMenuTrigger>
-			{areaMenu === undefined ? null : (
-				<WorkbenchActionContextMenuContent entries={areaMenuOpen ? areaMenu() : []} />
-			)}
+			</div>
 			{moveMenu === undefined || root === null ? null : (
 				<TabMoveMenu
 					groups={moveMenu.groups}
@@ -300,6 +293,6 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					title={groupName.dialog.title}
 				/>
 			)}
-		</ContextMenu>
+		</>
 	);
 });

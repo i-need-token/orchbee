@@ -52,7 +52,7 @@ New Tab and Close use the shared `ProductIcon` glyphs and compact system control
 
 Double-clicking the strip's own blank space with the plain primary button creates a Tab through the same `tabs.tab.create` path as the New Tab control, while creation is available. This covers both orientations: the horizontal track of a strip that shows the New Tab button, and the vertical strip's blank space around and below its Tabs. A horizontal strip without the button leaves that double-click to its host, as a window title bar that expands on it. A single click there does nothing, and a double-click on a Tab, a group, or the New Tab control keeps that target's behavior. A host whose blank horizontal track is an operating-system window drag region never receives that double-click.
 
-The host's layout decides `orientation`; the strip offers no control for changing it, nor Chromium's vertical collapse, expand-on-hover, or Tab Search buttons. `verticalCollapsed` still draws a vertical strip at its collapsed width when a host sets it. Blank strip space has no context menu of its own.
+The host's layout decides `orientation`; the strip offers no control for changing it, nor Chromium's vertical collapse, expand-on-hover, or Tab Search buttons. `verticalCollapsed` still draws a vertical strip at its collapsed width when a host sets it. Blank strip space has no context menu of its own; a host may give it one with `blankContextMenu`, whose content the strip draws while that menu is open.
 
 The package API intentionally has no React or browser-vendor subpath. Upstream source attribution and license obligations are recorded in [`NOTICE.reference`](NOTICE.reference).
 
