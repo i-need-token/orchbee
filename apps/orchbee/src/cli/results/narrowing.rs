@@ -30,7 +30,8 @@ pub(crate) fn narrow(
                     ContentRow::Terminal { primary, .. } => {
                         on.presentations.get(primary.presentation_id.as_str()) == Some(machine)
                     }
-                    ContentRow::File { machine: place, .. } => place == machine.as_str(),
+                    ContentRow::File { machine: place, .. }
+                    | ContentRow::Web { machine: place, .. } => place == machine.as_str(),
                 })
                 .collect(),
         ),

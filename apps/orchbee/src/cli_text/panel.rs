@@ -63,13 +63,13 @@ pub(super) const HELP_PANEL_CLOSE_ZH: crate::cli_text::HelpDetails =
 pub(super) const HELP_PANEL_CURRENT_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel current [<panel>] [--current|--client <client-id>] [--format text|json]",
-        "Read a Panel, Tab and Workspace from a running session.\nAn explicit Panel ID or @panel:0x<hex> ignores caller environment and needs no Client.\nOtherwise use validated ORCHBEE_TERMINAL_ID and ORCHBEE_WORKER_ID. If both are absent,\nuse the only current Client; multiple Clients require --client. --client ignores\ncaller environment and cannot combine with --panel. Partial, invalid or stale caller\nmetadata never falls back. The Client must be ready or busy with a valid selected Panel.\nA selected Panel that holds a file reports that file, with no current terminal.\nIncludes primary Agent status, terminal title/cwd and process observation.\nA selected Client supplies focus and scroll; changes during the read are rejected.\nFive-second total deadline; Ctrl+C cancels. No focus changes or session activation.",
+        "Read a Panel, Tab and Workspace from a running session.\nAn explicit Panel ID or @panel:0x<hex> ignores caller environment and needs no Client.\nOtherwise use validated ORCHBEE_TERMINAL_ID and ORCHBEE_WORKER_ID. If both are absent,\nuse the only current Client; multiple Clients require --client. --client ignores\ncaller environment and cannot combine with --panel. Partial, invalid or stale caller\nmetadata never falls back. The Client must be ready or busy with a valid selected Panel.\nA selected Panel that holds a file or page reports it, with no current terminal.\nIncludes primary Agent status, terminal title/cwd and process observation.\nA selected Client supplies focus and scroll; changes during the read are rejected.\nFive-second total deadline; Ctrl+C cancels. No focus changes or session activation.",
     );
 
 pub(super) const HELP_PANEL_CURRENT_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel current [<panel>] [--current|--client <client-id>] [--format text|json]",
-        "从运行中的会话读取面板、标签页和工作区。显式面板 ID 或 @panel:0x<hex> 忽略调用者环境，无需客户端。否则校验 ORCHBEE_TERMINAL_ID 与 ORCHBEE_WORKER_ID；两个变量均缺失时，使用唯一当前有效客户端，多个客户端必须用 --client 指定。--client 忽略调用者环境，不能与 --panel 同用。部分缺失、无效或过期的调用者信息绝不回退。\nClient 必须处于就绪或忙碌状态，且所选面板仍有效；所选面板放的是文件时，报告这个文件，没有当前终端。补齐主 Agent 状态、终端标题/cwd 和进程观察。选定客户端时包含焦点和滚动信息；读取中途变化则拒绝。总期限五秒；Ctrl+C 取消。不改变焦点，不激活会话。",
+        "从运行中的会话读取面板、标签页和工作区。显式面板 ID 或 @panel:0x<hex> 忽略调用者环境，无需客户端。否则校验 ORCHBEE_TERMINAL_ID 与 ORCHBEE_WORKER_ID；两个变量均缺失时，使用唯一当前有效客户端，多个客户端必须用 --client 指定。--client 忽略调用者环境，不能与 --panel 同用。部分缺失、无效或过期的调用者信息绝不回退。\nClient 必须处于就绪或忙碌状态，且所选面板仍有效；所选面板放的是文件或网页时，报告它，没有当前终端。补齐主 Agent 状态、终端标题/cwd 和进程观察。选定客户端时包含焦点和滚动信息；读取中途变化则拒绝。总期限五秒；Ctrl+C 取消。不改变焦点，不激活会话。",
     );
 
 pub(super) const HELP_PANEL_PROCESS_INFO_EN: crate::cli_text::HelpDetails =

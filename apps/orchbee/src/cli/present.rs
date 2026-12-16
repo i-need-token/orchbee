@@ -1069,7 +1069,7 @@ fn status(
 
 /// `panel get`: the Panel's name, where it sits and its terminal, then each child
 /// terminal a restore held, which has no terminal for `terminal list` to list, with
-/// why, or the file it holds instead. The split position and the other members stay
+/// why, or the file or page it holds instead. The split position and the other members stay
 /// in JSON; `terminal list --panel` lists every terminal of the Panel.
 fn panel_doc(out: &mut Bounded, doc: &PanelDoc, locale: Locale) -> Result<(), TooLarge> {
     let cli = CliText::new(locale);
@@ -1103,15 +1103,24 @@ fn panel_doc(out: &mut Bounded, doc: &PanelDoc, locale: Locale) -> Result<(), To
                 )
             }),
     );
-    // A terminal is shown above; a file gets a line of its own.
-    if let ContentRow::File { label, path, .. } = &doc.row.content {
-        fields.push((
+    // A terminal is shown above; a file or a page gets a line of its own.
+    match &doc.row.content {
+        ContentRow::Terminal { .. } => {}
+        ContentRow::File { label, path, .. } => fields.push((
             text.file,
             path.as_deref().map_or_else(
                 || quoted(label),
                 |path| cli.cli_child_terminal(&quoted(label), &quoted(path)),
             ),
-        ));
+        )),
+        ContentRow::Web { title, url, .. } => fields.push((
+            text.page,
+            match url.as_deref() {
+                None => text.blank_page.to_owned(),
+                Some(url) if title.is_empty() => quoted(url),
+                Some(url) => cli.cli_child_terminal(&quoted(title), &quoted(url)),
+            },
+        )),
     }
     // The values start where `field` starts them, or past a longer label such as Child terminal.
     let label_width = fields
