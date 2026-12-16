@@ -5,6 +5,7 @@ use orchbee_workbench_protocol::{
     WorkbenchLabel, WorkbenchTerminalGeometry, WorkbenchTerminalOutcome, WorkerId,
 };
 
+mod area_moves;
 mod launch_profile;
 mod layout_create;
 mod navigation_configuration;

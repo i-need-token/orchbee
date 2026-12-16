@@ -6,9 +6,9 @@
 use std::{collections::VecDeque, fmt};
 
 use orchbee_workbench_protocol::{
-    ContractError, Delta, DeltaChange, MAXIMUM_DELTA_CHANGES, MAXIMUM_RESULT_PUBLICATIONS,
-    Snapshot, WorkbenchProtocolDocument, WorkbenchRevision, apply_workbench_delta, parse_snapshot,
-    serialize_document,
+    AreaNode, ContractError, Delta, DeltaChange, MAXIMUM_DELTA_CHANGES,
+    MAXIMUM_RESULT_PUBLICATIONS, Snapshot, WorkbenchProtocolDocument, WorkbenchRevision,
+    WorkbenchTerminalContextId, apply_workbench_delta, parse_snapshot, serialize_document,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -308,15 +308,24 @@ impl WorkbenchProjectionStore {
     }
 }
 
-/// A floating Area of Tabs whose Terminal Context holds no Tab disappears with its context, and a
-/// layout equal to the implicit one reverts to none, so a checkpoint keeps its earlier version
-/// while nothing needs a later one.
+/// An Area of Tabs whose Terminal Context holds no Tab leaves its Workspace's layout with its
+/// context: a floating one disappears, and a docked one leaves the split tree, the other side of its
+/// split taking the split's place, unless it is the tree's last Area of Tabs, which stays empty, or
+/// every docked one is empty, when the first stays. The Workspace then names its first docked Area
+/// of Tabs, and a layout equal to the implicit one reverts to none, so a checkpoint keeps its
+/// earlier version while nothing needs a later one.
 fn settle_areas(snapshot: &mut Snapshot) {
     let Snapshot {
         navigation,
         terminal_contexts,
         ..
     } = snapshot;
+    let holds_tabs = |identity: &WorkbenchTerminalContextId| {
+        terminal_contexts
+            .iter()
+            .find(|context| &context.terminal_context_id == identity)
+            .is_some_and(|context| !context.tabs.is_empty())
+    };
     let mut emptied = Vec::new();
     for workspace in &mut navigation.workspaces {
         let Some(layout) = &mut workspace.layout else {
@@ -326,15 +335,37 @@ fn settle_areas(snapshot: &mut Snapshot) {
             let Some(identity) = area.terminal_context_id() else {
                 return true;
             };
-            let holds_tabs = terminal_contexts
-                .iter()
-                .find(|context| &context.terminal_context_id == identity)
-                .is_some_and(|context| !context.tabs.is_empty());
-            if !holds_tabs {
+            let holds = holds_tabs(identity);
+            if !holds {
                 emptied.push(identity.clone());
             }
-            holds_tabs
+            holds
         });
+        let docked: Vec<_> = layout
+            .docked_terminal_contexts()
+            .into_iter()
+            .cloned()
+            .collect();
+        // The tree keeps an Area of Tabs: the first, when every docked one is empty.
+        let kept = if docked.iter().any(&holds_tabs) {
+            None
+        } else {
+            docked.first().cloned()
+        };
+        for identity in docked {
+            if holds_tabs(&identity) || kept.as_ref() == Some(&identity) {
+                continue;
+            }
+            let area = AreaNode::Tabs {
+                terminal_context_id: identity.clone(),
+            };
+            if layout.root.take(&area).is_some() {
+                emptied.push(identity);
+            }
+        }
+        if let Some(first) = layout.first_terminal_context() {
+            workspace.terminal_context_id = first.clone();
+        }
         if layout.is_implicit(&workspace.terminal_context_id) {
             workspace.layout = None;
         }

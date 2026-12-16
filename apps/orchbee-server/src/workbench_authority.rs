@@ -5,6 +5,7 @@
 
 mod area_merge;
 mod content_move;
+mod docked_area;
 mod earlier_clients;
 mod file_content;
 mod floating_area;
@@ -59,6 +60,7 @@ mod panel_metadata;
 mod plugin_panes;
 mod popup_source;
 mod split_ratios;
+mod tab_relocate;
 pub use plugin_panes::PluginPaneLaunch;
 mod tab_duplicate;
 pub use tab_duplicate::TabDuplicatePlan;
@@ -1260,6 +1262,35 @@ impl WorkbenchAuthority {
                         target_terminal_context_id,
                     }
                 }
+                PureWorkbenchAction::TabRelocate {
+                    terminal_context_id,
+                    moved,
+                    destination,
+                } => match self.plan_tab_relocate(
+                    &mut candidate,
+                    &mut last_identity,
+                    &terminal_context_id,
+                    &moved,
+                    &destination,
+                )? {
+                    tab_relocate::TabRelocatePlan::Busy => {
+                        return Ok(self.settled(unavailable(
+                            WorkbenchCommandUnavailableReason::TerminalBusy,
+                        )));
+                    }
+                    tab_relocate::TabRelocatePlan::Relocated {
+                        terminal_context_id,
+                        tab_id,
+                    } => {
+                        let revision = self.next_revision()?;
+                        candidate.revision = revision;
+                        WorkbenchCommandOutcome::TabRelocated {
+                            revision,
+                            terminal_context_id,
+                            tab_id,
+                        }
+                    }
+                },
                 PureWorkbenchAction::ContentMove {
                     source,
                     destination,
@@ -1630,6 +1661,11 @@ enum PureWorkbenchAction {
         terminal_context_id: WorkbenchTerminalContextId,
         target_terminal_context_id: WorkbenchTerminalContextId,
     },
+    TabRelocate {
+        terminal_context_id: WorkbenchTerminalContextId,
+        moved: tab_relocate::RelocatedTabs,
+        destination: orchbee_workbench_protocol::WorkbenchTabRelocateDestination,
+    },
     ContentMove {
         source: content_move::ContentSource,
         destination: orchbee_workbench_protocol::WorkbenchContentMoveDestination,
@@ -1766,6 +1802,21 @@ impl PureWorkbenchAction {
                 terminal_context_id: terminal_context_id.clone(),
                 target_terminal_context_id: target_terminal_context_id.clone(),
             },
+            WorkbenchAction::TabRelocate {
+                terminal_context_id,
+                tab_id,
+                group_id,
+                destination,
+            } => Self::TabRelocate {
+                terminal_context_id: terminal_context_id.clone(),
+                // A validated command names exactly one of the two.
+                moved: match (tab_id, group_id) {
+                    (Some(tab_id), None) => tab_relocate::RelocatedTabs::Tab(tab_id.clone()),
+                    (None, Some(group_id)) => tab_relocate::RelocatedTabs::Group(group_id.clone()),
+                    (Some(_), Some(_)) | (None, None) => return None,
+                },
+                destination: destination.clone(),
+            },
             WorkbenchAction::ContentMove {
                 terminal_context_id,
                 tab_id,
@@ -1827,7 +1878,6 @@ impl PureWorkbenchAction {
             | WorkbenchAction::PanelRelocate { .. }
             | WorkbenchAction::ContentClose { .. }
             | WorkbenchAction::ContentCloseIfIdle { .. }
-            | WorkbenchAction::TabRelocate { .. }
             | WorkbenchAction::AreaRelocate { .. }
             | WorkbenchAction::AreaSplitRatioSet { .. }
             | WorkbenchAction::WorkspaceClose { .. }

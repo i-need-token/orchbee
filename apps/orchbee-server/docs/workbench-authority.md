@@ -94,7 +94,7 @@ remains separately tracked.
 | Source has another leaf                                                           | Detach the leaf and collapse its parent Split.                                                                                                                                               |
 | Source has only that leaf                                                         | Remove the source Tab with a group only it held, without disposing its terminal.                                                                                                             |
 | Move to another Workspace leaves no Tab in any Area of Tabs of the source's       | Remove that Workspace, its contexts and its display-order entry; keep Project/directories and all bindings.                                                                                  |
-| Move empties a floating Area of Tabs                                              | The Area goes with its context on commit; a Workspace that still holds one keeps its first Area, even empty.                                                                                 |
+| Move empties an Area of Tabs                                                      | The Area goes with its context on commit; a Workspace keeps its last docked Area of Tabs, even empty.                                                                                        |
 | Same-context move                                                                 | Retain the context; a new Tab may replace the removed last Tab at the collection bound.                                                                                                      |
 | Existing target Tab                                                               | Graft at the requested leaf or root with a fresh Split and two slots; enforce depth and resulting node bounds.                                                                               |
 | New Tab or Workspace                                                              | Append the new Tab, or place it at its `index` as [a content's new Tab](#content-move) is placed; append a new Workspace to explicit display order, preserving ownership.                    |
@@ -116,6 +116,14 @@ required for complete user acceptance. Generic semantic events remain a separate
 ## Area merge
 
 `area.merge` moves every Tab of a floating Area of Tabs, in order and with its Tab groups, to the end of another Area of Tabs of the same Workspace in one commit. Its pinned Tabs join the end of the target's pinned ones, and the emptied floating Area goes as the candidate settles. An unknown context is refused `terminal-context-unavailable`; a source that does not float, or a target that is the source or belongs to another Workspace, `area-unavailable`; a target that would exceed its Tab, group or node bound, `resource-limit`. After those refusals, an open Close in the floating Area, a terminal still settling there, or an open Workspace Close over the target answers `terminal-busy`. Terminals keep their bindings and keep running.
+
+## Tab relocation
+
+`tab.relocate` moves one Tab, or one Tab group with every Tab it holds, out of an Area of Tabs in one commit; the Tabs keep their identities, Panels and bindings. The source and destination resolve before anything else: an unknown context is refused `terminal-context-unavailable`, Tab `tab-unavailable`, and a group the source lacks or that holds no Tab `tab-group-unavailable`. An `area` destination is another Area of Tabs of any Workspace, and the source itself is `area-unavailable`. A `new-area` destination docks a new Area of Tabs of the source's Workspace beside a docked Area of it, or along the layout's edge without a target; a target that does not dock there is `area-unavailable`, and so is every Tab of a docked Area moved beside that Area, or along the edge of a tree that holds only it. A `float` destination opens a new floating Area of the source's Workspace; every Tab of a floating Area is `area-unavailable` there.
+
+A single Tab leaves its group, and the group goes when no other Tab holds it; a moved group keeps its identity, name and color. In an existing Area the Tabs stand at `index`, a boundary among its Tabs, else a pinned Tab at the end of the pinned ones and unpinned Tabs at the end. An `index` past its Tabs is `tab-unavailable`; one that would put a pinned Tab after an unpinned one, an unpinned one among the pinned ones, or anything inside a group is `tab-move-order-conflict`. Tabs past the target's Tab, group or node bound, a Workspace already at its Area bound, or a tree past its depth bound are `resource-limit`. Tabs that reach another Workspace keep running where they run and keep their machine for new Panels, naming it wherever it differs from the new Workspace's; a move that leaves no Tab in any Area of Tabs of the source's Workspace removes that Workspace as a relocation does.
+
+A new docked Area takes four identities, its Terminal Context, its split and two slots, after the four a Workspace without a layout takes for the one it shows; it splits the target's place, or the whole tree's, at even shares. A new floating Area takes a floating Area's identities less the Tab's. After the refusals, an open Close or a terminal still settling over a moved Tab, a terminal still settling in a source Area the move empties, or a Workspace Close over the destination Area answers `terminal-busy`. `tab-relocated` names the Area and the Tab, for a group its first, where it now sits; an emptied source Area goes as the candidate settles.
 
 ## Content move
 
@@ -230,20 +238,24 @@ Navigation grant, retirement, retained replay/conflict, ledger capacity, Session
 
 Every Terminal Context belongs to exactly one Workspace. Membership enumerates primary and child Presentations in canonical Tab/tree order, retaining the complete Context/Tab/Panel/Presentation/Worker/Terminal tuple. An unbound primary cannot borrow a child's binding. Read-only inventory may retain unbound layout while complete-bound operations apply their own strict admission.
 
-Split, relocation and aggregate Close preserve unrelated leaves and exact runtime identities. Close captures its scope before effects and removes it only after known disposal and exact cleanup; publication rebases over unrelated committed writes. A last-Tab removal leaves an empty Workspace. A Workspace whose floating Area of Tabs still holds a Tab is not empty: it keeps its first Area of Tabs even without a Tab, takes no primary Directory, and its Close, idle check, machine change and Agent list cover every one of its Areas of Tabs. Removing the last Workspace leaves a valid empty Workbench. Neither transition creates a terminal.
+Split, relocation and aggregate Close preserve unrelated leaves and exact runtime identities. Close captures its scope before effects and removes it only after known disposal and exact cleanup; publication rebases over unrelated committed writes. A last-Tab removal leaves an empty Workspace. A Workspace whose floating Area of Tabs still holds a Tab is not empty: it keeps its last docked Area of Tabs even without a Tab, takes no primary Directory, and its Close, idle check, machine change and Agent list cover every one of its Areas of Tabs. Removing the last Workspace leaves a valid empty Workbench. Neither transition creates a terminal.
 
 Pending creation settlement stays tied to its original operation token, including after another Tab is moved or closed. Exact replay and stale/foreign settlement checks must preserve the original terminal result. The retained authority, service and process tests exercise these interleavings using real Workspace owners.
 
 ## Scope and ownership
 
-The native Server owns one canonical Workbench per Session. Projects hold organization metadata; Workspaces and Directories belong to the Session. Navigation stores global identity-sorted registries plus exact optional display-order permutations. Each Workspace owns the Context of each of its Areas of Tabs: its first docked one, which its `terminalContextId` names, and each floating Area's own. It may have a null Project or primary Directory. Zero Workspaces/Contexts is valid. Every Context must have an owner; old ownerless navigation is rejected. Counts, paths, identity uniqueness and references are validated before publication.
+The native Server owns one canonical Workbench per Session. Projects hold organization metadata; Workspaces and Directories belong to the Session. Navigation stores global identity-sorted registries plus exact optional display-order permutations. Each Workspace owns the Context of each of its Areas of Tabs, docked or floating; its `terminalContextId` names its first docked one. It may have a null Project or primary Directory. Zero Workspaces/Contexts is valid. Every Context must have an owner; old ownerless navigation is rejected. Counts, paths, identity uniqueness and references are validated before publication.
 
 The projection store is a private implementation component of this authority. It has no public
 whole-snapshot mutation entry; only this authority may advance it. Every candidate settles its Areas
-before the store validates it: a floating Area of Tabs whose Terminal Context holds no Tab goes with
-that context, and a layout that shows what its Workspace shows without one, the first Area of Tabs
-with the File Bar on its right at even shares and nothing floating, reverts to none. No command
-removes an emptied floating Area itself. Every committed publication is
+before the store validates it: an Area of Tabs whose Terminal Context holds no Tab goes with that
+context, a floating one from the floating Areas and a docked one from the split tree, where the
+other side of its split takes the split's place. A Workspace keeps one docked Area of Tabs, even
+empty: the last one, or the first while every docked one is empty. The Workspace's
+`terminalContextId` then names its first docked Area of Tabs, and a layout that shows what its
+Workspace shows without one, the first Area of Tabs with the File Bar on its right at even shares
+and nothing floating, reverts to none. No command removes an emptied Area itself. Every committed
+publication is
 retained in a bounded 64-entry journal served through `workbench.publication.read` under the same
 read grant, so baseline-holding Clients fast-forward with ordered publications. Push subscriptions
 and complete Client Workbench integration remain unfinished.

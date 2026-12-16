@@ -440,7 +440,7 @@ fn tree_depth(node: &PanelNode) -> usize {
     }
 }
 
-fn move_orientation(direction: WorkbenchPanelSplitDirection) -> PanelOrientation {
+pub(super) fn move_orientation(direction: WorkbenchPanelSplitDirection) -> PanelOrientation {
     match direction {
         WorkbenchPanelSplitDirection::Above | WorkbenchPanelSplitDirection::Below => {
             PanelOrientation::Vertical
@@ -451,7 +451,7 @@ fn move_orientation(direction: WorkbenchPanelSplitDirection) -> PanelOrientation
     }
 }
 
-const fn move_inserts_before(direction: WorkbenchPanelSplitDirection) -> bool {
+pub(super) const fn move_inserts_before(direction: WorkbenchPanelSplitDirection) -> bool {
     matches!(
         direction,
         WorkbenchPanelSplitDirection::Above | WorkbenchPanelSplitDirection::Left
