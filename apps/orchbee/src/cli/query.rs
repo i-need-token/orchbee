@@ -238,7 +238,7 @@ pub(crate) fn running_session_until(deadline: Instant) -> Result<Option<LocalCli
 
 /// The label of each machine the targeted Session's catalog saves, by ID; none when it cannot be
 /// read, so `status` names those machines by ID.
-fn saved_machine_labels() -> std::collections::BTreeMap<String, String> {
+pub(super) fn saved_machine_labels() -> std::collections::BTreeMap<String, String> {
     crate::machines::Store::configured()
         .and_then(|store| store.read())
         .map(|catalog| {

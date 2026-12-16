@@ -1,0 +1,936 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "orchbee.workspace.layout",
+	"title": "orchbee workspace layout envelope",
+	"$defs": {
+		"id": {
+			"type": "string",
+			"pattern": "^[0-9a-f]{32}$"
+		},
+		"clientId": {
+			"type": "string",
+			"pattern": "^[0-9a-f]{32}$",
+			"not": {
+				"const": "00000000000000000000000000000000"
+			}
+		},
+		"sequence": {
+			"type": "string",
+			"pattern": "^[1-9][0-9]{0,19}$"
+		},
+		"revision": {
+			"title": "WorkbenchRevision",
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 20,
+			"pattern": "^(?:0|[1-9][0-9]{0,19})$",
+			"format": "orchbee-uint64"
+		},
+		"snapshotSource": {
+			"type": "object",
+			"required": ["kind", "sessionId", "revision"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "workbench-snapshot"
+				},
+				"sessionId": {
+					"$ref": "#/$defs/id"
+				},
+				"revision": {
+					"type": "string",
+					"pattern": "^(0|[1-9][0-9]*)$"
+				}
+			}
+		},
+		"unsupported": {
+			"type": "object",
+			"properties": {
+				"kind": {
+					"const": "unsupported"
+				}
+			},
+			"required": ["kind"],
+			"additionalProperties": false
+		},
+		"machine": {
+			"description": "Where something is: local for this computer, else the machine's ID.",
+			"anyOf": [
+				{
+					"const": "local"
+				},
+				{
+					"$ref": "#/$defs/id"
+				}
+			]
+		},
+		"presentation": {
+			"type": "object",
+			"required": [
+				"presentationId",
+				"label",
+				"binding",
+				"customLabel",
+				"displayLabel",
+				"unavailableDirectory",
+				"endedBeforeRestart"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"endedBeforeRestart": {
+					"$comment": "How the terminal of this unbound Presentation had ended before the restart, for one a restore kept ended; null otherwise.",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/endedBeforeRestart"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"unavailableDirectory": {
+					"$comment": "The saved directory a restore held this unbound Presentation for; null otherwise.",
+					"anyOf": [
+						{
+							"type": "string",
+							"minLength": 1
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"displayLabel": {
+					"type": "string"
+				},
+				"customLabel": {
+					"anyOf": [
+						{
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 512,
+							"pattern": "^[^\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000](?:[\\s\\S]*[^\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000])?(?![\\s\\S])"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"presentationId": {
+					"$ref": "#/$defs/id"
+				},
+				"label": {
+					"type": "string"
+				},
+				"binding": {
+					"anyOf": [
+						{
+							"type": "object",
+							"required": ["terminalId", "workerId"],
+							"additionalProperties": false,
+							"properties": {
+								"terminalId": {
+									"$ref": "#/$defs/id"
+								},
+								"workerId": {
+									"$ref": "#/$defs/id"
+								}
+							}
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			}
+		},
+		"endedBeforeRestart": {
+			"$comment": "How a terminal had ended before the Server restarted; a Windows status reads as the signed code it stands for.",
+			"oneOf": [
+				{
+					"type": "object",
+					"required": ["kind", "code"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "exited"
+						},
+						"code": {
+							"type": "integer",
+							"minimum": -2147483648,
+							"maximum": 2147483647
+						}
+					}
+				},
+				{
+					"type": "object",
+					"required": ["kind", "signal"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "signaled"
+						},
+						"signal": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 4294967295
+						}
+					}
+				},
+				{
+					"type": "object",
+					"required": ["kind"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"enum": ["unknown", "failed"]
+						}
+					}
+				}
+			]
+		},
+		"areaNode": {
+			"oneOf": [
+				{
+					"$ref": "#/$defs/areaSplit"
+				},
+				{
+					"$ref": "#/$defs/tabsArea"
+				},
+				{
+					"$ref": "#/$defs/dockedFileBar"
+				}
+			]
+		},
+		"areaSplit": {
+			"type": "object",
+			"required": ["kind", "orientation", "ratio", "children"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "split"
+				},
+				"orientation": {
+					"enum": ["horizontal", "vertical"]
+				},
+				"ratio": {
+					"description": "The first child's share; a window gives the File Bar the width it keeps for it instead.",
+					"type": "number",
+					"minimum": 0.1,
+					"maximum": 0.9
+				},
+				"children": {
+					"type": "array",
+					"minItems": 2,
+					"maxItems": 2,
+					"items": {
+						"$ref": "#/$defs/areaNode"
+					}
+				}
+			}
+		},
+		"tabsArea": {
+			"description": "An Area of Tabs, named by its Terminal Context.",
+			"type": "object",
+			"required": ["kind", "terminalContextId", "groups", "tabs"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "tabs"
+				},
+				"terminalContextId": {
+					"$ref": "#/$defs/id"
+				},
+				"groups": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/tabGroup"
+					}
+				},
+				"tabs": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/tab"
+					}
+				}
+			}
+		},
+		"dockedFileBar": {
+			"type": "object",
+			"required": ["kind", "areaId"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "file-bar"
+				},
+				"areaId": {
+					"description": "null while the Workspace keeps the implicit layout, whose File Bar the snapshot names no Area for.",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/id"
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			}
+		},
+		"floatingArea": {
+			"oneOf": [
+				{
+					"$ref": "#/$defs/tabsArea"
+				},
+				{
+					"type": "object",
+					"required": ["kind", "areaId", "side"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "file-bar"
+						},
+						"areaId": {
+							"$ref": "#/$defs/id"
+						},
+						"side": {
+							"description": "The layout edge it goes back to.",
+							"enum": ["left", "right"]
+						}
+					}
+				}
+			]
+		},
+		"tabGroup": {
+			"type": "object",
+			"required": ["groupId", "label", "color"],
+			"additionalProperties": false,
+			"properties": {
+				"groupId": {
+					"$ref": "#/$defs/id"
+				},
+				"label": {
+					"type": "string"
+				},
+				"color": {
+					"enum": ["blue", "cyan", "green", "grey", "orange", "pink", "purple", "red", "yellow"]
+				}
+			}
+		},
+		"tab": {
+			"type": "object",
+			"required": ["tabId", "label", "groupId", "pinned", "root"],
+			"additionalProperties": false,
+			"properties": {
+				"tabId": {
+					"$ref": "#/$defs/id"
+				},
+				"label": {
+					"description": "The name the Tab shows.",
+					"type": "string"
+				},
+				"groupId": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/id"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"pinned": {
+					"type": "boolean"
+				},
+				"root": {
+					"$ref": "#/$defs/panelNode"
+				}
+			}
+		},
+		"panelNode": {
+			"oneOf": [
+				{
+					"$ref": "#/$defs/panelSplit"
+				},
+				{
+					"$ref": "#/$defs/panel"
+				}
+			]
+		},
+		"panelSplit": {
+			"type": "object",
+			"required": ["kind", "orientation", "ratio", "children"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "split"
+				},
+				"orientation": {
+					"enum": ["horizontal", "vertical"]
+				},
+				"ratio": {
+					"description": "The first child's share.",
+					"type": "number",
+					"minimum": 0.1,
+					"maximum": 0.9
+				},
+				"children": {
+					"type": "array",
+					"minItems": 2,
+					"maxItems": 2,
+					"items": {
+						"$ref": "#/$defs/panelNode"
+					}
+				}
+			}
+		},
+		"panel": {
+			"type": "object",
+			"required": ["kind", "panelId", "content"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "panel"
+				},
+				"panelId": {
+					"$ref": "#/$defs/id"
+				},
+				"content": {
+					"$ref": "#/$defs/content"
+				}
+			}
+		},
+		"content": {
+			"description": "The one content a Panel holds.",
+			"oneOf": [
+				{
+					"description": "A terminal, by its main terminal, with the machine it runs on and the most urgent state of the Agents in it.",
+					"type": "object",
+					"required": [
+						"kind",
+						"primaryPresentationId",
+						"primaryTerminalId",
+						"presentationCount",
+						"label",
+						"customLabel",
+						"displayLabel",
+						"primaryPresentation",
+						"childPresentations",
+						"machine",
+						"agentStatus"
+					],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "terminal"
+						},
+						"primaryPresentationId": {
+							"$ref": "#/$defs/id"
+						},
+						"primaryTerminalId": {
+							"anyOf": [
+								{
+									"$ref": "#/$defs/id"
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
+						"presentationCount": {
+							"type": "integer",
+							"minimum": 1
+						},
+						"label": {
+							"type": "string"
+						},
+						"customLabel": {
+							"type": ["string", "null"]
+						},
+						"displayLabel": {
+							"type": "string"
+						},
+						"primaryPresentation": {
+							"$ref": "#/$defs/presentation"
+						},
+						"childPresentations": {
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/presentation"
+							}
+						},
+						"machine": {
+							"$ref": "#/$defs/machine"
+						},
+						"agentStatus": {
+							"description": "The most urgent state of the Agents in its terminals, as agent list reports them; null for none.",
+							"enum": [null, "blocked", "done", "error", "working", "idle", "unknown"]
+						}
+					}
+				},
+				{
+					"description": "A file content.",
+					"type": "object",
+					"required": ["kind", "contentId", "label", "machine", "path"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "file"
+						},
+						"contentId": {
+							"$ref": "#/$defs/id"
+						},
+						"label": {
+							"type": "string"
+						},
+						"machine": {
+							"$ref": "#/$defs/machine"
+						},
+						"path": {
+							"anyOf": [
+								{
+									"type": "string",
+									"minLength": 1
+								},
+								{
+									"type": "null"
+								}
+							]
+						}
+					}
+				}
+			]
+		},
+		"readyClient": {
+			"type": "object",
+			"required": ["clientId", "clientKind", "showsWorkspace"],
+			"additionalProperties": false,
+			"properties": {
+				"clientId": {
+					"$ref": "#/$defs/clientId"
+				},
+				"clientKind": {
+					"description": "The kind the window named; null for one that named none.",
+					"enum": ["desktop", "tui", null]
+				},
+				"showsWorkspace": {
+					"description": "Whether the window's selection is in this Workspace.",
+					"type": "boolean"
+				}
+			}
+		},
+		"window": {
+			"type": "object",
+			"required": ["clientId", "clientKind", "viewRevision", "view"],
+			"additionalProperties": false,
+			"properties": {
+				"clientId": {
+					"$ref": "#/$defs/clientId"
+				},
+				"clientKind": {
+					"description": "The kind the window named; null for one that named none.",
+					"enum": ["desktop", "tui", null]
+				},
+				"viewRevision": {
+					"description": "The window's view revision the read was answered at.",
+					"$ref": "#/$defs/sequence"
+				},
+				"view": {
+					"oneOf": [
+						{
+							"$ref": "#/$defs/workspaceView"
+						},
+						{
+							"$ref": "#/$defs/unsupported"
+						}
+					]
+				}
+			}
+		},
+		"workspaceView": {
+			"description": "How the window shows the Workspace, as it reported it.",
+			"type": "object",
+			"required": [
+				"workspaceId",
+				"workbenchRevision",
+				"shown",
+				"window",
+				"focus",
+				"areas",
+				"fileBar",
+				"peek"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"workspaceId": {
+					"$ref": "#/$defs/id"
+				},
+				"workbenchRevision": {
+					"description": "The revision the window drew this view from; it may be later than the source's.",
+					"$ref": "#/$defs/revision"
+				},
+				"shown": {
+					"description": "Whether the window shows this Workspace now; one that does not names no Area.",
+					"type": "boolean"
+				},
+				"window": {
+					"description": "The window's size; null where it has not measured it.",
+					"anyOf": [
+						{
+							"type": "object",
+							"required": ["width", "height", "unit"],
+							"additionalProperties": false,
+							"properties": {
+								"width": {
+									"type": "integer",
+									"minimum": 0,
+									"maximum": 4294967295
+								},
+								"height": {
+									"type": "integer",
+									"minimum": 0,
+									"maximum": 4294967295
+								},
+								"unit": {
+									"description": "A Desktop window's CSS pixels or a TUI's character cells.",
+									"enum": ["pixel", "cell"]
+								}
+							}
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"focus": {
+					"oneOf": [
+						{
+							"type": "object",
+							"required": ["kind", "terminalContextId"],
+							"additionalProperties": false,
+							"properties": {
+								"kind": {
+									"const": "area"
+								},
+								"terminalContextId": {
+									"$ref": "#/$defs/id"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"required": ["kind"],
+							"additionalProperties": false,
+							"properties": {
+								"kind": {
+									"enum": ["file-bar", "none", "unknown"]
+								}
+							}
+						}
+					]
+				},
+				"areas": {
+					"description": "The Areas of Tabs, docked then floating, in layout order.",
+					"type": "array",
+					"maxItems": 256,
+					"items": {
+						"$ref": "#/$defs/areaView"
+					}
+				},
+				"fileBar": {
+					"type": "object",
+					"required": ["visibility", "view", "followsPresentationId"],
+					"additionalProperties": false,
+					"properties": {
+						"visibility": {
+							"$ref": "#/$defs/areaVisibility"
+						},
+						"view": {
+							"enum": ["explorer", "search", "source-control", "unknown"]
+						},
+						"followsPresentationId": {
+							"description": "The terminal whose place the File Bar follows; null for none or unknown.",
+							"anyOf": [
+								{
+									"$ref": "#/$defs/id"
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
+						"floating": {
+							"$ref": "#/$defs/floatingView"
+						}
+					}
+				},
+				"peek": {
+					"type": "object",
+					"required": ["state"],
+					"additionalProperties": false,
+					"properties": {
+						"state": {
+							"enum": ["none", "unknown"]
+						}
+					}
+				}
+			}
+		},
+		"areaView": {
+			"type": "object",
+			"required": [
+				"terminalContextId",
+				"shownTabId",
+				"visibility",
+				"maximized",
+				"focusedPanelId",
+				"maximizedPanelId",
+				"terminals"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"terminalContextId": {
+					"$ref": "#/$defs/id"
+				},
+				"shownTabId": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/id"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"visibility": {
+					"$ref": "#/$defs/areaVisibility"
+				},
+				"maximized": {
+					"description": "Whether the window shows this Area over the whole layout; null where unknown.",
+					"type": ["boolean", "null"]
+				},
+				"focusedPanelId": {
+					"description": "The Panel of the shown Tab that has this Area's focus; null for none.",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/id"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"maximizedPanelId": {
+					"description": "The Panel the window maximizes in the shown Tab; null for none.",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/id"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"terminals": {
+					"description": "The terminal Panels of the shown Tab, with the terminal each shows: its main terminal or a child terminal.",
+					"type": "array",
+					"maxItems": 256,
+					"items": {
+						"type": "object",
+						"required": ["panelId", "presentationId", "holdsInput"],
+						"additionalProperties": false,
+						"properties": {
+							"panelId": {
+								"$ref": "#/$defs/id"
+							},
+							"presentationId": {
+								"$ref": "#/$defs/id"
+							},
+							"holdsInput": {
+								"description": "Whether this window holds the terminal's input and size; null where unknown.",
+								"type": ["boolean", "null"]
+							}
+						}
+					}
+				},
+				"floating": {
+					"$ref": "#/$defs/floatingView"
+				}
+			}
+		},
+		"areaVisibility": {
+			"description": "How much of the Area the window lets a person see: drawn in full, drawn under an expanded floating window, the Peek or an opened folded Area, folded to its name, not drawn, or unknown.",
+			"enum": ["visible", "covered", "folded", "hidden", "unknown"]
+		},
+		"floatingView": {
+			"description": "How the window shows a floating Area.",
+			"type": "object",
+			"required": ["mode", "bounds", "stack"],
+			"additionalProperties": false,
+			"properties": {
+				"mode": {
+					"enum": ["normal", "expanded", "picture-in-picture", "unknown"]
+				},
+				"bounds": {
+					"description": "Where it sits in the window, in the window's unit; null where unknown.",
+					"anyOf": [
+						{
+							"type": "object",
+							"required": ["x", "y", "width", "height"],
+							"additionalProperties": false,
+							"properties": {
+								"x": {
+									"type": "integer",
+									"minimum": -2147483648,
+									"maximum": 2147483647
+								},
+								"y": {
+									"type": "integer",
+									"minimum": -2147483648,
+									"maximum": 2147483647
+								},
+								"width": {
+									"type": "integer",
+									"minimum": 1,
+									"maximum": 4294967295
+								},
+								"height": {
+									"type": "integer",
+									"minimum": 1,
+									"maximum": 4294967295
+								}
+							}
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"stack": {
+					"description": "Its place among the Workspace's floating windows, 0 lowest; null where unknown.",
+					"anyOf": [
+						{
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 65535
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			}
+		}
+	},
+	"type": "object",
+	"required": ["schema", "version", "source", "result"],
+	"additionalProperties": false,
+	"properties": {
+		"schema": {
+			"const": "orchbee.workspace.layout"
+		},
+		"version": {
+			"const": 1
+		},
+		"source": {
+			"$ref": "#/$defs/snapshotSource"
+		},
+		"result": {
+			"type": "object",
+			"required": ["shared", "readyClients", "window"],
+			"additionalProperties": false,
+			"properties": {
+				"shared": {
+					"description": "The layout every window shares, from the snapshot the source names.",
+					"type": "object",
+					"required": ["workspaceId", "label", "machine", "machines", "root", "floating", "caller"],
+					"additionalProperties": false,
+					"properties": {
+						"workspaceId": {
+							"$ref": "#/$defs/id"
+						},
+						"label": {
+							"type": "string"
+						},
+						"machine": {
+							"description": "Where the Workspace places its terminals.",
+							"$ref": "#/$defs/machine"
+						},
+						"machines": {
+							"description": "Each other machine the Workspace places something on, with the label this computer saved for it; null where it saved none.",
+							"type": "array",
+							"items": {
+								"type": "object",
+								"required": ["machine", "label"],
+								"additionalProperties": false,
+								"properties": {
+									"machine": {
+										"$ref": "#/$defs/id"
+									},
+									"label": {
+										"type": ["string", "null"]
+									}
+								}
+							}
+						},
+						"root": {
+							"description": "The split tree of the docked Areas.",
+							"$ref": "#/$defs/areaNode"
+						},
+						"floating": {
+							"description": "The floating Areas, oldest first.",
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/floatingArea"
+							}
+						},
+						"caller": {
+							"description": "Where the terminal the command ran in stands, when it stands in this Workspace; null otherwise.",
+							"anyOf": [
+								{
+									"type": "object",
+									"required": ["terminalContextId", "tabId", "panelId", "presentationId"],
+									"additionalProperties": false,
+									"properties": {
+										"terminalContextId": {
+											"$ref": "#/$defs/id"
+										},
+										"tabId": {
+											"$ref": "#/$defs/id"
+										},
+										"panelId": {
+											"$ref": "#/$defs/id"
+										},
+										"presentationId": {
+											"$ref": "#/$defs/id"
+										}
+									}
+								},
+								{
+									"type": "null"
+								}
+							]
+						}
+					}
+				},
+				"readyClients": {
+					"description": "The windows that answer a read now, any of which --client can name.",
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/readyClient"
+					}
+				},
+				"window": {
+					"description": "How the window --client names shows the Workspace; null without --client.",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/window"
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			}
+		}
+	}
+}

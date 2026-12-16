@@ -37,6 +37,13 @@ impl CallerTerminal {
     pub(super) fn binds(&self, row: &results::TerminalRow) -> bool {
         row.terminal_id == self.0.terminal.as_str() && row.worker_id == self.0.worker.as_str()
     }
+
+    /// The failure for a caller no row binds, where the caller chooses what a command reads.
+    pub(super) fn stale(&self) -> Failure {
+        Failure::new(FailureKind::NotFound)
+            .details(target_details(Resource::Terminal, self.0.terminal.as_str()))
+            .stale_caller()
+    }
 }
 
 impl PanelTarget {

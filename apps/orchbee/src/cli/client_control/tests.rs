@@ -721,7 +721,6 @@ fn layout_grammar_accepts_current_targets_and_rejects_direction_or_target_ambigu
             "up",
         ],
         vec!["panel", "edges", "--timeout", "0"],
-        vec!["workspace", "layout", "label:x"],
     ] {
         assert!(parse(&words).is_err(), "{words:?}");
     }

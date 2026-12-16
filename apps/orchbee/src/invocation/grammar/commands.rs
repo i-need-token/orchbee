@@ -80,6 +80,7 @@ commands! {
     ProjectRename => ["project", "rename"], 1, Operand, Portable, true, true, false;
     WorkspaceList => ["workspace", "list"], 0, Operand, Portable, true, true, false;
     WorkspaceGet => ["workspace", "get"], 1, Operand, Portable, true, true, false;
+    WorkspaceLayout => ["workspace", "layout"], 1, Operand, Portable, true, false, false;
     WorkspaceCreate => ["workspace", "create"], 0, Operand, Portable, true, true, true;
     WorkspaceRename => ["workspace", "rename"], 1, Operand, Portable, true, true, false;
     PanelReportMetadata => ["panel", "report-metadata"], 1, Panel, Portable, true, true, false;

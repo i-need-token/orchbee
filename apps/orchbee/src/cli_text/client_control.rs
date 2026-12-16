@@ -93,7 +93,7 @@ impl super::CliText {
     }
 
     /// A Client's kind as `client list` names it.
-    fn client_kind_label(self, kind: ClientKind) -> &'static str {
+    pub(super) fn client_kind_label(self, kind: ClientKind) -> &'static str {
         match (self.locale, kind) {
             (Locale::EnUs, ClientKind::Desktop) => "Desktop window",
             (Locale::ZhCn, ClientKind::Desktop) => "桌面端窗口",

@@ -158,6 +158,12 @@ impl super::CliText {
             (Locale::ZhCn, CommandPath::WorkspaceList) => super::workspace::HELP_WORKSPACE_LIST_ZH,
             (Locale::EnUs, CommandPath::WorkspaceGet) => super::workspace::HELP_WORKSPACE_GET_EN,
             (Locale::ZhCn, CommandPath::WorkspaceGet) => super::workspace::HELP_WORKSPACE_GET_ZH,
+            (Locale::EnUs, CommandPath::WorkspaceLayout) => {
+                super::workspace::HELP_WORKSPACE_LAYOUT_EN
+            }
+            (Locale::ZhCn, CommandPath::WorkspaceLayout) => {
+                super::workspace::HELP_WORKSPACE_LAYOUT_ZH
+            }
             (Locale::EnUs, CommandPath::WorkspaceCreate) => super::workspace::HELP_WORKSPACE_CREATE_EN,
             (Locale::ZhCn, CommandPath::WorkspaceCreate) => super::workspace::HELP_WORKSPACE_CREATE_ZH,
             (Locale::EnUs, CommandPath::WorkspaceMove) => super::workspace::HELP_WORKSPACE_MOVE_EN,

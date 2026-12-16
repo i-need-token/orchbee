@@ -862,6 +862,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::AgentStart,
             CommandPath::WorkspaceList,
             CommandPath::WorkspaceGet,
+            CommandPath::WorkspaceLayout,
             CommandPath::WorkspaceCreate,
             CommandPath::TabList,
             CommandPath::TabGet,

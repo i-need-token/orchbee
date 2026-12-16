@@ -100,6 +100,7 @@ impl super::CliText {
             CommandPath::ProjectRename => &[Argument::Project],
             CommandPath::WorkspaceList => &[],
             CommandPath::WorkspaceGet => &[Argument::Workspace],
+            CommandPath::WorkspaceLayout => &[Argument::Workspace],
             CommandPath::WorkspaceCreate => &[],
             CommandPath::WorkspaceRename => &[Argument::Workspace],
             CommandPath::PanelReportMetadata => &[Argument::Panel],

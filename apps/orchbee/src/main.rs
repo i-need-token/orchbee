@@ -239,6 +239,9 @@ fn main() -> ExitCode {
             Ok(invocation::Request::LayoutExport { command, format }) => {
                 cli::layouts::export(&command, format, locale)
             }
+            Ok(invocation::Request::WorkspaceLayout { command, format }) => {
+                cli::workspace_layout::run(&command, format, locale)
+            }
             Ok(invocation::Request::LayoutApply { command, format }) => {
                 cli::layouts::apply(&command, format, locale)
             }

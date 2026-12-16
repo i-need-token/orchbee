@@ -1021,6 +1021,7 @@ fn fixed_outputs_are_far_below_the_bound() {
         CommandPath::TerminalSetMachine,
         CommandPath::WorkspaceCreate,
         CommandPath::WorkspaceGet,
+        CommandPath::WorkspaceLayout,
         CommandPath::WorkspaceList,
         CommandPath::WorkspaceRename,
         CommandPath::WorkspaceReportMetadata,
