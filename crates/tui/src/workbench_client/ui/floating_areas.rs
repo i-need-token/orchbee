@@ -280,7 +280,7 @@ impl WorkbenchClientUi {
     }
 
     /// Whether this window focuses the Area of Tabs `terminal_context_id`.
-    fn shows_area(&self, terminal_context_id: &WorkbenchTerminalContextId) -> bool {
+    pub(crate) fn shows_area(&self, terminal_context_id: &WorkbenchTerminalContextId) -> bool {
         self.state
             .as_ref()
             .and_then(|state| state.cache().terminal_context_id())

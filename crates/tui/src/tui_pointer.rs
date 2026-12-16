@@ -270,6 +270,19 @@ fn plain_primary_press(event: MouseEvent) -> bool {
         && event.mods == crate::client_view::Modifiers::NONE
 }
 
+/// Focuses the Area of Tabs `area` this window draws without the focus, as a press anywhere on it
+/// does, and tells whether it holds the focus now: a focus that waits for its selection leaves the
+/// press at that.
+fn focus_area(
+    port: &mut (impl TerminalInputPort + ?Sized),
+    area: &orchbee_workbench_protocol::WorkbenchTerminalContextId,
+) -> bool {
+    port.surface_action(SurfaceAction::FloatingArea(
+        &crate::tui_hit_map::FloatingAreaControl::Restore(area.clone()),
+    ));
+    port.focuses_area(area)
+}
+
 fn link_press(event: MouseEvent) -> bool {
     event.action == MouseAction::Press
         && event.button == MouseButton::Left
@@ -383,6 +396,9 @@ enum Gesture {
     #[default]
     Idle,
     Tab(tabs::TabDrag),
+    /// A press on the Tab row of an Area this window draws without the focus, which a drag turns
+    /// into a `Tab` drag once that Area holds the focus.
+    AreaTab(tabs::AreaTabPress),
     SidebarReorder(sidebar_reorder::SidebarReorder),
     TabCancelled,
     Pending(PendingFocus),
@@ -506,6 +522,8 @@ pub struct PointerState {
     menu_rest: menu_rest::State,
     /// A published frame moved or ended a sidebar drag whose order is still on screen.
     sidebar_reorder_redraw: bool,
+    /// A published frame started the Tab drag a press on another Area's Tab row held.
+    tab_drag_redraw: bool,
     /// The Workspace a drag the person ended held, which becomes current.
     sidebar_reorder_switch: Option<crate::machine_picker::SidebarTarget>,
 }
@@ -565,8 +583,9 @@ impl PointerState {
         let chrome = self.chrome_projection.take_redraw_after_publish();
         let tooltip = self.tooltip.take_redraw_after_publish();
         let sidebar_reorder = std::mem::take(&mut self.sidebar_reorder_redraw);
+        let tab_drag = std::mem::take(&mut self.tab_drag_redraw);
 
-        interaction || modal || chrome || tooltip || sidebar_reorder
+        interaction || modal || chrome || tooltip || sidebar_reorder || tab_drag
     }
 
     /// Any key closes the tooltip and still reaches its owner: this never consumes the key.
@@ -1121,7 +1140,7 @@ impl PointerState {
         if self.sidebar_reorder_captured() {
             return self.cancel_sidebar_reorder();
         }
-        if matches!(&self.gesture, Gesture::Tab(_)) {
+        if self.tab_drag_captured() {
             return self.cancel_tab_drag();
         }
         if self.content_drag_captured() {
@@ -1606,6 +1625,7 @@ impl PointerState {
             // replaced source can no longer hand off an external effect.
             link.cancelled = true;
         }
+        self.publish_area_tab(&map);
         self.interactions.publish(&map);
         self.publish_modal_projection(&map);
         self.publish_chrome_projection(&map);
@@ -1795,6 +1815,9 @@ impl PointerState {
         if self.begin_sidebar_reorder(view, port, now, event) {
             return PointerOutcome::Handled;
         }
+        if self.begin_area_tab(event) {
+            return PointerOutcome::Handled;
+        }
         let admit_new = self.can_admit_interaction();
         match self.interactions.event(
             self.map.as_ref(),
@@ -1820,6 +1843,7 @@ impl PointerState {
         }
         let outcome = match self.gesture {
             Gesture::Tab(_) | Gesture::TabCancelled => self.tab_event(view, port, now, event),
+            Gesture::AreaTab(_) => self.area_tab_event(port, event),
             Gesture::SidebarReorder(_) => self.sidebar_reorder_event(view, port, event),
             Gesture::Pending(_) => self.pending_event(view, port, &probe, now, event),
             Gesture::Pane(_) => self.pane_event(view, port, &probe, event),
@@ -2138,14 +2162,38 @@ impl PointerState {
                         crate::action_menu::MenuTarget::TabProfiles(target.clone())
                     })
                 }
-                // The menu is the focused Area's, so only the title of the box with the focus
-                // opens it.
+                // The menu is the focused Area's, so the title of a box drawn without the focus
+                // opens it once the press has given that box's Area the focus.
                 HitResolution::Region(HitTarget::FloatingBoxGrip {
                     target,
                     grip: crate::tui_layout::BoxGrip::Title,
-                }) if event.button == MouseButton::Right && !target.unfocused => {
-                    Some(crate::action_menu::MenuTarget::AreaMenu(None))
+                }) if event.button == MouseButton::Right => (!target.unfocused
+                    || focus_area(port, &target.terminal_context_id))
+                .then_some(crate::action_menu::MenuTarget::AreaMenu(None)),
+                // A Tab, or a group by its name, on the Tab row of an Area drawn without the focus
+                // opens its menu there once the press has given that Area the focus.
+                HitResolution::Region(HitTarget::FloatingArea(
+                    crate::tui_hit_map::FloatingAreaControl::SelectTab { area, tab },
+                )) if event.button == MouseButton::Right => {
+                    focus_area(port, area).then(|| crate::action_menu::MenuTarget::Tab(tab.clone()))
                 }
+                // A group's menu names it by a Tab of the group, as its name on the focused row
+                // does: the first that row holds.
+                HitResolution::Region(HitTarget::FloatingArea(
+                    crate::tui_hit_map::FloatingAreaControl::ToggleGroup { area, group },
+                )) if event.button == MouseButton::Right => focus_area(port, area)
+                    .then(|| port.tab_drag_source())
+                    .flatten()
+                    .and_then(|source| {
+                        source
+                            .tabs
+                            .into_iter()
+                            .find(|tab| tab.group.as_ref() == Some(group))
+                    })
+                    .map(|tab| crate::action_menu::MenuTarget::TabGroups {
+                        tab_id: tab.id,
+                        colors: false,
+                    }),
                 // A content tab's own menu is Move to… for that content.
                 HitResolution::Region(HitTarget::PanelContent(target))
                     if event.button == MouseButton::Right =>
