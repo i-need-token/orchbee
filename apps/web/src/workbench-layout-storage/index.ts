@@ -1,4 +1,9 @@
 export {
+	readWorkbenchAgentPanelView,
+	writeWorkbenchAgentPanelView,
+} from './workbench-agent-panel-view-storage';
+export type { WorkbenchAgentPanelView } from './workbench-agent-panel-view-storage';
+export {
 	readWorkbenchChildTerminalDrawerStart,
 	writeWorkbenchChildTerminalDrawerStart,
 } from './workbench-child-terminal-drawer-storage';

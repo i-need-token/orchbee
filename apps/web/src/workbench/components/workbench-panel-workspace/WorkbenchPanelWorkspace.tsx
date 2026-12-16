@@ -7,6 +7,7 @@ import type { WorkbenchSharedPanelTerminalCreate } from '../../actions/createSha
 import type { PanelWorkspaceStore } from './model/PanelWorkspaceStore';
 import type { WorkbenchAgentStatusView } from '../../utils/formatWorkbenchAgentStatus';
 import type { WorkbenchAuthority } from '../../types/workbench-authority';
+import type { WorkbenchPanelAgentConversations } from '../../types/workbench-panel-agent-conversations';
 import type { WorkbenchMachineMenu } from '../../types/workbench-machine-menu';
 import type {
 	WorkbenchPanelTerminalFileLinks,
@@ -57,6 +58,8 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
 	readonly parentActionScope: ActionScope;
 	readonly presentationAgentStatuses: ReadonlyMap<string, WorkbenchAgentStatusView>;
+	/** Shows a Panel's Agent's conversation in place of its terminal; absent where none can. */
+	readonly agentConversations?: WorkbenchPanelAgentConversations | undefined;
 	/** Reports a refusal or failure of an Action a person invoked, unless a surface already said it. */
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	readonly resizeChildTerminalDrawer: WorkbenchPanelWorkspaceView['resizeChildTerminalDrawer'];
@@ -93,6 +96,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	panelWorkspaceStore,
 	parentActionScope,
 	presentationAgentStatuses,
+	agentConversations,
 	reportActionOutcome,
 	requestTerminalFocus,
 	resizeChildTerminalDrawer,
@@ -124,6 +128,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		panelWorkspaceStore,
 		parentActionScope,
 		presentationAgentStatuses,
+		agentConversations,
 		reportActionOutcome,
 		requestTerminalFocus,
 		resizeChildTerminalDrawer,

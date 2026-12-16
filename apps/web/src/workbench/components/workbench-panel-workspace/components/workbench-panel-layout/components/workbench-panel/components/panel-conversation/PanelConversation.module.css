@@ -1,0 +1,29 @@
+/* The conversation fills the terminal's place in the Panel's body; a status in its place sits in the
+   middle of the room above the line to the terminal. */
+.root {
+	display: flex;
+	min-height: 0;
+	flex: 1;
+	flex-direction: column;
+	background: var(--ob-sys-color-surface-canvas);
+}
+
+.status {
+	display: flex;
+	min-height: 0;
+	flex: 1;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--ob-ref-space-3);
+	padding: var(--ob-ref-space-4);
+	outline: none;
+}
+
+.statusText {
+	max-inline-size: var(--ob-ref-container-sm);
+	margin: 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-md);
+	text-align: center;
+}

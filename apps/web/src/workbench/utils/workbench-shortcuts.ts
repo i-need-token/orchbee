@@ -62,6 +62,7 @@ interface WorkbenchShortcutDefinition {
 		| typeof WORKBENCH_ACTION_IDS.splitActivePanelBelow
 		| typeof WORKBENCH_ACTION_IDS.splitActivePanelRight
 		| typeof WORKBENCH_ACTION_IDS.swapActivePanelVisible
+		| typeof WORKBENCH_ACTION_IDS.toggleActiveAgentPanelView
 		| typeof WORKBENCH_ACTION_IDS.toggleActivePanelMaximization
 		| typeof WORKBENCH_ACTION_IDS.toggleSidebar;
 	readonly input:
@@ -235,6 +236,15 @@ export const WORKBENCH_SHORTCUTS = {
 		id: WORKBENCH_ACTION_IDS.toggleActivePanelMaximization,
 		input: undefined,
 		shortcutId: WORKBENCH_ACTION_IDS.toggleActivePanelMaximization,
+	},
+	switchAgentPanelView: {
+		defaults: {
+			apple: chord('KeyX', ['mod', 'shift']),
+			standard: chord('KeyX', ['mod', 'shift']),
+		},
+		id: WORKBENCH_ACTION_IDS.toggleActiveAgentPanelView,
+		input: undefined,
+		shortcutId: WORKBENCH_ACTION_IDS.toggleActiveAgentPanelView,
 	},
 	moveActivePanelDown: {
 		defaults: {
@@ -680,6 +690,7 @@ const WORKBENCH_SHORTCUT_ACTIONS = Object.freeze([
 	'focusPreviousRegion',
 	'increaseTerminalFontSize',
 	'maximizeActivePanel',
+	'switchAgentPanelView',
 	'moveActivePanelDown',
 	'moveActivePanelLeft',
 	'moveActivePanelRight',
@@ -861,6 +872,8 @@ export function formatWorkbenchActionShortcut(
 			return formatWorkbenchShortcut('swapActivePanelVisible', platform, bindings);
 		case WORKBENCH_ACTION_IDS.toggleActivePanelMaximization:
 			return formatWorkbenchShortcut('maximizeActivePanel', platform, bindings);
+		case WORKBENCH_ACTION_IDS.toggleActiveAgentPanelView:
+			return formatWorkbenchShortcut('switchAgentPanelView', platform, bindings);
 		case WORKBENCH_ACTION_IDS.toggleSidebar:
 			return formatWorkbenchShortcut('toggleSidebar', platform, bindings);
 		default:
@@ -970,6 +983,8 @@ function defaultBindingsFor(platform: WorkbenchShortcutPlatform): WorkbenchShort
 			WORKBENCH_SHORTCUTS.increaseTerminalFontSize.defaults[platform],
 		[WORKBENCH_SHORTCUTS.maximizeActivePanel.shortcutId]:
 			WORKBENCH_SHORTCUTS.maximizeActivePanel.defaults[platform],
+		[WORKBENCH_SHORTCUTS.switchAgentPanelView.shortcutId]:
+			WORKBENCH_SHORTCUTS.switchAgentPanelView.defaults[platform],
 		[WORKBENCH_SHORTCUTS.moveActivePanelDown.shortcutId]:
 			WORKBENCH_SHORTCUTS.moveActivePanelDown.defaults[platform],
 		[WORKBENCH_SHORTCUTS.moveActivePanelLeft.shortcutId]:

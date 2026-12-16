@@ -55,9 +55,11 @@ import {
 	formatWorkbenchAgentStatus,
 	type WorkbenchAgentStatusView,
 } from '../utils/formatWorkbenchAgentStatus';
+import type { WorkbenchConversationAgent } from '../types/workbench-agent-conversations';
 import { focusedPresentationId } from '../utils/panel-presentations';
 import { resolveWorkbenchAgentDisplayState } from '../utils/resolveWorkbenchAgentDisplayState';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
+import { workbenchConversationProvider } from '../utils/workbenchConversationProvider';
 import { useAgentSnapshot } from './useAgentSnapshot';
 import { useWorkbenchAgentNotifications } from './useWorkbenchAgentNotifications';
 import { useWorkbenchAgentPaintWitness } from './useWorkbenchAgentPaintWitness';
@@ -92,6 +94,8 @@ interface WorkbenchAgentPresentationView {
 	readonly agentRows: ReadonlyMap<string, WorkbenchWorkspaceAgentRowView>;
 	/** Each reported Agent's status view by Presentation ID; a Panel header draws its displayed terminal's. */
 	readonly presentationAgentStatuses: ReadonlyMap<string, WorkbenchAgentStatusView>;
+	/** The Agents whose conversations their Panels can show, by Presentation ID. */
+	readonly presentationConversationAgents: ReadonlyMap<string, WorkbenchConversationAgent>;
 	/** Folds or unfolds one main Agent row's sub-Agent rows, by its Panel. */
 	readonly toggleMainAgentRow: (panelId: string) => void;
 	readonly tabIdentityIcons: ReadonlyMap<string, React.ReactNode>;
@@ -341,6 +345,14 @@ export function useWorkbenchAgentPresentation({
 		}
 		return statuses;
 	}, [intl, snapshot]);
+	const presentationConversationAgents = React.useMemo(() => {
+		const agents = new Map<string, WorkbenchConversationAgent>();
+		for (const [presentationId, observation] of snapshot.presentations) {
+			const provider = workbenchConversationProvider(observation.agent);
+			if (provider !== null) agents.set(presentationId, { provider, state: observation.state });
+		}
+		return agents;
+	}, [snapshot]);
 	const panelLayout = React.useMemo(() => {
 		if (terminalLayoutRevision !== projectWorkspaceRuntime.getTerminalLayoutRevision()) return null;
 		return {
@@ -387,6 +399,7 @@ export function useWorkbenchAgentPresentation({
 			agentRows: overviewViews.rowsByPresentation,
 			confirmationOffer,
 			presentationAgentStatuses,
+			presentationConversationAgents,
 			tabIdentityIcons: tabPresentation.identityIcons,
 			tabStatusAdornments: tabPresentation.statusAdornments,
 			toggleMainAgentRow,
@@ -397,6 +410,7 @@ export function useWorkbenchAgentPresentation({
 			confirmationOffer,
 			overviewViews,
 			presentationAgentStatuses,
+			presentationConversationAgents,
 			tabPresentation,
 			toggleMainAgentRow,
 			toggleWorkspaceAgents,

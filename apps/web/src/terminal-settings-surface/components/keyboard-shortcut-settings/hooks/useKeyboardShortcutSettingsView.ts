@@ -178,6 +178,8 @@ export function useKeyboardShortcutSettingsView({
 				return intl.formatMessage(keyboardShortcutMessages.availabilityActivePanel);
 			case 'active-terminal':
 				return intl.formatMessage(keyboardShortcutMessages.availabilityActiveTerminal);
+			case 'agent-panel':
+				return intl.formatMessage(keyboardShortcutMessages.availabilityAgentPanel);
 			case 'always-in-workbench':
 				return intl.formatMessage(keyboardShortcutMessages.availabilityWorkbench);
 			case 'focused-terminal':

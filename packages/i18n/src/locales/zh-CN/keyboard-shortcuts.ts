@@ -24,6 +24,7 @@ export const zhCNKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.hints': '快速选择',
 	'keyboard.shortcuts.actions.increaseTerminalFontSize': '增大终端字号',
 	'keyboard.shortcuts.actions.maximizePanel': '最大化 / 还原',
+	'keyboard.shortcuts.actions.switchAgentView': '在对话和终端之间切换',
 	'keyboard.shortcuts.actions.movePanelDown': '向下移动活动面板',
 	'keyboard.shortcuts.actions.movePanelLeft': '向左移动活动面板',
 	'keyboard.shortcuts.actions.movePanelRight': '向右移动活动面板',
@@ -64,6 +65,8 @@ export const zhCNKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.swapPanelVisible': '可视交换面板',
 	'keyboard.shortcuts.actions.toggleSidebar': '切换边栏',
 	'keyboard.shortcuts.availability.activePanel': '存在活动终端面板时可用',
+	'keyboard.shortcuts.availability.agentPanel':
+		'活动面板运行 Claude Code、Codex 或 Antigravity CLI 时可用',
 	'keyboard.shortcuts.availability.activeTerminal': '终端标签页处于活动状态时可用',
 	'keyboard.shortcuts.availability.codeEditor': '焦点在编辑器中时可用',
 	'keyboard.shortcuts.availability.directionalPanel': '对应方向存在相邻面板时可用',

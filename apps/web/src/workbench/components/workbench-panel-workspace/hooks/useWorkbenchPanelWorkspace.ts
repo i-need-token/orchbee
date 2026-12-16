@@ -13,6 +13,7 @@ import { carryPointerDrag, PointerDragCarrier } from '../../../../pointer-drag';
 import type { WorkbenchSharedPanelTerminalCreate } from '../../../actions/createSharedPanelTerminal';
 import { WORKBENCH_ACTION_IDS } from '../../../actions/workbench-action-ids';
 import type { WorkbenchAuthorityNoticeView } from '../../../hooks/useWorkbenchAuthorityNotice';
+import type { WorkbenchPanelAgentConversations } from '../../../types/workbench-panel-agent-conversations';
 import { terminalCloseWarningValues } from '../../../model/terminal-close-impact';
 import {
 	WorkbenchTerminalBellEffectCoordinator,
@@ -114,6 +115,8 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
 	readonly parentActionScope: ActionScope;
 	readonly presentationAgentStatuses: ReadonlyMap<string, WorkbenchAgentStatusView>;
+	/** Shows a Panel's Agent's conversation in place of its terminal; absent where none can. */
+	readonly agentConversations?: WorkbenchPanelAgentConversations | undefined;
 	/** Reports a refusal or failure of an Action a person invoked, unless a surface already said it. */
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	readonly resizeChildTerminalDrawer: WorkbenchPanelWorkspaceView['resizeChildTerminalDrawer'];
@@ -223,6 +226,7 @@ export function useWorkbenchPanelWorkspace({
 	panelWorkspaceStore,
 	parentActionScope,
 	presentationAgentStatuses,
+	agentConversations,
 	reportActionOutcome,
 	resizeChildTerminalDrawer,
 	shortcutLabelForAction,
@@ -1387,6 +1391,7 @@ export function useWorkbenchPanelWorkspace({
 		panelVisualSelectionLabel,
 		pendingClose,
 		presentationAgentStatuses,
+		agentConversations,
 		releasePanelDragHold,
 		requestClose: (panelId, source: ActionInvocationSource = 'programmatic') => {
 			const tabId = store.getActiveTabId();

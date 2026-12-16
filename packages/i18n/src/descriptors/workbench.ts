@@ -2969,4 +2969,114 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Accessible name of a main Agent row whose main terminal runs no Agent: the terminal's name and where it is.",
 	},
+	agentViewLabel: {
+		description:
+			"Accessible name of the Panel header's switch between the Agent's conversation and its terminal.",
+		id: 'workbench.panels.agentView.label',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.agentView.label'],
+	},
+	agentViewConversation: {
+		description:
+			"The Panel header switch's option that shows the Agent's conversation in place of its terminal.",
+		id: 'workbench.panels.agentView.conversation',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.agentView.conversation'],
+	},
+	agentViewTerminal: {
+		description:
+			"The Panel header switch's option that shows the Agent's terminal in place of its conversation.",
+		id: 'workbench.panels.agentView.terminal',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.agentView.terminal'],
+	},
+	panelAgentView: {
+		description:
+			"Action title: the focused Panel shows its Agent's conversation in place of its terminal, or its terminal again.",
+		id: 'workbench.panels.actions.agentView',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.agentView'],
+	},
+	panelConversationLocating: {
+		description:
+			'Shown in a Panel while the Session finds the conversation of the Agent in its terminal.',
+		id: 'workbench.panels.conversation.locating',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.locating'],
+	},
+	panelConversationOpening: {
+		description:
+			'Shown in a Panel while the conversation of the Agent in its terminal is first read.',
+		id: 'workbench.panels.conversation.opening',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.opening'],
+	},
+	panelConversationNotStarted: {
+		description:
+			'Shown in a Panel whose Agent has not been sent a message yet, so it has no conversation to show.',
+		id: 'workbench.panels.conversation.notStarted',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.notStarted'],
+	},
+	panelConversationNotFound: {
+		description:
+			"Shown in a Panel whose Agent's conversation record Orchbee did not find; {agent} is the Agent's product name.",
+		id: 'workbench.panels.conversation.notFound',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.notFound'],
+	},
+	panelConversationSharedDirectory: {
+		description:
+			"Shown in a Panel whose Agent shares its folder with another run of the same Agent; {agent} is the Agent's product name.",
+		id: 'workbench.panels.conversation.sharedDirectory',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.sharedDirectory'],
+	},
+	panelConversationOtherMachine: {
+		description:
+			"Shown in a Panel whose terminal runs on another machine, whose Agent's conversation this version does not read.",
+		id: 'workbench.panels.conversation.otherMachine',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.otherMachine'],
+	},
+	panelConversationUnsupportedAgent: {
+		description:
+			"Shown in a Panel whose Agent's records the Session does not read; {agent} is the Agent's product name.",
+		id: 'workbench.panels.conversation.unsupportedAgent',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.unsupportedAgent'],
+	},
+	panelConversationNoAgent: {
+		description: 'Shown in a Panel whose terminal the Session says runs no Agent any more.',
+		id: 'workbench.panels.conversation.noAgent',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.noAgent'],
+	},
+	panelConversationUnavailable: {
+		description:
+			"Shown in a Panel when the Session could not say where its Agent's conversation is.",
+		id: 'workbench.panels.conversation.unavailable',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.unavailable'],
+	},
+	panelConversationUnreadable: {
+		description: "Shown in a Panel when the record of its Agent's conversation could not be read.",
+		id: 'workbench.panels.conversation.unreadable',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.unreadable'],
+	},
+	panelConversationShowFailed: {
+		description:
+			"Shown in a Panel when its Agent's conversation could not be read from the record.",
+		id: 'workbench.panels.conversation.showFailed',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.showFailed'],
+	},
+	panelConversationLoadFailed: {
+		description: 'Shown in a Panel when the code that shows conversations did not load.',
+		id: 'workbench.panels.conversation.loadFailed',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.loadFailed'],
+	},
+	panelConversationRetry: {
+		description: "Button under a failure in a Panel's conversation: reads or loads it again.",
+		id: 'workbench.panels.conversation.retry',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.retry'],
+	},
+	panelConversationTypeInTerminal: {
+		description:
+			"The line below a Panel's conversation, in the input box's place: messages to the Agent are typed in its terminal.",
+		id: 'workbench.panels.conversation.typeInTerminal',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.typeInTerminal'],
+	},
+	panelConversationWaitingInTerminal: {
+		description:
+			"The line below a Panel's conversation while the Agent waits for the person, which they answer in its terminal.",
+		id: 'workbench.panels.conversation.waitingInTerminal',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.waitingInTerminal'],
+	},
 });

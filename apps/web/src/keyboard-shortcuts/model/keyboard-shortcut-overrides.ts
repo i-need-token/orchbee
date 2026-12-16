@@ -115,6 +115,9 @@ export function mapKeyboardShortcutBindings<Value>(
 		[WORKBENCH_SHORTCUTS.maximizeActivePanel.shortcutId]: bindingFor(
 			WORKBENCH_SHORTCUTS.maximizeActivePanel.shortcutId,
 		),
+		[WORKBENCH_SHORTCUTS.switchAgentPanelView.shortcutId]: bindingFor(
+			WORKBENCH_SHORTCUTS.switchAgentPanelView.shortcutId,
+		),
 		[WORKBENCH_SHORTCUTS.moveActivePanelDown.shortcutId]: bindingFor(
 			WORKBENCH_SHORTCUTS.moveActivePanelDown.shortcutId,
 		),

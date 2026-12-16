@@ -1,0 +1,35 @@
+/* A segmented control of two short labels, sized to sit among the header's icon buttons: a subtle
+   track with the shown view filled in the canvas color. */
+.root {
+	display: flex;
+	flex: none;
+	align-items: center;
+	margin-inline-end: var(--ob-ref-space-1);
+	padding: var(--ob-ref-space-0-5);
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-subtle);
+}
+
+.option {
+	min-block-size: var(--ob-ref-size-control-2xs);
+	padding: 0 var(--ob-ref-space-1-5);
+	border: none;
+	border-radius: var(--ob-ref-radius-sm);
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-xs);
+	white-space: nowrap;
+}
+
+.option:hover,
+.option[aria-pressed='true'] {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.option[aria-pressed='true'] {
+	background: var(--ob-sys-color-surface-canvas);
+}
+
+.option:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}

@@ -20,6 +20,7 @@ import * as React from 'react';
 import type { ProjectWorkspaceState } from '../../project-workspace';
 import { registerWorkbenchProjectWorkspaceActions } from '../actions/registerWorkbenchProjectWorkspaceActions';
 import { registerWorkbenchAgentConfirmationAction } from '../actions/registerWorkbenchAgentConfirmationAction';
+import { registerWorkbenchAgentPanelViewAction } from '../actions/registerWorkbenchAgentPanelViewAction';
 import { registerWorkbenchAgentNavigationAction } from '../actions/registerWorkbenchAgentNavigationAction';
 import { registerWorkbenchAgentStartActions } from '../actions/registerWorkbenchAgentStartActions';
 import { registerWorkbenchChildTerminalAction } from '../actions/registerWorkbenchChildTerminalAction';
@@ -28,6 +29,7 @@ import { registerWorkbenchActiveTerminalActions } from '../actions/registerWorkb
 import { registerWorkbenchActiveTabActions } from '../actions/registerWorkbenchActiveTabActions';
 import { registerWorkbenchTabCloseConfirmedAction } from '../actions/registerWorkbenchTabCloseConfirmedAction';
 import { registerWorkbenchAreaActions } from '../actions/registerWorkbenchAreaActions';
+import type { WorkbenchAgentPanelViews } from '../model/WorkbenchAgentPanelViews';
 import type { WorkbenchContentMoveMenu, WorkbenchTabMoveMenu } from '../model/WorkbenchMoveMenu';
 import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
 import type { WorkbenchMaximizedAreas } from '../model/WorkbenchMaximizedAreas';
@@ -91,6 +93,8 @@ import type { WorkbenchAuthorityNoticeView } from './useWorkbenchAuthorityNotice
 
 interface UseWorkbenchActionsOptions {
 	readonly agentObservationSource?: WorkbenchAgentSource | undefined;
+	/** What each Panel running an Agent shows, which the switch action changes. */
+	readonly agentPanelViews: WorkbenchAgentPanelViews;
 	/** Keep it stable across renders. */
 	readonly agentStartElsewhere: WorkbenchAgentStartElsewhere;
 	readonly authority: WorkbenchAuthority;
@@ -171,6 +175,7 @@ interface WorkbenchActions {
 
 export function useWorkbenchActions({
 	agentObservationSource,
+	agentPanelViews,
 	agentStartElsewhere,
 	authority,
 	contentMoveMenu,
@@ -289,6 +294,15 @@ export function useWorkbenchActions({
 				scope,
 				source: agentObservationSource,
 				typedRuntime,
+			}),
+			registerWorkbenchAgentPanelViewAction({
+				beginTerminalHandover: focusRouting.beginTerminalHandover,
+				offered: authority.agentConversations !== undefined,
+				projectWorkspaceRuntime,
+				scope,
+				source: agentObservationSource,
+				typedRuntime,
+				views: agentPanelViews,
 			}),
 			...registerWorkbenchFocusActions({
 				focusRouter: focusRouting,
@@ -617,6 +631,7 @@ export function useWorkbenchActions({
 		};
 	}, [
 		agentObservationSource,
+		agentPanelViews,
 		agentStartElsewhere,
 		authority,
 		contentMoveMenu,
@@ -830,6 +845,7 @@ export function useWorkbenchActions({
 				case 'splitActivePanelBelow':
 				case 'splitActivePanelRight':
 				case 'swapActivePanelVisible':
+				case 'switchAgentPanelView':
 				case 'toggleSidebar': {
 					const definition = WORKBENCH_SHORTCUTS[binding.action];
 					if (

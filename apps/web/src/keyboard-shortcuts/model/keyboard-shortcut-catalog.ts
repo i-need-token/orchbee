@@ -40,6 +40,7 @@ export type KeyboardShortcutScope =
 export type KeyboardShortcutAvailability =
 	| 'active-panel'
 	| 'active-terminal'
+	| 'agent-panel'
 	| 'always-in-workbench'
 	| 'child-terminals'
 	| 'focused-terminal'
@@ -85,6 +86,7 @@ type KeyboardShortcutName =
 	| 'hints'
 	| 'increase-terminal-font-size'
 	| 'maximize-panel'
+	| 'switch-agent-view'
 	| 'move-panel-down'
 	| 'move-panel-left'
 	| 'move-panel-right'
@@ -551,6 +553,16 @@ export const KEYBOARD_SHORTCUT_CATALOG = Object.freeze([
 		name: 'maximize-panel',
 		scope: 'active-panel',
 		shortcutId: WORKBENCH_SHORTCUTS.maximizeActivePanel.shortcutId,
+	}),
+	Object.freeze({
+		actionId: WORKBENCH_SHORTCUTS.switchAgentPanelView.id,
+		actionInput: WORKBENCH_SHORTCUTS.switchAgentPanelView.input,
+		availability: 'agent-panel',
+		defaults: WORKBENCH_SHORTCUTS.switchAgentPanelView.defaults,
+		feature: 'workbench',
+		name: 'switch-agent-view',
+		scope: 'active-panel',
+		shortcutId: WORKBENCH_SHORTCUTS.switchAgentPanelView.shortcutId,
 	}),
 	Object.freeze({
 		actionId: WORKBENCH_SHORTCUTS.resizeActivePanelLeft.id,

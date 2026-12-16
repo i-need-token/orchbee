@@ -43,6 +43,7 @@ those surfaces owns another binding copy.
 | `workbench.panel.active.move-up`                 | Active panel                      | `Cmd+Option+Shift+Up`    | `Ctrl+Alt+Shift+Up`    |
 | `workbench.panel.active.equalize`                | Active panel                      | `Ctrl+Cmd+=`             | `Ctrl+Alt+=`           |
 | `workbench.panel.active.maximization.toggle`     | Active panel                      | `Cmd+Shift+Enter`        | `Ctrl+Shift+Enter`     |
+| `workbench.panel.active.agent-view.toggle`       | Active panel running an Agent     | `Cmd+Shift+X`            | `Ctrl+Shift+X`         |
 | `workbench.panel.active.resize-left`             | Active panel                      | `Ctrl+Cmd+Left`          | `Alt+Shift+Left`       |
 | `workbench.panel.active.resize-right`            | Active panel                      | `Ctrl+Cmd+Right`         | `Alt+Shift+Right`      |
 | `workbench.panel.active.resize-up`               | Active panel                      | `Ctrl+Cmd+Up`            | `Alt+Shift+Up`         |

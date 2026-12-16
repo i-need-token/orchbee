@@ -23,9 +23,15 @@ import {
 } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
 import { buildWorkbenchPanelMenuEntries } from '../../utils/buildWorkbenchPanelMenuEntries';
+import { AgentViewSwitch } from './components/agent-view-switch/AgentViewSwitch';
 import styles from './WorkbenchPanelHeader.module.css';
 
 interface WorkbenchPanelHeaderProps {
+	/**
+	 * The switch between the conversation of the Agent in the main terminal and the terminal, next
+	 * to the Panel menu; absent where the Panel shows no such Agent.
+	 */
+	readonly agentView?: React.ComponentProps<typeof AgentViewSwitch> | undefined;
 	/**
 	 * Takes the place, before the Panel menu, where the file views draw the shown file's own title
 	 * actions, as the overlay's row shows them; absent while the Panel shows a terminal.
@@ -38,6 +44,7 @@ interface WorkbenchPanelHeaderProps {
 }
 
 export function WorkbenchPanelHeader({
+	agentView,
 	fileTitleActions,
 	machine,
 	panel,
@@ -129,6 +136,9 @@ export function WorkbenchPanelHeader({
 				)}
 			</div>
 			<div className={styles['actions']} data-slot='workbench-panel-header-actions'>
+				{agentView === undefined ? null : (
+					<AgentViewSwitch shown={agentView.shown} onShow={agentView.onShow} />
+				)}
 				{fileTitleActions === undefined ? null : (
 					<div
 						className={styles['fileActions']}

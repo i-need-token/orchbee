@@ -41,6 +41,7 @@ import { WorkbenchTerminalsLeftDialog } from './components/workbench-terminals-l
 import { WorkbenchAgentStartDialog } from './components/workbench-agent-start-dialog/WorkbenchAgentStartDialog';
 import { WorkbenchActionContextMenuItems } from './components/workbench-action-context-menu-items/WorkbenchActionContextMenuItems';
 import type { WorkbenchActionMenuEntry } from './types/workbench-action-menu';
+import type { WorkbenchPanelAgentConversations } from './types/workbench-panel-agent-conversations';
 import { WorkbenchColumnToggle } from './components/workbench-column-toggle/WorkbenchColumnToggle';
 import { WorkbenchConfirmationDialog } from './components/workbench-confirmation-dialog/WorkbenchConfirmationDialog';
 import { WorkbenchEmptyWorkspace } from './components/workbench-empty-workspace/WorkbenchEmptyWorkspace';
@@ -117,6 +118,7 @@ import type {
 	WorkbenchTerminalContext,
 } from './model/WorkbenchProjectWorkspaceRuntime';
 import { workbenchEnvironmentMarkerView } from './model/workbenchEnvironmentMarkerView';
+import { WorkbenchConversationSessions } from './model/WorkbenchConversationSessions';
 import { WORKBENCH_RESIZE_TARGET_SIZE_PX } from './model/workbench-resize-target';
 import {
 	fileBarSide,
@@ -653,6 +655,43 @@ export function Workbench({
 		root: view.shortcutScopeReference,
 		terminalContext,
 	});
+	const conversationAgents = agentPresentation.presentationConversationAgents;
+	const agentConversationPort = view.authority.agentConversations;
+	const agentPanelViews = view.agentPanelViews;
+	const conversationSessions = React.useMemo(
+		() =>
+			agentConversationPort === undefined
+				? undefined
+				: new WorkbenchConversationSessions(agentConversationPort),
+		[agentConversationPort],
+	);
+	React.useEffect(() => () => conversationSessions?.dispose(), [conversationSessions]);
+	const touchSizes = view.touchSizes;
+	const agentConversations = React.useMemo<WorkbenchPanelAgentConversations | undefined>(
+		() =>
+			conversationSessions === undefined
+				? undefined
+				: {
+						agents: conversationAgents,
+						openExternal,
+						sessions: conversationSessions,
+						shortcutPlatform,
+						touch: touchSizes,
+						views: agentPanelViews,
+					},
+		[
+			agentPanelViews,
+			conversationAgents,
+			conversationSessions,
+			openExternal,
+			shortcutPlatform,
+			touchSizes,
+		],
+	);
+	// A Panel whose Agent leaves shows its terminal, and the next Agent there starts as this device's.
+	React.useEffect(() => {
+		agentPanelViews.retain(conversationAgents);
+	}, [agentPanelViews, conversationAgents]);
 	// Where remote nodes run, each level names the machine it runs on where that differs from the
 	// level above it.
 	const readMachineMarks = () => otherMachines?.getSnapshot().marks ?? null;
@@ -1117,6 +1156,7 @@ export function Workbench({
 			panelWorkspaceStore={context.panelWorkspaceStore}
 			parentActionScope={view.actionScope}
 			presentationAgentStatuses={agentPresentation.presentationAgentStatuses}
+			agentConversations={agentConversations}
 			reportActionOutcome={view.reportActionOutcome}
 			requestTerminalFocus={view.requestTerminalFocus}
 			resizeChildTerminalDrawer={view.resizeChildTerminalDrawer}

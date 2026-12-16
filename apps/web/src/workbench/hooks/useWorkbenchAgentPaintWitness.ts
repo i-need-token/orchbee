@@ -18,6 +18,8 @@ type WorkbenchAgentPaintWitness = (
  * active Workspace's terminals can be seen, so none are while no Workspace is open; of those, every
  * terminal its docked Area or a floating window shows, as `listShownTerminalPresentationIds` has
  * them, counts once its terminal layer is active and ready, a visible browser frame after the change.
+ * A Panel that shows its Agent's conversation in the terminal's place shows the state there, so the
+ * terminal counts once the conversation shows.
  */
 export function useWorkbenchAgentPaintWitness(
 	observation: WorkbenchAgentSnapshot,
@@ -48,9 +50,11 @@ export function useWorkbenchAgentPaintWitness(
 					// layer from this Workbench can witness a paint.
 					const displayed = new Set<string>();
 					for (const viewport of element.querySelectorAll(
-						'[data-presentation-mode="active"] [data-terminal-display-ready="true"]',
+						'[data-presentation-mode="active"] [data-terminal-display-ready="true"], [data-presentation-mode="active"] [data-conversation-shown="true"]',
 					)) {
-						const id = viewport.getAttribute('data-terminal-presentation-id');
+						const id =
+							viewport.getAttribute('data-terminal-presentation-id') ??
+							viewport.getAttribute('data-conversation-presentation-id');
 						if (id !== null && visiblePresentations.has(id)) displayed.add(id);
 					}
 					painted(observation, displayed);
@@ -59,7 +63,11 @@ export function useWorkbenchAgentPaintWitness(
 		};
 		const observer = new MutationObserver(schedule);
 		observer.observe(element, {
-			attributeFilter: ['data-presentation-mode', 'data-terminal-display-ready'],
+			attributeFilter: [
+				'data-conversation-shown',
+				'data-presentation-mode',
+				'data-terminal-display-ready',
+			],
 			attributes: true,
 			subtree: true,
 		});

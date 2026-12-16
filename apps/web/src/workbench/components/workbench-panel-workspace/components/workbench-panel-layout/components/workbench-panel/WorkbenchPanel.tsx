@@ -4,9 +4,12 @@ import * as React from 'react';
 import { type PanelLeaf, type TerminalPresentation } from '../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../types/panel-workspace-view';
 import type { TerminalTabPresentationLayer } from '../../../../types/terminal-tab-presentation-layer';
+import type { WorkbenchAgentPanelView } from '../../../../../../../workbench-layout-storage';
 import type { WorkbenchTerminalSurface } from '../../../../../../types/workbench-terminal-surface';
 import type { WorkbenchTerminalFocusRequest } from '../../../../../../model/resolveWorkbenchFocusTarget';
+import { subscribeToNothing } from '../../../../../../utils/subscribeToNothing';
 import { ContentMoveMenu } from './components/content-move-menu/ContentMoveMenu';
+import { PanelConversation } from './components/panel-conversation/PanelConversation';
 import { WorkbenchChildTerminalDrawer } from './components/workbench-child-terminal-drawer/WorkbenchChildTerminalDrawer';
 import { WorkbenchPanelBottomBar } from './components/workbench-panel-bottom-bar/WorkbenchPanelBottomBar';
 import { WorkbenchPanelContentDrop } from './components/workbench-panel-content-drop/WorkbenchPanelContentDrop';
@@ -19,6 +22,9 @@ import { WorkbenchTerminalViewport } from './components/workbench-terminal-viewp
 import { useWarmChildTerminals } from './hooks/useWarmChildTerminals';
 import { useWorkbenchPanelContentDrop } from './hooks/useWorkbenchPanelContentDrop';
 import styles from './WorkbenchPanel.module.css';
+
+/** The version of what the Panels running Agents show, where nothing can show a conversation. */
+const noViews = (): number => 0;
 
 /** Where the file views draw into a Panel: its body, and the file's own place in its title bar. */
 const FILE_VIEW_SLOTS =
@@ -50,10 +56,40 @@ export function WorkbenchPanel({
 		content === null
 			? undefined
 			: view.machineMarks?.shown[content.primaryPresentation.presentationId];
+	// The Agent in the main terminal whose conversation the Panel can show in the terminal's place,
+	// and which of the two it shows; a Panel whose Agent leaves shows its terminal again.
+	const conversations = view.agentConversations;
+	const viewsVersion = conversations?.views.getSnapshot ?? noViews;
+	React.useSyncExternalStore(
+		conversations?.views.subscribe ?? subscribeToNothing,
+		viewsVersion,
+		viewsVersion,
+	);
+	const conversationAgent =
+		content === null || conversations === undefined
+			? undefined
+			: conversations.agents.get(content.primaryPresentation.presentationId);
+	const agentView: WorkbenchAgentPanelView =
+		content === null || conversations === undefined || conversationAgent === undefined
+			? 'terminal'
+			: conversations.views.of(content.primaryPresentation.presentationId);
+	// A press on either side gives the keys to what the Panel shows then.
+	const showAgentView = useMemoizedFn((next: WorkbenchAgentPanelView) => {
+		if (content === null || conversations === undefined) return;
+		if (next !== agentView)
+			conversations.views.set(content.primaryPresentation.presentationId, next);
+		view.requestTerminalFocus();
+	});
 	// A lone Panel needs no header: its child terminal drawer names the child it shows. Only a main
-	// terminal on another machine than its Tab's gets one, to name that machine, and a Panel that
-	// shows a file, whose bar carries the file's own title actions, as VS Code's editor title does.
-	const showHeader = view.panelCount > 1 || machine !== undefined || shown.kind === 'file';
+	// terminal on another machine than its Tab's gets one, to name that machine, a Panel that shows a
+	// file, whose bar carries the file's own title actions, as VS Code's editor title does, and a
+	// Panel whose Agent's conversation can show, whose bar carries the switch between it and the
+	// terminal.
+	const showHeader =
+		view.panelCount > 1 ||
+		machine !== undefined ||
+		shown.kind === 'file' ||
+		conversationAgent !== undefined;
 	const warmChildren = useWarmChildTerminals(content);
 	const [element, setElement] = React.useState<HTMLElement | null>(null);
 	const [fileTitleActions, setFileTitleActions] = React.useState<HTMLDivElement | null>(null);
@@ -148,6 +184,11 @@ export function WorkbenchPanel({
 		>
 			{showHeader && (
 				<WorkbenchPanelHeader
+					agentView={
+						conversationAgent === undefined
+							? undefined
+							: { shown: agentView, onShow: showAgentView }
+					}
 					fileTitleActions={shown.kind === 'file' ? setFileTitleActions : undefined}
 					machine={machine}
 					panel={panel}
@@ -174,10 +215,40 @@ export function WorkbenchPanel({
 				) : null}
 				{content === null ? null : (
 					<React.Fragment key={content.primaryPresentation.presentationId}>
-						{renderTerminal(
-							content.primaryPresentation,
-							'primary',
-							content.activeChildPresentationId === null,
+						{/* The conversation takes the main terminal's place, which leaves this window's
+						    view of the terminal; the terminal keeps running at its size. */}
+						{agentView === 'conversation' &&
+						conversations !== undefined &&
+						conversationAgent !== undefined ? (
+							<PanelConversation
+								agent={conversationAgent}
+								autoFocus={
+									content.activeChildPresentationId === null &&
+									terminalAutoFocusAllowed &&
+									layoutSettled &&
+									layer.mode === 'active' &&
+									view.activeTab?.focusedPanelId === panel.id
+								}
+								conversations={conversations}
+								focusRequest={
+									terminalFocusRequest?.presentationId ===
+									content.primaryPresentation.presentationId
+										? terminalFocusRequest.sequence
+										: 0
+								}
+								layer={layer}
+								layoutSettled={layoutSettled}
+								panelId={panel.id}
+								presentation={content.primaryPresentation}
+								view={view}
+								onSwitchToTerminal={() => showAgentView('terminal')}
+							/>
+						) : (
+							renderTerminal(
+								content.primaryPresentation,
+								'primary',
+								content.activeChildPresentationId === null,
+							)
 						)}
 						{warmChildren.length === 0 ? null : (
 							<WorkbenchChildTerminalDrawer
