@@ -1,7 +1,7 @@
 //! A reconnect to the same Session after its Server started again: the window starts on the
-//! floating Area and the Tab it showed, the first Area beneath keeps the Tab it showed there, and
-//! the Areas it does not focus keep what they last drew, each pane over the terminal its Panel runs
-//! in the restarted Session.
+//! floating Area and the Tab it showed, the focused Panel shows again the file it showed, the first
+//! Area beneath keeps the Tab it showed there, and the Areas it does not focus keep what they last
+//! drew, each pane over the terminal its Panel runs in the restarted Session.
 use super::super::*;
 use crate::read_only_view::target::ReadOnlyTarget;
 use crate::startup_preference::{Position, resolve};
@@ -177,5 +177,58 @@ fn a_reconnect_keeps_the_tab_the_first_area_showed_beneath_the_floating_one() {
         beneath(&restarted),
         (member(0).tab, Some(terminal(0, true))),
         "a Tab closed meanwhile leaves the first Tab to show"
+    );
+}
+
+/// `session` with a file as a second content of the first Tab's Panel.
+fn with_file(mut session: Snapshot, file: &str) -> Snapshot {
+    let PanelNode::Panel(panel) = &mut session.terminal_contexts[0].tabs[0].root else {
+        unreachable!()
+    };
+    panel.contents.push(
+        serde_json::from_value(serde_json::json!({
+            "kind": "file",
+            "contentId": file,
+            "editor": "{\"kind\":\"text\"}",
+            "label": "notes.md",
+            "machine": "local",
+        }))
+        .unwrap(),
+    );
+    session
+}
+
+#[test]
+fn a_reconnect_shows_again_the_file_the_focused_panel_showed() {
+    let file = id(0x0a);
+    let mut old = showing(&with_file(session(false), &file), DOCKED, Some(&member(0)));
+    let state = old.state.as_mut().unwrap();
+    let deadlines = crate::workbench_state::OperationDeadlines::from_sample(
+        orchbee_client_exchange::time::Instant::now(),
+    )
+    .unwrap();
+    let target = state
+        .target_for_file(0, &member(0).panel, &file, 1_000, deadlines)
+        .unwrap();
+    assert!(state.begin_file_switch(target, &file));
+    old.retire(CarrierFailure::Transport);
+    // The start names the Panel's terminal alone.
+    let (_, shown) = old.view().rejoin_position().unwrap();
+    let restarted = with_file(session(true), &file);
+    let bank = old.retained_frame_bank();
+    assert_eq!(
+        showing(&restarted, DOCKED, shown.as_ref())
+            .state
+            .as_mut()
+            .unwrap()
+            .inherit_navigation_memory(bank.navigation.clone()),
+        Some((0, member(0).panel, file))
+    );
+    let mut fresh = showing(&restarted, DOCKED, shown.as_ref());
+    fresh.inherit_retained_frame_bank(bank);
+    assert_eq!(
+        fresh.state.as_ref().unwrap().phase_kind(),
+        ClientPhaseKind::Switching,
+        "the window switches the Panel to that file"
     );
 }
