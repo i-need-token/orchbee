@@ -30,6 +30,12 @@
 	background: transparent;
 }
 
+/* A Tab back in its own row shows only where it goes, as a drag that never left the row does. */
+.contentDrop[data-insertion-only] {
+	border-color: transparent;
+	background: transparent;
+}
+
 /* Where the new Tab goes, between the Tabs it lands beside. */
 .contentDropLine {
 	position: absolute;

@@ -35,10 +35,11 @@ export interface WorkbenchTabRowDrops {
 export type WorkbenchTabRowDropView =
 	/**
 	 * A release lands a new Tab: the line that says what it does, at the row's start or end, away from
-	 * the insertion `inlineStart` pixels from the row's start, which a vertical row does not show.
+	 * the insertion `inlineStart` pixels from the row's start, which a vertical row does not show. A Tab
+	 * back in its own row shows the insertion alone, as a drag that never left it.
 	 */
 	| {
-			readonly hint: string;
+			readonly hint: string | null;
 			readonly hintAtStart: boolean;
 			readonly inlineStart: number | null;
 			readonly kind: 'insert';
@@ -65,10 +66,10 @@ function viewKey(view: WorkbenchTabRowDropView | null): string {
  * last one. A vertical row takes it at the end. A place between pinned Tabs, or where the Tab the move
  * closes already stands, refuses it with the no-drop pointer. A Tab, or a Tab Group, dragged from
  * another Area's row joins this one where the pointer is, never inside a group, and a pinned one among
- * the pinned Tabs; its own row refuses it. A whole docked Area of Tabs dragged here merges into this
- * Area, its Tabs joining the row's end; its own row and the File Bar's drag refuse it. With Alt held
- * a release floats what the drag carries instead, which lights the place to float it. Returns what
- * the row shows.
+ * the pinned Tabs; back in its own row, it moves there the same way. A whole docked Area of Tabs
+ * dragged here merges into this Area, its Tabs joining the row's end; its own row and the File Bar's
+ * drag refuse it. With Alt held a release floats what the drag carries instead, which lights the
+ * place to float it. Returns what the row shows.
  */
 export function useWorkbenchTabRowDrop(
 	element: HTMLElement | null,
@@ -129,7 +130,7 @@ export function useWorkbenchTabRowDrop(
 			vertical
 				? { index: undefined, inlineStart: 0 }
 				: tabRowTabDropPlace(element, tabModel.getSnapshot(), clientX, payload.pinned);
-		/** A Tab drag: its own row refuses it, and any other takes it where the pointer is. */
+		/** A Tab drag: any row takes it where the pointer is, its own as a drag that never left it. */
 		const overWithTab = (drag: PointerDrag, payload: WorkbenchTabDragPayload, clientX: number) => {
 			rest(null);
 			if (drag.modifiers.altKey) {
@@ -138,13 +139,12 @@ export function useWorkbenchTabRowDrop(
 				return !payload.aloneInWindow;
 			}
 			float.light(false);
-			if (payload.terminalContextId === terminalContextId) {
-				show({ hint: null, kind: 'refused' });
-				return 'forbidden';
-			}
 			const place = tabPlaceOf(payload, clientX);
 			show({
-				hint: intl.formatMessage(workbenchTabMessages.tabDropArea, { name: areaName() }),
+				hint:
+					payload.terminalContextId === terminalContextId
+						? null
+						: intl.formatMessage(workbenchTabMessages.tabDropArea, { name: areaName() }),
 				hintAtStart: place.inlineStart > element.clientWidth / 2,
 				inlineStart: vertical ? null : Math.round(place.inlineStart),
 				kind: 'insert',
@@ -192,8 +192,14 @@ export function useWorkbenchTabRowDrop(
 				if (!payload.aloneInWindow) payload.move({ kind: 'float' });
 				return;
 			}
-			if (payload.terminalContextId === terminalContextId) return;
 			const { index } = tabPlaceOf(payload, clientX);
+			if (payload.terminalContextId === terminalContextId) {
+				// Past the last Tab is the end of its segment: the pinned Tabs', or the row's.
+				const { tabs } = tabModel.getSnapshot();
+				const pinnedCount = tabs.filter((tab) => tab.pinned).length;
+				payload.returnTo(index ?? (payload.pinned ? pinnedCount : tabs.length));
+				return;
+			}
 			payload.move({ kind: 'area', terminalContextId, ...(index === undefined ? {} : { index }) });
 		};
 		const hintOf = (place: Extract<TabRowDropPlace, { kind: 'insert' }>) => {

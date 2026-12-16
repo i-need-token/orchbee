@@ -334,6 +334,32 @@ export function useTabStrip(
 		parentActionScope,
 		requestCloseTabs: commitCloseTabs,
 	});
+	// Tabs a host carried out of the strip come back at a boundary of the order as it stands, through
+	// the same Action as a drag that never left: a group whole, a Tab in no group.
+	const returnDetachedTabs = useMemoizedFn(
+		(tabIds: readonly string[], groupId: string | null, index: number): void => {
+			const before = model.captureDragRestoreState();
+			const carried = new Set(tabIds);
+			const kept = before.tabs.filter((tab) => !carried.has(tab.id));
+			const at = index - before.tabs.slice(0, index).filter((tab) => carried.has(tab.id)).length;
+			// A Tab put back beside the rest of its own group stays in it, so one put back changes nothing.
+			const stays = (group: string | null) =>
+				group !== null && (kept[at - 1]?.group === group || kept[at]?.group === group);
+			const moved = before.tabs
+				.filter((tab) => carried.has(tab.id))
+				.map((tab) => ({ group: groupId ?? (stays(tab.group) ? tab.group : null), id: tab.id }));
+			if (moved.length === 0) return;
+			actions.execute(
+				TAB_STRIP_ACTION_IDS.applyArrangement,
+				{
+					before,
+					state: { ...before, tabs: [...kept.slice(0, at), ...moved, ...kept.slice(at)] },
+					tabIds,
+				},
+				'pointer',
+			);
+		},
+	);
 
 	// A started drag shows grabbing wherever the pointer goes until it lets go.
 	const dragHeld = drag?.started === true && !drag.settling;
@@ -2135,9 +2161,9 @@ export function useTabStrip(
 				event.clientY >= bounds.top - across &&
 				event.clientY <= bounds.bottom + across;
 			if (inside) return false;
-			if (!offer({ groupId: current.groupHeaderId, pointer: event, tabIds: current.tabIds })) {
-				return false;
-			}
+			const { groupHeaderId: groupId, tabIds } = current;
+			const returnTo = (index: number) => returnDetachedTabs(tabIds, groupId, index);
+			if (!offer({ groupId, pointer: event, returnTo, tabIds })) return false;
 			restoreDrag(current, false);
 			return true;
 		};
@@ -2328,6 +2354,7 @@ export function useTabStrip(
 		completeHorizontalAnimationsForDragStart,
 		cancelVerticalGroupPickupFrame,
 		scheduleSuppressedGroupToggleReset,
+		returnDetachedTabs,
 	]);
 
 	const onTabKeyDown = useMemoizedFn((event: React.KeyboardEvent, tabId: string) => {
