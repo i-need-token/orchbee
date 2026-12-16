@@ -308,4 +308,9 @@ pub enum LayoutAction<'a> {
         terminal_context_id: &'a orchbee_workbench_protocol::WorkbenchTerminalContextId,
         frame: crate::workbench_state::FloatingFrame,
     },
+    /// Gives the first side of the split a released separator drag divides the share `ratio`.
+    AreaSeparator {
+        target: &'a crate::tui_layout::AreaSeparator,
+        ratio: orchbee_workbench_protocol::WorkbenchSplitRatio,
+    },
 }

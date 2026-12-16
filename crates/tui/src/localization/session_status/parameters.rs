@@ -80,6 +80,9 @@ pub(crate) enum WorkbenchClientNotice {
     TabNotMoved,
     /// An Area of Tabs did not move: the Server refused, or its place was gone.
     AreaNotMoved,
+    /// The Areas beside a separator kept their sizes: the Server refused, or another window
+    /// resized them first.
+    AreaNotResized,
     /// A move would have taken the Workspace's last Area of Tabs out of its layout.
     LastDockedArea,
     /// A close did not run because another window holds unsaved changes to a file it would close.

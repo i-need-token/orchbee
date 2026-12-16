@@ -396,6 +396,7 @@ impl Locale {
             N::AreaNotMerged => say("Couldn't merge the Area.", "没能合并区域。"),
             N::TabNotMoved => say("Couldn't move the Tab.", "没能移动标签页。"),
             N::AreaNotMoved => say("Couldn't move the Area.", "没能移动区域。"),
+            N::AreaNotResized => say("Couldn't resize the Areas.", "没能调整区域大小。"),
             N::LastDockedArea => say(
                 "The layout needs at least one Area of Tabs.",
                 "布局里至少要有一块放标签页的区域。",

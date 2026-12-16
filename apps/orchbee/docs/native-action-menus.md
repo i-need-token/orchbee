@@ -114,6 +114,15 @@ Area… lists each of them instead. A move or merge the Server refuses because i
 layout without an Area of Tabs says so; one that no longer changes anything says it was not
 applied.
 
+An Area's own menu, titled with its name, opens by a right-click on the blank cells of the focused
+Area's Tab row while the layout splits several Areas, and on the blank cells of the focused floating
+window's title row; the blank cells of the only Area's Tab row keep listing the new-Tab profiles as
+its `+` does. For an Area of the layout it holds Maximize / Restore Area, Float Area, a **Merge into
+Area “{name}”** row for each Area beside it that shows a Tab, and a separated Close Area, as the
+GUI's Area menu does; for a floating window, Put back in layout and a merge row for each Area of the
+layout that shows a Tab, or only Put back in layout, which merges, while the layout's one Area holds
+none.
+
 The main Agent row and the main terminal it represents offer Rename and Close for the whole
 Panel. Allow confirmations appears when the Server can answer for that Agent. A sub-Agent row
 offers **Close child terminal**, which resolves that exact child before it asks. Where remote nodes

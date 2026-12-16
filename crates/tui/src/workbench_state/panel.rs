@@ -135,6 +135,13 @@ pub(crate) enum PanelIntent {
     AreaRelocate {
         destination: orchbee_workbench_protocol::WorkbenchAreaRelocateDestination,
     },
+    /// `area.set-split-ratio` of a split of the layout of the operation's Workspace, which keeps
+    /// every Area of Tabs where it is.
+    AreaSplitRatio {
+        split_id: orchbee_workbench_protocol::WorkbenchAreaSplitId,
+        previous_ratio: orchbee_workbench_protocol::WorkbenchSplitRatio,
+        ratio: orchbee_workbench_protocol::WorkbenchSplitRatio,
+    },
 }
 
 impl PanelIntent {
@@ -162,7 +169,8 @@ impl PanelIntent {
                 | Self::Relocate { .. }
                 | Self::Merge { .. }
                 | Self::TabRelocate { .. }
-                | Self::AreaRelocate { .. },
+                | Self::AreaRelocate { .. }
+                | Self::AreaSplitRatio { .. },
                 PanelCommit::Area {
                     landing: Some(_), ..
                 },
@@ -529,7 +537,7 @@ impl PendingPanelCommit {
                                 if &landing.tab_id == tab_id && &landing.panel_id == panel_id
                         )
                 }
-                PanelIntent::AreaRelocate { .. } => true,
+                PanelIntent::AreaRelocate { .. } | PanelIntent::AreaSplitRatio { .. } => true,
                 PanelIntent::Close | PanelIntent::CloseIfIdle => false,
             }
     }
@@ -1285,6 +1293,7 @@ impl WorkbenchClientState {
                     PanelIntent::Merge { .. } => WorkbenchClientNotice::AreaNotMerged,
                     PanelIntent::TabRelocate { .. } => WorkbenchClientNotice::TabNotMoved,
                     PanelIntent::AreaRelocate { .. } => WorkbenchClientNotice::AreaNotMoved,
+                    PanelIntent::AreaSplitRatio { .. } => WorkbenchClientNotice::AreaNotResized,
                     _ => WorkbenchClientNotice::PanelNotApplied,
                 });
             }

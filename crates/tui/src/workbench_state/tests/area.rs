@@ -551,6 +551,29 @@ fn tab_and_area_moves_send_the_corpus_commands() {
         area_move(&docked, AreaDestination::Float),
         case("area-relocate-float")
     );
+    // The corpus sets the share of its split `0d` of Workspace `02`.
+    let resize = command(
+        &docked,
+        &panel,
+        AreaRequest::SetSplitRatio {
+            split: orchbee_workbench_protocol::WorkbenchAreaSplitId::parse(&id(0x0d)).unwrap(),
+            previous: orchbee_workbench_protocol::WorkbenchSplitRatio::HALF,
+            ratio: orchbee_workbench_protocol::WorkbenchSplitRatio::new(0.67).unwrap(),
+        },
+    );
+    let mut document: Value = serde_json::from_slice(
+        &serialize_workbench_request(&WorkbenchRequest::Command(resize)).unwrap(),
+    )
+    .unwrap();
+    rename(
+        &mut document,
+        &[
+            (docked.cache().session_id().as_str().to_owned(), id(0x01)),
+            (workspace_id.as_str().to_owned(), id(0x02)),
+        ],
+    );
+    document["expectedRevision"] = json!("7");
+    assert_eq!(document, case("area-set-split-ratio"));
     let shown = ready_with_cache(
         crate::workbench_projection::project_native_context_tabs(
             &baseline,

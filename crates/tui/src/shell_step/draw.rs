@@ -163,6 +163,10 @@ pub fn draw_measured_surface<B: Backend + ResizableBackend>(
         .is_none()
         .then(|| dispatcher.floating_box_preview())
         .flatten();
+    let separator_drag = capture_owner
+        .is_none()
+        .then(|| dispatcher.area_separator_preview())
+        .flatten();
     let panel_held = hold == NavigationHold::Panel;
     if panel_held
         && (resize != crate::tui_layout::ResizeProjection::Canonical
@@ -257,6 +261,9 @@ pub fn draw_measured_surface<B: Backend + ResizableBackend>(
         }
         if let Some(drag) = box_drag {
             crate::tui_render::render_floating_box_preview(frame, drag, chrome.theme);
+        }
+        if let Some(drag) = separator_drag {
+            crate::tui_render::render_area_separator_preview(frame, drag, chrome.theme);
         }
         if let Some(graphics) = &graphics {
             graphics.finish_frame(

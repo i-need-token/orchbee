@@ -52,6 +52,7 @@ use crate::tui_hit_map::{
     SidebarReorderPaint, TabDragPreview, contains,
 };
 
+mod area_separator;
 mod child_drawer;
 mod chrome;
 mod content_drag;
@@ -393,6 +394,7 @@ enum Gesture {
     SidebarWidth(crate::tui_layout::SidebarWidthDrag),
     ChildDrawer(crate::tui_layout::DrawerEdgeDrag),
     FloatingBox(crate::tui_layout::FloatingBoxDrag),
+    AreaSeparator(crate::tui_layout::AreaSeparatorDrag),
     /// A drag of a content tab or a Panel's title, which a cancel leaves as `TabCancelled`.
     ContentDrag(content_drag::ContentDrag),
     Link(LinkGesture),
@@ -409,6 +411,7 @@ enum CancelledChromeRelease {
     SidebarWidth,
     ChildDrawer,
     FloatingBox,
+    AreaSeparator,
 }
 
 /// What one host report did to the pointer state — the dispatcher maps it
@@ -1112,6 +1115,9 @@ impl PointerState {
         if matches!(&self.gesture, Gesture::FloatingBox(_)) {
             return self.cancel_floating_box();
         }
+        if matches!(&self.gesture, Gesture::AreaSeparator(_)) {
+            return self.cancel_area_separator();
+        }
         if self.sidebar_reorder_captured() {
             return self.cancel_sidebar_reorder();
         }
@@ -1587,6 +1593,12 @@ impl PointerState {
         if box_lost {
             self.cancel_floating_box();
         }
+        if matches!(
+            &self.gesture,
+            Gesture::AreaSeparator(drag) if !map.exposes_area_separator(&drag.target)
+        ) {
+            self.cancel_area_separator();
+        }
         if let Gesture::Link(link) = &mut self.gesture
             && !link.source_matches(&map)
         {
@@ -1679,9 +1691,10 @@ impl PointerState {
         port: &mut (impl TerminalInputPort + ?Sized),
     ) {
         let kept = match std::mem::take(&mut self.gesture) {
-            gesture @ (Gesture::Divider(_) | Gesture::ChildDrawer(_) | Gesture::FloatingBox(_)) => {
-                Some(gesture)
-            }
+            gesture @ (Gesture::Divider(_)
+            | Gesture::ChildDrawer(_)
+            | Gesture::FloatingBox(_)
+            | Gesture::AreaSeparator(_)) => Some(gesture),
             gesture => {
                 self.gesture = gesture;
                 None
@@ -1817,6 +1830,7 @@ impl PointerState {
             Gesture::SidebarWidth(_) => self.sidebar_width_event(view, event),
             Gesture::ChildDrawer(_) => self.child_drawer_event(port, event),
             Gesture::FloatingBox(_) => self.floating_box_event(port, now, event),
+            Gesture::AreaSeparator(_) => self.area_separator_event(port, event),
             Gesture::ContentDrag(_) => self.content_drag_event(view, port, event),
             Gesture::Link(_) => self.link_event(port, &probe, event),
             Gesture::Idle => self.fresh_event(view, port, &probe, now, event),
@@ -1972,6 +1986,16 @@ impl PointerState {
         }) {
             changed |= self.cancel_floating_box();
         }
+        if self.area_separator_preview().is_some_and(|drag| {
+            view.overlay().is_some()
+                || view.machines.captures()
+                || self
+                    .map
+                    .as_ref()
+                    .is_none_or(|map| !map.exposes_area_separator(&drag.target))
+        }) {
+            changed |= self.cancel_area_separator();
+        }
         if matches!(&self.gesture, Gesture::Selection(selection) if !selection.alive(&probe)) {
             changed |= self.cancel_selection(port);
         }
@@ -2098,10 +2122,27 @@ impl PointerState {
                         crate::action_menu::MenuTarget::Tab(desired.anchor().tab_id().clone())
                     })
                 }
+                // The strip's blank cells, which two clicks create a Tab from, open the Area's menu.
                 HitResolution::Region(HitTarget::TabCreate(target))
                     if event.button == MouseButton::Right =>
                 {
-                    Some(crate::action_menu::MenuTarget::TabProfiles(target.clone()))
+                    let blank = map
+                        .interaction_at(event.column, event.row)
+                        .is_some_and(|hit| {
+                            hit.spec.primary
+                                == crate::tui_hit_map::PrimaryContract::ActivateOnDoubleClick
+                        });
+                    Some(if blank {
+                        crate::action_menu::MenuTarget::AreaMenu(Some(target.clone()))
+                    } else {
+                        crate::action_menu::MenuTarget::TabProfiles(target.clone())
+                    })
+                }
+                HitResolution::Region(HitTarget::FloatingBoxGrip {
+                    grip: crate::tui_layout::BoxGrip::Title,
+                    ..
+                }) if event.button == MouseButton::Right => {
+                    Some(crate::action_menu::MenuTarget::AreaMenu(None))
                 }
                 // A content tab's own menu is Move to… for that content.
                 HitResolution::Region(HitTarget::PanelContent(target))
@@ -2198,6 +2239,10 @@ impl PointerState {
             HitResolution::Region(HitTarget::FloatingBoxGrip { target, grip }) => {
                 let (target, grip) = (target.clone(), *grip);
                 self.begin_floating_box(target, grip, event)
+            }
+            HitResolution::Region(HitTarget::AreaSeparator(target)) => {
+                let target = target.clone();
+                self.begin_area_separator(target, event)
             }
             HitResolution::Region(
                 target @ (HitTarget::PanelContent(_) | HitTarget::PanelTitle(_)),

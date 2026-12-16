@@ -98,6 +98,64 @@ impl WorkbenchClientUi {
         })
     }
 
+    /// Whether the Area of Tabs this window focuses has a menu: a floating window, or an Area of a
+    /// layout that splits several, of a Session that serves the Area commands.
+    pub(super) fn area_menu_shown(&self) -> bool {
+        self.serves_area_commands()
+            && self.state.as_ref().is_some_and(|state| {
+                state.cache().shows_floating_area()
+                    || state
+                        .cache()
+                        .docked_tree()
+                        .is_some_and(|tree| tree.areas().len() > 1)
+            })
+    }
+
+    /// The menu of the Area of Tabs this window focuses, as the GUI's has it: for an Area of the
+    /// layout, Maximize / Restore Area, Float Area, a merge into each Area that shares an edge with
+    /// it and shows a Tab, and Close Area; for a floating window, Put back in layout and a merge
+    /// into each Area of the layout that shows a Tab, or only the merge that fills the layout's one
+    /// Area while it holds none.
+    pub(super) fn area_menu(&self) -> Option<Places<MenuAction>> {
+        let state = self.state.as_ref()?;
+        let merges = self.area_merges()?;
+        let named = |rows: Vec<(WorkbenchTerminalContextId, String)>| {
+            let view = self.view();
+            let locale = self.authored_locale();
+            rows.into_iter()
+                .filter(|(area, _)| view.area_named(area, locale).is_some())
+                .map(|(area, label)| (MenuAction::MergeArea(area), label))
+                .collect::<Vec<_>>()
+        };
+        let rows = if state.cache().shows_floating_area() {
+            if state.docked_area().is_none()
+                && state
+                    .cache()
+                    .docked_tree()
+                    .is_none_or(|tree| tree.areas().len() < 2)
+            {
+                vec![(MenuAction::MergeFloatingArea, String::new())]
+            } else {
+                let mut rows = vec![(MenuAction::PutBackArea, String::new())];
+                rows.extend(named(merges.rows));
+                rows
+            }
+        } else {
+            let mut rows = vec![
+                (MenuAction::ToggleAreaZoom, String::new()),
+                (MenuAction::FloatArea, String::new()),
+            ];
+            rows.extend(named(merges.rows));
+            rows.push((MenuAction::CloseArea, String::new()));
+            rows
+        };
+        Some(Places {
+            title: merges.title,
+            rows,
+            floating: Vec::new(),
+        })
+    }
+
     /// The other Areas of Tabs of the current Workspace, the layout's in its order and then each
     /// floating window, named by the Tab each shows as its strip names that Tab, with the floating
     /// ones among them.
@@ -187,6 +245,20 @@ impl WorkbenchClientUi {
         target: &WorkbenchTerminalContextId,
     ) -> ClientActionDisposition {
         self.focused_area_operation(AreaRequest::MergeArea(target.clone()))
+    }
+
+    /// Gives the first side of the split `target` divides the share `ratio`, as a released drag of
+    /// its separator left it.
+    pub(super) fn resize_area_split(
+        &mut self,
+        target: &crate::tui_layout::AreaSeparator,
+        ratio: orchbee_workbench_protocol::WorkbenchSplitRatio,
+    ) -> ClientActionDisposition {
+        self.focused_area_operation(AreaRequest::SetSplitRatio {
+            split: target.split.clone(),
+            previous: target.ratio,
+            ratio,
+        })
     }
 
     /// Closes the Area of Tabs this window focuses in its layout: all its Tabs, which the Tab close

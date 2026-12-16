@@ -1011,6 +1011,15 @@ impl WorkbenchClientUi {
             }
             target => target,
         };
+        // A Tab row's blank cells open the new-Tab menu while the Area this window focuses has no
+        // menu of its own.
+        let target = match target {
+            MenuTarget::AreaMenu(fallback) if !self.area_menu_shown() => match fallback {
+                Some(create) => MenuTarget::TabProfiles(create),
+                None => return false,
+            },
+            target => target,
+        };
         let creation_only = matches!(
             target,
             MenuTarget::Create(_) | MenuTarget::CreationWorktrees(_)
@@ -1056,6 +1065,18 @@ impl WorkbenchClientUi {
             }
             _ => None,
         };
+        let area_menu = match &target {
+            MenuTarget::AreaMenu(_) => {
+                if !self.menu_carrier_live() {
+                    return false;
+                }
+                let Some(menu) = self.area_menu() else {
+                    return false;
+                };
+                Some(menu)
+            }
+            _ => None,
+        };
         let area_merges = match &target {
             MenuTarget::AreaMerges => {
                 if !self.menu_carrier_live() || !self.serves_area_commands() {
@@ -1086,7 +1107,8 @@ impl WorkbenchClientUi {
             | MenuTarget::ContentMoves(_)
             | MenuTarget::Content(_)
             | MenuTarget::TabMoves(_)
-            | MenuTarget::AreaMerges => MenuTarget::Global,
+            | MenuTarget::AreaMerges
+            | MenuTarget::AreaMenu(_) => MenuTarget::Global,
             // A Change machine list acts on its level, which it resolves as that level's own menu.
             MenuTarget::Machines(level) => *level,
             target => target,
@@ -1322,6 +1344,7 @@ impl WorkbenchClientUi {
             | MenuTarget::Content(_)
             | MenuTarget::TabMoves(_)
             | MenuTarget::AreaMerges
+            | MenuTarget::AreaMenu(_)
             | MenuTarget::WorkspaceCreation(_)
             | MenuTarget::CreationWorktrees(_)
             | MenuTarget::Machines(_) => {
@@ -1495,7 +1518,7 @@ impl WorkbenchClientUi {
         let mut title = title;
         // The floating window's merge row names the Area it joins, and its close how much it
         // closes.
-        let floating_rows = matches!(entry, MenuTarget::Global)
+        let floating_rows = matches!(entry, MenuTarget::Global | MenuTarget::AreaMenu(_))
             .then(|| self.floating_rows())
             .flatten();
         let mut move_labels = Vec::new();
@@ -1527,6 +1550,17 @@ impl WorkbenchClientUi {
             title = moves.title;
             tab_move_labels = moves.rows;
             move_floating = moves.floating;
+        } else if let Some(menu) = area_menu {
+            actions = menu.rows.iter().map(|(action, _)| action.clone()).collect();
+            title = menu.title;
+            merge_labels = menu
+                .rows
+                .into_iter()
+                .filter_map(|(action, label)| match action {
+                    MenuAction::MergeArea(area) => Some((area, label)),
+                    _ => None,
+                })
+                .collect();
         } else if let Some(merges) = area_merges {
             actions = merges
                 .rows

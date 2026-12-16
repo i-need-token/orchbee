@@ -737,6 +737,11 @@ impl InputDispatcher {
         self.pointer.floating_box_preview()
     }
 
+    /// The move of a separator between Areas of Tabs the pointer holds.
+    pub fn area_separator_preview(&self) -> Option<&crate::tui_layout::AreaSeparatorDrag> {
+        self.pointer.area_separator_preview()
+    }
+
     /// Detects an edge in the shared composition result. The cached value is
     /// only a map/packet fence; the next owner is always recomputed from the
     /// current claims rather than selected from this history.
