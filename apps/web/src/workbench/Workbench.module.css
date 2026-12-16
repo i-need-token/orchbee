@@ -160,7 +160,8 @@ button.statusNoticeText {
 
 /* A drag of the docked File Bar's toggles row: a layer over the whole Workbench, the file overlay
    included, catches it, and past the terminal area's middle lights up the place the File Bar would
-   take at its width below the Tab bar, as a drag of files lights up the terminal it would drop on. */
+   take at its width from the window's top, as a drag of files lights up the terminal it would drop
+   on. */
 .fileBarMoveCatcher {
 	position: absolute;
 	inset: 0;
@@ -169,7 +170,7 @@ button.statusNoticeText {
 
 .fileBarMoveZone {
 	position: absolute;
-	inset-block-start: var(--ob-comp-workbench-horizontal-chrome-height);
+	inset-block-start: var(--ob-ref-space-0);
 	inset-block-end: var(--ob-ref-space-0);
 	inset-inline-start: var(--ob-comp-workbench-file-bar-move-zone-inline-start);
 	width: var(--ob-comp-workbench-file-bar-move-zone-inline-size);
@@ -252,9 +253,15 @@ button.statusNoticeText {
 }
 
 .leftPanel,
-.rightPanel {
+.rightPanel,
+.dockedArea {
 	height: 100%;
 	min-height: 0;
+}
+
+/* The docked layout beside the Sidebar. */
+.rightPanel {
+	min-width: 0;
 }
 
 .leftPanel {
@@ -360,10 +367,26 @@ button.statusNoticeText {
 	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-focus);
 }
 
-.rightPanel {
+/* A docked Area of Tabs: its Tab row over its terminal area. */
+.dockedArea {
+	position: relative;
 	display: flex;
 	flex-direction: column;
+	min-width: 0;
 	background: var(--ob-sys-color-surface-raised);
+}
+
+/* With several docked Areas, the one the keys act on draws a line in the focus color along the
+   bottom of its Tab row; nothing else changes, and no Area dims. */
+.dockedArea[data-marked] > [data-slot='workbench-tab-bar']::after {
+	position: absolute;
+	z-index: var(--ob-ref-layer-raised);
+	inset-inline: var(--ob-ref-space-0);
+	inset-block-end: var(--ob-ref-space-0);
+	height: var(--ob-ref-border-width-strong);
+	background: var(--ob-sys-color-border-focus);
+	content: '';
+	pointer-events: none;
 }
 
 .noWorkspaceChrome {
@@ -371,21 +394,17 @@ button.statusNoticeText {
 	height: var(--ob-comp-workbench-horizontal-chrome-height);
 }
 
-/* The panel of the terminal area and the docked File Bar keeps the Tab bar's height above them, where
-   the Tab bar lies over both; the Sidebar beside the panel keeps its own top row. */
-.tabBarSpanArea {
-	position: relative;
-	box-sizing: border-box;
-	padding-block-start: var(--ob-comp-workbench-horizontal-chrome-height);
+/* The floating windows' layer over the docked Areas, below the Tab rows along the window's top, or
+   below the mobile layout's bar at its touch height. It takes no press itself. */
+.dockedLayer {
+	position: absolute;
+	inset: var(--ob-comp-workbench-horizontal-chrome-height) var(--ob-ref-space-0)
+		var(--ob-ref-space-0);
+	pointer-events: none;
 }
 
-.tabBarSpan {
-	position: absolute;
-	inset-block-start: var(--ob-ref-space-0);
-	inset-inline: var(--ob-ref-space-0);
-	display: flex;
-	flex-direction: column;
-	height: var(--ob-comp-workbench-horizontal-chrome-height);
+.dockedLayer[data-touch] {
+	inset-block-start: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
 }
 
 .tabContent {

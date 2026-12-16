@@ -5,7 +5,7 @@
 	min-height: 0;
 }
 
-/* Filling the window, the column's part of the window's title bar, on the title bar's surface, which
+/* At the window's top, the column's part of the window's title bar, on the title bar's surface, which
    holds only the places of the buttons floating over it: the Sidebar button's at the window's start,
    the File Bar button's and the caption buttons' at its end. */
 .topRow {

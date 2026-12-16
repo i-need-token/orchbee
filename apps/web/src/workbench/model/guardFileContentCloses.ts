@@ -1,3 +1,4 @@
+import { listWorkspaceAreaContexts } from '../../project-workspace';
 import {
 	collectPanelLeaves,
 	findPanel,
@@ -61,18 +62,17 @@ function removedFileContents(
 	return all
 		.filter((workspace) => workspaces.includes(workspace.id))
 		.flatMap((workspace) =>
-			[workspace.terminalContextId, ...(workspace.floatingTerminalContextIds ?? [])].flatMap(
-				(terminalContextId) =>
-					(
-						runtime.getTerminalContext(terminalContextId)?.panelWorkspaceStore.getSnapshot().tabs ??
-						[]
-					).flatMap(({ root }) =>
-						collectPanelLeaves(root).flatMap((panel) =>
-							panel.contents.flatMap((content) =>
-								content.kind === 'file' ? [content.contentId] : [],
-							),
+			listWorkspaceAreaContexts(workspace).flatMap((terminalContextId) =>
+				(
+					runtime.getTerminalContext(terminalContextId)?.panelWorkspaceStore.getSnapshot().tabs ??
+					[]
+				).flatMap(({ root }) =>
+					collectPanelLeaves(root).flatMap((panel) =>
+						panel.contents.flatMap((content) =>
+							content.kind === 'file' ? [content.contentId] : [],
 						),
 					),
+				),
 			),
 		);
 }

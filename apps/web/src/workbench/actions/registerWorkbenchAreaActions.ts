@@ -10,6 +10,7 @@ import {
 } from '@orchbee/actions';
 import { workbenchMessages } from '@orchbee/i18n';
 
+import { listWorkspaceDockedContexts } from '../../project-workspace';
 import {
 	collectPanelLeaves,
 	findPanel,
@@ -95,9 +96,11 @@ export function registerWorkbenchAreaActions({
 	/** The Workspace an Area of Tabs belongs to, and whether that Area floats. */
 	const areaOf = (terminalContextId: string) => {
 		for (const workspace of projectWorkspaceRuntime.getSnapshot().workspaces) {
-			if (workspace.terminalContextId === terminalContextId) return { floating: false, workspace };
 			if (workspace.floatingTerminalContextIds?.includes(terminalContextId) === true) {
 				return { floating: true, workspace };
+			}
+			if (listWorkspaceDockedContexts(workspace).includes(terminalContextId)) {
+				return { floating: false, workspace };
 			}
 		}
 		return null;
@@ -175,10 +178,10 @@ export function registerWorkbenchAreaActions({
 						terminalContextId: shown.terminalContextId,
 					},
 		);
-		// The keyboard follows what this window moved, into a floating window too, whose keys then act
+		// The keyboard follows what this window moved, into whichever Area it went, whose keys then act
 		// there, as a press in it would make them.
 		if (area.floating) projectWorkspaceRuntime.showArea(shown.terminalContextId);
-		projectWorkspaceRuntime.focusArea(area.floating ? shown.terminalContextId : null);
+		projectWorkspaceRuntime.focusArea(shown.terminalContextId);
 		focusShown(shown, handover);
 		return { kind: 'completed' };
 	};

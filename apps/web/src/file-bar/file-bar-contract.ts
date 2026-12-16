@@ -75,6 +75,17 @@ export type FileBarFileEditors = FileExplorerProps['fileEditors'];
  */
 export type FileBarFileOperations = FileExplorerProps['fileOperations'] & SearchViewFileOperations;
 
+/** What floats over the column's band in the window's title bar. */
+interface FileBarColumnTopRow {
+	/**
+	 * The place of the Sidebar button, and of the traffic lights before it, that float over the band's
+	 * start; null where nothing does.
+	 */
+	readonly leadingPlace: ReactElement | null;
+	/** Whether the File Bar button and a desktop window's caption buttons float over the band's end. */
+	readonly trailingPlaces: boolean;
+}
+
 /** What the Workbench tells the File Bar's column, which owns the views and their toggles. */
 export interface FileBarColumnProps {
 	readonly actionRuntime: ActionRuntime;
@@ -166,11 +177,10 @@ export interface FileBarColumnProps {
 	/** The view toggles the row shows, in its order. */
 	readonly toggles: readonly FileBarViewId[];
 	/**
-	 * What starts the column's own band in the window's title bar, which it has only while it fills the
-	 * window: the place of the Sidebar button, and of the traffic lights before it, that float over it.
-	 * Null wherever the column starts below the title bar.
+	 * The column's own band in the window's title bar, which it has while it stands at the window's top,
+	 * docked or filling the window; null wherever it starts below the title bar.
 	 */
-	readonly topRowLeadingPlace: ReactElement | null;
+	readonly topRow: FileBarColumnTopRow | null;
 	/** The files whose text is not on disk, which Source Control asks about before it stashes or commits. */
 	readonly unsavedFiles: SourceControlUnsavedFiles;
 	/** Each increase moves focus into the active view; zero asks for nothing. */

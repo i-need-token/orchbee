@@ -1,4 +1,5 @@
 import { workbenchTabMessages, type IntlShape } from '@orchbee/i18n';
+import type { WorkbenchDockedArea } from '../../project-workspace';
 import type {
 	WorkbenchPublication,
 	WorkbenchPublishedTab,
@@ -26,6 +27,7 @@ import { nameServerTerminalProgram } from './server-terminal-names';
 type Navigation = WorkbenchSnapshot['navigation'];
 type Directory = Navigation['directories'][number];
 type Workspace = Navigation['workspaces'][number];
+type AreaNode = NonNullable<Workspace['layout']>['root'];
 type Tab = WorkbenchTerminalContext['tabs'][number];
 type PanelNode = WorkbenchPublishedTab['root'];
 type WorkbenchPanelContent = Extract<PanelNode, { readonly kind: 'panel' }>['contents'][number];
@@ -103,11 +105,33 @@ export function projectServerSnapshot(
 				area.kind === 'tabs' ? [area.terminalContextId] : [],
 			),
 			id: workspace.workspaceId,
+			...(workspace.layout === undefined
+				? {}
+				: { layout: projectDockedArea(workspace.layout.root) }),
 			name: workspace.label,
 			projectId: workspace.projectId,
 			terminalContextId: workspace.terminalContextId,
 		})),
 	};
+}
+
+/** A Workspace's split tree, whose splits share their space evenly where they name no ratio. */
+function projectDockedArea(node: AreaNode): WorkbenchDockedArea {
+	switch (node.kind) {
+		case 'tabs':
+			return { kind: 'tabs', terminalContextId: node.terminalContextId };
+		case 'file-bar':
+			return { kind: 'file-bar' };
+		case 'split':
+			return {
+				first: projectDockedArea(node.children[0].node),
+				kind: 'split',
+				orientation: node.orientation,
+				ratio: node.ratio ?? 0.5,
+				second: projectDockedArea(node.children[1].node),
+				splitId: node.splitId,
+			};
+	}
 }
 
 /**

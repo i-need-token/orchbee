@@ -1,3 +1,4 @@
+import { listWorkspaceDockedContexts, workspaceHoldsArea } from '../../project-workspace';
 import type { WorkbenchProjectWorkspaceRuntime } from './WorkbenchProjectWorkspaceRuntime';
 
 /** An Area of Tabs a content can become a new Tab of, named as its Tab row shows it now. */
@@ -10,7 +11,7 @@ interface WorkbenchContentMoveArea {
 
 /** What a content's Move to list offers beyond its own Panel. */
 export interface WorkbenchContentMoveScene {
-	/** The Workspace's other Areas of Tabs: the one in its layout first, then its floating windows. */
+	/** The Workspace's other Areas of Tabs: those in its layout first, then its floating windows. */
 	readonly areas: readonly WorkbenchContentMoveArea[];
 	/** Whether the content's own Area is a floating window. */
 	readonly floating: boolean;
@@ -37,16 +38,12 @@ export function readWorkbenchContentMoveScene(
 ): WorkbenchContentMoveScene | null {
 	const workspace = runtime
 		.getSnapshot()
-		.workspaces.find(
-			(each) =>
-				each.terminalContextId === terminalContextId ||
-				each.floatingTerminalContextIds?.includes(terminalContextId) === true,
-		);
+		.workspaces.find((each) => workspaceHoldsArea(each, terminalContextId));
 	const own = runtime.getTerminalContext(terminalContextId);
 	if (workspace === undefined || own === null) return null;
 	const areas: WorkbenchContentMoveArea[] = [];
 	for (const [id, floating] of [
-		[workspace.terminalContextId, false] as const,
+		...listWorkspaceDockedContexts(workspace).map((each) => [each, false] as const),
 		...(workspace.floatingTerminalContextIds ?? []).map((each) => [each, true] as const),
 	]) {
 		const tabs = id === terminalContextId ? undefined : runtime.getTerminalContext(id)?.tabModel;
@@ -58,7 +55,7 @@ export function readWorkbenchContentMoveScene(
 	const { projects, workspaces } = runtime.getSnapshot();
 	return {
 		areas,
-		floating: workspace.terminalContextId !== terminalContextId,
+		floating: workspace.floatingTerminalContextIds?.includes(terminalContextId) === true,
 		tabs: own.tabModel.getSnapshot().tabs.map((tab) => ({ tabId: tab.id, title: tab.title })),
 		workspaces: workspaces
 			.filter((each) => each.id !== workspace.id)

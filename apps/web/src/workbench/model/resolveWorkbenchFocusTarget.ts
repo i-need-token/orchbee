@@ -23,8 +23,8 @@ export type WorkbenchFocusIntent =
 
 export type WorkbenchFocusResolution =
 	| {
-			/** The floating window the region's stop is, where a Session lays out Areas of Tabs. */
-			readonly floating?: string | undefined;
+			/** The Area of Tabs the region's stop is, docked or floating, where a Session lays them out. */
+			readonly area?: string | undefined;
 			readonly kind: 'target';
 			readonly region: WorkbenchFocusRegion;
 	  }

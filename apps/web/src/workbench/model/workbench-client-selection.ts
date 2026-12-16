@@ -1,5 +1,6 @@
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
+import { listWorkspaceAreaContexts, workspaceHoldsArea } from '../../project-workspace';
 import {
 	collectPanelLeaves,
 	findPanel,
@@ -60,7 +61,7 @@ const UNAVAILABLE: WorkbenchClientNavigation = { kind: 'unavailable' };
 /**
  * Reads what the window shows: null while it shows no Workspace, and undefined while what it shows
  * is not settled, such as a Tab whose Panels are not there yet. It names the Area of Tabs the keys
- * act on, a floating window while it holds them, else the docked Area.
+ * act on, docked or floating, else the first docked Area.
  */
 export function readWorkbenchClientSelection(
 	runtime: WorkbenchProjectWorkspaceRuntime,
@@ -114,11 +115,7 @@ export function showWorkbenchClientTarget(
 ): WorkbenchClientNavigation {
 	const workspace = runtime
 		.getSnapshot()
-		.workspaces.find(
-			({ floatingTerminalContextIds, terminalContextId }) =>
-				terminalContextId === target.terminalContextId ||
-				floatingTerminalContextIds?.includes(target.terminalContextId) === true,
-		);
+		.workspaces.find((each) => workspaceHoldsArea(each, target.terminalContextId));
 	const context =
 		workspace === undefined ? null : runtime.getTerminalContext(target.terminalContextId);
 	if (workspace === undefined || context === null) return UNAVAILABLE;
@@ -259,14 +256,13 @@ export function readWorkbenchShownFileContents(
 	if (activeLocation.kind !== 'workspace') return [];
 	const workspace = workspaces.find(({ id }) => id === activeLocation.workspaceId);
 	if (workspace === undefined) return [];
-	return [workspace.terminalContextId, ...(workspace.floatingTerminalContextIds ?? [])].flatMap(
-		(terminalContextId) =>
-			(
-				runtime.getTerminalContext(terminalContextId)?.panelWorkspaceStore.getSnapshot().tabs ?? []
-			).flatMap(({ root }) =>
-				collectPanelLeaves(root).flatMap((panel) =>
-					panel.contents.flatMap((content) => (content.kind === 'file' ? [content.contentId] : [])),
-				),
+	return listWorkspaceAreaContexts(workspace).flatMap((terminalContextId) =>
+		(
+			runtime.getTerminalContext(terminalContextId)?.panelWorkspaceStore.getSnapshot().tabs ?? []
+		).flatMap(({ root }) =>
+			collectPanelLeaves(root).flatMap((panel) =>
+				panel.contents.flatMap((content) => (content.kind === 'file' ? [content.contentId] : [])),
 			),
+		),
 	);
 }

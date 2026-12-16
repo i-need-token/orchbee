@@ -1,3 +1,4 @@
+import type { WorkbenchLayoutStop } from '../model/resolveWorkbenchAreaFocusTarget';
 import type { WorkbenchFocusRegion } from '../model/resolveWorkbenchFocusTarget';
 
 /**
@@ -46,24 +47,56 @@ export function resolveWorkbenchFloatingAreaFromTarget(target: EventTarget | nul
 	);
 }
 
+/** The docked Area of Tabs that holds `target`, its Tab row included, by its context. */
+export function resolveWorkbenchDockedAreaFromTarget(target: EventTarget | null): string | null {
+	if (!(target instanceof Element)) return null;
+	return (
+		target
+			.closest('[data-slot="workbench-docked-area"]')
+			?.getAttribute('data-terminal-context-id') ?? null
+	);
+}
+
 /**
- * The layout's regions in the order they stand, from left to right and then from top to bottom;
- * regions that are not drawn, or stand at the same place, keep the order given.
+ * The layout's stops in the order the layout draws them, its docked Areas and the File Bar docked
+ * among them; a docked Area not drawn has no stop. The File Bar opened over the layout stands at the
+ * side it opens from. Without a document to read, the stops keep the order given.
  */
-export function orderWorkbenchLayoutRegions<Region extends WorkbenchFocusRegion>(
+export function orderWorkbenchLayoutStops(
 	root: ParentNode,
-	regions: readonly Region[],
-): readonly Region[] {
-	const place = (region: Region) =>
-		root.querySelector(`[data-workbench-focus-region="${region}"]`)?.getBoundingClientRect() ??
-		null;
-	const places = new Map(regions.map((region) => [region, place(region)]));
-	return [...regions].sort((first, second) => {
-		const a = places.get(first);
-		const b = places.get(second);
-		if (a === null || a === undefined || b === null || b === undefined) return 0;
-		return a.left - b.left || a.top - b.top;
-	});
+	stops: readonly WorkbenchLayoutStop[],
+): readonly WorkbenchLayoutStop[] {
+	const docked = new Map(
+		[...root.querySelectorAll('[data-slot="workbench-docked-area"]')].map((element, index) => [
+			element.getAttribute('data-terminal-context-id'),
+			{ element, index },
+		]),
+	);
+	const areas = stops
+		.flatMap((stop) => {
+			if (stop.kind !== 'docked') return [];
+			const drawn = docked.get(stop.terminalContextId);
+			return drawn === undefined ? [] : [{ drawn, stop }];
+		})
+		.sort((first, second) => first.drawn.index - second.drawn.index);
+	const ordered: WorkbenchLayoutStop[] = areas.map(({ stop }) => stop);
+	if (!stops.some((stop) => stop.kind === 'file-bar')) return ordered;
+	const fileBar = root.querySelector('[data-workbench-focus-region="file-bar"]');
+	const fileBarStop: WorkbenchLayoutStop = { kind: 'file-bar' };
+	const [first] = areas;
+	if (fileBar === null || first === undefined) return [...ordered, fileBarStop];
+	// Docked, the File Bar takes its place among the Areas; opened over them, the side it opens from.
+	const before = areas.findIndex(
+		({ drawn }) =>
+			(fileBar.compareDocumentPosition(drawn.element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+	);
+	if (fileBar.closest('[data-slot="workbench-right-panel"]') !== null) {
+		ordered.splice(before < 0 ? ordered.length : before, 0, fileBarStop);
+		return ordered;
+	}
+	return fileBar.getBoundingClientRect().left < first.drawn.element.getBoundingClientRect().left
+		? [fileBarStop, ...ordered]
+		: [...ordered, fileBarStop];
 }
 
 /**
