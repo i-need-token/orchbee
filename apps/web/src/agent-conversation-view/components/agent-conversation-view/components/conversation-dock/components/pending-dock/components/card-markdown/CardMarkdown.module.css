@@ -1,0 +1,10 @@
+/* The Markdown fills the card's width; as plain text it keeps the Agent's line breaks. */
+.root {
+	min-inline-size: 0;
+}
+
+.plain {
+	margin: 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}

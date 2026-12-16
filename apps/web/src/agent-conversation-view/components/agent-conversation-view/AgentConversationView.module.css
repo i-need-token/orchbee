@@ -7,11 +7,13 @@
    its size from where it is placed, never from its rows, so rows that come and go lay out only the
    list and never the page around it. */
 /* A subagent's conversation has the way back to the conversations it came from above its list; the
-   way back to the latest floats over the list's bottom corner, and the dock stays below the list. */
+   way back to the latest floats over the list's bottom corner, and the dock stays below the list.
+   The view is the container whose height a card in the dock measures its own against. */
 .frame {
 	display: flex;
 	flex-direction: column;
 	block-size: 100%;
+	container-type: size;
 }
 
 .body {

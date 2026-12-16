@@ -44,6 +44,7 @@ export function ConversationDock({
 				pending={snapshot.pending}
 				plan={snapshot.plan}
 				revealItem={revealItem}
+				source={snapshot.conversation.source}
 			/>
 			<Composer
 				ref={composer}

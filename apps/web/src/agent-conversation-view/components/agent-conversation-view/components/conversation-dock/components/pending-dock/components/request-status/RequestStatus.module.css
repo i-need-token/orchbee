@@ -1,0 +1,4 @@
+/* A turned-back answer in the danger text color. */
+.failure {
+	color: var(--ob-sys-color-status-danger-text);
+}

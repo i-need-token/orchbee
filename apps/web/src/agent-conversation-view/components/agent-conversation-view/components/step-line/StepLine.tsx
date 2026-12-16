@@ -103,6 +103,7 @@ function stepStatus(intl: IntlShape, presentation: StepPresentation): ReactNode 
 				note = intl.formatMessage(agentConversationMessages.statusBackground);
 			}
 			break;
+		case 'awaiting':
 		case 'done':
 		case 'running':
 			break;
@@ -260,13 +261,19 @@ export function StepLine({ row }: StepLineProps): ReactNode {
 				<button
 					aria-expanded={row.open}
 					className={styles['header']}
+					data-awaiting={outcome.kind === 'awaiting' ? '' : undefined}
 					type='button'
 					onClick={() => toggle(row, !row.open)}
 				>
 					{header}
 				</button>
 			) : (
-				<div className={styles['header']}>{header}</div>
+				<div
+					className={styles['header']}
+					data-awaiting={outcome.kind === 'awaiting' ? '' : undefined}
+				>
+					{header}
+				</div>
 			)}
 			{expandable && row.open ? (
 				<div className={styles['details']}>

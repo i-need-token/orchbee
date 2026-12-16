@@ -766,9 +766,101 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.list',
 		'Heading of the list of hand-written conversations, each in a state records seldom hold; choosing one shows it in place of the record.',
 	),
+	scenarioRequestAgentChoice: message(
+		'agentConversationPreview.scenario.request.agentChoice',
+		'Scenario: the Agent asks choices of its own, such as a model to fall back to when its usage runs out and whether to go on.',
+	),
+	scenarioRequestAsyncAfterTurn: message(
+		'agentConversationPreview.scenario.request.asyncAfterTurn',
+		'Scenario: a question the Agent asked without waiting stays open after its turn ends.',
+	),
+	scenarioRequestAsyncDismiss: message(
+		'agentConversationPreview.scenario.request.asyncDismiss',
+		'Scenario: the person leaves a question the Agent asked without waiting unanswered.',
+	),
+	scenarioRequestAsyncInput: message(
+		'agentConversationPreview.scenario.request.asyncInput',
+		'Scenario: the Agent asks a question answered only in words, without stopping to wait.',
+	),
+	scenarioRequestAsyncOptions: message(
+		'agentConversationPreview.scenario.request.asyncOptions',
+		'Scenario: the Agent asks a question with options without stopping to wait.',
+	),
+	scenarioRequestAsyncTwo: message(
+		'agentConversationPreview.scenario.request.asyncTwo',
+		'Scenario: two questions the Agent asked without waiting are open at once.',
+	),
 	scenarioRequestCommand: message(
 		'agentConversationPreview.scenario.request.command',
 		'Scenario: the Agent asks to run a command and offers four answers.',
+	),
+	scenarioRequestCreateOutside: message(
+		'agentConversationPreview.scenario.request.createOutside',
+		'Scenario: the Agent asks to create a file outside the workspace.',
+	),
+	scenarioRequestLongCommand: message(
+		'agentConversationPreview.scenario.request.longCommand',
+		'Scenario: the Agent asks to run a long command over several lines that holds characters no one could see.',
+	),
+	scenarioRequestLongEdit: message(
+		'agentConversationPreview.scenario.request.longEdit',
+		'Scenario: the Agent asks to edit a file with a long change.',
+	),
+	scenarioRequestMany: message(
+		'agentConversationPreview.scenario.request.many',
+		'Scenario: three requests wait at once, one of them from a subagent.',
+	),
+	scenarioRequestOutcomes: message(
+		'agentConversationPreview.scenario.request.outcomes',
+		'Scenario: requests that ended without the person: handled in the terminal first, timed out, void at the turn’s end, and allowed by Orchbee.',
+	),
+	scenarioRequestPlanProgress: message(
+		'agentConversationPreview.scenario.request.planProgress',
+		'Scenario: the Agent is two steps through a plan of five, with a failed and a skipped step.',
+	),
+	scenarioRequestPlanRejected: message(
+		'agentConversationPreview.scenario.request.planRejected',
+		'Scenario: after the person rejected a plan, the Agent wrote a new one.',
+	),
+	scenarioRequestPlanReview: message(
+		'agentConversationPreview.scenario.request.planReview',
+		'Scenario: the Agent waits for the person to approve a long plan, with three answers.',
+	),
+	scenarioRequestQuestionCountdown: message(
+		'agentConversationPreview.scenario.request.questionCountdown',
+		'Scenario: a question the Agent decides by itself after a minute.',
+	),
+	scenarioRequestQuestionFour: message(
+		'agentConversationPreview.scenario.request.questionFour',
+		'Scenario: the Agent asks four questions with short labels: single choice, several choices, options with previews, and a long question.',
+	),
+	scenarioRequestQuestionInterrupted: message(
+		'agentConversationPreview.scenario.request.questionInterrupted',
+		'Scenario: the person writes an answer of their own and the turn is interrupted before they submit it.',
+	),
+	scenarioRequestQuestionLongOptions: message(
+		'agentConversationPreview.scenario.request.questionLongOptions',
+		'Scenario: a question with many long options that take scrolling to read.',
+	),
+	scenarioRequestQuestionNoHeaders: message(
+		'agentConversationPreview.scenario.request.questionNoHeaders',
+		'Scenario: the Agent asks three questions without short labels, each with options in words only.',
+	),
+	scenarioRequestQuestionSingle: message(
+		'agentConversationPreview.scenario.request.questionSingle',
+		'Scenario: the Agent stops to ask one question with a single answer.',
+	),
+	scenarioRequestSwap: message(
+		'agentConversationPreview.scenario.request.swap',
+		'Scenario: the request on the card changes to another one just as the person is about to answer.',
+	),
+	scenarioRequestTool: message(
+		'agentConversationPreview.scenario.request.tool',
+		'Scenario: the Agent asks to call a tool with many arguments.',
+	),
+	scenarioRequestTrust: message(
+		'agentConversationPreview.scenario.request.trust',
+		'Scenario: the Agent asks the person to trust a folder.',
 	),
 	subagent: message(
 		'agentConversationPreview.subagent',

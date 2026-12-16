@@ -1,0 +1,39 @@
+/* Each argument's name in the muted label face above its value in the code face, which wraps
+   anywhere and keeps the value's own line breaks. */
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
+	margin: 0;
+	padding: var(--ob-ref-space-2);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-subtle);
+}
+
+.entry {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-0-5);
+	min-inline-size: 0;
+}
+
+.name {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	overflow-wrap: anywhere;
+}
+
+.value,
+.raw {
+	margin: 0;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-code-sm);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.raw {
+	padding: var(--ob-ref-space-2);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-subtle);
+}

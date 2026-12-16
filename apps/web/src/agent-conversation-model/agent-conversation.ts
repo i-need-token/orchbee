@@ -1,3 +1,8 @@
+import type {
+	ConversationAskedQuestions,
+	ConversationRequestRecord,
+} from './conversation-request-items';
+
 /**
  * One Agent conversation as every source presents it: turns that a person's message starts, each
  * with what the Agent did and said, and between them the marks where the conversation was compacted
@@ -108,9 +113,12 @@ export interface ConversationCompaction {
 }
 
 export type ConversationItem =
+	| ConversationAskedQuestions
 	| ConversationAssistantMessage
 	| ConversationError
 	| ConversationNotice
+	| ConversationPlan
+	| ConversationRequestRecord
 	| ConversationThinking
 	| ConversationToolStep
 	| ConversationUserMessage;
@@ -201,10 +209,12 @@ export type ConversationToolAction =
 
 /**
  * How a step stands. `background` is a command or Agent that went on after the step returned;
- * `running` is a step whose record ends before its result; `denied` is a step the person declined;
- * `blocked` one that a rule of the Agent's or a hook stopped.
+ * `running` is a step whose record ends before its result; `awaiting-approval` one the Agent waits
+ * for the person to allow; `denied` is a step the person declined; `blocked` one that a rule of the
+ * Agent's or a hook stopped.
  */
 export type ConversationToolStatus =
+	| 'awaiting-approval'
 	| 'background'
 	| 'blocked'
 	| 'cancelled'
@@ -342,6 +352,18 @@ export interface ConversationFileChange {
 	readonly removed: number | null;
 	/** A unified diff of the change, where the record holds one. */
 	readonly diff: ConversationText | null;
+}
+
+/** A plan the Agent wrote for the person to read before it works, as its card shows it. */
+export interface ConversationPlan extends ConversationItemBase {
+	readonly kind: 'plan';
+	/** Markdown. */
+	readonly text: ConversationText;
+	/**
+	 * Where the person stands on it: asked to approve it, approved, rejected, or replaced by a newer
+	 * plan before they decided; null for a plan the Agent asks no one to approve.
+	 */
+	readonly review: 'approved' | 'awaiting' | 'rejected' | 'superseded' | null;
 }
 
 export interface ConversationPlanEntry {

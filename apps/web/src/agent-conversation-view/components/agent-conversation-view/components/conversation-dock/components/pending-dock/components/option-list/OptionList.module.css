@@ -1,0 +1,87 @@
+/* The options in a column, each a full-width button with its number in the gutter: its words in the
+   primary color, the Agent's own words and what choosing it writes in small muted text below, and a
+   danger mark in red. While the answer is on its way, the chosen option keeps the selected fill and
+   the others turn the disabled color. */
+.options {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.option {
+	display: flex;
+	align-items: baseline;
+	gap: var(--ob-ref-space-2);
+	box-sizing: border-box;
+	inline-size: 100%;
+	min-block-size: var(--ob-ref-size-control-md);
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-canvas);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-md);
+	text-align: start;
+}
+
+.option:hover:not(:disabled) {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.option:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.option[data-danger] {
+	border-color: var(--ob-sys-color-status-danger-border);
+}
+
+.option[data-chosen] {
+	border-color: var(--ob-sys-color-border-selected);
+	background: var(--ob-sys-color-surface-selected);
+}
+
+.option:disabled:not([data-chosen]) {
+	color: var(--ob-sys-color-text-disabled);
+}
+
+.number {
+	flex: none;
+	min-inline-size: var(--ob-ref-space-3);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.words {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-0-5);
+	min-inline-size: 0;
+}
+
+.label,
+.original,
+.note,
+.danger {
+	overflow-wrap: anywhere;
+}
+
+.original,
+.note {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.option:disabled:not([data-chosen]) :is(.original, .note, .danger, .number) {
+	color: var(--ob-sys-color-text-disabled);
+}
+
+.danger {
+	color: var(--ob-sys-color-status-danger-text);
+	font: var(--ob-sys-typography-body-sm);
+}

@@ -1,8 +1,14 @@
-import { agentConversationMessages, useOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
+import {
+	agentConversationMessages,
+	agentConversationRequestsMessages,
+	useOrchbeeIntl,
+	type IntlShape,
+} from '@orchbee/i18n';
 import type { ReactNode } from 'react';
 
-import type { StepPresentation } from '../../../../../agent-conversation-policy';
+import { awaitingSubject, type StepPresentation } from '../../../../../agent-conversation-policy';
 import { formatDuration } from '../../utils/conversation-format';
+import { RequestSubject } from '../request-subject/RequestSubject';
 import styles from './StepTitle.module.css';
 
 interface StepTitleProps {
@@ -333,6 +339,15 @@ function runningTitle(intl: IntlShape, presentation: StepPresentation): ReactNod
 export function StepTitle({ presentation }: StepTitleProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { subject } = presentation;
+	if (presentation.outcome.kind === 'awaiting') {
+		return (
+			<RequestSubject
+				emphasis={false}
+				frame={agentConversationRequestsMessages.stepAwaiting}
+				subject={awaitingSubject(presentation)}
+			/>
+		);
+	}
 	const running = presentation.outcome.kind === 'running' ? runningTitle(intl, presentation) : null;
 	if (running !== null) return running;
 	const titled =

@@ -1,0 +1,21 @@
+/* A one-line box the card's width, in the body face, with the focus color on its border. */
+.input {
+	box-sizing: border-box;
+	inline-size: 100%;
+	min-block-size: var(--ob-ref-size-control-md);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-canvas);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-md);
+}
+
+.input::placeholder {
+	color: var(--ob-sys-color-text-placeholder);
+}
+
+.input:focus-visible {
+	border-color: var(--ob-sys-color-border-focus);
+	outline: none;
+}

@@ -50,6 +50,18 @@ export function estimatedRowHeight(row: ConversationRow, width: number): number 
 			return ROW_LINE + 4;
 		case 'fold':
 			return ROW_LINE + 8;
+		case 'request':
+			return row.open ? ROW_LINE + BODY_LINE * 3 : ROW_LINE;
+		case 'asked': {
+			let lines = 0;
+			for (const question of row.asked.questions) lines += question.options.length > 0 ? 2 : 1;
+			return ROW_LINE + BODY_LINE * lines + 4;
+		}
+		case 'plan': {
+			const text = shownText(row.plan.text);
+			const lines = lineCount(text, perLine, CONVERSATION_LIMITS.messageLines);
+			return ROW_LINE + 24 + BODY_LINE * lines;
+		}
 		case 'activity':
 		case 'group':
 		case 'subagents':

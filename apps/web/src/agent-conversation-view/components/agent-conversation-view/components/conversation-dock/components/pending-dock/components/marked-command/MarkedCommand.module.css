@@ -1,0 +1,35 @@
+/* The command in the code face on the subtle surface, wrapping anywhere so nothing is cut, with each
+   mark in the warning colors so it stands apart from the characters around it. */
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+}
+
+.command {
+	margin: 0;
+	padding: var(--ob-ref-space-2);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-subtle);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-code-md);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.mark {
+	margin-inline: var(--ob-ref-space-0-5);
+	padding-inline: var(--ob-ref-space-0-5);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-status-warning-border);
+	border-radius: var(--ob-ref-radius-xs);
+	background: var(--ob-sys-color-status-warning-surface);
+	color: var(--ob-sys-color-status-warning-text);
+	font: var(--ob-sys-typography-code-sm);
+}
+
+.marks {
+	margin: 0;
+	color: var(--ob-sys-color-status-warning-text);
+	font: var(--ob-sys-typography-body-sm);
+}

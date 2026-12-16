@@ -4,6 +4,8 @@ export { enUSAgentConversationMessages } from './agent-conversation';
 export type { AgentConversationMessageId } from './agent-conversation';
 export { enUSAgentConversationPreviewMessages } from './agent-conversation-preview';
 export type { AgentConversationPreviewMessageId } from './agent-conversation-preview';
+export { enUSAgentConversationRequestsMessages } from './agent-conversation-requests';
+export type { AgentConversationRequestsMessageId } from './agent-conversation-requests';
 export { enUSAgentObservationMessages } from './agent-observation';
 export type { AgentObservationMessageId } from './agent-observation';
 export { enUSAgentStartMessages } from './agent-start';

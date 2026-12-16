@@ -58,3 +58,22 @@ function normalizedFolder(path: string): string {
 export function sameFolder(one: string, other: string | null): boolean {
 	return other !== null && normalizedFolder(one) === normalizedFolder(other);
 }
+
+/** A path's last part, the name a person knows the file by. */
+export function fileName(path: string): string {
+	const trimmed = path.replace(/[\\/]+$/u, '');
+	const slash = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
+	return slash < 0 ? trimmed : trimmed.slice(slash + 1);
+}
+
+/**
+ * The first line of a Markdown text as the words it shows, for a line that has no room to render it:
+ * a heading, quote or list mark at its start and the marks of strong text, code and links come off.
+ */
+export function firstMarkdownLine(text: string): string {
+	return firstLine(text)
+		.replace(/^(?:#{1,6}\s+|>\s?|[-*+]\s+|\d+[.)]\s+)/u, '')
+		.replace(/\[([^\]]*)\]\([^)]*\)/gu, '$1')
+		.replace(/(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1/gu, '$2')
+		.replace(/(`+)(.+?)\1/gu, '$2');
+}

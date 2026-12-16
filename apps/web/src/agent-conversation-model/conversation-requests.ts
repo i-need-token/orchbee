@@ -1,24 +1,30 @@
 import type { ConversationFileChange, ConversationText } from './agent-conversation';
+import type {
+	ApprovalOption,
+	ConversationApprovalSubject,
+	ConversationQuestion,
+	ConversationRequestOrigin,
+} from './conversation-request-items';
 
 /**
  * Something the Agent asks of the person: an approval, questions, or a plan to review. Most stop the
  * Agent until answered; some it asks and works on. A request whose content changes is a new request
- * with a new id, so that an answer meant for one never reaches the next.
+ * with a new id, so that an answer meant for one never reaches the next. A settled request leaves
+ * the list, and its record takes its place in the conversation.
  */
 export type PendingRequest = PendingApproval | PendingPlanReview | PendingQuestions;
 
 interface PendingRequestBase {
 	readonly id: string;
 	/** The main conversation's Agent, or a subagent of it. */
-	readonly origin: PendingRequestOrigin;
+	readonly origin: ConversationRequestOrigin;
 	/** Whether the Agent stopped to wait for the answer. */
 	readonly blocking: boolean;
 	readonly createdAt: number;
 	/** When the Agent decides by itself, where it says; null where it waits as long as it takes. */
 	readonly expiresAt: number | null;
-	readonly state: 'open' | 'resolved' | 'submitting';
-	/** Who handled the request and what they chose; null until it is resolved. */
-	readonly resolution: PendingResolution | null;
+	/** Open, or answered here and on its way to the Agent, which no other answer may then reach. */
+	readonly state: 'open' | 'submitting';
 	/** The option the cursor is on in the Agent's terminal, which focus lands on first; null where unknown. */
 	readonly cursor: string | null;
 }
@@ -28,90 +34,41 @@ export interface PendingApproval extends PendingRequestBase {
 	readonly approval: ConversationApproval;
 }
 
-interface PendingQuestions extends PendingRequestBase {
+export interface PendingQuestions extends PendingRequestBase {
 	readonly kind: 'question';
 	readonly questions: ConversationQuestionSet;
 }
 
-interface PendingPlanReview extends PendingRequestBase {
+export interface PendingPlanReview extends PendingRequestBase {
 	readonly kind: 'plan-review';
 	readonly review: ConversationPlanReview;
 }
 
-type PendingRequestOrigin =
-	| { readonly kind: 'main' }
-	| {
-			readonly kind: 'subagent';
-			/** What the main Agent calls the subagent; null where it gives no name. */
-			readonly name: string | null;
-			/** The step that started the subagent; null where the source does not tie it to one. */
-			readonly stepId: string | null;
-	  };
-
-/**
- * How a request ended: answered here, in the Agent's terminal or elsewhere first, allowed by
- * Orchbee's automatic approval, decided by the Agent when its time ran out, or void because the turn
- * ended.
- */
-interface PendingResolution {
-	readonly by: 'elsewhere' | 'here' | 'orchbee' | 'timed-out' | 'void';
-	/** What was chosen, in a line, as the record of the request repeats it; null where unknown. */
-	readonly summary: string | null;
-}
-
-/** What an approval asks to allow. Only the parts its subject has are set. */
-interface ConversationApproval {
-	readonly subject: 'command' | 'create' | 'delete' | 'edit' | 'move' | 'other' | 'tool' | 'trust';
+/** What an approval asks to allow, with what the person needs to decide. */
+export interface ConversationApproval {
+	readonly subject: ConversationApprovalSubject;
 	/**
-	 * The Agent's own words where they are the question, as for a choice of its own, trusting a
-	 * folder, or a subject no other part describes; null where the subject says it all.
+	 * The Agent's own words beyond the subject, as why it asks or what trusting a folder allows;
+	 * null where it says nothing more.
 	 */
-	readonly prompt: string | null;
-	/** The command in full, exactly as it would run. */
-	readonly command: string | null;
+	readonly explanation: string | null;
 	/** Where the command runs, where that is not the conversation's folder. */
 	readonly workingDirectory: string | null;
 	/** The Agent's word that the command runs outside its sandbox; null where it says nothing. */
 	readonly sandboxNote: string | null;
-	/** The file to create, delete or move. */
-	readonly path: string | null;
-	/** Where a moved file goes. */
-	readonly destination: string | null;
 	/** The changes an edit or a new file makes, with their diffs. */
 	readonly changes: readonly ConversationFileChange[];
-	/** The tool to call, its server for an MCP tool, and its arguments as the Agent wrote them. */
-	readonly tool: ConversationApprovalTool | null;
+	/** A tool's arguments as the Agent wrote them. */
+	readonly input: ConversationText | null;
+	/** The step in the conversation that waits for it, where one shows. */
+	readonly stepId: string | null;
 	readonly options: readonly ApprovalOption[];
 	/** Whether the person can change the command before it runs. */
 	readonly editable: boolean;
 }
 
-interface ConversationApprovalTool {
-	readonly name: string;
-	readonly server: string | null;
-	readonly input: ConversationText | null;
-}
-
-/** One of the answers the Agent offers, in its terminal's order. */
-interface ApprovalOption {
-	readonly id: string;
-	/**
-	 * What the option does where Orchbee can tell, which its words then say in Orchbee's terms;
-	 * `other` keeps the Agent's words alone.
-	 */
-	readonly kind: 'allow-always' | 'allow-once' | 'other' | 'reject' | 'reject-with-feedback';
-	/** The option's words in the Agent's terminal. */
-	readonly original: string;
-	/** What allowing always covers from then on, such as a command prefix; null where it does not say. */
-	readonly scope: string | null;
-	/** Whether the Agent marks the option dangerous; Orchbee never judges it. */
-	readonly danger: boolean;
-	/** Whether choosing it writes to the Agent's own settings. */
-	readonly writesAgentConfig: boolean;
-}
-
 /** Questions the Agent asks at once, which one answer carries back. */
-interface ConversationQuestionSet {
+export interface ConversationQuestionSet {
 	readonly questions: readonly ConversationQuestion[];
 	/** Whether the Agent takes an answer that leaves some questions unanswered. */
 	readonly allowsPartial: boolean;
@@ -119,34 +76,9 @@ interface ConversationQuestionSet {
 	readonly dismiss: string | null;
 }
 
-interface ConversationQuestion {
-	readonly id: string;
-	/** A short label for the question, where the Agent gives one. */
-	readonly header: string | null;
-	/** The question, Markdown. */
-	readonly title: string;
-	/** Empty for a question answered only in words. */
-	readonly options: readonly ConversationQuestionOption[];
-	readonly multiple: boolean;
-	/** Whether the person can write an answer of their own. */
-	readonly allowsOther: boolean;
-	/** Whether the person can add a note to the answer. */
-	readonly allowsNote: boolean;
-}
-
-interface ConversationQuestionOption {
-	readonly id: string;
-	readonly label: string;
-	readonly description: string | null;
-	/** What choosing it would look like, which shows beside the options; null for none. */
-	readonly preview: string | null;
-	/** Whether the Agent marks it recommended; Orchbee never does. */
-	readonly recommended: boolean;
-}
-
 /** A plan the Agent wrote and waits for the person to approve. */
 interface ConversationPlanReview {
-	/** The step whose plan card holds the plan; null where the plan is not in the conversation. */
+	/** The plan card's item; null where the plan is not in the conversation. */
 	readonly planItemId: string | null;
 	readonly options: readonly ApprovalOption[];
 }
@@ -156,7 +88,7 @@ export interface PlanProgress {
 	readonly items: readonly PlanProgressItem[];
 }
 
-interface PlanProgressItem {
+export interface PlanProgressItem {
 	readonly text: string;
 	readonly state: 'doing' | 'done' | 'failed' | 'skipped' | 'todo';
 }
