@@ -5749,18 +5749,23 @@ impl WorkbenchClientUi {
             self.poll_cursor = 0;
             return;
         }
-        // A pane with something to Poll needs no timer, and the one the user is watching goes first.
-        let hinted = state
+        let ready = |key: &PaneRef| {
+            self.projections
+                .iter()
+                .any(|projection| projection.key == *key && projection.record_ready)
+        };
+        // Turns start after the pane served last, so however busy some panes are, every other
+        // pane's records keep coming.
+        let count = pollable.len();
+        let start = self.poll_cursor % count;
+        let turns = (0..count).map(move |offset| (start + offset) % count);
+        // A pane with something to Poll needs no timer, and the one the user is watching goes
+        // first, outside the turns.
+        let focus = state
             .focus_pane_ref()
-            .into_iter()
-            .chain(pollable.iter().cloned())
-            .find(|key| {
-                pollable.contains(key)
-                    && self
-                        .projections
-                        .iter()
-                        .any(|projection| projection.key == *key && projection.record_ready)
-            });
+            .and_then(|focus| pollable.iter().position(|key| *key == focus))
+            .filter(|&index| ready(&pollable[index]));
+        let hinted = focus.or_else(|| turns.clone().find(|&index| ready(&pollable[index])));
         let due = if follows_hints {
             self.next_fallback_poll
         } else {
@@ -5772,26 +5777,21 @@ impl WorkbenchClientUi {
         // Only panes this UI actually projects are served — a state-side live
         // pane whose projection was never installed here (or was already
         // dropped) must not mint a poll it cannot settle.
-        let start = self.poll_cursor % pollable.len();
         let is_hinted = hinted.is_some();
-        let visited = pollable.len();
-        let key = hinted.or_else(|| {
-            (0..pollable.len())
-                .map(|offset| &pollable[(start + offset) % pollable.len()])
-                .find(|key| {
-                    self.projections
-                        .iter()
-                        .any(|projection| projection.key == **key)
-                })
-                .cloned()
+        let index = hinted.or_else(|| {
+            turns.clone().find(|&index| {
+                self.projections
+                    .iter()
+                    .any(|projection| projection.key == pollable[index])
+            })
         });
-        let Some(key) = key else {
+        let Some(index) = index else {
             self.poll_cursor = 0;
             return;
         };
-        if !is_hinted {
-            self.poll_cursor = self.poll_cursor.wrapping_add(1);
-        }
+        // The focus's priority takes no turn, and a turn passes only once taken.
+        let next_turn = focus.is_none().then_some(index.wrapping_add(1));
+        let key = pollable.swap_remove(index);
         let suppressed = state.close_suppresses_attachment(key.pane().anchor());
         let projection = self
             .projections
@@ -5802,10 +5802,16 @@ impl WorkbenchClientUi {
             if let Some(projection) = projection {
                 projection.record_ready = false;
             }
+            if let Some(next_turn) = next_turn {
+                self.poll_cursor = next_turn;
+            }
             return;
         }
         match mailbox.try_enqueue(QueuedCommand::Poll(Tagged::new(key, ()))) {
             Ok(serial) => {
+                if let Some(next_turn) = next_turn {
+                    self.poll_cursor = next_turn;
+                }
                 self.ordinary_poll_serial = Some(serial);
                 self.next_empty_poll = None;
                 if let Some(projection) = projection {
@@ -5814,7 +5820,7 @@ impl WorkbenchClientUi {
                 // A hinted poll leaves the fallback armed, so a busy pane cannot keep a lost
                 // hint on its sibling from being noticed.
                 if !is_hinted {
-                    let round = FALLBACK_POLL_INTERVAL / u32::try_from(visited).unwrap_or(u32::MAX);
+                    let round = FALLBACK_POLL_INTERVAL / u32::try_from(count).unwrap_or(u32::MAX);
                     self.next_fallback_poll = now.checked_add(round);
                 }
             }
