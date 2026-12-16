@@ -124,6 +124,7 @@ export const enUSFileOverlayMessages = {
 		'{configured, select, true {({id}) - Configured Language} other {({id})}}',
 	'fileOverlay.infoRow.languagePlaceholder': 'Select Language Mode',
 	'fileOverlay.infoRow.languages': 'languages (identifier)',
+	'fileOverlay.infoRow.plainText': 'Plain Text',
 	'fileOverlay.infoRow.position':
 		'{kind, select, range {Ln {line}, Col {column} ({characters} selected)} selections {{selections} selections} selectionsRange {{selections} selections ({characters} characters selected)} other {Ln {line}, Col {column}}}',
 	'fileOverlay.infoRow.readOnly': 'The active code editor is read-only.',

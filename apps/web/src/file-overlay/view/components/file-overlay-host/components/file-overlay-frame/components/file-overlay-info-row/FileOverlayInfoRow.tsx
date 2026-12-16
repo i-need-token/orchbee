@@ -28,7 +28,12 @@ import {
 	FILE_OVERLAY_INFO_ROW_TITLES,
 	type FileOverlayInfoRowCommand,
 } from './utils/file-overlay-info-row-commands';
-import { encodingText, indentationText, positionText } from './utils/file-overlay-info-row-text';
+import {
+	encodingText,
+	indentationText,
+	languageText,
+	positionText,
+} from './utils/file-overlay-info-row-text';
 import styles from './FileOverlayInfoRow.module.css';
 
 const NO_SUBSCRIPTION = (): (() => void) => () => undefined;
@@ -143,7 +148,11 @@ export function FileOverlayInfoRow({ shown }: FileOverlayInfoRowProps): ReactNod
 						command='changeEndOfLine'
 						value={status.lineEnding === 'crlf' ? 'CRLF' : 'LF'}
 					/>
-					<InfoRowItem actions={actions} command='changeLanguageMode' value={status.languageName} />
+					<InfoRowItem
+						actions={actions}
+						command='changeLanguageMode'
+						value={languageText(intl, status.languageId, status.languageName)}
+					/>
 				</>
 			)}
 			{image === null ? null : (

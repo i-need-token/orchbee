@@ -99,6 +99,7 @@ function editorOn(side: FileChangeSide) {
 				columnSelection: false,
 				indentSize: 2,
 				insertSpaces: true,
+				languageId: 'typescript',
 				languageName: 'TypeScript',
 				lineEnding: 'lf',
 				longLines: null,

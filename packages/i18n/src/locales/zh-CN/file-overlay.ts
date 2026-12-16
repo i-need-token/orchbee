@@ -124,6 +124,7 @@ export const zhCNFileOverlayMessages = {
 		'{configured, select, true {（{id}）- 已配置的语言} other {（{id}）}}',
 	'fileOverlay.infoRow.languagePlaceholder': '选择语言模式',
 	'fileOverlay.infoRow.languages': '语言（标识符）',
+	'fileOverlay.infoRow.plainText': '纯文本',
 	'fileOverlay.infoRow.position':
 		'{kind, select, range {行 {line}，列 {column}（已选择 {characters}）} selections {{selections} 个选择} selectionsRange {{selections} 个选择（已选择 {characters} 个字符）} other {行 {line}，列 {column}}}',
 	'fileOverlay.infoRow.readOnly': '活动代码编辑器为只读模式。',
