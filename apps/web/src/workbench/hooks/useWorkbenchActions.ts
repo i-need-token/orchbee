@@ -818,10 +818,8 @@ export function useWorkbenchActions({
 				case 'moveActiveTabBackward':
 				case 'moveActiveTabForward':
 				case 'selectNextChildTerminal':
-				case 'selectNextContent':
 				case 'selectNextTab':
 				case 'selectPreviousChildTerminal':
-				case 'selectPreviousContent':
 				case 'selectPreviousTab':
 				case 'resetTerminalFontSize':
 				case 'resizeActivePanelDown':

@@ -50,13 +50,16 @@ export const WORKBENCH_ACTION_IDS = {
 	closeWorkspaceConfirmed: 'workbench.workspace.close-confirmed',
 	closeTabConfirmed: 'workbench.tab.close-confirmed',
 	closeTabSet: 'workbench.tab.set.close',
+	// A Panel holds one content, so this Client registers none of these three; the shared registry
+	// still names them for the TUI's menus.
 	createContentTerminal: 'workbench.panel.content.create-terminal',
+	selectNextContent: 'workbench.panel.content.select-next',
+	selectPreviousContent: 'workbench.panel.content.select-previous',
 	closeFloatingArea: 'workbench.floating.close',
 	dockFloatingArea: 'workbench.floating.dock',
 	floatPanel: 'workbench.panel.float',
 	movePanelToNewTab: 'workbench.panel.move-to-new-tab',
 	movePanelToTab: 'workbench.panel.move-to-tab',
-	movePanelIntoPanel: 'workbench.panel.move-into-panel',
 	mergeFloatingArea: 'workbench.floating.merge',
 	shrinkFloatingArea: 'workbench.floating.shrink',
 	moveActiveContent: 'workbench.panel.content.move',
@@ -135,8 +138,6 @@ export const WORKBENCH_ACTION_IDS = {
 	createChildTerminal: 'workbench.panel.child-terminal.create',
 	selectNextChildTerminal: 'workbench.panel.child-terminal.select-next',
 	selectPreviousChildTerminal: 'workbench.panel.child-terminal.select-previous',
-	selectNextContent: 'workbench.panel.content.select-next',
-	selectPreviousContent: 'workbench.panel.content.select-previous',
 	splitActivePanelAbove: 'workbench.panel.active.split-above',
 	splitActivePanelBelow: 'workbench.panel.active.split-below',
 	splitActivePanelLeft: 'workbench.panel.active.split-left',
@@ -418,17 +419,6 @@ export type WorkbenchPanelToTabInput = WorkbenchPanelTargetInput & {
 	readonly targetTerminalContextId: string;
 };
 
-/**
- * A whole Panel's join into another Panel, in order at `index` among that Panel's contents or after
- * the last.
- */
-export type WorkbenchPanelIntoPanelInput = WorkbenchPanelTargetInput & {
-	readonly index?: number | undefined;
-	readonly targetPanelId: string;
-	readonly targetTabId: string;
-	readonly targetTerminalContextId: string;
-};
-
 /** One child terminal of a Panel named by its location, whichever Workspace shows it. */
 export type WorkbenchChildTerminalTargetInput = WorkbenchPanelTargetInput & {
 	readonly presentationId: string;
@@ -487,10 +477,6 @@ export type WorkbenchDockedAreaInput = void | { readonly terminalContextId: stri
 export interface WorkbenchFloatingAreaInput {
 	readonly terminalContextId: string;
 }
-
-/** The Panel a new terminal content joins; absent, the focused Panel of the active Tab. */
-/** Where a new terminal content goes: a Panel by its full place, else the focused Panel of the window. */
-export type WorkbenchContentTerminalCreateInput = void | WorkbenchPanelTargetInput;
 
 /**
  * What an Agent row's Close ends: a main terminal with its child terminals, which is its whole Panel
@@ -627,13 +613,11 @@ export interface WorkbenchActionCatalog
 	>;
 	readonly [WORKBENCH_ACTION_IDS.newProject]: ActionSignature<WorkbenchProjectNewInput>;
 	readonly [WORKBENCH_ACTION_IDS.createChildTerminal]: ActionSignature<WorkbenchChildTerminalCreateInput>;
-	readonly [WORKBENCH_ACTION_IDS.createContentTerminal]: ActionSignature<WorkbenchContentTerminalCreateInput>;
 	readonly [WORKBENCH_ACTION_IDS.closeFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.dockFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.floatPanel]: ActionSignature<WorkbenchPanelTargetInput>;
 	readonly [WORKBENCH_ACTION_IDS.movePanelToNewTab]: ActionSignature<WorkbenchPanelNewTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.movePanelToTab]: ActionSignature<WorkbenchPanelToTabInput>;
-	readonly [WORKBENCH_ACTION_IDS.movePanelIntoPanel]: ActionSignature<WorkbenchPanelIntoPanelInput>;
 	readonly [WORKBENCH_ACTION_IDS.mergeFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.shrinkFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.moveActiveContent]: ActionSignature<void>;
@@ -700,8 +684,6 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.renamePanel]: ActionSignature<WorkbenchPanelNameInput>;
 	readonly [WORKBENCH_ACTION_IDS.selectNextChildTerminal]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.selectPreviousChildTerminal]: ActionSignature<void>;
-	readonly [WORKBENCH_ACTION_IDS.selectNextContent]: ActionSignature<void>;
-	readonly [WORKBENCH_ACTION_IDS.selectPreviousContent]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.selectNextTab]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.selectPreviousTab]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.selectTabByPosition]: ActionSignature<WorkbenchTabPositionInput>;
@@ -1199,7 +1181,7 @@ export const workbenchContentTargetInput: ActionInputValidation<WorkbenchContent
 	},
 };
 
-/** Whether `value` is left out or names a boundary among an Area's Tabs or a Panel's contents. */
+/** Whether `value` is left out or names a boundary among an Area's Tabs. */
 function isBoundary(value: unknown): value is number | undefined {
 	return (
 		value === undefined || (typeof value === 'number' && Number.isInteger(value) && value >= 0)
@@ -1209,7 +1191,7 @@ function isBoundary(value: unknown): value is number | undefined {
 /** A move's destination as `WorkbenchContentDestination` spells it, else null. */
 function parseContentDestination(value: unknown): WorkbenchContentDestination | null {
 	if (!isRecord(value)) return null;
-	const { direction, index, panelId, tabId, targetPanelId, terminalContextId } = value;
+	const { direction, index, tabId, targetPanelId, terminalContextId } = value;
 	if (terminalContextId !== undefined && typeof terminalContextId !== 'string') return null;
 	const context = terminalContextId === undefined ? {} : { terminalContextId };
 	switch (value['kind']) {
@@ -1218,16 +1200,6 @@ function parseContentDestination(value: unknown): WorkbenchContentDestination | 
 		case 'new-tab':
 			if (!isBoundary(index)) return null;
 			return { kind: 'new-tab', ...context, ...(index === undefined ? {} : { index }) };
-		case 'panel':
-			if (typeof panelId !== 'string' || typeof tabId !== 'string' || !isBoundary(index))
-				return null;
-			return {
-				kind: 'panel',
-				panelId,
-				tabId,
-				...context,
-				...(index === undefined ? {} : { index }),
-			};
 		case 'split':
 			if (
 				typeof tabId !== 'string' ||
@@ -1428,33 +1400,6 @@ export const workbenchPanelToTabInput: ActionInputValidation<WorkbenchPanelToTab
 	},
 };
 
-export const workbenchPanelIntoPanelInput: ActionInputValidation<WorkbenchPanelIntoPanelInput> = {
-	name: 'WorkbenchPanelIntoPanelInput',
-	parse: (input) => {
-		const panel = workbenchPanelTargetInput.parse(input);
-		if (!panel.success || !isRecord(input))
-			return { success: false, code: 'expected-panel-into-panel-input' };
-		const { index, targetPanelId, targetTabId, targetTerminalContextId } = input;
-		if (
-			typeof targetPanelId !== 'string' ||
-			typeof targetTabId !== 'string' ||
-			typeof targetTerminalContextId !== 'string' ||
-			!isBoundary(index)
-		)
-			return { success: false, code: 'expected-panel-into-panel-input' };
-		return {
-			success: true,
-			data: {
-				...panel.data,
-				...(index === undefined ? {} : { index }),
-				targetPanelId,
-				targetTabId,
-				targetTerminalContextId,
-			},
-		};
-	},
-};
-
 export const workbenchFloatingAreaInput: ActionInputValidation<WorkbenchFloatingAreaInput> = {
 	name: 'WorkbenchFloatingAreaInput',
 	parse: (input) =>
@@ -1462,15 +1407,6 @@ export const workbenchFloatingAreaInput: ActionInputValidation<WorkbenchFloating
 			? { success: true, data: { terminalContextId: input['terminalContextId'] } }
 			: { success: false, code: 'expected-floating-area-input' },
 };
-
-export const workbenchContentTerminalCreateInput: ActionInputValidation<WorkbenchContentTerminalCreateInput> =
-	{
-		name: 'WorkbenchContentTerminalCreateInput',
-		parse: (input) =>
-			input === undefined
-				? { data: undefined, success: true }
-				: workbenchPanelTargetInput.parse(input),
-	};
 
 export const workbenchPanelNameInput: ActionInputValidation<WorkbenchPanelNameInput> = {
 	name: 'WorkbenchPanelNameInput',

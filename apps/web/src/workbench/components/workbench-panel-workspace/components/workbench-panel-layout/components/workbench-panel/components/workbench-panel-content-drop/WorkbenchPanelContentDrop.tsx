@@ -7,21 +7,16 @@ import styles from './WorkbenchPanelContentDrop.module.css';
 
 interface WorkbenchPanelContentDropProps {
 	readonly messages: WorkbenchPanelContentDropMessages;
-	/** The Panel's name, which the line names where the drop joins it. */
-	readonly name: string;
 	readonly zone: WorkbenchPanelContentDropZone;
 }
 
 function hint(
 	messages: WorkbenchPanelContentDropMessages,
-	name: string,
 	zone: WorkbenchPanelContentDropZone,
 ): string {
 	switch (zone.kind) {
-		case 'join':
-			return messages.join(name);
-		case 'tabs':
-			return zone.reorder ? messages.reorder : messages.join(name);
+		case 'new-tab':
+			return messages.newTab;
 		case 'split':
 			switch (zone.direction) {
 				case 'above':
@@ -37,14 +32,12 @@ function hint(
 }
 
 /**
- * The place a dragged content or whole Panel would take in this Panel, in the accent's tint as VS
- * Code shows an editor's drop, with a line that says what a release does: the whole Panel to join
- * it, which the line names, the half on a side for a new Panel there, or the title bar, whose tabs
- * mark the boundary, to join among its tabs.
+ * The place a dragged whole Panel would take in this Panel, in the accent's tint as VS Code shows an
+ * editor's drop, with a line that says what a release does: the whole Panel for a new Tab after the
+ * one shown here, or the half on a side for the Panel to stand there.
  */
 export function WorkbenchPanelContentDrop({
 	messages,
-	name,
 	zone,
 }: WorkbenchPanelContentDropProps): React.ReactNode {
 	return (
@@ -54,7 +47,7 @@ export function WorkbenchPanelContentDrop({
 			data-slot='workbench-panel-content-drop'
 			data-zone={zone.kind === 'split' ? zone.direction : zone.kind}
 		>
-			<WorkbenchDropHint>{hint(messages, name, zone)}</WorkbenchDropHint>
+			<WorkbenchDropHint>{hint(messages, zone)}</WorkbenchDropHint>
 		</div>
 	);
 }

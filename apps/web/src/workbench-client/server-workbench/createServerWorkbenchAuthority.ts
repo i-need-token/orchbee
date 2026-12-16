@@ -22,7 +22,7 @@ import type {
 } from '@orchbee/workbench-client-protocol';
 
 import { handOverServerWorkbenchAction } from './handOverServerWorkbenchAction';
-import { areaAction, areaChanged, fileOpenDestination } from './server-workbench-areas';
+import { areaAction, areaChanged } from './server-workbench-areas';
 import { readServerCurrentDirectory } from './readServerCurrentDirectory';
 import { readServerWorkbenchAction } from './readServerWorkbenchAction';
 import { createServerWorkbenchClose } from './createServerWorkbenchClose';
@@ -401,11 +401,11 @@ export function createServerWorkbenchAuthority({
 			? {
 					openFileContent: async (context, request) => {
 						const { destination, editor, label, machine, path, workspaceId } = request;
-						const submission = await session.submit((snapshot) =>
+						const submission = await session.submit(() =>
 							handOverServerWorkbenchAction(
 								context,
 								readServerWorkbenchAction({
-									destination: fileOpenDestination(destination, snapshot),
+									destination,
 									editor,
 									kind: 'content.file.open',
 									label,
@@ -436,10 +436,10 @@ export function createServerWorkbenchAuthority({
 					changeAreas: async (context, change) =>
 						serverWorkbenchResult<WorkbenchAreaChangeReceipt>(
 							context,
-							await session.submit((snapshot) =>
+							await session.submit(() =>
 								handOverServerWorkbenchAction(
 									context,
-									readServerWorkbenchAction(areaAction(change, snapshot)),
+									readServerWorkbenchAction(areaAction(change)),
 								),
 							),
 							areaChanged,

@@ -651,22 +651,6 @@ export function Workbench({
 		readMachineMarks,
 		readMachineMarks,
 	);
-	// The file contents unsaved here or in another window, whose content tabs show a dot.
-	const heldElsewhere = React.useSyncExternalStore(
-		projectWorkspaceRuntime.subscribeClientView,
-		projectWorkspaceRuntime.getHeldElsewhere,
-		projectWorkspaceRuntime.getHeldElsewhere,
-	);
-	const readOwnUnsaved = useMemoizedFn(() => projectWorkspaceRuntime.getUnsavedContents());
-	const ownUnsaved = React.useSyncExternalStore(
-		projectWorkspaceRuntime.subscribeClientView,
-		readOwnUnsaved,
-		readOwnUnsaved,
-	);
-	const unsavedContents = React.useMemo(
-		() => new Set([...heldElsewhere, ...ownUnsaved]),
-		[heldElsewhere, ownUnsaved],
-	);
 	// Where the file overlay's picture-in-picture shows, which the floating windows' cards at its
 	// corner stand beyond, in one column with it.
 	const [overlayPip, setOverlayPip] = React.useState<WorkbenchFloatingAreasBeside | null>(null);
@@ -1097,7 +1081,6 @@ export function Workbench({
 			createPanelTerminal={view.createPanelTerminal}
 			attachFileContent={fileBarView?.fileOverlay.attachPanelFile}
 			focusFileContent={view.focusFileContent}
-			revealFileContent={fileBarView?.fileOverlay.revealPanelFile}
 			contentMoves={view.contentMoves}
 			floating={floating}
 			machineMarks={machineMarks}
@@ -1120,7 +1103,6 @@ export function Workbench({
 			terminalSelections={fileBarView?.terminalSelections}
 			terminalMenuEntries={terminalMenuEntries}
 			terminalSurface={terminalSurface}
-			unsavedContents={unsavedContents}
 		/>
 	);
 	// A floating window's title bar: its Area's own Tab row.

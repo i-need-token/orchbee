@@ -78,7 +78,6 @@ export function registerWorkbenchPanelNameAction({
 							tabId: target.tabId,
 							panelId: target.panelId,
 							label: input.title,
-							presentationId: authority.areaCommands === true ? target.presentationId : undefined,
 						});
 					context.markCommitted();
 					openEditor(target);

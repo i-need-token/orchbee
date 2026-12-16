@@ -32,8 +32,7 @@ interface WorkbenchPanelMenuOptions {
 /**
  * A panel's menu, composed as the TUI's pane menu with no GUI-only section: Rename only in the
  * panel header's menu, which names the panel, then Split right and Split below; the New child
- * terminal group, with New terminal in this Panel where the authority adds contents; Maximize only
- * beside another panel, Float Panel where the authority floats Panels, dimmed in a floating window
+ * terminal group; Maximize only beside another panel, Float Panel where the authority floats Panels, dimmed in a floating window
  * that is this Panel alone, Take control only while another Client holds the panel's size and Change
  * machine where the Session offers it; then the red Close. The other split directions, resizing and
  * equalizing stay in Search and their shortcuts. Opening the menu focuses its panel, so a row's
@@ -51,21 +50,8 @@ export function buildWorkbenchPanelMenuEntries({
 }: WorkbenchPanelMenuOptions): readonly WorkbenchActionMenuEntry[] {
 	const isMaximized = view.maximizedPanelId === panelId;
 	const machine = view.panelMachineMenu(panelId);
-	const { createContentTerminal, floatPanel } = view;
-	const childTerminals = [
-		...childTerminalEntries(panelId, source, view),
-		...(createContentTerminal === undefined
-			? []
-			: [
-					{
-						icon: 'terminal',
-						id: 'new-content-terminal',
-						kind: 'command',
-						label: view.messages.newContentTerminal,
-						onSelect: () => createContentTerminal(panelId, source),
-					} satisfies WorkbenchActionMenuCommand,
-				]),
-	];
+	const { floatPanel } = view;
+	const childTerminals = childTerminalEntries(panelId, source, view);
 	const floatsAlready = floatPanel?.floating(panelId) === true;
 	const panelActions: readonly WorkbenchActionMenuEntry[] = [
 		...(view.panelCount < 2

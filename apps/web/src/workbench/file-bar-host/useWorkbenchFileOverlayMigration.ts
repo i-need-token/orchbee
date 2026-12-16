@@ -18,7 +18,6 @@ import {
 	findFileContent,
 	UNCANCELLED,
 	workspacePanels,
-	type PanelPlace,
 } from './workbench-file-content-places';
 
 interface UseWorkbenchFileOverlayMigrationOptions {
@@ -40,12 +39,12 @@ interface UseWorkbenchFileOverlayMigrationOptions {
 
 /**
  * The first time a window lays a Workspace out in Areas, the file overlay this device kept for it
- * becomes a floating window of the Workspace: its tabs, in their order, become the contents of the
- * window's one Panel, which shows the tab that was active. The window stands where the overlay did,
- * over the terminal area, and opens as picture-in-picture, as the overlay did after a restart. A view
- * no Panel can show, as a search longer than a content holds, stays the overlay's own and comes back
- * there. A file open in the Workspace already stays where it is; an overlay whose window could not
- * open stays kept for a later run.
+ * becomes a floating window of the Workspace: its tabs, in their order, become the window's Tabs, and
+ * it shows the one that was active. The window stands where the overlay did, over the terminal area,
+ * and opens as picture-in-picture, as the overlay did after a restart. A view no Panel can show, as a
+ * search longer than a content holds, stays the overlay's own and comes back there. A file open in
+ * the Workspace already stays where it is; an overlay whose window could not open stays kept for a
+ * later run.
  */
 export function useWorkbenchFileOverlayMigration({
 	areas,
@@ -66,9 +65,10 @@ export function useWorkbenchFileOverlayMigration({
 		const taken = takeFileOverlayTabs(recordStorage, workspace.id);
 		if (taken === null || openFileContent === undefined) return;
 		const workspaceMachine = machineOf(workspace.id);
-		// The window's Panel, once its first file opened it.
-		let place: PanelPlace | null = null;
-		const contentIds = new Map<string, string>();
+		// The floating window, once its first file opened it.
+		let area: string | null = null;
+		// By the overlay's tab, the window's Tab that holds its file now.
+		const tabIds = new Map<string, string>();
 		for (const tab of taken.tabs.tabs) {
 			const editor = encodeFileContentEditor(tab.input);
 			if (editor === null) continue;
@@ -76,7 +76,8 @@ export function useWorkbenchFileOverlayMigration({
 			if (findFileContent(panels, workspaceMachine, tab.id) !== null) continue;
 			const label = fileContentLabel(tab.input, intl);
 			const result = await openFileContent(UNCANCELLED, {
-				destination: place === null ? { kind: 'float' } : { kind: 'panel', ...place },
+				destination:
+					area === null ? { kind: 'float' } : { kind: 'new-tab', terminalContextId: area },
 				editor,
 				label,
 				machine: tab.machine ?? workspaceMachine,
@@ -84,7 +85,7 @@ export function useWorkbenchFileOverlayMigration({
 				workspaceId: workspace.id,
 			});
 			if (result.kind !== 'completed' || result.value === undefined) {
-				if (place === null) {
+				if (area === null) {
 					taken.putBack();
 					return;
 				}
@@ -96,21 +97,17 @@ export function useWorkbenchFileOverlayMigration({
 				}
 				continue;
 			}
-			const { contentId, panelId, tabId, terminalContextId } = result.value;
-			if (place === null) {
-				place = { panelId, tabId, terminalContextId };
+			const { tabId, terminalContextId } = result.value;
+			if (area === null) {
+				area = terminalContextId;
 				placeFloatingArea({ height: 1, id: terminalContextId, left: 0, top: 0, width: 1 });
 			}
-			contentIds.set(tab.id, contentId);
+			tabIds.set(tab.id, tabId);
 		}
-		const shown = taken.tabs.activeId === null ? undefined : contentIds.get(taken.tabs.activeId);
-		if (place === null || shown === undefined) return;
-		runtime.getTerminalContext(place.terminalContextId)?.panelWorkspaceStore.transition({
-			contentId: shown,
-			panelId: place.panelId,
-			tabId: place.tabId,
-			type: 'content-shown',
-		});
+		const shown = taken.tabs.activeId === null ? undefined : tabIds.get(taken.tabs.activeId);
+		const context = area === null ? null : runtime.getTerminalContext(area);
+		if (shown === undefined || context === null) return;
+		if (context.panelWorkspaceStore.getActiveTabId() !== shown) context.tabModel.selectTab(shown);
 	});
 	React.useEffect(() => {
 		if (!areas || openFileContent === undefined) return;

@@ -238,9 +238,9 @@ export function useWorkbenchFileContents({
 	const intl = useOrchbeeIntl();
 	const [panelFiles] = React.useState(() => new WorkbenchPanelFiles());
 	const synced = React.useRef(new Map<string, string>());
-	// By Workspace, the Panel that last showed a file in this window, where the next file opens,
-	// wherever it moved since, in the layout or a floating window.
-	const lastFilePanels = React.useRef(new Map<string, string>());
+	// By Workspace, the Area that last showed a file in this window, in the layout or floating, where
+	// the next file opens as a Tab of its own.
+	const lastFileAreas = React.useRef(new Map<string, string>());
 	// By content, what this window asked of a file content and the Session has not published yet.
 	const pending = React.useRef(new Map<string, PendingFileContent>());
 	// What the Panels' views read of them, renewed with each change.
@@ -362,7 +362,7 @@ export function useWorkbenchFileContents({
 			);
 			const shown = focused === undefined ? null : panelShownContent(focused.panel);
 			if (focused === undefined || shown?.kind !== 'file') continue;
-			lastFilePanels.current.set(workspace.id, focused.panel.id);
+			lastFileAreas.current.set(workspace.id, focused.terminalContextId);
 			const active = fileContentTab(shown, workspaceMachine);
 			const store = registry.peek(workspace.id);
 			if (active === null || store === null) continue;
@@ -378,8 +378,8 @@ export function useWorkbenchFileContents({
 		for (const id of contentTabs.current.keys()) {
 			if (!listed.has(id)) contentTabs.current.delete(id);
 		}
-		for (const id of lastFilePanels.current.keys()) {
-			if (!listed.has(id)) lastFilePanels.current.delete(id);
+		for (const id of lastFileAreas.current.keys()) {
+			if (!listed.has(id)) lastFileAreas.current.delete(id);
 		}
 	});
 	const sync = useMemoizedFn(() => syncTabs(false));
@@ -596,14 +596,14 @@ export function useWorkbenchFileContents({
 		});
 	}, [areas, focusFiles, focusedFileContentId, runtime, syncTabs]);
 	/**
-	 * Shows a content in its Panel where this window shows that Panel's Area, a floating window as a
-	 * window, and makes that Area the one the keys act on, so the content's view takes the keys the
-	 * opening asks for; whether it did. The Panel is then where the next file opens.
+	 * Shows a content's Tab where this window shows its Area, a floating window as a window, and makes
+	 * that Area the one the keys act on, so the content's view takes the keys the opening asks for;
+	 * whether it did. The Area is then where the next file opens.
 	 */
 	const reveal = useMemoizedFn(
 		(contentId: string, place: PanelPlace, workspace: WorkbenchWorkspace): boolean => {
-			// The Panel shows a file now, whether or not this window shows it.
-			lastFilePanels.current.set(workspace.id, place.panelId);
+			// The Area shows a file now, whether or not this window shows it.
+			lastFileAreas.current.set(workspace.id, place.terminalContextId);
 			// An open settles once its publication applied, before this window renders it.
 			const current = findWorkbenchWorkspace(runtime.getSnapshot(), workspace.id) ?? workspace;
 			const floating =
@@ -632,6 +632,24 @@ export function useWorkbenchFileContents({
 			return true;
 		},
 	);
+	/**
+	 * A new Tab right after the Tab this window shows in the Area that last showed a file, as VS Code
+	 * opens an editor beside the active one; once that Area is gone, a new floating window.
+	 */
+	const fileOpenPlace = (
+		workspace: WorkbenchWorkspace,
+	):
+		| { readonly kind: 'float' }
+		| { readonly index?: number; readonly kind: 'new-tab'; readonly terminalContextId: string } => {
+		const area = lastFileAreas.current.get(workspace.id);
+		const store =
+			area === undefined || !workspaceHoldsArea(workspace, area)
+				? undefined
+				: runtime.getTerminalContext(area)?.panelWorkspaceStore;
+		if (area === undefined || store === undefined) return { kind: 'float' };
+		const shown = store.getSnapshot().tabs.findIndex((tab) => tab.tabId === store.getActiveTabId());
+		return { kind: 'new-tab', terminalContextId: area, ...(shown < 0 ? {} : { index: shown + 1 }) };
+	};
 	const open = useMemoizedFn(async (id: string, event: FileOpened): Promise<boolean> => {
 		const workspace = workspaces.find((each) => each.id === id);
 		if (workspace === undefined) return false;
@@ -647,22 +665,12 @@ export function useWorkbenchFileContents({
 		}
 		const workspaceMachine = machineOf(id);
 		const panels = panelsOf(workspace);
-		// The same file on the same machine opens once: where it is open, it shows.
+		// The same file on the same machine opens once: where it is open, its Tab shows.
 		const existing = findFileContent(panels, workspaceMachine, fileTabId(input, event.machine));
 		if (existing !== null) return reveal(existing.contentId, existing.place, workspace);
-		const last = lastFilePanels.current.get(id);
-		const target = last === undefined ? undefined : panels.find((each) => each.panel.id === last);
 		const path = fileContentPath(input) ?? undefined;
 		const result = await openFileContent(UNCANCELLED, {
-			destination:
-				target === undefined
-					? { kind: 'float' }
-					: {
-							kind: 'panel',
-							panelId: target.panel.id,
-							tabId: target.tabId,
-							terminalContextId: target.terminalContextId,
-						},
+			destination: fileOpenPlace(workspace),
 			editor,
 			label,
 			machine: event.machine ?? workspaceMachine,

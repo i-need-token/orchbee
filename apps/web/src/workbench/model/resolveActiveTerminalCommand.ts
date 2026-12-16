@@ -9,7 +9,6 @@ import {
 	type PanelChildTerminalDrawerEdgeInput,
 	type PanelChildTerminalInput,
 	type PanelCloseInput,
-	type PanelContentInput,
 	type PanelResizeInput,
 	type PanelSplitInput,
 	type PanelSwapInput,
@@ -19,7 +18,6 @@ import {
 import {
 	collectPanelLeaves,
 	findPanel,
-	panelContentId,
 	panelShownTerminal,
 	type PanelSplitDirection,
 	type PanelWorkspaceState,
@@ -46,8 +44,6 @@ export type ActiveTerminalCommand =
 	| 'child-terminal-next'
 	| 'child-terminal-previous'
 	| 'close'
-	| 'content-next'
-	| 'content-previous'
 	| 'equalize'
 	| 'focus-down'
 	| 'focus-left'
@@ -143,12 +139,6 @@ export type ActiveTerminalCommandResolution =
 			readonly panelId: string;
 	  }
 	| {
-			readonly actionId: typeof PANEL_ACTION_IDS.showContent;
-			readonly input: PanelContentInput;
-			readonly kind: 'ready';
-			readonly panelId: string;
-	  }
-	| {
 			readonly actionId: typeof WORKBENCH_ACTION_IDS.closeContentTarget;
 			readonly input: WorkbenchContentTargetInput;
 			readonly kind: 'ready';
@@ -234,8 +224,7 @@ export type ActiveTerminalCommandResolution =
 				| 'panel-maximized'
 				| 'panel-unavailable'
 				| 'requires-child-terminals'
-				| 'requires-multiple-panels'
-				| 'requires-panel-contents';
+				| 'requires-multiple-panels';
 	  };
 
 export function resolveActiveTerminalCommand({
@@ -285,28 +274,6 @@ export function resolveActiveTerminalCommand({
 				: {
 						actionId: PANEL_ACTION_IDS.activateChildTerminal,
 						input: { childPresentationId, panelId },
-						kind: 'ready',
-						panelId,
-					};
-		}
-		// Each content of the Panel in its title bar's order, wrapping at both ends.
-		case 'content-next':
-		case 'content-previous': {
-			const { contents } = panel;
-			if (contents.length < 2) {
-				return { kind: 'unavailable', reason: 'requires-panel-contents' };
-			}
-			const shown = Math.max(
-				0,
-				contents.findIndex((content) => panelContentId(content) === panel.shownContentId),
-			);
-			const step = command === 'content-next' ? 1 : contents.length - 1;
-			const next = contents[(shown + step) % contents.length];
-			return next === undefined
-				? { kind: 'unavailable', reason: 'requires-panel-contents' }
-				: {
-						actionId: PANEL_ACTION_IDS.showContent,
-						input: { contentId: panelContentId(next), panelId },
 						kind: 'ready',
 						panelId,
 					};

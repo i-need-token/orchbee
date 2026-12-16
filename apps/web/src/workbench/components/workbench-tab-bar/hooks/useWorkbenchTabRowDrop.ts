@@ -14,9 +14,7 @@ import {
 	type WorkbenchTabDragPayload,
 } from '../../../model/workbench-area-drag';
 import {
-	WORKBENCH_CONTENT_DRAG,
 	WORKBENCH_PANEL_DRAG,
-	type WorkbenchContentDragPayload,
 	type WorkbenchPanelDragPayload,
 } from '../../../model/workbench-content-drag';
 import type { WorkbenchDragHover } from '../../../model/WorkbenchDragHover';
@@ -24,10 +22,10 @@ import type { WorkbenchFloatDrop } from '../../../model/WorkbenchFloatDrop';
 import { tabRowDropPlace, type TabRowDropPlace } from '../utils/tabRowDropPlace';
 import { tabRowTabDropPlace } from '../utils/tabRowTabDropPlace';
 
-/** What an Area's Tab row needs to take a dragged content, Panel or Tab. */
+/** What an Area's Tab row needs to take a dragged Panel or Tab. */
 export interface WorkbenchTabRowDrops {
 	readonly float: WorkbenchFloatDrop;
-	/** Shows a Tab a dragged content rests over, so it can drop into that Tab's Panels. */
+	/** Shows a Tab a dragged Panel rests over, so it can drop into that Tab's Panels. */
 	readonly hover: WorkbenchDragHover;
 }
 
@@ -47,12 +45,6 @@ export type WorkbenchTabRowDropView =
 	/** A release here could never land; the line says why when the reason is not the place itself. */
 	| { readonly hint: string | null; readonly kind: 'refused' };
 
-function dragPayload(
-	drag: PointerDrag,
-): WorkbenchContentDragPayload | WorkbenchPanelDragPayload | undefined {
-	return WORKBENCH_CONTENT_DRAG.read(drag) ?? WORKBENCH_PANEL_DRAG.read(drag);
-}
-
 function viewKey(view: WorkbenchTabRowDropView | null): string {
 	if (view === null) return '';
 	return view.kind === 'insert'
@@ -61,7 +53,7 @@ function viewKey(view: WorkbenchTabRowDropView | null): string {
 }
 
 /**
- * Lets a dragged content or whole Panel drop on `element`, the Tab row of the Area
+ * Lets a dragged whole Panel drop on `element`, the Tab row of the Area
  * `terminalContextId`, as a new Tab where the pointer is: between two Tabs, or at the end past the
  * last one. A vertical row takes it at the end. A place between pinned Tabs, or where the Tab the move
  * closes already stands, refuses it with the no-drop pointer. A Tab, or a Tab Group, dragged from
@@ -104,10 +96,7 @@ export function useWorkbenchTabRowDrop(
 			shown = key;
 			setView(next);
 		};
-		const placeOf = (
-			payload: WorkbenchContentDragPayload | WorkbenchPanelDragPayload,
-			clientX: number,
-		): TabRowDropPlace => {
+		const placeOf = (payload: WorkbenchPanelDragPayload, clientX: number): TabRowDropPlace => {
 			const snapshot = tabModel.getSnapshot();
 			const closing =
 				payload.aloneInTab && payload.terminalContextId === terminalContextId
@@ -225,7 +214,7 @@ export function useWorkbenchTabRowDrop(
 					dropArea(drag, area);
 					return;
 				}
-				const payload = dragPayload(drag);
+				const payload = WORKBENCH_PANEL_DRAG.read(drag);
 				if (payload === undefined) return;
 				if (drag.modifiers.altKey) {
 					if (!payload.aloneInWindow) payload.move({ kind: 'float' });
@@ -249,7 +238,7 @@ export function useWorkbenchTabRowDrop(
 				if (tab !== undefined) return overWithTab(drag, tab, point.clientX);
 				const area = WORKBENCH_AREA_DRAG.read(drag);
 				if (area !== undefined) return overWithArea(drag, area);
-				const payload = dragPayload(drag);
+				const payload = WORKBENCH_PANEL_DRAG.read(drag);
 				if (payload === undefined) return false;
 				rest(point);
 				if (drag.modifiers.altKey) {
@@ -277,7 +266,7 @@ export function useWorkbenchTabRowDrop(
 				}
 			},
 			takes: (drag) =>
-				dragPayload(drag) !== undefined ||
+				WORKBENCH_PANEL_DRAG.read(drag) !== undefined ||
 				WORKBENCH_TAB_DRAG.read(drag) !== undefined ||
 				WORKBENCH_AREA_DRAG.read(drag) !== undefined,
 		});

@@ -81,11 +81,6 @@ export type WorkbenchAuthorityChange =
 			readonly type: 'panel-renamed';
 			readonly panelId: string;
 			readonly label: string | null;
-			/**
-			 * The terminal content it names, by its main terminal's Presentation, which a Panel of several
-			 * terminal contents needs; only where the Session serves the Area commands.
-			 */
-			readonly presentationId?: string | undefined;
 	  })
 	| {
 			readonly type: 'tab-renamed';
@@ -125,11 +120,7 @@ export interface WorkbenchAuthorityMachineChange {
 		| (WorkbenchAuthorityTabTarget & {
 				readonly kind: 'terminal';
 				readonly panelId: string;
-				/**
-				 * The terminal by its Presentation: a child terminal, or a terminal content's main
-				 * terminal, which a Panel of several terminal contents needs; absent, the Panel's only
-				 * main terminal.
-				 */
+				/** The terminal by its Presentation, its main terminal or a child; absent, the main one. */
 				readonly presentationId?: string | undefined;
 		  });
 	readonly machine: string;
@@ -245,15 +236,8 @@ export interface WorkbenchAuthorityChildTerminalCreation extends WorkbenchAuthor
 	readonly agentStart?: WorkbenchAgentStartProvider | undefined;
 	/** Where the terminal starts. Without one, the authority chooses as it does for any new terminal. */
 	readonly cwd?: string | undefined;
-	/**
-	 * A new terminal content of the Panel, shown beside its others, instead of a child terminal; only
-	 * where the authority takes the Area commands.
-	 */
-	readonly content?: boolean | undefined;
 	/** The Panel that holds the new child terminal. */
 	readonly panelId: string;
-	/** The terminal content whose child it becomes, which a Panel of several terminals needs. */
-	readonly primaryPresentationId?: string | undefined;
 	/**
 	 * Starts the terminal with this saved launch profile instead of the default, as a new Tab does. One
 	 * no longer saved as shown settles `blocked` with `launch-profile-unavailable` and creates nothing.
@@ -398,13 +382,15 @@ export interface WorkbenchHeldRestores {
 
 /** A file content to open in a Workspace, as `content.file.open` names it. */
 interface WorkbenchFileContentOpen {
-	/** A Panel to stack it in, or a new floating Area of the Workspace. */
+	/**
+	 * A new Tab of an Area of Tabs at `index`, a boundary among its Tabs, or at its end; or a new
+	 * floating Area of the Workspace.
+	 */
 	readonly destination:
 		| { readonly kind: 'float' }
 		| {
-				readonly kind: 'panel';
-				readonly panelId: string;
-				readonly tabId: string;
+				readonly index?: number | undefined;
+				readonly kind: 'new-tab';
 				readonly terminalContextId: string;
 		  };
 	/** What the File Bar's editors read; equal text on one machine names the same view. */
@@ -417,7 +403,7 @@ interface WorkbenchFileContentOpen {
 	readonly workspaceId: string;
 }
 
-/** Where a file content stands once it opened, or where the same view already stood. */
+/** Where a file content stands once it opened, or the Tab where the same view already stood. */
 export interface WorkbenchFileContentOpened {
 	readonly contentId: string;
 	/** Whether the same view was open already, which then stays where it was. */
@@ -447,14 +433,6 @@ interface WorkbenchOtherMachinePlace {
 
 /** Where a content moves; an Area of Tabs left out is the content's own. */
 export type WorkbenchContentDestination =
-	/** Joins that Panel at `index` among its contents, or last; in its own Panel the content reorders. */
-	| {
-			readonly index?: number | undefined;
-			readonly kind: 'panel';
-			readonly panelId: string;
-			readonly tabId: string;
-			readonly terminalContextId?: string | undefined;
-	  }
 	/** A new Panel on that side of the target Panel, or of the whole Tab without one. */
 	| {
 			readonly direction: WorkbenchAuthorityPanelDirection;
@@ -544,18 +522,6 @@ export type WorkbenchAreaChange =
 			readonly targetTabId: string;
 			readonly targetTerminalContextId: string;
 			readonly type: 'panel-to-tab';
-	  })
-	/**
-	 * Every content of the whole Panel joins the Panel `targetPanelId`, in order at `index` among its
-	 * contents or after the last, and the emptied Panel closes.
-	 */
-	| (WorkbenchAuthorityTabTarget & {
-			readonly index?: number | undefined;
-			readonly panelId: string;
-			readonly targetPanelId: string;
-			readonly targetTabId: string;
-			readonly targetTerminalContextId: string;
-			readonly type: 'panel-join';
 	  })
 	/** An Area's Tabs join the end of another Area of Tabs, and the Area leaves. */
 	| {

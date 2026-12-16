@@ -108,7 +108,6 @@ function Harness({
 		operations: {
 			activateChildTerminal: () => appliedTransition,
 			focusPanel,
-			showContent: () => appliedTransition,
 			showPrimaryTerminal: () => appliedTransition,
 			startPanelVisualSelection,
 			togglePanelMaximization: () => appliedTransition,
@@ -423,7 +422,6 @@ describe('useWorkbenchPanelActions', () => {
 								adjustment: 'wider',
 								panelId: 'panel-1',
 							},
-							[PANEL_ACTION_IDS.showContent]: { contentId: 'terminal-1', panelId: 'panel-1' },
 							[PANEL_ACTION_IDS.showPrimaryTerminal]: { panelId: 'panel-1' },
 							[PANEL_ACTION_IDS.split]: {
 								direction: 'right',

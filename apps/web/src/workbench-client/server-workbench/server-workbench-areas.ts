@@ -1,73 +1,23 @@
 import type { ActionResult } from '@orchbee/actions';
-import type { WorkbenchSnapshot } from '@orchbee/workbench-client-protocol';
 import type { WorkbenchAreaChange, WorkbenchAreaChangeReceipt } from '../../workbench';
 
 import type { readServerWorkbenchAction } from './readServerWorkbenchAction';
 import type { ServerWorkbenchOutcome } from './ServerWorkbenchSession';
 
-/**
- * The boundary right after a Tab among its Area's Tabs. A Panel holds one content, so what a person
- * puts on another Panel opens in a new Tab there, as VS Code opens an editor beside the active one.
- */
-function afterTab(
-	snapshot: WorkbenchSnapshot,
-	terminalContextId: string,
-	tabId: string,
-): { readonly index?: number } {
-	const index = snapshot.terminalContexts
-		.find((context) => context.terminalContextId === terminalContextId)
-		?.tabs.findIndex((tab) => tab.tabId === tabId);
-	return index === undefined || index === -1 ? {} : { index: index + 1 };
-}
-
-/** Where a file opens: a file bound for a Panel opens in a new Tab right after that Panel's Tab. */
-export function fileOpenDestination(
-	destination:
-		| { readonly kind: 'float' }
-		| { readonly kind: 'panel'; readonly tabId: string; readonly terminalContextId: string },
-	snapshot: WorkbenchSnapshot,
-):
-	| { readonly kind: 'float' }
-	| { readonly index?: number; readonly kind: 'new-tab'; readonly terminalContextId: string } {
-	return destination.kind === 'float'
-		? destination
-		: {
-				kind: 'new-tab',
-				terminalContextId: destination.terminalContextId,
-				...afterTab(snapshot, destination.terminalContextId, destination.tabId),
-			};
-}
-
 /** The Area command a change sends, before the protocol reads it. */
 export function areaAction(
 	change: WorkbenchAreaChange,
-	snapshot: WorkbenchSnapshot,
 ): Parameters<typeof readServerWorkbenchAction>[0] {
 	switch (change.type) {
-		case 'content-move': {
-			const { destination } = change;
+		case 'content-move':
 			return {
 				contentId: change.contentId,
-				destination:
-					destination.kind === 'panel'
-						? {
-								kind: 'new-tab',
-								...(destination.terminalContextId === undefined
-									? {}
-									: { terminalContextId: destination.terminalContextId }),
-								...afterTab(
-									snapshot,
-									destination.terminalContextId ?? change.terminalContextId,
-									destination.tabId,
-								),
-							}
-						: destination,
+				destination: change.destination,
 				kind: 'content.move',
 				panelId: change.panelId,
 				tabId: change.tabId,
 				terminalContextId: change.terminalContextId,
 			} as const;
-		}
 		case 'panel-float':
 			return {
 				destination: { kind: 'float' },
@@ -97,18 +47,6 @@ export function areaAction(
 					tabId: change.targetTabId,
 					terminalContextId: change.targetTerminalContextId,
 					...(change.targetPanelId === undefined ? {} : { targetPanelId: change.targetPanelId }),
-				},
-				kind: 'panel.relocate',
-				panelId: change.panelId,
-				tabId: change.tabId,
-				terminalContextId: change.terminalContextId,
-			} as const;
-		case 'panel-join':
-			return {
-				destination: {
-					kind: 'new-tab',
-					terminalContextId: change.targetTerminalContextId,
-					...afterTab(snapshot, change.targetTerminalContextId, change.targetTabId),
 				},
 				kind: 'panel.relocate',
 				panelId: change.panelId,

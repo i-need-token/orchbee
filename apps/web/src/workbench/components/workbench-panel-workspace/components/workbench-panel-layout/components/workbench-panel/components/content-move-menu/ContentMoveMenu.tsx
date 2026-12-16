@@ -6,8 +6,6 @@ import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-
 import styles from './ContentMoveMenu.module.css';
 
 interface ContentMoveMenuProps {
-	/** What holds the menu: the content's tab, below which it opens, or its Panel's body, at the top. */
-	readonly at: 'body' | 'tab';
 	readonly contentId: string;
 	readonly panelId: string;
 	readonly view: WorkbenchPanelWorkspaceView;
@@ -15,12 +13,11 @@ interface ContentMoveMenuProps {
 
 /**
  * The keyboard's Move to menu of a content, open while it is the content the window's menu names: the
- * content's Move to list below its content tab or, without one, at the top of its Panel's body, with
- * the first row that can be chosen highlighted. A chosen row moves the content, which then takes the
- * keyboard; Escape closes the menu and gives the content the keyboard back.
+ * content's Move to list at the top of its Panel's body, with the first row that can be chosen
+ * highlighted. A chosen row moves the content, which then takes the keyboard; Escape closes the menu
+ * and gives the content the keyboard back.
  */
 export function ContentMoveMenu({
-	at,
 	contentId,
 	panelId,
 	view,
@@ -37,7 +34,7 @@ export function ContentMoveMenu({
 		>
 			<DropdownMenuTrigger
 				nativeButton={false}
-				render={<span aria-hidden className={styles['anchor']} data-at={at} tabIndex={-1} />}
+				render={<span aria-hidden className={styles['anchor']} tabIndex={-1} />}
 			/>
 			<WorkbenchActionDropdownMenuContent
 				align='start'

@@ -18,13 +18,7 @@ interface WorkbenchPanelCloseDialogProps {
 	readonly view: WorkbenchPanelWorkspaceView;
 }
 
-/** The most names of a Panel's contents the question lists before it counts the rest. */
-const LISTED_CONTENTS = 8;
-
-/**
- * Names what closes and where, then what closing ends, in the TUI's order. A Panel of several
- * contents closes them all, so the question lists each, counting those past the first eight.
- */
+/** Names what closes and where, then what closing ends, in the TUI's order. */
 export function WorkbenchPanelCloseDialog({
 	view,
 }: WorkbenchPanelCloseDialogProps): React.ReactNode {
@@ -50,16 +44,11 @@ export function WorkbenchPanelCloseDialog({
 					</AlertDialogTitle>
 					{close === null ? null : (
 						<AlertDialogDescription className={styles['description']}>
-							{close.targets.slice(0, LISTED_CONTENTS).map((target) => (
+							{close.targets.map((target) => (
 								<span className={styles['target']} key={target.id}>
 									{target.name}
 								</span>
 							))}
-							{close.targets.length > LISTED_CONTENTS ? (
-								<span className={styles['target']}>
-									{view.messages.contentsOverflowLabel(close.targets.length - LISTED_CONTENTS)}
-								</span>
-							) : null}
 							<span className={styles['line']}>{view.messages.closeTab(close.tabTitle)}</span>
 							{close.dissolvesTab ? (
 								<span className={styles['lastPanel']}>{view.messages.closeLastPanel}</span>

@@ -589,7 +589,6 @@ const AREA_CHANGE_NOT_APPLIED = {
 	'area-split-ratio': workbenchMessages.areasResizeNotApplied,
 	'content-move': workbenchMessages.contentMoveNotApplied,
 	'panel-float': workbenchMessages.panelsMoveNotApplied,
-	'panel-join': workbenchMessages.panelsMoveNotApplied,
 	'panel-new-tab': workbenchMessages.panelsMoveNotApplied,
 	'panel-to-tab': workbenchMessages.panelsMoveNotApplied,
 	'tab-relocate': workbenchMessages.tabsMoveNotApplied,

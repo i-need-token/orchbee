@@ -28,11 +28,6 @@ import styles from './WorkbenchPanelHeader.module.css';
 
 interface WorkbenchPanelHeaderProps {
 	/**
-	 * The tabs of a Panel that holds several contents, which take the title's place; the Panel menu
-	 * stays at the end, and closing the whole Panel is one of its rows.
-	 */
-	readonly contentTabs?: React.ReactNode;
-	/**
 	 * Takes the place, before the Panel menu, where the file views draw the shown file's own title
 	 * actions, as the overlay's row shows them; absent while the Panel shows a terminal.
 	 */
@@ -44,7 +39,6 @@ interface WorkbenchPanelHeaderProps {
 }
 
 export function WorkbenchPanelHeader({
-	contentTabs,
 	fileTitleActions,
 	machine,
 	panel,
@@ -61,12 +55,11 @@ export function WorkbenchPanelHeader({
 	// unless contents move between Areas of Tabs: there it drags into another Area's Panels or Tab
 	// row, or out into a floating window, as a floating window's only Panel drags into the layout.
 	const canDrag = view.panelCount > 1 || view.contentDrags !== undefined;
-	// The header closes the whole Panel. The Close key closes the content the Panel shows, which is
-	// the Panel only while it shows its only content's main terminal or file, so only then does the
-	// header name that key.
+	// The header closes the whole Panel. The Close key closes what the Panel shows, which is the
+	// Panel only while it shows its main terminal or its file, so only then does the header name that
+	// key.
 	const closeShortcut =
-		panel.contents.length === 1 &&
-		(shown.kind === 'file' || shown.activeChildPresentationId === null)
+		shown.kind === 'file' || shown.activeChildPresentationId === null
 			? view.shortcutLabelForAction(WORKBENCH_ACTION_IDS.closeActiveTerminal)
 			: undefined;
 	const headerRef = React.useRef<HTMLElement>(null);
@@ -97,7 +90,6 @@ export function WorkbenchPanelHeader({
 		<header
 			className={styles['root']}
 			ref={headerRef}
-			data-contents={contentTabs === undefined ? undefined : ''}
 			data-drag-enabled={canDrag || undefined}
 			data-slot='workbench-panel-header'
 			onPointerDown={
@@ -121,26 +113,22 @@ export function WorkbenchPanelHeader({
 					: undefined
 			}
 		>
-			{contentTabs ?? (
-				<>
-					<div className={styles['left']} data-slot='workbench-panel-header-leading' />
-					<div className={styles['titleGroup']}>
-						{agentStatus === undefined ? null : (
-							<span aria-label={agentStatus.status} className={styles['agentGlyph']} role='img'>
-								<AgentStateGlyph status={agentStatus} />
-							</span>
-						)}
-						<div className={styles['title']} data-slot='workbench-panel-header-title'>
-							{shown.kind === 'terminal'
-								? getTerminalDisplayTitle(shown.primaryPresentation)
-								: shown.label}
-						</div>
-						{machine === undefined ? null : (
-							<WorkbenchMachineMarkText besideGlyph={agentStatus !== undefined} mark={machine} />
-						)}
-					</div>
-				</>
-			)}
+			<div className={styles['left']} data-slot='workbench-panel-header-leading' />
+			<div className={styles['titleGroup']}>
+				{agentStatus === undefined ? null : (
+					<span aria-label={agentStatus.status} className={styles['agentGlyph']} role='img'>
+						<AgentStateGlyph status={agentStatus} />
+					</span>
+				)}
+				<div className={styles['title']} data-slot='workbench-panel-header-title'>
+					{shown.kind === 'terminal'
+						? getTerminalDisplayTitle(shown.primaryPresentation)
+						: shown.label}
+				</div>
+				{machine === undefined ? null : (
+					<WorkbenchMachineMarkText besideGlyph={agentStatus !== undefined} mark={machine} />
+				)}
+			</div>
 			<div className={styles['actions']} data-slot='workbench-panel-header-actions'>
 				{fileTitleActions === undefined ? null : (
 					<div
@@ -174,28 +162,26 @@ export function WorkbenchPanelHeader({
 					</DropdownMenu>
 					<TooltipContent side='bottom'>{view.messages.more}</TooltipContent>
 				</Tooltip>
-				{contentTabs === undefined ? (
-					<Tooltip>
-						<TooltipTrigger
-							render={
-								<Button
-									aria-label={view.messages.close}
-									className={styles['mutedAction']}
-									onClick={() => view.requestClose(panel.id, 'button')}
-									size='icon-xs'
-									variant='ghost'
-								/>
-							}
-						>
-							<ProductIcon name='close' />
-						</TooltipTrigger>
-						<TooltipContent side='bottom'>
-							{closeShortcut === undefined
-								? view.messages.close
-								: `${view.messages.close} (${closeShortcut})`}
-						</TooltipContent>
-					</Tooltip>
-				) : null}
+				<Tooltip>
+					<TooltipTrigger
+						render={
+							<Button
+								aria-label={view.messages.close}
+								className={styles['mutedAction']}
+								onClick={() => view.requestClose(panel.id, 'button')}
+								size='icon-xs'
+								variant='ghost'
+							/>
+						}
+					>
+						<ProductIcon name='close' />
+					</TooltipTrigger>
+					<TooltipContent side='bottom'>
+						{closeShortcut === undefined
+							? view.messages.close
+							: `${view.messages.close} (${closeShortcut})`}
+					</TooltipContent>
+				</Tooltip>
 			</div>
 		</header>
 	);

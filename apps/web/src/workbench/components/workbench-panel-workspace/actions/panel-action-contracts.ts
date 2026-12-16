@@ -18,7 +18,6 @@ export const PANEL_ACTION_IDS = {
 	focus: 'workbench.panel.focus',
 	move: 'workbench.panel.move',
 	resize: 'workbench.panel.resize',
-	showContent: 'workbench.panel.content.show',
 	showPrimaryTerminal: 'workbench.panel.primary-terminal.show',
 	split: 'workbench.panel.split',
 	startVisualSelection: 'workbench.panel.visual-selection.start',
@@ -41,11 +40,6 @@ export interface PanelCloseInput extends PanelTargetInput {
 
 export interface PanelChildTerminalInput extends PanelTargetInput {
 	readonly childPresentationId: TerminalPresentationId;
-}
-
-/** One content of a Panel: a file by its own identity, a terminal by its main terminal's. */
-export interface PanelContentInput extends PanelTargetInput {
-	readonly contentId: string;
 }
 
 export interface PanelChildTerminalDrawerEdgeInput extends PanelTargetInput {
@@ -83,7 +77,6 @@ export interface PanelActionCatalog {
 	readonly [PANEL_ACTION_IDS.focus]: ActionSignature<PanelTargetInput>;
 	readonly [PANEL_ACTION_IDS.move]: ActionSignature<PanelMoveInput>;
 	readonly [PANEL_ACTION_IDS.resize]: ActionSignature<PanelResizeInput>;
-	readonly [PANEL_ACTION_IDS.showContent]: ActionSignature<PanelContentInput>;
 	readonly [PANEL_ACTION_IDS.showPrimaryTerminal]: ActionSignature<PanelTargetInput>;
 	readonly [PANEL_ACTION_IDS.split]: ActionSignature<PanelSplitInput, string>;
 	readonly [PANEL_ACTION_IDS.startVisualSelection]: ActionSignature<PanelVisualSelectionInput>;
@@ -131,16 +124,6 @@ export const panelCloseInput: ActionInputValidation<PanelCloseInput> = {
 		isRecord(input) && typeof input['panelId'] === 'string' && typeof input['tabId'] === 'string'
 			? { success: true, data: { panelId: input['panelId'], tabId: input['tabId'] } }
 			: { success: false, code: 'expected-panel-close-target' },
-};
-
-export const panelContentInput: ActionInputValidation<PanelContentInput> = {
-	name: 'PanelContentInput',
-	parse: (input) =>
-		isRecord(input) &&
-		typeof input['panelId'] === 'string' &&
-		typeof input['contentId'] === 'string'
-			? { success: true, data: { contentId: input['contentId'], panelId: input['panelId'] } }
-			: { success: false, code: 'expected-panel-content' },
 };
 
 export const panelChildTerminalInput: ActionInputValidation<PanelChildTerminalInput> = {

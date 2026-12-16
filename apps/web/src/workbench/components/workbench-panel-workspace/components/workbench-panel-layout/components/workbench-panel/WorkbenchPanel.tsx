@@ -2,7 +2,6 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
 import {
-	panelContentTitle,
 	panelShownContent,
 	type PanelLeaf,
 	type TerminalPresentation,
@@ -15,7 +14,6 @@ import { ContentMoveMenu } from './components/content-move-menu/ContentMoveMenu'
 import { WorkbenchChildTerminalDrawer } from './components/workbench-child-terminal-drawer/WorkbenchChildTerminalDrawer';
 import { WorkbenchPanelBottomBar } from './components/workbench-panel-bottom-bar/WorkbenchPanelBottomBar';
 import { WorkbenchPanelContentDrop } from './components/workbench-panel-content-drop/WorkbenchPanelContentDrop';
-import { WorkbenchPanelContentTabs } from './components/workbench-panel-content-tabs/WorkbenchPanelContentTabs';
 import { WorkbenchPanelDropPlaceholder } from './components/workbench-panel-drop-placeholder/WorkbenchPanelDropPlaceholder';
 import { WorkbenchPanelFile } from './components/workbench-panel-file/WorkbenchPanelFile';
 import { WorkbenchPanelFocusScrim } from './components/workbench-panel-focus-scrim/WorkbenchPanelFocusScrim';
@@ -57,12 +55,9 @@ export function WorkbenchPanel({
 			? undefined
 			: view.machineMarks?.shown[content.primaryPresentation.presentationId];
 	// A lone Panel needs no header: its child terminal drawer names the child it shows. Only a main
-	// terminal on another machine than its Tab's gets one, to name that machine, a Panel of several
-	// contents, whose tabs are the only sign of the others, and a Panel that shows a file, whose bar
-	// carries the file's own title actions, as VS Code's editor title does.
-	const severalContents = panel.contents.length > 1;
-	const showHeader =
-		view.panelCount > 1 || machine !== undefined || severalContents || shown.kind === 'file';
+	// terminal on another machine than its Tab's gets one, to name that machine, and a Panel that
+	// shows a file, whose bar carries the file's own title actions, as VS Code's editor title does.
+	const showHeader = view.panelCount > 1 || machine !== undefined || shown.kind === 'file';
 	const warmChildren = useWarmChildTerminals(content);
 	const [element, setElement] = React.useState<HTMLElement | null>(null);
 	const [fileTitleActions, setFileTitleActions] = React.useState<HTMLDivElement | null>(null);
@@ -96,8 +91,7 @@ export function WorkbenchPanel({
 	const visualSelectionTarget = view.panelVisualSelection?.targets.find(
 		(target) => target.panelId === panel.id,
 	);
-	// The keyboard's Move to menu of a content here opens below the shown content's tab, which the
-	// tabs always show, else at the top of the body.
+	// The keyboard's Move to menu of the content here opens at the top of the body.
 	const moveTarget = view.contentMoveTarget;
 	const movedContentId =
 		moveTarget !== null &&
@@ -105,7 +99,6 @@ export function WorkbenchPanel({
 		moveTarget.tabId === view.activeTab?.tabId
 			? moveTarget.contentId
 			: null;
-	const moveMenuAtTab = severalContents && movedContentId === panel.shownContentId;
 
 	const renderTerminal = (
 		terminal: TerminalPresentation,
@@ -159,16 +152,6 @@ export function WorkbenchPanel({
 		>
 			{showHeader && (
 				<WorkbenchPanelHeader
-					contentTabs={
-						severalContents ? (
-							<WorkbenchPanelContentTabs
-								dropIndex={contentDrop?.kind === 'tabs' ? contentDrop.index : null}
-								moveMenuContentId={moveMenuAtTab ? movedContentId : null}
-								panel={panel}
-								view={view}
-							/>
-						) : undefined
-					}
 					fileTitleActions={shown.kind === 'file' ? setFileTitleActions : undefined}
 					machine={machine}
 					panel={panel}
@@ -176,8 +159,8 @@ export function WorkbenchPanel({
 				/>
 			)}
 			<div className={styles['body']}>
-				{movedContentId === null || moveMenuAtTab ? null : (
-					<ContentMoveMenu at='body' contentId={movedContentId} panelId={panel.id} view={view} />
+				{movedContentId === null ? null : (
+					<ContentMoveMenu contentId={movedContentId} panelId={panel.id} view={view} />
 				)}
 				{shown.kind === 'file' ? (
 					<WorkbenchPanelFile
@@ -217,11 +200,7 @@ export function WorkbenchPanel({
 			)}
 			{isInactive && <WorkbenchPanelFocusScrim />}
 			{contentDrop === null ? null : (
-				<WorkbenchPanelContentDrop
-					messages={view.messages.contentDrop}
-					name={panelContentTitle(shown)}
-					zone={contentDrop}
-				/>
+				<WorkbenchPanelContentDrop messages={view.messages.contentDrop} zone={contentDrop} />
 			)}
 			{view.panelVisualSelection !== null && visualSelectionTarget !== undefined && (
 				<WorkbenchPanelVisualSelectionTarget
