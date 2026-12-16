@@ -36,9 +36,24 @@ pub struct AreaRow {
     pub(crate) slots: Vec<AreaRowSlot>,
     /// How many pinned Tabs lead it.
     pub(crate) pinned: usize,
+    /// The boundary right after the Tab the Area shows, past the rest of its group.
+    pub(crate) shown_end: Option<usize>,
 }
 
 impl AreaRow {
+    /// The boundary a Tab dropped on the Area's Panel lands at: right after the Tab the Area
+    /// shows, past the rest of its group, as a drop on the middle of a VS Code editor group opens
+    /// there. A pinned Tab stays among the pinned Tabs and any other after them, as the Server
+    /// keeps them.
+    pub(crate) fn after_shown(&self, pinned: bool) -> Option<usize> {
+        let end = self.shown_end?;
+        Some(if pinned {
+            end.min(self.pinned)
+        } else {
+            end.max(self.pinned)
+        })
+    }
+
     /// The boundary a Tab dropped at `column` lands at, absent at the end of its segment, and the
     /// column that marks it. Over a Tab or a group it goes before or after the whole stretch by
     /// the pointer's half, past the last at the end. A pinned Tab stays among the pinned Tabs and

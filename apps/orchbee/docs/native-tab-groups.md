@@ -142,7 +142,8 @@ single Tab leaves its group. Another Area of the layout takes it as `Move to Are
 (`移到“{name}”区域`), named by the Tab it shows: its Tab row where the pointer is, before or after the
 Tab or the whole group beneath by the pointer's half and never inside a group, a pinned Tab among
 the pinned Tabs and anything else after them, with the insertion marker on that row; the middle of
-its Panel at the end of its Tabs. The quarter of any Area's Panel at each edge makes a new Area on
+its Panel right after the Tab it shows, past the rest of that Tab's group, as a drop on the middle of
+a VS Code editor group opens there. The quarter of any Area's Panel at each edge makes a new Area on
 that side, `Move to a new Area on the right` (`移到新区域（右边）`), except beside its own Area while what
 moves is all that Area holds; and the `Make a floating window` place at the layout's top right
 floats it, except out of a floating window it is all of. The Area or the half a new Area would take

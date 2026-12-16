@@ -27,7 +27,7 @@ pub(crate) mod tooltip;
 
 pub use crate::workbench_state::{DrawnContentTarget, DrawnPresentationTarget, PointerUnboundPane};
 pub(crate) use area_drop::{AreaDrop, AreaDrops, AreaRow, AreaRowSlot};
-pub use content_drop::{ContentDragPreview, DragSubject, DrawnPanelTitle, DropDestination};
+pub use content_drop::{ContentDragPreview, DrawnPanelTitle, DropDestination};
 pub(crate) use content_drop::{DropZones, PanelDrop};
 pub use interaction::InteractionTarget;
 pub(crate) use interaction::PointerProjection;
@@ -294,8 +294,6 @@ pub enum HitTarget {
     },
     /// Exact painted incarnation and stable destination within that Panel.
     Presentation(DrawnPresentationTarget),
-    /// One content tab of a Panel holding several contents: a click shows it and a drag moves it.
-    PanelContent(DrawnContentTarget),
     /// A Panel's title cells, which a drag moves the whole Panel by.
     PanelTitle(DrawnPanelTitle),
     /// One button on the card of the content a Panel shows.
@@ -354,7 +352,6 @@ impl HitTarget {
             Self::Pane { .. }
                 | Self::Scrollbar { .. }
                 | Self::Presentation(_)
-                | Self::PanelContent(_)
                 | Self::PanelTitle(_)
                 | Self::ContentCard(..)
                 | Self::ContentCardBody(_)
@@ -565,7 +562,7 @@ pub struct FrameHitMap {
     /// before it painted the children that pointer reveals. See `revealed_for_pointer`.
     pub(super) pointer_reveals: Vec<interaction::Fingerprint>,
     pub(super) panel_held: bool,
-    /// Where a drag of a content tab or a Panel's title may land.
+    /// Where a drag of a Panel's title may land.
     pub(super) drop_zones: Option<DropZones>,
     /// Where a Tab dragged off its row may land.
     pub(super) area_drops: Option<AreaDrops>,

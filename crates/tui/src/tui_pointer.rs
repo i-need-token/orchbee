@@ -411,7 +411,7 @@ enum Gesture {
     ChildDrawer(crate::tui_layout::DrawerEdgeDrag),
     FloatingBox(crate::tui_layout::FloatingBoxDrag),
     AreaSeparator(crate::tui_layout::AreaSeparatorDrag),
-    /// A drag of a content tab or a Panel's title, which a cancel leaves as `TabCancelled`.
+    /// A drag of a Panel's title, which a cancel leaves as `TabCancelled`.
     ContentDrag(content_drag::ContentDrag),
     Link(LinkGesture),
 }
@@ -2204,12 +2204,6 @@ impl PointerState {
                         tab_id: tab.id,
                         colors: false,
                     }),
-                // A content tab's own menu is Move to… for that content.
-                HitResolution::Region(HitTarget::PanelContent(target))
-                    if event.button == MouseButton::Right =>
-                {
-                    Some(crate::action_menu::MenuTarget::Content(target.clone()))
-                }
                 HitResolution::Region(HitTarget::PanelMenu(target))
                     if matches!(event.button, MouseButton::Left | MouseButton::Right) =>
                 {
@@ -2304,9 +2298,7 @@ impl PointerState {
                 let target = target.clone();
                 self.begin_area_separator(target, event)
             }
-            HitResolution::Region(
-                target @ (HitTarget::PanelContent(_) | HitTarget::PanelTitle(_)),
-            ) => {
+            HitResolution::Region(target @ HitTarget::PanelTitle(_)) => {
                 let target = target.clone();
                 self.begin_content_drag(port, &target, event)
             }

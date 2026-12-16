@@ -300,7 +300,7 @@ fn an_unknown_focus_transfer_does_not_loop_and_a_later_activation_can_reconcile_
     assert!(!ui.drive_focus_control());
 }
 
-/// A claim reads the Workbench again, and a click or drag on a Tab, a content tab or a Panel's
+/// A claim reads the Workbench again, and a click or drag on a Tab or a Panel's
 /// title ends when the Workbench no longer reads as at its press, so a claim armed while such a
 /// press is held waits for the release.
 #[test]

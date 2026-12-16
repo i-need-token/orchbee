@@ -311,9 +311,23 @@ fn area_row(tabs: &[GroupTabDisplay<'_>], painted: &[(usize, Rect)]) -> AreaRow 
         }
     }
     slots.sort_by_key(|slot| slot.first);
+    // The shown Tab ends its stretch, unless a group holds it: then the group's last member does.
+    let shown_end = tabs.iter().position(|tab| tab.tab.active).map(|shown| {
+        tabs[shown].group.map_or(shown + 1, |group| {
+            shown
+                + tabs[shown..]
+                    .iter()
+                    .take_while(|tab| {
+                        tab.group
+                            .is_some_and(|other| other.group_id == group.group_id)
+                    })
+                    .count()
+        })
+    });
     AreaRow {
         slots,
         pinned: tabs.iter().take_while(|tab| tab.pinned).count(),
+        shown_end,
     }
 }
 

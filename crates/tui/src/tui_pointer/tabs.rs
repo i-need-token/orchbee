@@ -169,9 +169,9 @@ impl TabDrag {
     }
 
     /// Where a release at `(column, row)` off the Tab row lands: the place that floats the Tab;
-    /// another Area's Tab row takes it where the pointer is, and the middle of its Panel at its
-    /// end; the quarter of an Area's Panel at each edge makes a new Area on that side. A box
-    /// painted over the Areas takes the pointer from them.
+    /// another Area's Tab row takes it where the pointer is, and the middle of its Panel right
+    /// after the Tab it shows; the quarter of an Area's Panel at each edge makes a new Area on that
+    /// side. A box painted over the Areas takes the pointer from them.
     fn area_landing(&self, map: &FrameHitMap, column: u16, row: u16) -> Option<AreaLanding> {
         let across = self.across.as_ref()?;
         if across
@@ -207,16 +207,17 @@ impl TabDrag {
             })
         };
         let (strip, body) = crate::tui_layout::area_rows(drop.frame);
+        // A group goes with the Tabs no Tab pins.
+        let pinned = self.pinned && matches!(across.moved, MovedTabs::Tab(_));
+        let row_painted = painted
+            .areas
+            .iter()
+            .find(|painted| painted.area == drop.area)
+            .and_then(|painted| painted.row.as_ref());
         if contains(strip, column, row) {
-            // Its Tab row as this frame painted it takes the Tab where the pointer is; a group
-            // goes with the Tabs no Tab pins.
-            let pinned = self.pinned && matches!(across.moved, MovedTabs::Tab(_));
-            let (index, marker) = painted
-                .areas
-                .iter()
-                .find(|painted| painted.area == drop.area)
-                .and_then(|painted| painted.row.as_ref())
-                .map_or((None, None), |strip| strip.place(column, pinned));
+            // Its Tab row as this frame painted it takes the Tab where the pointer is.
+            let (index, marker) =
+                row_painted.map_or((None, None), |strip| strip.place(column, pinned));
             let index = match index.map(WorkbenchTabInsertIndex::new).transpose() {
                 Ok(index) => index,
                 Err(_) => return None,
@@ -233,7 +234,13 @@ impl TabDrag {
                 marker: None,
                 label: ContentDropLabel::NewArea(direction),
             }),
-            _ => into(None, None),
+            _ => {
+                let index = row_painted.and_then(|row| row.after_shown(pinned));
+                match index.map(WorkbenchTabInsertIndex::new).transpose() {
+                    Ok(index) => into(index, None),
+                    Err(_) => None,
+                }
+            }
         }
     }
 

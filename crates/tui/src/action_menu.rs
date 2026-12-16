@@ -45,9 +45,6 @@ pub enum MenuTarget {
     /// The menu of the Area of Tabs this window focuses, from its Tab row's blank cells or a
     /// floating window's title row. Without one, a Tab row's opens its new-Tab menu instead.
     AreaMenu(Option<DrawnTabCreate>),
-    /// The menu a content tab's secondary button opens on its content: the places Move to… lists,
-    /// then the content's close.
-    Content(crate::workbench_state::DrawnContentTarget),
     Pane(crate::workbench_state::PaneRef),
     Tab(orchbee_workbench_protocol::WorkbenchTabId),
     /// Organization actions address the Project directly; terminal actions require a member.
@@ -107,10 +104,7 @@ impl MenuTarget {
     /// Whether each grey row says why on the row itself rather than as the candidate on the
     /// frame's edge: Move to…, as the GUI's list does.
     pub(crate) const fn reasons_on_rows(&self) -> bool {
-        matches!(
-            self,
-            Self::ContentMoves(_) | Self::Content(_) | Self::TabMoves(_)
-        )
+        matches!(self, Self::ContentMoves(_) | Self::TabMoves(_))
     }
 }
 
@@ -289,8 +283,6 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::PanelTerminals,
     MenuAction::NextChildTerminal,
     MenuAction::PreviousChildTerminal,
-    MenuAction::NextContent,
-    MenuAction::PreviousContent,
     MenuAction::ContentMoves,
     MenuAction::CloseContent,
     MenuAction::FloatPanel,
@@ -432,8 +424,6 @@ pub(crate) fn menu_binding_action(
         (T::Global, M::PreviousTab) => PrefixAction::Client(A::SelectPreviousTab),
         (T::Global, M::NextChildTerminal) => PrefixAction::Client(A::NextPresentation),
         (T::Global, M::PreviousChildTerminal) => PrefixAction::Client(A::PreviousPresentation),
-        (T::Global, M::NextContent) => PrefixAction::Client(A::NextContent),
-        (T::Global, M::PreviousContent) => PrefixAction::Client(A::PreviousContent),
         (T::Global, M::ContentMoves) => PrefixAction::Client(A::OpenContentMoves),
         (T::Global, M::NextArea) => PrefixAction::Client(A::NextArea),
         (T::Global, M::ToggleAreaZoom) => PrefixAction::Client(A::ToggleAreaZoom),
@@ -739,8 +729,6 @@ fn global_menu_group(action: &MenuAction) -> GlobalMenuGroup {
         | MenuAction::PanelTerminals
         | MenuAction::NextChildTerminal
         | MenuAction::PreviousChildTerminal
-        | MenuAction::NextContent
-        | MenuAction::PreviousContent
         | MenuAction::ContentMoves
         | MenuAction::MoveContent(_)
         | MenuAction::CloseContent
@@ -812,7 +800,7 @@ fn heading_before(
             .then_some(MenuHeading::Agents);
     }
     // Move to… groups the places it lists as the GUI's list does.
-    if matches!(source, MenuTarget::ContentMoves(_) | MenuTarget::Content(_)) {
+    if matches!(source, MenuTarget::ContentMoves(_)) {
         let heading = move_heading(&actions[index])?;
         return (previous.and_then(move_heading) != Some(heading)).then_some(heading);
     }
@@ -839,18 +827,17 @@ fn heading_before(
     }
 }
 
-/// The group of Move to… a row lists its place under; the new Tab, the new floating window and the
-/// splits lead the list under none.
+/// The group of Move to… a row lists its place under; the new Tab and the new floating window lead
+/// the list under none.
 fn move_heading(action: &MenuAction) -> Option<MenuHeading> {
     let MenuAction::MoveContent(row) = action else {
         return None;
     };
     match row {
-        ContentMove::IntoPanel(_) | ContentMove::NoOtherPanel => Some(MenuHeading::JoinPanel),
         ContentMove::IntoTab(_) | ContentMove::NoOtherTab => Some(MenuHeading::IntoTab),
         ContentMove::Area(_) => Some(MenuHeading::NewTabInArea),
         ContentMove::Workspace(_) => Some(MenuHeading::OtherWorkspace),
-        ContentMove::NewTab | ContentMove::Split(_) | ContentMove::Float => None,
+        ContentMove::NewTab | ContentMove::Float => None,
     }
 }
 

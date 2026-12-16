@@ -126,45 +126,6 @@ impl WorkbenchClientUi {
         source_is_current.then_some((active.index(), panel))
     }
 
-    /// Shows the content one painted content tab names, after revalidating that the Tab, the
-    /// Panel, the content and what the Panel showed are all still as painted.
-    pub(super) fn activate_drawn_content(
-        &mut self,
-        target: &DrawnContentTarget,
-    ) -> ClientActionDisposition {
-        if self.modal_owns_input() || self.retirement_failure.is_some() {
-            return ClientActionDisposition::KeepNavigator;
-        }
-        let Some((index, choice)) = self.state.as_ref().and_then(|state| {
-            if !matches!(
-                state.phase_kind(),
-                ClientPhaseKind::Ready | ClientPhaseKind::SelectedWithoutAttachment
-            ) {
-                return None;
-            }
-            let active = state.active()?;
-            let tab = state.cache().tabs().get(active.index())?;
-            if tab.tab_id() != &target.tab
-                || state.desired().map(|key| key.anchor()) != Some(active.key().anchor())
-            {
-                return None;
-            }
-            let panel = tab.panel(tab.panel_index(&target.panel)?)?;
-            let shown = state.shown_content(panel)?.identity();
-            (shown == target.shown && shown != target.content)
-                .then(|| ContentChoice::of(panel, &target.content))
-                .flatten()
-                .map(|choice| (active.index(), choice))
-        }) else {
-            return ClientActionDisposition::KeepNavigator;
-        };
-        if self.select_content(index, &target.panel, &choice) {
-            ClientActionDisposition::DismissNavigator
-        } else {
-            ClientActionDisposition::KeepNavigator
-        }
-    }
-
     /// A button on the card of the file content a Panel shows. Copy path copies the shown file's
     /// path through the outer terminal's clipboard; Show in Desktop stays disabled until a Desktop
     /// window can be asked to show a content.
@@ -200,25 +161,6 @@ impl WorkbenchClientUi {
             state.set_notice(crate::localization::WorkbenchClientNotice::CopyFailed);
         }
         ClientActionDisposition::KeepNavigator
-    }
-
-    /// `Ctrl+b t` / `Ctrl+b T`: the focused Panel's next or previous content.
-    pub(super) fn cycle_content(&mut self, forward: bool) -> ClientActionDisposition {
-        if self.modal_owns_input() {
-            return ClientActionDisposition::KeepNavigator;
-        }
-        let Some((index, panel, choice)) = self
-            .state
-            .as_ref()
-            .and_then(|state| state.next_content(forward))
-        else {
-            return ClientActionDisposition::KeepNavigator;
-        };
-        if self.select_content(index, &panel, &choice) {
-            ClientActionDisposition::DismissNavigator
-        } else {
-            ClientActionDisposition::KeepNavigator
-        }
     }
 
     pub(super) fn select_content(

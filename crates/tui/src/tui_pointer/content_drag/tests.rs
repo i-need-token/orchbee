@@ -1,14 +1,12 @@
-//! Where a dragged content or whole Panel lands: the quarter at each edge of a Panel splits it, the
-//! rest joins it, and a drop that would leave everything as it is, or a new Tab among pinned ones,
-//! lands nowhere.
+//! Where a dragged Panel lands: the quarter at each edge of another Panel splits it, the rest of it
+//! makes a new Tab right after the one this window shows, and a drop onto the Panel itself, or a new
+//! Tab among pinned ones, lands nowhere.
 
 use super::{Strip, StripSlot, landing};
 use crate::client_view::PanelDirection;
 use crate::localization::ContentDropHint;
-use crate::tui_hit_map::{
-    DragSubject, DrawnContentTarget, DrawnPanelTitle, DropDestination, DropZones, PanelDrop,
-};
-use orchbee_workbench_protocol::{WorkbenchPanelId, WorkbenchTabId};
+use crate::tui_hit_map::{DrawnPanelTitle, DropDestination, DropZones, PanelDrop};
+use orchbee_workbench_protocol::{WorkbenchPanelId, WorkbenchTabId, WorkbenchTabInsertIndex};
 use ratatui::layout::Rect;
 
 fn panel(value: u128) -> WorkbenchPanelId {
@@ -19,8 +17,12 @@ fn tab() -> WorkbenchTabId {
     WorkbenchTabId::parse(&format!("{:032x}", 9)).unwrap()
 }
 
-/// Two Panels side by side: the first holds the contents `a` and `b` with their tabs painted on
-/// its title line, the second holds `c` alone.
+fn after_shown() -> Option<WorkbenchTabInsertIndex> {
+    Some(WorkbenchTabInsertIndex::new(3).unwrap())
+}
+
+/// Two Panels side by side, each with its title line above it, in a window that shows the third
+/// Tab of its Area.
 fn zones() -> DropZones {
     DropZones {
         panels: vec![
@@ -29,114 +31,64 @@ fn zones() -> DropZones {
                 header: Some(Rect::new(1, 1, 38, 1)),
                 body: Rect::new(1, 2, 38, 20),
                 frame: Rect::new(0, 1, 40, 22),
-                contents: vec!["a".to_owned(), "b".to_owned()],
-                name: "a".to_owned(),
-                tabs: vec![(0, Rect::new(1, 1, 6, 1)), (1, Rect::new(8, 1, 6, 1))],
             },
             PanelDrop {
                 panel: panel(2),
                 header: Some(Rect::new(41, 1, 38, 1)),
                 body: Rect::new(41, 2, 38, 20),
                 frame: Rect::new(40, 1, 40, 22),
-                contents: vec!["c".to_owned()],
-                name: "c".to_owned(),
-                tabs: Vec::new(),
             },
         ],
         panel_count: 2,
         strip: Some(Rect::new(0, 0, 80, 1)),
+        after_shown: after_shown(),
         ..DropZones::default()
     }
 }
 
-fn content(of: u128, content: &str) -> DragSubject {
-    DragSubject::Content(DrawnContentTarget {
+fn whole(of: u128) -> DrawnPanelTitle {
+    DrawnPanelTitle {
         tab: tab(),
         panel: panel(of),
-        content: content.to_owned(),
-        shown: content.to_owned(),
-    })
+    }
 }
 
-fn whole(of: u128) -> DragSubject {
-    DragSubject::Panel(DrawnPanelTitle {
-        tab: tab(),
-        panel: panel(of),
-    })
-}
-
-fn lands(subject: &DragSubject, column: u16, row: u16) -> Option<DropDestination> {
+fn lands(subject: &DrawnPanelTitle, column: u16, row: u16) -> Option<DropDestination> {
     landing(subject, &zones(), None, column, row).destination
 }
 
 #[test]
-fn a_panels_edge_quarters_split_it_and_its_middle_joins_it() {
-    let b = content(1, "b");
+fn a_panels_edge_quarters_split_it_and_its_middle_makes_a_new_tab_after_the_shown_one() {
+    let first = whole(1);
     let split = |direction| {
         Some(DropDestination::Split {
             panel: panel(2),
             direction,
         })
     };
-    assert_eq!(lands(&b, 42, 12), split(PanelDirection::Left));
-    assert_eq!(lands(&b, 77, 12), split(PanelDirection::Right));
-    assert_eq!(lands(&b, 60, 3), split(PanelDirection::Up));
-    assert_eq!(lands(&b, 60, 20), split(PanelDirection::Down));
-    let join = Some(DropDestination::Join {
-        panel: panel(2),
-        index: None,
+    assert_eq!(lands(&first, 42, 12), split(PanelDirection::Left));
+    assert_eq!(lands(&first, 77, 12), split(PanelDirection::Right));
+    assert_eq!(lands(&first, 60, 3), split(PanelDirection::Up));
+    assert_eq!(lands(&first, 60, 20), split(PanelDirection::Down));
+    let new_tab = Some(DropDestination::NewTab {
+        index: after_shown(),
     });
-    assert_eq!(lands(&b, 60, 12), join);
-    assert_eq!(
-        lands(&whole(1), 60, 12),
-        join,
-        "a whole Panel joins as a content does"
-    );
+    assert_eq!(lands(&first, 60, 12), new_tab, "its middle");
+    assert_eq!(lands(&first, 50, 1), new_tab, "its title line");
 }
 
 #[test]
-fn a_drop_that_changes_nothing_lands_nowhere() {
-    let b = content(1, "b");
-    assert_eq!(lands(&b, 20, 12), None, "the middle of its own Panel");
-    assert_eq!(
-        lands(&b, 9, 1),
-        None,
-        "its own tab, which a drop before or after leaves in place"
-    );
-    assert_eq!(
-        lands(&b, 2, 1),
-        Some(DropDestination::Join {
-            panel: panel(1),
-            index: Some(0),
-        }),
-        "before the first tab of its own Panel"
-    );
-    assert_eq!(
-        lands(&b, 3, 12),
-        Some(DropDestination::Split {
-            panel: panel(1),
-            direction: PanelDirection::Left,
-        }),
-        "its own Panel splits while that keeps another content"
-    );
-    let c = content(2, "c");
-    assert_eq!(
-        lands(&c, 42, 12),
-        None,
-        "a split of a Panel holding only it"
-    );
-    assert_eq!(lands(&whole(2), 42, 12), None, "a whole Panel onto itself");
-    assert_eq!(
-        lands(&whole(2), 50, 1),
-        None,
-        "a whole Panel onto its own title"
-    );
+fn a_panel_lands_nowhere_on_itself() {
+    let second = whole(2);
+    assert_eq!(lands(&second, 60, 12), None, "its own middle");
+    assert_eq!(lands(&second, 42, 12), None, "its own edge");
+    assert_eq!(lands(&second, 50, 1), None, "its own title");
     let zoomed = DropZones {
         zoomed: true,
         ..zones()
     };
     assert_eq!(
-        landing(&b, &zoomed, None, 60, 12).destination,
+        landing(&whole(1), &zoomed, None, 60, 12).destination,
         None,
         "no Panel takes a drop while one is maximized"
     );
@@ -166,7 +118,7 @@ fn a_new_tab_lands_outside_the_pinned_tabs_and_away_from_the_tab_that_closes() {
     assert_eq!(
         at(None, 18).destination,
         Some(DropDestination::NewTab {
-            index: Some(orchbee_workbench_protocol::WorkbenchTabInsertIndex::new(2).unwrap()),
+            index: Some(WorkbenchTabInsertIndex::new(2).unwrap()),
         }),
         "after the pinned Tabs"
     );

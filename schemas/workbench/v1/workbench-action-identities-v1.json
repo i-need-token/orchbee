@@ -35,8 +35,6 @@
 			"workbench.panel.child-terminal.target.close",
 			"workbench.panel.content.create-terminal",
 			"workbench.panel.content.move",
-			"workbench.panel.content.select-next",
-			"workbench.panel.content.select-previous",
 			"workbench.panel.content.target.close",
 			"workbench.panel.float",
 			"workbench.panel.focus-last",

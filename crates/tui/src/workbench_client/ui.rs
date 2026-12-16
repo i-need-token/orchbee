@@ -394,7 +394,7 @@ pub struct WorkbenchClientView<'a> {
     pictures: Option<&'a crate::read_only_view::ReadOnlyViews>,
     /// The read-only views behind the panes of the Areas this window shows without the focus.
     panel_views: Option<&'a crate::read_only_view::ReadOnlyViews>,
-    /// Whether a drag of a content tab or a Panel's title moves it, which the Session's Area
+    /// Whether a drag of a Panel's title moves it, which the Session's Area
     /// commands carry out.
     content_drags: bool,
     /// The version the Update control offers while it is Ready.
@@ -3969,8 +3969,6 @@ impl WorkbenchClientUi {
             }
             ClientAction::PreviousPresentation => self.cycle_presentation(false),
             ClientAction::NextPresentation => self.cycle_presentation(true),
-            ClientAction::PreviousContent => self.cycle_content(false),
-            ClientAction::NextContent => self.cycle_content(true),
             ClientAction::OpenContentMoves => self.open_content_moves(),
             ClientAction::NextArea => self.next_area(),
             ClientAction::ToggleAreaZoom => self.toggle_area_zoom(),

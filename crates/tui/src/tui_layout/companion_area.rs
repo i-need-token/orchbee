@@ -13,8 +13,7 @@ use super::floating_box::box_frame_inner;
 use super::pane_geometry::{cell_pixels, to_area};
 use super::{
     CompanionPlace, LeafArea, PaneArrangement, PaneFrame, PanelTreeProjection, TabPanes,
-    ViewportTier, content_row, native_terminal_area, project_panel_tree, project_shell_areas,
-    shown_terminal_area, split_content_row,
+    native_terminal_area, project_panel_tree, project_shell_areas, shown_terminal_area,
 };
 use crate::client_view::ClientView;
 use crate::host_graphics::WindowDimensions;
@@ -59,11 +58,7 @@ pub(crate) fn companion_layout(place: CompanionPlace, tab: &impl TabPanes) -> Co
     };
     let projection = if frame == PaneFrame::Bare {
         let index = tab.active_panel().unwrap_or(0);
-        let pane = if content_row(ViewportTier::Full, tab.content_count(index)) {
-            split_content_row(panel).1
-        } else {
-            panel
-        };
+        let pane = panel;
         PanelTreeProjection {
             leaves: vec![LeafArea {
                 panel_index: index,
@@ -162,11 +157,5 @@ impl TabPanes for CompanionArea {
 
     fn panel_id(&self, index: usize) -> Option<&WorkbenchPanelId> {
         Some(self.tab().panel(index)?.panel_id())
-    }
-
-    fn content_count(&self, index: usize) -> usize {
-        self.tab()
-            .panel(index)
-            .map_or(0, |panel| panel.contents().len())
     }
 }

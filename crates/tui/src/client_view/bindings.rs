@@ -286,14 +286,6 @@ pub(crate) static PREFIX_GROUPS: &[PrefixGroup] = &[
         ],
         desc: PrefixDesc::ChildTerminalCycle,
     },
-    // The focused Panel's contents, as its tabs list them.
-    PrefixGroup {
-        members: &[
-            member(shift_key('t'), ClientAction::PreviousContent),
-            member(key(KeyCode::Char('t')), ClientAction::NextContent),
-        ],
-        desc: PrefixDesc::ContentCycle,
-    },
     // The current Workspace's next Area of Tabs, floating Areas included.
     PrefixGroup {
         members: &[member(shift_key('f'), ClientAction::NextArea)],

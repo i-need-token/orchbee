@@ -88,9 +88,6 @@ pub enum ClientAction {
     SelectNextContext,
     PreviousPresentation,
     NextPresentation,
-    /// `Ctrl+B T` / `Ctrl+B t`: the focused Panel's previous or next content.
-    PreviousContent,
-    NextContent,
     /// `Ctrl+B .`: Move to…, the places the focused Panel's shown content can go.
     OpenContentMoves,
     /// `Ctrl+B F`: the current Workspace's next Area of Tabs, its floating Areas included.
@@ -168,8 +165,6 @@ impl ClientAction {
             Self::SelectNextContext => Some(BackendAction::SelectNextContext),
             Self::PreviousPresentation
             | Self::NextPresentation
-            | Self::PreviousContent
-            | Self::NextContent
             | Self::OpenContentMoves
             | Self::NextArea
             | Self::ToggleAreaZoom
@@ -209,12 +204,6 @@ pub struct ProjectFolder {
 pub enum ContentMove {
     /// A new Tab at the end of its Area of Tabs.
     NewTab,
-    /// A new Panel on that side of its own Panel, which keeps its other contents.
-    Split(PanelDirection),
-    /// The end of another Panel of its Tab.
-    IntoPanel(orchbee_workbench_protocol::WorkbenchPanelId),
-    /// The grey row that stands for [`Self::IntoPanel`] while its Tab holds no other Panel.
-    NoOtherPanel,
     /// A new Panel at the right end of another Tab.
     IntoTab(orchbee_workbench_protocol::WorkbenchTabId),
     /// The grey row that stands for [`Self::IntoTab`] while its Area holds no other Tab.
@@ -281,8 +270,6 @@ pub enum MenuAction {
     /// terminal, wrapping at both ends.
     NextChildTerminal,
     PreviousChildTerminal,
-    NextContent,
-    PreviousContent,
     /// Move to…: lists where the focused Panel's shown content can go.
     ContentMoves,
     /// One place of Move to…, for the content its list opened on.
@@ -657,8 +644,6 @@ impl MenuAction {
             Self::PreviousTab => ClientAction::SelectPreviousTab,
             Self::NextChildTerminal => ClientAction::NextPresentation,
             Self::PreviousChildTerminal => ClientAction::PreviousPresentation,
-            Self::NextContent => ClientAction::NextContent,
-            Self::PreviousContent => ClientAction::PreviousContent,
             Self::NextArea => ClientAction::NextArea,
             Self::ToggleAreaZoom => ClientAction::ToggleAreaZoom,
             Self::NextWorkspace => ClientAction::SelectNextContext,

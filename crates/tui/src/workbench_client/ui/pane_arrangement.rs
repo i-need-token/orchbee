@@ -307,8 +307,4 @@ impl TabPanes for ClientTabView<'_> {
     fn panel_id(&self, index: usize) -> Option<&WorkbenchPanelId> {
         self.panel(index).map(ClientPanel::panel_id)
     }
-
-    fn content_count(&self, index: usize) -> usize {
-        self.panel(index).map_or(0, |panel| panel.contents().len())
-    }
 }
