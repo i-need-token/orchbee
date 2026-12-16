@@ -66,7 +66,10 @@ only withheld Tabs leaves with them; every other Tab keeps the place its automat
 Panel of several leaves its Tab's split the way the Server removes it: its sibling takes the split's
 place, and a Tab left with no Panel leaves too. A focused Panel that leaves hands focus to the
 Panel at its place in the Tab's previous order, clamped to the Panels that remain, as the TUI picks
-its stand-in. A Workspace leaves with its terminal context, and a
+its stand-in. An Area of Tabs left with no Tab leaves its Workspace's layout as the Server prunes
+it, a docked one's sibling taking the split's place, while its context stays published for a Tab
+that returns; the first docked Area left becomes the Workspace's terminal context, and the last
+docked Area of Tabs stays, empty. A Workspace leaves with its terminal context, and a
 Project's close leaves each of its Workspaces once the Server accepts it, unless that first answer
 already reports the close stopped. A context's fingerprint
 covers the Server's context, the window's language, the ends the window saw, and the Tabs and Panels
