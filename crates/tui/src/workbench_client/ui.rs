@@ -2681,6 +2681,7 @@ impl WorkbenchClientUi {
             changed |= self.settle_machine_stops();
             // A lost focused viewer re-attaches before a background read can take the slot.
             changed |= self.drive_viewer_recovery(&mailbox);
+            changed |= self.drive_room_wait(&mailbox);
             // So does the selection leaving a Tab whose close the Server accepted, and a Panel
             // leaving a child terminal whose close it accepted.
             changed |= self.follow_leaving_selection(&mailbox);
@@ -2710,6 +2711,8 @@ impl WorkbenchClientUi {
             changed |= self.schedule_workspace_close_read(&mailbox);
             changed |= self.schedule_close_set(&mailbox);
             self.schedule_pane_reconcile(&mailbox);
+            // The companion lane attaches what the focused Area no longer claims room for.
+            self.schedule_companion_reconcile(&mailbox);
             self.schedule_poll(&mailbox);
             changed |= self.drive_agent_board();
             {
@@ -5003,10 +5006,14 @@ impl WorkbenchClientUi {
                     key,
                     target_index,
                     target_provenance,
+                    no_room,
                 } => {
                     let continuation = state
                         .settle_unattached_setup(&key, target_index, &target_provenance)
                         .ok_or(CarrierFailure::Protocol)?;
+                    if no_room {
+                        state.note_focus_without_room(&key);
+                    }
                     clear_pane_key = Some(key);
                     UiReply::SetupWithoutAttachmentApplied(continuation)
                 }

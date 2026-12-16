@@ -12,11 +12,16 @@
 //! none of its terminals: once its node serves again, the shown Tab re-attaches as it would. A
 //! terminal a machine stopped for good never runs again, so its pane shows that stop and no attempt
 //! starts for it.
+//!
+//! A pane the Server had no room for waits for room instead, as the Client state's room probe
+//! decides; a focus parked so takes the same-Tab switch a reselection would once the probe lets it
+//! try again.
 
 use super::{
     ActionBuildError, AdmissionError, CarrierFailure, CommandMailbox, OperationDeadlines,
     SwitchMarker, WorkbenchClientState, WorkbenchClientUi, WorkbenchPanelId, WorkbenchTabId,
 };
+use crate::workbench_state::ClientPhaseKind;
 use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::TerminalRuntimeState;
 use std::sync::Arc;
@@ -239,6 +244,76 @@ impl WorkbenchClientUi {
 }
 
 impl WorkbenchClientUi {
+    /// Lets the panes that wait for room on the Server try again once room may have freed: the
+    /// lanes' reconciles the tick schedules attach them, and a focus parked for room takes a
+    /// same-Tab switch. A refusal by local work leaves the focus to the next probe.
+    pub(super) fn drive_room_wait(&mut self, mailbox: &Arc<CommandMailbox>) -> bool {
+        if self.terminal_runtime_state != TerminalRuntimeState::Serving
+            || self.shown_machine_unreachable()
+        {
+            return false;
+        }
+        let now = self.clock.now();
+        let Some(state) = self.state.as_mut() else {
+            return false;
+        };
+        if state.phase_kind() == ClientPhaseKind::Starting || state.close_status_only() {
+            return false;
+        }
+        let retry = match state.probe_room(now) {
+            Ok(retry) => retry,
+            Err(failure) => {
+                self.retire(failure);
+                return true;
+            }
+        };
+        if !retry.focus {
+            return false;
+        }
+        let Some(deadlines) = OperationDeadlines::from_sample(now) else {
+            self.retire(CarrierFailure::Deadline);
+            return true;
+        };
+        let Some(state) = self.state.as_mut() else {
+            return false;
+        };
+        let result = mailbox.try_enqueue_switch_for(
+            state,
+            |state, generation| build_room_reattach(state, generation, deadlines),
+            |state, result, facts| {
+                if result.is_ok() {
+                    state.finish_switch_membership_admission(
+                        facts.discarded(),
+                        facts.inherited(),
+                        facts.authorized_cleanup(),
+                    );
+                }
+            },
+        );
+        match result {
+            Ok(_generation) => {
+                self.pending_draws.clear();
+                self.ordinary_poll_serial = None;
+                true
+            }
+            Err(
+                AdmissionError::BootstrapPending
+                | AdmissionError::Busy
+                | AdmissionError::Full
+                | AdmissionError::StaleAttachment
+                | AdmissionError::Build(
+                    ActionBuildError::Busy
+                    | ActionBuildError::NoOp
+                    | ActionBuildError::OutOfRange(_),
+                ),
+            ) => false,
+            Err(error) => {
+                self.retire_for_admission(&error);
+                true
+            }
+        }
+    }
+
     /// Admits the shown Tab's re-attach once the Server serves again. Nothing to re-attach ends
     /// it; a refusal by local work asks again on the next tick.
     fn drive_runtime_reattach(&mut self, mailbox: &Arc<CommandMailbox>) -> bool {
@@ -307,6 +382,23 @@ fn build_runtime_reattach(
     }
     let target = state
         .target_for_runtime_reattach(generation, deadlines)
+        .ok_or(ActionBuildError::Busy)?;
+    if !state.begin_switch(target.clone()) {
+        return Err(ActionBuildError::Protocol);
+    }
+    Ok(SwitchMarker::new(target))
+}
+
+fn build_room_reattach(
+    state: &mut WorkbenchClientState,
+    generation: u64,
+    deadlines: OperationDeadlines,
+) -> Result<SwitchMarker, ActionBuildError> {
+    if !state.invariant_holds() {
+        return Err(ActionBuildError::Protocol);
+    }
+    let target = state
+        .target_for_room_reattach(generation, deadlines)
         .ok_or(ActionBuildError::Busy)?;
     if !state.begin_switch(target.clone()) {
         return Err(ActionBuildError::Protocol);

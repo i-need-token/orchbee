@@ -514,7 +514,12 @@ frame, and their strip's controls act as [Areas side by side](#areas-side-by-sid
 panes attach as the focused Area's do, up to twelve of them; a further pane, or one whose viewer
 failed, shows its terminal as a read-only view reads it, the first four such panes, the front-most
 Area's first, cropped as a live pane crops a larger terminal or padded with blank cells, with no
-cursor, and any other names what it shows. A press on a pane of one focuses that Area and that pane
+cursor, and any other names what it shows. A pane the Server has no room for, which waits for room
+as the [runtime](workbench-client-runtime.md) describes, names what it shows and, below the name
+in `text-secondary`, `Not shown live: Orchbee's windows show too many terminals at once. It shows
+here again by itself once fewer are shown.` (`未实时显示：Orchbee 各窗口同时显示的终端太多。少显示几个后，它会自动重新显示在这里。`);
+a pane of the focused Area waiting so shows the same words in place of its terminal, and so does the
+status line. A press on a pane of one focuses that Area and that pane
 and raises a box to the top; a press elsewhere on it focuses the Area. A drag of a box's strip cells
 that hold no Tab or control moves it, and a drag of its bottom-right corner sizes it, both inside
 the layout and off its last row, an outline showing where it lands until the release; this window

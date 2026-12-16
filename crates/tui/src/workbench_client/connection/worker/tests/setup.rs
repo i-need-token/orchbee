@@ -1841,6 +1841,7 @@ impl UiDriver {
                 key,
                 target_index,
                 target_provenance,
+                no_room,
             } => {
                 let wait_key =
                     wait_key.ok_or_else(|| test_error("SetupWithoutAttachment wait key"))?;
@@ -1855,6 +1856,9 @@ impl UiDriver {
                         let settled = state
                             .settle_unattached_setup_t(&key, target_index, &target_provenance)
                             .ok_or(CarrierFailure::Protocol)?;
+                        if no_room {
+                            state.note_focus_without_room(&key);
+                        }
                         continuation = Some(settled.clone());
                         Ok(UiReply::SetupWithoutAttachmentApplied(settled))
                     },

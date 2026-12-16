@@ -523,6 +523,13 @@ impl<'a> WorkbenchClientView<'a> {
             .as_ref()
             .is_some_and(|state| state.panel_is_unbound(panel))
     }
+
+    /// Whether `panel` of the shown Tab holds no viewer because the Server had no room for one.
+    pub(crate) fn pane_waits_for_room(&self, panel: &WorkbenchPanelId) -> bool {
+        self.state
+            .as_ref()
+            .is_some_and(|state| state.pane_waits_for_room(panel))
+    }
     pub(crate) fn selected_is_unbound(&self) -> bool {
         self.focus_panel_id()
             .is_some_and(|id| self.panel_is_unbound(id))

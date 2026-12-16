@@ -60,6 +60,7 @@ pub use presentations::{DrawnContentTarget, DrawnPresentationTarget, PointerUnbo
 mod recovery_fence;
 pub(crate) mod rename_draft;
 pub(crate) mod retired_membership;
+mod room_wait;
 pub use plugin_overlays::{OverlayJob, OverlayResult};
 mod switch_membership;
 mod tab_close;
@@ -257,6 +258,10 @@ pub(crate) enum PaneFault {
     /// The shared host viewer budget refused the attach; parked until the
     /// user removes panes or the selection changes.
     CapacityExceeded,
+    /// The Server had no room for the pane's viewer: it kept answering busy past a short wait.
+    /// The pane waits without a viewer, shown as not live and why, and tries again once room may
+    /// have freed, as `room_wait` decides.
+    NoRoom,
     /// The reconcile episode's shared deadline expired before this pane's
     /// attach converged: terminal for that episode — the record parks with
     /// the deadline retained as the dead-episode marker, and only fresh
@@ -357,6 +362,9 @@ pub(crate) struct PaneRecord {
     last_admitted_geometry: Option<Geometry>,
     fault: Option<PaneFault>,
     refusal: RefusalRetry,
+    /// The Server had no room for the pane's viewer: it shows as not live, and why, until an
+    /// attach lands, through the attaches that try again meanwhile.
+    waits_for_room: bool,
 }
 
 /// The automatic attaches of a sibling the Server refused, spent per incarnation. The Server
@@ -486,6 +494,7 @@ impl PaneRecord {
             last_admitted_geometry: None,
             fault: None,
             refusal: RefusalRetry::default(),
+            waits_for_room: false,
         }
     }
 
@@ -517,6 +526,7 @@ impl PaneRecord {
             Some(
                 PaneFault::AttachRejected
                     | PaneFault::CapacityExceeded
+                    | PaneFault::NoRoom
                     | PaneFault::ViewerLost
                     | PaneFault::ConvergenceExpired
                     | PaneFault::MachineStopped
@@ -1317,6 +1327,8 @@ pub struct WorkbenchClientState {
     panes: Vec<PaneRecord>,
     /// The visible Areas of Tabs this window does not focus, with their live viewers.
     companions: companion_areas::CompanionLane,
+    /// When the panes that wait for room on the Server try again.
+    room_probe: room_wait::RoomProbe,
     next_incarnation: u32,
     reconcile_deadlines: Option<OperationDeadlines>,
     latest_geometry: Geometry,
@@ -1484,6 +1496,7 @@ impl WorkbenchClientState {
             desired: None,
             panes: Vec::new(),
             companions: companion_areas::CompanionLane::default(),
+            room_probe: room_wait::RoomProbe::default(),
             next_incarnation: 1,
             reconcile_deadlines: None,
             latest_geometry: geometry,
@@ -2239,6 +2252,7 @@ impl WorkbenchClientState {
             return false;
         };
         self.panes.remove(position);
+        self.room_probe.note_freed();
         true
     }
 
@@ -2246,6 +2260,7 @@ impl WorkbenchClientState {
     /// membership cleanup proves the whole anchor detached.
     pub(crate) fn drop_anchor_panes(&mut self, anchor: &AttachmentKey) {
         self.panes.retain(|record| &record.key.anchor != anchor);
+        self.room_probe.note_freed();
     }
 
     /// Marks every pane departing: used when a new anchor is installed (tab
@@ -2380,6 +2395,7 @@ impl WorkbenchClientState {
                 PaneFault::AttachRejected
                 | PaneFault::AttachUnavailable
                 | PaneFault::CapacityExceeded
+                | PaneFault::NoRoom
                 | PaneFault::ConvergenceExpired
                 | PaneFault::MachineStopped => record.attached(),
                 PaneFault::ViewerLost | PaneFault::ControlLost => !record.attached(),
@@ -2409,6 +2425,7 @@ impl WorkbenchClientState {
                 PaneFault::AttachRejected
                 | PaneFault::AttachUnavailable
                 | PaneFault::CapacityExceeded
+                | PaneFault::NoRoom
                 | PaneFault::ConvergenceExpired
                 | PaneFault::MachineStopped => !record.attached(),
                 PaneFault::ViewerLost | PaneFault::ControlLost => record.attached(),
@@ -2432,7 +2449,14 @@ impl WorkbenchClientState {
             // A stop is never withdrawn: an attach that failed there says nothing new.
             if record.fault != Some(PaneFault::MachineStopped) {
                 record.fault = Some(fault);
+                record.waits_for_room |= fault == PaneFault::NoRoom;
             }
+        }
+        if fault == PaneFault::NoRoom {
+            self.claim_companion_room(key);
+        }
+        if matches!(fault, PaneFault::ViewerLost) {
+            self.room_probe.note_freed();
         }
         // A focus pane losing its grant downgrades the session's controller mode
         // to view-only as well; other panes are unaffected. A focus pane whose
@@ -2873,6 +2897,9 @@ impl WorkbenchClientState {
         record.attachment = Some(AttachedPane::installed());
         record.fault = None;
         record.refusal.due = None;
+        if std::mem::take(&mut record.waits_for_room) {
+            self.room_probe.note_attached();
+        }
         true
     }
 
@@ -3994,10 +4021,21 @@ impl WorkbenchClientState {
         generation: u64,
         deadlines: OperationDeadlines,
     ) -> Option<AttachTarget> {
-        if !self.focused_viewer_lost()
-            || !self.close_permits_membership(false)
-            || self.panel_close.confirmation().is_some()
-        {
+        if !self.focused_viewer_lost() {
+            return None;
+        }
+        self.target_for_focus_reattach(generation, deadlines)
+    }
+
+    /// The same-Tab attach target a reselection of the shown Tab takes, with its panel still
+    /// focused. `None` while close work or a close confirmation that a new attachment generation
+    /// would make stale is open, or while the planner would not switch now.
+    fn target_for_focus_reattach(
+        &mut self,
+        generation: u64,
+        deadlines: OperationDeadlines,
+    ) -> Option<AttachTarget> {
+        if !self.close_permits_membership(false) || self.panel_close.confirmation().is_some() {
             return None;
         }
         let selected = self.active()?;
@@ -4672,6 +4710,17 @@ impl<'a> WorkbenchClientView<'a> {
         self.state.companion_view_target(location, tab, panel)
     }
 
+    /// Whether `panel` of the visible Area at `location`, while it shows `tab`, holds no viewer
+    /// because the Server had no room for one.
+    pub(crate) fn companion_waits_for_room(
+        &self,
+        location: &crate::client_context::ClientContextLocation,
+        tab: &WorkbenchTabId,
+        panel: &WorkbenchPanelId,
+    ) -> bool {
+        self.state.companion_waits_for_room(location, tab, panel)
+    }
+
     /// The live viewer that draws `panel` of the Area of Tabs at `location` while it shows `tab`
     /// without the focus.
     pub(crate) fn companion_pane(
@@ -4822,6 +4871,10 @@ impl<'a> WorkbenchClientView<'a> {
     }
     pub(crate) fn panel_is_unbound(&self, panel: &WorkbenchPanelId) -> bool {
         self.state.panel_is_unbound(panel)
+    }
+    /// Whether `panel` of the shown Tab holds no viewer because the Server had no room for one.
+    pub(crate) fn pane_waits_for_room(&self, panel: &WorkbenchPanelId) -> bool {
+        self.state.pane_waits_for_room(panel)
     }
     /// Why a restore holds the member the active Tab's `panel` shows, if one does.
     pub(crate) fn panel_hold(

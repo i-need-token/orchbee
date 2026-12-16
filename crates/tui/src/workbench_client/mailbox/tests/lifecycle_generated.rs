@@ -1980,6 +1980,7 @@ impl Trace {
                         key: target.pane_ref(),
                         target_index: target.selected().index(),
                         target_provenance: target.provenance().clone(),
+                        no_room: false,
                     },
                     EventDeadline::Forward(self.base + Duration::from_secs(30)),
                     &self.clock,
@@ -1994,6 +1995,7 @@ impl Trace {
                 key,
                 target_index,
                 target_provenance,
+                no_room: false,
             } if key == *target.selected().key()
                 && target_index == target.selected().index()
                 && target_provenance == *target.provenance()),

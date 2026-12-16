@@ -292,6 +292,14 @@ impl WorkbenchClientView<'_> {
                 recovery.unknown,
             );
         }
+        // A focus the Server had no room for says why it shows nothing live.
+        if view.retirement().is_none()
+            && view
+                .focus_panel_id()
+                .is_some_and(|panel| view.pane_waits_for_room(panel))
+        {
+            return locale.not_shown_live().to_owned();
+        }
         if view.phase() == crate::localization::DisplayPhase::SelectedWithoutAttachment
             && view.selected_is_unbound()
             && view.retirement().is_none()

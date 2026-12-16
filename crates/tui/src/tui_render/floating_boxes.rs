@@ -12,15 +12,15 @@
 use ratatui::{
     Frame,
     layout::Rect,
-    text::Line,
-    widgets::{Block, Borders, Clear},
+    text::{Line, Text},
+    widgets::{Block, Borders, Clear, Paragraph},
 };
 
 use super::tabs::groups::{self, GroupInteractions, GroupTabDisplay, PartCue, StripPart};
 use crate::localization::Locale;
 use crate::read_only_view::ReadOnlyTarget;
 use crate::terminal_live_view::LiveView;
-use crate::terminal_text::{sanitize_terminal_text, truncate_display};
+use crate::terminal_text::{sanitize_terminal_text, truncate_display, wrap_text};
 use crate::tui_hit_map::{
     AreaRow, AreaRowSlot, FloatingAreaControl, HitLayer, HitMapBuilder, InteractionSpec,
     InteractionTarget, PrimaryContract, ProjectedPointer,
@@ -70,10 +70,13 @@ pub(super) enum LeafShows<'a> {
     /// The frame its live viewer drew last.
     Live(&'a TerminalTextFrame),
     /// Its terminal as a read-only view reads it, where the Area holds no viewer for it: the
-    /// view's last frame, once it read one.
-    View(ReadOnlyTarget, Option<&'a TerminalTextFrame>),
+    /// view's last frame, or the name of what it shows until the view read one.
+    View(ReadOnlyTarget, Result<&'a TerminalTextFrame, String>),
     /// The name of what it shows, while nothing draws it.
     Name(String),
+    /// The name of what it shows, and that it is not shown live because the Server had no room
+    /// for its viewer.
+    NotLive(String),
 }
 
 /// Paints `companion` over what lies beneath it. A box hides the presses on what it covers. The
@@ -219,12 +222,17 @@ pub(super) fn paint_companion(
         match &leaf.shows {
             LeafShows::Live(terminal) => paint_view(frame, content, terminal, locale, theme),
             LeafShows::View(target, terminal) => {
-                if let Some(terminal) = terminal {
-                    paint_view(frame, content, terminal, locale, theme);
+                match terminal {
+                    Ok(terminal) => paint_view(frame, content, terminal, locale, theme),
+                    Err(name) => paint_name(frame, content, name, theme),
                 }
                 views.push(target.clone());
             }
             LeafShows::Name(name) => paint_name(frame, content, name, theme),
+            LeafShows::NotLive(name) => {
+                paint_name(frame, content, name, theme);
+                paint_reason(frame, content, locale.not_shown_live(), theme);
+            }
         }
         hits.record_interaction(
             HitLayer::Foreground,
@@ -328,6 +336,19 @@ fn paint_name(frame: &mut Frame<'_>, pane: Rect, name: &str, theme: &Theme) {
         pane.y,
         &Line::styled(name, theme.style(Role::TextSecondary)),
         pane.width - 2,
+    );
+}
+
+/// Paints `reason` under the name a pane shows on its first row, wrapped to the pane's width.
+fn paint_reason(frame: &mut Frame<'_>, pane: Rect, reason: &str, theme: &Theme) {
+    if pane.width <= 2 || pane.height <= 1 {
+        return;
+    }
+    let area = Rect::new(pane.x + 1, pane.y + 1, pane.width - 2, pane.height - 1);
+    frame.render_widget(
+        Paragraph::new(wrap_text(&Text::from(reason), area.width))
+            .style(theme.style(Role::TextSecondary)),
+        area,
     );
 }
 

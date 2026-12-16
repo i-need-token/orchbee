@@ -862,6 +862,8 @@ pub(super) enum WorkerEvent {
         key: PaneRef,
         target_index: usize,
         target_provenance: CreateTerminalProvenance,
+        /// The Server had no room for the viewer, past a short wait.
+        no_room: bool,
     },
     CreatePrecommit {
         operation: CreateOperationKey,

@@ -182,6 +182,19 @@ impl<'a> WorkbenchClientView<'a> {
             .as_ref()?
             .companion_view_target(location, tab, panel)
     }
+
+    /// Whether `panel` of the visible Area of Tabs at `location`, while it shows `tab`, holds no
+    /// viewer because the Server had no room for one.
+    pub(crate) fn companion_waits_for_room(
+        &self,
+        location: &ClientContextLocation,
+        tab: &WorkbenchTabId,
+        panel: &WorkbenchPanelId,
+    ) -> bool {
+        self.state
+            .as_ref()
+            .is_some_and(|state| state.companion_waits_for_room(location, tab, panel))
+    }
 }
 
 impl WorkbenchClientUi {
