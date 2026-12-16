@@ -483,6 +483,10 @@ shows that Area over the whole layout, as an expanded floating window shows, its
 Tab's bold `text-primary` on `surface-current`; a press on that name again, or focusing an Area in
 its place, folds it back.
 
+An Area this window [maximized](native-context-selection.md#areas-of-tabs) takes the whole layout
+alone, with no names, and the status line names it as context, `Area maximized` (`区域已最大化`),
+with `Ctrl+b Z` to restore, before a maximized Panel's own `Maximized`.
+
 ### Floating windows
 
 At Full, a [floating Area](native-context-selection.md#floating-areas) shown as a window is a box

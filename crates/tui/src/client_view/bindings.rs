@@ -311,6 +311,11 @@ pub(crate) static PREFIX_GROUPS: &[PrefixGroup] = &[
         members: &[member(key(KeyCode::Char('z')), ClientAction::ToggleZoom)],
         desc: PrefixDesc::PanelZoom,
     },
+    // The focused Area over the layout's others, as `z` does for the focused Panel.
+    PrefixGroup {
+        members: &[member(shift_key('z'), ClientAction::ToggleAreaZoom)],
+        desc: PrefixDesc::AreaZoom,
+    },
     PrefixGroup {
         members: &[
             member(

@@ -45,6 +45,7 @@ pub enum PrefixDesc {
     SelectTabDigit,
     PanelFocus,
     PanelZoom,
+    AreaZoom,
     SplitPanel,
     ClosePanel,
     RenamePanel,

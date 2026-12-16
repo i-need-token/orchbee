@@ -264,6 +264,19 @@ fn action_availability(
         {
             return ActionAvailability::Hidden;
         }
+        // Several Areas in the layout, or a floating window to expand.
+        MenuAction::ToggleAreaZoom
+            if !facts.areas
+                || state.is_none_or(|state| {
+                    !state.cache().shows_floating_area()
+                        && state
+                            .cache()
+                            .docked_tree()
+                            .is_none_or(|tree| tree.areas().len() < 2)
+                }) =>
+        {
+            return ActionAvailability::Hidden;
+        }
         MenuAction::ShrinkFloatingArea
         | MenuAction::MergeFloatingArea
         | MenuAction::CloseFloatingArea

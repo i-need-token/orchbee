@@ -91,6 +91,9 @@ struct WorkspaceWindows {
     /// The Area of Tabs its layout splits that this window focused last in its place, which the
     /// layout keeps when the window is too small for every Area.
     layout_focus: Option<WorkbenchTerminalContextId>,
+    /// The Area of Tabs its layout splits that this window maximized: it covers the layout until
+    /// restored, or until this window focuses another Area the layout splits.
+    maximized: Option<WorkbenchTerminalContextId>,
     /// Its floating windows, the bottom of the stack first.
     windows: Vec<FloatingWindow>,
     /// The default place the next window to join takes.
@@ -167,6 +170,19 @@ impl FloatingWindows {
             }) {
                 entry.layout_focus = None;
             }
+            // Maximizing needs another Area of the layout to cover.
+            let docked = workspace
+                .layout
+                .as_ref()
+                .map(WorkspaceLayout::docked_terminal_contexts)
+                .unwrap_or_default();
+            if entry
+                .maximized
+                .as_ref()
+                .is_some_and(|area| docked.len() < 2 || !docked.contains(&area))
+            {
+                entry.maximized = None;
+            }
             for terminal_context_id in floating.iter().copied() {
                 if entry.window_mut(terminal_context_id).is_none() {
                     entry.join(
@@ -207,6 +223,7 @@ impl FloatingWindows {
                     workspace_id: workspace_id.clone(),
                     focused: workspace.terminal_context_id.clone(),
                     layout_focus: None,
+                    maximized: None,
                     windows: Vec::new(),
                     next_slot: 0,
                 };
@@ -225,6 +242,19 @@ impl FloatingWindows {
             return;
         }
         terminal_context_id.clone_into(&mut entry.focused);
+        // Focusing another Area of the layout restores it.
+        if entry
+            .maximized
+            .as_ref()
+            .is_some_and(|maximized| maximized != terminal_context_id)
+            && workspace.layout.as_ref().is_some_and(|layout| {
+                layout
+                    .docked_terminal_contexts()
+                    .contains(&terminal_context_id)
+            })
+        {
+            entry.maximized = None;
+        }
         // An expanded window keeps its size only while it holds the focus.
         for window in &mut entry.windows {
             if window.mode == FloatingMode::Expanded {
@@ -577,6 +607,54 @@ impl WorkbenchClientState {
             return None;
         };
         self.floating_windows.layout_focus(workspace_id)
+    }
+
+    /// The Area of Tabs the current Workspace's layout splits that this window maximized over the
+    /// others.
+    pub(crate) fn maximized_area(&self) -> Option<&WorkbenchTerminalContextId> {
+        let ClientContextLocation::Workspace { workspace_id, .. } = self.cache.location() else {
+            return None;
+        };
+        self.floating_windows
+            .workspaces
+            .iter()
+            .find(|entry| &entry.workspace_id == workspace_id)?
+            .maximized
+            .as_ref()
+    }
+
+    /// `Ctrl+b Z`: maximizes the Area of Tabs this window focuses in its layout over the others,
+    /// or restores the layout; false while the layout splits one Area or the focus is on a
+    /// floating Area.
+    pub(crate) fn toggle_area_maximize(&mut self) -> bool {
+        let ClientContextLocation::Workspace {
+            workspace_id,
+            terminal_context_id,
+        } = self.cache.location()
+        else {
+            return false;
+        };
+        let docked = self
+            .cache
+            .docked_tree()
+            .map(|tree| tree.areas().len())
+            .unwrap_or_default();
+        if docked < 2 || self.cache.shows_floating_area() {
+            return false;
+        }
+        let Some(entry) = self
+            .floating_windows
+            .workspaces
+            .iter_mut()
+            .find(|entry| &entry.workspace_id == workspace_id)
+        else {
+            return false;
+        };
+        entry.maximized = match entry.maximized.take() {
+            Some(_) => None,
+            None => Some(terminal_context_id.clone()),
+        };
+        true
     }
 
     /// Where the current Workspace's layout takes the focus back: the Area of Tabs this window

@@ -94,8 +94,10 @@ windows](native-context-selection.md#floating-areas). **Float Panel** (`workbenc
 GUI's) follows New terminal in this Panel in the Panel menu and Close {name}… in the global menu; it
 sends `panel.relocate` to a new floating window, which this window then shows, and stays grey for a
 Panel that is already all a floating window holds. The global menu's Area group holds **Focus next
-Area** (`Ctrl+b F`, `workbench.focus.next-region`, the GUI's) while the Workspace floats an Area
-and, while this window shows a floating window, **Shrink to Picture in Picture**
+Area** (`Ctrl+b F`, `workbench.focus.next-region`, the GUI's) while the Workspace holds more than
+one Area of Tabs, **Maximize / Restore Area** (`Ctrl+b Z`, `workbench.area.maximize.toggle`, the
+GUI's) while its layout splits more than one or this window shows a floating window, and, while this
+window shows a floating window, **Shrink to Picture in Picture**
 (`workbench.floating.shrink`, the GUI's), **Merge into Area “{name}”** (`workbench.floating.merge`,
 the GUI's), which names the Tab the first Area shows, or **Put back in layout** while that Area
 holds no Tab, and sends `area.merge`, and **Close Floating Window** (`workbench.floating.close`, the

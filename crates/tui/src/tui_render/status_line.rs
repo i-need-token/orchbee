@@ -40,6 +40,8 @@ enum InputIndicator {
 enum ContextIndicator {
     PointerReleased,
     Zoomed,
+    /// An Area of Tabs maximized over the layout's others.
+    AreaMaximized,
     Panels(HiddenPanels),
     /// Picture-in-picture floating windows no box shows.
     Floating(usize),
@@ -51,6 +53,7 @@ impl ContextIndicator {
         match self {
             Self::PointerReleased => copy.pointer_released.to_owned(),
             Self::Zoomed => copy.zoomed.to_owned(),
+            Self::AreaMaximized => copy.area_maximized.to_owned(),
             Self::Panels(panels) => locale.panel_position(panels.position, panels.total),
             Self::Floating(count) => locale.floating_mark(count),
         }
@@ -136,6 +139,8 @@ pub(super) struct StatusFacts<'a> {
     /// The documented shorter forms of `secondary_notice`, longest first.
     pub(super) secondary_shorter: &'a [String],
     pub(super) zoomed: bool,
+    /// This window maximized an Area of Tabs over the layout's others.
+    pub(super) area_maximized: bool,
     pub(super) panels: Option<HiddenPanels>,
     /// The picture-in-picture floating windows no box shows.
     pub(super) floating: usize,
@@ -379,6 +384,9 @@ fn contexts(view: &ClientView, facts: &StatusFacts<'_>) -> Vec<ContextIndicator>
     let mut contexts = Vec::with_capacity(2);
     if view.pointer_released() {
         contexts.push(ContextIndicator::PointerReleased);
+    }
+    if facts.area_maximized {
+        contexts.push(ContextIndicator::AreaMaximized);
     }
     if facts.zoomed {
         contexts.push(ContextIndicator::Zoomed);
@@ -1392,6 +1400,10 @@ fn status_hints(
             ),
             ContextIndicator::Zoomed => (
                 PrefixAction::Client(ClientAction::ToggleZoom),
+                copy.zoom_restore,
+            ),
+            ContextIndicator::AreaMaximized => (
+                PrefixAction::Client(ClientAction::ToggleAreaZoom),
                 copy.zoom_restore,
             ),
             ContextIndicator::Panels(HiddenPanels {
