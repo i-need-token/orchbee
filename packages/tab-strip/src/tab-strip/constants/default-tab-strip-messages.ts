@@ -62,4 +62,5 @@ export const DEFAULT_TAB_STRIP_MESSAGES = {
 	tabOptions: 'Tab options',
 	tabStripLabel: 'Tabs',
 	unnamedGroup: 'Unnamed group',
+	unsavedTab: 'Unsaved changes',
 } satisfies TabStripMessages;

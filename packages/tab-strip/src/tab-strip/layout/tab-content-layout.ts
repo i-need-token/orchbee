@@ -51,6 +51,8 @@ interface HorizontalTabChildVisibilityInput {
 	hasFavicon: boolean;
 	hasAlert: boolean;
 	closeAllowed?: boolean;
+	/** A host's unsaved Tab, whose close button carries its dot, keeps it as if hovered. */
+	unsaved?: boolean;
 }
 
 export function calculateHorizontalPinnedControlOffset({
@@ -89,6 +91,7 @@ export function calculateHorizontalTabChildVisibility(
 
 	const hasAlert = input.hasAlert;
 	const interacted = Boolean(input.hovered || input.focused || input.closeFocused);
+	const closeKept = interacted || input.unsaved === true;
 	const declutterEnabled = input.declutterEnabled ?? false;
 	const hasFavicon = input.hasFavicon;
 	const closeAllowed = input.closeAllowed ?? true;
@@ -127,7 +130,7 @@ export function calculateHorizontalTabChildVisibility(
 		if (declutterEnabled && showClose) {
 			const alertFitsWithoutClose = hasAlert && TAB_ALERT_DESIGN_WIDTH <= availableWidth;
 			const alertFitsWithClose = hasAlert && TAB_ALERT_DESIGN_WIDTH <= availableWidth - closeWidth;
-			if (alertFitsWithoutClose && !alertFitsWithClose) showClose = interacted;
+			if (alertFitsWithoutClose && !alertFitsWithClose) showClose = closeKept;
 		}
 		if (showClose) availableWidth -= closeWidth;
 		showAlert = hasAlert && TAB_ALERT_DESIGN_WIDTH <= availableWidth;
@@ -141,7 +144,7 @@ export function calculateHorizontalTabChildVisibility(
 		if (showFavicon) availableWidth -= TAB_FAVICON_DESIGN_WIDTH;
 		const decluttered =
 			declutterEnabled && availableWidth <= HORIZONTAL_TAB_DECLUTTER_CLOSE_HIDE_WIDTH;
-		showClose = closeAllowed && largeEnoughForClose && (!decluttered || interacted);
+		showClose = closeAllowed && largeEnoughForClose && (!decluttered || closeKept);
 		if (showClose) availableWidth -= closeWidth;
 
 		if (!showClose && !showAlert && !showFavicon) {
@@ -243,6 +246,8 @@ interface VerticalTabChildVisibilityInput {
 	hasFavicon: boolean;
 	hasAlert: boolean;
 	closeAllowed?: boolean;
+	/** A host's unsaved Tab, whose close button carries its dot, keeps it as if hovered. */
+	unsaved?: boolean;
 }
 
 interface VerticalChildCandidate {
@@ -257,14 +262,15 @@ export function calculateVerticalTabChildVisibility(
 	input: Readonly<VerticalTabChildVisibilityInput>,
 ): TabChildVisibility {
 	const interacted = Boolean(input.hovered || input.focused || input.closeFocused);
+	const closeKept = interacted || input.unsaved === true;
 	const centered = input.pinned || input.collapsed;
 	const hasAlert = input.hasAlert;
 	const closeVisible =
 		(input.closeAllowed ?? true) &&
 		!input.pinned &&
 		(input.width < VERTICAL_TAB_CLOSE_APPEARANCE_THRESHOLD
-			? input.active && interacted
-			: input.active || interacted);
+			? input.active && closeKept
+			: input.active || closeKept);
 	const candidates: VerticalChildCandidate[] = [
 		{ kind: 'close', visible: closeVisible, minWidth: 16, padding: 4 },
 		{ kind: 'alert', visible: hasAlert, minWidth: 16, padding: 4 },

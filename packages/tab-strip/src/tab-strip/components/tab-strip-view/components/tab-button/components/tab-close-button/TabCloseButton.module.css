@@ -5,3 +5,11 @@
 .ct-tab__close-target {
 	composes: ct-tab__close-target from '../../../../TabStripView.module.css';
 }
+
+.ct-tab__close-unsaved {
+	composes: ct-tab__close-unsaved from '../../../../TabStripView.module.css';
+}
+
+.ct-tab__close-glyph {
+	composes: ct-tab__close-glyph from '../../../../TabStripView.module.css';
+}

@@ -22,6 +22,7 @@ import {
 import { memo, useState, type PointerEvent, type ReactNode, type SyntheticEvent } from 'react';
 
 import { useWorkbenchTabIcons } from '../../hooks/useWorkbenchTabIcons';
+import { useWorkbenchUnsavedTabs } from '../../hooks/useWorkbenchUnsavedTabs';
 import type {
 	WorkbenchActionMenuEntry,
 	WorkbenchActionMenuGroup,
@@ -111,7 +112,10 @@ interface WorkbenchTabBarProps {
 	/** Whether the row stands at the window's top, where its free space is part of the title bar. */
 	readonly titleBar?: boolean | undefined;
 	readonly tabIdentityIcons?: ReadonlyMap<string, ReactNode> | undefined;
-	/** The Area's Panels, whose focused Panel's file gives its Tab the file's icon. */
+	/**
+	 * The Area's Panels, whose focused Panel's file gives its Tab the file's icon, and whose unsaved
+	 * files give it the unsaved dot.
+	 */
 	readonly panelWorkspaceStore?: PanelWorkspaceStore | undefined;
 	/** The Workbench's own rows of a Tab's menu, such as Change machine. */
 	readonly tabMenuItems?: ((tabId: string) => ReactNode) | undefined;
@@ -124,6 +128,8 @@ interface WorkbenchTabBarProps {
 	readonly touchUi?: boolean | undefined;
 	/** The Area of Tabs this row shows, which a dropped content joins. */
 	readonly terminalContextId?: string | undefined;
+	/** The file contents with unsaved text, this window's or another's. */
+	readonly unsavedContents?: ReadonlySet<string> | undefined;
 }
 
 export const WorkbenchTabBar = memo(function WorkbenchTabBar({
@@ -159,9 +165,11 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	tabStripMessages,
 	touchUi = false,
 	terminalContextId,
+	unsavedContents,
 }: WorkbenchTabBarProps): ReactNode {
 	const groupName = useTabGroupNameDialog(tabModel);
 	const identityIcons = useWorkbenchTabIcons(panelWorkspaceStore, tabIdentityIcons);
+	const unsavedTabIds = useWorkbenchUnsavedTabs(panelWorkspaceStore, unsavedContents);
 	const [root, setRoot] = useState<HTMLDivElement | null>(null);
 	const drop = useWorkbenchTabRowDrop(root, contentDrops, terminalContextId, tabModel, fill);
 	const orientation = fill ? TabStripOrientation.Vertical : TabStripOrientation.Horizontal;
@@ -234,6 +242,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					identityIcons={identityIcons}
 					statusAdornments={statusAdornments}
 					titleMarks={tabTitleMarks}
+					unsavedTabIds={unsavedTabIds}
 					onNewTab={onNewTerminal}
 					onCloseTabs={onCloseTabs}
 					onDraggingChange={onDraggingChange}

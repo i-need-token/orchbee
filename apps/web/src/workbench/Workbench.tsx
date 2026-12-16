@@ -651,6 +651,22 @@ export function Workbench({
 		readMachineMarks,
 		readMachineMarks,
 	);
+	// The file contents unsaved here or in another window, whose Tabs show the unsaved dot.
+	const heldElsewhere = React.useSyncExternalStore(
+		projectWorkspaceRuntime.subscribeClientView,
+		projectWorkspaceRuntime.getHeldElsewhere,
+		projectWorkspaceRuntime.getHeldElsewhere,
+	);
+	const readOwnUnsaved = useMemoizedFn(() => projectWorkspaceRuntime.getUnsavedContents());
+	const ownUnsaved = React.useSyncExternalStore(
+		projectWorkspaceRuntime.subscribeClientView,
+		readOwnUnsaved,
+		readOwnUnsaved,
+	);
+	const unsavedContents = React.useMemo(
+		() => new Set([...heldElsewhere, ...ownUnsaved]),
+		[heldElsewhere, ownUnsaved],
+	);
 	// Where the file overlay's picture-in-picture shows, which the floating windows' cards at its
 	// corner stand beyond, in one column with it.
 	const [overlayPip, setOverlayPip] = React.useState<WorkbenchFloatingAreasBeside | null>(null);
@@ -1062,6 +1078,7 @@ export function Workbench({
 				tabStripMessages={tabStripMessages}
 				terminalContextId={terminalContextId}
 				titleBar={place.top}
+				unsavedContents={unsavedContents}
 			/>
 		);
 	};
@@ -1138,6 +1155,7 @@ export function Workbench({
 				tabTitleMarks={tabTitleMarks}
 				tabStripMessages={tabStripMessages}
 				terminalContextId={terminalContextId}
+				unsavedContents={unsavedContents}
 			/>
 		);
 	};
@@ -1669,6 +1687,7 @@ export function Workbench({
 					tabModel={terminalContext.tabModel}
 					tabStripMessages={tabStripMessages}
 					touch={view.touchSizes}
+					unsavedContents={unsavedContents}
 					workspaceName={view.activeWorkspaceName}
 				/>
 			) : null}

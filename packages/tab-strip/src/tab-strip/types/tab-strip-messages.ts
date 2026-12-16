@@ -73,4 +73,6 @@ export interface TabStripMessages {
 	readonly tabOptions: string;
 	readonly tabStripLabel: string;
 	readonly unnamedGroup: string;
+	/** Follows the accessible name of a Tab with unsaved changes; optional for older providers. */
+	readonly unsavedTab?: string;
 }

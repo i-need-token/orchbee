@@ -158,6 +158,7 @@ export function useWorkbenchTabStripMessages(): TabStripMessages {
 			tabOptions: format(workbenchTabMessages.tabOptions),
 			tabStripLabel: format(workbenchTabMessages.tabStripLabel),
 			unnamedGroup,
+			unsavedTab: format(workbenchTabMessages.unsavedAccessibility),
 		};
 	}, [intl]);
 }

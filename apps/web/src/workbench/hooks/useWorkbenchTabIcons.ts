@@ -18,8 +18,7 @@ interface TabFileIcon {
 
 /**
  * The icon each Tab of an Area of Tabs draws, by its id: its Agent's where it has one, else, where
- * its focused Panel shows a file, that file's icon, as the Panel's content tab draws it; a Tab with
- * neither draws the strip's terminal. A file's icon keeps its element while the Tab shows that file,
+ * its focused Panel shows a file, that file's icon; a Tab with neither draws the strip's terminal. A file's icon keeps its element while the Tab shows that file,
  * so the strip redraws only the Tabs that changed.
  */
 export function useWorkbenchTabIcons(
