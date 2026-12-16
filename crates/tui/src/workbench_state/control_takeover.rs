@@ -20,6 +20,9 @@ pub(crate) struct TakeoverOperation {
 pub(crate) enum TakeoverResult {
     NotSubmitted,
     Refused,
+    /// Refused because another controller holds the place: the terminal's machine already gives
+    /// windows as many controllers as it allows, or another window is taking this terminal.
+    Busy,
     Unknown,
     Granted(ControllerId),
     Ready(ControllerId),
@@ -271,7 +274,9 @@ impl WorkbenchClientState {
             }
             let mode = match &evidence.result {
                 TakeoverResult::Ready(id) => Some(ControllerMode::Controlling(id.clone())),
-                TakeoverResult::Lost(_) | TakeoverResult::Refused => Some(ControllerMode::ReadOnly),
+                TakeoverResult::Lost(_) | TakeoverResult::Refused | TakeoverResult::Busy => {
+                    Some(ControllerMode::ReadOnly)
+                }
                 _ => None,
             };
             if let Some(mode) = mode {
@@ -346,6 +351,7 @@ impl WorkbenchClientState {
         let status = match &evidence.result {
             TakeoverResult::Unchanged(_) => return None,
             TakeoverResult::NotSubmitted | TakeoverResult::Refused => TakeoverStatus::Refused,
+            TakeoverResult::Busy => TakeoverStatus::Busy,
             TakeoverResult::Unknown => TakeoverStatus::Unknown,
             TakeoverResult::Granted(_) => TakeoverStatus::Granted,
             TakeoverResult::Ready(id) => {

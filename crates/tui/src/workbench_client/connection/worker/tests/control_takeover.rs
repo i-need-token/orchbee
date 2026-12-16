@@ -253,6 +253,13 @@ fn exercise(cut: Cut) -> TestResult {
             !ui.forward(b"old frame"),
             "new mode alone cannot authorize input"
         );
+        if cut == Cut::Refused {
+            // A place another controller holds is the refusal that says why.
+            assert_eq!(
+                ui.view().takeover_status().map(|(status, _)| status),
+                Some(crate::localization::TakeoverStatus::Busy)
+            );
+        }
     } else {
         assert!(result.is_err());
         let evidence = evidence.expect("retain before every fallible boundary");

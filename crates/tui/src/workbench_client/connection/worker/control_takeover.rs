@@ -220,6 +220,12 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     }
                 }
             }
+            // The one refusal a person can act on: the windows hold every controller the
+            // terminal's machine allows. Another window taking this terminal at the same moment
+            // answers the same, but only for that moment.
+            TerminalControlOutcome::Rejected {
+                reason: ControlRejectedReason::ControllerBusy,
+            } => self.retain_takeover_result(&operation, TakeoverResult::Busy)?,
             TerminalControlOutcome::Rejected { .. }
             | TerminalControlOutcome::Unavailable { .. } => {
                 self.retain_takeover_result(&operation, TakeoverResult::Refused)?
