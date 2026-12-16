@@ -122,9 +122,9 @@ its shield and opens nothing.
 
 A primary click on an Agent card, released on the card, opens its target. So does the configurable
 `open_notification_target` action, default `prefix+o`, whose global action menu row "Go to the
-Agent that notified" ("跳到发通知的智能体") is offered only while an Agent card is current. With no
+Agent that notified" ("跳到发通知的 Agent") is offered only while an Agent card is current. With no
 current Agent card, the key or a menu row whose card expired says "No Agent notification"
-("没有智能体通知") and nothing moves. All three run through the revalidating navigation of sidebar
+("没有 Agent 通知") and nothing moves. All three run through the revalidating navigation of sidebar
 Agent rows ([Main Agent sidebar](machines.md#main-agent-sidebar)): the Session, Tab, Panel,
 Presentation, canonical binding and expected physical host must still match, Workspace and Tab
 switch as needed, and the Panel takes focus. Navigation stays inside the notification's source
@@ -144,7 +144,7 @@ is.
 | Opened      | The target was current or its selection was admitted. The card closes and the Agent's current versions are marked seen, as [explicit Agent focus](native-client-attention.md) marks them.                                                                     |
 | Held        | The user's own switch or a background read is settling. The card closes, terminal input waits as it does for a held focus move, and the opening replays once that settles, with every fact checked again. A hold past five seconds ends with the busy notice. |
 | Busy        | Other work, such as a pending change, keeps the Workbench from navigating. The busy notice answers, nothing moves, and the card stays, so a later click or key can open it.                                                                                   |
-| Unavailable | The Panel was closed or removed, its terminal was rebound, or the Session, Workspace or host is unavailable. The card closes, the status line says "Couldn't go to the Agent." ("没能跳到这个智能体。"), and nothing else takes focus or replaces the target. |
+| Unavailable | The Panel was closed or removed, its terminal was rebound, or the Session, Workspace or host is unavailable. The card closes, the status line says "Couldn't go to the Agent." ("没能跳到这个 Agent。"), and nothing else takes focus or replaces the target. |
 
 The Agent card shows the shared pointer feedback: hover takes the hover surface, and a press takes
 the pressed surface with a bold title. It has no tooltip, because TUI pointer tooltips belong to the

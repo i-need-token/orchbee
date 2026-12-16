@@ -7,7 +7,7 @@ impl super::CliText {
             "updated-to" => ("Updated to ", "已更新到 "),
             "complete" => (
                 "Running terminals and Agents keep running; open Orchbee again to use the new one.",
-                "运行中的终端和智能体会继续运行；重新打开 Orchbee 即可使用新版本。",
+                "运行中的终端和 Agent 会继续运行；重新打开 Orchbee 即可使用新版本。",
             ),
             "up-to-date" => ("Up to date: ", "已是最新版本："),
             "window-updated-to" => ("Window updated to ", "窗口程序已更新到 "),

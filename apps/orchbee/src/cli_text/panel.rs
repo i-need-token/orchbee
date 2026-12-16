@@ -21,7 +21,7 @@ pub(super) const HELP_PANEL_LIST_EN: crate::cli_text::HelpDetails =
 pub(super) const HELP_PANEL_LIST_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel list [--tab <t> | --workspace <t>] [--client <id>] [--format text|json]",
-        "列出面板，或仅列 --tab 所选标签页或 --workspace 所选工作区（精确 ID、选择器或 label）内的。面板无\nlabel；Presentation 的 label 不是面板名。\n\n--client <id> 附加指定客户端的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各智能体最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活智能体会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。\n还观察主终端标题、目录和进程事实。不可用观察会明确标记；查询不控制或调整终端大小。",
+        "列出面板，或仅列 --tab 所选标签页或 --workspace 所选工作区（精确 ID、选择器或 label）内的。面板无\nlabel；Presentation 的 label 不是面板名。\n\n--client <id> 附加指定客户端的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各 Agent 最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活 Agent 会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。\n还观察主终端标题、目录和进程事实。不可用观察会明确标记；查询不控制或调整终端大小。",
     );
 
 pub(super) const HELP_PANEL_GET_EN: crate::cli_text::HelpDetails =
@@ -33,7 +33,7 @@ pub(super) const HELP_PANEL_GET_EN: crate::cli_text::HelpDetails =
 pub(super) const HELP_PANEL_GET_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel get <panel> [--client <id>] [--format text|json]",
-        "按完整类型化 ID 或 @panel:0x<hex> 显示一个面板：所属标签页、上下文、slot 路径及其主与子 Presentation。恢复时未启动终端的 Presentation 会说明原因：目录不可用，或终端在重启前已结束及其结束方式。\n\n--client <id> 附加指定客户端的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各智能体最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活智能体会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。\n还观察主终端标题、目录和进程事实。不可用观察会明确标记；查询不控制或调整终端大小。",
+        "按完整类型化 ID 或 @panel:0x<hex> 显示一个面板：所属标签页、上下文、slot 路径及其主与子 Presentation。恢复时未启动终端的 Presentation 会说明原因：目录不可用，或终端在重启前已结束及其结束方式。\n\n--client <id> 附加指定客户端的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各 Agent 最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活 Agent 会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。\n还观察主终端标题、目录和进程事实。不可用观察会明确标记；查询不控制或调整终端大小。",
     );
 
 pub(super) const HELP_PANEL_SPLIT_EN: crate::cli_text::HelpDetails =
@@ -69,7 +69,7 @@ pub(super) const HELP_PANEL_CURRENT_EN: crate::cli_text::HelpDetails =
 pub(super) const HELP_PANEL_CURRENT_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel current [<panel>] [--current|--client <client-id>] [--format text|json]",
-        "从运行中的会话读取面板、标签页和工作区。显式面板 ID 或 @panel:0x<hex> 忽略调用者环境，无需客户端。否则校验 ORCHBEE_TERMINAL_ID 与 ORCHBEE_WORKER_ID；两个变量均缺失时，使用唯一当前有效客户端，多个客户端必须用 --client 指定。--client 忽略调用者环境，不能与 --panel 同用。部分缺失、无效或过期的调用者信息绝不回退。\nClient 必须处于就绪或忙碌状态，且所选面板仍有效。补齐主智能体状态、终端标题/cwd 和进程观察。选定客户端时包含焦点和滚动信息；读取中途变化则拒绝。总期限五秒；Ctrl+C 取消。不改变焦点，不激活会话。",
+        "从运行中的会话读取面板、标签页和工作区。显式面板 ID 或 @panel:0x<hex> 忽略调用者环境，无需客户端。否则校验 ORCHBEE_TERMINAL_ID 与 ORCHBEE_WORKER_ID；两个变量均缺失时，使用唯一当前有效客户端，多个客户端必须用 --client 指定。--client 忽略调用者环境，不能与 --panel 同用。部分缺失、无效或过期的调用者信息绝不回退。\nClient 必须处于就绪或忙碌状态，且所选面板仍有效。补齐主 Agent 状态、终端标题/cwd 和进程观察。选定客户端时包含焦点和滚动信息；读取中途变化则拒绝。总期限五秒；Ctrl+C 取消。不改变焦点，不激活会话。",
     );
 
 pub(super) const HELP_PANEL_PROCESS_INFO_EN: crate::cli_text::HelpDetails =

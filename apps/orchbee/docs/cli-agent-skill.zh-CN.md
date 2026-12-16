@@ -5,11 +5,11 @@
 ## 快速上手示例
 
 ```text
-# 查看运行中的会话、面板与智能体
+# 查看运行中的会话、面板与 Agent
 orchbee status --format json
 orchbee agent list --format json
 
-# 在目标工作目录启动智能体且不抢占客户端焦点，等它空闲后返回
+# 在目标工作目录启动 Agent 且不抢占客户端焦点，等它空闲后返回
 orchbee agent start antigravity --cwd <dir> --no-focus --wait-ready -- <provider-args>
 
 # 按面板或子终端发送提示词、按键、查看进程信息或可见屏幕输出
@@ -96,13 +96,13 @@ orchbee panel split <panel-id> --direction right
 
 ## 安装并操作 Agent
 
-本版本不提供智能体集成：没有命令可以启用、停用、列出或解释集成。早期版本写入的条目保持不变，卸载时会删除它们。
+本版本不提供 Agent 集成：没有命令可以启用、停用、列出或解释集成。早期版本写入的条目保持不变，卸载时会删除它们。
 
-`agent start <provider>` 在你自己的面板旁的新标签页中启动提供方；`--split right|down` 改为打开拆分面板，`--child` 改为在参照面板中打开新子终端，`--cwd <dir>`、`--focus` 与 `--no-focus` 仅适用于此类新标签页、拆分面板或子终端启动，并与 `--here` 互斥。`--client <id>` 指定 `--focus` 切换的客户端，且需与 `--focus` 同用。`--here --panel <panel-id>` 在该已观察到空闲的 cmd、PowerShell、pwsh 或 macOS zsh、bash 终端已确认的提示符处输入一次（不能是你自己的面板：`own-panel`；交互启动时若提示符尚未标记会短暂等待稳定）。`--panel <panel-id>` 或 `--current` 指定参照面板。不带参数时，新标签页、拆分面板或子终端的 shell 以提供方作为首个命令运行，该终端创建后即返回：`confirmation` 为 `launched`，`submission` 为 null。否则输入命令并在 3 秒检查后返回：`confirmation` 为 `sent`。两种情况下 `place` 和 `panelId` 都指明启动位置，`--child` 启动另给出子终端的 `terminalId`，后续步骤用 `--terminal` 指定它；`interactiveReady` 为 false，除非 `--wait-ready` 随后在同一时限内等到智能体空闲或完成首轮：此时为 true；智能体被阻塞时以 `agent-blocked` 失败，未能及时就绪时以 `start-deadline` 失败。不用 `--wait-ready` 时，发送提示前先用 `agent wait --panel <panel-id> --until idle` 等待。shell 回到提示符时以 `command-not-found` 或 `agent-exited` 失败。未经规范会话报告时，就绪由终端观察确认：`confirmation` 为 `observed`，没有 `sessionId`，请用 `@panel:` 句柄经 `--panel` 或 `--terminal` 指定该智能体。后续步骤失败时，已创建的新标签页或拆分面板保留，失败结果的 `createdPanelId` 指向它；已创建的子终端同样保留，由 `createdChild` 指向。聚焦未切换时不会使启动失败；`result.focus`（失败时为 `details.focus`）给出阶段与原因。默认时限 30000 毫秒，允许范围 3001–300000。字面提供方参数放在 `--` 后，或使用可重复的 `--arg=<value>`。超时或取消后提供方可能仍在运行；重试前检查输入回执，并在 `agent list` 中查看该智能体的行。
+`agent start <provider>` 在你自己的面板旁的新标签页中启动提供方；`--split right|down` 改为打开拆分面板，`--child` 改为在参照面板中打开新子终端，`--cwd <dir>`、`--focus` 与 `--no-focus` 仅适用于此类新标签页、拆分面板或子终端启动，并与 `--here` 互斥。`--client <id>` 指定 `--focus` 切换的客户端，且需与 `--focus` 同用。`--here --panel <panel-id>` 在该已观察到空闲的 cmd、PowerShell、pwsh 或 macOS zsh、bash 终端已确认的提示符处输入一次（不能是你自己的面板：`own-panel`；交互启动时若提示符尚未标记会短暂等待稳定）。`--panel <panel-id>` 或 `--current` 指定参照面板。不带参数时，新标签页、拆分面板或子终端的 shell 以提供方作为首个命令运行，该终端创建后即返回：`confirmation` 为 `launched`，`submission` 为 null。否则输入命令并在 3 秒检查后返回：`confirmation` 为 `sent`。两种情况下 `place` 和 `panelId` 都指明启动位置，`--child` 启动另给出子终端的 `terminalId`，后续步骤用 `--terminal` 指定它；`interactiveReady` 为 false，除非 `--wait-ready` 随后在同一时限内等到 Agent 空闲或完成首轮：此时为 true；Agent 被阻塞时以 `agent-blocked` 失败，未能及时就绪时以 `start-deadline` 失败。不用 `--wait-ready` 时，发送提示前先用 `agent wait --panel <panel-id> --until idle` 等待。shell 回到提示符时以 `command-not-found` 或 `agent-exited` 失败。未经规范会话报告时，就绪由终端观察确认：`confirmation` 为 `observed`，没有 `sessionId`，请用 `@panel:` 句柄经 `--panel` 或 `--terminal` 指定该 Agent。后续步骤失败时，已创建的新标签页或拆分面板保留，失败结果的 `createdPanelId` 指向它；已创建的子终端同样保留，由 `createdChild` 指向。聚焦未切换时不会使启动失败；`result.focus`（失败时为 `details.focus`）给出阶段与原因。默认时限 30000 毫秒，允许范围 3001–300000。字面提供方参数放在 `--` 后，或使用可重复的 `--arg=<value>`。超时或取消后提供方可能仍在运行；重试前检查输入回执，并在 `agent list` 中查看该 Agent 的行。
 
 `agent list/get` 检查当前 Agent 状态；`agent get --format json` 还会给出 `result.explanation` 或 `result.detection`，另一项为 null。`agent list` 会合并规范会话与物理终端 Agent，并为每行报告来源、语义状态和位置；`--client <id>` 添加独立的 Client 观察，不改变状态。每页 1–100 行，默认 50 行。JSON 使用 `orchbee.agent.list` v1 和 `orchbee.agent.get` v1。分页游标应原样传回；畸形游标在读取实时来源前作为用法错误拒绝，收到 `cursor-restart` 时须从第一页重新开始；可选 cwd 信息每页最多为 64 行，无法获取时为 null。
 
-`@agent:<kind>` 选择唯一提供方，`@agent:<n>` 选择当前完整列表中的一基序号，而不是当前页的序号。`agent get`、`read`、`prompt`、`send-keys`、`wait` 和 `focus` 共用此解析器；`agent prompt`、`send-keys`、`read` 和 `wait` 也可直接传入 `--panel` 或 `--terminal`（仅通过终端识别的智能体，例如 `antigravity`，以及子终端，应通过 `--panel` 或 `--terminal` 指定；若在 `stage: "agent-terminal"` 被拒绝，可用 `orchbee panel process-info <panel-id>` 检查进程归属）。不完整投影不能证明提供方匹配唯一。v1 `agent get` 将普通 Agent 身份和状态放在 `result.agent`，将各来源分面的详细信息放在 `result.inspection`。
+`@agent:<kind>` 选择唯一提供方，`@agent:<n>` 选择当前完整列表中的一基序号，而不是当前页的序号。`agent get`、`read`、`prompt`、`send-keys`、`wait` 和 `focus` 共用此解析器；`agent prompt`、`send-keys`、`read` 和 `wait` 也可直接传入 `--panel` 或 `--terminal`（仅通过终端识别的 Agent，例如 `antigravity`，以及子终端，应通过 `--panel` 或 `--terminal` 指定；若在 `stage: "agent-terminal"` 被拒绝，可用 `orchbee panel process-info <panel-id>` 检查进程归属）。不完整投影不能证明提供方匹配唯一。v1 `agent get` 将普通 Agent 身份和状态放在 `result.agent`，将各来源分面的详细信息放在 `result.inspection`。
 
 `agent prompt <target> <text> --wait` 提交字面输入，并在检查条件前观察活动。以 `-` 开头的文本放在结束选项的 `--` 之后（`agent prompt --panel <panel> --wait -- "-v explain"`），或作为选项值写成 `--text=-v`。`agent wait` 只观察。默认没有总时限，条件为 idle/done/blocked；自动化应指定有限时限。新鲜度、待处理关注和已有工作影响准入。匹配状态不证明某条 prompt 的专属回合已完成。取消等待不会撤销已接受的输入，也不会停止 Agent。
 
@@ -149,7 +149,7 @@ Popup 放置要求当前已就绪客户端和焦点。请移除 `--no-focus`，�
 
 `lent list` 显示其他电脑的会话在这台电脑上运行的终端，每个会话一条：它的 64 位 `id`、那台电脑给的名字、终端数，以及它们的 CPU 占比和内存。`lent close <id> --confirm` 收回其中一个会话的终端：这些终端会停止，里面的程序会结束，那台电脑会显示它们已被停止。仅当用户要求时才收回，不要自行添加 `--confirm`。在其他电脑在这里运行的终端里，这两条命令都会被拒绝。
 
-这个版本把每台已保存机器上的终端都放在这台电脑的 Session 里运行，所以不转发任何命令，`workspace list` 和 `agent list` 不询问其他机器，也不移动工作区：`--machine <name-or-id|local>` 让 `workspace create`、`tab create`、`panel split` 和 `panel create-terminal --child` 新建的内容运行在那台机器上；`workspace list`、`tab list`、`panel list` 和 `terminal list` 带 `--machine` 时只列出运行在那台机器上的内容，`machine list` 增加 `terminals`，即这个 Session 在每台机器上运行的终端数（Session 没有应答时为 `"unknown"`）；其他命令只接受 `--machine local`。此时 `--cwd` 指那台机器上的文件夹：那台机器上的绝对路径，或表示其主目录的 `home`（`workspace create` 也可用 `~`）；`current` 和相对路径会被拒绝。`workspace set-machine <workspace> --to <name-or-id|local>` 和 `tab set-machine <tab> --to <name-or-id|local>` 选择那里的新终端开在哪台机器上；已经在运行的终端留在原处，标签页可以选择已断开的机器，工作区可以选择它以前用过的已断开机器，链接工作树中的工作区不能换机器。`panel set-machine <panel> --to <name-or-id|local> --confirm` 和 `terminal set-machine <terminal> --to <name-or-id|local> --confirm` 在那台机器上重开这个终端，从相对主目录的同一文件夹开始，否则从主目录开始，这会结束其中运行的内容；文件不会被移动，面板里的其他终端继续运行，已断开的机器要先连接。仅当用户要求时才更换机器，不要自行添加 `--confirm`。`agent start` 暂时不能在别的机器上启动智能体：运行在别的机器上的位置会以 `other-machine` 拒绝，不创建任何内容，新标签页看其工作区的机器，拆分看其标签页的机器，`--here` 与 `--child` 看面板主终端的机器，所以请用 `--panel` 指定这台电脑上的面板。
+这个版本把每台已保存机器上的终端都放在这台电脑的 Session 里运行，所以不转发任何命令，`workspace list` 和 `agent list` 不询问其他机器，也不移动工作区：`--machine <name-or-id|local>` 让 `workspace create`、`tab create`、`panel split` 和 `panel create-terminal --child` 新建的内容运行在那台机器上；`workspace list`、`tab list`、`panel list` 和 `terminal list` 带 `--machine` 时只列出运行在那台机器上的内容，`machine list` 增加 `terminals`，即这个 Session 在每台机器上运行的终端数（Session 没有应答时为 `"unknown"`）；其他命令只接受 `--machine local`。此时 `--cwd` 指那台机器上的文件夹：那台机器上的绝对路径，或表示其主目录的 `home`（`workspace create` 也可用 `~`）；`current` 和相对路径会被拒绝。`workspace set-machine <workspace> --to <name-or-id|local>` 和 `tab set-machine <tab> --to <name-or-id|local>` 选择那里的新终端开在哪台机器上；已经在运行的终端留在原处，标签页可以选择已断开的机器，工作区可以选择它以前用过的已断开机器，链接工作树中的工作区不能换机器。`panel set-machine <panel> --to <name-or-id|local> --confirm` 和 `terminal set-machine <terminal> --to <name-or-id|local> --confirm` 在那台机器上重开这个终端，从相对主目录的同一文件夹开始，否则从主目录开始，这会结束其中运行的内容；文件不会被移动，面板里的其他终端继续运行，已断开的机器要先连接。仅当用户要求时才更换机器，不要自行添加 `--confirm`。`agent start` 暂时不能在别的机器上启动 Agent：运行在别的机器上的位置会以 `other-machine` 拒绝，不创建任何内容，新标签页看其工作区的机器，拆分看其标签页的机器，`--here` 与 `--child` 看面板主终端的机器，所以请用 `--panel` 指定这台电脑上的面板。
 
 ## 关闭、停止与恢复
 
@@ -157,7 +157,7 @@ Popup 放置要求当前已就绪客户端和焦点。请移除 `--no-focus`，�
 
 仅当用户在当前对话中要求停止时，才停止 Server 或 Session；不要自行添加 `--confirm`。`server stop --confirm` 或 `session stop <name> --confirm` 在最终检查点写入后结束 Session。启动会恢复符合条件的布局和启动事实，不恢复实时屏幕历史或活跃 Agent 状态。CLI 等待失败／取消后，停止操作可能仍在进行；应查询保留的请求身份。
 
-在 Windows 上，正式版的 `server stop`、`session stop` 和 `session delete` 必须由人执行：只有在交互式控制台中由人输入 Session 名称后才会运行，并拒绝 `--confirm` 以及任何智能体、脚本或管道调用。不要在正式版中尝试执行它们，应把需要亲自运行的命令告诉用户。开发版和测试版保留 `--confirm`。每次请求无论接受或拒绝都会记录。
+在 Windows 上，正式版的 `server stop`、`session stop` 和 `session delete` 必须由人执行：只有在交互式控制台中由人输入 Session 名称后才会运行，并拒绝 `--confirm` 以及任何 Agent、脚本或管道调用。不要在正式版中尝试执行它们，应把需要亲自运行的命令告诉用户。开发版和测试版保留 `--confirm`。每次请求无论接受或拒绝都会记录。
 
 `session create <name> [--label <label>] [--copy <session>]` 创建一个已停止的 Session；`--copy` 让它带上另一个 Session 的设置和已保存的机器，不包括其项目、工作区和终端。`session rename <name> --label <label>` 设置最多 64 个字符、可用任何语言的显示名称；名称本身不会改变。只在用户要求时创建或重命名 Session。
 
@@ -180,7 +180,7 @@ orchbee workspace list --format json | ConvertFrom-Json
 
 元数据报告、关注／确认、终端图形、布局导出／应用、通知、配置命令、清单维护、配置重载均可通过帮助发现。部分能力仅支持 Windows；准入与效果细节由已安装语法规定。
 
-`update` 把所在频道的最新版本安装在当前版本旁边；运行中的终端和智能体继续运行。其 JSON 中 `upToDate` 为 true 表示没有更新的版本，未做任何改动。
+`update` 把所在频道的最新版本安装在当前版本旁边；运行中的终端和 Agent 继续运行。其 JSON 中 `upToDate` 为 true 表示没有更新的版本，未做任何改动。
 <!-- unreleased -->
 
 channel 选择也可通过帮助发现。`channel set` 保存选择并发起更新，因此应同时检查保存的设置和更新结果。

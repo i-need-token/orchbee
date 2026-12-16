@@ -32,7 +32,7 @@ mod alias {
     pub(super) const SELECT: Words = words("select", "选择");
     pub(super) const SIDEBAR: Words = words("sidebar", "边栏");
     pub(super) const NAVIGATOR: Words = words("navigator", "导航");
-    pub(super) const AGENT: Words = words("agent", "智能体");
+    pub(super) const AGENT: Words = words("agent", "Agent");
     pub(super) const HELP: Words = words("help", "帮助");
     pub(super) const MOUSE: Words = words("mouse", "鼠标");
     // Leaving is also what people call quitting or exiting; the title stays Leave view.
@@ -266,7 +266,7 @@ const fn group_color(color: TabGroupColor) -> Words {
 const fn confirmation_answer(answer: ConfirmationAnswer) -> Words {
     match answer {
         ConfirmationAnswer::Off => words("Off", "关闭"),
-        ConfirmationAnswer::Run => words("This Agent only", "仅此智能体"),
+        ConfirmationAnswer::Run => words("This Agent only", "仅此 Agent"),
         // `{agent}` is the product name; the row fills it.
         ConfirmationAnswer::AgentType => words("Always for {agent}", "{agent} 始终允许"),
         ConfirmationAnswer::No => words("No", "不用"),
@@ -618,7 +618,7 @@ impl MenuAction {
                 ),
             ),
             Self::StartAgent => {
-                declared(words("Start Agent…", "启动智能体…"), operation::START_AGENT)
+                declared(words("Start Agent…", "启动 Agent…"), operation::START_AGENT)
             }
             // A row shows its provider's product name; this names the action itself.
             Self::ChildTerminalCreation | Self::NewChildTerminal(_) => declared(
@@ -815,18 +815,18 @@ impl MenuAction {
             )
             .destructive(),
             Self::StartAgentInChild(_) => declared(
-                words("Start Agent in child terminal", "在子终端中启动智能体"),
+                words("Start Agent in child terminal", "在子终端中启动 Agent"),
                 operation::START_AGENT,
             ),
             Self::StartAgentInTab(_) => declared(
-                words("Start Agent in new Tab", "在新标签页中启动智能体"),
+                words("Start Agent in new Tab", "在新标签页中启动 Agent"),
                 operation::START_AGENT,
             ),
             Self::WorkspaceAgents => {
-                declared(words("Start Agent", "启动智能体"), operation::START_AGENT)
+                declared(words("Start Agent", "启动 Agent"), operation::START_AGENT)
             }
             Self::OpenNotificationTarget => declared(
-                words("Go to the Agent that notified", "跳到发通知的智能体"),
+                words("Go to the Agent that notified", "跳到发通知的 Agent"),
                 built_in("orchbee.native.notification.target.open", C::Agent, AGENT),
             ),
             Self::AgentConfirmations => declared(
@@ -866,11 +866,11 @@ impl MenuAction {
             Self::FocusPanel(direction) => panel_focus(*direction),
             Self::ResizePanel(direction) => resize_panel(*direction),
             Self::NextAgent => declared(
-                words("Select next Agent", "选择下一个智能体"),
+                words("Select next Agent", "选择下一个 Agent"),
                 operation::SELECT_AGENT,
             ),
             Self::PreviousAgent => declared(
-                words("Select previous Agent", "选择上一个智能体"),
+                words("Select previous Agent", "选择上一个 Agent"),
                 operation::SELECT_AGENT,
             ),
             Self::FocusSidebar => declared(
@@ -890,7 +890,7 @@ impl MenuAction {
             // A place or a setting Search goes to shares the GUI's Action that goes there, and its
             // title is what Enter does there.
             Self::Search(SearchRow::Agent(_)) => declared(
-                words("Go to agent", "跳转到智能体"),
+                words("Go to agent", "跳转到 Agent"),
                 built_in("workbench.agent.navigate", C::Agent, &[]),
             ),
             Self::Search(SearchRow::Workspace(_)) => declared(

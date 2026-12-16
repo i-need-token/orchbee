@@ -97,7 +97,7 @@ impl Locale {
             (Self::EnUs, EmptyState) => {
                 "Connect another computer over SSH to use its terminals and Agents here."
             }
-            (Self::ZhCn, EmptyState) => "通过 SSH 连接另一台电脑，在这里使用它的终端和智能体。",
+            (Self::ZhCn, EmptyState) => "通过 SSH 连接另一台电脑，在这里使用它的终端和 Agent。",
             (Self::EnUs, AddTitle) => "Add machine",
             (Self::ZhCn, AddTitle) => "添加机器",
             (Self::EnUs, Address) => "Address",

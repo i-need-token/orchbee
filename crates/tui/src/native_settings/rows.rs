@@ -283,17 +283,17 @@ impl Row {
             Self::RestoreTerminals => row("Restore terminals after restart", "重启后恢复终端")
                 .described(
                     "Resumes Agents; other terminals show recent output. May hold secrets.",
-                    "恢复智能体会话，其他终端再次显示最近的输出。可能包含密钥等敏感信息。",
+                    "恢复 Agent 会话，其他终端再次显示最近的输出。可能包含密钥等敏感信息。",
                 )
                 .flag(
                     F::RestoreTerminals,
                     E::NextRestart,
                     flag!(restore_terminals),
                 ),
-            Self::Reminders => row("Agent status notifications", "智能体状态通知")
+            Self::Reminders => row("Agent status notifications", "Agent 状态通知")
                 .described(
                     "Tells you when an Agent you can’t see finishes or needs you.",
-                    "看不到的智能体完成或需要你时通知你。",
+                    "看不到的 Agent 完成或需要你时通知你。",
                 )
                 .setting(
                     F::AgentNotificationMode,
@@ -474,7 +474,7 @@ impl Row {
                     ),
                     _ => setting.described(
                         "Start the Agent with its native automatic approval mode.",
-                        "启动时使用该智能体自带的自动批准模式。",
+                        "启动时使用该 Agent 自带的自动批准模式。",
                     ),
                 }
             }

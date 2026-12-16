@@ -242,7 +242,7 @@ const ZH_CN_LABELS: CliLabels = CliLabels {
     agent_last_outcome: "最近结果",
     agent_pending_requests: "待处理请求",
     agent_none: "无",
-    agent_headers: ["会话", "智能体", "状态"],
+    agent_headers: ["会话", "Agent", "状态"],
 };
 
 impl super::CliText {

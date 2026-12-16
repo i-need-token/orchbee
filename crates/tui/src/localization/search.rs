@@ -87,7 +87,7 @@ impl Locale {
     pub(crate) const fn search_kind(self, kind: SearchKind) -> &'static str {
         match (self, kind) {
             (Self::EnUs, SearchKind::Agents) => "Agents",
-            (Self::ZhCn, SearchKind::Agents) => "智能体",
+            (Self::ZhCn, SearchKind::Agents) => "Agent",
             (Self::EnUs, SearchKind::Workspaces) => "Workspaces",
             (Self::ZhCn, SearchKind::Workspaces) => "工作区",
             (Self::EnUs, SearchKind::Actions) => "Actions",
@@ -101,9 +101,9 @@ impl Locale {
     pub(crate) const fn search_placeholder(self, filter: SearchFilter) -> &'static str {
         match (self, filter) {
             (Self::EnUs, SearchFilter::All) => "Search agents, workspaces, actions, and settings…",
-            (Self::ZhCn, SearchFilter::All) => "搜索智能体、工作区、操作和设置…",
+            (Self::ZhCn, SearchFilter::All) => "搜索 Agent、工作区、操作和设置…",
             (Self::EnUs, SearchFilter::Only(SearchKind::Agents)) => "Search agents…",
-            (Self::ZhCn, SearchFilter::Only(SearchKind::Agents)) => "搜索智能体…",
+            (Self::ZhCn, SearchFilter::Only(SearchKind::Agents)) => "搜索 Agent…",
             (Self::EnUs, SearchFilter::Only(SearchKind::Workspaces)) => "Search workspaces…",
             (Self::ZhCn, SearchFilter::Only(SearchKind::Workspaces)) => "搜索工作区…",
             (Self::EnUs, SearchFilter::Only(SearchKind::Actions)) => "Search actions…",
@@ -122,7 +122,7 @@ impl Locale {
                 format!("No agents match “{query}”")
             }
             (Self::ZhCn, SearchFilter::Only(SearchKind::Agents)) => {
-                format!("没有匹配“{query}”的智能体")
+                format!("没有匹配“{query}”的 Agent")
             }
             (Self::EnUs, SearchFilter::Only(SearchKind::Workspaces)) => {
                 format!("No workspaces match “{query}”")
@@ -151,7 +151,7 @@ impl Locale {
             (Self::EnUs, SearchFilter::All) => "Nothing to show yet",
             (Self::ZhCn, SearchFilter::All) => "暂时没有可显示的内容",
             (Self::EnUs, SearchFilter::Only(SearchKind::Agents)) => "No agents",
-            (Self::ZhCn, SearchFilter::Only(SearchKind::Agents)) => "没有智能体",
+            (Self::ZhCn, SearchFilter::Only(SearchKind::Agents)) => "没有 Agent",
             (Self::EnUs, SearchFilter::Only(SearchKind::Workspaces)) => "No workspaces",
             (Self::ZhCn, SearchFilter::Only(SearchKind::Workspaces)) => "没有工作区",
             (Self::EnUs, SearchFilter::Only(SearchKind::Actions)) => "No actions",
@@ -165,7 +165,7 @@ impl Locale {
     pub(crate) fn search_show_all(self, kind: SearchKind, count: usize) -> String {
         match (self, kind) {
             (Self::EnUs, SearchKind::Agents) => format!("Show all {count} agents"),
-            (Self::ZhCn, SearchKind::Agents) => format!("显示全部 {count} 个智能体"),
+            (Self::ZhCn, SearchKind::Agents) => format!("显示全部 {count} 个 Agent"),
             (Self::EnUs, SearchKind::Workspaces) => format!("Show all {count} workspaces"),
             (Self::ZhCn, SearchKind::Workspaces) => format!("显示全部 {count} 个工作区"),
             (Self::EnUs, SearchKind::Actions) => format!("Show all {count} actions"),

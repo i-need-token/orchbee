@@ -5,13 +5,13 @@ impl super::CliText {
     pub(crate) fn cli_panel_table_headers(self) -> [&'static str; 6] {
         match self.locale {
             Locale::EnUs => ["#", "HANDLE", "TITLE", "AGENT", "STATE", "CWD"],
-            Locale::ZhCn => ["#", "句柄", "标题", "智能体", "状态", "目录"],
+            Locale::ZhCn => ["#", "句柄", "标题", "Agent", "状态", "目录"],
         }
     }
     pub(crate) fn cli_projection_headers(self) -> [&'static str; 6] {
         match self.locale {
             Locale::EnUs => ["#", "HANDLE", "AGENT", "NAME", "STATE", "CWD"],
-            Locale::ZhCn => ["#", "句柄", "智能体", "名称", "状态", "目录"],
+            Locale::ZhCn => ["#", "句柄", "Agent", "名称", "状态", "目录"],
         }
     }
     pub(crate) fn cli_projection_status(self, value: &str) -> &'static str {
@@ -44,47 +44,47 @@ impl super::CliText {
                 "No Agent matches the target. Run orchbee agent list to inspect current targets."
             }
             (Locale::ZhCn, FailureKind::NotFound, _) => {
-                "没有与目标匹配的智能体。请运行 orchbee agent list 查看当前目标。"
+                "没有与目标匹配的 Agent。请运行 orchbee agent list 查看当前目标。"
             }
             (Locale::EnUs, FailureKind::Ambiguous, _) => {
                 "More than one Agent matches. Choose a current candidate below:"
             }
             (Locale::ZhCn, FailureKind::Ambiguous, _) => {
-                "匹配到多个智能体，请选择下面的当前候选项："
+                "匹配到多个 Agent，请选择下面的当前候选项："
             }
             (Locale::EnUs, _, "changed") => {
                 "The Agent list changed while it was being read. Run the command again; orchbee agent list shows the current Agents."
             }
             (Locale::ZhCn, _, "changed") => {
-                "读取期间智能体列表发生了变化。请重新运行该命令；orchbee agent list 可查看当前智能体。"
+                "读取期间 Agent 列表发生了变化。请重新运行该命令；orchbee agent list 可查看当前 Agent。"
             }
             (Locale::EnUs, _, "cursor-restart") => {
                 "The Agent list changed or its cursor is obsolete. Restart with orchbee agent list without --cursor."
             }
             (Locale::ZhCn, _, "cursor-restart") => {
-                "智能体列表已变化或游标已失效。请运行不带 --cursor 的 orchbee agent list 重新列举。"
+                "Agent 列表已变化或游标已失效。请运行不带 --cursor 的 orchbee agent list 重新列举。"
             }
             (Locale::EnUs, FailureKind::Cancelled, _) => "The Agent projection read was cancelled.",
-            (Locale::ZhCn, FailureKind::Cancelled, _) => "智能体投影读取已取消。",
+            (Locale::ZhCn, FailureKind::Cancelled, _) => "Agent 投影读取已取消。",
             (Locale::EnUs, FailureKind::Timeout, _) => {
                 "The complete Agent projection could not be read within 5 seconds."
             }
-            (Locale::ZhCn, FailureKind::Timeout, _) => "未能在 5 秒内完整读取智能体投影。",
+            (Locale::ZhCn, FailureKind::Timeout, _) => "未能在 5 秒内完整读取 Agent 投影。",
             (Locale::EnUs, FailureKind::OutputTooLarge, _) => {
                 "The complete Agent projection exceeds its size limit; no partial list was returned."
             }
             (Locale::ZhCn, FailureKind::OutputTooLarge, _) => {
-                "完整智能体投影超出大小限制，未返回部分列表。"
+                "完整 Agent 投影超出大小限制，未返回部分列表。"
             }
             (Locale::EnUs, FailureKind::Denied, _) => {
                 "The local session denied the Agent projection read."
             }
-            (Locale::ZhCn, FailureKind::Denied, _) => "本地会话拒绝了智能体投影读取。",
+            (Locale::ZhCn, FailureKind::Denied, _) => "本地会话拒绝了 Agent 投影读取。",
             (Locale::EnUs, _, _) => {
                 "A complete Agent projection is unavailable. Check orchbee status and run orchbee agent list again."
             }
             (Locale::ZhCn, _, _) => {
-                "当前无法取得完整智能体投影。请检查 orchbee status 后重新运行 orchbee agent list。"
+                "当前无法取得完整 Agent 投影。请检查 orchbee status 后重新运行 orchbee agent list。"
             }
         };
         let mut text = format!("{message}\n");

@@ -33,7 +33,7 @@ impl super::CliText {
                 "The Agent is ready {phrase}, session {session}.\nNext: orchbee agent prompt {next} <text>\n"
             ),
             Locale::ZhCn => format!(
-                "智能体已在{phrase}中就绪，会话 {session}。\n下一步：orchbee agent prompt {next} <text>\n"
+                "Agent 已在{phrase}中就绪，会话 {session}。\n下一步：orchbee agent prompt {next} <text>\n"
             ),
         }
     }
@@ -48,13 +48,13 @@ impl super::CliText {
                 "The Agent runs in the new Panel, but focus did not switch to it. To switch, run: orchbee agent focus --panel {panel}\n"
             ),
             (Locale::ZhCn, None) => format!(
-                "智能体在新面板中运行，但聚焦未切换到该面板。切换请运行：orchbee agent focus --panel {panel}\n"
+                "Agent 在新面板中运行，但聚焦未切换到该面板。切换请运行：orchbee agent focus --panel {panel}\n"
             ),
             (Locale::EnUs, Some(terminal)) => format!(
                 "The Agent runs in the new child terminal, but focus did not switch to it. To switch, run: orchbee terminal focus {terminal}\n"
             ),
             (Locale::ZhCn, Some(terminal)) => format!(
-                "智能体在新子终端中运行，但聚焦未切换到该子终端。切换请运行：orchbee terminal focus {terminal}\n"
+                "Agent 在新子终端中运行，但聚焦未切换到该子终端。切换请运行：orchbee terminal focus {terminal}\n"
             ),
         }
     }
@@ -67,7 +67,7 @@ impl super::CliText {
                 format!("The Agent is ready {phrase}.\nNext: orchbee agent prompt {next} <text>\n")
             }
             Locale::ZhCn => {
-                format!("智能体已在{phrase}中就绪。\n下一步：orchbee agent prompt {next} <text>\n")
+                format!("Agent 已在{phrase}中就绪。\n下一步：orchbee agent prompt {next} <text>\n")
             }
         }
     }
@@ -130,7 +130,7 @@ impl super::CliText {
                 return "Nothing was started: the Session is too old to start an Agent in a new child terminal. Update Orchbee on the Session's machine and restart the Session.".to_owned();
             }
             (Locale::ZhCn, Some("child-terminal-actions")) => {
-                return "未启动任何内容：会话版本太旧，无法在新子终端中启动智能体。请更新会话所在机器上的 Orchbee，并重启会话。".to_owned();
+                return "未启动任何内容：会话版本太旧，无法在新子终端中启动 Agent。请更新会话所在机器上的 Orchbee，并重启会话。".to_owned();
             }
             (Locale::EnUs, Some("terminal-focus")) => {
                 return "Nothing was started: the Session is too old to show a child terminal in a Client. Update Orchbee on the Session's machine and restart the Session, or start without --focus.".to_owned();
@@ -306,7 +306,7 @@ impl super::CliText {
             (Locale::EnUs, true) => {
                 " Input was attempted once; the Agent may still be running. No process was terminated."
             }
-            (Locale::ZhCn, true) => " 启动输入已尝试提交一次，智能体可能仍在运行；没有终止进程。",
+            (Locale::ZhCn, true) => " 启动输入已尝试提交一次，Agent 可能仍在运行；没有终止进程。",
             _ => "",
         };
         format!("{message}{delivery}{created}\n")
@@ -330,7 +330,7 @@ impl super::CliText {
                 "The Agent name or terminal is already in use. Inspect `orchbee agent list`."
             }
             (Locale::ZhCn, "name-in-use" | "presentation-busy") => {
-                "智能体名称或终端已被占用。请用 `orchbee agent list` 查看。"
+                "Agent 名称或终端已被占用。请用 `orchbee agent list` 查看。"
             }
             (Locale::EnUs, "own-panel") => {
                 "--here cannot type into the Panel this command runs in. Use --new-tab, or pass --panel <id> for another Panel."
@@ -342,7 +342,7 @@ impl super::CliText {
                 "This place runs on another machine, where Agents cannot start yet. Name a Panel on this computer with --panel <id>; `orchbee panel list --machine local` lists them."
             }
             (Locale::ZhCn, "other-machine") => {
-                "这个位置在别的机器上运行，那里暂时不能启动智能体。请用 --panel <id> 指定这台电脑上的面板，`orchbee panel list --machine local` 会列出它们。"
+                "这个位置在别的机器上运行，那里暂时不能启动 Agent。请用 --panel <id> 指定这台电脑上的面板，`orchbee panel list --machine local` 会列出它们。"
             }
             (Locale::EnUs, "command-too-long") if cfg!(windows) => {
                 "The encoded Windows launch command exceeds 8000 characters. Reduce the arguments."
@@ -358,21 +358,21 @@ impl super::CliText {
                 "Agent startup did not finish before the deadline; its command may still be running. Inspect its terminal."
             }
             (Locale::ZhCn, "start-deadline") => {
-                "智能体启动未在时限内完成，其命令可能仍在运行。请检查终端输出。"
+                "Agent 启动未在时限内完成，其命令可能仍在运行。请检查终端输出。"
             }
             (Locale::EnUs, "agent-blocked") => {
                 "The Agent needs attention. Resolve the prompt shown in its terminal."
             }
-            (Locale::ZhCn, "agent-blocked") => "智能体需要人工处理，请查看其终端中的提示。",
+            (Locale::ZhCn, "agent-blocked") => "Agent 需要人工处理，请查看其终端中的提示。",
             (Locale::EnUs, "agent-exited") => {
                 "The Agent exited during startup. Inspect its terminal output."
             }
-            (Locale::ZhCn, "agent-exited") => "智能体在启动期间退出，请检查其终端输出。",
+            (Locale::ZhCn, "agent-exited") => "Agent 在启动期间退出，请检查其终端输出。",
             (Locale::EnUs, "command-not-found") => {
                 "Command not found: the shell came back to its prompt and no Agent process appeared. Inspect its terminal output."
             }
             (Locale::ZhCn, "command-not-found") => {
-                "找不到命令：shell 已回到提示符，且没有出现智能体进程。请检查其终端输出。"
+                "找不到命令：shell 已回到提示符，且没有出现 Agent 进程。请检查其终端输出。"
             }
             (Locale::EnUs, "launch-command-failed") if cfg!(windows) => {
                 "The launch command failed in PowerShell before the Agent started, for example because the provider was not found. Inspect its terminal output."
@@ -381,16 +381,16 @@ impl super::CliText {
                 "The launch command failed in the shell before the Agent started, for example because the provider was not found. Inspect its terminal output."
             }
             (Locale::ZhCn, "launch-command-failed") if cfg!(windows) => {
-                "启动命令在 PowerShell 中执行失败，智能体未能启动，例如找不到提供方程序。请检查其终端输出。"
+                "启动命令在 PowerShell 中执行失败，Agent 未能启动，例如找不到提供方程序。请检查其终端输出。"
             }
             (Locale::ZhCn, "launch-command-failed") => {
-                "启动命令在 shell 中执行失败，智能体未能启动，例如找不到提供方程序。请检查其终端输出。"
+                "启动命令在 shell 中执行失败，Agent 未能启动，例如找不到提供方程序。请检查其终端输出。"
             }
             (Locale::EnUs, "agent-provider-mismatch" | "agent-runtime-ambiguous") => {
                 "The running Agent does not uniquely match the requested provider."
             }
             (Locale::ZhCn, "agent-provider-mismatch" | "agent-runtime-ambiguous") => {
-                "运行中的智能体无法唯一匹配所请求的提供方。"
+                "运行中的 Agent 无法唯一匹配所请求的提供方。"
             }
             (Locale::EnUs, "binding-changed") => "The target terminal changed during startup.",
             (Locale::ZhCn, "binding-changed") => "目标终端在启动期间发生了变化。",
@@ -398,14 +398,14 @@ impl super::CliText {
                 "The startup operation's result is unknown. Inspect the Agent list and the terminal before retrying."
             }
             (Locale::ZhCn, "reply-not-confirmed") => {
-                "启动操作的结果尚不确定。重试前请检查智能体列表和终端。"
+                "启动操作的结果尚不确定。重试前请检查 Agent 列表和终端。"
             }
             (Locale::EnUs, "cancelled") => "Agent startup monitoring was cancelled.",
-            (Locale::ZhCn, "cancelled") => "已取消等待智能体启动。",
+            (Locale::ZhCn, "cancelled") => "已取消等待 Agent 启动。",
             (Locale::EnUs, _) => {
                 "Agent startup could not be confirmed. Inspect the command result and terminal."
             }
-            (Locale::ZhCn, _) => "无法确认智能体启动成功，请检查命令结果和终端。",
+            (Locale::ZhCn, _) => "无法确认 Agent 启动成功，请检查命令结果和终端。",
         }
     }
 

@@ -1,7 +1,7 @@
 import type { AgentObservationMessageId } from '../en-US';
 
 export const zhCNAgentObservationMessages = {
-	'agent.observation.provider.agents': '多个智能体',
+	'agent.observation.provider.agents': '多个 Agent',
 	'agent.observation.provider.claudeCode': 'Claude Code',
 	'agent.observation.provider.codex': 'Codex',
 	'agent.observation.provider.grok': 'Grok',

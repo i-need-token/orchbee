@@ -48,7 +48,7 @@ impl super::CliText {
                 "The release build runs this only in an interactive console, never from an Agent, script or pipe. Nothing was changed. Run {hand} yourself in a console and type the Session name when asked.\n"
             ),
             (Locale::ZhCn, "not-interactive") => format!(
-                "正式版只在交互式控制台中执行此命令，不接受智能体、脚本或管道调用，未做任何改动。请自己在控制台运行 {hand}，并按提示输入会话名称。\n"
+                "正式版只在交互式控制台中执行此命令，不接受 Agent、脚本或管道调用，未做任何改动。请自己在控制台运行 {hand}，并按提示输入会话名称。\n"
             ),
             (Locale::EnUs, "session-unknown") => format!(
                 "Cannot tell which Session this would stop. Nothing was changed. Run {hand} in a console, naming the Session.\n"

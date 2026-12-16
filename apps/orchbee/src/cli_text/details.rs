@@ -51,7 +51,7 @@ impl super::CliText {
             (Locale::EnUs, DetailLabel::Command) => "Command",
             (Locale::ZhCn, DetailLabel::Command) => "命令",
             (Locale::EnUs, DetailLabel::Agent) => "Agent",
-            (Locale::ZhCn, DetailLabel::Agent) => "智能体",
+            (Locale::ZhCn, DetailLabel::Agent) => "Agent",
             (Locale::EnUs, DetailLabel::Identity) => "Identity",
             (Locale::ZhCn, DetailLabel::Identity) => "识别结果",
             (Locale::EnUs, DetailLabel::Processes) => "Processes",
@@ -118,7 +118,7 @@ impl super::CliText {
                 provider.unwrap_or("-")
             ),
             (Locale::ZhCn, Selection::AgentChain) => {
-                format!("前台进程是 {} 智能体。\n", provider.unwrap_or("-"))
+                format!("前台进程是 {} Agent。\n", provider.unwrap_or("-"))
             }
             (Locale::EnUs, Selection::Root) => {
                 "The foreground process is the terminal's shell or launched program.\n".to_owned()
@@ -127,7 +127,7 @@ impl super::CliText {
             (Locale::EnUs, Selection::Ambiguous) => {
                 "More than one Agent process could be in the foreground.\n".to_owned()
             }
-            (Locale::ZhCn, Selection::Ambiguous) => "有多个智能体进程可能处于前台。\n".to_owned(),
+            (Locale::ZhCn, Selection::Ambiguous) => "有多个 Agent 进程可能处于前台。\n".to_owned(),
             (Locale::EnUs, Selection::Unavailable) => {
                 "The foreground process could not be determined.\n".to_owned()
             }
@@ -138,7 +138,7 @@ impl super::CliText {
     pub(crate) const fn cli_process_headers(self) -> [&'static str; 6] {
         match self.locale {
             Locale::EnUs => ["PID", "PARENT", "NAME", "AGENT", "STARTED", "DIRECTORY"],
-            Locale::ZhCn => ["PID", "父 PID", "名称", "智能体", "启动时间", "目录"],
+            Locale::ZhCn => ["PID", "父 PID", "名称", "Agent", "启动时间", "目录"],
         }
     }
 }

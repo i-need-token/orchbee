@@ -9,7 +9,7 @@ pub(super) const HELP_WORKSPACE_LIST_EN: crate::cli_text::HelpDetails =
 pub(super) const HELP_WORKSPACE_LIST_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee workspace list [--project <t>] [--worktrees] [--client <id>] [--format text|json]",
-        "列出所有工作区（包括未分组），或仅列 --project（精确 ID、@project:0x<hex> 或精确 label）所选\nProject 内的。字段：各 ID、label、主目录（null 表示无）与终端上下文。\n\n--client <id> 附加指定客户端的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各智能体最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活智能体会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。\n--worktrees 附加每个工作区的实时 Git 工作树观察结果：每个有目录的工作区一次查询，共用同一个 5000 毫秒总时限。未指定时，JSON 行的 worktreeObservation 为 not-requested。",
+        "列出所有工作区（包括未分组），或仅列 --project（精确 ID、@project:0x<hex> 或精确 label）所选\nProject 内的。字段：各 ID、label、主目录（null 表示无）与终端上下文。\n\n--client <id> 附加指定客户端的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各 Agent 最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活 Agent 会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。\n--worktrees 附加每个工作区的实时 Git 工作树观察结果：每个有目录的工作区一次查询，共用同一个 5000 毫秒总时限。未指定时，JSON 行的 worktreeObservation 为 not-requested。",
     );
 
 pub(super) const HELP_WORKSPACE_GET_EN: crate::cli_text::HelpDetails =
@@ -21,7 +21,7 @@ pub(super) const HELP_WORKSPACE_GET_EN: crate::cli_text::HelpDetails =
 pub(super) const HELP_WORKSPACE_GET_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee workspace get <target> [--client <id>] [--format text|json]",
-        "显示一个工作区及其终端上下文中存在的标签页。\n\n--client <id> 附加指定客户端的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各智能体最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活智能体会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。",
+        "显示一个工作区及其终端上下文中存在的标签页。\n\n--client <id> 附加指定客户端的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各 Agent 最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活 Agent 会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。",
     );
 
 pub(super) const HELP_WORKSPACE_CREATE_EN: crate::cli_text::HelpDetails =
@@ -33,7 +33,7 @@ pub(super) const HELP_WORKSPACE_CREATE_EN: crate::cli_text::HelpDetails =
 pub(super) const HELP_WORKSPACE_CREATE_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee workspace create [--project <target>] [--label <label>] [--workspace <source>] [--cwd <path|follow|home|current|workspace>] [--client <id>] [--focus|--no-focus] [--timeout <ms>] [--env NAME=VALUE ...] [--exec <absolute-path> --arg <value> ... [--close-on-exit] | --profile <selector>] [--format text|json]",
-        "创建工作区及其首个 Shell。项目和名称可选，不自动启动智能体。不指定 --project 时创建未分组工作区；--workspace 只选择目录来源，不继承其项目。会话未运行时会先启动会话。\n\n默认目录依次取来源终端已验证的工作目录、其工作区目录、用户主目录。显式路径、home 或 current 忽略无关调用者身份；相对路径和波浪号路径按字面接受，不做 Shell 展开。工作区在别的机器上时，~ 和 home 指那台机器的主目录，默认目录也取那台机器上的；拒绝相对路径和 current。\n\n默认名称为目录末级名称，根目录时为工作区。自动名称重名时追加 (2)、(3) 等后缀；512 字符上限包含后缀。显式 --label 保持原样。\n\n默认 --no-focus。--focus 要求已有就绪的终端客户端，并等待工作区显示；期间的其他导航会停止此次聚焦。时限为 1..3600000 毫秒，默认 30000 毫秒。\n\n--exec/--arg 与 --profile 不能混用；自定义尺寸必须提供四个尺寸字段。环境变量和启动配置规则仍适用。后续终端或聚焦失败时，工作区可能已创建。终端启动报告 pending/started/failed/unavailable；使用返回的工作区和请求 ID 检查结果，不自动重试未知结果。",
+        "创建工作区及其首个 Shell。项目和名称可选，不自动启动 Agent。不指定 --project 时创建未分组工作区；--workspace 只选择目录来源，不继承其项目。会话未运行时会先启动会话。\n\n默认目录依次取来源终端已验证的工作目录、其工作区目录、用户主目录。显式路径、home 或 current 忽略无关调用者身份；相对路径和波浪号路径按字面接受，不做 Shell 展开。工作区在别的机器上时，~ 和 home 指那台机器的主目录，默认目录也取那台机器上的；拒绝相对路径和 current。\n\n默认名称为目录末级名称，根目录时为工作区。自动名称重名时追加 (2)、(3) 等后缀；512 字符上限包含后缀。显式 --label 保持原样。\n\n默认 --no-focus。--focus 要求已有就绪的终端客户端，并等待工作区显示；期间的其他导航会停止此次聚焦。时限为 1..3600000 毫秒，默认 30000 毫秒。\n\n--exec/--arg 与 --profile 不能混用；自定义尺寸必须提供四个尺寸字段。环境变量和启动配置规则仍适用。后续终端或聚焦失败时，工作区可能已创建。终端启动报告 pending/started/failed/unavailable；使用返回的工作区和请求 ID 检查结果，不自动重试未知结果。",
     );
 
 pub(super) const HELP_WORKSPACE_RENAME_EN: crate::cli_text::HelpDetails =
@@ -69,7 +69,7 @@ pub(super) const HELP_WORKSPACE_CLOSE_EN: crate::cli_text::HelpDetails =
 pub(super) const HELP_WORKSPACE_CLOSE_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee workspace close <target> (--confirm [--detach | --timeout <ms>] | --dry-run) [--format text|json]",
-        "仅为所有客户端关闭选定工作区及其所有终端。目标按精确 ID、@workspace:0x<hex> 或精确名称全局解析。必须指定 --confirm。checkout 目录与分支保留；同仓库或项目的其他工作区\n继续运行。默认等待工作区消失（--timeout，默认 30000 毫秒；超时以 7 退出，关闭继续进行）。--detach 返回已接纳回执，包含关闭请求 ID 与稳定的工作区/context ID。--dry-run 无需 --confirm，列出将结束的终端、标题与智能体，以及其中哪些可能正在运行程序。用 operation status <request-id> 观测；只有显式 operation resume 才恢复符合条件的保留尝试。关闭项目全部成员使用 project close-all --confirm。",
+        "仅为所有客户端关闭选定工作区及其所有终端。目标按精确 ID、@workspace:0x<hex> 或精确名称全局解析。必须指定 --confirm。checkout 目录与分支保留；同仓库或项目的其他工作区\n继续运行。默认等待工作区消失（--timeout，默认 30000 毫秒；超时以 7 退出，关闭继续进行）。--detach 返回已接纳回执，包含关闭请求 ID 与稳定的工作区/context ID。--dry-run 无需 --confirm，列出将结束的终端、标题与 Agent，以及其中哪些可能正在运行程序。用 operation status <request-id> 观测；只有显式 operation resume 才恢复符合条件的保留尝试。关闭项目全部成员使用 project close-all --confirm。",
     );
 
 pub(super) const HELP_WORKSPACE_MOVE_EN: crate::cli_text::HelpDetails =

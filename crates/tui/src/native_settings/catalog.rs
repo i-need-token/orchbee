@@ -101,7 +101,7 @@ impl Category {
             Self::Worktrees => words("Worktrees", "工作树"),
             Self::Notifications => words("Notifications", "通知"),
             Self::Keyboard => words("Keyboard", "快捷键"),
-            Self::Agents => words("Agents", "智能体"),
+            Self::Agents => words("Agents", "Agent"),
             Self::Machines => words("Machines", "机器"),
             Self::About => words("About", "关于"),
         }
@@ -234,11 +234,11 @@ impl Group {
             Self::AgentConfirmations => titled("Allow routine confirmations", "自动允许常规确认")
                 .described(
                     "Presses the Agent's allow-once for you.",
-                    "替你按下智能体的单次允许。",
+                    "替你按下 Agent 的单次允许。",
                 )
                 .noted(
                     "Request more Agents in a GitHub issue.",
-                    "可在 GitHub issue 中申请更多智能体。",
+                    "可在 GitHub issue 中申请更多 Agent。",
                 ),
         }
     }

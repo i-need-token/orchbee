@@ -301,7 +301,7 @@ impl Locale {
             (Self::ZhCn, Some(id)) => {
                 format!("没能续接 {} 对话。", self.agent_provider_name(id))
             }
-            (Self::ZhCn, None) => "没能续接智能体对话。".into(),
+            (Self::ZhCn, None) => "没能续接 Agent 对话。".into(),
         }
     }
 
@@ -383,7 +383,7 @@ impl Locale {
             // Without its command the notice still says what happened.
             N::ConfirmationAllowed(kind) => self.confirmation_allowed(kind, "…"),
             N::ConfirmationStopped => self.confirmation_stopped_forms()[0].to_owned(),
-            N::AgentUnavailable => say("Couldn't go to the Agent.", "没能跳到这个智能体。"),
+            N::AgentUnavailable => say("Couldn't go to the Agent.", "没能跳到这个 Agent。"),
             N::NoWorkspace => self.no_current_workspace().to_owned(),
             N::WorkspaceNotReady => say(
                 "Couldn't start the worktree action.",

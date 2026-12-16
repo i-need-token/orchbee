@@ -39,7 +39,7 @@ impl ActionCategory {
             Self::Tab => crate::localization::words("Tabs", "标签页"),
             Self::Pane => crate::localization::words("Panels", "面板"),
             Self::Navigation => crate::localization::words("Navigation", "导航"),
-            Self::Agent => crate::localization::words("Agents", "智能体"),
+            Self::Agent => crate::localization::words("Agents", "Agent"),
             Self::Input => crate::localization::words("Input", "输入"),
         }
     }

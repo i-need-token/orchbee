@@ -146,34 +146,35 @@ impl super::CliText {
             ),
             HelpTopic::Family(Family::Agent) => (
                 "Find, run and interact with AI Agents.",
-                "查找、启动并操作 AI 智能体。",
+                "查找、启动并操作 AI Agent。",
             ),
             HelpTopic::Command(CommandPath::AgentList) => {
-                ("List observed Agents.", "列出已发现的智能体。")
+                ("List observed Agents.", "列出已发现的 Agent。")
             }
             HelpTopic::Command(CommandPath::AgentGet) => {
-                ("Show one Agent and its state.", "查看一个智能体及其状态。")
+                ("Show one Agent and its state.", "查看一个 Agent 及其状态。")
             }
             HelpTopic::Command(CommandPath::AgentFocus) => (
                 "Focus the terminal containing an Agent.",
-                "聚焦智能体所在的终端。",
+                "聚焦 Agent 所在的终端。",
             ),
-            HelpTopic::Command(CommandPath::AgentRead) => {
-                ("Read an Agent's terminal output.", "读取智能体的终端输出。")
-            }
+            HelpTopic::Command(CommandPath::AgentRead) => (
+                "Read an Agent's terminal output.",
+                "读取 Agent 的终端输出。",
+            ),
             HelpTopic::Command(CommandPath::AgentStart) => (
                 "Start an Agent in a new Tab, a split, a child terminal, or an idle terminal.",
-                "在新标签页、拆分面板、子终端或空闲终端中启动智能体。",
+                "在新标签页、拆分面板、子终端或空闲终端中启动 Agent。",
             ),
             HelpTopic::Command(CommandPath::AgentPrompt) => {
-                ("Submit a prompt to an Agent.", "向智能体提交提示词。")
+                ("Submit a prompt to an Agent.", "向 Agent 提交提示词。")
             }
             HelpTopic::Command(CommandPath::AgentSendKeys) => {
-                ("Send key presses to an Agent.", "向智能体发送按键。")
+                ("Send key presses to an Agent.", "向 Agent 发送按键。")
             }
             HelpTopic::Command(CommandPath::AgentWait) => (
                 "Wait for an Agent to match a condition.",
-                "等待智能体满足指定条件。",
+                "等待 Agent 满足指定条件。",
             ),
             HelpTopic::Family(Family::Project) => (
                 "Group related workspaces into projects.",
@@ -199,7 +200,7 @@ impl super::CliText {
             }
             HelpTopic::Command(CommandPath::AgentAttach) => (
                 "Interact with an Agent's terminal.",
-                "进入智能体所在的终端。",
+                "进入 Agent 所在的终端。",
             ),
             HelpTopic::Family(Family::WorkbenchClient) => (
                 "Stream terminal frames and control messages.",
@@ -347,15 +348,15 @@ impl super::CliText {
             }
             HelpTopic::Command(CommandPath::PanelReportAgent) => (
                 "Report an Agent associated with a panel.",
-                "报告面板关联的智能体。",
+                "报告面板关联的 Agent。",
             ),
             HelpTopic::Command(CommandPath::PanelClearAgentAuthority) => (
                 "Clear an Agent reporting assignment.",
-                "清除智能体状态报告关联。",
+                "清除 Agent 状态报告关联。",
             ),
             HelpTopic::Command(CommandPath::PanelReleaseAgent) => (
                 "Release a panel's Agent association.",
-                "解除面板的智能体关联。",
+                "解除面板的 Agent 关联。",
             ),
             HelpTopic::Command(CommandPath::WorkspaceReportMetadata) => (
                 "Update temporary workspace display details.",
@@ -572,7 +573,7 @@ impl super::CliText {
             }
             HelpTopic::Command(CommandPath::ServerUpdateAgentManifests) => (
                 "Download and apply Agent detection rules.",
-                "下载并应用智能体识别规则。",
+                "下载并应用 Agent 识别规则。",
             ),
             HelpTopic::Command(CommandPath::ConfigReload) => (
                 "Reload the running session's configuration.",
@@ -680,11 +681,11 @@ impl super::CliText {
             ),
             HelpTopic::Command(CommandPath::ServerAgentManifests) => (
                 "Show the active Agent detection rules.",
-                "显示当前智能体识别规则。",
+                "显示当前 Agent 识别规则。",
             ),
             HelpTopic::Command(CommandPath::ServerReloadAgentManifests) => (
                 "Reload local Agent detection rules.",
-                "重新加载本地智能体识别规则。",
+                "重新加载本地 Agent 识别规则。",
             ),
             HelpTopic::Command(CommandPath::ServerStop) => (
                 "Stop the selected local session and its terminals; requires confirmation (--confirm outside release).",
@@ -755,22 +756,25 @@ impl super::CliText {
 
             HelpText::GlobalOptions => ("Global options", "全局选项"),
             HelpText::Terminals => ("Terminals and layout", "终端与布局"),
-            HelpText::Agents => ("Agents and workflows", "智能体与工作流程"),
+            HelpText::Agents => ("Agents and workflows", "Agent 与工作流程"),
             HelpText::Sessions => ("Sessions and connections", "会话与连接"),
             HelpText::Setup => ("Setup", "设置"),
             HelpText::Introduction => (
                 "Orchestrate all your AI Agents in one space.",
-                "所有 AI 智能体，一处编排。",
+                "所有 AI Agent，一处编排。",
             ),
             HelpText::OpenTerminal => ("Open the terminal interface.", "打开终端界面。"),
             HelpText::NewWorkspace => (
                 "Create a workspace and its first terminal.",
                 "创建工作区及其首个终端。",
             ),
-            HelpText::ListAgents => ("See your active Agents.", "查看正在运行的智能体。"),
+            HelpText::ListAgents => ("See your active Agents.", "查看正在运行的 Agent。"),
             HelpText::ShowHelp => ("Show this help and exit.", "显示本帮助后退出。"),
             HelpText::ShowVersion => ("Print the installed version.", "显示已安装的版本。"),
-            HelpText::ShowSkill => ("Print the offline Agent guide.", "显示离线智能体使用指南。"),
+            HelpText::ShowSkill => (
+                "Print the offline Agent guide.",
+                "显示离线 Agent 使用指南。",
+            ),
             HelpText::Session => (
                 "Select a local Orchbee session; default: default.",
                 "选择本地 Orchbee 会话；默认 default。",

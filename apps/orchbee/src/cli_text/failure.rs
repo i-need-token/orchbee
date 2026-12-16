@@ -268,7 +268,7 @@ impl super::CliText {
             if failure.kind == FailureKind::NotFound {
                 let refusal = match self.locale {
                     Locale::EnUs => "No Agent session or name matches the target.",
-                    Locale::ZhCn => "没有与目标匹配的智能体会话或名称。",
+                    Locale::ZhCn => "没有与目标匹配的 Agent 会话或名称。",
                 };
                 return self.cli_with_list_hint(refusal, "orchbee agent list");
             }
@@ -281,7 +281,7 @@ impl super::CliText {
             {
                 return match self.locale {
                     Locale::EnUs => "This Agent name or terminal is reserved by a pending launch. Retry after the reservation expires.\n",
-                    Locale::ZhCn => "此智能体名称或终端正被启动预留占用。请在预留到期后重试。\n",
+                    Locale::ZhCn => "此 Agent 名称或终端正被启动预留占用。请在预留到期后重试。\n",
                 }.to_owned();
             }
         }

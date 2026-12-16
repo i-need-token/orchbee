@@ -12,7 +12,7 @@ pub(super) const HELP_AGENT_LIST_EN: crate::cli_text::HelpDetails =
 pub(super) const HELP_AGENT_LIST_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee agent list [--include-ended] [--limit <n>] [--cursor <c>] [--client <id>] [--format text|json]",
-        "列出运行中的本地会话观察到的智能体会话。'--include-ended' 包含已结束会话；'--limit' 每页 1-100 条（默认 50）。规范会话与物理终端智能体会合并；每行保留来源分面、协调后的状态、位置和运行时名称。'--client' 添加独立的客户端观察，不改变语义状态。JSON 使用 orchbee.agent.list v1。其 'u1.<base64url>' 游标最多 1024 个字符；旧游标或过期游标需要重新开始列表。所有支持的平台均使用 v1，并明确不支持的分面。",
+        "列出运行中的本地会话观察到的 Agent 会话。'--include-ended' 包含已结束会话；'--limit' 每页 1-100 条（默认 50）。规范会话与物理终端 Agent 会合并；每行保留来源分面、协调后的状态、位置和运行时名称。'--client' 添加独立的客户端观察，不改变语义状态。JSON 使用 orchbee.agent.list v1。其 'u1.<base64url>' 游标最多 1024 个字符；旧游标或过期游标需要重新开始列表。所有支持的平台均使用 v1，并明确不支持的分面。",
     );
 
 pub(super) const HELP_AGENT_GET_EN: crate::cli_text::HelpDetails =
@@ -24,7 +24,7 @@ pub(super) const HELP_AGENT_GET_EN: crate::cli_text::HelpDetails =
 pub(super) const HELP_AGENT_GET_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee agent get (<target> | --panel <panel> | --terminal <terminal>) [--client <id>] [--format text|json]",
-        "显示一个智能体会话，通过与 agent list 相同的投影解析规范会话和物理终端智能体。其 JSON 使用 orchbee.agent.get v1：'agent' 携带提供方、语义状态、来源、位置和 cwd；'inspection' 携带分面详情；'explanation'（规范会话的状态依据、新鲜度含义和能力上限）或 'detection'（终端智能体的规则评估）说明状态如何得出，另一项为 null。'--client' 添加客户端观察，不替换语义状态。\n\n目标使用共享智能体 selector：'@agent:<kind>' 选择唯一提供方；'@agent:<n>' 选择完整列表中的一基序号（不是页内序号）。裸名称仍优先匹配 Server 别名，然后回退到提供方匹配。get、read、prompt、send-keys、wait 和 focus 共用此解析器；有歧义时拒绝。",
+        "显示一个 Agent 会话，通过与 agent list 相同的投影解析规范会话和物理终端 Agent。其 JSON 使用 orchbee.agent.get v1：'agent' 携带提供方、语义状态、来源、位置和 cwd；'inspection' 携带分面详情；'explanation'（规范会话的状态依据、新鲜度含义和能力上限）或 'detection'（终端 Agent 的规则评估）说明状态如何得出，另一项为 null。'--client' 添加客户端观察，不替换语义状态。\n\n目标使用共享 Agent selector：'@agent:<kind>' 选择唯一提供方；'@agent:<n>' 选择完整列表中的一基序号（不是页内序号）。裸名称仍优先匹配 Server 别名，然后回退到提供方匹配。get、read、prompt、send-keys、wait 和 focus 共用此解析器；有歧义时拒绝。",
     );
 
 pub(super) const HELP_AGENT_PROMPT_WINDOWS_EN: crate::cli_text::HelpDetails =
@@ -36,7 +36,7 @@ pub(super) const HELP_AGENT_PROMPT_WINDOWS_EN: crate::cli_text::HelpDetails =
 pub(super) const HELP_AGENT_PROMPT_WINDOWS_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee agent prompt (<target> | --panel <panel> | --terminal <terminal>) <text> [--wait] [--until <condition>]... [--timeout <ms> | --forever] [--client <id>] [--format text|json]",
-        "向正在运行的智能体发送提示。使用 --wait 观察其后续状态。\n目标可用 '@agent:<kind>' 选择唯一提供方，或用 '@agent:<n>' 选择完整智能体列表中的一基序号（不是当前页序号）。裸名称仍优先匹配 Server 别名，然后回退到提供方匹配。get、read、prompt、send-keys、wait 和 focus 共用此解析器。\n--until、--timeout 和 --forever 要求 --wait。投递结果不确定时，重试前先检查终端。",
+        "向正在运行的 Agent 发送提示。使用 --wait 观察其后续状态。\n目标可用 '@agent:<kind>' 选择唯一提供方，或用 '@agent:<n>' 选择完整 Agent 列表中的一基序号（不是当前页序号）。裸名称仍优先匹配 Server 别名，然后回退到提供方匹配。get、read、prompt、send-keys、wait 和 focus 共用此解析器。\n--until、--timeout 和 --forever 要求 --wait。投递结果不确定时，重试前先检查终端。",
     );
 
 pub(super) const HELP_AGENT_SEND_KEYS_WINDOWS_EN: crate::cli_text::HelpDetails =
@@ -48,7 +48,7 @@ pub(super) const HELP_AGENT_SEND_KEYS_WINDOWS_EN: crate::cli_text::HelpDetails =
 pub(super) const HELP_AGENT_SEND_KEYS_WINDOWS_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee agent send-keys (<target> | --panel <panel> | --terminal <terminal>) <key>... [--format text|json]",
-        "向一个存活智能体终端发送 1..64 个语义按键或组合（enter、ctrl+c、alt+left、ctrl+shift+a）。目标可用 '@agent:<kind>' 选择唯一提供方，或用 '@agent:<n>' 选择完整智能体列表中的一基序号（不是当前页序号）。裸名称仍优先匹配 Server 别名，然后回退到提供方匹配。get、read、prompt、send-keys、wait 和 focus 共用此解析器。\n使用 orchbee.terminal.send 回执。不重放不确定输入。",
+        "向一个存活 Agent 终端发送 1..64 个语义按键或组合（enter、ctrl+c、alt+left、ctrl+shift+a）。目标可用 '@agent:<kind>' 选择唯一提供方，或用 '@agent:<n>' 选择完整 Agent 列表中的一基序号（不是当前页序号）。裸名称仍优先匹配 Server 别名，然后回退到提供方匹配。get、read、prompt、send-keys、wait 和 focus 共用此解析器。\n使用 orchbee.terminal.send 回执。不重放不确定输入。",
     );
 
 pub(super) const HELP_AGENT_WAIT_EN: crate::cli_text::HelpDetails =
@@ -60,7 +60,7 @@ pub(super) const HELP_AGENT_WAIT_EN: crate::cli_text::HelpDetails =
 pub(super) const HELP_AGENT_WAIT_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee agent wait (<target> | --panel <panel> | --terminal <terminal>) [--client <id>] [--until <条件>]... [--after-revision <n>] [--timeout <毫秒> | --forever] [--format text|json]",
-        "固定一个智能体，结合当前样本和保留变更页等待。\n默认 idle、done、blocked，无总超时；保留变更页中的命中证据。--timeout 设置整个操作的\n1-86400000 毫秒（一天）期限；--forever 是无总超时的显式同义选项，与 --timeout 互斥。每次读取最多五秒；Ctrl+C 结束等待，读取失败不重新连接。条件：blocked、done、needs-attention、failed、succeeded、canceled、\ninterrupted、working、idle、unknown、ended、fresh、stale、disconnected。状态条件要求 fresh；blocked 表示 needs-attention；done 表示\nsucceeded/failed/canceled/interrupted，不合并客户端未看见状态。\n--after-revision 是全局修订门槛，不代表回合身份。即使最新状态不同，短暂命中的变更仍作为证据返回。JSON v1 将可空 matchedChange 与当前 session/revision 分开；使用 --client 时在 v1 增加独立客户端投影。历史丢失或外部游标明确失败；会话已结束且没有条件命中时拒绝。客户端未看见状态仅为采样，不改变规范状态。目标：'@agent:<kind>' 选择唯一提供方；'@agent:<n>' 选择完整智能体列表中的一基序号（不是当前页序号）。裸名称仍优先匹配 Server 别名，然后回退到提供方匹配。get、read、prompt、send-keys、wait 和 focus 共用此解析器；部分投影不能证明提供方匹配唯一。等待前只解析一次；效果绑定并复核已解析的物理智能体。",
+        "固定一个 Agent，结合当前样本和保留变更页等待。\n默认 idle、done、blocked，无总超时；保留变更页中的命中证据。--timeout 设置整个操作的\n1-86400000 毫秒（一天）期限；--forever 是无总超时的显式同义选项，与 --timeout 互斥。每次读取最多五秒；Ctrl+C 结束等待，读取失败不重新连接。条件：blocked、done、needs-attention、failed、succeeded、canceled、\ninterrupted、working、idle、unknown、ended、fresh、stale、disconnected。状态条件要求 fresh；blocked 表示 needs-attention；done 表示\nsucceeded/failed/canceled/interrupted，不合并客户端未看见状态。\n--after-revision 是全局修订门槛，不代表回合身份。即使最新状态不同，短暂命中的变更仍作为证据返回。JSON v1 将可空 matchedChange 与当前 session/revision 分开；使用 --client 时在 v1 增加独立客户端投影。历史丢失或外部游标明确失败；会话已结束且没有条件命中时拒绝。客户端未看见状态仅为采样，不改变规范状态。目标：'@agent:<kind>' 选择唯一提供方；'@agent:<n>' 选择完整 Agent 列表中的一基序号（不是当前页序号）。裸名称仍优先匹配 Server 别名，然后回退到提供方匹配。get、read、prompt、send-keys、wait 和 focus 共用此解析器；部分投影不能证明提供方匹配唯一。等待前只解析一次；效果绑定并复核已解析的物理 Agent。",
     );
 
 pub(super) const HELP_AGENT_ATTACH_EN: crate::cli_text::HelpDetails =
@@ -72,7 +72,7 @@ pub(super) const HELP_AGENT_ATTACH_EN: crate::cli_text::HelpDetails =
 pub(super) const HELP_AGENT_ATTACH_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee agent attach (<target> | --panel <panel> | --terminal <terminal>) [--takeover] [--timeout ms] [--mouse on|off] [--format text|json]",
-        "解析唯一的活动智能体终端，再进入 terminal attach 界面。目标可为名称、会话或面板；--panel 可显式替代位置参数。不聚焦或启动资源。Ctrl+b q 脱离，Ctrl+C 交付应用；必须使用终端\nstdin/stdout。默认不限总时长、启用鼠标。接管、超时、清理和输入语义见\nhelp terminal attach。",
+        "解析唯一的活动 Agent 终端，再进入 terminal attach 界面。目标可为名称、会话或面板；--panel 可显式替代位置参数。不聚焦或启动资源。Ctrl+b q 脱离，Ctrl+C 交付应用；必须使用终端\nstdin/stdout。默认不限总时长、启用鼠标。接管、超时、清理和输入语义见\nhelp terminal attach。",
     );
 
 pub(super) const HELP_AGENT_OUTPUT_EN: crate::cli_text::HelpDetails =
@@ -94,7 +94,7 @@ impl super::CliText {
     pub(crate) const fn cli_agent_empty(self) -> &'static str {
         match self.locale {
             Locale::EnUs => "No agent sessions.\n",
-            Locale::ZhCn => "没有智能体会话。\n",
+            Locale::ZhCn => "没有 Agent 会话。\n",
         }
     }
 
@@ -147,7 +147,7 @@ impl super::CliText {
                 format!("{handle} 命中 {conditions}（状态序号 {sequence}，用时 {elapsed_ms}ms）\n")
             }
             (Locale::ZhCn, None) => {
-                format!("智能体终端命中 {conditions}（状态序号 {sequence}，用时 {elapsed_ms}ms）\n")
+                format!("Agent 终端命中 {conditions}（状态序号 {sequence}，用时 {elapsed_ms}ms）\n")
             }
         }
     }
@@ -224,7 +224,7 @@ impl super::CliText {
                 reason.unwrap_or("unknown")
             ),
             (Locale::ZhCn, None) => {
-                format!("智能体运行时不可用：{}\n", reason.unwrap_or("unknown"))
+                format!("Agent 运行时不可用：{}\n", reason.unwrap_or("unknown"))
             }
         }
     }
@@ -426,13 +426,13 @@ impl super::CliText {
                 let escaped = crate::cli_text::escape::quoted(session);
                 let refusal = match self.locale {
                     Locale::EnUs => format!("No agent session matches {escaped}."),
-                    Locale::ZhCn => format!("没有与 {escaped} 匹配的智能体会话。"),
+                    Locale::ZhCn => format!("没有与 {escaped} 匹配的 Agent 会话。"),
                 };
                 self.cli_with_list_hint(&refusal, "orchbee agent list")
             }
             FailureKind::Denied => match self.locale {
                 Locale::EnUs => "The local session denied the agent read.\n".to_owned(),
-                Locale::ZhCn => "本地会话拒绝了本次智能体读取。\n".to_owned(),
+                Locale::ZhCn => "本地会话拒绝了本次 Agent 读取。\n".to_owned(),
             },
             FailureKind::Rejected => {
                 let stage = failure
@@ -455,19 +455,19 @@ impl super::CliText {
                             )
                         }
                         (Locale::ZhCn, "history-lost" | "cursor-invalid" | "revision-ahead") => {
-                            format!("终端智能体观测拒绝了游标或栅栏（{reason}）。\n")
+                            format!("终端 Agent 观测拒绝了游标或栅栏（{reason}）。\n")
                         }
                         (Locale::EnUs, "canonical-condition-required") => {
                             "This wait condition requires a canonical Agent session.\n".to_owned()
                         }
                         (Locale::ZhCn, "canonical-condition-required") => {
-                            "该等待条件需要规范的智能体会话。\n".to_owned()
+                            "该等待条件需要规范的 Agent 会话。\n".to_owned()
                         }
                         (Locale::EnUs, _) => {
                             format!("The terminal Agent rejected the request ({reason}).\n")
                         }
                         (Locale::ZhCn, _) => {
-                            format!("终端智能体拒绝了请求（{reason}）。\n")
+                            format!("终端 Agent 拒绝了请求（{reason}）。\n")
                         }
                     };
                 }
@@ -476,7 +476,7 @@ impl super::CliText {
                         format!("The local session rejected the agent list cursor ({reason}).\n")
                     }
                     Locale::ZhCn => {
-                        format!("本地会话拒绝了该智能体列表游标（{reason}）。\n")
+                        format!("本地会话拒绝了该 Agent 列表游标（{reason}）。\n")
                     }
                 }
             }
@@ -484,7 +484,7 @@ impl super::CliText {
                 Locale::EnUs => {
                     "The agent observation runtime is unavailable right now.\n".to_owned()
                 }
-                Locale::ZhCn => "智能体观察运行时当前不可用。\n".to_owned(),
+                Locale::ZhCn => "Agent 观察运行时当前不可用。\n".to_owned(),
             },
             FailureKind::Timeout => self.cli_agent_timeout(failure),
             FailureKind::TransportLoss => match self.locale {
@@ -492,25 +492,25 @@ impl super::CliText {
                     "The connection to the local session was lost during the agent read.\n"
                         .to_owned()
                 }
-                Locale::ZhCn => "与本地会话的连接在智能体读取期间中断。\n".to_owned(),
+                Locale::ZhCn => "与本地会话的连接在 Agent 读取期间中断。\n".to_owned(),
             },
             FailureKind::Cancelled => match self.locale {
                 Locale::EnUs => "The agent read was cancelled.\n".to_owned(),
-                Locale::ZhCn => "智能体读取已被取消。\n".to_owned(),
+                Locale::ZhCn => "Agent 读取已被取消。\n".to_owned(),
             },
             FailureKind::ProtocolInvalid => match self.locale {
                 Locale::EnUs => {
                     "The local session answered the agent read with an invalid protocol response.\n"
                         .to_owned()
                 }
-                Locale::ZhCn => "本地会话对本次智能体读取返回了无效的协议响应。\n".to_owned(),
+                Locale::ZhCn => "本地会话对本次 Agent 读取返回了无效的协议响应。\n".to_owned(),
             },
             _ => match self.locale {
                 Locale::EnUs => {
                     "The CLI hit an internal failure during the agent read; no data was written.\n"
                         .to_owned()
                 }
-                Locale::ZhCn => "CLI 在智能体读取期间发生内部错误；未写出任何数据。\n".to_owned(),
+                Locale::ZhCn => "CLI 在 Agent 读取期间发生内部错误；未写出任何数据。\n".to_owned(),
             },
         }
     }
@@ -526,7 +526,7 @@ impl super::CliText {
                 Locale::EnUs => {
                     format!("The agent read did not finish within its {limit} limit.\n")
                 }
-                Locale::ZhCn => format!("智能体读取未能在 {limit} 时限内完成。\n"),
+                Locale::ZhCn => format!("Agent 读取未能在 {limit} 时限内完成。\n"),
             };
         };
         let separator = match self.locale {
@@ -551,7 +551,7 @@ impl super::CliText {
                         "The agent did not start working within {budget} of the prompt, so the wait for {until} ended there.\n"
                     ),
                     Locale::ZhCn => format!(
-                        "提示词发送后 {budget} 内智能体未开始工作，对 {until} 的等待就此结束。\n"
+                        "提示词发送后 {budget} 内 Agent 未开始工作，对 {until} 的等待就此结束。\n"
                     ),
                 }
             }
@@ -562,7 +562,7 @@ impl super::CliText {
                         "The wait stopped early: one read of the agent state did not answer within its {budget} limit, and no awaited state ({until}) had appeared.\n"
                     ),
                     Locale::ZhCn => format!(
-                        "等待提前结束：一次智能体状态读取未能在 {budget} 时限内返回，所等待的状态（{until}）尚未出现。\n"
+                        "等待提前结束：一次 Agent 状态读取未能在 {budget} 时限内返回，所等待的状态（{until}）尚未出现。\n"
                     ),
                 }
             }

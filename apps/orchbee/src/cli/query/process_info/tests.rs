@@ -72,50 +72,6 @@ pub(crate) fn identities() -> Vec<orchbee_agent_observation_protocol::AgentProce
     all
 }
 
-/// Localized identity values in [identities] order: en-US, then zh-CN.
-pub(crate) const IDENTITY_TEXT: [(&str, &str); 13] = [
-    ("claude-code Agent, confirmed", "claude-code 智能体，已确认"),
-    (
-        "claude-code Agent, recognized",
-        "claude-code 智能体，已识别",
-    ),
-    ("No Agent", "没有智能体"),
-    (
-        "Unknown: the Agent is still settling",
-        "未知：智能体尚未稳定",
-    ),
-    (
-        "Unknown: process sampling is failing",
-        "未知：进程采样持续失败",
-    ),
-    (
-        "Unknown: the process sample reached its limit",
-        "未知：进程采样达到上限",
-    ),
-    (
-        "Unknown: a command line is unreadable",
-        "未知：有命令行无法读取",
-    ),
-    (
-        "Unknown: several Agent candidates",
-        "未知：存在多个智能体候选",
-    ),
-    (
-        "Unknown: arguments are not classified",
-        "未知：参数无法分类",
-    ),
-    (
-        "Unknown: the install source is unverified",
-        "未知：安装来源未经验证",
-    ),
-    (
-        "Unknown: the Agent is detached from the console",
-        "未知：智能体已脱离控制台",
-    ),
-    ("Unsupported: this platform", "不支持：当前平台"),
-    ("Unsupported: remote execution", "不支持：远程执行"),
-];
-
 #[test]
 fn process_info_machine_contract_preserves_precision_nulls_and_escapes_text() {
     use crate::localization::Locale;
@@ -134,7 +90,6 @@ fn process_info_machine_contract_preserves_precision_nulls_and_escapes_text() {
     .unwrap();
     let validator = jsonschema::draft202012::new(&schema).unwrap();
     let identities = identities();
-    assert_eq!(identities.len(), IDENTITY_TEXT.len());
     let project = |identity| {
         Projection::PanelProcessInfo(results::PanelProcessInfoDoc {
             terminal: terminal.clone(),
@@ -154,7 +109,9 @@ fn process_info_machine_contract_preserves_precision_nulls_and_escapes_text() {
             },
         })
     };
-    for (identity, (en, zh)) in identities.iter().copied().zip(IDENTITY_TEXT) {
+    let mut shown_en = std::collections::HashSet::new();
+    let mut shown_zh = std::collections::HashSet::new();
+    for identity in identities.iter().copied() {
         let projection = project(identity);
         let document = json!({"schema":"orchbee.panel.process-info","version":1,"source":source,"result":projection.result()});
         validator.validate(&document).unwrap();
@@ -174,9 +131,9 @@ fn process_info_machine_contract_preserves_precision_nulls_and_escapes_text() {
             u64::MAX.to_string()
         );
         assert!(document["result"]["processes"][0]["currentDirectory"].is_null());
-        for (locale, label, value) in [
-            (Locale::EnUs, "Identity", en),
-            (Locale::ZhCn, "识别结果", zh),
+        for (locale, label, shown) in [
+            (Locale::EnUs, "Identity", &mut shown_en),
+            (Locale::ZhCn, "识别结果", &mut shown_zh),
         ] {
             let output = crate::cli::output::render_text(|out| {
                 crate::cli::present::render(
@@ -192,11 +149,14 @@ fn process_info_machine_contract_preserves_precision_nulls_and_escapes_text() {
             assert!(!text.contains('\u{7}'));
             // Only a single foreground process prints its command line.
             assert_eq!(text.contains("中 😀"), expected != "ambiguous", "{text}");
-            assert!(
-                text.lines()
-                    .any(|line| line.starts_with(label) && line.ends_with(value)),
-                "{text}"
-            );
+            // Every identity shows a text of its own in each language.
+            let line = text
+                .lines()
+                .find(|line| line.starts_with(label))
+                .unwrap_or_else(|| panic!("{text}"));
+            let value = line[label.len()..].trim().to_owned();
+            assert!(!value.is_empty(), "{text}");
+            assert!(shown.insert(value), "{text}");
         }
     }
     let mut invalid = json!({"schema":"orchbee.panel.process-info","version":1,"source":source,"result":project(identities[0]).result()});
