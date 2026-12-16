@@ -76,7 +76,7 @@ export function buildWorkbenchTabMoveGroups({
 			direction === 'right' ? messages.newAreaRight : messages.newAreaBelow,
 			moveTo(
 				// The only Tab of a docked Area would only leave it empty beside itself.
-				(alone && !scene.floating) || beside === null
+				alone && !scene.floating
 					? null
 					: { direction, kind: 'new-area', target: { kind: 'tabs', terminalContextId: beside } },
 			),

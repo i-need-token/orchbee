@@ -244,14 +244,17 @@ export function registerWorkbenchAreaActions({
 			terminalContextId: target.terminalContextId,
 		};
 	};
-	/** A floating window of one Tab and one Panel, and the Tab it docks to: its Workspace's current one. */
+	/**
+	 * A floating window of one Tab and one Panel, and the Tab it docks to: the current one of the docked
+	 * Area this window's keys last acted on, else of the first.
+	 */
 	const dockTarget = ({ terminalContextId }: WorkbenchFloatingAreaInput) => {
 		const area = areaOf(terminalContextId);
 		const [tab, ...otherTabs] = tabsOf(terminalContextId);
 		if (area?.floating !== true || tab === undefined || otherTabs.length > 0) return null;
 		const [panel, ...otherPanels] = collectPanelLeaves(tab.root);
 		if (panel === undefined || otherPanels.length > 0) return null;
-		const docked = area.workspace.terminalContextId;
+		const docked = projectWorkspaceRuntime.getCurrentDockedArea(area.workspace);
 		return {
 			docked,
 			dockedTabId:
