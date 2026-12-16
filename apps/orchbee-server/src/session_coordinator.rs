@@ -371,6 +371,16 @@ impl SessionCoordinator {
         Some(self.workbench.as_mut()?.panel_metadata(request, now))
     }
 
+    /// Sets the side a new Workspace's File Bar takes.
+    pub(crate) fn set_new_workspace_file_bar(
+        &mut self,
+        side: orchbee_workbench_protocol::FileBarSide,
+    ) {
+        if let Some(authority) = self.workbench.as_mut() {
+            authority.set_new_workspace_file_bar(side);
+        }
+    }
+
     pub(crate) fn worktree_authority(&mut self) -> Option<&mut WorkbenchAuthority> {
         self.workbench.as_mut()
     }

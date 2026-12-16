@@ -123,6 +123,7 @@ impl ProcessObserver {
             !cfg!(debug_assertions) && !cfg!(test),
         )?;
         service.configuration.install_initial(configuration)?;
+        service.new_workspaces_follow_settings();
         let service = Arc::downgrade(service);
         let wake = Arc::clone(&self.wake);
         let spawned = thread::Builder::new()

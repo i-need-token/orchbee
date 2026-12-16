@@ -106,18 +106,32 @@ pub(super) fn explicit(
     last_identity: u128,
 ) -> Result<&mut WorkspaceLayout, PlanFailure> {
     if workspace.layout.is_none() {
-        workspace.layout = Some(WorkspaceLayout::single(
-            workspace.terminal_context_id.clone(),
-            parse(WorkbenchAreaId::parse, last_identity - 3)?,
+        workspace.layout = Some(single(
+            &workspace.terminal_context_id,
             FileBarSide::Right,
-            parse(WorkbenchAreaSplitId::parse, last_identity - 2)?,
-            [
-                parse(WorkbenchAreaSlotId::parse, last_identity - 1)?,
-                parse(WorkbenchAreaSlotId::parse, last_identity)?,
-            ],
-        ));
+            last_identity,
+        )?);
     }
     workspace.layout.as_mut().ok_or(PlanFailure::Internal)
+}
+
+/// The Area of Tabs `terminal_context_id` alone with the File Bar on its `side` at even shares,
+/// from the four identities that end at `last_identity`.
+pub(super) fn single(
+    terminal_context_id: &WorkbenchTerminalContextId,
+    side: FileBarSide,
+    last_identity: u128,
+) -> Result<WorkspaceLayout, PlanFailure> {
+    Ok(WorkspaceLayout::single(
+        terminal_context_id.clone(),
+        parse(WorkbenchAreaId::parse, last_identity - 3)?,
+        side,
+        parse(WorkbenchAreaSplitId::parse, last_identity - 2)?,
+        [
+            parse(WorkbenchAreaSlotId::parse, last_identity - 1)?,
+            parse(WorkbenchAreaSlotId::parse, last_identity)?,
+        ],
+    ))
 }
 
 /// Docks `area` on the `direction` side of `beside` in `layout`, taking half of its space, from

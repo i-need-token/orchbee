@@ -242,3 +242,94 @@ fn another_machine_starts_a_system_shell_in_place_of_a_custom_default_profile() 
         })
     );
 }
+
+/// `appearance.file_bar.position` in the Session's settings places a new Workspace's File Bar, from
+/// startup and after an edit; a Workspace already open keeps its own.
+#[test]
+fn a_new_workspace_puts_its_file_bar_where_the_session_settings_say() {
+    use orchbee_workbench_protocol::{
+        AreaNode, SnapshotReadIntent, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
+        WorkbenchCommandResult, WorkbenchLabel, WorkbenchRequestId, WorkbenchSnapshotOutcome,
+        WorkbenchSnapshotResult, WorkspaceLayout,
+    };
+    let fixture = private_root();
+    let session =
+        orchbee_workbench_protocol::SessionId::parse("11111111111111111111111111111111").unwrap();
+    let service = LocalTerminalService::from_identity(
+        Arc::new(Mutex::new(WorkerRegistry::new())),
+        Ok(session.clone()),
+    );
+    std::fs::write(
+        fixture.file(),
+        "[appearance.file_bar]\nposition = \"left\"\n",
+    )
+    .unwrap();
+    service.install_configuration(&fixture.load()).unwrap();
+    let snapshot = || {
+        let read = WorkbenchRequest::SnapshotRead(SnapshotReadIntent {
+            protocol_version: ProtocolVersion,
+            request_id: WorkbenchRequestId::parse("44444444444444444444444444444444").unwrap(),
+        });
+        let Some(WorkbenchResponse::Snapshot(WorkbenchSnapshotResult {
+            outcome: WorkbenchSnapshotOutcome::Available { snapshot },
+            ..
+        })) = service.execute_workbench(read.try_into().unwrap(), false)
+        else {
+            panic!("snapshot");
+        };
+        snapshot
+    };
+    let create = |request_id: &str| {
+        let command = WorkbenchCommand {
+            protocol_version: ProtocolVersion,
+            request_id: WorkbenchRequestId::parse(request_id).unwrap(),
+            session_id: session.clone(),
+            expected_revision: snapshot().revision,
+            action: WorkbenchAction::WorkspaceCreate {
+                project_id: None,
+                label: WorkbenchLabel::parse("New").unwrap(),
+            },
+        };
+        let Some(WorkbenchResponse::Command(WorkbenchCommandResult {
+            outcome: WorkbenchCommandOutcome::WorkspaceCreated { workspace_id, .. },
+            ..
+        })) =
+            service.execute_workbench(WorkbenchRequest::Command(command).try_into().unwrap(), true)
+        else {
+            panic!("created");
+        };
+        workspace_id
+    };
+    let layout = |workspace_id| -> Option<WorkspaceLayout> {
+        snapshot()
+            .navigation
+            .workspace(workspace_id)
+            .unwrap()
+            .layout
+            .clone()
+    };
+    let file_bar_left = |layout: Option<WorkspaceLayout>| {
+        matches!(
+            layout.map(|layout| layout.root),
+            Some(AreaNode::Split { children, .. })
+                if matches!(children[0].node, AreaNode::FileBar { .. })
+        )
+    };
+
+    let left = create("55555555555555555555555555555555");
+    assert!(file_bar_left(layout(&left)));
+    let Outcome::Edited { .. } =
+        service.settings_outcome(&orchbee_workbench_protocol::SettingsOperation::Edit {
+            changes: vec![orchbee_workbench_protocol::SettingChange::Set {
+                key: orchbee_workbench_protocol::SettingPath::parse("appearance.file_bar.position")
+                    .unwrap(),
+                value: orchbee_workbench_protocol::SettingValue::Text("right".into()),
+            }],
+        })
+    else {
+        panic!("edited");
+    };
+    let right = create("66666666666666666666666666666666");
+    assert_eq!(layout(&right), None);
+    assert!(file_bar_left(layout(&left)));
+}
