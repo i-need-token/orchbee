@@ -738,6 +738,38 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.readings.rows',
 		'How many rows of the conversation are drawn now.',
 	),
+	scenarioAreaApproval: message(
+		'agentConversationPreview.scenario.area.approval',
+		'Heading of the scenarios that try out approvals.',
+	),
+	scenarioAreaAsyncQuestion: message(
+		'agentConversationPreview.scenario.area.asyncQuestion',
+		'Heading of the scenarios that try out questions the Agent asks while it goes on working.',
+	),
+	scenarioAreaComposer: message(
+		'agentConversationPreview.scenario.area.composer',
+		'Heading of the scenarios that try out the input box, sending, the queue and the Agent’s settings.',
+	),
+	scenarioAreaPlan: message(
+		'agentConversationPreview.scenario.area.plan',
+		'Heading of the scenarios that try out plans to review and plan progress.',
+	),
+	scenarioAreaQuestion: message(
+		'agentConversationPreview.scenario.area.question',
+		'Heading of the scenarios that try out questions the Agent stops to wait on.',
+	),
+	scenarioComposerQueued: message(
+		'agentConversationPreview.scenario.composer.queued',
+		'Scenario: the Agent is busy and three sent messages wait in its queue.',
+	),
+	scenarioList: message(
+		'agentConversationPreview.scenario.list',
+		'Heading of the list of hand-written conversations, each in a state records seldom hold; choosing one shows it in place of the record.',
+	),
+	scenarioRequestCommand: message(
+		'agentConversationPreview.scenario.request.command',
+		'Scenario: the Agent asks to run a command and offers four answers.',
+	),
 	subagent: message(
 		'agentConversationPreview.subagent',
 		'Tag in the list on a conversation a subagent wrote.',

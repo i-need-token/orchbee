@@ -1,0 +1,47 @@
+/* The scenarios by group: a heading over each group's entries, the chosen one marked. */
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
+}
+
+.title {
+	margin: 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm-strong);
+}
+
+.area {
+	display: flex;
+	flex-direction: column;
+}
+
+.heading {
+	margin: 0;
+	padding-block: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.item {
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	border: none;
+	border-radius: var(--ob-ref-radius-sm);
+	background: none;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-md);
+	text-align: start;
+}
+
+.item:hover {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.item[aria-pressed='true'] {
+	background: var(--ob-sys-color-surface-selected);
+}
+
+.item:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}

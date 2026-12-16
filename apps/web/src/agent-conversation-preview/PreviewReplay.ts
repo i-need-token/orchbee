@@ -1,5 +1,9 @@
 import type { AgentConversation, ConversationTurn } from '../agent-conversation-model';
-import type { ConversationFeed, ConversationSnapshot } from '../agent-conversation-view';
+import type {
+	ConversationActions,
+	ConversationFeed,
+	ConversationSnapshot,
+} from '../agent-conversation-view';
 import type { OpenedTranscript } from './OpenedTranscript';
 import { TurnReplay } from './TurnReplay';
 
@@ -64,6 +68,9 @@ class ReplayRun implements ConversationFeed {
 		this.#time = replay.timeAt(0);
 		this.#snapshot = replay.at(this.#time);
 	}
+
+	/** A replay takes nothing from the person: it only shows what happened. */
+	readonly actions: Partial<ConversationActions> = {};
 
 	readonly current = (): ConversationSnapshot => this.#snapshot;
 

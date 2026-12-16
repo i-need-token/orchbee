@@ -1,0 +1,6 @@
+/* The dock takes the room its parts need below the list, which keeps the rest. */
+.root {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+}

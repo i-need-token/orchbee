@@ -1,9 +1,18 @@
 import type {
 	AgentConversation,
+	BackgroundTask,
 	ConversationActivity,
+	ConversationAttachment,
+	ConversationCapabilities,
 	ConversationContent,
 	ConversationContentReference,
+	ConversationControl,
 	ConversationLink,
+	ConversationSendMode,
+	ConversationUsage,
+	PendingRequest,
+	PlanProgress,
+	QueuedMessage,
 } from '../agent-conversation-model';
 import type { ConversationPlace, SubagentSibling } from '../agent-conversation-policy';
 import type { MarkdownMessagePorts } from '../markdown-preview';
@@ -27,12 +36,25 @@ export interface ConversationSnapshot {
 	 * stands for; null once the whole record is read.
 	 */
 	readonly placeholderHeight: number | null;
+	/** What the Agent asks of the person, oldest first, the ones it no longer asks left out. */
+	readonly pending: readonly PendingRequest[];
+	/** Messages sent that wait for the Agent to take them, in the order they go. */
+	readonly queue: readonly QueuedMessage[];
+	/** What the Agent started and went on without waiting for. */
+	readonly background: readonly BackgroundTask[];
+	/** The list of steps the Agent keeps while it works; null where it keeps none. */
+	readonly plan: PlanProgress | null;
+	/** The model, reasoning effort and modes the person can choose, as the Agent reports them. */
+	readonly controls: readonly ConversationControl[];
+	readonly usage: ConversationUsage | null;
+	readonly capabilities: ConversationCapabilities;
 }
 
 /**
  * Where a view takes the conversation it shows from: what it holds now, word each time that changes,
- * and the time its moment stands at. A record read from a file changes as the rest of it is read; a
- * running Agent or a replay of one changes as each part arrives, at most once a frame.
+ * the time its moment stands at, and what the person can do with it. A record read from a file
+ * changes as the rest of it is read; a running Agent or a replay of one changes as each part arrives,
+ * at most once a frame.
  */
 export interface ConversationFeed {
 	/** The same object until something changes. */
@@ -40,6 +62,70 @@ export interface ConversationFeed {
 	readonly subscribe: (listener: () => void) => () => void;
 	/** The time the snapshot stands at: the clock's for a running Agent, a replay's own for a replay. */
 	readonly now: () => number;
+	/** What the Agent takes from the person now; an action it lacks is one it cannot take. */
+	readonly actions: Partial<ConversationActions>;
+}
+
+/**
+ * What became of an action: the Agent took it, or it did not, with its reason where it gave one. An
+ * action is done only once the Agent confirms it.
+ */
+export type ConversationActionResult =
+	| { readonly kind: 'done' }
+	| { readonly kind: 'failed'; readonly reason: string | null };
+
+/** What the person does through the view, each answered once the Agent took it or did not. */
+export interface ConversationActions {
+	readonly send: (message: ConversationOutgoingMessage) => Promise<ConversationActionResult>;
+	readonly stop: () => Promise<ConversationActionResult>;
+	/** Answers the request with this id; an id that is no longer asked makes the answer void. */
+	readonly answer: (answer: PendingAnswer) => Promise<ConversationActionResult>;
+	/** Takes the way out of a question that the Agent offers instead of an answer. */
+	readonly dismiss: (requestId: string) => Promise<ConversationActionResult>;
+	readonly setControl: (controlId: string, optionId: string) => Promise<ConversationActionResult>;
+	/** Takes a queued message back to edit it, which then waits in the input box. */
+	readonly editQueued: (messageId: string) => Promise<ConversationActionResult>;
+	readonly removeQueued: (messageId: string) => Promise<ConversationActionResult>;
+	readonly sendQueuedNow: (messageId: string) => Promise<ConversationActionResult>;
+	readonly stopBackground: (taskId: string) => Promise<ConversationActionResult>;
+	/** The draft the Agent's own input box holds, which the view's input box shares. */
+	readonly readDraft: () => Promise<string>;
+	readonly writeDraft: (text: string) => Promise<ConversationActionResult>;
+	readonly openFile: (path: string, line: number | null) => Promise<ConversationActionResult>;
+	readonly fileExists: (path: string) => Promise<boolean>;
+	/** Brings the Agent's terminal to the front, for what only it can do. */
+	readonly switchToTerminal: () => Promise<ConversationActionResult>;
+}
+
+/** A message the person sends. */
+interface ConversationOutgoingMessage {
+	/** The view's own id for it, which the source gives the message until the Agent's record replaces it. */
+	readonly localId: string;
+	readonly text: string;
+	readonly attachments: readonly ConversationAttachment[];
+	/** How it reaches a busy Agent; null for an idle one. */
+	readonly mode: ConversationSendMode | null;
+}
+
+/** The person's answer to a request: the option chosen, or the answers to its questions. */
+interface PendingAnswer {
+	readonly requestId: string;
+	/** For an approval or a plan review, the option chosen. */
+	readonly optionId: string | null;
+	/** What the person added, as how to change course after a rejection. */
+	readonly note: string | null;
+	/** For an approval that lets the command change, the command as the person changed it. */
+	readonly command: string | null;
+	/** For questions, an answer to each the person answered. */
+	readonly answers: readonly QuestionAnswer[];
+}
+
+interface QuestionAnswer {
+	readonly questionId: string;
+	readonly optionIds: readonly string[];
+	/** An answer of the person's own, where they wrote one. */
+	readonly other: string | null;
+	readonly note: string | null;
 }
 
 /** What the view asks of the application that shows it. */

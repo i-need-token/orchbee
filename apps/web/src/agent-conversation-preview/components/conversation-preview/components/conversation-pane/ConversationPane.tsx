@@ -5,63 +5,84 @@ import { useSyncExternalStore, type ReactNode } from 'react';
 import { AgentConversationView } from '../../../../../agent-conversation-view';
 import type { OpenedTranscript } from '../../../../OpenedTranscript';
 import type { PreviewReplay } from '../../../../PreviewReplay';
+import type { PreviewScenarios } from '../../../../PreviewScenarios';
 import type { PreviewSettings } from '../../../../PreviewSettings';
 import styles from './ConversationPane.module.css';
 
 interface ConversationPaneProps {
 	readonly opened: OpenedTranscript;
 	readonly replay: PreviewReplay;
+	readonly scenarios: PreviewScenarios;
 	readonly settings: PreviewSettings;
 }
 
 /**
- * The chosen conversation, or a replay of its longest turn, as wide as the width switch says and
- * hidden while the switch hides it; or what stands in its place.
+ * The chosen scenario, or else the chosen conversation or a replay of its longest turn, as wide as the
+ * width switch says and hidden while the switch hides it; or what stands in its place.
  */
-export function ConversationPane({ opened, replay, settings }: ConversationPaneProps): ReactNode {
+export function ConversationPane({
+	opened,
+	replay,
+	scenarios,
+	settings,
+}: ConversationPaneProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const state = useSyncExternalStore(opened.subscribe, opened.state);
 	const replayed = useSyncExternalStore(replay.subscribe, replay.state).replay;
+	const scenario = useSyncExternalStore(scenarios.subscribe, scenarios.state);
 	const { hidden, internalSteps, width } = useSyncExternalStore(settings.subscribe, settings.state);
 	const messages = agentConversationPreviewMessages;
 	let content: ReactNode;
-	switch (state.kind) {
-		case 'none':
-			content = <p className={styles['status']}>{intl.formatMessage(messages.choose)}</p>;
-			break;
-		case 'opening':
-			content = (
-				<>
-					<ViewProgress label={intl.formatMessage(messages.opening)} />
-					<p className={styles['status']}>{intl.formatMessage(messages.opening)}</p>
-				</>
-			);
-			break;
-		case 'failed':
-			content = (
-				<div className={styles['status']}>
-					<p className={styles['failure']}>{intl.formatMessage(messages.openFailed)}</p>
-					<Button size='sm' type='button' variant='outline' onClick={() => opened.retry()}>
-						{intl.formatMessage(messages.retry)}
-					</Button>
-				</div>
-			);
-			break;
-		case 'shown': {
-			const shown = replayed?.opening === state.opening ? replayed : null;
-			content = (
-				<AgentConversationView
-					key={
-						shown === null ? `record-${String(state.opening)}` : `replay-${String(shown.serial)}`
-					}
-					feed={shown?.feed ?? state.feed}
-					ports={state.ports}
-					revealRequest={state.revealRequest}
-					showInternalSteps={internalSteps}
-					trail={state.trail}
-				/>
-			);
-			break;
+	if (scenario.kind === 'shown') {
+		content = (
+			<AgentConversationView
+				key={`scenario-${String(scenario.serial)}`}
+				feed={scenario.feed}
+				ports={scenario.ports}
+				revealRequest={null}
+				showInternalSteps={internalSteps}
+				trail={null}
+			/>
+		);
+	} else {
+		switch (state.kind) {
+			case 'none':
+				content = <p className={styles['status']}>{intl.formatMessage(messages.choose)}</p>;
+				break;
+			case 'opening':
+				content = (
+					<>
+						<ViewProgress label={intl.formatMessage(messages.opening)} />
+						<p className={styles['status']}>{intl.formatMessage(messages.opening)}</p>
+					</>
+				);
+				break;
+			case 'failed':
+				content = (
+					<div className={styles['status']}>
+						<p className={styles['failure']}>{intl.formatMessage(messages.openFailed)}</p>
+						<Button size='sm' type='button' variant='outline' onClick={() => opened.retry()}>
+							{intl.formatMessage(messages.retry)}
+						</Button>
+					</div>
+				);
+				break;
+			case 'shown': {
+				const shown = replayed?.opening === state.opening ? replayed : null;
+				content = (
+					<AgentConversationView
+						key={
+							shown === null ? `record-${String(state.opening)}` : `replay-${String(shown.serial)}`
+						}
+						feed={shown?.feed ?? state.feed}
+						ports={state.ports}
+						revealRequest={state.revealRequest}
+						showInternalSteps={internalSteps}
+						trail={state.trail}
+					/>
+				);
+				break;
+			}
 		}
 	}
 	return (
