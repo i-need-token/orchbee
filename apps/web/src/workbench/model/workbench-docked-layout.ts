@@ -4,6 +4,7 @@ import {
 	type WorkbenchWorkspace,
 } from '../../project-workspace';
 import type { PanelFocusDirection } from '../components/workbench-panel-workspace/model/resolveDirectionalPanelFocus';
+import type { WorkbenchLayoutStop } from './resolveWorkbenchAreaFocusTarget';
 
 type WorkbenchDockedSplit = Extract<WorkbenchDockedArea, { readonly kind: 'split' }>;
 
@@ -48,6 +49,31 @@ export function implicitWorkbenchDockedLayout(terminalContextId: string): Workbe
 /** A Workspace's docked layout, or the implicit one where the authority lays it out in no Areas. */
 export function readWorkbenchDockedLayout(workspace: WorkbenchWorkspace): WorkbenchDockedArea {
 	return workspace.layout ?? implicitWorkbenchDockedLayout(workspace.terminalContextId);
+}
+
+/**
+ * A Workspace's docked layout in its order, first part before second, as the region cycle visits
+ * it: each docked Area of Tabs, and the File Bar where the layout holds it.
+ */
+export function listWorkbenchLayoutStops(
+	workspace: WorkbenchWorkspace,
+): readonly WorkbenchLayoutStop[] {
+	const stops: WorkbenchLayoutStop[] = [];
+	const visit = (node: WorkbenchDockedArea): void => {
+		switch (node.kind) {
+			case 'tabs':
+				stops.push({ kind: 'docked', terminalContextId: node.terminalContextId });
+				return;
+			case 'file-bar':
+				stops.push({ kind: 'file-bar' });
+				return;
+			case 'split':
+				visit(node.first);
+				visit(node.second);
+		}
+	};
+	visit(readWorkbenchDockedLayout(workspace));
+	return stops;
 }
 
 /**

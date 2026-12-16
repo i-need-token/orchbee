@@ -6,6 +6,7 @@
  */
 export class WorkbenchHiddenDockedAreas {
 	private areas: ReadonlySet<string> = new Set();
+	private maximizedArea: string | null = null;
 	private shownOver: string | null = null;
 	private readonly listeners = new Set<() => void>();
 
@@ -24,10 +25,22 @@ export class WorkbenchHiddenDockedAreas {
 		return this.shownOver;
 	}
 
-	/** Keeps the Areas hidden now and the folded one shown over the layout; the same tell no one. */
-	public set(areas: readonly string[], over: string | null): void {
+	/**
+	 * The docked Area maximized over the others, which keep their places in the layout behind it;
+	 * null for none.
+	 */
+	public maximized(): string | null {
+		return this.maximizedArea;
+	}
+
+	/**
+	 * Keeps the Areas hidden now, the folded one shown over the layout and the one maximized; the same
+	 * tell no one.
+	 */
+	public set(areas: readonly string[], over: string | null, maximized: string | null): void {
 		if (
 			over === this.shownOver &&
+			maximized === this.maximizedArea &&
 			areas.length === this.areas.size &&
 			areas.every((id) => this.areas.has(id))
 		) {
@@ -35,6 +48,7 @@ export class WorkbenchHiddenDockedAreas {
 		}
 		this.areas = new Set(areas);
 		this.shownOver = over;
+		this.maximizedArea = maximized;
 		for (const listener of this.listeners) listener();
 	}
 }

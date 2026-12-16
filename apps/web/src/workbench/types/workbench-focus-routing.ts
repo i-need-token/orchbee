@@ -1,5 +1,6 @@
 import type * as React from 'react';
 
+import type { WorkbenchLayoutStop } from '../model/resolveWorkbenchAreaFocusTarget';
 import type {
 	WorkbenchFocusIntent,
 	WorkbenchFocusRegion,
@@ -37,8 +38,12 @@ export interface WorkbenchFileFocusTarget {
  * Area in the layout and the shown Workspace's floating windows.
  */
 export interface WorkbenchFocusAreas {
-	/** The shown Workspace's docked Areas of Tabs that have a Tab to take the keys. */
-	readonly docked: () => readonly string[];
+	/**
+	 * The shown Workspace's layout in its order: its docked Areas of Tabs that have a Tab to take the
+	 * keys, those this window folds or leaves behind a maximized one included, and the File Bar where
+	 * the layout holds it.
+	 */
+	readonly layout: () => readonly WorkbenchLayoutStop[];
 	/**
 	 * Brings an Area of Tabs in front with the keys on it, by its context or null for the first docked
 	 * one, whose focused Panel's terminal or file the region cycle then gives the keyboard.

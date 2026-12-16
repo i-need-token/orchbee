@@ -287,6 +287,11 @@ export interface WorkbenchFileBarLayoutPlace {
 		| undefined;
 	/** The side the layout gives it; null where the device's side setting places it. */
 	readonly side: FileBarPosition | null;
+	/**
+	 * Restores the layout from the Area maximized over it, which covers its place; absent while none
+	 * does.
+	 */
+	readonly uncover: (() => void) | undefined;
 }
 
 interface UseWorkbenchFileBarOptions {
@@ -995,10 +1000,25 @@ export function useWorkbenchFileBar({
 		else if (!surfacesOverContent) returnFocus();
 	}, [placement, returnFocus, surfacesOverContent]);
 	// The shown File Bar takes its place in the region cycle, where its active view takes the keys.
+	// A docked one behind a maximized Area keeps its place there, which restores the layout first.
+	const behindMaximized = !floats && !mobile && visible && layoutPlace.uncover !== undefined;
+	const keysAfterUncover = React.useRef(false);
+	const restoreLayoutForKeys = useMemoizedFn(() => {
+		keysAfterUncover.current = true;
+		layoutPlace.uncover?.();
+	});
 	React.useEffect(() => {
-		if (!shown) return undefined;
-		return supplyFocusRegion('file-bar', () => setViewFocusRequest((request) => request + 1));
-	}, [shown, supplyFocusRegion]);
+		if (!shown && !behindMaximized) return undefined;
+		return supplyFocusRegion('file-bar', () => {
+			if (shown) setViewFocusRequest((request) => request + 1);
+			else restoreLayoutForKeys();
+		});
+	}, [behindMaximized, restoreLayoutForKeys, shown, supplyFocusRegion]);
+	React.useEffect(() => {
+		if (!keysAfterUncover.current || layoutPlace.covered) return;
+		keysAfterUncover.current = false;
+		focusView();
+	});
 	// The Workspaces whose files the File Bar or the overlay has shown in this run, whose sessions it
 	// keeps for the editors and Source Control's questions and notices.
 	const [shownWorkspaces, setShownWorkspaces] = React.useState<ReadonlySet<string>>(NO_WORKSPACES);

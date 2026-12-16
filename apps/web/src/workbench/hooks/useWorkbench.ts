@@ -38,7 +38,6 @@ import {
 } from '../../workbench-layout-storage';
 import {
 	findWorkbenchWorkspace,
-	listWorkspaceDockedContexts,
 	workspaceHoldsArea,
 	type ProjectWorkspaceState,
 	type WorkbenchActiveLocation,
@@ -130,6 +129,8 @@ import {
 import { WorkbenchDragHover } from '../model/WorkbenchDragHover';
 import { WorkbenchFloatDrop } from '../model/WorkbenchFloatDrop';
 import { readWorkbenchMoveScene } from '../model/readWorkbenchMoveScene';
+import type { WorkbenchLayoutStop } from '../model/resolveWorkbenchAreaFocusTarget';
+import { listWorkbenchLayoutStops } from '../model/workbench-docked-layout';
 import type { WorkbenchContentMoves } from '../components/workbench-panel-workspace/types/panel-workspace-view';
 import type {
 	WorkbenchProjectWorkspaceRuntime,
@@ -708,16 +709,22 @@ export function useWorkbench({
 		terminalSurfaceAvailable ? resolveActiveTerminalPresentationId(projectWorkspaceRuntime) : null,
 	);
 	const areasLaidOut = guardedAuthority.changeAreas !== undefined;
-	const dockedAreasWithTab = useMemoizedFn((): readonly string[] => {
+	// The layout's stops for the region cycle, the docked Areas this window folds or leaves behind a
+	// maximized one included, which the cycle shows as it reaches them; the mobile layout shows only
+	// the first.
+	const layoutStops = useMemoizedFn((): readonly WorkbenchLayoutStop[] => {
 		const { activeLocation } = projectWorkspaceRuntime.getSnapshot();
 		const workspace =
 			activeLocation.kind === 'workspace'
 				? findWorkbenchWorkspace(projectWorkspaceRuntime.getSnapshot(), activeLocation.workspaceId)
 				: undefined;
-		return (workspace === undefined ? [] : listWorkspaceDockedContexts(workspace)).filter(
-			(terminalContextId) =>
-				(projectWorkspaceRuntime.getTerminalContext(terminalContextId)?.tabModel.getSnapshot()
-					.activeTabId ?? null) !== null,
+		return (workspace === undefined ? [] : listWorkbenchLayoutStops(workspace)).filter(
+			(stop) =>
+				stop.kind === 'file-bar' ||
+				((!sidebar.mobile || stop.terminalContextId === workspace?.terminalContextId) &&
+					(projectWorkspaceRuntime
+						.getTerminalContext(stop.terminalContextId)
+						?.tabModel.getSnapshot().activeTabId ?? null) !== null),
 		);
 	});
 	const shownFloatingAreas = useMemoizedFn((): readonly string[] => {
@@ -760,13 +767,13 @@ export function useWorkbench({
 		() =>
 			areasLaidOut
 				? {
-						docked: dockedAreasWithTab,
 						enter: enterArea,
 						floating: shownFloatingAreas,
 						focused: () => projectWorkspaceRuntime.getFocusedArea(),
+						layout: layoutStops,
 					}
 				: undefined,
-		[areasLaidOut, dockedAreasWithTab, enterArea, projectWorkspaceRuntime, shownFloatingAreas],
+		[areasLaidOut, enterArea, layoutStops, projectWorkspaceRuntime, shownFloatingAreas],
 	);
 	const focusRouting = useWorkbenchFocusRouting({
 		areas: focusAreas,
