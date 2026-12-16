@@ -406,25 +406,24 @@ export class ConversationViewport {
 		return fresh * 2 > last - first + 1;
 	}
 
-	/** Draws the screen below what shows on the next frame, and the screen above on the one after. */
+	/** Draws the screen below what shows a frame after it is painted, and the screen above a frame later. */
 	#widenSoon(): void {
 		if (this.#widening !== null) return;
-		const asked = performance.now();
-		const widen = (frame: number): void => {
-			// A frame begun before the draw that asked is the draw's own, as one that delivers a scroll
-			// event runs the callbacks asked for in its handler: the screen beside waits for the next.
-			if (frame <= asked) {
-				this.#widening = requestAnimationFrame(widen);
-				return;
-			}
-			this.#widening = null;
-			if (this.#below) this.#above = true;
-			else this.#below = true;
-			if (!this.#above) this.#widenSoon();
-			this.#stale = true;
-			this.#emit();
-		};
-		this.#widening = requestAnimationFrame(widen);
+		// The first frame to come paints the draw that asked, whether a task before it asked, as a
+		// click does, or a scroll event it delivers did: the screen beside waits for the frame after.
+		this.#widening = requestAnimationFrame(() => {
+			this.#widening = requestAnimationFrame(() => this.#widen());
+		});
+	}
+
+	/** Draws the screen below what shows, or the screen above once that one is there. */
+	#widen(): void {
+		this.#widening = null;
+		if (this.#below) this.#above = true;
+		else this.#below = true;
+		this.#stale = true;
+		this.#emit();
+		if (!this.#above) this.#widening = requestAnimationFrame(() => this.#widen());
 	}
 
 	/** The opened fold line above the row at `top`, where that row is part of its process. */
