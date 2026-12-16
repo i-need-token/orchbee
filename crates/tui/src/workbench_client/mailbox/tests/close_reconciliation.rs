@@ -95,6 +95,7 @@ fn rejected_close_install_plan_preserves_both_owners_and_the_unconsumed_origin()
                             .collect(),
                             workspace_order: Vec::new(),
                             projects: Vec::new(),
+                            browser_profiles: Vec::new(),
                         }
                     },
                     session_id: before.session_id().clone(),

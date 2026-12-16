@@ -251,7 +251,7 @@ fn replays_a_contiguous_committed_publication_chain() -> Result<(), Box<dyn Erro
 
     assert!(
         store
-            .publications_since(initial.revision, PublicationReader::Areas)
+            .publications_since(initial.revision, PublicationReader::Full)
             .is_empty()
     );
 
@@ -268,7 +268,7 @@ fn replays_a_contiguous_committed_publication_chain() -> Result<(), Box<dyn Erro
     store.advance_projection(&r2_bytes)?;
     store.advance_projection(&r3_bytes)?;
 
-    let replay = store.publications_since(initial.revision, PublicationReader::Areas);
+    let replay = store.publications_since(initial.revision, PublicationReader::Full);
     assert_eq!(replay.len(), 2);
     let mut applied = initial.clone();
     for publication in &replay {
@@ -280,11 +280,11 @@ fn replays_a_contiguous_committed_publication_chain() -> Result<(), Box<dyn Erro
     }
     assert_eq!(applied, r3);
 
-    let tail = store.publications_since(r2.revision, PublicationReader::Areas);
+    let tail = store.publications_since(r2.revision, PublicationReader::Full);
     assert_eq!(tail.len(), 1);
     assert!(
         store
-            .publications_since(r3.revision, PublicationReader::Areas)
+            .publications_since(r3.revision, PublicationReader::Full)
             .is_empty()
     );
     Ok(())
@@ -312,7 +312,7 @@ fn a_committed_snapshot_publication_resets_retained_history() -> Result<(), Box<
         .label = "Delta step".to_owned();
     store.advance_projection(&encode_snapshot(&next)?)?;
 
-    let replay = store.publications_since(initial.revision, PublicationReader::Areas);
+    let replay = store.publications_since(initial.revision, PublicationReader::Full);
     assert_eq!(replay.len(), 2);
     assert!(matches!(
         replay.first(),
@@ -351,10 +351,10 @@ fn evicted_or_unknown_revisions_fall_back_to_the_current_snapshot() -> Result<()
     // The retained journal holds only the last MAXIMUM_RESULT_PUBLICATIONS deltas, so a reader
     // anchored before the retained head cannot be connected and receives the current snapshot.
     for replay in [
-        store.publications_since(initial.revision, PublicationReader::Areas),
+        store.publications_since(initial.revision, PublicationReader::Full),
         store.publications_since(
             WorkbenchRevision::new(current.revision.value() + 7),
-            PublicationReader::Areas,
+            PublicationReader::Full,
         ),
     ] {
         assert_eq!(replay.len(), 1);
@@ -370,10 +370,8 @@ fn evicted_or_unknown_revisions_fall_back_to_the_current_snapshot() -> Result<()
         .value()
         .checked_sub(u64::try_from(MAXIMUM_RESULT_PUBLICATIONS)?)
         .ok_or_else(|| io::Error::other("revision underflow"))?;
-    let replay = store.publications_since(
-        WorkbenchRevision::new(oldest_base),
-        PublicationReader::Areas,
-    );
+    let replay =
+        store.publications_since(WorkbenchRevision::new(oldest_base), PublicationReader::Full);
     assert_eq!(replay.len(), MAXIMUM_RESULT_PUBLICATIONS);
     let mut applied = None;
     for publication in &replay {
@@ -385,7 +383,7 @@ fn evicted_or_unknown_revisions_fall_back_to_the_current_snapshot() -> Result<()
     assert_eq!(applied, Some(current.revision));
     assert!(
         store
-            .publications_since(current.revision, PublicationReader::Areas)
+            .publications_since(current.revision, PublicationReader::Full)
             .is_empty()
     );
     Ok(())
@@ -446,6 +444,7 @@ fn maximum_context_snapshot() -> Result<Snapshot, Box<dyn Error>> {
             directories: Vec::new(),
             workspaces: all_workspaces,
             projects,
+            browser_profiles: Vec::new(),
         },
         protocol_version: template.protocol_version,
         revision: WorkbenchRevision::new(1),

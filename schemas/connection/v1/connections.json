@@ -40,6 +40,7 @@
 				{ "name": "update-check", "addedIn": "0.1.0-beta.15" },
 				{ "name": "update-phases", "addedIn": "0.1.0-beta.26" },
 				{ "name": "workbench-areas", "addedIn": "0.1.0-beta.34" },
+				{ "name": "workbench-web-pages", "addedIn": "0.1.0-beta.34" },
 				{ "name": "workspace-git-changes", "addedIn": "0.1.0-beta.30" },
 				{ "name": "workspace-idle", "addedIn": "0.1.0-beta.23" },
 				{ "name": "worktree-branch-removal", "addedIn": "0.1.0-beta.33" },

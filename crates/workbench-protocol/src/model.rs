@@ -2,15 +2,25 @@
 //! documents with explicit identity relationships. It represents state without owning its live
 //! writer, selecting Client-local focus, or performing terminal effects.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 mod area_layout;
+mod browser_profile;
 mod panel_content;
+mod web_content;
 
 pub use area_layout::{AreaNode, AreaSlot, FileBarSide, FloatingArea, WorkspaceLayout};
+pub use browser_profile::{
+    BrowserProfile, BrowserProfileName, BrowserProfileNameError,
+    MAXIMUM_BROWSER_PROFILE_NAME_BYTES, MAXIMUM_BROWSER_PROFILES, RESERVED_BROWSER_PROFILE_NAMES,
+};
 pub use panel_content::{
     FileContent, FileContentEditor, FileContentEditorError, MAXIMUM_FILE_EDITOR_BYTES, Panel,
     PanelContent, TerminalContent,
+};
+pub use web_content::{
+    MAXIMUM_WEB_CONTENT_TITLE_LENGTH, MAXIMUM_WEB_CONTENT_URL_BYTES, WebContent, WebContentOpener,
+    WebContentProfile, WebContentTitle, WebContentTitleError, WebContentUrl, WebContentUrlError,
 };
 
 use crate::directory::WorkbenchDirectoryPath;
@@ -20,6 +30,15 @@ use crate::identity::{
     WorkbenchRevision, WorkbenchSplitId, WorkbenchTabGroupId, WorkbenchTabId,
     WorkbenchTerminalContextId, WorkbenchWorkspaceId, WorkerId,
 };
+
+/// Reads a field of a content that may be absent but is never null.
+fn present<'de, D, Value>(deserializer: D) -> Result<Option<Value>, D::Error>
+where
+    D: Deserializer<'de>,
+    Value: Deserialize<'de>,
+{
+    Value::deserialize(deserializer).map(Some)
+}
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -666,6 +685,10 @@ pub struct Navigation {
     pub workspace_order: Vec<WorkbenchWorkspaceId>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub project_order: Vec<WorkbenchProjectId>,
+    /// The Session's named browser profiles, in identity order. A Server sends them only to a
+    /// Client that reads `workbench-web-pages`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub browser_profiles: Vec<BrowserProfile>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]

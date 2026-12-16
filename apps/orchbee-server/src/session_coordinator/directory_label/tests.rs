@@ -105,6 +105,7 @@ fn split_workspace() -> Snapshot {
             workspaces: vec![workspace(100, 101), workspace(200, 201)],
             workspace_order: Vec::new(),
             project_order: Vec::new(),
+            browser_profiles: Vec::new(),
         },
         protocol_version: ProtocolVersion,
         revision: WorkbenchRevision::new(1),

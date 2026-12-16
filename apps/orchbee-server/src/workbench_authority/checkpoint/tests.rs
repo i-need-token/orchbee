@@ -166,11 +166,11 @@ fn preserves_the_graph_and_profiles_without_retaining_process_authority() {
     assert_eq!(
         restored.projection.publications_since(
             WorkbenchRevision::new(u64::MAX),
-            crate::workbench_projection::PublicationReader::Areas
+            crate::PublicationReader::Full
         ),
         expected.publications_since(
             WorkbenchRevision::new(u64::MAX),
-            crate::workbench_projection::PublicationReader::Areas
+            crate::PublicationReader::Full
         )
     );
     assert_eq!(restored.event_journal().head().unwrap().sequence.value(), 0);
@@ -286,6 +286,7 @@ fn splits_the_contents_a_development_build_stacked_in_a_panel() {
                         .map(|presentation| presentation.presentation_id.as_str().to_owned())
                         .collect::<Vec<_>>(),
                     PanelContent::File(file) => vec![file.content_id.as_str().to_owned()],
+                    PanelContent::Web(web) => vec![web.content_id.as_str().to_owned()],
                 })
                 .collect::<Vec<_>>();
             (
@@ -457,11 +458,11 @@ fn restores_actual_committed_membership_with_new_grants_and_an_empty_journal() {
     assert_eq!(
         restored.projection.publications_since(
             WorkbenchRevision::new(u64::MAX),
-            crate::workbench_projection::PublicationReader::Areas
+            crate::PublicationReader::Full
         ),
         fresh_projection.publications_since(
             WorkbenchRevision::new(u64::MAX),
-            crate::workbench_projection::PublicationReader::Areas
+            crate::PublicationReader::Full
         )
     );
     assert_eq!(restored.event_journal().head().unwrap().sequence.value(), 0);

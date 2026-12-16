@@ -1,7 +1,8 @@
 //! Owns the current validated snapshot and bounded publication journal, preparing complete
 //! advances before atomic publication. It projects already-admitted state without authorizing
-//! commands or executing terminal effects. Beside each publication the journal keeps the one a
-//! Client without `workbench-areas` reads, derived from what that Client reads before and after.
+//! commands or executing terminal effects. Beside each publication the journal keeps the ones a
+//! Client without `workbench-web-pages` and one without `workbench-areas` read, each derived from
+//! what that Client reads before and after.
 
 use std::{collections::VecDeque, fmt};
 
@@ -10,6 +11,9 @@ use orchbee_workbench_protocol::{
     MAXIMUM_RESULT_PUBLICATIONS, Snapshot, WorkbenchProtocolDocument, WorkbenchRevision,
     WorkbenchTerminalContextId, apply_workbench_delta, parse_snapshot, serialize_document,
 };
+
+use crate::publication_reader::PublicationReader;
+pub(crate) use without_pages::drop_pages;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum WorkbenchPublication {
@@ -26,12 +30,19 @@ impl WorkbenchPublication {
     }
 }
 
-/// Who reads a snapshot or publication: a Client that reads `workbench-areas`, or one that reads
-/// each Workspace's first Area of Tabs alone and each Panel as its first terminal.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum PublicationReader {
-    Areas,
-    WithoutAreas,
+/// What `reader` reads of `snapshot`, when that differs from `snapshot`.
+fn read_as(reader: PublicationReader, snapshot: &Snapshot) -> Option<Snapshot> {
+    let pages = without_pages::holds_pages(snapshot);
+    match reader {
+        PublicationReader::Full => None,
+        PublicationReader::WithoutPages => pages.then(|| without_pages::project(snapshot)),
+        PublicationReader::WithoutAreas if pages => {
+            Some(without_areas::project(&without_pages::project(snapshot)))
+        }
+        PublicationReader::WithoutAreas => {
+            without_areas::holds_areas(snapshot).then(|| without_areas::project(snapshot))
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -88,28 +99,29 @@ pub(crate) struct WorkbenchProjectionStore {
 #[derive(Clone, Debug)]
 struct Journaled {
     publication: WorkbenchPublication,
-    /// What a Client without `workbench-areas` reads for the same commit, when that differs.
-    without_areas: Option<WorkbenchPublication>,
+    /// What each partial reader reads for the same commit, when that differs.
+    partial: Vec<(PublicationReader, WorkbenchPublication)>,
 }
 
 impl Journaled {
     fn read(&self, reader: PublicationReader) -> &WorkbenchPublication {
-        match (reader, &self.without_areas) {
-            (PublicationReader::WithoutAreas, Some(publication)) => publication,
-            (PublicationReader::Areas | PublicationReader::WithoutAreas, _) => &self.publication,
-        }
+        self.partial
+            .iter()
+            .find_map(|(partial, publication)| (*partial == reader).then_some(publication))
+            .unwrap_or(&self.publication)
     }
 }
 
 pub(crate) struct PreparedProjectionAdvance {
     candidate: Snapshot,
     publication: WorkbenchPublication,
-    without_areas: Option<AdvanceWithoutAreas>,
+    partial: Vec<PartialAdvance>,
 }
 
-/// What a Client without `workbench-areas` reads of an advance while either side holds what it
-/// cannot read: its projections of both sides and the publication between them.
-struct AdvanceWithoutAreas {
+/// What a partial reader reads of an advance while either side holds what it cannot read: its
+/// projections of both sides and the publication between them.
+struct PartialAdvance {
+    reader: PublicationReader,
     current: Snapshot,
     candidate: Snapshot,
     publication: WorkbenchPublication,
@@ -118,13 +130,12 @@ struct AdvanceWithoutAreas {
 impl WorkbenchProjectionStore {
     pub(crate) fn load(encoded_snapshot: &[u8]) -> Result<Self, ContractError> {
         let snapshot = parse_snapshot(encoded_snapshot)?;
-        let without_areas =
-            without_areas::holds_areas(&snapshot).then(|| without_areas::project(&snapshot));
+        let partial: Vec<_> = PublicationReader::PARTIAL
+            .into_iter()
+            .filter_map(|reader| Some((reader, read_as(reader, &snapshot)?)))
+            .collect();
         Ok(Self {
-            events: crate::semantic_events::SessionEventJournal::new(
-                &snapshot,
-                without_areas.as_ref(),
-            )?,
+            events: crate::semantic_events::SessionEventJournal::new(&snapshot, &partial)?,
             graphics: std::sync::Arc::default(),
             snapshot,
             publications: VecDeque::new(),
@@ -137,12 +148,7 @@ impl WorkbenchProjectionStore {
 
     /// The current snapshot as `reader` reads it.
     pub(crate) fn snapshot_for(&self, reader: PublicationReader) -> Snapshot {
-        match reader {
-            PublicationReader::WithoutAreas if without_areas::holds_areas(&self.snapshot) => {
-                without_areas::project(&self.snapshot)
-            }
-            PublicationReader::Areas | PublicationReader::WithoutAreas => self.snapshot.clone(),
-        }
+        read_as(reader, &self.snapshot).unwrap_or_else(|| self.snapshot.clone())
     }
     pub(crate) fn graphics(
         &self,
@@ -217,26 +223,30 @@ impl WorkbenchProjectionStore {
             }
         };
 
-        // A Client without `workbench-areas` reads the same publication while neither side holds
-        // anything it cannot read.
-        let without_areas = if without_areas::holds_areas(&self.snapshot)
-            || without_areas::holds_areas(&candidate)
-        {
-            let current = without_areas::project(&self.snapshot);
-            let projected = without_areas::project(&candidate);
-            let publication = publication_without_areas(&current, &projected)?;
-            Some(AdvanceWithoutAreas {
+        // A partial reader reads the same publication while neither side holds anything it
+        // cannot read.
+        let mut partial = Vec::new();
+        for reader in PublicationReader::PARTIAL {
+            let (current, projected) =
+                match (read_as(reader, &self.snapshot), read_as(reader, &candidate)) {
+                    (None, None) => continue,
+                    (current, projected) => (
+                        current.unwrap_or_else(|| self.snapshot.clone()),
+                        projected.unwrap_or_else(|| candidate.clone()),
+                    ),
+                };
+            let publication = partial_publication(&current, &projected)?;
+            partial.push(PartialAdvance {
+                reader,
                 current,
                 candidate: projected,
                 publication,
-            })
-        } else {
-            None
-        };
+            });
+        }
         Ok(PreparedProjectionAdvance {
             candidate,
             publication,
-            without_areas,
+            partial,
         })
     }
 
@@ -251,20 +261,23 @@ impl WorkbenchProjectionStore {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .retain(&self.snapshot);
-        self.events.projection_committed(
-            &before,
-            &self.snapshot,
-            prepared
-                .without_areas
-                .as_ref()
-                .map(|read| (&read.current, &read.candidate)),
-        );
+        let partial = prepared
+            .partial
+            .iter()
+            .map(|read| (read.reader, &read.current, &read.candidate))
+            .collect::<Vec<_>>();
+        self.events
+            .projection_committed(&before, &self.snapshot, &partial);
         if matches!(prepared.publication, WorkbenchPublication::Snapshot(_)) {
             self.publications.clear();
         }
         self.publications.push_back(Journaled {
             publication: prepared.publication.clone(),
-            without_areas: prepared.without_areas.map(|read| read.publication),
+            partial: prepared
+                .partial
+                .into_iter()
+                .map(|read| (read.reader, read.publication))
+                .collect(),
         });
         while self.publications.len() > MAXIMUM_RESULT_PUBLICATIONS {
             self.publications.pop_front();
@@ -430,9 +443,9 @@ fn derive_changes(current: &Snapshot, candidate: &Snapshot) -> Vec<DeltaChange> 
     changes
 }
 
-/// The publication a Client without `workbench-areas` reads for the advance between its
-/// projections `current` and `candidate`: the changes between them, else `candidate`.
-fn publication_without_areas(
+/// The publication a partial reader reads for the advance between its projections `current` and
+/// `candidate`: the changes between them, else `candidate`.
+fn partial_publication(
     current: &Snapshot,
     candidate: &Snapshot,
 ) -> Result<WorkbenchPublication, ProjectionAdvanceError> {
@@ -463,6 +476,7 @@ fn preflight_snapshot_publication(
 }
 
 mod without_areas;
+mod without_pages;
 
 #[cfg(test)]
 mod tests;

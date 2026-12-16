@@ -41,6 +41,7 @@ fn project_rename_fixture(
                 .collect(),
                 workspace_order: Vec::new(),
                 projects: vec![project.clone()],
+                browser_profiles: Vec::new(),
             }
         },
         terminal_contexts: vec![TerminalContext {

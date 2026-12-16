@@ -12,8 +12,8 @@ use orchbee_workbench_protocol::{
     LaunchProfileName, LaunchSelection, MAXIMUM_LAUNCH_PROFILE_CATALOG_BYTES,
     MAXIMUM_LAUNCH_PROFILE_ENTRIES, MAXIMUM_RECENT_AGENTS, PanelContent, PanelNode, Presentation,
     PresentationBinding, ProtocolVersion, SessionId, Snapshot, TerminalContext,
-    TerminalPresentationId, WorkbenchDirectoryPath, WorkbenchMachineId, WorkbenchPlacement,
-    WorkbenchProtocolDocument, WorkbenchRevision, WorkerId, serialize_document,
+    TerminalPresentationId, WebContentProfile, WorkbenchDirectoryPath, WorkbenchMachineId,
+    WorkbenchPlacement, WorkbenchProtocolDocument, WorkbenchRevision, WorkerId, serialize_document,
 };
 use serde::{Deserialize, Serialize};
 
@@ -22,7 +22,7 @@ use super::{
     machine_stops::{MachineStops, StoredMachineStop},
     workspace_folders::{StoredWorkspaceFolder, WorkspaceFolders},
 };
-use crate::workbench_projection::WorkbenchProjectionStore;
+use crate::workbench_projection::{WorkbenchProjectionStore, drop_pages};
 
 mod contexts;
 use contexts::StoredContext;
@@ -48,7 +48,10 @@ const RANDOM_PROJECTS: u32 = 2;
 /// The version this build writes once a Workspace has a layout or a Panel holds a file, which
 /// version 2 cannot spell. Development builds wrote it with several contents stacked in a Panel,
 /// which reading splits into Tabs.
-const VERSION: u32 = 3;
+const AREAS: u32 = 3;
+/// The version this build writes once a Panel holds a web page or the Session keeps a browser
+/// profile, which version 3 cannot spell.
+const VERSION: u32 = 4;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WorkbenchCheckpointError {
@@ -311,7 +314,12 @@ impl WorkbenchAuthority {
         )?;
         let ended_terminals =
             ended::capture(self, local_worker, ends, outputs, &mut terminal_directories);
-        let mut snapshot = projection.snapshot().clone();
+        // Pages of a Temporary profile are never written, and leave what only they filled.
+        let mut kept = projection.snapshot().clone();
+        drop_pages(&mut kept, |web| {
+            matches!(web.profile, WebContentProfile::Temporary { .. })
+        });
+        let mut snapshot = kept.clone();
         for context in &mut snapshot.terminal_contexts {
             for tab in &mut context.tabs {
                 remove_local_bindings(&mut tab.root, local_worker, &nodes)?;
@@ -356,10 +364,10 @@ impl WorkbenchAuthority {
             profiles,
             terminal_directories,
             agent_sessions,
-            layout_lineage: self.layout_lineage.capture(projection.snapshot()),
+            layout_lineage: self.layout_lineage.capture(&kept),
             recent_agents: recent_agents.to_vec(),
-            machine_stops: self.machine_stops.capture(projection.snapshot()),
-            workspace_folders: self.workspace_folders.capture(projection.snapshot()),
+            machine_stops: self.machine_stops.capture(&kept),
+            workspace_folders: self.workspace_folders.capture(&kept),
             ended_terminals,
         };
         let encoded = serde_json::to_vec(&checkpoint)
@@ -391,7 +399,7 @@ impl WorkbenchCheckpoint {
             .map_err(|_error| WorkbenchCheckpointError::InvalidDocument)?;
         if !matches!(
             checkpoint.version,
-            COUNTER_PROJECTS | RANDOM_PROJECTS | VERSION
+            COUNTER_PROJECTS | RANDOM_PROJECTS | AREAS | VERSION
         ) {
             return Err(WorkbenchCheckpointError::UnsupportedVersion(
                 checkpoint.version,
@@ -453,7 +461,8 @@ impl WorkbenchCheckpoint {
 
 impl WorkbenchCheckpoint {
     /// Whether this checkpoint still takes Project identities from the Session's counter, which
-    /// [`Self::upgrade`] steps up. Version 2 needs no step: version 3 only adds what it cannot spell.
+    /// [`Self::upgrade`] steps up. Version 2 needs no step: versions 3 and 4 only add what it cannot
+    /// spell.
     #[must_use]
     pub fn upgrade_needed(&self) -> bool {
         self.checkpoint.version == COUNTER_PROJECTS
@@ -476,13 +485,20 @@ impl WorkbenchCheckpoint {
         let mut next: Checkpoint = serde_json::from_slice(&current)
             .map_err(|_error| WorkbenchCheckpointError::InvalidDocument)?;
         next.navigation.give_projects_random_identities(seed)?;
-        next.version = if next.navigation.has_layouts()
+        next.version = if next.navigation.has_browser_profiles()
+            || next
+                .terminal_contexts
+                .iter()
+                .any(StoredContext::holds_pages)
+        {
+            VERSION
+        } else if next.navigation.has_layouts()
             || next
                 .terminal_contexts
                 .iter()
                 .any(StoredContext::holds_files)
         {
-            VERSION
+            AREAS
         } else {
             RANDOM_PROJECTS
         };
@@ -562,6 +578,20 @@ fn checkpoint_parts(
             .map(TerminalContext::try_from)
             .collect::<Result<_, _>>()?,
     };
+    // A page of a Temporary profile is never written.
+    let temporary = snapshot.terminal_contexts.iter().any(|context| {
+        context.tabs.iter().any(|tab| {
+            tab.root.panels().into_iter().any(|panel| {
+                panel
+                    .content
+                    .web()
+                    .is_some_and(|web| matches!(web.profile, WebContentProfile::Temporary { .. }))
+            })
+        })
+    });
+    if temporary {
+        return Err(WorkbenchCheckpointError::InvalidDocument);
+    }
     let projection = validate_projection(snapshot)?;
     validate_identities(
         projection.snapshot(),
@@ -761,6 +791,7 @@ impl Identities {
                         }
                     }
                     PanelContent::File(file) => self.insert(file.content_id.as_str())?,
+                    PanelContent::Web(web) => self.insert(web.content_id.as_str())?,
                 }
             }
             PanelNode::Split {
@@ -778,21 +809,26 @@ impl Identities {
 }
 
 /// The version a checkpoint of `snapshot` whose Project identities are random is written at:
-/// version 2 unless a Workspace has a layout or a Panel holds a file, which only version 3 spells.
+/// version 2 unless a Workspace has a layout or a Panel holds a file, which version 3 spells, or a
+/// Panel holds a web page or the Session keeps a browser profile, which only version 4 spells.
 fn written_version(snapshot: &Snapshot) -> u32 {
     let layouts = snapshot
         .navigation
         .workspaces
         .iter()
         .any(|workspace| workspace.layout.is_some());
-    let files = snapshot
-        .terminal_contexts
-        .iter()
-        .flat_map(|context| &context.tabs)
-        .flat_map(|tab| tab.root.panels())
-        .any(|panel| !panel.is_sole_terminal());
-    if layouts || files {
+    let panels = || {
+        snapshot
+            .terminal_contexts
+            .iter()
+            .flat_map(|context| &context.tabs)
+            .flat_map(|tab| tab.root.panels())
+    };
+    let pages = panels().any(|panel| panel.content.web().is_some());
+    if pages || !snapshot.navigation.browser_profiles.is_empty() {
         VERSION
+    } else if layouts || panels().any(|panel| !panel.is_sole_terminal()) {
+        AREAS
     } else {
         RANDOM_PROJECTS
     }
@@ -843,6 +879,9 @@ fn validate_identities(
             ids.insert(tab.tab_id.as_str())?;
             ids.panel(&tab.root)?;
         }
+    }
+    for profile in &snapshot.navigation.browser_profiles {
+        ids.insert(profile.profile_id.as_str())?;
     }
     for profile in profiles {
         ids.insert(&identity(profile.counter.0))?;

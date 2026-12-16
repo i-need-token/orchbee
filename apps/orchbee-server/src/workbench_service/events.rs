@@ -233,7 +233,7 @@ impl Subscription {
             &self.cursor,
             &self.journal_filters,
             limit,
-            session.named.workbench_areas,
+            session.named.reader(),
         )?;
         if gap_only && let Some(gap) = &page.gap {
             // A gap receipt must not consume a retained match that was not delivered.

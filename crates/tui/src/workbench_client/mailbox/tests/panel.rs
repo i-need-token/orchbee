@@ -83,6 +83,7 @@ fn panel_snapshot(revision: u64, root: PanelNode) -> Snapshot {
                 .collect(),
                 workspace_order: Vec::new(),
                 projects: Vec::new(),
+                browser_profiles: Vec::new(),
             }
         },
         protocol_version: ProtocolVersion,

@@ -1,29 +1,38 @@
-//! What a Client without `workbench-areas` may not close. Such a Client reads each Workspace's first
-//! Area of Tabs alone and only the Panels holding a terminal, so any other Area of Tabs, docked or
-//! floating, and a Panel holding a file are hidden from it; a request of its that would close one
-//! of them is refused, and it closes them from a Client that shows them.
+//! What a Client that reads less than all of the projection may not close. One without
+//! `workbench-web-pages` reads no web page, and one without `workbench-areas` reads each Workspace's
+//! first Area of Tabs alone and only the Panels holding a terminal, so any other Area of Tabs,
+//! docked or floating, and a Panel holding a file or a page are hidden from it. A request of its
+//! that would close one of them is refused, and it closes them from a Client that shows them.
 
 use orchbee_workbench_protocol::{
-    Snapshot, Tab, TabSetCloseAction, WorkbenchAction, WorkbenchPanelId, WorkbenchProjectId,
-    WorkbenchRequest, WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
-    WorkbenchWorktreeAction, Workspace, WorkspaceGroupCloseAction, WorktreeIntent,
+    Panel, Snapshot, Tab, TabSetCloseAction, WorkbenchAction, WorkbenchContentId, WorkbenchPanelId,
+    WorkbenchProjectId, WorkbenchRequest, WorkbenchTabId, WorkbenchTerminalContextId,
+    WorkbenchWorkspaceId, WorkbenchWorktreeAction, Workspace, WorkspaceGroupCloseAction,
+    WorktreeIntent,
 };
 
 use super::WorkbenchAuthority;
+use crate::PublicationReader;
 
 impl WorkbenchAuthority {
-    /// Whether `request` is one that can close what a Client without `workbench-areas` cannot
-    /// read, so that only such requests need [`Self::closes_unread_areas`].
+    /// Whether `request` is one that can close what a partial reader cannot read, so that only
+    /// such requests need [`Self::closes_unread`].
     #[must_use]
-    pub fn may_close_unread_areas(request: &WorkbenchRequest) -> bool {
+    pub fn may_close_unread(request: &WorkbenchRequest) -> bool {
         Closing::of(request).is_some()
     }
 
-    /// Whether `request` would close something a Client without `workbench-areas` cannot read.
-    /// Requests that name nothing this projection holds answer `false` and keep their own refusal.
+    /// Whether `request` would close something a Client that reads the projection as `reader`
+    /// does cannot read. Requests that name nothing this projection holds answer `false` and keep
+    /// their own refusal.
     #[must_use]
-    pub fn closes_unread_areas(&self, request: &WorkbenchRequest) -> bool {
-        Closing::of(request).is_some_and(|closing| closing.hides(self.projection.snapshot()))
+    pub fn closes_unread(&self, request: &WorkbenchRequest, reader: PublicationReader) -> bool {
+        let snapshot = self.projection.snapshot();
+        Closing::of(request).is_some_and(|closing| match reader {
+            PublicationReader::Full => false,
+            PublicationReader::WithoutPages => closing.holds_pages(snapshot),
+            PublicationReader::WithoutAreas => closing.hides(snapshot),
+        })
     }
 }
 
@@ -37,6 +46,13 @@ enum Closing<'a> {
         terminal_context_id: &'a WorkbenchTerminalContextId,
         tab_id: &'a WorkbenchTabId,
         panel_id: &'a WorkbenchPanelId,
+    },
+    /// One content of a Panel, which a Client without `workbench-areas` never names.
+    Content {
+        terminal_context_id: &'a WorkbenchTerminalContextId,
+        tab_id: &'a WorkbenchTabId,
+        panel_id: &'a WorkbenchPanelId,
+        content_id: &'a WorkbenchContentId,
     },
     Workspace(&'a WorkbenchWorkspaceId),
     Project(&'a WorkbenchProjectId),
@@ -74,6 +90,23 @@ impl<'a> Closing<'a> {
                     tab_id,
                     panel_id,
                 }),
+                WorkbenchAction::ContentClose {
+                    terminal_context_id,
+                    tab_id,
+                    panel_id,
+                    content_id,
+                }
+                | WorkbenchAction::ContentCloseIfIdle {
+                    terminal_context_id,
+                    tab_id,
+                    panel_id,
+                    content_id,
+                } => Some(Self::Content {
+                    terminal_context_id,
+                    tab_id,
+                    panel_id,
+                    content_id,
+                }),
                 WorkbenchAction::WorkspaceClose { workspace_id }
                 | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id } => {
                     Some(Self::Workspace(workspace_id))
@@ -109,6 +142,55 @@ impl<'a> Closing<'a> {
         }
     }
 
+    /// Whether what it closes holds a web page.
+    fn holds_pages(&self, snapshot: &Snapshot) -> bool {
+        let holds = |panel: &Panel| panel.content.web().is_some();
+        let tabs_hold = |terminal_context_id: &WorkbenchTerminalContextId,
+                         selected: &dyn Fn(&Tab) -> bool| {
+            snapshot
+                .terminal_contexts
+                .iter()
+                .filter(|context| &context.terminal_context_id == terminal_context_id)
+                .flat_map(|context| context.tabs.iter())
+                .filter(|tab| selected(tab))
+                .any(|tab| tab.root.panels().into_iter().any(holds))
+        };
+        let workspaces_hold = |selected: &dyn Fn(&Workspace) -> bool| {
+            snapshot
+                .navigation
+                .workspaces
+                .iter()
+                .filter(|workspace| selected(workspace))
+                .flat_map(Workspace::terminal_contexts)
+                .any(|terminal_context_id| tabs_hold(terminal_context_id, &|_| true))
+        };
+        match self {
+            Self::Tabs {
+                terminal_context_id,
+                tab_ids,
+            } => tabs_hold(terminal_context_id, &|tab| tab_ids.contains(&tab.tab_id)),
+            Self::Panel {
+                terminal_context_id,
+                tab_id,
+                panel_id,
+            } => panel(snapshot, terminal_context_id, tab_id, panel_id).is_some_and(holds),
+            Self::Content {
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                content_id,
+            } => panel(snapshot, terminal_context_id, tab_id, panel_id).is_some_and(|panel| {
+                panel.content.web().is_some() && panel.holds_content(content_id.as_str())
+            }),
+            Self::Workspace(workspace_id) => {
+                workspaces_hold(&|workspace| &workspace.workspace_id == *workspace_id)
+            }
+            Self::Project(project_id) => {
+                workspaces_hold(&|workspace| workspace.project_id.as_ref() == Some(*project_id))
+            }
+        }
+    }
+
     fn hides(&self, snapshot: &Snapshot) -> bool {
         match self {
             Self::Tabs {
@@ -133,6 +215,8 @@ impl<'a> Closing<'a> {
                     .filter_map(|tab| tab.root.panel(panel_id))
                     .any(|panel| !panel.is_sole_terminal()),
             },
+            // Such a Client sends no content command; the authority refuses one on its own.
+            Self::Content { .. } => false,
             Self::Workspace(workspace_id) => workspaces_hide(snapshot, |workspace| {
                 &workspace.workspace_id == *workspace_id
             }),
@@ -141,6 +225,22 @@ impl<'a> Closing<'a> {
             }),
         }
     }
+}
+
+/// The Panel `panel_id` of the Tab `tab_id` of the Terminal Context `terminal_context_id`.
+fn panel<'a>(
+    snapshot: &'a Snapshot,
+    terminal_context_id: &WorkbenchTerminalContextId,
+    tab_id: &WorkbenchTabId,
+    panel_id: &WorkbenchPanelId,
+) -> Option<&'a Panel> {
+    snapshot
+        .terminal_contexts
+        .iter()
+        .filter(|context| &context.terminal_context_id == terminal_context_id)
+        .flat_map(|context| context.tabs.iter())
+        .filter(|tab| &tab.tab_id == tab_id)
+        .find_map(|tab| tab.root.panel(panel_id))
 }
 
 /// Whether such a Client reads all of the Terminal Context `terminal_context_id`, which it does

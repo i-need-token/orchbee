@@ -2820,6 +2820,7 @@ fn projected_tabs(tab_count: usize) -> ClientContextTabs {
                 .collect(),
                 workspace_order: Vec::new(),
                 projects: Vec::new(),
+                browser_profiles: Vec::new(),
             }
         },
         protocol_version: ProtocolVersion,

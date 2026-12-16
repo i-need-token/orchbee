@@ -95,6 +95,11 @@ define_identity!(WorkbenchAreaSlotId);
 define_identity!(WorkerId);
 // A machine of the Session's own catalog, as the `id` of its record names it.
 define_identity!(WorkbenchMachineId);
+// A named browser profile of the Session's catalog.
+define_identity!(WorkbenchBrowserProfileId);
+// A Temporary browser profile instance, which the pages opened from it share and the catalog
+// never lists.
+define_identity!(WorkbenchTemporaryProfileId);
 define_identity!(TerminalId);
 // The identity a Session stop is recorded and read under, as `server stop --request-id` names it.
 define_identity!(WorkbenchStopId);

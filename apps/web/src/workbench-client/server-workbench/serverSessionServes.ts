@@ -60,6 +60,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	['update-phases', ['follow-update-phases']],
 	// The Area commands ask serverServesAreaCommands, which reads it itself.
 	['workbench-areas', []],
+	// The Server reads it itself: without it, each Workspace shows without its web pages, and closing
+	// what holds one is refused. Release builds offer it only once their switch says so.
+	['workbench-web-pages', []],
 	// A new worktree without a path goes where the Session's `worktrees.path` rule puts it only where
 	// it is listed; elsewhere this window places it under the folder the Session's configuration
 	// names, if any, and the location line and its setting stay hidden.

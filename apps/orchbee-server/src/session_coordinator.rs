@@ -211,14 +211,16 @@ impl SessionCoordinator {
         Some(self.workbench.as_ref()?.unsaved_edits())
     }
 
-    /// Whether `request` would close something a Client without `workbench-areas` cannot read.
-    pub(crate) fn workbench_closes_unread_areas(
+    /// Whether `request` would close something a Client that reads the projection as `reader`
+    /// does cannot read.
+    pub(crate) fn workbench_closes_unread(
         &self,
         request: &orchbee_workbench_protocol::WorkbenchRequest,
+        reader: orchbee_server::PublicationReader,
     ) -> bool {
         self.workbench
             .as_ref()
-            .is_some_and(|authority| authority.closes_unread_areas(request))
+            .is_some_and(|authority| authority.closes_unread(request, reader))
     }
 
     pub(crate) fn plugin_panel(

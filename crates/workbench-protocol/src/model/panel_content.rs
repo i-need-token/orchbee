@@ -1,12 +1,12 @@
 //! Defines a Panel and the one content it holds: a terminal, a main terminal with its child
-//! terminals, or a file. A Panel holding a terminal keeps the spelling every earlier binding reads;
-//! any other Panel spells its content.
+//! terminals, a file or a web page. A Panel holding a terminal keeps the spelling every earlier
+//! binding reads; any other Panel spells its content.
 
 use std::fmt;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de, ser::SerializeMap};
 
-use super::Presentation;
+use super::{Presentation, WebContent, present};
 use crate::{
     directory::WorkbenchDirectoryPath,
     identity::{TerminalPresentationId, WorkbenchContentId, WorkbenchPanelId, WorkbenchPlacement},
@@ -86,7 +86,7 @@ impl Panel {
         })
     }
 
-    /// Whether `identity` names its content: a file's own identity, or a terminal's main
+    /// Whether `identity` names its content: a file's or page's own identity, or a terminal's main
     /// Presentation's.
     #[must_use]
     pub fn holds_content(&self, identity: &str) -> bool {
@@ -107,6 +107,8 @@ impl Panel {
 pub enum PanelContent {
     Terminal(TerminalContent),
     File(FileContent),
+    /// A web page, which a Server sends only to a Client that reads `workbench-web-pages`.
+    Web(WebContent),
 }
 
 impl PanelContent {
@@ -114,14 +116,14 @@ impl PanelContent {
     pub const fn terminal(&self) -> Option<&TerminalContent> {
         match self {
             Self::Terminal(terminal) => Some(terminal),
-            Self::File(_) => None,
+            Self::File(_) | Self::Web(_) => None,
         }
     }
 
     pub const fn terminal_mut(&mut self) -> Option<&mut TerminalContent> {
         match self {
             Self::Terminal(terminal) => Some(terminal),
-            Self::File(_) => None,
+            Self::File(_) | Self::Web(_) => None,
         }
     }
 
@@ -129,17 +131,26 @@ impl PanelContent {
     pub const fn file(&self) -> Option<&FileContent> {
         match self {
             Self::File(file) => Some(file),
-            Self::Terminal(_) => None,
+            Self::Terminal(_) | Self::Web(_) => None,
         }
     }
 
-    /// The identity that names it: a file's own, or a terminal's main Presentation's. The two
-    /// never meet, since a Server allocates both from one counter.
+    #[must_use]
+    pub const fn web(&self) -> Option<&WebContent> {
+        match self {
+            Self::Web(web) => Some(web),
+            Self::Terminal(_) | Self::File(_) => None,
+        }
+    }
+
+    /// The identity that names it: a file's or page's own, or a terminal's main Presentation's.
+    /// They never meet, since a Server allocates all of them from one counter.
     #[must_use]
     pub fn identity(&self) -> &str {
         match self {
             Self::Terminal(terminal) => terminal.primary_presentation.presentation_id.as_str(),
             Self::File(file) => file.content_id.as_str(),
+            Self::Web(web) => web.content_id.as_str(),
         }
     }
 }
@@ -277,13 +288,4 @@ impl TryFrom<PanelWire> for Panel {
             _ => Err("a Panel spells its Presentations or its content, never both"),
         }
     }
-}
-
-/// Reads a field that may be absent but is never null.
-fn present<'de, D, Value>(deserializer: D) -> Result<Option<Value>, D::Error>
-where
-    D: Deserializer<'de>,
-    Value: Deserialize<'de>,
-{
-    Value::deserialize(deserializer).map(Some)
 }

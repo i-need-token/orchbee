@@ -121,6 +121,7 @@ fn fixture_grouped(
                     }),
             )
             .collect(),
+            browser_profiles: Vec::new(),
         }
     };
     let session_id = SessionId::parse(&identity(9)).unwrap();

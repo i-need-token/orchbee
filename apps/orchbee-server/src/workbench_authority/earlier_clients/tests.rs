@@ -35,7 +35,7 @@ fn execute(
     let request = if areas {
         request
     } else {
-        request.without_areas()
+        request.for_reader(PublicationReader::WithoutAreas)
     };
     authority.execute(Some(&grant), request)
 }
@@ -89,7 +89,10 @@ fn a_client_without_areas_reads_first_areas_and_terminals_and_closes_nothing_it_
         },
     ];
     for action in &closes {
-        assert!(!authority.closes_unread_areas(&command(&authority, 9, action.clone())));
+        assert!(!authority.closes_unread(
+            &command(&authority, 9, action.clone()),
+            PublicationReader::WithoutAreas,
+        ));
     }
     let [terminal_panel_close, ..] = closes.clone();
     let journal = authority.event_journal();
@@ -125,7 +128,10 @@ fn a_client_without_areas_reads_first_areas_and_terminals_and_closes_nothing_it_
     }
     // The terminal's Panel stays whole, while the file's Panel, its Tab and the Workspace hold
     // what such a Client cannot read.
-    assert!(!authority.closes_unread_areas(&command(&authority, 12, terminal_panel_close)));
+    assert!(!authority.closes_unread(
+        &command(&authority, 12, terminal_panel_close),
+        PublicationReader::WithoutAreas,
+    ));
     let (file_tab, file_panel) = opened.swap_remove(0);
     for action in [
         WorkbenchAction::PanelClose {
@@ -142,7 +148,10 @@ fn a_client_without_areas_reads_first_areas_and_terminals_and_closes_nothing_it_
             workspace_id: workspace_id.clone(),
         },
     ] {
-        assert!(authority.closes_unread_areas(&command(&authority, 12, action)));
+        assert!(authority.closes_unread(
+            &command(&authority, 12, action),
+            PublicationReader::WithoutAreas,
+        ));
     }
     let every: Vec<_> = SemanticEventKind::ALL
         .iter()
@@ -159,7 +168,12 @@ fn a_client_without_areas_reads_first_areas_and_terminals_and_closes_nothing_it_
         })
         .collect();
     let events = |areas| {
-        let page = journal.read(&cursor, &every, 32, areas).unwrap();
+        let reader = if areas {
+            PublicationReader::Full
+        } else {
+            PublicationReader::WithoutAreas
+        };
+        let page = journal.read(&cursor, &every, 32, reader).unwrap();
         page.events
             .into_iter()
             .map(|event| event.event)
@@ -173,7 +187,10 @@ fn a_client_without_areas_reads_first_areas_and_terminals_and_closes_nothing_it_
         terminal_context_id: floating_context,
         tab_id: tab_id.clone(),
     };
-    assert!(authority.closes_unread_areas(&command(&authority, 13, floating_tab)));
+    assert!(authority.closes_unread(
+        &command(&authority, 13, floating_tab),
+        PublicationReader::WithoutAreas,
+    ));
 
     let read = WorkbenchRequest::SnapshotRead(SnapshotReadIntent {
         protocol_version: ProtocolVersion,

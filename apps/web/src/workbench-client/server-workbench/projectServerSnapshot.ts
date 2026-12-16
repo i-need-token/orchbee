@@ -257,8 +257,12 @@ function projectTerminalContext(
 	// A Tab keeps its place among all the Server holds, so no other Tab is renumbered while it leaves.
 	const shownTabs = context.tabs.flatMap((tab, position): ShownTab[] => {
 		if (leaving.tab(terminalContextId, tab.tabId)) return [];
-		const root = withholdPanels(tab.root, (panel) =>
-			leaving.panel(terminalContextId, tab.tabId, panel.panelId),
+		// This window shows no web page yet, so a Panel holding one stays out as a closing one does.
+		const root = withholdPanels(
+			tab.root,
+			(panel) =>
+				('content' in panel && panel.content.kind === 'web') ||
+				leaving.panel(terminalContextId, tab.tabId, panel.panelId),
 		);
 		return root === null
 			? []
@@ -415,6 +419,9 @@ function customTabTitle(tab: Tab): string | null {
 function projectPanelNode(node: WorkbenchPanelNode, projection: PanelProjection): PanelNode {
 	if (node.kind === 'panel') {
 		const content = panelContent(node);
+		if (content.kind === 'web') {
+			throw new Error(`Panel ${node.panelId} holds a web page, which this window withholds.`);
+		}
 		const projected: WorkbenchPanelContent =
 			content.kind === 'terminal'
 				? {

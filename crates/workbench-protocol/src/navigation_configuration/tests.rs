@@ -43,6 +43,7 @@ fn navigation(groups: &[Option<usize>]) -> Navigation {
             .collect(),
         workspace_order: vec![],
         project_order: vec![],
+        browser_profiles: Vec::new(),
     }
 }
 fn members(

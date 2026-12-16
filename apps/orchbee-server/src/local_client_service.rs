@@ -20,14 +20,15 @@ use std::{
 
 use orchbee_connection_handshake::{
     AGENT_PROVIDER_DOUBAO, AcceptorLoad, AcceptorMessage, AcceptorProfile, Build,
-    CANDIDATE_DEADLINE, CLIENT_KIND, CONFIGURED_COMMAND_SOURCE_EXITED, CohortIdentity,
-    ConnectionKind, Decision, DrainResult, ENDED_BEFORE_RESTART, ExitResult, Extensions, FILES,
-    FILES_EDIT, FILES_HISTORY, FILES_SEARCH, FILES_TERMINAL, LAUNCH_FAILURE_CAUSE,
-    MACHINE_DISCONNECTED, ProductVersion, RECONNECT, ReadError, RequestKind, RequestName,
-    STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME_HUB_ELEVATED,
-    TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
-    UNBOUNDED_CHILD_TERMINALS, Unsupported, WORKBENCH_AREAS, WORKSPACE_GIT_CHANGES,
-    WORKTREE_BRANCH_REMOVAL, WORKTREES_PATH, encode_acceptor_frame, read_initiator_message,
+    CANDIDATE_DEADLINE, CLIENT_KIND, CONFIGURED_COMMAND_SOURCE_EXITED, CapabilityName,
+    CohortIdentity, ConnectionKind, Decision, DrainResult, ENDED_BEFORE_RESTART, ExitResult,
+    Extensions, FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH, FILES_TERMINAL,
+    LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED, ProductVersion, RECONNECT, ReadError, RequestKind,
+    RequestName, STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED,
+    TERMINAL_RUNTIME_HUB_ELEVATED, TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES,
+    TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, Unsupported, WORKBENCH_AREAS,
+    WORKBENCH_WEB_PAGES, WORKSPACE_GIT_CHANGES, WORKTREE_BRANCH_REMOVAL, WORKTREES_PATH,
+    encode_acceptor_frame, read_initiator_message,
 };
 use orchbee_local_client_protocol::{
     LocalClientMessage, ReadMessageError, RejectionReason, read_message, write_message,
@@ -104,13 +105,22 @@ impl ServerIdentity {
             commit: None,
             cohort: cohort.and_then(|identity| CohortIdentity::parse(identity).ok()),
         };
+        let mut profile = AcceptorProfile::local(
+            ConnectionKind::ClientServer,
+            product_version,
+            build,
+            orchbee_local_runtime::environment_name(),
+        );
+        // The registry declares `workbench-web-pages` without offering it: release builds accept it
+        // only once their switch says so.
+        if orchbee_local_runtime::web_pages_live() {
+            profile.capabilities = profile
+                .capabilities
+                .with(CapabilityName::new(WORKBENCH_WEB_PAGES).expect("a registered name"))
+                .expect("one more name stays within the capability bound");
+        }
         Self {
-            profile: AcceptorProfile::local(
-                ConnectionKind::ClientServer,
-                product_version,
-                build,
-                orchbee_local_runtime::environment_name(),
-            ),
+            profile,
             worker: ServingWorker::new(worker),
         }
     }
@@ -433,6 +443,7 @@ fn handle_candidate_control(
                 worktrees_path: answer.capabilities.contains(WORKTREES_PATH),
                 worktree_branch_removal: answer.capabilities.contains(WORKTREE_BRANCH_REMOVAL),
                 workbench_areas: answer.capabilities.contains(WORKBENCH_AREAS),
+                workbench_web_pages: answer.capabilities.contains(WORKBENCH_WEB_PAGES),
             };
             // The answer's capabilities, which the File Bar relay checks, when it lists `files`.
             let files = answer

@@ -141,6 +141,7 @@ fn fixture() -> (Snapshot, PaneGraphicsTarget) {
                 .collect(),
                 projects: vec![],
                 workspace_order: Vec::new(),
+                browser_profiles: Vec::new(),
             }
         },
         terminal_contexts: vec![TerminalContext {

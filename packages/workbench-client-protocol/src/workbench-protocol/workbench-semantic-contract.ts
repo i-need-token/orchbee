@@ -27,6 +27,15 @@ const WORKBENCH_MAXIMUM_AREAS_PER_WORKSPACE = 256;
 const WORKBENCH_MAXIMUM_AREA_NODE_DEPTH = 16;
 /** The most UTF-8 bytes a file content's editor text holds. */
 const WORKBENCH_MAXIMUM_FILE_EDITOR_BYTES = 8 * 1024;
+const WORKBENCH_MAXIMUM_WEB_CONTENT_URL_BYTES = 8 * 1024;
+const WORKBENCH_MAXIMUM_WEB_CONTENT_TITLE_LENGTH = 512;
+const WORKBENCH_MAXIMUM_BROWSER_PROFILES = 64;
+const WORKBENCH_MAXIMUM_BROWSER_PROFILE_NAME_BYTES = 128;
+/**
+ * The Default and Temporary profiles' names in every locale Orchbee ships, which no named profile
+ * takes in any case.
+ */
+const WORKBENCH_RESERVED_BROWSER_PROFILE_NAMES = ['Default', 'Temporary', '默认', '临时'];
 const WORKBENCH_MAXIMUM_TAB_GROUPS_PER_CONTEXT = 64;
 export const WORKBENCH_MAXIMUM_TABS_PER_CONTEXT = 256;
 export const WORKBENCH_MAXIMUM_PANEL_NODE_DEPTH = 16;
@@ -65,6 +74,10 @@ const WorkbenchAreaSlotIdSchema = identitySchema.brand<'WorkbenchAreaSlotId'>();
 export const WorkerIdSchema = identitySchema.brand<'WorkerId'>();
 /** A machine of the Session's own catalog, as the `id` of its record names it. */
 export const WorkbenchMachineIdSchema = identitySchema.brand<'WorkbenchMachineId'>();
+/** A named browser profile of the Session's catalog. */
+const WorkbenchBrowserProfileIdSchema = identitySchema.brand<'WorkbenchBrowserProfileId'>();
+/** A Temporary profile instance, which the pages opened from one another share. */
+const WorkbenchTemporaryProfileIdSchema = identitySchema.brand<'WorkbenchTemporaryProfileId'>();
 /** Where a level places its terminals: `local` for this computer, else a machine of the catalog. */
 export const WorkbenchPlacementSchema = z.union([z.literal('local'), WorkbenchMachineIdSchema]);
 export const TerminalIdSchema = identitySchema.brand<'TerminalId'>();
@@ -148,6 +161,8 @@ type WorkbenchAreaId = z.infer<typeof WorkbenchAreaIdSchema>;
 type WorkbenchAreaSplitId = z.infer<typeof WorkbenchAreaSplitIdSchema>;
 type WorkbenchAreaSlotId = z.infer<typeof WorkbenchAreaSlotIdSchema>;
 type WorkbenchPlacement = z.infer<typeof WorkbenchPlacementSchema>;
+type WorkbenchBrowserProfileId = z.infer<typeof WorkbenchBrowserProfileIdSchema>;
+type WorkbenchTemporaryProfileId = z.infer<typeof WorkbenchTemporaryProfileIdSchema>;
 
 type TerminalId = z.infer<typeof TerminalIdSchema>;
 export const WorkbenchPresentationBindingSchema = z
@@ -353,7 +368,33 @@ interface WorkbenchFileContent {
 	readonly path?: string | undefined;
 }
 
-type WorkbenchPanelContent = WorkbenchTerminalContent | WorkbenchFileContent;
+/** Whose logins a web page uses: the Session's Default profile, a named one, or a Temporary instance. */
+type WorkbenchWebContentProfile =
+	| { readonly kind: 'default' }
+	| { readonly kind: 'named'; readonly profileId: WorkbenchBrowserProfileId }
+	| { readonly kind: 'temporary'; readonly temporaryId: WorkbenchTemporaryProfileId };
+
+/** What opened a web page: a terminal by the Presentation it runs in, or another page. */
+type WorkbenchWebContentOpener =
+	| { readonly contentId: WorkbenchContentId; readonly kind: 'page' }
+	| { readonly kind: 'terminal'; readonly presentationId: TerminalPresentationId };
+
+/** A web page, which runs in Desktop on its machine; only a Client reading `workbench-web-pages` sees one. */
+interface WorkbenchWebContent {
+	readonly contentId: WorkbenchContentId;
+	readonly kind: 'web';
+	/** The machine `localhost` and LAN names resolve on, and every request of the page leaves from. */
+	readonly machine: WorkbenchPlacement;
+	/** What opened it, when a terminal or another page did. It may have closed since. */
+	readonly opener?: WorkbenchWebContentOpener | undefined;
+	readonly profile: WorkbenchWebContentProfile;
+	/** The title the page last named, empty while it names none. */
+	readonly title: string;
+	/** The address it shows, absent for a new blank page. */
+	readonly url?: string | undefined;
+}
+
+type WorkbenchPanelContent = WorkbenchTerminalContent | WorkbenchFileContent | WorkbenchWebContent;
 
 /** A Panel holding a terminal, spelled as every earlier binding reads it. */
 interface WorkbenchTerminalPanel {
@@ -365,7 +406,7 @@ interface WorkbenchTerminalPanel {
 
 /** A Panel holding any other content, which is never a terminal. */
 interface WorkbenchContentPanel {
-	readonly content: WorkbenchFileContent;
+	readonly content: WorkbenchFileContent | WorkbenchWebContent;
 	readonly kind: 'panel';
 	readonly panelId: WorkbenchPanelId;
 }
@@ -417,6 +458,105 @@ const WorkbenchFileContentSchema = z
 	})
 	.readonly();
 
+/** An absolute `http` or `https` address as a browser serializes it: printable ASCII, a lowercase scheme, then a host. */
+const WorkbenchWebContentUrlSchema = z
+	.string()
+	.max(WORKBENCH_MAXIMUM_WEB_CONTENT_URL_BYTES)
+	.regex(
+		/^https?:\/\/[!"$-.0->@-~][!-~]*$/u,
+		"A web content's address must be an absolute http or https URL of printable ASCII",
+	);
+
+/** Control characters and line breaks, which a page host replaces before reporting a title. */
+const controlsOrBreaksLine = /[\p{Cc}\u2028\u2029\uD800-\uDFFF]/u;
+
+const WorkbenchWebContentTitleSchema = z
+	.string()
+	.refine(
+		(value) => !controlsOrBreaksLine.test(value),
+		"A web content's title holds no control characters or line breaks",
+	)
+	.refine(
+		(value) => [...value].length <= WORKBENCH_MAXIMUM_WEB_CONTENT_TITLE_LENGTH,
+		"A web content's title exceeds the Unicode code-point limit",
+	);
+
+const WorkbenchWebContentProfileSchema = z.discriminatedUnion('kind', [
+	z.strictObject({ kind: z.literal('default') }).readonly(),
+	z
+		.strictObject({ kind: z.literal('named'), profileId: WorkbenchBrowserProfileIdSchema })
+		.readonly(),
+	z
+		.strictObject({ kind: z.literal('temporary'), temporaryId: WorkbenchTemporaryProfileIdSchema })
+		.readonly(),
+]);
+
+const WorkbenchWebContentOpenerSchema = z.discriminatedUnion('kind', [
+	z.strictObject({ contentId: WorkbenchContentIdSchema, kind: z.literal('page') }).readonly(),
+	z
+		.strictObject({ kind: z.literal('terminal'), presentationId: TerminalPresentationIdSchema })
+		.readonly(),
+]);
+
+const WorkbenchWebContentSchema = z
+	.strictObject({
+		contentId: WorkbenchContentIdSchema,
+		kind: z.literal('web'),
+		machine: WorkbenchPlacementSchema,
+		opener: WorkbenchWebContentOpenerSchema.optional(),
+		profile: WorkbenchWebContentProfileSchema,
+		title: WorkbenchWebContentTitleSchema,
+		url: WorkbenchWebContentUrlSchema.optional(),
+	})
+	.readonly();
+
+/** The content of a Panel that holds no terminal: a file or a web page. */
+const WorkbenchPanelContentSchema = z.discriminatedUnion('kind', [
+	WorkbenchFileContentSchema,
+	WorkbenchWebContentSchema,
+]);
+
+/** Whether two browser profile names name the same profile: names compare without regard to case. */
+function sameBrowserProfileName(left: string, right: string): boolean {
+	return left.toLowerCase() === right.toLowerCase();
+}
+
+/**
+ * A named profile's name: 1 to 128 UTF-8 bytes without control characters or line breaks, neither
+ * starting nor ending with whitespace, and never Default or Temporary in any shipped locale or case.
+ */
+const WorkbenchBrowserProfileNameSchema = z
+	.string()
+	.min(1)
+	.refine(
+		(value) =>
+			new TextEncoder().encode(value).byteLength <= WORKBENCH_MAXIMUM_BROWSER_PROFILE_NAME_BYTES,
+		"A browser profile's name exceeds the UTF-8 byte limit",
+	)
+	.refine(
+		(value) => !controlsOrBreaksLine.test(value) && !/^\s|\s$/u.test(value),
+		"A browser profile's name holds no control characters, line breaks or surrounding whitespace",
+	)
+	.refine(
+		(value) =>
+			!WORKBENCH_RESERVED_BROWSER_PROFILE_NAMES.some((reserved) =>
+				sameBrowserProfileName(reserved, value),
+			),
+		"A browser profile's name is never the Default or Temporary profile's",
+	);
+
+/**
+ * A named profile of the Session's catalog. One `deleting` takes no new page while Desktop clears its
+ * logins on every machine, and leaves the catalog once they are cleared.
+ */
+const WorkbenchBrowserProfileSchema = z
+	.strictObject({
+		deleting: z.boolean().optional(),
+		name: WorkbenchBrowserProfileNameSchema,
+		profileId: WorkbenchBrowserProfileIdSchema,
+	})
+	.readonly();
+
 /**
  * A Panel holding a terminal spells its Presentations, as every earlier binding reads it; any other
  * Panel spells its content, which is never a terminal.
@@ -432,7 +572,7 @@ const WorkbenchPanelSchema = z.union([
 		.readonly(),
 	z
 		.strictObject({
-			content: WorkbenchFileContentSchema,
+			content: WorkbenchPanelContentSchema,
 			kind: z.literal('panel'),
 			panelId: WorkbenchPanelIdSchema,
 		})
@@ -643,8 +783,30 @@ const WorkbenchNavigationSchema = z
 			.max(WORKBENCH_MAXIMUM_WORKSPACES)
 			.readonly()
 			.optional(),
+		/** The Session's named browser profiles, sent only to a Client reading `workbench-web-pages`. */
+		browserProfiles: z
+			.array(WorkbenchBrowserProfileSchema)
+			.max(WORKBENCH_MAXIMUM_BROWSER_PROFILES)
+			.readonly()
+			.optional(),
 	})
 	.superRefine((navigation, context) => {
+		const browserProfiles = navigation.browserProfiles ?? [];
+		validateCanonicalOrder(
+			browserProfiles.map((profile) => profile.profileId),
+			'Browser profiles',
+			context,
+		);
+		if (
+			browserProfiles.some(({ name }, index) =>
+				browserProfiles.slice(index + 1).some((other) => sameBrowserProfileName(name, other.name)),
+			)
+		) {
+			context.addIssue({
+				code: 'custom',
+				message: 'Browser profile names must differ in more than case',
+			});
+		}
 		validateCanonicalOrder(
 			navigation.projects.map((project) => project.projectId),
 			'Projects',
@@ -786,9 +948,11 @@ export type WorkbenchSnapshot = z.infer<typeof WorkbenchSnapshotSchema>;
 
 interface SnapshotValidationIdentities {
 	readonly boundTerminalIds: Set<TerminalId>;
-	/** Every Presentation's identity and every file content's, which name contents alike. */
+	/** Every Presentation's identity and every file or page content's, which name contents alike. */
 	readonly contentIdentities: Set<string>;
 	readonly groupIds: Set<WorkbenchTabGroupId>;
+	/** Every named browser profile a page uses, each of which the catalog must list. */
+	readonly namedProfiles: Set<WorkbenchBrowserProfileId>;
 	readonly panelIds: Set<WorkbenchPanelId>;
 	readonly presentationIds: Set<TerminalPresentationId>;
 	readonly slotIds: Set<WorkbenchPanelSlotId>;
@@ -851,6 +1015,7 @@ function validateWorkbenchSnapshot(
 		boundTerminalIds: new Set(),
 		contentIdentities: new Set(),
 		groupIds: new Set(),
+		namedProfiles: new Set(),
 		panelIds: new Set(),
 		presentationIds: new Set(),
 		slotIds: new Set(),
@@ -859,6 +1024,17 @@ function validateWorkbenchSnapshot(
 	};
 	for (const terminalContext of snapshot.terminalContexts) {
 		validateTerminalContext(terminalContext, identities, context);
+	}
+	const listedProfiles = new Set(
+		(snapshot.navigation.browserProfiles ?? []).map((profile) => profile.profileId),
+	);
+	for (const profileId of identities.namedProfiles) {
+		if (!listedProfiles.has(profileId)) {
+			context.addIssue({
+				code: 'custom',
+				message: `A page uses browser profile ${profileId}, which the catalog does not list`,
+			});
+		}
 	}
 	const tabCounts = new Map(
 		snapshot.terminalContexts.map((terminalContext) => [
@@ -886,9 +1062,14 @@ export function panelContent(panel: WorkbenchPanel): WorkbenchPanelContent {
 	return { childPresentations, kind: 'terminal', primaryPresentation };
 }
 
-/** The identity a command names a content by: a file's own, or its main terminal's Presentation's. */
+/**
+ * The identity a command names a content by: a file's or page's own, or its main terminal's
+ * Presentation's.
+ */
 export function workbenchContentId(content: WorkbenchPanelContent): string {
-	return content.kind === 'file' ? content.contentId : content.primaryPresentation.presentationId;
+	return content.kind === 'terminal'
+		? content.primaryPresentation.presentationId
+		: content.contentId;
 }
 
 /** A Panel's terminal, when it holds one. */
@@ -1064,8 +1245,11 @@ function validatePanelNode(
 	if (node.kind === 'panel') {
 		requireUnique(identities.panelIds, node.panelId, 'Panel', context);
 		const content = panelContent(node);
-		if (content.kind === 'file') {
+		if (content.kind !== 'terminal') {
 			requireUnique(identities.contentIdentities, content.contentId, 'content', context);
+			if (content.kind === 'web' && content.profile.kind === 'named') {
+				identities.namedProfiles.add(content.profile.profileId);
+			}
 			return;
 		}
 		validatePresentation(content.primaryPresentation, identities, context);

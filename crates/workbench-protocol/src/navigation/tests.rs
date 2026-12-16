@@ -32,6 +32,7 @@ fn snapshot() -> Snapshot {
                 .collect(),
                 workspace_order: Vec::new(),
                 project_order: Vec::new(),
+                browser_profiles: Vec::new(),
             }
         },
         terminal_contexts: vec![TerminalContext {
@@ -180,6 +181,7 @@ fn project_folders_are_member_current_paths_in_display_order_once_per_machine() 
             .map(|value| WorkbenchWorkspaceId::parse(&id(value)).unwrap())
             .collect(),
         project_order: Vec::new(),
+        browser_profiles: Vec::new(),
     };
 
     assert_eq!(

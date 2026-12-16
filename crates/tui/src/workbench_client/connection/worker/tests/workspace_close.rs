@@ -129,6 +129,7 @@ fn snapshot() -> Snapshot {
                 .map(|workspace| workspace.workspace_id.clone())
                 .collect(),
             workspaces,
+            browser_profiles: Vec::new(),
         },
         terminal_contexts: contexts,
     }

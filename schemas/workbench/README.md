@@ -167,8 +167,8 @@ running and show in every Client that lists the capability.
 
 A Panel holds exactly one content, and Panels only split a Tab: every file opens as a Tab of its
 own. A Panel holding a terminal spells it as every binding reads a Panel: `primaryPresentation` and
-`childPresentations`. Any other Panel spells its `content` instead, which is never a terminal. A
-`file` content holds its `contentId`, the `editor` text of 1 to 8 KiB that only the File Bar's
+`childPresentations`. Any other Panel spells its `content` instead, which is never a terminal: a
+`file`, or a `web` page as [Web pages](#web-pages) states. A `file` content holds its `contentId`, the `editor` text of 1 to 8 KiB that only the File Bar's
 editors read, its `label`, the `machine` whose files it reads, which a move never changes, and the
 `path` of the one file it shows, when it shows one. A file content's identity is unique among every
 Presentation and content identity of the snapshot, and a terminal content is named by its primary
@@ -188,6 +188,35 @@ layout, on the right without one.
 A Server sends `content` and `layout` only to a Client whose `client-server` handshake answer lists
 `workbench-areas`. The [areas corpus](v1/workbench-areas-conformance-v1.json) holds their cases for
 every binding.
+
+### Web pages
+
+A `web` content is a page that runs in Desktop on its `machine`, where `localhost` and LAN names
+resolve and every request of the page leaves from. Its `contentId` is unique among every
+Presentation and content identity, as a file content's is. It holds the `profile` whose logins it
+uses; its `title`, which is empty while the page names none; the `url` it shows, an absolute `http`
+or `https` address of printable ASCII, absent for a new blank page; and, when a terminal or another
+page opened it, its `opener`, `{kind: "terminal", presentationId}` or `{kind: "page", contentId}`,
+which may name what has closed since. Its load state, marks and debug connection are volatile and
+never published here.
+
+A `profile` is `{kind: "default"}`, the Session's Default profile; `{kind: "named", profileId}`, a
+profile of the Session's catalog; or `{kind: "temporary", temporaryId}`, a Temporary instance that
+the pages opened from it share, which no catalog lists and no checkpoint keeps. The catalog is the
+navigation's `browserProfiles`, in identity order, each with its `profileId`, its `name` and, while
+Desktop clears its logins on every machine, `deleting: true`, when no new page takes it. A name has
+no control characters, line breaks or surrounding whitespace, differs from every other name of the
+catalog in more than case, and is never `Default`, `Temporary`, `默认` or `临时` in any case. The
+catalog lists every named profile a page uses.
+
+A Server sends `web` contents and `browserProfiles` only to a Client whose `client-server` handshake
+answer lists `workbench-web-pages`. A Client that lists `workbench-areas` without it reads each
+Workspace without its pages: a Panel holding one leaves its split, a Tab left without a Panel leaves
+with any Tab group only it held, and an Area of Tabs left without a Tab leaves the layout as an
+emptied one does. The Server refuses that Client's closes of what holds a page. Release builds offer
+`workbench-web-pages` only once `orchbee-local-runtime`'s `web_pages_live` says so; development and
+test builds always do. The [web pages corpus](v1/workbench-web-pages-conformance-v1.json) holds the
+cases for every binding.
 
 ### Workspace display order
 
@@ -557,6 +586,10 @@ replay immutability, authorization, state transitions or eventual cleanup.
 | Areas of Tabs             | 256 per Workspace                   |
 | Area split depth          | 16 nodes from a layout root         |
 | File content editor text  | 8 KiB of UTF-8                      |
+| Web content address       | 8 KiB                               |
+| Web content title         | 512 Unicode code points             |
+| Browser profiles          | 64 per snapshot                     |
+| Browser profile name      | 128 bytes of UTF-8                  |
 | Tab groups                | 64 per Terminal Context             |
 | Tabs                      | 256 per Terminal Context            |
 | Panel/Split depth         | 16 nodes from a Tab root            |

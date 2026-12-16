@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use orchbee_workbench_protocol::{
-    Directory, Navigation, Project, WorkbenchDirectoryId, WorkbenchDirectoryPath,
+    BrowserProfile, Directory, Navigation, Project, WorkbenchDirectoryId, WorkbenchDirectoryPath,
     WorkbenchMachineId, WorkbenchProjectId, WorkbenchWorkspaceId, WorkerId, Workspace,
 };
 use serde::{Deserialize, Serialize};
@@ -20,6 +20,10 @@ pub(super) struct StoredNavigation {
     directories: Vec<StoredDirectory>,
     workspaces: Vec<Workspace>,
     workspace_order: Vec<WorkbenchWorkspaceId>,
+    /// The Session's named browser profiles, those being deleted included. Written only while one
+    /// exists, which only version 4 spells.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    browser_profiles: Vec<BrowserProfile>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -94,6 +98,7 @@ impl StoredNavigation {
             directories,
             workspaces: navigation.workspaces,
             workspace_order: navigation.workspace_order,
+            browser_profiles: navigation.browser_profiles,
         })
     }
 
@@ -128,7 +133,12 @@ impl StoredNavigation {
             .try_for_each(follow)
     }
 
-    /// Whether a Workspace has a layout, which only version 3 spells.
+    /// Whether it keeps a browser profile, which only version 4 spells.
+    pub(super) fn has_browser_profiles(&self) -> bool {
+        !self.browser_profiles.is_empty()
+    }
+
+    /// Whether a Workspace has a layout, which version 3 and later spell.
     pub(super) fn has_layouts(&self) -> bool {
         self.workspaces
             .iter()
@@ -152,6 +162,7 @@ impl StoredNavigation {
                 .collect(),
             workspaces: self.workspaces.clone(),
             workspace_order: self.workspace_order.clone(),
+            browser_profiles: self.browser_profiles.clone(),
         })
     }
 }

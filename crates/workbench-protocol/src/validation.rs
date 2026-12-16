@@ -10,13 +10,14 @@ use std::{
 use crate::{
     identity::{
         TerminalId, TerminalPresentationId, WorkbenchAreaId, WorkbenchAreaSlotId,
-        WorkbenchAreaSplitId, WorkbenchPanelId, WorkbenchPanelSlotId, WorkbenchSplitId,
-        WorkbenchTabGroupId, WorkbenchTabId, WorkbenchTerminalContextId,
+        WorkbenchAreaSplitId, WorkbenchBrowserProfileId, WorkbenchPanelId, WorkbenchPanelSlotId,
+        WorkbenchSplitId, WorkbenchTabGroupId, WorkbenchTabId, WorkbenchTerminalContextId,
     },
     model::{
-        AreaNode, Delta, DeltaChange, DeltaRejectionReason, FloatingArea, Navigation, Panel,
-        PanelContent, PanelNode, Presentation, Snapshot, SnapshotReadIntent, TerminalContext,
-        WorkbenchProtocolDocument, WorkbenchPublicationDocument, Workspace, WorkspaceLayout,
+        AreaNode, Delta, DeltaChange, DeltaRejectionReason, FloatingArea, MAXIMUM_BROWSER_PROFILES,
+        Navigation, Panel, PanelContent, PanelNode, Presentation, Snapshot, SnapshotReadIntent,
+        TerminalContext, WebContentProfile, WorkbenchProtocolDocument,
+        WorkbenchPublicationDocument, Workspace, WorkspaceLayout,
     },
 };
 
@@ -225,8 +226,10 @@ pub(crate) struct ValidationError;
 #[derive(Default)]
 struct SnapshotIdentities {
     bound_terminal_ids: HashSet<TerminalId>,
-    /// Every Presentation's identity and every file content's, which name contents alike.
+    /// Every Presentation's identity and every file and web content's, which name contents alike.
     content_identities: HashSet<String>,
+    /// Every named browser profile a web content uses, which the catalog lists.
+    named_profiles: HashSet<WorkbenchBrowserProfileId>,
     group_ids: HashSet<WorkbenchTabGroupId>,
     panel_ids: HashSet<WorkbenchPanelId>,
     presentation_ids: HashSet<TerminalPresentationId>,
@@ -290,6 +293,16 @@ pub(crate) fn validate_snapshot(snapshot: &Snapshot) -> Result<(), ContractError
                 .map_err(|_error| ContractError::InvalidDocument)?;
         }
     }
+    let listed = |profile_id: &WorkbenchBrowserProfileId| {
+        snapshot
+            .navigation
+            .browser_profiles
+            .iter()
+            .any(|profile| &profile.profile_id == profile_id)
+    };
+    if !identities.named_profiles.iter().all(listed) {
+        return Err(ContractError::InvalidDocument);
+    }
     Ok(())
 }
 
@@ -340,10 +353,21 @@ pub(crate) fn validate_navigation_structure(
     if navigation.projects.len() > MAXIMUM_PROJECTS
         || navigation.directories.len() > MAXIMUM_DIRECTORIES
         || navigation.workspaces.len() > MAXIMUM_WORKSPACES
+        || navigation.browser_profiles.len() > MAXIMUM_BROWSER_PROFILES
         || !strictly_ordered_by(&navigation.projects, |project| &project.project_id)
         || !strictly_ordered_by(&navigation.directories, |directory| &directory.directory_id)
         || !strictly_ordered_by(&navigation.workspaces, |workspace| &workspace.workspace_id)
+        || !strictly_ordered_by(&navigation.browser_profiles, |profile| &profile.profile_id)
     {
+        return Err(ValidationError);
+    }
+    // Names differ in more than case.
+    let profiles = &navigation.browser_profiles;
+    if profiles.iter().enumerate().any(|(index, profile)| {
+        profiles[..index]
+            .iter()
+            .any(|earlier| earlier.name.names(profile.name.as_str()))
+    }) {
         return Err(ValidationError);
     }
     if !navigation.workspace_order.is_empty() {
@@ -573,6 +597,17 @@ fn validate_panel_node(
                         return Err(ValidationError);
                     }
                 }
+                PanelContent::Web(web) => {
+                    if !identities
+                        .content_identities
+                        .insert(web.content_id.as_str().to_owned())
+                    {
+                        return Err(ValidationError);
+                    }
+                    if let WebContentProfile::Named { profile_id } = &web.profile {
+                        identities.named_profiles.insert(profile_id.clone());
+                    }
+                }
             }
         }
         PanelNode::Split {
@@ -630,6 +665,8 @@ fn validate_panel_structure(panel: &Panel) -> Result<(), ValidationError> {
             }
         }
         PanelContent::File(file) => validate_label(&file.label)?,
+        // Its address, title and identities validate as they decode.
+        PanelContent::Web(_) => {}
     }
     Ok(())
 }

@@ -209,6 +209,7 @@ pub(crate) fn available_snapshot(binding: Option<PresentationBinding>) -> Workbe
                     .collect(),
                     workspace_order: Vec::new(),
                     projects: Vec::new(),
+                    browser_profiles: Vec::new(),
                 }
             },
             protocol_version: ProtocolVersion,

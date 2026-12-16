@@ -259,6 +259,14 @@ pub const RECONNECT: &str = "reconnect";
 /// that lists it.
 pub const WORKBENCH_AREAS: &str = "workbench-areas";
 
+/// The `client-server` capability of a Client that reads web pages: Panels' `web` contents and the
+/// Session's browser profiles, with the commands over them. A Server shows a Client that lists
+/// `workbench-areas` without it each Workspace without its pages, leaving out the Panels, Tabs and
+/// Areas of Tabs only they filled, and refuses that Client's closes of what holds a page. Release
+/// builds offer it only once `orchbee-local-runtime`'s `web_pages_live` says so, which
+/// [`ConnectionKind::capabilities`] cannot, so it is declared but not offered there.
+pub const WORKBENCH_WEB_PAGES: &str = "workbench-web-pages";
+
 /// The `worker-host` capability before a Worker may ask a Host to attach a Keeper and hold its
 /// terminals' handles there. No build offers it before the Worker uses the Keeper.
 pub const KEEPER: &str = "keeper";
@@ -493,6 +501,7 @@ impl ConnectionKind {
                 UPDATE_CHECK,
                 UPDATE_PHASES,
                 WORKBENCH_AREAS,
+                WORKBENCH_WEB_PAGES,
                 WORKSPACE_GIT_CHANGES,
                 WORKSPACE_IDLE,
                 WORKTREE_BRANCH_REMOVAL,

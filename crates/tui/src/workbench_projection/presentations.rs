@@ -295,6 +295,26 @@ impl ClientContent {
                 machine: file.machine.clone(),
                 path: file.path.clone(),
             }),
+            // A page shows as a card, as a file does, named by its title, else its address.
+            PanelContent::Web(web) => Self::File(ClientFile {
+                content_id: web.content_id.clone(),
+                label: WorkbenchLabel::parse(web.title.as_str())
+                    .or_else(|_| {
+                        let address = web
+                            .url
+                            .as_ref()
+                            .map_or("about:blank", |url| url.without_query());
+                        WorkbenchLabel::parse(
+                            &address
+                                .chars()
+                                .take(orchbee_workbench_protocol::MAXIMUM_LABEL_LENGTH)
+                                .collect::<String>(),
+                        )
+                    })
+                    .map_err(|_| ClientProjectionError)?,
+                machine: web.machine.clone(),
+                path: None,
+            }),
         })
     }
 

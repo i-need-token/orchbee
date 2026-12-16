@@ -167,6 +167,7 @@ pub fn snapshot(tab_count: usize, revision: u64, created_label: Option<&str>) ->
                 .collect(),
                 workspace_order: Vec::new(),
                 projects: Vec::new(),
+                browser_profiles: Vec::new(),
             }
         },
         protocol_version: ProtocolVersion,

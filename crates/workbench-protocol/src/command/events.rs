@@ -183,6 +183,27 @@ impl SemanticEvent {
                 tab_id,
                 root,
             } => matches!(self.event, K::LayoutUpdated if {
+                // The Session's catalog is not part of the event: each named profile a page
+                // names stands listed, so the tree alone decides.
+                let browser_profiles = root
+                    .panels()
+                    .into_iter()
+                    .filter_map(|panel| match &panel.content.web()?.profile {
+                        crate::WebContentProfile::Named { profile_id } => Some(profile_id),
+                        crate::WebContentProfile::Default {}
+                        | crate::WebContentProfile::Temporary { .. } => None,
+                    })
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .into_iter()
+                    .map(|profile_id| {
+                        Ok(crate::BrowserProfile {
+                            deleting: false,
+                            name: crate::BrowserProfileName::parse(profile_id.as_str())
+                                .map_err(|_| ContractError::InvalidDocument)?,
+                            profile_id: profile_id.clone(),
+                        })
+                    })
+                    .collect::<Result<Vec<_>, ContractError>>()?;
                 let snapshot = crate::Snapshot {
                     protocol_version: ProtocolVersion,
                     session_id: SessionId::parse(&format!("{:032x}", 1))
@@ -205,6 +226,7 @@ impl SemanticEvent {
                         }],
                         workspace_order: Vec::new(),
                         project_order: Vec::new(),
+                        browser_profiles,
                     },
                     terminal_contexts: vec![crate::TerminalContext {
                         terminal_context_id: terminal_context_id.clone(),

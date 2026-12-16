@@ -186,7 +186,12 @@ fn read(
 ) -> Vec<SemanticEvent> {
     let mut events = Vec::new();
     loop {
-        match journal.read(cursor, filters, MAXIMUM_EVENT_PAGE, true) {
+        match journal.read(
+            cursor,
+            filters,
+            MAXIMUM_EVENT_PAGE,
+            orchbee_server::PublicationReader::Full,
+        ) {
             Ok(page) => {
                 if page.gap.is_some() {
                     report("event", "history-lost", None, None);

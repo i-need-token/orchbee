@@ -34,8 +34,9 @@ use orchbee_workbench_protocol::{
     serialize_workbench_response,
 };
 
+use crate::PublicationReader;
 use crate::workbench_projection::{
-    PreparedProjectionAdvance, ProjectionAdvanceError, PublicationReader, WorkbenchProjectionStore,
+    PreparedProjectionAdvance, ProjectionAdvanceError, WorkbenchProjectionStore,
     WorkbenchPublication,
 };
 
@@ -158,17 +159,16 @@ pub struct WorkbenchGrant {
 pub struct WorkbenchReadOrNavigationRequest(ReadOrNavigationRequest);
 
 impl WorkbenchReadOrNavigationRequest {
-    /// The same request from a Client without `workbench-areas`: a snapshot or publication read
-    /// answers what that Client reads, each Workspace's first Area of Tabs alone and each Panel as
-    /// its first terminal.
+    /// The same request from a Client that reads the projection as `reader` does: a snapshot or
+    /// publication read answers what that Client reads.
     #[must_use]
-    pub fn without_areas(self) -> Self {
+    pub fn for_reader(self, reader: PublicationReader) -> Self {
         Self(match self.0 {
             ReadOrNavigationRequest::SnapshotRead(intent, _) => {
-                ReadOrNavigationRequest::SnapshotRead(intent, PublicationReader::WithoutAreas)
+                ReadOrNavigationRequest::SnapshotRead(intent, reader)
             }
             ReadOrNavigationRequest::PublicationRead(intent, _) => {
-                ReadOrNavigationRequest::PublicationRead(intent, PublicationReader::WithoutAreas)
+                ReadOrNavigationRequest::PublicationRead(intent, reader)
             }
             request @ (ReadOrNavigationRequest::LaunchProfileCatalogRead(_)
             | ReadOrNavigationRequest::Command { .. }) => request,
@@ -199,10 +199,10 @@ impl TryFrom<WorkbenchRequest> for WorkbenchReadOrNavigationRequest {
     fn try_from(request: WorkbenchRequest) -> Result<Self, Self::Error> {
         match request {
             WorkbenchRequest::SnapshotRead(intent) => Ok(Self(
-                ReadOrNavigationRequest::SnapshotRead(intent, PublicationReader::Areas),
+                ReadOrNavigationRequest::SnapshotRead(intent, PublicationReader::Full),
             )),
             WorkbenchRequest::PublicationRead(intent) => Ok(Self(
-                ReadOrNavigationRequest::PublicationRead(intent, PublicationReader::Areas),
+                ReadOrNavigationRequest::PublicationRead(intent, PublicationReader::Full),
             )),
             WorkbenchRequest::LaunchProfileCatalogRead(intent) => Ok(Self(
                 ReadOrNavigationRequest::LaunchProfileCatalogRead(intent),
@@ -414,6 +414,7 @@ impl WorkbenchAuthority {
                 workspaces: Vec::new(),
                 workspace_order: Vec::new(),
                 projects: Vec::new(),
+                browser_profiles: Vec::new(),
             },
             terminal_contexts: Vec::new(),
         };
