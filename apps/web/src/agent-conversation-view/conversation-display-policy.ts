@@ -1,5 +1,6 @@
 import type {
 	ConversationAssistantMessage,
+	ConversationFileChange,
 	ConversationItem,
 	ConversationNotice,
 	ConversationText,
@@ -10,6 +11,8 @@ import type {
 import type {
 	ChangedFile,
 	ConversationRow,
+	FilePlace,
+	FilePlaces,
 	FoldCategory,
 	FoldCount,
 	FoldSummary,
@@ -189,6 +192,79 @@ function pathParts(path: string): string[] {
 
 function isAbsolute(path: string): boolean {
 	return /^(?:[a-z]:[\\/]|[\\/]|~)/iu.test(path);
+}
+
+function isDrive(part: string | undefined): boolean {
+	return part !== undefined && /^[a-z]:$/iu.test(part);
+}
+
+/** A path's parts from the top of its computer, where it names one: a relative one from the workspace. */
+function placedParts(path: string, workspace: string | null): string[] | null {
+	if (isAbsolute(path)) return pathParts(path);
+	return workspace === null ? null : [...pathParts(workspace), ...pathParts(path)];
+}
+
+/** Whether a path's parts begin with a folder's, a drive's in any case. */
+function startsWith(parts: readonly string[], folder: readonly string[]): boolean {
+	if (folder.length > parts.length) return false;
+	const anyCase = isDrive(folder[0]);
+	return folder.every((part, index) => {
+		const other = parts[index];
+		return anyCase ? other?.toLowerCase() === part.toLowerCase() : other === part;
+	});
+}
+
+/** A folder's parts written as a path on the computer it is on, as `example` writes it. */
+function folderPath(parts: readonly string[], example: string): string {
+	if (isDrive(parts[0])) return parts.length === 1 ? `${parts[0] ?? ''}\\` : parts.join('\\');
+	return example.startsWith('~') ? parts.join('/') : `/${parts.join('/')}`;
+}
+
+/**
+ * Where a list of files shows each: its name after its folders from the workspace, or, when a file
+ * lies outside it, from the folder all the files share, which the list names once. Files with no
+ * such folder in common show their folders whole.
+ */
+export function filePlaces(paths: readonly string[], workspace: string | null): FilePlaces {
+	const placed = paths.map((path) => ({ parts: placedParts(path, workspace), path }));
+	let root: readonly string[] | null = null;
+	let base: string | null = null;
+	const workspaceParts = workspace === null ? null : pathParts(workspace);
+	if (
+		workspaceParts !== null &&
+		placed.every((entry) => entry.parts !== null && startsWith(entry.parts, workspaceParts))
+	) {
+		root = workspaceParts;
+	} else if (placed.length > 0 && placed.every((entry) => entry.parts !== null)) {
+		let common = placed[0]?.parts?.slice(0, -1) ?? [];
+		for (const entry of placed) {
+			const folder = entry.parts?.slice(0, -1) ?? [];
+			let shared = 0;
+			while (shared < common.length && startsWith(folder, common.slice(0, shared + 1))) shared += 1;
+			common = common.slice(0, shared);
+		}
+		// A drive or the top of a computer is no place a person would call the files' folder.
+		if (common.length > 1 || (common.length === 1 && !isDrive(common[0]))) {
+			root = common;
+			base = withoutDirectionControls(folderPath(common, paths[0] ?? ''));
+		}
+	}
+	const places = new Map<string, FilePlace>();
+	for (const { parts, path } of placed) {
+		const name = baseName(path);
+		const directory =
+			root === null || parts === null
+				? path.slice(0, path.length - name.length)
+				: parts
+						.slice(root.length, -1)
+						.map((part) => `${part}/`)
+						.join('');
+		places.set(path, {
+			directory: withoutDirectionControls(directory),
+			name: withoutDirectionControls(name),
+		});
+	}
+	return { base, places };
 }
 
 /**
@@ -748,21 +824,11 @@ export function turnRows({
 	// where its ending needs saying.
 	const needsEndingLine = abnormal || noAnswer;
 
-	// What each foldable part holds, and which rows open to show each of its steps.
+	// What each foldable part holds.
 	const entries = new Map<Part, readonly ProcessEntry[]>();
-	const opens = new Map<string, readonly string[]>();
 	for (const part of parts) {
 		if (part.kind !== 'process' || !foldable(part)) continue;
-		const partEntries = processEntries(part.items);
-		entries.set(part, partEntries);
-		const foldKey = `f:${part.items[0]?.id ?? turn.id}`;
-		for (const entry of partEntries) {
-			if (entry.kind === 'group') {
-				for (const step of entry.steps) opens.set(step.id, [foldKey, entry.key]);
-			} else if (entry.item.kind === 'tool') {
-				opens.set(entry.item.id, [foldKey]);
-			}
-		}
+		entries.set(part, processEntries(part.items));
 	}
 
 	const writeFold = (part: Part | null, last: boolean): void => {
@@ -853,18 +919,19 @@ export function turnRows({
 	}
 	if (!wroteLastFold && needsEndingLine) writeFold(null, true);
 
-	const changed = changedFiles(steps, names, opens);
-	if (changed.length > 0) {
+	const changed = changedFiles(steps, workspace);
+	if (changed.files.length > 0) {
 		let added: number | null = null;
 		let removed: number | null = null;
-		for (const file of changed) {
+		for (const file of changed.files) {
 			added = sum(added, file.added);
 			removed = sum(removed, file.removed);
 		}
 		writer.rows.push({
 			...writer.base(`c:${turn.id}`, null, 0),
 			added,
-			files: changed,
+			base: changed.base,
+			files: changed.files,
 			kind: 'changes',
 			removed,
 		});
@@ -966,33 +1033,54 @@ function writeStep(
 
 /**
  * The files a turn changed with its editing tools, one entry a file however often it changed:
- * lines summed, and marked new, deleted or renamed as the turn left it.
+ * its changes in order, lines summed, and marked new, deleted or renamed as the turn left it.
  */
 function changedFiles(
 	steps: readonly ConversationToolStep[],
-	names: ReadonlyMap<string, string>,
-	opens: ReadonlyMap<string, readonly string[]>,
-): ChangedFile[] {
-	const files = new Map<string, ChangedFile>();
+	workspace: string | null,
+): { readonly base: string | null; readonly files: ChangedFile[] } {
+	const changes = new Map<string, ConversationFileChange[]>();
 	for (const step of steps) {
 		if (stepKind(step) !== 'change') continue;
 		const outcome = stepOutcome(step);
 		if (outcome.kind !== 'done' && outcome.kind !== 'unknown') continue;
 		for (const change of step.changes) {
 			const id = normalizedPath(change.path);
-			const before = files.get(id);
-			files.set(id, {
-				added: sum(before?.added ?? null, change.added),
-				created: (before?.created ?? false) || change.change === 'created',
-				deleted: change.change === 'deleted',
-				movedTo: change.movedTo ?? before?.movedTo ?? null,
-				name: names.get(change.path) ?? withoutDirectionControls(baseName(change.path)),
-				opens: opens.get(step.id) ?? [],
-				path: change.path,
-				removed: sum(before?.removed ?? null, change.removed),
-				step: `s:${step.id}`,
-			});
+			const before = changes.get(id);
+			if (before === undefined) changes.set(id, [change]);
+			else before.push(change);
 		}
 	}
-	return [...files.values()];
+	const paths: string[] = [];
+	for (const fileChanges of changes.values()) {
+		const [first] = fileChanges;
+		if (first !== undefined) paths.push(first.path);
+		for (const change of fileChanges) if (change.movedTo !== null) paths.push(change.movedTo);
+	}
+	const { base, places } = filePlaces(paths, workspace);
+	const files: ChangedFile[] = [];
+	for (const fileChanges of changes.values()) {
+		const [first] = fileChanges;
+		const last = fileChanges.at(-1);
+		if (first === undefined || last === undefined) continue;
+		let added: number | null = null;
+		let removed: number | null = null;
+		let movedTo: string | null = null;
+		for (const change of fileChanges) {
+			added = sum(added, change.added);
+			removed = sum(removed, change.removed);
+			movedTo = change.movedTo ?? movedTo;
+		}
+		files.push({
+			added,
+			changes: fileChanges,
+			created: fileChanges.some((change) => change.change === 'created'),
+			deleted: last.change === 'deleted',
+			movedTo: movedTo === null ? null : (places.get(movedTo) ?? null),
+			path: first.path,
+			place: places.get(first.path) ?? { directory: '', name: baseName(first.path) },
+			removed,
+		});
+	}
+	return { base, files };
 }

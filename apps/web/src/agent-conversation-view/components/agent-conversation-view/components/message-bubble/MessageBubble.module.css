@@ -1,5 +1,6 @@
 /* The person's message: a bubble on the right, at most most of the column wide, with its text as
-   written; its time and copy button wait under it until the pointer comes. */
+   written; its time and copy button wait under it, in room kept for them, until the pointer comes,
+   and stay on a screen with no pointer to come. */
 .root {
 	display: flex;
 	flex-direction: column;
@@ -109,6 +110,8 @@
 	font: var(--ob-sys-typography-label-sm);
 }
 
-.root:not(:hover) > .actions:not(:focus-within) {
-	opacity: 0;
+@media (hover: hover) {
+	.root:not(:hover) > .actions:not(:focus-within) {
+		opacity: 0;
+	}
 }

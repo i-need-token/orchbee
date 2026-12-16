@@ -1,5 +1,6 @@
 /* The Agent's text runs the width of the column without a surface of its own; a remark among the
-   steps is the same text, in a smaller size. */
+   steps is the same text, in a smaller size. Under an answer, its copy button and time wait in room
+   kept for them until the pointer comes, the button's icon in line with the text's start. */
 .root {
 	min-inline-size: 0;
 	color: var(--ob-sys-color-text-primary);
@@ -24,9 +25,19 @@
 
 .actions {
 	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	margin-inline-start: calc((var(--ob-ref-size-control-xs) - var(--ob-ref-size-icon-md)) / -2);
 	padding-block-start: var(--ob-ref-space-1);
 }
 
-.root:not(:hover) > .actions:not(:focus-within) {
-	opacity: 0;
+.time {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+@media (hover: hover) {
+	.root:not(:hover) > .actions:not(:focus-within) {
+		opacity: 0;
+	}
 }

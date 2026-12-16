@@ -23,6 +23,20 @@
 	text-align: center;
 }
 
+/* A compaction's word opens its summary, and takes the hover fill under the pointer, reaching a
+   little past it on either side. */
+.label > .toggle {
+	box-sizing: border-box;
+	min-block-size: var(--ob-ref-size-control-xs);
+	margin-inline: calc(var(--ob-ref-space-2) * -1);
+	padding-inline: var(--ob-ref-space-2);
+	border-radius: var(--ob-ref-radius-sm);
+}
+
+.label > .toggle:hover {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
 .toggle {
 	display: inline-flex;
 	align-items: center;

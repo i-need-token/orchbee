@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { withoutDirectionControls } from '../../../../conversation-display-policy';
 import type { UnrecognizedRow } from '../../../../conversation-rows';
 import { useConversationView } from '../../contexts/conversation-view-context';
-import { OutputLines } from '../step-line/components/output-lines/OutputLines';
+import { OutputLines } from '../output-lines/OutputLines';
 import styles from './UnrecognizedLine.module.css';
 
 interface UnrecognizedLineProps {
@@ -35,13 +35,15 @@ export function UnrecognizedLine({ row }: UnrecognizedLineProps): ReactNode {
 			</button>
 			{row.open ? (
 				<div className={styles['details']}>
-					<OutputLines
-						part='all'
-						row={row}
-						tail={false}
-						terminal={false}
-						text={{ kind: 'deferred', length: 0, preview: '', reference, tail: null }}
-					/>
+					<div className={styles['box']}>
+						<OutputLines
+							part='all'
+							row={row}
+							tail={false}
+							terminal={false}
+							text={{ kind: 'deferred', length: 0, preview: '', reference, tail: null }}
+						/>
+					</div>
 				</div>
 			) : null}
 		</div>

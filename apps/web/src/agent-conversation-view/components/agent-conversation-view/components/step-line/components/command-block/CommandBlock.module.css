@@ -1,14 +1,47 @@
+/* A command and its output in one box on a quiet surface: the folder line and the command at the
+   top, the command's wrapped lines hanging under its first, and the output under a rule. The
+   command's copy button waits at its end until the pointer comes, in room kept for it. */
 .root {
 	display: flex;
 	flex-direction: column;
+	min-inline-size: 0;
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-subtle);
+}
+
+.folder {
+	display: flex;
+	align-items: center;
 	gap: var(--ob-ref-space-1-5);
 	min-inline-size: 0;
+	margin: 0;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3) 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-code-sm);
+}
+
+.path {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
 }
 
 .command {
 	display: flex;
 	align-items: flex-start;
 	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-1) var(--ob-ref-space-1) var(--ob-ref-space-3);
+}
+
+.prompt,
+.text {
+	padding-block: calc((var(--ob-ref-size-control-xs) - 1lh) / 2);
+	font: var(--ob-sys-typography-code-md);
+}
+
+.prompt {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	user-select: none;
 }
 
 .text {
@@ -16,13 +49,36 @@
 	min-inline-size: 0;
 	margin: 0;
 	color: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-code-md);
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
 
-.facts {
+.copy {
+	flex: none;
+}
+
+@media (hover: hover) {
+	.command:not(:hover) > .copy:not(:focus-within) {
+		opacity: 0;
+	}
+}
+
+.output {
+	min-inline-size: 0;
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.status,
+.took {
 	margin: 0;
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
+}
+
+.status {
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+}
+
+.took {
+	padding: 0 var(--ob-ref-space-3) var(--ob-ref-space-2);
 }

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 export type CopyState = 'copied' | 'failed' | 'idle';
 
 /** How long a copy button says how its copy went. */
-const FEEDBACK_MILLISECONDS = 2000;
+const FEEDBACK_MILLISECONDS = 1500;
 
 /** Copies text to the clipboard and says for a moment whether it was copied. */
 export function useCopyFeedback(): {

@@ -15,7 +15,7 @@ interface TextBlockProps {
 
 /**
  * Text the Agent wrote, in Markdown: its answer, or a remark among its steps. A long answer shows as
- * rows of its own pieces, the last of which copies all of it.
+ * rows of its own pieces, the last of which copies all of it and says when it was written.
  */
 export function TextBlock({ row }: TextBlockProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -56,7 +56,15 @@ export function TextBlock({ row }: TextBlockProps): ReactNode {
 			{body}
 			{row.role === 'answer' && last && whole !== null ? (
 				<div className={styles['actions']}>
-					<CopyButton text={() => whole} />
+					<CopyButton
+						label={intl.formatMessage(agentConversationMessages.copyAnswer)}
+						text={() => whole}
+					/>
+					{row.message.time === null ? null : (
+						<span className={styles['time']}>
+							{intl.formatTime(row.message.time, { hour: 'numeric', minute: '2-digit' })}
+						</span>
+					)}
 				</div>
 			) : null}
 		</div>

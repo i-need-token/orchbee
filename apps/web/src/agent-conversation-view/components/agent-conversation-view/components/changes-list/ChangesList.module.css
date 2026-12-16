@@ -1,84 +1,92 @@
-/* The files a turn changed: a short list on a quiet surface, which scrolls once opened in full. */
+/* The files a turn changed, in a card: a header with the count and the lines added and removed, the
+   folder the files share when that is not the workspace, a line a file, and a row across the bottom
+   that shows the rest. The list grows in place, since each file opens to its change. */
 .root {
 	display: flex;
 	flex-direction: column;
-	align-items: flex-start;
-	gap: var(--ob-ref-space-1);
-	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	overflow: hidden;
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 	border-radius: var(--ob-ref-radius-md);
 	font: var(--ob-sys-typography-body-sm);
 }
 
-.title {
+.header {
 	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
+	align-items: center;
 	gap: var(--ob-ref-space-2);
-	margin: 0;
+	min-block-size: var(--ob-ref-size-control-md);
+	padding-inline: var(--ob-ref-space-3);
 	color: var(--ob-sys-color-text-secondary);
+}
+
+.title {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.added,
+.removed {
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.added {
+	color: var(--ob-sys-color-status-success-text);
+}
+
+.removed {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.base {
+	margin: 0;
+	margin-block-start: calc(var(--ob-ref-space-1) * -1);
+	padding: 0 var(--ob-ref-space-3) var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-code-sm);
+	overflow-wrap: anywhere;
 }
 
 .list {
 	display: flex;
 	flex-direction: column;
-	gap: var(--ob-ref-space-0-5);
-	align-self: stretch;
 	margin: 0;
-	padding: 0;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-3);
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 	list-style: none;
-}
-
-.list[data-open] {
-	max-block-size: 12lh;
-	overflow-y: auto;
 }
 
 .file {
 	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+
+.changes {
+	display: flex;
+	flex-direction: column;
 	gap: var(--ob-ref-space-2);
-	min-inline-size: 0;
+	padding-block: var(--ob-ref-space-1) var(--ob-ref-space-2);
 }
 
-.name {
-	min-inline-size: 0;
-	color: var(--ob-sys-color-text-link);
-	font: var(--ob-sys-typography-code-sm);
-	cursor: pointer;
-	overflow-wrap: anywhere;
-}
-
-.name:hover {
-	color: var(--ob-sys-color-text-link-hover);
-	text-decoration: var(--ob-sys-text-decoration-link-hover);
-}
-
-.name:focus-visible,
-.toggle:focus-visible {
-	border-radius: var(--ob-ref-radius-xs);
-	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
-}
-
-.added {
-	color: var(--ob-sys-color-status-success-text);
-	font: var(--ob-sys-typography-label-sm);
-}
-
-.fact {
-	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-sm);
-}
-
-.toggle {
-	padding: 0;
+.more {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	min-block-size: var(--ob-ref-size-control-sm);
+	padding: 0 var(--ob-ref-space-3);
 	border: none;
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 	background: none;
-	color: var(--ob-sys-color-text-link);
+	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
+	text-align: start;
 }
 
-.toggle:hover {
-	color: var(--ob-sys-color-text-link-hover);
+.more:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.more:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }

@@ -3,7 +3,7 @@ import { ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import type { StepRow } from '../../../../../../conversation-rows';
-import { OutputLines } from '../output-lines/OutputLines';
+import { OutputLines } from '../../../output-lines/OutputLines';
 import styles from './ToolDetails.module.css';
 
 interface ToolDetailsProps {
@@ -34,7 +34,9 @@ export function ToolDetails({ row }: ToolDetailsProps): ReactNode {
 					<h4 className={styles['heading']}>
 						{intl.formatMessage(agentConversationMessages.input)}
 					</h4>
-					<OutputLines part='input' row={row} tail={false} terminal={false} text={step.input} />
+					<div className={styles['box']}>
+						<OutputLines part='input' row={row} tail={false} terminal={false} text={step.input} />
+					</div>
 				</section>
 			)}
 			{step.output === null ? null : (
@@ -42,7 +44,9 @@ export function ToolDetails({ row }: ToolDetailsProps): ReactNode {
 					<h4 className={styles['heading']}>
 						{intl.formatMessage(agentConversationMessages.output)}
 					</h4>
-					<OutputLines part='output' row={row} tail={false} terminal={false} text={step.output} />
+					<div className={styles['box']}>
+						<OutputLines part='output' row={row} tail={false} terminal={false} text={step.output} />
+					</div>
 				</section>
 			)}
 		</div>

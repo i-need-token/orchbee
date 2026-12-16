@@ -1,12 +1,13 @@
 import { agentConversationMessages, useOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
 import { useMemo, type ReactNode } from 'react';
 
-import type { ConversationText } from '../../../../../../../agent-conversation-model';
-import { CONVERSATION_LIMITS } from '../../../../../../conversation-display-policy';
-import type { ConversationRow } from '../../../../../../conversation-rows';
-import { useConversationView } from '../../../../contexts/conversation-view-context';
-import { useConversationText } from '../../../../hooks/useConversationText';
-import { terminalLines } from '../../../../utils/terminalLines';
+import type { ConversationText } from '../../../../../agent-conversation-model';
+import { CONVERSATION_LIMITS } from '../../../../conversation-display-policy';
+import type { ConversationRow } from '../../../../conversation-rows';
+import { useConversationView } from '../../contexts/conversation-view-context';
+import { useConversationText } from '../../hooks/useConversationText';
+import { terminalLines } from '../../utils/terminalLines';
+import { CopyButton } from '../copy-button/CopyButton';
 import styles from './OutputLines.module.css';
 
 interface OutputLinesProps {
@@ -18,6 +19,8 @@ interface OutputLinesProps {
 	readonly tail: boolean;
 	/** Whether the text is a terminal's output, whose controls the terminal acted on. */
 	readonly terminal: boolean;
+	/** The name of a button that copies all of it, which shows while the pointer is over it. */
+	readonly copyLabel?: string;
 }
 
 /** Lines shown in a viewer of their own, a block of this many at a time. */
@@ -75,11 +78,19 @@ function linesText(intl: IntlShape, lines: readonly string[]): ReactNode[] {
 }
 
 /**
- * A text shown as monospace lines that scroll sideways rather than wrap: whole when short, otherwise
- * its first and last lines with how many lie between, until someone shows all of it. All of it shows
- * in place up to a limit, and past that in a viewer that scrolls by itself.
+ * A text shown as monospace lines that scroll sideways rather than wrap, on the surface its parent
+ * gives it: whole when short, otherwise its first and last lines, with a button where the rest would
+ * be that shows them there. All of it shows in place up to a limit, and past that in a viewer that
+ * scrolls by itself.
  */
-export function OutputLines({ part, row, tail, terminal, text }: OutputLinesProps): ReactNode {
+export function OutputLines({
+	copyLabel,
+	part,
+	row,
+	tail,
+	terminal,
+	text,
+}: OutputLinesProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { togglePart } = useConversationView();
 	const content = useConversationText(text);
@@ -108,8 +119,8 @@ export function OutputLines({ part, row, tail, terminal, text }: OutputLinesProp
 		);
 	}
 	const all = row.parts.has(part);
-	const shown = all ? { head: lines, omitted: 0, tail: [] } : shownLines(lines, tail);
-	const foldable = all || shown.omitted > 0;
+	const folded = shownLines(lines, tail);
+	const shown = all ? { head: lines, omitted: 0, tail: [] } : folded;
 	const viewer = all && lines.length > CONVERSATION_LIMITS.outputInPlace;
 	const blocks: (readonly string[])[] = [];
 	if (viewer) {
@@ -129,32 +140,45 @@ export function OutputLines({ part, row, tail, terminal, text }: OutputLinesProp
 					))}
 				</div>
 			) : (
-				<div className={styles['lines']}>
-					{shown.head.length > 0 ? (
-						<pre className={styles['text']}>{linesText(intl, shown.head)}</pre>
-					) : null}
-					{shown.omitted > 0 ? (
-						<p className={styles['omitted']}>
-							{intl.formatMessage(agentConversationMessages.omitted, { count: shown.omitted })}
-						</p>
-					) : null}
-					{shown.tail.length > 0 ? (
-						<pre className={styles['text']}>{linesText(intl, shown.tail)}</pre>
-					) : null}
+				<div className={styles['scroller']}>
+					<div className={styles['lines']}>
+						{shown.head.length > 0 ? (
+							<pre className={styles['text']}>{linesText(intl, shown.head)}</pre>
+						) : null}
+						{shown.omitted > 0 ? (
+							<button
+								className={styles['more']}
+								type='button'
+								onClick={() => togglePart(row, part, true)}
+							>
+								{intl.formatMessage(
+									shown.head.length === 0
+										? agentConversationMessages.outputEarlier
+										: agentConversationMessages.outputMore,
+									{ count: shown.omitted },
+								)}
+							</button>
+						) : null}
+						{shown.tail.length > 0 ? (
+							<pre className={styles['text']}>{linesText(intl, shown.tail)}</pre>
+						) : null}
+					</div>
 				</div>
 			)}
-			{foldable ? (
+			{all && folded.omitted > 0 ? (
 				<button
-					className={styles['toggle']}
+					className={styles['less']}
 					type='button'
-					onClick={() => togglePart(row, part, !all)}
+					onClick={() => togglePart(row, part, false)}
 				>
-					{intl.formatMessage(
-						all ? agentConversationMessages.showLess : agentConversationMessages.showAll,
-						{ count: lines.length },
-					)}
+					{intl.formatMessage(agentConversationMessages.showLess)}
 				</button>
 			) : null}
+			{copyLabel === undefined || whole === null ? null : (
+				<span className={styles['copy']}>
+					<CopyButton label={copyLabel} text={() => whole} />
+				</span>
+			)}
 		</div>
 	);
 }

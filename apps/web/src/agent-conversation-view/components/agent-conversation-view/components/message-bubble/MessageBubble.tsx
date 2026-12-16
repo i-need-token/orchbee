@@ -133,10 +133,13 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 			<div className={styles['actions']}>
 				{message.time === null ? null : (
 					<span className={styles['time']}>
-						{intl.formatTime(message.time, { hour: '2-digit', minute: '2-digit' })}
+						{intl.formatTime(message.time, { hour: 'numeric', minute: '2-digit' })}
 					</span>
 				)}
-				<CopyButton text={() => text} />
+				<CopyButton
+					label={intl.formatMessage(agentConversationMessages.copyMessage)}
+					text={() => text}
+				/>
 			</div>
 		</div>
 	);
