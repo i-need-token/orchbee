@@ -8,6 +8,9 @@ import type {
 	ConversationItem,
 	ConversationLink,
 	ConversationNotice,
+	ConversationQuestion,
+	ConversationQuestionAnswer,
+	ConversationRequestRecord,
 	ConversationSubagentState,
 	ConversationTarget,
 	ConversationText,
@@ -17,6 +20,14 @@ import type {
 } from '../agent-conversation-model';
 import { ConversationAssembler, type DraftToolStep, type DraftTurn } from './ConversationAssembler';
 import type { JsonlLine } from './jsonl-lines';
+import {
+	labelledOptions,
+	OWN_AGENT,
+	placeRequests,
+	recordedAnswer,
+	type QuestionCall,
+	type QuestionsSettled,
+} from './recorded-requests';
 import {
 	createdText,
 	diffCounts,
@@ -187,10 +198,45 @@ const agentMessageItem = z.object({
 	delivery: optionalString,
 	phase: optionalString,
 	questions: z
-		.array(z.object({ title: z.string() }))
+		.array(
+			z.object({
+				options: z.array(z.string()).nullable().optional().catch(undefined),
+				title: z.string(),
+			}),
+		)
 		.optional()
 		.catch(undefined),
 });
+/**
+ * A person's message that answers questions the Agent asked without waiting, which Codex marks with
+ * the question each answer is for.
+ */
+const QUESTION_REPLY =
+	/^<send_user_message_question_reply>([\s\S]*)<\/send_user_message_question_reply>\s*$/u;
+const questionReplies = z
+	.array(z.object({ answer: z.string(), question: optionalString, questionItemId: z.string() }))
+	.min(1);
+/** Which question an answer is for: the call that asked it, then the question's place in the call. */
+const questionItemId = z.tuple([z.string(), z.string(), z.number()]);
+/** The questions `request_user_input` asks, which the Agent waits on. */
+const waitingQuestions = z.object({
+	questions: z
+		.array(
+			z.object({
+				header: optionalString,
+				id: z.string(),
+				options: z.array(z.object({ description: optionalString, label: z.string() })).catch([]),
+				question: z.string(),
+			}),
+		)
+		.min(1),
+});
+/** The answers to `request_user_input`, by each question's id. */
+const waitingAnswers = z.object({
+	answers: z.record(z.string(), z.object({ answers: z.array(z.string()).catch([]) })),
+});
+/** What Codex returns for questions the person left without an answer. */
+const ABORTED = /^aborted by user/u;
 const reasoningItem = z.object({ raw_content: contentBlocks, summary_text: contentBlocks });
 const commandItem = z.object({
 	aggregated_output: optionalString,
@@ -365,16 +411,79 @@ function agentName(path: string | undefined | null): string | null {
 	return path.slice(path.lastIndexOf('/') + 1) || path;
 }
 
+/** A text's value as JSON, or null where it is none. */
+function jsonOf(text: string): unknown {
+	try {
+		const value: unknown = JSON.parse(text);
+		return value;
+	} catch {
+		return null;
+	}
+}
+
 /** A call's arguments, which Codex records as JSON text. */
 function callArgumentsOf(input: string): CallArguments {
-	let value: unknown = null;
-	try {
-		value = JSON.parse(input);
-	} catch {
-		value = null;
-	}
-	const parsed = callArguments.safeParse(value);
+	const parsed = callArguments.safeParse(jsonOf(input));
 	return parsed.success ? parsed.data : {};
+}
+
+/** The questions a call that waits for them asks; null where its arguments name none. */
+function waitingQuestionsOf(input: string): ConversationQuestion[] | null {
+	const parsed = waitingQuestions.safeParse(jsonOf(input));
+	if (!parsed.success) return null;
+	return parsed.data.questions.map(({ header, id, options, question }) => ({
+		allowsNote: false,
+		allowsOther: true,
+		header: header ?? null,
+		id,
+		multiple: false,
+		options: options.map(({ description, label }, index) => ({
+			description: description ?? null,
+			id: String(index),
+			label,
+			preview: null,
+			recommended: false,
+		})),
+		title: question,
+	}));
+}
+
+/**
+ * What became of the questions of a call that waited for them, as its output says: the answers by
+ * each question's id, or none where the person left them unanswered. Any other output means the call
+ * failed before anyone was asked.
+ */
+function waitingSettled(
+	questions: readonly ConversationQuestion[],
+	output: string,
+): QuestionsSettled | 'failed' {
+	const parsed = waitingAnswers.safeParse(jsonOf(output));
+	if (parsed.success) {
+		const answers = questions.flatMap((question) => {
+			const given = parsed.data.answers[question.id]?.answers ?? [];
+			return given.length === 0 ? [] : [recordedAnswer(question, given.join(', '), null)];
+		});
+		return { answers, note: null, outcome: 'answered' };
+	}
+	if (ABORTED.test(output)) return { answers: [], note: null, outcome: 'dismissed' };
+	return 'failed';
+}
+
+/** A question the Agent asks without waiting for the answer, answered by option or in words. */
+function askedQuestion(
+	id: string,
+	title: string,
+	options: readonly string[] | null | undefined,
+): ConversationQuestion {
+	return {
+		allowsNote: false,
+		allowsOther: true,
+		header: null,
+		id,
+		multiple: false,
+		options: labelledOptions(options ?? []),
+		title,
+	};
 }
 
 /**
@@ -600,6 +709,10 @@ export class CodexTranscript implements TranscriptReader {
 	>();
 	/** The calls whose content a command's own step shows, which have no line of their own. */
 	readonly #merged = new Set<DraftToolStep>();
+	/** The calls that waited for the person's answers, which show as the record of what became of them. */
+	readonly #questions = new Map<ConversationItem, QuestionCall>();
+	/** The questions the Agent asked without waiting, by the call that asked them. */
+	readonly #asked = new Map<string, readonly ConversationQuestion[]>();
 	#firstPrompt: string | null = null;
 	#id: string | null = null;
 	#parent: ConversationLink | null = null;
@@ -674,6 +787,7 @@ export class CodexTranscript implements TranscriptReader {
 			}
 			if (turn.ending === 'completed' && turn.items.at(-1)?.kind === 'error')
 				turn.ending = 'failed';
+			placeRequests(turn, this.#questions);
 			settleUnresolvedSteps(turn, this.#resolved);
 		});
 		const census = new RecordCensus();
@@ -845,6 +959,11 @@ export class CodexTranscript implements TranscriptReader {
 		const { elapsed, id, itemId, landing, line, time, turn, type, value } = item;
 		switch (type) {
 			case 'UserMessage': {
+				const reply = this.#questionReply(value, id, time);
+				if (reply !== null) {
+					add(reply);
+					return 'question';
+				}
 				const message = this.#userMessage(value, line, id, time);
 				if (message === null) return null;
 				this.#place(message, turn, add);
@@ -853,8 +972,17 @@ export class CodexTranscript implements TranscriptReader {
 			case 'AgentMessage': {
 				const parsed = agentMessageItem.safeParse(value);
 				if (!parsed.success) return null;
-				const questions = (parsed.data.questions ?? []).map(({ title }) => `- ${title}`);
-				const text = [blockTexts(parsed.data.content), ...questions].join('\n');
+				const asked = parsed.data.questions ?? [];
+				if (asked.length > 0) {
+					// The message is the questions, which show as what the Agent asked.
+					const questions = asked.map(({ options, title }, index) =>
+						askedQuestion(String(index), title, options),
+					);
+					this.#asked.set(itemId, questions);
+					add({ id, kind: 'asked', questions, time });
+					return 'question';
+				}
+				const text = blockTexts(parsed.data.content);
 				if (text.trim() === '') return landing;
 				let role: 'answer' | 'commentary' | 'note' = 'answer';
 				if (parsed.data.delivery === 'async') role = 'note';
@@ -947,11 +1075,11 @@ export class CodexTranscript implements TranscriptReader {
 				if (!parsed.success) return null;
 				add({
 					id,
-					kind: 'assistant-message',
-					role: 'answer',
+					kind: 'plan',
+					path: null,
+					review: null,
 					text: lineText(line, parsed.data.text, [...ITEM_PATH, 'text'], 'text', TEXT_LIMITS.reply),
 					time,
-					writing: false,
 				});
 				return landing;
 			}
@@ -1065,6 +1193,45 @@ export class CodexTranscript implements TranscriptReader {
 		}
 		call.status = STATUSES.get(item.status ?? '') ?? 'unknown';
 		return call;
+	}
+
+	/**
+	 * The record of the person's answers to questions the Agent asked without waiting, where Codex
+	 * marks their message as answering them; null for any other message. Each answer is for the
+	 * question its mark names, as the Agent asked it, or as the mark words it where the question was
+	 * asked in another conversation.
+	 */
+	#questionReply(
+		value: unknown,
+		id: string,
+		time: number | null,
+	): ConversationRequestRecord | null {
+		const parsed = userMessageItem.safeParse(value);
+		if (!parsed.success) return null;
+		const marked = QUESTION_REPLY.exec(blockTexts(parsed.data.content))?.[1];
+		const replies = marked === undefined ? null : questionReplies.safeParse(jsonOf(marked));
+		if (replies === null || !replies.success) return null;
+		const questions: ConversationQuestion[] = [];
+		const answers: ConversationQuestionAnswer[] = [];
+		replies.data.forEach(({ answer, question: words, questionItemId: mark }, index) => {
+			const named = questionItemId.safeParse(jsonOf(mark));
+			const asked = named.success ? this.#asked.get(named.data[1])?.[named.data[2]] : undefined;
+			const question =
+				asked === undefined
+					? askedQuestion(String(index), words ?? '', null)
+					: { ...asked, id: String(index) };
+			questions.push(question);
+			answers.push(recordedAnswer(question, answer, null));
+		});
+		return {
+			blocking: false,
+			id,
+			kind: 'request',
+			origin: OWN_AGENT,
+			outcome: 'answered',
+			request: { answers, kind: 'questions', note: null, questions },
+			time,
+		};
 	}
 
 	#userMessage(
@@ -1354,15 +1521,25 @@ export class CodexTranscript implements TranscriptReader {
 		}
 		const field = kind === 'function_call' ? 'arguments' : 'input';
 		const type = `response_item/${kind}/${name}`;
-		const landing = CALL_LANDINGS.get(name.slice(name.lastIndexOf('.') + 1)) ?? 'step';
+		const bare = name.slice(name.lastIndexOf('.') + 1);
+		const landing = CALL_LANDINGS.get(bare) ?? 'step';
 		const argument: ArgumentText = (key, value) =>
 			value === undefined || value.trim() === ''
 				? null
 				: lineText(line, value, ['payload', field, key], 'json-field', TEXT_LIMITS.reply);
+		const waiting = bare === 'request_user_input' ? waitingQuestionsOf(input) : null;
 		const make = (): DraftToolStep => {
 			const call = this.#callStep(name, input, id, time, argument);
 			call.input =
 				input === '' ? null : lineText(line, input, ['payload', field], 'text', TEXT_LIMITS.input);
+			if (waiting !== null) {
+				this.#questions.set(call, {
+					blocking: true,
+					questions: waiting,
+					settled: null,
+					step: call,
+				});
+			}
 			return call;
 		};
 		const fallback = this.#fallback;
@@ -1496,6 +1673,8 @@ export class CodexTranscript implements TranscriptReader {
 					? null
 					: lineText(line, shown, ['payload', 'output'], 'text', TEXT_LIMITS.output);
 			call.status = exitCode !== null && exitCode !== 0 ? 'failed' : 'succeeded';
+			const asked = this.#questions.get(call);
+			if (asked !== undefined) asked.settled = waitingSettled(asked.questions, text);
 			if (call.command !== null) call.command = { ...call.command, exitCode };
 			if (call.time !== null && time !== null) call.durationMs = Math.max(0, time - call.time);
 			if (call.subagent !== null) {

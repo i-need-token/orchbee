@@ -29,6 +29,8 @@ export type RecordLanding =
 	| 'plan'
 	/** T14. */
 	| 'question'
+	/** T15: what became of an approval the person was asked for. */
+	| 'approval'
 	/** H1: the conversation's title, folder and links. */
 	| 'header'
 	/** C3–C6: the values the model, effort, mode and usage controls show. */

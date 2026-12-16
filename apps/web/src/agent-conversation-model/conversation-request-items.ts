@@ -15,14 +15,15 @@ export type ConversationRequestOrigin =
 	  };
 
 /**
- * How a request ended: answered here, handled in the Agent's terminal or elsewhere first, allowed by
- * Orchbee's automatic approval, decided by the Agent when its time ran out, left unanswered by the
- * way out the Agent offers, or void because the turn ended.
+ * How a request ended: answered by the person, here or in the Agent's terminal where the Agent's
+ * record says what they chose; handled in the Agent's terminal or elsewhere first where nothing says
+ * how; allowed by Orchbee's automatic approval; decided by the Agent when its time ran out; left
+ * unanswered by the way out the Agent offers; or void because the turn ended.
  */
 export type ConversationRequestOutcome =
+	| 'answered'
 	| 'dismissed'
 	| 'elsewhere'
-	| 'here'
 	| 'orchbee'
 	| 'timed-out'
 	| 'void';
@@ -52,7 +53,7 @@ export interface ApprovalOption {
 		| 'other'
 		| 'reject'
 		| 'reject-with-feedback';
-	/** The option's words in the Agent's terminal. */
+	/** The option's words in the Agent's terminal; empty where a record names it only by what it does. */
 	readonly original: string;
 	/** What allowing from then on covers, such as a command prefix; null where it does not say. */
 	readonly scope: string | null;
@@ -118,6 +119,8 @@ export type RecordedRequest =
 			readonly questions: readonly ConversationQuestion[];
 			/** An answer to each question the person answered. */
 			readonly answers: readonly ConversationQuestionAnswer[];
+			/** What the person said to the Agent instead of answering, where they said something. */
+			readonly note: string | null;
 	  };
 
 /** What became of something the Agent asked of the person, where it was settled. */

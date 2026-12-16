@@ -50,7 +50,7 @@ function approvalFrame(
 	option: ApprovalOption | null,
 ): MessageDescriptor {
 	switch (outcome) {
-		case 'here':
+		case 'answered':
 			if (option === null) return messages.recordAllowed;
 			if (option.kind === 'other') return messages.recordChose;
 			return declines(option) ? messages.recordDeclined : messages.recordAllowed;
@@ -72,7 +72,7 @@ function planText(
 	option: ApprovalOption | null,
 ): string {
 	switch (outcome) {
-		case 'here':
+		case 'answered':
 			if (option?.kind === 'other') {
 				return intl.formatMessage(messages.recordChose, {
 					option: option.original,
@@ -97,7 +97,7 @@ function planText(
 /** What became of questions, after the line, where the person did not answer them here. */
 function questionsOutcome(intl: IntlShape, record: ConversationRequestRecord): string | null {
 	switch (record.outcome) {
-		case 'here':
+		case 'answered':
 			return null;
 		case 'dismissed':
 			return intl.formatMessage(
@@ -141,36 +141,46 @@ function answerText(
 interface QuestionAnswersProps {
 	readonly questions: readonly ConversationQuestion[];
 	readonly answers: readonly ConversationQuestionAnswer[];
+	/** What the person said instead of answering, where they said something. */
+	readonly said: string | null;
 }
 
-/** Each question in a line, with what the person answered and the note they added. */
-function QuestionAnswers({ answers, questions }: QuestionAnswersProps): ReactNode {
+/**
+ * Each question in a line, with what the person answered and the note they added, then what they
+ * said instead of answering.
+ */
+function QuestionAnswers({ answers, questions, said }: QuestionAnswersProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	return (
-		<ul className={styles['answers']}>
-			{questions.map((question) => {
-				const answer = answers.find((candidate) => candidate.questionId === question.id);
-				const text = answerText(intl, question, answer);
-				const note = answer?.note ?? null;
-				return (
-					<li key={question.id} className={styles['answer']}>
-						<span className={styles['question']}>
-							{withoutDirectionControls(firstMarkdownLine(question.title))}
-						</span>
-						<span className={styles['said']}>
-							{text === null
-								? intl.formatMessage(messages.recordNoAnswer)
-								: intl.formatMessage(messages.recordAnswer, { answer: text })}
-						</span>
-						{note === null || note.trim() === '' ? null : (
-							<span className={styles['said']}>
-								{intl.formatMessage(messages.recordNote, { note: note.trim() })}
+		<>
+			<ul className={styles['answers']}>
+				{questions.map((question) => {
+					const answer = answers.find((candidate) => candidate.questionId === question.id);
+					const text = answerText(intl, question, answer);
+					const note = answer?.note ?? null;
+					return (
+						<li key={question.id} className={styles['answer']}>
+							<span className={styles['question']}>
+								{withoutDirectionControls(firstMarkdownLine(question.title))}
 							</span>
-						)}
-					</li>
-				);
-			})}
-		</ul>
+							<span className={styles['said']}>
+								{text === null
+									? intl.formatMessage(messages.recordNoAnswer)
+									: intl.formatMessage(messages.recordAnswer, { answer: text })}
+							</span>
+							{note === null || note.trim() === '' ? null : (
+								<span className={styles['said']}>
+									{intl.formatMessage(messages.recordNote, { note: note.trim() })}
+								</span>
+							)}
+						</li>
+					);
+				})}
+			</ul>
+			{said === null ? null : (
+				<p className={styles['said']}>{intl.formatMessage(messages.recordSaid, { note: said })}</p>
+			)}
+		</>
 	);
 }
 
@@ -187,7 +197,7 @@ function RecordText({ record }: RecordTextProps): ReactNode {
 			const { option, subject } = request;
 			// Allowing for longer than once says for how long.
 			const wording =
-				record.outcome === 'here' &&
+				record.outcome === 'answered' &&
 				(option?.kind === 'allow-always' || option?.kind === 'allow-session')
 					? approvalOptionWording(option)
 					: null;
@@ -270,7 +280,11 @@ export function RequestRecordLine({ row }: RequestRecordLineProps): ReactNode {
 		details = (
 			<div className={styles['details']}>
 				{record.request.kind === 'questions' ? (
-					<QuestionAnswers answers={record.request.answers} questions={record.request.questions} />
+					<QuestionAnswers
+						answers={record.request.answers}
+						questions={record.request.questions}
+						said={record.request.note}
+					/>
 				) : (
 					<p className={styles['said']}>
 						{intl.formatMessage(messages.recordSaid, { note: note ?? '' })}

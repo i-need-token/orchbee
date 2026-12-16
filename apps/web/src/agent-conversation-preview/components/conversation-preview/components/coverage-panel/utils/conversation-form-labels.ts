@@ -10,6 +10,7 @@ const messages = agentConversationPreviewMessages;
 
 /** Where each type of record lands, by the view's component, as the coverage document names them. */
 export const LANDING_LABELS = {
+	approval: messages.landingApproval,
 	background: messages.landingBackground,
 	controls: messages.landingControls,
 	details: messages.landingDetails,
@@ -34,6 +35,13 @@ export const LANDING_LABELS = {
 } as const satisfies Record<RecordLanding, MessageDescriptor>;
 
 export const FORM_LABELS = {
+	'approval-allowed': messages.formApprovalAllowed,
+	'approval-chose': messages.formApprovalChose,
+	'approval-declined': messages.formApprovalDeclined,
+	'approval-elsewhere': messages.formApprovalElsewhere,
+	'approval-ended': messages.formApprovalEnded,
+	'approval-feedback': messages.formApprovalFeedback,
+	'approval-longer': messages.formApprovalLonger,
 	'changes-many': messages.formChangesMany,
 	'details-images': messages.formDetailsImages,
 	'details-no-output': messages.formDetailsNoOutput,
@@ -75,6 +83,19 @@ export const FORM_LABELS = {
 	'notice-subagents-stopped': messages.formNoticeSubagentsStopped,
 	'notice-system': messages.formNoticeSystem,
 	'notice-task': messages.formNoticeTask,
+	'plan-awaiting': messages.formPlanAwaiting,
+	'plan-file': messages.formPlanFile,
+	'plan-record': messages.formPlanRecord,
+	'plan-reviewed': messages.formPlanReviewed,
+	'plan-unreviewed': messages.formPlanUnreviewed,
+	'question-answered': messages.formQuestionAnswered,
+	'question-asked': messages.formQuestionAsked,
+	'question-elsewhere': messages.formQuestionElsewhere,
+	'question-ended': messages.formQuestionEnded,
+	'question-note': messages.formQuestionNote,
+	'question-own-words': messages.formQuestionOwnWords,
+	'question-said': messages.formQuestionSaid,
+	'question-unanswered': messages.formQuestionUnanswered,
 	'status-background': messages.formStatusBackground,
 	'status-blocked': messages.formStatusBlocked,
 	'status-declined': messages.formStatusDeclined,
@@ -144,6 +165,7 @@ export const FORM_LABELS = {
 
 /** The component each form belongs to, by the first word of its name. */
 const PREFIX_LANDINGS: Readonly<Record<string, RecordLanding>> = {
+	approval: 'approval',
 	changes: 'fold',
 	details: 'details',
 	divider: 'divider',
@@ -151,6 +173,8 @@ const PREFIX_LANDINGS: Readonly<Record<string, RecordLanding>> = {
 	fold: 'fold',
 	message: 'message',
 	notice: 'notice',
+	plan: 'plan',
+	question: 'question',
 	status: 'step',
 	step: 'step',
 	subagent: 'subagent',

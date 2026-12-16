@@ -21,7 +21,11 @@ import type {
 	ConversationTrail,
 } from '../../agent-conversation-view-ports';
 import { cachedHighlight } from '../../cachedHighlight';
-import type { ConversationPlace, ConversationRow } from '../../../agent-conversation-policy';
+import {
+	conversationWaits,
+	type ConversationPlace,
+	type ConversationRow,
+} from '../../../agent-conversation-policy';
 import { conversationShortcutAction } from '../../agent-conversation-shortcuts';
 import { ConversationClock } from '../../ConversationClock';
 import { ConversationContents } from '../../ConversationContents';
@@ -45,6 +49,7 @@ import {
 	ConversationViewContext,
 	type ConversationViewCapabilities,
 } from './contexts/conversation-view-context';
+import { ConversationWaitsContext } from './contexts/conversation-waits-context';
 import { useAutoOpenHolds } from './hooks/useAutoOpenHolds';
 import { useConversationRows } from './hooks/useConversationRows';
 import { useConversationViewport } from './hooks/useConversationViewport';
@@ -216,6 +221,7 @@ export function AgentConversationView({
 		revealed.current = revealRequest.serial;
 		revealPlace(place);
 	}, [conversation, placeOfItem, revealPlace, revealRequest]);
+	const waits = useMemo(() => conversationWaits(shown.pending), [shown.pending]);
 	const messagePorts = useMemo(
 		(): MarkdownMessagePorts => ({
 			highlight: cachedHighlight(ports.highlight, HIGHLIGHTS_KEPT),
@@ -302,33 +308,37 @@ export function AgentConversationView({
 		>
 			{capabilities === null ? null : (
 				<ConversationViewContext value={capabilities}>
-					{view.sticky === null ? null : (
-						<div ref={stickyReference} className={styles['sticky']}>
-							<ConversationRowView row={view.sticky} rowRef={null} sticky />
-						</div>
-					)}
-					<div className={styles['content']}>
-						<div
-							className={styles['extent']}
-							style={{ '--ob-comp-agent-conversation-content-height': `${String(view.height)}px` }}
-						/>
-						<div ref={windowReference} className={styles['window']}>
+					<ConversationWaitsContext value={waits}>
+						{view.sticky === null ? null : (
+							<div ref={stickyReference} className={styles['sticky']}>
+								<ConversationRowView row={view.sticky} rowRef={null} sticky />
+							</div>
+						)}
+						<div className={styles['content']}>
 							<div
-								className={styles['lead']}
+								className={styles['extent']}
 								style={{
-									'--ob-comp-agent-conversation-content-offset': `${String(view.offset)}px`,
+									'--ob-comp-agent-conversation-content-height': `${String(view.height)}px`,
 								}}
 							/>
-							{view.rows.map((row) => (
-								<ConversationRowView
-									key={row.key}
-									row={row}
-									rowRef={viewport.rowRef}
-									sticky={false}
+							<div ref={windowReference} className={styles['window']}>
+								<div
+									className={styles['lead']}
+									style={{
+										'--ob-comp-agent-conversation-content-offset': `${String(view.offset)}px`,
+									}}
 								/>
-							))}
+								{view.rows.map((row) => (
+									<ConversationRowView
+										key={row.key}
+										row={row}
+										rowRef={viewport.rowRef}
+										sticky={false}
+									/>
+								))}
+							</div>
 						</div>
-					</div>
+					</ConversationWaitsContext>
 				</ConversationViewContext>
 			)}
 		</section>

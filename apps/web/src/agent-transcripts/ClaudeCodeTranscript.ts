@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { RecordCensus, type CensusEntry, type RecordLanding } from '../agent-conversation-coverage';
 import type {
 	AgentConversation,
+	ApprovalOption,
 	ConversationErrorCause,
 	ConversationFailureReason,
 	ConversationFileChange,
@@ -13,6 +14,8 @@ import type {
 	ConversationNotice,
 	ConversationNoticeTopic,
 	ConversationPlanEntry,
+	ConversationQuestion,
+	ConversationRequestRecord,
 	ConversationStepFailure,
 	ConversationSubagent,
 	ConversationTarget,
@@ -31,6 +34,15 @@ import {
 	type DraftUserMessage,
 } from './ConversationAssembler';
 import type { JsonlLine } from './jsonl-lines';
+import {
+	approvalSubject,
+	OWN_AGENT,
+	placeRequests,
+	recordedAnswer,
+	recordedOption,
+	type QuestionCall,
+	type QuestionsSettled,
+} from './recorded-requests';
 import {
 	createdText,
 	detached,
@@ -209,6 +221,14 @@ const TRIGGERS: ReadonlyMap<string, 'automatic' | 'manual'> = new Map([
 
 const REJECTED = "The user doesn't want to proceed with this tool use";
 const INTERRUPTED = '[Request interrupted by user';
+/** What comes before the words a person said as they turned a tool use down. */
+const FEEDBACK = 'the user said:\n';
+
+/** What allowing a tool use covered, by how long Claude Code records the person granted it for. */
+const GRANT_SCOPES: ReadonlyMap<string, ApprovalOption['kind']> = new Map([
+	['once', 'allow-once'],
+	['session', 'allow-session'],
+]);
 
 const optionalString = z.string().optional().catch(undefined);
 const optionalNumber = z.number().optional().catch(undefined);
@@ -237,7 +257,10 @@ const claudeRecord = z.object({
 	message: z.unknown().optional(),
 	origin: z.object({ kind: z.string() }).optional().catch(undefined),
 	parentUuid: optionalLink,
-	permissionDecision: z.object({ decision: optionalString }).optional().catch(undefined),
+	permissionDecision: z
+		.object({ decision: optionalString, grantScope: optionalString, source: optionalString })
+		.optional()
+		.catch(undefined),
 	quotaLimits: z.object({ resetsAt: optionalNumber }).optional().catch(undefined),
 	sessionId: optionalString,
 	subtype: optionalString,
@@ -320,6 +343,32 @@ const toolInput = z.object({
 });
 
 type ToolInput = z.infer<typeof toolInput>;
+
+/** The questions `AskUserQuestion` puts to the person. */
+const askedQuestions = z.object({
+	questions: z
+		.array(
+			z.object({
+				header: optionalString,
+				multiSelect: optionalBoolean,
+				options: z
+					.array(
+						z.object({ description: optionalString, label: z.string(), preview: optionalString }),
+					)
+					.catch([]),
+				question: z.string(),
+			}),
+		)
+		.min(1),
+});
+/** The answers to `AskUserQuestion`, by the words of each question, with the notes the person added. */
+const answeredQuestions = z.object({
+	annotations: z
+		.record(z.string(), z.object({ notes: optionalString }).catch({}))
+		.optional()
+		.catch(undefined),
+	answers: z.record(z.string(), z.string()),
+});
 
 const hunkLines = z.array(z.object({ lines: z.array(z.string()) }));
 const commandResult = z.object({
@@ -495,6 +544,95 @@ function toolError(output: string): string {
 		.trim();
 }
 
+/** The questions an `AskUserQuestion` call puts to the person; null where its input says none. */
+function claudeQuestions(input: unknown): ConversationQuestion[] | null {
+	const parsed = askedQuestions.safeParse(input);
+	if (!parsed.success) return null;
+	return parsed.data.questions.map((question, index) => ({
+		allowsNote: true,
+		allowsOther: true,
+		header: question.header ?? null,
+		id: String(index),
+		multiple: question.multiSelect === true,
+		options: question.options.map((option, place) => ({
+			description: option.description ?? null,
+			id: String(place),
+			label: option.label,
+			preview: option.preview ?? null,
+			recommended: false,
+		})),
+		title: question.question,
+	}));
+}
+
+/** The words a person said as they turned a tool use down; null where they said none. */
+function feedbackOf(output: string): string | null {
+	const at = output.indexOf(FEEDBACK);
+	if (at < 0) return null;
+	const said = output.slice(at + FEEDBACK.length).trim();
+	return said === '' ? null : said;
+}
+
+/**
+ * The answers as Claude Code words them where its record keeps no other: each question in quotes,
+ * an equals sign and the answer in quotes, the last answer closing at the last quote; null where
+ * the words do not hold every question.
+ */
+function spokenAnswers(
+	output: string,
+	questions: readonly ConversationQuestion[],
+): ReadonlyMap<string, string> | null {
+	const answers = new Map<string, string>();
+	let from = 0;
+	for (const [index, { title }] of questions.entries()) {
+		const key = `"${title}"="`;
+		const start = output.indexOf(key, from);
+		if (start < 0) return null;
+		const valueStart = start + key.length;
+		const next = questions[index + 1];
+		const end =
+			next === undefined
+				? output.lastIndexOf('"')
+				: output.indexOf(`", "${next.title}"="`, valueStart);
+		if (end < valueStart) return null;
+		answers.set(title, output.slice(valueStart, end));
+		from = end;
+	}
+	return answers;
+}
+
+/**
+ * What became of the questions of an `AskUserQuestion` call, as its result says: answered, by the
+ * words of each question, turned down with or without words of the person's own, or failed before
+ * anyone was asked. Answers the result does not let Orchbee read were given in the terminal.
+ */
+function settledQuestions(
+	questions: readonly ConversationQuestion[],
+	result: unknown,
+	output: string,
+	status: ConversationToolStatus,
+): QuestionsSettled | 'failed' {
+	if (status === 'denied') return { answers: [], note: feedbackOf(output), outcome: 'dismissed' };
+	if (status === 'interrupted') return { answers: [], note: null, outcome: 'dismissed' };
+	if (status !== 'succeeded') return 'failed';
+	const answered = answeredQuestions.safeParse(result);
+	const spoken = answered.success ? null : spokenAnswers(output, questions);
+	if (!answered.success && spoken === null) {
+		return { answers: [], note: null, outcome: 'elsewhere' };
+	}
+	const answers = questions.flatMap((question) => {
+		const text = answered.success
+			? answered.data.answers[question.title]
+			: spoken?.get(question.title);
+		if (text === undefined) return [];
+		const note = answered.success
+			? (answered.data.annotations?.[question.title]?.notes ?? null)
+			: null;
+		return [recordedAnswer(question, text, note)];
+	});
+	return { answers, note: null, outcome: 'answered' };
+}
+
 /** Why a tool failed, from the error Claude Code returned for it. */
 function failureOf(error: string): ConversationStepFailure {
 	const reason = FAILURE_REASONS.find(([pattern]) => pattern.test(error))?.[1] ?? null;
@@ -645,6 +783,10 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 	readonly #seen = new Set<string>();
 	readonly #steps = new Map<string, DraftToolStep>();
 	readonly #stepTimes = new Map<DraftToolStep, number>();
+	/** The steps that put questions to the person, which show as the record of what became of them. */
+	readonly #questions = new Map<ConversationItem, QuestionCall>();
+	/** What the person answered when a step waited for their approval, by the step. */
+	readonly #approvals = new Map<ConversationItem, ConversationRequestRecord>();
 	/** Background commands, monitors and subagents, by the id the notices about them name. */
 	readonly #tasks = new Map<string, DraftToolStep>();
 	/** Subagents by their conversation's id, which a message that wakes one names. */
@@ -774,6 +916,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			} else if (turn.ending === 'completed' && lastItem?.kind === 'error') {
 				turn.ending = 'failed';
 			}
+			placeRequests(turn, this.#questions, this.#approvals);
 			settleUnresolvedSteps(turn, this.#resolved);
 		};
 		for (const { assembler, separator } of rewindSeparators) {
@@ -1338,6 +1481,10 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		if (action === 'edit' && path !== undefined) {
 			step.changes = [this.#inputChange(line, inputPath, path, input)];
 		}
+		const questions = name === 'AskUserQuestion' ? claudeQuestions(block.input) : null;
+		if (questions !== null) {
+			this.#questions.set(step, { blocking: true, questions, settled: null, step });
+		}
 		this.#steps.set(block.id, step);
 		if (time !== null) this.#stepTimes.set(step, time);
 		return step;
@@ -1466,6 +1613,43 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		}
 		if (step.subagent !== null) status = this.#agentResult(step, result, status, line);
 		step.status = status;
+		const asked = this.#questions.get(step);
+		if (asked !== undefined) {
+			asked.settled = settledQuestions(asked.questions, result, output, status);
+		} else if (step.action !== 'plan' && TOOL_LANDINGS.get(step.toolName) !== 'question') {
+			// A question's or a plan's own prompt is no approval of a step.
+			this.#approval(step, record, output);
+		}
+	}
+
+	/**
+	 * What the person answered when a step waited for their approval, where its result records it:
+	 * allowed once or for the session, or turned down, with the words they said as they did.
+	 */
+	#approval(step: DraftToolStep, record: ClaudeRecordValue, output: string): void {
+		const decision = record.permissionDecision;
+		let option: ApprovalOption | null = null;
+		let note: string | null = null;
+		if (output.startsWith(REJECTED)) {
+			note = feedbackOf(output);
+			option = recordedOption(note === null ? 'reject' : 'reject-with-feedback');
+		} else if (decision?.source === 'user_reject') {
+			option = recordedOption('reject');
+		} else if (decision?.source === 'user_temporary' && decision.decision === 'accept') {
+			const kind = GRANT_SCOPES.get(decision.grantScope ?? '');
+			option = kind === undefined ? null : recordedOption(kind);
+		}
+		if (option === null) return;
+		this.#census.count('user/tool_result/approval', 'approval');
+		this.#approvals.set(step, {
+			blocking: true,
+			id: `${step.id}.approval`,
+			kind: 'request',
+			origin: OWN_AGENT,
+			outcome: 'answered',
+			request: { kind: 'approval', note, option, subject: approvalSubject(step) },
+			time: step.time,
+		});
 	}
 
 	/** What a command's result says: its exit code, and where it went on in the background. */

@@ -216,6 +216,7 @@ function recordedOf(request: PendingRequest, answer: PendingAnswer | null): Reco
 		return {
 			answers: answer?.answers ?? [],
 			kind: 'questions',
+			note: null,
 			questions: request.questions.questions,
 		};
 	}
@@ -362,7 +363,7 @@ export function answeringActions(
 		const result = await stage.reply(CONFIRM_MS, DONE);
 		if (!stage.current().pending.some(({ id }) => id === requestId)) return GONE;
 		stage.update((snapshot) =>
-			settled(snapshot, request, answer, answer === null ? 'dismissed' : 'here', stage.now()),
+			settled(snapshot, request, answer, answer === null ? 'dismissed' : 'answered', stage.now()),
 		);
 		after(request, answer);
 		return result;

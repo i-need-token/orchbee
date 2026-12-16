@@ -1,5 +1,6 @@
 import {
 	agentConversationMessages,
+	agentConversationRequestsMessages,
 	useOrchbeeIntl,
 	type IntlShape,
 	type MessageDescriptor,
@@ -11,6 +12,7 @@ import type {
 	ActivityRow,
 	StepKind,
 } from '../../../../../agent-conversation-policy';
+import { useConversationWaits } from '../../contexts/conversation-waits-context';
 import { useConversationTime } from '../../hooks/useConversationTime';
 import { useSteadyValue } from '../../hooks/useSteadyValue';
 import { formatDuration } from '../../utils/conversation-format';
@@ -119,14 +121,18 @@ function activityText(intl: IntlShape, activity: ActivityPresentation): string {
 
 /**
  * The last line of a turn under way: a spinner, what the Agent is doing now, and how long the turn
- * has gone on. Each state shows for a moment at least, so that steps that come fast do not make it
- * flicker.
+ * has gone on, or while the Agent waits for the person, how long it has waited. Each state shows for
+ * a moment at least, so that steps that come fast do not make it flicker.
  */
 export function ActivityLine({ row }: ActivityLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const now = useConversationTime();
+	const waits = useConversationWaits();
 	const activity = useSteadyValue(row.activity, activityKey(row.activity));
-	const elapsed = row.since === null ? null : now - row.since;
+	const waiting = activity.kind === 'waiting';
+	// What waits for the person counts from when the oldest request came, not from the turn's start.
+	const since = waiting ? waits.since : row.since;
+	const elapsed = since === null ? null : now - since;
 	let text: ReactNode;
 	if (activity.kind === 'retrying') {
 		text = retryText(intl, activity, now);
@@ -139,17 +145,20 @@ export function ActivityLine({ row }: ActivityLineProps): ReactNode {
 			activity.kind === 'unknown' ||
 			activity.kind === 'stopping'
 				? words
-				: intl.formatMessage(messages.activityLine, {
-						activity: words,
-						duration: (
-							<span key='duration' className={styles['time']}>
-								{formatDuration(intl, elapsed)}
-							</span>
-						),
-					});
+				: intl.formatMessage(
+						waiting ? agentConversationRequestsMessages.activityWaited : messages.activityLine,
+						{
+							activity: words,
+							duration: (
+								<span key='duration' className={styles['time']}>
+									{formatDuration(intl, elapsed)}
+								</span>
+							),
+						},
+					);
 	}
 	return (
-		<div className={styles['root']} data-waiting={activity.kind === 'waiting' ? '' : undefined}>
+		<div className={styles['root']} data-waiting={waiting ? '' : undefined}>
 			<BusyIcon />
 			<span className={styles['text']}>{text}</span>
 		</div>
