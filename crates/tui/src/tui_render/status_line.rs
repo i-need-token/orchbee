@@ -1653,8 +1653,10 @@ fn native_status_actions(native: &WorkbenchClientView<'_>) -> Vec<StatusAction> 
         return Vec::new();
     }
     if let Some((status, _)) = native.takeover_status() {
-        return if matches!(status, TakeoverStatus::Refused | TakeoverStatus::Lost)
-            && !focus_terminal_ended(native)
+        return if matches!(
+            status,
+            TakeoverStatus::Refused | TakeoverStatus::Busy | TakeoverStatus::Lost
+        ) && !focus_terminal_ended(native)
         {
             vec![StatusAction::TakeControl]
         } else {

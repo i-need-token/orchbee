@@ -4,6 +4,9 @@ use super::Locale;
 pub(crate) enum TakeoverStatus {
     Pending,
     Refused,
+    /// Refused because the terminal's control is busy: in practice the windows already type into
+    /// as many terminals as their machine allows at once.
+    Busy,
     Unknown,
     Granted,
     WaitingForFrame,
@@ -19,6 +22,13 @@ impl Locale {
             }
             (Self::EnUs, TakeoverStatus::Refused) => "Couldn't type here.",
             (Self::ZhCn, TakeoverStatus::Refused) => "没能在这里输入。",
+            (Self::EnUs, TakeoverStatus::Busy) => {
+                "Couldn't type here: Orchbee's windows show too many terminals at once. Show \
+                 fewer, then try again."
+            }
+            (Self::ZhCn, TakeoverStatus::Busy) => {
+                "没能在这里输入：Orchbee 各窗口同时显示的终端太多。少显示几个后再试。"
+            }
             (_, TakeoverStatus::Unknown | TakeoverStatus::Granted) => self.outcome_unknown(),
             (_, TakeoverStatus::Lost) => self.send_typing_here(),
         }
