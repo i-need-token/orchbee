@@ -74,17 +74,25 @@ impl WorkbenchClientState {
             .map(|active| active.key().anchor().tab_id().clone())
             .filter(|tab| candidate.tab_index(tab).is_some());
         let focused = self.focus_panel_id().cloned();
+        // Else the Area the window lands on shows the Tab it showed there beside the one that left.
+        let landed = candidate.location().clone();
+        let preferred = kept
+            .as_ref()
+            .or_else(|| self.navigation_memory.tab(&landed));
         let permit = self.mint_context_removal_permit(generation, &candidate);
-        match self.prepare_membership_candidate(candidate, kept.as_ref(), None, None, Some(permit))
-        {
+        match self.prepare_membership_candidate(candidate, preferred, None, None, Some(permit)) {
             Ok(mut prepared) => {
-                if kept.is_some()
-                    && let Some(index) = prepared
+                if kept.is_some() {
+                    if let Some(index) = prepared
                         .selected_tab()
                         .zip(focused.as_ref())
                         .and_then(|(tab, panel)| tab.panel_index(panel))
-                {
-                    prepared.retarget_selected_panel(index);
+                    {
+                        prepared.retarget_selected_panel(index);
+                    }
+                } else if let Some(tab) = prepared.selected_tab() {
+                    let panel_index = self.navigation_memory.panel_index(&landed, tab);
+                    prepared.retarget_selected_panel(panel_index);
                 }
                 PreparedRefresh::Membership {
                     generation,

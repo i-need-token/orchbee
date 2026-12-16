@@ -118,6 +118,49 @@ fn removal_tab(index: usize) -> Tab {
     }
 }
 
+/// Another window closes the Area of Tabs this window shows: the keys land on the Area beside it
+/// at the Tab that Area showed there, not at its first.
+#[test]
+fn a_removed_area_lands_beside_it_on_the_tab_that_area_showed() {
+    let mut snapshot = crate::workbench_state::test_support::two_docked_areas();
+    // The Area beside holds a second Tab, the one this window showed there.
+    let mut second = crate::workbench_state::test_support::tab(8);
+    second.tab_id = tab_id(8_000);
+    snapshot.terminal_contexts[1].tabs.push(second.clone());
+    let workspace_id = snapshot.navigation.workspaces[0].workspace_id.clone();
+    let mut state = ready_with_cache(
+        crate::workbench_projection::project_native_context_tabs(
+            &snapshot,
+            &ClientContextLocation::Workspace {
+                workspace_id: workspace_id.clone(),
+                terminal_context_id: context_id(2),
+            },
+        )
+        .unwrap(),
+    );
+    state.prefer_tab(
+        &ClientContextLocation::Workspace {
+            workspace_id,
+            terminal_context_id: context_id(30),
+        },
+        &second.tab_id,
+    );
+    snapshot.revision = WorkbenchRevision::new(2);
+    snapshot
+        .terminal_contexts
+        .retain(|context| context.terminal_context_id != context_id(2));
+    let workspace = &mut snapshot.navigation.workspaces[0];
+    workspace.layout = None;
+    workspace.terminal_context_id = context_id(30);
+    assert!(state.start_pending_refresh(7));
+    let PreparedRefresh::Membership { prepared, .. } =
+        state.prepare_refresh(7, WorkbenchSnapshotOutcome::Available { snapshot })
+    else {
+        panic!("the removed Area has a landing beside it")
+    };
+    assert_eq!(prepared.selected_tab_id(), Some(&second.tab_id));
+}
+
 #[test]
 fn removed_workspace_lands_on_first_ordered_empty_workspace() {
     let mut snapshot = super::context_selection::contexts(1, 1);
