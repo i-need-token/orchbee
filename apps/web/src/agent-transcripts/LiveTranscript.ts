@@ -1,0 +1,206 @@
+import type {
+	AgentConversation,
+	AgentConversationSource,
+	ConversationContent,
+} from '../agent-conversation-model';
+import { contentTokenBytes } from './transcript-content';
+import type { TranscriptOpenContext } from './transcript-protocol';
+import type { TranscriptLiveHandle, TranscriptWorkerClient } from './TranscriptWorkerClient';
+
+/**
+ * The file of a record that grows, read by byte range wherever it is, as on the machine an Agent
+ * runs on. Nothing it reads is kept once the conversation is read from it.
+ */
+export interface LiveRecordFile {
+	/** Bytes `[start, end)`, fewer where the file ends first; rejects once it cannot be read. */
+	read(start: number, end: number, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>>;
+}
+
+export interface LiveTranscriptListener {
+	/**
+	 * The conversation as read so far, again each time more is read; `unread` bytes at the record's
+	 * start are still to read, none once all of it is.
+	 */
+	conversation(conversation: AgentConversation, unread: number): void;
+	/** The record could not be read; the next file starts over. */
+	failed(): void;
+}
+
+/** A record larger than this shows its end first, while the rest is read. */
+const PROVISIONAL_FILE_BYTES = 8 * 1024 * 1024;
+/** How much of the end of a large record the first view holds. */
+const PROVISIONAL_TAIL_BYTES = 4 * 1024 * 1024;
+/** How much of the record one read fetches. */
+const PIECE_BYTES = 4 * 1024 * 1024;
+/** How far the reads may run ahead of the worker, which holds what it has not read yet. */
+const UNREAD_BYTES = 16 * 1024 * 1024;
+
+const UNREADABLE: ConversationContent = { kind: 'unreadable' };
+
+/** One file of the record, read from its start and then as it grows, until it is replaced. */
+class LiveFileRead {
+	readonly file: LiveRecordFile;
+	readonly #abort = new AbortController();
+	readonly #handle: TranscriptLiveHandle;
+	readonly #listener: LiveTranscriptListener;
+	/** How far the worker has read the bytes it was sent. */
+	#read = 0;
+	/** How far bytes were sent. */
+	#sent = 0;
+	#size: number;
+	/** Where the end shown first starts, which the whole record replaces. */
+	#tailStart = 0;
+	#wake: (() => void) | null = null;
+
+	constructor(
+		client: TranscriptWorkerClient,
+		file: LiveRecordFile,
+		size: number,
+		source: AgentConversationSource,
+		context: TranscriptOpenContext,
+		listener: LiveTranscriptListener,
+	) {
+		this.file = file;
+		this.#size = size;
+		this.#listener = listener;
+		this.#handle = client.live(source, context, {
+			conversation: (conversation, stage) => {
+				if (this.#abort.signal.aborted) return;
+				listener.conversation(conversation, stage === 'final' ? 0 : this.#tailStart);
+			},
+			failed: () => this.#fail(),
+			read: (offset) => {
+				this.#read = offset;
+				this.#wakeUp();
+			},
+		});
+		void this.#run();
+	}
+
+	grow(size: number): void {
+		if (size === this.#size) return;
+		this.#size = size;
+		this.#wakeUp();
+	}
+
+	stop(): void {
+		if (this.#abort.signal.aborted) return;
+		this.#abort.abort();
+		this.#handle.cancel();
+		this.#wakeUp();
+	}
+
+	async #run(): Promise<void> {
+		const { signal } = this.#abort;
+		try {
+			const size = this.#size;
+			if (size > PROVISIONAL_FILE_BYTES) {
+				this.#tailStart = size - PROVISIONAL_TAIL_BYTES;
+				const tail = await this.file.read(this.#tailStart, size, signal);
+				if (signal.aborted) return;
+				this.#handle.tail(this.#tailStart, tail);
+			}
+			// An empty record still has a conversation to show, which has nothing in it yet.
+			if (size === 0) this.#handle.bytes(0, new Uint8Array(0), true);
+			while (!signal.aborted) {
+				if (this.#sent >= this.#size || this.#sent - this.#read >= UNREAD_BYTES) {
+					await this.#nextChange();
+					continue;
+				}
+				const end = Math.min(this.#size, this.#sent + PIECE_BYTES);
+				const bytes = await this.file.read(this.#sent, end, signal);
+				if (signal.aborted) return;
+				if (bytes.length === 0) {
+					// The file holds less than it was said to: wait until it says again.
+					this.#size = this.#sent;
+					continue;
+				}
+				const offset = this.#sent;
+				this.#sent += bytes.length;
+				this.#handle.bytes(offset, bytes, this.#sent >= this.#size);
+			}
+		} catch {
+			this.#fail();
+		}
+	}
+
+	#nextChange(): Promise<void> {
+		return new Promise((resolve) => {
+			this.#wake = resolve;
+		});
+	}
+
+	#wakeUp(): void {
+		const wake = this.#wake;
+		this.#wake = null;
+		wake?.();
+	}
+
+	#fail(): void {
+		if (this.#abort.signal.aborted) return;
+		this.stop();
+		this.#listener.failed();
+	}
+}
+
+/**
+ * The conversation of an Agent's record that grows, read on the worker from bytes fetched where the
+ * record is: a large record's end first, then all of it, then each change, until another file takes
+ * its place and the reading starts over.
+ */
+export class LiveTranscript {
+	readonly #client: TranscriptWorkerClient;
+	readonly #context: TranscriptOpenContext;
+	readonly #listener: LiveTranscriptListener;
+	#reading: LiveFileRead | null = null;
+	readonly #source: AgentConversationSource;
+
+	constructor(
+		client: TranscriptWorkerClient,
+		source: AgentConversationSource,
+		context: TranscriptOpenContext,
+		listener: LiveTranscriptListener,
+	) {
+		this.#client = client;
+		this.#context = context;
+		this.#listener = listener;
+		this.#source = source;
+	}
+
+	/** The record's file and the bytes it holds now; another file than before starts over. */
+	update(file: LiveRecordFile, size: number): void {
+		if (this.#reading?.file === file) {
+			this.#reading.grow(size);
+			return;
+		}
+		this.#reading?.stop();
+		this.#reading = new LiveFileRead(
+			this.#client,
+			file,
+			size,
+			this.#source,
+			this.#context,
+			this.#listener,
+		);
+	}
+
+	/** Reads content the conversation names by token, from the file it was read from. */
+	async readContent(token: string): Promise<ConversationContent> {
+		const file = this.#reading?.file;
+		const range = contentTokenBytes(token);
+		if (file === undefined || range === null) return UNREADABLE;
+		let bytes: Uint8Array<ArrayBuffer>;
+		try {
+			bytes = await file.read(range.start, range.end, new AbortController().signal);
+		} catch {
+			return UNREADABLE;
+		}
+		if (bytes.length !== range.end - range.start) return UNREADABLE;
+		return this.#client.readContent(new Blob([bytes]), range.token);
+	}
+
+	dispose(): void {
+		this.#reading?.stop();
+		this.#reading = null;
+	}
+}

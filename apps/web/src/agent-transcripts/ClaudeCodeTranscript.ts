@@ -1120,9 +1120,16 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			case 'prompt':
 				assembler.start(`t${event.id}`, event.message, record.time);
 				return;
-			case 'separator':
-				assembler.separate(event.separator);
+			case 'separator': {
+				// Each finish puts the turns together again from the same events, so the summary a later
+				// record gives a compaction goes into a copy.
+				const { compaction } = event.separator;
+				assembler.separate({
+					...event.separator,
+					compaction: compaction === null ? null : { ...compaction },
+				});
 				return;
+			}
 			case 'stop': {
 				const turn = assembler.turn;
 				if (turn !== null) stopped.add(turn);

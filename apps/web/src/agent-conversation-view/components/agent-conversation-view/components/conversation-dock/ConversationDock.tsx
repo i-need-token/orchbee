@@ -26,6 +26,8 @@ interface ConversationDockProps {
 	readonly revealItem: (itemId: string) => void;
 	/** What the input box takes from the view around it. */
 	readonly host: ComposerHost;
+	/** Takes the input box's place, as where the conversation is only read. */
+	readonly input?: ReactNode | undefined;
 }
 
 /**
@@ -35,6 +37,7 @@ interface ConversationDockProps {
 export const ConversationDock = memo(function ConversationDock({
 	actions,
 	host,
+	input,
 	ref,
 	revealItem,
 	snapshot,
@@ -69,24 +72,26 @@ export const ConversationDock = memo(function ConversationDock({
 				revealItem={revealItem}
 				source={snapshot.conversation.source}
 			/>
-			<Composer
-				ref={composer}
-				actions={actions}
-				agentState={activity?.state ?? null}
-				autoAllow={snapshot.autoAllow}
-				background={snapshot.background}
-				capabilities={snapshot.capabilities}
-				controls={snapshot.controls}
-				host={host}
-				queue={snapshot.queue}
-				revealItem={revealItem}
-				source={snapshot.conversation.source}
-				stopping={activity?.stopping ?? false}
-				usage={snapshot.usage}
-				waitsOnQuestion={snapshot.pending.some(
-					(request) => request.kind === 'question' && request.blocking,
-				)}
-			/>
+			{input ?? (
+				<Composer
+					ref={composer}
+					actions={actions}
+					agentState={activity?.state ?? null}
+					autoAllow={snapshot.autoAllow}
+					background={snapshot.background}
+					capabilities={snapshot.capabilities}
+					controls={snapshot.controls}
+					host={host}
+					queue={snapshot.queue}
+					revealItem={revealItem}
+					source={snapshot.conversation.source}
+					stopping={activity?.stopping ?? false}
+					usage={snapshot.usage}
+					waitsOnQuestion={snapshot.pending.some(
+						(request) => request.kind === 'question' && request.blocking,
+					)}
+				/>
+			)}
 		</div>
 	);
 });

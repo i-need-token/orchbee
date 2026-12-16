@@ -91,6 +91,16 @@ export interface AgentConversationViewProps {
 	 * on hover always shows, and a long press is the system's.
 	 */
 	readonly hoverless: boolean;
+	/**
+	 * Takes the input box's place below the conversation, as where the conversation is only read;
+	 * absent for the input box itself.
+	 */
+	readonly input?: ReactNode | undefined;
+	/**
+	 * Gives the conversation the keys, without scrolling: each number larger than the last asks
+	 * again. Absent where only the person's own presses move focus into it.
+	 */
+	readonly focusRequest?: number | undefined;
 }
 
 /** How many code blocks' highlighting the view keeps, for blocks scrolled back into sight. */
@@ -99,6 +109,11 @@ const HIGHLIGHTS_KEPT = 256;
 const THINKING = 'thinking';
 /** Where focus is in a text box, whose keys the shortcuts that move through the list leave to it. */
 const TEXT_FIELD = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+/**
+ * Marks a part that takes its own keys, such as a terminal in place of the input box, whose keys the
+ * view's shortcuts leave to it.
+ */
+const OWNS_KEYS = '[data-conversation-owns-keys]';
 
 /** The last entry of a conversation as it stood when the list stopped following the end. */
 interface LeftAt {
@@ -145,7 +160,9 @@ interface ViewState {
  */
 export function AgentConversationView({
 	feed,
+	focusRequest = 0,
 	hoverless,
+	input,
 	ports,
 	revealRequest,
 	showInternalSteps,
@@ -194,6 +211,12 @@ export function AgentConversationView({
 		const list = listReference.current;
 		return list === null ? undefined : state.feed.attach(list);
 	}, [state.feed]);
+	const focusedFor = useRef(0);
+	useEffect(() => {
+		if (focusRequest <= focusedFor.current) return;
+		focusedFor.current = focusRequest;
+		listReference.current?.focus({ preventScroll: true });
+	}, [focusRequest]);
 	useLayoutEffect(() => clock.show(onScreen), [clock, onScreen]);
 	const view = useConversationViewport(listReference, viewport, rows);
 	useAutoOpenHolds(disclosure, viewport);
@@ -349,6 +372,7 @@ export function AgentConversationView({
 	// left to the element that has focus, as Alt+Backspace to a text box while the Agent is idle, or
 	// the arrows a text box moves its caret with.
 	const keyDown = useMemoizedFn((event: KeyboardEvent<HTMLDivElement>) => {
+		if (event.target instanceof Element && event.target.closest(OWNS_KEYS) !== null) return;
 		const inText = event.target instanceof Element && event.target.closest(TEXT_FIELD) !== null;
 		const action = conversationShortcutAction(event.nativeEvent, ports.shortcutPlatform, inText);
 		if (action === null) return;
@@ -469,6 +493,7 @@ export function AgentConversationView({
 					ref={dock}
 					actions={feed.actions}
 					host={host}
+					input={input}
 					revealItem={revealItem}
 					snapshot={snapshot}
 				/>

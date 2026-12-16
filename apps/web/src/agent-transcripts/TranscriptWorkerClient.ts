@@ -43,6 +43,22 @@ export interface TranscriptOpenListener {
 	unpacked?(file: File): void;
 }
 
+export interface TranscriptLiveListener {
+	/** The conversation as read so far: `provisional` from the record's end only, else all of it. */
+	conversation(conversation: AgentConversation, stage: ConversationStage): void;
+	/** How far into the record the reader has read the bytes it was sent. */
+	read(offset: number): void;
+	failed(message: string): void;
+}
+
+/** A growing record a worker reads as its bytes arrive, until it is cancelled. */
+export interface TranscriptLiveHandle extends TranscriptRequestHandle {
+	/** The end of a large record, which shows first while the rest is read. */
+	tail(offset: number, bytes: Uint8Array): void;
+	/** The next bytes from the record's start; `caughtUp` once they reach its end as it stands. */
+	bytes(offset: number, bytes: Uint8Array, caughtUp: boolean): void;
+}
+
 /** What a whole record holds by type, and the forms the view shows of it. */
 interface RecordCount {
 	readonly census: readonly CensusEntry[];
@@ -131,6 +147,67 @@ export class TranscriptWorkerClient {
 		return { cancel: () => this.#cancel(requestId) };
 	}
 
+	/**
+	 * Reads a record that grows, from bytes its caller fetches wherever the record is: the
+	 * conversation goes out again as more arrive, with only the entries that changed.
+	 */
+	live(
+		source: AgentConversationSource,
+		context: TranscriptOpenContext,
+		listener: TranscriptLiveListener,
+	): TranscriptLiveHandle {
+		const requestId = this.#nextRequest++;
+		let assembler: ConversationPieceAssembler | null = null;
+		let shown: AgentConversation | null = null;
+		this.#handlers.set(requestId, (response) => {
+			switch (response.kind) {
+				case 'conversation-start':
+					assembler = new ConversationPieceAssembler(
+						response.header,
+						shown?.entries.slice(0, response.keep) ?? [],
+					);
+					return;
+				case 'conversation-pieces':
+					assembler?.add(response.pieces);
+					return;
+				case 'conversation-end': {
+					const finished = assembler?.finish();
+					assembler = null;
+					if (finished === undefined) return;
+					// The end of a record alone shares nothing with the whole of it that follows.
+					shown = response.stage === 'final' ? finished : null;
+					listener.conversation(finished, response.stage);
+					return;
+				}
+				case 'live-read':
+					listener.read(response.offset);
+					return;
+				case 'failed':
+					this.#handlers.delete(requestId);
+					listener.failed(response.message);
+					return;
+				default:
+			}
+		});
+		return {
+			bytes: (offset, bytes, caughtUp) => {
+				this.#sendBytes({
+					bytes,
+					caughtUp,
+					context,
+					kind: 'live-bytes',
+					offset,
+					requestId,
+					source,
+				});
+			},
+			cancel: () => this.#cancel(requestId),
+			tail: (offset, bytes) => {
+				this.#sendBytes({ bytes, context, kind: 'live-tail', offset, requestId, source });
+			},
+		};
+	}
+
 	/** Counts what a whole record holds, without sending its conversation; null where it failed. */
 	census(
 		file: File,
@@ -149,7 +226,7 @@ export class TranscriptWorkerClient {
 	}
 
 	/** Reads content a conversation of `file` names by token. */
-	readContent(file: File, token: string): Promise<ConversationContent> {
+	readContent(file: Blob, token: string): Promise<ConversationContent> {
 		const requestId = this.#nextRequest++;
 		return new Promise((resolve) => {
 			this.#handlers.set(requestId, (response) => {
@@ -170,6 +247,16 @@ export class TranscriptWorkerClient {
 
 	#send(request: TranscriptRequest): void {
 		this.#worker.postMessage(request);
+	}
+
+	/** Passes a piece of a record to the worker, which takes its buffer over where it holds only that. */
+	#sendBytes(request: Extract<TranscriptRequest, { readonly bytes: Uint8Array }>): void {
+		const { buffer, byteLength, byteOffset } = request.bytes;
+		if (buffer instanceof ArrayBuffer && byteOffset === 0 && byteLength === buffer.byteLength) {
+			this.#worker.postMessage(request, [buffer]);
+		} else {
+			this.#worker.postMessage(request);
+		}
 	}
 
 	#cancel(requestId: number): void {
