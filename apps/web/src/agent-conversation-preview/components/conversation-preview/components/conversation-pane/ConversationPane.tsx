@@ -4,12 +4,15 @@ import { useSyncExternalStore, type ReactNode } from 'react';
 
 import { AgentConversationView } from '../../../../../agent-conversation-view';
 import type { OpenedTranscript } from '../../../../OpenedTranscript';
+import type { PreviewNotice } from '../../../../PreviewNotice';
 import type { PreviewReplay } from '../../../../PreviewReplay';
 import type { PreviewScenarios } from '../../../../PreviewScenarios';
 import type { PreviewSettings } from '../../../../PreviewSettings';
+import { NoticeLine } from './components/notice-line/NoticeLine';
 import styles from './ConversationPane.module.css';
 
 interface ConversationPaneProps {
+	readonly notice: PreviewNotice;
 	readonly opened: OpenedTranscript;
 	readonly replay: PreviewReplay;
 	readonly scenarios: PreviewScenarios;
@@ -18,9 +21,11 @@ interface ConversationPaneProps {
 
 /**
  * The chosen scenario, or else the chosen conversation or a replay of its longest turn, as wide as the
- * width switch says and hidden while the switch hides it; or what stands in its place.
+ * width switch says and hidden while the switch hides it; or what stands in its place. The page's
+ * word on a press it cannot carry out shows over it.
  */
 export function ConversationPane({
+	notice,
 	opened,
 	replay,
 	scenarios,
@@ -97,6 +102,7 @@ export function ConversationPane({
 				}}
 			>
 				{content}
+				<NoticeLine notice={notice} />
 			</div>
 		</main>
 	);

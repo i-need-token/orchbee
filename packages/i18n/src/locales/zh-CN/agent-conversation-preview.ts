@@ -29,6 +29,7 @@ export const zhCNAgentConversationPreviewMessages = {
 	'agentConversationPreview.coverage.unreadable': '{count, number} 个读不了',
 	'agentConversationPreview.empty':
 		'选一个记录文件夹，例如 ~/.claude/projects、~/.codex/sessions 或 ~/.gemini/antigravity-cli',
+	'agentConversationPreview.fileLink.unopenable': '预览页里打不开文件',
 	'agentConversationPreview.filter': '按标题筛选',
 	'agentConversationPreview.form.changesMany': '改了很多文件',
 	'agentConversationPreview.form.detailsImages': '带图片的结果',

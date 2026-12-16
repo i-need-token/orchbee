@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import type { CoverageScan } from '../../../../CoverageScan';
 import type { OpenedTranscript } from '../../../../OpenedTranscript';
+import type { PreviewNotice } from '../../../../PreviewNotice';
 import type { PreviewReadings } from '../../../../PreviewReadings';
 import type { PreviewReplay } from '../../../../PreviewReplay';
 import type { PreviewScenarios } from '../../../../PreviewScenarios';
@@ -20,6 +21,7 @@ import styles from './PreviewLayout.module.css';
 
 interface PreviewLayoutProps {
 	readonly library: TranscriptLibrary;
+	readonly notice: PreviewNotice;
 	readonly opened: OpenedTranscript;
 	readonly readings: PreviewReadings;
 	readonly replay: PreviewReplay;
@@ -34,6 +36,7 @@ interface PreviewLayoutProps {
  */
 export function PreviewLayout({
 	library,
+	notice,
 	opened,
 	readings,
 	replay,
@@ -49,6 +52,7 @@ export function PreviewLayout({
 			<div className={styles['body']}>
 				<TranscriptList library={library} opened={opened} />
 				<ConversationPane
+					notice={notice}
 					opened={opened}
 					replay={replay}
 					scenarios={scenarios}
