@@ -41,25 +41,27 @@ interface UseWorkbenchAreaDropOptions {
 	readonly area: WorkbenchAreaReference;
 	/** The Area's name, the title of the Tab it shows, as its menu names it. */
 	readonly areaName: () => string;
+	/** Whether the Area stands in the layout, whose edges make new Areas; a floating window's have none. */
+	readonly docked: boolean;
 	readonly float: WorkbenchFloatDrop;
 	/** The Workspace the Area belongs to. */
 	readonly workspaceId: string;
 }
 
 /**
- * Lets a whole Tab, or a Tab Group, dragged out of its Tab row drop on `element`, a docked Area: the
- * quarter at an edge makes a new Area of Tabs on that side, and the middle joins the Area at its end.
- * The File Bar's middle and the Tab's own Area's middle refuse it with the no-drop pointer, as do the
- * edges of an Area of another Workspace and the edges of the docked Area the Tab alone fills. A whole
- * docked Area dragged here moves to the side whose edge the pointer is at, and over the middle of
- * another Area of Tabs merges into it; its own Area, a move that leaves the layout as it is, and the
- * File Bar's middle, or the File Bar's drag over any middle, refuse it. With Alt held a release
- * floats what the drag carries instead, which lights the place to float it. Returns what the Area
- * shows.
+ * Lets a whole Tab, or a Tab Group, dragged out of its Tab row drop on `element`, an Area's content:
+ * in a docked Area, the quarter at an edge makes a new Area of Tabs on that side; the middle, and the
+ * whole of a floating window's, joins the Area at its end. The File Bar's middle and the Tab's own
+ * Area's middle refuse it with the no-drop pointer, as do the edges of an Area of another Workspace and
+ * the edges of the docked Area the Tab alone fills. A whole docked Area dragged here moves to the side
+ * whose edge the pointer is at, and over the middle of another Area of Tabs merges into it; its own
+ * Area, a move that leaves the layout as it is, and the File Bar's middle, or the File Bar's drag over
+ * any middle, refuse it. With Alt held a release floats what the drag carries instead, which lights
+ * the place to float it. Returns what the Area shows.
  */
 export function useWorkbenchAreaDrop(
 	element: HTMLElement | null,
-	{ area, areaName, float, workspaceId }: UseWorkbenchAreaDropOptions,
+	{ area, areaName, docked, float, workspaceId }: UseWorkbenchAreaDropOptions,
 ): WorkbenchAreaDropZone | null {
 	const intl = useOrchbeeIntl();
 	const nameOf = useMemoizedFn(areaName);
@@ -85,9 +87,11 @@ export function useWorkbenchAreaDrop(
 					right: workbenchTabMessages.tabDropNewAreaRight,
 				}[side],
 			);
+		const sideOf = (point: PointerDragPoint) =>
+			docked ? workbenchAreaDropSide(element.getBoundingClientRect(), point) : null;
 		const answerTab = (payload: WorkbenchTabDragPayload, point: PointerDragPoint) => {
 			const own = payload.terminalContextId === tabsId;
-			const side = workbenchAreaDropSide(element.getBoundingClientRect(), point);
+			const side = sideOf(point);
 			if (side !== null) {
 				if (payload.workspaceId !== workspaceId || (own && payload.aloneInArea)) return REFUSED;
 				return {
@@ -121,7 +125,7 @@ export function useWorkbenchAreaDrop(
 			);
 		const answerArea = (payload: WorkbenchAreaDragPayload, point: PointerDragPoint) => {
 			if (payload.workspaceId !== workspaceId) return REFUSED;
-			const side = workbenchAreaDropSide(element.getBoundingClientRect(), point);
+			const side = sideOf(point);
 			if (side !== null) {
 				if (!payload.changesBeside(target, side)) return REFUSED;
 				return {
@@ -208,6 +212,6 @@ export function useWorkbenchAreaDrop(
 			takes: (drag) =>
 				WORKBENCH_TAB_DRAG.read(drag) !== undefined || WORKBENCH_AREA_DRAG.read(drag) !== undefined,
 		});
-	}, [element, float, intl, nameOf, tabsId, workspaceId]);
+	}, [docked, element, float, intl, nameOf, tabsId, workspaceId]);
 	return zone;
 }
