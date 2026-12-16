@@ -125,6 +125,12 @@ impl WorkspaceLayout {
     pub fn holds_terminal_context(&self, terminal_context_id: &WorkbenchTerminalContextId) -> bool {
         self.root.holds_terminal_context(terminal_context_id) || self.floats(terminal_context_id)
     }
+
+    /// The File Bar's Area identity while the split tree holds it.
+    #[must_use]
+    pub fn docked_file_bar(&self) -> Option<&WorkbenchAreaId> {
+        self.root.file_bar()
+    }
 }
 
 /// Where a new Workspace's File Bar sits beside its first Area of Tabs, and the layout edge a
@@ -171,6 +177,109 @@ pub enum AreaNode {
 }
 
 impl AreaNode {
+    /// Takes the Area `area` out of this tree, where it is a leaf below the root: the other side
+    /// of its split takes the split's place. None when the tree holds no such leaf below its root.
+    pub fn take(&mut self, area: &Self) -> Option<Self> {
+        let Self::Split { children, .. } = self else {
+            return None;
+        };
+        for index in 0..2 {
+            if &children[index].node == area {
+                let taken = children[index].node.clone();
+                *self = children[1 - index].node.clone();
+                return Some(taken);
+            }
+            if let taken @ Some(_) = children[index].node.take(area) {
+                return taken;
+            }
+        }
+        None
+    }
+
+    /// Splits the leaf `beside` of this tree, or the whole tree without one, at even shares
+    /// between `area` and what stood there, `area` taking the first side, left or above, when
+    /// `first`. Returns whether the tree holds `beside`.
+    pub fn dock(
+        &mut self,
+        beside: Option<&Self>,
+        area: Self,
+        orientation: PanelOrientation,
+        first: bool,
+        split_id: WorkbenchAreaSplitId,
+        slot_ids: [WorkbenchAreaSlotId; 2],
+    ) -> bool {
+        let Some(target) = (match beside {
+            Some(beside) => self.leaf_mut(beside),
+            None => Some(self),
+        }) else {
+            return false;
+        };
+        let standing = target.clone();
+        let (first_node, second_node) = if first {
+            (area, standing)
+        } else {
+            (standing, area)
+        };
+        let [first_slot_id, second_slot_id] = slot_ids;
+        *target = Self::Split {
+            children: Box::new([
+                AreaSlot {
+                    node: first_node,
+                    slot_id: first_slot_id,
+                },
+                AreaSlot {
+                    node: second_node,
+                    slot_id: second_slot_id,
+                },
+            ]),
+            orientation,
+            split_id,
+            ratio: crate::WorkbenchSplitRatio::default(),
+        };
+        true
+    }
+
+    /// The levels of this tree: one for an Area, one more than its deeper side for a split.
+    #[must_use]
+    pub fn depth(&self) -> usize {
+        match self {
+            Self::Tabs { .. } | Self::FileBar { .. } => 1,
+            Self::Split { children, .. } => {
+                1 + children
+                    .iter()
+                    .map(|child| child.node.depth())
+                    .max()
+                    .unwrap_or(0)
+            }
+        }
+    }
+
+    /// Whether this tree holds the Area `area` as a leaf.
+    #[must_use]
+    pub fn holds(&self, area: &Self) -> bool {
+        match self {
+            Self::Split { children, .. } => children.iter().any(|child| child.node.holds(area)),
+            leaf => leaf == area,
+        }
+    }
+
+    fn file_bar(&self) -> Option<&WorkbenchAreaId> {
+        match self {
+            Self::Tabs { .. } => None,
+            Self::FileBar { area_id } => Some(area_id),
+            Self::Split { children, .. } => children.iter().find_map(|child| child.node.file_bar()),
+        }
+    }
+
+    fn leaf_mut(&mut self, area: &Self) -> Option<&mut Self> {
+        match self {
+            Self::Split { children, .. } => children
+                .iter_mut()
+                .find_map(|child| child.node.leaf_mut(area)),
+            leaf => (leaf == area).then_some(leaf),
+        }
+    }
+
     fn collect_terminal_contexts<'node>(
         &'node self,
         contexts: &mut Vec<&'node WorkbenchTerminalContextId>,

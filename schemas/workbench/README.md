@@ -762,11 +762,12 @@ explicit null is invalid.
   boundary among that Area's Tabs, else at its end; `new-area`, a new Area of Tabs of the source's
   Workspace on the `direction` side of the docked Area `target`, taking half its space, or along
   the layout's edge without one; or `float`, a new floating Area of the source's Workspace. A single
-  Tab leaves its group, and a group keeps its name and color. Pinned Tabs join the target's pinned
-  ones; an `index` that would break the pinned prefix or a group is `tab-move-order-conflict`, and
-  one past the target's Tabs is `tab-unavailable`. A move that would leave everything where it is,
-  such as an Area's every Tab onto that Area's own edge, is `area-unavailable`. `tab-relocated`
-  names the Area and the Tab, for a group its first Tab, where it now is.
+  Tab leaves its group, and a group keeps its name and color; a group the Area lacks, or one
+  without a Tab, is `tab-group-unavailable`. Pinned Tabs join the target's pinned ones; an `index`
+  that would break the pinned prefix or a group is `tab-move-order-conflict`, and one past the
+  target's Tabs is `tab-unavailable`. A move that would leave everything where it is, such as an
+  Area's every Tab onto that Area's own edge, is `area-unavailable`. `tab-relocated` names the Area
+  and the Tab, for a group its first Tab, where it now is.
 - `area.relocate` moves the Area `area` of `workspaceId`. Its `destination` is `edge`, docked on the
   `direction` side of the docked Area `target`, taking half its space, or along the layout's edge
   without one, a docked Area leaving its place first; `float`; or `layout`, which puts a floating

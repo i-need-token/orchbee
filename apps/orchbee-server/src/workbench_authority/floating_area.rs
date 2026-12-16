@@ -1,5 +1,5 @@
-//! Opens the floating Area of Tabs that a moved Panel or content lands in, inside the Workspace it
-//! leaves.
+//! Opens the floating Area of Tabs that a moved Panel, content or Tab lands in, inside the Workspace
+//! it leaves.
 
 use super::{PlanFailure, identity};
 use orchbee_workbench_protocol::{
@@ -35,7 +35,27 @@ pub(super) fn open(
     anchor: &WorkbenchTerminalContextId,
     last_identity: u128,
 ) -> Result<WorkbenchTerminalContextId, PlanFailure> {
-    let terminal_context_id = terminal_context_id(last_identity)?;
+    open_below(candidate, anchor, last_identity - 1)
+}
+
+/// Adds an empty floating Area of Tabs for Tabs that move in, as [`open`] does from the identities
+/// that end at `last_identity`, which its Terminal Context takes since it opens no Tab of its own.
+pub(super) fn open_for_tabs(
+    candidate: &mut Snapshot,
+    anchor: &WorkbenchTerminalContextId,
+    last_identity: u128,
+) -> Result<WorkbenchTerminalContextId, PlanFailure> {
+    open_below(candidate, anchor, last_identity)
+}
+
+/// Opens the Area with the Terminal Context `context_identity` and takes the identities below it for
+/// a layout the Workspace lacks.
+fn open_below(
+    candidate: &mut Snapshot,
+    anchor: &WorkbenchTerminalContextId,
+    context_identity: u128,
+) -> Result<WorkbenchTerminalContextId, PlanFailure> {
+    let terminal_context_id = parse(WorkbenchTerminalContextId::parse, context_identity)?;
     let workspace = candidate
         .navigation
         .workspaces
@@ -45,12 +65,12 @@ pub(super) fn open(
     if workspace.layout.is_none() {
         workspace.layout = Some(WorkspaceLayout::single(
             workspace.terminal_context_id.clone(),
-            parse(WorkbenchAreaId::parse, last_identity - 2)?,
+            parse(WorkbenchAreaId::parse, context_identity - 1)?,
             FileBarSide::Right,
-            parse(WorkbenchAreaSplitId::parse, last_identity - 3)?,
+            parse(WorkbenchAreaSplitId::parse, context_identity - 2)?,
             [
-                parse(WorkbenchAreaSlotId::parse, last_identity - 4)?,
-                parse(WorkbenchAreaSlotId::parse, last_identity - 5)?,
+                parse(WorkbenchAreaSlotId::parse, context_identity - 3)?,
+                parse(WorkbenchAreaSlotId::parse, context_identity - 4)?,
             ],
         ));
     }
