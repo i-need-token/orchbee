@@ -2330,6 +2330,7 @@
 							]
 						},
 						"currentPresentation": {
+							"description": "The terminal the Panel stands for or the selected Client shows in it; null when the Client's selected Panel holds a file, which the Client shows and content describes.",
 							"oneOf": [
 								{
 									"anyOf": [
@@ -2338,6 +2339,9 @@
 										},
 										{
 											"const": "unknown"
+										},
+										{
+											"type": "null"
 										}
 									]
 								},

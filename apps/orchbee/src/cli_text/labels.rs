@@ -313,4 +313,12 @@ impl super::CliText {
             Locale::ZhCn => "当前面板",
         }
     }
+
+    /// The file a Client shows in the Panel it selected, which then has no current terminal.
+    pub(crate) const fn cli_current_file_label(self) -> &'static str {
+        match self.locale {
+            Locale::EnUs => "Current file",
+            Locale::ZhCn => "当前文件",
+        }
+    }
 }

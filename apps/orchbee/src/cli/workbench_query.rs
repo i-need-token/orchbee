@@ -8,7 +8,7 @@ use super::{
     failure_output,
     output::{Bounded, TooLarge},
     query,
-    results::{self, Projection},
+    results::{self, ContentRow, Projection},
     success_output,
 };
 use crate::cli_text::CliText;
@@ -40,6 +40,8 @@ pub(crate) struct Document {
     /// `focused` alone.
     sole_selection: Option<ClientViewSelection>,
     current_member: Option<super::current_presentation::Resolved>,
+    /// Whether the selected Client shows the file the Panel holds, so no terminal is current.
+    pub(super) shows_file: bool,
     agents: Option<super::workbench_agents::Document>,
     terminals: Option<super::workbench_terminals::Document>,
     viewports: Option<super::workbench_viewports::Document>,
@@ -73,6 +75,7 @@ impl Document {
             client: None,
             sole_selection: None,
             current_member: None,
+            shows_file: false,
             agents: None,
             terminals: None,
             viewports: None,
@@ -689,6 +692,8 @@ impl Document {
         let mut value = self.projection.result();
         if let Some(member) = &self.current_member {
             value["panel"]["currentPresentation"] = member.value();
+        } else if self.shows_file {
+            value["panel"]["currentPresentation"] = Value::Null;
         }
         if let Some(agents) = &self.agents {
             agents.enrich(&mut value);
@@ -804,6 +809,25 @@ impl Document {
                 member.panel_id
             ))?;
             member.render(out, locale)?;
+        } else if self.shows_file
+            && let Projection::PanelGet(panel) = self.projection.as_ref()
+        {
+            out.write(format_args!(
+                "{}: {}\n",
+                CliText::new(locale).cli_current_panel_label(),
+                panel.row.panel_id
+            ))?;
+            match &panel.row.content {
+                ContentRow::File {
+                    content_id, label, ..
+                } => out.write(format_args!(
+                    "{}: {}  {}\n",
+                    CliText::new(locale).cli_current_file_label(),
+                    content_id,
+                    crate::cli_text::escape::escape(label)
+                ))?,
+                ContentRow::Terminal { .. } => {}
+            }
         }
         if let Some(agents) = &self.agents {
             agents.render(out, locale)?;
