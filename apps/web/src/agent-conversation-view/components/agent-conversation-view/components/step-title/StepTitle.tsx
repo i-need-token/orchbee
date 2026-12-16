@@ -6,7 +6,11 @@ import {
 } from '@orchbee/i18n';
 import type { ReactNode } from 'react';
 
-import { awaitingSubject, type StepPresentation } from '../../../../../agent-conversation-policy';
+import {
+	awaitingSubject,
+	type PathParts,
+	type StepPresentation,
+} from '../../../../../agent-conversation-policy';
 import { formatDuration } from '../../utils/conversation-format';
 import { RequestSubject } from '../request-subject/RequestSubject';
 import styles from './StepTitle.module.css';
@@ -26,6 +30,27 @@ function named(text: string, key = 'subject'): ReactNode {
 	);
 }
 
+/**
+ * A file outside the workspace by its whole path, which gives way in its middle where the line is too
+ * narrow, so that where it starts and the file's name stay in sight.
+ */
+function wholePath({ folder, name, start }: PathParts): ReactNode {
+	return (
+		<span key='subject' className={styles['path']}>
+			<span className={styles['pathStart']}>{start}</span>
+			<span className={styles['pathEnd']}>
+				<span className={styles['pathFolder']}>{folder}</span>
+				<span className={styles['pathName']}>{name}</span>
+			</span>
+		</span>
+	);
+}
+
+/** A file or a folder a step acted on, by the name it shows by in the turn. */
+function fileNamed({ subjectPath }: StepPresentation, subject: string): ReactNode {
+	return subjectPath === null ? named(subject) : wholePath(subjectPath);
+}
+
 /** A command or a pattern, in the code face. */
 function code(text: string): ReactNode {
 	return (
@@ -39,8 +64,9 @@ function quoted(intl: IntlShape, text: string): ReactNode {
 	return named(intl.formatMessage(messages.quoted, { text }));
 }
 
-function readTitle(intl: IntlShape, { readRange }: StepPresentation, subject: string): ReactNode {
-	const name = named(subject);
+function readTitle(intl: IntlShape, presentation: StepPresentation, subject: string): ReactNode {
+	const { readRange } = presentation;
+	const name = fileNamed(presentation, subject);
 	if (readRange?.kind === 'lines') {
 		return intl.formatMessage(messages.stepReadRange, {
 			end: readRange.end,
@@ -105,17 +131,17 @@ function commandTitle(intl: IntlShape, presentation: StepPresentation, subject: 
 function changeTitle(intl: IntlShape, presentation: StepPresentation, subject: string): ReactNode {
 	if (presentation.movedTo !== null) {
 		return intl.formatMessage(messages.stepMove, {
-			name: named(subject),
+			name: fileNamed(presentation, subject),
 			target: named(presentation.movedTo, 'target'),
 		});
 	}
 	if (presentation.change === 'created') {
-		return intl.formatMessage(messages.stepCreate, { name: named(subject) });
+		return intl.formatMessage(messages.stepCreate, { name: fileNamed(presentation, subject) });
 	}
 	if (presentation.change === 'deleted') {
-		return intl.formatMessage(messages.stepDelete, { name: named(subject) });
+		return intl.formatMessage(messages.stepDelete, { name: fileNamed(presentation, subject) });
 	}
-	return intl.formatMessage(messages.stepEdit, { name: named(subject) });
+	return intl.formatMessage(messages.stepEdit, { name: fileNamed(presentation, subject) });
 }
 
 function messageTitle(intl: IntlShape, { followUp, target }: StepPresentation): ReactNode {
@@ -166,9 +192,9 @@ function subjectTitle(intl: IntlShape, presentation: StepPresentation, subject: 
 		case 'read':
 			return readTitle(intl, presentation, subject);
 		case 'image':
-			return intl.formatMessage(messages.stepImage, { name: named(subject) });
+			return intl.formatMessage(messages.stepImage, { name: fileNamed(presentation, subject) });
 		case 'list':
-			return intl.formatMessage(messages.stepList, { name: named(subject) });
+			return intl.formatMessage(messages.stepList, { name: fileNamed(presentation, subject) });
 		case 'search':
 			return searchTitle(intl, presentation, subject);
 		case 'find':
@@ -252,15 +278,15 @@ function runningTitle(intl: IntlShape, presentation: StepPresentation): ReactNod
 		case 'read':
 			return subject === null
 				? null
-				: intl.formatMessage(messages.stepReading, { name: named(subject) });
+				: intl.formatMessage(messages.stepReading, { name: fileNamed(presentation, subject) });
 		case 'image':
 			return subject === null
 				? null
-				: intl.formatMessage(messages.stepViewing, { name: named(subject) });
+				: intl.formatMessage(messages.stepViewing, { name: fileNamed(presentation, subject) });
 		case 'list':
 			return subject === null
 				? null
-				: intl.formatMessage(messages.stepListing, { name: named(subject) });
+				: intl.formatMessage(messages.stepListing, { name: fileNamed(presentation, subject) });
 		case 'search': {
 			if (subject === null) return null;
 			const query = quoted(intl, subject);
@@ -293,7 +319,7 @@ function runningTitle(intl: IntlShape, presentation: StepPresentation): ReactNod
 			if (presentation.change === 'deleted') return null;
 			return intl.formatMessage(
 				presentation.change === 'created' ? messages.stepWriting : messages.stepEditing,
-				{ name: named(subject) },
+				{ name: fileNamed(presentation, subject) },
 			);
 		case 'web-search':
 			return subject === null
@@ -332,22 +358,9 @@ function runningTitle(intl: IntlShape, presentation: StepPresentation): ReactNod
 	}
 }
 
-/**
- * What a step did to what, in the words of its kind, with what it acted on set apart, or what it is
- * doing while it is under way; a step whose kind cannot word it is named by its tool.
- */
-export function StepTitle({ presentation }: StepTitleProps): ReactNode {
-	const intl = useOrchbeeIntl();
+/** What a step did, or is doing, to what it acted on, in the words of its kind. */
+function stepWords(intl: IntlShape, presentation: StepPresentation): ReactNode {
 	const { subject } = presentation;
-	if (presentation.outcome.kind === 'awaiting') {
-		return (
-			<RequestSubject
-				emphasis={false}
-				frame={agentConversationRequestsMessages.stepAwaiting}
-				subject={awaitingSubject(presentation)}
-			/>
-		);
-	}
 	const running = presentation.outcome.kind === 'running' ? runningTitle(intl, presentation) : null;
 	if (running !== null) return running;
 	const titled =
@@ -361,4 +374,29 @@ export function StepTitle({ presentation }: StepTitleProps): ReactNode {
 				server: presentation.server,
 				tool: named(presentation.tool),
 			});
+}
+
+/**
+ * What a step did to what, in the words of its kind, with what it acted on set apart, or what it is
+ * doing while it is under way; a step whose kind cannot word it is named by its tool. A title that
+ * names a file outside the workspace lays its words beside the path, so that the path gives way in
+ * its middle rather than the line at its end.
+ */
+export function StepTitle({ presentation }: StepTitleProps): ReactNode {
+	const intl = useOrchbeeIntl();
+	if (presentation.outcome.kind === 'awaiting') {
+		return (
+			<RequestSubject
+				emphasis={false}
+				frame={agentConversationRequestsMessages.stepAwaiting}
+				subject={awaitingSubject(presentation)}
+			/>
+		);
+	}
+	const words = stepWords(intl, presentation);
+	return presentation.subjectPath === null ? (
+		words
+	) : (
+		<span className={styles['beside']}>{words}</span>
+	);
 }

@@ -26,6 +26,7 @@ import type {
 	FoldCategory,
 	FoldCount,
 	FoldSummary,
+	PathParts,
 	StepGroupKind,
 	StepGroupSummary,
 	StepKind,
@@ -554,6 +555,24 @@ function failed(outcome: StepOutcome): boolean {
 	}
 }
 
+/**
+ * A file's shown name in the parts it gives way between, for a whole path, which only a file outside
+ * the workspace shows. Null for a name from the workspace, and for a path with no folder between its
+ * start and the folder the file is in.
+ */
+function wholePathParts(shown: string): PathParts | null {
+	if (!isAbsolute(shown)) return null;
+	const separators = [...shown.matchAll(/[\\/]/gu)].map((separator) => separator.index);
+	const folder = separators.at(-2);
+	const name = separators.at(-1);
+	if (folder === undefined || folder === 0 || name === undefined) return null;
+	return {
+		folder: shown.slice(folder, name),
+		name: shown.slice(name),
+		start: shown.slice(0, folder),
+	};
+}
+
 /** Where a search looked, from the workspace where it is inside it. */
 function scopeName(scope: string, workspace: string | null): string {
 	if (workspace !== null && isAbsolute(scope)) {
@@ -589,6 +608,7 @@ function stepPresentation(
 			: null;
 	let subject = step.subject === null ? null : withoutDirectionControls(step.subject);
 	let fullSubject: string | null = null;
+	let subjectPath: PathParts | null = null;
 	let commandLines = 0;
 	let added: number | null = null;
 	let removed: number | null = null;
@@ -609,6 +629,8 @@ function stepPresentation(
 		if (path !== null && path !== undefined) {
 			subject = names.get(path) ?? withoutDirectionControls(baseName(path));
 			fullSubject = path;
+			// A title names the file only where the step changed one.
+			subjectPath = step.changes.length > 1 ? null : wholePathParts(subject);
 		}
 		if (only?.movedTo !== null && only?.movedTo !== undefined) {
 			movedTo = names.get(only.movedTo) ?? withoutDirectionControls(baseName(only.movedTo));
@@ -616,6 +638,7 @@ function stepPresentation(
 	} else if ((kind === 'read' || kind === 'image' || kind === 'list') && step.subject !== null) {
 		subject = names.get(step.subject) ?? withoutDirectionControls(baseName(step.subject));
 		fullSubject = step.subject;
+		subjectPath = wholePathParts(subject);
 	}
 	const plan =
 		step.plan === null
@@ -654,6 +677,7 @@ function stepPresentation(
 				: null,
 		server: step.server,
 		subject,
+		subjectPath,
 		target,
 		tool: withoutDirectionControls(step.toolName),
 		waitedMs: kind === 'wait' ? step.durationMs : null,

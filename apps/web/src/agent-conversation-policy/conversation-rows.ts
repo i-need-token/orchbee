@@ -84,6 +84,17 @@ export type StepOutcome =
 	| { readonly kind: 'timed-out' }
 	| { readonly kind: 'unknown' };
 
+/**
+ * A file's whole path in the parts its line gives way between, in this order, where the line is too
+ * narrow for all of it: the start; the folder the file is in, from the separator before it; and the
+ * file's name, from the separator before it.
+ */
+export interface PathParts {
+	readonly start: string;
+	readonly folder: string;
+	readonly name: string;
+}
+
 /** A step as its row shows it, decided once so that the row only words it. */
 export interface StepPresentation {
 	readonly kind: StepKind;
@@ -91,6 +102,11 @@ export interface StepPresentation {
 	readonly subject: string | null;
 	/** The whole path or command, where the subject shows only part of it. */
 	readonly fullSubject: string | null;
+	/**
+	 * The subject in parts, where it is the whole path of a file outside the workspace, so that the
+	 * path gives way in its middle; null where the subject gives way from its end.
+	 */
+	readonly subjectPath: PathParts | null;
 	/** How many lines a command has, where it has more than one. */
 	readonly commandLines: number;
 	readonly added: number | null;
