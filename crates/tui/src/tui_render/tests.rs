@@ -1877,6 +1877,7 @@ fn divider_hover_and_press_style_every_exact_target_cell_without_leaking_to_the_
         ratio,
         area: panel,
         divider,
+        unfocused: false,
     };
     let mut published = HitMapBuilder::new();
     published.record_divider(target.clone());

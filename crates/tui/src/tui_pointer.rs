@@ -2299,18 +2299,27 @@ impl PointerState {
                     return PointerOutcome::Ignored;
                 }
                 // A divider of an Area this window draws without the focus focuses that Area
-                // first, as a press anywhere on it does, and then drags there.
-                port.surface_action(SurfaceAction::FloatingArea(
-                    &crate::tui_hit_map::FloatingAreaControl::Restore(
-                        target.source.context.clone(),
-                    ),
-                ));
-                if let Err(notice) = port.pointer_divider_ready(target) {
-                    view.configuration_notice(notice);
+                // first, as a press anywhere on it does, and drags there once it holds the
+                // focus; a focus that waits for its selection leaves the press at that.
+                if target.unfocused {
+                    port.surface_action(SurfaceAction::FloatingArea(
+                        &crate::tui_hit_map::FloatingAreaControl::Restore(
+                            target.source.context.clone(),
+                        ),
+                    ));
+                }
+                let focused = crate::tui_layout::DrawnDivider {
+                    unfocused: false,
+                    ..target.clone()
+                };
+                if let Err(notice) = port.pointer_divider_ready(&focused) {
+                    if !target.unfocused {
+                        view.configuration_notice(notice);
+                    }
                     return PointerOutcome::Handled;
                 }
                 if let Some(drag) =
-                    crate::tui_layout::DividerDrag::begin(target.clone(), event.column, event.row)
+                    crate::tui_layout::DividerDrag::begin(focused, event.column, event.row)
                 {
                     self.click = None;
                     self.wheel.clear();
