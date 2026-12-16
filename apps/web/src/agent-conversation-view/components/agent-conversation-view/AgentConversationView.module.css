@@ -6,14 +6,16 @@
    room stands above it, since what stays in sight keeps clear of the list's padding. The list takes
    its size from where it is placed, never from its rows, so rows that come and go lay out only the
    list and never the page around it. */
-/* A subagent's conversation has the way back to the conversations it came from above its list. */
+/* A subagent's conversation has the way back to the conversations it came from above its list; the
+   way back to the latest floats over the list's bottom corner. */
 .frame {
 	display: flex;
 	flex-direction: column;
 	block-size: 100%;
 }
 
-.frame > .root {
+.body {
+	position: relative;
 	flex: 1;
 	min-block-size: 0;
 }

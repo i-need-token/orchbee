@@ -1,6 +1,7 @@
 /* A row of the conversation. Rooms between rows are each row's own padding, so a row's measured
    height holds them: a turn starts after the widest room, a turn's parts have a medium room between
-   them, and the steps of a process follow one another closely. */
+   them, and the steps of a process follow one another closely, whether the process is opened under
+   its fold line or still under way at the turn's level. */
 .row {
 	padding-inline: var(--ob-ref-space-4);
 }
@@ -20,7 +21,7 @@
 	padding-inline-start: var(--ob-ref-space-12);
 }
 
-.row:is([data-kind='message'], [data-kind='trigger'])[data-depth='0'] {
+.row:is([data-kind='message'], [data-kind='trigger'])[data-depth='0']:not([data-process]) {
 	padding-block-start: var(--ob-ref-space-6);
 }
 
@@ -33,25 +34,30 @@
 	[data-kind='notice'],
 	[data-kind='thought'],
 	[data-kind='unrecognized']
-)[data-depth='0'] {
+)[data-depth='0']:not([data-process]) {
 	padding-block-start: var(--ob-ref-space-2);
 }
 
 .row:is(
+	[data-kind='activity'],
 	[data-kind='text'],
 	[data-kind='changes'],
 	[data-kind='error'],
 	[data-kind='subagent']
-)[data-depth='0'] {
+)[data-depth='0']:not([data-process]) {
 	padding-block-start: var(--ob-ref-space-3);
 }
 
-.row[data-kind='step'][data-depth='0'] {
+.row[data-kind='step'][data-depth='0']:not([data-process]) {
 	padding-block-start: var(--ob-ref-space-1);
 }
 
-.row[data-kind='message'][data-depth='1'],
-.row:is([data-kind='text'], [data-kind='error'], [data-kind='subagent'])[data-depth='1'] {
+.row:is([data-depth='1'], [data-process]):is(
+	[data-kind='message'],
+	[data-kind='text'],
+	[data-kind='error'],
+	[data-kind='subagent']
+) {
 	padding-block: var(--ob-ref-space-1-5);
 }
 

@@ -1,6 +1,7 @@
 import { memo, type ReactNode } from 'react';
 
 import type { ConversationRow } from '../../../../../agent-conversation-policy';
+import { ActivityLine } from '../activity-line/ActivityLine';
 import { ChangesList } from '../changes-list/ChangesList';
 import { DividerLine } from '../divider-line/DividerLine';
 import { ErrorCard } from '../error-card/ErrorCard';
@@ -29,6 +30,8 @@ interface ConversationRowViewProps {
 
 function rowContent(row: ConversationRow, sticky: boolean): ReactNode {
 	switch (row.kind) {
+		case 'activity':
+			return <ActivityLine row={row} />;
 		case 'changes':
 			return <ChangesList row={row} />;
 		case 'divider':
@@ -67,7 +70,8 @@ function rowContent(row: ConversationRow, sticky: boolean): ReactNode {
 
 /**
  * One row of the conversation in its column, indented a step for each level it is nested in so the
- * icons of a level line up, with the room before it that tells a new turn from a step of one.
+ * icons of a level line up, with the room before it that tells a new turn from a step of one. The
+ * process of a turn under way stands at the turn's level, spaced as an opened process is.
  * Rows are kept objects, so a row draws again only when it changed.
  */
 export const ConversationRowView = memo(function ConversationRowView({
@@ -81,6 +85,7 @@ export const ConversationRowView = memo(function ConversationRowView({
 			className={styles['row']}
 			data-depth={row.depth}
 			data-kind={row.kind}
+			data-process={row.depth === 0 && row.fold !== null ? '' : undefined}
 			data-row-key={sticky ? undefined : row.key}
 			data-sticky={sticky ? '' : undefined}
 		>

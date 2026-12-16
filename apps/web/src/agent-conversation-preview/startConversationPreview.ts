@@ -9,6 +9,7 @@ import { ConversationPreview } from './components/conversation-preview/Conversat
 import { CoverageScan } from './CoverageScan';
 import { OpenedTranscript, type PreviewMessagePorts } from './OpenedTranscript';
 import { PreviewReadings } from './PreviewReadings';
+import { PreviewReplay } from './PreviewReplay';
 import { PreviewSettings } from './PreviewSettings';
 import { TranscriptLibrary } from './TranscriptLibrary';
 
@@ -25,6 +26,7 @@ export function startConversationPreview(view: Window): void {
 	if (container === null) return;
 	const locale = resolveOrchbeeLocale(navigator.languages);
 	const settings = new PreviewSettings(document.documentElement, {
+		hidden: false,
 		internalSteps: false,
 		locale,
 		theme: view.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
@@ -44,6 +46,7 @@ export function startConversationPreview(view: Window): void {
 	};
 	const opened = new OpenedTranscript(client, library, readings, messagePorts);
 	const scan = new CoverageScan(library, view);
+	const replay = new PreviewReplay(view, opened);
 	// A conversation's messages need the Markdown chunk and their code the code editor. Both load
 	// while the page waits for a pick, so neither holds up the first conversation or its scrolling.
 	prefetchCodeEditor(locale);
@@ -58,11 +61,12 @@ export function startConversationPreview(view: Window): void {
 		() => {
 			stopReadings();
 			scan.cancel();
+			replay.stop();
 			client.dispose();
 		},
 		{ once: true },
 	);
 	createRoot(container).render(
-		createElement(ConversationPreview, { library, opened, readings, scan, settings }),
+		createElement(ConversationPreview, { library, opened, readings, replay, scan, settings }),
 	);
 }

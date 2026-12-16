@@ -1,5 +1,6 @@
 import type {
 	AgentConversation,
+	ConversationActivity,
 	ConversationContent,
 	ConversationContentReference,
 	ConversationLink,
@@ -14,6 +15,31 @@ export interface ConversationOrigin {
 	readonly name: string | null;
 	/** The subagents started with it, itself among them; empty for one started alone. */
 	readonly siblings: readonly SubagentSibling[];
+}
+
+/** What a conversation's source holds at one moment. */
+export interface ConversationSnapshot {
+	readonly conversation: AgentConversation;
+	/** What the Agent is doing now; null for a conversation read from a record, which tells nothing of now. */
+	readonly activity: ConversationActivity | null;
+	/**
+	 * How tall the start of the conversation still being read is guessed to be, which a placeholder
+	 * stands for; null once the whole record is read.
+	 */
+	readonly placeholderHeight: number | null;
+}
+
+/**
+ * Where a view takes the conversation it shows from: what it holds now, word each time that changes,
+ * and the time its moment stands at. A record read from a file changes as the rest of it is read; a
+ * running Agent or a replay of one changes as each part arrives, at most once a frame.
+ */
+export interface ConversationFeed {
+	/** The same object until something changes. */
+	readonly current: () => ConversationSnapshot;
+	readonly subscribe: (listener: () => void) => () => void;
+	/** The time the snapshot stands at: the clock's for a running Agent, a replay's own for a replay. */
+	readonly now: () => number;
 }
 
 /** What the view asks of the application that shows it. */

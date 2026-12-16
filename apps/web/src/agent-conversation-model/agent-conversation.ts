@@ -37,9 +37,13 @@ export interface ConversationTurn {
 	readonly prompt: ConversationUserMessage | null;
 	/** In the order they happened: the process, then the answer. */
 	readonly items: readonly ConversationItem[];
-	readonly ending: ConversationTurnEnding;
+	/** Null while the turn goes on, as a source that follows the Agent as it works reports. */
+	readonly ending: ConversationTurnEnding | null;
 	readonly startedAt: number | null;
-	/** How long the Agent worked, as recorded or from the first to the last record's time. */
+	/**
+	 * How long the Agent worked, as recorded or from the first to the last record's time; null while
+	 * the turn goes on.
+	 */
 	readonly durationMs: number | null;
 	/** Whether the turn carries on one that a separator interrupted. */
 	readonly continued: boolean;
@@ -52,6 +56,33 @@ export interface ConversationTurn {
  * stops before any of these.
  */
 type ConversationTurnEnding = 'completed' | 'failed' | 'interrupted' | 'unfinished';
+
+/**
+ * What the Agent is doing now, as a source that follows it as it works reports: working on a turn,
+ * waiting for the person, idle between turns, exited, out of reach, or in a state its reports no
+ * longer tell.
+ */
+export interface ConversationActivity {
+	readonly state: 'disconnected' | 'ended' | 'idle' | 'unknown' | 'waiting' | 'working';
+	/** What the Agent says it is doing, in its own words; null where it says nothing. */
+	readonly label: string | null;
+	/** When the turn under way started; null between turns. */
+	readonly turnStartedAt: number | null;
+	/** When the Agent started compacting what came before; null while it does not. */
+	readonly compactingSince: number | null;
+	/** The model's service failed and the Agent tries again; null while it does not. */
+	readonly retry: ConversationRetry | null;
+	/** Whether the person asked the Agent to stop and it has not stopped yet. */
+	readonly stopping: boolean;
+}
+
+/** The Agent's next try at a request its model's service failed: which, of how many, and when. */
+export interface ConversationRetry {
+	readonly attempt: number;
+	/** Null where the Agent does not say how many times it tries. */
+	readonly attempts: number | null;
+	readonly at: number;
+}
 
 /**
  * A mark between turns. `compaction` is where the Agent summarized what came before to free its
@@ -125,6 +156,11 @@ export interface ConversationAssistantMessage extends ConversationItemBase {
 	 * view takes the messages after the last step as the answer.
 	 */
 	readonly role: 'answer' | 'commentary' | 'note' | null;
+	/**
+	 * Whether the Agent is still writing it, as a source that follows the Agent as it works shows the
+	 * text as it comes; a record holds only what was written.
+	 */
+	readonly writing: boolean;
 }
 
 export interface ConversationThinking extends ConversationItemBase {

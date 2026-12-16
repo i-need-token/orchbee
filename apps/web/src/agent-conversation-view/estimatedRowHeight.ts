@@ -50,6 +50,7 @@ export function estimatedRowHeight(row: ConversationRow, width: number): number 
 			return ROW_LINE + 4;
 		case 'fold':
 			return ROW_LINE + 8;
+		case 'activity':
 		case 'group':
 		case 'subagents':
 		case 'thinking-switch':

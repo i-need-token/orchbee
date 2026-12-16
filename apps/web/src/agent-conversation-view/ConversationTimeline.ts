@@ -1,5 +1,6 @@
 import type {
 	AgentConversation,
+	ConversationActivity,
 	ConversationSeparator,
 	ConversationTurn,
 } from '../agent-conversation-model';
@@ -11,10 +12,13 @@ import {
 	turnRows,
 } from '../agent-conversation-policy';
 import type { ConversationDisclosure } from './ConversationDisclosure';
+import { sameRow } from './sameRow';
 
 /** What a conversation's rows are built from. */
 export interface ConversationTimelineInput {
 	readonly conversation: AgentConversation;
+	/** What the Agent is doing in the turn under way; null for a record or where it says nothing. */
+	readonly activity: ConversationActivity | null;
 	/** How tall the part still being read before the entries is guessed to be; null for none. */
 	readonly placeholderHeight: number | null;
 	readonly showInternalSteps: boolean;
@@ -32,6 +36,8 @@ interface TurnShape {
 	/** In a subagent's conversation, whether the turn starts with its task, and whether it ends it. */
 	readonly task: boolean;
 	readonly handoff: boolean;
+	/** What the Agent is doing, for the turn under way. */
+	readonly activity: ConversationActivity | null;
 }
 
 interface TurnRows extends TurnShape {
@@ -42,6 +48,7 @@ interface TurnRows extends TurnShape {
 /** What of a conversation shows while another reading of it is built. */
 interface ShownConversation {
 	readonly conversation: AgentConversation;
+	readonly activity: ConversationActivity | null;
 	readonly placeholderHeight: number | null;
 }
 
@@ -53,6 +60,7 @@ const SLICE_MS = 8;
 const IDLE_WAIT_MS = 50;
 
 const NO_PARTS: ReadonlySet<string> = new Set();
+const NOT_AUTO_OPEN: readonly string[] = [];
 
 function dayOf(time: number): string {
 	const date = new Date(time);
@@ -86,11 +94,15 @@ function subagentEnds(conversation: AgentConversation): {
 }
 
 function turnShape(
-	input: Pick<ConversationTimelineInput, 'conversation' | 'showInternalSteps' | 'showThinking'>,
+	input: Pick<
+		ConversationTimelineInput,
+		'activity' | 'conversation' | 'showInternalSteps' | 'showThinking'
+	>,
 	ends: ReturnType<typeof subagentEnds>,
 	turn: ConversationTurn,
 ): TurnShape {
 	return {
+		activity: turn.ending === null ? input.activity : null,
 		handoff: turn === ends.last,
 		internal: input.showInternalSteps,
 		task: turn === ends.first,
@@ -102,6 +114,7 @@ function turnShape(
 function sameInput(one: ConversationTimelineInput, other: ConversationTimelineInput): boolean {
 	return (
 		one.conversation === other.conversation &&
+		one.activity === other.activity &&
 		one.placeholderHeight === other.placeholderHeight &&
 		one.showInternalSteps === other.showInternalSteps &&
 		one.showThinking === other.showThinking &&
@@ -125,6 +138,18 @@ function sameInput(one: ConversationTimelineInput, other: ConversationTimelineIn
 export class ConversationTimeline {
 	readonly #disclosure: ConversationDisclosure;
 	readonly #turns = new WeakMap<ConversationTurn, TurnRows>();
+	/**
+	 * The rows last built for the turn under way, by key: a row that comes out the same as before
+	 * keeps its object, so that only what changed draws again as the turn goes on.
+	 */
+	#live: { readonly id: string; readonly rows: ReadonlyMap<string, ConversationRow> } | null = null;
+	readonly #separators = new WeakMap<
+		ConversationSeparator,
+		{ readonly version: number; readonly row: ConversationRow }
+	>();
+	/** The date lines, by the turn they come before, kept so that the rows before a change stay the same. */
+	readonly #dates = new Map<string, ConversationRow>();
+	#placeholder: ConversationRow | null = null;
 	readonly #listeners = new Set<() => void>();
 	#last: {
 		readonly input: ConversationTimelineInput;
@@ -166,6 +191,7 @@ export class ConversationTimeline {
 			this.#pause();
 			this.#pending = null;
 			this.#shown = {
+				activity: input.activity,
 				conversation: input.conversation,
 				placeholderHeight: input.placeholderHeight,
 			};
@@ -174,6 +200,7 @@ export class ConversationTimeline {
 			this.#continue();
 			rows = this.#build({
 				...input,
+				activity: shown.activity,
 				conversation: shown.conversation,
 				placeholderHeight: shown.placeholderHeight,
 			});
@@ -183,15 +210,11 @@ export class ConversationTimeline {
 	}
 
 	/**
-	 * Builds the rows of the turns of `input` not built yet, for `budget` milliseconds once one is
-	 * built; answers whether all of them are.
-	 */
-	/**
 	 * Where an item of the conversation shows once what holds it is open; null where no row shows it,
 	 * as an item of a turn that was rewound past.
 	 */
 	placeOfItem(
-		input: Pick<ConversationTimelineInput, 'conversation' | 'showInternalSteps'>,
+		input: Pick<ConversationTimelineInput, 'activity' | 'conversation' | 'showInternalSteps'>,
 		itemId: string,
 	): ConversationPlace | null {
 		const ends = subagentEnds(input.conversation);
@@ -205,6 +228,7 @@ export class ConversationTimeline {
 			const shape = turnShape({ ...input, showThinking: true }, ends, entry);
 			return itemLocation(
 				{
+					activity: shape.activity,
 					handoff: shape.handoff,
 					showInternalSteps: shape.internal,
 					task: shape.task,
@@ -217,6 +241,10 @@ export class ConversationTimeline {
 		return null;
 	}
 
+	/**
+	 * Builds the rows of the turns of `input` not built yet, for `budget` milliseconds once one is
+	 * built; answers whether all of them are.
+	 */
 	#buildTurns(input: ConversationTimelineInput, budget: number): boolean {
 		const pending = this.#pending;
 		if (
@@ -270,19 +298,7 @@ export class ConversationTimeline {
 		const { conversation, placeholderHeight } = input;
 		const ends = subagentEnds(conversation);
 		const rows: ConversationRow[] = [];
-		if (placeholderHeight !== null) {
-			rows.push({
-				depth: 0,
-				fold: null,
-				height: placeholderHeight,
-				key: PLACEHOLDER_KEY,
-				kind: 'placeholder',
-				measureKey: `${PLACEHOLDER_KEY}|${String(placeholderHeight)}`,
-				open: false,
-				parts: NO_PARTS,
-				turn: null,
-			});
-		}
+		if (placeholderHeight !== null) rows.push(this.#placeholderRow(placeholderHeight));
 		let day: string | null = null;
 		for (const entry of conversation.entries) {
 			if (entry.kind === 'separator') {
@@ -293,18 +309,7 @@ export class ConversationTimeline {
 				const entryDay = dayOf(entry.startedAt);
 				if (entryDay !== day) {
 					day = entryDay;
-					const key = `d:${entry.id}`;
-					rows.push({
-						depth: 0,
-						divider: { kind: 'date', time: entry.startedAt },
-						fold: null,
-						key,
-						kind: 'divider',
-						measureKey: key,
-						open: false,
-						parts: NO_PARTS,
-						turn: null,
-					});
+					rows.push(this.#dateRow(entry.id, entry.startedAt));
 				}
 			}
 			for (const row of this.#turnRows(entry, turnShape(input, ends, entry))) rows.push(row);
@@ -312,11 +317,53 @@ export class ConversationTimeline {
 		return rows;
 	}
 
+	#placeholderRow(height: number): ConversationRow {
+		const kept = this.#placeholder;
+		if (kept?.kind === 'placeholder' && kept.height === height) return kept;
+		const row: ConversationRow = {
+			autoOpen: NOT_AUTO_OPEN,
+			depth: 0,
+			fold: null,
+			height,
+			key: PLACEHOLDER_KEY,
+			kind: 'placeholder',
+			measureKey: `${PLACEHOLDER_KEY}|${String(height)}`,
+			open: false,
+			parts: NO_PARTS,
+			turn: null,
+		};
+		this.#placeholder = row;
+		return row;
+	}
+
+	#dateRow(turnId: string, time: number): ConversationRow {
+		const key = `d:${turnId}`;
+		const kept = this.#dates.get(key);
+		if (kept?.kind === 'divider' && kept.divider.kind === 'date' && kept.divider.time === time) {
+			return kept;
+		}
+		const row: ConversationRow = {
+			autoOpen: NOT_AUTO_OPEN,
+			depth: 0,
+			divider: { kind: 'date', time },
+			fold: null,
+			key,
+			kind: 'divider',
+			measureKey: key,
+			open: false,
+			parts: NO_PARTS,
+			turn: null,
+		};
+		this.#dates.set(key, row);
+		return row;
+	}
+
 	#turnRows(turn: ConversationTurn, shape: TurnShape): readonly ConversationRow[] {
 		const kept = this.#kept(turn, shape);
 		if (kept !== null) return kept;
 		const version = this.#disclosure.version(turn.id);
-		const rows = turnRows({
+		const built = turnRows({
+			activity: shape.activity,
 			disclosure: this.#disclosure,
 			handoff: shape.handoff,
 			showInternalSteps: shape.internal,
@@ -325,6 +372,19 @@ export class ConversationTimeline {
 			turn,
 			workspace: shape.workspace,
 		});
+		const live = this.#live;
+		const rows =
+			live?.id === turn.id
+				? built.map((row) => {
+						const before = live.rows.get(row.key);
+						return before !== undefined && sameRow(before, row) ? before : row;
+					})
+				: built;
+		if (turn.ending === null) {
+			this.#live = { id: turn.id, rows: new Map(rows.map((row) => [row.key, row])) };
+		} else if (live?.id === turn.id) {
+			this.#live = null;
+		}
 		this.#turns.set(turn, { ...shape, rows, version });
 		return rows;
 	}
@@ -338,16 +398,21 @@ export class ConversationTimeline {
 			kept.thinking === shape.thinking &&
 			kept.workspace === shape.workspace &&
 			kept.task === shape.task &&
-			kept.handoff === shape.handoff
+			kept.handoff === shape.handoff &&
+			kept.activity === shape.activity
 			? kept.rows
 			: null;
 	}
 
 	#separatorRow(separator: ConversationSeparator): ConversationRow {
 		const key = `sep:${separator.id}`;
+		const version = this.#disclosure.version(key);
+		const kept = this.#separators.get(separator);
+		if (kept?.version === version) return kept.row;
 		const open = this.#disclosure.isOpen(key, false);
 		const parts = this.#disclosure.parts(key);
-		return {
+		const row: ConversationRow = {
+			autoOpen: NOT_AUTO_OPEN,
 			depth: 0,
 			divider:
 				separator.separator === 'rewind'
@@ -361,5 +426,7 @@ export class ConversationTimeline {
 			parts,
 			turn: key,
 		};
+		this.#separators.set(separator, { row, version });
+		return row;
 	}
 }

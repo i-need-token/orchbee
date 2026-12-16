@@ -1,0 +1,7 @@
+/* A count that keeps its width as it moves on, so the line it ends never shifts. */
+.root {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}

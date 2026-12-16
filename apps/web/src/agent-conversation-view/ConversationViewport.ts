@@ -13,6 +13,8 @@ export interface ConversationRowsView {
 	readonly height: number;
 	/** The opened fold line whose process fills the top of the list, which stays in sight above it. */
 	readonly sticky: ConversationRow | null;
+	/** Whether the list keeps to its end as it grows, which a person ends by scrolling away from it. */
+	readonly followsEnd: boolean;
 }
 
 /** A row that keeps its place in sight while rows before it turn out to be of another height. */
@@ -31,7 +33,14 @@ const END_LEEWAY = 4;
 /** How many times one settling measures and scrolls before it leaves the rest to the next draw. */
 const PASSES = 6;
 
-const EMPTY_VIEW: ConversationRowsView = { first: 0, height: 0, offset: 0, rows: [], sticky: null };
+const EMPTY_VIEW: ConversationRowsView = {
+	first: 0,
+	followsEnd: true,
+	height: 0,
+	offset: 0,
+	rows: [],
+	sticky: null,
+};
 
 function sameView(one: ConversationRowsView, other: ConversationRowsView): boolean {
 	return (
@@ -39,6 +48,7 @@ function sameView(one: ConversationRowsView, other: ConversationRowsView): boole
 		one.height === other.height &&
 		one.offset === other.offset &&
 		one.sticky === other.sticky &&
+		one.followsEnd === other.followsEnd &&
 		one.rows.length === other.rows.length &&
 		one.rows.every((row, index) => row === other.rows[index])
 	);
@@ -109,6 +119,21 @@ export class ConversationViewport {
 		return this.#view;
 	};
 
+	/** Whether the list keeps to its end as it grows. */
+	get followsEnd(): boolean {
+		return this.#atEnd;
+	}
+
+	/** The rows in sight, not those drawn beside them. */
+	inSight(): readonly ConversationRow[] {
+		const heights = this.#heights;
+		if (heights.count === 0 || this.#height === 0) return [];
+		const top = this.#top - this.#padding;
+		const first = Math.max(0, heights.indexAt(top));
+		const last = heights.indexAt(top + this.#height - LEEWAY);
+		return this.#rows.slice(first, last + 1);
+	}
+
 	/** Follows a drawn row's height until React lets go of the element. */
 	readonly rowRef = (element: HTMLElement | null): (() => void) | undefined => {
 		const observer = this.#observer;
@@ -124,6 +149,9 @@ export class ConversationViewport {
 		this.#padding = Number.parseFloat(style.paddingBlockStart) || 0;
 		this.#paddingEnd = Number.parseFloat(style.paddingBlockEnd) || 0;
 		const onScroll = (): void => {
+			// A list that is not laid out, as one hidden with its tab, has no offset to report: a
+			// scroll event it gets then, such as one this viewport queued just before, is no one's.
+			if (list.clientHeight === 0) return;
 			const top = list.scrollTop;
 			const scrolledTo = this.#scrolledTo;
 			this.#scrolledTo = null;
@@ -230,7 +258,9 @@ export class ConversationViewport {
 	}
 
 	#resized(): void {
-		this.#deferred = true;
+		// A list laid out for the first time, as one put up while hidden comes into sight, draws what
+		// shows before the browser paints it; later sizes draw on the next frame.
+		this.#deferred = this.#height !== 0;
 		try {
 			this.settle();
 		} finally {
@@ -238,30 +268,61 @@ export class ConversationViewport {
 		}
 	}
 
+	/**
+	 * Takes new rows. Rows that changed only after a point, as a conversation under way changes at
+	 * its end, are taken from that point on, so a long conversation costs no more each time it grows.
+	 */
 	#take(rows: readonly ConversationRow[]): void {
 		const previous = this.#rows;
-		const previousHeights = this.#heights;
-		this.#rows = rows;
-		this.#indexes = new Map(rows.map((row, index) => [row.key, index]));
-		this.#heights = new HeightIndex(rows.map((row) => this.#heightOf(row)));
-		const anchor = this.#anchor;
-		if (anchor !== null && !this.#indexes.has(anchor.key)) {
-			this.#anchor = this.#survivor(anchor, previous, previousHeights);
+		let same = 0;
+		const shorter = Math.min(previous.length, rows.length);
+		while (same < shorter && previous[same] === rows[same]) same += 1;
+		const survivor = this.#survivor(previous, rows, same);
+		if (same * 2 < previous.length) {
+			this.#indexes = new Map(rows.map((row, index) => [row.key, index]));
+			this.#heights = new HeightIndex(rows.map((row) => this.#heightOf(row)));
+		} else {
+			for (let index = same; index < previous.length; index += 1) {
+				const key = previous[index]?.key;
+				if (key !== undefined) this.#indexes.delete(key);
+			}
+			const heights: number[] = [];
+			for (let index = same; index < rows.length; index += 1) {
+				const row = rows[index];
+				if (row === undefined) continue;
+				this.#indexes.set(row.key, index);
+				heights.push(this.#heightOf(row));
+			}
+			this.#heights.splice(same, previous.length - same, heights);
 		}
+		this.#rows = rows;
+		if (survivor !== undefined) this.#anchor = survivor;
 		this.#stale = true;
 	}
 
-	/** The nearest row before a row that left, placed where it showed, to keep in its stead. */
+	/**
+	 * Where the anchor's row leaves with the rows after `same`, the nearest row before it that stays,
+	 * placed where it showed, to keep in its stead; undefined where the anchor stays.
+	 */
 	#survivor(
-		anchor: Anchor,
 		previous: readonly ConversationRow[],
-		heights: HeightIndex,
-	): Anchor | null {
-		const index = previous.findIndex((row) => row.key === anchor.key);
+		rows: readonly ConversationRow[],
+		same: number,
+	): Anchor | null | undefined {
+		const anchor = this.#anchor;
+		const index = anchor === null ? undefined : this.#indexes.get(anchor.key);
+		if (anchor === null || index === undefined || index < same) return undefined;
+		const staying = new Set<string>();
+		for (let at = same; at < rows.length; at += 1) {
+			const row = rows[at];
+			if (row !== undefined) staying.add(row.key);
+		}
+		if (staying.has(anchor.key)) return undefined;
+		const position = this.#heights.positionOf(index);
 		for (let before = index - 1; before >= 0; before -= 1) {
 			const row = previous[before];
-			if (row === undefined || !this.#indexes.has(row.key)) continue;
-			const distance = heights.positionOf(index) - heights.positionOf(before);
+			if (row === undefined || (before >= same && !staying.has(row.key))) continue;
+			const distance = position - this.#heights.positionOf(before);
 			return { key: row.key, offset: anchor.offset - distance };
 		}
 		return null;
@@ -325,6 +386,7 @@ export class ConversationViewport {
 		const last = this.#below ? heights.indexAt(top + 2 * this.#height) : shownLast;
 		const view: ConversationRowsView = {
 			first,
+			followsEnd: this.#atEnd,
 			height: heights.totalHeight,
 			offset: heights.positionOf(first),
 			rows: this.#rows.slice(first, last + 1),

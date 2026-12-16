@@ -864,6 +864,7 @@ export class CodexTranscript implements TranscriptReader {
 					role,
 					text: lineText(line, text, [...ITEM_PATH, 'content'], 'text', TEXT_LIMITS.reply),
 					time,
+					writing: false,
 				});
 				return landing;
 			}
@@ -949,6 +950,7 @@ export class CodexTranscript implements TranscriptReader {
 					role: 'answer',
 					text: lineText(line, parsed.data.text, [...ITEM_PATH, 'text'], 'text', TEXT_LIMITS.reply),
 					time,
+					writing: false,
 				});
 				return landing;
 			}
@@ -1315,6 +1317,7 @@ export class CodexTranscript implements TranscriptReader {
 			role,
 			text: lineText(line, text, ['payload', 'content'], 'text', TEXT_LIMITS.reply),
 			time,
+			writing: false,
 		});
 	}
 

@@ -1,0 +1,19 @@
+/* The product's spinner: the loading icon turning in steps, standing still where motion is reduced. */
+.root {
+	display: inline-flex;
+	flex: none;
+	animation: busy-icon-spin var(--ob-sys-motion-duration-spin) var(--ob-sys-motion-easing-spin)
+		infinite;
+}
+
+@keyframes busy-icon-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.root {
+		animation: none;
+	}
+}

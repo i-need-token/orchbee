@@ -3,6 +3,7 @@ import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import {
 	useDeferredValue,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -10,39 +11,43 @@ import {
 	type ReactNode,
 } from 'react';
 
-import type { AgentConversation } from '../../../agent-conversation-model';
+import type { AgentConversation, ConversationEntry } from '../../../agent-conversation-model';
 import type { MarkdownMessagePorts } from '../../../markdown-preview';
 import type {
 	AgentConversationViewPorts,
+	ConversationFeed,
 	ConversationRevealRequest,
 	ConversationTrail,
 } from '../../agent-conversation-view-ports';
 import { cachedHighlight } from '../../cachedHighlight';
 import type { ConversationPlace, ConversationRow } from '../../../agent-conversation-policy';
+import { ConversationClock } from '../../ConversationClock';
 import { ConversationContents } from '../../ConversationContents';
 import { ConversationDisclosure } from '../../ConversationDisclosure';
 import { ConversationLinks } from '../../ConversationLinks';
 import { ConversationTimeline } from '../../ConversationTimeline';
 import { ConversationViewport } from '../../ConversationViewport';
+import { ShownFeed } from '../../ShownFeed';
 import styles from './AgentConversationView.module.css';
 import { ConversationRowView } from './components/conversation-row-view/ConversationRowView';
+import { LatestButton } from './components/latest-button/LatestButton';
 import { TrailBar } from './components/trail-bar/TrailBar';
 import {
 	ConversationViewContext,
 	type ConversationViewCapabilities,
 } from './contexts/conversation-view-context';
+import { useAutoOpenHolds } from './hooks/useAutoOpenHolds';
 import { useConversationRows } from './hooks/useConversationRows';
 import { useConversationViewport } from './hooks/useConversationViewport';
 import { useMarkdownMessage } from './hooks/useMarkdownMessage';
 import { useStickyLineOffset } from './hooks/useStickyLineOffset';
 
 export interface AgentConversationViewProps {
-	readonly conversation: AgentConversation;
 	/**
-	 * How tall the start of the conversation still being read is guessed to be, which a placeholder
-	 * stands for; null once the whole record is read.
+	 * Where the conversation comes from, the same object while it shows: a record, an Agent at work,
+	 * or a replay of a record.
 	 */
-	readonly placeholderHeight: number | null;
+	readonly feed: ConversationFeed;
 	/** The same object while the conversation shows. */
 	readonly ports: AgentConversationViewPorts;
 	/** Shows the steps an Agent takes to find its own tools, which only debugging wants. */
@@ -61,10 +66,27 @@ const HIGHLIGHTS_KEPT = 256;
 /** Where the disclosure keeps whether the conversation's thinking shows, which is the conversation's own. */
 const THINKING = 'thinking';
 
+/** The last entry of a conversation as it stood when the list stopped following the end. */
+interface LeftAt {
+	readonly last: ConversationEntry | undefined;
+}
+
+/**
+ * Whether something came since the list stopped following the end: a turn that started since, or
+ * the turn under way that went on. Reading more of a record changes no turn that ended.
+ */
+function freshSince(left: LeftAt | null, conversation: AgentConversation): boolean {
+	const last = conversation.entries.at(-1);
+	if (left === null || last === left.last) return false;
+	return last?.id !== left.last?.id || (last?.kind === 'turn' && last.ending === null);
+}
+
 /** What one view keeps while it shows one conversation. */
 interface ViewState {
+	readonly clock: ConversationClock;
 	readonly contents: ConversationContents;
 	readonly disclosure: ConversationDisclosure;
+	readonly feed: ShownFeed;
 	readonly links: ConversationLinks;
 	readonly timeline: ConversationTimeline;
 	readonly viewport: ConversationViewport;
@@ -76,11 +98,14 @@ interface ViewState {
  * of each turn that opens step by step. Only the rows in sight and a screen either side of them are
  * drawn; text the conversation does not hold is read from its source when it shows.
  *
- * Another conversation is another view: its parent keys it by the conversation.
+ * A turn under way shows as it happens, and the list follows its end until the person scrolls away;
+ * what they then read stays as it is. A view off screen takes nothing from its feed and counts no
+ * time, and takes the feed as it stands once back.
+ *
+ * Another conversation is another view: its parent keys it by the feed.
  */
 export function AgentConversationView({
-	conversation,
-	placeholderHeight,
+	feed,
 	ports,
 	revealRequest,
 	showInternalSteps,
@@ -91,24 +116,24 @@ export function AgentConversationView({
 	const [state] = useState((): ViewState => {
 		const disclosure = new ConversationDisclosure();
 		return {
+			clock: new ConversationClock(feed.now),
 			contents: new ConversationContents((reference) => ports.readContent(reference)),
 			disclosure,
+			feed: new ShownFeed(feed),
 			links: new ConversationLinks((link) => ports.readConversation(link)),
 			timeline: new ConversationTimeline(disclosure),
 			viewport: new ConversationViewport(),
 		};
 	});
-	const { contents, disclosure, links, timeline, viewport } = state;
+	const { clock, contents, disclosure, links, timeline, viewport } = state;
+	const { onScreen, snapshot } = useSyncExternalStore(state.feed.subscribe, state.feed.state);
 	const changes = useSyncExternalStore(disclosure.subscribe, disclosure.changes);
 	const showThinking = disclosure.isOpen(THINKING, false);
 	// Another reading of the conversation, as when the rest of the record is read, draws in the
 	// background, so that drawing it never holds up scrolling.
-	const reading = useMemo(
-		() => ({ conversation, placeholderHeight }),
-		[conversation, placeholderHeight],
-	);
-	const shown = useDeferredValue(reading);
+	const shown = useDeferredValue(snapshot);
 	const rows = useConversationRows(timeline, {
+		activity: shown.activity,
 		changes,
 		conversation: shown.conversation,
 		placeholderHeight: shown.placeholderHeight,
@@ -116,7 +141,19 @@ export function AgentConversationView({
 		showThinking,
 	});
 	const listReference = useRef<HTMLElement>(null);
+	useLayoutEffect(() => {
+		const list = listReference.current;
+		return list === null ? undefined : state.feed.attach(list);
+	}, [state.feed]);
+	useLayoutEffect(() => clock.show(onScreen), [clock, onScreen]);
 	const view = useConversationViewport(listReference, viewport, rows);
+	useAutoOpenHolds(disclosure, viewport);
+	const [leftAt, setLeftAt] = useState<LeftAt | null>(null);
+	if (view.followsEnd && leftAt !== null) setLeftAt(null);
+	else if (!view.followsEnd && leftAt === null) {
+		setLeftAt({ last: shown.conversation.entries.at(-1) });
+	}
+	const fresh = freshSince(leftAt, shown.conversation);
 	const windowReference = useRef<HTMLDivElement>(null);
 	const stickyReference = useRef<HTMLDivElement>(null);
 	useStickyLineOffset(windowReference, stickyReference, view.sticky !== null);
@@ -142,7 +179,10 @@ export function AgentConversationView({
 		reveal(place.scope, place.opens, place.key);
 	});
 	const placeOfItem = useMemoizedFn((itemId: string) =>
-		timeline.placeOfItem({ conversation: shown.conversation, showInternalSteps }, itemId),
+		timeline.placeOfItem(
+			{ activity: shown.activity, conversation: shown.conversation, showInternalSteps },
+			itemId,
+		),
 	);
 	const revealItem = useMemoizedFn((itemId: string) => {
 		const place = placeOfItem(itemId);
@@ -174,6 +214,7 @@ export function AgentConversationView({
 			markdown.kind === 'loading'
 				? null
 				: {
+						clock,
 						contents,
 						foldFromTop,
 						hold,
@@ -189,6 +230,7 @@ export function AgentConversationView({
 						workspace: shown.conversation.workspace,
 					},
 		[
+			clock,
 			contents,
 			shown.conversation.workspace,
 			foldFromTop,
@@ -204,6 +246,7 @@ export function AgentConversationView({
 			togglePart,
 		],
 	);
+	const followEnd = useMemoizedFn(() => viewport.followEnd());
 	const list = (
 		<section
 			ref={listReference}
@@ -250,11 +293,13 @@ export function AgentConversationView({
 			)}
 		</section>
 	);
-	if (trail === null) return list;
 	return (
 		<div className={styles['frame']}>
-			<TrailBar trail={trail} />
-			{list}
+			{trail === null ? null : <TrailBar trail={trail} />}
+			<div className={styles['body']}>
+				{list}
+				{view.followsEnd ? null : <LatestButton fresh={fresh} onClick={followEnd} />}
+			</div>
 		</div>
 	);
 }

@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 
 import type { MarkdownMessagePorts } from '../../../../markdown-preview';
 import type { AgentConversationViewPorts } from '../../../agent-conversation-view-ports';
+import type { ConversationClock } from '../../../ConversationClock';
 import type { ConversationContents } from '../../../ConversationContents';
 import type { ConversationLinks } from '../../../ConversationLinks';
 import type { ConversationRow } from '../../../../agent-conversation-policy';
@@ -9,6 +10,8 @@ import type { MarkdownMessageComponent } from '../hooks/useMarkdownMessage';
 
 /** What every row of one conversation view reads, which stays the same while the view shows. */
 export interface ConversationViewCapabilities {
+	/** The time the counters of what is under way show, which stands still while the view is hidden. */
+	readonly clock: ConversationClock;
 	readonly contents: ConversationContents;
 	/** What the cards show of the conversations they link to, as a subagent's last steps. */
 	readonly links: ConversationLinks;

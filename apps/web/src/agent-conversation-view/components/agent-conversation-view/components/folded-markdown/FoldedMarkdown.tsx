@@ -66,7 +66,7 @@ export function FoldedMarkdown({ lines: limit, part, row, text }: FoldedMarkdown
 			{Markdown === null ? (
 				<p className={styles['plain']}>{shown}</p>
 			) : (
-				<Markdown folding={folding} ports={messagePorts} text={shown} />
+				<Markdown folding={folding} ports={messagePorts} text={shown} writing={false} />
 			)}
 			{foldable ? (
 				<button
