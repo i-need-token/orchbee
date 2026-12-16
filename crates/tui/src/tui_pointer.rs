@@ -2163,13 +2163,23 @@ impl PointerState {
                     })
                 }
                 // The menu is the focused Area's, so the title of a box drawn without the focus
-                // opens it once the press has given that box's Area the focus.
+                // opens it once the press has given that box's Area the focus, and so do the blank
+                // cells of the Tab row of a docked Area drawn without it.
                 HitResolution::Region(HitTarget::FloatingBoxGrip {
                     target,
                     grip: crate::tui_layout::BoxGrip::Title,
                 }) if event.button == MouseButton::Right => (!target.unfocused
                     || focus_area(port, &target.terminal_context_id))
                 .then_some(crate::action_menu::MenuTarget::AreaMenu(None)),
+                // The row then is the focused one, so the menu falls back as there: the only
+                // Area's lists the new-Tab profiles.
+                HitResolution::Region(HitTarget::FloatingArea(
+                    crate::tui_hit_map::FloatingAreaControl::Row(area),
+                )) if event.button == MouseButton::Right => focus_area(port, area).then(|| {
+                    crate::action_menu::MenuTarget::AreaMenu(
+                        port.tab_drag_source().map(|source| source.drawn),
+                    )
+                }),
                 // A Tab, or a group by its name, on the Tab row of an Area drawn without the focus
                 // opens its menu there once the press has given that Area the focus.
                 HitResolution::Region(HitTarget::FloatingArea(

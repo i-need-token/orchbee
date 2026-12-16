@@ -188,9 +188,20 @@ pub(super) fn paint_companion(
             },
         ),
     );
-    // The box's strip cells that hold no Tab or control move it.
+    // The box's strip cells that hold no Tab or control move it; a docked Area's take its row's
+    // presses.
     if let Some(window) = &companion.window {
         hits.record_floating_box_grip(window.drawn.clone(), BoxGrip::Title);
+    } else {
+        hits.record_interaction(
+            HitLayer::Foreground,
+            layout.strip,
+            layout.strip,
+            InteractionTarget::FloatingArea(FloatingAreaControl::Row(
+                companion.terminal_context_id.clone(),
+            )),
+            InteractionSpec::enabled(PrimaryContract::ActivateOnRelease),
+        );
     }
     hits.record_area_row(
         companion.terminal_context_id,

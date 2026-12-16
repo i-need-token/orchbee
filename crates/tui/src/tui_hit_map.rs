@@ -388,6 +388,10 @@ pub enum FloatingAreaControl {
     /// Shows and focuses an Area of Tabs this window does not show: the floating window a
     /// picture-in-picture stands for, another floating window's box, or the layout beneath.
     Restore(orchbee_workbench_protocol::WorkbenchTerminalContextId),
+    /// The cells of the Tab row of a docked Area of Tabs this window shows without the focus that
+    /// hold no Tab: a press focuses that Area as [`Self::Restore`] does, and the secondary button
+    /// opens its Area menu there, as on the focused Area's row.
+    Row(orchbee_workbench_protocol::WorkbenchTerminalContextId),
     /// Focuses the Panel `panel` of the Tab `tab` that an Area of Tabs this window shows without
     /// the focus draws, and that Area with it.
     FocusPanel {

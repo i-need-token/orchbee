@@ -220,7 +220,8 @@ impl WorkbenchClientUi {
                 }
                 ClientActionDisposition::KeepNavigator
             }
-            FloatingAreaControl::Restore(terminal_context_id) => {
+            FloatingAreaControl::Restore(terminal_context_id)
+            | FloatingAreaControl::Row(terminal_context_id) => {
                 self.restore_floating_area(terminal_context_id)
             }
             FloatingAreaControl::FocusPanel { area, tab, panel } => {

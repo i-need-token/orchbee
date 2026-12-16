@@ -91,20 +91,24 @@ fn title_double_click_in_one_packet_toggles_the_box_once() {
     assert!(port.bytes.is_empty());
 }
 
-/// A secondary press on a box's title, or on a Tab of an Area this window draws without the focus,
-/// opens that Area's or that Tab's menu once the press has given the Area the focus; a focus that
-/// waits for its selection leaves the press at that.
+/// A secondary press on a box's title, on the blank cells of the Tab row of a docked Area this
+/// window draws without the focus, or on a Tab of such an Area, opens that Area's or that Tab's
+/// menu once the press has given the Area the focus; a focus that waits for its selection leaves
+/// the press at that.
 #[test]
 fn a_secondary_press_opens_another_areas_menu_once_it_holds_the_focus() {
     use crate::action_menu::MenuTarget;
     let tab = orchbee_workbench_protocol::WorkbenchTabId::parse(&format!("{:032x}", 3)).unwrap();
-    // The box's title row at column 31 holds a Tab at column 23.
-    for (column, unfocused, focus_waits) in [
-        (31, false, false),
-        (31, true, false),
-        (31, true, true),
-        (23, true, false),
-        (23, true, true),
+    // The box's title row, or the docked Area's Tab row, at column 31 holds a Tab at column 23.
+    for (column, unfocused, focus_waits, docked) in [
+        (31, false, false, false),
+        (31, true, false, false),
+        (31, true, true, false),
+        (23, true, false, false),
+        (23, true, true, false),
+        (31, true, false, true),
+        (31, true, true, true),
+        (23, true, false, true),
     ] {
         let drawn = drawn_box(unfocused);
         let area = drawn.terminal_context_id.clone();
@@ -126,7 +130,22 @@ fn a_secondary_press_opens_another_areas_menu_once_it_holds_the_focus() {
                 crate::tui_hit_map::PrimaryContract::ActivateOnRelease,
             ),
         );
-        hits.record_floating_box_grip(drawn, BoxGrip::Title);
+        if docked {
+            let row = Rect::new(20, 5, 60, 1);
+            hits.record_interaction(
+                crate::tui_hit_map::HitLayer::Foreground,
+                row,
+                row,
+                crate::tui_hit_map::InteractionTarget::FloatingArea(FloatingAreaControl::Row(
+                    area.clone(),
+                )),
+                crate::tui_hit_map::InteractionSpec::enabled(
+                    crate::tui_hit_map::PrimaryContract::ActivateOnRelease,
+                ),
+            );
+        } else {
+            hits.record_floating_box_grip(drawn, BoxGrip::Title);
+        }
         let mut dispatcher = InputDispatcher::default();
         let mut view = ClientView::new(120);
         let mut port = Port {
@@ -153,7 +172,9 @@ fn a_secondary_press_opens_another_areas_menu_once_it_holds_the_focus() {
                 MenuTarget::Tab(tab.clone())
             }
         });
-        let case = format!("column {column}, unfocused {unfocused}, focus waits {focus_waits}");
+        let case = format!(
+            "column {column}, unfocused {unfocused}, focus waits {focus_waits}, docked {docked}"
+        );
         assert_eq!(opened, expected.as_ref(), "{case}");
         assert_eq!(port.restores.len(), usize::from(unfocused), "{case}");
         assert!(port.bytes.is_empty(), "{case}");
