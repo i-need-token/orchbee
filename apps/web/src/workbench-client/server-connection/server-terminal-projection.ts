@@ -89,6 +89,8 @@ export interface ServerTerminalProjection extends TerminalProjection {
 	activateFocus(initial: boolean, signal: AbortSignal): Promise<void>;
 	/** Closes the transport, and settles once what was already typed has gone and the lane closed. */
 	close(): Promise<void>;
+	/** Asks at once for the room the terminal waits for, as when this window let a controller go. */
+	roomFreed(): void;
 }
 
 /** How the Host settled the exact terminal a projection attached, as its renderer receives it. */
@@ -102,6 +104,12 @@ const UNHINTED_POLL_DELAY_MILLISECONDS = 8;
 /** How long a lost hint can hide a record; it also bounds how long a Poll-carried notice waits. */
 const FALLBACK_POLL_DELAY_MILLISECONDS = 250;
 const BUSY_RETRY_DELAYS_MILLISECONDS = [4, 8, 16, 32, 64, 128, 256] as const;
+/**
+ * As the TUI's panes wait for a viewer, a terminal its machine had no room to type into asks again
+ * after one second, two, and then every five, besides at once when this window lets a controller go.
+ */
+const ROOM_RETRY_DELAYS_MILLISECONDS = [1_000, 2_000] as const;
+const ROOM_RETRY_INTERVAL_MILLISECONDS = 5_000;
 const MINIMUM_ROW_READ_BYTES = 112;
 const MAXIMUM_ROW_READ_BYTES = 8 * 1024 * 1024;
 const MAXIMUM_QUEUED_COMMANDS = 1_024;
@@ -271,6 +279,7 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 	readonly #viewerSteps = new SerialSteps();
 	readonly #unsubscribeEnded: () => void;
 	readonly #unwatchViewerReady: () => void;
+	readonly #controlBusyListeners = new Set<() => void>();
 	#capabilityRevision = 1n;
 	#closed = false;
 	#closing: Promise<void> | null = null;
@@ -293,6 +302,8 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 	#pollTimer: ReturnType<typeof setTimeout> | null = null;
 	#recordReady = false;
 	#refusedRecords = 0;
+	/** Present while the terminal waits for room on its machine: its next try and the tries so far. */
+	#roomWait: { tries: number; timer: ReturnType<typeof setTimeout> | null } | null = null;
 	#unavailable: (() => void) | null = null;
 
 	constructor(
@@ -489,7 +500,9 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 					this.#observeDue = Date.now() + 250;
 					if (signal.aborted || this.#controllerId !== null) return;
 					// One mutation at most, never a retry of an uncertain or refused gesture.
-					await this.takeControl();
+					if ((await this.takeControl()) === 'busy' && !signal.aborted) {
+						for (const listener of this.#controlBusyListeners) listener();
+					}
 				} catch {
 					/* Ownership remains whatever was last confirmed; a new gesture may try again. */
 				} finally {
@@ -528,10 +541,19 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 		});
 	}
 
+	subscribeControlBusy(listener: () => void): () => void {
+		this.#controlBusyListeners.add(listener);
+		return () => {
+			this.#controlBusyListeners.delete(listener);
+		};
+	}
+
 	/**
 	 * Nothing here repeats a takeover: a busy Server read nothing and the person may ask again, and
-	 * one that may have taken effect is theirs to repeat. An attachment the Server no longer has
-	 * retires, and the surface's next attachment views until asked again.
+	 * one that may have taken effect is theirs to repeat. A machine with no room for another
+	 * controller leaves the terminal waiting for room instead, which asks again by itself. An
+	 * attachment the Server no longer has retires, and the surface's next attachment views until
+	 * asked again.
 	 */
 	async takeControl(): Promise<ProjectedTerminalTakeControlOutcome> {
 		if (this.#closed || this.#closing !== null) return 'refused';
@@ -556,10 +578,101 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 				return 'unknown';
 			case 'rejected':
 				if (outcome.reason === 'viewer-unavailable') this.#retire(true);
-				return 'refused';
+				// A takeover finds the terminal held only while another is under way, so busy is in
+				// practice the machine already giving windows every controller it allows.
+				if (outcome.reason !== 'controller-busy') return 'refused';
+				this.waitForRoom();
+				return 'busy';
 			default:
 				return 'refused';
 		}
+	}
+
+	/**
+	 * Asks for the terminal's input and size again as room frees on its machine, with the ordinary
+	 * request that never takes a terminal another window holds. Waiting ends once this attachment
+	 * holds them, another window does, or the Server refuses for any other reason.
+	 */
+	waitForRoom(): void {
+		if (this.#roomWait !== null || this.#closed || this.#closing !== null) return;
+		this.#roomWait = { timer: null, tries: 0 };
+		this.#scheduleRoomTry();
+	}
+
+	roomFreed(): void {
+		const wait = this.#roomWait;
+		if (wait === null) return;
+		if (wait.timer !== null) clearTimeout(wait.timer);
+		wait.timer = null;
+		wait.tries = 0;
+		this.#tryForRoom();
+	}
+
+	#scheduleRoomTry(): void {
+		const wait = this.#roomWait;
+		if (wait === null) return;
+		if (wait.timer !== null) clearTimeout(wait.timer);
+		const after = ROOM_RETRY_DELAYS_MILLISECONDS[wait.tries] ?? ROOM_RETRY_INTERVAL_MILLISECONDS;
+		wait.tries += 1;
+		wait.timer = setTimeout(() => {
+			wait.timer = null;
+			this.#tryForRoom();
+		}, after);
+	}
+
+	#stopWaitingForRoom(): void {
+		const timer = this.#roomWait?.timer;
+		if (timer !== null && timer !== undefined) clearTimeout(timer);
+		this.#roomWait = null;
+	}
+
+	#tryForRoom(): void {
+		this.#controlSteps.push(async () => {
+			await this.#subscriberReady;
+			if (this.#roomWait === null || this.#closed || this.#closing !== null) return;
+			const { attachmentId } = this.#bootstrap;
+			try {
+				const outcome = this.#controlOutcome(
+					await this.#exchange({
+						action: { attachmentId, kind: 'acquire' },
+						kind: 'terminal.control',
+						requestId: createClientServerRequestId(),
+					}),
+				);
+				if (this.#roomWait === null || this.#closed || this.#closing !== null) return;
+				if (outcome.kind === 'acquired') {
+					this.#setController(outcome.controllerId);
+					return;
+				}
+				const busy = outcome.kind === 'rejected' && outcome.reason === 'controller-busy';
+				if (!busy && outcome.kind !== 'outcome-unknown') {
+					this.#stopWaitingForRoom();
+					if (outcome.kind === 'rejected' && outcome.reason === 'viewer-unavailable') {
+						this.#retire(true);
+					}
+					return;
+				}
+				// Busy also answers for a terminal another window now holds, which no room frees, and an
+				// unknown answer may have left this attachment holding it.
+				const observed = this.#controlOutcome(
+					await this.#exchange({
+						action: { attachmentId, kind: 'observe' },
+						kind: 'terminal.control',
+						requestId: createClientServerRequestId(),
+					}),
+				);
+				if (this.#roomWait === null || this.#closed || this.#closing !== null) return;
+				if (observed.kind === 'observed') this.#adoptController(observed.state);
+				if (busy && observed.kind === 'observed' && observed.state.controller === null) {
+					this.#scheduleRoomTry();
+				} else {
+					this.#stopWaitingForRoom();
+				}
+			} catch {
+				// A lost connection retires the projection; anything else ends the wait as unknown.
+				this.#stopWaitingForRoom();
+			}
+		});
 	}
 
 	/**
@@ -707,6 +820,8 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 	#retire(notify: boolean): void {
 		if (this.#closed) return;
 		this.#closed = true;
+		this.#stopWaitingForRoom();
+		this.#controlBusyListeners.clear();
 		this.#subscriberReadyResolve?.();
 		this.#subscriberReadyResolve = null;
 		this.#unsubscribeEnded();
@@ -1125,6 +1240,7 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 		const previous = this.#controllerId;
 		const hasControl = controllerId !== null;
 		this.#controllerId = controllerId;
+		if (hasControl) this.#stopWaitingForRoom();
 		if (controllerId !== previous && hasControl) this.#nextControlSequence = 1n;
 		if ((previous !== null) !== hasControl) {
 			if (!hasControl) this.#controlSteps.clear();
@@ -1492,11 +1608,18 @@ export async function openServerTerminalProjection(
 				kind: 'resize-terminal',
 				payload: { attachmentId: bootstrap.attachmentId, ...geometry },
 			});
+		} else if (
+			acquire.outcome.kind === 'rejected' &&
+			acquire.outcome.reason === 'controller-busy'
+		) {
+			// The machine may have had no room for this window to type here, which frees in time.
+			transport.waitForRoom();
 		}
 		return {
 			bootstrap,
 			close: () => transport.close(),
 			activateFocus: (initial, signal) => transport.activateFocus(initial, signal),
+			roomFreed: () => transport.roomFreed(),
 			transport,
 		};
 	} catch (error) {

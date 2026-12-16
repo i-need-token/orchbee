@@ -1522,7 +1522,17 @@ export async function startProjectedTerminalRenderer(
 		if (typeof unsubscribe !== 'function') {
 			throw new TypeError('The projected terminal transport did not unsubscribe.');
 		}
-		unsubscribeTransport = unsubscribe;
+		// What the terminal asked for by itself as it took the focus says why it was turned down when
+		// its machine had no room, as Type here does.
+		const unsubscribeControlBusy = transport.subscribeControlBusy?.(() => {
+			if (!disposed && !frozen) {
+				showActionStatus({ message: projectedTerminalMessages.controlBusy, role: 'alert' });
+			}
+		});
+		unsubscribeTransport = () => {
+			unsubscribeControlBusy?.();
+			unsubscribe();
+		};
 	} catch (error) {
 		runCleanup([
 			unsubscribeConfigurationSources,
@@ -1949,9 +1959,12 @@ function projectedTerminalActionResultPresentation(
 	// Success says nothing: what it changed shows on screen, or nothing was there to show.
 	if (event.result.kind === 'completed') return null;
 	if (event.actionId === PROJECTED_TERMINAL_ACTION_IDS.takeControl) {
-		return event.result.kind === 'failed' &&
-			event.result.failure.code === 'terminal-control-outcome-unknown'
-			? { message: projectedTerminalMessages.controlOutcomeUnknown, role: 'alert' }
+		const code = event.result.kind === 'failed' ? event.result.failure.code : null;
+		if (code === 'terminal-control-outcome-unknown') {
+			return { message: projectedTerminalMessages.controlOutcomeUnknown, role: 'alert' };
+		}
+		return code === 'terminal-control-busy'
+			? { message: projectedTerminalMessages.controlBusy, role: 'alert' }
 			: { message: projectedTerminalMessages.controlRefused, role: 'alert' };
 	}
 	if (event.actionId === PROJECTED_TERMINAL_ACTION_IDS.hintsOpen) {
