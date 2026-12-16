@@ -17,6 +17,9 @@ pub fn render_tab_drag_preview(
     locale: crate::localization::Locale,
     theme: &Theme,
 ) {
+    if let Some(across) = &preview.across {
+        super::content_drag::render_content_drag_preview(frame, across, locale, theme);
+    }
     for rect in &preview.grabbed {
         let rect = rect.intersection(frame.area());
         frame.buffer_mut().set_style(

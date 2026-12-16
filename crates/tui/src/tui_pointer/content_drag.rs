@@ -301,7 +301,7 @@ fn body_landing(subject: &DragSubject, panel: &PanelDrop, column: u16, row: u16)
 
 /// The side of `area` within a quarter of whose length the center of the cell `(column, row)`
 /// lies, the nearest such side by that share.
-fn edge(area: Rect, column: u16, row: u16) -> Option<PanelDirection> {
+pub(super) fn edge(area: Rect, column: u16, row: u16) -> Option<PanelDirection> {
     let (width, height) = (u32::from(area.width), u32::from(area.height));
     // Twice each distance from a side to the cell's center, beside twice the length it is a share
     // of.
@@ -330,7 +330,7 @@ fn edge(area: Rect, column: u16, row: u16) -> Option<PanelDirection> {
 }
 
 /// The half of `frame` on its `direction` side, which a split there would take.
-fn half(frame: Rect, direction: PanelDirection) -> Rect {
+pub(super) fn half(frame: Rect, direction: PanelDirection) -> Rect {
     let (width, height) = (frame.width.div_ceil(2), frame.height.div_ceil(2));
     match direction {
         PanelDirection::Left => Rect { width, ..frame },

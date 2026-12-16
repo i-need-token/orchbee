@@ -597,6 +597,32 @@ pub fn render_terminal_shell_with_resize<'a>(
                 );
             }
             if tier != ViewportTier::TooSmall {
+                // A Tab dragged off its row lands on the Areas of the layout as painted here,
+                // beneath the boxes painted after them.
+                if native.content_drags() {
+                    let areas = docked_layout.as_ref().filter(|_| layout_shown).map_or_else(
+                        Vec::new,
+                        |layout| {
+                            layout
+                                .places
+                                .iter()
+                                .map(|(area, frame)| crate::tui_hit_map::AreaDrop {
+                                    area: area.clone(),
+                                    frame: *frame,
+                                    name: native
+                                        .area_named(area, locale)
+                                        .map(|summary| summary.name)
+                                        .unwrap_or_default(),
+                                })
+                                .collect()
+                        },
+                    );
+                    hits.record_area_drops(crate::tui_hit_map::AreaDrops {
+                        areas,
+                        own: shown_area.clone().filter(|_| !native.shows_floating_area()),
+                        stratum: 0,
+                    });
+                }
                 if layout_shown && let Some(layout) = &docked_layout {
                     docked_areas::paint_separators(frame, &layout.separators, theme);
                     // A drag of a separator resizes the Areas beside it through the Area commands.

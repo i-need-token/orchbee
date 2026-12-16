@@ -14,6 +14,7 @@ use orchbee_workbench_protocol::WorkbenchTabId;
 
 use crate::workbench_state::{PaneRef, TabStripStart};
 
+pub(crate) mod area_drop;
 pub(crate) mod chrome;
 pub(crate) mod content_drop;
 pub(crate) mod interaction;
@@ -25,6 +26,7 @@ pub(crate) mod tabs;
 pub(crate) mod tooltip;
 
 pub use crate::workbench_state::{DrawnContentTarget, DrawnPresentationTarget, PointerUnboundPane};
+pub(crate) use area_drop::{AreaDrop, AreaDrops};
 pub use content_drop::{ContentDragPreview, DragSubject, DrawnPanelTitle, DropDestination};
 pub(crate) use content_drop::{DropZones, PanelDrop};
 pub use interaction::InteractionTarget;
@@ -548,6 +550,8 @@ pub struct FrameHitMap {
     pub(super) panel_held: bool,
     /// Where a drag of a content tab or a Panel's title may land.
     pub(super) drop_zones: Option<DropZones>,
+    /// Where a Tab dragged off its row may land.
+    pub(super) area_drops: Option<AreaDrops>,
 }
 
 impl FrameHitMap {
@@ -974,6 +978,7 @@ impl HitMapBuilder {
                 pointer_reveals: Vec::new(),
                 panel_held: false,
                 drop_zones: None,
+                area_drops: None,
             },
             projection: PointerProjection::empty(),
             covered_sidebar_rows: Vec::new(),
@@ -1494,6 +1499,7 @@ impl HitMapBuilder {
         self.map.panel_held = true;
         self.map.link_sources.clear();
         self.map.drop_zones = None;
+        self.map.area_drops = None;
         for region in &mut self.map.regions {
             if region.target.held_panel_target() {
                 region.target = HitTarget::HeldPanel;

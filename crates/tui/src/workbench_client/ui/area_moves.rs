@@ -229,6 +229,38 @@ impl WorkbenchClientUi {
         })
     }
 
+    /// Moves the Tab `tab` a released drag carried off the Tab row `source` to `destination`,
+    /// while the row is still as the drag found it.
+    pub(super) fn drop_tab(
+        &mut self,
+        source: &crate::action_menu::DrawnTabCreate,
+        tab: &WorkbenchTabId,
+        destination: &crate::workbench_client::input::TabDrop,
+    ) -> ClientActionDisposition {
+        use crate::workbench_client::input::TabDrop;
+        if self
+            .tab_drag_source()
+            .as_ref()
+            .map(|current| &current.drawn)
+            != Some(source)
+        {
+            self.note_action_menu_unavailable();
+            return ClientActionDisposition::KeepNavigator;
+        }
+        let destination = match destination {
+            TabDrop::Area(area) => TabDestination::Area(area.clone()),
+            TabDrop::NewArea { beside, direction } => TabDestination::NewArea {
+                beside: beside.clone(),
+                direction: *direction,
+            },
+            TabDrop::Float => TabDestination::Float,
+        };
+        self.focused_area_operation(AreaRequest::RelocateTab {
+            tab: tab.clone(),
+            destination,
+        })
+    }
+
     /// Floats the Area of Tabs this window focuses in its layout.
     pub(super) fn float_area(&mut self) -> ClientActionDisposition {
         self.focused_area_operation(AreaRequest::RelocateArea(AreaDestination::Float))

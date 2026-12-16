@@ -18,6 +18,10 @@ pub enum ContentDropLabel {
     NewTab,
     /// It becomes a new floating window.
     Float,
+    /// A dragged Tab becomes a new Area of Tabs on that side of the Area beneath.
+    NewArea(PanelDirection),
+    /// A dragged Tab moves into the Area beneath, named by the Tab it shows.
+    IntoArea(String),
 }
 
 /// What the status line says while such a drag runs.
@@ -54,6 +58,32 @@ impl Locale {
             (Self::ZhCn, ContentDropLabel::NewTab) => "移到新标签页",
             (Self::EnUs, ContentDropLabel::Float) => "Make a floating window",
             (Self::ZhCn, ContentDropLabel::Float) => "放成浮窗",
+            (Self::EnUs, ContentDropLabel::NewArea(PanelDirection::Left)) => {
+                "Move to a new Area on the left"
+            }
+            (Self::EnUs, ContentDropLabel::NewArea(PanelDirection::Right)) => {
+                "Move to a new Area on the right"
+            }
+            (Self::EnUs, ContentDropLabel::NewArea(PanelDirection::Up)) => {
+                "Move to a new Area above"
+            }
+            (Self::EnUs, ContentDropLabel::NewArea(PanelDirection::Down)) => {
+                "Move to a new Area below"
+            }
+            (Self::ZhCn, ContentDropLabel::NewArea(PanelDirection::Left)) => "移到新区域（左边）",
+            (Self::ZhCn, ContentDropLabel::NewArea(PanelDirection::Right)) => "移到新区域（右边）",
+            (Self::ZhCn, ContentDropLabel::NewArea(PanelDirection::Up)) => "移到新区域（上边）",
+            (Self::ZhCn, ContentDropLabel::NewArea(PanelDirection::Down)) => "移到新区域（下边）",
+            (Self::EnUs, ContentDropLabel::IntoArea(name)) if name.is_empty() => {
+                "Move to this Area"
+            }
+            (Self::ZhCn, ContentDropLabel::IntoArea(name)) if name.is_empty() => "移到这个区域",
+            (Self::EnUs, ContentDropLabel::IntoArea(name)) => {
+                return format!("Move to Area “{}”", sanitize_terminal_text(name));
+            }
+            (Self::ZhCn, ContentDropLabel::IntoArea(name)) => {
+                return format!("移到“{}”区域", sanitize_terminal_text(name));
+            }
         };
         text.to_owned()
     }
