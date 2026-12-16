@@ -168,6 +168,9 @@ impl<'a> WorkbenchClientView<'a> {
                     crate::workbench_projection::ClientContent::File(file) => {
                         ContentName::Text(file.label())
                     }
+                    crate::workbench_projection::ClientContent::Web(page) => {
+                        ContentName::Text(page.label())
+                    }
                 }
             };
         let content_name = inner.content().map(|content| {

@@ -403,21 +403,37 @@ target. A pointer resting on a title's text opens a
 [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) that gives a cut name
 in full; its state glyph names nothing.
 
-### Files in Panels
+### Files and pages in Panels
 
-A Panel holds one content, a terminal or a file, so a Panel draws no tabs of its own: every file is
-its own Tab in its Area's Tab row, and Panels only split a Tab. A Panel that shows a file
-attaches no terminal: its card names the file's path, below its title where that says more than the
-file's name, as a change's does, or its title alone where it names no single file, and the file's
-machine mark where it differs from its Tab's. While the Client views list another
-Client holding unsaved changes to the file, a warning line follows: `Unsaved changes; edit in
-Desktop`. One blank row below, its buttons follow in a line, each dropped once the line has no
-room: Open in Desktop, and Copy path while the file names a path. Open in Desktop is enabled while the Session serves the Area commands and lists a
-current Desktop window, which the [control lane](windows-client-control.md#content-focus) learns;
-otherwise the row below the buttons says why it is disabled, except in the moment before the first
-list answers. Copy path writes through the outer terminal's clipboard on the same effect queue as a
-selection copy, under no pane, so it survives a focus or Tab change and reports only a failed or
-unconfirmed copy. A press anywhere else on the card focuses its Panel, as one on a terminal does.
+A Panel holds one content, a terminal, a file or a web page, so a Panel draws no tabs of its own:
+every file or page is its own Tab in its Area's Tab row, and Panels only split a Tab. A Panel that
+shows a file or page attaches no terminal and shows a card instead. Below a card's lines, one blank
+row parts its buttons, which follow in a line, each dropped once the line has no room.
+
+A file's card names the file's path, below its title where that says more than the file's name, as
+a change's does, or its title alone where it names no single file, and the file's machine mark
+where it differs from its Tab's. While the Client views list another Client holding unsaved changes
+to the file, a warning line follows: `Unsaved changes; edit in Desktop`. Its buttons are Open in
+Desktop, and Copy path while the file names a path.
+
+A page's card names the page's address without its query and fragment, and its machine mark unless
+both the page and its Workspace are this computer, as Desktop's address bar does; then the page's
+title, followed by `Profile: <name>` while the page uses a named or Temporary browser profile
+instead of the Default one; then `Pages show only in Desktop.` Its buttons are Show in Desktop, and
+Copy URL, which copies the whole address, while the page has one.
+
+A card's Desktop button is enabled while the Session serves the Area commands and lists a current
+Desktop window, which the [control lane](windows-client-control.md#content-focus) learns; otherwise
+the row below the buttons says why it is disabled, except in the moment before the first list
+answers. Copy path and Copy URL write through the outer terminal's clipboard on the same effect
+queue as a selection copy, under no pane, so they survive a focus or Tab change and report only a
+failed or unconfirmed copy. A press anywhere else on the card focuses its Panel, as one on a
+terminal does.
+
+The terminal interface runs no page, so it neither opens a new page nor changes a page's browser
+profile, which Desktop's address bar and the command line do, and its cards offer no system
+browser, since a terminal reached over SSH names no single computer whose browser that would be.
+Its card says where the page shows, and Show in Desktop takes the person there.
 
 ### Dragging Panels
 

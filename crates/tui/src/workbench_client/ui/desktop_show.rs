@@ -1,8 +1,8 @@
-//! Opening a file in a Desktop window from its card. The Open in Desktop button is enabled while
-//! the Session serves the Area commands and lists a current Desktop window; a press leaves the
-//! content's focus for the control lane to submit to that window, and only a press that did not
-//! reach it says so. The same list names the files another window holds unsaved changes for,
-//! which their cards say.
+//! Showing a file or page in a Desktop window from its card. The card's Desktop button, Open in
+//! Desktop on a file's and Show in Desktop on a page's, is enabled while the Session serves the
+//! Area commands and lists a current Desktop window; a press leaves the content's focus for the
+//! control lane to submit to that window, and only a press that did not reach it says so. The same
+//! list names the files another window holds unsaved changes for, which their cards say.
 
 use super::WorkbenchClientUi;
 use crate::localization::{DesktopButton, DesktopUnavailable, WorkbenchClientNotice};
@@ -27,8 +27,8 @@ impl WorkbenchClientUi {
         )
     }
 
-    /// Whether a shown file card's button needs to know if a Desktop window is open: the Session
-    /// serves the Area commands, and a Panel of the shown Tab shows a file.
+    /// Whether a shown card's button needs to know if a Desktop window is open: the Session serves
+    /// the Area commands, and a Panel of the shown Tab shows a file or page.
     pub(super) fn wants_desktop(&self) -> bool {
         self.serves_area_commands()
             && self.state.as_ref().is_some_and(|state| {
@@ -41,7 +41,7 @@ impl WorkbenchClientUi {
                             .any(|panel| {
                                 state
                                     .shown_content(panel)
-                                    .is_some_and(|content| content.file().is_some())
+                                    .is_some_and(|content| content.card().is_some())
                             })
                     })
             })
@@ -100,7 +100,7 @@ impl WorkbenchClientUi {
         }
     }
 
-    /// Open in Desktop on the card of `target`, while its file still shows there.
+    /// The Desktop button on the card of `target`, while its file or page still shows there.
     pub(super) fn show_in_desktop(&mut self, target: &DrawnContentTarget) {
         if self.desktop_button() != DesktopButton::Enabled || self.desktop_pending() {
             return;
@@ -112,7 +112,7 @@ impl WorkbenchClientUi {
                 return None;
             }
             let panel = tab.panel(tab.panel_index(&target.panel)?)?;
-            let content_id = state.shown_content(panel)?.file()?.content_id();
+            let content_id = state.shown_content(panel)?.card()?;
             if content_id.as_str() != target.content {
                 return None;
             }

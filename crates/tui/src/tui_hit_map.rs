@@ -421,6 +421,8 @@ pub enum FloatingAreaControl {
 pub enum ContentCardAction {
     /// Copies the file's path through the outer terminal's clipboard.
     CopyPath,
+    /// Copies the page's whole address through the outer terminal's clipboard.
+    CopyUrl,
     /// Shows the content in a Desktop window.
     ShowInDesktop,
 }

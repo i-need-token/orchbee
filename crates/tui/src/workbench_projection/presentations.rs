@@ -1,10 +1,14 @@
 //! Canonical contents and members of one Panel; child terminals never become layout leaves.
 use super::{ClientProjectionError, ClientTerminalBinding};
 use orchbee_workbench_protocol::{
-    Panel, PanelContent, PanelCustomLabel, Presentation, PresentationLaunchFailure,
-    PresentationLaunchProgram, TerminalPresentationId, WorkbenchContentId, WorkbenchDirectoryPath,
+    MAXIMUM_LABEL_LENGTH, Panel, PanelContent, PanelCustomLabel, Presentation,
+    PresentationLaunchFailure, PresentationLaunchProgram, TerminalPresentationId, WebContent,
+    WebContentProfile, WebContentTitle, WebContentUrl, WorkbenchContentId, WorkbenchDirectoryPath,
     WorkbenchLabel, WorkbenchPanelId, WorkbenchPlacement,
 };
+
+/// The address a page shows before it has one of its own.
+const BLANK_PAGE_ADDRESS: &str = "about:blank";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ClientPresentation {
@@ -73,7 +77,7 @@ impl ClientPresentation {
 
 /// A Panel: the contents it stacks in tab order, of which each window shows one. Its members are
 /// the terminals' Presentations, each main terminal before its children, across its terminals in
-/// tab order; a Panel holding only files has none.
+/// tab order; a Panel holding only files and pages has none.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ClientPanel {
     pub(super) panel_id: WorkbenchPanelId,
@@ -106,7 +110,7 @@ impl ClientPanel {
         self.contents.iter().filter_map(ClientContent::terminal)
     }
     /// Its first terminal in tab order, whose main terminal names the Panel where a name needs
-    /// one; `None` while it holds only files.
+    /// one; `None` while it holds only files and pages.
     pub(crate) fn first_terminal(&self) -> Option<&ClientTerminal> {
         self.terminals().next()
     }
@@ -128,6 +132,7 @@ impl ClientPanel {
                 member: terminal.primary(),
             },
             ClientContent::File(file) => ShownContent::File(file),
+            ClientContent::Web(page) => ShownContent::Web(page),
         })
     }
     /// The main terminal of its first terminal, the one a Panel created with a terminal holds.
@@ -173,7 +178,7 @@ impl ClientPanel {
             .iter_mut()
             .filter_map(|content| match content {
                 ClientContent::Terminal(terminal) => Some(terminal),
-                ClientContent::File(_) => None,
+                ClientContent::File(_) | ClientContent::Web(_) => None,
             })
     }
     /// The terminal whose main terminal or one of whose children `id` names.
@@ -217,7 +222,8 @@ impl ClientPanel {
     }
 }
 
-/// What a Panel shows in one Client: one member of one of its terminals, or one of its files.
+/// What a Panel shows in one Client: one member of one of its terminals, one of its files, or one
+/// of its pages.
 #[derive(Clone, Copy, Debug)]
 pub enum ShownContent<'a> {
     Terminal {
@@ -225,6 +231,7 @@ pub enum ShownContent<'a> {
         member: &'a ClientPresentation,
     },
     File(&'a ClientFile),
+    Web(&'a ClientWebPage),
 }
 
 impl<'a> ShownContent<'a> {
@@ -237,19 +244,21 @@ impl<'a> ShownContent<'a> {
         Some(Self::Terminal { terminal, member })
     }
 
-    /// The terminal member it shows; `None` for a file.
+    /// The terminal member it shows; `None` for a file or a page.
     pub(crate) const fn member(self) -> Option<&'a ClientPresentation> {
         match self {
             Self::Terminal { member, .. } => Some(member),
-            Self::File(_) => None,
+            Self::File(_) | Self::Web(_) => None,
         }
     }
 
-    /// The file it shows; `None` for a terminal.
-    pub(crate) const fn file(self) -> Option<&'a ClientFile> {
+    /// The content it shows as a card, a file or a page, which attaches no terminal; `None` for a
+    /// terminal.
+    pub(crate) const fn card(self) -> Option<&'a WorkbenchContentId> {
         match self {
+            Self::File(file) => Some(&file.content_id),
+            Self::Web(page) => Some(&page.content_id),
             Self::Terminal { .. } => None,
-            Self::File(file) => Some(file),
         }
     }
 
@@ -258,14 +267,16 @@ impl<'a> ShownContent<'a> {
         match self {
             Self::Terminal { terminal, .. } => terminal.presentation_id().as_str(),
             Self::File(file) => file.content_id.as_str(),
+            Self::Web(page) => page.content_id.as_str(),
         }
     }
 
-    /// The name it shows under: the member's own label, or the file's.
+    /// The name it shows under: the member's own label, or the file's or page's.
     pub(crate) fn label(self) -> &'a str {
         match self {
             Self::Terminal { member, .. } => member.display_label(),
             Self::File(file) => file.label(),
+            Self::Web(page) => page.label(),
         }
     }
 }
@@ -275,6 +286,7 @@ impl<'a> ShownContent<'a> {
 pub enum ClientContent {
     Terminal(ClientTerminal),
     File(ClientFile),
+    Web(ClientWebPage),
 }
 
 impl ClientContent {
@@ -295,48 +307,30 @@ impl ClientContent {
                 machine: file.machine.clone(),
                 path: file.path.clone(),
             }),
-            // A page shows as a card, as a file does, named by its title, else its address.
-            PanelContent::Web(web) => Self::File(ClientFile {
-                content_id: web.content_id.clone(),
-                label: WorkbenchLabel::parse(web.title.as_str())
-                    .or_else(|_| {
-                        let address = web
-                            .url
-                            .as_ref()
-                            .map_or("about:blank", |url| url.without_query());
-                        WorkbenchLabel::parse(
-                            &address
-                                .chars()
-                                .take(orchbee_workbench_protocol::MAXIMUM_LABEL_LENGTH)
-                                .collect::<String>(),
-                        )
-                    })
-                    .map_err(|_| ClientProjectionError)?,
-                machine: web.machine.clone(),
-                path: None,
-            }),
+            PanelContent::Web(web) => Self::Web(ClientWebPage::project(web)?),
         })
     }
 
-    /// The identity that names it: a terminal's main Presentation's, or a file's own.
+    /// The identity that names it: a terminal's main Presentation's, or a file's or page's own.
     pub(crate) fn identity(&self) -> &str {
         match self {
             Self::Terminal(terminal) => terminal.presentation_id().as_str(),
             Self::File(file) => file.content_id.as_str(),
+            Self::Web(page) => page.content_id.as_str(),
         }
     }
 
     pub(crate) const fn terminal(&self) -> Option<&ClientTerminal> {
         match self {
             Self::Terminal(terminal) => Some(terminal),
-            Self::File(_) => None,
+            Self::File(_) | Self::Web(_) => None,
         }
     }
 
     pub(crate) const fn file(&self) -> Option<&ClientFile> {
         match self {
             Self::File(file) => Some(file),
-            Self::Terminal(_) => None,
+            Self::Terminal(_) | Self::Web(_) => None,
         }
     }
 }
@@ -384,5 +378,69 @@ impl ClientFile {
     /// The file it shows, when it shows one file.
     pub(crate) fn path(&self) -> Option<&WorkbenchDirectoryPath> {
         self.path.as_ref()
+    }
+}
+
+/// A web page a Panel shows, which only Desktop runs; this Client shows its card.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ClientWebPage {
+    pub(super) content_id: WorkbenchContentId,
+    /// What it goes by: its title, else its address without query and fragment, each cut to a
+    /// label's length.
+    pub(super) label: WorkbenchLabel,
+    pub(super) machine: WorkbenchPlacement,
+    pub(super) profile: WebContentProfile,
+    pub(super) title: WebContentTitle,
+    pub(super) url: Option<WebContentUrl>,
+}
+
+impl ClientWebPage {
+    fn project(value: &WebContent) -> Result<Self, ClientProjectionError> {
+        let address = value
+            .url
+            .as_ref()
+            .map_or(BLANK_PAGE_ADDRESS, WebContentUrl::without_query);
+        let cut = |text: &str| {
+            WorkbenchLabel::parse(&text.chars().take(MAXIMUM_LABEL_LENGTH).collect::<String>())
+        };
+        Ok(Self {
+            content_id: value.content_id.clone(),
+            label: cut(value.title.as_str())
+                .or_else(|_| cut(address))
+                .map_err(|_| ClientProjectionError)?,
+            machine: value.machine.clone(),
+            profile: value.profile.clone(),
+            title: value.title.clone(),
+            url: value.url.clone(),
+        })
+    }
+
+    pub(crate) fn content_id(&self) -> &WorkbenchContentId {
+        &self.content_id
+    }
+    pub(crate) fn label(&self) -> &str {
+        self.label.as_str()
+    }
+    /// The machine `localhost` names resolve on and its requests leave from.
+    pub(crate) fn machine(&self) -> &WorkbenchPlacement {
+        &self.machine
+    }
+    /// Whose logins it uses.
+    pub(crate) fn profile(&self) -> &WebContentProfile {
+        &self.profile
+    }
+    /// The title the page last named, empty while it names none.
+    pub(crate) fn title(&self) -> &str {
+        self.title.as_str()
+    }
+    /// The whole address it shows, absent for a new blank page.
+    pub(crate) fn url(&self) -> Option<&WebContentUrl> {
+        self.url.as_ref()
+    }
+    /// The address it shows without query and fragment, as a card says it.
+    pub(crate) fn address(&self) -> &str {
+        self.url
+            .as_ref()
+            .map_or(BLANK_PAGE_ADDRESS, WebContentUrl::without_query)
     }
 }

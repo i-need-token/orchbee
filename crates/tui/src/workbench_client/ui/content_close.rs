@@ -36,17 +36,18 @@ impl WorkbenchClientUi {
     /// Closes `drawn`. A terminal's question is the focused Panel's, so its Panel takes the focus
     /// first, as a held terminal's Close does.
     pub(super) fn close_content(&mut self, drawn: &DrawnContentTarget) -> ClientActionDisposition {
-        let Some(file) = self.closing_panel(drawn).and_then(|panel| {
-            Some(matches!(
+        // A file or page asks nothing here: it closes at once.
+        let Some(card) = self.closing_panel(drawn).and_then(|panel| {
+            Some(!matches!(
                 panel
                     .contents()
                     .get(panel.content_position(&drawn.content)?)?,
-                ClientContent::File(_)
+                ClientContent::Terminal(_)
             ))
         }) else {
             return ClientActionDisposition::KeepNavigator;
         };
-        if file {
+        if card {
             return self.area_operation(
                 &drawn.panel,
                 AreaRequest::CloseContent {

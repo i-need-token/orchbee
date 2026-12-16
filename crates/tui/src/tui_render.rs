@@ -82,6 +82,7 @@ mod agent_sidebar;
 mod child_drawer;
 mod content_drag;
 pub use content_drag::render_content_drag_preview;
+mod content_card;
 mod contexts;
 pub(crate) mod controls;
 mod copy_mode;
@@ -141,6 +142,7 @@ mod terminal_runtime;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_capture;
 mod viewport;
+mod web_card;
 mod workspace_close;
 mod workspace_creation;
 mod workspace_setup;
@@ -1910,10 +1912,10 @@ fn paint_companions(
                 .filter_map(|leaf| {
                     let panel = tab.panel(leaf.panel_index)?;
                     let name = || match native.companion_content(&area.location, panel) {
-                        Some(ShownContent::File(file)) => file.label().to_owned(),
                         Some(ShownContent::Terminal { terminal, .. }) => {
                             terminal.primary().display_label().to_owned()
                         }
+                        Some(shown) => shown.label().to_owned(),
                         None => String::new(),
                     };
                     let shows = if let Some(terminal) =
@@ -2500,14 +2502,21 @@ fn render_native_workbench(
                 .and_then(|panel_id| native.pane_viewport(panel_id))
         });
         let shown = active_tab.and_then(|tab| tab.active_panel().and_then(|i| tab.panel(i)));
-        let shown_file = shown
+        let card = shown
             .and_then(|panel| native.shown_content(panel))
-            .and_then(crate::workbench_projection::ShownContent::file);
-        if let (Some(file), Some(tab), Some(panel)) = (shown_file, active_tab, shown) {
-            // A file holds no terminal surface: its card is all the Panel paints.
-            let mark = file_mark(file, &tab, native, client_view);
-            let card = file_card_of(file, mark.as_ref(), tab.tab_id(), panel, native, locale);
-            file_card::render(frame, content_area, card, theme, hits);
+            .filter(|content| content.card().is_some());
+        if let (Some(card), Some(tab), Some(panel)) = (card, active_tab, shown) {
+            // A file or page holds no terminal surface: its card is all the Panel paints.
+            render_card(
+                frame,
+                content_area,
+                card,
+                (&tab, panel),
+                (native, client_view),
+                locale,
+                theme,
+                hits,
+            );
         } else if terminal_runtime::covers(shown, native) {
             // As in a split leaf, a terminal its machine stopped for good draws nothing of
             // itself: only its stop's rows show, painted below.
@@ -2756,6 +2765,81 @@ fn render_native_workbench(
             );
         }
     }
+}
+
+/// The card of `shown`, the file or page `panel` of `tab` shows, painted in `area`.
+#[allow(clippy::too_many_arguments)]
+fn render_card(
+    frame: &mut Frame<'_>,
+    area: Rect,
+    shown: ShownContent<'_>,
+    (tab, panel): (
+        &ClientTabView<'_>,
+        &crate::workbench_projection::ClientPanel,
+    ),
+    (native, client_view): (&WorkbenchClientView<'_>, &ClientView),
+    locale: Locale,
+    theme: &Theme,
+    hits: &mut HitMapBuilder,
+) {
+    let target = |content: &orchbee_workbench_protocol::WorkbenchContentId| {
+        crate::tui_hit_map::DrawnContentTarget {
+            tab: tab.tab_id().clone(),
+            panel: panel.panel_id().clone(),
+            content: content.as_str().to_owned(),
+        }
+    };
+    match shown {
+        ShownContent::File(file) => {
+            let mark = file_mark(file, tab, native, client_view);
+            let card = file_card::Card {
+                file,
+                mark: mark.as_ref(),
+                desktop: native.desktop_button(),
+                unsaved: native.unsaved_elsewhere(file.content_id()),
+                target: target(file.content_id()),
+                locale,
+            };
+            file_card::render(frame, area, card, theme, hits);
+        }
+        ShownContent::Web(page) => {
+            let mark = page_mark(page, native, client_view);
+            let profile = match page.profile() {
+                orchbee_workbench_protocol::WebContentProfile::Default {} => None,
+                orchbee_workbench_protocol::WebContentProfile::Named { profile_id } => {
+                    native.browser_profile_name(profile_id)
+                }
+                orchbee_workbench_protocol::WebContentProfile::Temporary { .. } => {
+                    Some(locale.temporary_browser_profile())
+                }
+            };
+            let card = web_card::Card {
+                page,
+                mark: mark.as_ref(),
+                profile,
+                desktop: native.desktop_button(),
+                target: target(page.content_id()),
+                locale,
+            };
+            web_card::render(frame, area, card, theme, hits);
+        }
+        ShownContent::Terminal { .. } => {}
+    }
+}
+
+/// The machine mark a page's card shows, as Desktop's address bar does: the page's machine unless
+/// both it and the Workspace are this computer.
+fn page_mark(
+    page: &crate::workbench_projection::ClientWebPage,
+    native: &WorkbenchClientView<'_>,
+    client_view: &ClientView,
+) -> Option<machine_marks::Mark> {
+    let local = orchbee_workbench_protocol::WorkbenchPlacement::Local;
+    let workspace = native
+        .placements()
+        .map_or(local.clone(), |placements| placements.workspace().clone());
+    (page.machine() != &local || workspace != local)
+        .then(|| machine_marks::Mark::of(client_view, page.machine()))
 }
 
 /// The machine mark a file's card shows: the file's machine where it differs from its Tab's.
@@ -3218,29 +3302,6 @@ fn history_stand_in_surface(
     stand_in.map(|window| crate::workbench_client::ViewportSurface::Window { window })
 }
 
-/// The card of `file`, the content `panel` of Tab `tab` shows.
-fn file_card_of<'a>(
-    file: &'a crate::workbench_projection::ClientFile,
-    mark: Option<&'a machine_marks::Mark>,
-    tab: &orchbee_workbench_protocol::WorkbenchTabId,
-    panel: &crate::workbench_projection::ClientPanel,
-    native: &WorkbenchClientView<'_>,
-    locale: Locale,
-) -> file_card::Card<'a> {
-    file_card::Card {
-        file,
-        mark,
-        desktop: native.desktop_button(),
-        unsaved: native.unsaved_elsewhere(file.content_id()),
-        target: crate::tui_hit_map::DrawnContentTarget {
-            tab: tab.clone(),
-            panel: panel.panel_id().clone(),
-            content: file.content_id().as_str().to_owned(),
-        },
-        locale,
-    }
-}
-
 /// Paints one projected leaf: its own pane's latest frame when the pane's
 /// viewer has delivered one, otherwise the pane-local status. Background
 /// panes keep their real terminal content — focus only changes which pane
@@ -3273,16 +3334,23 @@ fn render_leaf(
             content,
         );
     }
-    // A file holds no terminal surface: its card is all the Panel paints.
-    if let Some(file) = panel
-        .and_then(|panel| native.shown_content(panel))
-        .and_then(crate::workbench_projection::ShownContent::file)
-    {
-        let mark = file_mark(file, &tab, native, client_view);
-        if let Some(panel) = panel {
-            let card = file_card_of(file, mark.as_ref(), tab.tab_id(), panel, native, locale);
-            file_card::render(frame, content, card, theme, hits);
-        }
+    // A file or page holds no terminal surface: its card is all the Panel paints.
+    if let Some((panel, card)) = panel.and_then(|panel| {
+        native
+            .shown_content(panel)
+            .filter(|content| content.card().is_some())
+            .map(|card| (panel, card))
+    }) {
+        render_card(
+            frame,
+            content,
+            card,
+            (&tab, panel),
+            (native, client_view),
+            locale,
+            theme,
+            hits,
+        );
         return;
     }
     let terminal = panel.map(|panel| panel.panel_id()).and_then(|panel_id| {

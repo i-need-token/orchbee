@@ -357,7 +357,7 @@ impl PreparedMembershipInstall<'_> {
                 .navigation_memory
                 .remember_presentation(&self.state.cache, &selected, id);
         }
-        if let Some(ContentChoice::File(identity)) = &self.prepared.shown_override
+        if let Some(ContentChoice::Card(identity)) = &self.prepared.shown_override
             && let Some(selected) = self.state.active().cloned()
         {
             self.state
@@ -834,7 +834,7 @@ impl WorkbenchClientState {
                             .find(|member| member.presentation_id() == presentation)
                             .ok_or(CarrierFailure::AuthorityDivergence)?,
                     ),
-                    ContentChoice::File(_) => None,
+                    ContentChoice::Card(_) => None,
                 }
             } else if prepared.candidate.location() == self.cache.location() {
                 self.focus_panel_id()

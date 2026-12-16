@@ -147,6 +147,11 @@ impl Placements {
         }
     }
 
+    /// Where the Workspace places new terminals.
+    pub(crate) const fn workspace(&self) -> &WorkbenchPlacement {
+        &self.workspace
+    }
+
     /// Where `tab` places new terminals.
     pub(crate) fn tab(&self, tab: &WorkbenchTabId) -> Option<&WorkbenchPlacement> {
         self.tabs.get(tab)

@@ -434,7 +434,7 @@ fn a_content_moved_to_a_new_floating_window_shows_there_once_the_layout_holds_it
     let target = crate::workbench_state::MovedTarget {
         tab: landing.tab_id.clone(),
         panel: landing.panel_id.clone(),
-        shown: Some(crate::workbench_state::ContentChoice::File(content())),
+        shown: Some(crate::workbench_state::ContentChoice::Card(content())),
     };
     super::floating_areas::float_area(&mut updated, context_id(9_100), floated_tab);
     updated.revision = WorkbenchRevision::new(updated.revision.value() + 1);
