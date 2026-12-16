@@ -254,6 +254,78 @@ impl AreaNode {
         }
     }
 
+    /// The share of the first of the two Areas the split `split_id` of this tree divides.
+    pub fn split_ratio_mut(
+        &mut self,
+        split_id: &WorkbenchAreaSplitId,
+    ) -> Option<&mut crate::WorkbenchSplitRatio> {
+        let Self::Split {
+            children,
+            split_id: identity,
+            ratio,
+            ..
+        } = self
+        else {
+            return None;
+        };
+        if identity == split_id {
+            return Some(ratio);
+        }
+        children
+            .iter_mut()
+            .find_map(|child| child.node.split_ratio_mut(split_id))
+    }
+
+    /// The side of the layout the leaf `area` stands on: the side the outermost split that sets
+    /// Areas side by side on its path gives it, else the right. None when the tree holds no such
+    /// leaf.
+    #[must_use]
+    pub fn side(&self, area: &Self) -> Option<FileBarSide> {
+        match self {
+            Self::Split {
+                children,
+                orientation,
+                ..
+            } => children.iter().enumerate().find_map(|(index, child)| {
+                let side = child.node.side(area)?;
+                Some(match orientation {
+                    PanelOrientation::Horizontal if index == 0 => FileBarSide::Left,
+                    PanelOrientation::Horizontal => FileBarSide::Right,
+                    PanelOrientation::Vertical => side,
+                })
+            }),
+            leaf => (leaf == area).then_some(FileBarSide::Right),
+        }
+    }
+
+    /// Whether this tree sets the same Areas in the same splits as `other`, whatever the splits'
+    /// identities and shares.
+    #[must_use]
+    pub fn arranged_as(&self, other: &Self) -> bool {
+        match (self, other) {
+            (
+                Self::Split {
+                    children,
+                    orientation,
+                    ..
+                },
+                Self::Split {
+                    children: others,
+                    orientation: other_orientation,
+                    ..
+                },
+            ) => {
+                orientation == other_orientation
+                    && children
+                        .iter()
+                        .zip(others.iter())
+                        .all(|(child, other)| child.node.arranged_as(&other.node))
+            }
+            (Self::Split { .. }, _) | (_, Self::Split { .. }) => false,
+            (leaf, other) => leaf == other,
+        }
+    }
+
     /// Whether this tree holds the Area `area` as a leaf.
     #[must_use]
     pub fn holds(&self, area: &Self) -> bool {

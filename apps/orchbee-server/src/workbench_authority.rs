@@ -4,6 +4,7 @@
 //! focus.
 
 mod area_merge;
+mod area_relocate;
 mod content_move;
 mod docked_area;
 mod earlier_clients;
@@ -1244,8 +1245,8 @@ impl WorkbenchAuthority {
                         &terminal_context_id,
                         &target_terminal_context_id,
                     )?;
-                    // Every Tab of the floating Area changes context, which an open Close there
-                    // or a terminal still settling there would no longer find; a Workspace Close
+                    // Every Tab of the source Area changes context, which an open Close there or
+                    // a terminal still settling there would no longer find; a Workspace Close
                     // re-proves the whole target. Typed refusals come first.
                     if self.open_close_covers_context(&terminal_context_id)
                         || self.pending_terminal_covers_context(&terminal_context_id)
@@ -1291,6 +1292,47 @@ impl WorkbenchAuthority {
                         }
                     }
                 },
+                PureWorkbenchAction::AreaRelocate {
+                    workspace_id,
+                    area,
+                    destination,
+                } => match self.plan_area_relocate(
+                    &mut candidate,
+                    &mut last_identity,
+                    &workspace_id,
+                    &area,
+                    &destination,
+                )? {
+                    area_relocate::AreaRelocatePlan::Busy => {
+                        return Ok(self.settled(unavailable(
+                            WorkbenchCommandUnavailableReason::TerminalBusy,
+                        )));
+                    }
+                    area_relocate::AreaRelocatePlan::Relocated => {
+                        let revision = self.next_revision()?;
+                        candidate.revision = revision;
+                        WorkbenchCommandOutcome::AreaRelocated { revision }
+                    }
+                },
+                PureWorkbenchAction::AreaSplitRatioSet {
+                    workspace_id,
+                    split_id,
+                    previous_ratio,
+                    ratio,
+                } => {
+                    if !split_ratios::set_area(
+                        &mut candidate,
+                        &workspace_id,
+                        &split_id,
+                        previous_ratio,
+                        ratio,
+                    )? {
+                        return Ok(self.unchanged());
+                    }
+                    let revision = self.next_revision()?;
+                    candidate.revision = revision;
+                    WorkbenchCommandOutcome::SplitRatioConfigured { revision }
+                }
                 PureWorkbenchAction::ContentMove {
                     source,
                     destination,
@@ -1666,6 +1708,17 @@ enum PureWorkbenchAction {
         moved: tab_relocate::RelocatedTabs,
         destination: orchbee_workbench_protocol::WorkbenchTabRelocateDestination,
     },
+    AreaRelocate {
+        workspace_id: WorkbenchWorkspaceId,
+        area: orchbee_workbench_protocol::WorkbenchAreaReference,
+        destination: orchbee_workbench_protocol::WorkbenchAreaRelocateDestination,
+    },
+    AreaSplitRatioSet {
+        workspace_id: WorkbenchWorkspaceId,
+        split_id: orchbee_workbench_protocol::WorkbenchAreaSplitId,
+        previous_ratio: orchbee_workbench_protocol::WorkbenchSplitRatio,
+        ratio: orchbee_workbench_protocol::WorkbenchSplitRatio,
+    },
     ContentMove {
         source: content_move::ContentSource,
         destination: orchbee_workbench_protocol::WorkbenchContentMoveDestination,
@@ -1817,6 +1870,26 @@ impl PureWorkbenchAction {
                 },
                 destination: destination.clone(),
             },
+            WorkbenchAction::AreaRelocate {
+                workspace_id,
+                area,
+                destination,
+            } => Self::AreaRelocate {
+                workspace_id: workspace_id.clone(),
+                area: area.clone(),
+                destination: destination.clone(),
+            },
+            WorkbenchAction::AreaSplitRatioSet {
+                workspace_id,
+                split_id,
+                previous_ratio,
+                ratio,
+            } => Self::AreaSplitRatioSet {
+                workspace_id: workspace_id.clone(),
+                split_id: split_id.clone(),
+                previous_ratio: *previous_ratio,
+                ratio: *ratio,
+            },
             WorkbenchAction::ContentMove {
                 terminal_context_id,
                 tab_id,
@@ -1878,8 +1951,6 @@ impl PureWorkbenchAction {
             | WorkbenchAction::PanelRelocate { .. }
             | WorkbenchAction::ContentClose { .. }
             | WorkbenchAction::ContentCloseIfIdle { .. }
-            | WorkbenchAction::AreaRelocate { .. }
-            | WorkbenchAction::AreaSplitRatioSet { .. }
             | WorkbenchAction::WorkspaceClose { .. }
             | WorkbenchAction::WorkspaceCloseIfIdle { .. }
             | WorkbenchAction::ProjectDissolveIfIdle { .. } => return None,

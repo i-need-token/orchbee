@@ -63,6 +63,20 @@ impl Beside {
         ))
     }
 
+    /// Whether it names the Area `leaf`.
+    pub(super) fn names(&self, leaf: &AreaNode) -> bool {
+        match (self, leaf) {
+            (
+                Self::Tabs(identity),
+                AreaNode::Tabs {
+                    terminal_context_id,
+                },
+            ) => identity == terminal_context_id,
+            (Self::FileBar, AreaNode::FileBar { .. }) => true,
+            _ => false,
+        }
+    }
+
     /// The leaf of `layout` it names; none for the whole tree.
     fn leaf(&self, layout: &WorkspaceLayout) -> Result<Option<AreaNode>, PlanFailure> {
         Ok(match self {
@@ -138,6 +152,9 @@ pub(super) fn dock(
     Ok(())
 }
 
-fn parse<T, E>(parse: impl FnOnce(&str) -> Result<T, E>, value: u128) -> Result<T, PlanFailure> {
+pub(super) fn parse<T, E>(
+    parse: impl FnOnce(&str) -> Result<T, E>,
+    value: u128,
+) -> Result<T, PlanFailure> {
     parse(&identity(value)).map_err(|_| PlanFailure::Internal)
 }

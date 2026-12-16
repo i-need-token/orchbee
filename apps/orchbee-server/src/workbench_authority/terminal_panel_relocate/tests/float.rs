@@ -134,13 +134,6 @@ fn a_floated_panel_keeps_its_workspace_and_merges_back() {
     );
 
     assert!(matches!(
-        navigate(&mut authority, &grant, 12, merge(&docked, &second)),
-        WorkbenchCommandOutcome::Rejected {
-            reason: WorkbenchRejectionReason::AreaUnavailable,
-            ..
-        }
-    ));
-    assert!(matches!(
         navigate(&mut authority, &grant, 13, merge(&second, &docked)),
         WorkbenchCommandOutcome::AreaMerged { ref target_terminal_context_id, .. }
             if *target_terminal_context_id == docked

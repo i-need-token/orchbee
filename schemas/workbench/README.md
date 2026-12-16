@@ -774,8 +774,9 @@ explicit null is invalid.
   Area back: an Area of Tabs as the rightmost docked one, at about a third of the layout's width and
   left of a File Bar at the right edge, and the File Bar at the edge of the side it remembers. The
   File Bar moves to the other side as `edge` along the layout's edge on that side. An Area onto its
-  own edge is `area-unavailable`. `area-relocated` carries the new revision; an Area of Tabs keeps
-  its Terminal Context.
+  own edge, a move that leaves the split tree arranged as it was, `float` of a floating Area and
+  `layout` of a docked one are `area-unavailable`. `area-relocated` carries the new revision; an
+  Area of Tabs keeps its Terminal Context.
 - `area.set-split-ratio` sets the `ratio` of the split `splitId` of the layout of `workspaceId`,
   the first of its two Areas' share, when it still is `previousRatio`, else it is rejected
   `revision-mismatch`; a split the layout does not hold is `split-unavailable`. It answers
