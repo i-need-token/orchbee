@@ -9,7 +9,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
-import { carryPointerDrag, PointerDragCarrier, startPointerDrag } from '../../../../pointer-drag';
+import { carryPointerDrag, PointerDragCarrier } from '../../../../pointer-drag';
 import type { WorkbenchSharedPanelTerminalCreate } from '../../../actions/createSharedPanelTerminal';
 import { WORKBENCH_ACTION_IDS } from '../../../actions/workbench-action-ids';
 import type { WorkbenchAuthorityNoticeView } from '../../../hooks/useWorkbenchAuthorityNotice';
@@ -36,7 +36,6 @@ import {
 	PANEL_ACTION_IDS,
 	type PanelCloseInput,
 	type PanelChildTerminalInput,
-	type PanelContentInput,
 	type PanelMoveInput,
 	type PanelSplitInput,
 	type PanelSwapInput,
@@ -84,7 +83,6 @@ import type { WorkbenchContentMoveMenuTarget } from '../../../model/WorkbenchMov
 import type { WorkbenchDragHover } from '../../../model/WorkbenchDragHover';
 import type { WorkbenchFloatDrop } from '../../../model/WorkbenchFloatDrop';
 import {
-	WORKBENCH_CONTENT_DRAG,
 	WORKBENCH_PANEL_DRAG,
 	type WorkbenchPanelDragPayload,
 } from '../../../model/workbench-content-drag';
@@ -105,7 +103,6 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	readonly attachFileContent?: WorkbenchPanelWorkspaceView['attachFileContent'];
 	readonly focusFileContent?: WorkbenchPanelWorkspaceView['focusFileContent'];
-	readonly revealFileContent?: WorkbenchPanelWorkspaceView['revealFileContent'];
 	/** The window's content moves; absent where nothing offers them. */
 	readonly contentMoves?: WorkbenchContentMoves | undefined;
 	/** Whether this Area of Tabs is a floating window. */
@@ -119,8 +116,6 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
 	readonly parentActionScope: ActionScope;
 	readonly presentationAgentStatuses: ReadonlyMap<string, WorkbenchAgentStatusView>;
-	/** The file contents with unsaved edits, whose content tabs show a dot; none when absent. */
-	readonly unsavedContents?: ReadonlySet<string> | undefined;
 	/** Reports a refusal or failure of an Action a person invoked, unless a surface already said it. */
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	readonly resizeChildTerminalDrawer: WorkbenchPanelWorkspaceView['resizeChildTerminalDrawer'];
@@ -207,7 +202,6 @@ function isSamePanelClose(left: PendingPanelClose, right: PendingPanelClose): bo
 	);
 }
 const noMoveTarget = (): WorkbenchContentMoveMenuTarget | null => null;
-const NO_UNSAVED_CONTENTS: ReadonlySet<string> = new Set();
 /** A divider's release is not an Action anyone can cancel: it settles once, with what it submitted. */
 const SPLIT_RATIO_CONTEXT: WorkbenchAuthorityContext = {
 	markCommitted: () => undefined,
@@ -225,7 +219,6 @@ export function useWorkbenchPanelWorkspace({
 	createPanelTerminal,
 	attachFileContent,
 	focusFileContent,
-	revealFileContent,
 	contentMoves,
 	floating = false,
 	machineMarks,
@@ -239,7 +232,6 @@ export function useWorkbenchPanelWorkspace({
 	resizeChildTerminalDrawer,
 	shortcutLabelForAction,
 	terminalContextId,
-	unsavedContents = NO_UNSAVED_CONTENTS,
 	terminalMenuEntries,
 	terminalPathDrops,
 	terminalSelections,
@@ -313,13 +305,6 @@ export function useWorkbenchPanelWorkspace({
 			closeTitle: intl.formatMessage(workbenchMessages.panelCloseTitle),
 			closeChildTerminal: (name) =>
 				intl.formatMessage(workbenchMessages.panelChildTerminalClose, { name }),
-			closeContent: (name) => intl.formatMessage(workbenchMessages.panelContentClose, { name }),
-			revealContentInFileBar: intl.formatMessage(workbenchMessages.contentRevealInFileBar),
-			contentsLabel: intl.formatMessage(workbenchMessages.panelContentsLabel),
-			contentsOverflow: (count) =>
-				intl.formatMessage(workbenchMessages.panelContentsOverflow, { count }),
-			contentsOverflowLabel: (count) =>
-				intl.formatMessage(workbenchMessages.panelContentsOverflowLabel, { count }),
 			collapseChildTerminal: intl.formatMessage(workbenchMessages.panelChildTerminalCollapse),
 			closeWarning: (impact) =>
 				intl.formatMessage(
@@ -337,8 +322,6 @@ export function useWorkbenchPanelWorkspace({
 			startInNewChildTerminal: intl.formatMessage(workbenchMessages.panelStartInNewChildTerminal),
 			splitBelow: intl.formatMessage(workbenchMessages.panelSplitBelow),
 			splitRight: intl.formatMessage(workbenchMessages.panelSplitRight),
-			contentMove: intl.formatMessage(workbenchMessages.contentMoveMenu),
-			contentMoveAction: intl.formatMessage(workbenchMessages.contentMoveAction),
 			contentMoveRows: {
 				aloneInTab: intl.formatMessage(workbenchMessages.contentMoveAloneInTab),
 				aloneInWindow: intl.formatMessage(workbenchMessages.contentMoveAloneInWindow),
@@ -346,24 +329,16 @@ export function useWorkbenchPanelWorkspace({
 				float: intl.formatMessage(workbenchMessages.contentMoveFloat),
 				floatingWindow: intl.formatMessage(workbenchMessages.floatingWindowLabel),
 				intoTab: intl.formatMessage(workbenchMessages.contentMoveIntoTab),
-				joinPanel: intl.formatMessage(workbenchMessages.contentMoveJoinPanel),
 				layout: intl.formatMessage(workbenchMessages.contentMoveLayout),
-				maximized: intl.formatMessage(workbenchMessages.contentMoveMaximized),
 				workspace: intl.formatMessage(workbenchMessages.contentMoveWorkspace),
 				newTab: intl.formatMessage(workbenchMessages.contentMoveNewTab),
-				noOtherPanel: intl.formatMessage(workbenchMessages.contentMoveNoOtherPanel),
 				noOtherTab: intl.formatMessage(workbenchMessages.contentMoveNoOtherTab),
-				onlyContent: intl.formatMessage(workbenchMessages.contentMoveOnlyContent),
 				place: (place) => formatWorkbenchAreaPlace(intl, place),
-				splitBelow: intl.formatMessage(workbenchMessages.contentMoveSplitBelow),
-				splitRight: intl.formatMessage(workbenchMessages.contentMoveSplitRight),
 			},
 			floatPanel: intl.formatMessage(workbenchMessages.panelFloat),
 			panelAlreadyFloating: intl.formatMessage(workbenchMessages.panelAlreadyFloating),
-			newContentTerminal: intl.formatMessage(workbenchMessages.panelNewContentTerminal),
 			contentDrop: {
-				join: (name) => intl.formatMessage(workbenchMessages.contentDropJoin, { name }),
-				reorder: intl.formatMessage(workbenchMessages.contentDropReorder),
+				newTab: intl.formatMessage(workbenchMessages.contentDropNewTab),
 				splitAbove: intl.formatMessage(workbenchMessages.contentDropSplitAbove),
 				splitBelow: intl.formatMessage(workbenchMessages.contentDropSplitBelow),
 				splitLeft: intl.formatMessage(workbenchMessages.contentDropSplitLeft),
@@ -395,8 +370,6 @@ export function useWorkbenchPanelWorkspace({
 					type: 'child-terminal-activated',
 				}),
 			focusPanel: (panelId: string) => transitionForActiveTab({ panelId, type: 'panel-focused' }),
-			showContent: (panelId: string, contentId: string) =>
-				transitionForActiveTab({ contentId, panelId, type: 'content-shown' }),
 			showPrimaryTerminal: (panelId: string) =>
 				transitionForActiveTab({ panelId, type: 'primary-terminal-shown' }),
 			startPanelVisualSelection: (panelId: string, mode: PanelVisualSelectionInput['mode']) => {
@@ -828,24 +801,6 @@ export function useWorkbenchPanelWorkspace({
 														...(destination.index === undefined
 															? {}
 															: { index: destination.index }),
-														targetTerminalContextId:
-															destination.terminalContextId ?? terminalContextId,
-													},
-													options,
-												),
-											).completion;
-											return;
-										case 'panel':
-											landing.completion = reportActionOutcome('pointer', () =>
-												actionRuntime.execute(
-													WORKBENCH_ACTION_IDS.movePanelIntoPanel,
-													{
-														...source,
-														...(destination.index === undefined
-															? {}
-															: { index: destination.index }),
-														targetPanelId: destination.panelId,
-														targetTabId: destination.tabId,
 														targetTerminalContextId:
 															destination.terminalContextId ?? terminalContextId,
 													},
@@ -1328,20 +1283,6 @@ export function useWorkbenchPanelWorkspace({
 				terminalContextId,
 			});
 		},
-		canCloseContent: authority.areaCommands === true,
-		unsavedContents,
-		closeContent: (panelId, contentId) => {
-			if (activeTab === null) return;
-			// A tab's button leaves with its content, so the keyboard goes back to the Panel first.
-			requestTerminalFocus();
-			reportActionOutcome('button', () =>
-				actionRuntime.execute(
-					WORKBENCH_ACTION_IDS.closeContentTarget,
-					{ contentId, panelId, tabId: activeTab.tabId, terminalContextId },
-					{ scope: panelActions.scope, source: 'button' },
-				),
-			);
-		},
 		contentMoveGroups:
 			authority.changeAreas === undefined || contentMoves === undefined
 				? undefined
@@ -1350,7 +1291,6 @@ export function useWorkbenchPanelWorkspace({
 						const scene = contentMoves.scene(terminalContextId);
 						if (activeTab === null || panel === null || scene === null) return [];
 						return buildWorkbenchContentMoveGroups({
-							maximized: activeTab.maximizedPanelId === panelId,
 							messages: messages.contentMoveRows,
 							move: (destination) => {
 								reportActionOutcome(source, () =>
@@ -1361,7 +1301,6 @@ export function useWorkbenchPanelWorkspace({
 									),
 								);
 							},
-							panel,
 							scene,
 							tab: activeTab,
 						});
@@ -1372,82 +1311,12 @@ export function useWorkbenchPanelWorkspace({
 				? undefined
 				: {
 						float: contentMoves.float,
-						press: (event, panelId, contentId, label) => {
-							let endDrag: (() => void) | null = null;
-							let endHover: ((dropped: boolean) => void) | null = null;
-							const { ownerDocument } = event.currentTarget;
-							startPointerDrag(
-								event.nativeEvent,
-								event.currentTarget,
-								() => {
-									const tab = activeTab;
-									const panel = tab === null ? null : findPanel(tab.root, panelId);
-									if (
-										tab === null ||
-										panel === null ||
-										!panel.contents.some((each) => panelContentId(each) === contentId)
-									) {
-										return null;
-									}
-									const sole = panel.contents.length === 1;
-									const aloneInTab = sole && panelCount === 1;
-									endDrag = contentMoves.float.begin();
-									endHover = contentMoves.hover.begin(ownerDocument);
-									return WORKBENCH_CONTENT_DRAG.carry(
-										{
-											aloneInTab,
-											aloneInWindow: floating && aloneInTab && state.tabs.length === 1,
-											contentId,
-											move: (destination) => {
-												reportActionOutcome('pointer', () =>
-													actionRuntime.execute(
-														WORKBENCH_ACTION_IDS.moveContent,
-														{
-															contentId,
-															destination,
-															panelId,
-															tabId: tab.tabId,
-															terminalContextId,
-														},
-														// The Workbench's scope outlives this Area, which a rest over
-														// another Workspace hides.
-														{ scope: parentActionScope, source: 'pointer' },
-													),
-												);
-											},
-											panelId,
-											sole,
-											tabId: tab.tabId,
-											terminalContextId,
-										},
-										label,
-									);
-								},
-								(dropped) => {
-									endDrag?.();
-									endHover?.(dropped);
-								},
-							);
-						},
 						movePanel: (panelId, targetPanelId, direction) => {
 							movePanel(panelId, targetPanelId, direction);
 						},
 						terminalContextId,
 					},
 		closeContentMoveMenu: () => moveMenu?.close(),
-		createContentTerminal:
-			authority.areaCommands === true
-				? (panelId, source) => {
-						if (activeTab === null) return;
-						reportActionOutcome(source, () =>
-							actionRuntime.execute(
-								WORKBENCH_ACTION_IDS.createContentTerminal,
-								{ panelId, tabId: activeTab.tabId, terminalContextId },
-								{ scope: panelActions.scope, source },
-							),
-						);
-					}
-				: undefined,
 		floatPanel:
 			authority.changeAreas === undefined
 				? undefined
@@ -1513,7 +1382,6 @@ export function useWorkbenchPanelWorkspace({
 		},
 		attachFileContent,
 		focusFileContent,
-		revealFileContent,
 		displayedRoot,
 		focusPanel: (panelId, source: ActionInvocationSource = 'programmatic') => {
 			executePanelAction(PANEL_ACTION_IDS.focus, { panelId } satisfies PanelTargetInput, source);
@@ -1542,13 +1410,6 @@ export function useWorkbenchPanelWorkspace({
 			);
 		},
 		sharedSplitResize,
-		showContent: (panelId, contentId, source: ActionInvocationSource = 'programmatic') => {
-			executePanelAction(
-				PANEL_ACTION_IDS.showContent,
-				{ contentId, panelId } satisfies PanelContentInput,
-				source,
-			);
-		},
 		showPrimaryTerminal: (panelId, source: ActionInvocationSource = 'programmatic') => {
 			executePanelAction(
 				PANEL_ACTION_IDS.showPrimaryTerminal,

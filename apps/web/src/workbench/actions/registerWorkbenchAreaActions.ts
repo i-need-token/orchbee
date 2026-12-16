@@ -15,9 +15,7 @@ import { listWorkspaceDockedContexts } from '../../project-workspace';
 import {
 	collectPanelLeaves,
 	findPanel,
-	getContentDisplayedTerminal,
 	panelContentId,
-	panelShownTerminal,
 	type PanelLeaf,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import { showWorkbenchClientTarget } from '../model/workbench-client-selection';
@@ -32,16 +30,12 @@ import type {
 	WorkbenchAuthority,
 } from '../types/workbench-authority';
 import type { WorkbenchTerminalHandover } from '../types/workbench-focus-routing';
-import { createSharedChildTerminal } from './createSharedChildTerminal';
 import {
 	WORKBENCH_ACTION_IDS,
 	type WorkbenchActionCatalog,
-	type WorkbenchContentTerminalCreateInput,
 	type WorkbenchFloatingAreaInput,
 	workbenchContentMoveInput,
-	workbenchContentTerminalCreateInput,
 	workbenchFloatingAreaInput,
-	workbenchPanelIntoPanelInput,
 	workbenchPanelNewTabInput,
 	workbenchPanelTargetInput,
 	workbenchPanelToTabInput,
@@ -224,26 +218,6 @@ export function registerWorkbenchAreaActions({
 			? null
 			: { tabId: activeTabId, terminalContextId: terminalContext.terminalContextId };
 	};
-	/** The Panel a new terminal content joins, and the directory its shown terminal reported. */
-	const contentTerminalTarget = (input: WorkbenchContentTerminalCreateInput) => {
-		const target = input ?? activeContent();
-		if (target === null) return null;
-		const panel = panelAt(target);
-		if (panel === null) return null;
-		const terminal = panelShownTerminal(panel);
-		const shown = terminal === null ? null : getContentDisplayedTerminal(terminal);
-		// A child terminal may run on another machine, whose directory names nothing here.
-		const cwd =
-			shown !== null && shown.presentationId === terminal?.primaryPresentation.presentationId
-				? (shown.currentCwd ?? undefined)
-				: undefined;
-		return {
-			cwd,
-			panelId: panel.id,
-			tabId: target.tabId,
-			terminalContextId: target.terminalContextId,
-		};
-	};
 	/**
 	 * A floating window of one Tab and one Panel, and the Tab it docks to: the current one of the docked
 	 * Area this window's keys last acted on, else of the first.
@@ -393,41 +367,6 @@ export function registerWorkbenchAreaActions({
 			scope,
 			defineAction({
 				category,
-				execution: {
-					concurrency: 'parallel',
-					concurrencyKey: (input) => `content-terminal:${input?.panelId ?? 'focused'}`,
-					mode: 'foreground',
-				},
-				getAvailability: (_context, input) => {
-					if (authority.areaCommands !== true) return { kind: 'hidden' };
-					return contentTerminalTarget(input) === null ? { kind: 'disabled' } : { kind: 'enabled' };
-				},
-				handler: {
-					execute: async (context, input) => {
-						const target = contentTerminalTarget(input);
-						if (target === null) return { code: 'active-tab-unavailable', kind: 'blocked' };
-						return await createSharedChildTerminal(
-							context,
-							{
-								content: true,
-								...(target.cwd === undefined ? {} : { cwd: target.cwd }),
-								panelId: target.panelId,
-								tabId: target.tabId,
-								terminalContextId: target.terminalContextId,
-							},
-							{ authority, beginTerminalHandover, runtime: projectWorkspaceRuntime },
-						);
-					},
-				},
-				id: WORKBENCH_ACTION_IDS.createContentTerminal,
-				input: workbenchContentTerminalCreateInput,
-				title: workbenchMessages.panelNewContentTerminal,
-			}),
-		),
-		typedRuntime.register(
-			scope,
-			defineAction({
-				category,
 				execution,
 				getAvailability: (_context, input) => {
 					const hidden = hiddenWithoutAreas();
@@ -498,47 +437,6 @@ export function registerWorkbenchAreaActions({
 				id: WORKBENCH_ACTION_IDS.movePanelToTab,
 				input: workbenchPanelToTabInput,
 				title: workbenchMessages.panelMoveToTab,
-			}),
-		),
-		typedRuntime.register(
-			scope,
-			defineAction({
-				category,
-				execution,
-				getAvailability: (_context, input) =>
-					hiddenWithoutAreas() ??
-					(panelAt(input) === null ||
-					(input.targetTerminalContextId === input.terminalContextId &&
-						input.targetTabId === input.tabId &&
-						input.targetPanelId === input.panelId) ||
-					panelAt({
-						panelId: input.targetPanelId,
-						tabId: input.targetTabId,
-						terminalContextId: input.targetTerminalContextId,
-					}) === null
-						? { kind: 'disabled' }
-						: { kind: 'enabled' }),
-				handler: {
-					execute: (context, input) => {
-						// The window that moved the Panel goes on showing what it showed, now in the Panel it
-						// joined, which the other windows leave as they show it.
-						const shownContentId = panelAt(input)?.shownContentId;
-						return change(
-							context,
-							{ ...input, type: 'panel-join' },
-							{
-								makesWindow: false,
-								place: (receipt) =>
-									shownContentId === undefined
-										? receipt
-										: { ...receipt, contentId: shownContentId },
-							},
-						);
-					},
-				},
-				id: WORKBENCH_ACTION_IDS.movePanelIntoPanel,
-				input: workbenchPanelIntoPanelInput,
-				title: workbenchMessages.panelMoveIntoPanel,
 			}),
 		),
 		typedRuntime.register(

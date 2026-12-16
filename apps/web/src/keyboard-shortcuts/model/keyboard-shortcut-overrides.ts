@@ -170,14 +170,8 @@ export function mapKeyboardShortcutBindings<Value>(
 		[WORKBENCH_SHORTCUTS.selectPreviousChildTerminal.shortcutId]: bindingFor(
 			WORKBENCH_SHORTCUTS.selectPreviousChildTerminal.shortcutId,
 		),
-		[WORKBENCH_SHORTCUTS.selectNextContent.shortcutId]: bindingFor(
-			WORKBENCH_SHORTCUTS.selectNextContent.shortcutId,
-		),
 		[WORKBENCH_SHORTCUTS.moveActiveContent.shortcutId]: bindingFor(
 			WORKBENCH_SHORTCUTS.moveActiveContent.shortcutId,
-		),
-		[WORKBENCH_SHORTCUTS.selectPreviousContent.shortcutId]: bindingFor(
-			WORKBENCH_SHORTCUTS.selectPreviousContent.shortcutId,
 		),
 		[WORKBENCH_SHORTCUTS.selectNextTab.shortcutId]: bindingFor(
 			WORKBENCH_SHORTCUTS.selectNextTab.shortcutId,

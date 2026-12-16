@@ -1,5 +1,5 @@
-/* The place a dragged content would take, over everything the Panel draws, letting the pointer
-   through to the drag's targets. */
+/* The place a dragged Panel would take, over everything the Panel draws, letting the pointer through
+   to the drag's targets. */
 .root {
 	position: absolute;
 	z-index: var(--ob-ref-layer-overlay);
@@ -27,15 +27,4 @@
 
 .root[data-zone='below'] {
 	top: 50%;
-}
-
-/* Over the title bar the row lights up, and the line hangs below it. */
-.root[data-zone='tabs'] {
-	bottom: auto;
-	height: var(--ob-comp-workbench-panel-header-height);
-	align-items: flex-start;
-}
-
-.root[data-zone='tabs'] > [data-slot='workbench-drop-hint'] {
-	margin-block-start: calc(var(--ob-comp-workbench-panel-header-height) + var(--ob-ref-space-2));
 }

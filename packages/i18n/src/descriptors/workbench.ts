@@ -372,23 +372,6 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Action that shows the focused Panel's next terminal in its bottom bar's order: the main terminal, then each child terminal, then the main terminal again.",
 	},
-	panelContentSelectNext: {
-		id: 'workbench.panels.actions.selectNextContent',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.selectNextContent'],
-		description:
-			"Action that shows the focused Panel's next content in its title bar's order, wrapping from the last to the first.",
-	},
-	panelContentSelectPrevious: {
-		id: 'workbench.panels.actions.selectPreviousContent',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.selectPreviousContent'],
-		description:
-			"Action that shows the focused Panel's previous content in its title bar's order, wrapping from the first to the last.",
-	},
-	panelContentShow: {
-		id: 'workbench.panels.actions.showContent',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.showContent'],
-		description: 'Action that shows one content of a Panel, a terminal or a file, as its tab does.',
-	},
 	panelChildTerminalSelectPrevious: {
 		id: 'workbench.panels.actions.selectPreviousChildTerminal',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.selectPreviousChildTerminal'],
@@ -2601,18 +2584,6 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Accessible name of a floating window shrunk to picture-in-picture; activating it shows the window again. name is the title of its active Tab.',
 	},
-	panelContentsLabel: {
-		id: 'workbench.panels.contents.label',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.contents.label'],
-		description:
-			"Accessible label for a Workbench panel's title bar while it holds several contents, one tab each.",
-	},
-	panelContentClose: {
-		id: 'workbench.panels.contents.close',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.contents.close'],
-		description:
-			"Accessible name and tooltip of a Panel content tab's close button; {name} is the content's name.",
-	},
 	panelContentCloseTitle: {
 		id: 'workbench.panels.contents.closeTitle',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.contents.closeTitle'],
@@ -2624,18 +2595,6 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.contents.notClosed'],
 		description:
 			'Notice after one content of a Panel, a terminal or a file, could not be closed from its tab, its row or the Close key.',
-	},
-	panelContentsOverflow: {
-		id: 'workbench.panels.contents.overflow',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.contents.overflow'],
-		description:
-			"Visible text of the button at the end of a Panel's content tabs that lists all its contents when some tabs did not fit; {count} is how many did not.",
-	},
-	panelContentsOverflowLabel: {
-		id: 'workbench.panels.contents.overflowLabel',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.contents.overflowLabel'],
-		description:
-			"Accessible name of the button that lists all of a Panel's contents; {count} is how many tabs did not fit.",
 	},
 	contentMoveNotApplied: {
 		id: 'workbench.contents.move.notApplied',
@@ -2812,7 +2771,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.contents.move.menu',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.menu'],
 		description:
-			"Label of the submenu in a content tab's menu that lists where the content can move; the rows below name each destination.",
+			"Name of the action that moves a Panel's content to one place of its Move to list; the rows of that list name each destination.",
 	},
 	contentMoveAction: {
 		id: 'workbench.contents.move.action',
@@ -2831,23 +2790,6 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Row of the Move to menu that moves the content into a new floating window of its Workspace.',
 	},
-	contentMoveSplitRight: {
-		id: 'workbench.contents.move.splitRight',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.splitRight'],
-		description:
-			'Row of the Move to menu that moves the content into a new Panel right of its own.',
-	},
-	contentMoveSplitBelow: {
-		id: 'workbench.contents.move.splitBelow',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.splitBelow'],
-		description: 'Row of the Move to menu that moves the content into a new Panel below its own.',
-	},
-	contentMoveJoinPanel: {
-		id: 'workbench.contents.move.joinPanel',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.joinPanel'],
-		description:
-			'Heading of the Move to rows that each name another Panel of the same Tab, which the content joins.',
-	},
 	contentMoveIntoTab: {
 		id: 'workbench.contents.move.intoTab',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.intoTab'],
@@ -2859,12 +2801,6 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.area'],
 		description:
 			'Heading of the Move to rows that each name another Area of Tabs by the Tab it shows; the content becomes a new Tab there.',
-	},
-	contentRevealInFileBar: {
-		id: 'workbench.contents.revealInFileBar',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.revealInFileBar'],
-		description:
-			"Menu item of a file content's tab in a Panel: shows its file in the File Bar's Explorer and gives the Explorer the keys.",
 	},
 	contentMoveWorkspace: {
 		id: 'workbench.contents.move.workspace',
@@ -2883,25 +2819,10 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Why the New floating window row is unavailable: the content is the only content of a floating window.',
 	},
-	contentMoveOnlyContent: {
-		id: 'workbench.contents.move.onlyContent',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.onlyContent'],
-		description: 'Why a split row is unavailable: the content is the only content of its Panel.',
-	},
-	contentMoveNoOtherPanel: {
-		id: 'workbench.contents.move.noOtherPanel',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.noOtherPanel'],
-		description: 'Unavailable row under Join Panel when the Tab has no other Panel.',
-	},
 	contentMoveNoOtherTab: {
 		id: 'workbench.contents.move.noOtherTab',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.noOtherTab'],
 		description: 'Unavailable row under Into Tab when the Area has no other Tab.',
-	},
-	contentMoveMaximized: {
-		id: 'workbench.contents.move.maximized',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.maximized'],
-		description: 'Why the split rows are unavailable while the Panel is maximized.',
 	},
 	contentCloseUnsavedElsewhere: {
 		id: 'workbench.contents.close.unsavedElsewhere',
@@ -2909,65 +2830,51 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Status notice after the Session refused a close because a file it would remove has unsaved changes in another window, which keeps that file until they are saved or discarded there.',
 	},
-	contentDropJoin: {
-		id: 'workbench.contents.drop.join',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.join'],
-		description:
-			'Hint over a Panel while a dragged Panel content, or every content of a dragged whole Panel, would join it, shown in the accent block that covers the Panel or its title bar. {name} is the name of the Panel joined, the title of the content it shows.',
-	},
-	contentDropReorder: {
-		id: 'workbench.contents.drop.reorder',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.reorder'],
-		description:
-			"Hint while a dragged Panel content would move to another place among its own Panel's tabs.",
-	},
 	contentDropSplitAbove: {
 		id: 'workbench.contents.drop.split-above',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.split-above'],
-		description:
-			'Hint while a dragged Panel content or whole Panel would become a new Panel above the Panel under the pointer.',
+		description: 'Hint while a dragged whole Panel would stand above the Panel under the pointer.',
 	},
 	contentDropSplitBelow: {
 		id: 'workbench.contents.drop.split-below',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.split-below'],
-		description:
-			'Hint while a dragged Panel content or whole Panel would become a new Panel below the Panel under the pointer.',
+		description: 'Hint while a dragged whole Panel would stand below the Panel under the pointer.',
 	},
 	contentDropSplitLeft: {
 		id: 'workbench.contents.drop.split-left',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.split-left'],
 		description:
-			'Hint while a dragged Panel content or whole Panel would become a new Panel left of the Panel under the pointer.',
+			'Hint while a dragged whole Panel would stand left of the Panel under the pointer.',
 	},
 	contentDropSplitRight: {
 		id: 'workbench.contents.drop.split-right',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.split-right'],
 		description:
-			'Hint while a dragged Panel content or whole Panel would become a new Panel right of the Panel under the pointer.',
+			'Hint while a dragged whole Panel would stand right of the Panel under the pointer.',
 	},
 	contentDropNewTab: {
 		id: 'workbench.contents.drop.new-tab',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.new-tab'],
 		description:
-			"Hint over an Area's Tab row while a dragged Panel content or whole Panel would become a new Tab there, in no Tab group.",
+			"Hint while a dragged whole Panel would become a new Tab in no Tab group: over an Area's Tab row, or over the middle or title bar of another Panel, right after the Tab its Area shows.",
 	},
 	contentDropNewTabInGroup: {
 		id: 'workbench.contents.drop.new-tab-in-group',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.new-tab-in-group'],
 		description:
-			"Hint over an Area's Tab row while a dragged Panel content or whole Panel would become a new Tab between two Tabs, joining the Tab group named {group} of the Tab before it.",
+			"Hint over an Area's Tab row while a dragged whole Panel would become a new Tab between two Tabs, joining the Tab group named {group} of the Tab before it.",
 	},
 	contentDropNewTabInUnnamedGroup: {
 		id: 'workbench.contents.drop.new-tab-in-unnamed-group',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.new-tab-in-unnamed-group'],
 		description:
-			"Hint over an Area's Tab row while a dragged Panel content or whole Panel would become a new Tab joining the unnamed Tab group of the Tab before it.",
+			"Hint over an Area's Tab row while a dragged whole Panel would become a new Tab joining the unnamed Tab group of the Tab before it.",
 	},
 	tabRowDropPinned: {
 		id: 'workbench.contents.drop.pinned',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.pinned'],
 		description:
-			"Hint over an Area's Tab row, with the no-drop pointer, while a dragged Panel content or whole Panel is between pinned Tabs, where no new Tab can go.",
+			"Hint over an Area's Tab row, with the no-drop pointer, while a dragged whole Panel is between pinned Tabs, where no new Tab can go.",
 	},
 	tabRowDropPinnedRefused: {
 		id: 'workbench.areas.pinnedRefused',
@@ -2979,7 +2886,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.floating.drop',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.drop'],
 		description:
-			'The place at the top right of the terminal area, shown during a drag of a Panel content or a whole Panel, where a release makes what the drag carries a new floating window.',
+			'The place at the top right of the terminal area, shown during a drag of a whole Panel, a Tab or an Area, where a release makes what the drag carries a new floating window.',
 	},
 	contentMoveLayout: {
 		id: 'workbench.contents.move.layout',
@@ -2991,36 +2898,23 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.panels.actions.moveToNewTab',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.moveToNewTab'],
 		description:
-			"Name of the action that moves a whole Panel, with all its contents, to a new Tab of an Area, as a drop on that Area's Tab row does.",
+			"Name of the action that moves a whole Panel to a new Tab of an Area, as a drop on that Area's Tab row does.",
 	},
 	panelMoveToTab: {
 		id: 'workbench.panels.actions.moveToTab',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.moveToTab'],
 		description:
-			'Name of the action that moves a whole Panel, with all its contents, beside a Panel of another Tab, as a drop on the edge of that Panel does.',
-	},
-	panelMoveIntoPanel: {
-		id: 'workbench.panels.actions.moveIntoPanel',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.moveIntoPanel'],
-		description:
-			'Name of the action that moves every content of a whole Panel into another Panel, which the moved Panel leaves, as a drop on the title bar or middle of that Panel does.',
+			'Name of the action that moves a whole Panel beside a Panel of another Tab, as a drop on the edge of that Panel does.',
 	},
 	panelFloat: {
 		id: 'workbench.panels.actions.float',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.float'],
-		description:
-			'Panel menu row that makes the whole Panel, with all its contents, a new floating window with one Tab.',
+		description: 'Panel menu row that makes the whole Panel a new floating window with one Tab.',
 	},
 	panelAlreadyFloating: {
 		id: 'workbench.panels.actions.alreadyFloating',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.alreadyFloating'],
 		description: "Why Float Panel is unavailable: the Panel is a floating window's only Panel.",
-	},
-	panelNewContentTerminal: {
-		id: 'workbench.panels.actions.newContentTerminal',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.newContentTerminal'],
-		description:
-			'Panel menu row that adds a new terminal content to the Panel, shown beside its other contents.',
 	},
 	floatingWindowMenu: {
 		id: 'workbench.floating.menu',

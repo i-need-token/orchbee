@@ -333,38 +333,6 @@ export function registerWorkbenchActiveTerminalActions({
 				category: panelCategory,
 				execution: {
 					concurrency: 'parallel',
-					concurrencyKey: () => 'active-panel-content-next',
-					mode: 'foreground',
-				},
-				getAvailability: availabilityFor('content-next'),
-				handler: { execute: execute('content-next') },
-				id: WORKBENCH_ACTION_IDS.selectNextContent,
-				input: noActionInput,
-				title: workbenchMessages.panelContentSelectNext,
-			}),
-		),
-		typedRuntime.register(
-			scope,
-			defineAction({
-				category: panelCategory,
-				execution: {
-					concurrency: 'parallel',
-					concurrencyKey: () => 'active-panel-content-previous',
-					mode: 'foreground',
-				},
-				getAvailability: availabilityFor('content-previous'),
-				handler: { execute: execute('content-previous') },
-				id: WORKBENCH_ACTION_IDS.selectPreviousContent,
-				input: noActionInput,
-				title: workbenchMessages.panelContentSelectPrevious,
-			}),
-		),
-		typedRuntime.register(
-			scope,
-			defineAction({
-				category: panelCategory,
-				execution: {
-					concurrency: 'parallel',
 					concurrencyKey: () => 'active-panel-equalize',
 					mode: 'foreground',
 				},

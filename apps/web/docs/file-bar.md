@@ -344,10 +344,8 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   the keys in the view, and a press or focus in a view makes its Panel the focused one, as one on a
   terminal does. An open a view's content asks for, as Open Preview to the Side, Open Changes or a
   Markdown link, reads its files where its tab does and opens where files open. A Tab whose focused
-  Panel shows a file draws the file's icon in its Tab row, as the Panel's content tab does, where it
-  would draw the terminal; an Agent's icon and state stay where a terminal of the Tab runs one. A
-  content tab of a file with unsaved text, this window's or another's, shows a dot where its close
-  button stands, which gives way to the close glyph under the pointer, as VS Code's tab does.
+  Panel shows a file draws the file's icon in its Tab row where it would draw the terminal; an
+  Agent's icon and state stay where a terminal of the Tab runs one.
 - A Panel's view shows its file as it is whatever the overlay does: the overlay's picture in
   picture makes only the frame's own editors and images compact, and its undo, find and lists keep
   to the frame's.
@@ -355,10 +353,10 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   menu gives it, goes to the view of the file the focused Panel shows, as VS Code gives it back to
   the active editor, and so does the region cycle's stop at an Area of Tabs. The overlay's own stop
   gives the keys to its row, open or as picture in picture, even while the active tab is a Panel's,
-  and restoring picture in picture gives them to the row's tab. Where the content that held the
-  keys closes, the content its Panel shows next takes them, a file's view included, as a terminal
-  takes them by itself, and where the Panel closes, the Panel that takes the focus does; a view in a
-  floating window takes them so only while its window holds the keys, as its terminals do.
+  and restoring picture in picture gives them to the row's tab. Where the Panel that held the keys
+  closes, the Panel that takes the focus takes them, a file's view included, as a terminal takes
+  them by itself; a view in a floating window takes them so only while its window holds the keys,
+  as its terminals do.
 - A close from this window that removes file contents, of a content, a Panel or Tabs, first closes
   their tabs with unsaved text, which asks to save or give it up as the overlay's close does; Cancel,
   or a save that fails, closes nothing. A tab whose content another Client closed keeps its unsaved
@@ -383,16 +381,17 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   content another Client moved to another file moves this window's tab of it there the same way,
   with its unsaved text, which stays in sight and listed unsaved, as VS Code moves a dirty working
   copy on a rename; only a content that really closed leaves unsaved text out of sight.
-- The File Bar opens a file where it is open already; else in the Panel of the Workspace that last
-  showed a file in this window, wherever that Panel stands now, in the layout or a floating window,
-  else in a new floating Area. A floating window it opens in shows as
-  a window, out of picture in picture, and its Panel is where the next file opens. The Area that
-  shows the file becomes the one the keys act on, and the file's view takes the keys.
+- The File Bar opens a file where it is open already, showing its Tab; else as a new Tab right after
+  the Tab this window shows in the Area of Tabs of the Workspace that last showed a file in this
+  window, in the layout or a floating window, as VS Code opens an editor beside the active one, else
+  in a new floating Area. A floating window it opens in shows as a window, out of picture in
+  picture, and is where the next file opens. The Area that shows the file becomes the one the keys
+  act on, and the file's view takes the keys.
 - The overlay a Workspace kept on this device (`orchbee:file-overlay:tabs:v1`) moves the first time
   a window lays that Workspace out in Areas (`useWorkbenchFileOverlayMigration`): its tabs, in row
-  order, become the contents of one Panel of a new floating window that shows the tab that was
-  active, stands over the whole terminal area as the overlay did, and opens as picture in picture as
-  the overlay did after a restart. A view no Panel can show, as a search longer than a content
+  order, become the Tabs of a new floating window that shows the one that was active, stands over
+  the whole terminal area as the overlay did, and opens as picture in picture as the overlay did
+  after a restart. A view no Panel can show, as a search longer than a content
   holds, first joins the Workspace's own views in their record and comes back with them, also when
   the overlay already showed before the move (`keepFileOverlayOwnViews`). The record leaves first,
   so one window moves it; a file open in the Workspace already stays where it is, and an overlay

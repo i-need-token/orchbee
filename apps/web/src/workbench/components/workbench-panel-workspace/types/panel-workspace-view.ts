@@ -26,7 +26,6 @@ import type { WorkbenchFloatDrop } from '../../../model/WorkbenchFloatDrop';
 import type { WorkbenchContentMoveMessages } from '../utils/buildWorkbenchContentMoveGroups';
 import type { WorkbenchChildTerminalCreation } from '../../../types/workbench-child-terminal-creation';
 import type {
-	PanelFileContent,
 	PanelLayoutNode,
 	PanelSplitDirection,
 	PanelWorkspaceState,
@@ -76,27 +75,17 @@ export interface PanelWorkspaceMessages {
 	readonly newChildTerminal: string;
 	/** The row after it that opens every launch profile and Agent to start one in a child terminal. */
 	readonly startInNewChildTerminal: string;
-	/** A Panel's content tabs, the close button of one, and the button that lists all its contents. */
-	readonly contentsLabel: string;
-	readonly closeContent: (name: string) => string;
-	/** A file content's menu row that shows its file in the File Bar's Explorer. */
-	readonly revealContentInFileBar: string;
-	readonly contentsOverflow: (count: number) => string;
-	readonly contentsOverflowLabel: (count: number) => string;
 	/** The bottom bar's +N item and what it is named. */
 	readonly overflow: (count: number) => string;
 	readonly overflowLabel: (count: number) => string;
 	readonly splitBelow: string;
 	readonly splitRight: string;
-	/** A content's Move to list: its submenu, the keyboard menu's name and the list's rows. */
-	readonly contentMove: string;
-	readonly contentMoveAction: string;
+	/** The rows of a content's Move to list. */
 	readonly contentMoveRows: WorkbenchContentMoveMessages;
-	/** The Panel menu's Float Panel, why a floating window's only Panel has none, and New terminal. */
+	/** The Panel menu's Float Panel, and why a floating window's only Panel has none. */
 	readonly floatPanel: string;
 	readonly panelAlreadyFloating: string;
-	readonly newContentTerminal: string;
-	/** What a dragged content's release over a Panel does, which the place it would take shows. */
+	/** What a dragged Panel's release over a Panel does, which the place it would take shows. */
 	readonly contentDrop: WorkbenchPanelContentDropMessages;
 	readonly visualSelectionFocusLabel: string;
 	readonly visualSelectionFocusTarget: (label: string) => string;
@@ -104,11 +93,10 @@ export interface PanelWorkspaceMessages {
 	readonly visualSelectionSwapTarget: (label: string) => string;
 }
 
-/** A dragged content's or whole Panel's release over a Panel, by where it would go. */
+/** A dragged whole Panel's release over a Panel, by where it would go. */
 export interface WorkbenchPanelContentDropMessages {
-	/** Joining the Panel of that name. */
-	readonly join: (name: string) => string;
-	readonly reorder: string;
+	/** A new Tab of the Panel's Area, after the Tab shown there. */
+	readonly newTab: string;
 	readonly splitAbove: string;
 	readonly splitBelow: string;
 	readonly splitLeft: string;
@@ -172,10 +160,7 @@ export interface WorkbenchContentMoves {
 	readonly scene: (terminalContextId: string) => WorkbenchMoveScene | null;
 }
 
-/**
- * Drags of this Area's contents by their tabs, and drops of any dragged content or whole Panel on its
- * Panels.
- */
+/** Drops of a dragged whole Panel on this Area's Panels. */
 interface WorkbenchPanelContentDrags {
 	readonly float: WorkbenchFloatDrop;
 	/**
@@ -186,13 +171,6 @@ interface WorkbenchPanelContentDrags {
 		panelId: string,
 		targetPanelId: string,
 		direction: PanelSplitDirection,
-	) => void;
-	/** Follows a press on a content's tab, which a drag past the threshold turns into its drag. */
-	readonly press: (
-		event: ReactPointerEvent<HTMLElement>,
-		panelId: string,
-		contentId: string,
-		label: string,
 	) => void;
 	/** This Area, which a drop on its Panels names. */
 	readonly terminalContextId: string;
@@ -233,15 +211,9 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly canCloseChildTerminal: boolean;
 	/** Closes one child terminal of a Panel of the active Tab, as its bottom bar item's close button. */
 	readonly closeChildTerminal: (panelId: string, presentationId: TerminalPresentationId) => void;
-	/** Whether the authority closes one content of a Panel, which gives content tabs their close button. */
-	readonly canCloseContent: boolean;
-	/** The file contents with unsaved edits, whose content tabs show a dot. */
-	readonly unsavedContents: ReadonlySet<string>;
-	/** Closes one content of a Panel of the active Tab, as its tab's close button, asking first as needed. */
-	readonly closeContent: (panelId: string, contentId: string) => void;
 	/**
-	 * A content's Move to list in the active Tab, the same for its tab's right-click menu and the
-	 * keyboard's menu; absent where the authority moves no content.
+	 * A content's Move to list in the active Tab, for the keyboard's menu; absent where the authority
+	 * moves no content.
 	 */
 	readonly contentMoveGroups:
 		| ((
@@ -252,16 +224,12 @@ export interface WorkbenchPanelWorkspaceView {
 		| undefined;
 	/** The content of this Area whose Move to menu the keyboard opened, until the menu closes. */
 	readonly contentMoveTarget: WorkbenchContentMoveMenuTarget | null;
-	/** Drags of contents and drops on Panels in the active Tab; absent where the authority moves none. */
+	/** Drops of whole Panels on Panels in the active Tab; absent where the authority moves none. */
 	readonly contentDrags: WorkbenchPanelContentDrags | undefined;
 	readonly closeContentMoveMenu: () => void;
-	/** Adds a terminal content to a Panel of the active Tab; absent where the authority adds none. */
-	readonly createContentTerminal:
-		| ((panelId: string, source: Extract<ActionInvocationSource, 'context-menu' | 'menu'>) => void)
-		| undefined;
 	/**
-	 * Makes a Panel of the active Tab, with all its contents, a floating window; absent where the
-	 * authority floats none. A floating window's only Panel of its only Tab is already one.
+	 * Makes a Panel of the active Tab a floating window; absent where the authority floats none. A
+	 * floating window's only Panel of its only Tab is already one.
 	 */
 	readonly floatPanel:
 		| {
@@ -304,8 +272,6 @@ export interface WorkbenchPanelWorkspaceView {
 	 * shows it; absent where Panels show no files.
 	 */
 	readonly focusFileContent?: ((contentId: string) => void) | undefined;
-	/** Shows a file content's file in the File Bar's Explorer; absent where the window has no File Bar. */
-	readonly revealFileContent?: ((content: PanelFileContent) => void) | undefined;
 	readonly maximizedPanelId: string | null;
 	readonly messages: PanelWorkspaceMessages;
 	readonly panelCount: number;
@@ -335,12 +301,6 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly requestClose: (panelId: string, source?: ActionInvocationSource) => void;
 	readonly sharedSplitResize: SharedSplitResize;
 	readonly showPrimaryTerminal: (panelId: string, source?: ActionInvocationSource) => void;
-	/** Shows one content of a Panel of the active Tab, as its tab does. */
-	readonly showContent: (
-		panelId: string,
-		contentId: string,
-		source?: ActionInvocationSource,
-	) => void;
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
 	readonly splitPanel: (
 		panelId: string,

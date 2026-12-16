@@ -7,13 +7,7 @@ import type {
 	WorkbenchActionMenuGroup,
 } from '../../../types/workbench-action-menu';
 import type { WorkbenchContentDestination } from '../../../types/workbench-authority';
-import {
-	collectPanelLeaves,
-	panelContentTitle,
-	panelShownContent,
-	type PanelLeaf,
-	type TabPanelWorkspace,
-} from '../model/panel-workspace-state';
+import { collectPanelLeaves, type TabPanelWorkspace } from '../model/panel-workspace-state';
 
 /** The words of a content's Move to list. */
 export interface WorkbenchContentMoveMessages {
@@ -23,48 +17,35 @@ export interface WorkbenchContentMoveMessages {
 	readonly float: string;
 	readonly floatingWindow: string;
 	readonly intoTab: string;
-	readonly joinPanel: string;
 	readonly layout: string;
-	readonly maximized: string;
 	readonly newTab: string;
-	readonly noOtherPanel: string;
 	readonly noOtherTab: string;
-	readonly onlyContent: string;
 	/** Where a docked Area sits, after its name where another in the list has the same. */
 	readonly place: (place: WorkbenchAreaPlace) => string;
-	readonly splitBelow: string;
-	readonly splitRight: string;
 	readonly workspace: string;
 }
 
 interface WorkbenchContentMoveGroupsOptions {
-	readonly maximized: boolean;
 	readonly messages: WorkbenchContentMoveMessages;
 	readonly move: (destination: WorkbenchContentDestination) => void;
-	readonly panel: PanelLeaf;
 	readonly scene: WorkbenchMoveScene;
 	readonly tab: TabPanelWorkspace;
 }
 
 /**
- * A content's Move to list, the same for its tab's right-click menu and the keyboard's menu: New Tab,
- * New floating window, Split right and Split below; Join Panel lists the Tab's other Panels, Into Tab
- * the Area's other Tabs, where the content joins the rightmost Panel, New Tab in Area the
- * Workspace's other Areas of Tabs, each after its name a floating window or, where another has its
- * name, where a docked one sits, and Other Workspace the other Workspaces, where the content becomes
- * a new Tab of the layout. A row that would change nothing stays, dimmed, and says why.
+ * A Panel's content's Move to list, for the keyboard's menu: New Tab and New floating window; Into
+ * Tab lists the Area's other Tabs, where the content stands right of the rightmost Panel, New Tab in
+ * Area the Workspace's other Areas of Tabs, each after its name a floating window or, where another
+ * has its name, where a docked one sits, and Other Workspace the other Workspaces, where the content
+ * becomes a new Tab of the layout. A row that would change nothing stays, dimmed, and says why.
  */
 export function buildWorkbenchContentMoveGroups({
-	maximized,
 	messages,
 	move,
-	panel,
 	scene,
 	tab,
 }: WorkbenchContentMoveGroupsOptions): readonly WorkbenchActionMenuGroup[] {
-	const panels = collectPanelLeaves(tab.root);
-	const onlyContent = panel.contents.length === 1;
-	const aloneInTab = onlyContent && panels.length === 1;
+	const aloneInTab = collectPanelLeaves(tab.root).length === 1;
 	const aloneInWindow = aloneInTab && scene.floating && scene.tabs.length === 1;
 	const areaDetail = ({ floating, place }: WorkbenchMoveScene['areas'][number]) => {
 		if (floating) return messages.floatingWindow;
@@ -88,18 +69,6 @@ export function buildWorkbenchContentMoveGroups({
 			if (destination !== null) move(destination);
 		},
 	});
-	const splitUnavailable = onlyContent ? messages.onlyContent : undefined;
-	const split = (direction: 'below' | 'right') =>
-		command(
-			`split-${direction}`,
-			direction === 'right' ? 'panels' : 'split-down',
-			direction === 'right' ? messages.splitRight : messages.splitBelow,
-			onlyContent || maximized
-				? null
-				: { direction, kind: 'split', tabId: tab.tabId, targetPanelId: panel.id },
-			splitUnavailable ?? (maximized ? messages.maximized : undefined),
-		);
-	const otherPanels = panels.filter((each) => each.id !== panel.id);
 	const otherTabs = scene.tabs.filter((each) => each.tabId !== tab.tabId);
 	return [
 		{
@@ -114,29 +83,8 @@ export function buildWorkbenchContentMoveGroups({
 				aloneInWindow
 					? command('float', 'open-in-window', messages.float, null, messages.aloneInWindow)
 					: command('float', 'open-in-window', messages.float, { kind: 'float' }),
-				split('right'),
-				split('below'),
 			],
 			id: 'move-content-places',
-		},
-		{
-			commands:
-				otherPanels.length === 0
-					? [command('join-panel-none', 'panels', messages.noOtherPanel, null)]
-					: otherPanels.map((each) =>
-							command(
-								`join-panel-${each.id}`,
-								'panels',
-								panelContentTitle(panelShownContent(each)),
-								{
-									kind: 'panel',
-									panelId: each.id,
-									tabId: tab.tabId,
-								},
-							),
-						),
-			id: 'move-content-panels',
-			label: messages.joinPanel,
 		},
 		{
 			commands:

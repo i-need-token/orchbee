@@ -508,22 +508,14 @@ function nextChildTerminalLabel(panel: ServerPanel): string {
 
 /** A new child terminal is named as the CLI names it. */
 export function childTerminalCreateAction(
-	{
-		agentStart,
-		content,
-		cwd,
-		panelId,
-		tabId,
-		terminalContextId,
-	}: WorkbenchAuthorityChildTerminalCreation,
+	{ agentStart, cwd, panelId, tabId, terminalContextId }: WorkbenchAuthorityChildTerminalCreation,
 	snapshot: WorkbenchSnapshot,
 	launch?: ServerLaunchSelection,
 ): ServerWorkbenchAction | null {
 	const tab = findTab(snapshot, terminalContextId, tabId);
 	const panel =
 		tab === undefined ? undefined : panelsOf(tab.root).find((p) => p.panelId === panelId);
-	// A Panel holds one content, so no terminal joins one as another content.
-	if (panel === undefined || content === true) return null;
+	if (panel === undefined) return null;
 	return readServerWorkbenchAction({
 		geometry: DEFAULT_TERMINAL_GEOMETRY,
 		kind: 'panel.create-terminal',

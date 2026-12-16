@@ -17,7 +17,6 @@ import {
 	encodeFileContentEditor,
 	FILE_OVERLAY_ACTION_IDS,
 	FileOverlayRegistry,
-	fileContentTab,
 	fileTabFile,
 	fileTabSide,
 	loadFileOverlay,
@@ -304,15 +303,6 @@ export interface WorkbenchFileOverlayView {
 	readonly openFile: FileOverlayOpenFile;
 	/** A Workspace's overlay once anything asked for it, even of one that is gone; null without one. */
 	readonly peekWorkspace: FileOverlayRegistry['peek'];
-	/**
-	 * Shows the file of a file content of the shown Workspace in the File Bar's Explorer, with the keys,
-	 * as a menu's Reveal in Explorer View does for its tab; a file outside the Explorer's root reveals
-	 * nothing, as there.
-	 */
-	readonly revealPanelFile: (content: {
-		readonly editor: string;
-		readonly machine: string;
-	}) => void;
 	/**
 	 * VS Code's save question, which a quit and a Workspace's close ask; null until the overlay's chunk
 	 * has loaded.
@@ -762,14 +752,6 @@ export function useWorkbenchFileOverlay({
 				? NO_TITLE_ACTIONS
 				: buildFileOverlayTitleActions(menuOptions(tabId, workspaceId)),
 	);
-	const revealPanelFile = useMemoizedFn(
-		(content: { readonly editor: string; readonly machine: string }) => {
-			if (workspaceId === null) return;
-			const tab = fileContentTab(content, machineOf(workspaceId));
-			if (tab === null) return;
-			invokeTabAction(WORKBENCH_ACTION_IDS.revealFileOverlayTabInExplorer, tab.id, 'pointer');
-		},
-	);
 	const commands = React.useMemo<FileOverlayCommands>(
 		() => ({
 			closeOtherTabs,
@@ -1099,7 +1081,6 @@ export function useWorkbenchFileOverlay({
 		openEditor,
 		openFile,
 		peekWorkspace: registry.peek,
-		revealPanelFile,
 		SaveQuestion: load.kind === 'ready' ? load.module.FileSaveQuestion : null,
 		searchSeed,
 		sidebarReference,
