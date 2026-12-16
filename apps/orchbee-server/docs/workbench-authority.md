@@ -10,10 +10,10 @@ authority reconstruction; it does not by itself enable disk persistence or resum
 The Server library implements the retained authority and continuation core below. Session, exact
 controller/Worker cleanup and the process-lifetime maintenance owner compose it with the local
 Close/Read/Resume endpoints. Deterministic and Linux protocol-client process tests cover credits,
-retained controls, current-snapshot removal, idle reservation release and eight live Client
-connections. Native confirmation and membership/Empty runtime have separate Linux TUI process
-evidence in the Close record; these Server checks alone do not establish them. Installed-cohort
-convergence remains unfinished.
+retained controls, current-snapshot removal, and idle reservation release while live Client
+connections hold every controller slot. Native confirmation and membership/Empty runtime have
+separate Linux TUI process evidence in the Close record; these Server checks alone do not
+establish them. Installed-cohort convergence remains unfinished.
 
 ## Close authority runtime refinement
 

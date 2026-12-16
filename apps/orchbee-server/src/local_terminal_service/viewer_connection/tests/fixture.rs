@@ -24,8 +24,8 @@ mod worker;
 pub(super) use worker::Effect;
 #[cfg(windows)]
 pub(super) use worker::{
-    POPUP_INVENTORY_PAGES, SOURCE_EXITED, SOURCE_EXITED_UNREAD, SOURCE_UNCHANGED, SOURCE_UNPAINTED,
-    static_codex_process,
+    POPUP_INVENTORY_PAGES, POPUP_TARGET, SOURCE_EXITED, SOURCE_EXITED_UNREAD, SOURCE_UNCHANGED,
+    SOURCE_UNPAINTED, static_codex_process,
 };
 
 pub(super) struct Fixture {
@@ -143,6 +143,14 @@ impl Fixture {
                 .push(add_terminal(&fixture.service, target, plugin));
         }
         fixture
+    }
+    /// Adds Tabs until the fixture holds `count` targets.
+    pub(super) fn with_targets(mut self, count: usize) -> Self {
+        for target in self.targets.len()..count {
+            let index = u8::try_from(target).unwrap();
+            self.targets.push(add_terminal(&self.service, index, false));
+        }
+        self
     }
     pub(super) fn attach(&self, target: usize, binding: bool) -> Action {
         if !binding {

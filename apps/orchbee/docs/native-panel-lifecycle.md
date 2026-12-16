@@ -191,8 +191,8 @@ result waits as a pending draw until a completed draw on the exact live record s
 `FrameApplied` commits only onto the record that staged the frame — a pending draw whose pane
 departed settles without feedback rather than fabricating an acknowledgement — and readiness
 follows the focus pane alone while background panes attach and render independently. The
-shared HostViewers capacity of 8 applies across all visible panes, and read-only panes never
-acquire control or resize.
+Server's per-lane viewer bound, `MAXIMUM_CONNECTION_VIEWERS`, applies across all visible panes,
+and read-only panes never acquire control or resize.
 
 A typed viewer `TerminalRuntimeUnavailable` response for an exact live pane disposes that viewer
 locally, as does `Rejected{TerminalUnavailable}`, which says the Server holds no slot for it, and

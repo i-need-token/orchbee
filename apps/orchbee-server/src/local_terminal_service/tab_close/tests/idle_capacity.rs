@@ -1,7 +1,7 @@
 use super::*;
 use crate::worker_obcn_carrier::{WorkerOperationRequest, WorkerOperationResult};
 use orchbee_capability_node_protocol::{
-    OperationId, TerminalControlAction as WorkerControlAction,
+    MAXIMUM_CONTROLLER_GRANTS, OperationId, TerminalControlAction as WorkerControlAction,
     TerminalControlOutcome as WorkerControlOutcome, TerminalControlResult as WorkerControlResult,
     TerminalViewerAction as WorkerViewerAction, TerminalViewerOutcome as WorkerViewerOutcome,
     TerminalViewerRequest as WorkerViewerRequest, TerminalViewerResult as WorkerViewerResult,
@@ -18,14 +18,15 @@ fn client_id(value: u128) -> ClientRequestId {
 }
 
 #[test]
-fn maintenance_frees_one_of_eight_actual_grants_before_any_old_session_action() {
+fn maintenance_frees_one_of_a_full_set_of_actual_grants_before_any_old_session_action() {
+    let full = u8::try_from(MAXIMUM_CONTROLLER_GRANTS).unwrap();
     let Fixture {
         service,
         mut peer,
         worker_thread,
         mut close,
     } = fixture();
-    for index in 1..8 {
+    for index in 1..full {
         add_terminal(&service, index);
     }
     close.expected_revision = read_snapshot(&service).revision;
@@ -108,13 +109,13 @@ fn maintenance_frees_one_of_eight_actual_grants_before_any_old_session_action() 
     let mut grants = Vec::new();
     let mut attachments = Vec::new();
     let mut original = None;
-    for index in 0..9_u8 {
-        if index == 8 {
+    for index in 0..=full {
+        if index == full {
             let before = service.controllers.lock().unwrap().clone();
             assert_eq!(
                 before.len(),
-                8,
-                "eight actual Acquire replies must own eight slots"
+                MAXIMUM_CONTROLLER_GRANTS,
+                "every actual Acquire reply must own a slot"
             );
             original = Some(before.clone());
             service.start_close_maintenance().unwrap();
@@ -138,14 +139,14 @@ fn maintenance_frees_one_of_eight_actual_grants_before_any_old_session_action() 
             }
             let mut expected = before;
             expected.retain(|target, _| target.terminal != [5; 16]);
-            assert_eq!(expected.len(), 7);
+            assert_eq!(expected.len(), MAXIMUM_CONTROLLER_GRANTS - 1);
             assert_eq!(
                 *service.controllers.lock().unwrap(),
                 expected,
                 "maintenance must free exactly one slot before any session action or Drop"
             );
-            assert_eq!(sessions.len(), 8);
-            add_terminal(&service, 8);
+            assert_eq!(sessions.len(), MAXIMUM_CONTROLLER_GRANTS);
+            add_terminal(&service, full);
         }
         let mut session = service.client_connection();
         let attached = session.execute(ClientMessage::TerminalViewer(TerminalViewerRequest::new(
@@ -178,7 +179,7 @@ fn maintenance_frees_one_of_eight_actual_grants_before_any_old_session_action() 
         sessions.push(session);
     }
     let owners = service.controllers.lock().unwrap().clone();
-    assert_eq!(owners.len(), 8);
+    assert_eq!(owners.len(), MAXIMUM_CONTROLLER_GRANTS);
     for (target, controller) in original.unwrap() {
         if target.terminal != [5; 16] {
             assert_eq!(owners.get(&target), Some(&controller));
@@ -202,10 +203,13 @@ fn maintenance_frees_one_of_eight_actual_grants_before_any_old_session_action() 
         matches!(marker, Ok(WorkerOperationResult::Viewer(result)) if result.outcome == WorkerViewerOutcome::Empty)
     );
     let events = peer_thread.join().unwrap();
-    assert_eq!(events.iter().filter(|event| **event == "attach").count(), 9);
+    assert_eq!(
+        events.iter().filter(|event| **event == "attach").count(),
+        MAXIMUM_CONTROLLER_GRANTS + 1
+    );
     assert_eq!(
         events.iter().filter(|event| **event == "acquire").count(),
-        9
+        MAXIMUM_CONTROLLER_GRANTS + 1
     );
     assert_eq!(
         events.iter().filter(|event| **event == "dispose").count(),

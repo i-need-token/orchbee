@@ -1,4 +1,5 @@
 use super::*;
+use orchbee_capability_node_protocol::MAXIMUM_CONTROLLER_GRANTS;
 use orchbee_client_server_protocol::{
     ControlInput, ControllerId, TerminalControlAction, TerminalControlOutcome,
     TerminalControlRequest, TerminalViewerAction, TerminalViewerOutcome, TerminalViewerRequest,
@@ -13,6 +14,9 @@ use orchbee_workbench_protocol::{
     read_workbench_response, write_workbench_request,
 };
 use std::num::NonZeroU64;
+
+/// The idle Clients that hold every controller grant of one Worker between them.
+const IDLE_CLIENTS: usize = 8;
 
 fn workbench_id(value: u128) -> TestResult<WorkbenchRequestId> {
     Ok(WorkbenchRequestId::parse(&format!("{value:032x}"))?)
@@ -388,24 +392,28 @@ fn real_eight_idle_clients_close_and_reuse_one_session_without_detach_or_drop() 
         true,
     )?;
     crate::client_process::wait_for_worker_registration(&server)?;
+    let full = MAXIMUM_CONTROLLER_GRANTS;
     let mut clients = Vec::new();
     let mut controllers = Vec::new();
     let mut attachments = Vec::new();
     let mut originals = Vec::new();
-    for index in 0..8_u128 {
-        let (mut client, _) = connect_bounded_client(server.client_endpoint())?;
-        if index == 0 {
-            open_workspace(&mut client, 0x200_000)?;
+    for index in 0..full {
+        if index < IDLE_CLIENTS {
+            clients.push(connect_bounded_client(server.client_endpoint())?.0);
         }
-        let (current, tab) = create_tab(&mut client, 100 + index * 10)?;
-        let attachment = attach(&mut client, &current, &tab, 1000 + index)?;
-        controllers.push(acquire(&mut client, &attachment, 1100 + index)?);
+        let client = &mut clients[index % IDLE_CLIENTS];
+        if index == 0 {
+            open_workspace(client, 0x200_000)?;
+        }
+        let value = u128::try_from(index)?;
+        let (current, tab) = create_tab(client, 100 + value * 10)?;
+        let attachment = attach(client, &current, &tab, 1000 + value)?;
+        controllers.push(acquire(client, &attachment, 1100 + value)?);
         attachments.push(attachment);
         originals.push(tab);
-        clients.push(client);
     }
     let before = snapshot(&mut clients[0], 2000)?;
-    assert_eq!(tabs(&before)?.len(), 8);
+    assert_eq!(tabs(&before)?.len(), full);
     let (current, value, closed) = current_command(&mut clients[0], 2100, |current| {
         Ok(tab_close(current, &originals[0]))
     })?;
@@ -417,7 +425,7 @@ fn real_eight_idle_clients_close_and_reuse_one_session_without_detach_or_drop() 
         closed.outcome,
     )?;
     let removed = snapshot(&mut clients[0], 2200)?;
-    assert_eq!(tabs(&removed)?.len(), 7);
+    assert_eq!(tabs(&removed)?.len(), full - 1);
     assert!(
         tabs(&removed)?
             .iter()
@@ -427,12 +435,16 @@ fn real_eight_idle_clients_close_and_reuse_one_session_without_detach_or_drop() 
         assert!(tabs(&removed)?.iter().any(|tab| tab == original));
     }
     let (fresh, fresh_tab) = create_tab(&mut clients[0], 2300)?;
-    assert_eq!(tabs(&fresh)?.len(), 8);
+    assert_eq!(tabs(&fresh)?.len(), full);
     let fresh_attachment = attach(&mut clients[0], &fresh, &fresh_tab, 2400)?;
     let fresh_controller = acquire(&mut clients[0], &fresh_attachment, 2401)?;
     assert_ne!(fresh_attachment, attachments[0]);
     assert_ne!(fresh_controller, controllers[0]);
-    assert_eq!(clients.len(), 8, "every original Client remains connected");
+    assert_eq!(
+        clients.len(),
+        IDLE_CLIENTS,
+        "every original Client remains connected"
+    );
     let witness = runtime.join("unrelated-close-witness");
     let quoted = format!("'{}'", witness.display().to_string().replace('\'', "'\\''"));
     input(
@@ -457,9 +469,9 @@ fn real_eight_idle_clients_close_and_reuse_one_session_without_detach_or_drop() 
         1,
         b"exit\n".to_vec(),
     )?;
-    for index in 1..8 {
+    for index in 1..full {
         input(
-            &mut clients[index],
+            &mut clients[index % IDLE_CLIENTS],
             &attachments[index],
             &controllers[index],
             2600 + u128::try_from(index)?,

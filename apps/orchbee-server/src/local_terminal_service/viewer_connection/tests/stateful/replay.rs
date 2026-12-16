@@ -1,4 +1,4 @@
-use super::{Kind, Step};
+use super::{Kind, Step, TARGETS};
 
 pub(super) fn encode(steps: &[Step]) -> String {
     let rows: Vec<_> = steps
@@ -50,7 +50,7 @@ pub(super) fn decode(input: &str) -> Result<Vec<Step>, String> {
             };
             let connection = usize::try_from(n(1)?).map_err(|_| "session")?;
             let target = usize::try_from(n(3)?).map_err(|_| "target")?;
-            if connection > 1 || target > 9 || n(5)? == 0 {
+            if connection > 1 || target >= TARGETS || n(5)? == 0 {
                 return Err("bounds".into());
             }
             Ok(Step {

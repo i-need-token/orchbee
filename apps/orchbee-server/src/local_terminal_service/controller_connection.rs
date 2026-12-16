@@ -10,8 +10,9 @@ use crate::worker_obcn_carrier::{
     WorkerRequestError, WorkerRequestHandle,
 };
 use orchbee_capability_node_protocol::{
-    ControlRejection, OperationId, TerminalControlAction as WorkerAction,
-    TerminalControlOutcome as WorkerOutcome, TerminalControlRequest as WorkerRequest,
+    ControlRejection, MAXIMUM_CONTROLLER_GRANTS, OperationId,
+    TerminalControlAction as WorkerAction, TerminalControlOutcome as WorkerOutcome,
+    TerminalControlRequest as WorkerRequest,
 };
 use orchbee_client_server_protocol::{
     ControlRejectedReason as Rejected, ControlUnavailableReason as Unavailable, ControllerId,
@@ -827,8 +828,8 @@ fn drop_ended_generations(
     });
 }
 
-/// Reserves `target` for `candidate`. Each Worker holds at most eight reservations, so the
-/// terminals of one machine never use up another's.
+/// Reserves `target` for `candidate`. Each Worker holds no more reservations than the controller
+/// grants it can hold, so the terminals of one machine never use up another's.
 fn reserve(
     owners: &mut BTreeMap<ControlTarget, ControllerReservation>,
     target: ControlTarget,
@@ -841,7 +842,7 @@ fn reserve(
         .filter(|held| held.worker == target.worker)
         .count();
     if previous.is_some_and(|owner| !takeover || owner.phase != ReservationPhase::Active)
-        || (previous.is_none() && held >= 8)
+        || (previous.is_none() && held >= MAXIMUM_CONTROLLER_GRANTS)
     {
         return Err(());
     }

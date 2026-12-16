@@ -1288,7 +1288,7 @@ The accepted local-terminal milestone now connects the Server's Client Connectio
 existing read-only viewer loop. The staged native LocalClient adapter consumes the viewer protocol. A process witness proves
 two independently admitted Clients receiving real Host projections through Server and Worker. The controller refinement below adds input/resize; bare Linux startup now consumes this relay.
 
-Each logical lane of an admitted Connection owns at most eight transient viewers on the Connection's ordered carrier. Attach
+Each logical lane of an admitted Connection owns at most `MAXIMUM_CONNECTION_VIEWERS` transient viewers on the Connection's ordered carrier. Attach
 references an accepted terminal Create in the same local subject; AttachBinding supplies an exact
 canonical binding selector. Server resolves the retained Host identity and current Worker/generation,
 allocates fresh request, attachment and cleanup identities, and pins that Worker handle. Clients
@@ -1327,9 +1327,9 @@ No coordinator or registry lock spans Worker or Client I/O. Drop cleanup uses bl
 the existing one-entry Worker request queue, without waiting for a Client response or adding an
 unbounded queue. Retiring handlers retain their existing bounded Client Connection slots
 until cleanup admission completes. The wire owner observes completion internally. A stopped carrier
-closes the broker and all its transient attachments. Worker responses allow twenty seconds for up
-to sixteen pending Host viewer/control detaches, two Attach exchanges, and result delivery; control
-writes retain their two-second limit. The one queued plus one in-flight bound requires a forty-six-second launch
+closes the broker and all its transient attachments. Worker responses allow twenty seconds for the
+Worker's time-bounded cleanup of pending Host viewer/control detaches, two Attach exchanges, and
+result delivery; control writes retain their two-second limit. The one queued plus one in-flight bound requires a forty-six-second launch
 lease. Client record reads are idle until their first byte, then use a total two-second deadline;
 Client writes also have a total two-second deadline and retire only that Connection on expiry.
 
@@ -1386,9 +1386,11 @@ Explicit takeover now follows the [controller takeover model](docs/terminal-cont
 Pending reservations fence both competing takeover and stale effects; the candidate owns old/new
 cleanup until acknowledged transfer. Independent release while retaining the Viewer remains later work.
 
-At most eight viewers imply at most eight control attachments. Cleanup can therefore perform sixteen
-Host exchanges before the next request, all inside that request's fifteen-second
-[Worker Host bound](../orchbee-worker/README.md#integrated-authorized-request-loop). The Worker
+Each viewer has at most one control attachment, and a Worker holds no more controllers than the
+protocol's `MAXIMUM_CONTROLLER_GRANTS`. Cleanup starts Host exchanges only within its share of a
+request's fifteen-second
+[Worker Host bound](../orchbee-worker/README.md#integrated-authorized-request-loop) and leaves the
+rest to the next request, so more viewers lengthen cleanup but never a request. The Worker
 response budget is twenty seconds,
 launch leases last forty-six seconds, and native Client submissions allow fifty seconds. Request
 writes and Client record reads/writes retain their existing two-second bounds. These are local

@@ -1,4 +1,4 @@
-use super::fixture::{Effect, Fixture, POPUP_INVENTORY_PAGES, read_snapshot};
+use super::fixture::{Effect, Fixture, POPUP_INVENTORY_PAGES, POPUP_TARGET, read_snapshot};
 use orchbee_workbench_protocol::{
     PanelNode, PluginAction, PluginFailure, PluginOutcome, PluginPopupSpec, PluginRequest,
     ProtocolVersion, WorkbenchRequestId, WorkbenchTerminalGeometry,
@@ -137,21 +137,21 @@ fn popup_is_connection_owned_independent_and_closed_by_exact_physical_maintenanc
     assert_eq!(
         effects
             .iter()
-            .filter(|e| matches!(e, Effect::PopupForce(10)))
+            .filter(|e| matches!(e, Effect::PopupForce(POPUP_TARGET)))
             .count(),
         1
     );
     assert_eq!(
         effects
             .iter()
-            .filter(|e| matches!(e, Effect::PopupInventory(10, 2)))
+            .filter(|e| matches!(e, Effect::PopupInventory(POPUP_TARGET, 2)))
             .count(),
         1
     );
     assert_eq!(
         effects
             .iter()
-            .filter(|e| matches!(e, Effect::Dispose(10)))
+            .filter(|e| matches!(e, Effect::Dispose(POPUP_TARGET)))
             .count(),
         1
     );
@@ -216,7 +216,7 @@ fn popup_disconnect_transfers_cleanup_without_mutating_the_source() {
             .barrier()
             .unwrap()
             .iter()
-            .filter(|e| matches!(e, Effect::Dispose(10)))
+            .filter(|e| matches!(e, Effect::Dispose(POPUP_TARGET)))
             .count(),
         1
     );
@@ -334,7 +334,7 @@ fn popup_lost_launch_or_force_receipt_retains_ownership_without_replaying() {
         assert_eq!(
             effects
                 .iter()
-                .filter(|e| matches!(e, Effect::PopupForce(10)))
+                .filter(|e| matches!(e, Effect::PopupForce(POPUP_TARGET)))
                 .count(),
             usize::from(fault == 2)
         );
@@ -389,14 +389,14 @@ fn popup_close_walks_every_inventory_page_before_it_disposes() {
     assert_eq!(
         effects
             .iter()
-            .filter(|e| matches!(e, Effect::PopupInventory(10, _)))
+            .filter(|e| matches!(e, Effect::PopupInventory(POPUP_TARGET, _)))
             .count(),
         usize::try_from(POPUP_INVENTORY_PAGES).unwrap()
     );
     assert_eq!(
         effects
             .iter()
-            .filter(|e| matches!(e, Effect::Dispose(10)))
+            .filter(|e| matches!(e, Effect::Dispose(POPUP_TARGET)))
             .count(),
         1
     );
