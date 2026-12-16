@@ -1532,7 +1532,7 @@ impl WorkbenchClientUi {
         let mut move_labels = Vec::new();
         let mut tab_move_labels = Vec::new();
         let mut merge_labels = Vec::new();
-        let mut move_floating = Vec::new();
+        let mut move_notes = Vec::new();
         // The Close row names the content it closes: the one a content menu opened on, else the
         // focused Panel's shown content.
         let mut close_label = None;
@@ -1548,7 +1548,7 @@ impl WorkbenchClientUi {
             }
             title = moves.title;
             move_labels = moves.rows;
-            move_floating = moves.floating;
+            move_notes = moves.notes;
         } else if let Some(moves) = tab_moves {
             actions = moves
                 .rows
@@ -1557,7 +1557,7 @@ impl WorkbenchClientUi {
                 .collect();
             title = moves.title;
             tab_move_labels = moves.rows;
-            move_floating = moves.floating;
+            move_notes = moves.notes;
         } else if let Some(menu) = area_menu {
             actions = menu.rows.iter().map(|(action, _)| action.clone()).collect();
             title = menu.title;
@@ -1780,14 +1780,13 @@ impl WorkbenchClientUi {
             _ => None,
         });
         self.menus.menu.set_here_color(level_color);
-        if !move_floating.is_empty() {
+        if !move_notes.is_empty() {
             self.menus.menu.set_notes(|action| match action {
                 MenuAction::MoveContent(crate::client_actions::ContentMove::Area(area))
-                | MenuAction::MoveTab(crate::client_actions::TabMove::Area(area))
-                    if move_floating.contains(area) =>
-                {
-                    Some(crate::action_menu::MenuRowNote::FloatingWindow)
-                }
+                | MenuAction::MoveTab(crate::client_actions::TabMove::Area(area)) => move_notes
+                    .iter()
+                    .find(|(listed, _)| listed == area)
+                    .map(|(_, note)| *note),
                 _ => None,
             });
         }

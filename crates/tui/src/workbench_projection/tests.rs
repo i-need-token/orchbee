@@ -10,6 +10,7 @@ mod append_only;
 mod catch_up;
 mod closed;
 mod created_tab;
+mod docked_places;
 mod label_evolution;
 mod membership;
 mod panel_close;

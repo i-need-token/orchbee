@@ -10,6 +10,8 @@ pub(crate) use action_menu::MenuRowNote;
 pub use action_menu::MenuUnavailable;
 mod agent_confirmation;
 pub(crate) use agent_confirmation::ConfirmationAnswer;
+mod area_places;
+pub(crate) use area_places::{AreaCell, AreaPlace};
 mod parameters;
 pub use parameters::Notice;
 pub(crate) use parameters::{BackendAction, LaunchProfileName, PanelDirection};

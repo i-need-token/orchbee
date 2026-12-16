@@ -68,7 +68,8 @@ shown content can go, under that content's name, as the GUI's list does: **Move 
 to new floating window**, **Split right** and **Split down** beside its own Panel; under **Join
 Panel** each other Panel of its Tab; under **Into Tab** each other Tab of its Area, at its right
 end; under **New Tab in Area** each other Area of Tabs of its Workspace, the layout's first and then
-each floating window, which ends with `Floating window`; and under **Other Workspace** each other
+each floating window, which ends with `Floating window`, an Area of the layout ending with where it
+sits while another row reads the same, as set out below; and under **Other Workspace** each other
 Workspace, as a new Tab of its layout. A grey row ends with why: the new Tab while the content is
 all its Tab holds, the new floating window while it is all a floating window holds, and the two
 splits while the Panel holds nothing else; a Tab with no other Panel and an Area with no other Tab
@@ -126,6 +127,22 @@ GUI's Area menu does; for a floating window, Put back in layout, a merge row for
 layout that shows a Tab and, while the window holds one Tab with one Panel, Dock to current Tab, or
 only Put back in layout, which merges, while the layout's one Area holds none.
 
+An Area goes by the Tab it shows, so Areas that show Tabs of one title would give a menu rows that
+read the same. Wherever one menu or list names Areas of the layout, as the merge rows and the Area
+rows of Move to… and Move Tab To… do, two or more of its rows that would read the same each add
+where their Area sits, as the GUI's do: the third of the layout, across and down, that the Area's
+center falls in by the layout's split shares with the File Bar left out, so a folded Area has its
+place too and every window says the same; a center on the line between two thirds counts as the
+middle. The place reads as left, right, top, bottom, top left, top right, bottom left, bottom right
+or middle, and rows still alike add their place among themselves in reading order, top to bottom,
+then left to right. A merge row says it in its words, as **Merge into Area “Command Prompt” on the
+left** (`并入左边的“命令提示符”区域`) or **Merge into the 2nd Area “Command Prompt” in the middle**
+(`并入中间第 2 个“命令提示符”区域`), and an Area row of Move to… or Move Tab To… ends with it,
+where a floating window's row ends with `Floating window`, as `On the left` (`左边`) or `2nd in the
+middle` (`中间第 2 个`). A floating window's row, which says what it is, takes no place and makes no
+other row alike; rows that read apart, and the folded Areas' names leading the layout's top row,
+stay as they are.
+
 The main Agent row and the main terminal it represents offer Rename and Close for the whole
 Panel. Allow confirmations appears when the Server can answer for that Agent. A sub-Agent row
 offers **Close child terminal**, which resolves that exact child before it asks. Where remote nodes
@@ -161,7 +178,8 @@ selected set, these rows name its count instead, as in Pin selected 2 Tabs.
 Panels, under its name, as the GUI's list does: **New Area right** and **New Area below** beside its
 Area of the layout, or beside the one this window focused last there from a floating window, **New
 floating window**, then under **Area** each other Area of Tabs of its Workspace, the layout's in its
-order and then each floating window, which ends with `Floating window`, and under **Other
+order and then each floating window, which ends with `Floating window`, an Area of the layout ending
+with where it sits while another row reads the same, as Move to… does, and under **Other
 Workspace** each other Workspace. A row sends `tab.relocate`, and this window then shows the Tab
 where it lands. The new Areas stay grey, with `Already alone in its Area`, for a Tab that is all its
 Area of the layout holds, and the new floating window, with `Already alone in a floating window`,
