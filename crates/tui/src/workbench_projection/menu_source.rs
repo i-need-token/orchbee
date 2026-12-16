@@ -39,7 +39,7 @@ impl ClientContextTabs {
             .workspaces
             .iter()
             .find(|w| {
-                &w.workspace_id == workspace_id && &w.terminal_context_id == terminal_context_id
+                &w.workspace_id == workspace_id && w.holds_terminal_context(terminal_context_id)
             })?;
         let directory = match &workspace.primary_directory_id {
             Some(id) => Some(self.canonical_snapshot().navigation.directory(id)?.clone()),
