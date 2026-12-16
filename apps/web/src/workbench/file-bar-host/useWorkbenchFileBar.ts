@@ -63,11 +63,6 @@ const FILE_BAR_PANEL_ID = 'file-bar';
 const DIVIDER_KEY_STEP = 10;
 /** The divider between the docked File Bar and the terminal area. */
 const DIVIDER_WIDTH = 1;
-/**
- * What the terminal area keeps beside the docked File Bar: about 60 columns, which the Sidebar steps
- * aside to keep and the TUI hides its sidebar to keep.
- */
-const TERMINAL_AREA_MINIMUM_WIDTH = 481;
 
 type FileBarLoad =
 	| { readonly kind: 'failed' }
@@ -243,6 +238,21 @@ export interface WorkbenchFileBarView {
 	readonly toggle: WorkbenchFileBarToggle;
 }
 
+/** The File Bar's place in the layout of the Workspace the window shows, as the window lays it out. */
+export interface WorkbenchFileBarLayoutPlace {
+	/** The least width of the docked Areas beside it, which it docks only beside. */
+	readonly areasMinimumWidth: number;
+	/** Whether an Area maximized over the layout covers its place too, so it steps aside meanwhile. */
+	readonly covered: boolean;
+	/**
+	 * Moves it to the other side of the layout; absent where the layout gives it no side of its own,
+	 * where the device's side setting places it and a move writes that setting.
+	 */
+	readonly moveTo: ((side: FileBarPosition) => Promise<ActionResult<void>>) | undefined;
+	/** The side the layout gives it; null where the device's side setting places it. */
+	readonly side: FileBarPosition | null;
+}
+
 interface UseWorkbenchFileBarOptions {
 	readonly actionRuntime: ActionRuntime;
 	/** The Workbench's own scope, where the File Bar's Actions resolve. */
@@ -263,6 +273,8 @@ interface UseWorkbenchFileBarOptions {
 	readonly goToSearchEditorMatch: (direction: 'next' | 'previous') => boolean;
 	/** The sessions whose Git asks this window, which the overlay's Git commands keep while they run. */
 	readonly gitSessions: SourceControlGitSessions;
+	/** Its place in the layout of the Workspace the window shows. */
+	readonly layoutPlace: WorkbenchFileBarLayoutPlace;
 	/**
 	 * Present while the active Workspace's machine was deleted, which holds no files to show: the
 	 * File Bar holds no session of it and says so in place of its views.
@@ -369,6 +381,7 @@ export function useWorkbenchFileBar({
 	focusTerminal,
 	gitSessions,
 	goToSearchEditorMatch,
+	layoutPlace,
 	machineDeleted,
 	mobile,
 	notifications,
@@ -442,9 +455,12 @@ export function useWorkbenchFileBar({
 		userSettings === undefined
 			? 'right'
 			: readSetting(userSettings.getSnapshot().snapshot, 'appearance.file_bar.position');
-	const position = React.useSyncExternalStore(subscribeSettings, readPosition, readPosition);
+	const settingPosition = React.useSyncExternalStore(subscribeSettings, readPosition, readPosition);
+	// The layout's side wins where it gives one, as its moves do; else the device's setting does.
+	const position = layoutPlace.side ?? settingPosition;
+	const { areasMinimumWidth } = layoutPlace;
 	// The File Bar moves once the settings file answers with its side, as every Client reads it there.
-	const move = React.useMemo(
+	const settingMove = React.useMemo(
 		() =>
 			userSettings === undefined
 				? undefined
@@ -464,6 +480,7 @@ export function useWorkbenchFileBar({
 					},
 		[userSettings],
 	);
+	const move = layoutPlace.moveTo ?? settingMove;
 	const commit = useMemoizedFn((next: FileBarLayout) => {
 		if (sameLayout(layoutReference.current, next)) return;
 		layoutReference.current = next;
@@ -494,7 +511,8 @@ export function useWorkbenchFileBar({
 	const [roomToDock, setRoomToDock] = React.useState(true);
 	const [overlayOpen, setOverlayOpen] = React.useState(false);
 	// The mobile layout never docks it, whatever room its panel group reports.
-	const stepsAside = mobile || !roomToDock;
+	// An Area maximized over the layout covers the File Bar's place too.
+	const stepsAside = mobile || layoutPlace.covered || !roomToDock;
 	// Gaining or losing the room to dock closes the File Bar over the terminal area or the window, so
 	// it docks again as it was left, as the Sidebar does across its docking width, while crossing the
 	// mobile width alone keeps it open in the other form, as it keeps the Sidebar; a surface opening
@@ -753,7 +771,7 @@ export function useWorkbenchFileBar({
 		const width = areaReference.current?.getBoundingClientRect().width ?? 0;
 		return width === 0
 			? Number.POSITIVE_INFINITY
-			: Math.floor(width - DIVIDER_WIDTH - TERMINAL_AREA_MINIMUM_WIDTH);
+			: Math.floor(width - DIVIDER_WIDTH - areasMinimumWidth);
 	};
 	const setWidth = useMemoizedFn((width: number) => {
 		const panel = panelReference.current;
@@ -855,9 +873,7 @@ export function useWorkbenchFileBar({
 		let frame = 0;
 		const measure = (): void => {
 			const { width } = area.getBoundingClientRect();
-			setRoomToDock(
-				width === 0 || width - DIVIDER_WIDTH - TERMINAL_AREA_MINIMUM_WIDTH >= minimumWidth,
-			);
+			setRoomToDock(width === 0 || width - DIVIDER_WIDTH - areasMinimumWidth >= minimumWidth);
 			cancelAnimationFrame(frame);
 			frame = requestAnimationFrame(fitColumn);
 		};
@@ -868,7 +884,7 @@ export function useWorkbenchFileBar({
 			cancelAnimationFrame(frame);
 			observer.disconnect();
 		};
-	}, [area, fitColumn, minimumWidth]);
+	}, [area, areasMinimumWidth, fitColumn, minimumWidth]);
 	// Over the terminal area the File Bar opens from where that area starts in the Workbench root, which
 	// changes only as the Sidebar docks or stops docking, so a window resize renders nothing.
 	const [overlayStart, setOverlayStart] = React.useState<number | null>(null);
@@ -1058,7 +1074,7 @@ export function useWorkbenchFileBar({
 				onResize,
 				onRowPointerDown: move === undefined ? null : moveDrag.onRowPointerDown,
 				panelReference,
-				terminalAreaMinSize: `${TERMINAL_AREA_MINIMUM_WIDTH}px`,
+				terminalAreaMinSize: `${areasMinimumWidth}px`,
 			},
 			overlay: null,
 		};

@@ -107,9 +107,12 @@ import type {
 import { workbenchEnvironmentMarkerView } from './model/workbenchEnvironmentMarkerView';
 import { WORKBENCH_RESIZE_TARGET_SIZE_PX } from './model/workbench-resize-target';
 import {
+	fileBarEdge,
 	implicitWorkbenchDockedLayout,
+	minimumDockedSize,
 	placeWorkbenchFileBar,
 	readWorkbenchDockedLayout,
+	WORKBENCH_AREA_MINIMUM,
 	type WorkbenchDockedAreaPlace,
 } from './model/workbench-docked-layout';
 import {
@@ -360,6 +363,67 @@ export function Workbench({
 		onManageMachines,
 		otherMachines,
 	});
+	// The Area of Tabs the keys act on, docked or floating, whose terminals alone take them.
+	const readKeysArea = () =>
+		projectWorkspaceRuntime.getFocusedTerminalContext()?.terminalContextId ?? null;
+	const keysArea = React.useSyncExternalStore(
+		projectWorkspaceRuntime.subscribeClientView,
+		readKeysArea,
+		readKeysArea,
+	);
+	// The shown Workspace's docked Areas. The mobile layout shows its first Area alone, and no Workspace
+	// shows one empty Area. A docked Area maximized in this window covers the others and the File Bar's
+	// place until restored, or until the keys go to another docked Area.
+	const { activeLocation } = view.projectWorkspaceState;
+	const shownWorkspace =
+		activeLocation.kind === 'workspace'
+			? findWorkbenchWorkspace(view.projectWorkspaceState, activeLocation.workspaceId)
+			: undefined;
+	const dockedTree =
+		terminalContext === null || shownWorkspace === undefined || view.mobileLayout
+			? implicitWorkbenchDockedLayout(terminalContext?.terminalContextId ?? NO_WORKSPACE_AREA)
+			: readWorkbenchDockedLayout(shownWorkspace);
+	const dockedTreeAreas = listDockedAreaContexts(dockedTree);
+	const { maximizedAreas } = view.areaLayout;
+	const maximizedSnapshot = React.useSyncExternalStore(
+		maximizedAreas.subscribe,
+		maximizedAreas.getSnapshot,
+		maximizedAreas.getSnapshot,
+	);
+	const storedMaximized =
+		shownWorkspace === undefined ? null : (maximizedSnapshot.get(shownWorkspace.id) ?? null);
+	const maximizedArea =
+		storedMaximized !== null &&
+		dockedTreeAreas.length > 1 &&
+		dockedTreeAreas.includes(storedMaximized) &&
+		(keysArea === storedMaximized || keysArea === null || !dockedTreeAreas.includes(keysArea))
+			? storedMaximized
+			: null;
+	React.useEffect(() => {
+		if (storedMaximized !== null && maximizedArea === null && shownWorkspace !== undefined) {
+			maximizedAreas.set(shownWorkspace.id, null);
+		}
+	}, [maximizedArea, maximizedAreas, shownWorkspace, storedMaximized]);
+	const hiddenAreas = React.useMemo(
+		() =>
+			new Set(maximizedArea === null ? [] : dockedTreeAreas.filter((id) => id !== maximizedArea)),
+		[dockedTreeAreas, maximizedArea],
+	);
+	// Where the authority lays Workspaces out, the File Bar keeps to the side the Workspace's layout
+	// gives it, the right without a layout of its own, and its moves change that layout; elsewhere the
+	// device's setting places it as it always has. It docks only where the docked Areas beside it keep
+	// their least width.
+	const placedByLayout =
+		view.areaLayout.serves && !view.mobileLayout && shownWorkspace !== undefined;
+	const shownAreasMinimum = minimumDockedSize(
+		maximizedArea === null ? dockedTree : { kind: 'tabs', terminalContextId: maximizedArea },
+	);
+	const fileBarLayoutPlace: WorkbenchFileBarHostOptions['layoutPlace'] = {
+		areasMinimumWidth: shownAreasMinimum?.width ?? WORKBENCH_AREA_MINIMUM.width,
+		covered: maximizedArea !== null,
+		moveTo: placedByLayout ? view.areaLayout.moveFileBar : undefined,
+		side: placedByLayout ? (fileBarEdge(dockedTree) ?? 'right') : null,
+	};
 	const useFileBarView: (options: WorkbenchFileBarHostOptions) => WorkbenchFileBarHostView | null =
 		mountedFileBarHost?.useView ?? useNoFileBarView;
 	const fileBarView = useFileBarView({
@@ -371,6 +435,7 @@ export function Workbench({
 		configuredCommandHeldLabels: configuredCommandKeys.keys.heldLabels,
 		desktopFileHost,
 		fileSessionPort,
+		layoutPlace: fileBarLayoutPlace,
 		layoutStorage,
 		machineMenu,
 		openExternal,
@@ -442,14 +507,6 @@ export function Workbench({
 		otherMachines?.subscribe ?? subscribeToNothing,
 		readMachineMarks,
 		readMachineMarks,
-	);
-	// The Area of Tabs the keys act on, docked or floating, whose terminals alone take them.
-	const readKeysArea = () =>
-		projectWorkspaceRuntime.getFocusedTerminalContext()?.terminalContextId ?? null;
-	const keysArea = React.useSyncExternalStore(
-		projectWorkspaceRuntime.subscribeClientView,
-		readKeysArea,
-		readKeysArea,
 	);
 	// The file contents unsaved here or in another window, whose content tabs show a dot.
 	const heldElsewhere = React.useSyncExternalStore(
@@ -553,6 +610,20 @@ export function Workbench({
 	}, [intl, machineMenu, tabMoveGroups]);
 	// The keyboard's Move to menu of a Tab of this Area, open below the Tab in its row; a Tab that left
 	// the Area closes it.
+	// Each docked Area's menu among several, the same function for an Area across renders.
+	const { dockedMenu, serves: servesAreas } = view.areaLayout;
+	const areaMenuOf = React.useMemo(() => {
+		const menus = new Map<string, () => readonly WorkbenchActionMenuEntry[]>();
+		return (terminalContextId: string) => {
+			if (!servesAreas) return undefined;
+			let menu = menus.get(terminalContextId);
+			if (menu === undefined) {
+				menu = () => dockedMenu(terminalContextId);
+				menus.set(terminalContextId, menu);
+			}
+			return menu;
+		};
+	}, [dockedMenu, servesAreas]);
 	const tabMoveMenuOf = (
 		context: WorkbenchTerminalContext,
 	): React.ComponentProps<typeof WorkbenchTabBar>['moveMenu'] => {
@@ -743,19 +814,8 @@ export function Workbench({
 		view.sidebarPresentation === 'overlay' ||
 		view.sidebarPresentation === 'fill' ||
 		fileBarOverlay?.fill === true;
-	// The shown Workspace's docked Areas as this window lays them out. The mobile layout shows its first
-	// Area alone, and no Workspace shows one empty Area.
-	const { activeLocation } = view.projectWorkspaceState;
-	const shownWorkspace =
-		activeLocation.kind === 'workspace'
-			? findWorkbenchWorkspace(view.projectWorkspaceState, activeLocation.workspaceId)
-			: undefined;
-	const dockedLayout = placeWorkbenchFileBar(
-		terminalContext === null || shownWorkspace === undefined || view.mobileLayout
-			? implicitWorkbenchDockedLayout(terminalContext?.terminalContextId ?? NO_WORKSPACE_AREA)
-			: readWorkbenchDockedLayout(shownWorkspace),
-		fileBar?.position ?? 'right',
-	);
+	// The shown Workspace's docked Areas as this window lays them out, the File Bar on its side.
+	const dockedLayout = placeWorkbenchFileBar(dockedTree, fileBar?.position ?? 'right');
 	const dockedAreas = listDockedAreaContexts(dockedLayout);
 	// With several docked Areas, the one the keys act on marks its Tab row.
 	const markedArea = dockedAreas.length > 1 ? keysArea : null;
@@ -839,6 +899,7 @@ export function Workbench({
 				tabModel={context.tabModel}
 				statusAdornments={agentPresentation.tabStatusAdornments}
 				tabIdentityIcons={agentPresentation.tabIdentityIcons}
+				areaMenu={dockedTreeAreas.length > 1 ? areaMenuOf(terminalContextId) : undefined}
 				moveMenu={tabMoveMenuOf(context)}
 				tabMenuItems={tabMenuItemsOf(terminalContextId)}
 				tabTitleMarks={tabTitleMarks}
@@ -1381,9 +1442,11 @@ export function Workbench({
 						<div className={styles['rightPanel']} data-slot='workbench-right-panel'>
 							<WorkbenchDockedLayout
 								fileBar={dockedFileBar}
+								hiddenAreas={hiddenAreas}
 								layer={dockedLayer}
 								layout={dockedLayout}
 								renderArea={renderDockedArea}
+								resizeSplit={view.areaLayout.resizeSplit}
 							/>
 						</div>
 					</ResizablePanel>

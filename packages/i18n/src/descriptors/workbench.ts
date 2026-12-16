@@ -2647,7 +2647,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.areas.merge.notApplied',
 		defaultMessage: enUSWorkbenchMessages['workbench.areas.merge.notApplied'],
 		description:
-			"Notice after merging a floating window's Tabs into an Area was refused or failed.",
+			"Notice after merging an Area's Tabs, a floating window's or a docked Area's, into another Area was refused or failed.",
 	},
 	areasStale: {
 		id: 'workbench.areas.stale',
@@ -2666,6 +2666,59 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.areas.resize.notApplied'],
 		description:
 			'Notice after dragging the divider between two Areas of the layout was refused or failed; the divider goes back to where it was.',
+	},
+	areasMenu: {
+		id: 'workbench.areas.menu',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.menu'],
+		description:
+			"Accessible name of the button at the end of an Area's Tab row that opens the Area's menu, which a right-click on the row's empty space opens too.",
+	},
+	areasMaximize: {
+		id: 'workbench.areas.maximize',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.maximize'],
+		description:
+			'Area menu row that shows the Area over the whole layout in this window only, the other Areas and the File Bar out of sight until restored.',
+	},
+	areasRestore: {
+		id: 'workbench.areas.restore',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.restore'],
+		description: 'Area menu row of a maximized Area that shows the whole layout again.',
+	},
+	areasMaximizeToggle: {
+		id: 'workbench.areas.maximizeToggle',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.maximizeToggle'],
+		description:
+			'Action search title of the Action that maximizes the Area the keys act on over the whole layout in this window, or restores the layout.',
+	},
+	areasFloat: {
+		id: 'workbench.areas.float',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.float'],
+		description:
+			"Area menu row that makes the docked Area, with all its Tabs, a floating window of its Workspace; the layout's last Area of Tabs has none.",
+	},
+	areasClose: {
+		id: 'workbench.areas.close',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.close'],
+		description:
+			"Area menu row that closes every Tab of the docked Area, asking first as closing Tabs does, after which the Area leaves the layout; the layout's last Area of Tabs has none.",
+	},
+	areasRelocate: {
+		id: 'workbench.areas.relocate',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.relocate'],
+		description:
+			'Title of the Action that moves a whole Area, an Area of Tabs or the File Bar, within the layout, into a floating window, or back into the layout.',
+	},
+	areasMergeAction: {
+		id: 'workbench.areas.mergeAction',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.mergeAction'],
+		description:
+			"Title of the Action that appends an Area's Tabs to another Area of Tabs, after which the first Area leaves.",
+	},
+	areasSplitResize: {
+		id: 'workbench.areas.splitResize',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.splitResize'],
+		description:
+			'Title of the Action that sets the shares of two Areas of the layout, as dragging the divider between them does.',
 	},
 	contentMoveMenu: {
 		id: 'workbench.contents.move.menu',
@@ -2891,13 +2944,13 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.floating.merge',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.merge'],
 		description:
-			"Floating window menu row that appends the window's Tabs to an Area of the layout; {name} is the Tab that Area shows.",
+			"Floating window and Area menu row that appends the Area's Tabs to another Area of Tabs; {name} is the Tab that other Area shows.",
 	},
 	floatingWindowPutBack: {
 		id: 'workbench.floating.putBack',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.putBack'],
 		description:
-			"Floating window menu row, while the layout's Area has no Tab, that makes the window's Tabs its Tabs.",
+			"Floating window menu row that puts the window back into the layout as an Area of its own, right of the docked Areas; a window of a Workspace whose layout's Area has no Tab gives that Area its Tabs instead.",
 	},
 	floatingWindowDock: {
 		id: 'workbench.floating.dock',

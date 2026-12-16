@@ -377,7 +377,7 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.fileBar.position.label': 'Position',
 	'terminal.settings.page.fileBar.position.aliases': 'side, left, right',
 	'terminal.settings.page.fileBar.position.description':
-		'Which side of the terminal area the File Bar docks on.',
+		'Which side of the terminal area the File Bar docks on in a new Workspace. Open Workspaces keep theirs.',
 	'terminal.settings.page.fileBar.position.right': 'Right',
 	'terminal.settings.page.fileBar.position.left': 'Left',
 	'terminal.settings.page.fileBar.confirmDelete.label': 'Confirm delete',

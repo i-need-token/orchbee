@@ -502,7 +502,7 @@ export type WorkbenchTabDestination =
 	| { readonly kind: 'float' };
 
 /** Where a whole Area moves. */
-type WorkbenchAreaDestination =
+export type WorkbenchAreaDestination =
 	/** Docked on that side of a docked Area, or along that edge of the whole layout. */
 	| {
 			readonly direction: WorkbenchAuthorityPanelDirection;

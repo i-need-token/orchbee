@@ -11,3 +11,25 @@
 	z-index: var(--ob-ref-layer-raised);
 	background: var(--ob-sys-color-border-default);
 }
+
+/* A divider that moves, as the File Bar's does: its cursor follows the split, and hover, a drag and
+   focus strengthen its line. */
+.divider[data-resizable][aria-orientation='vertical'] {
+	cursor: col-resize;
+}
+
+.divider[data-resizable][aria-orientation='horizontal'] {
+	cursor: row-resize;
+}
+
+.divider[data-resizable]:hover,
+.divider[data-separator='hover'],
+.divider[data-separator='active'] {
+	background: var(--ob-sys-color-border-strong);
+}
+
+.divider:focus-visible {
+	outline: none;
+	background: var(--ob-sys-color-border-focus);
+	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-focus);
+}

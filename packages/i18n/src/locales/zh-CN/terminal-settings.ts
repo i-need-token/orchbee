@@ -353,7 +353,8 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.fileBar.groups.sourceControl': '源代码管理',
 	'terminal.settings.page.fileBar.position.label': '位置',
 	'terminal.settings.page.fileBar.position.aliases': '左侧, 右侧',
-	'terminal.settings.page.fileBar.position.description': '文件栏停靠在终端区域的哪一侧。',
+	'terminal.settings.page.fileBar.position.description':
+		'新工作区的文件栏停靠在终端区域的哪一侧；已经打开的工作区不变。',
 	'terminal.settings.page.fileBar.position.right': '右侧',
 	'terminal.settings.page.fileBar.position.left': '左侧',
 	'terminal.settings.page.fileBar.confirmDelete.label': '删除前确认',
