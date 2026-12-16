@@ -235,7 +235,8 @@ fn action_availability(
     {
         return ActionAvailability::Hidden;
     }
-    if action == MenuAction::NewContentTerminal && !facts.areas {
+    // A Panel holds one content, so no terminal joins one.
+    if action == MenuAction::NewContentTerminal {
         return ActionAvailability::Hidden;
     }
     // Floating windows come from a Session that serves the Area commands. Next Area needs one to
@@ -3311,7 +3312,6 @@ impl WorkbenchClientUi {
         if self.panel_operation_starting(
             crate::workbench_state::PanelRequestKind::CreateChild {
                 drawer: self.child_drawer_start,
-                areas: self.serves_area_commands(),
             },
             provider,
             launch,

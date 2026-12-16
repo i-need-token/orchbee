@@ -41,16 +41,6 @@ pub struct WorkbenchTabCloseAdmission<'a> {
     content_id: Option<WorkbenchContentId>,
 }
 
-/// What a content Close names: a file, which closes at once, or one terminal content.
-enum NamedContent {
-    File,
-    /// The Presentations of a terminal content, and whether its Panel holds other contents.
-    Terminal(
-        Vec<orchbee_workbench_protocol::TerminalPresentationId>,
-        bool,
-    ),
-}
-
 #[allow(clippy::large_enum_variant)]
 pub enum WorkbenchWorkspaceCloseBegin<'a> {
     Ready(WorkbenchCommandResult),
@@ -177,38 +167,24 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
                     .retain_rejection(self.command, WorkbenchRejectionReason::PanelUnavailable),
             );
         }
-        let named = match (panel.flatten(), &self.content_id) {
+        // A content Close names its Panel's content: a file closes at once, and a terminal closes
+        // with its Panel, as a Panel Close does.
+        let names_file = match (panel.flatten(), &self.content_id) {
             (Some(panel), Some(content_id)) => {
-                match panel
-                    .content_position(content_id.as_str())
-                    .map(|position| &panel.contents[position])
-                {
-                    None => {
-                        return WorkbenchTabCloseResolution::Ready(
-                            self.authority.retain_rejection(
-                                self.command,
-                                WorkbenchRejectionReason::ContentUnavailable,
-                            ),
-                        );
-                    }
-                    Some(PanelContent::File(_)) => Some(NamedContent::File),
-                    Some(PanelContent::Terminal(terminal)) => Some(NamedContent::Terminal(
-                        terminal
-                            .presentations()
-                            .map(|presentation| presentation.presentation_id.clone())
-                            .collect(),
-                        panel.contents.len() > 1,
-                    )),
+                if !panel.holds_content(content_id.as_str()) {
+                    return WorkbenchTabCloseResolution::Ready(self.authority.retain_rejection(
+                        self.command,
+                        WorkbenchRejectionReason::ContentUnavailable,
+                    ));
                 }
+                matches!(panel.content, PanelContent::File(_))
             }
-            _ => None,
+            _ => false,
         };
+        if names_file {
+            return self.close_file();
+        }
         let single_panel = matches!(tab.root, orchbee_workbench_protocol::PanelNode::Panel(_));
-        let content = match named {
-            Some(NamedContent::File) => return self.close_file(),
-            Some(NamedContent::Terminal(presentations, shared)) => Some((presentations, shared)),
-            None => None,
-        };
         let tab_members: Vec<_> = self
             .membership
             .members_for_tab(&self.tab_id)
@@ -225,9 +201,6 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
                                 .presentation_id
                                 .as_ref()
                                 .is_none_or(|presentation| member.presentation_id() == presentation)
-                            && content.as_ref().is_none_or(|(presentations, _)| {
-                                presentations.contains(member.presentation_id())
-                            })
                     })
                     .cloned()
                     .collect();
@@ -235,10 +208,6 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
                 let scope = if self.presentation_id.is_some() {
                     // One child leaves its Panel, and so its Tab, in place.
                     CloseScope::Child
-                } else if content.as_ref().is_some_and(|(_, shared)| *shared) {
-                    // A terminal content beside others leaves its Panel in place; the Panel's only
-                    // content closes it as a Panel Close does.
-                    CloseScope::Content
                 } else if single_panel {
                     CloseScope::Tab
                 } else {
@@ -247,8 +216,7 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
                 (members, scope)
             }
         };
-        // A Tab or Panel scope removes every content it holds; a terminal content or child leaves
-        // the Panel's file contents in place.
+        // A Tab or Panel scope removes every content it holds; a child leaves its Panel in place.
         let unsaved = match scope {
             CloseScope::Tab => self.authority.panels_hold_unsaved(tab.root.panels()),
             CloseScope::Panel => self.authority.panels_hold_unsaved(panel.flatten()),
@@ -340,8 +308,8 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
         }))
     }
 
-    /// Closes the named file content at once, in one commit; an emptied Panel closes, then its
-    /// emptied Tab. An open Close over its Panel, or a terminal still settling there, answers
+    /// Closes the named file content at once, in one commit, with its Panel, and then its emptied
+    /// Tab. An open Close over its Panel, or a terminal still settling there, answers
     /// `terminal-busy`; a Client holding unsaved changes to the content, `content-unsaved`.
     fn close_file(self) -> WorkbenchTabCloseResolution<'a> {
         let Self {

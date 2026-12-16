@@ -563,24 +563,16 @@ pub(crate) fn render(
             field(out, text.workspace, &workspace_text(&doc.row.context))
         }
         Projection::PanelList(rows) => table(out, &text.panel_headers, rows, |row| {
-            let terminal = terminal_cell(
-                row.primary_terminal_id.as_ref(),
-                row.primary_unavailable_directory.as_ref(),
-                text,
-            );
-            // The cell shows the first terminal; `panel get` lists every content.
-            let shown = usize::from(row.primary_presentation_id.is_some());
-            let more = row.contents.len().saturating_sub(shown);
             vec![
                 row.panel_id.clone(),
                 table_label(&row.display_label),
                 row.workspace_id.clone(),
                 row.tab_id.clone(),
-                if more == 0 {
-                    terminal
-                } else {
-                    CliText::new(locale).cli_more_contents(&terminal, more)
-                },
+                terminal_cell(
+                    row.primary_terminal_id.as_ref(),
+                    row.primary_unavailable_directory.as_ref(),
+                    text,
+                ),
             ]
         }),
         Projection::PanelGet(doc) => panel_doc(out, doc, locale),
@@ -1075,10 +1067,10 @@ fn status(
     )
 }
 
-/// `panel get`: the Panel's name, where it sits and its first terminal, then each
-/// child terminal a restore held, which has no terminal for `terminal list` to
-/// list, with why, then every other content the Panel stacks. The split position and
-/// the other members stay in JSON; `terminal list --panel` lists every terminal of the Panel.
+/// `panel get`: the Panel's name, where it sits and its terminal, then each child
+/// terminal a restore held, which has no terminal for `terminal list` to list, with
+/// why, or the file it holds instead. The split position and the other members stay
+/// in JSON; `terminal list --panel` lists every terminal of the Panel.
 fn panel_doc(out: &mut Bounded, doc: &PanelDoc, locale: Locale) -> Result<(), TooLarge> {
     let cli = CliText::new(locale);
     let text = cli.cli_labels();
@@ -1111,26 +1103,15 @@ fn panel_doc(out: &mut Bounded, doc: &PanelDoc, locale: Locale) -> Result<(), To
                 )
             }),
     );
-    // The first terminal content is shown above; each other content gets its own line.
-    let mut first_terminal = doc.primary_presentation.is_some();
-    for content in &doc.row.contents {
-        match content {
-            ContentRow::Terminal { .. } if first_terminal => first_terminal = false,
-            ContentRow::Terminal { primary, .. } => fields.push((
-                text.terminal,
-                cli.cli_child_terminal(
-                    &quoted(&primary.display_label),
-                    &presentation_cell(primary, locale),
-                ),
-            )),
-            ContentRow::File { label, path, .. } => fields.push((
-                text.file,
-                path.as_deref().map_or_else(
-                    || quoted(label),
-                    |path| cli.cli_child_terminal(&quoted(label), &quoted(path)),
-                ),
-            )),
-        }
+    // A terminal is shown above; a file gets a line of its own.
+    if let ContentRow::File { label, path, .. } = &doc.row.content {
+        fields.push((
+            text.file,
+            path.as_deref().map_or_else(
+                || quoted(label),
+                |path| cli.cli_child_terminal(&quoted(label), &quoted(path)),
+            ),
+        ));
     }
     // The values start where `field` starts them, or past a longer label such as Child terminal.
     let label_width = fields

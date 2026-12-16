@@ -309,11 +309,7 @@ fn workspace_unbound_primary_child_and_split_preserve_missing_target_and_boundar
                     let PanelNode::Panel(found_panel) = &mut context.tabs[1].root else {
                         unreachable!()
                     };
-                    let Some(found_terminal) = found_panel
-                        .contents
-                        .iter_mut()
-                        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-                    else {
+                    let Some(found_terminal) = found_panel.content.terminal_mut() else {
                         unreachable!()
                     };
                     let primary_presentation = &mut found_terminal.primary_presentation;
@@ -339,11 +335,7 @@ fn workspace_unbound_primary_child_and_split_preserve_missing_target_and_boundar
                     let PanelNode::Panel(found_panel) = &mut sibling else {
                         unreachable!()
                     };
-                    let Some(found_terminal) = found_panel
-                        .contents
-                        .iter_mut()
-                        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-                    else {
+                    let Some(found_terminal) = found_panel.content.terminal_mut() else {
                         unreachable!()
                     };
                     let panel_id = &mut found_panel.panel_id;
@@ -406,11 +398,7 @@ fn indexed_workspace_move_preserves_complete_split_records_and_other_contexts() 
             let PanelNode::Panel(found_panel) = &mut sibling else {
                 unreachable!()
             };
-            let Some(found_terminal) = found_panel
-                .contents
-                .iter_mut()
-                .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-            else {
+            let Some(found_terminal) = found_panel.content.terminal_mut() else {
                 unreachable!()
             };
             let panel_id = &mut found_panel.panel_id;

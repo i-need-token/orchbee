@@ -51,37 +51,42 @@
 							"label": "Shell",
 							"pinned": false,
 							"root": {
-								"contents": [
+								"childPresentations": [
 									{
-										"childPresentations": [
-											{
-												"binding": null,
-												"customLabel": null,
-												"label": "Shell",
-												"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
-											}
-										],
-										"kind": "terminal",
-										"primaryPresentation": {
-											"binding": null,
-											"customLabel": null,
-											"label": "Shell",
-											"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
-										}
-									},
-									{
-										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-										"kind": "file",
-										"label": "readme.md",
-										"machine": "local",
-										"path": "/home/user/project/readme.md"
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
 									}
 								],
 								"kind": "panel",
-								"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+								"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+								"primaryPresentation": {
+									"binding": null,
+									"customLabel": null,
+									"label": "Shell",
+									"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+								}
 							},
 							"tabId": "88888888888888888888888888888888"
+						},
+						{
+							"groupId": null,
+							"label": "readme.md",
+							"pinned": false,
+							"root": {
+								"content": {
+									"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+									"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+									"kind": "file",
+									"label": "readme.md",
+									"machine": "local",
+									"path": "/home/user/project/readme.md"
+								},
+								"kind": "panel",
+								"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+							},
+							"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
 						}
 					],
 					"terminalContextId": "33333333333333333333333333333333"
@@ -174,16 +179,14 @@
 							"label": "readme.md",
 							"pinned": false,
 							"root": {
-								"contents": [
-									{
-										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-										"kind": "file",
-										"label": "readme.md",
-										"machine": "local",
-										"path": "/home/user/project/readme.md"
-									}
-								],
+								"content": {
+									"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+									"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+									"kind": "file",
+									"label": "readme.md",
+									"machine": "local",
+									"path": "/home/user/project/readme.md"
+								},
 								"kind": "panel",
 								"panelId": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
 							},
@@ -278,27 +281,35 @@
 							"label": "readme.md",
 							"pinned": false,
 							"root": {
-								"contents": [
-									{
-										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-										"kind": "file",
-										"label": "readme.md",
-										"machine": "local",
-										"path": "/home/user/project/readme.md"
-									},
-									{
-										"contentId": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
-										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":null,\"path\":null}}",
-										"kind": "file",
-										"label": "Changes",
-										"machine": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
-									}
-								],
+								"content": {
+									"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+									"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+									"kind": "file",
+									"label": "readme.md",
+									"machine": "local",
+									"path": "/home/user/project/readme.md"
+								},
 								"kind": "panel",
 								"panelId": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
 							},
 							"tabId": "99999999999999999999999999999999"
+						},
+						{
+							"groupId": null,
+							"label": "Changes",
+							"pinned": false,
+							"root": {
+								"content": {
+									"contentId": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
+									"editor": "{\"kind\":\"file\",\"resource\":{\"key\":null,\"path\":null}}",
+									"kind": "file",
+									"label": "Changes",
+									"machine": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
+								},
+								"kind": "panel",
+								"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+							},
+							"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
 						}
 					],
 					"terminalContextId": "44444444444444444444444444444444"
@@ -311,32 +322,34 @@
 							"label": "Shell",
 							"pinned": false,
 							"root": {
-								"contents": [
-									{
-										"childPresentations": [],
-										"kind": "terminal",
-										"primaryPresentation": {
-											"binding": null,
-											"customLabel": null,
-											"label": "Shell",
-											"presentationId": "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3"
-										}
-									},
-									{
-										"childPresentations": [],
-										"kind": "terminal",
-										"primaryPresentation": {
-											"binding": null,
-											"customLabel": null,
-											"label": "Shell",
-											"presentationId": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
-										}
-									}
-								],
+								"childPresentations": [],
 								"kind": "panel",
-								"panelId": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+								"panelId": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+								"primaryPresentation": {
+									"binding": null,
+									"customLabel": null,
+									"label": "Shell",
+									"presentationId": "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3"
+								}
 							},
 							"tabId": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+						},
+						{
+							"groupId": null,
+							"label": "Shell",
+							"pinned": false,
+							"root": {
+								"childPresentations": [],
+								"kind": "panel",
+								"panelId": "f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5",
+								"primaryPresentation": {
+									"binding": null,
+									"customLabel": null,
+									"label": "Shell",
+									"presentationId": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+								}
+							},
+							"tabId": "f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6"
 						}
 					],
 					"terminalContextId": "55555555555555555555555555555555"
@@ -483,16 +496,14 @@
 								"label": "readme.md",
 								"pinned": false,
 								"root": {
-									"contents": [
-										{
-											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-											"kind": "file",
-											"label": "readme.md",
-											"machine": "local",
-											"path": "/home/user/project/readme.md"
-										}
-									],
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "/home/user/project/readme.md"
+									},
 									"kind": "panel",
 									"panelId": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
 								},
@@ -593,27 +604,35 @@
 							"label": "readme.md",
 							"pinned": false,
 							"root": {
-								"contents": [
-									{
-										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-										"kind": "file",
-										"label": "readme.md",
-										"machine": "local",
-										"path": "/home/user/project/readme.md"
-									},
-									{
-										"contentId": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
-										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":null,\"path\":null}}",
-										"kind": "file",
-										"label": "Changes",
-										"machine": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
-									}
-								],
+								"content": {
+									"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+									"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+									"kind": "file",
+									"label": "readme.md",
+									"machine": "local",
+									"path": "/home/user/project/readme.md"
+								},
 								"kind": "panel",
 								"panelId": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
 							},
 							"tabId": "99999999999999999999999999999999"
+						},
+						{
+							"groupId": null,
+							"label": "Changes",
+							"pinned": false,
+							"root": {
+								"content": {
+									"contentId": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
+									"editor": "{\"kind\":\"file\",\"resource\":{\"key\":null,\"path\":null}}",
+									"kind": "file",
+									"label": "Changes",
+									"machine": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
+								},
+								"kind": "panel",
+								"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+							},
+							"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
 						}
 					],
 					"terminalContextId": "44444444444444444444444444444444"
@@ -626,32 +645,34 @@
 							"label": "Shell",
 							"pinned": false,
 							"root": {
-								"contents": [
-									{
-										"childPresentations": [],
-										"kind": "terminal",
-										"primaryPresentation": {
-											"binding": null,
-											"customLabel": null,
-											"label": "Shell",
-											"presentationId": "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3"
-										}
-									},
-									{
-										"childPresentations": [],
-										"kind": "terminal",
-										"primaryPresentation": {
-											"binding": null,
-											"customLabel": null,
-											"label": "Shell",
-											"presentationId": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
-										}
-									}
-								],
+								"childPresentations": [],
 								"kind": "panel",
-								"panelId": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+								"panelId": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+								"primaryPresentation": {
+									"binding": null,
+									"customLabel": null,
+									"label": "Shell",
+									"presentationId": "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3"
+								}
 							},
 							"tabId": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+						},
+						{
+							"groupId": null,
+							"label": "Shell",
+							"pinned": false,
+							"root": {
+								"childPresentations": [],
+								"kind": "panel",
+								"panelId": "f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5",
+								"primaryPresentation": {
+									"binding": null,
+									"customLabel": null,
+									"label": "Shell",
+									"presentationId": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+								}
+							},
+							"tabId": "f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6"
 						}
 					],
 					"terminalContextId": "55555555555555555555555555555555"
@@ -670,72 +691,7 @@
 	"invalidDocuments": [
 		{
 			"boundary": "schema",
-			"name": "areas-panel-empty-contents",
-			"value": {
-				"kind": "workbench.snapshot",
-				"navigation": {
-					"directories": [],
-					"projects": [],
-					"workspaces": [
-						{
-							"label": "Workspace",
-							"primaryDirectoryId": null,
-							"projectId": null,
-							"terminalContextId": "33333333333333333333333333333333",
-							"workspaceId": "22222222222222222222222222222222",
-							"layout": {
-								"root": {
-									"children": [
-										{
-											"node": {
-												"kind": "tabs",
-												"terminalContextId": "33333333333333333333333333333333"
-											},
-											"slotId": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0"
-										},
-										{
-											"node": {
-												"areaId": "66666666666666666666666666666666",
-												"kind": "file-bar"
-											},
-											"slotId": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
-										}
-									],
-									"kind": "split",
-									"orientation": "horizontal",
-									"splitId": "77777777777777777777777777777777"
-								}
-							}
-						}
-					]
-				},
-				"protocolVersion": 1,
-				"revision": "1",
-				"sessionId": "11111111111111111111111111111111",
-				"terminalContexts": [
-					{
-						"groups": [],
-						"tabs": [
-							{
-								"groupId": null,
-								"label": "Shell",
-								"pinned": false,
-								"root": {
-									"contents": [],
-									"kind": "panel",
-									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
-								},
-								"tabId": "88888888888888888888888888888888"
-							}
-						],
-						"terminalContextId": "33333333333333333333333333333333"
-					}
-				]
-			}
-		},
-		{
-			"boundary": "schema",
-			"name": "areas-panel-one-terminal-content",
+			"name": "areas-panel-contents",
 			"value": {
 				"kind": "workbench.snapshot",
 				"navigation": {
@@ -788,7 +744,14 @@
 								"root": {
 									"contents": [
 										{
-											"childPresentations": [],
+											"childPresentations": [
+												{
+													"binding": null,
+													"customLabel": null,
+													"label": "Shell",
+													"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
+												}
+											],
 											"kind": "terminal",
 											"primaryPresentation": {
 												"binding": null,
@@ -796,12 +759,119 @@
 												"label": "Shell",
 												"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
 											}
+										},
+										{
+											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+											"kind": "file",
+											"label": "readme.md",
+											"machine": "local",
+											"path": "/home/user/project/readme.md"
 										}
 									],
 									"kind": "panel",
 									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
 								},
 								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "schema",
+			"name": "areas-panel-terminal-content",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "22222222222222222222222222222222",
+							"layout": {
+								"root": {
+									"children": [
+										{
+											"node": {
+												"kind": "tabs",
+												"terminalContextId": "33333333333333333333333333333333"
+											},
+											"slotId": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0"
+										},
+										{
+											"node": {
+												"areaId": "66666666666666666666666666666666",
+												"kind": "file-bar"
+											},
+											"slotId": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+										}
+									],
+									"kind": "split",
+									"orientation": "horizontal",
+									"splitId": "77777777777777777777777777777777"
+								}
+							}
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "1",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"content": {
+										"childPresentations": [
+											{
+												"binding": null,
+												"customLabel": null,
+												"label": "Shell",
+												"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
+											}
+										],
+										"kind": "terminal",
+										"primaryPresentation": {
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+										}
+									},
+									"kind": "panel",
+									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+								},
+								"tabId": "88888888888888888888888888888888"
+							},
+							{
+								"groupId": null,
+								"label": "readme.md",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "/home/user/project/readme.md"
+									},
+									"kind": "panel",
+									"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+								},
+								"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
 							}
 						],
 						"terminalContextId": "33333333333333333333333333333333"
@@ -862,34 +932,29 @@
 								"label": "Shell",
 								"pinned": false,
 								"root": {
-									"contents": [
+									"childPresentations": [
 										{
-											"childPresentations": [],
-											"kind": "terminal",
-											"primaryPresentation": {
-												"binding": null,
-												"customLabel": null,
-												"label": "Shell",
-												"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
-											}
-										},
-										{
-											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-											"kind": "file",
-											"label": "readme.md",
-											"machine": "local",
-											"path": "/home/user/project/readme.md"
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
 										}
 									],
 									"kind": "panel",
 									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
-									"childPresentations": [],
 									"primaryPresentation": {
 										"binding": null,
 										"customLabel": null,
 										"label": "Shell",
-										"presentationId": "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3"
+										"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+									},
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "/home/user/project/readme.md"
 									}
 								},
 								"tabId": "88888888888888888888888888888888"
@@ -902,7 +967,7 @@
 		},
 		{
 			"boundary": "schema",
-			"name": "areas-panel-null-contents",
+			"name": "areas-panel-null-content",
 			"value": {
 				"kind": "workbench.snapshot",
 				"navigation": {
@@ -953,18 +1018,29 @@
 								"label": "Shell",
 								"pinned": false,
 								"root": {
-									"childPresentations": [],
+									"content": null,
 									"kind": "panel",
-									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
-									"primaryPresentation": {
-										"binding": null,
-										"customLabel": null,
-										"label": "Shell",
-										"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
-									},
-									"contents": null
+									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
 								},
 								"tabId": "88888888888888888888888888888888"
+							},
+							{
+								"groupId": null,
+								"label": "readme.md",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "/home/user/project/readme.md"
+									},
+									"kind": "panel",
+									"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+								},
+								"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
 							}
 						],
 						"terminalContextId": "33333333333333333333333333333333"
@@ -1025,29 +1101,34 @@
 								"label": "Shell",
 								"pinned": false,
 								"root": {
-									"contents": [
-										{
-											"childPresentations": [],
-											"kind": "terminal",
-											"primaryPresentation": {
-												"binding": null,
-												"customLabel": null,
-												"label": "Shell",
-												"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
-											}
-										},
-										{
-											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-											"kind": "file",
-											"label": "readme.md",
-											"path": "/home/user/project/readme.md"
-										}
-									],
+									"childPresentations": [],
 									"kind": "panel",
-									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+									}
 								},
 								"tabId": "88888888888888888888888888888888"
+							},
+							{
+								"groupId": null,
+								"label": "readme.md",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+										"kind": "file",
+										"label": "readme.md",
+										"path": "/home/user/project/readme.md"
+									},
+									"kind": "panel",
+									"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+								},
+								"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
 							}
 						],
 						"terminalContextId": "33333333333333333333333333333333"
@@ -1108,30 +1189,35 @@
 								"label": "Shell",
 								"pinned": false,
 								"root": {
-									"contents": [
-										{
-											"childPresentations": [],
-											"kind": "terminal",
-											"primaryPresentation": {
-												"binding": null,
-												"customLabel": null,
-												"label": "Shell",
-												"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
-											}
-										},
-										{
-											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-											"editor": "",
-											"kind": "file",
-											"label": "readme.md",
-											"machine": "local",
-											"path": "/home/user/project/readme.md"
-										}
-									],
+									"childPresentations": [],
 									"kind": "panel",
-									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+									}
 								},
 								"tabId": "88888888888888888888888888888888"
+							},
+							{
+								"groupId": null,
+								"label": "readme.md",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "/home/user/project/readme.md"
+									},
+									"kind": "panel",
+									"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+								},
+								"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
 							}
 						],
 						"terminalContextId": "33333333333333333333333333333333"
@@ -1192,30 +1278,35 @@
 								"label": "Shell",
 								"pinned": false,
 								"root": {
-									"contents": [
-										{
-											"childPresentations": [],
-											"kind": "terminal",
-											"primaryPresentation": {
-												"binding": null,
-												"customLabel": null,
-												"label": "Shell",
-												"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
-											}
-										},
-										{
-											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"readme.md\",\"path\":\"readme.md\"}}",
-											"kind": "file",
-											"label": "readme.md",
-											"machine": "local",
-											"path": "readme.md"
-										}
-									],
+									"childPresentations": [],
 									"kind": "panel",
-									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+									}
 								},
 								"tabId": "88888888888888888888888888888888"
+							},
+							{
+								"groupId": null,
+								"label": "readme.md",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"readme.md\",\"path\":\"readme.md\"}}",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "readme.md"
+									},
+									"kind": "panel",
+									"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+								},
+								"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
 							}
 						],
 						"terminalContextId": "33333333333333333333333333333333"
@@ -1261,37 +1352,42 @@
 								"label": "Shell",
 								"pinned": false,
 								"root": {
-									"contents": [
+									"childPresentations": [
 										{
-											"childPresentations": [
-												{
-													"binding": null,
-													"customLabel": null,
-													"label": "Shell",
-													"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
-												}
-											],
-											"kind": "terminal",
-											"primaryPresentation": {
-												"binding": null,
-												"customLabel": null,
-												"label": "Shell",
-												"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
-											}
-										},
-										{
-											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-											"kind": "file",
-											"label": "readme.md",
-											"machine": "local",
-											"path": "/home/user/project/readme.md"
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
 										}
 									],
 									"kind": "panel",
-									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+									}
 								},
 								"tabId": "88888888888888888888888888888888"
+							},
+							{
+								"groupId": null,
+								"label": "readme.md",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "/home/user/project/readme.md"
+									},
+									"kind": "panel",
+									"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+								},
+								"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
 							}
 						],
 						"terminalContextId": "33333333333333333333333333333333"
@@ -1405,16 +1501,14 @@
 								"label": "readme.md",
 								"pinned": false,
 								"root": {
-									"contents": [
-										{
-											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-											"kind": "file",
-											"label": "readme.md",
-											"machine": "local",
-											"path": "/home/user/project/readme.md"
-										}
-									],
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "/home/user/project/readme.md"
+									},
 									"kind": "panel",
 									"panelId": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
 								},
@@ -1478,37 +1572,42 @@
 								"label": "Shell",
 								"pinned": false,
 								"root": {
-									"contents": [
+									"childPresentations": [
 										{
-											"childPresentations": [
-												{
-													"binding": null,
-													"customLabel": null,
-													"label": "Shell",
-													"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
-												}
-											],
-											"kind": "terminal",
-											"primaryPresentation": {
-												"binding": null,
-												"customLabel": null,
-												"label": "Shell",
-												"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
-											}
-										},
-										{
-											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-											"kind": "file",
-											"label": "readme.md",
-											"machine": "local",
-											"path": "/home/user/project/readme.md"
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
 										}
 									],
 									"kind": "panel",
-									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+									}
 								},
 								"tabId": "88888888888888888888888888888888"
+							},
+							{
+								"groupId": null,
+								"label": "readme.md",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "/home/user/project/readme.md"
+									},
+									"kind": "panel",
+									"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+								},
+								"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
 							}
 						],
 						"terminalContextId": "33333333333333333333333333333333"
@@ -1604,27 +1703,35 @@
 								"label": "readme.md",
 								"pinned": false,
 								"root": {
-									"contents": [
-										{
-											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-											"kind": "file",
-											"label": "readme.md",
-											"machine": "local",
-											"path": "/home/user/project/readme.md"
-										},
-										{
-											"contentId": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":null,\"path\":null}}",
-											"kind": "file",
-											"label": "Changes",
-											"machine": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
-										}
-									],
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "/home/user/project/readme.md"
+									},
 									"kind": "panel",
 									"panelId": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
 								},
 								"tabId": "99999999999999999999999999999999"
+							},
+							{
+								"groupId": null,
+								"label": "Changes",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":null,\"path\":null}}",
+										"kind": "file",
+										"label": "Changes",
+										"machine": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
+									},
+									"kind": "panel",
+									"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+								},
+								"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
 							}
 						],
 						"terminalContextId": "44444444444444444444444444444444"
@@ -1637,32 +1744,34 @@
 								"label": "Shell",
 								"pinned": false,
 								"root": {
-									"contents": [
-										{
-											"childPresentations": [],
-											"kind": "terminal",
-											"primaryPresentation": {
-												"binding": null,
-												"customLabel": null,
-												"label": "Shell",
-												"presentationId": "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3"
-											}
-										},
-										{
-											"childPresentations": [],
-											"kind": "terminal",
-											"primaryPresentation": {
-												"binding": null,
-												"customLabel": null,
-												"label": "Shell",
-												"presentationId": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
-											}
-										}
-									],
+									"childPresentations": [],
 									"kind": "panel",
-									"panelId": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+									"panelId": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3"
+									}
 								},
 								"tabId": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+							},
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"childPresentations": [],
+									"kind": "panel",
+									"panelId": "f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+									}
+								},
+								"tabId": "f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6"
 							}
 						],
 						"terminalContextId": "55555555555555555555555555555555"
@@ -1723,30 +1832,35 @@
 								"label": "Shell",
 								"pinned": false,
 								"root": {
-									"contents": [
-										{
-											"childPresentations": [],
-											"kind": "terminal",
-											"primaryPresentation": {
-												"binding": null,
-												"customLabel": null,
-												"label": "Shell",
-												"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
-											}
-										},
-										{
-											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-											"editor": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
-											"kind": "file",
-											"label": "readme.md",
-											"machine": "local",
-											"path": "/home/user/project/readme.md"
-										}
-									],
+									"childPresentations": [],
 									"kind": "panel",
-									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+									}
 								},
 								"tabId": "88888888888888888888888888888888"
+							},
+							{
+								"groupId": null,
+								"label": "readme.md",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "/home/user/project/readme.md"
+									},
+									"kind": "panel",
+									"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+								},
+								"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
 							}
 						],
 						"terminalContextId": "33333333333333333333333333333333"
@@ -1813,37 +1927,42 @@
 								"label": "Shell",
 								"pinned": false,
 								"root": {
-									"contents": [
+									"childPresentations": [
 										{
-											"childPresentations": [
-												{
-													"binding": null,
-													"customLabel": null,
-													"label": "Shell",
-													"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
-												}
-											],
-											"kind": "terminal",
-											"primaryPresentation": {
-												"binding": null,
-												"customLabel": null,
-												"label": "Shell",
-												"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
-											}
-										},
-										{
-											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-											"kind": "file",
-											"label": "readme.md",
-											"machine": "local",
-											"path": "/home/user/project/readme.md"
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
 										}
 									],
 									"kind": "panel",
-									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+									}
 								},
 								"tabId": "88888888888888888888888888888888"
+							},
+							{
+								"groupId": null,
+								"label": "readme.md",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "/home/user/project/readme.md"
+									},
+									"kind": "panel",
+									"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+								},
+								"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
 							}
 						],
 						"terminalContextId": "33333333333333333333333333333333"
@@ -1887,37 +2006,42 @@
 								"label": "Shell",
 								"pinned": false,
 								"root": {
-									"contents": [
+									"childPresentations": [
 										{
-											"childPresentations": [
-												{
-													"binding": null,
-													"customLabel": null,
-													"label": "Shell",
-													"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
-												}
-											],
-											"kind": "terminal",
-											"primaryPresentation": {
-												"binding": null,
-												"customLabel": null,
-												"label": "Shell",
-												"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
-											}
-										},
-										{
-											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-											"kind": "file",
-											"label": "readme.md",
-											"machine": "local",
-											"path": "/home/user/project/readme.md"
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
 										}
 									],
 									"kind": "panel",
-									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+									}
 								},
 								"tabId": "88888888888888888888888888888888"
+							},
+							{
+								"groupId": null,
+								"label": "readme.md",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "/home/user/project/readme.md"
+									},
+									"kind": "panel",
+									"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+								},
+								"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
 							}
 						],
 						"terminalContextId": "33333333333333333333333333333333"
@@ -2012,27 +2136,35 @@
 								"label": "readme.md",
 								"pinned": false,
 								"root": {
-									"contents": [
-										{
-											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-											"kind": "file",
-											"label": "readme.md",
-											"machine": "local",
-											"path": "/home/user/project/readme.md"
-										},
-										{
-											"contentId": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":null,\"path\":null}}",
-											"kind": "file",
-											"label": "Changes",
-											"machine": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
-										}
-									],
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "/home/user/project/readme.md"
+									},
 									"kind": "panel",
 									"panelId": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
 								},
 								"tabId": "99999999999999999999999999999999"
+							},
+							{
+								"groupId": null,
+								"label": "Changes",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":null,\"path\":null}}",
+										"kind": "file",
+										"label": "Changes",
+										"machine": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
+									},
+									"kind": "panel",
+									"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+								},
+								"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
 							}
 						],
 						"terminalContextId": "44444444444444444444444444444444"
@@ -2045,32 +2177,34 @@
 								"label": "Shell",
 								"pinned": false,
 								"root": {
-									"contents": [
-										{
-											"childPresentations": [],
-											"kind": "terminal",
-											"primaryPresentation": {
-												"binding": null,
-												"customLabel": null,
-												"label": "Shell",
-												"presentationId": "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3"
-											}
-										},
-										{
-											"childPresentations": [],
-											"kind": "terminal",
-											"primaryPresentation": {
-												"binding": null,
-												"customLabel": null,
-												"label": "Shell",
-												"presentationId": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
-											}
-										}
-									],
+									"childPresentations": [],
 									"kind": "panel",
-									"panelId": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+									"panelId": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3"
+									}
 								},
 								"tabId": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+							},
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"childPresentations": [],
+									"kind": "panel",
+									"panelId": "f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+									}
+								},
+								"tabId": "f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6"
 							}
 						],
 						"terminalContextId": "55555555555555555555555555555555"
@@ -2171,16 +2305,14 @@
 								"label": "readme.md",
 								"pinned": false,
 								"root": {
-									"contents": [
-										{
-											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-											"kind": "file",
-											"label": "readme.md",
-											"machine": "local",
-											"path": "/home/user/project/readme.md"
-										}
-									],
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "/home/user/project/readme.md"
+									},
 									"kind": "panel",
 									"panelId": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
 								},
@@ -2275,16 +2407,14 @@
 								"label": "readme.md",
 								"pinned": false,
 								"root": {
-									"contents": [
-										{
-											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-											"kind": "file",
-											"label": "readme.md",
-											"machine": "local",
-											"path": "/home/user/project/readme.md"
-										}
-									],
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "/home/user/project/readme.md"
+									},
 									"kind": "panel",
 									"panelId": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
 								},
@@ -2472,27 +2602,35 @@
 								"label": "readme.md",
 								"pinned": false,
 								"root": {
-									"contents": [
-										{
-											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-											"kind": "file",
-											"label": "readme.md",
-											"machine": "local",
-											"path": "/home/user/project/readme.md"
-										},
-										{
-											"contentId": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":null,\"path\":null}}",
-											"kind": "file",
-											"label": "Changes",
-											"machine": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
-										}
-									],
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "/home/user/project/readme.md"
+									},
 									"kind": "panel",
 									"panelId": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
 								},
 								"tabId": "99999999999999999999999999999999"
+							},
+							{
+								"groupId": null,
+								"label": "Changes",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":null,\"path\":null}}",
+										"kind": "file",
+										"label": "Changes",
+										"machine": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
+									},
+									"kind": "panel",
+									"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+								},
+								"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
 							}
 						],
 						"terminalContextId": "44444444444444444444444444444444"
@@ -2547,37 +2685,42 @@
 								"label": "Shell",
 								"pinned": false,
 								"root": {
-									"contents": [
+									"childPresentations": [
 										{
-											"childPresentations": [
-												{
-													"binding": null,
-													"customLabel": null,
-													"label": "Shell",
-													"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
-												}
-											],
-											"kind": "terminal",
-											"primaryPresentation": {
-												"binding": null,
-												"customLabel": null,
-												"label": "Shell",
-												"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
-											}
-										},
-										{
-											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-											"kind": "file",
-											"label": "readme.md",
-											"machine": "local",
-											"path": "/home/user/project/readme.md"
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
 										}
 									],
 									"kind": "panel",
-									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+									}
 								},
 								"tabId": "88888888888888888888888888888888"
+							},
+							{
+								"groupId": null,
+								"label": "readme.md",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "/home/user/project/readme.md"
+									},
+									"kind": "panel",
+									"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+								},
+								"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
 							}
 						],
 						"terminalContextId": "33333333333333333333333333333333"
@@ -2684,27 +2827,35 @@
 								"label": "readme.md",
 								"pinned": false,
 								"root": {
-									"contents": [
-										{
-											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-											"kind": "file",
-											"label": "readme.md",
-											"machine": "local",
-											"path": "/home/user/project/readme.md"
-										},
-										{
-											"contentId": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":null,\"path\":null}}",
-											"kind": "file",
-											"label": "Changes",
-											"machine": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
-										}
-									],
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "/home/user/project/readme.md"
+									},
 									"kind": "panel",
 									"panelId": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
 								},
 								"tabId": "99999999999999999999999999999999"
+							},
+							{
+								"groupId": null,
+								"label": "Changes",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":null,\"path\":null}}",
+										"kind": "file",
+										"label": "Changes",
+										"machine": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
+									},
+									"kind": "panel",
+									"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+								},
+								"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
 							}
 						],
 						"terminalContextId": "44444444444444444444444444444444"
@@ -2717,32 +2868,34 @@
 								"label": "Shell",
 								"pinned": false,
 								"root": {
-									"contents": [
-										{
-											"childPresentations": [],
-											"kind": "terminal",
-											"primaryPresentation": {
-												"binding": null,
-												"customLabel": null,
-												"label": "Shell",
-												"presentationId": "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3"
-											}
-										},
-										{
-											"childPresentations": [],
-											"kind": "terminal",
-											"primaryPresentation": {
-												"binding": null,
-												"customLabel": null,
-												"label": "Shell",
-												"presentationId": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
-											}
-										}
-									],
+									"childPresentations": [],
 									"kind": "panel",
-									"panelId": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+									"panelId": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3"
+									}
 								},
 								"tabId": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+							},
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"childPresentations": [],
+									"kind": "panel",
+									"panelId": "f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+									}
+								},
+								"tabId": "f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6"
 							}
 						],
 						"terminalContextId": "55555555555555555555555555555555"
@@ -2803,38 +2956,53 @@
 								"label": "Shell",
 								"pinned": false,
 								"root": {
-									"contents": [
-										{
-											"childPresentations": [],
-											"kind": "terminal",
-											"primaryPresentation": {
-												"binding": null,
-												"customLabel": null,
-												"label": "Shell",
-												"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
-											}
-										},
-										{
-											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-											"kind": "file",
-											"label": "readme.md",
-											"machine": "local",
-											"path": "/home/user/project/readme.md"
-										},
-										{
-											"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/main.rs\",\"path\":\"/home/user/project/main.rs\"}}",
-											"kind": "file",
-											"label": "main.rs",
-											"machine": "local",
-											"path": "/home/user/project/main.rs"
-										}
-									],
+									"childPresentations": [],
 									"kind": "panel",
-									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+									}
 								},
 								"tabId": "88888888888888888888888888888888"
+							},
+							{
+								"groupId": null,
+								"label": "readme.md",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "/home/user/project/readme.md"
+									},
+									"kind": "panel",
+									"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+								},
+								"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
+							},
+							{
+								"groupId": null,
+								"label": "main.rs",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/main.rs\",\"path\":\"/home/user/project/main.rs\"}}",
+										"kind": "file",
+										"label": "main.rs",
+										"machine": "local",
+										"path": "/home/user/project/main.rs"
+									},
+									"kind": "panel",
+									"panelId": "f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5"
+								},
+								"tabId": "f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6"
 							}
 						],
 						"terminalContextId": "33333333333333333333333333333333"
@@ -2895,30 +3063,35 @@
 								"label": "Shell",
 								"pinned": false,
 								"root": {
-									"contents": [
-										{
-											"childPresentations": [],
-											"kind": "terminal",
-											"primaryPresentation": {
-												"binding": null,
-												"customLabel": null,
-												"label": "Shell",
-												"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
-											}
-										},
-										{
-											"contentId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
-											"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
-											"kind": "file",
-											"label": "readme.md",
-											"machine": "local",
-											"path": "/home/user/project/readme.md"
-										}
-									],
+									"childPresentations": [],
 									"kind": "panel",
-									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+									"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+									}
 								},
 								"tabId": "88888888888888888888888888888888"
+							},
+							{
+								"groupId": null,
+								"label": "readme.md",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+										"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+										"kind": "file",
+										"label": "readme.md",
+										"machine": "local",
+										"path": "/home/user/project/readme.md"
+									},
+									"kind": "panel",
+									"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+								},
+								"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
 							}
 						],
 						"terminalContextId": "33333333333333333333333333333333"

@@ -236,6 +236,104 @@ fn restores_a_panel_right_click_written_by_earlier_builds_without_keeping_it() {
     }
 }
 
+/// Moves the terminal of the Panel at `pointer` into the `contents` list a development build
+/// stacked there, in the order `contents` gives.
+fn stack(document: &mut Value, pointer: &str, contents: impl FnOnce(Value) -> Vec<Value>) {
+    let panel = document
+        .pointer_mut(pointer)
+        .and_then(Value::as_object_mut)
+        .unwrap();
+    let terminal = json!({
+        "kind": "terminal",
+        "primaryPresentation": panel.remove("primaryPresentation").unwrap(),
+        "childPresentations": panel.remove("childPresentations").unwrap(),
+    });
+    panel.insert("contents".to_owned(), Value::Array(contents(terminal)));
+}
+
+/// A development build stacked several contents in a Panel. Reading keeps each Panel's first
+/// content and opens every other as a Tab of its own right after that Panel's Tab, in order, grouped
+/// and pinned as that Tab is, under identities after the last one; the next write spells the split.
+#[test]
+fn splits_the_contents_a_development_build_stacked_in_a_panel() {
+    let file = |id: u128| {
+        json!({"kind": "file", "contentId": identity(id), "editor": format!("editor {id}"),
+            "label": format!("file {id}"), "machine": "local", "path": null})
+    };
+    let stacked = changed(|document| {
+        document["version"] = json!(3);
+        stack(
+            document,
+            "/terminalContexts/0/tabs/0/root/children/0/node",
+            |terminal| vec![terminal, file(32)],
+        );
+        stack(document, "/terminalContexts/0/tabs/1/root", |terminal| {
+            vec![file(33), file(34), terminal]
+        });
+    });
+    let restored = restore(&stacked).unwrap();
+    let tabs = &restored.snapshot().terminal_contexts[0].tabs;
+    let held = tabs
+        .iter()
+        .map(|tab| {
+            let contents = tab
+                .root
+                .panels()
+                .into_iter()
+                .map(|panel| match &panel.content {
+                    PanelContent::Terminal(terminal) => terminal
+                        .presentations()
+                        .map(|presentation| presentation.presentation_id.as_str().to_owned())
+                        .collect::<Vec<_>>(),
+                    PanelContent::File(file) => vec![file.content_id.as_str().to_owned()],
+                })
+                .collect::<Vec<_>>();
+            (
+                tab.group_id.as_ref().map(|group| group.as_str().to_owned()),
+                tab.pinned,
+                contents,
+            )
+        })
+        .collect::<Vec<_>>();
+    let ids = |values: &[u128]| {
+        values
+            .iter()
+            .map(|value| identity(*value))
+            .collect::<Vec<_>>()
+    };
+    let group = Some(identity(6));
+    assert_eq!(
+        held,
+        [
+            (None, true, vec![ids(&[11, 15]), ids(&[14]), ids(&[23])]),
+            (None, true, vec![ids(&[32])]),
+            (group.clone(), false, vec![ids(&[33])]),
+            (group.clone(), false, vec![ids(&[34])]),
+            (group, false, vec![ids(&[18])]),
+        ]
+    );
+    assert_eq!(
+        [&tabs[0].tab_id, &tabs[2].tab_id].map(|tab| tab.as_str().to_owned()),
+        [identity(7), identity(16)]
+    );
+    let minted = [1, 3, 4]
+        .into_iter()
+        .flat_map(|index| {
+            let tab = &tabs[index];
+            [tab.tab_id.as_str(), tab.root.panels()[0].panel_id.as_str()].map(str::to_owned)
+        })
+        .collect::<BTreeSet<_>>();
+    assert_eq!(minted, (41..=46).map(identity).collect());
+    let written = restored.checkpoint(&worker(400)).unwrap();
+    assert_eq!(restore(&written).unwrap().snapshot(), restored.snapshot());
+    for contents in [|_| vec![], |terminal| vec![terminal]] as [fn(Value) -> Vec<Value>; 2] {
+        let invalid = changed(|document| {
+            stack(document, "/terminalContexts/0/tabs/1/root", contents);
+        });
+        assert!(restore(&invalid).is_err());
+    }
+}
+
 #[test]
 fn preserves_deleted_identity_high_water_and_rejects_exhaustion() {
     let mut restored = restore(&checkpoint()).unwrap();

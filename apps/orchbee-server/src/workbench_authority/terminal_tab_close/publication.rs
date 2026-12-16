@@ -5,7 +5,7 @@
 use std::time::Instant;
 
 use orchbee_workbench_protocol::{
-    PanelContent, WorkbenchRequestId, WorkbenchRevision, WorkbenchTabClosePublicationReason,
+    WorkbenchRequestId, WorkbenchRevision, WorkbenchTabClosePublicationReason,
     WorkbenchTabCloseStatus,
 };
 
@@ -113,7 +113,6 @@ impl WorkbenchAuthority {
         let tab_id = record.tab_id().cloned();
         let panel_id = record.panel_id().cloned();
         let presentation_id = record.presentation_id().cloned();
-        let content_id = record.content_id().cloned();
         if self.ledger_bytes < record.reserved_bytes {
             return self.fail_close_publication(
                 now,
@@ -123,14 +122,10 @@ impl WorkbenchAuthority {
         }
         if (matches!(
             scope,
-            CloseScope::Tab | CloseScope::Panel | CloseScope::Child | CloseScope::Content
+            CloseScope::Tab | CloseScope::Panel | CloseScope::Child
         ) && tab_id.is_none())
-            || (matches!(
-                scope,
-                CloseScope::Panel | CloseScope::Child | CloseScope::Content
-            ) && panel_id.is_none())
+            || (matches!(scope, CloseScope::Panel | CloseScope::Child) && panel_id.is_none())
             || (matches!(scope, CloseScope::Child) && presentation_id.is_none())
-            || (matches!(scope, CloseScope::Content) && content_id.is_none())
         {
             return self.fail_close_publication(
                 now,
@@ -148,7 +143,7 @@ impl WorkbenchAuthority {
                     .ok_or(WorkbenchTerminalInvariantError)
                     .and_then(|workspace| workspace_membership(snapshot, workspace))
             }
-            CloseScope::Tab | CloseScope::Panel | CloseScope::Child | CloseScope::Content => {
+            CloseScope::Tab | CloseScope::Panel | CloseScope::Child => {
                 self.presentation_membership(&context_id)
             }
         };
@@ -161,36 +156,6 @@ impl WorkbenchAuthority {
                     WorkbenchTabClosePublicationError::CompositionMismatch,
                 );
             }
-        };
-        // A terminal content's Presentations as they stand now: its main terminal names it.
-        let content_presentations: Vec<TerminalPresentationId> = match (&scope, &content_id) {
-            (CloseScope::Content, Some(content_id)) => self
-                .projection
-                .snapshot()
-                .terminal_contexts
-                .iter()
-                .find(|context| context.terminal_context_id == context_id)
-                .and_then(|context| {
-                    context
-                        .tabs
-                        .iter()
-                        .find(|tab| Some(&tab.tab_id) == tab_id.as_ref())
-                })
-                .and_then(|tab| tab.root.panel(panel_id.as_ref()?))
-                .and_then(|panel| {
-                    panel.terminals().find(|terminal| {
-                        terminal.primary_presentation.presentation_id.as_str()
-                            == content_id.as_str()
-                    })
-                })
-                .map(|terminal| {
-                    terminal
-                        .presentations()
-                        .map(|presentation| presentation.presentation_id.clone())
-                        .collect()
-                })
-                .unwrap_or_default(),
-            _ => Vec::new(),
         };
         // Compare every captured Presentation, not only the Panel's primary.
         // Exact order also detects child reordering while disposal was in flight.
@@ -205,11 +170,6 @@ impl WorkbenchAuthority {
                 Some(member.tab_id()) == tab_id.as_ref()
                     && Some(member.panel_id()) == panel_id.as_ref()
                     && Some(member.presentation_id()) == presentation_id.as_ref()
-            }
-            CloseScope::Content => {
-                Some(member.tab_id()) == tab_id.as_ref()
-                    && Some(member.panel_id()) == panel_id.as_ref()
-                    && content_presentations.contains(member.presentation_id())
             }
         });
         if before.terminal_context_id() != &context_id
@@ -292,31 +252,6 @@ impl WorkbenchAuthority {
                 // Every content of the Panel closes with it, files included. Sibling Closes may
                 // already have collapsed the tree, so the leaf can be the whole Tab.
                 if !panel_contents::close_panel(context, tab_index, panel_id) {
-                    return self.fail_close_publication(
-                        now,
-                        close_request_id,
-                        WorkbenchTabClosePublicationError::CompositionMismatch,
-                    );
-                }
-            }
-            CloseScope::Content => {
-                // The content leaves; an emptied Panel closes, then an emptied Tab.
-                let taken = match (panel_id.as_ref(), content_id.as_ref(), tab_id.as_ref()) {
-                    (Some(panel_id), Some(content_id), Some(tab_id)) => candidate
-                        .terminal_contexts
-                        .iter_mut()
-                        .find(|context| context.terminal_context_id == context_id)
-                        .and_then(|context| {
-                            panel_contents::take_content(
-                                context,
-                                tab_id,
-                                panel_id,
-                                content_id.as_str(),
-                            )
-                        }),
-                    _ => None,
-                };
-                if !matches!(taken, Some(PanelContent::Terminal(_))) {
                     return self.fail_close_publication(
                         now,
                         close_request_id,

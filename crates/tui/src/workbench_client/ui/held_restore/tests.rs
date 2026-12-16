@@ -22,11 +22,7 @@ fn held_peer_snapshot() -> Snapshot {
     let PanelNode::Panel(found_panel) = &mut children[1].node else {
         unreachable!("the split fixture's second leaf");
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-    else {
+    let Some(found_terminal) = found_panel.content.terminal_mut() else {
         unreachable!("the split fixture's second leaf");
     };
     let primary_presentation = &mut found_terminal.primary_presentation;
@@ -54,11 +50,7 @@ fn held_child_ui() -> (
     let PanelNode::Panel(found_panel) = &mut children[0].node else {
         unreachable!("the split fixture's first leaf");
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-    else {
+    let Some(found_terminal) = found_panel.content.terminal_mut() else {
         unreachable!("the split fixture's first leaf");
     };
     let panel_id = &mut found_panel.panel_id;

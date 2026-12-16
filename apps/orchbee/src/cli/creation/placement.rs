@@ -25,14 +25,14 @@ pub(in crate::cli) enum Parent<'a> {
 pub(in crate::cli) struct Machines {
     /// Where a new terminal runs that names no machine.
     pub(in crate::cli) new_terminal: WorkbenchPlacement,
-    /// Where the main terminal of the one terminal the Panel stands for runs; none for a Panel
-    /// that holds several terminals or none.
+    /// Where the main terminal of the terminal the Panel stands for runs; none for a Panel
+    /// holding a file.
     pub(in crate::cli) main_terminal: Option<WorkbenchPlacement>,
 }
 
 /// Where a new terminal that takes its machine from `parent` of the Panel `panel` runs, beside
 /// where that Panel's main terminal runs; none for a Panel or Presentation `snapshot` lacks, and
-/// for a main terminal a Panel without exactly one terminal does not have.
+/// for a main terminal a Panel holding a file does not have.
 pub(in crate::cli) fn machines(
     snapshot: &Snapshot,
     panel: &WorkbenchPanelId,

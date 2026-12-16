@@ -75,7 +75,7 @@ fn find(
         PanelNode::Panel(panel) if panel.panel_id == source.panel_id => {
             let panel_id = &panel.panel_id;
             let presentation = match &source.presentation_id {
-                None => &panel.first_terminal()?.primary_presentation,
+                None => &panel.sole_terminal()?.primary_presentation,
                 Some(id) => panel
                     .presentations()
                     .find(|presentation| &presentation.presentation_id == id)?,

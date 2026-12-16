@@ -60,6 +60,25 @@ fn classify(command: &WorkbenchCommand, outcome: WorkbenchCommandOutcome) -> &'s
     }
 }
 
+/// `command`, a split `content.move`, beside the Panel the corpus outcome names.
+fn beside_landing(mut command: WorkbenchCommand) -> WorkbenchCommand {
+    let WorkbenchAction::ContentMove {
+        destination:
+            WorkbenchContentMoveDestination::Split {
+                target_panel_id, ..
+            },
+        ..
+    } = &mut command.action
+    else {
+        panic!("{:?} is no split content.move", command.action);
+    };
+    let WorkbenchCommandOutcome::ContentMoved { panel_id, .. } = outcome("content-moved") else {
+        panic!("content-moved is no content's move");
+    };
+    *target_panel_id = Some(panel_id);
+    command
+}
+
 /// `command`, a `tab.relocate`, sent from the Area of Tabs the corpus outcome names.
 fn from_tab_area(mut command: WorkbenchCommand) -> WorkbenchCommand {
     let WorkbenchAction::TabRelocate {
@@ -82,28 +101,22 @@ fn from_tab_area(mut command: WorkbenchCommand) -> WorkbenchCommand {
 
 #[test]
 fn an_area_outcome_commits_only_the_command_whose_identities_it_names() {
-    // The corpus move lands in another Panel; moved within its own Panel, it reorders there,
-    // which is where the corpus outcome names it.
-    let mut reorder = command("content-move-into-panel");
-    let WorkbenchAction::ContentMove {
-        tab_id,
-        panel_id,
-        destination,
-        ..
-    } = &mut reorder.action
-    else {
-        panic!("content-move-into-panel is no content.move");
-    };
-    *destination = WorkbenchContentMoveDestination::Panel {
-        terminal_context_id: None,
-        tab_id: tab_id.clone(),
-        panel_id: panel_id.clone(),
-        index: None,
-    };
+    // The corpus outcome names the source's Area of Tabs, where a new Tab without an Area lands.
     for (command, outcome_name, expected) in [
-        (reorder.clone(), "content-moved", "moved"),
         (
-            command("content-move-into-panel"),
+            command("content-move-new-tab-bare"),
+            "content-moved",
+            "moved",
+        ),
+        (
+            command("content-move-new-tab"),
+            "content-moved",
+            "incompatible",
+        ),
+        (command("content-move-split"), "content-moved", "moved"),
+        // A split never lands in the Panel it splits beside.
+        (
+            beside_landing(command("content-move-split")),
             "content-moved",
             "incompatible",
         ),
@@ -128,7 +141,7 @@ fn an_area_outcome_commits_only_the_command_whose_identities_it_names() {
         (command("content-close"), "area-merged", "incompatible"),
         (command("area-merge"), "content-closed", "incompatible"),
         (
-            command("content-move-into-panel"),
+            command("content-move-new-tab-bare"),
             "rejected-content-unavailable",
             "rejected",
         ),
@@ -193,7 +206,7 @@ fn an_area_outcome_commits_only_the_command_whose_identities_it_names() {
         );
     }
     // A commit that skips a revision answers some other change.
-    let mut late = reorder;
+    let mut late = command("content-move-new-tab-bare");
     late.expected_revision = WorkbenchRevision::new(6);
     assert_eq!(classify(&late, outcome("content-moved")), "incompatible");
 }

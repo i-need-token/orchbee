@@ -1247,7 +1247,6 @@ impl WorkbenchAuthority {
                     terminal_context_id,
                     tab_id,
                     panel_id,
-                    presentation_id,
                     label,
                 } => {
                     let context = candidate
@@ -1264,8 +1263,7 @@ impl WorkbenchAuthority {
                         .ok_or(PlanFailure::Rejected(
                             WorkbenchRejectionReason::TabUnavailable,
                         ))?;
-                    let presentation =
-                        panel_primary_mut(&mut tab.root, &panel_id, presentation_id.as_ref())?;
+                    let presentation = panel_primary_mut(&mut tab.root, &panel_id)?;
                     if presentation.custom_label.as_ref() == label.custom_label() {
                         return Ok(self.unchanged());
                     }
@@ -1632,7 +1630,6 @@ fn panel_mut<'a>(
 fn panel_primary_mut<'a>(
     node: &'a mut orchbee_workbench_protocol::PanelNode,
     panel_id: &orchbee_workbench_protocol::WorkbenchPanelId,
-    primary: Option<&orchbee_workbench_protocol::TerminalPresentationId>,
 ) -> Result<&'a mut orchbee_workbench_protocol::Presentation, PlanFailure> {
     let Some(orchbee_workbench_protocol::PanelNode::Panel(panel)) = panel_mut(node, panel_id)
     else {
@@ -1640,20 +1637,11 @@ fn panel_primary_mut<'a>(
             WorkbenchRejectionReason::PanelUnavailable,
         ));
     };
-    let Some(primary) = primary else {
-        return panel
-            .sole_terminal_mut()
-            .map(|terminal| &mut terminal.primary_presentation)
-            .ok_or(PlanFailure::Rejected(
-                WorkbenchRejectionReason::PanelUnavailable,
-            ));
-    };
     panel
-        .terminals_mut()
+        .sole_terminal_mut()
         .map(|terminal| &mut terminal.primary_presentation)
-        .find(|presentation| &presentation.presentation_id == primary)
         .ok_or(PlanFailure::Rejected(
-            WorkbenchRejectionReason::ContentUnavailable,
+            WorkbenchRejectionReason::PanelUnavailable,
         ))
 }
 
@@ -1720,7 +1708,6 @@ enum PureWorkbenchAction {
         terminal_context_id: WorkbenchTerminalContextId,
         tab_id: WorkbenchTabId,
         panel_id: orchbee_workbench_protocol::WorkbenchPanelId,
-        presentation_id: Option<orchbee_workbench_protocol::TerminalPresentationId>,
         label: orchbee_workbench_protocol::PanelLabelUpdate,
     },
     SplitRatioSet {
@@ -1857,13 +1844,11 @@ impl PureWorkbenchAction {
                 terminal_context_id,
                 tab_id,
                 panel_id,
-                presentation_id,
                 label,
             } => Self::PanelRename {
                 terminal_context_id: terminal_context_id.clone(),
                 tab_id: tab_id.clone(),
                 panel_id: panel_id.clone(),
-                presentation_id: presentation_id.clone(),
                 label: label.clone(),
             },
             WorkbenchAction::SplitRatioSet {

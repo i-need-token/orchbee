@@ -1,5 +1,5 @@
 import {
-	panelContents,
+	panelContent,
 	panelTerminals,
 	workbenchContentId,
 	type WorkbenchPanelNode,
@@ -206,10 +206,7 @@ function holdsMember(snapshot: WorkbenchSnapshot, member: ServerLeavingMember): 
 		case 'content': {
 			const tab = findTab(snapshot, member.terminalContextId, member.tabId);
 			const panel = tab === undefined ? undefined : findPanel(tab.root, member.panelId);
-			return (
-				panel !== undefined &&
-				panelContents(panel).some((content) => workbenchContentId(content) === member.contentId)
-			);
+			return panel !== undefined && workbenchContentId(panelContent(panel)) === member.contentId;
 		}
 	}
 }

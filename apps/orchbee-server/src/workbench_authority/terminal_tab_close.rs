@@ -220,9 +220,6 @@ pub(super) enum CloseScope {
     Panel,
     /// One child Presentation of a leaf Panel; the Panel, its primary and other children stay.
     Child,
-    /// One terminal content, with its child terminals, of a leaf Panel that holds other contents;
-    /// the Panel stays unless it is left empty.
-    Content,
     Context {
         workspace_id: WorkbenchWorkspaceId,
         /// The Workspace's Areas of Tabs besides the record's own first one, floating ones
@@ -334,7 +331,7 @@ impl CloseRecord {
         match self.scope {
             CloseScope::Context { .. } => true,
             CloseScope::Tab => self.tab_id() == Some(tab_id),
-            CloseScope::Panel | CloseScope::Child | CloseScope::Content => {
+            CloseScope::Panel | CloseScope::Child => {
                 self.tab_id() == Some(tab_id)
                     && panel_id.is_none_or(|panel| self.panel_id() == Some(panel))
             }
@@ -420,7 +417,7 @@ impl CloseRecord {
         !self.workspace_retained
             && self.matches_context(context_id)
             && match self.scope {
-                CloseScope::Tab | CloseScope::Panel | CloseScope::Child | CloseScope::Content => {
+                CloseScope::Tab | CloseScope::Panel | CloseScope::Child => {
                     self.tab_id() == Some(tab_id)
                 }
                 CloseScope::Context { .. } => false,
@@ -466,7 +463,7 @@ impl CloseRecord {
         }
         match self.scope {
             CloseScope::Tab => self.matches_context_tab(context_id, tab_id),
-            CloseScope::Panel | CloseScope::Child | CloseScope::Content => false,
+            CloseScope::Panel | CloseScope::Child => false,
             CloseScope::Context { .. } => self.matches_context(context_id),
         }
     }

@@ -532,11 +532,7 @@ fn divider_nested_vertical_target_uses_its_own_painted_area_and_ordered_slots() 
     let PanelNode::Panel(found_panel) = &mut second else {
         panic!()
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-    else {
+    let Some(found_terminal) = found_panel.content.terminal_mut() else {
         panic!()
     };
     let panel_id = &mut found_panel.panel_id;

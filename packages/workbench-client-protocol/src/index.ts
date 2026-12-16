@@ -28,7 +28,7 @@ export {
 	WorkbenchStopIdSchema,
 	WorkbenchWorkspaceIdSchema,
 	WorktreeReferenceSchema,
-	panelContents,
+	panelContent,
 	panelPresentations,
 	panelSoleTerminal,
 	panelTerminals,

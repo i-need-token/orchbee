@@ -419,11 +419,7 @@ fn workspace_publication_rejects_changed_exact_tuple_without_removing_any_tab() 
     let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[1].tabs[0].root else {
         panic!()
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-    else {
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
         panic!()
     };
     let primary_presentation = &mut found_terminal.primary_presentation;
@@ -470,11 +466,7 @@ fn workspace_membership_admits_pinned_tabs_and_unbound_presentations() {
             let PanelNode::Panel(found_panel) = &mut tab.root else {
                 panic!()
             };
-            let Some(found_terminal) = found_panel
-                .contents
-                .iter_mut()
-                .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-            else {
+            let Some(found_terminal) = found_panel.sole_terminal_mut() else {
                 panic!()
             };
             let primary_presentation = &mut found_terminal.primary_presentation;

@@ -1,17 +1,18 @@
-//! Opens a file content in a Panel or in a new floating Area of its Workspace, and changes what one
-//! shows. A file content of the Workspace on the same machine with equal editor text is the same
-//! view, so opening it again names the open one and opens nothing.
+//! Opens a file content as a new Tab of an Area of Tabs of its Workspace or in a new floating Area,
+//! and changes what one shows. A file content of the Workspace on the same machine with equal
+//! editor text is the same view, so opening it again names the Tab holding it and opens nothing.
 
 use orchbee_workbench_protocol::{
-    FileContent, FileContentEditor, MAXIMUM_CONTENTS_PER_PANEL, Panel, PanelContent, PanelNode,
-    Snapshot, Tab, WorkbenchCommandOutcome, WorkbenchContentId, WorkbenchDirectoryPath,
+    FileContent, FileContentEditor, Panel, PanelContent, PanelNode, Snapshot, Tab,
+    WorkbenchCommandOutcome, WorkbenchContentId, WorkbenchDirectoryPath,
     WorkbenchFileOpenDestination, WorkbenchLabel, WorkbenchPanelId, WorkbenchPlacement,
     WorkbenchRejectionReason, WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalContextId,
     WorkbenchWorkspaceId, Workspace,
 };
 
+use super::new_tab::NewTabPlace;
 use super::terminal_panel_relocate::exceeds_shape_limits;
-use super::{PlanFailure, WorkbenchAuthority, allocate, floating_area, identity, panel_contents};
+use super::{PlanFailure, WorkbenchAuthority, allocate, floating_area, identity};
 
 /// A `content.file.open` request.
 pub(super) struct FileOpen {
@@ -78,12 +79,11 @@ impl WorkbenchAuthority {
         if let Some(place) = same_view(snapshot, workspace, &open.machine, &open.editor) {
             return Ok(FileOpenPlan::Existing(place));
         }
-        // The content takes the top identity; a floating Area mints its Panel, Tab and Area below.
-        let (count, busy) = match &open.destination {
-            WorkbenchFileOpenDestination::Panel {
+        // The content takes the top identity, its Panel and Tab the two below, and a floating Area
+        // mints its own below those.
+        let (count, place, busy) = match &open.destination {
+            WorkbenchFileOpenDestination::NewTab {
                 terminal_context_id,
-                tab_id,
-                panel_id,
                 index,
             } => {
                 let context = snapshot
@@ -98,32 +98,17 @@ impl WorkbenchAuthority {
                         WorkbenchRejectionReason::AreaUnavailable,
                     ));
                 }
-                let panel = context
-                    .tabs
-                    .iter()
-                    .find(|tab| &tab.tab_id == tab_id)
-                    .ok_or(PlanFailure::Rejected(
-                        WorkbenchRejectionReason::TabUnavailable,
-                    ))?
-                    .root
-                    .panel(panel_id)
-                    .ok_or(PlanFailure::Rejected(
-                        WorkbenchRejectionReason::PanelUnavailable,
-                    ))?;
-                panel_contents::insertion_index(panel, *index)?;
-                if panel.contents.len() >= MAXIMUM_CONTENTS_PER_PANEL {
-                    return Err(PlanFailure::Rejected(
-                        WorkbenchRejectionReason::ResourceLimit,
-                    ));
-                }
-                // A Close that removes the Panel would take the new file content with it.
-                let busy = self.open_close_fences_context(terminal_context_id)
-                    || self.aggregate_close_fences_tab(terminal_context_id, tab_id)
-                    || self.open_close_covers_panel(terminal_context_id, tab_id, panel_id);
-                (1, busy)
+                let place = NewTabPlace::resolve(context, *index, None)?;
+                // A Close over the Area would no longer find the Tabs it captured.
+                (
+                    3,
+                    place,
+                    self.open_close_fences_context(terminal_context_id),
+                )
             }
             WorkbenchFileOpenDestination::Float {} => (
                 floating_area::identity_count(workspace)? + 2,
+                NewTabPlace::default(),
                 self.open_close_fences_context(&workspace.terminal_context_id),
             ),
         };
@@ -132,40 +117,34 @@ impl WorkbenchAuthority {
         }
         let top = allocate(*last_identity, count)?;
         let content_id = parse(WorkbenchContentId::parse, top)?;
-        let content = PanelContent::File(FileContent {
-            content_id: content_id.clone(),
-            editor: open.editor.clone(),
-            label: open.label.as_str().to_owned(),
-            machine: open.machine.clone(),
-            path: open.path.clone(),
+        let panel_id = parse(WorkbenchPanelId::parse, top - 1)?;
+        let tab_id = parse(WorkbenchTabId::parse, top - 2)?;
+        let root = PanelNode::Panel(Panel {
+            content: PanelContent::File(FileContent {
+                content_id: content_id.clone(),
+                editor: open.editor.clone(),
+                label: open.label.as_str().to_owned(),
+                machine: open.machine.clone(),
+                path: open.path.clone(),
+            }),
+            panel_id: panel_id.clone(),
         });
-        let (terminal_context_id, tab_id, panel_id) = match &open.destination {
-            WorkbenchFileOpenDestination::Panel {
+        let terminal_context_id = match &open.destination {
+            WorkbenchFileOpenDestination::NewTab {
                 terminal_context_id,
-                tab_id,
-                panel_id,
-                index,
+                ..
             } => {
-                let panel = candidate
+                let context = candidate
                     .terminal_contexts
                     .iter_mut()
                     .find(|context| &context.terminal_context_id == terminal_context_id)
-                    .and_then(|context| context.tabs.iter_mut().find(|tab| &tab.tab_id == tab_id))
-                    .and_then(|tab| tab.root.panel_mut(panel_id))
                     .ok_or(PlanFailure::Internal)?;
-                let boundary = panel_contents::insertion_index(panel, *index)?;
-                panel.contents.insert(boundary, content);
-                (
-                    terminal_context_id.clone(),
-                    tab_id.clone(),
-                    panel_id.clone(),
-                )
+                place.open(context, tab_id.clone(), None, root)?;
+                terminal_context_id.clone()
             }
             WorkbenchFileOpenDestination::Float {} => {
                 let terminal_context_id =
                     floating_area::open(candidate, &workspace.terminal_context_id, top - 2)?;
-                let tab_id = parse(WorkbenchTabId::parse, top - 2)?;
-                let panel_id = parse(WorkbenchPanelId::parse, top - 1)?;
                 let context = candidate
                     .terminal_contexts
                     .iter_mut()
@@ -178,12 +157,9 @@ impl WorkbenchAuthority {
                     tab_id: tab_id.clone(),
                     group_id: None,
                     pinned: false,
-                    root: PanelNode::Panel(Panel {
-                        contents: vec![content],
-                        panel_id: panel_id.clone(),
-                    }),
+                    root,
                 });
-                (terminal_context_id, tab_id, panel_id)
+                terminal_context_id
             }
         };
         if exceeds_shape_limits(candidate) {
@@ -211,11 +187,10 @@ pub(super) fn update(
     editor: Option<&FileContentEditor>,
 ) -> Result<bool, PlanFailure> {
     let holds = |panel: &Panel| {
-        panel.contents.iter().any(|content| {
-            content
-                .file()
-                .is_some_and(|file| &file.content_id == content_id)
-        })
+        panel
+            .content
+            .file()
+            .is_some_and(|file| &file.content_id == content_id)
     };
     let (context_index, tab_index, panel_id) = candidate
         .terminal_contexts
@@ -240,11 +215,9 @@ pub(super) fn update(
     let file = candidate.terminal_contexts[context_index].tabs[tab_index]
         .root
         .panel_mut(&panel_id)
-        .and_then(|panel| {
-            panel.contents.iter_mut().find_map(|content| match content {
-                PanelContent::File(file) if &file.content_id == content_id => Some(file),
-                PanelContent::File(_) | PanelContent::Terminal(_) => None,
-            })
+        .and_then(|panel| match &mut panel.content {
+            PanelContent::File(file) if &file.content_id == content_id => Some(file),
+            PanelContent::File(_) | PanelContent::Terminal(_) => None,
         })
         .ok_or(PlanFailure::Internal)?;
     let mut changed = false;
@@ -289,10 +262,9 @@ fn same_view(
             context.tabs.iter().find_map(|tab| {
                 tab.root.panels().into_iter().find_map(|panel| {
                     panel
-                        .contents
-                        .iter()
-                        .filter_map(PanelContent::file)
-                        .find(|file| &file.machine == machine && &file.editor == editor)
+                        .content
+                        .file()
+                        .filter(|file| &file.machine == machine && &file.editor == editor)
                         .map(|file| ContentPlace {
                             content_id: file.content_id.clone(),
                             terminal_context_id: context.terminal_context_id.clone(),

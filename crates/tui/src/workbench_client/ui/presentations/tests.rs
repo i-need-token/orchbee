@@ -223,7 +223,7 @@ fn child_source(split: bool) -> orchbee_workbench_protocol::Snapshot {
     fn add(node: &mut PanelNode, id: &mut u128) {
         match node {
             PanelNode::Panel(panel) => {
-                if let Some(terminal) = panel.first_terminal_mut() {
+                if let Some(terminal) = panel.sole_terminal_mut() {
                     let child_presentations = &mut terminal.child_presentations;
                     for _ in 0..2 {
                         child_presentations.push(Presentation {

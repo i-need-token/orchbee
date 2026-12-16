@@ -490,7 +490,6 @@ fn panel_rename_carrier_preserves_exact_target_and_keeps_tab_rejection_scope_clo
                 terminal_context_id: context_id(30),
                 tab_id: WorkbenchTabId::parse(&id(31)).unwrap(),
                 panel_id: orchbee_workbench_protocol::WorkbenchPanelId::parse(&id(32)).unwrap(),
-                presentation_id: None,
                 label: orchbee_workbench_protocol::PanelLabelUpdate::default(),
             };
         }
@@ -556,7 +555,6 @@ fn panel_rename_lost_reply_retires_without_replay() -> TestResult {
             terminal_context_id: context_id(30),
             tab_id: WorkbenchTabId::parse(&id(31)).unwrap(),
             panel_id: orchbee_workbench_protocol::WorkbenchPanelId::parse(&id(32)).unwrap(),
-            presentation_id: None,
             label: orchbee_workbench_protocol::PanelLabelUpdate::parse(Some("shared title"))
                 .unwrap(),
         },

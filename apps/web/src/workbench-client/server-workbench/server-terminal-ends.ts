@@ -165,8 +165,8 @@ function holdsAlone(snapshot: WorkbenchSnapshot, presentationId: string): boolea
 		context.tabs.some((tab) =>
 			panelsOf(tab.root).some(
 				(panel) =>
-					// A Panel spells its Presentations only while one terminal is all it holds.
-					!('contents' in panel) &&
+					// A Panel spells its Presentations while it holds a terminal.
+					!('content' in panel) &&
 					panel.primaryPresentation.presentationId === presentationId &&
 					panel.childPresentations.length === 0,
 			),

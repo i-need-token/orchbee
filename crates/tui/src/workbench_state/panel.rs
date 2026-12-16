@@ -43,11 +43,9 @@ pub(crate) enum PanelRequestKind {
     CloseIfIdle,
     CloseChild,
     CloseChildIfIdle,
-    /// A new child terminal, which opens in a drawer that starts where `drawer` says. `areas`
-    /// while the Session serves the Area commands, whose Panels may hold several terminals.
+    /// A new child terminal, which opens in a drawer that starts where `drawer` says.
     CreateChild {
         drawer: crate::child_drawer::DrawerStart,
-        areas: bool,
     },
     Move {
         direction: PanelDirection,
@@ -89,9 +87,6 @@ pub(crate) enum PanelIntent {
         label: WorkbenchLabel,
         geometry: WorkbenchTerminalGeometry,
         source: TerminalPresentationId,
-        /// The main terminal of the terminal content the child joins, which the Server needs named
-        /// in a Panel of several terminal contents.
-        primary: Option<TerminalPresentationId>,
     },
     /// `panel.create-terminal` of a new terminal content at the end of the Panel. `source` names
     /// the main terminal whose directory it starts in: the one the Panel shows, while that runs on
@@ -980,17 +975,8 @@ impl WorkbenchClientState {
             PanelRequestKind::CloseIfIdle | PanelRequestKind::CloseChildIfIdle => {
                 PanelIntent::CloseIfIdle
             }
-            PanelRequestKind::CreateChild { drawer, areas } => {
+            PanelRequestKind::CreateChild { drawer } => {
                 let source = self.selected_presentation(panel)?.presentation_id();
-                // The child joins the terminal it was asked from, which a Panel of several
-                // terminals names to the Server by its main terminal.
-                let primary = (areas && panel.terminals().nth(1).is_some())
-                    .then(|| {
-                        panel
-                            .main_of(source)
-                            .map(|main| main.presentation_id().clone())
-                    })
-                    .flatten();
                 // The new child opens in the drawer over the main terminal, so it starts at the
                 // drawer's size: the pane's own while it already shows a child there.
                 let (columns, rows) = if panel.is_main(source) {
@@ -1004,7 +990,6 @@ impl WorkbenchClientState {
                 };
                 PanelIntent::CreateChild {
                     source: source.clone(),
-                    primary,
                     label: WorkbenchLabel::next_child(
                         panel
                             .presentations()

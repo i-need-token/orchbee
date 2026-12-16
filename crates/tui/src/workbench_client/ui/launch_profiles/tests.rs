@@ -200,11 +200,7 @@ fn failed_default_and_one_shot_launches_keep_their_exact_created_presentation_de
         let PanelNode::Panel(found_panel) = &mut created.root else {
             panic!("created Panel");
         };
-        let Some(found_terminal) = found_panel
-            .contents
-            .iter_mut()
-            .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-        else {
+        let Some(found_terminal) = found_panel.content.terminal_mut() else {
             panic!("created Panel");
         };
         let panel_id = &mut found_panel.panel_id;

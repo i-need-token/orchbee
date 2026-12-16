@@ -273,8 +273,8 @@ membership; exact target and terminal association; Busy/unavailable runtime iden
 reservations; joint acceptance. Accepted Close replay remains readable after Workbench retirement.
 Replays have no effects.
 
-A Panel close resolves one exact leaf Panel inside the named Tab and every terminal member of every
-one of its contents; publication removes the Panel with all its contents, file contents included.
+A Panel close resolves one exact leaf Panel inside the named Tab and every terminal member of its
+content; publication removes the Panel with its content, a file content included.
 When that leaf is the Tab's only leaf, the command admits as an ordinary Tab close over the whole
 membership; otherwise it admits as a leaf-scoped close over exactly those members. An unknown
 `panelId` on a surviving Tab returns
@@ -301,22 +301,18 @@ primary Presentation, its sibling children and the Tab stay. An open child Close
 for relocation, child creation and a sibling child's Close, which are `terminal-busy` until it
 publishes, and fences no Tab structure. A Client whose active child disappears shows the primary
 again. `panel.close-if-idle` takes the same optional `presentationId` and reads only that child.
-Shell exit close never names one. A child names a Presentation of any terminal content of the
-Panel.
+Shell exit close never names one.
 
-A content close names one content of the leaf Panel by `contentId`, a file content's own identity
+A content close names the leaf Panel's one content by `contentId`, a file content's own identity
 or a terminal content's primary Presentation identity; a content the Panel does not hold returns
-`ContentUnavailable`, before any fence. A file content closes at once: one commit removes it,
-answered `content-closed` and retained like any settled command, unless an open Close or a
-terminal still settling covers its Panel, which is `terminal-busy`. A terminal content closes
-through this lifecycle with its child terminals, answered `content-close-accepted`. When it is its
-Panel's only content the Close admits as that Panel's close would, Tab-scoped for the Tab's only
-leaf; otherwise it admits a content-scoped Close over exactly that content's members, which covers
-its Panel as a leaf Close does and fences no Tab structure. Publication re-proves those members and
-removes only that content; a Panel the publication leaves empty closes, collapsing its parent
-split, then an emptied Tab. Only a request for the same content joins an open content Close.
-`content.close-if-idle` reads that content's members as a conditional Panel Close reads its own; a
-file content has none to read and closes at once. `close-operation.read` names a content Close by its Panel's Tab, as it
+`ContentUnavailable`, before any fence. Closing the content closes its Panel. A file content
+closes at once: one commit removes the Panel, collapsing its parent split, then an emptied Tab,
+answered `content-closed` and retained like any settled command, unless an open Close or a terminal
+still settling covers its Panel, which is `terminal-busy`. A terminal content closes through this
+lifecycle with its child terminals, answered `content-close-accepted`: the Close admits as that
+Panel's close would, Tab-scoped for the Tab's only leaf. `content.close-if-idle` reads that
+content's members as a conditional Panel Close reads its own; a file content has none to read and
+closes at once. `close-operation.read` names a content Close by its Panel's Tab, as it
 names a leaf Close.
 
 Acceptance spends no canonical revision. Its fixed outcome is
@@ -852,12 +848,10 @@ current revision only when:
   capture. It retains only the judgment, not the argv, and records it in the binding record's
   `interactive_shell` member, so a Server that adopts the terminal keeps the same answer. A default
   launch of the System shell always qualifies;
-- the binding is the primary Presentation of a terminal content without child Presentations.
+- the binding is the primary Presentation of a Panel's terminal without child Presentations.
 
-When that terminal content is its Panel's only content the Session admits a `panel.close`, so a
-sole leaf closes its whole Tab, and the last Tab leaves its Workspace empty, exactly as a user
-Panel Close would. Beside other contents it admits a `content.close` of that terminal content
-instead, and the Panel stays with the rest. The close maintenance owner then runs the ordinary continuation and
+The Session admits a `panel.close`, so a sole leaf closes its whole Tab, and the last Tab leaves its
+Workspace empty, exactly as a user Panel Close would. The close maintenance owner then runs the ordinary continuation and
 publication; native Clients remove the member through their existing peer-Close path. Nonzero,
 signal and unknown exits, runtime failures, explicit or default commands and scripts and child
 Presentations keep [terminal settlement](../../orchbee/docs/native-panel-lifecycle.md#terminal-settlement).

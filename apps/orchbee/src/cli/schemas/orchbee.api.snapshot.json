@@ -66,26 +66,6 @@
 				}
 			}
 		},
-		"terminalContent": {
-			"description": "A main terminal with its child terminals.",
-			"type": "object",
-			"required": ["kind", "primaryPresentation", "childPresentations"],
-			"additionalProperties": false,
-			"properties": {
-				"kind": {
-					"const": "terminal"
-				},
-				"primaryPresentation": {
-					"$ref": "#/$defs/presentation"
-				},
-				"childPresentations": {
-					"type": "array",
-					"items": {
-						"$ref": "#/$defs/presentation"
-					}
-				}
-			}
-		},
 		"fileContent": {
 			"description": "A file a Panel places on one machine, not its text.",
 			"type": "object",
@@ -148,7 +128,7 @@
 					"additionalProperties": false
 				},
 				{
-					"description": "A Panel that is not exactly one terminal spells its contents, in order.",
+					"description": "A Panel holding any other content spells it; that content is never a terminal.",
 					"properties": {
 						"kind": {
 							"const": "panel"
@@ -156,28 +136,11 @@
 						"panelId": {
 							"$ref": "#/$defs/id"
 						},
-						"contents": {
-							"type": "array",
-							"minItems": 1,
-							"items": {
-								"oneOf": [
-									{
-										"$ref": "#/$defs/terminalContent"
-									},
-									{
-										"$ref": "#/$defs/fileContent"
-									}
-								]
-							},
-							"not": {
-								"maxItems": 1,
-								"items": {
-									"$ref": "#/$defs/terminalContent"
-								}
-							}
+						"content": {
+							"$ref": "#/$defs/fileContent"
 						}
 					},
-					"required": ["panelId", "contents"],
+					"required": ["panelId", "content"],
 					"additionalProperties": false
 				},
 				{

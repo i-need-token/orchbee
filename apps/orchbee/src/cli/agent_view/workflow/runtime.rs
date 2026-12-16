@@ -29,10 +29,10 @@ pub(super) fn read(
     else {
         return Err(view_failure(FailureKind::InternalFailure));
     };
-    // Each main terminal a Panel stacks can run the Agent.
+    // Each Panel's main terminal can run the Agent.
     let candidates: Vec<_> = panels
         .iter()
-        .flat_map(|panel| panel.main_presentations().map(move |main| (panel, main)))
+        .filter_map(|panel| panel.main_presentation().map(|main| (panel, main)))
         .filter_map(|(panel, main)| {
             let terminal = main.terminal_id.as_ref()?;
             let binding = initial

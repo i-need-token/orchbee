@@ -22,7 +22,7 @@ import type {
 } from '@orchbee/workbench-client-protocol';
 
 import { handOverServerWorkbenchAction } from './handOverServerWorkbenchAction';
-import { areaAction, areaChanged } from './server-workbench-areas';
+import { areaAction, areaChanged, fileOpenDestination } from './server-workbench-areas';
 import { readServerCurrentDirectory } from './readServerCurrentDirectory';
 import { readServerWorkbenchAction } from './readServerWorkbenchAction';
 import { createServerWorkbenchClose } from './createServerWorkbenchClose';
@@ -136,7 +136,6 @@ function changeAction(
 				kind: 'panel.rename',
 				panelId: change.panelId,
 				label: change.label,
-				presentationId: change.presentationId,
 				tabId: change.tabId,
 				terminalContextId: change.terminalContextId,
 			});
@@ -402,11 +401,11 @@ export function createServerWorkbenchAuthority({
 			? {
 					openFileContent: async (context, request) => {
 						const { destination, editor, label, machine, path, workspaceId } = request;
-						const submission = await session.submit(() =>
+						const submission = await session.submit((snapshot) =>
 							handOverServerWorkbenchAction(
 								context,
 								readServerWorkbenchAction({
-									destination,
+									destination: fileOpenDestination(destination, snapshot),
 									editor,
 									kind: 'content.file.open',
 									label,
@@ -437,10 +436,10 @@ export function createServerWorkbenchAuthority({
 					changeAreas: async (context, change) =>
 						serverWorkbenchResult<WorkbenchAreaChangeReceipt>(
 							context,
-							await session.submit(() =>
+							await session.submit((snapshot) =>
 								handOverServerWorkbenchAction(
 									context,
-									readServerWorkbenchAction(areaAction(change)),
+									readServerWorkbenchAction(areaAction(change, snapshot)),
 								),
 							),
 							areaChanged,

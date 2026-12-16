@@ -39,7 +39,6 @@ fn child_command(profile: bool) -> WorkbenchCommand {
         agent_start: None,
         custom_label: None,
         label: workbench_label(),
-        primary_presentation_id: None,
     };
     *selector =
         profile.then(|| orchbee_workbench_protocol::LaunchProfileSelector::parse("shell").unwrap());

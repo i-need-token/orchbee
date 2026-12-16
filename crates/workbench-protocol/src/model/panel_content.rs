@@ -1,6 +1,6 @@
-//! Defines a Panel and the contents it stacks: terminals, each a main terminal with its child
-//! terminals, and files. A Panel whose only content is one terminal keeps the spelling every
-//! earlier binding reads; any other Panel spells its contents.
+//! Defines a Panel and the one content it holds: a terminal, a main terminal with its child
+//! terminals, or a file. A Panel holding a terminal keeps the spelling every earlier binding reads;
+//! any other Panel spells its content.
 
 use std::fmt;
 
@@ -15,12 +15,12 @@ use crate::{
 /// The most bytes a file content's editor text holds.
 pub const MAXIMUM_FILE_EDITOR_BYTES: usize = 8 * 1024;
 
-/// A Panel: the contents it stacks, in tab order, of which each window shows one. It holds at
-/// least one content.
+/// A Panel: one cell of a Tab's split, holding exactly one content. Files open as Tabs of their
+/// own, so no Panel stacks contents.
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize)]
 #[serde(try_from = "PanelWire")]
 pub struct Panel {
-    pub contents: Vec<PanelContent>,
+    pub content: PanelContent,
     pub panel_id: WorkbenchPanelId,
 }
 
@@ -33,54 +33,36 @@ impl Panel {
         children: Vec<Presentation>,
     ) -> Self {
         Self {
-            contents: vec![PanelContent::Terminal(TerminalContent {
+            content: PanelContent::Terminal(TerminalContent {
                 child_presentations: children,
                 primary_presentation: primary,
-            })],
+            }),
             panel_id,
         }
     }
 
-    /// Its terminals, in tab order.
+    /// Its terminal, when it holds one: at most one.
     pub fn terminals(&self) -> impl Iterator<Item = &TerminalContent> {
-        self.contents.iter().filter_map(PanelContent::terminal)
+        self.content.terminal().into_iter()
     }
 
-    /// Its terminals, in tab order, to change.
+    /// Its terminal, when it holds one, to change.
     pub fn terminals_mut(&mut self) -> impl Iterator<Item = &mut TerminalContent> {
-        self.contents
-            .iter_mut()
-            .filter_map(PanelContent::terminal_mut)
+        self.content.terminal_mut().into_iter()
     }
 
-    /// Its only terminal, whatever else it holds; `None` with none or several.
+    /// Its terminal, when it holds one.
     #[must_use]
-    pub fn sole_terminal(&self) -> Option<&TerminalContent> {
-        let mut terminals = self.terminals();
-        let terminal = terminals.next()?;
-        terminals.next().is_none().then_some(terminal)
+    pub const fn sole_terminal(&self) -> Option<&TerminalContent> {
+        self.content.terminal()
     }
 
-    /// Its only terminal, whatever else it holds, to change; `None` with none or several.
-    pub fn sole_terminal_mut(&mut self) -> Option<&mut TerminalContent> {
-        if self.terminals().nth(1).is_some() {
-            return None;
-        }
-        self.terminals_mut().next()
+    /// Its terminal, when it holds one, to change.
+    pub const fn sole_terminal_mut(&mut self) -> Option<&mut TerminalContent> {
+        self.content.terminal_mut()
     }
 
-    /// Its first terminal in tab order.
-    #[must_use]
-    pub fn first_terminal(&self) -> Option<&TerminalContent> {
-        self.terminals().next()
-    }
-
-    /// Its first terminal in tab order, to change.
-    pub fn first_terminal_mut(&mut self) -> Option<&mut TerminalContent> {
-        self.terminals_mut().next()
-    }
-
-    /// Every Presentation it holds: each terminal's main terminal before its children.
+    /// Every Presentation it holds: its terminal's main terminal before its children.
     pub fn presentations(&self) -> impl Iterator<Item = &Presentation> {
         self.terminals().flat_map(TerminalContent::presentations)
     }
@@ -91,7 +73,7 @@ impl Panel {
             .flat_map(TerminalContent::presentations_mut)
     }
 
-    /// The terminal whose main terminal or one of whose child terminals `presentation_id` names.
+    /// Its terminal, when `presentation_id` names its main terminal or one of its child terminals.
     #[must_use]
     pub fn terminal_holding(
         &self,
@@ -104,23 +86,22 @@ impl Panel {
         })
     }
 
-    /// The position of the content `identity` names: a file's own identity or a terminal's main
+    /// Whether `identity` names its content: a file's own identity, or a terminal's main
     /// Presentation's.
     #[must_use]
-    pub fn content_position(&self, identity: &str) -> Option<usize> {
-        self.contents
-            .iter()
-            .position(|content| content.identity() == identity)
+    pub fn holds_content(&self, identity: &str) -> bool {
+        self.content.identity() == identity
     }
 
-    /// Whether the earlier spelling, a main Presentation and its children, names it.
+    /// Whether it holds a terminal, which the earlier spelling, a main Presentation and its
+    /// children, names.
     #[must_use]
-    pub fn is_sole_terminal(&self) -> bool {
-        matches!(self.contents.as_slice(), [PanelContent::Terminal(_)])
+    pub const fn is_sole_terminal(&self) -> bool {
+        matches!(self.content, PanelContent::Terminal(_))
     }
 }
 
-/// One content of a Panel.
+/// The content of a Panel.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum PanelContent {
@@ -247,7 +228,7 @@ impl<'de> Deserialize<'de> for FileContentEditor {
 
 impl Serialize for Panel {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        if let [PanelContent::Terminal(terminal)] = self.contents.as_slice() {
+        if let PanelContent::Terminal(terminal) = &self.content {
             let mut map = serializer.serialize_map(Some(3))?;
             map.serialize_entry("childPresentations", &terminal.child_presentations)?;
             map.serialize_entry("panelId", &self.panel_id)?;
@@ -255,7 +236,7 @@ impl Serialize for Panel {
             return map.end();
         }
         let mut map = serializer.serialize_map(Some(2))?;
-        map.serialize_entry("contents", &self.contents)?;
+        map.serialize_entry("content", &self.content)?;
         map.serialize_entry("panelId", &self.panel_id)?;
         map.end()
     }
@@ -268,7 +249,7 @@ struct PanelWire {
     #[serde(default, deserialize_with = "present")]
     child_presentations: Option<Vec<Presentation>>,
     #[serde(default, deserialize_with = "present")]
-    contents: Option<Vec<PanelContent>>,
+    content: Option<PanelContent>,
     panel_id: WorkbenchPanelId,
     #[serde(default, deserialize_with = "present")]
     primary_presentation: Option<Presentation>,
@@ -281,26 +262,19 @@ impl TryFrom<PanelWire> for Panel {
         match (
             wire.primary_presentation,
             wire.child_presentations,
-            wire.contents,
+            wire.content,
         ) {
             (Some(primary), Some(children), None) => {
                 Ok(Self::terminal(wire.panel_id, primary, children))
             }
-            (None, None, Some(contents)) => {
-                if contents.is_empty() {
-                    return Err("a Panel holds at least one content");
-                }
-                if matches!(contents.as_slice(), [PanelContent::Terminal(_)]) {
-                    return Err(
-                        "a Panel whose only content is a terminal spells its Presentations",
-                    );
-                }
-                Ok(Self {
-                    contents,
-                    panel_id: wire.panel_id,
-                })
+            (None, None, Some(PanelContent::Terminal(_))) => {
+                Err("a Panel holding a terminal spells its Presentations")
             }
-            _ => Err("a Panel spells its Presentations or its contents, never both"),
+            (None, None, Some(content)) => Ok(Self {
+                content,
+                panel_id: wire.panel_id,
+            }),
+            _ => Err("a Panel spells its Presentations or its content, never both"),
         }
     }
 }

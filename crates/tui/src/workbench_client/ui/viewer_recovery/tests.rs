@@ -1164,9 +1164,8 @@ fn each_terminal_follows_its_own_machine() {
     };
     let (placed, neighbor) = (&placed_panel.panel_id, &neighbor_panel.panel_id);
     let primary_presentation = &mut placed_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
+        .content
+        .terminal_mut()
         .expect("the fixture's Panel holds a terminal")
         .primary_presentation;
     primary_presentation.machine = Some(WorkbenchPlacement::Machine(machine.clone()));

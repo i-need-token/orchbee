@@ -78,7 +78,7 @@ Aggregate Close captures a Tab's complete ordered bound membership, disposes and
 
 ## Accepted Panel relocation model
 
-`panel.relocate` moves a complete Panel into another Tab, a new Tab in an existing Workspace, a new floating Area of its own Workspace, or a new Workspace with nullable Project membership, or moves every content of it into another Panel. Workbench owns topology; Client view authority owns zoom and focus, and canonical split ratios retain their existing owner. Relocation never launches, stops or rebinds a terminal and never deletes a directory or Git tree.
+`panel.relocate` moves a complete Panel into another Tab, a new Tab in an existing Workspace, a new floating Area of its own Workspace, or a new Workspace with nullable Project membership. Workbench owns topology; Client view authority owns zoom and focus, and canonical split ratios retain their existing owner. Relocation never launches, stops or rebinds a terminal and never deletes a directory or Git tree.
 
 The source tuple and expected revision are exact. Existing destination forms retain their
 source-context default. An explicit destination context enables cross-context moves, and an
@@ -99,10 +99,7 @@ remains separately tracked.
 | Existing target Tab                                                               | Graft at the requested leaf or root with a fresh Split and two slots; enforce depth and resulting node bounds.                                                                               |
 | New Tab or Workspace                                                              | Append the new Tab, or place it at its `index` as [a content's new Tab](#content-move) is placed; append a new Workspace to explicit display order, preserving ownership.                    |
 | New floating Area                                                                 | Mint a Terminal Context holding the new Tab as the newest floating Area of Tabs of the source's Workspace, first giving a Workspace without a layout the one it shows; that Workspace stays. |
-| Existing target Panel                                                             | Insert every content in order at `index`, else at the end, minting nothing; the emptied source Panel closes as [a moved content's](#content-move) does.                                      |
 | Lifecycle operation overlaps source/destination or a moved pending terminal       | Transient terminal-busy; no retained success or partial move.                                                                                                                                |
-
-A `panel` destination resolves as `content.move`'s does: an unknown Tab is `tab-unavailable`, Panel `panel-unavailable`, and an `index` past the target's contents `content-unavailable`. The source Panel itself is `unchanged`, and contents past a Panel's bound together are `resource-limit`. After those refusals, an open Close or a terminal still settling over the target Panel, or an aggregate Close of its Tab, answers `terminal-busy`. `panel-relocated-into-panel` names the Panel the contents now sit in and carries no transfer.
 
 One cloned candidate is validated and encoded before ledger admission. One commit publishes the snapshot, identity high-water and exact result. Replay returns that result; conflict and publication failure cannot allocate another move. Transfer facts identify the destination Context and removed/created Tab/Workspace identities. The Session-wide binding multiset is conserved under the shared commit gate.
 
@@ -141,23 +138,21 @@ A new docked Area takes four identities, its Terminal Context, its split and two
 
 ## Content move
 
-`content.move` moves one content of a Panel, named by its full path, in one commit. Its terminals keep their bindings and keep running where they run, naming their machine wherever that differs from a new Workspace's; a file content keeps its machine. The source and destination resolve before anything else: an unknown context is refused `terminal-context-unavailable`, Tab `tab-unavailable`, Panel `panel-unavailable`, and a content the source Panel lacks, or an `index` past the end of the target Panel's contents, `content-unavailable`. A content joining a full Panel, or a candidate past a Tab, depth, node or Area bound, is `resource-limit`.
+`content.move` moves a Panel's content, named by its full path, in one commit. Its terminals keep their bindings and keep running where they run, naming their machine wherever that differs from a new Workspace's; a file content keeps its machine. The source and destination resolve before anything else: an unknown context is refused `terminal-context-unavailable`, Tab `tab-unavailable`, Panel `panel-unavailable`, and a content the source Panel does not hold `content-unavailable`. A candidate past a Tab, depth, node or Area bound is `resource-limit`. No destination puts a content into an existing Panel, since a Panel holds one content.
 
-| Destination   | Result                                                                                                                                                                             |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Its own Panel | Reorder: the boundary counts the content's current position, so its own position and the next boundary are `unchanged`.                                                            |
-| Another Panel | Insert at `index`, else at the end.                                                                                                                                                |
-| `split`       | A new Panel with a fresh Split and two slots, beside `targetPanelId` or the whole Tab; a Panel's only content beside that Panel, or beside the whole Tab it fills, is `unchanged`. |
-| `new-tab`     | A new Tab under `label` or an automatic one, at `index` or else at the end of the context.                                                                                         |
-| `float`       | A new floating Area of Tabs of the source's Workspace, as a floated Panel's, holding one Tab with one Panel.                                                                       |
+| Destination | Result                                                                                                                                                                           |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `split`     | A new Panel with a fresh Split and two slots, beside `targetPanelId` or the whole Tab; a content beside its own Panel, or beside the whole Tab that Panel fills, is `unchanged`. |
+| `new-tab`   | A new Tab under `label` or an automatic one, at `index` or else at the end of the context.                                                                                       |
+| `float`     | A new floating Area of Tabs of the source's Workspace, as a floated Panel's, holding one Tab with one Panel.                                                                     |
 
-Identities are allocated as zero for a Panel, four for a split, two for a new Tab, and a floating Area's identities plus one for its Panel. A Panel the move leaves empty closes, collapsing its parent split, then an emptied Tab, then an emptied floating Area as the candidate settles; a move to another Workspace that leaves no Tab in any Area of Tabs of the source's removes that Workspace as a relocation does. After the refusals, an open Close or a terminal still settling over the source Panel, an aggregate Close of its Tab, or an open Close or settling terminal over the destination Panel, an aggregate Close or settling terminal in the destination Tab, or a Workspace Close over the destination context, answers `terminal-busy`. `content-moved` names the Panel the content now sits in.
+Identities are allocated as four for a split, two for a new Tab, and a floating Area's identities plus one for its Panel. The Panel the move empties closes, collapsing its parent split, then an emptied Tab, then an emptied floating Area as the candidate settles; a move to another Workspace that leaves no Tab in any Area of Tabs of the source's removes that Workspace as a relocation does. After the refusals, an open Close or a terminal still settling over the source Panel, an aggregate Close of its Tab, or an open Close or settling terminal over the destination Panel, an aggregate Close or settling terminal in the destination Tab, or a Workspace Close over the destination context, answers `terminal-busy`. `content-moved` names the Panel the content now sits in.
 
 The `index` of a `new-tab` destination, of `content.move` or of `panel.relocate`, is a boundary among the Area's Tabs before the move that counts a source Tab the move closes, as `tab.move-index` counts its own Tab. Placed there, the unpinned new Tab joins the group of the Tab it follows, as `tab.create`'s `after-tab` placement does; without an `index` it goes at the end in no group. An `index` past the Area's Tabs is `tab-unavailable`, and one before a pinned Tab the move leaves is `tab-move-order-conflict`; both resolve with the destination, before any fence.
 
 ## File contents
 
-`content.file.open` opens a file content of a Workspace in one commit. The Workspace must exist, else `workspace-unavailable`. A file content of that Workspace on the same machine with equal editor text is the same view: the first one in the order of the Workspace's Areas, Tabs, Panels and contents is named in `file-content-opened` with `existing: true`, at the current revision, and nothing opens, whatever the destination. Otherwise a `panel` destination resolves its Terminal Context (`terminal-context-unavailable`), which must be an Area of Tabs of that Workspace (`area-unavailable`), its Tab and Panel, and an `index` within the Panel's contents (`content-unavailable`); a full Panel is `resource-limit`. The file content takes one identity and joins the Panel at `index`, else at its end. A `float` destination opens a new floating Area of the Workspace, as a floated Panel's, holding one Tab with one Panel, and takes that Area's identities plus two. After the refusals, an open Close that would remove the destination Panel, its Tab or its Workspace answers `terminal-busy`.
+`content.file.open` opens a file content of a Workspace in one commit. The Workspace must exist, else `workspace-unavailable`. A file content of that Workspace on the same machine with equal editor text is the same view: the first one in the order of the Workspace's Areas, Tabs and Panels is named in `file-content-opened` with `existing: true`, at the current revision, and nothing opens, whatever the destination. Otherwise the file opens in a Tab of its own, with one Panel. A `new-tab` destination resolves its Terminal Context (`terminal-context-unavailable`), which must be an Area of Tabs of that Workspace (`area-unavailable`), and places the new Tab at its `index` as [a content's new Tab](#content-move) is placed, else at the end; the file content, its Panel and its Tab take three identities. A `float` destination opens a new floating Area of the Workspace, as a floated Panel's, holding the one Tab, and takes that Area's identities plus two. After the refusals, an open Close of the destination Area of Tabs, or for `float` of the Workspace, answers `terminal-busy`.
 
 `content.file.update` changes the `label`, `path` and `editor` text it names on the file content `contentId`, wherever it sits. A terminal content or an identity no content holds is `content-unavailable`, and an update that leaves the file content as it stands is `unchanged`. Neither command reads or touches a file: the File Bar's editors own what the text means.
 
@@ -174,21 +169,20 @@ request refuses before any effect:
 | `content.close` of the file content, `panel.close` without `presentationId`, `tab.close`, `workspace.close` and their `if-idle` forms | `content-unsaved`, retained as any rejection is |
 | A Tab set close, a Workspace group close, or a Worktree removal, at its Start or a removal's Resume                                   | That operation's `busy`                         |
 
-A close checks the scope it admits: a Panel close the Panel's contents, a Tab close every Panel of
-the Tab, a Workspace close every Area of Tabs of the Workspace. Closing a terminal content or a
-child terminal leaves the Panel's file contents in place and goes ahead, as do moves and
-`content.file.update`. An open Close or a terminal still settling over the scope answers
+A close checks the scope it admits: a Panel close the Panel's content, a Tab close every Panel of
+the Tab, a Workspace close every Area of Tabs of the Workspace. Closing a child terminal goes ahead,
+as do moves and `content.file.update`. An open Close or a terminal still settling over the scope answers
 `terminal-busy` first, and a request that joins an open Close goes ahead. A member close an
 operation submits later meets the same refusal, which the operation reports as it reports any
 refused member. A Client without `workbench-areas` reads `content-unsaved` as `terminal-busy`.
 
 ## Clients without Areas
 
-A Client whose handshake answer does not list `workbench-areas` reads each Workspace's first Area of Tabs alone, without its `layout`, and each Panel as its first terminal content. A Panel without a terminal content leaves its split, and a Tab left without a Panel leaves its Terminal Context with any Tab group only it held. Its snapshot reads answer that projection. Beside each publication the journal keeps the one such a Client reads: the changes between its projections of the previous and the committed snapshot, else its projection of the committed snapshot. While neither snapshot holds a layout or a Panel that is not one terminal, both Clients read the same publication, and a commit that changes only what such a Client cannot read reaches it as a delta without changes.
+A Client whose handshake answer does not list `workbench-areas` reads each Workspace's first Area of Tabs alone, without its `layout`, and only the Panels holding a terminal. A Panel holding a file leaves its split, and a Tab left without a Panel leaves its Terminal Context with any Tab group only it held. Its snapshot reads answer that projection. Beside each publication the journal keeps the one such a Client reads: the changes between its projections of the previous and the committed snapshot, else its projection of the committed snapshot. While neither snapshot holds a layout or a Panel holding a file, both Clients read the same publication, and a commit that changes only what such a Client cannot read reaches it as a delta without changes.
 
 Its event subscriptions read the one Session event journal with one cursor. While either side of a commit holds what such a Client cannot read, the journal keeps the commit's events twice, once for each kind of Client, unless both lists match: such a Client reads the events between its projections of the two sides. Of the events published outside commits it reads only those whose Panel, Presentation, Tab or Terminal Context its projection of the committed snapshot keeps, and a subscription source it cannot read is `not-found`.
 
-Such a Client's `tab.close`, `panel.close` without `presentationId`, `workspace.close` and their `if-idle` forms, a Tab set close, a Workspace group close and a Worktree removal are answered with their own busy form, `terminal-busy` or `busy`, when they would close a floating Area of Tabs, a file content or a terminal content after a Panel's first: it closes those from a Client that shows them. The check reads the snapshot just before the request runs.
+Such a Client's `tab.close`, `panel.close` without `presentationId`, `workspace.close` and their `if-idle` forms, a Tab set close, a Workspace group close and a Worktree removal are answered with their own busy form, `terminal-busy` or `busy`, when they would close a floating Area of Tabs or a file content: it closes those from a Client that shows them. The check reads the snapshot just before the request runs.
 
 ## Accepted Workspace ordering model
 
@@ -297,9 +291,7 @@ they cannot supply new product identities, replace the shared document, or publi
 ## Navigation model
 
 `panel.rename` adds exact context/Tab/leaf-primary Presentation overrides to the pure metadata owner.
-It renames the Panel's only terminal content, refused `panel-unavailable` for a Panel that holds none
-or several, or the terminal content whose primary Presentation `presentationId` names, refused
-`content-unavailable` for a child or a Presentation the Panel does not hold.
+It renames the Panel's terminal, refused `panel-unavailable` for a Panel holding a file.
 Its [Panel label contract](../../orchbee/docs/native-panel-labels.md) keeps the creation fallback
 immutable and defines bounded normalized set/clear, no-op and projection semantics.
 [Panel label authority tests][panel-label-tests] exercise normalization, set/clear, replay,
@@ -708,23 +700,16 @@ selection and unknown outcomes. Matched cohort deployment introduces no durable 
 ## Reports and reads that name only a Panel
 
 The Panel Agent and Panel metadata carriers' `report` and `read` name a Panel without a
-Presentation. Each addresses the main terminal of one of the Panel's terminal contents, so every
-terminal content takes them as a sole terminal does: a `report` addresses the terminal content
-whose main binding it expects, else the first, whose binding then answers it; a `read` row answers
-for the first terminal content. A Panel without a terminal content is `not-found`.
+Presentation. Each addresses the main terminal of the Panel's terminal; a Panel holding a file is
+`not-found`.
 `read-presentations` and `report-presentation` name any member exactly.
 
 ## Terminal creation inside an existing Panel
 
-`panel.create-terminal` appends a child, stacks a new terminal content, or binds one exact unbound
-primary/child. A child joins the terminal content `primaryPresentationId` names, refused
-`content-unavailable` when the Panel holds no such terminal content; without it, the Panel's only
-terminal content, refused `panel-unavailable` when the Panel holds none or several. A `content`
-target inserts a new terminal content at its `index` boundary, else at the end; an `index` past the
-end is `content-unavailable` and a full Panel `resource-limit`. The shared
+`panel.create-terminal` appends a child or binds one exact unbound primary/child. A child joins the
+Panel's terminal, refused `panel-unavailable` for a Panel holding a file. The shared
 `terminal_panel_create` authority owns split and member placement; the placement sum stores split
-identities only for a real split. Allocation is five/one/one/zero identities for
-split/child/content/bind.
+identities only for a real split. Allocation is five/one/zero identities for split/child/bind.
 The canonical Panel, existing member order, labels and overrides survive. The 16-child bound,
 exact member eligibility, current revision, both navigation/create grants, Workspace Worker/directory,
 Close scope and profile resolution are preconditions. An open leaf Close blocks creation inside

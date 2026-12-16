@@ -82,8 +82,7 @@ impl WorkbenchCommand {
                             || matches!(
                                 self.action,
                                 WorkbenchAction::PanelCreateTerminal {
-                                    target: WorkbenchPanelTerminalTarget::Child { .. }
-                                        | WorkbenchPanelTerminalTarget::Content { .. },
+                                    target: WorkbenchPanelTerminalTarget::Child { .. },
                                     ..
                                 }
                             )
@@ -178,8 +177,7 @@ impl WorkbenchCommand {
                         WorkbenchPanelTerminalTarget::Unbound {
                             presentation_id: expected,
                         } => presentation_id == expected,
-                        WorkbenchPanelTerminalTarget::Child { .. }
-                        | WorkbenchPanelTerminalTarget::Content { .. } => true,
+                        WorkbenchPanelTerminalTarget::Child { .. } => true,
                     }
                     && !matches!(outcome,
                     Outcome::PanelTerminalCreated { terminal_outcome: WorkbenchTerminalOutcome::Started { geometry: actual }, .. } if actual != geometry)

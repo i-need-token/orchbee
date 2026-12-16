@@ -41,11 +41,7 @@ fn case_with_mode(mode: WorktreeMode) -> (WorkbenchClientUi, Plan, Snapshot) {
     let PanelNode::Panel(found_panel) = &mut tab.root else {
         panic!("one source panel");
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-    else {
+    let Some(found_terminal) = found_panel.content.terminal_mut() else {
         panic!("one source panel");
     };
     let panel_id = &mut found_panel.panel_id;
@@ -136,11 +132,7 @@ fn completed_create_entry_accepts_one_fresh_noncurrent_project_checkout_after_di
     let PanelNode::Panel(found_panel) = &mut context.tabs[0].root else {
         panic!("one source panel");
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-    else {
+    let Some(found_terminal) = found_panel.content.terminal_mut() else {
         panic!("one source panel");
     };
     let panel_id = &mut found_panel.panel_id;
@@ -590,11 +582,7 @@ fn replace_target(snapshot: &mut Snapshot, change: usize) {
             else {
                 panic!("target panel");
             };
-            let Some(found_terminal) = found_panel
-                .contents
-                .iter_mut()
-                .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-            else {
+            let Some(found_terminal) = found_panel.content.terminal_mut() else {
                 panic!("target panel");
             };
             let primary_presentation = &mut found_terminal.primary_presentation;
@@ -676,11 +664,7 @@ fn insert_new_first_tab(snapshot: &mut Snapshot) {
     let PanelNode::Panel(found_panel) = &mut tab.root else {
         panic!("target panel");
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-    else {
+    let Some(found_terminal) = found_panel.content.terminal_mut() else {
         panic!("target panel");
     };
     let panel_id = &mut found_panel.panel_id;
@@ -831,11 +815,7 @@ fn worktree_entry_current_context_child_uses_existing_primary_presentation_switc
     let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[1].tabs[0].root else {
         panic!("target panel");
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-    else {
+    let Some(found_terminal) = found_panel.content.terminal_mut() else {
         panic!("target panel");
     };
     let child_presentations = &mut found_terminal.child_presentations;

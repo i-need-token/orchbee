@@ -272,11 +272,7 @@ fn plugin_pane_source_context_tracks_child_observations_and_fails_before_creatio
             let PanelNode::Panel(found_panel) = &mut children[0].node else {
                 panic!()
             };
-            let Some(found_terminal) = found_panel
-                .contents
-                .iter_mut()
-                .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-            else {
+            let Some(found_terminal) = found_panel.sole_terminal_mut() else {
                 panic!()
             };
             let primary_presentation = &mut found_terminal.primary_presentation;

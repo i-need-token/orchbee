@@ -338,16 +338,6 @@ export const WorkbenchCommandOutcomeSchema = z.discriminatedUnion('kind', [
 			newTabId: WorkbenchTabIdSchema,
 		})
 		.readonly(),
-	// Where every content of the relocated Panel now sits: the Panel a `panel` destination named.
-	z
-		.strictObject({
-			kind: z.literal('panel-relocated-into-panel'),
-			revision: WorkbenchRevisionSchema,
-			terminalContextId: WorkbenchTerminalContextIdSchema,
-			tabId: WorkbenchTabIdSchema,
-			panelId: WorkbenchPanelIdSchema,
-		})
-		.readonly(),
 	z
 		.strictObject({
 			kind: z.literal('content-moved'),

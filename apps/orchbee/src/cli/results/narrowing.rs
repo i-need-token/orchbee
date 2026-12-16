@@ -26,13 +26,11 @@ pub(crate) fn narrow(
         ),
         Projection::PanelList(rows) => Projection::PanelList(
             rows.into_iter()
-                .filter(|row| {
-                    row.contents.iter().any(|content| match content {
-                        ContentRow::Terminal { primary, .. } => {
-                            on.presentations.get(primary.presentation_id.as_str()) == Some(machine)
-                        }
-                        ContentRow::File { machine: place, .. } => place == machine.as_str(),
-                    })
+                .filter(|row| match &row.content {
+                    ContentRow::Terminal { primary, .. } => {
+                        on.presentations.get(primary.presentation_id.as_str()) == Some(machine)
+                    }
+                    ContentRow::File { machine: place, .. } => place == machine.as_str(),
                 })
                 .collect(),
         ),

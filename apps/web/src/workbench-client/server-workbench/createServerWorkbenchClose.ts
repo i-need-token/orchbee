@@ -5,7 +5,7 @@ import type {
 	WorkbenchAuthorityClosure,
 } from '../../workbench';
 import {
-	panelContents,
+	panelContent,
 	panelTerminals,
 	WORKBENCH_PROTOCOL_VERSION,
 	workbenchContentId,
@@ -171,8 +171,8 @@ function childFacts(
 }
 
 /**
- * A content close ends one content, or its Panel with it when it is the Panel's last, so only that
- * content and how many its Panel holds concern its question.
+ * A content close ends a Panel's one content, and the Panel with it, so only that content concerns
+ * its question.
  */
 function contentFacts(
 	snapshot: WorkbenchSnapshot,
@@ -184,9 +184,8 @@ function contentFacts(
 	const root = findTab(snapshot, terminalContextId, tabId)?.root;
 	const panel = root === undefined ? undefined : findPanelNode(root, panelId);
 	if (panel?.kind !== 'panel') return '';
-	const contents = panelContents(panel);
-	const content = contents.find((candidate) => workbenchContentId(candidate) === contentId);
-	return content === undefined ? '' : JSON.stringify([content, contents.length === 1]);
+	const content = panelContent(panel);
+	return workbenchContentId(content) === contentId ? JSON.stringify(content) : '';
 }
 
 /** What a person confirming this close was told. Anything else changing does not concern them. */
@@ -828,10 +827,11 @@ async function closeContent(
 				);
 	if (submission.kind === 'ended') return submission.result;
 	const { decidedFrom, outcome } = submission;
-	// The Server decided at this snapshot's revision, so the Panel held exactly these contents.
+	// The Server decided at this snapshot's revision. A Panel holds one content, so the content's
+	// close is its Panel's.
 	const root = findTab(decidedFrom, terminalContextId, tabId)?.root;
 	const panel = root === undefined ? undefined : findPanelNode(root, panelId);
-	const lastContent = panel?.kind === 'panel' && panelContents(panel).length === 1;
+	const lastContent = panel?.kind === 'panel';
 	if (outcome.kind === 'content-closed') {
 		// A file closes at once; as the Tab's last, it took the Tab with it.
 		if (lastContent && root?.kind === 'panel') context.markLeft?.();

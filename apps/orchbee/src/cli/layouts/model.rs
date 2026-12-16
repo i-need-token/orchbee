@@ -8,11 +8,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) const MAX_PANELS: usize = 24;
 pub(super) const MAX_DEPTH: usize = 16;
-/// The refusal of a Tab with a Panel a layout cannot hold: one that stacks a file or more than
-/// one content.
+/// The refusal of a Tab with a Panel a layout cannot hold: one holding a file.
 pub(super) const CONTENT_UNSUPPORTED: &str = "content-unsupported";
 
-/// Whether a layout can hold every Panel of `root`: each stands for one terminal.
+/// Whether a layout can hold every Panel of `root`: each holds a terminal.
 pub(super) fn portable(root: &PanelNode) -> bool {
     match root {
         PanelNode::Panel(panel) => panel.is_sole_terminal(),

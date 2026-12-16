@@ -200,13 +200,10 @@ impl Resolved {
         let members = || panel.row.presentations();
         let presentation = match &origin {
             // The caller applied the Panel terminal rule, so the Panel stands for one terminal.
-            Origin::Primary => {
-                let mut mains = panel.row.main_presentations();
-                match (mains.next(), mains.next()) {
-                    (Some(main), None) => main,
-                    _ => return Err(Failure::new(FailureKind::InternalFailure)),
-                }
-            }
+            Origin::Primary => panel
+                .row
+                .main_presentation()
+                .ok_or_else(|| Failure::new(FailureKind::InternalFailure))?,
             Origin::Caller(terminal) => members()
                 .find(|row| row.terminal_id.as_deref() == Some(terminal.as_str()))
                 .ok_or_else(invalid)?,

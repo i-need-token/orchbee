@@ -1,5 +1,6 @@
-//! Where the Tab that `content.move` or `panel.relocate` opens in an existing Area of Tabs stands:
-//! at its `index`, a boundary among the Area's Tabs before the move, else at the end.
+//! Where the Tab that `content.move`, `panel.relocate` or `content.file.open` opens in an existing
+//! Area of Tabs stands: at its `index`, a boundary among the Area's Tabs before the move, else at
+//! the end.
 
 use super::PlanFailure;
 use orchbee_workbench_protocol::{

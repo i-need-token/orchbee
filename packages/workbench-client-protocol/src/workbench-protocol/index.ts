@@ -9,7 +9,7 @@ export {
 	WorkbenchRequestIdSchema,
 	WorkbenchStopIdSchema,
 	WorkbenchWorkspaceIdSchema,
-	panelContents,
+	panelContent,
 	panelPresentations,
 	panelSoleTerminal,
 	panelTerminals,

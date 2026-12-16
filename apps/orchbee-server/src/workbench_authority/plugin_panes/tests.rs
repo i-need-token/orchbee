@@ -361,11 +361,7 @@ fn admission_witness(root: PathBuf) {
     let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[0].tabs[0].root else {
         panic!()
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-    else {
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
         panic!()
     };
     let primary_presentation = &mut found_terminal.primary_presentation;

@@ -279,9 +279,9 @@ fn followed(
     deadline: Instant,
     signals: &mut ArmedSignals,
 ) -> Result<Option<WorkbenchDirectoryPath>, Failure> {
-    // A Panel with several terminals or none has no one folder to follow.
+    // A Panel holding a file has no folder to follow.
     let terminal = match query::primary_terminal(snapshot, panel) {
-        Err(error) if error.kind == FailureKind::Ambiguous || without_terminal(&error) => {
+        Err(error) if without_terminal(&error) => {
             return Ok(None);
         }
         terminal => terminal?,

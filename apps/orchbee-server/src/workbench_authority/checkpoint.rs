@@ -45,8 +45,9 @@ const COUNTER_PROJECTS: u32 = 1;
 /// The version every Project identity in which is random, as this build still writes while nothing
 /// needs more, so that a build that reads no later version still reads it.
 const RANDOM_PROJECTS: u32 = 2;
-/// The version this build writes once a Workspace has a layout or a Panel holds other contents than
-/// one terminal, which version 2 cannot spell.
+/// The version this build writes once a Workspace has a layout or a Panel holds a file, which
+/// version 2 cannot spell. Development builds wrote it with several contents stacked in a Panel,
+/// which reading splits into Tabs.
 const VERSION: u32 = 3;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -386,7 +387,7 @@ pub struct WorkbenchCheckpoint {
 impl WorkbenchCheckpoint {
     pub fn parse(encoded: &[u8]) -> Result<Self, WorkbenchCheckpointError> {
         enforce_encoded_limit(encoded)?;
-        let checkpoint: Checkpoint = serde_json::from_slice(encoded)
+        let mut checkpoint: Checkpoint = serde_json::from_slice(encoded)
             .map_err(|_error| WorkbenchCheckpointError::InvalidDocument)?;
         if !matches!(
             checkpoint.version,
@@ -396,6 +397,11 @@ impl WorkbenchCheckpoint {
                 checkpoint.version,
             ));
         }
+        let mut last_identity = checkpoint.last_identity.0;
+        for context in &mut checkpoint.terminal_contexts {
+            context.split_stacked_panels(&mut last_identity)?;
+        }
+        checkpoint.last_identity = Counter(last_identity);
         // These values only validate the shared graph shape. No authority is constructed,
         // retained or published; actual boot identities arrive during reconstruction.
         let validation_session = validation_session();
@@ -474,7 +480,7 @@ impl WorkbenchCheckpoint {
             || next
                 .terminal_contexts
                 .iter()
-                .any(StoredContext::spells_contents)
+                .any(StoredContext::holds_files)
         {
             VERSION
         } else {
@@ -748,15 +754,13 @@ impl Identities {
         match node {
             PanelNode::Panel(panel) => {
                 self.insert(panel.panel_id.as_str())?;
-                for content in &panel.contents {
-                    match content {
-                        PanelContent::Terminal(terminal) => {
-                            for presentation in terminal.presentations() {
-                                self.presentation(presentation)?;
-                            }
+                match &panel.content {
+                    PanelContent::Terminal(terminal) => {
+                        for presentation in terminal.presentations() {
+                            self.presentation(presentation)?;
                         }
-                        PanelContent::File(file) => self.insert(file.content_id.as_str())?,
                     }
+                    PanelContent::File(file) => self.insert(file.content_id.as_str())?,
                 }
             }
             PanelNode::Split {
@@ -774,21 +778,20 @@ impl Identities {
 }
 
 /// The version a checkpoint of `snapshot` whose Project identities are random is written at:
-/// version 2 unless a Workspace has a layout or a Panel holds other contents than one terminal,
-/// which only version 3 spells.
+/// version 2 unless a Workspace has a layout or a Panel holds a file, which only version 3 spells.
 fn written_version(snapshot: &Snapshot) -> u32 {
     let layouts = snapshot
         .navigation
         .workspaces
         .iter()
         .any(|workspace| workspace.layout.is_some());
-    let contents = snapshot
+    let files = snapshot
         .terminal_contexts
         .iter()
         .flat_map(|context| &context.tabs)
         .flat_map(|tab| tab.root.panels())
         .any(|panel| !panel.is_sole_terminal());
-    if layouts || contents {
+    if layouts || files {
         VERSION
     } else {
         RANDOM_PROJECTS

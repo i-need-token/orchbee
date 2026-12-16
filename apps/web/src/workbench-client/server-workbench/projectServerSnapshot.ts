@@ -11,7 +11,7 @@ import type {
 	WorkbenchTerminalPresentation,
 } from '../../workbench';
 import {
-	panelContents,
+	panelContent,
 	panelPresentations,
 	panelTerminals,
 	workbenchContentId,
@@ -348,8 +348,8 @@ interface WithheldMembers {
 }
 
 /**
- * The Server's Panel tree without the contents and child terminals a close leaves out. A Panel keeps
- * a content it would otherwise lose last, since its last content leaves only with the Panel.
+ * The Server's Panel tree without the child terminals a close leaves out. A Panel keeps its one
+ * content, which leaves only with the Panel.
  */
 function withholdMembers(node: WorkbenchPanelNode, withheld: WithheldMembers): WorkbenchPanelNode {
 	if (node.kind === 'panel') {
@@ -365,17 +365,7 @@ function withholdMembers(node: WorkbenchPanelNode, withheld: WithheldMembers): W
 				? terminal
 				: { ...terminal, childPresentations };
 		};
-		if (!('contents' in node)) return shown(node);
-		const staying = node.contents.filter(
-			(content) => !withheld.content(node.panelId, workbenchContentId(content)),
-		);
-		const contents = (staying.length === 0 ? node.contents : staying).map((content) =>
-			content.kind === 'terminal' ? shown(content) : content,
-		);
-		return contents.length === node.contents.length &&
-			contents.every((content, index) => content === node.contents[index])
-			? node
-			: { ...node, contents };
+		return 'content' in node ? node : shown(node);
 	}
 	const [first, second] = node.children;
 	const shownFirst = withholdMembers(first.node, withheld);
@@ -401,7 +391,7 @@ function shownPanelsOf(
 		? [
 				[
 					node.panelId,
-					panelContents(node).map(workbenchContentId),
+					[workbenchContentId(panelContent(node))],
 					panelTerminals(node).flatMap((terminal) =>
 						terminal.childPresentations.map((child) => child.presentationId),
 					),
@@ -424,7 +414,7 @@ function customTabTitle(tab: Tab): string | null {
 
 function projectPanelNode(node: WorkbenchPanelNode, projection: PanelProjection): PanelNode {
 	if (node.kind === 'panel') {
-		const contents = panelContents(node).map(
+		const contents = [panelContent(node)].map(
 			(content): WorkbenchPanelContent =>
 				content.kind === 'terminal'
 					? {

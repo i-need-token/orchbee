@@ -1600,7 +1600,7 @@
 		"panelContent": {
 			"oneOf": [
 				{
-					"description": "A terminal content, by its main terminal.",
+					"description": "The Panel's terminal, by its main terminal.",
 					"type": "object",
 					"required": [
 						"kind",
@@ -1733,7 +1733,7 @@
 							"scrollObservation",
 							"metadata",
 							"reportedAgent",
-							"contents"
+							"content"
 						],
 						"additionalProperties": false,
 						"properties": {
@@ -1747,7 +1747,7 @@
 								"$ref": "#/$defs/id"
 							},
 							"primaryPresentationId": {
-								"description": "The first terminal content's main terminal; null for a Panel without a terminal.",
+								"description": "The main terminal of the Panel's terminal; null for a Panel holding a file.",
 								"anyOf": [
 									{
 										"$ref": "#/$defs/id"
@@ -1758,7 +1758,7 @@
 								]
 							},
 							"presentationCount": {
-								"description": "The first terminal content's terminals; 0 for a Panel without a terminal.",
+								"description": "The terminals of the Panel's terminal; 0 for a Panel holding a file.",
 								"type": "integer",
 								"minimum": 0
 							},
@@ -1796,13 +1796,9 @@
 							"displayLabel": {
 								"type": "string"
 							},
-							"contents": {
-								"description": "Every content the Panel stacks, in order: each terminal content and each file. The Panel's other members describe its first terminal content.",
-								"type": "array",
-								"minItems": 1,
-								"items": {
-									"$ref": "#/$defs/panelContent"
-								}
+							"content": {
+								"description": "The one content the Panel holds: its terminal, or a file. The Panel's other members describe its terminal.",
+								"$ref": "#/$defs/panelContent"
 							},
 							"focused": {
 								"oneOf": [

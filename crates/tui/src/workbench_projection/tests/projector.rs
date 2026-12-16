@@ -187,11 +187,7 @@ fn rejects_malformed_metadata_and_unsupported_members_without_filtering() {
     let PanelNode::Panel(found_panel) = &mut child.terminal_contexts[0].tabs[1].root else {
         unreachable!("fixture tab uses one Panel")
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-    else {
+    let Some(found_terminal) = found_panel.content.terminal_mut() else {
         unreachable!("fixture tab uses one Panel")
     };
     let child_presentations = &mut found_terminal.child_presentations;
@@ -212,11 +208,7 @@ fn rejects_malformed_metadata_and_unsupported_members_without_filtering() {
     let PanelNode::Panel(found_panel) = &mut unbound.terminal_contexts[0].tabs[1].root else {
         unreachable!("fixture tab uses one Panel")
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-    else {
+    let Some(found_terminal) = found_panel.content.terminal_mut() else {
         unreachable!("fixture tab uses one Panel")
     };
     let primary_presentation = &mut found_terminal.primary_presentation;
@@ -332,11 +324,7 @@ fn preserves_exact_duplicate_whitespace_labels_and_separate_identity_domains() {
         let PanelNode::Panel(found_panel) = &mut tab.root else {
             unreachable!("fixture tab uses one Panel")
         };
-        let Some(found_terminal) = found_panel
-            .contents
-            .iter_mut()
-            .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-        else {
+        let Some(found_terminal) = found_panel.content.terminal_mut() else {
             unreachable!("fixture tab uses one Panel")
         };
         let primary_presentation = &mut found_terminal.primary_presentation;
@@ -360,11 +348,7 @@ fn preserves_exact_duplicate_whitespace_labels_and_separate_identity_domains() {
     let PanelNode::Panel(found_panel) = &mut tab.root else {
         unreachable!("fixture tab uses one Panel")
     };
-    let Some(found_terminal) = found_panel
-        .contents
-        .iter_mut()
-        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-    else {
+    let Some(found_terminal) = found_panel.content.terminal_mut() else {
         unreachable!("fixture tab uses one Panel")
     };
     let panel_id = &mut found_panel.panel_id;
@@ -408,11 +392,7 @@ fn rejects_labels_that_cannot_be_represented_as_workbench_labels() {
         else {
             unreachable!("fixture tab uses one Panel")
         };
-        let Some(found_terminal) = found_panel
-            .contents
-            .iter_mut()
-            .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-        else {
+        let Some(found_terminal) = found_panel.content.terminal_mut() else {
             unreachable!("fixture tab uses one Panel")
         };
         let primary_presentation = &mut found_terminal.primary_presentation;

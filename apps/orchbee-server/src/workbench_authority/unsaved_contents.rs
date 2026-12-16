@@ -6,7 +6,7 @@
 //! updates keep the content, so they go ahead.
 
 use orchbee_workbench_protocol::{
-    Panel, PanelContent, Tab, WorkbenchContentId, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
+    Panel, Tab, WorkbenchContentId, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
 };
 
 use super::WorkbenchAuthority;
@@ -31,11 +31,8 @@ impl WorkbenchAuthority {
         self.unsaved.holds_any(
             panels
                 .into_iter()
-                .flat_map(|panel| panel.contents.iter())
-                .filter_map(|content| match content {
-                    PanelContent::File(file) => Some(&file.content_id),
-                    PanelContent::Terminal(_) => None,
-                }),
+                .filter_map(|panel| panel.content.file())
+                .map(|file| &file.content_id),
         )
     }
 

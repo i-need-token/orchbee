@@ -1,10 +1,9 @@
-//! Takes contents out of Panels and closes the containers they leave empty: an emptied Panel
-//! closes, collapsing its parent split, and then its emptied Tab, with a group only it held. An
-//! emptied floating Area goes when the candidate settles.
+//! Takes contents out of Panels and closes the containers they leave empty: a Panel closes with
+//! its content, collapsing its parent split, and then its emptied Tab, with a group only it held.
+//! An emptied floating Area goes when the candidate settles.
 
 use orchbee_workbench_protocol::{
-    Panel, PanelContent, PanelNode, Snapshot, Tab, TerminalContent, TerminalContext,
-    TerminalPresentationId, WorkbenchContentIndex, WorkbenchPanelId, WorkbenchRejectionReason,
+    Panel, PanelContent, PanelNode, Snapshot, Tab, TerminalContext, WorkbenchPanelId,
     WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
 };
 
@@ -48,50 +47,9 @@ pub(super) fn close_emptied_workspace(
     Ok(Some(removed.workspace_id))
 }
 
-/// The insertion boundary `index` names among the Panel's contents, else its end. A boundary past
-/// the end names no place the Panel holds, so it is `content-unavailable`.
-pub(super) fn insertion_index(
-    panel: &Panel,
-    index: Option<WorkbenchContentIndex>,
-) -> Result<usize, PlanFailure> {
-    match index {
-        None => Ok(panel.contents.len()),
-        Some(index) if index.value() <= panel.contents.len() => Ok(index.value()),
-        Some(_) => Err(PlanFailure::Rejected(
-            WorkbenchRejectionReason::ContentUnavailable,
-        )),
-    }
-}
-
-/// The terminal content a new child joins: the one whose main terminal `primary` names, else the
-/// Panel's only terminal content.
-pub(super) fn child_parent<'a>(
-    panel: &'a Panel,
-    primary: Option<&TerminalPresentationId>,
-) -> Option<&'a TerminalContent> {
-    match primary {
-        Some(primary) => panel
-            .terminals()
-            .find(|terminal| &terminal.primary_presentation.presentation_id == primary),
-        None => panel.sole_terminal(),
-    }
-}
-
-/// The terminal content a new child joins, to change.
-pub(super) fn child_parent_mut<'a>(
-    panel: &'a mut Panel,
-    primary: Option<&TerminalPresentationId>,
-) -> Option<&'a mut TerminalContent> {
-    match primary {
-        Some(primary) => panel
-            .terminals_mut()
-            .find(|terminal| &terminal.primary_presentation.presentation_id == primary),
-        None => panel.sole_terminal_mut(),
-    }
-}
-
 /// Takes the content `identity` names out of the leaf Panel `panel_id` of the Tab `tab_id`,
-/// closing the Panel and then its Tab when they are left empty; `None` when nothing matches.
+/// closing the Panel and then its Tab when it was the Tab's only Panel; `None` when nothing
+/// matches.
 pub(super) fn take_content(
     context: &mut TerminalContext,
     tab_id: &WorkbenchTabId,
@@ -99,13 +57,12 @@ pub(super) fn take_content(
     identity: &str,
 ) -> Option<PanelContent> {
     let tab_index = context.tabs.iter().position(|tab| &tab.tab_id == tab_id)?;
-    let panel = context.tabs[tab_index].root.panel_mut(panel_id)?;
-    let position = panel.content_position(identity)?;
-    let content = panel.contents.remove(position);
-    if panel.contents.is_empty() && !close_panel(context, tab_index, panel_id) {
+    let panel = context.tabs[tab_index].root.panel(panel_id)?;
+    if !panel.holds_content(identity) {
         return None;
     }
-    Some(content)
+    let content = panel.content.clone();
+    close_panel(context, tab_index, panel_id).then_some(content)
 }
 
 /// Closes the leaf Panel `panel_id` of the Tab at `tab_index`: its parent split collapses into the

@@ -283,11 +283,7 @@ fn stale_and_missing_placement_and_group_capacity_never_reserve_creation() {
             let PanelNode::Panel(found_panel) = &mut tab.root else {
                 unreachable!()
             };
-            let Some(found_terminal) = found_panel
-                .contents
-                .iter_mut()
-                .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-            else {
+            let Some(found_terminal) = found_panel.content.terminal_mut() else {
                 unreachable!()
             };
             let panel_id = &mut found_panel.panel_id;

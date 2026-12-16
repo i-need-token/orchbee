@@ -279,11 +279,7 @@ fn quick_workspace_beside_a_workspace_on_another_machine_runs_there() {
         let PanelNode::Panel(found_panel) = &mut children[0].node else {
             unreachable!()
         };
-        let Some(found_terminal) = found_panel
-            .contents
-            .iter_mut()
-            .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-        else {
+        let Some(found_terminal) = found_panel.content.terminal_mut() else {
             unreachable!()
         };
         let primary_presentation = &mut found_terminal.primary_presentation;
@@ -642,11 +638,7 @@ fn project_quick_return_retires_mismatched_identity_even_if_restored_before_read
             let PanelNode::Panel(found_panel) = &mut children[1].node else {
                 panic!("receipt presentation");
             };
-            let Some(found_terminal) = found_panel
-                .contents
-                .iter_mut()
-                .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-            else {
+            let Some(found_terminal) = found_panel.content.terminal_mut() else {
                 panic!("receipt presentation");
             };
             let primary_presentation = &mut found_terminal.primary_presentation;
@@ -808,11 +800,7 @@ fn project_quick_retains_known_receipt_when_started_member_is_unavailable() {
                 let PanelNode::Panel(found_panel) = &mut children[1].node else {
                     panic!("receipt panel");
                 };
-                let Some(found_terminal) = found_panel
-                    .contents
-                    .iter_mut()
-                    .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-                else {
+                let Some(found_terminal) = found_panel.content.terminal_mut() else {
                     panic!("receipt panel");
                 };
                 let panel_id = &mut found_panel.panel_id;
@@ -908,11 +896,7 @@ fn revoked_launch_landing_keeps_current_focus_and_still_validates_the_known_reso
                         let PanelNode::Panel(found_panel) = &mut children[1].node else {
                             panic!("receipt member")
                         };
-                        let Some(found_terminal) = found_panel
-                            .contents
-                            .iter_mut()
-                            .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
-                        else {
+                        let Some(found_terminal) = found_panel.content.terminal_mut() else {
                             panic!("receipt member")
                         };
                         let primary_presentation = &mut found_terminal.primary_presentation;

@@ -1168,6 +1168,5 @@ fn relocate_into_a_maximum_depth_destination_is_a_resource_limit() {
 }
 
 mod float;
-mod join;
 mod presentations;
 mod transfer;

@@ -1162,7 +1162,6 @@ mod workflow {
                     terminal_context_id: found.located.context.terminal_context_id.clone(),
                     tab_id: found.located.tab.tab_id.clone(),
                     panel_id: found.located.panel.panel_id.clone(),
-                    presentation_id: None,
                     label: label.clone(),
                 })
             }
@@ -2593,13 +2592,9 @@ mod workflow {
                                 Some(label) => receipt.label(label.as_str()),
                                 None => receipt,
                             },
-                            WorkbenchPanelRelocateDestination::Float {}
-                            | WorkbenchPanelRelocateDestination::Panel { .. } => receipt,
+                            WorkbenchPanelRelocateDestination::Float {} => receipt,
                         })
                     }
-                    // Only a `panel` destination answers these, and the CLI names none.
-                    WorkbenchPanelRelocateSubmission::Unchanged { .. }
-                    | WorkbenchPanelRelocateSubmission::Joined { .. } => Err(internal()),
                     WorkbenchPanelRelocateSubmission::DefinitePrecommit(precommit) => {
                         Err(precommit_failure(precommit.into(), &resolved.action))
                     }
