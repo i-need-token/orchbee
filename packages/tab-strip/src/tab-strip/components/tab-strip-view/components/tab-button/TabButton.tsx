@@ -64,7 +64,10 @@ interface TabButtonProps extends TabButtonContext {
 	identityIcon?: ReactNode | undefined;
 	statusAdornment?: Readonly<TabStatusAdornment> | undefined;
 	titleMark?: TabTitleMark | undefined;
-	/** Whether its content holds unsaved changes, which its close button shows as a dot. */
+	/**
+	 * Whether its content holds unsaved changes, which its close button shows as a dot, or its icon
+	 * where the Tab shows no close button.
+	 */
 	unsaved?: boolean | undefined;
 	width: number;
 	orientation: TabStripOrientation;
@@ -251,6 +254,7 @@ export const TabButton = memo(function TabButton({
 					availableWidth={Math.max(0, renderedWidth - 18)}
 					identityIcon={identityIcon}
 					statusAdornment={statusAdornment}
+					unsaved={unsaved && !childVisibility.showClose}
 				/>
 			) : null}
 			{childVisibility.showTitle ? (

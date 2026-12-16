@@ -348,7 +348,8 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   Agent's icon and state stay where a terminal of the Tab runs one. A Tab where any Panel shows a
   file with unsaved text, this window's or another's, docked or floating, draws a dot where its
   close button stands, which gives way to the close glyph under the pointer, as VS Code's editor
-  tab does, and keeps that button where the Tab has room for one.
+  tab does, and keeps that button where it fits beside the Tab's icon; a pinned Tab, or one too
+  narrow for it, draws the dot on its icon's corner.
 - A Panel's view shows its file as it is whatever the overlay does: the overlay's picture in
   picture makes only the frame's own editors and images compact, and its undo, find and lists keep
   to the frame's.
