@@ -55,8 +55,8 @@ interface UseWorkbenchFileContentsOptions {
 	 * says what it left undone.
 	 */
 	readonly closeContent: WorkbenchAuthority['close'];
-	/** Gives the active tab's view the keyboard. */
-	readonly focusFiles: () => void;
+	/** Gives the active tab's view the keyboard, while `stands` holds where it says when. */
+	readonly focusFiles: (stands?: () => boolean) => void;
 	/** The machine that holds a Workspace's files, by its id, or that runs a terminal, by its Presentation. */
 	readonly machineOf: (id: string) => string;
 	/** Where an open that failed says so. */
@@ -579,7 +579,9 @@ export function useWorkbenchFileContents({
 		return shown?.kind === 'file' ? shown.contentId : null;
 	});
 	// A request from another Client to show a file content gives it the keyboard once its Panel shows
-	// it, under the conditions a terminal takes the keyboard on such a request.
+	// it, under the conditions a terminal takes the keyboard on such a request. As a terminal takes
+	// them only in the Area the keys act on, the ask lapses once they act elsewhere, as after a move
+	// out of the Area, before the view or its content could take them.
 	React.useLayoutEffect(() => {
 		if (!areas) return undefined;
 		return runtime.bindFileContentInputFocus(() => {
@@ -589,7 +591,7 @@ export function useWorkbenchFileContents({
 				// The content's tab acts before the ask, which the overlay's own row would otherwise
 				// take, closed or shrinking as Escape gives the keys back from its frame.
 				syncTabs(true);
-				focusFiles();
+				focusFiles(() => focusedFileContentId() === contentId);
 			};
 		});
 	}, [areas, focusFiles, focusedFileContentId, runtime, syncTabs]);

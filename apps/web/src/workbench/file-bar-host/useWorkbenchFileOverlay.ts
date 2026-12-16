@@ -453,7 +453,7 @@ export function useWorkbenchFileOverlay({
 		() => new FileOverlayRegistry(leftExpandOffered, recordStorage, areas),
 	);
 	// Declared below; a file content another Client shows here takes the keys through it.
-	const focusFiles = useMemoizedFn(() => focusOverlay(true));
+	const focusFiles = useMemoizedFn((stands?: () => boolean) => focusOverlay(true, stands));
 	const fileContents = useWorkbenchFileContents({
 		areas,
 		closeContent,
@@ -512,8 +512,8 @@ export function useWorkbenchFileOverlay({
 	// keys.
 	const unsaidPanelOpens = React.useRef(new Set<{ keys: boolean }>());
 	// The overlay mounts once the change that shows it renders, after the Action that asked for the
-	// keys with that change has returned; until then the ask waits.
-	const focusWaiting = React.useRef(false);
+	// keys with that change has returned; until then the ask waits, with the condition it stands on.
+	const focusWaiting = React.useRef<{ readonly stands?: (() => boolean) | undefined } | null>(null);
 	const [regions] = React.useState<FileOverlayRegionElements>(() => ({
 		root: rootReference,
 		sidebar: sidebarReference,
@@ -842,15 +842,15 @@ export function useWorkbenchFileOverlay({
 	const quickNavigateKeys = useMemoizedFn((actionId: string) =>
 		workbenchQuickNavigateKeys(scopedShortcutBindings, actionId, shortcutPlatform),
 	);
-	const askOverlayKeys = useMemoizedFn((focus: boolean) => {
+	const askOverlayKeys = useMemoizedFn((focus: boolean, stands?: () => boolean) => {
 		const overlay = overlayReference.current;
-		focusWaiting.current = focus && overlay === null;
-		if (focus) overlay?.focus();
+		focusWaiting.current = focus && overlay === null ? { stands } : null;
+		if (focus) overlay?.focus(stands);
 	});
-	const focusOverlay = useMemoizedFn((focus: boolean) => {
+	const focusOverlay = useMemoizedFn((focus: boolean, stands?: () => boolean) => {
 		for (const opening of unsaidPanelOpens.current) opening.keys = focus;
 		unsaidPanelOpens.current.clear();
-		askOverlayKeys(focus);
+		askOverlayKeys(focus, stands);
 	});
 	const openEditor = useMemoizedFn(
 		(...[id, input, preview, place]: Parameters<WorkbenchFileOverlayView['openEditor']>) => {
@@ -883,9 +883,10 @@ export function useWorkbenchFileOverlay({
 	const heldSearchSeed = useMemoizedFn(() => overlayReference.current?.heldSearchSeed() ?? null);
 	const attachOverlay = useMemoizedFn((overlay: FileOverlayHandle | null) => {
 		overlayReference.current = overlay;
-		if (overlay === null || !focusWaiting.current) return;
-		focusWaiting.current = false;
-		overlay.focus();
+		const waiting = focusWaiting.current;
+		if (overlay === null || waiting === null) return;
+		focusWaiting.current = null;
+		overlay.focus(waiting.stands);
 	});
 	React.useEffect(() => {
 		registry.showTerminal(
@@ -1042,7 +1043,7 @@ export function useWorkbenchFileOverlay({
 					return;
 				}
 				// The keys stay where they are, so a later load cannot take them by surprise.
-				focusWaiting.current = false;
+				focusWaiting.current = null;
 				setLoad({ kind: 'failed' });
 				reportLoadFailure();
 			},
