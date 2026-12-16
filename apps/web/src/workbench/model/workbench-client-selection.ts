@@ -270,3 +270,48 @@ export function readWorkbenchShownTabIds(
 	}
 	return shown;
 }
+
+/** What the window shows in one Area of Tabs of a Workspace. */
+export interface WorkbenchShownArea {
+	/** Whether it floats over the layout rather than taking a place in it. */
+	readonly floating: boolean;
+	/** The Panel of the shown Tab with the Area's focus; null without one. */
+	readonly focusedPanelId: string | null;
+	/** The Panel filling the shown Tab; null for none. As in the TUI, a Tab of one Panel never counts. */
+	readonly maximizedPanelId: string | null;
+	/** The Tab it shows; null for an Area without Tabs. */
+	readonly tabId: string | null;
+	readonly terminalContextId: string;
+	/** Each Panel of the shown Tab that shows a terminal, with that terminal: its main one or a child. */
+	readonly terminals: readonly { readonly panelId: string; readonly presentationId: string }[];
+}
+
+/**
+ * The Areas of Tabs of a Workspace as the window shows them, the docked ones in their layout order and
+ * then the floating ones; null for a Workspace the window does not list.
+ */
+export function readWorkbenchShownAreas(
+	runtime: WorkbenchProjectWorkspaceRuntime,
+	workspaceId: string,
+): readonly WorkbenchShownArea[] | null {
+	const workspace = runtime.getSnapshot().workspaces.find(({ id }) => id === workspaceId);
+	if (workspace === undefined) return null;
+	const floating = new Set(workspace.floatingTerminalContextIds ?? []);
+	return listWorkspaceAreaContexts(workspace).map((terminalContextId) => {
+		const context = runtime.getTerminalContext(terminalContextId);
+		const tabId = context?.tabModel.getSnapshot().activeTabId ?? null;
+		const tab = context === null || tabId === null ? null : panelTab(context, tabId);
+		const panels = tab === null ? [] : collectPanelLeaves(tab.root);
+		return {
+			floating: floating.has(terminalContextId),
+			focusedPanelId: tab?.focusedPanelId ?? null,
+			maximizedPanelId: panels.length > 1 ? (tab?.maximizedPanelId ?? null) : null,
+			tabId,
+			terminalContextId,
+			terminals: panels.flatMap((panel) => {
+				const presentationId = getDisplayedTerminal(panel)?.presentationId;
+				return presentationId === undefined ? [] : [{ panelId: panel.id, presentationId }];
+			}),
+		};
+	});
+}

@@ -40,6 +40,7 @@ import type {
 } from './workbench-publication';
 import { workbenchActiveLocationsEqual } from './workbench-terminal-location-activation';
 import type { WorkbenchTerminalMetadataObservation } from './resolveTerminalMetadataObservation';
+import type { WorkbenchWindowView } from './workbench-window-view';
 import {
 	revalidateCurrentDirectoryTerminalTarget,
 	resolveCurrentDirectoryTerminalTarget,
@@ -62,6 +63,8 @@ type ReleaseUnsavedContents = (contentIds: readonly string[]) => Promise<void>;
  * the docked one; whether that changed what the window draws.
  */
 type ShowArea = (terminalContextId: string | null) => boolean;
+/** What the mounted Workbench draws of the shown Workspace, as it draws it now. */
+type ReadWindowView = () => WorkbenchWindowView;
 
 export interface WorkbenchTerminalContext {
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
@@ -112,6 +115,7 @@ export class WorkbenchProjectWorkspaceRuntime {
 	private claimFileInputFocus: ClaimFileContentInputFocus | undefined;
 	private closeFileViews: CloseFileContents | undefined;
 	private showAreaInFront: ShowArea | undefined;
+	private readWindow: ReadWindowView | undefined;
 	private releaseUnsaved: ReleaseUnsavedContents | undefined;
 	/** The file contents whose text this window holds unsaved changes for, sorted. */
 	private heldUnsaved: readonly string[] = [];
@@ -267,6 +271,19 @@ export class WorkbenchProjectWorkspaceRuntime {
 	 */
 	public showArea(terminalContextId: string | null): boolean | null {
 		return this.showAreaInFront?.(terminalContextId) ?? null;
+	}
+
+	/** The mounted Workbench tells what it draws of the shown Workspace when a read of the window asks. */
+	public bindWindowView(read: ReadWindowView): () => void {
+		this.readWindow = read;
+		return () => {
+			if (this.readWindow === read) this.readWindow = undefined;
+		};
+	}
+
+	/** What the mounted Workbench draws of the shown Workspace; null while none is mounted. */
+	public readWindowView(): WorkbenchWindowView | null {
+		return this.readWindow?.() ?? null;
 	}
 
 	public claimTerminalInputFocus(): TerminalInputFocus | undefined {

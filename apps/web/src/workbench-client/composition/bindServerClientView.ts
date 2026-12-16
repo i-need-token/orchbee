@@ -21,6 +21,7 @@ import {
 	type ServerClientViewSample,
 	type ServerWorkbenchSession,
 } from '../server-workbench';
+import { readServerWorkspaceView } from './readServerWorkspaceView';
 
 /** How long a control waits for the publication it names before the window gives up on it. */
 const PUBLICATION_WAIT_MILLISECONDS = 5_000;
@@ -166,6 +167,29 @@ export function bindServerClientView({
 		minimumWorkbenchRevision,
 	}: ServerClientViewControl): Promise<Answer> => {
 		if (intent.kind === 'set-split-ratio') return adjust(intent, minimumWorkbenchRevision);
+		if (intent.kind === 'workspace-view') {
+			if (!(await reached(minimumWorkbenchRevision))) {
+				return {
+					outcome: {
+						kind: 'rejected',
+						reason: disposed ? 'interrupted' : 'projection-unavailable',
+					},
+					view: null,
+				};
+			}
+			const view = sample();
+			const workspace =
+				disposed || view === null
+					? null
+					: readServerWorkspaceView(runtime, intent.workspaceId, view);
+			if (workspace === null) {
+				const listed = runtime.getSnapshot().workspaces.some(({ id }) => id === intent.workspaceId);
+				let reason: Reason = listed ? 'projection-unavailable' : 'target-unavailable';
+				if (disposed) reason = 'interrupted';
+				return { outcome: { kind: 'rejected', reason }, view: null };
+			}
+			return { outcome: { kind: 'workspace-view-read', workspace }, view };
+		}
 		// As in the TUI, an answer claims a partial change once the window moved for the control.
 		let effect = false;
 		const failed = (reason: Reason): Answer => ({
