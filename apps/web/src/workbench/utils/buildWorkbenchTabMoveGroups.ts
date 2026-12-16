@@ -32,16 +32,15 @@ interface WorkbenchTabMoveGroupsOptions {
 	readonly move: (destination: WorkbenchTabDestination) => void;
 	readonly scene: WorkbenchMoveScene;
 	readonly tabId: string;
-	readonly terminalContextId: string;
 }
 
 /**
  * A Tab's Move to list, the same for its right-click menu and the keyboard's menu: a new Area on the
- * right or below, beside its own docked Area or, from a floating window, beside the layout's first
- * Area of Tabs; a new floating window; for a Tab of one Panel, Into Tab lists the Area's other Tabs,
- * which its Panel joins on the right; Area lists the Workspace's other Areas of Tabs and Other
- * Workspace the other Workspaces, whose first Area of Tabs it ends. A row that would change nothing
- * stays, dimmed, and says why.
+ * right or below, beside its own docked Area or, from a floating window, beside the docked Area this
+ * window's keys last acted on; a new floating window; for a Tab of one Panel, Into Tab lists the
+ * Area's other Tabs, which its Panel joins on the right; Area lists the Workspace's other Areas of
+ * Tabs and Other Workspace the other Workspaces, whose first Area of Tabs it ends. A row that would
+ * change nothing stays, dimmed, and says why.
  */
 export function buildWorkbenchTabMoveGroups({
 	joinTab,
@@ -49,7 +48,6 @@ export function buildWorkbenchTabMoveGroups({
 	move,
 	scene,
 	tabId,
-	terminalContextId,
 }: WorkbenchTabMoveGroupsOptions): readonly WorkbenchActionMenuGroup[] {
 	// A row whose destination is null changes nothing; its detail says why, where its label does not.
 	const command = (
@@ -70,10 +68,7 @@ export function buildWorkbenchTabMoveGroups({
 	const moveTo = (destination: WorkbenchTabDestination | null) =>
 		destination === null ? null : () => move(destination);
 	const alone = scene.tabs.length === 1;
-	// A new Area stands beside a docked one: the Tab's own, else the layout's first Area of Tabs.
-	const beside = scene.floating
-		? (scene.areas.find((area) => !area.floating)?.terminalContextId ?? null)
-		: terminalContextId;
+	const { beside } = scene;
 	const newArea = (direction: 'below' | 'right') =>
 		command(
 			`new-area-${direction}`,

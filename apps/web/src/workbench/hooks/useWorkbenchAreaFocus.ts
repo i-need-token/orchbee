@@ -116,8 +116,6 @@ export function useWorkbenchAreaFocus(
 			),
 		[modes, places, runtime],
 	);
-	// The docked Area that last had the keys, which takes them back from a window shrunk away.
-	const lastDockedReference = React.useRef<string | null>(null);
 	React.useEffect(() => {
 		const root = rootReference.current;
 		if (root === null) return undefined;
@@ -135,7 +133,6 @@ export function useWorkbenchAreaFocus(
 				if (area !== null) runtime.focusArea(area);
 			} else if (docked !== null) {
 				const area = docked.getAttribute('data-terminal-context-id');
-				lastDockedReference.current = area;
 				runtime.focusArea(area);
 				if (event.type === 'focusin' && target.closest(COVERED_AREA) !== null) {
 					makeWay(runtime, modes);
@@ -173,12 +170,13 @@ export function useWorkbenchAreaFocus(
 			for (const unsubscribeEach of unsubscribeTabs) unsubscribeEach();
 		};
 	}, [modes, runtime]);
+	// The docked Area that last had the keys takes them back from a window shrunk away.
 	React.useEffect(
 		() =>
 			modes.subscribe(() => {
 				const focused = runtime.getFocusedArea();
 				if (focused !== null && modes.modeOf(focused) === 'pip') {
-					runtime.focusArea(lastDockedReference.current);
+					runtime.focusArea(runtime.getLastDockedArea());
 				}
 			}),
 		[modes, runtime],

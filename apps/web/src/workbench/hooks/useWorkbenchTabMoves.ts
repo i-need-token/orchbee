@@ -108,7 +108,6 @@ export function useWorkbenchTabMoves({
 				},
 				scene,
 				tabId,
-				terminalContextId,
 			});
 		},
 	);
