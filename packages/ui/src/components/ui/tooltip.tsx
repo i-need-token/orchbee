@@ -5,6 +5,9 @@ import { cn } from '#lib';
 
 import { usePopupContainer } from '../../popup-container-provider';
 
+/** How long a tooltip waits under the pointer before it opens, unless a provider says otherwise. */
+const DEFAULT_DELAY = 700;
+
 const TooltipDelayContext = React.createContext<number | undefined>(undefined);
 
 /*
@@ -14,12 +17,20 @@ const TooltipDelayContext = React.createContext<number | undefined>(undefined);
  */
 function TooltipProvider({
 	children,
-	delay = 700,
+	delay = DEFAULT_DELAY,
 }: {
 	readonly children?: React.ReactNode;
 	readonly delay?: number | undefined;
 }) {
 	return <TooltipDelayContext.Provider value={delay}>{children}</TooltipDelayContext.Provider>;
+}
+
+/**
+ * The delay a tooltip under the pointer waits before it opens, for one that opens at an anchor
+ * rather than through a trigger, as a list's one tooltip for the item under the pointer.
+ */
+function useTooltipDelay(): number {
+	return React.useContext(TooltipDelayContext) ?? DEFAULT_DELAY;
 }
 
 function Tooltip({ ...props }: TooltipPrimitive.Root.Props) {
@@ -39,7 +50,8 @@ function TooltipTrigger({ delay, ...props }: TooltipPrimitive.Trigger.Props) {
 
 /*
  * Orchbee adaptation: the tooltip sits on the modal layer, because a control in a dialog explains
- * itself above the dialog, and opens in the container `PopupContainerProvider` names.
+ * itself above the dialog, and opens in the container `PopupContainerProvider` names. `anchor`
+ * places a tooltip that opens without a trigger.
  */
 function TooltipContent({
 	className,
@@ -47,16 +59,21 @@ function TooltipContent({
 	sideOffset = 4,
 	align = 'center',
 	alignOffset = 0,
+	anchor,
 	children,
 	...props
 }: TooltipPrimitive.Popup.Props &
-	Pick<TooltipPrimitive.Positioner.Props, 'align' | 'alignOffset' | 'side' | 'sideOffset'>) {
+	Pick<
+		TooltipPrimitive.Positioner.Props,
+		'align' | 'alignOffset' | 'anchor' | 'side' | 'sideOffset'
+	>) {
 	const container = usePopupContainer();
 	return (
 		<TooltipPrimitive.Portal container={container}>
 			<TooltipPrimitive.Positioner
 				align={align}
 				alignOffset={alignOffset}
+				anchor={anchor}
 				side={side}
 				sideOffset={sideOffset}
 				className='isolate z-(--ob-ref-layer-modal)'
@@ -76,4 +93,4 @@ function TooltipContent({
 	);
 }
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, useTooltipDelay };
