@@ -129,6 +129,9 @@ pub(super) fn shown_tabs<'a>(
                                 .as_ref()
                                 .and_then(|placements| placements.tab_mark(tab.tab_id()))
                                 .map(|machine| super::machine_marks::Mark::of(view, machine)),
+                            unsaved: native.holds_unsaved(
+                                (0..tab.panel_count()).filter_map(|index| tab.panel(index)),
+                            ),
                         },
                         group: tab.group(),
                         collapsed: tab
@@ -152,6 +155,8 @@ pub(super) struct TabDisplay<'a> {
     pub(super) label: std::borrow::Cow<'a, str>,
     /// The machine the Tab opens new terminals on, where that differs from its Workspace's.
     pub(super) mark: Option<super::machine_marks::Mark>,
+    /// A Panel of the Tab shows a file another window holds unsaved changes to.
+    pub(super) unsaved: bool,
 }
 
 /// What a pointer resting on one strip part reads: a Tab gives only the name it cuts, in full, a

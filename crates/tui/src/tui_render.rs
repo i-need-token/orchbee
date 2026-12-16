@@ -1888,6 +1888,9 @@ fn paint_companions(
                         active: index == area.shown(),
                         label: shown.display_label(index),
                         mark: None,
+                        unsaved: native.holds_unsaved(
+                            (0..shown.panel_count()).filter_map(|index| shown.panel(index)),
+                        ),
                     },
                     group: shown.group(),
                     collapsed: shown
@@ -3596,6 +3599,7 @@ fn native_tab<'a>(
             tab.group_label(),
         ),
         mark: None,
+        unsaved: native.holds_unsaved((0..tab.panel_count()).filter_map(|index| tab.panel(index))),
     })
 }
 

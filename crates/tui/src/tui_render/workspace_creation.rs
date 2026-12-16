@@ -62,6 +62,7 @@ fn render_pending_tab(
                 active: true,
                 label: pending_tab_label(preview, locale).into(),
                 mark: None,
+                unsaved: false,
             },
             group: None,
             collapsed: false,
