@@ -1,3 +1,4 @@
+import type { CensusEntry } from '../agent-conversation-coverage';
 import type {
 	AgentConversation,
 	AgentConversationSource,
@@ -24,7 +25,12 @@ export interface TranscriptSummaryListener {
 }
 
 export interface TranscriptOpenListener {
-	conversation(conversation: AgentConversation, stage: ConversationStage): void;
+	/** `census` counts what the whole record holds, once the final stage read all of it. */
+	conversation(
+		conversation: AgentConversation,
+		stage: ConversationStage,
+		census: readonly CensusEntry[] | null,
+	): void;
 	progress(read: number, total: number): void;
 	failed(message: string): void;
 }
@@ -84,7 +90,9 @@ export class TranscriptWorkerClient {
 					const finished = assembler?.finish();
 					assembler = null;
 					if (response.stage === 'final') this.#handlers.delete(requestId);
-					if (finished !== undefined) listener.conversation(finished, response.stage);
+					if (finished !== undefined) {
+						listener.conversation(finished, response.stage, response.census);
+					}
 					return;
 				}
 				case 'progress':
@@ -98,6 +106,23 @@ export class TranscriptWorkerClient {
 			}
 		});
 		this.#send({ context, file, kind: 'open', requestId, source });
+		return { cancel: () => this.#cancel(requestId) };
+	}
+
+	/** Counts what a whole record holds, without sending its conversation; null where it failed. */
+	census(
+		file: File,
+		source: AgentConversationSource,
+		done: (census: readonly CensusEntry[] | null) => void,
+	): TranscriptRequestHandle {
+		const requestId = this.#nextRequest++;
+		this.#handlers.set(requestId, (response) => {
+			if (response.kind === 'census') done(response.census);
+			else if (response.kind === 'failed') done(null);
+			else return;
+			this.#handlers.delete(requestId);
+		});
+		this.#send({ file, kind: 'census', requestId, source });
 		return { cancel: () => this.#cancel(requestId) };
 	}
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { RecordCensus, type CensusEntry, type RecordLanding } from '../agent-conversation-coverage';
 import type {
 	AgentConversation,
 	ConversationFileChange,
@@ -40,59 +41,82 @@ import {
 	type TranscriptReader,
 } from './transcript-reader';
 
-/** Records that keep Claude Code's own accounts, which name the record type first and show nothing. */
-const BOOKKEEPING: ReadonlySet<string> = new Set([
-	'api-request',
-	'api-request-blob',
-	'api-request-route',
-	'api-request-shape',
-	'atis-latch',
-	'cost-state',
-	'data-flow-incomplete',
-	'data-flow-records',
-	'derived-from',
-	'file-history-delta',
-	'file-history-snapshot',
-	'fork-context-ref',
-	'frame-link',
-	'last-prompt',
-	'mode',
-	'permission-mode',
-	'queue-operation',
-	'session-owner',
-	'tools-used',
+/**
+ * Records that keep Claude Code's own accounts, which name the record type first and show nothing,
+ * by why: its bookkeeping, or what a feature to come will read.
+ */
+const BOOKKEEPING: ReadonlyMap<string, RecordLanding> = new Map([
+	['api-request', 'internal'],
+	['api-request-blob', 'internal'],
+	['api-request-route', 'internal'],
+	['api-request-shape', 'internal'],
+	['atis-latch', 'internal'],
+	['cost-state', 'later'],
+	['data-flow-incomplete', 'internal'],
+	['data-flow-records', 'internal'],
+	['derived-from', 'later'],
+	['file-history-delta', 'later'],
+	['file-history-snapshot', 'later'],
+	['fork-context-ref', 'later'],
+	['frame-link', 'internal'],
+	['last-prompt', 'later'],
+	['mode', 'controls'],
+	['permission-mode', 'controls'],
+	// The pull request the conversation opened, which the header links.
+	['pr-link', 'header'],
+	// The queued messages a turn took up arrive as attachments of their own.
+	['queue-operation', 'duplicate'],
+	['session-owner', 'internal'],
+	['tools-used', 'internal'],
 ]);
 
-/** Attachments that carry context for the model rather than anything the person saw. */
-const HIDDEN_ATTACHMENTS: ReadonlySet<string> = new Set([
-	'agent_listing_delta',
-	'auto_mode',
-	'command_permissions',
-	'compact_file_reference',
-	'credential_org',
-	'critical_system_reminder',
-	'date',
-	'deferred_tools_delta',
-	'deferred_tools_record',
-	'edited_text_file',
-	'environment',
-	'file',
-	'hook_additional_context',
-	'instructions',
-	'invoked_skills',
-	'mcp_instructions_delta',
-	'model',
-	'nested_memory',
-	'plan_mode_exit',
-	'prompt_snapshot',
-	'read_truncation_notice',
-	'remote_session_change',
-	'session_context',
-	'silent_turn_reminder',
-	'skill_listing',
-	'task_status',
-	'thinking_drop',
-	'total_tokens_reminder',
+/** Attachments that show nothing, by why: most carry context for the model, not for the person. */
+const HIDDEN_ATTACHMENTS: ReadonlyMap<string, RecordLanding> = new Map([
+	['agent_listing_delta', 'model-context'],
+	['auto_mode', 'controls'],
+	['command_permissions', 'model-context'],
+	['compact_file_reference', 'model-context'],
+	['credential_org', 'model-context'],
+	['critical_system_reminder', 'model-context'],
+	['date', 'model-context'],
+	['deferred_tools_delta', 'model-context'],
+	['deferred_tools_record', 'model-context'],
+	['edited_text_file', 'model-context'],
+	['environment', 'model-context'],
+	['file', 'message'],
+	['hook_additional_context', 'model-context'],
+	['instructions', 'model-context'],
+	['invoked_skills', 'model-context'],
+	['mcp_instructions_delta', 'model-context'],
+	['model', 'model-context'],
+	['nested_memory', 'model-context'],
+	['plan_mode_exit', 'divider'],
+	['prompt_snapshot', 'model-context'],
+	['read_truncation_notice', 'step'],
+	['remote_session_change', 'model-context'],
+	['session_context', 'model-context'],
+	['session_cron_carry', 'model-context'],
+	['silent_turn_reminder', 'model-context'],
+	['skill_listing', 'model-context'],
+	['task_status', 'background'],
+	['thinking_drop', 'model-context'],
+	['total_tokens_reminder', 'model-context'],
+]);
+
+/** Where a tool's steps land, where that is not a step's line. */
+const TOOL_LANDINGS: ReadonlyMap<string, RecordLanding> = new Map([
+	['Agent', 'subagent'],
+	['AskUserQuestion', 'question'],
+	['CronList', 'internal'],
+	['ExitPlanMode', 'plan'],
+	['ListAgents', 'internal'],
+	['Task', 'subagent'],
+	['TaskCreate', 'plan'],
+	['TaskGet', 'plan'],
+	['TaskList', 'plan'],
+	['TaskUpdate', 'plan'],
+	['TodoWrite', 'plan'],
+	['ToolSearch', 'internal'],
 ]);
 
 const ACTIONS: ReadonlyMap<string, ConversationToolAction> = new Map([
@@ -272,12 +296,13 @@ interface ClaudeRecord {
 
 const NO_EVENTS: readonly ClaudeEvent[] = [];
 
-/** What a person's text in a user record is to the conversation. */
-type UserText =
+/** What a person's text in a user record is to the conversation, with its type as the census counts it. */
+type UserText = { readonly type: string } & (
 	| { readonly kind: 'hidden' }
 	| { readonly kind: 'interrupt' }
 	| { readonly kind: 'notice'; readonly text: string; readonly topic: ConversationNotice['topic'] }
-	| { readonly kind: 'prompt'; readonly text: string; readonly via: 'command' | 'typed' };
+	| { readonly kind: 'prompt'; readonly text: string; readonly via: 'command' | 'typed' }
+);
 
 const ORIGIN_TOPICS: ReadonlyMap<string, ConversationNotice['topic']> = new Map([
 	['auto-continuation', 'system'],
@@ -286,33 +311,52 @@ const ORIGIN_TOPICS: ReadonlyMap<string, ConversationNotice['topic']> = new Map(
 ]);
 
 function userText(text: string, origin: string | undefined): UserText {
-	if (text.startsWith(INTERRUPTED)) return { kind: 'interrupt' };
+	if (text.startsWith(INTERRUPTED)) return { kind: 'interrupt', type: 'user/interrupt' };
 	if (origin !== undefined && origin !== 'human') {
 		const topic = ORIGIN_TOPICS.get(origin) ?? 'system';
 		const summary = topic === 'task' ? taggedText(text, 'summary') : null;
-		return { kind: 'notice', text: summary ?? text, topic };
+		return { kind: 'notice', text: summary ?? text, topic, type: `user/origin/${origin}` };
 	}
 	const command = taggedText(text, 'command-name');
 	if (command !== null) {
 		const args = taggedText(text, 'command-args') ?? '';
-		return { kind: 'prompt', text: `${command} ${args}`.trim(), via: 'command' };
+		return {
+			kind: 'prompt',
+			text: `${command} ${args}`.trim(),
+			type: 'user/command',
+			via: 'command',
+		};
 	}
 	const shell = taggedText(text, 'bash-input');
-	if (shell !== null) return { kind: 'prompt', text: `! ${shell}`, via: 'command' };
+	if (shell !== null) {
+		return { kind: 'prompt', text: `! ${shell}`, type: 'user/bash-input', via: 'command' };
+	}
 	const output = [
 		taggedText(text, 'local-command-stdout'),
 		taggedText(text, 'local-command-stderr'),
 		taggedText(text, 'bash-stdout'),
 		taggedText(text, 'bash-stderr'),
 	].filter((part): part is string => part !== null && part !== '');
-	if (output.length > 0) return { kind: 'notice', text: output.join('\n'), topic: 'command' };
+	if (output.length > 0) {
+		return {
+			kind: 'notice',
+			text: output.join('\n'),
+			topic: 'command',
+			type: 'user/command-output',
+		};
+	}
 	if (text.includes('<local-command-stdout>') || text.includes('<bash-stdout>')) {
-		return { kind: 'hidden' };
+		return { kind: 'hidden', type: 'user/command-output' };
 	}
 	if (text.startsWith('<local-command-caveat>') || text.startsWith('Caveat: ')) {
-		return { kind: 'hidden' };
+		return { kind: 'hidden', type: 'user/caveat' };
 	}
-	return { kind: 'prompt', text, via: 'typed' };
+	return { kind: 'prompt', text, type: 'user/text', via: 'typed' };
+}
+
+/** How the census names a tool: an MCP server's tools as one. */
+function censusToolName(name: string): string {
+	return name.startsWith('mcp__') ? 'mcp' : name;
 }
 
 function hunkCounts(value: unknown): { readonly added: number; readonly removed: number } | null {
@@ -356,6 +400,7 @@ function toolSubject(input: ToolInput): string | null {
  * start; records of a step's side, such as a parallel call's result, show where they are.
  */
 export class ClaudeCodeTranscript implements TranscriptReader {
+	readonly #census = new RecordCensus();
 	readonly #context: TranscriptContext;
 	readonly #records: ClaudeRecord[] = [];
 	readonly #resolved = new Set<ConversationItem>();
@@ -373,8 +418,12 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 	}
 
 	read(line: JsonlLine): void {
-		const named = /^\{"type":"([^"]+)"/u.exec(line.text.slice(0, 64));
-		if (named !== null && BOOKKEEPING.has(named[1] ?? '')) return;
+		const named = /^\{"type":"([^"]+)"/u.exec(line.text.slice(0, 64))?.[1];
+		const bookkeeping = named === undefined ? undefined : BOOKKEEPING.get(named);
+		if (named !== undefined && bookkeeping !== undefined) {
+			this.#census.count(named, bookkeeping);
+			return;
+		}
 		let value: unknown;
 		try {
 			value = JSON.parse(line.text);
@@ -389,7 +438,10 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		}
 		const record = parsed.data;
 		if (record.uuid !== undefined) {
-			if (this.#seen.has(record.uuid)) return;
+			if (this.#seen.has(record.uuid)) {
+				this.#census.count(record.type, 'duplicate');
+				return;
+			}
 			this.#seen.add(record.uuid);
 		}
 		this.#id ??= record.sessionId ?? null;
@@ -411,12 +463,15 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				human = this.#user(record, line, events);
 				break;
 			case 'ai-title':
+				this.#census.count(record.type, 'header');
 				this.#aiTitle = record.aiTitle ?? this.#aiTitle;
 				break;
 			case 'custom-title':
+				this.#census.count(record.type, 'header');
 				this.#customTitle = record.customTitle ?? this.#customTitle;
 				break;
 			case 'summary':
+				this.#census.count(record.type, 'header');
 				this.#summaryTitle = record.summary ?? this.#summaryTitle;
 				break;
 			default:
@@ -482,6 +537,10 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		};
 	}
 
+	census(): readonly CensusEntry[] {
+		return this.#census.entries();
+	}
+
 	#keep(
 		record: ClaudeRecordValue | null,
 		events: readonly ClaudeEvent[],
@@ -506,13 +565,16 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 	#unrecognized(
 		line: JsonlLine,
 		typeName: string,
-		mode: 'line' | 'record',
+		mode: 'json' | 'line' | 'record',
+		path: readonly (number | string)[] = [],
+		id = `u${String(line.start)}`,
 	): { readonly kind: 'unrecognized'; readonly record: ConversationUnrecognized } {
+		this.#census.count(typeName, 'unrecognized');
 		return {
 			kind: 'unrecognized',
 			record: {
-				id: `u${String(line.start)}`,
-				record: { token: encodeContentToken({ end: line.end, mode, path: [], start: line.start }) },
+				id,
+				record: { token: encodeContentToken({ end: line.end, mode, path, start: line.start }) },
 				typeName,
 			},
 		};
@@ -669,7 +731,10 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 
 	/** Reads a user record; answers whether a person wrote it. */
 	#user(record: ClaudeRecordValue, line: JsonlLine, events: ClaudeEvent[]): boolean {
-		if (record.isMeta === true) return false;
+		if (record.isMeta === true) {
+			this.#census.count('user/meta', 'model-context');
+			return false;
+		}
 		const message = userMessage.safeParse(record.message);
 		if (!message.success) {
 			events.push(this.#unrecognized(line, 'user', 'record'));
@@ -677,6 +742,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		}
 		const { content } = message.data;
 		if (record.isCompactSummary === true) {
+			this.#census.count('user/compact-summary', 'divider');
 			const summary = plainText(content);
 			events.push({
 				id: String(line.start),
@@ -692,6 +758,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				const result = toolResultBlock.safeParse(block);
 				if (!result.success) return;
 				results += 1;
+				this.#census.count('user/tool_result', 'details');
 				this.#toolResult(result.data, index, record, line, time);
 			});
 			if (results > 0) return false;
@@ -708,6 +775,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				}
 				const image = imageBlock.safeParse(block);
 				if (!image.success) return;
+				this.#census.count('user/image', 'message');
 				const path = ['message', 'content', index];
 				images.push({
 					kind: 'content',
@@ -724,11 +792,20 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		const id = String(line.start);
 		switch (classified.kind) {
 			case 'hidden':
+				this.#census.count(
+					classified.type,
+					classified.type === 'user/caveat' ? 'model-context' : 'internal',
+				);
 				return false;
 			case 'interrupt':
+				this.#census.count(classified.type, 'fold');
 				events.push({ kind: 'interrupt' });
 				return false;
 			case 'notice':
+				this.#census.count(
+					classified.type,
+					classified.topic === 'command' || classified.topic === 'system' ? 'notice' : 'trigger',
+				);
 				events.push({
 					item: {
 						id,
@@ -741,6 +818,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				});
 				return false;
 			case 'prompt': {
+				this.#census.count(classified.type, 'message');
 				const text =
 					classified.via === 'command'
 						? inlineText(classified.text)
@@ -782,6 +860,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			const path = ['message', 'content', index];
 			const thinking = thinkingBlock.safeParse(block);
 			if (thinking.success) {
+				this.#census.count('assistant/thinking', 'thinking');
 				const text = thinking.data.thinking;
 				events.push({
 					item: {
@@ -800,6 +879,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			}
 			const text = textBlock.safeParse(block);
 			if (text.success) {
+				this.#census.count('assistant/text', record.isApiErrorMessage === true ? 'error' : 'text');
 				if (text.data.text.trim() === '') return;
 				const shown = lineText(line, text.data.text, [...path, 'text'], 'text', TEXT_LIMITS.reply);
 				events.push({
@@ -813,28 +893,26 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			}
 			const toolUse = toolUseBlock.safeParse(block);
 			if (toolUse.success) {
+				const { name } = toolUse.data;
+				this.#census.count(
+					`assistant/tool_use/${censusToolName(name)}`,
+					TOOL_LANDINGS.get(name) ?? 'step',
+				);
 				const step = this.#toolUse(toolUse.data, line, [...path, 'input'], id, time);
 				if (step !== null) events.push({ item: step, kind: 'item' });
 				return;
 			}
 			const typed = typedBlock.safeParse(block);
 			if (typed.success && typed.data.type === 'redacted_thinking') {
+				this.#census.count('assistant/redacted_thinking', 'thinking');
 				events.push({
 					item: { durationMs: null, id, kind: 'thinking', text: null, time },
 					kind: 'item',
 				});
 				return;
 			}
-			events.push({
-				kind: 'unrecognized',
-				record: {
-					id: `u${id}`,
-					record: {
-						token: encodeContentToken({ end: line.end, mode: 'json', path, start: line.start }),
-					},
-					typeName: `assistant/${typed.success ? typed.data.type : 'block'}`,
-				},
-			});
+			const typeName = `assistant/${typed.success ? typed.data.type : 'block'}`;
+			events.push(this.#unrecognized(line, typeName, 'json', path, `u${id}`));
 		});
 		if (message.data.stop_reason === 'end_turn') events.push({ kind: 'stop' });
 		return message.data.id ?? null;
@@ -1059,11 +1137,14 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				kind: 'item',
 			});
 		};
+		const type = `system/${record.subtype ?? ''}`;
 		switch (record.subtype) {
 			case 'turn_duration':
+				this.#census.count(type, 'fold');
 				events.push({ durationMs: record.durationMs ?? null, kind: 'turn-end' });
 				return;
 			case 'compact_boundary': {
+				this.#census.count(type, 'divider');
 				const metadata = record.compactMetadata;
 				events.push({
 					kind: 'separator',
@@ -1084,20 +1165,24 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				return;
 			}
 			case 'away_summary':
+				this.#census.count(type, 'notice');
 				notice('recap');
 				return;
 			case 'local_command':
+				this.#census.count(type, 'notice');
 				notice('command');
 				return;
 			case 'agents_killed':
 			case 'informational':
+				this.#census.count(type, 'notice');
 				notice('system');
 				return;
 			case 'scheduled_task_fire':
+				this.#census.count(type, 'trigger');
 				notice('task');
 				return;
 			default:
-				events.push(this.#unrecognized(line, `system/${record.subtype ?? ''}`, 'record'));
+				events.push(this.#unrecognized(line, type, 'record'));
 		}
 	}
 
@@ -1108,10 +1193,19 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			return;
 		}
 		const attachment = parsed.data;
-		if (HIDDEN_ATTACHMENTS.has(attachment.type)) return;
+		const type = `attachment/${attachment.type}`;
+		const hidden = HIDDEN_ATTACHMENTS.get(attachment.type);
+		if (hidden !== undefined) {
+			this.#census.count(type, hidden);
+			return;
+		}
 		const time = recordTime(record.timestamp);
 		const id = String(line.start);
 		if (attachment.type === 'queued_command') {
+			this.#census.count(
+				type,
+				attachment.commandMode === 'task-notification' ? 'trigger' : 'message',
+			);
 			const text = plainText(attachment.prompt);
 			const shown = lineText(line, text, ['attachment', 'prompt'], 'text', TEXT_LIMITS.prompt);
 			events.push({
@@ -1130,6 +1224,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			return;
 		}
 		if (attachment.type === 'hook_system_message') {
+			this.#census.count(type, 'notice');
 			const text = plainText(attachment.content);
 			events.push({
 				item: {
@@ -1143,6 +1238,6 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			});
 			return;
 		}
-		events.push(this.#unrecognized(line, `attachment/${attachment.type}`, 'record'));
+		events.push(this.#unrecognized(line, type, 'record'));
 	}
 }

@@ -1,3 +1,4 @@
+import type { CensusEntry } from '../agent-conversation-coverage';
 import type { AgentConversation, ConversationTurn } from '../agent-conversation-model';
 import type { AgentConversationViewPorts } from '../agent-conversation-view';
 import type {
@@ -19,6 +20,8 @@ export type OpenedTranscriptState =
 			readonly kind: 'shown';
 			readonly summary: TranscriptSummary;
 			readonly conversation: AgentConversation;
+			/** What the whole record holds by type, once all of it is read. */
+			readonly census: readonly CensusEntry[] | null;
 			/** How tall the start still being read is guessed to be; null once all of it is read. */
 			readonly placeholderHeight: number | null;
 			readonly ports: AgentConversationViewPorts;
@@ -100,9 +103,10 @@ export class OpenedTranscript {
 			workspace: summary.workspace,
 		};
 		this.#request = this.#client.open(file, summary.source, context, {
-			conversation: (conversation, stage) => {
+			conversation: (conversation, stage, census) => {
 				if (stage === 'final') this.#readings.read(recordReading(conversation, file.size));
 				this.#set({
+					census,
 					conversation,
 					kind: 'shown',
 					opening,

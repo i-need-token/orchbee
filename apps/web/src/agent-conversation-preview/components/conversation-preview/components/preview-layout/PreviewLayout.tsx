@@ -1,11 +1,13 @@
 import { agentConversationPreviewMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { ReactNode } from 'react';
 
+import type { CoverageScan } from '../../../../CoverageScan';
 import type { OpenedTranscript } from '../../../../OpenedTranscript';
 import type { PreviewReadings } from '../../../../PreviewReadings';
 import type { PreviewSettings } from '../../../../PreviewSettings';
 import type { TranscriptLibrary } from '../../../../TranscriptLibrary';
 import { ConversationPane } from '../conversation-pane/ConversationPane';
+import { CoveragePanel } from '../coverage-panel/CoveragePanel';
 import { PreviewHeader } from '../preview-header/PreviewHeader';
 import { PreviewSwitches } from '../preview-switches/PreviewSwitches';
 import { ReadingsPanel } from '../readings-panel/ReadingsPanel';
@@ -16,14 +18,19 @@ interface PreviewLayoutProps {
 	readonly library: TranscriptLibrary;
 	readonly opened: OpenedTranscript;
 	readonly readings: PreviewReadings;
+	readonly scan: CoverageScan;
 	readonly settings: PreviewSettings;
 }
 
-/** The page: what to pick above, the conversations on the left, the chosen one, then the switches and readings. */
+/**
+ * The page: what to pick above, the conversations on the left, the chosen one, then the switches,
+ * readings and coverage.
+ */
 export function PreviewLayout({
 	library,
 	opened,
 	readings,
+	scan,
 	settings,
 }: PreviewLayoutProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -37,6 +44,7 @@ export function PreviewLayout({
 				<aside className={styles['side']}>
 					<PreviewSwitches settings={settings} />
 					<ReadingsPanel readings={readings} />
+					<CoveragePanel library={library} opened={opened} scan={scan} />
 				</aside>
 			</div>
 		</div>

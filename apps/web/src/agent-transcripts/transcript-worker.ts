@@ -1,3 +1,4 @@
+import type { CensusEntry } from '../agent-conversation-coverage';
 import type { AgentConversation, AgentConversationSource } from '../agent-conversation-model';
 import { AntigravityTranscript } from './AntigravityTranscript';
 import { ClaudeCodeTranscript } from './ClaudeCodeTranscript';
@@ -52,13 +53,14 @@ function sendConversation(
 	requestId: number,
 	stage: ConversationStage,
 	conversation: AgentConversation,
+	census: readonly CensusEntry[] | null,
 ): void {
 	const { entries, ...header } = conversation;
 	post({ header, kind: 'conversation-start', requestId, stage });
 	for (const pieces of conversationPieceBatches(entries)) {
 		post({ kind: 'conversation-pieces', pieces, requestId });
 	}
-	post({ kind: 'conversation-end', requestId, stage });
+	post({ census, kind: 'conversation-end', requestId, stage });
 }
 
 async function open(
@@ -75,7 +77,7 @@ async function open(
 			from: file.size - PROVISIONAL_TAIL_BYTES,
 		});
 		if (isCancelled()) return;
-		sendConversation(requestId, 'provisional', reader.finish());
+		sendConversation(requestId, 'provisional', reader.finish(), null);
 	}
 	const reader = createReader(source, { ...context, partial: false });
 	let reported = 0;
@@ -89,7 +91,23 @@ async function open(
 		},
 	});
 	if (isCancelled()) return;
-	sendConversation(requestId, 'final', reader.finish());
+	const conversation = reader.finish();
+	sendConversation(requestId, 'final', conversation, reader.census());
+}
+
+/** Reads a whole record only to count what it holds. */
+async function countRecord(
+	requestId: number,
+	file: File,
+	source: AgentConversationSource,
+): Promise<void> {
+	const reader = createReader(source, { id: null, partial: false, title: null, workspace: null });
+	await readJsonlLines(file, (line) => reader.read(line), {
+		cancelled: () => cancelled.has(requestId),
+	});
+	if (cancelled.has(requestId)) return;
+	reader.finish();
+	post({ census: reader.census(), kind: 'census', requestId });
 }
 
 async function summarize(requestId: number, files: readonly PickedTranscriptFile[]): Promise<void> {
@@ -136,6 +154,9 @@ async function handle(request: TranscriptRequest): Promise<void> {
 	switch (request.kind) {
 		case 'cancel':
 			cancelled.add(request.requestId);
+			return;
+		case 'census':
+			await countRecord(request.requestId, request.file, request.source);
 			return;
 		case 'open':
 			await open(request.requestId, request.file, request.source, request.context);

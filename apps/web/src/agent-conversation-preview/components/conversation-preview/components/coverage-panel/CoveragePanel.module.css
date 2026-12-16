@@ -1,0 +1,94 @@
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
+}
+
+.title {
+	margin: 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm-strong);
+}
+
+.note,
+.summary {
+	margin: 0;
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.note {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.summary {
+	color: var(--ob-sys-color-text-primary);
+	font-variant-numeric: tabular-nums;
+}
+
+.actions {
+	display: flex;
+	gap: var(--ob-ref-space-2);
+}
+
+.entries {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* The type and its count on one line, where it lands below. */
+.entry {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	column-gap: var(--ob-ref-space-2);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.type {
+	overflow-wrap: anywhere;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-code-sm);
+}
+
+.count {
+	color: var(--ob-sys-color-text-primary);
+	font-variant-numeric: tabular-nums;
+}
+
+.landing,
+.most {
+	grid-column: 1 / -1;
+	color: var(--ob-sys-color-text-muted);
+}
+
+.entry[data-unrecognized] .landing {
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+.most {
+	justify-self: start;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	padding: 0;
+	overflow: hidden;
+	border: none;
+	background: none;
+	font: var(--ob-sys-typography-label-sm);
+	text-align: start;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.most:hover {
+	color: var(--ob-sys-color-text-primary);
+	text-decoration: var(--ob-sys-text-decoration-link-hover);
+}
+
+.most:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: var(--ob-sys-focus-ring-width);
+}

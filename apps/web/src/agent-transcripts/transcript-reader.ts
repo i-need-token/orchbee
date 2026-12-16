@@ -4,6 +4,7 @@ import type {
 	ConversationText,
 	ConversationToolStatus,
 } from '../agent-conversation-model';
+import type { CensusEntry } from '../agent-conversation-coverage';
 import type { DraftToolStep, DraftTurn } from './ConversationAssembler';
 import type { JsonlLine } from './jsonl-lines';
 import { conversationText, type ContentMode, type TextLimits } from './transcript-content';
@@ -15,6 +16,8 @@ import { conversationText, type ContentMode, type TextLimits } from './transcrip
 export interface TranscriptReader {
 	read(line: JsonlLine): void;
 	finish(): AgentConversation;
+	/** How many records of each type the lines held and where each landed, once `finish` ran. */
+	census(): readonly CensusEntry[];
 }
 
 /** What the page knows of a transcript besides its lines. */
