@@ -332,6 +332,7 @@ impl NavigationMemory {
         }?;
         Some(match content {
             ClientContent::File(file) => ShownContent::File(file),
+            ClientContent::Web(page) => ShownContent::Web(page),
             ClientContent::Terminal(terminal) => ShownContent::Terminal {
                 terminal,
                 member: member
@@ -377,7 +378,9 @@ impl NavigationMemory {
             ShownContent::Terminal { member, .. } => {
                 entry.show_member(panel, member.presentation_id().clone());
             }
-            ShownContent::File(_) => entry.show_content(panel, shown.identity()),
+            ShownContent::File(_) | ShownContent::Web(_) => {
+                entry.show_content(panel, shown.identity());
+            }
         }
     }
 

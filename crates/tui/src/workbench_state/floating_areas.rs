@@ -27,8 +27,9 @@ pub(crate) struct AreaSummary {
     pub(crate) shown: String,
     /// The contents of all its Tabs and Panels.
     pub(crate) contents: usize,
-    /// The path of the file that Tab's Panel shows, when it shows one.
-    pub(crate) file: Option<String>,
+    /// The path of the file, or the address of the page, that Tab's Panel shows, when it shows
+    /// one.
+    pub(crate) address: Option<String>,
     /// The terminal that Tab's Panel shows, when it shows a running one.
     pub(crate) terminal: Option<ReadOnlyTarget>,
 }
@@ -488,12 +489,13 @@ impl WorkbenchClientState {
             content: shown,
             ..
         } = self.area_shown(location, &tabs)?;
-        let file = match shown {
+        let address = match shown {
             Some(ShownContent::File(file)) => Some(
                 file.path()
                     .map_or_else(|| file.label(), |path| path.as_str())
                     .to_owned(),
             ),
+            Some(ShownContent::Web(page)) => Some(page.address().to_owned()),
             Some(ShownContent::Terminal { .. }) | None => None,
         };
         let terminal = self.terminal_target(shown);
@@ -502,10 +504,10 @@ impl WorkbenchClientState {
             tab_id: tab.tab_id().clone(),
             name: tab.display_label(position - 1).into_owned(),
             shown: match shown {
-                Some(ShownContent::File(file)) => file.label().to_owned(),
                 Some(ShownContent::Terminal { terminal, .. }) => {
                     terminal.primary().display_label().to_owned()
                 }
+                Some(shown) => shown.label().to_owned(),
                 None => String::new(),
             },
             contents: tabs
@@ -513,7 +515,7 @@ impl WorkbenchClientState {
                 .flat_map(|tab| (0..tab.panel_count()).filter_map(|panel| tab.panel(panel)))
                 .map(|panel| panel.contents().len())
                 .sum(),
-            file,
+            address,
             terminal,
         })
     }

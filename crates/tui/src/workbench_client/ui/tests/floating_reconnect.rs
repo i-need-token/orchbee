@@ -237,9 +237,9 @@ fn a_reconnect_takes_the_focus_back_to_a_panel_that_shows_a_file_once_its_start_
     )
     .unwrap();
     let target = state
-        .target_for_file(0, &file_panel(), &file, 1_000, deadlines)
+        .target_for_card(0, &file_panel(), &file, 1_000, deadlines)
         .unwrap();
-    assert!(state.begin_file_switch(target, &file));
+    assert!(state.begin_card_switch(target, &file));
     old.retire(CarrierFailure::Transport);
     // A Panel without a terminal cannot start a Client, so the start names the Tab's terminal.
     let (_, start) = old.view().rejoin_position().unwrap();

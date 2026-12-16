@@ -19,31 +19,31 @@ pub struct DrawnContentTarget {
     pub(crate) content: String,
 }
 
-/// Which content of a Panel a Switch shows: a terminal by the member it shows, or a file by its
-/// identity.
+/// Which content of a Panel a Switch shows: a terminal by the member it shows, or a file or page,
+/// which shows as a card, by its identity.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum ContentChoice {
     Terminal(TerminalPresentationId),
-    File(String),
+    Card(String),
 }
 
 impl ContentChoice {
-    /// What showing `identity` in `panel` shows: a terminal's main terminal, or the file.
+    /// What showing `identity` in `panel` shows: a terminal's main terminal, or the card.
     pub(crate) fn of(panel: &ClientPanel, identity: &str) -> Option<Self> {
         let content = panel.contents().get(panel.content_position(identity)?)?;
         Some(content.terminal().map_or_else(
-            || Self::File(identity.to_owned()),
+            || Self::Card(identity.to_owned()),
             |terminal| Self::Terminal(terminal.presentation_id().clone()),
         ))
     }
 
-    /// What `shown` shows: the terminal member, or the file.
+    /// What `shown` shows: the terminal member, or the card.
     pub(crate) fn shown(shown: ShownContent<'_>) -> Self {
         match shown {
             ShownContent::Terminal { member, .. } => {
                 Self::Terminal(member.presentation_id().clone())
             }
-            ShownContent::File(_) => Self::File(shown.identity().to_owned()),
+            ShownContent::File(_) | ShownContent::Web(_) => Self::Card(shown.identity().to_owned()),
         }
     }
 
@@ -51,10 +51,10 @@ impl ContentChoice {
     pub(crate) fn held_by(&self, panel: &ClientPanel) -> bool {
         match self {
             Self::Terminal(presentation) => panel.presentation_index(presentation).is_some(),
-            Self::File(identity) => panel
+            Self::Card(identity) => panel
                 .content_position(identity)
                 .and_then(|position| panel.contents().get(position))
-                .is_some_and(|content| content.file().is_some()),
+                .is_some_and(|content| content.terminal().is_none()),
         }
     }
 
@@ -64,7 +64,9 @@ impl ContentChoice {
             (Self::Terminal(presentation), ShownContent::Terminal { member, .. }) => {
                 member.presentation_id() == presentation
             }
-            (Self::File(identity), ShownContent::File(_)) => shown.identity() == identity,
+            (Self::Card(identity), ShownContent::File(_) | ShownContent::Web(_)) => {
+                shown.identity() == identity
+            }
             _ => false,
         }
     }
@@ -388,8 +390,9 @@ impl WorkbenchClientState {
         Some(target)
     }
 
-    /// The Switch that shows the file `identity` names in `panel_id`, which attaches no viewer.
-    pub(crate) fn target_for_file(
+    /// The Switch that shows the card of the file or page `identity` names in `panel_id`, which
+    /// attaches no viewer.
+    pub(crate) fn target_for_card(
         &mut self,
         tab_index: usize,
         panel_id: &WorkbenchPanelId,
@@ -399,10 +402,14 @@ impl WorkbenchClientState {
     ) -> Option<AttachTarget> {
         let tab = self.cache.tabs().get(tab_index)?;
         let panel = tab.panel(tab.panel_index(panel_id)?)?;
-        panel
+        if panel
             .contents()
             .get(panel.content_position(identity)?)?
-            .file()?;
+            .terminal()
+            .is_some()
+        {
+            return None;
+        }
         let key = AttachmentKey::new(generation, tab.tab_id().clone());
         let mut target = self.target_for_switch_for_panel(tab_index, key, deadlines, panel_id)?;
         target.binding = None;
@@ -411,9 +418,9 @@ impl WorkbenchClientState {
         Some(target)
     }
 
-    /// Begins the Switch `target` to a file and remembers the file as what its Panel shows, which
-    /// the Switch reads while it lands since no viewer attaches.
-    pub(crate) fn begin_file_switch(&mut self, target: AttachTarget, identity: &str) -> bool {
+    /// Begins the Switch `target` to a card and remembers its content as what its Panel shows,
+    /// which the Switch reads while it lands since no viewer attaches.
+    pub(crate) fn begin_card_switch(&mut self, target: AttachTarget, identity: &str) -> bool {
         let selected = target.selected.clone();
         if !self.begin_switch(target) {
             return false;

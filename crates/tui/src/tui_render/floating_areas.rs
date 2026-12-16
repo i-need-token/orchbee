@@ -302,7 +302,7 @@ pub(super) fn render_pictures(
 }
 
 /// A box's second row: the state of the Agent in the Tab a restore shows, else the path of the
-/// file it shows.
+/// file or the address of the page it shows.
 fn detail(
     picture: &AreaSummary,
     view: &ClientView,
@@ -322,7 +322,7 @@ fn detail(
             ),
         ]));
     }
-    picture.file.as_deref().map(|path| {
+    picture.address.as_deref().map(|path| {
         Line::styled(
             sanitize_terminal_text(path).into_owned(),
             theme.style(Role::TextSecondary),

@@ -412,7 +412,7 @@ pub struct WorkbenchClientView<'a> {
     new_tab_menu: Option<NewTabMenu<'a>>,
     /// Whether the Session closes one child terminal without its Panel.
     child_closes_alone: bool,
-    /// A file card's Open in Desktop button.
+    /// A file or page card's Desktop button.
     desktop: DesktopButton,
     /// The file contents another Client holds unsaved changes for, which their cards say.
     unsaved_contents: &'a [orchbee_workbench_protocol::WorkbenchContentId],
@@ -436,7 +436,7 @@ pub struct HeldRestoreView<'a> {
 pub(crate) use crate::localization::LaunchProfile;
 
 impl<'a> WorkbenchClientView<'a> {
-    /// A file card's Open in Desktop button.
+    /// A file or page card's Desktop button.
     pub(crate) const fn desktop_button(&self) -> DesktopButton {
         self.desktop
     }
@@ -478,6 +478,14 @@ impl<'a> WorkbenchClientView<'a> {
     /// Where the current Workspace's levels run; `None` before a Workspace is current.
     pub(crate) fn placements(&self) -> Option<crate::machine_marks::Placements> {
         self.state.as_ref()?.placements()
+    }
+
+    /// The name of the Session's named browser profile `profile`, while its catalog lists it.
+    pub(crate) fn browser_profile_name(
+        &self,
+        profile: &orchbee_workbench_protocol::WorkbenchBrowserProfileId,
+    ) -> Option<&'a str> {
+        self.state.as_ref()?.browser_profile_name(profile)
     }
 
     /// Why the machine the terminal `panel` shows runs on serves none of the Session's terminals,
@@ -854,7 +862,7 @@ impl<'a> WorkbenchClientView<'a> {
             ShownContent::Terminal { terminal, .. } => {
                 self.presentation_name(panel, terminal.primary())
             }
-            ShownContent::File(file) => Some(ChromeName::Text(file.label())),
+            ShownContent::File(_) | ShownContent::Web(_) => Some(ChromeName::Text(shown.label())),
         }
     }
 
@@ -877,7 +885,7 @@ impl<'a> WorkbenchClientView<'a> {
     /// Panel chrome preserves the guarded metadata title above the shared automatic rule.
     /// The observation owner qualifies metadata by the selected Presentation and exact binding;
     /// custom labels and the automatic terminal fallback still belong to the main terminal of the
-    /// terminal the Panel shows. A Panel that shows a file goes by the file's label.
+    /// terminal the Panel shows. A Panel that shows a file or page goes by its label.
     fn panel_name(&self, panel: &'a super::ClientPanel) -> Option<ChromeName<'a>> {
         match self.shown_content(panel)? {
             ShownContent::Terminal { terminal, .. } => terminal
@@ -885,7 +893,9 @@ impl<'a> WorkbenchClientView<'a> {
                 .custom_label()
                 .map(ChromeName::Text)
                 .or_else(|| self.panel_fallback(panel, terminal.primary())),
-            ShownContent::File(file) => Some(ChromeName::Text(file.label())),
+            shown @ (ShownContent::File(_) | ShownContent::Web(_)) => {
+                Some(ChromeName::Text(shown.label()))
+            }
         }
     }
 

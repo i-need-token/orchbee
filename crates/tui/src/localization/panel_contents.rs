@@ -1,15 +1,19 @@
-//! Copy for a Panel's contents: the buttons on a file's card, why Open in Desktop is disabled, the
-//! places Move to… lists, and the row that closes one content.
+//! Copy for a Panel's contents: the lines and buttons on a file's or page's card, why its Desktop
+//! button is disabled, the places Move to… lists, and the row that closes one content.
 
 use super::Locale;
 
 #[derive(Clone, Copy)]
 pub(crate) enum ContentCardLabel {
+    /// A file card's Desktop button.
     OpenInDesktop,
     CopyPath,
+    /// A page card's Desktop button.
+    ShowInDesktop,
+    CopyUrl,
 }
 
-/// A file card's Open in Desktop button.
+/// A file or page card's Desktop button: Open in Desktop on a file's, Show in Desktop on a page's.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum DesktopButton {
     Enabled,
@@ -25,6 +29,29 @@ impl Locale {
         match self {
             Self::EnUs => "Unsaved changes; edit in Desktop",
             Self::ZhCn => "有未保存的修改，在桌面端编辑",
+        }
+    }
+    /// The line every page's card ends its text with.
+    pub(crate) const fn web_card_desktop_only(self) -> &'static str {
+        match self {
+            Self::EnUs => "Pages show only in Desktop.",
+            Self::ZhCn => "网页只在桌面端显示。",
+        }
+    }
+    /// What a page's card says of the browser profile `name` it uses, when that is not the Default
+    /// one.
+    pub(crate) fn web_card_profile(self, name: &str) -> String {
+        let name = crate::terminal_text::sanitize_terminal_text(name);
+        match self {
+            Self::EnUs => format!("Profile: {name}"),
+            Self::ZhCn => format!("身份：{name}"),
+        }
+    }
+    /// The name of a Temporary browser profile, which a page's card says it uses.
+    pub(crate) const fn temporary_browser_profile(self) -> &'static str {
+        match self {
+            Self::EnUs => "Temporary",
+            Self::ZhCn => "临时",
         }
     }
     /// The row that closes one content of a Panel, which it names as its tab does.
@@ -48,7 +75,7 @@ pub(crate) enum ContentMoveLabel {
     Layout,
 }
 
-/// Why a file card's Open in Desktop button is disabled, which the card says below its buttons.
+/// Why a file or page card's Desktop button is disabled, which the card says below its buttons.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum DesktopUnavailable {
     /// The Session lists no current Desktop window.
@@ -64,6 +91,10 @@ impl Locale {
             (Self::ZhCn, ContentCardLabel::OpenInDesktop) => "在桌面端打开",
             (Self::EnUs, ContentCardLabel::CopyPath) => "Copy path",
             (Self::ZhCn, ContentCardLabel::CopyPath) => "复制路径",
+            (Self::EnUs, ContentCardLabel::ShowInDesktop) => "Show in Desktop",
+            (Self::ZhCn, ContentCardLabel::ShowInDesktop) => "在桌面端显示",
+            (Self::EnUs, ContentCardLabel::CopyUrl) => "Copy URL",
+            (Self::ZhCn, ContentCardLabel::CopyUrl) => "复制网址",
         }
     }
 

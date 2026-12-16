@@ -4837,6 +4837,21 @@ impl<'a> WorkbenchClientView<'a> {
         ))
     }
 
+    /// The name of the Session's named browser profile `profile`, while its catalog lists it.
+    pub(crate) fn browser_profile_name(
+        &self,
+        profile: &orchbee_workbench_protocol::WorkbenchBrowserProfileId,
+    ) -> Option<&'a str> {
+        self.state
+            .cache
+            .canonical_snapshot()
+            .navigation
+            .browser_profiles
+            .iter()
+            .find(|candidate| &candidate.profile_id == profile)
+            .map(|candidate| candidate.name.as_str())
+    }
+
     /// The machine whose remote node runs the terminal `panel` shows: its own machine, else its
     /// Workspace's; `None` on this computer.
     pub(crate) fn shown_machine(

@@ -83,6 +83,7 @@ impl WorkbenchClientUi {
                 .presentation_label(panel, terminal.primary(), locale)
                 .into_owned(),
             ClientContent::File(file) => file.label().to_owned(),
+            ClientContent::Web(page) => page.label().to_owned(),
         };
         let label = |row| locale.content_move_label(row).to_owned();
         let mut rows = vec![

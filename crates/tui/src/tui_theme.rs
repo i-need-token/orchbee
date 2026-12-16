@@ -195,7 +195,7 @@ pub struct GlyphSet {
     /// Truncation marker. `…` is East Asian ambiguous width; `..` is the
     /// ASCII form.
     pub(crate) ellipsis: &'static str,
-    /// Separator inside frame titles and list rows.
+    /// Separator inside frame titles, list rows and a card's lines.
     pub(crate) middle_dot: &'static str,
     /// Status glyph used in the sidebar session section.
     pub(crate) status_bullet: &'static str,

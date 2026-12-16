@@ -2,29 +2,18 @@
 //! after its title where that says more than the file's name, as a change's does, or its title
 //! alone when it names no single file, and the machine it reads from where that differs
 //! from its Tab's, marked as every level marks its machine, then a line while another window holds
-//! unsaved changes to it. Below them sit its buttons: Open in Desktop, and Copy path while the file
-//! names one. While Open in Desktop is disabled for a known reason, the row below the buttons says
-//! it. A press anywhere else on the card focuses its Panel, as a press on a terminal does.
-use super::controls::{
-    ActionKind, ActionSpec, Availability, CheckedState, ControlSurface, CurrentState, FocusState,
-    InteractionState, NavigationState, OperationState, PointerPresentation, action_rect,
-    render_action,
-};
+//! unsaved changes to it. Below them sit its buttons, as every card's do: Open in Desktop, and Copy
+//! path while the file names one.
+use super::content_card;
 use super::machine_marks::Mark;
-use super::{HitLayer, HitMapBuilder, Locale, Role, Theme};
-use crate::localization::ContentCardLabel;
-use crate::localization::DesktopButton;
-use crate::terminal_text::wrap_text;
-use crate::tui_hit_map::{
-    ContentCardAction, DrawnContentTarget, HitTarget, InteractionSpec, InteractionTarget,
-    PrimaryContract, ProjectedPointer,
-};
+use super::{HitMapBuilder, Locale, Role, Theme};
+use crate::localization::{ContentCardLabel, DesktopButton};
+use crate::tui_hit_map::{ContentCardAction, DrawnContentTarget};
 use crate::workbench_projection::ClientFile;
 use ratatui::{
     Frame,
     layout::Rect,
-    text::{Line, Span, Text},
-    widgets::Paragraph,
+    text::{Line, Span},
 };
 
 /// What the card paints: the shown file, its machine mark, its Open in Desktop button, whether
@@ -70,33 +59,6 @@ pub(super) fn render(
             theme.style(Role::StatusWarning),
         ));
     }
-    let text = wrap_text(&Text::from(lines), area.width);
-    let rows = u16::try_from(text.lines.len()).unwrap_or(u16::MAX);
-    frame.render_widget(Paragraph::new(text), area);
-    paint_controls(frame, area, rows, &card, theme, hits);
-    // Recorded after the buttons, which keep their cells.
-    hits.record(
-        HitLayer::Foreground,
-        area,
-        HitTarget::ContentCardBody(card.target),
-    );
-}
-
-/// The card's buttons below its `rows` of text, then why Open in Desktop is disabled.
-fn paint_controls(
-    frame: &mut Frame<'_>,
-    area: Rect,
-    rows: u16,
-    card: &Card<'_>,
-    theme: &Theme,
-    hits: &mut HitMapBuilder,
-) {
-    let file = card.file;
-    // One blank row parts the buttons from the text; a card too short for them keeps the text.
-    let y = area.y.saturating_add(rows).saturating_add(1);
-    if y >= area.bottom() {
-        return;
-    }
     let open = (
         ContentCardAction::ShowInDesktop,
         ContentCardLabel::OpenInDesktop,
@@ -110,82 +72,22 @@ fn paint_controls(
             true,
         )
     });
-    let mut x = area.x;
-    for (action, label, enabled) in std::iter::once(open).chain(copy) {
-        let row = Rect::new(x, y, area.right().saturating_sub(x), 1);
-        let target = InteractionTarget::ContentCard(action, card.target.clone());
-        let label = card.locale.content_card_label(label);
-        let Some(painted) = paint_button(frame, row, (label, enabled), target, theme, hits) else {
-            break;
-        };
-        x = painted.right().saturating_add(2);
-    }
-    let reason_y = y.saturating_add(1);
-    if let DesktopButton::Disabled(reason) = card.desktop
-        && reason_y < area.bottom()
-    {
-        let reason = Line::styled(
-            card.locale.desktop_unavailable(reason),
-            theme.style(Role::TextSecondary),
-        );
-        let text = wrap_text(&Text::from(reason), area.width);
-        let rows = area.bottom().saturating_sub(reason_y);
-        frame.render_widget(
-            Paragraph::new(text),
-            Rect::new(area.x, reason_y, area.width, rows),
-        );
-    }
+    content_card::render(
+        frame,
+        area,
+        content_card::Card {
+            lines,
+            buttons: std::iter::once(open).chain(copy).collect(),
+            desktop: card.desktop,
+            target: card.target,
+            locale: card.locale,
+        },
+        theme,
+        hits,
+    );
 }
 
 /// The last component of `path`, under either separator.
 fn file_name(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or(path)
-}
-
-fn paint_button(
-    frame: &mut Frame<'_>,
-    area: Rect,
-    (label, enabled): (&str, bool),
-    target: InteractionTarget,
-    theme: &Theme,
-    hits: &mut HitMapBuilder,
-) -> Option<Rect> {
-    let spec = |pointer| {
-        ActionSpec::new(
-            label,
-            ActionKind::Secondary,
-            ControlSurface::Chrome,
-            InteractionState::new(
-                FocusState::Unfocused,
-                pointer,
-                NavigationState::None,
-                CurrentState::NotCurrent,
-                CheckedState::Unchecked,
-                if enabled {
-                    Availability::Enabled
-                } else {
-                    Availability::Disabled
-                },
-                OperationState::Idle,
-            ),
-        )
-    };
-    let rect = action_rect(frame.area(), area, spec(PointerPresentation::Rest), theme)?;
-    let interaction = if enabled {
-        InteractionSpec::enabled(PrimaryContract::ActivateOnRelease)
-    } else {
-        InteractionSpec::disabled(PrimaryContract::ActivateOnRelease)
-    };
-    let pointer =
-        match hits.projected_pointer(HitLayer::Foreground, rect, rect, &target, interaction) {
-            ProjectedPointer::Rest => PointerPresentation::Rest,
-            ProjectedPointer::Hovered => PointerPresentation::Hovered,
-            ProjectedPointer::Pressed => PointerPresentation::Pressed,
-        };
-    let painted = render_action(frame, area, spec(pointer), theme)?;
-    if painted != rect {
-        return None;
-    }
-    hits.record_interaction(HitLayer::Foreground, rect, rect, target, interaction);
-    Some(rect)
 }

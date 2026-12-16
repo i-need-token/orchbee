@@ -544,7 +544,7 @@ impl WorkbenchClientState {
     ) -> Option<&'p crate::workbench_projection::ClientPresentation> {
         match self.navigation_memory.shown(location, panel)? {
             ShownContent::Terminal { member, .. } => Some(member),
-            ShownContent::File(_) => None,
+            ShownContent::File(_) | ShownContent::Web(_) => None,
         }
     }
 
