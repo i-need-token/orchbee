@@ -1,8 +1,7 @@
-//! Pure portable tree projection; canonical identities fence all observed ratios and leaf facts.
+//! Pure portable tree projection; canonical identities fence all leaf facts.
 use orchbee_client_server_protocol::LaunchSelection;
 use orchbee_workbench_protocol::{
-    ClientSplitArea, PanelNode, PanelOrientation, Presentation, TerminalPresentationId,
-    WorkbenchPanelId,
+    PanelNode, PanelOrientation, Presentation, TerminalPresentationId, WorkbenchPanelId,
 };
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -66,38 +65,17 @@ pub(super) fn leaves(
     Ok(out)
 }
 
-pub(super) fn tree(
-    root: &PanelNode,
-    splits: &[ClientSplitArea],
-    facts: &BTreeMap<TerminalPresentationId, Leaf>,
-) -> Result<Value, &'static str> {
-    project(root, Some(splits), facts)
-}
-
+/// The portable tree of `root`, with the shared ratios and each bound member's `facts`.
 pub(super) fn shared_tree(
     root: &PanelNode,
     facts: &BTreeMap<TerminalPresentationId, Leaf>,
 ) -> Result<Value, &'static str> {
-    project(root, None, facts)
-}
-
-fn project(
-    root: &PanelNode,
-    splits: Option<&[ClientSplitArea]>,
-    facts: &BTreeMap<TerminalPresentationId, Leaf>,
-) -> Result<Value, &'static str> {
     let panels = leaves(root)?;
-    let panel_count = panels
-        .iter()
-        .map(|(id, _)| *id)
-        .collect::<BTreeSet<_>>()
-        .len();
     let bound: Vec<_> = panels
         .iter()
         .filter(|(_, member)| member.binding.is_some())
         .collect();
     if bound.len() != facts.len()
-        || splits.is_some_and(|splits| panel_count != splits.len() + 1)
         || bound
             .iter()
             .any(|(_, member)| !facts.contains_key(&member.presentation_id))
@@ -107,7 +85,6 @@ fn project(
     let mut used = BTreeSet::new();
     fn walk(
         node: &PanelNode,
-        splits: Option<&[ClientSplitArea]>,
         facts: &BTreeMap<TerminalPresentationId, Leaf>,
         used: &mut BTreeSet<String>,
     ) -> Result<Value, &'static str> {
@@ -153,31 +130,14 @@ fn project(
                 if !used.insert(split_id.to_string()) {
                     return Err("layout-changed");
                 }
-                if let Some(splits) = splits {
-                    let observed = splits
-                        .iter()
-                        .find(|split| split.split_id == *split_id)
-                        .ok_or("layout-changed")?;
-                    if observed.orientation != *orientation
-                        || observed.first_slot_id != children[0].slot_id
-                        || observed.second_slot_id != children[1].slot_id
-                        || observed.ratio != *ratio
-                    {
-                        return Err("layout-changed");
-                    }
-                }
                 Ok(json!({"type":"split","direction":match orientation {
                     PanelOrientation::Horizontal => "right", PanelOrientation::Vertical => "down",
-                },"ratio":ratio,"first":walk(&children[0].node,splits,facts,used)?,
-                    "second":walk(&children[1].node,splits,facts,used)?}))
+                },"ratio":ratio,"first":walk(&children[0].node,facts,used)?,
+                    "second":walk(&children[1].node,facts,used)?}))
             }
         }
     }
-    let result = walk(root, splits, facts, &mut used)?;
-    if splits.is_some_and(|splits| used.len() != splits.len()) {
-        return Err("layout-changed");
-    }
-    Ok(result)
+    walk(root, facts, &mut used)
 }
 
 #[cfg(test)]
