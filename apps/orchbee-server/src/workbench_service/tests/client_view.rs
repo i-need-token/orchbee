@@ -89,6 +89,7 @@ fn sample(
                 zoomed: false,
                 panel_count: 0,
             }),
+            shown_tab_ids: None,
         }),
         completion,
     }

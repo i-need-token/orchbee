@@ -680,6 +680,16 @@
 									"type": "null"
 								}
 							]
+						},
+						"shownTabIds": {
+							"description": "The Tab each Area of Tabs of the shown Workspace shows, the selection's first; absent where the Client or the Session names none.",
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 16,
+							"uniqueItems": true,
+							"items": {
+								"$ref": "#/$defs/control/$defs/tabId"
+							}
 						}
 					},
 					"required": ["workbenchRevision", "phase", "selection"],
@@ -3120,6 +3130,16 @@
 									"type": "null"
 								}
 							]
+						},
+						"shownTabIds": {
+							"description": "The Tab each Area of Tabs of the shown Workspace shows, the selection's first; absent where the Client or the Session names none.",
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 16,
+							"uniqueItems": true,
+							"items": {
+								"$ref": "#/$defs/overlayControl/$defs/tabId"
+							}
 						}
 					},
 					"required": ["workbenchRevision", "phase", "selection"],

@@ -8,7 +8,7 @@ use crate::workbench_client::ui::control_steps::{ControlStep, StepProgress};
 use crate::workbench_state::ContentChoice;
 use orchbee_workbench_protocol::{
     ClientViewControl, ClientViewControlReason as Reason, ClientViewIntent, ClientViewObservation,
-    ClientViewPhase, ClientViewSelection, SessionId,
+    ClientViewPhase, ClientViewSelection, MAXIMUM_SHOWN_TABS, SessionId, ShownTabs,
 };
 
 impl WorkbenchClientUi {
@@ -412,11 +412,16 @@ impl WorkbenchClientUi {
                 zoomed: state.zoom_active(),
                 panel_count,
             });
+        let shown_tab_ids = selection
+            .as_ref()
+            .filter(|_| self.serves_area_commands())
+            .and_then(|selection| shown_tabs(state, selection));
         let observation = ClientViewObservation {
             workbench_revision: cache.revision(),
             split_revision: selection.as_ref().map(|_| state.split_revision()),
             phase,
             selection,
+            shown_tab_ids,
         };
         observation.validate().ok()?;
         Some((cache.session_id().clone(), observation))
@@ -814,4 +819,26 @@ impl WorkbenchClientUi {
             }
         }
     }
+}
+
+/// The Tab each Area of Tabs of the shown Workspace shows, docked or floating, the one `selection`
+/// names first, then the others in the order Next Area visits them; `None` where there is none.
+fn shown_tabs(state: &WorkbenchClientState, selection: &ClientViewSelection) -> Option<ShownTabs> {
+    let cache = state.cache();
+    let mut shown: Vec<WorkbenchTabId> = selection.tab_id.iter().cloned().collect();
+    for location in cache.area_locations() {
+        if &location == cache.location() {
+            continue;
+        }
+        let tab = location
+            .terminal_context_id()
+            .and_then(|area| state.read_area_shown(area, |shown| shown.tab.tab_id().clone()));
+        if let Some(tab) = tab
+            && !shown.contains(&tab)
+        {
+            shown.push(tab);
+        }
+    }
+    shown.truncate(MAXIMUM_SHOWN_TABS);
+    ShownTabs::new(shown).ok()
 }

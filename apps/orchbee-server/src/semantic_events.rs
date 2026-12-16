@@ -310,7 +310,12 @@ impl SessionEventJournal {
             scanned = cursor.sequence.value();
             if selected {
                 bytes += *length;
-                events.push(event.clone());
+                let mut event = event.clone();
+                // A view names the Tabs of other Areas only to a reader of `workbench-areas`.
+                if !areas && let SemanticEventData::Client { view, .. } = &mut event.data {
+                    view.shown_tab_ids = None;
+                }
+                events.push(event);
             }
         }
         if !more {

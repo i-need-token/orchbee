@@ -1646,6 +1646,7 @@ impl Naming {
             terminal_focus: self.terminal_focus,
             content_focus: self.workbench_areas,
             unsaved_contents: self.workbench_areas,
+            shown_tabs: self.workbench_areas,
         }
     }
 }
@@ -1811,6 +1812,23 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
                 named.workbench_areas,
             );
             WorkbenchExecution::Response(WorkbenchResponse::ClientView(result))
+        }
+        // A configured popup's control answer carries the view its Client answered in.
+        WorkbenchExecution::Response(WorkbenchResponse::ConfiguredCommand(mut result))
+            if !named.workbench_areas =>
+        {
+            if let orchbee_workbench_protocol::ConfiguredCommandOutcome::PopupControl {
+                result: control,
+                ..
+            } = &mut result.outcome
+            {
+                crate::client_view_registry::for_peer(
+                    &mut control.outcome,
+                    named.client_kind,
+                    named.workbench_areas,
+                );
+            }
+            WorkbenchExecution::Response(WorkbenchResponse::ConfiguredCommand(result))
         }
         WorkbenchExecution::Response(WorkbenchResponse::WorktreeOperation(mut result))
             if !named.worktree_branch_removal =>

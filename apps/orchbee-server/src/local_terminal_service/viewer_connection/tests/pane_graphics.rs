@@ -99,6 +99,7 @@ fn synchronize(
                     zoomed: false,
                     panel_count: 1,
                 }),
+                shown_tab_ids: None,
             }),
         },
     };

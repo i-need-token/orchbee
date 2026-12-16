@@ -655,6 +655,19 @@ and drops it from every record it sends a peer that did not negotiate `workbench
 live in [a corpus of their own](v1/workbench-client-view-unsaved-contents-conformance-v1.json),
 which the same witnesses read.
 
+Every Client view accepts an optional `shownTabIds`: 1–16 unique Tab identities, the Tab each Area
+of Tabs of the shown Workspace shows, docked or floating, folded or picture-in-picture included,
+the selection's Tab first and then the other Areas' in layout order. A view without a selection
+names none, and a selection naming a Tab heads the list; absent means none was named, and an
+explicit null or an empty array is invalid. The bound keeps a listing of the most views within its
+64 KiB result, so a Workspace with more Areas leaves the rest out. With `workbench-areas` a Client
+names them, and they belong to its view: a change to them is a new view revision. The Server drops
+the member from the view of any other Client, and from every view it sends a peer that did not
+negotiate `workbench-areas`, in records, control statuses, configured popup answers and Client
+events alike. Its cases live in
+[a corpus of their own](v1/workbench-client-view-shown-tabs-conformance-v1.json), which the same
+witnesses read.
+
 ## Client layout observations
 
 The Client view contract additionally owns `layout` intents and `layout-read` completions/status. OBWP kinds 27/28 use a dedicated 1 MiB pre-allocation ceiling; kinds 25/26 keep 16 KiB/64 KiB limits. Payloads preserve required nullable focus and geometry, canonical Panel/split identities, finite ratios, source availability and four recomputed neighbors. Rust and TypeScript independently enforce bounds, references, actual cell containment and exact request/view correspondence against the extended shared corpus. The [Windows layout owner](../../apps/orchbee/docs/windows-client-layout.md) defines geometry, memory reservations and read-only behavior.

@@ -266,3 +266,26 @@ export function readWorkbenchShownFileContents(
 		),
 	);
 }
+
+/**
+ * The Tab each Area of Tabs of the shown Workspace shows, docked or floating, folded or in picture in
+ * picture: the one the selection names first, then the others' in layout order, each once.
+ */
+export function readWorkbenchShownTabIds(
+	runtime: WorkbenchProjectWorkspaceRuntime,
+	selection: WorkbenchClientSelection,
+): readonly string[] {
+	const { activeLocation, workspaces } = runtime.getSnapshot();
+	if (activeLocation.kind !== 'workspace') return [];
+	const workspace = workspaces.find(({ id }) => id === activeLocation.workspaceId);
+	const shown = selection.tabId === null ? [] : [selection.tabId];
+	for (const terminalContextId of workspace === undefined
+		? []
+		: listWorkspaceAreaContexts(workspace)) {
+		if (terminalContextId === selection.terminalContextId) continue;
+		const tabId =
+			runtime.getTerminalContext(terminalContextId)?.tabModel.getSnapshot().activeTabId ?? null;
+		if (tabId !== null && !shown.includes(tabId)) shown.push(tabId);
+	}
+	return shown;
+}

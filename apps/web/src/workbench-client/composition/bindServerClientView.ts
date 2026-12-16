@@ -3,6 +3,7 @@ import {
 	readWorkbenchShownContentId,
 	readWorkbenchShownFileContents,
 	readWorkbenchShownPresentationId,
+	readWorkbenchShownTabIds,
 	resolveActiveTerminalPresentationId,
 	showWorkbenchClientTarget,
 	type WorkbenchClientTarget,
@@ -25,6 +26,8 @@ import {
 const PUBLICATION_WAIT_MILLISECONDS = 5_000;
 /** The most file contents a view names unsaved; any past them go unreported. */
 const WORKBENCH_MAXIMUM_UNSAVED_CONTENTS = 256;
+/** The most Areas of Tabs whose shown Tab a view names; any past them go unreported. */
+const WORKBENCH_MAXIMUM_SHOWN_TABS = 16;
 
 type Reason = Extract<ServerClientViewOutcome, { readonly kind: 'rejected' }>['reason'];
 type RatioIntent = Extract<ServerClientViewControl['intent'], { readonly kind: 'set-split-ratio' }>;
@@ -51,19 +54,20 @@ export interface BoundServerClientView {
  * commits what the runtime now holds. Returns null when the connection holds no lane for the view.
  */
 export function bindServerClientView({
+	areaCommands = false,
 	clientKind = false,
 	connection,
 	runtime,
 	session,
-	unsavedContents = false,
 }: {
+	/**
+	 * Whether the Session serves the Area commands. The window then reports the file contents it holds
+	 * unsaved, which the Session keeps from any removal, and the Tab each of its Areas of Tabs shows,
+	 * by which the CLI finds the window of a terminal in any of them.
+	 */
+	readonly areaCommands?: boolean | undefined;
 	/** Whether the Session takes the kind of Client a view comes from, as it lists `client-kind`. */
 	readonly clientKind?: boolean | undefined;
-	/**
-	 * Whether the window reports the file contents it holds unsaved, which the Session then keeps
-	 * from any removal, as a Session serving the Area commands does.
-	 */
-	readonly unsavedContents?: boolean | undefined;
 	readonly connection: Pick<ServerConnection, 'closeLane' | 'exchange' | 'openLane' | 'subscribe'>;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
 	readonly session: Pick<ServerWorkbenchSession, 'published' | 'snapshot' | 'submit' | 'subscribe'>;
@@ -81,11 +85,14 @@ export function bindServerClientView({
 	const sample = (): ServerClientViewSample | null => {
 		const selection = readWorkbenchClientSelection(runtime);
 		if (selection === undefined) return null;
-		const held = unsavedContents ? runtime.getUnsavedContents() : [];
+		const held = areaCommands ? runtime.getUnsavedContents() : [];
+		const shown =
+			areaCommands && selection !== null ? readWorkbenchShownTabIds(runtime, selection) : [];
 		return {
 			phase: 'ready',
 			selection,
 			workbenchRevision: session.snapshot.revision,
+			...(shown.length === 0 ? {} : { shownTabIds: shown.slice(0, WORKBENCH_MAXIMUM_SHOWN_TABS) }),
 			...(held.length === 0
 				? {}
 				: { unsavedContents: held.slice(0, WORKBENCH_MAXIMUM_UNSAVED_CONTENTS) }),
@@ -262,10 +269,10 @@ export function bindServerClientView({
 	const changed = (): void => clientView.changed();
 	const stopView = runtime.subscribeClientView(changed);
 	const stopPublication = session.subscribe(changed);
-	const stopRelease = unsavedContents
+	const stopRelease = areaCommands
 		? runtime.bindUnsavedContentsRelease((contentIds) => clientView.released(contentIds))
 		: () => undefined;
-	const stopHolds = unsavedContents ? watchHeldElsewhere(runtime, clientView) : () => undefined;
+	const stopHolds = areaCommands ? watchHeldElsewhere(runtime, clientView) : () => undefined;
 	return {
 		bind: (shown) => clientView.bind(shown),
 		dispose: () => {

@@ -385,6 +385,9 @@
 			"path": "schemas/workbench/v1/workbench-client-view-content-focus-conformance-v1.json"
 		},
 		{
+			"path": "schemas/workbench/v1/workbench-client-view-shown-tabs-conformance-v1.json"
+		},
+		{
 			"path": "schemas/workbench/v1/workbench-client-view-terminal-focus-conformance-v1.json"
 		},
 		{

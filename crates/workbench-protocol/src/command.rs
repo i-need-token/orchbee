@@ -132,6 +132,8 @@ pub use client_layout_adjustment::{
 };
 mod unsaved_contents;
 pub use unsaved_contents::{MAXIMUM_UNSAVED_CONTENTS, UnsavedContents};
+mod shown_tabs;
+pub use shown_tabs::{MAXIMUM_SHOWN_TABS, ShownTabs};
 mod client_view;
 pub use client_view::{
     ClientKind, ClientOverlayMember, ClientViewAction, ClientViewAvailability,

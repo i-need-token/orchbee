@@ -515,50 +515,93 @@ fn a_launch_failure_names_its_cause_and_an_ended_hold_only_to_a_client_that_nego
 }
 
 /// A Client view record names its Client's kind only to a peer whose handshake answer lists
-/// `client-kind`, and its unsaved file contents only to one that lists `workbench-areas`: one such
-/// as 0.1.0-beta.27 refuses a record with a member it does not know, so it reads every record
-/// without them, and nothing else of the answer changes.
+/// `client-kind`, and its unsaved file contents and every view its shown Tabs only to one that lists
+/// `workbench-areas`: one such as 0.1.0-beta.27 refuses a record with a member it does not know, so
+/// it reads every record, control status and configured popup's answer without them, and nothing
+/// else of the answer changes.
 #[test]
-fn client_kinds_and_unsaved_contents_reach_only_a_peer_that_negotiated_them() {
+fn client_kinds_unsaved_contents_and_shown_tabs_reach_only_a_peer_that_negotiated_them() {
     use orchbee_workbench_protocol::{
-        ClientKind, ClientViewAvailability, ClientViewObservation, ClientViewOutcome,
-        ClientViewPhase, ClientViewRecord, ClientViewSequence, UnsavedContents, WorkbenchClientId,
-        WorkbenchClientViewResult, WorkbenchContentId,
+        ClientKind, ClientViewAvailability, ClientViewControl, ClientViewControlStatus,
+        ClientViewIntent, ClientViewObservation, ClientViewOperation, ClientViewOutcome,
+        ClientViewPhase, ClientViewRecord, ClientViewSelection, ClientViewSequence,
+        ConfiguredCommandOutcome, ConfiguredCommandResult, ShownTabs, UnsavedContents,
+        WorkbenchClientId, WorkbenchClientViewResult, WorkbenchContentId, WorkbenchTabId,
+        WorkbenchTerminalContextId,
     };
+    let id = |value: u64| format!("{value:032x}");
+    let tab = |value| WorkbenchTabId::parse(&id(value)).unwrap();
+    let context = WorkbenchTerminalContextId::parse(&id(4)).unwrap();
     let unsaved = |listed: bool| {
         listed.then(|| {
-            UnsavedContents::new(vec![
-                WorkbenchContentId::parse(&format!("{:032x}", 9)).unwrap(),
-            ])
-            .unwrap()
+            UnsavedContents::new(vec![WorkbenchContentId::parse(&id(9)).unwrap()]).unwrap()
         })
     };
+    let view = |listed: bool| ClientViewObservation {
+        workbench_revision: WorkbenchRevision::new(1),
+        split_revision: None,
+        phase: ClientViewPhase::Ready,
+        selection: Some(ClientViewSelection {
+            terminal_context_id: context.clone(),
+            tab_id: Some(tab(5)),
+            panel_id: None,
+            zoomed: false,
+            panel_count: 1,
+        }),
+        shown_tab_ids: listed.then(|| ShownTabs::new(vec![tab(5), tab(6)]).unwrap()),
+    };
     let record = |client: u64, client_kind, listed| ClientViewRecord {
-        client_id: WorkbenchClientId::parse(&format!("{client:032x}")).unwrap(),
+        client_id: WorkbenchClientId::parse(&id(client)).unwrap(),
         heartbeat: ClientViewSequence::new(1).unwrap(),
         view_revision: ClientViewSequence::new(1).unwrap(),
-        view: ClientViewObservation {
-            workbench_revision: WorkbenchRevision::new(1),
-            split_revision: None,
-            phase: ClientViewPhase::Ready,
-            selection: None,
-        },
+        view: view(listed),
         availability: ClientViewAvailability::Current,
         client_kind,
         unsaved_contents: unsaved(listed),
     };
+    let result = |outcome| WorkbenchClientViewResult {
+        protocol_version: ProtocolVersion,
+        request_id: WorkbenchRequestId::parse(&id(7)).unwrap(),
+        session_id: SessionId::parse(&id(8)).unwrap(),
+        outcome,
+    };
+    let answer =
+        |outcome| WorkbenchExecution::Response(WorkbenchResponse::ClientView(result(outcome)));
     let listed = |desktop, tui, listed: bool| {
-        WorkbenchExecution::Response(WorkbenchResponse::ClientView(WorkbenchClientViewResult {
-            protocol_version: ProtocolVersion,
-            request_id: WorkbenchRequestId::parse(&format!("{:032x}", 7)).unwrap(),
-            session_id: SessionId::parse(&format!("{:032x}", 8)).unwrap(),
-            outcome: ClientViewOutcome::Listed {
-                clients: vec![record(2, desktop, listed), record(3, tui, listed)],
+        answer(ClientViewOutcome::Listed {
+            clients: vec![record(2, desktop, listed), record(3, tui, listed)],
+        })
+    };
+    let applied = |listed: bool| ClientViewOutcome::Operation {
+        operation: Box::new(ClientViewOperation {
+            command: ClientViewControl {
+                operation_id: WorkbenchRequestId::parse(&id(10)).unwrap(),
+                client_id: WorkbenchClientId::parse(&id(2)).unwrap(),
+                expected_view_revision: ClientViewSequence::new(1).unwrap(),
+                minimum_workbench_revision: WorkbenchRevision::new(1),
+                intent: ClientViewIntent::Tab {
+                    terminal_context_id: context.clone(),
+                    tab_id: tab(5),
+                },
             },
-        }))
+            status: ClientViewControlStatus::Applied { view: view(listed) },
+        }),
+    };
+    let popup = |listed: bool| {
+        WorkbenchExecution::Response(WorkbenchResponse::ConfiguredCommand(
+            ConfiguredCommandResult {
+                protocol_version: ProtocolVersion,
+                request_id: WorkbenchRequestId::parse(&id(7)).unwrap(),
+                session_id: SessionId::parse(&id(8)).unwrap(),
+                outcome: ConfiguredCommandOutcome::PopupControl {
+                    command_id: "popup".into(),
+                    result: Box::new(result(applied(listed))),
+                },
+            },
+        ))
     };
     let kinds = (Some(ClientKind::Desktop), Some(ClientKind::Tui));
-    for (named, read) in [
+    for (named, read, areas) in [
         (
             Naming {
                 client_kind: true,
@@ -566,6 +609,7 @@ fn client_kinds_and_unsaved_contents_reach_only_a_peer_that_negotiated_them() {
                 ..Naming::default()
             },
             listed(kinds.0, kinds.1, true),
+            true,
         ),
         (
             Naming {
@@ -573,13 +617,19 @@ fn client_kinds_and_unsaved_contents_reach_only_a_peer_that_negotiated_them() {
                 ..Naming::default()
             },
             listed(kinds.0, kinds.1, false),
+            false,
         ),
-        (Naming::default(), listed(None, None, false)),
+        (Naming::default(), listed(None, None, false), false),
     ] {
         assert_eq!(
             named_for_client(listed(kinds.0, kinds.1, true), named),
             read
         );
+        assert_eq!(
+            named_for_client(answer(applied(true)), named),
+            answer(applied(areas))
+        );
+        assert_eq!(named_for_client(popup(true), named), popup(areas));
     }
 }
 
