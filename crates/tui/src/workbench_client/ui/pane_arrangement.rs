@@ -90,18 +90,20 @@ impl WorkbenchClientView<'_> {
         }
         let tree = state.docked_tree()?;
         let held = tree.areas();
+        // The Tab row may give its first columns to the hidden sidebar's controls: the layout
+        // takes the Panel's columns, and the Tab rows on its first row start after them.
         if held.len() < 2
             || areas.tabs.height != 1
-            || areas.tabs.x != areas.panel.x
-            || areas.tabs.width != areas.panel.width
+            || areas.tabs.x < areas.panel.x
+            || areas.tabs.right() != areas.panel.right()
             || areas.tabs.bottom() != areas.panel.y
         {
             return None;
         }
         let region = Rect::new(
-            areas.tabs.x,
+            areas.panel.x,
             areas.tabs.y,
-            areas.tabs.width,
+            areas.panel.width,
             areas.tabs.height + areas.panel.height,
         );
         // An Area this window maximized covers the others, which show no names.
@@ -147,7 +149,7 @@ impl WorkbenchClientView<'_> {
                 .into_iter()
                 .map(|(area, place)| {
                     let (strip, panel) = tui_layout::area_rows(place);
-                    (area, strip, panel)
+                    (area, tui_layout::inset_strip(strip, areas.tabs), panel)
                 })
                 .collect();
         }

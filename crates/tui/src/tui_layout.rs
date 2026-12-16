@@ -6,7 +6,9 @@ mod child_drawer;
 mod companion_area;
 mod docked_areas;
 pub use docked_areas::{AreaSeparator, AreaSeparatorDrag};
-pub(crate) use docked_areas::{DockedLayout, area_rows, dock_areas, docked_shell_areas};
+pub(crate) use docked_areas::{
+    DockedLayout, area_rows, dock_areas, docked_shell_areas, inset_strip,
+};
 mod divider;
 mod floating_box;
 mod pane_geometry;
