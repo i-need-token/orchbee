@@ -206,7 +206,7 @@ fn row_statuses(
 
 /// The Agents `agent list` reads. A read that an Agent's report or session outran is read again;
 /// a Workbench that moved fails the query as its final fence would.
-fn agents(
+pub(super) fn agents(
     client: &mut LocalClient,
     snapshot: &Snapshot,
     deadline: Instant,
@@ -395,7 +395,7 @@ pub(super) fn read<S: SignalWatch>(
 
 /// The most urgent of `statuses`, ranked as the TUI and Desktop rank a Tab's Agents; a row with no
 /// Agent in a known state is unknown.
-fn aggregate(statuses: &[&str]) -> &'static str {
+pub(super) fn aggregate(statuses: &[&str]) -> &'static str {
     const URGENCY: [&str; 5] = ["idle", "working", "done", "error", "blocked"];
     statuses
         .iter()

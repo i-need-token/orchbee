@@ -16,7 +16,8 @@ use super::{
     reject_extras_scope, reject_filters, required, required_launch_option, resolve_help_path,
     schema_export, send_input, stop_command, tab_move_command, target, terminal_output,
     terminal_run, terminal_stream, terminal_target, unexpected_argument, unknown_command,
-    usage_with, workspace_creation, workspace_group_close, workspace_metadata, worktree,
+    usage_with, workspace_creation, workspace_group_close, workspace_layout, workspace_metadata,
+    worktree,
 };
 
 pub(super) fn resolve_words(
@@ -488,6 +489,8 @@ pub(super) fn resolve_words(
                 envelope,
             )
         }
+        ["workspace", "layout"] => workspace_layout::parse(None, options, envelope),
+        ["workspace", "layout", value] => workspace_layout::parse(Some(value), options, envelope),
         ["workspace", "create"] => workspace_creation::parse(options, envelope),
         ["workspace", "move", value] => {
             let context = UsageContext::Path("workspace move");

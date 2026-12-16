@@ -483,6 +483,10 @@ pub(crate) const DOCUMENTS: &[(&str, &str)] = &[
         include_str!("../../cli/schemas/orchbee.workspace.get.json"),
     ),
     (
+        "orchbee.workspace.layout",
+        include_str!("../../cli/schemas/orchbee.workspace.layout.json"),
+    ),
+    (
         "orchbee.workspace.list",
         include_str!("../../cli/schemas/orchbee.workspace.list.json"),
     ),

@@ -101,6 +101,7 @@ pub(crate) mod workbench_query;
 mod workbench_terminals;
 mod workbench_viewports;
 mod workbench_worktrees;
+pub(crate) mod workspace_layout;
 pub(crate) use server_connect::run as server_connect;
 pub(crate) use server_restart::{
     StartRestart, run as server_restart, run_for_start as restart_for_start,

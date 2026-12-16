@@ -64,6 +64,8 @@ pub(crate) use terminal_stream::{
 };
 mod workspace_group_close;
 pub(crate) use workspace_group_close::WorkspaceGroupCloseCommand;
+mod workspace_layout;
+pub(crate) use workspace_layout::WorkspaceLayoutCommand;
 mod agent_options;
 mod argv;
 mod dispatch;
@@ -776,6 +778,10 @@ pub(crate) enum Request {
     },
     LayoutExport {
         command: LayoutExportCommand,
+        format: OutputFormat,
+    },
+    WorkspaceLayout {
+        command: WorkspaceLayoutCommand,
         format: OutputFormat,
     },
     NamedSession {

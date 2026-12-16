@@ -336,6 +336,10 @@ impl super::CliText {
             HelpTopic::Command(CommandPath::WorkspaceGet) => {
                 ("Show one workspace.", "查看一个工作区。")
             }
+            HelpTopic::Command(CommandPath::WorkspaceLayout) => (
+                "Show a Workspace's whole layout, and how one window shows it.",
+                "查看工作区的完整布局，以及某个窗口怎样显示它。",
+            ),
             HelpTopic::Command(CommandPath::WorkspaceCreate) => (
                 "Create a workspace and its first shell.",
                 "创建工作区及其首个 Shell。",

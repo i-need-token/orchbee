@@ -75,6 +75,7 @@ pub(super) fn arguments(path: CommandPath) -> &'static [&'static str] {
         CommandPath::ProjectRename => &["app", "--label", "product"],
         CommandPath::WorkspaceList => &[],
         CommandPath::WorkspaceGet => &["work"],
+        CommandPath::WorkspaceLayout => &["work"],
         CommandPath::WorkspaceCreate => &["--cwd", ".", "--label", "work"],
         CommandPath::WorkspaceRename => &["work", "--label", "review"],
         CommandPath::PanelReportMetadata => {

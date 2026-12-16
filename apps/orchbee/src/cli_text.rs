@@ -57,6 +57,7 @@ mod workbench;
 mod workspace;
 mod workspace_creation;
 mod workspace_group_close;
+mod workspace_layout;
 mod worktree;
 pub(crate) use labels::CliLabels;
 

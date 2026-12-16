@@ -2090,7 +2090,7 @@ fn tab_row_json(row: &TabRow) -> Value {
 
 /// One content of a Panel; `presentations` adds a terminal's Presentations, as `panel get` shows
 /// them.
-fn content_json(content: &ContentRow, presentations: bool) -> Value {
+pub(super) fn content_json(content: &ContentRow, presentations: bool) -> Value {
     match content {
         ContentRow::Terminal { primary, children } => {
             let mut value = json!({
@@ -3083,7 +3083,7 @@ fn collect_panels<'a>(
 }
 
 /// The content of a Panel as the Panel documents show it, which show no web page yet.
-fn content_row(content: &PanelContent) -> Option<ContentRow> {
+pub(super) fn content_row(content: &PanelContent) -> Option<ContentRow> {
     match content {
         PanelContent::Terminal(terminal) => Some(ContentRow::Terminal {
             primary: presentation_row(&terminal.primary_presentation),
