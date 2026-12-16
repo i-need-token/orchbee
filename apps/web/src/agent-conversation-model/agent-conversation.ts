@@ -381,9 +381,12 @@ export interface ConversationPlan extends ConversationItemBase {
 	readonly text: ConversationText;
 	/**
 	 * Where the person stands on it: asked to approve it, approved, rejected, or replaced by a newer
-	 * plan before they decided; null for a plan the Agent asks no one to approve.
+	 * plan before they decided; null for a plan the Agent asks no one to approve, or where its record
+	 * does not say.
 	 */
 	readonly review: 'approved' | 'awaiting' | 'rejected' | 'superseded' | null;
+	/** The file the plan is, where the Agent keeps it in one. */
+	readonly path: string | null;
 }
 
 export interface ConversationPlanEntry {

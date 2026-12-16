@@ -2,6 +2,8 @@ import type {
 	AgentConversation,
 	ConversationErrorCause,
 	ConversationNoticeTopic,
+	ConversationPlan,
+	ConversationRequestRecord,
 	ConversationSeparator,
 	ConversationSubagentState,
 	ConversationTurn,
@@ -125,6 +127,26 @@ export const CONVERSATION_FORMS = [
 	'error-cut-off',
 	'error-refused',
 	'error-other',
+	'plan-unreviewed',
+	'plan-awaiting',
+	'plan-reviewed',
+	'plan-file',
+	'plan-record',
+	'question-asked',
+	'question-answered',
+	'question-own-words',
+	'question-note',
+	'question-unanswered',
+	'question-said',
+	'question-elsewhere',
+	'question-ended',
+	'approval-allowed',
+	'approval-longer',
+	'approval-declined',
+	'approval-feedback',
+	'approval-chose',
+	'approval-elsewhere',
+	'approval-ended',
 	'unrecognized',
 ] as const;
 
@@ -270,6 +292,49 @@ function stepForms({ presentation, step }: StepRow, add: (form: ConversationForm
 	if (step.sources.length > 0) add('details-sources');
 }
 
+function planForms(plan: ConversationPlan, add: (form: ConversationForm) => void): void {
+	if (plan.review === null) add('plan-unreviewed');
+	else add(plan.review === 'awaiting' ? 'plan-awaiting' : 'plan-reviewed');
+	if (plan.path !== null) add('plan-file');
+}
+
+function requestForms(
+	{ blocking, outcome, request }: ConversationRequestRecord,
+	add: (form: ConversationForm) => void,
+): void {
+	if (request.kind === 'plan-review') {
+		add('plan-record');
+		return;
+	}
+	if (request.kind === 'questions') {
+		// Questions the Agent waited on and the person left read as their saying something else.
+		if (outcome === 'answered') add('question-answered');
+		else if (outcome === 'dismissed') add(blocking ? 'question-said' : 'question-unanswered');
+		else if (outcome === 'elsewhere' || outcome === 'orchbee') add('question-elsewhere');
+		else add('question-ended');
+		const { answers } = request;
+		if (answers.some((answer) => answer.other !== null)) add('question-own-words');
+		if (answers.some((answer) => answer.note !== null)) add('question-note');
+		if (outcome === 'answered' && answers.length < request.questions.length) {
+			add('question-unanswered');
+		}
+		return;
+	}
+	if (outcome === 'elsewhere' || outcome === 'orchbee') {
+		add('approval-elsewhere');
+		return;
+	}
+	if (outcome !== 'answered') {
+		add('approval-ended');
+		return;
+	}
+	const kind = request.option?.kind ?? 'allow-once';
+	if (kind === 'other') add('approval-chose');
+	else if (kind === 'reject' || kind === 'reject-with-feedback') {
+		add(request.note === null ? 'approval-declined' : 'approval-feedback');
+	} else add(kind === 'allow-once' ? 'approval-allowed' : 'approval-longer');
+}
+
 /** The forms a row shows. */
 function rowForms(row: ConversationRow, add: (form: ConversationForm) => void): void {
 	switch (row.kind) {
@@ -348,11 +413,17 @@ function rowForms(row: ConversationRow, add: (form: ConversationForm) => void): 
 		case 'unrecognized':
 			add('unrecognized');
 			return;
+		case 'plan':
+			planForms(row.plan, add);
+			return;
 		case 'asked':
+			add('question-asked');
+			return;
+		case 'request':
+			requestForms(row.record, add);
+			return;
 		case 'divider':
 		case 'placeholder':
-		case 'plan':
-		case 'request':
 		case 'thinking-switch':
 			return;
 	}

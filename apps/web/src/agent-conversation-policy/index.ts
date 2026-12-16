@@ -18,11 +18,13 @@ export {
 } from './conversation-display-policy';
 export {
 	awaitingSubject,
+	conversationWaits,
 	landingOption,
 	markedInvisibles,
 	outsideFolder,
 	planProgressSummary,
 	recordOpens,
+	type ConversationWaits,
 } from './conversation-request-policy';
 export type {
 	ActivityPresentation,

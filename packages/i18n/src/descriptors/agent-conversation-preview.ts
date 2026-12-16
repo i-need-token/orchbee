@@ -160,6 +160,34 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.readings.firstScreen',
 		'How long the chosen conversation took from the click to its first screen.',
 	),
+	formApprovalAllowed: message(
+		'agentConversationPreview.form.approvalAllowed',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: an approval the person gave once.',
+	),
+	formApprovalChose: message(
+		'agentConversationPreview.form.approvalChose',
+		"In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: an option of the Agent's own that the person chose.",
+	),
+	formApprovalDeclined: message(
+		'agentConversationPreview.form.approvalDeclined',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: an approval the person declined.',
+	),
+	formApprovalElsewhere: message(
+		'agentConversationPreview.form.approvalElsewhere',
+		"In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: an approval handled in the Agent's terminal or allowed by Orchbee.",
+	),
+	formApprovalEnded: message(
+		'agentConversationPreview.form.approvalEnded',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: an approval that timed out or went void as the turn ended.',
+	),
+	formApprovalFeedback: message(
+		'agentConversationPreview.form.approvalFeedback',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: an approval the person declined, saying what to do instead.',
+	),
+	formApprovalLonger: message(
+		'agentConversationPreview.form.approvalLonger',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: an approval the person gave for longer than once, as for the conversation.',
+	),
 	formChangesMany: message(
 		'agentConversationPreview.form.changesMany',
 		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a turn that changed more files than show at once.',
@@ -323,6 +351,58 @@ export const agentConversationPreviewMessages = defineMessages({
 	formNoticeTask: message(
 		'agentConversationPreview.form.noticeTask',
 		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a notice that a background task or subagent ended.',
+	),
+	formPlanAwaiting: message(
+		'agentConversationPreview.form.planAwaiting',
+		"In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a plan waiting for the person's review.",
+	),
+	formPlanFile: message(
+		'agentConversationPreview.form.planFile',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a plan kept in a file, which a button opens.',
+	),
+	formPlanRecord: message(
+		'agentConversationPreview.form.planRecord',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: the record of what the person decided on a plan.',
+	),
+	formPlanReviewed: message(
+		'agentConversationPreview.form.planReviewed',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a plan approved, rejected or replaced by a newer one.',
+	),
+	formPlanUnreviewed: message(
+		'agentConversationPreview.form.planUnreviewed',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a plan whose record says nothing of a review.',
+	),
+	formQuestionAnswered: message(
+		'agentConversationPreview.form.questionAnswered',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: questions the person answered.',
+	),
+	formQuestionAsked: message(
+		'agentConversationPreview.form.questionAsked',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: questions the Agent asked without stopping to wait.',
+	),
+	formQuestionElsewhere: message(
+		'agentConversationPreview.form.questionElsewhere',
+		"In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: questions answered in the Agent's terminal, where the record does not say how.",
+	),
+	formQuestionEnded: message(
+		'agentConversationPreview.form.questionEnded',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: questions that timed out or went void as the turn ended.',
+	),
+	formQuestionNote: message(
+		'agentConversationPreview.form.questionNote',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: an answer with a note the person added.',
+	),
+	formQuestionOwnWords: message(
+		'agentConversationPreview.form.questionOwnWords',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: an answer the person wrote in their own words rather than chose.',
+	),
+	formQuestionSaid: message(
+		'agentConversationPreview.form.questionSaid',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: questions the person did not answer, saying something else instead.',
+	),
+	formQuestionUnanswered: message(
+		'agentConversationPreview.form.questionUnanswered',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a question the person left without an answer.',
 	),
 	formStatusBackground: message(
 		'agentConversationPreview.form.statusBackground',
@@ -599,6 +679,10 @@ export const agentConversationPreviewMessages = defineMessages({
 	internalSteps: message(
 		'agentConversationPreview.internalSteps',
 		'Switch that shows the steps an Agent takes to find its own tools, for debugging.',
+	),
+	landingApproval: message(
+		'agentConversationPreview.landing.approval',
+		'Where a record type shows: the record of what the person answered to an approval (T15).',
 	),
 	landingBackground: message(
 		'agentConversationPreview.landing.background',

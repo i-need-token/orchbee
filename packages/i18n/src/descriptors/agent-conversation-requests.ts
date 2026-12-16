@@ -10,6 +10,10 @@ const message = createMessageDescriptorFactory(enUSAgentConversationRequestsMess
  * the dock, the plan's progress, and the records that stay in the conversation once they are settled.
  */
 export const agentConversationRequestsMessages = defineMessages({
+	activityWaited: message(
+		'agentConversationRequests.activity.waited',
+		'The activity line while an Agent waits for the person: {activity} is what it waits for, as "Waiting for you"; {duration} is how long it has waited, as "3 min".',
+	),
 	addNote: message(
 		'agentConversationRequests.question.addNote',
 		'Button that opens a box for a note to go with the answer.',
@@ -206,6 +210,18 @@ export const agentConversationRequestsMessages = defineMessages({
 		'agentConversationRequests.plan.keepPlanning',
 		'Option that does not approve the plan, so the Agent goes on planning.',
 	),
+	planOpenFailed: message(
+		'agentConversationRequests.planCard.openFailed',
+		"Beside the plan card's open button, after the plan's file did not open; {reason} is why.",
+	),
+	planOpenFailedPlain: message(
+		'agentConversationRequests.planCard.openFailedPlain',
+		"Beside the plan card's open button, after the plan's file did not open, with no reason given.",
+	),
+	planOpenFile: message(
+		'agentConversationRequests.planCard.openFile',
+		"The tooltip and accessible name of the plan card's button that opens the file the plan is kept in.",
+	),
 	planReady: message(
 		'agentConversationRequests.plan.ready',
 		'Title of the request to review a plan the Agent wrote.',
@@ -357,6 +373,14 @@ export const agentConversationRequestsMessages = defineMessages({
 	stepAwaiting: message(
 		'agentConversationRequests.step.awaiting',
 		'Step row of a step the Agent waits for the person to allow; {subject} says what it would do.',
+	),
+	subagentPlanReview: message(
+		'agentConversationRequests.subagent.planReview',
+		"On a subagent's card, what it waits for: the person to review the plan it wrote.",
+	),
+	subagentQuestion: message(
+		'agentConversationRequests.subagent.question',
+		"On a subagent's card, what it waits for: the person's answer to its question; {question} is the question's first line.",
 	),
 	subjectCreate: message(
 		'agentConversationRequests.subject.create',

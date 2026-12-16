@@ -18,6 +18,7 @@ import {
 	scenarioStep,
 } from './request-scenario-kit';
 import {
+	DONE,
 	scenarioActivity,
 	scenarioConversation,
 	scenarioSnapshot,
@@ -92,8 +93,9 @@ function planItem(
 	time: number,
 	text: string,
 	review: ConversationPlan['review'],
+	path: string | null = null,
 ): ConversationPlan {
-	return { id, kind: 'plan', review, text: { kind: 'inline', text }, time };
+	return { id, kind: 'plan', path, review, text: { kind: 'inline', text }, time };
 }
 
 /** A step that updated the Agent's list of steps, as Codex's `update_plan` records it. */
@@ -123,6 +125,12 @@ const PROGRESS: PlanProgress = {
 	],
 };
 
+/** Where Claude Code keeps the plan to review, as a file of its own. */
+const CENTS_PLAN_PATH = '/Users/mira/.claude/plans/store-money-as-integer-cents.md';
+
+/** How long the made-up source takes to open a file. */
+const OPEN_MS = 300;
+
 /** Scenarios of plans: one to review, one written again after a rejection, and the steps of one under way. */
 export const planScenarios: readonly PreviewScenario[] = [
 	{
@@ -131,7 +139,10 @@ export const planScenarios: readonly PreviewScenario[] = [
 		start: (stage) => {
 			const startedAt = stage.now() - 150_000;
 			return {
-				actions: answeringActions(stage),
+				actions: {
+					...answeringActions(stage),
+					openFile: () => stage.reply(OPEN_MS, DONE),
+				},
 				snapshot: scenarioSnapshot(
 					scenarioConversation('plan-review', [
 						scenarioTurn(
@@ -144,7 +155,13 @@ export const planScenarios: readonly PreviewScenario[] = [
 									startedAt + 60_000,
 									'I read the checkout and the cart; here is the plan.',
 								),
-								planItem('plan-cents', startedAt + 140_000, CENTS_PLAN, 'awaiting'),
+								planItem(
+									'plan-cents',
+									startedAt + 140_000,
+									CENTS_PLAN,
+									'awaiting',
+									CENTS_PLAN_PATH,
+								),
 							],
 							null,
 						),
@@ -186,7 +203,7 @@ export const planScenarios: readonly PreviewScenario[] = [
 							'Plan the move of the checkout to the new design.',
 							[
 								planItem('plan-first', startedAt + 90_000, FIRST_PLAN, 'rejected'),
-								recordOf(rejected, rejection, 'here', startedAt + 200_000),
+								recordOf(rejected, rejection, 'answered', startedAt + 200_000),
 								scenarioRemark(
 									'remark-1',
 									startedAt + 260_000,

@@ -5,11 +5,20 @@ import type {
 	AgentConversation,
 	ConversationImage,
 	ConversationItem,
+	ConversationQuestion,
+	ConversationQuestionAnswer,
 	ConversationToolAction,
 	ConversationToolStatus,
 } from '../agent-conversation-model';
 import { ConversationAssembler, type DraftToolStep, type DraftTurn } from './ConversationAssembler';
 import type { JsonlLine } from './jsonl-lines';
+import {
+	labelledOptions,
+	placeRequests,
+	recordedAnswer,
+	type QuestionCall,
+	type QuestionsSettled,
+} from './recorded-requests';
 import {
 	antigravityMessageText,
 	antigravityOutputText,
@@ -120,7 +129,13 @@ const toolArguments = z.object({
 	domain: optionalString,
 	query: optionalString,
 	questions: z
-		.array(z.object({ question: optionalString }))
+		.array(
+			z.object({
+				is_multi_select: z.boolean().optional().catch(undefined),
+				options: z.array(z.string()).optional().catch(undefined),
+				question: optionalString,
+			}),
+		)
 		.optional()
 		.catch(undefined),
 });
@@ -132,6 +147,10 @@ const FAILED_COMMAND = /(?:exit code|Exit status) (\d+)/iu;
 const EDITED_LINES = /\(\+(\d+)\/-(\d+) lines?\)/u;
 const CREATED_AT = /^Created At: (.+)$/mu;
 const COMPLETED_AT = /^Completed At: (.+)$/mu;
+/** A line of the person's answers to `ask_question`, by the question's number from 1. */
+const ANSWER_LINE = /^A(\d+): (.*)$/gmu;
+/** What Antigravity writes for a question the person passed over. */
+const SKIPPED = 'User Skipped';
 
 /** Antigravity's arguments, some of whose strings it writes as JSON again, as `"\"list\""`. */
 function unquoted(value: unknown): unknown {
@@ -154,6 +173,45 @@ function outputDuration(content: string): number | null {
 	const created = recordTime(CREATED_AT.exec(head)?.[1]?.trim());
 	const completed = recordTime(COMPLETED_AT.exec(head)?.[1]?.trim());
 	return created === null || completed === null ? null : Math.max(0, completed - created);
+}
+
+/** The questions an `ask_question` call puts to the person; null where it names none. */
+function askedQuestions(args: ToolArguments): ConversationQuestion[] | null {
+	const asked = args.questions ?? [];
+	if (asked.length === 0 || asked.some(({ question }) => question === undefined)) return null;
+	return asked.map(({ is_multi_select: multiple, options, question }, index) => ({
+		allowsNote: false,
+		allowsOther: true,
+		header: null,
+		id: String(index),
+		multiple: multiple === true,
+		options: labelledOptions(options ?? []),
+		title: question ?? '',
+	}));
+}
+
+/**
+ * What became of the questions of an `ask_question` call, as the lines of its result say: each
+ * answer, with a question the person skipped left without one, or nothing read where the result has
+ * no such lines, as the terminal took the answers.
+ */
+function settledQuestions(
+	questions: readonly ConversationQuestion[],
+	content: string,
+	status: ConversationToolStatus,
+): QuestionsSettled | 'failed' {
+	if (status !== 'succeeded') return 'failed';
+	const answers: ConversationQuestionAnswer[] = [];
+	let lines = 0;
+	for (const [, number = '', text = ''] of content.matchAll(ANSWER_LINE)) {
+		lines += 1;
+		const question = questions[Number(number) - 1];
+		if (question !== undefined && text.trim() !== SKIPPED) {
+			answers.push(recordedAnswer(question, text.trim(), null));
+		}
+	}
+	if (lines === 0) return { answers: [], note: null, outcome: 'elsewhere' };
+	return { answers, note: null, outcome: 'answered' };
 }
 
 function toolSubject(args: ToolArguments): string | null {
@@ -209,6 +267,8 @@ export class AntigravityTranscript implements TranscriptReader {
 	readonly #assembler = new ConversationAssembler();
 	readonly #pending = new Map<number, PendingCall>();
 	readonly #resolved = new Set<ConversationItem>();
+	/** The calls that put questions to the person, which show as the record of what became of them. */
+	readonly #questions = new Map<ConversationItem, QuestionCall>();
 	/** Turns whose last response made no call, which the Agent ended itself. */
 	readonly #answered = new Set<DraftTurn>();
 	#firstPrompt: string | null = null;
@@ -299,6 +359,7 @@ export class AntigravityTranscript implements TranscriptReader {
 			if (lastItem?.kind === 'error') turn.ending = 'failed';
 			else if (this.#answered.has(turn)) turn.ending = 'completed';
 			else if (!last && turn.ending === 'unfinished') turn.ending = 'interrupted';
+			placeRequests(turn, this.#questions);
 			settleUnresolvedSteps(turn, this.#resolved);
 		});
 		return {
@@ -389,6 +450,10 @@ export class AntigravityTranscript implements TranscriptReader {
 			const json = call.args === undefined ? '' : JSON.stringify(call.args, null, 2);
 			step.input = json === '' ? null : lineText(line, json, argsPath, 'json', TEXT_LIMITS.input);
 			this.#change(step, call.name, args, line, argsPath);
+			const questions = call.name === 'ask_question' ? askedQuestions(args) : null;
+			if (questions !== null) {
+				this.#questions.set(step, { blocking: true, questions, settled: null, step });
+			}
 			// A lookup's result still arrives, and pairs with the call that no line shows.
 			const turn = lookup ? null : assembler.add(step);
 			this.#pending.set(record.step_index + 1 + index, { name: call.name, step, turn });
@@ -556,6 +621,8 @@ export class AntigravityTranscript implements TranscriptReader {
 			}
 		}
 		step.status = status;
+		const asked = this.#questions.get(step);
+		if (asked !== undefined) asked.settled = settledQuestions(asked.questions, shown, status);
 		return true;
 	}
 }

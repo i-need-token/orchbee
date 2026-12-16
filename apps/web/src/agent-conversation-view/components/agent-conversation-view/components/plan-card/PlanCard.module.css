@@ -1,6 +1,7 @@
-/* A plan in a box: a line with its title, where the person stands on it and the copy button, then
-   the plan as an answer is laid out. A plan that waits for the person has the yellow bar of what
-   waits for them, and its state in yellow; a settled one's state is gray. */
+/* A plan in a box: a line with its title, where the person stands on it, the button that opens its
+   file and the copy button, then the plan as an answer is laid out. A plan that waits for the
+   person has the yellow bar of what waits for them, and its state in yellow; a settled one's state
+   is gray. */
 .card {
 	display: flex;
 	flex-direction: column;
@@ -35,6 +36,23 @@
 	flex: none;
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
+}
+
+.failure {
+	flex: none;
+	color: var(--ob-sys-color-status-danger-text);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+/* Kept for a screen reader to read out a failure, while it takes no room until there is one. */
+.failure:empty {
+	position: absolute;
+	inline-size: var(--ob-ref-border-width-default);
+	block-size: var(--ob-ref-border-width-default);
+	padding: var(--ob-ref-space-0);
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 
 .card[data-review='awaiting'] .state {

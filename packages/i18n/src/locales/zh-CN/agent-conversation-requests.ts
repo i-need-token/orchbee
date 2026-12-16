@@ -1,6 +1,7 @@
 import type { AgentConversationRequestsMessageId } from '../en-US';
 
 export const zhCNAgentConversationRequestsMessages = {
+	'agentConversationRequests.activity.waited': '{activity} · 已等 {duration}',
 	'agentConversationRequests.approval.arguments': '参数',
 	'agentConversationRequests.approval.cancelEdit': '不改了',
 	'agentConversationRequests.approval.commandLabel': '命令',
@@ -48,6 +49,9 @@ export const zhCNAgentConversationRequestsMessages = {
 	'agentConversationRequests.planCard.approved': '已批准',
 	'agentConversationRequests.planCard.awaiting': '等你确认',
 	'agentConversationRequests.planCard.copy': '复制计划',
+	'agentConversationRequests.planCard.openFailed': '没打开：{reason}',
+	'agentConversationRequests.planCard.openFailedPlain': '没打开，再试一次。',
+	'agentConversationRequests.planCard.openFile': '打开计划文件',
 	'agentConversationRequests.planCard.rejected': '已拒绝',
 	'agentConversationRequests.planCard.superseded': '已被新计划取代',
 	'agentConversationRequests.planCard.title': '计划',
@@ -95,6 +99,8 @@ export const zhCNAgentConversationRequestsMessages = {
 	'agentConversationRequests.record.timedOut': '超时，Agent 自己决定了：{subject}',
 	'agentConversationRequests.record.void': '没有处理，这一轮已经结束：{subject}',
 	'agentConversationRequests.step.awaiting': '等你允许：{subject}',
+	'agentConversationRequests.subagent.planReview': '等你确认它的计划',
+	'agentConversationRequests.subagent.question': '等你回答：{question}',
 	'agentConversationRequests.subject.create': '新建 {name}',
 	'agentConversationRequests.subject.delete': '删除 {name}',
 	'agentConversationRequests.subject.edit': '修改 {name}',

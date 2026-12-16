@@ -40,6 +40,30 @@ export function awaitingSubject(presentation: StepPresentation): ConversationApp
 	return { kind: 'edit', path: subject };
 }
 
+/** What a conversation waits on the person for, as the activity line and the subagents' cards say. */
+export interface ConversationWaits {
+	/** When the oldest request that stopped an Agent came; null while none waits. */
+	readonly since: number | null;
+	/** The first request each subagent waits on, by the step that started the subagent. */
+	readonly subagents: ReadonlyMap<string, PendingRequest>;
+}
+
+/** What the requests waiting for the person keep the conversation waiting on, and since when. */
+export function conversationWaits(pending: readonly PendingRequest[]): ConversationWaits {
+	let since: number | null = null;
+	const subagents = new Map<string, PendingRequest>();
+	for (const request of pending) {
+		if (request.blocking) {
+			since = since === null ? request.createdAt : Math.min(since, request.createdAt);
+		}
+		const { origin } = request;
+		if (origin.kind === 'subagent' && origin.stepId !== null && !subagents.has(origin.stepId)) {
+			subagents.set(origin.stepId, request);
+		}
+	}
+	return { since, subagents };
+}
+
 /** Whether a record's line opens to more: the questions and answers, or what the person wrote. */
 export function recordOpens(record: ConversationRequestRecord): boolean {
 	return record.request.kind === 'questions' || record.request.note !== null;
