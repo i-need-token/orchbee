@@ -11,6 +11,9 @@ pub(crate) enum TabSelectionChange {
     Clear,
 }
 
+/// The disclosure, marks and paging of the Tab strips this window draws. A folded group stays
+/// folded in every Area of Tabs of the Session, which several of draw at once; marks and paging
+/// belong to the Area this window focuses.
 #[derive(Default)]
 pub(super) struct GroupView {
     context: Option<(SessionId, WorkbenchTerminalContextId)>,
@@ -36,21 +39,37 @@ impl GroupView {
         })
     }
 
+    fn same_session(&self, cache: &ClientContextTabs) -> bool {
+        self.context
+            .as_ref()
+            .is_some_and(|(session, _)| session == cache.session_id())
+    }
+
     fn prepare(&mut self, cache: &ClientContextTabs) {
         if !self.matches(cache) {
+            let collapsed = if self.same_session(cache) {
+                std::mem::take(&mut self.collapsed)
+            } else {
+                Vec::new()
+            };
             *self = Self {
                 context: cache
                     .terminal_context_id()
                     .map(|context| (cache.session_id().clone(), context.clone())),
+                collapsed,
                 ..Self::default()
             };
         }
-        self.collapsed
-            .retain(|id| cache.groups().iter().any(|group| &group.group_id == id));
+        let contexts = &cache.canonical_snapshot().terminal_contexts;
+        self.collapsed.retain(|id| {
+            contexts
+                .iter()
+                .any(|context| context.groups.iter().any(|group| &group.group_id == id))
+        });
         self.selected.retain(|id| cache.tab_index(id).is_some());
     }
     pub(super) fn collapsed<'a>(&'a self, cache: &ClientContextTabs) -> &'a [WorkbenchTabGroupId] {
-        if self.matches(cache) {
+        if self.same_session(cache) {
             &self.collapsed
         } else {
             &[]

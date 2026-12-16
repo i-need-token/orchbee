@@ -243,7 +243,7 @@ pub enum HitTarget {
     ChildDrawerEdge(crate::tui_layout::DrawnDrawerEdge),
     /// A separator between Areas of Tabs, which a drag moves.
     AreaSeparator(crate::tui_layout::AreaSeparator),
-    /// The focused floating window's title row or corner, which a drag moves or sizes.
+    /// A floating window's title row or corner, which a drag moves or sizes.
     FloatingBoxGrip {
         target: crate::tui_layout::DrawnFloatingBox,
         grip: crate::tui_layout::BoxGrip,
@@ -373,17 +373,18 @@ impl HitTarget {
     }
 }
 
-/// A painted control of a floating window: one of the strip's buttons while this window shows it,
-/// or what stands for an Area of Tabs it does not show.
+/// A painted control of a floating window, one of the buttons its strip ends with, or of an Area of
+/// Tabs this window draws without the focus. Each acts on the first press: what an Area without
+/// the focus offers focuses that Area too, as a press anywhere on it does.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum FloatingAreaControl {
-    /// Shrinks the floating window this window shows to picture-in-picture.
-    Shrink,
-    /// Expands the floating window this window shows in a box over the whole layout, or returns
+    /// Shrinks the floating window `0` to picture-in-picture.
+    Shrink(orchbee_workbench_protocol::WorkbenchTerminalContextId),
+    /// Expands the floating window `0` in a box over the whole layout, which focuses it, or returns
     /// it to its box.
-    Resize,
-    /// Closes the floating window this window shows, with all its Tabs.
-    Close,
+    Resize(orchbee_workbench_protocol::WorkbenchTerminalContextId),
+    /// Closes the floating window `0` with all its Tabs, which focuses it first.
+    Close(orchbee_workbench_protocol::WorkbenchTerminalContextId),
     /// Shows and focuses an Area of Tabs this window does not show: the floating window a
     /// picture-in-picture stands for, another floating window's box, or the layout beneath.
     Restore(orchbee_workbench_protocol::WorkbenchTerminalContextId),
@@ -399,6 +400,18 @@ pub enum FloatingAreaControl {
     SelectTab {
         area: orchbee_workbench_protocol::WorkbenchTerminalContextId,
         tab: orchbee_workbench_protocol::WorkbenchTabId,
+    },
+    /// Closes the Tab `tab`, whose `[x]` the strip of the Area of Tabs `area` this window shows
+    /// without the focus reveals, and focuses that Area.
+    CloseTab {
+        area: orchbee_workbench_protocol::WorkbenchTerminalContextId,
+        tab: orchbee_workbench_protocol::WorkbenchTabId,
+    },
+    /// Folds or unfolds the Tab Group `group` by its header in the strip of the Area of Tabs `area`
+    /// this window shows without the focus, and focuses that Area.
+    ToggleGroup {
+        area: orchbee_workbench_protocol::WorkbenchTerminalContextId,
+        group: orchbee_workbench_protocol::WorkbenchTabGroupId,
     },
 }
 
@@ -1140,8 +1153,8 @@ impl HitMapBuilder {
             .project_chrome(&chrome::Fingerprint::divider(target))
     }
 
-    /// Records the `grip` of the focused floating window's box: its corner before what the box
-    /// paints inside, its title row after the Tabs and controls on it, which keep their cells.
+    /// Records the `grip` of a floating window's box: its corner before what the box paints
+    /// inside, its title row after the Tabs and controls on it, which keep their cells.
     pub(crate) fn record_floating_box_grip(
         &mut self,
         target: crate::tui_layout::DrawnFloatingBox,

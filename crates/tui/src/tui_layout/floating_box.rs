@@ -72,9 +72,9 @@ pub(crate) fn box_frame_inner(body: Rect) -> Rect {
     )
 }
 
-/// The box of the floating window this window focuses, as a frame painted it: a drag of its title
-/// row moves it and a drag of its bottom-right corner sizes it. Expanded over the layout, it stays
-/// where it is, and only clicks on its title row count.
+/// The box of a floating window, as a frame painted it: a drag of its title row moves it and a drag
+/// of its bottom-right corner sizes it. Expanded over the layout, it stays where it is, and only
+/// clicks on its title row count.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DrawnFloatingBox {
     pub viewport: Rect,
@@ -83,6 +83,9 @@ pub struct DrawnFloatingBox {
     pub(crate) layout: Rect,
     pub(crate) area: Rect,
     pub(crate) expanded: bool,
+    /// Whether this window draws it without the focus, which the release of a press on it then
+    /// moves there.
+    pub(crate) unfocused: bool,
 }
 
 /// The part of a box a press grips.
@@ -108,7 +111,14 @@ impl DrawnFloatingBox {
             layout,
             area,
             expanded,
+            unfocused: false,
         }
+    }
+
+    /// The box as this window draws it without the focus.
+    pub(crate) const fn unfocused(mut self) -> Self {
+        self.unfocused = true;
+        self
     }
 
     /// The cells a press on `grip` takes.

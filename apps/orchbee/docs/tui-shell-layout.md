@@ -467,9 +467,14 @@ side by side or one above another by the split ratios the Session holds, with a 
 `frame-divider` between them, joined where lines meet; the File Bar takes no room, its place going
 to its neighbor. Each Area has its own Tab strip on its top row, drawn as the top strip, and its
 Panel below. While other Areas stand beside it, the strip of the Area this window focuses names its
-current Tab in the focus color; the others draw their strip without controls and their Panel in the
-unfocused frame, live as [floating windows](#floating-windows) describe. A press on a Tab in one of
-their strips shows that Tab there and focuses the Area, and a press elsewhere on one focuses it.
+current Tab in the focus color; the others draw their strip without `+` and their Panel in the
+unfocused frame, live as [floating windows](#floating-windows) describe. A press on one of their
+controls acts at once and focuses that Area as well: a Tab shows that Tab there, the `[x]` of the
+Tab shown closes that Tab as the strip of the focused Area closes it, a group's header folds or
+unfolds the group, and a divider between its Panels drags as the focused Area's does. The focus
+moves at once while nothing else is under way, and a press that waits for it only focuses the
+Area. A press elsewhere on one focuses it. A folded group stays folded in every Area this window
+draws.
 
 Each Area keeps at least 60 columns by 12 rows. Where the layout has no room for every Area, those
 farthest from the Area this window keeps fold, by the splits between them and then by the distance
@@ -503,24 +508,26 @@ frame of a split Panel's own; a bare pane's frame takes the focus color while it
 A box is half the layout wide and three fifths of it high at its right, one cell from the top, each
 later box two cells down and left of the one before, at least 24 by 6 cells, and never on the
 layout's last row. The layout and every box draw the Tab they show live, but only the Area the
-window focuses takes the keyboard and shows the caret; the others draw their strip without
-controls and their Panel in the unfocused frame. Their panes attach as the focused Area's do, up to
-twelve of them; a further pane, or one whose viewer failed, shows its terminal as a read-only view
-reads it, the first four such panes, the front-most Area's first, cropped as a live pane crops a
-larger terminal or padded with blank cells, with no cursor, and any other names what it shows. A
-press on a pane of one focuses that Area and that pane and raises a box to the top; a press
-elsewhere on it focuses the Area. A drag of
-the focused box's strip cells that hold no Tab or control
-moves it, and a drag of its bottom-right corner sizes it, both inside the layout and off its last
-row, an outline showing where it lands until the release; this window keeps the box there until it
-closes. Two clicks on those strip cells expand the box
-over the layout or, expanded, return it to its box. An expanded window, and any floating Area this
-window shows below Full, takes the layout's place instead and covers the other boxes; its strip
-leads with `Floating window` (`浮窗`) in bold `text-secondary` where the strip is 40 cells or wider. A
-floating Area's strip offers no `+`; the strip of the one this window shows ends with `[_]`, which
-shrinks it to picture-in-picture, `[□]` (`[^]` in ASCII) at Full, which expands the box over the
-layout or returns it to its box, and `[x]`, which closes it with all its Tabs. Their tooltips name
-them, `Expand` (`展开`) and `Restore` (`还原`), and the close with the count of contents it closes when
+window focuses takes the keyboard and shows the caret; the others draw their Panel in the unfocused
+frame, and their strip's controls act as [Areas side by side](#areas-side-by-side) describe. Their
+panes attach as the focused Area's do, up to twelve of them; a further pane, or one whose viewer
+failed, shows its terminal as a read-only view reads it, the first four such panes, the front-most
+Area's first, cropped as a live pane crops a larger terminal or padded with blank cells, with no
+cursor, and any other names what it shows. A press on a pane of one focuses that Area and that pane
+and raises a box to the top; a press elsewhere on it focuses the Area. A drag of a box's strip cells
+that hold no Tab or control moves it, and a drag of its bottom-right corner sizes it, both inside
+the layout and off its last row, an outline showing where it lands until the release; this window
+keeps the box there until it closes, and the release focuses a box it drew without the focus, as a
+click there does. Two clicks on those strip cells expand the box over the layout or, expanded,
+return it to its box. An expanded window, and any floating Area this window shows below Full, takes
+the layout's place instead and covers the other boxes; its strip leads with `Floating window` (`浮窗`)
+in bold `text-secondary` where the strip is 40 cells or wider. A floating Area's strip offers no
+`+`; the strip of every box, and of the one this window shows in place of the layout, ends with
+`[_]`, which shrinks it to picture-in-picture, `[□]` (`[^]` in ASCII) at Full, which expands the box
+over the layout or returns it to its box, and `[x]`, which closes it with all its Tabs. On a box
+this window does not focus, `[□]` and `[x]` focus it as well, and `[_]` leaves the focus where it
+is. Their tooltips name them, `Expand` (`展开`) and `Restore` (`还原`), and the close with the count of
+contents it closes when
 there are several. A strip narrower than 16 cells, and the Mobile Tab bar, keep the controls out;
 the global menu still reaches them. At Full, each floating Area shrunk to picture-in-picture is a
 picture-in-picture box at the layout's bottom right, 32 cells wide, stacked upward above the last

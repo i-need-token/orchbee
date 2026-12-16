@@ -167,15 +167,59 @@ impl WorkbenchClientUi {
         ClientActionDisposition::KeepNavigator
     }
 
-    /// Activates one painted control of a floating Area.
+    /// Activates one painted control of a floating Area, or of an Area of Tabs this window draws
+    /// without the focus.
     pub(super) fn activate_floating_area(
         &mut self,
         control: &FloatingAreaControl,
     ) -> ClientActionDisposition {
         match control {
-            FloatingAreaControl::Shrink => self.shrink_floating_area(),
-            FloatingAreaControl::Resize => self.resize_floating_area(),
-            FloatingAreaControl::Close => self.close_floating_area(),
+            FloatingAreaControl::Shrink(terminal_context_id) => {
+                if self.shows_area(terminal_context_id) {
+                    return self.shrink_floating_area();
+                }
+                // A window this window does not focus goes to picture-in-picture where it stands,
+                // and the focus stays.
+                if let Some(state) = self.state.as_mut() {
+                    state.set_floating_mode(terminal_context_id, FloatingMode::Picture);
+                }
+                ClientActionDisposition::KeepNavigator
+            }
+            FloatingAreaControl::Resize(terminal_context_id) => {
+                if self.focus_area_at_once(terminal_context_id) {
+                    return self.resize_floating_area();
+                }
+                ClientActionDisposition::KeepNavigator
+            }
+            FloatingAreaControl::Close(terminal_context_id) => {
+                if self.focus_area_at_once(terminal_context_id) {
+                    return self.close_floating_area();
+                }
+                ClientActionDisposition::KeepNavigator
+            }
+            FloatingAreaControl::CloseTab { area, tab } => {
+                if self.focus_area_at_once(area)
+                    && !self.surface_blocks_close_initiation()
+                    && let Some(location) = self
+                        .state
+                        .as_ref()
+                        .map(|state| state.cache().location().clone())
+                {
+                    let _outcome = self.request_close_from_intent(
+                        super::held_intent::CloseRequestIntent::DrawnTabClose {
+                            location,
+                            tab: tab.clone(),
+                        },
+                    );
+                }
+                ClientActionDisposition::KeepNavigator
+            }
+            FloatingAreaControl::ToggleGroup { area, group } => {
+                if self.focus_area_at_once(area) {
+                    return self.toggle_tab_group(group);
+                }
+                ClientActionDisposition::KeepNavigator
+            }
             FloatingAreaControl::Restore(terminal_context_id) => {
                 self.restore_floating_area(terminal_context_id)
             }
@@ -235,11 +279,32 @@ impl WorkbenchClientUi {
         ClientActionDisposition::KeepNavigator
     }
 
-    /// Shows the floating Area `terminal_context_id` stands for in place of the layout.
+    /// Whether this window focuses the Area of Tabs `terminal_context_id`.
+    fn shows_area(&self, terminal_context_id: &WorkbenchTerminalContextId) -> bool {
+        self.state
+            .as_ref()
+            .and_then(|state| state.cache().terminal_context_id())
+            == Some(terminal_context_id)
+    }
+
+    /// Focuses the Area of Tabs `terminal_context_id` and tells whether the focus is there now: it
+    /// moves at once to an Area this window draws while nothing else is under way, and a press
+    /// that waits for it acts on nothing more.
+    fn focus_area_at_once(&mut self, terminal_context_id: &WorkbenchTerminalContextId) -> bool {
+        self.restore_floating_area(terminal_context_id);
+        self.shows_area(terminal_context_id)
+    }
+
+    /// Shows and focuses the Area of Tabs `terminal_context_id` stands for: a floating Area in
+    /// place of the layout, or one this window draws without the focus where it stands. The Area
+    /// this window focuses stays as it is.
     pub(super) fn restore_floating_area(
         &mut self,
         terminal_context_id: &WorkbenchTerminalContextId,
     ) -> ClientActionDisposition {
+        if self.shows_area(terminal_context_id) {
+            return ClientActionDisposition::KeepNavigator;
+        }
         let location = self.state.as_ref().and_then(|state| {
             state
                 .cache()

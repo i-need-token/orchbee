@@ -18,7 +18,7 @@ impl TerminalInputPort for Port {
     ) -> Option<crate::client_view::ClientActionDisposition> {
         if matches!(
             action,
-            crate::terminal_input::SurfaceAction::FloatingArea(FloatingAreaControl::Resize)
+            crate::terminal_input::SurfaceAction::FloatingArea(FloatingAreaControl::Resize(_))
         ) {
             self.resizes += 1;
         }

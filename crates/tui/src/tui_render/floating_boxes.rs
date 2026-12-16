@@ -1,8 +1,11 @@
 //! The Areas of Tabs of the current Workspace that this window shows at Full but does not focus:
 //! the boxes of floating windows over the layout, and the layout beneath the box it focuses. Each
 //! draws its shown Tab live, from the viewers the companion lane holds for its panes; a pane without
-//! one shows its terminal as a read-only view reads it, else the name of what it shows. A press on
-//! a pane focuses that Area and that pane, and a press elsewhere on it focuses the Area. The
+//! one shows its terminal as a read-only view reads it, else the name of what it shows. A box's
+//! strip ends with its window's controls, and its title row and corner move and size it, as the
+//! focused box's do. A press on a pane focuses that Area and that pane; a press on a Tab, the
+//! revealed `[x]` of the Tab it shows, a group's header, a divider or a control acts at once and
+//! focuses the Area too, except a box's `[_]`; and a press elsewhere on it focuses the Area. The
 //! focused box's own chrome, its strip row and the frame a bare pane lacks, is painted here too;
 //! its Tabs and Panels draw live.
 
@@ -22,7 +25,9 @@ use crate::tui_hit_map::{
     AreaRow, AreaRowSlot, FloatingAreaControl, HitLayer, HitMapBuilder, InteractionSpec,
     InteractionTarget, PrimaryContract, ProjectedPointer,
 };
-use crate::tui_layout::{CompanionLayout, CompanionPlace, LeafArea, PaneFrame};
+use crate::tui_layout::{
+    BoxGrip, CompanionLayout, CompanionPlace, DrawnDivider, DrawnFloatingBox, LeafArea, PaneFrame,
+};
 use crate::tui_theme::{Role, Theme};
 use orchbee_terminal_protocol::TerminalTextFrame;
 use orchbee_workbench_protocol::{WorkbenchPanelId, WorkbenchTabId, WorkbenchTerminalContextId};
@@ -31,6 +36,11 @@ use orchbee_workbench_protocol::{WorkbenchPanelId, WorkbenchTabId, WorkbenchTerm
 pub(super) struct Companion<'a> {
     pub(super) terminal_context_id: &'a WorkbenchTerminalContextId,
     pub(super) place: CompanionPlace,
+    /// The floating window it is, while it stands in a box.
+    pub(super) window: Option<CompanionWindow>,
+    /// The dividers between the Panels of the Tab it shows, which a press drags once it focuses
+    /// the Area.
+    pub(super) dividers: Vec<DrawnDivider>,
     pub(super) layout: CompanionLayout<'a>,
     /// Its Tabs, as its strip names them.
     pub(super) tabs: Vec<GroupTabDisplay<'a>>,
@@ -38,6 +48,13 @@ pub(super) struct Companion<'a> {
     pub(super) tab_ids: Vec<&'a WorkbenchTabId>,
     /// What each leaf of the Tab it shows draws, in the layout's leaf order.
     pub(super) leaves: Vec<CompanionLeaf<'a>>,
+}
+
+/// The box of a floating window this window draws without the focus, as its grips take it, and the
+/// contents of all its Tabs and Panels, which its close names.
+pub(super) struct CompanionWindow {
+    pub(super) drawn: DrawnFloatingBox,
+    pub(super) contents: usize,
 }
 
 /// One leaf of an Area of Tabs this window draws without the focus.
@@ -81,14 +98,34 @@ pub(super) fn paint_companion(
             .buffer_mut()
             .set_style(*rect, theme.style(Role::SurfaceCanvas));
     }
+    // A box's corner sizes it ahead of anything the box paints there.
+    if let Some(window) = &companion.window {
+        hits.record_floating_box_grip(window.drawn.clone(), BoxGrip::Corner);
+    }
     let layout = &companion.layout;
     frame
         .buffer_mut()
         .set_style(layout.strip, theme.style(Role::SurfaceStrip));
+    // A box's strip ends with its window's controls.
+    let strip = companion.window.as_ref().map_or(layout.strip, |window| {
+        super::floating_areas::strip_controls(
+            frame,
+            layout.strip,
+            Some(super::floating_areas::StripFloat {
+                terminal_context_id: companion.terminal_context_id,
+                contents: window.contents,
+                expand: Some(true),
+                labelled: false,
+            }),
+            locale,
+            theme,
+            hits,
+        )
+    });
     let mut painted = Vec::new();
     groups::render(
         frame,
-        layout.strip,
+        strip,
         &companion.tabs,
         theme,
         unnamed_group,
@@ -105,23 +142,53 @@ pub(super) fn paint_companion(
                 if matches!(part, StripPart::Tab | StripPart::Header | StripPart::Close) {
                     painted.push((index, cells));
                 }
-                if part == StripPart::Tab
-                    && let Some(tab) = companion.tab_ids.get(index)
-                {
+                let area = companion.terminal_context_id.clone();
+                let control =
+                    match part {
+                        StripPart::Tab => {
+                            companion
+                                .tab_ids
+                                .get(index)
+                                .map(|tab| FloatingAreaControl::SelectTab {
+                                    area,
+                                    tab: (*tab).clone(),
+                                })
+                        }
+                        StripPart::Close => {
+                            companion
+                                .tab_ids
+                                .get(index)
+                                .map(|tab| FloatingAreaControl::CloseTab {
+                                    area,
+                                    tab: (*tab).clone(),
+                                })
+                        }
+                        StripPart::Header => companion
+                            .tabs
+                            .get(index)
+                            .and_then(|tab| tab.group)
+                            .map(|group| FloatingAreaControl::ToggleGroup {
+                                area,
+                                group: group.group_id.clone(),
+                            }),
+                        StripPart::Page { .. } => None,
+                    };
+                if let Some(control) = control {
                     hits.record_interaction(
                         HitLayer::Foreground,
                         cells,
                         cells,
-                        InteractionTarget::FloatingArea(FloatingAreaControl::SelectTab {
-                            area: companion.terminal_context_id.clone(),
-                            tab: (*tab).clone(),
-                        }),
+                        InteractionTarget::FloatingArea(control),
                         InteractionSpec::enabled(PrimaryContract::ActivateOnRelease),
                     );
                 }
             },
         ),
     );
+    // The box's strip cells that hold no Tab or control move it.
+    if let Some(window) = &companion.window {
+        hits.record_floating_box_grip(window.drawn.clone(), BoxGrip::Title);
+    }
     hits.record_area_row(
         companion.terminal_context_id,
         area_row(&companion.tabs, &painted),
@@ -138,9 +205,12 @@ pub(super) fn paint_companion(
                 &layout.projection.dividers,
                 layout.panel,
                 theme,
-                &[],
+                &companion.dividers,
                 hits,
             );
+            for divider in &companion.dividers {
+                hits.record_divider(divider.clone());
+            }
         }
     }
     let mut views = Vec::new();
