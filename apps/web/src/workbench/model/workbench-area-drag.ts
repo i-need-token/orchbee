@@ -26,6 +26,11 @@ export interface WorkbenchTabDragPayload {
 	readonly moveToWorkspace: (workspaceId: string) => void;
 	/** Whether it stands among the pinned Tabs, where it lands in another Area too. */
 	readonly pinned: boolean;
+	/**
+	 * Puts it back in its own Tab row at `index`, a boundary in the row's order as it stands, as a
+	 * drag that never left the row reorders it there.
+	 */
+	readonly returnTo: (index: number) => void;
 	readonly terminalContextId: string;
 	readonly workspaceId: string;
 }

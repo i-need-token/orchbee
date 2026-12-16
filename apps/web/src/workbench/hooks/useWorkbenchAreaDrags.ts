@@ -126,7 +126,10 @@ export function useWorkbenchAreaDrags({
 		},
 	);
 	const carryTab = useMemoizedFn(
-		(terminalContextId: string, { groupId, pointer, tabIds }: TabStripDragDetach): boolean => {
+		(
+			terminalContextId: string,
+			{ groupId, pointer, returnTo, tabIds }: TabStripDragDetach,
+		): boolean => {
 			const context = projectWorkspaceRuntime.getTerminalContext(terminalContextId);
 			const workspace = projectWorkspaceRuntime
 				.getSnapshot()
@@ -161,6 +164,7 @@ export function useWorkbenchAreaDrags({
 					payload.move({ kind: 'area', terminalContextId: target.terminalContextId });
 				},
 				pinned: groupId === null && tab.pinned,
+				returnTo,
 				terminalContextId,
 				workspaceId: workspace.id,
 			};

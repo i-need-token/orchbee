@@ -260,6 +260,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 						aria-hidden='true'
 						className={styles['contentDrop']}
 						data-hint-start={(drop.kind === 'insert' && drop.hintAtStart) || undefined}
+						data-insertion-only={drop.hint === null || undefined}
 						data-refused={drop.kind === 'refused' || undefined}
 					>
 						{drop.kind === 'insert' && drop.inlineStart !== null ? (
@@ -268,7 +269,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 								style={{ '--ob-comp-workbench-tab-row-drop-inline-start': `${drop.inlineStart}px` }}
 							/>
 						) : null}
-						<WorkbenchDropHint>{drop.hint}</WorkbenchDropHint>
+						{drop.hint === null ? null : <WorkbenchDropHint>{drop.hint}</WorkbenchDropHint>}
 					</div>
 				)}
 			</div>

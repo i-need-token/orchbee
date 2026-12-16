@@ -132,6 +132,12 @@ export interface TabStripDragDetach {
 	readonly groupId: string | null;
 	/** The pointer's move that left the strip, whose button is still down. */
 	readonly pointer: PointerEvent;
+	/**
+	 * Puts the Tabs back in the strip at `index`, a boundary in its order as it stands, as a drag that
+	 * never left would: a group whole, a Tab in its own group where it lands beside the rest of it and
+	 * else in none, telling `onTabsChange` the same change.
+	 */
+	readonly returnTo: (index: number) => void;
 	/** The Tabs the drag carries, in the strip's order. */
 	readonly tabIds: readonly string[];
 }
