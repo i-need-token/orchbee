@@ -10,13 +10,15 @@ interface WorkbenchAreaDropProps {
 	readonly area: WorkbenchAreaReference;
 	/** The Area's name, the title of the Tab it shows, read while a drag is over it. */
 	readonly areaName: () => string;
+	/** Whether the Area stands in the layout, whose edges make new Areas; a floating window's have none. */
+	readonly docked: boolean;
 	readonly float: WorkbenchFloatDrop;
 	/** The Workspace the Area belongs to. */
 	readonly workspaceId: string;
 }
 
 /**
- * Makes the docked Area it stands in, which positions it, a place for a whole Tab or Area dragged
+ * Makes the Area content it stands in, which positions it, a place for a whole Tab or Area dragged
  * there, and shows the place a release would take in the accent's tint, as VS Code shows an editor
  * group's drop, with a line that says what happens: the half on a side for a new Area there, or the
  * whole Area to join it.
@@ -24,6 +26,7 @@ interface WorkbenchAreaDropProps {
 export function WorkbenchAreaDrop({
 	area,
 	areaName,
+	docked,
 	float,
 	workspaceId,
 }: WorkbenchAreaDropProps): React.ReactNode {
@@ -31,6 +34,7 @@ export function WorkbenchAreaDrop({
 	const zone = useWorkbenchAreaDrop(layer?.parentElement ?? null, {
 		area,
 		areaName,
+		docked,
 		float,
 		workspaceId,
 	});

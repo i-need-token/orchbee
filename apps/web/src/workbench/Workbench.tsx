@@ -540,8 +540,8 @@ export function Workbench({
 		areaDrags === undefined
 			? undefined
 			: (detach: TabStripDragDetach) => areaDrags.carryTab(terminalContextId, detach);
-	// A docked Area, or the docked File Bar, takes a whole Tab dragged to it.
-	const renderAreaDrop = (area: WorkbenchAreaReference): React.ReactNode => {
+	// A docked Area, the docked File Bar or a floating window's Area takes a whole Tab dragged to it.
+	const renderAreaDrop = (area: WorkbenchAreaReference, docked = true): React.ReactNode => {
 		if (areaDrags === undefined || shownWorkspace === undefined) return null;
 		const areaName = () => {
 			if (area.kind === 'file-bar') return '';
@@ -556,6 +556,7 @@ export function Workbench({
 			<WorkbenchAreaDrop
 				area={area}
 				areaName={areaName}
+				docked={docked}
 				float={areaDrags.float}
 				workspaceId={shownWorkspace.id}
 			/>
@@ -1506,7 +1507,15 @@ export function Workbench({
 					onRestore={view.floatingAreas.restoreArea}
 					onShrink={view.floatingAreas.shrinkArea}
 					places={view.floatingAreas.places}
-					renderBody={(context) => renderPanelWorkspace(context, true)}
+					renderBody={(context) => (
+						<>
+							{renderPanelWorkspace(context, true)}
+							{renderAreaDrop(
+								{ kind: 'tabs', terminalContextId: context.terminalContextId },
+								false,
+							)}
+						</>
+					)}
 					renderTabRow={renderFloatingTabRow}
 				/>
 			)}
