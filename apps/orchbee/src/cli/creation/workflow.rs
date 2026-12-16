@@ -747,6 +747,9 @@ fn prepare(
                 | orchbee_workbench_protocol::ClientViewControlStatus::PopupClosed { .. }
                 | orchbee_workbench_protocol::ClientViewControlStatus::ViewportRead { .. }
                 | orchbee_workbench_protocol::ClientViewControlStatus::NavigationRead { .. }
+                | orchbee_workbench_protocol::ClientViewControlStatus::WorkspaceViewRead {
+                    ..
+                }
                 | orchbee_workbench_protocol::ClientViewControlStatus::TerminalAttentionRead {
                     ..
                 }

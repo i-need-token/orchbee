@@ -100,7 +100,10 @@ const RESPONSE_FRAME_KINDS: Readonly<
 	'workbench.worktree-removal-facts.result': 86,
 };
 
-/** A Client View's frame kind follows what it carries: attention, a layout read, or neither. */
+/**
+ * A Client View's frame kind follows what it carries: attention, a layout or Workspace view read, or
+ * neither.
+ */
 function clientViewRequestFrameKind({ action }: ClientViewRequest): number {
 	const completion = action.kind === 'synchronize' ? action.completion?.outcome.kind : undefined;
 	if (
@@ -112,11 +115,13 @@ function clientViewRequestFrameKind({ action }: ClientViewRequest): number {
 	) {
 		return 29;
 	}
-	return completion === 'layout-read' ? 27 : 25;
+	return completion === 'layout-read' || completion === 'workspace-view-read' ? 27 : 25;
 }
 
 function clientViewResponseFrameKind({ outcome }: ClientViewResponse): number {
-	return outcome.kind === 'operation' && outcome.operation.status.kind === 'layout-read' ? 28 : 26;
+	if (outcome.kind !== 'operation') return 26;
+	const { kind } = outcome.operation.status;
+	return kind === 'layout-read' || kind === 'workspace-view-read' ? 28 : 26;
 }
 
 function requestFrameKind(request: WorkbenchRequest): number {

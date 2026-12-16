@@ -132,6 +132,7 @@ pub(super) fn layout(
                 | ClientViewControlStatus::PresentationRead { .. }
                 | ClientViewControlStatus::ViewportRead { .. }
                 | ClientViewControlStatus::NavigationRead { .. }
+                | ClientViewControlStatus::WorkspaceViewRead { .. }
                 | ClientViewControlStatus::TerminalAttentionRead { .. }
                 | ClientViewControlStatus::AttentionRead { .. }
                 | ClientViewControlStatus::LayoutAdjusted { .. }

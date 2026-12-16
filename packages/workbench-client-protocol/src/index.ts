@@ -17,6 +17,7 @@ export type {
 } from './terminal-presentation-contract';
 
 export {
+	ClientWorkspaceViewSchema,
 	WORKBENCH_MAXIMUM_LABEL_LENGTH,
 	WORKBENCH_PROTOCOL_VERSION,
 	WorkbenchAgentStartProviderSchema,

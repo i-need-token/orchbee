@@ -132,6 +132,12 @@ mod unsaved_contents;
 pub use unsaved_contents::{MAXIMUM_UNSAVED_CONTENTS, UnsavedContents};
 mod shown_tabs;
 pub use shown_tabs::{MAXIMUM_SHOWN_TABS, ShownTabs};
+mod client_workspace_view;
+pub use client_workspace_view::{
+    ClientAreaView, ClientAreaVisibility, ClientFileBarPane, ClientFileBarView, ClientFloatingMode,
+    ClientFloatingView, ClientPeekView, ClientShownTerminal, ClientWindowBounds, ClientWindowSize,
+    ClientWindowUnit, ClientWorkspaceFocus, ClientWorkspaceView, MAXIMUM_CLIENT_SHOWN_TERMINALS,
+};
 mod client_view;
 pub use client_view::{
     ClientKind, ClientOverlayMember, ClientViewAction, ClientViewAvailability,
@@ -2186,7 +2192,8 @@ fn request_byte_limit(request: &WorkbenchRequest) -> usize {
         WorkbenchRequest::ClientView(WorkbenchClientViewRequest {
             action: ClientViewAction::Synchronize {
                 completion: Some(ClientViewCompletion {
-                    outcome: ClientViewCompletionOutcome::LayoutRead { .. },
+                    outcome: ClientViewCompletionOutcome::LayoutRead { .. }
+                        | ClientViewCompletionOutcome::WorkspaceViewRead { .. },
                     ..
                 }),
                 ..
@@ -2327,7 +2334,8 @@ fn validate_response(response: &WorkbenchResponse, encoded: &[u8]) -> Result<(),
         }
         WorkbenchResponse::ClientView(result) => {
             let maximum = if matches!(&result.outcome, ClientViewOutcome::Operation { operation }
-                if matches!(operation.status, ClientViewControlStatus::LayoutRead { .. }))
+                if matches!(operation.status, ClientViewControlStatus::LayoutRead { .. }
+                    | ClientViewControlStatus::WorkspaceViewRead { .. }))
             {
                 MAXIMUM_ENCODED_CLIENT_LAYOUT_BYTES
             } else {

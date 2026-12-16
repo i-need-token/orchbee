@@ -121,7 +121,8 @@ fn request_kind(request: &WorkbenchRequest) -> u16 {
                 request.action,
                 crate::ClientViewAction::Synchronize {
                     completion: Some(crate::ClientViewCompletion {
-                        outcome: crate::ClientViewCompletionOutcome::LayoutRead { .. },
+                        outcome: crate::ClientViewCompletionOutcome::LayoutRead { .. }
+                            | crate::ClientViewCompletionOutcome::WorkspaceViewRead { .. },
                         ..
                     }),
                     ..
@@ -177,7 +178,8 @@ fn response_kind(response: &WorkbenchResponse) -> u16 {
         WorkbenchResponse::ClientView(result)
             if matches!(&result.outcome,
             crate::ClientViewOutcome::Operation { operation } if matches!(operation.status,
-                crate::ClientViewControlStatus::LayoutRead { .. })) =>
+                crate::ClientViewControlStatus::LayoutRead { .. }
+                    | crate::ClientViewControlStatus::WorkspaceViewRead { .. })) =>
         {
             28
         }

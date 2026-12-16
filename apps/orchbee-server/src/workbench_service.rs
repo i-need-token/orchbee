@@ -1651,6 +1651,7 @@ impl Naming {
         crate::client_view_registry::ViewCapabilities {
             terminal_focus: self.terminal_focus,
             content_focus: self.workbench_areas,
+            workspace_view: self.workbench_areas,
             unsaved_contents: self.workbench_areas,
             shown_tabs: self.workbench_areas,
         }

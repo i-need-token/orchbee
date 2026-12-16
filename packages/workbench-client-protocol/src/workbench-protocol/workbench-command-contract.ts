@@ -991,7 +991,8 @@ export const WorkbenchRequestSchema = z
 		if (
 			value.kind === 'workbench.client-view' &&
 			value.action.kind === 'synchronize' &&
-			value.action.completion?.outcome.kind === 'layout-read'
+			(value.action.completion?.outcome.kind === 'layout-read' ||
+				value.action.completion?.outcome.kind === 'workspace-view-read')
 		)
 			maximum = WORKBENCH_MAXIMUM_ENCODED_CLIENT_LAYOUT_BYTES;
 		if (value.kind === 'workbench.command' && value.action.kind === 'workspace.move-block')
@@ -1115,7 +1116,9 @@ export const WorkbenchResponseSchema = z
 			maximum = WORKBENCH_MAXIMUM_EVENTS_BYTES;
 		} else if (value.kind === 'workbench.client-view.result') {
 			maximum =
-				value.outcome.kind === 'operation' && value.outcome.operation.status.kind === 'layout-read'
+				value.outcome.kind === 'operation' &&
+				(value.outcome.operation.status.kind === 'layout-read' ||
+					value.outcome.operation.status.kind === 'workspace-view-read')
 					? WORKBENCH_MAXIMUM_ENCODED_CLIENT_LAYOUT_BYTES
 					: WORKBENCH_MAXIMUM_ENCODED_CLIENT_VIEW_RESULT_BYTES;
 		} else if (value.kind === 'workbench.workspace-group-close.result') {

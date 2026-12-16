@@ -369,3 +369,63 @@ fn an_unvisited_workspace_is_projected_without_entering_it() {
     assert_eq!(native.state.as_ref().unwrap().cache().navigation().len(), 1);
     assert!(mailbox.try_recv().unwrap().is_none());
 }
+
+/// A Workspace view read answers what this window shows of the Workspace it shows by the
+/// protocol's own rule, and changes nothing: the Area a maximized one covers is not seen, and
+/// another Workspace reads as one this window does not show.
+#[test]
+fn a_workspace_view_read_answers_what_the_window_shows_and_changes_nothing() {
+    use crate::workbench_state::test_support::{context_id, two_docked_areas};
+    use orchbee_workbench_protocol::{ClientAreaVisibility, ClientWorkspaceFocus};
+    let source = two_docked_areas();
+    let (mut native, mailbox, _clock, _elapsed) =
+        crate::workbench_client::ui::tests::ready::ready_ui_with_snapshot(source.clone());
+    let viewport = Rect::new(0, 0, 220, 36);
+    native.observe_layout_focus(&crate::tui_layout::project_shell_areas(
+        viewport,
+        SidebarSurface::Hidden,
+    ));
+    let state = native.state.as_mut().unwrap();
+    state.inherit_floating_memory(crate::workbench_state::FloatingMemory::default());
+    assert!(state.toggle_area_maximize());
+    while mailbox.try_recv().unwrap().is_some() {}
+    let before = native.control_observation(false).unwrap();
+    let workspace_id = source.navigation.workspaces[0].workspace_id.clone();
+    let mut command = query(&source, 0);
+    command.intent = ClientViewIntent::WorkspaceView {
+        workspace_id: workspace_id.clone(),
+    };
+    let view = native
+        .read_workspace_view(&command, &source, viewport, SidebarSurface::Hidden)
+        .unwrap();
+    assert!(view.answers(&workspace_id, &before.1, source.revision));
+    assert_eq!(
+        view.focus,
+        ClientWorkspaceFocus::Area {
+            terminal_context_id: context_id(2)
+        }
+    );
+    let [focused, beside] = view.areas.as_slice() else {
+        panic!("both Areas, in layout order: {:?}", view.areas)
+    };
+    assert_eq!(focused.visibility, ClientAreaVisibility::Visible);
+    assert_eq!(focused.maximized, Some(true));
+    assert_eq!(beside.terminal_context_id, context_id(30));
+    assert_eq!(beside.visibility, ClientAreaVisibility::Hidden);
+    assert_eq!(native.control_observation(false).unwrap(), before);
+    assert!(mailbox.try_recv().unwrap().is_none());
+
+    let mut other = source.clone();
+    let mut unshown = other.navigation.workspaces[0].clone();
+    unshown.workspace_id =
+        orchbee_workbench_protocol::WorkbenchWorkspaceId::parse(&format!("{:032x}", 950)).unwrap();
+    other.navigation.workspaces.push(unshown.clone());
+    command.intent = ClientViewIntent::WorkspaceView {
+        workspace_id: unshown.workspace_id.clone(),
+    };
+    let view = native
+        .read_workspace_view(&command, &other, viewport, SidebarSurface::Hidden)
+        .unwrap();
+    assert!(!view.shown && view.areas.is_empty());
+    assert_eq!(view.focus, ClientWorkspaceFocus::None {});
+}

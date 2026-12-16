@@ -395,6 +395,9 @@
 			"path": "schemas/workbench/v1/workbench-client-view-unsaved-contents-conformance-v1.json"
 		},
 		{
+			"path": "schemas/workbench/v1/workbench-client-view-workspace-view-conformance-v1.json"
+		},
+		{
 			"path": "schemas/workbench/v1/workbench-command-areas-conformance-v1.json"
 		},
 		{

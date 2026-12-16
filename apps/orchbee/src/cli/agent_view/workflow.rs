@@ -329,6 +329,7 @@ pub(in crate::cli) fn read_many(
         | ClientViewControlStatus::PresentationRead { .. }
         | ClientViewControlStatus::ViewportRead { .. }
         | ClientViewControlStatus::NavigationRead { .. }
+        | ClientViewControlStatus::WorkspaceViewRead { .. }
         | ClientViewControlStatus::TerminalAttentionRead { .. }
         | ClientViewControlStatus::LayoutAdjusted { .. }
         | ClientViewControlStatus::DirectionFocused { .. }
