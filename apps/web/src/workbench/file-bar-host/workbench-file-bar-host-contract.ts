@@ -49,7 +49,7 @@ import type {
 	WorkbenchScopedShortcutBinding,
 	WorkbenchShortcutBindings,
 } from '../utils/workbench-shortcuts';
-import type { WorkbenchFileBarView } from './useWorkbenchFileBar';
+import type { WorkbenchFileBarLayoutPlace, WorkbenchFileBarView } from './useWorkbenchFileBar';
 import type { WorkbenchFileOverlayView } from './useWorkbenchFileOverlay';
 import type { WorkbenchScopedShortcutEntry } from './workbench-scoped-shortcuts';
 import type { WorkbenchTerminalPathDrops } from './WorkbenchTerminalPathDrops';
@@ -76,6 +76,7 @@ export interface WorkbenchFileBarHostOptions {
 	/** Where the File Bar's file sessions come from; without it the File Bar opens none. */
 	readonly fileSessionPort: FileSessionPort | undefined;
 	readonly layoutStorage: WorkbenchLayoutStorage | undefined;
+	readonly layoutPlace: WorkbenchFileBarLayoutPlace;
 	/** Each level's Change machine list; absent where the Session changes no machine. */
 	readonly machineMenu: WorkbenchMachineMenu | undefined;
 	/** Opens an external link in the person's browser; absent where no external browser port is wired. */

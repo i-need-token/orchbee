@@ -118,6 +118,7 @@ import type { NameDialogBlankRule } from '../components/name-dialog/NameDialog';
 import { guardFileContentCloses } from '../model/guardFileContentCloses';
 import { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
 import { WorkbenchFloatingAreaPlaces } from '../model/WorkbenchFloatingAreaPlaces';
+import { WorkbenchMaximizedAreas } from '../model/WorkbenchMaximizedAreas';
 import { useWorkbenchAreaFocus } from './useWorkbenchAreaFocus';
 import {
 	WorkbenchMoveMenu,
@@ -197,6 +198,7 @@ import {
 	type WorkbenchShortcutSequenceNotice,
 } from './useWorkbenchShortcuts';
 import { useWorkbenchAgentNavigation } from './useWorkbenchAgentNavigation';
+import { useWorkbenchAreaLayout, type WorkbenchAreaLayout } from './useWorkbenchAreaLayout';
 import { useWorkbenchTabMoves, type WorkbenchTabMoves } from './useWorkbenchTabMoves';
 import { useWorkbenchTabSelectionFocus } from './useWorkbenchTabSelectionFocus';
 import { useWorkbenchTerminalLocationActivation } from './useWorkbenchTerminalLocationActivation';
@@ -420,6 +422,8 @@ export interface WorkbenchView {
 	readonly floatingAreas: WorkbenchFloatingAreaTabs;
 	/** What the Tab row of each docked Area after the first does; the first's follows the route. */
 	readonly dockedAreaTabs: WorkbenchDockedAreaTabs;
+	/** The menus and moves of whole Areas, and which docked Area this window maximizes. */
+	readonly areaLayout: WorkbenchAreaLayout;
 	/** Where whole Tabs move, by a Tab's menu and the keyboard; absent without the Area commands. */
 	readonly tabMoves: WorkbenchTabMoves | undefined;
 	/** The keyboard's Move to menu, and where a content of an Area can move. */
@@ -1140,7 +1144,7 @@ export function useWorkbench({
 		area.tabModel.selectTab(input.tabId);
 		return { kind: 'completed' };
 	});
-	// Merge names the Area in the layout by the Tab it shows, or puts the window back while it has none.
+	// Put back in layout and Merge into each docked Area, then Dock to current Tab for one Panel.
 	const floatingAreaMenu = useMemoizedFn(
 		(terminalContextId: string): readonly WorkbenchActionMenuEntry[] => {
 			const workspace = projectWorkspaceRuntime
@@ -1160,44 +1164,27 @@ export function useWorkbench({
 					?.panelWorkspaceStore.getSnapshot().tabs ?? [];
 			const onePanel =
 				tab !== undefined && otherTabs.length === 0 && collectPanelLeaves(tab.root).length === 1;
-			const areaRows: readonly WorkbenchActionMenuEntry[] =
-				authorityNotice.authority.changeAreas === undefined
-					? []
-					: [
+			const areaRows: readonly WorkbenchActionMenuEntry[] = [
+				...areaLayout.floatingRows(terminalContextId),
+				...(onePanel &&
+				dockedTab !== undefined &&
+				authorityNotice.authority.changeAreas !== undefined
+					? [
 							{
-								icon: 'layout',
-								id: 'merge-floating-window',
+								icon: 'panels',
+								id: 'dock-floating-window',
 								kind: 'command',
-								label:
-									dockedTab === undefined
-										? intl.formatMessage(workbenchMessages.floatingWindowPutBack)
-										: intl.formatMessage(workbenchMessages.floatingWindowMerge, {
-												name: dockedTab.title,
-											}),
+								label: intl.formatMessage(workbenchMessages.floatingWindowDock),
 								onSelect: () =>
 									actions.invoke(
-										WORKBENCH_ACTION_IDS.mergeFloatingArea,
+										WORKBENCH_ACTION_IDS.dockFloatingArea,
 										{ terminalContextId },
 										'menu',
 									),
-							},
-							...(onePanel && dockedTab !== undefined
-								? [
-										{
-											icon: 'panels',
-											id: 'dock-floating-window',
-											kind: 'command',
-											label: intl.formatMessage(workbenchMessages.floatingWindowDock),
-											onSelect: () =>
-												actions.invoke(
-													WORKBENCH_ACTION_IDS.dockFloatingArea,
-													{ terminalContextId },
-													'menu',
-												),
-										} as const,
-									]
-								: []),
-						];
+							} as const,
+						]
+					: []),
+			];
 			return [
 				...areaRows,
 				{
@@ -1220,6 +1207,7 @@ export function useWorkbench({
 		() => new WorkbenchMoveMenu<WorkbenchContentMoveMenuTarget>(),
 	);
 	const [tabMoveMenu] = React.useState(() => new WorkbenchMoveMenu<WorkbenchTabMoveMenuTarget>());
+	const [maximizedAreas] = React.useState(() => new WorkbenchMaximizedAreas());
 	const [floatDrop] = React.useState(() => new WorkbenchFloatDrop());
 	const [dragHover] = React.useState(
 		() => new WorkbenchDragHover(projectWorkspaceRuntime, floatingAreaModes),
@@ -1303,6 +1291,7 @@ export function useWorkbench({
 		authority: authorityNotice.authority,
 		contentMoveMenu,
 		floatingAreaModes,
+		maximizedAreas,
 		configuredCommandCatalog,
 		configuredCommandKeys,
 		focusRouting: focusRouter,
@@ -1352,6 +1341,13 @@ export function useWorkbench({
 		authority: authorityNotice.authority,
 		invoke: actions.invoke,
 		menu: tabMoveMenu,
+		projectWorkspaceRuntime,
+	});
+	const areaLayout = useWorkbenchAreaLayout({
+		authority: authorityNotice.authority,
+		invoke: actions.invoke,
+		invokeSelfReporting: actions.invokeSelfReporting,
+		maximizedAreas,
 		projectWorkspaceRuntime,
 	});
 	const hostReplacement = useWorkbenchHostReplacement(clientUpdate);
@@ -2103,6 +2099,7 @@ export function useWorkbench({
 		onTabsChange: changeSharedTabs,
 		floatingAreas,
 		dockedAreaTabs,
+		areaLayout,
 		tabMoves,
 		contentMoves,
 		floatingTerminalContexts,

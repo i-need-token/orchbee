@@ -24,6 +24,7 @@ import { WORKBENCH_SEARCH_FILTERS, type WorkbenchSearchFilter } from '../types/w
 import type { WorkbenchProjectCreationReceipt } from '../types/workbench-project-folder-acquisition';
 import type { WorkbenchWorktreeFailureCause } from '../types/workbench-worktrees';
 import type {
+	WorkbenchAreaDestination,
 	WorkbenchAreaReference,
 	WorkbenchContentDestination,
 	WorkbenchTabDestination,
@@ -62,6 +63,11 @@ export const WORKBENCH_ACTION_IDS = {
 	moveContent: 'workbench.panel.content.move-to',
 	moveActiveTab: 'workbench.tab.move',
 	relocateTab: 'workbench.tab.relocate',
+	closeArea: 'workbench.area.close',
+	mergeArea: 'workbench.area.merge',
+	relocateArea: 'workbench.area.relocate',
+	resizeAreaSplit: 'workbench.area.split.resize',
+	toggleMaximizeArea: 'workbench.area.maximize.toggle',
 	closePanelTarget: 'workbench.panel.target.close',
 	closePanelTargetConfirmed: 'workbench.panel.target.close-confirmed',
 	closeChildTerminalTarget: 'workbench.panel.child-terminal.target.close',
@@ -448,6 +454,30 @@ export interface WorkbenchTabRelocateInput {
 	readonly terminalContextId: string;
 }
 
+/** An Area of Tabs whose Tabs join the end of another's, and which then leaves. */
+export interface WorkbenchAreaMergeInput {
+	readonly targetTerminalContextId: string;
+	readonly terminalContextId: string;
+}
+
+/** A whole Area of a Workspace, an Area of Tabs or the File Bar, and where it goes. */
+export interface WorkbenchAreaRelocateInput {
+	readonly area: WorkbenchAreaReference;
+	readonly destination: WorkbenchAreaDestination;
+	readonly workspaceId: string;
+}
+
+/** A new share for the first part of a split of a Workspace's layout, from the one this window saw. */
+export interface WorkbenchAreaSplitRatioInput {
+	readonly previousRatio: number;
+	readonly ratio: number;
+	readonly splitId: string;
+	readonly workspaceId: string;
+}
+
+/** A docked Area of Tabs by its Terminal Context; absent, the one the window's keys act on. */
+export type WorkbenchDockedAreaInput = void | { readonly terminalContextId: string };
+
 /** A floating Area of Tabs, by its Terminal Context. */
 export interface WorkbenchFloatingAreaInput {
 	readonly terminalContextId: string;
@@ -605,6 +635,11 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.moveContent]: ActionSignature<WorkbenchContentMoveInput>;
 	readonly [WORKBENCH_ACTION_IDS.moveActiveTab]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.relocateTab]: ActionSignature<WorkbenchTabRelocateInput>;
+	readonly [WORKBENCH_ACTION_IDS.closeArea]: ActionSignature<WorkbenchDockedAreaInput>;
+	readonly [WORKBENCH_ACTION_IDS.mergeArea]: ActionSignature<WorkbenchAreaMergeInput>;
+	readonly [WORKBENCH_ACTION_IDS.relocateArea]: ActionSignature<WorkbenchAreaRelocateInput>;
+	readonly [WORKBENCH_ACTION_IDS.resizeAreaSplit]: ActionSignature<WorkbenchAreaSplitRatioInput>;
+	readonly [WORKBENCH_ACTION_IDS.toggleMaximizeArea]: ActionSignature<WorkbenchDockedAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.createTerminal]: ActionSignature<WorkbenchTerminalCreateInput>;
 	readonly [WORKBENCH_ACTION_IDS.createTerminalInCurrentDirectory]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.decreaseTerminalFontSize]: ActionSignature<void>;
@@ -1253,6 +1288,73 @@ export const workbenchTabRelocateInput: ActionInputValidation<WorkbenchTabReloca
 		if (!isId(tabId) || !isId(terminalContextId) || destination === null)
 			return { success: false, code: 'expected-tab-relocate-input' };
 		return { success: true, data: { destination, tabId, terminalContextId } };
+	},
+};
+
+/** An Area's destination as `WorkbenchAreaDestination` spells it, else null. */
+function parseAreaDestination(value: unknown): WorkbenchAreaDestination | null {
+	if (!isRecord(value)) return null;
+	const { direction, target } = value;
+	switch (value['kind']) {
+		case 'float':
+			return { kind: 'float' };
+		case 'layout':
+			return { kind: 'layout' };
+		case 'edge': {
+			if (!isDirection(direction)) return null;
+			if (target === undefined) return { direction, kind: 'edge' };
+			const reference = parseAreaReference(target);
+			return reference === null ? null : { direction, kind: 'edge', target: reference };
+		}
+		default:
+			return null;
+	}
+}
+
+export const workbenchAreaMergeInput: ActionInputValidation<WorkbenchAreaMergeInput> = {
+	name: 'WorkbenchAreaMergeInput',
+	parse: (input) => {
+		if (!isRecord(input)) return { success: false, code: 'expected-area-merge-input' };
+		const { targetTerminalContextId, terminalContextId } = input;
+		return isId(targetTerminalContextId) && isId(terminalContextId)
+			? { success: true, data: { targetTerminalContextId, terminalContextId } }
+			: { success: false, code: 'expected-area-merge-input' };
+	},
+};
+
+export const workbenchAreaRelocateInput: ActionInputValidation<WorkbenchAreaRelocateInput> = {
+	name: 'WorkbenchAreaRelocateInput',
+	parse: (input) => {
+		if (!isRecord(input)) return { success: false, code: 'expected-area-relocate-input' };
+		const area = parseAreaReference(input['area']);
+		const destination = parseAreaDestination(input['destination']);
+		const { workspaceId } = input;
+		return area === null || destination === null || !isId(workspaceId)
+			? { success: false, code: 'expected-area-relocate-input' }
+			: { success: true, data: { area, destination, workspaceId } };
+	},
+};
+
+export const workbenchAreaSplitRatioInput: ActionInputValidation<WorkbenchAreaSplitRatioInput> = {
+	name: 'WorkbenchAreaSplitRatioInput',
+	parse: (input) => {
+		if (!isRecord(input)) return { success: false, code: 'expected-area-split-ratio-input' };
+		const { previousRatio, ratio, splitId, workspaceId } = input;
+		const share = (value: unknown): value is number =>
+			typeof value === 'number' && value > 0 && value < 1;
+		return share(previousRatio) && share(ratio) && isId(splitId) && isId(workspaceId)
+			? { success: true, data: { previousRatio, ratio, splitId, workspaceId } }
+			: { success: false, code: 'expected-area-split-ratio-input' };
+	},
+};
+
+export const workbenchDockedAreaInput: ActionInputValidation<WorkbenchDockedAreaInput> = {
+	name: 'WorkbenchDockedAreaInput',
+	parse: (input) => {
+		if (input === undefined) return { success: true, data: undefined };
+		return isRecord(input) && isId(input['terminalContextId'])
+			? { success: true, data: { terminalContextId: input['terminalContextId'] } }
+			: { success: false, code: 'expected-docked-area-input' };
 	},
 };
 

@@ -58,6 +58,15 @@
 	);
 }
 
+/* The ⋯ that opens the Area's menu, at the row's end before the File Bar button's place. */
+.areaMenu {
+	box-sizing: border-box;
+	display: flex;
+	height: 100%;
+	align-items: center;
+	padding-inline-end: var(--ob-ref-space-1);
+}
+
 /* The File Bar button's fill and 8 px on each side, as the File Bar's top row keeps it while the File
    Bar fills the window. */
 .fileBarTogglePlace {

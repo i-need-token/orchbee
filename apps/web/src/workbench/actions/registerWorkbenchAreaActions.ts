@@ -24,6 +24,7 @@ import { showWorkbenchClientTarget } from '../model/workbench-client-selection';
 import { workbenchActiveLocationsEqual } from '../model/workbench-terminal-location-activation';
 import type { WorkbenchContentMoveMenu, WorkbenchTabMoveMenu } from '../model/WorkbenchMoveMenu';
 import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
+import type { WorkbenchMaximizedAreas } from '../model/WorkbenchMaximizedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type {
 	WorkbenchAreaChange,
@@ -46,25 +47,21 @@ import {
 	workbenchPanelToTabInput,
 	workbenchTabRelocateInput,
 } from './workbench-action-ids';
+import {
+	registerWorkbenchAreaLayoutActions,
+	type WorkbenchAreaChangeOptions,
+} from './registerWorkbenchAreaLayoutActions';
 
 interface RegisterWorkbenchAreaActionsOptions {
 	readonly authority: WorkbenchAuthority;
 	readonly beginTerminalHandover: () => WorkbenchTerminalHandover;
 	readonly contentMoveMenu: WorkbenchContentMoveMenu;
 	readonly floatingAreaModes: WorkbenchFloatingAreaModes;
+	readonly maximizedAreas: WorkbenchMaximizedAreas;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly scope: ActionScope;
 	readonly tabMoveMenu: WorkbenchTabMoveMenu;
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
-}
-
-interface AreaChangeOptions {
-	/** Whether the change makes a floating window, which then shows here as a window. */
-	readonly makesWindow: boolean;
-	/** Where to show afterwards, where the receipt alone does not say. */
-	readonly place?:
-		| ((receipt: WorkbenchAreaChangeReceipt) => WorkbenchAreaChangeReceipt)
-		| undefined;
 }
 
 /**
@@ -81,6 +78,7 @@ export function registerWorkbenchAreaActions({
 	beginTerminalHandover,
 	contentMoveMenu,
 	floatingAreaModes,
+	maximizedAreas,
 	projectWorkspaceRuntime,
 	scope,
 	tabMoveMenu,
@@ -135,7 +133,7 @@ export function registerWorkbenchAreaActions({
 	const change = async (
 		context: ActionExecutionContext,
 		areaChange: WorkbenchAreaChange,
-		{ makesWindow, place = (receipt) => receipt }: AreaChangeOptions,
+		{ makesWindow, place = (receipt) => receipt, shows }: WorkbenchAreaChangeOptions,
 	): Promise<ActionResult<void>> => {
 		const { changeAreas } = authority;
 		if (changeAreas === undefined) return { kind: 'unsupported' };
@@ -159,8 +157,9 @@ export function registerWorkbenchAreaActions({
 			}
 			return result.kind === 'unchanged' ? { kind: 'unchanged' } : result;
 		}
-		if (result.value === undefined) return { kind: 'completed' };
-		const shown = place(result.value);
+		const receipt = result.value ?? shows?.() ?? null;
+		if (receipt === null) return { kind: 'completed' };
+		const shown = result.value === undefined ? receipt : place(receipt);
 		const area = areaOf(shown.terminalContextId);
 		if (area?.floating === true) floatingAreaModes.show(shown.terminalContextId);
 		if (
@@ -669,5 +668,13 @@ export function registerWorkbenchAreaActions({
 				title: workbenchMessages.floatingWindowClose,
 			}),
 		),
+		...registerWorkbenchAreaLayoutActions({
+			authority,
+			change,
+			maximizedAreas,
+			projectWorkspaceRuntime,
+			scope,
+			typedRuntime,
+		}),
 	];
 }

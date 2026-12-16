@@ -220,10 +220,16 @@ is 4 ms.
 
 ## Place in the window
 
-- The File Bar docks on the side of the terminal area that `appearance.file_bar.position` names; the
-  Sidebar never moves. Its width commits on release, while the terminals follow its divider as it
-  moves, a resize per column, as they follow the Sidebar's. Where there is no room it steps aside as
-  the Sidebar does, and only a docked choice persists, so regained room docks it as it was left.
+- The File Bar docks on the side of the terminal area that the shown Workspace's layout gives it,
+  the right for a Workspace without a layout of its own; `appearance.file_bar.position` names the side
+  a new Workspace starts with, and open Workspaces keep theirs. Moving it to the other side, by its
+  menu, its keys or a drag of its toggles row, changes only that Workspace's layout, for every window.
+  Where the authority lays out no Workspaces, as the demo, the setting places it in every Workspace
+  and a move writes the setting. The Sidebar never moves. Its width commits on release, while the
+  terminals follow its divider as it moves, a resize per column, as they follow the Sidebar's. It
+  docks only where the docked Areas beside it keep their least width, 481 px for each Area of Tabs
+  side by side; otherwise it steps aside as the Sidebar does, as it does while an Area is maximized,
+  and only a docked choice persists, so regained room docks it as it was left.
 - Whether the File Bar shows is each Workspace's own, so its button, keys and menus act on the
   Workspace the window shows; its width, view and hidden toggles are the device's. A Workspace without
   a state of its own shows it as it was last left anywhere, which is how a layout kept before

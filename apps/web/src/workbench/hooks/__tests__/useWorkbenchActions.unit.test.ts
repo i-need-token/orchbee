@@ -24,6 +24,7 @@ import {
 import { inertWorkbenchAuthority } from '../../../__tests__/inertWorkbenchAuthority';
 import { WORKBENCH_ACTION_IDS } from '../../actions/workbench-action-ids';
 import type { WorkbenchProjectWorkspaceRuntime } from '../../model/WorkbenchProjectWorkspaceRuntime';
+import { WorkbenchMaximizedAreas } from '../../model/WorkbenchMaximizedAreas';
 import {
 	WorkbenchMoveMenu,
 	type WorkbenchContentMoveMenuTarget,
@@ -107,12 +108,14 @@ function WorkbenchActionsHarness({
 		() => new WorkbenchMoveMenu<WorkbenchContentMoveMenuTarget>(),
 	);
 	const [tabMoveMenu] = React.useState(() => new WorkbenchMoveMenu<WorkbenchTabMoveMenuTarget>());
+	const [maximizedAreas] = React.useState(() => new WorkbenchMaximizedAreas());
 	const [floatingAreaModes] = React.useState(() => new WorkbenchFloatingAreaModes());
 	const actions = useWorkbenchActions({
 		agentStartElsewhere: startsHere,
 		authority,
 		configuredCommandCatalog: [],
 		contentMoveMenu,
+		maximizedAreas,
 		floatingAreaModes,
 		configuredCommandKeys: NO_CONFIGURED_COMMAND_KEYS,
 		focusRouting,
@@ -346,6 +349,13 @@ describe('useWorkbenchActions', () => {
 						actionId !== WORKBENCH_ACTION_IDS.moveActiveContent &&
 						actionId !== WORKBENCH_ACTION_IDS.relocateTab &&
 						actionId !== WORKBENCH_ACTION_IDS.moveActiveTab &&
+						// Only such an authority lays a Workspace out in several Areas, which then move,
+						// merge, resize, close or show maximized.
+						actionId !== WORKBENCH_ACTION_IDS.closeArea &&
+						actionId !== WORKBENCH_ACTION_IDS.mergeArea &&
+						actionId !== WORKBENCH_ACTION_IDS.relocateArea &&
+						actionId !== WORKBENCH_ACTION_IDS.resizeAreaSplit &&
+						actionId !== WORKBENCH_ACTION_IDS.toggleMaximizeArea &&
 						actionId !== WORKBENCH_ACTION_IDS.createContentTerminal &&
 						actionId !== WORKBENCH_ACTION_IDS.floatPanel &&
 						actionId !== WORKBENCH_ACTION_IDS.movePanelToNewTab &&

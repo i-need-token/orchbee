@@ -30,6 +30,7 @@ import { registerWorkbenchTabCloseConfirmedAction } from '../actions/registerWor
 import { registerWorkbenchAreaActions } from '../actions/registerWorkbenchAreaActions';
 import type { WorkbenchContentMoveMenu, WorkbenchTabMoveMenu } from '../model/WorkbenchMoveMenu';
 import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
+import type { WorkbenchMaximizedAreas } from '../model/WorkbenchMaximizedAreas';
 import {
 	registerWorkbenchTabTitleAction,
 	type WorkbenchTabTitleEditorRequest,
@@ -98,6 +99,8 @@ interface UseWorkbenchActionsOptions {
 	readonly tabMoveMenu: WorkbenchTabMoveMenu;
 	/** How this window shows each floating window. */
 	readonly floatingAreaModes: WorkbenchFloatingAreaModes;
+	/** The docked Area each Workspace shows over its whole layout in this window. */
+	readonly maximizedAreas: WorkbenchMaximizedAreas;
 	/** The configured commands as the window last read them, and what its keys do with them. */
 	readonly configuredCommandCatalog: readonly WorkbenchConfiguredCommand[];
 	readonly configuredCommandKeys: WorkbenchConfiguredCommandKeys;
@@ -169,6 +172,7 @@ export function useWorkbenchActions({
 	authority,
 	contentMoveMenu,
 	floatingAreaModes,
+	maximizedAreas,
 	configuredCommandCatalog,
 	configuredCommandKeys,
 	focusRouting,
@@ -341,6 +345,7 @@ export function useWorkbenchActions({
 				beginTerminalHandover: focusRouting.beginTerminalHandover,
 				contentMoveMenu,
 				floatingAreaModes,
+				maximizedAreas,
 				projectWorkspaceRuntime,
 				scope,
 				tabMoveMenu,
@@ -612,6 +617,7 @@ export function useWorkbenchActions({
 		authority,
 		contentMoveMenu,
 		floatingAreaModes,
+		maximizedAreas,
 		focusAfterTabClose,
 		focusRouting,
 		formatCloseWarning,

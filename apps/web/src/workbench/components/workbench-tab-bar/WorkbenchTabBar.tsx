@@ -18,20 +18,43 @@ import {
 	type TabStripTabCreationIntent,
 	type TabTitleMark,
 } from '@orchbee/tab-strip';
-import { memo, useState, type ReactNode } from 'react';
+import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
+import { memo, useState, type ReactNode, type SyntheticEvent } from 'react';
 
 import { useWorkbenchTabIcons } from '../../hooks/useWorkbenchTabIcons';
-import type { WorkbenchActionMenuGroup } from '../../types/workbench-action-menu';
+import type {
+	WorkbenchActionMenuEntry,
+	WorkbenchActionMenuGroup,
+} from '../../types/workbench-action-menu';
 import { NameDialog } from '../name-dialog/NameDialog';
+import { WorkbenchActionContextMenuContent } from '../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import { TabMoveMenu } from './components/tab-move-menu/TabMoveMenu';
+import { TabRowAreaMenu } from './components/tab-row-area-menu/TabRowAreaMenu';
 import { WorkbenchDropHint } from '../workbench-drop-hint/WorkbenchDropHint';
 import type { PanelWorkspaceStore } from '../workbench-panel-workspace/model/PanelWorkspaceStore';
 import { useTabGroupNameDialog } from './hooks/useTabGroupNameDialog';
 import { useWorkbenchTabRowDrop, type WorkbenchTabRowDrops } from './hooks/useWorkbenchTabRowDrop';
 import styles from './WorkbenchTabBar.module.css';
 
+/** A press on these belongs to a Tab, a group or a control, never to the row's own blank space. */
+const NOT_BLANK = '[role="tab"], button, input, [data-tab-id], [data-group-id]';
+
+/** Whether a press lands on the row's blank space, after the last Tab included. */
+function onBlankSpace({ currentTarget, target }: SyntheticEvent): boolean {
+	return (
+		target instanceof Element &&
+		currentTarget.contains(target) &&
+		target.closest(NOT_BLANK) === null
+	);
+}
+
 interface WorkbenchTabBarProps {
 	readonly actionRuntime: ActionRuntime;
+	/**
+	 * The menu of a docked Area among several, which a ⋯ at the row's end and a right-click on the
+	 * row's blank space open; absent for a Workspace's only docked Area of Tabs and a floating window.
+	 */
+	readonly areaMenu?: (() => readonly WorkbenchActionMenuEntry[]) | undefined;
 	/**
 	 * Drops of a dragged content or whole Panel, which becomes a new Tab of `terminalContextId`, this
 	 * row's Area; absent where contents do not move.
@@ -93,6 +116,7 @@ interface WorkbenchTabBarProps {
 
 export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	actionRuntime,
+	areaMenu,
 	contentDrops,
 	fill = false,
 	floating = false,
@@ -126,9 +150,14 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	const [root, setRoot] = useState<HTMLDivElement | null>(null);
 	const drop = useWorkbenchTabRowDrop(root, contentDrops, terminalContextId, tabModel, fill);
 	const orientation = fill ? TabStripOrientation.Vertical : TabStripOrientation.Horizontal;
+	const [areaMenuOpen, setAreaMenuOpen] = useState(false);
 	return (
-		<>
-			<div
+		<ContextMenu
+			disabled={areaMenu === undefined}
+			onOpenChange={setAreaMenuOpen}
+			open={areaMenuOpen}
+		>
+			<ContextMenuTrigger
 				className={styles['root']}
 				data-slot={floating ? 'workbench-floating-tab-bar' : 'workbench-tab-bar'}
 				data-workbench-focus-region={floating ? undefined : 'tab-strip'}
@@ -136,6 +165,10 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 				data-orientation={orientation}
 				data-reserve-sidebar-toggle-space={reserveSidebarToggleSpace || undefined}
 				data-title-bar={(titleBar && !floating) || undefined}
+				// Only the row's blank space opens the Area's menu; a Tab and a control keep theirs.
+				onContextMenu={(event) => {
+					if (!onBlankSpace(event)) event.preventBaseUIHandler();
+				}}
 				ref={setRoot}
 			>
 				<TabStrip
@@ -146,6 +179,11 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					horizontalTrailingActions={
 						floating ? null : (
 							<>
+								{areaMenu === undefined ? null : (
+									<div className={styles['areaMenu']} data-slot='workbench-tab-bar-area-menu'>
+										<TabRowAreaMenu entries={areaMenu} />
+									</div>
+								)}
 								{reserveFileBarToggleSpace ? (
 									<div
 										className={styles['fileBarTogglePlace']}
@@ -212,7 +250,10 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 						<WorkbenchDropHint>{drop.hint}</WorkbenchDropHint>
 					</div>
 				)}
-			</div>
+			</ContextMenuTrigger>
+			{areaMenu === undefined ? null : (
+				<WorkbenchActionContextMenuContent entries={areaMenuOpen ? areaMenu() : []} />
+			)}
 			{moveMenu === undefined || root === null ? null : (
 				<TabMoveMenu
 					groups={moveMenu.groups}
@@ -234,6 +275,6 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					title={groupName.dialog.title}
 				/>
 			)}
-		</>
+		</ContextMenu>
 	);
 });

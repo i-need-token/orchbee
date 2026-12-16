@@ -11,6 +11,7 @@ import type { WorkbenchDockedArea } from '../../../project-workspace';
 import {
 	fileBarEdge,
 	holdsFileBar,
+	minimumDockedSize,
 	splitPlaces,
 	WORKBENCH_LAYOUT_PLACE,
 	type WorkbenchDockedAreaPlace,
@@ -58,6 +59,11 @@ interface WorkbenchDockedLayoutProps {
 	/** Null where the window offers no File Bar. */
 	readonly fileBar: WorkbenchDockedFileBar | null;
 	/**
+	 * The docked Areas of Tabs this window leaves out, as one maximized over the others does; the rest
+	 * of the layout takes their room.
+	 */
+	readonly hiddenAreas: ReadonlySet<string>;
+	/**
 	 * What lies over the docked Areas below their top row, as the floating windows do, and stays as the
 	 * Areas change; it covers a File Bar between Areas, never one at the layout's end.
 	 */
@@ -67,9 +73,17 @@ interface WorkbenchDockedLayoutProps {
 		terminalContextId: string,
 		place: WorkbenchDockedAreaPlace,
 	) => React.ReactNode;
+	/**
+	 * Sends a divider's new share for the first of its two parts and answers whether the layout took
+	 * it; absent where dividers between Areas do not move.
+	 */
+	readonly resizeSplit:
+		| ((splitId: string, previousRatio: number, ratio: number) => Promise<boolean>)
+		| undefined;
 }
 
 type RenderNode = (node: WorkbenchDockedArea, place: WorkbenchDockedAreaPlace) => React.ReactNode;
+type ShowsNode = (node: WorkbenchDockedArea) => boolean;
 
 /**
  * A Workspace's docked Areas as its layout splits the window's space between them: each Area of Tabs
@@ -78,10 +92,24 @@ type RenderNode = (node: WorkbenchDockedArea, place: WorkbenchDockedAreaPlace) =
  */
 export function WorkbenchDockedLayout({
 	fileBar,
+	hiddenAreas,
 	layer,
 	layout,
 	renderArea,
+	resizeSplit,
 }: WorkbenchDockedLayoutProps): React.ReactNode {
+	const fileBarShown = (fileBar?.column ?? null) !== null;
+	// Whether a part of the layout shows anything, which its neighbor takes the room of while it does not.
+	const shows: ShowsNode = (node) => {
+		switch (node.kind) {
+			case 'tabs':
+				return !hiddenAreas.has(node.terminalContextId);
+			case 'file-bar':
+				return fileBarShown;
+			case 'split':
+				return shows(node.first) || shows(node.second);
+		}
+	};
 	// The layer lies over the Areas beside a File Bar at the layout's end, else over the whole layout.
 	const wrapRegion = (content: React.ReactNode): React.ReactNode => (
 		<div className={styles['region']} data-slot='workbench-docked-region'>
@@ -92,7 +120,9 @@ export function WorkbenchDockedLayout({
 	const renderNode: RenderNode = (node, place) => {
 		switch (node.kind) {
 			case 'tabs':
-				return renderArea(node.terminalContextId, place);
+				return hiddenAreas.has(node.terminalContextId)
+					? null
+					: renderArea(node.terminalContextId, place);
 			case 'file-bar':
 				return fileBar?.column?.renderContent(place) ?? null;
 			case 'split':
@@ -107,10 +137,11 @@ export function WorkbenchDockedLayout({
 					/>
 				) : (
 					<AreaSplit
-						fileBarShown={(fileBar?.column ?? null) !== null}
 						key={node.splitId}
 						place={place}
 						renderNode={renderNode}
+						resizeSplit={resizeSplit}
+						shows={shows}
 						split={node}
 					/>
 				);
@@ -187,48 +218,91 @@ function FileBarSplit({
 	);
 }
 
+/** A share closer than this to the layout's own is the same. */
+const RATIO_TOLERANCE = 0.0005;
+
+/** The least room a part of a split keeps along it while both parts show, in pixels. */
+function minimumAlong(
+	node: WorkbenchDockedArea,
+	orientation: WorkbenchDockedSplit['orientation'],
+): number | undefined {
+	const size = minimumDockedSize(node);
+	if (size === null) return undefined;
+	return orientation === 'horizontal' ? size.width : size.height;
+}
+
 /**
- * Two parts by their shares. The File Bar above or below an Area takes its share too, and while this
- * window does not dock it its neighbor takes the whole space.
+ * Two parts by their shares, which a drag or the keys on the divider between them change for every
+ * window. A part that shows nothing gives its neighbor the whole space: the File Bar above or below an
+ * Area while this window does not dock it, or Areas a maximized one covers.
  */
 function AreaSplit({
-	fileBarShown,
 	place,
 	renderNode,
+	resizeSplit,
+	shows,
 	split,
 }: {
-	readonly fileBarShown: boolean;
 	readonly place: WorkbenchDockedAreaPlace;
 	readonly renderNode: RenderNode;
+	readonly resizeSplit: WorkbenchDockedLayoutProps['resizeSplit'];
+	readonly shows: ShowsNode;
 	readonly split: WorkbenchDockedSplit;
 }): React.ReactNode {
 	const groupReference = React.useRef<ResizablePanelGroupHandle | null>(null);
+	// Counts the shares the layout refused, each of which returns the divider to the layout's share.
+	const [refusals, setRefusals] = React.useState(0);
 	const firstId = `${split.splitId}:first`;
 	const secondId = `${split.splitId}:second`;
 	const [firstPlace, secondPlace] = splitPlaces(place, split.orientation);
 	let hidden: 'first' | 'second' | null = null;
-	if (!fileBarShown && split.first.kind === 'file-bar') hidden = 'first';
-	else if (!fileBarShown && split.second.kind === 'file-bar') hidden = 'second';
+	if (!shows(split.first)) hidden = 'first';
+	else if (!shows(split.second)) hidden = 'second';
 	let firstShare = split.ratio * 100;
 	if (hidden !== null) firstShare = hidden === 'first' ? 0 : 100;
 	React.useLayoutEffect(() => {
 		groupReference.current?.setLayout({ [firstId]: firstShare, [secondId]: 100 - firstShare });
-	}, [firstId, firstShare, secondId]);
+	}, [firstId, firstShare, refusals, secondId]);
+	const resizable = resizeSplit !== undefined && hidden === null;
+	const onLayoutChanged: GroupLayoutChanged = (layout, meta) => {
+		const share = layout[firstId];
+		if (!resizable || !meta.isUserInteraction || share === undefined) return;
+		const ratio = share / 100;
+		if (Math.abs(ratio - split.ratio) < RATIO_TOLERANCE) return;
+		void resizeSplit(split.splitId, split.ratio, ratio).then((taken) => {
+			if (!taken) setRefusals((count) => count + 1);
+		});
+	};
 	return (
 		<ResizablePanelGroup
 			defaultLayout={{ [firstId]: firstShare, [secondId]: 100 - firstShare }}
 			disableCursor
-			disabled
+			disabled={!resizable}
 			groupRef={groupReference}
 			id={split.splitId}
+			onLayoutChanged={onLayoutChanged}
 			orientation={split.orientation}
 			resizeTargetMinimumSize={WORKBENCH_RESIZE_TARGET_SIZE_PX}
 		>
-			<ResizablePanel hidden={hidden === 'first'} id={firstId}>
+			<ResizablePanel
+				hidden={hidden === 'first'}
+				id={firstId}
+				minSize={resizable ? minimumAlong(split.first, split.orientation) : undefined}
+			>
 				{renderNode(split.first, hidden === 'second' ? place : firstPlace)}
 			</ResizablePanel>
-			<ResizableHandle className={styles['divider']} disabled hidden={hidden !== null} />
-			<ResizablePanel hidden={hidden === 'second'} id={secondId}>
+			<ResizableHandle
+				className={styles['divider']}
+				data-resizable={resizable || undefined}
+				disableDoubleClick
+				disabled={!resizable}
+				hidden={hidden !== null}
+			/>
+			<ResizablePanel
+				hidden={hidden === 'second'}
+				id={secondId}
+				minSize={resizable ? minimumAlong(split.second, split.orientation) : undefined}
+			>
 				{renderNode(split.second, hidden === 'first' ? place : secondPlace)}
 			</ResizablePanel>
 		</ResizablePanelGroup>
