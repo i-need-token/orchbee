@@ -1,4 +1,4 @@
-//! Joins the Tabs of a floating Area of Tabs to another Area of Tabs of its Workspace.
+//! Joins the Tabs of an Area of Tabs to another Area of Tabs of its Workspace.
 
 use super::{PlanFailure, WorkbenchRejectionReason as Reason};
 use orchbee_workbench_protocol::{
@@ -6,9 +6,10 @@ use orchbee_workbench_protocol::{
     Snapshot, WorkbenchTerminalContextId,
 };
 
-/// Moves every Tab of the floating Area `source`, in order and with its groups, to the end of the
+/// Moves every Tab of the Area of Tabs `source`, in order and with its groups, to the end of the
 /// Area of Tabs `target` of the same Workspace, its pinned Tabs joining the end of the pinned ones
-/// there. The emptied floating Area goes when the candidate settles.
+/// there. The emptied source goes when the candidate settles. The Workspace's last docked Area of
+/// Tabs never joins a floating one: that is `last-docked-area`.
 pub(super) fn merge(
     candidate: &mut Snapshot,
     source: &WorkbenchTerminalContextId,
@@ -21,8 +22,17 @@ pub(super) fn merge(
     if candidate.navigation.context_workspace(target).is_none() {
         return Err(PlanFailure::Rejected(Reason::TerminalContextUnavailable));
     }
-    if source == target || !workspace.floats(source) || !workspace.holds_terminal_context(target) {
+    if source == target || !workspace.holds_terminal_context(target) {
         return Err(PlanFailure::Rejected(Reason::AreaUnavailable));
+    }
+    if workspace.floats(target)
+        && !workspace.floats(source)
+        && workspace
+            .layout
+            .as_ref()
+            .is_none_or(|layout| layout.docked_terminal_contexts().len() == 1)
+    {
+        return Err(PlanFailure::Rejected(Reason::LastDockedArea));
     }
     let source_context = candidate
         .terminal_contexts

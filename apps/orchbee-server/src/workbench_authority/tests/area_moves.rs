@@ -1,17 +1,21 @@
-//! Generated traces of Tab moves between Areas: whatever a move commits or refuses, every Tab stays
-//! exactly once with its Panels, every Area of Tabs but a Workspace's lone docked one holds a Tab,
-//! a Workspace names its first docked Area of Tabs, and a refusal changes nothing.
+//! Generated traces of moves between Areas: whatever `tab.relocate`, `area.relocate`,
+//! `area.merge` or `area.set-split-ratio` commits or refuses, every Tab stays exactly once with its
+//! Panels, every Area of Tabs but a Workspace's lone docked one holds a Tab, a Workspace names its
+//! first docked Area of Tabs, and a refusal changes nothing.
 
 use super::*;
 use orchbee_workbench_protocol::{
-    TabConfiguration, TabGroupColor, WorkbenchAreaReference, WorkbenchPanelSplitDirection,
-    WorkbenchTabGroupLabel, WorkbenchTabInsertIndex, WorkbenchTabRelocateDestination,
+    AreaNode, FileBarSide, FloatingArea, PanelOrientation, TabConfiguration, TabGroupColor,
+    WorkbenchAreaReference, WorkbenchAreaRelocateDestination, WorkbenchAreaSplitId,
+    WorkbenchPanelSplitDirection, WorkbenchSplitRatio, WorkbenchTabGroupLabel,
+    WorkbenchTabInsertIndex, WorkbenchTabRelocateDestination,
 };
 use std::collections::BTreeMap;
 
 /// One move, read against the projection it meets: each number picks among what is there.
 #[derive(Clone, Copy, Debug)]
 struct Step {
+    kind: u8,
     source: u8,
     tab: u8,
     group: bool,
@@ -22,8 +26,8 @@ struct Step {
 }
 
 #[test]
-fn generated_tab_moves_keep_every_tab_and_settle_every_area() {
-    let mut committed = [0_usize; 3];
+fn generated_area_moves_keep_every_tab_and_settle_every_area() {
+    let mut seen = BTreeMap::new();
     for seed in 1_u64..=64 {
         let mut random = seed;
         let steps: Vec<_> = (0..48)
@@ -33,6 +37,7 @@ fn generated_tab_moves_keep_every_tab_and_settle_every_area() {
                 random ^= random << 17;
                 let bytes = random.to_le_bytes();
                 Step {
+                    kind: bytes[7],
                     source: bytes[0],
                     tab: bytes[1],
                     group: bytes[2] % 3 == 0,
@@ -44,9 +49,9 @@ fn generated_tab_moves_keep_every_tab_and_settle_every_area() {
             })
             .collect();
         match run(&steps) {
-            Ok(moves) => {
-                for (total, moves) in committed.iter_mut().zip(moves) {
-                    *total += moves;
+            Ok(outcomes) => {
+                for (outcome, count) in outcomes {
+                    *seen.entry(outcome).or_insert(0) += count;
                 }
             }
             Err(failure) => {
@@ -58,8 +63,24 @@ fn generated_tab_moves_keep_every_tab_and_settle_every_area() {
             }
         }
     }
-    // Each destination committed somewhere in the traces.
-    assert!(committed.iter().all(|moves| *moves > 0), "{committed:?}");
+    // Each command and destination committed somewhere in the traces, and the last docked Area
+    // was refused.
+    for outcome in [
+        "tab-area",
+        "tab-new-area",
+        "tab-float",
+        "area-edge",
+        "area-float",
+        "area-layout",
+        "area-merge",
+        "split-ratio",
+        "last-docked-area",
+    ] {
+        assert!(
+            seen.contains_key(outcome),
+            "{outcome} never happened: {seen:?}"
+        );
+    }
 }
 
 fn shrink(mut steps: Vec<Step>) -> Vec<Step> {
@@ -151,8 +172,110 @@ fn pick<T: Clone>(items: &[T], choice: u8) -> Option<T> {
     (!items.is_empty()).then(|| items[usize::from(choice) % items.len()].clone())
 }
 
+const DIRECTIONS: [WorkbenchPanelSplitDirection; 4] = [
+    WorkbenchPanelSplitDirection::Above,
+    WorkbenchPanelSplitDirection::Below,
+    WorkbenchPanelSplitDirection::Left,
+    WorkbenchPanelSplitDirection::Right,
+];
+
+/// The command `step` reads against `snapshot`; none when there is nothing it can name.
+fn action(snapshot: &Snapshot, step: Step) -> Option<WorkbenchAction> {
+    match step.kind % 10 {
+        0..=3 => relocate_tab(snapshot, step),
+        4..=6 => relocate_area(snapshot, step),
+        7 | 8 => merge(snapshot, step),
+        _ => set_ratio(snapshot, step),
+    }
+}
+
+/// An `area.relocate` of an Area of a Workspace, now and then one of another Workspace.
+fn relocate_area(snapshot: &Snapshot, step: Step) -> Option<WorkbenchAction> {
+    let workspace = pick(&snapshot.navigation.workspaces, step.source)?;
+    let contexts: Vec<_> = workspace.terminal_contexts().into_iter().cloned().collect();
+    let anywhere: Vec<_> = snapshot
+        .terminal_contexts
+        .iter()
+        .map(|context| context.terminal_context_id.clone())
+        .collect();
+    let area = match step.tab % 4 {
+        0 => WorkbenchAreaReference::FileBar {},
+        1 => WorkbenchAreaReference::Tabs {
+            terminal_context_id: pick(&anywhere, step.tab / 4)?,
+        },
+        _ => WorkbenchAreaReference::Tabs {
+            terminal_context_id: pick(&contexts, step.tab / 4)?,
+        },
+    };
+    let destination = match step.destination % 3 {
+        0 => WorkbenchAreaRelocateDestination::Edge {
+            target: match step.target % 3 {
+                0 => None,
+                1 => Some(WorkbenchAreaReference::FileBar {}),
+                _ => Some(WorkbenchAreaReference::Tabs {
+                    terminal_context_id: pick(&contexts, step.index)?,
+                }),
+            },
+            direction: DIRECTIONS[usize::from(step.direction % 4)],
+        },
+        1 => WorkbenchAreaRelocateDestination::Float {},
+        _ => WorkbenchAreaRelocateDestination::Layout {},
+    };
+    Some(WorkbenchAction::AreaRelocate {
+        workspace_id: workspace.workspace_id.clone(),
+        area,
+        destination,
+    })
+}
+
+/// An `area.merge` between two Areas of Tabs of a Workspace.
+fn merge(snapshot: &Snapshot, step: Step) -> Option<WorkbenchAction> {
+    let workspace = pick(&snapshot.navigation.workspaces, step.source)?;
+    let contexts: Vec<_> = workspace.terminal_contexts().into_iter().cloned().collect();
+    Some(WorkbenchAction::AreaMerge {
+        terminal_context_id: pick(&contexts, step.tab)?,
+        target_terminal_context_id: pick(&contexts, step.target)?,
+    })
+}
+
+/// Every split of `node` with its share.
+fn splits(node: &AreaNode, found: &mut Vec<(WorkbenchAreaSplitId, WorkbenchSplitRatio)>) {
+    if let AreaNode::Split {
+        children,
+        split_id,
+        ratio,
+        ..
+    } = node
+    {
+        found.push((split_id.clone(), *ratio));
+        for child in children.iter() {
+            splits(&child.node, found);
+        }
+    }
+}
+
+/// An `area.set-split-ratio` of a split of a Workspace's layout, now and then from a stale share.
+fn set_ratio(snapshot: &Snapshot, step: Step) -> Option<WorkbenchAction> {
+    let workspace = pick(&snapshot.navigation.workspaces, step.source)?;
+    let mut found = Vec::new();
+    splits(&workspace.layout.as_ref()?.root, &mut found);
+    let (split_id, current) = pick(&found, step.target)?;
+    let share = |value| WorkbenchSplitRatio::new(value).unwrap();
+    let ratio = share([0.1, 0.25, 0.5, 0.75, 0.9][usize::from(step.index % 5)]);
+    Some(WorkbenchAction::AreaSplitRatioSet {
+        workspace_id: workspace.workspace_id.clone(),
+        split_id,
+        previous_ratio: if step.group {
+            share(if current == share(0.25) { 0.75 } else { 0.25 })
+        } else {
+            current
+        },
+        ratio,
+    })
+}
+
 /// The `tab.relocate` that `step` reads against `snapshot`; none while no Area holds a Tab.
-fn relocate(snapshot: &Snapshot, step: Step) -> Option<WorkbenchAction> {
+fn relocate_tab(snapshot: &Snapshot, step: Step) -> Option<WorkbenchAction> {
     let holding: Vec<_> = snapshot
         .terminal_contexts
         .iter()
@@ -165,12 +288,7 @@ fn relocate(snapshot: &Snapshot, step: Step) -> Option<WorkbenchAction> {
         .iter()
         .map(|context| context.terminal_context_id.clone())
         .collect();
-    let direction = [
-        WorkbenchPanelSplitDirection::Above,
-        WorkbenchPanelSplitDirection::Below,
-        WorkbenchPanelSplitDirection::Left,
-        WorkbenchPanelSplitDirection::Right,
-    ][usize::from(step.direction % 4)];
+    let direction = DIRECTIONS[usize::from(step.direction % 4)];
     let destination = match step.destination % 3 {
         0 => {
             let terminal_context_id = pick(&contexts, step.target)?;
@@ -315,16 +433,125 @@ fn settled(snapshot: &Snapshot) -> Result<(), String> {
     Ok(())
 }
 
-/// Runs `steps` and counts the committed moves into an Area, a new docked Area and a new floating
-/// Area.
-fn run(steps: &[Step]) -> Result<[usize; 3], String> {
-    let mut committed = [0; 3];
+/// Whether `context` is the lone docked Area of Tabs of its Workspace in `snapshot`.
+fn last_docked(snapshot: &Snapshot, context: &WorkbenchTerminalContextId) -> bool {
+    snapshot
+        .navigation
+        .context_workspace(context)
+        .is_some_and(|workspace| match &workspace.layout {
+            None => &workspace.terminal_context_id == context,
+            Some(layout) => layout.docked_terminal_contexts() == [context],
+        })
+}
+
+/// Whether a committed `area.relocate` left its Area where its destination says.
+fn relocated(
+    before: &Snapshot,
+    after: &Snapshot,
+    action: &WorkbenchAction,
+) -> Result<&'static str, String> {
+    let WorkbenchAction::AreaRelocate {
+        workspace_id,
+        area,
+        destination,
+    } = action
+    else {
+        return Err("not an Area move".to_owned());
+    };
+    let workspace = after
+        .navigation
+        .workspace(workspace_id)
+        .ok_or("the Workspace went")?;
+    let file_bar = workspace
+        .layout
+        .as_ref()
+        .map_or(Some((FileBarSide::Right, false)), |layout| {
+            match &layout.root {
+                _ if layout.docked_file_bar().is_none() => {
+                    layout.floating.iter().find_map(|area| {
+                        matches!(area, FloatingArea::FileBar { .. })
+                            .then_some((FileBarSide::Right, true))
+                    })
+                }
+                AreaNode::Split {
+                    children,
+                    orientation: PanelOrientation::Horizontal,
+                    ..
+                } if matches!(children[0].node, AreaNode::FileBar { .. }) => {
+                    Some((FileBarSide::Left, false))
+                }
+                AreaNode::Split {
+                    children,
+                    orientation: PanelOrientation::Horizontal,
+                    ..
+                } if matches!(children[1].node, AreaNode::FileBar { .. }) => {
+                    Some((FileBarSide::Right, false))
+                }
+                _ => None,
+            }
+        });
+    let floats = match area {
+        WorkbenchAreaReference::Tabs {
+            terminal_context_id,
+        } => workspace.floats(terminal_context_id),
+        WorkbenchAreaReference::FileBar {} => file_bar.is_some_and(|(_, floats)| floats),
+    };
+    match destination {
+        WorkbenchAreaRelocateDestination::Edge { .. } => {
+            require(!floats, "an Area moved to an edge floats")?;
+            Ok("area-edge")
+        }
+        WorkbenchAreaRelocateDestination::Float {} => {
+            require(floats, "a floated Area is docked")?;
+            Ok("area-float")
+        }
+        WorkbenchAreaRelocateDestination::Layout {} => {
+            require(!floats, "an Area put back floats")?;
+            if let WorkbenchAreaReference::Tabs {
+                terminal_context_id,
+            } = area
+            {
+                require(
+                    workspace
+                        .layout
+                        .as_ref()
+                        .map_or(&workspace.terminal_context_id, |layout| {
+                            *layout.docked_terminal_contexts().last().unwrap()
+                        })
+                        == terminal_context_id,
+                    "an Area of Tabs put back is not the last docked one",
+                )?;
+            } else {
+                let remembered = before
+                    .navigation
+                    .workspace(workspace_id)
+                    .and_then(|workspace| workspace.layout.as_ref())
+                    .and_then(|layout| {
+                        layout.floating.iter().find_map(|area| match area {
+                            FloatingArea::FileBar { side, .. } => Some(*side),
+                            FloatingArea::Tabs { .. } => None,
+                        })
+                    });
+                require(
+                    file_bar.map(|(side, _)| side) == remembered,
+                    "a File Bar put back is not at the edge of its side",
+                )?;
+            }
+            Ok("area-layout")
+        }
+    }
+}
+
+/// Runs `steps` and counts what they committed, by command and destination, and the refused moves
+/// of a Workspace's last docked Area.
+fn run(steps: &[Step]) -> Result<BTreeMap<&'static str, usize>, String> {
+    let mut seen = BTreeMap::new();
     let (mut authority, grant) = fixture();
     let expected_tabs = tabs(authority.snapshot());
     for (offset, step) in steps.iter().enumerate() {
         let before = authority.snapshot().clone();
-        let Some(action) = relocate(&before, *step) else {
-            break;
+        let Some(action) = action(&before, *step) else {
+            continue;
         };
         let id = 10_000 + u128::try_from(offset).unwrap();
         let result = submit(
@@ -333,16 +560,22 @@ fn run(steps: &[Step]) -> Result<[usize; 3], String> {
             command(id, before.revision.value(), action.clone()),
         );
         let after = authority.snapshot().clone();
-        match &result.outcome {
-            WorkbenchCommandOutcome::TabRelocated {
-                revision,
-                terminal_context_id,
-                tab_id,
-            } => {
-                require(
-                    revision.value() == before.revision.value() + 1 && after.revision == *revision,
-                    "a move did not advance exactly one revision",
-                )?;
+        let advanced = |revision: &WorkbenchRevision| {
+            require(
+                revision.value() == before.revision.value() + 1 && after.revision == *revision,
+                "a commit did not advance exactly one revision",
+            )
+        };
+        let outcome = match (&result.outcome, &action) {
+            (
+                WorkbenchCommandOutcome::TabRelocated {
+                    revision,
+                    terminal_context_id,
+                    tab_id,
+                },
+                WorkbenchAction::TabRelocate { destination, .. },
+            ) => {
+                advanced(revision)?;
                 require(
                     after.terminal_contexts.iter().any(|context| {
                         &context.terminal_context_id == terminal_context_id
@@ -354,37 +587,129 @@ fn run(steps: &[Step]) -> Result<[usize; 3], String> {
                     regrouped(&before, &after, &action, terminal_context_id),
                     "a single Tab kept its group, or a group did not move whole",
                 )?;
-                if let WorkbenchAction::TabRelocate { destination, .. } = &action {
-                    committed[match destination {
-                        WorkbenchTabRelocateDestination::Area { .. } => 0,
-                        WorkbenchTabRelocateDestination::NewArea { .. } => 1,
-                        WorkbenchTabRelocateDestination::Float {} => 2,
-                    }] += 1;
+                match destination {
+                    WorkbenchTabRelocateDestination::Area { .. } => "tab-area",
+                    WorkbenchTabRelocateDestination::NewArea { .. } => "tab-new-area",
+                    WorkbenchTabRelocateDestination::Float {} => "tab-float",
                 }
             }
-            WorkbenchCommandOutcome::Rejected { revision, reason } => {
+            (WorkbenchCommandOutcome::AreaRelocated { revision }, _) => {
+                advanced(revision)?;
+                relocated(&before, &after, &action)?
+            }
+            (
+                WorkbenchCommandOutcome::AreaMerged {
+                    revision,
+                    target_terminal_context_id,
+                },
+                WorkbenchAction::AreaMerge {
+                    terminal_context_id,
+                    ..
+                },
+            ) => {
+                advanced(revision)?;
+                let tabs_of = |snapshot: &Snapshot, context: &WorkbenchTerminalContextId| {
+                    snapshot
+                        .terminal_contexts
+                        .iter()
+                        .find(|candidate| &candidate.terminal_context_id == context)
+                        .map(|context| {
+                            context
+                                .tabs
+                                .iter()
+                                .map(|tab| tab.tab_id.clone())
+                                .collect::<Vec<_>>()
+                        })
+                };
+                let target = tabs_of(&after, target_terminal_context_id).unwrap_or_default();
+                require(
+                    tabs_of(&after, terminal_context_id).is_none()
+                        && tabs_of(&before, terminal_context_id)
+                            .unwrap_or_default()
+                            .iter()
+                            .all(|tab| target.contains(tab)),
+                    "a merged Area stayed, or its Tabs did not join the target",
+                )?;
+                "area-merge"
+            }
+            (
+                WorkbenchCommandOutcome::SplitRatioConfigured { revision },
+                WorkbenchAction::AreaSplitRatioSet {
+                    workspace_id,
+                    split_id,
+                    ratio,
+                    ..
+                },
+            ) => {
+                advanced(revision)?;
+                let mut found = Vec::new();
+                if let Some(layout) = &after.navigation.workspace(workspace_id).unwrap().layout {
+                    splits(&layout.root, &mut found);
+                    require(
+                        found.contains(&(split_id.clone(), *ratio)),
+                        "a split did not take its new share",
+                    )?;
+                }
+                "split-ratio"
+            }
+            (WorkbenchCommandOutcome::Unchanged { revision }, _) => {
                 require(
                     *revision == before.revision && after == before,
-                    "a refused move changed the projection",
+                    "an unchanged command changed the projection",
                 )?;
-                require(
-                    matches!(
-                        reason,
-                        WorkbenchRejectionReason::AreaUnavailable
-                            | WorkbenchRejectionReason::TabUnavailable
-                            | WorkbenchRejectionReason::TabMoveOrderConflict
-                            | WorkbenchRejectionReason::ResourceLimit
-                    ),
-                    &format!("unexpected refusal {reason:?} of {action:?}"),
-                )?;
+                "unchanged"
             }
-            outcome => return Err(format!("unexpected outcome {outcome:?} of {action:?}")),
-        }
+            (WorkbenchCommandOutcome::Rejected { revision, reason }, _) => {
+                require(
+                    *revision == before.revision && after == before,
+                    "a refused command changed the projection",
+                )?;
+                match reason {
+                    WorkbenchRejectionReason::LastDockedArea => {
+                        let source = match &action {
+                            WorkbenchAction::AreaRelocate {
+                                area:
+                                    WorkbenchAreaReference::Tabs {
+                                        terminal_context_id,
+                                    },
+                                ..
+                            }
+                            | WorkbenchAction::AreaMerge {
+                                terminal_context_id,
+                                ..
+                            } => Some(terminal_context_id),
+                            _ => None,
+                        };
+                        require(
+                            source.is_some_and(|source| last_docked(&before, source)),
+                            "an Area that is not the last docked one was refused as it",
+                        )?;
+                        "last-docked-area"
+                    }
+                    WorkbenchRejectionReason::RevisionMismatch => {
+                        require(
+                            matches!(action, WorkbenchAction::AreaSplitRatioSet { .. }),
+                            "a current command was refused as stale",
+                        )?;
+                        "stale-share"
+                    }
+                    WorkbenchRejectionReason::AreaUnavailable
+                    | WorkbenchRejectionReason::TabUnavailable
+                    | WorkbenchRejectionReason::TabMoveOrderConflict
+                    | WorkbenchRejectionReason::ResourceLimit => "refused",
+                    reason => {
+                        return Err(format!("unexpected refusal {reason:?} of {action:?}"));
+                    }
+                }
+            }
+            (outcome, _) => return Err(format!("unexpected outcome {outcome:?} of {action:?}")),
+        };
+        *seen.entry(outcome).or_insert(0) += 1;
         require(
             tabs(&after) == expected_tabs,
             "a Tab was lost, doubled or changed",
         )?;
         settled(&after)?;
     }
-    Ok(committed)
+    Ok(seen)
 }

@@ -1,9 +1,37 @@
 //! Change one canonical proportion on a pre-commit candidate graph.
 use super::{PlanFailure, WorkbenchRejectionReason as Reason};
 use orchbee_workbench_protocol::{
-    ClientSplitIdentity, PanelNode, Snapshot, WorkbenchSplitId, WorkbenchSplitRatio,
-    WorkbenchTabId, WorkbenchTerminalContextId,
+    ClientSplitIdentity, PanelNode, Snapshot, WorkbenchAreaSplitId, WorkbenchSplitId,
+    WorkbenchSplitRatio, WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
 };
+
+/// Sets the share of the first of the two Areas the split `split_id` of the layout of
+/// `workspace_id` divides, if it is still `previous`; answers whether it changed. A stale
+/// `previous` is `revision-mismatch`.
+pub(super) fn set_area(
+    candidate: &mut Snapshot,
+    workspace_id: &WorkbenchWorkspaceId,
+    split_id: &WorkbenchAreaSplitId,
+    previous: WorkbenchSplitRatio,
+    requested: WorkbenchSplitRatio,
+) -> Result<bool, PlanFailure> {
+    let ratio = candidate
+        .navigation
+        .workspaces
+        .iter_mut()
+        .find(|workspace| &workspace.workspace_id == workspace_id)
+        .ok_or(PlanFailure::Rejected(Reason::WorkspaceUnavailable))?
+        .layout
+        .as_mut()
+        .and_then(|layout| layout.root.split_ratio_mut(split_id))
+        .ok_or(PlanFailure::Rejected(Reason::SplitUnavailable))?;
+    if *ratio != previous {
+        return Err(PlanFailure::Rejected(Reason::RevisionMismatch));
+    }
+    let changed = *ratio != requested;
+    *ratio = requested;
+    Ok(changed)
+}
 
 pub(super) fn set(
     candidate: &mut Snapshot,
