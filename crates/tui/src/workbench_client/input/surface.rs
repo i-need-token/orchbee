@@ -285,10 +285,11 @@ pub enum TabAction<'a> {
         source: &'a DrawnTabCreate,
         operation: orchbee_workbench_protocol::TabConfiguration,
     },
-    /// Moves the Tab a released drag carried off its row of `source`.
+    /// Moves the Tab, or the Tab Group by its name, a released drag carried off its row of
+    /// `source`.
     Relocate {
         source: &'a DrawnTabCreate,
-        tab: &'a WorkbenchTabId,
+        moved: &'a crate::client_actions::MovedTabs,
         destination: &'a TabDrop,
     },
 }

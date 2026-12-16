@@ -277,7 +277,7 @@ fn action_availability(
         {
             return ActionAvailability::Hidden;
         }
-        MenuAction::TabMoves if !facts.areas => {
+        MenuAction::TabMoves | MenuAction::GroupMoves if !facts.areas => {
             return ActionAvailability::Hidden;
         }
         // The layout's Area this window focuses floats or closes while the layout splits another.
@@ -1054,11 +1054,11 @@ impl WorkbenchClientUi {
         };
         // Move Tab To… and Merge into Area… open only while what they move is still there.
         let tab_moves = match &target {
-            MenuTarget::TabMoves(tab) => {
+            MenuTarget::TabMoves(moved) => {
                 if !self.menu_carrier_live() || !self.serves_area_commands() {
                     return false;
                 }
-                let Some(moves) = self.tab_moves(tab) else {
+                let Some(moves) = self.tab_moves(moved) else {
                     return false;
                 };
                 Some(moves)
@@ -2762,9 +2762,12 @@ impl WorkbenchClientUi {
             (Target::Global, MenuAction::ContentMoves) => {
                 Some(MenuTarget::ContentMoves(self.focused_content()?))
             }
-            (Target::Tab { tab, .. }, MenuAction::TabMoves) => {
-                Some(MenuTarget::TabMoves(tab.tab_id().clone()))
-            }
+            (Target::Tab { tab, .. }, MenuAction::TabMoves) => Some(MenuTarget::TabMoves(
+                crate::client_actions::MovedTabs::Tab(tab.tab_id().clone()),
+            )),
+            (Target::Tab { tab, .. }, MenuAction::GroupMoves) => Some(MenuTarget::TabMoves(
+                crate::client_actions::MovedTabs::Group(tab.group()?.group_id.clone()),
+            )),
             (Target::Global, MenuAction::AreaMerges) => Some(MenuTarget::AreaMerges),
             (Target::Workspace { location, .. }, MenuAction::WorkspaceProjects) => {
                 Some(MenuTarget::WorkspaceProjects(location.clone()))
@@ -2918,14 +2921,14 @@ impl WorkbenchClientUi {
                 return None;
             }
             MenuAction::MoveTab(row) => {
-                let MenuTarget::TabMoves(tab) = intent.entry() else {
+                let MenuTarget::TabMoves(moved) = intent.entry() else {
                     self.fail_action_menu();
                     return None;
                 };
-                let (tab, row) = (tab.clone(), row.clone());
+                let (moved, row) = (moved.clone(), row.clone());
                 self.menus.menu.take()?;
                 self.menus.end();
-                let _disposition = self.relocate_tab(&tab, &row);
+                let _disposition = self.relocate_tab(&moved, &row);
                 return None;
             }
             MenuAction::MergeArea(area) => {

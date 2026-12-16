@@ -9,6 +9,7 @@ use crate::tui_hit_map::tabs::{exposed_regions, tab_regions};
 use crate::tui_hit_map::{AreaDrops, ContentDragPreview};
 use crate::{
     action_menu::DrawnTabCreate,
+    client_actions::MovedTabs,
     client_view::{ClientAction, ClientView, Modifiers},
     workbench_client::input::{
         SurfaceAction, SurfaceInput, TabAction, TabDragSource, TabDrop, TerminalInputPort,
@@ -42,11 +43,11 @@ struct Drop {
     line: Option<u16>,
 }
 
-/// Where the one Tab a drag carries may land off its row: the Areas of the layout as the press
-/// found them, named as they were then, and the place that floats it unless it is all the floating
-/// window it sits in holds.
+/// Where the one Tab, or the Tab Group by its name, a drag carries may land off its row: the Areas
+/// of the layout as the press found them, named as they were then, and the place that floats it
+/// unless it is all the floating window it sits in holds.
 struct Across {
-    tab: WorkbenchTabId,
+    moved: MovedTabs,
     drops: AreaDrops,
     float: Option<Rect>,
     /// It is all its Area holds, which a new Area beside that Area would only move.
@@ -126,21 +127,26 @@ impl TabDrag {
             .filter(|(_, painted)| **painted == target)
             .map(|(rect, _)| rect)
             .collect();
-        // One Tab may leave its row for another Area, a new one or a floating window.
-        let across = match &target {
-            HitTarget::Tab(tab) if !vertical && ids.len() == 1 => {
-                map.area_drops().map(|drops| Across {
-                    tab: tab.clone(),
-                    float: map
-                        .drop_zones()
-                        .and_then(|zones| zones.float)
-                        .filter(|_| drops.own.is_some() || source.tabs.len() > 1),
-                    alone: source.tabs.len() == 1,
-                    drops: drops.clone(),
-                })
-            }
+        // One Tab, or a group by its name, may leave its row for another Area, a new one or a
+        // floating window.
+        let moved = match &target {
+            _ if vertical => None,
+            HitTarget::Tab(tab) if ids.len() == 1 => Some(MovedTabs::Tab(tab.clone())),
+            HitTarget::TabGroup { group, .. } => Some(MovedTabs::Group(group.clone())),
             _ => None,
         };
+        let across = moved.zip(map.area_drops()).map(|(moved, drops)| {
+            let alone = ids.len() == source.tabs.len();
+            Across {
+                moved,
+                float: map
+                    .drop_zones()
+                    .and_then(|zones| zones.float)
+                    .filter(|_| drops.own.is_some() || !alone),
+                alone,
+                drops: drops.clone(),
+            }
+        });
         Some(Self {
             source,
             target,
@@ -199,13 +205,15 @@ impl TabDrag {
         };
         let (strip, body) = crate::tui_layout::area_rows(drop.frame);
         if contains(strip, column, row) {
-            // Its Tab row as this frame painted it takes the Tab where the pointer is.
+            // Its Tab row as this frame painted it takes the Tab where the pointer is; a group
+            // goes with the Tabs no Tab pins.
+            let pinned = self.pinned && matches!(across.moved, MovedTabs::Tab(_));
             let (index, marker) = painted
                 .areas
                 .iter()
                 .find(|painted| painted.area == drop.area)
                 .and_then(|painted| painted.row.as_ref())
-                .map_or((None, None), |strip| strip.place(column, self.pinned));
+                .map_or((None, None), |strip| strip.place(column, pinned));
             let index = match index.map(WorkbenchTabInsertIndex::new).transpose() {
                 Ok(index) => index,
                 Err(_) => return None,
@@ -762,7 +770,7 @@ impl PointerState {
                         && let Some(disposition) =
                             port.surface_action(SurfaceAction::Tabs(TabAction::Relocate {
                                 source: &drag.source.drawn,
-                                tab: &across.tab,
+                                moved: &across.moved,
                                 destination: &landing.destination,
                             }))
                     {

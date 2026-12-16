@@ -78,6 +78,7 @@ pub(super) fn menu_actions(
         Some(MenuPage::Colors) => Vec::new(),
         // A header click folds the group and dragging moves it, so neither is a row.
         Some(MenuPage::Group) if tab.group().is_some() => vec![
+            GroupMoves,
             NewTabInGroup,
             RenameGroup,
             ChooseGroupColor,

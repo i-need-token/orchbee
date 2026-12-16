@@ -12,9 +12,9 @@ use orchbee_workbench_protocol::{
     ProtocolVersion, WorkbenchAction, WorkbenchAreaReference, WorkbenchAreaRelocateDestination,
     WorkbenchCommand, WorkbenchContentId, WorkbenchContentIndex, WorkbenchContentMoveDestination,
     WorkbenchLabel, WorkbenchPanelId, WorkbenchPanelRelocateDestination,
-    WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget, WorkbenchRequestId, WorkbenchTabId,
-    WorkbenchTabInsertIndex, WorkbenchTabRelocateDestination, WorkbenchTerminalContextId,
-    WorkbenchTerminalGeometry,
+    WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget, WorkbenchRequestId,
+    WorkbenchTabGroupId, WorkbenchTabId, WorkbenchTabInsertIndex, WorkbenchTabRelocateDestination,
+    WorkbenchTerminalContextId, WorkbenchTerminalGeometry,
 };
 
 /// What a person asked of one of a Panel's contents, or of the Panel's own place.
@@ -41,9 +41,15 @@ pub(crate) enum AreaRequest {
     /// Workspace's.
     MergeArea(WorkbenchTerminalContextId),
     /// Moves the Tab `tab` of the Area of Tabs this window shows, with all its Panels, to
-    /// `destination`.
+    /// `destination`; it leaves its group.
     RelocateTab {
         tab: WorkbenchTabId,
+        destination: TabDestination,
+    },
+    /// Moves the Tab Group `group` of the Area of Tabs this window shows, with all its Tabs, to
+    /// `destination`; it keeps its name and color.
+    RelocateGroup {
+        group: WorkbenchTabGroupId,
         destination: TabDestination,
     },
     /// Moves the Area of Tabs this window shows to `destination`.
@@ -326,10 +332,23 @@ impl WorkbenchClientState {
                     target: target.clone(),
                 }
             }
-            AreaRequest::RelocateTab {
-                tab: moved,
-                destination,
-            } => {
+            AreaRequest::RelocateTab { destination, .. }
+            | AreaRequest::RelocateGroup { destination, .. } => {
+                // A group lands where the Server puts its first Tab, which the window shows there.
+                let (moved, group) = match request {
+                    AreaRequest::RelocateGroup { group, .. } => (
+                        self.cache
+                            .tabs()
+                            .iter()
+                            .find(|tab| {
+                                tab.group().is_some_and(|member| &member.group_id == group)
+                            })?
+                            .tab_id(),
+                        Some(group),
+                    ),
+                    AreaRequest::RelocateTab { tab, .. } => (tab, None),
+                    _ => return None,
+                };
                 let moved_tab = self.cache.tabs().get(self.cache.tab_index(moved)?)?;
                 // The moved Tab shows where it lands at the Panel this window focuses there.
                 let landing_panel = if moved == tab.tab_id() {
@@ -368,6 +387,7 @@ impl WorkbenchClientState {
                 };
                 PanelIntent::TabRelocate {
                     tab_id: moved.clone(),
+                    group_id: group.cloned(),
                     panel_id: landing_panel,
                     destination,
                 }
@@ -484,12 +504,13 @@ impl PanelOperation {
             },
             PanelIntent::TabRelocate {
                 tab_id: moved,
+                group_id,
                 destination,
                 ..
             } => WorkbenchAction::TabRelocate {
                 terminal_context_id,
-                tab_id: Some(moved.clone()),
-                group_id: None,
+                tab_id: group_id.is_none().then(|| moved.clone()),
+                group_id: group_id.clone(),
                 destination: destination.clone(),
             },
             PanelIntent::AreaRelocate { destination } => {

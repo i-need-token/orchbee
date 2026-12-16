@@ -481,6 +481,16 @@ fn tab_and_area_moves_send_the_corpus_commands() {
     let workspace_id = baseline.navigation.workspaces[0].workspace_id.clone();
     let floating = context_id(9_100);
     super::floating_areas::float_area(&mut baseline, floating.clone(), tab(30));
+    // The fixture's first Tab leads a group, which the corpus calls `0b`.
+    let group = orchbee_workbench_protocol::WorkbenchTabGroupId::parse(&id(9_200)).unwrap();
+    baseline.terminal_contexts[0]
+        .groups
+        .push(orchbee_workbench_protocol::TabGroup {
+            color: orchbee_workbench_protocol::TabGroupColor::Blue,
+            group_id: group.clone(),
+            label: "pair".into(),
+        });
+    baseline.terminal_contexts[0].tabs[0].group_id = Some(group.clone());
     let docked = ready_with_cache(project_preferred_workspace(&baseline).unwrap());
     let command = |state: &WorkbenchClientState, panel: &WorkbenchPanelId, request| {
         state
@@ -532,6 +542,22 @@ fn tab_and_area_moves_send_the_corpus_commands() {
             Some((floating.as_str(), 0x0c)),
         ),
         case("tab-relocate-into-area")
+    );
+    assert_eq!(
+        in_corpus(
+            &docked,
+            &panel,
+            command(
+                &docked,
+                &panel,
+                AreaRequest::RelocateGroup {
+                    group: group.clone(),
+                    destination: TabDestination::Float,
+                },
+            ),
+            Some((group.as_str(), 0x0b)),
+        ),
+        case("tab-relocate-group-float")
     );
     // The corpus moves its Area `0c` of Workspace `02`.
     let area_move = |state: &WorkbenchClientState, destination| {

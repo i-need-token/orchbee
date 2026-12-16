@@ -757,6 +757,15 @@ impl MenuAction {
                     &[alias::MOVE, alias::AREA],
                 ),
             ),
+            // Shares the GUI's move of a whole Tab Group, which keeps its name and color.
+            Self::GroupMoves => declared(
+                words("Move group to…", "把分组移到…"),
+                built_in(
+                    "workbench.tab.relocate",
+                    C::Tab,
+                    &[alias::MOVE, alias::AREA],
+                ),
+            ),
             // Shares the GUI's move of an Area: out of the layout into a floating window.
             Self::FloatArea => declared(
                 words("Float Area", "放成浮窗"),

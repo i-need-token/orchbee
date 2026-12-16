@@ -261,9 +261,9 @@ impl WorkbenchClientUi {
             }
             SurfaceAction::Tabs(TabAction::Relocate {
                 source,
-                tab,
+                moved,
                 destination,
-            }) => Some(self.drop_tab(source, tab, destination)),
+            }) => Some(self.drop_tab(source, moved, destination)),
             SurfaceAction::Layout(LayoutAction::SidebarReorder { source, operation }) => {
                 self.commit_sidebar_reorder(source, operation);
                 None
