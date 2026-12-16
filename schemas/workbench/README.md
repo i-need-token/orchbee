@@ -804,7 +804,9 @@ explicit null is invalid.
   optional `targetPanelId`, else beside the whole Tab; `new-tab`, with an optional `label` and
   `index`; or `float`, a new floating Area of the source Workspace with one Tab of one Panel. An
   omitted `terminalContextId` is the source's. No destination puts a content into an existing
-  Panel. `content-moved` names the Panel the content now sits in.
+  Panel. `content-moved` names the Panel the content now sits in. A `split` beside the content's own
+  Panel, or beside the whole Tab that Panel alone fills, leaves the content where it stands and
+  answers `unchanged`.
 - `content.close` closes a Panel's content, and so the Panel. A file content closes at once,
   answered `content-closed`; a terminal content closes with its child terminals as a closed Panel's
   terminals do, answered `content-close-accepted` under its `closeRequestId`.

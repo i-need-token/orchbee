@@ -158,7 +158,8 @@ pub enum WorkbenchAreaCommandCommit {
     AreaRelocated { revision: WorkbenchRevision },
     /// The split of the layout took the requested ratio.
     SplitRatioConfigured { revision: WorkbenchRevision },
-    /// The split of the layout already had the requested ratio, at the expected revision.
+    /// Nothing changed at the expected revision: the split of the layout already had the
+    /// requested ratio, or the content's move would leave it where it stands.
     Unchanged { revision: WorkbenchRevision },
 }
 
@@ -288,6 +289,15 @@ pub fn classify_area_outcome(
                 panel_id,
             }
         }
+        // A split beside the content's own Panel, or beside the whole Tab that Panel alone fills,
+        // leaves the content where it stands.
+        (
+            WorkbenchAction::ContentMove {
+                destination: WorkbenchContentMoveDestination::Split { .. },
+                ..
+            },
+            WorkbenchCommandOutcome::Unchanged { revision },
+        ) if revision == expected => Commit::Unchanged { revision },
         (
             WorkbenchAction::ContentClose {
                 terminal_context_id: context,
