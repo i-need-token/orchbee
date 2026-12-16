@@ -84,13 +84,16 @@ export class ServerTerminalProjectionError extends Error {
 	}
 }
 
-export interface ServerTerminalProjection extends TerminalProjection {
-	/** One focus gesture; abort prevents any transfer that has not yet been submitted. */
-	activateFocus(initial: boolean, signal: AbortSignal): Promise<void>;
+export interface ServerTerminalView extends TerminalProjection {
 	/** Closes the transport, and settles once what was already typed has gone and the lane closed. */
 	close(): Promise<void>;
 	/** Asks at once for the room the terminal waits for, as when this window let a controller go. */
 	roomFreed(): void;
+}
+
+export interface ServerTerminalProjection extends ServerTerminalView {
+	/** One focus gesture; abort prevents any transfer that has not yet been submitted. */
+	activateFocus(initial: boolean, signal: AbortSignal): Promise<void>;
 }
 
 /** How the Host settled the exact terminal a projection attached, as its renderer receives it. */
@@ -290,7 +293,11 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 	});
 
 	#controllerId: string | null;
-	#geometry: TerminalGeometry;
+	/**
+	 * The geometry the surface sizes the terminal to, which its resizes update; null for a view,
+	 * which never sizes the terminal, even while it holds the terminal's input.
+	 */
+	readonly #sizing: { geometry: TerminalGeometry } | null;
 	#observingControl = false;
 	#observeDue = 0;
 	#latestOutcomeRevision: bigint | null = null;
@@ -311,14 +318,14 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 		laneId: bigint,
 		bootstrap: ProjectedAttachmentBootstrap,
 		controllerId: string | null,
-		geometry: TerminalGeometry,
+		geometry: TerminalGeometry | null,
 		hostColors: ServerHostColorsSource | undefined,
 		onSettled: ((settlement: ServerTerminalSettlement) => void) | undefined,
 	) {
 		this.#bootstrap = bootstrap;
 		this.#connection = connection;
 		this.#controllerId = controllerId;
-		this.#geometry = geometry;
+		this.#sizing = geometry === null ? null : { geometry };
 		this.#effects = new ServerTerminalEffects(bootstrap.attachmentId, (event) => this.#post(event));
 		this.#hostColors =
 			hostColors === undefined
@@ -397,13 +404,12 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 				this.#paste(command);
 				return;
 			case 'resize-terminal': {
-				this.#geometry = {
-					cellPixelHeight: command.payload.cellPixelHeight,
-					cellPixelWidth: command.payload.cellPixelWidth,
-					columns: command.payload.columns,
-					rows: command.payload.rows,
-				};
+				const sizing = this.#sizing;
+				// A view's renderer never holds the resize lease, so it asks for no size; one that
+				// arrives anyway goes nowhere, and the terminal keeps the size its controller gave it.
+				if (sizing === null) return;
 				const { cellPixelHeight, cellPixelWidth, columns, rows } = command.payload;
+				sizing.geometry = { cellPixelHeight, cellPixelWidth, columns, rows };
 				this.#controlAction(command, (controllerId, sequence) => ({
 					attachmentId,
 					controllerId,
@@ -475,6 +481,9 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 	}
 
 	activateFocus(initial: boolean, signal: AbortSignal): Promise<void> {
+		const sizing = this.#sizing;
+		// A view's control moves only at the person's request; focus never takes it.
+		if (sizing === null) return Promise.resolve();
 		this.#observingControl = true;
 		return new Promise((resolve) => {
 			this.#controlSteps.push(async () => {
@@ -491,7 +500,7 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 									: {
 											attachmentId: this.#bootstrap.attachmentId,
 											kind: 'activate',
-											geometry: this.#geometry,
+											geometry: sizing.geometry,
 										},
 						}),
 					);
@@ -572,6 +581,12 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 		if (this.#closed) return 'refused';
 		switch (outcome.kind) {
 			case 'acquired':
+				// A view has no focus gesture to start it watching the control, so the person's request
+				// does: it then sees another surface take the input back.
+				if (this.#sizing === null) {
+					this.#observingControl = true;
+					this.#observeDue = Date.now() + 250;
+				}
 				this.#setController(outcome.controllerId);
 				return 'acquired';
 			case 'outcome-unknown':
@@ -1234,7 +1249,8 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 
 	/**
 	 * The renderer requires each capability change to advance its revision by exactly one. Each new
-	 * grant reports the window's colors, even one that leaves the capabilities as they were.
+	 * grant reports the window's colors, even one that leaves the capabilities as they were. A view's
+	 * grant carries the input alone, so its renderer never measures itself to size the terminal.
 	 */
 	#setController(controllerId: string | null): void {
 		const previous = this.#controllerId;
@@ -1246,20 +1262,23 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 			if (!hasControl) this.#controlSteps.clear();
 			this.#capabilityRevision += 1n;
 			const { attachmentId, terminalId } = this.#bootstrap;
+			const sizes = hasControl && this.#sizing !== null;
 			this.#post({
 				capabilities: {
 					attachmentId,
-					capabilities: { input: hasControl, read: true, resize: hasControl },
+					capabilities: { input: hasControl, read: true, resize: sizes },
 					capabilityRevision: CanonicalUint64TextSchema.parse(this.#capabilityRevision.toString()),
-					resizeLease: hasControl,
+					resizeLease: sizes,
 					terminalId,
 				},
 				kind: 'attachment-input-capability-changed',
 			});
-			this.#post({
-				event: { attachmentId, resizeLease: hasControl, terminalId },
-				kind: 'resize-lease-changed',
-			});
+			if (this.#sizing !== null) {
+				this.#post({
+					event: { attachmentId, resizeLease: hasControl, terminalId },
+					kind: 'resize-lease-changed',
+				});
+			}
 		}
 		if (hasControl && controllerId !== previous) this.#hostColors?.granted();
 	}
@@ -1537,6 +1556,54 @@ function acquireMeansReadOnly(outcome: ClientServerControlOutcome): boolean {
 	);
 }
 
+type AttachedServerTerminal = Extract<ClientServerViewerOutcome, { readonly kind: 'attached' }>;
+
+/** Attaches a viewer of the bound terminal on the lane, or throws why the Server refused it. */
+async function attachServerTerminal(
+	connection: ServerConnection,
+	laneId: bigint,
+	binding: ServerTerminalBinding,
+): Promise<AttachedServerTerminal> {
+	const attach = await exchangeOnLane(connection, laneId, {
+		action: { kind: 'attach-binding', ...binding },
+		kind: 'terminal.viewer',
+		requestId: createClientServerRequestId(),
+	});
+	if (attach.kind !== 'terminal.viewer.result') {
+		throw new ServerTerminalProjectionError('invalid-attach-result', false);
+	}
+	const attached = attach.outcome;
+	if (attached.kind === 'unavailable') {
+		throw new ServerTerminalProjectionError(attached.reason, true);
+	}
+	if (attached.kind === 'rejected' || attached.kind === 'rows-rejected') {
+		throw new ServerTerminalProjectionError(attached.reason, false);
+	}
+	if (attached.kind !== 'attached') {
+		throw new ServerTerminalProjectionError('invalid-attach-result', false);
+	}
+	return attached;
+}
+
+function attachedBootstrap(
+	attached: AttachedServerTerminal,
+	canInput: boolean,
+	canResize: boolean,
+): ProjectedAttachmentBootstrap {
+	return ProjectedAttachmentBootstrapSchema.parse({
+		attachmentId: attached.attachmentId,
+		canInput,
+		canResize,
+		// The Worker replaces this on every input record, so only the renderer reads this revision.
+		capabilityRevision: '1',
+		creationId: attached.creationId,
+		hostEpoch: attached.hostEpoch,
+		terminalId: attached.hostTerminalId,
+		terminalOutcome: null,
+		theme: { operationId: null, revision: '0', terminal: UNREAD_BOOTSTRAP_THEME },
+	});
+}
+
 /**
  * Attaches a viewer, tries to take input and resize, and resizes to the caller's geometry. A
  * terminal another Client controls opens read-only. A controlling projection reports the window's
@@ -1552,24 +1619,7 @@ export async function openServerTerminalProjection(
 ): Promise<ServerTerminalProjection> {
 	const laneId = connection.openLane();
 	try {
-		const attach = await exchangeOnLane(connection, laneId, {
-			action: { kind: 'attach-binding', ...binding },
-			kind: 'terminal.viewer',
-			requestId: createClientServerRequestId(),
-		});
-		if (attach.kind !== 'terminal.viewer.result') {
-			throw new ServerTerminalProjectionError('invalid-attach-result', false);
-		}
-		const attached = attach.outcome;
-		if (attached.kind === 'unavailable') {
-			throw new ServerTerminalProjectionError(attached.reason, true);
-		}
-		if (attached.kind === 'rejected' || attached.kind === 'rows-rejected') {
-			throw new ServerTerminalProjectionError(attached.reason, false);
-		}
-		if (attached.kind !== 'attached') {
-			throw new ServerTerminalProjectionError('invalid-attach-result', false);
-		}
+		const attached = await attachServerTerminal(connection, laneId, binding);
 		const acquire = await exchangeOnLane(connection, laneId, {
 			action: { attachmentId: attached.attachmentId, kind: 'acquire' },
 			kind: 'terminal.control',
@@ -1582,18 +1632,7 @@ export async function openServerTerminalProjection(
 		if (controllerId === null && !acquireMeansReadOnly(acquire.outcome)) {
 			throw new ServerTerminalProjectionError(acquire.outcome.kind, true);
 		}
-		const bootstrap = ProjectedAttachmentBootstrapSchema.parse({
-			attachmentId: attached.attachmentId,
-			canInput: controllerId !== null,
-			canResize: controllerId !== null,
-			// The Worker replaces this on every input record, so only the renderer reads this revision.
-			capabilityRevision: '1',
-			creationId: attached.creationId,
-			hostEpoch: attached.hostEpoch,
-			terminalId: attached.hostTerminalId,
-			terminalOutcome: null,
-			theme: { operationId: null, revision: '0', terminal: UNREAD_BOOTSTRAP_THEME },
-		});
+		const bootstrap = attachedBootstrap(attached, controllerId !== null, controllerId !== null);
 		const transport = new ServerProjectedTerminalTransport(
 			connection,
 			laneId,
@@ -1621,6 +1660,50 @@ export async function openServerTerminalProjection(
 			activateFocus: (initial, signal) => transport.activateFocus(initial, signal),
 			roomFreed: () => transport.roomFreed(),
 			transport,
+		};
+	} catch (error) {
+		connection.closeLane(laneId);
+		throw error;
+	}
+}
+
+/**
+ * Attaches a viewer that shows the terminal at the size its controller gave it and never sizes it,
+ * as a terminal shown inside another view needs. Opening takes no control. With `takesInput`, the
+ * person's request takes the terminal's input from its controller, never its size; without it,
+ * there is no request to make. It reports no window colors, so the terminal's program sees no change
+ * at all. `onSettled` hears each end of this exact terminal the renderer is told of.
+ */
+export async function openServerTerminalView(
+	connection: ServerConnection,
+	binding: ServerTerminalBinding,
+	takesInput: boolean,
+	onSettled?: (settlement: ServerTerminalSettlement) => void,
+): Promise<ServerTerminalView> {
+	const laneId = connection.openLane();
+	try {
+		const attached = await attachServerTerminal(connection, laneId, binding);
+		const bootstrap = attachedBootstrap(attached, false, false);
+		const transport = new ServerProjectedTerminalTransport(
+			connection,
+			laneId,
+			bootstrap,
+			null,
+			null,
+			undefined,
+			onSettled,
+		);
+		return {
+			bootstrap,
+			close: () => transport.close(),
+			transport: takesInput
+				? transport
+				: {
+						close: () => transport.close(),
+						projectionBufferTrust: transport.projectionBufferTrust,
+						send: (command) => transport.send(command),
+						subscribe: (listener, unavailable) => transport.subscribe(listener, unavailable),
+					},
 		};
 	} catch (error) {
 		connection.closeLane(laneId);

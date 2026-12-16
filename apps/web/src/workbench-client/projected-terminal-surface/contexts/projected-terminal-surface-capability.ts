@@ -171,7 +171,8 @@ export interface ProjectedTerminalSurfaceCapability {
 	readonly sessionSwitch?: ProjectedTerminalSessionSwitch | undefined;
 	readonly preferredLocales: readonly string[];
 	readonly platformEffects: ProjectedTerminalPlatformEffects;
-	readonly projectionClient: Pick<TerminalProjectionClient, 'open'>;
+	/** Opens a surface's terminal; a window that can show a terminal inside another view opens views. */
+	readonly projectionClient: Pick<TerminalProjectionClient, 'open' | 'view'>;
 	/**
 	 * The recorded failure of a terminal whose creation failed or whose restore was held, or null when
 	 * nothing launched it. A Client without this record reports every failed creation without its

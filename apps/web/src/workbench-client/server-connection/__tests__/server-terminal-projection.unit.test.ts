@@ -13,7 +13,9 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type ServerCarrier, ServerConnection } from '../server-connection';
 import {
 	type ServerTerminalProjection,
+	type ServerTerminalView,
 	openServerTerminalProjection,
+	openServerTerminalView,
 } from '../server-terminal-projection';
 import { MultiplexDecoder, encodeMultiplexMessage } from '../workbench-multiplex-codec';
 
@@ -55,6 +57,7 @@ function encodeJsonFrame(value: object): Uint8Array {
 class ScriptedServer implements ServerCarrier {
 	readonly controlRequests: ControlRequest[] = [];
 	acquireOutcome: Outcome = { controllerId: CONTROLLER_ID, kind: 'acquired' };
+	acquires = 0;
 	/** Holds a control answer back when a test sets it, to keep later input queued. */
 	holdControl: Promise<void> | null = null;
 	lanesClosed = 0;
@@ -138,6 +141,7 @@ class ScriptedServer implements ServerCarrier {
 		}
 		if (request.kind === 'terminal.control') {
 			if (request.action.kind === 'acquire') {
+				this.acquires += 1;
 				return encodeJsonFrame({
 					kind: 'terminal.control.result',
 					outcome: this.acquireOutcome,
@@ -308,7 +312,10 @@ async function open(server: ScriptedServer): Promise<{
 	return { events, projection };
 }
 
-function textInput(projection: ServerTerminalProjection, text: string): ProjectedTerminalCommand {
+function textInput(
+	projection: Pick<ServerTerminalView, 'bootstrap'>,
+	text: string,
+): ProjectedTerminalCommand {
 	return {
 		kind: 'text-input',
 		payload: {
@@ -950,4 +957,73 @@ it('waits for the renderer subscriber before publishing an automatic grant', asy
 			}),
 		}),
 	);
+});
+
+describe('openServerTerminalView', () => {
+	it("takes the input at the person's request and never the size", async () => {
+		const server = new ScriptedServer((request) =>
+			request.action.kind === 'takeover'
+				? { controllerId: CONTROLLER_ID, kind: 'acquired' }
+				: accepted(request),
+		);
+		const view = await openServerTerminalView(new ServerConnection(server), BINDING, true);
+		onTestFinished(() => view.close());
+		const events: { readonly kind: string; readonly [key: string]: unknown }[] = [];
+		view.transport.subscribe(
+			(event) => events.push(event as (typeof events)[number]),
+			() => events.push({ kind: 'unavailable' }),
+		);
+
+		expect(view.bootstrap).toMatchObject({ canInput: false, canResize: false });
+		expect(await view.transport.takeControl?.()).toBe('acquired');
+		view.transport.send({
+			kind: 'resize-terminal',
+			payload: { attachmentId: view.bootstrap.attachmentId, ...GEOMETRY },
+		});
+		view.transport.send(textInput(view, 'a'));
+		await settled(() => server.controlRequests.some((r) => r.action.inputKind === 'text'));
+
+		expect(server.acquires).toBe(0);
+		expect(server.controlRequests.map((r) => r.action.kind)).not.toContain('resize');
+		expect(events).toContainEqual(
+			expect.objectContaining({
+				kind: 'attachment-input-capability-changed',
+				capabilities: expect.objectContaining({
+					capabilities: { input: true, read: true, resize: false },
+					resizeLease: false,
+				}),
+			}),
+		);
+		expect(events.filter((event) => event.kind === 'resize-lease-changed')).toEqual([]);
+	});
+
+	it('sees another surface take back the input it took', async () => {
+		let ours = true;
+		const server = new ScriptedServer((request) => {
+			if (request.action.kind === 'takeover')
+				return { controllerId: CONTROLLER_ID, kind: 'acquired' };
+			if (request.action.kind === 'observe') return ownership(ours);
+			return accepted(request);
+		});
+		const view = await openServerTerminalView(new ServerConnection(server), BINDING, true);
+		onTestFinished(() => view.close());
+		const grants: unknown[] = [];
+		view.transport.subscribe(
+			(event) => {
+				const { kind, capabilities } = event as { kind: string; capabilities?: unknown };
+				if (kind === 'attachment-input-capability-changed') grants.push(capabilities);
+			},
+			() => {},
+		);
+
+		expect(await view.transport.takeControl?.()).toBe('acquired');
+		ours = false;
+		await settled(() => grants.length === 2);
+
+		expect(grants).toEqual([
+			expect.objectContaining({ capabilities: { input: true, read: true, resize: false } }),
+			expect.objectContaining({ capabilities: { input: false, read: true, resize: false } }),
+		]);
+		expect(server.controlRequests.map((r) => r.action.kind)).not.toContain('activate');
+	});
 });

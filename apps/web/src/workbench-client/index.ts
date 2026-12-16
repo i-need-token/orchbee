@@ -51,5 +51,12 @@ export {
 	ProjectedTerminalSurface,
 	ProjectedTerminalSurfaceCapabilityContext,
 } from './projected-terminal-surface';
+export type { ProjectedTerminalSurfaceCapability } from './projected-terminal-surface';
+export type {
+	ProjectedTerminalTransport,
+	TerminalProjectionClient,
+	TerminalProjectionRequest,
+} from './terminal-projection';
+export { TerminalIsland } from './terminal-island';
 export { WorkbenchClientApplication } from './workbench-client-application';
 export type { WorkbenchClientApplicationProps } from './workbench-client-application';

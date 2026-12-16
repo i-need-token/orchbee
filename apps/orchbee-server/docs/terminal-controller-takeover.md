@@ -83,7 +83,10 @@ by Claude; parity requires its controller, focus and geometry projections to con
 
 Only the controller's surface sizes the terminal. A new grant resizes it to that controller's
 content geometry, and afterwards its surface changes resize it; a terminal whose controller departs
-keeps its size until a Client acquires it. A focus
+keeps its size until a Client acquires it. The exception is a GUI view of a terminal shown inside
+another view: it takes no control on opening, focus never activates it, and the grant a person's
+request takes there carries the input alone, so the terminal keeps the size its controller gave it
+and the view crops it as a Viewer does. A focus
 activation may request a transfer. A routed key or a button press is foreground evidence: it
 starts that activation before the emulator's delayed focus report, and for a Viewer whose focus
 report was missed or repeated; ordinary input submission, selection and observation grant no

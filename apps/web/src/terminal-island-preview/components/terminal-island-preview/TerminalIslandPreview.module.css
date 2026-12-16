@@ -1,0 +1,33 @@
+/* The page fills the window: the Panel and a phone-wide column of two islands above, and an island
+   wider and taller than the Panel below. */
+.root {
+	position: fixed;
+	display: grid;
+	box-sizing: border-box;
+	inset: 0;
+	grid-template-columns: minmax(0, 1fr) var(--ob-ref-container-md);
+	grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-2);
+	background: var(--ob-sys-color-surface-subtle);
+}
+
+.islands {
+	display: grid;
+	grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--ob-ref-space-2);
+	min-block-size: 0;
+}
+
+.frame {
+	position: relative;
+	min-inline-size: 0;
+	min-block-size: 0;
+	overflow: hidden;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-lg);
+}
+
+.frame[data-preview-surface='large'] {
+	grid-column: 1 / -1;
+}

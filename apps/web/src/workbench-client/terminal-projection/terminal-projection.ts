@@ -44,8 +44,9 @@ export interface ProjectedTerminalTransport {
 	subscribe(listener: (value: unknown) => void, unavailable: () => void): () => void;
 	/**
 	 * Present where another Client can hold the terminal's input and size. Asks for both on this
-	 * attachment at a person's request; a granted request arrives as the next capability revision
-	 * before this settles, and no renderer command can make the request.
+	 * attachment at a person's request, or for the input alone on a view, which never sizes its
+	 * terminal; a granted request arrives as the next capability revision before this settles, and no
+	 * renderer command can make the request.
 	 */
 	takeControl?: (() => Promise<ProjectedTerminalTakeControlOutcome>) | undefined;
 	/**
@@ -85,4 +86,10 @@ export interface TerminalProjectionClient {
 		presentationId: TerminalPresentationId,
 		geometry: TerminalGeometry,
 	): TerminalProjectionRequest;
+	/**
+	 * Present where a terminal can be shown inside another view. Opens a view of the terminal at the
+	 * size its controller gave it, which never sizes it and takes no control on opening; with
+	 * `takesInput`, its transport can take the terminal's input at the person's request.
+	 */
+	view?(presentationId: TerminalPresentationId, takesInput: boolean): TerminalProjectionRequest;
 }

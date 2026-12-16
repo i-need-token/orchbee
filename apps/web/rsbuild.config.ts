@@ -50,10 +50,14 @@ export default defineConfig(({ command }) => ({
 	source: {
 		entry: {
 			index: './src/composition/entry.ts',
-			// The page that shows Agent records on this computer as conversations, for working on the
-			// conversation view; only the development server serves it.
+			// Pages only the development server serves: Agent records on this computer as
+			// conversations, for working on the conversation view, and one terminal in a Panel and in
+			// terminal islands at once, for working on the island.
 			...(command === 'dev'
-				? { 'agent-conversations': './src/agent-conversation-preview/entry.ts' }
+				? {
+						'agent-conversations': './src/agent-conversation-preview/entry.ts',
+						'terminal-island': './src/terminal-island-preview/entry.ts',
+					}
 				: {}),
 		},
 	},
