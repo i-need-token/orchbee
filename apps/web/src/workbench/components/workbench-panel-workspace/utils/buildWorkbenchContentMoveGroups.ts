@@ -1,6 +1,7 @@
 import type { ProductIconName } from '@orchbee/ui/components';
 
 import type { WorkbenchMoveScene } from '../../../model/readWorkbenchMoveScene';
+import type { WorkbenchAreaPlace } from '../../../model/workbench-docked-layout';
 import type {
 	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuGroup,
@@ -29,6 +30,8 @@ export interface WorkbenchContentMoveMessages {
 	readonly noOtherPanel: string;
 	readonly noOtherTab: string;
 	readonly onlyContent: string;
+	/** Where a docked Area sits, after its name where another in the list has the same. */
+	readonly place: (place: WorkbenchAreaPlace) => string;
 	readonly splitBelow: string;
 	readonly splitRight: string;
 	readonly workspace: string;
@@ -47,7 +50,8 @@ interface WorkbenchContentMoveGroupsOptions {
  * A content's Move to list, the same for its tab's right-click menu and the keyboard's menu: New Tab,
  * New floating window, Split right and Split below; Join Panel lists the Tab's other Panels, Into Tab
  * the Area's other Tabs, where the content joins the rightmost Panel, New Tab in Area the
- * Workspace's other Areas of Tabs, and Other Workspace the other Workspaces, where the content becomes
+ * Workspace's other Areas of Tabs, each after its name a floating window or, where another has its
+ * name, where a docked one sits, and Other Workspace the other Workspaces, where the content becomes
  * a new Tab of the layout. A row that would change nothing stays, dimmed, and says why.
  */
 export function buildWorkbenchContentMoveGroups({
@@ -62,6 +66,10 @@ export function buildWorkbenchContentMoveGroups({
 	const onlyContent = panel.contents.length === 1;
 	const aloneInTab = onlyContent && panels.length === 1;
 	const aloneInWindow = aloneInTab && scene.floating && scene.tabs.length === 1;
+	const areaDetail = ({ floating, place }: WorkbenchMoveScene['areas'][number]) => {
+		if (floating) return messages.floatingWindow;
+		return place === null ? undefined : messages.place(place);
+	};
 	// A row whose destination is null changes nothing; its detail says why, where its label does not.
 	const command = (
 		id: string,
@@ -154,7 +162,7 @@ export function buildWorkbenchContentMoveGroups({
 								area.floating ? 'open-in-window' : 'layout',
 								area.name === '' ? messages.layout : area.name,
 								{ kind: 'new-tab', terminalContextId: area.terminalContextId },
-								area.floating ? messages.floatingWindow : undefined,
+								areaDetail(area),
 							),
 						),
 						id: 'move-content-areas',
