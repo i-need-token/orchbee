@@ -1295,7 +1295,8 @@ pub(crate) enum Projection {
     TabList(Vec<TabRow>),
     TabGet(TabDoc),
     PanelList(Vec<PanelRow>),
-    PanelGet(PanelDoc),
+    /// Boxed: a Panel document holds its terminal's rows inline.
+    PanelGet(Box<PanelDoc>),
     /// The fresh process sample and the Server's identity result for the same Terminal.
     PanelProcessInfo(PanelProcessInfoDoc),
     TerminalList(TerminalListDocument),
@@ -2671,13 +2672,13 @@ pub(crate) fn project(command: &QueryCommand, snapshot: &Snapshot) -> Result<Pro
                 }
                 ContentRow::File { .. } => (None, Vec::new()),
             };
-            Ok(Projection::PanelGet(PanelDoc {
+            Ok(Projection::PanelGet(Box::new(PanelDoc {
                 row,
                 context: index.reference(context)?,
                 slot_path,
                 primary_presentation,
                 child_presentations,
-            }))
+            })))
         }
         QueryCommand::TerminalList { filter } => {
             terminal_list(snapshot, &index, filter.as_ref()).map(Projection::TerminalList)

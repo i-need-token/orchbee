@@ -18,7 +18,7 @@ fn panel() -> results::PanelDoc {
     else {
         panic!()
     };
-    panel
+    *panel
 }
 fn read() -> Read {
     Read {
