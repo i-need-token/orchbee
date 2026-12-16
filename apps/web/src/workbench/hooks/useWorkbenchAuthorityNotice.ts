@@ -34,6 +34,7 @@ import {
 import { formatWorkbenchConfiguredCommandName } from '../model/workbench-configured-command-name';
 import { workbenchWorktreeFailureDescriptor } from '../model/workbench-worktree-failure';
 import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
+import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type {
 	WorkbenchAgentNotResumed,
@@ -286,6 +287,8 @@ export function useWorkbenchAuthorityNotice(
 	projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime,
 	/** How this window shows each floating window, whose terminals the person sees unless shrunk. */
 	floatingAreaModes: WorkbenchFloatingAreaModes,
+	/** The docked Areas this window keeps out of view, whose terminals the person does not see. */
+	hiddenDockedAreas: WorkbenchHiddenDockedAreas,
 	/** Start Agent's effective shortcut, which a not-found start names; absent while it has none. */
 	startAgentShortcutLabel?: string,
 	/** The saved machines, whose names a refusal for a disconnected machine says. */
@@ -665,7 +668,11 @@ export function useWorkbenchAuthorityNotice(
 		const news = createWorkbenchAgentConfirmationNews();
 		const read = (): void => {
 			const shown = new Set(
-				listShownTerminalPresentationIds(projectWorkspaceRuntime, floatingAreaModes),
+				listShownTerminalPresentationIds(
+					projectWorkspaceRuntime,
+					floatingAreaModes,
+					hiddenDockedAreas,
+				),
 			);
 			const next = news(agentConfirmations.getSnapshot(), (id) => shown.has(id));
 			if (next === null) return;
@@ -676,7 +683,13 @@ export function useWorkbenchAuthorityNotice(
 		};
 		read();
 		return agentConfirmations.subscribe(read);
-	}, [agentConfirmations, floatingAreaModes, projectWorkspaceRuntime, setNotice]);
+	}, [
+		agentConfirmations,
+		floatingAreaModes,
+		hiddenDockedAreas,
+		projectWorkspaceRuntime,
+		setNotice,
+	]);
 	const reportSessionSwitcherFailure = useMemoizedFn(
 		({ descriptor, values }: WorkbenchSessionSwitcherNotice) => {
 			setNotice(

@@ -10,6 +10,7 @@ import {
 	snapshotTab,
 } from '../../../__tests__/server-workbench-snapshot';
 import { WorkbenchFloatingAreaModes } from '../../model/WorkbenchFloatingAreaModes';
+import { WorkbenchHiddenDockedAreas } from '../../model/WorkbenchHiddenDockedAreas';
 import type { WorkbenchAgentSnapshot } from '../../types/workbench-agent-observation';
 import { useWorkbenchAgentPaintWitness } from '../useWorkbenchAgentPaintWitness';
 
@@ -70,7 +71,14 @@ describe('Workbench Agent paint witness', () => {
 		const snapshot = observation(2n);
 		const painted = vi.fn<(shown: WorkbenchAgentSnapshot, ids: ReadonlySet<string>) => void>();
 		renderHook(() =>
-			useWorkbenchAgentPaintWitness(snapshot, runtime, modes, { current: element }, painted),
+			useWorkbenchAgentPaintWitness(
+				snapshot,
+				runtime,
+				modes,
+				new WorkbenchHiddenDockedAreas(),
+				{ current: element },
+				painted,
+			),
 		);
 		await paint();
 		expect(painted).toHaveBeenLastCalledWith(snapshot, new Set());

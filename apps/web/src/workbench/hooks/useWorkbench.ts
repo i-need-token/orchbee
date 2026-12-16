@@ -118,6 +118,7 @@ import type { NameDialogBlankRule } from '../components/name-dialog/NameDialog';
 import { guardFileContentCloses } from '../model/guardFileContentCloses';
 import { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
 import { WorkbenchFloatingAreaPlaces } from '../model/WorkbenchFloatingAreaPlaces';
+import { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import { WorkbenchMaximizedAreas } from '../model/WorkbenchMaximizedAreas';
 import { useWorkbenchAreaFocus } from './useWorkbenchAreaFocus';
 import {
@@ -667,10 +668,12 @@ export function useWorkbench({
 		[authority, projectWorkspaceRuntime],
 	);
 	const [floatingAreaModes] = React.useState(() => new WorkbenchFloatingAreaModes());
+	const [hiddenDockedAreas] = React.useState(() => new WorkbenchHiddenDockedAreas());
 	const authorityNotice = useWorkbenchAuthorityNotice(
 		guardedAuthority,
 		projectWorkspaceRuntime,
 		floatingAreaModes,
+		hiddenDockedAreas,
 		startAgentShortcutLabel,
 		otherMachines,
 	);
@@ -1345,6 +1348,7 @@ export function useWorkbench({
 	});
 	const areaLayout = useWorkbenchAreaLayout({
 		authority: authorityNotice.authority,
+		hiddenDockedAreas,
 		invoke: actions.invoke,
 		invokeSelfReporting: actions.invokeSelfReporting,
 		maximizedAreas,

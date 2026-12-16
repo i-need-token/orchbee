@@ -15,6 +15,7 @@ import {
 } from '../../../__tests__/server-workbench-snapshot';
 import type { WorkbenchAgentSnapshot } from '../../types/workbench-agent-observation';
 import { WorkbenchFloatingAreaModes } from '../../model/WorkbenchFloatingAreaModes';
+import { WorkbenchHiddenDockedAreas } from '../../model/WorkbenchHiddenDockedAreas';
 import { useWorkbenchAgentPresentation } from '../useWorkbenchAgentPresentation';
 
 describe('useWorkbenchAgentPresentation', () => {
@@ -46,6 +47,7 @@ describe('useWorkbenchAgentPresentation', () => {
 			() =>
 				useWorkbenchAgentPresentation({
 					floatingAreaModes: new WorkbenchFloatingAreaModes(),
+					hiddenDockedAreas: new WorkbenchHiddenDockedAreas(),
 					navigateAgent: () => undefined,
 					notificationObserver: undefined,
 					notificationSession: () => null,

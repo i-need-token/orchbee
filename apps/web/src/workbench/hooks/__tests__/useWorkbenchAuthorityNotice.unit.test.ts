@@ -29,6 +29,7 @@ import type {
 } from '../../types/workbench-authority';
 import type { WorkbenchWorktreeOutcome, WorkbenchWorktrees } from '../../types/workbench-worktrees';
 import { WorkbenchFloatingAreaModes } from '../../model/WorkbenchFloatingAreaModes';
+import { WorkbenchHiddenDockedAreas } from '../../model/WorkbenchHiddenDockedAreas';
 import { useWorkbenchAuthorityNotice } from '../useWorkbenchAuthorityNotice';
 
 const STOPPED = FIXTURE_INTL.formatMessage(workbenchMessages.tabCloseFailed, {
@@ -103,7 +104,13 @@ function closeShown(
 	} satisfies Partial<WorkbenchAuthority>);
 	const runtime = createSnapshotRuntime(workspacesSnapshot(1, [1, 2]));
 	const rendered = renderHook(
-		() => useWorkbenchAuthorityNotice(authority, runtime, new WorkbenchFloatingAreaModes()),
+		() =>
+			useWorkbenchAuthorityNotice(
+				authority,
+				runtime,
+				new WorkbenchFloatingAreaModes(),
+				new WorkbenchHiddenDockedAreas(),
+			),
 		{
 			wrapper: I18nWrapper,
 		},
@@ -167,7 +174,13 @@ describe('useWorkbenchAuthorityNotice', () => {
 		});
 		const runtime = createSnapshotRuntime(workspacesSnapshot(1, [1, 2]));
 		const { result } = renderHook(
-			() => useWorkbenchAuthorityNotice(authority, runtime, new WorkbenchFloatingAreaModes()),
+			() =>
+				useWorkbenchAuthorityNotice(
+					authority,
+					runtime,
+					new WorkbenchFloatingAreaModes(),
+					new WorkbenchHiddenDockedAreas(),
+				),
 			{
 				wrapper: I18nWrapper,
 			},
@@ -272,7 +285,13 @@ describe('useWorkbenchAuthorityNotice', () => {
 			const authority = inertWorkbenchAuthority();
 			const runtime = createSnapshotRuntime(workspacesSnapshot(1, [1, 2]));
 			const refused = renderHook(
-				() => useWorkbenchAuthorityNotice(authority, runtime, new WorkbenchFloatingAreaModes()),
+				() =>
+					useWorkbenchAuthorityNotice(
+						authority,
+						runtime,
+						new WorkbenchFloatingAreaModes(),
+						new WorkbenchHiddenDockedAreas(),
+					),
 				{
 					wrapper: localeWrapper(locale),
 				},
@@ -288,7 +307,13 @@ describe('useWorkbenchAuthorityNotice', () => {
 			});
 
 			const surfaced = renderHook(
-				() => useWorkbenchAuthorityNotice(authority, runtime, new WorkbenchFloatingAreaModes()),
+				() =>
+					useWorkbenchAuthorityNotice(
+						authority,
+						runtime,
+						new WorkbenchFloatingAreaModes(),
+						new WorkbenchHiddenDockedAreas(),
+					),
 				{
 					wrapper: localeWrapper(locale),
 				},

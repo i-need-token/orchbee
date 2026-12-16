@@ -6,6 +6,7 @@ import {
 	getDisplayedTerminal,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
+import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import type {
 	WorkbenchProjectWorkspaceRuntime,
 	WorkbenchTerminalContext,
@@ -28,11 +29,13 @@ function shownIn(context: WorkbenchTerminalContext): TerminalPresentationId[] {
 /**
  * Every terminal the person can see in the active Workspace: those its floating windows show, as
  * windows or expanded, and those its docked Areas show unless an expanded window covers them. A
- * window shrunk to picture in picture shows no terminal. None where no Workspace is open.
+ * window shrunk to picture in picture shows no terminal, nor does a docked Area the window keeps out
+ * of view, folded or behind a maximized Area. None where no Workspace is open.
  */
 export function listShownTerminalPresentationIds(
 	projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime,
 	modes: WorkbenchFloatingAreaModes,
+	hiddenDockedAreas: WorkbenchHiddenDockedAreas,
 ): readonly TerminalPresentationId[] {
 	const { activeLocation, workspaces } = projectWorkspaceRuntime.getSnapshot();
 	const workspace =
@@ -44,7 +47,11 @@ export function listShownTerminalPresentationIds(
 		(id) => modes.modeOf(id) !== 'pip',
 	);
 	const covered = windows.some((id) => modes.modeOf(id) === 'expanded');
-	return [...(covered ? [] : listWorkspaceDockedContexts(workspace)), ...windows]
+	const hidden = hiddenDockedAreas.getSnapshot();
+	const docked = covered
+		? []
+		: listWorkspaceDockedContexts(workspace).filter((id) => !hidden.has(id));
+	return [...docked, ...windows]
 		.flatMap((id) => {
 			const context = projectWorkspaceRuntime.getTerminalContext(id);
 			return context === null ? [] : [context];
