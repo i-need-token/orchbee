@@ -28,6 +28,7 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.coverage.unreadable': '{count, number} couldn’t be read',
 	'agentConversationPreview.empty':
 		'Choose a folder of records, such as ~/.claude/projects, ~/.codex/sessions or ~/.gemini/antigravity-cli',
+	'agentConversationPreview.fileLink.unopenable': 'Files can’t be opened in the preview',
 	'agentConversationPreview.filter': 'Filter by title',
 	'agentConversationPreview.form.changesMany': 'Many changed files',
 	'agentConversationPreview.form.detailsImages': 'Result with images',

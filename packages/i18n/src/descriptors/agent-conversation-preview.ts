@@ -128,6 +128,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.readings.file',
 		'The record’s size and how many turns and entries it holds.',
 	),
+	fileLinkUnopenable: message(
+		'agentConversationPreview.fileLink.unopenable',
+		'Notice shown for a few seconds after a person chooses a link to a file in a message; the preview page cannot open files.',
+	),
 	filter: message(
 		'agentConversationPreview.filter',
 		'Placeholder of the field that filters the list of conversations.',

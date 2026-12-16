@@ -1,13 +1,14 @@
-import { resolveOrchbeeLocale } from '@orchbee/i18n';
+import { agentConversationPreviewMessages, resolveOrchbeeLocale } from '@orchbee/i18n';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { TranscriptWorkerClient } from '../agent-transcripts';
 import { loadCodeEditor, prefetchCodeEditor } from '../code-editor';
-import { loadMarkdownPreview } from '../markdown-preview';
+import { loadMarkdownPreview, markdownLinkTarget } from '../markdown-preview';
 import { ConversationPreview } from './components/conversation-preview/ConversationPreview';
 import { CoverageScan } from './CoverageScan';
 import { OpenedTranscript, type PreviewMessagePorts } from './OpenedTranscript';
+import { PreviewNotice } from './PreviewNotice';
 import { PreviewReadings } from './PreviewReadings';
 import { PreviewReplay } from './PreviewReplay';
 import { PreviewScenarios } from './PreviewScenarios';
@@ -37,12 +38,16 @@ export function startConversationPreview(view: Window): void {
 	const readings = new PreviewReadings(view);
 	const stopReadings = readings.start();
 	const library = new TranscriptLibrary(client);
+	const notice = new PreviewNotice(view);
 	const messagePorts: PreviewMessagePorts = {
 		// The code editor keeps the language the page first loaded it in.
 		highlight: (code, language) =>
 			loadCodeEditor(locale).then((runtime) => runtime.tokenizeCode(code, language, runtime)),
 		openLink: (href) => {
 			if (WEB_ADDRESS.test(href)) view.open(href, '_blank', 'noopener,noreferrer');
+			// The page reads no files, so a link to one says so instead of doing nothing.
+			else if (markdownLinkTarget(href).kind === 'path')
+				notice.say(agentConversationPreviewMessages.fileLinkUnopenable);
 		},
 	};
 	const opened = new OpenedTranscript(client, library, readings, messagePorts);
@@ -67,6 +72,7 @@ export function startConversationPreview(view: Window): void {
 			replay.stop();
 			stopFollowing();
 			scenarios.leave();
+			notice.stop();
 			client.dispose();
 		},
 		{ once: true },
@@ -74,6 +80,7 @@ export function startConversationPreview(view: Window): void {
 	createRoot(container).render(
 		createElement(ConversationPreview, {
 			library,
+			notice,
 			opened,
 			readings,
 			replay,
