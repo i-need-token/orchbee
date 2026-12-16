@@ -219,8 +219,10 @@ one on that side, the one sharing the most of that edge. The Tab keys act on the
 
 `Ctrl+b Z` maximizes the focused Area over the layout's others until pressed again or until this
 window focuses another Area of the layout; nothing folds while it covers them, and a floating window
-still shows over it. On a floating window `Ctrl+b Z` expands it over the layout or returns it to its
-box. `Ctrl+b z` stays the focused Panel's maximize. Like the folds, it never reaches the Server.
+still shows over it. `Ctrl+b F` and the `Ctrl+b` arrows still reach the Areas it covers, an arrow
+finding the one beside it in the layout as it stands restored, and reaching one restores the
+layout. On a floating window `Ctrl+b Z` expands it over the layout or returns it to its box.
+`Ctrl+b z` stays the focused Panel's maximize. Like the folds, it never reaches the Server.
 
 The sidebar and navigator list each Workspace once, at its first Area. Selecting a Workspace there,
 or with the Workspace keys, shows it again on the Area of Tabs this window showed there last, while

@@ -61,9 +61,11 @@ impl WorkbenchClientUi {
         direction: crate::client_view::PanelDirection,
     ) -> super::ClientActionDisposition {
         use crate::client_view::PanelDirection;
+        // A maximized Area covers the others but still has them beside it: reaching one
+        // restores the layout.
         let target = self.layout_areas.and_then(|areas| {
             let view = self.view();
-            let layout = view.docked_layout(&areas)?;
+            let layout = view.restored_layout(&areas)?;
             let from = layout.place(view.shown_area_id()?)?;
             layout
                 .places
