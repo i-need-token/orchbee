@@ -519,8 +519,7 @@ pub(crate) fn two_tabs() -> Snapshot {
     let PanelNode::Panel(found_panel) = &mut second.root else {
         unreachable!()
     };
-    let Some(found_terminal) = found_panel.content.terminal_mut()
-    else {
+    let Some(found_terminal) = found_panel.content.terminal_mut() else {
         unreachable!()
     };
     let panel_id = &mut found_panel.panel_id;
