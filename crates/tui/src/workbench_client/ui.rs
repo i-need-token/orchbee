@@ -2684,6 +2684,7 @@ impl WorkbenchClientUi {
             // So does the selection leaving a Tab whose close the Server accepted, and a Panel
             // leaving a child terminal whose close it accepted.
             changed |= self.follow_leaving_selection(&mailbox);
+            changed |= self.follow_leaving_area();
             changed |= self.follow_leaving_child();
             changed |= self.follow_shown_terminal(&mailbox);
             changed |= self.observe_typed_terminal();

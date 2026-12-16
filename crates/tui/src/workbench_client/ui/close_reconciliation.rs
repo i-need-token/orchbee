@@ -35,6 +35,35 @@ impl WorkbenchClientUi {
         }
     }
 
+    /// Settles the reconciliation of a close that took a Tab of an Area this window left: the
+    /// close is consumed and the worker goes on.
+    fn consume_left_close_reconciliation(
+        &mut self,
+        mailbox: &Arc<CommandMailbox>,
+        wait: &UiWaitKey,
+        marker: CloseReconciliationMarker,
+    ) -> bool {
+        let Some(state) = &mut self.state else {
+            self.retire(CarrierFailure::Protocol);
+            return true;
+        };
+        let result = mailbox.deposit_ui_reply_before(wait, &self.clock, |_| {
+            state.consume_left_close_reconciliation(&marker)?;
+            Ok(UiReply::CloseReconciliation(Box::new(
+                CloseReconciliationSettlement::new(
+                    marker,
+                    RefreshDecision::Continue,
+                    state.desired().cloned(),
+                ),
+            )))
+        });
+        match result {
+            Ok(MutationResult::Applied) => self.validate_state(),
+            Ok(MutationResult::Stale) => false,
+            Err(error) => self.handle_event_error(error),
+        }
+    }
+
     pub(super) fn apply_close_reconciliation_event(
         &mut self,
         mailbox: &Arc<CommandMailbox>,
@@ -42,6 +71,13 @@ impl WorkbenchClientUi {
         marker: CloseReconciliationMarker,
         outcome: orchbee_workbench_protocol::WorkbenchSnapshotOutcome,
     ) -> bool {
+        if self
+            .state
+            .as_ref()
+            .is_some_and(|state| state.close_left_with_area(&marker))
+        {
+            return self.consume_left_close_reconciliation(mailbox, &wait, marker);
+        }
         // The presentation index consumes the snapshot only when this reply
         // installs a membership candidate from it — a failed
         // reconciliation's `Continue` never feeds it.

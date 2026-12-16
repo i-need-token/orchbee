@@ -331,9 +331,9 @@ impl WorkbenchClientState {
             .area_locations()
             .into_iter()
             .filter(|location| {
-                location
-                    .terminal_context_id()
-                    .is_some_and(|area| self.cache.floats(area))
+                location.terminal_context_id().is_some_and(|area| {
+                    self.cache.floats(area) && !self.area_leaves_with_close(area)
+                })
             })
             .filter(|location| location != self.cache.location())
             .filter(|location| {
@@ -360,6 +360,7 @@ impl WorkbenchClientState {
                 self.cache
                     .location_of(&window.terminal_context_id)
                     .is_some()
+                    && !self.area_leaves_with_close(&window.terminal_context_id)
             })
             .map(|window| FloatingBox {
                 terminal_context_id: window.terminal_context_id.clone(),

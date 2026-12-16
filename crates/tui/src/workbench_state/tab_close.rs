@@ -441,19 +441,29 @@ pub(crate) struct CloseState {
 }
 
 impl CloseState {
-    /// No close work is open. Retained Panel closes between their reads are none, however many:
-    /// each follows its own leaf, which a membership that no longer draws that leaf ends, so none
-    /// holds navigation or structure.
-    pub(super) fn permits_retired_membership(&self) -> bool {
+    /// No close work holds the membership of the Areas of Tabs `holds` names. Retained Panel
+    /// closes between their reads are none, however many: each follows its own leaf, which a
+    /// membership that no longer draws that leaf ends, so none holds navigation or structure. Nor
+    /// is the close of a Tab in any other Area, as of one this window left while the close the
+    /// Server accepted took its Tabs away.
+    pub(super) fn permits_membership_of(
+        &self,
+        holds: impl Fn(&WorkbenchTerminalContextId) -> bool,
+    ) -> bool {
+        let held = |target: &CloseTarget| holds(&target.terminal_context_id);
         self.records.iter().all(|record| {
-            record.selection.target.panel_id.is_some()
+            !held(&record.selection.target)
+                || record.selection.target.panel_id.is_some()
                 || (record.reconciliation.is_none()
                     && record.closed_revision.is_none()
                     && (record.uncertain || record.request_scoped_unknown))
         }) && self.confirmation.is_none()
-            && self.pending.is_none()
+            && self
+                .pending
+                .as_ref()
+                .is_none_or(|operation| !held(operation.key().target()))
             && self.completed_handoff.is_none()
-            && self.manual_pass.is_empty()
+            && self.manual_pass.iter().all(|target| !held(target))
             && matches!(self.carrier, CloseCarrier::Client)
     }
 

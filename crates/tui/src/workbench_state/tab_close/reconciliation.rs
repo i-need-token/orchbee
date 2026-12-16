@@ -231,7 +231,8 @@ impl WorkbenchClientState {
         self.prune_consumed_close_records();
     }
 
-    fn prune_consumed_close_records(&mut self) {
+    /// Drops each consumed close the worker released whose Tab this window no longer holds.
+    pub(crate) fn prune_consumed_close_records(&mut self) {
         let pending = self
             .close
             .pending

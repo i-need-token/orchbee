@@ -231,6 +231,11 @@ restart, come back on the Area of the layout this window showed. When the Area t
 leaves its Workspace, merged into another, emptied by a move or closed, the window shows the Area
 nearest it in the layout it showed, by the splits between them, at the Tab it showed there last; for
 a floating Area, the Area of the layout this window focused last in its place; else the first Area.
+An Area this window's own close empties does not wait for that: once the Server accepts the close
+of every Tab it holds, it leaves the layout and the keys go to that Area, while the close finishes
+and the Session takes the Area away. The close of a Tab in an Area this window has left holds
+nothing of the one it shows. A Workspace's lone docked Area stays, empty, and a close that fails
+brings its Area back.
 
 ## Floating Areas
 

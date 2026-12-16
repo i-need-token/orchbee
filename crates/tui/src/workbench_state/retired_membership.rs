@@ -34,7 +34,7 @@ impl WorkbenchClientState {
             return None;
         };
         if !self.invariant_holds()
-            || !self.close.permits_retired_membership()
+            || !self.close_permits_membership(false)
             || self.pending_refresh.is_some()
             || self.pending_mutation.is_some()
             || self.setup_blocks_structure()
@@ -64,7 +64,7 @@ impl WorkbenchClientState {
             && self.cache == origin.baseline
             && self.desired.as_ref() == Some(origin.evidence.poll.pane())
             && self.panes.iter().all(|record| !record.attached())
-            && self.close.permits_retired_membership()
+            && self.close_permits_membership(false)
             && self.pending_mutation.is_none()
             && !self.setup_blocks_structure()
             && !self.workspace_close_blocks_membership()

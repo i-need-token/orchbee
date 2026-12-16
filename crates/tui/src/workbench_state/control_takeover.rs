@@ -155,7 +155,7 @@ impl WorkbenchClientState {
             || self.mutation_blocks_structure()
             || self.rename_draft_blocks_structure()
             || self.panel_close.confirmation().is_some()
-            || !self.close.permits_retired_membership()
+            || !self.close_permits_membership(false)
             || !matches!(self.phase, ClientPhase::Ready(_))
         {
             return None;
