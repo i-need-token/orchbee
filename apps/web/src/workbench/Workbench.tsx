@@ -157,6 +157,8 @@ function useNoFileBarView(): null {
 const NO_WORKSPACE_AREA = '';
 /** A menu button, whose press opens its menu rather than starting a drag of the row it stands in. */
 const AREA_MENU = '[aria-haspopup="menu"]';
+/** A row's own control, which a press focuses wherever the row stands. */
+const ROW_CONTROL = 'button';
 /** A folded Area shown over the layout, below the layout's top row, reaches none of its edges. */
 const FOLDED_AREA_PLACE: WorkbenchDockedAreaPlace = { end: false, start: false, top: false };
 
@@ -1169,6 +1171,13 @@ export function Workbench({
 			: (event: React.PointerEvent<HTMLElement>) => {
 					const menu = event.target instanceof Element && event.target.closest(AREA_MENU) !== null;
 					if (menu) return;
+					// A press on the docked row's blank space gives the keys to nothing; over the layout it
+					// leaves them where they are, so neither the page nor the terminal beneath takes them.
+					const blank =
+						event.button === 0 &&
+						event.isPrimary &&
+						!(event.target instanceof Element && event.target.closest(ROW_CONTROL) !== null);
+					if (placeFileBar !== undefined && blank) event.preventDefault();
 					const areaBefore = projectWorkspaceRuntime.getFocusedArea();
 					const { activeElement: keys, body } = event.currentTarget.ownerDocument;
 					areaDrags.pressArea(
