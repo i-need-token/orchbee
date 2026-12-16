@@ -39,6 +39,7 @@ import {
 import {
 	findWorkbenchWorkspace,
 	listWorkspaceDockedContexts,
+	workspaceHoldsArea,
 	type ProjectWorkspaceState,
 	type WorkbenchActiveLocation,
 } from '../../project-workspace';
@@ -791,6 +792,43 @@ export function useWorkbench({
 		() => projectWorkspaceRuntime.bindTerminalInputFocus(claimTerminalInputFocus),
 		[claimTerminalInputFocus, projectWorkspaceRuntime],
 	);
+	// The Area of Tabs the keys act on can leave its Workspace, closed, merged or moved by any window,
+	// taking the element that held the keyboard with it: the Area that takes the keys then takes the
+	// keyboard too, where nothing else holds it.
+	const { requestTerminalFocus } = focusRouting;
+	React.useEffect(() => {
+		const readKeys = () => {
+			const { activeLocation } = projectWorkspaceRuntime.getSnapshot();
+			const area = projectWorkspaceRuntime.getFocusedTerminalContext()?.terminalContextId;
+			return activeLocation.kind === 'workspace' && area !== undefined
+				? { area, workspaceId: activeLocation.workspaceId }
+				: null;
+		};
+		let keys = readKeys();
+		let frame: number | null = null;
+		const unsubscribe = projectWorkspaceRuntime.subscribeClientView(() => {
+			const before = keys;
+			keys = readKeys();
+			if (before === null || keys === null || before.area === keys.area) return;
+			if (before.workspaceId !== keys.workspaceId) return;
+			const workspace = findWorkbenchWorkspace(
+				projectWorkspaceRuntime.getSnapshot(),
+				keys.workspaceId,
+			);
+			if (workspace === undefined || workspaceHoldsArea(workspace, before.area)) return;
+			if (frame !== null) cancelAnimationFrame(frame);
+			// Once React has taken the Area away.
+			frame = requestAnimationFrame(() => {
+				frame = null;
+				const active = document.activeElement;
+				if (active === null || active === document.body) requestTerminalFocus();
+			});
+		});
+		return () => {
+			unsubscribe();
+			if (frame !== null) cancelAnimationFrame(frame);
+		};
+	}, [projectWorkspaceRuntime, requestTerminalFocus]);
 	const layoutFocusRouter = useWorkbenchMobileFocusRouter({
 		focusRouting,
 		hasTabs: tabModel !== undefined,
@@ -1215,8 +1253,11 @@ export function useWorkbench({
 	const [tabMoveMenu] = React.useState(() => new WorkbenchMoveMenu<WorkbenchTabMoveMenuTarget>());
 	const [maximizedAreas] = React.useState(() => new WorkbenchMaximizedAreas());
 	const [floatDrop] = React.useState(() => new WorkbenchFloatDrop());
+	const returnDragKeys = useMemoizedFn(() => {
+		focusRouting.requestTerminalFocus();
+	});
 	const [dragHover] = React.useState(
-		() => new WorkbenchDragHover(projectWorkspaceRuntime, floatingAreaModes),
+		() => new WorkbenchDragHover(projectWorkspaceRuntime, floatingAreaModes, returnDragKeys),
 	);
 	const contentMoves = React.useMemo<WorkbenchContentMoves>(
 		() => ({
