@@ -97,6 +97,11 @@ export interface FileBarColumnProps {
 	readonly activeSide: FileChangeSide | null;
 	/** The view the column shows. */
 	readonly activeView: FileBarViewId;
+	/**
+	 * The File Bar's Area menu as it opens, which a ⋯ ending the toggles row shows; null where the
+	 * column shows none, as in a floating window, whose own menu has it.
+	 */
+	readonly areaMenu: (() => readonly FileBarRowMenuEntry[]) | null;
 	/** The latest ask of a command outside the Explorer, which takes it once; null before the first. */
 	readonly explorerRequest: FileExplorerProps['request'];
 	/** Where the Explorer's compare commands and Open With show files. */

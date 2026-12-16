@@ -1,5 +1,5 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import { fileBarMessages, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import {
 	Button,
 	ContextMenu,
@@ -25,6 +25,7 @@ import { WorkbenchActionContextMenuContent } from '../workbench-action-context-m
 import { WorkbenchActionDropdownMenuContent } from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
 import type { WorkbenchTerminalContext } from '../../model/WorkbenchProjectWorkspaceRuntime';
 import { FloatingAreaPip } from './components/floating-area-pip/FloatingAreaPip';
+import { FloatingPipCard } from './components/floating-pip-card/FloatingPipCard';
 import { useFloatingAreasOverDividers } from './hooks/useFloatingAreasOverDividers';
 import {
 	fittedFloatingAreaPlace,
@@ -54,9 +55,34 @@ export interface WorkbenchFloatingAreasBeside {
 	readonly corner: WorkbenchFloatingAreaCorner;
 }
 
+/** The shown Workspace's File Bar while it floats and shows in this window, as one more window. */
+export interface WorkbenchFloatingFileBar {
+	/** Its views, which fill its window below the title bar. */
+	readonly body: React.ReactNode;
+	/** What its picture in picture says beneath its name: the view it shows. */
+	readonly detail: string;
+	/** Hides it in this window, which its window's close does, since a File Bar never closes. */
+	readonly hide: () => void;
+	/** Its Area, which names its window among the floating ones. */
+	readonly id: string;
+	/** Its window's own rows of its menu, between how it shows and its Hide: Put back in layout. */
+	readonly menuEntries: readonly WorkbenchActionMenuEntry[];
+	/** Shows its active view with the keys, which brings its window out of picture in picture. */
+	readonly restore: () => void;
+	/** Shrinks its window to picture in picture, giving the keys it held back to the terminal. */
+	readonly shrink: () => void;
+}
+
+/** A floating window: an Area of Tabs, or the File Bar. */
+type FloatingWindow =
+	| { readonly context: WorkbenchTerminalContext; readonly id: string; readonly kind: 'tabs' }
+	| { readonly fileBar: WorkbenchFloatingFileBar; readonly id: string; readonly kind: 'file-bar' };
+
 interface WorkbenchFloatingAreasProps {
 	/** The shown Workspace's floating Areas of Tabs, oldest first. */
 	readonly areas: readonly WorkbenchTerminalContext[];
+	/** The shown Workspace's File Bar while it floats and shows in this window; null otherwise. */
+	readonly fileBar: WorkbenchFloatingFileBar | null;
 	/**
 	 * Another picture in picture, which no card covers: its corner's cards stand past it, in one
 	 * column with it, and every other card that would meet it does too.
@@ -124,7 +150,7 @@ interface FloatingAreaPipLayout {
 
 const NO_PIP_LAYOUT: FloatingAreaPipLayout = { lifted: null, places: NO_PIP_PLACES };
 
-/** A card, which names its window's Area of Tabs. */
+/** A card, which names its window. */
 const PIP_SELECTOR = '[data-slot="workbench-floating-pip"]';
 
 /** A card's first row, which names what its window shows. */
@@ -151,7 +177,7 @@ function readPipPlaces(
 	const sizes = new Map<string, { head: number; height: number; width: number }>();
 	for (const scope of lift === null ? [layer] : [layer, lift]) {
 		for (const card of scope.querySelectorAll(PIP_SELECTOR)) {
-			const id = card.getAttribute('data-terminal-context-id');
+			const id = card.getAttribute('data-floating-window-id');
 			if (id === null) continue;
 			const box = card.getBoundingClientRect();
 			const title = card.querySelector(PIP_TITLE_SELECTOR)?.getBoundingClientRect();
@@ -233,6 +259,7 @@ function onTitleBar({ currentTarget, target }: React.SyntheticEvent): boolean {
 export function WorkbenchFloatingAreas({
 	areas,
 	beside,
+	fileBar,
 	lift,
 	menuEntries,
 	agentStatuses,
@@ -251,9 +278,18 @@ export function WorkbenchFloatingAreas({
 		modes.getSnapshot,
 		modes.getSnapshot,
 	);
+	// The File Bar's window stands with the others, the newest.
+	const floatingWindows: readonly FloatingWindow[] = [
+		...areas.map((context) => ({
+			context,
+			id: context.terminalContextId,
+			kind: 'tabs' as const,
+		})),
+		...(fileBar === null ? [] : [{ fileBar, id: fileBar.id, kind: 'file-bar' as const }]),
+	];
 	// A window keeps the mode it first appeared with.
 	React.useLayoutEffect(() => {
-		modes.adopt(areas.map((area) => area.terminalContextId));
+		modes.adopt(floatingWindows.map(({ id }) => id));
 	});
 	const corners = React.useSyncExternalStore(modes.subscribe, modes.getCorners, modes.getCorners);
 	const places = React.useSyncExternalStore(
@@ -300,8 +336,8 @@ export function WorkbenchFloatingAreas({
 	const { keep } = placeStore;
 	const kept = new Map(places.map((place) => [place.id, place]));
 	// Windows shown as windows; one with no kept place yet opens clear of the ones standing there.
-	const standing = areas
-		.map(({ terminalContextId }) => terminalContextId)
+	const standing = floatingWindows
+		.map(({ id }) => id)
 		.filter((id) => (shownModes.get(id) ?? modes.modeOf(id)) !== 'pip');
 	// A terminal area laid out to nothing, as a hidden one is, has no place to open a window at yet.
 	const opening =
@@ -375,16 +411,38 @@ export function WorkbenchFloatingAreas({
 		const at = places.findIndex((place) => place.id === id);
 		return at < 0 ? places.length + 1 + index : at + 1;
 	};
+	const shrink = (window: FloatingWindow): void => {
+		if (window.kind === 'tabs') onShrink(window.id);
+		else window.fileBar.shrink();
+	};
+	// A window closes with all its Tabs; the File Bar's hides in this window instead.
+	const closeOf = (window: FloatingWindow) =>
+		window.kind === 'tabs'
+			? {
+					destructive: true,
+					label: intl.formatMessage(workbenchMessages.floatingWindowClose),
+					run: () => onClose(window.id),
+				}
+			: {
+					destructive: false,
+					label: intl.formatMessage(fileBarMessages.hideFileBar),
+					run: window.fileBar.hide,
+				};
 	// A window's menu: how it shows, its own rows, then its Close.
-	const windowMenu = (id: string, expanded: boolean): readonly WorkbenchActionMenuEntry[] => {
-		const own = menuEntries(id);
+	const windowMenu = (
+		window: FloatingWindow,
+		expanded: boolean,
+	): readonly WorkbenchActionMenuEntry[] => {
+		const { id } = window;
+		const own = window.kind === 'tabs' ? menuEntries(id) : window.fileBar.menuEntries;
+		const close = closeOf(window);
 		return [
 			{
 				icon: 'picture-in-picture',
 				id: 'pip',
 				kind: 'command',
 				label: intl.formatMessage(workbenchMessages.floatingWindowPip),
-				onSelect: () => onShrink(id),
+				onSelect: () => shrink(window),
 			},
 			{
 				icon: expanded ? 'screen-normal' : 'screen-full',
@@ -402,35 +460,52 @@ export function WorkbenchFloatingAreas({
 				: [{ id: 'floating-window-rows', kind: 'separator' } as const, ...own]),
 			{ id: 'floating-window-close', kind: 'separator' },
 			{
-				destructive: true,
+				destructive: close.destructive,
 				icon: 'close',
 				id: 'close',
 				kind: 'command',
-				label: intl.formatMessage(workbenchMessages.floatingWindowClose),
-				onSelect: () => onClose(id),
+				label: close.label,
+				onSelect: close.run,
 			},
 		];
 	};
 	const windows: React.ReactNode[] = [];
 	const pips: FloatingAreaPipEntry[] = [];
-	for (const [index, context] of areas.entries()) {
-		const id = context.terminalContextId;
+	for (const [index, window] of floatingWindows.entries()) {
+		const { id } = window;
 		const mode = shownModes.get(id) ?? modes.modeOf(id);
+		const close = closeOf(window);
 		if (mode === 'pip') {
 			pips.push({
 				corner: corners.get(id) ?? 'bottom-right',
 				id,
-				node: (
-					<FloatingAreaPip
-						agentStatuses={agentStatuses}
-						area={container}
-						context={context}
-						lastLines={lastLines}
-						onClose={() => onClose(id)}
-						onMove={(to) => modes.moveCorner(id, to)}
-						onRestore={() => onRestore(id)}
-					/>
-				),
+				node:
+					window.kind === 'tabs' ? (
+						<FloatingAreaPip
+							agentStatuses={agentStatuses}
+							area={container}
+							context={window.context}
+							lastLines={lastLines}
+							onClose={close.run}
+							onMove={(to) => modes.moveCorner(id, to)}
+							onRestore={() => onRestore(id)}
+						/>
+					) : (
+						<FloatingPipCard
+							agentStatus={undefined}
+							area={container}
+							closeLabel={close.label}
+							count={1}
+							detail={window.fileBar.detail}
+							id={id}
+							lastLine={null}
+							name={intl.formatMessage(fileBarMessages.label)}
+							onClose={close.run}
+							onMove={(to) => modes.moveCorner(id, to)}
+							onRestore={window.fileBar.restore}
+							terminalContextId={undefined}
+						/>
+					),
 			});
 			continue;
 		}
@@ -443,9 +518,10 @@ export function WorkbenchFloatingAreas({
 				aria-label={intl.formatMessage(workbenchMessages.floatingWindowLabel)}
 				className={styles['window']}
 				data-dragging={drag?.id === id || undefined}
+				data-floating-window-id={id}
 				data-mode={mode}
 				data-slot='workbench-floating-window'
-				data-terminal-context-id={id}
+				data-terminal-context-id={window.kind === 'tabs' ? id : undefined}
 				key={id}
 				onPointerDownCapture={() => raise(id)}
 				// Expanded, the window covers the terminal area whatever its place.
@@ -475,7 +551,11 @@ export function WorkbenchFloatingAreas({
 						onPointerUp={endDrag}
 						render={<header />}
 					>
-						<div className={styles['tabRow']}>{renderTabRow(context)}</div>
+						{window.kind === 'tabs' ? (
+							<div className={styles['tabRow']}>{renderTabRow(window.context)}</div>
+						) : (
+							<div className={styles['title']}>{intl.formatMessage(fileBarMessages.label)}</div>
+						)}
 						<div className={styles['buttons']}>
 							<DropdownMenu>
 								<DropdownMenuTrigger
@@ -491,12 +571,12 @@ export function WorkbenchFloatingAreas({
 								</DropdownMenuTrigger>
 								<WorkbenchActionDropdownMenuContent
 									align='end'
-									entries={windowMenu(id, expanded)}
+									entries={windowMenu(window, expanded)}
 								/>
 							</DropdownMenu>
 							<Button
 								aria-label={intl.formatMessage(workbenchMessages.floatingWindowPip)}
-								onClick={() => onShrink(id)}
+								onClick={() => shrink(window)}
 								size='icon-sm'
 								variant='ghost'
 							>
@@ -514,19 +594,16 @@ export function WorkbenchFloatingAreas({
 							>
 								<ProductIcon name={expanded ? 'screen-normal' : 'screen-full'} />
 							</Button>
-							<Button
-								aria-label={intl.formatMessage(workbenchMessages.floatingWindowClose)}
-								onClick={() => onClose(id)}
-								size='icon-sm'
-								variant='ghost'
-							>
+							<Button aria-label={close.label} onClick={close.run} size='icon-sm' variant='ghost'>
 								<ProductIcon name='close' />
 							</Button>
 						</div>
 					</ContextMenuTrigger>
-					<WorkbenchActionContextMenuContent entries={windowMenu(id, expanded)} />
+					<WorkbenchActionContextMenuContent entries={windowMenu(window, expanded)} />
 				</ContextMenu>
-				<div className={styles['body']}>{renderBody(context)}</div>
+				<div className={styles['body']}>
+					{window.kind === 'tabs' ? renderBody(window.context) : window.fileBar.body}
+				</div>
 				{expanded
 					? null
 					: RESIZE_HANDLES.map(([side, edges]) => (

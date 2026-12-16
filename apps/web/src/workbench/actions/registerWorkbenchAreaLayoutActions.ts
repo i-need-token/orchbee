@@ -228,14 +228,14 @@ export function registerWorkbenchAreaLayoutActions({
 					);
 				},
 				handler: {
-					// An Area of Tabs this window moves shows where it went with the keys, a floating one as
-					// a window.
+					// An Area of Tabs this window moves shows where it went with the keys; an Area this
+					// window floats, the File Bar included, shows as a window.
 					execute: (context, input) =>
 						change(
 							context,
 							{ ...input, type: 'area-relocate' },
 							{
-								makesWindow: input.area.kind === 'tabs' && input.destination.kind === 'float',
+								makesWindow: input.destination.kind === 'float',
 								shows: () => {
 									if (input.area.kind !== 'tabs') return null;
 									const { terminalContextId } = input.area;

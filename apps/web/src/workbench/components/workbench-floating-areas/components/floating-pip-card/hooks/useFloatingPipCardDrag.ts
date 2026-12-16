@@ -43,7 +43,7 @@ function nearestCorner(area: DOMRect, x: number, y: number): WorkbenchFloatingAr
  * where it is let go, and the click that ends the drag restores nothing. Escape puts the card back
  * where it was.
  */
-export function useFloatingAreaPipDrag(
+export function useFloatingPipCardDrag(
 	onMove: (corner: WorkbenchFloatingAreaCorner) => void,
 	area: HTMLElement | null,
 ): FloatingAreaPipDrag {

@@ -50,6 +50,7 @@ import { WorkbenchFloatDropZone } from './components/workbench-float-drop-zone/W
 import {
 	WorkbenchFloatingAreas,
 	type WorkbenchFloatingAreasBeside,
+	type WorkbenchFloatingFileBar,
 } from './components/workbench-floating-areas/WorkbenchFloatingAreas';
 import type { WorkbenchTabRowDrops } from './components/workbench-tab-bar/hooks/useWorkbenchTabRowDrop';
 import { WorkbenchTabBar } from './components/workbench-tab-bar/WorkbenchTabBar';
@@ -437,14 +438,18 @@ export function Workbench({
 	// gives it, the right without a layout of its own, and its moves change that layout; elsewhere the
 	// device's setting places it as it always has. It docks only where the docked Areas beside it keep
 	// their least width.
+	// A floating File Bar shows in a window over the layout, and goes back to the side it left.
 	const placedByLayout =
 		view.areaLayout.serves && !view.mobileLayout && shownWorkspace !== undefined;
+	const floatingFileBar = placedByLayout ? (shownWorkspace.floatingFileBar ?? null) : null;
 	const shownAreasMinimum = minimumDockedSize(dockedTree, hiddenAreas);
 	const fileBarLayoutPlace: WorkbenchFileBarHostOptions['layoutPlace'] = {
 		areasMinimumWidth: shownAreasMinimum?.width ?? WORKBENCH_AREA_MINIMUM.width,
 		covered: maximizedArea !== null,
+		floats: floatingFileBar !== null,
 		moveTo: placedByLayout ? view.areaLayout.moveFileBar : undefined,
-		side: placedByLayout ? (fileBarEdge(dockedTree) ?? 'right') : null,
+		relocate: placedByLayout ? view.areaLayout.relocateFileBar : undefined,
+		side: placedByLayout ? (floatingFileBar?.side ?? fileBarEdge(dockedTree) ?? 'right') : null,
 	};
 	const useFileBarView: (options: WorkbenchFileBarHostOptions) => WorkbenchFileBarHostView | null =
 		mountedFileBarHost?.useView ?? useNoFileBarView;
@@ -496,7 +501,33 @@ export function Workbench({
 	);
 	const fileBarColumn = fileBar?.column ?? null;
 	const fileBarOverlay = fileBar?.overlay ?? null;
-	const fileBarContent = fileBarColumn ?? fileBarOverlay;
+	const fileBarFloating = floatingFileBar === null ? null : (fileBar?.floating ?? null);
+	// The floating File Bar shown again in this window, or asked for the keys by the region cycle or a
+	// view's command, comes out of picture in picture and above the other windows, where its view takes
+	// the keys as it mounts.
+	const fileBarFocusRequest = fileBarFloating?.viewFocusRequest ?? 0;
+	const fileBarShown = fileBar?.toggle.shown === true;
+	const floatingFileBarId = floatingFileBar?.areaId ?? null;
+	const fileBarBefore = React.useRef({
+		focusRequest: fileBarFocusRequest,
+		id: floatingFileBarId,
+		shown: fileBarShown,
+	});
+	React.useLayoutEffect(() => {
+		const before = fileBarBefore.current;
+		fileBarBefore.current = {
+			focusRequest: fileBarFocusRequest,
+			id: floatingFileBarId,
+			shown: fileBarShown,
+		};
+		if (floatingFileBarId === null) return;
+		const asked = fileBarFocusRequest > 0 && fileBarFocusRequest !== before.focusRequest;
+		const shownAgain = fileBarShown && !before.shown && before.id === floatingFileBarId;
+		if (!asked && !shownAgain) return;
+		view.floatingAreas.modes.show(floatingFileBarId);
+		view.floatingAreas.places.raise(floatingFileBarId);
+	}, [fileBarFocusRequest, fileBarShown, floatingFileBarId, view.floatingAreas]);
+	const fileBarContent = fileBarColumn ?? fileBarOverlay ?? fileBarFloating;
 	const FileBarColumn = fileBarContent?.content ?? null;
 	const fileBarGitSession = fileBar?.gitSession ?? null;
 	const FileBarGitSession = fileBarGitSession?.GitSession ?? null;
@@ -1061,6 +1092,7 @@ export function Workbench({
 							activeFile={fileBarView.fileOverlay.activeFile}
 							activeSide={fileBarView.fileOverlay.activeSide}
 							activeView={fileBarContent.activeView}
+							areaMenu={fileBarContent.areaMenu}
 							downloads={fileBarView.downloads}
 							explorerRequest={fileBarContent.explorerRequest}
 							fileEditors={fileBarView.fileEditors}
@@ -1319,6 +1351,25 @@ export function Workbench({
 			</div>
 		);
 	};
+	// A floating File Bar is one more window, whose close hides it in this window.
+	const floatingFileBarWindow: WorkbenchFloatingFileBar | null =
+		floatingFileBar === null || fileBarFloating === null || fileBar === undefined
+			? null
+			: {
+					body: renderFileBarLandmark(null),
+					detail: fileBarFloating.viewName,
+					hide: fileBar.toggle.onToggle,
+					id: floatingFileBar.areaId,
+					menuEntries: view.areaLayout.floatingFileBarRows(),
+					restore: fileBarFloating.focus,
+					shrink: () => {
+						const { activeElement } = document;
+						const heldKeys =
+							activeElement !== null && activeElement.closest('[data-slot="file-bar"]') !== null;
+						view.floatingAreas.modes.set(floatingFileBar.areaId, 'pip');
+						if (heldKeys) view.returnToTerminal();
+					},
+				};
 	// The floating windows lie over the docked Areas below their Tab rows, where a drag that can float
 	// what it carries drops it too. The File Bar's file overlay lays out over the same place.
 	const dockedLayer = (
@@ -1334,11 +1385,12 @@ export function Workbench({
 					{renderDockedArea(folds.shown, FOLDED_AREA_PLACE)}
 				</div>
 			)}
-			{view.floatingTerminalContexts.length === 0 ? null : (
+			{view.floatingTerminalContexts.length === 0 && floatingFileBarWindow === null ? null : (
 				<WorkbenchFloatingAreas
 					agentStatuses={agentPresentation.presentationAgentStatuses}
 					areas={view.floatingTerminalContexts}
 					beside={overlayPip}
+					fileBar={floatingFileBarWindow}
 					lastLines={terminalLastLines}
 					lift={floatingPipLift}
 					menuEntries={view.floatingAreas.menu}

@@ -20,17 +20,22 @@ function shownWorkspace(runtime: WorkbenchProjectWorkspaceRuntime) {
 }
 
 /**
- * Every expanded floating window of the shown Workspace goes back to a window, out of the way of what
- * it covered; whether any did.
+ * Every expanded floating window of the shown Workspace, the File Bar's included, goes back to a
+ * window, out of the way of what it covered; whether any did.
  */
 function makeWay(
 	runtime: WorkbenchProjectWorkspaceRuntime,
 	modes: WorkbenchFloatingAreaModes,
 ): boolean {
+	const workspace = shownWorkspace(runtime);
+	const fileBar = workspace?.floatingFileBar;
 	let changed = false;
-	for (const terminalContextId of shownWorkspace(runtime)?.floatingTerminalContextIds ?? []) {
-		if (modes.modeOf(terminalContextId) !== 'expanded') continue;
-		modes.set(terminalContextId, 'window');
+	for (const id of [
+		...(workspace?.floatingTerminalContextIds ?? []),
+		...(fileBar === undefined ? [] : [fileBar.areaId]),
+	]) {
+		if (modes.modeOf(id) !== 'expanded') continue;
+		modes.set(id, 'window');
 		changed = true;
 	}
 	return changed;
@@ -124,8 +129,10 @@ export function useWorkbenchAreaFocus(
 			if (target.closest('[data-slot="workbench-folded-areas"]') !== null) return;
 			const floating = target.closest('[data-slot="workbench-floating-window"]');
 			const docked = floating === null ? target.closest(DOCKED_AREA) : null;
+			// The File Bar's window, as the docked File Bar, leaves the keys' Area as it was.
 			if (floating !== null) {
-				runtime.focusArea(floating.getAttribute('data-terminal-context-id'));
+				const area = floating.getAttribute('data-terminal-context-id');
+				if (area !== null) runtime.focusArea(area);
 			} else if (docked !== null) {
 				const area = docked.getAttribute('data-terminal-context-id');
 				lastDockedReference.current = area;

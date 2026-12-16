@@ -1,6 +1,7 @@
 import type { FileBarMessageId } from '../en-US';
 
 export const zhCNFileBarMessages = {
+	'fileBar.actions.float': '将文件栏放成浮窗',
 	'fileBar.actions.focus': '聚焦到文件栏',
 	'fileBar.actions.focusOpenEditors': '聚焦到“打开的编辑器”视图',
 	'fileBar.actions.hide': '隐藏文件栏',
@@ -17,6 +18,7 @@ export const zhCNFileBarMessages = {
 	'fileBar.loadFailed': '没能加载文件栏。',
 	'fileBar.machineDeleted': '这个工作区所在的机器已删除。',
 	'fileBar.machineDeleted.move': '移到另一台机器…',
+	'fileBar.menu': '文件栏菜单',
 	'fileBar.openEditors.label': '打开的编辑器',
 	'fileBar.openEditors.openUnsaved': '打开未保存的编辑器',
 	'fileBar.openEditors.section': '打开的编辑器部分',

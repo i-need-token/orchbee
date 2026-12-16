@@ -20,9 +20,18 @@ export type WorkbenchDockedArea =
 			readonly splitId: string;
 	  };
 
+/** A Workspace's File Bar while it floats, with the side of the layout it goes back to. */
+interface WorkbenchFloatingFileBar {
+	/** The File Bar's Area, which names its window among the floating ones. */
+	readonly areaId: string;
+	readonly side: 'left' | 'right';
+}
+
 export interface WorkbenchWorkspace {
 	/** Null while the Workspace records no folder, so no Tab can start in it. */
 	readonly directory: WorkbenchDirectory | null;
+	/** Its File Bar while it floats; absent while it docks in the layout. */
+	readonly floatingFileBar?: WorkbenchFloatingFileBar | undefined;
 	/**
 	 * Its floating Areas of Tabs, oldest first, by their terminal contexts; absent where the authority
 	 * lays Workspaces out in no Areas, which leaves each with the one `terminalContextId` names.

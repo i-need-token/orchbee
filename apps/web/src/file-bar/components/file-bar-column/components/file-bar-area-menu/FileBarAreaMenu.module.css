@@ -1,0 +1,12 @@
+/* The button ends the toggles row, centered in its height. */
+.root {
+	display: flex;
+	align-items: center;
+	margin-inline-start: auto;
+	padding-inline-end: var(--ob-ref-space-1);
+}
+
+/* Every File Bar and file overlay menu is this wide, so a two-chord shortcut keeps its row. */
+.menu {
+	width: var(--ob-ref-size-menu-wide);
+}

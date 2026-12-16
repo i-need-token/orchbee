@@ -20,6 +20,7 @@ import type { FileBarColumnProps } from '../../file-bar-contract';
 import type { FileBarViewId } from '../../file-bar-layout';
 import { FileBarExplorerView } from '../file-bar-explorer-view/FileBarExplorerView';
 import type { FileBarExplorerFocus } from '../file-bar-explorer-view/types/file-bar-explorer-focus';
+import { FileBarAreaMenu } from './components/file-bar-area-menu/FileBarAreaMenu';
 import { FileBarRowMenu } from './components/file-bar-row-menu/FileBarRowMenu';
 import { FileBarViewSwitcher } from './components/file-bar-view-switcher/FileBarViewSwitcher';
 import { useFileBarRowMenu } from './hooks/useFileBarRowMenu';
@@ -41,6 +42,7 @@ export function FileBarColumn({
 	activeFile,
 	activeSide,
 	activeView,
+	areaMenu,
 	downloads,
 	explorerRequest,
 	fileEditors,
@@ -164,6 +166,9 @@ export function FileBarColumn({
 						toggles={toggles}
 						viewId={viewId}
 					/>
+					{areaMenu === null ? null : (
+						<FileBarAreaMenu entries={areaMenu} rowReference={rowReference} />
+					)}
 				</ContextMenuTrigger>
 				<FileBarRowMenu
 					entries={menu.entries}

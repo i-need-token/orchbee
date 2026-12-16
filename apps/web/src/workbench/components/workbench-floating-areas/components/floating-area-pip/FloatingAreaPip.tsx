@@ -1,14 +1,11 @@
 import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
-import { Button, ProductIcon } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import type { WorkbenchFloatingAreaCorner } from '../../../../model/WorkbenchFloatingAreaModes';
 import type { WorkbenchTerminalContext } from '../../../../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchTerminalLastLines } from '../../../../types/workbench-terminal-last-lines';
 import type { WorkbenchAgentStatusView } from '../../../../utils/formatWorkbenchAgentStatus';
-import { WorkbenchAgentStateGlyph } from '../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
-import styles from './FloatingAreaPip.module.css';
-import { useFloatingAreaPipDrag } from './hooks/useFloatingAreaPipDrag';
+import { FloatingPipCard } from '../floating-pip-card/FloatingPipCard';
 import { useFloatingAreaPipLastLine } from './hooks/useFloatingAreaPipLastLine';
 import { floatingAreaSummary } from './utils/floatingAreaSummary';
 
@@ -27,10 +24,9 @@ interface FloatingAreaPipProps {
 }
 
 /**
- * A floating window shrunk to picture in picture: a card that names what the window shows and how
- * many contents it holds, then the state of the Agent in a terminal it shows and that terminal's last
- * line, or a file's path. A click restores the window and a drag moves the card to another corner;
- * hovered, the card shows restore and close, whose name counts what closes with the window.
+ * A floating Area of Tabs shrunk to picture in picture: its card names the content the window shows
+ * and how many contents it holds, then the state of the Agent in a terminal it shows and that
+ * terminal's last line, or a file's path. The close button's name counts what closes with the window.
  */
 export function FloatingAreaPip({
 	agentStatuses,
@@ -42,7 +38,6 @@ export function FloatingAreaPip({
 	onRestore,
 }: FloatingAreaPipProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
-	const drag = useFloatingAreaPipDrag(onMove, area);
 	const { panelWorkspaceStore } = context;
 	const state = React.useSyncExternalStore(
 		panelWorkspaceStore.subscribe,
@@ -50,82 +45,29 @@ export function FloatingAreaPip({
 		panelWorkspaceStore.getSnapshot,
 	);
 	const summary = floatingAreaSummary(state, panelWorkspaceStore.getActiveTabId());
-	const several = summary.count > 1;
-	const agentStatus =
-		summary.presentationId === null ? undefined : agentStatuses.get(summary.presentationId);
 	const lastLine = useFloatingAreaPipLastLine(lastLines, summary.presentationId);
-	const { moved } = drag;
 	return (
-		<section
-			aria-label={intl.formatMessage(workbenchMessages.floatingWindowLabel)}
-			className={styles['root']}
-			data-dragging={moved === null ? undefined : true}
-			data-slot='workbench-floating-pip'
-			data-terminal-context-id={context.terminalContextId}
-			style={{
-				'--ob-comp-workbench-floating-pip-drag-x': `${moved?.x ?? 0}px`,
-				'--ob-comp-workbench-floating-pip-drag-y': `${moved?.y ?? 0}px`,
-			}}
-		>
-			<button
-				aria-label={intl.formatMessage(workbenchMessages.floatingWindowRestorePip, {
-					name: summary.name,
-				})}
-				className={styles['restore']}
-				onClick={() => {
-					if (!drag.consumesClick()) onRestore();
-				}}
-				onLostPointerCapture={drag.onLostPointerCapture}
-				onPointerDown={drag.onPointerDown}
-				onPointerMove={drag.onPointerMove}
-				onPointerUp={drag.onPointerUp}
-				type='button'
-			>
-				<span className={styles['title']} data-slot='workbench-floating-pip-title'>
-					<span className={styles['name']}>{summary.name}</span>
-					{several ? (
-						<span className={styles['count']}>
-							{intl.formatMessage(workbenchMessages.floatingWindowPipCount, {
-								count: summary.count,
-							})}
-						</span>
-					) : null}
-				</span>
-				{agentStatus === undefined ? null : (
-					<span className={styles['status']}>
-						<WorkbenchAgentStateGlyph alignment='start' status={agentStatus} />
-						<span className={styles['detail']}>{agentStatus.status}</span>
-					</span>
-				)}
-				{lastLine === null ? null : <span className={styles['line']}>{lastLine}</span>}
-				{summary.detail === null ? null : (
-					<span className={styles['detail']}>{summary.detail}</span>
-				)}
-			</button>
-			<div className={styles['buttons']}>
-				<Button
-					aria-label={intl.formatMessage(workbenchMessages.floatingWindowRestore)}
-					onClick={onRestore}
-					size='icon-sm'
-					variant='ghost'
-				>
-					<ProductIcon name='screen-normal' />
-				</Button>
-				<Button
-					aria-label={
-						several
-							? intl.formatMessage(workbenchMessages.floatingWindowCloseCount, {
-									count: summary.count,
-								})
-							: intl.formatMessage(workbenchMessages.floatingWindowClose)
-					}
-					onClick={onClose}
-					size='icon-sm'
-					variant='ghost'
-				>
-					<ProductIcon name='close' />
-				</Button>
-			</div>
-		</section>
+		<FloatingPipCard
+			agentStatus={
+				summary.presentationId === null ? undefined : agentStatuses.get(summary.presentationId)
+			}
+			area={area}
+			closeLabel={
+				summary.count > 1
+					? intl.formatMessage(workbenchMessages.floatingWindowCloseCount, {
+							count: summary.count,
+						})
+					: intl.formatMessage(workbenchMessages.floatingWindowClose)
+			}
+			count={summary.count}
+			detail={summary.detail}
+			id={context.terminalContextId}
+			lastLine={lastLine}
+			name={summary.name}
+			onClose={onClose}
+			onMove={onMove}
+			onRestore={onRestore}
+			terminalContextId={context.terminalContextId}
+		/>
 	);
 }

@@ -1,4 +1,5 @@
 export const enUSFileBarMessages = {
+	'fileBar.actions.float': 'Float File Bar',
 	'fileBar.actions.focus': 'Focus into File Bar',
 	'fileBar.actions.focusOpenEditors': 'Focus on Open Editors View',
 	'fileBar.actions.hide': 'Hide File Bar',
@@ -15,6 +16,7 @@ export const enUSFileBarMessages = {
 	'fileBar.loadFailed': 'Couldn’t load the File Bar.',
 	'fileBar.machineDeleted': 'This Workspace’s machine was deleted.',
 	'fileBar.machineDeleted.move': 'Move to another machine…',
+	'fileBar.menu': 'File Bar menu',
 	'fileBar.openEditors.label': 'Open Editors',
 	'fileBar.openEditors.openUnsaved': 'Open Unsaved Editor',
 	'fileBar.openEditors.section': 'Open Editors Section',
