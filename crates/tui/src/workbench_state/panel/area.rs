@@ -37,6 +37,9 @@ pub(crate) enum AreaRequest {
     /// Joins the Tabs of the floating Area this window shows to the end of the Area of Tabs its
     /// Workspace's layout takes the focus back on.
     MergeFloating,
+    /// Puts the Panel, all a floating Area this window shows holds, right of the Panels of the Tab
+    /// the Area of Tabs its Workspace's layout takes the focus back on shows.
+    DockFloating,
     /// Joins the Tabs of the Area of Tabs this window shows to the end of another of its
     /// Workspace's.
     MergeArea(WorkbenchTerminalContextId),
@@ -323,6 +326,17 @@ impl WorkbenchClientState {
                 (self.cache.shows_floating_area()).then_some(())?;
                 PanelIntent::Merge {
                     target: self.layout_location().terminal_context_id()?.clone(),
+                }
+            }
+            AreaRequest::DockFloating => {
+                let docked = self.floating_dock()?;
+                PanelIntent::Relocate {
+                    destination: WorkbenchPanelRelocateDestination::Tab {
+                        terminal_context_id: Some(docked.terminal_context_id),
+                        tab_id: docked.tab_id,
+                        target_panel_id: None,
+                        direction: WorkbenchPanelSplitDirection::Right,
+                    },
                 }
             }
             AreaRequest::MergeArea(target) => {

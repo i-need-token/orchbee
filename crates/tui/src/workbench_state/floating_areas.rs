@@ -464,6 +464,18 @@ impl WorkbenchClientState {
             .flatten()
     }
 
+    /// Where Dock to current Tab puts the one Panel of the floating Area this window shows, while
+    /// that Area holds one Tab with one Panel: into the Tab the layout's Area it takes the focus
+    /// back on shows.
+    pub(crate) fn floating_dock(&self) -> Option<AreaSummary> {
+        let [tab] = self.cache.tabs() else {
+            return None;
+        };
+        (tab.panel_count() == 1)
+            .then(|| self.docked_area())
+            .flatten()
+    }
+
     /// The Area of Tabs at `location` by what a Client reads in its layout alone; the window's
     /// view names its Tab and content as their strips do.
     fn area_summary(&self, location: &ClientContextLocation) -> Option<AreaSummary> {
