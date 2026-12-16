@@ -8,13 +8,15 @@
 //! - Claude Code: the transcript its run table entry names, and the folder beside it that holds its
 //!   subagents' records and large tool results; before the first message there is none.
 //! - Codex: the newest record written since the run started among the user threads of the run's
-//!   directory, so `/new` moves to the next one; before the first message there is none.
+//!   directory, so `/new` and `/resume` move to the conversation they open once it is written to;
+//!   before the first message there is none.
 //! - Antigravity: `brain/<id>/.system_generated/logs/transcript_full.jsonl`, else the shorter
-//!   `transcript.jsonl` beside it, of the conversation whose presence lock the run created last
-//!   while it is the only run of Antigravity, else of the one its session store names for the
-//!   directory. Antigravity creates a conversation's lock when the conversation starts, at its
-//!   first message or at once on `/clear` and `/fork`, and never removes it, while it updates the
-//!   session store only at a first message, a `/fork` and its exit.
+//!   `transcript.jsonl` beside it, of the conversation whose presence lock the run created, or whose
+//!   transcript it wrote among the latest 256 conversations, last while it is the only run of
+//!   Antigravity, else of the one its session store names for the directory. Antigravity creates a conversation's lock when the conversation
+//!   starts, at its first message or at once on `/clear` and `/fork`, and never removes it; it writes
+//!   the transcript at each message, also after `/resume` returns to an older conversation; and it
+//!   updates the session store only at a first message, a `/fork` and its exit.
 
 use super::super::RunProbe;
 use super::{
@@ -33,6 +35,9 @@ use std::{
 
 /// Codex records whose leading line one lease remembers before it forgets them all.
 const MAXIMUM_REMEMBERED: usize = 1_024;
+/// The Antigravity conversations, those that started last, whose transcripts are checked for the
+/// run's writes: a person returns with `/resume` to one of the latest.
+const MAXIMUM_RESUMABLE: usize = 256;
 
 /// What one conversation stream keeps between two locations: the thread each Codex record's leading
 /// line names, so each record's line is read once.
@@ -211,43 +216,59 @@ fn antigravity(home: &Path, run: &ConversationRun) -> AgentConversation {
         Err(reason) => return absent(reason),
     };
     let root = home.join(".gemini").join("antigravity-cli");
-    let created = run
+    let brain = root.join("brain");
+    let held = run
         .alone
-        .then(|| newest_lock(&root.join("presence"), started))
+        .then(|| last_held(&root.join("presence"), &brain, started))
         .flatten();
     let stored = || {
         session_stores::read(home, AgentResumeProvider::Antigravity, directory, started)
             .map(|session| session.session_id().to_owned())
     };
-    let Some(id) = created.or_else(stored) else {
+    let Some(id) = held.or_else(stored) else {
         return absent(Absence::NotStarted);
     };
-    let folder = root.join("brain").join(&id);
-    let logs = folder.join(".system_generated").join("logs");
-    let record = [
-        logs.join("transcript_full.jsonl"),
-        logs.join("transcript.jsonl"),
-    ]
-    .into_iter()
-    .find(|record| record.is_file());
-    match record {
+    let folder = brain.join(&id);
+    match antigravity_transcripts(&folder).find(|record| record.is_file()) {
         Some(record) => located(Provider::Antigravity, &id, &record, Some(&folder)),
         None => absent(Absence::NotStarted),
     }
 }
 
-/// The conversation whose presence lock was created last, at or after `started`.
-fn newest_lock(presence: &Path, started: u64) -> Option<String> {
-    listed(presence)
+/// An Antigravity conversation's transcripts, the full one first.
+fn antigravity_transcripts(folder: &Path) -> impl Iterator<Item = PathBuf> {
+    let logs = folder.join(".system_generated").join("logs");
+    ["transcript_full.jsonl", "transcript.jsonl"]
+        .into_iter()
+        .map(move |name| logs.join(name))
+}
+
+/// The conversation where the run acted last, at or after `started`, among the
+/// [`MAXIMUM_RESUMABLE`] that started last: the one whose presence lock it created, at a first
+/// message, a `/clear` or a `/fork`, or whose transcript it wrote, which a conversation `/resume`
+/// returned to shows only from its next message on.
+fn last_held(presence: &Path, brain: &Path, started: u64) -> Option<String> {
+    let mut locks: Vec<_> = listed(presence)
         .into_iter()
         .filter_map(|(name, _, metadata)| {
             let id = name.strip_suffix(".lock")?;
-            let made = created(&metadata).filter(|made| since(*made, started))?;
-            (metadata.is_file()
+            let valid = metadata.is_file()
                 && orchbee_server::RetainedAgentSession::new(AgentResumeProvider::Antigravity, id)
-                    .is_some())
-            .then(|| (made, id.to_owned()))
+                    .is_some();
+            valid.then(|| (created(&metadata), id.to_owned()))
         })
-        .max_by_key(|(made, _)| *made)
+        .collect();
+    locks.sort_unstable_by_key(|(made, _)| std::cmp::Reverse(*made));
+    locks
+        .into_iter()
+        .take(MAXIMUM_RESUMABLE)
+        .filter_map(|(made, id)| {
+            let made = made.filter(|made| since(*made, started));
+            let written = antigravity_transcripts(&brain.join(&id))
+                .find_map(|record| modified(&std::fs::metadata(record).ok()?))
+                .filter(|written| since(*written, started));
+            Some((made.max(written)?, id))
+        })
+        .max_by_key(|(last, _)| *last)
         .map(|(_, id)| id)
 }
