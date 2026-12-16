@@ -463,7 +463,7 @@
 					"$ref": "#/$defs/tabsArea"
 				},
 				{
-					"$ref": "#/$defs/fileBarArea"
+					"$ref": "#/$defs/floatingFileBarArea"
 				}
 			]
 		},
@@ -490,6 +490,23 @@
 				},
 				"kind": {
 					"const": "file-bar"
+				}
+			}
+		},
+		"floatingFileBarArea": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["areaId", "kind"],
+			"properties": {
+				"areaId": {
+					"$ref": "#/$defs/id"
+				},
+				"kind": {
+					"const": "file-bar"
+				},
+				"side": {
+					"$comment": "The layout edge it goes back to; absent means the right.",
+					"enum": ["left", "right"]
 				}
 			}
 		},

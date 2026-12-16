@@ -88,7 +88,8 @@ impl<X: Exchange> Exchanges<X> {
                             | WorkbenchRejectionReason::SameTab
                             | WorkbenchRejectionReason::ContentUnavailable
                             | WorkbenchRejectionReason::AreaUnavailable
-                            | WorkbenchRejectionReason::ContentUnsaved => Reason::TargetUnavailable,
+                            | WorkbenchRejectionReason::ContentUnsaved
+                            | WorkbenchRejectionReason::LastDockedArea => Reason::TargetUnavailable,
                         };
                         return Err(before(reason));
                     }

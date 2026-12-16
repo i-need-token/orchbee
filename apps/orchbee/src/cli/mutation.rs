@@ -2630,6 +2630,9 @@ mod workflow {
             | WorkbenchAction::ContentClose { .. }
             | WorkbenchAction::ContentCloseIfIdle { .. }
             | WorkbenchAction::AreaMerge { .. }
+            | WorkbenchAction::TabRelocate { .. }
+            | WorkbenchAction::AreaRelocate { .. }
+            | WorkbenchAction::AreaSplitRatioSet { .. }
             | WorkbenchAction::FileContentOpen { .. }
             | WorkbenchAction::FileContentUpdate { .. } => {
                 Err(Failure::new(FailureKind::InternalFailure))
@@ -2937,6 +2940,7 @@ mod workflow {
             WorkbenchRejectionReason::ContentUnavailable => "content-unavailable",
             WorkbenchRejectionReason::AreaUnavailable => "area-unavailable",
             WorkbenchRejectionReason::ContentUnsaved => "content-unsaved",
+            WorkbenchRejectionReason::LastDockedArea => "last-docked-area",
         }
     }
 

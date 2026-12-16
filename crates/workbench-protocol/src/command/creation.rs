@@ -50,6 +50,9 @@ impl WorkbenchCommand {
             | WorkbenchAction::ContentClose { .. }
             | WorkbenchAction::ContentCloseIfIdle { .. }
             | WorkbenchAction::AreaMerge { .. }
+            | WorkbenchAction::TabRelocate { .. }
+            | WorkbenchAction::AreaRelocate { .. }
+            | WorkbenchAction::AreaSplitRatioSet { .. }
             | WorkbenchAction::FileContentOpen { .. }
             | WorkbenchAction::FileContentUpdate { .. }
             | WorkbenchAction::LaunchProfileCreate { .. }
@@ -104,7 +107,8 @@ impl WorkbenchCommand {
                     | Rejection::ConfirmationRequired
                     | Rejection::SameTab
                     | Rejection::AreaUnavailable
-                    | Rejection::ContentUnsaved => false,
+                    | Rejection::ContentUnsaved
+                    | Rejection::LastDockedArea => false,
                 };
             }
             Outcome::Unavailable { reason } => {

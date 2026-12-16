@@ -190,6 +190,7 @@ import {
 	WorkbenchPanelSlotIdSchema,
 	WorkbenchSplitIdSchema,
 	WorkbenchSplitRatioSchema,
+	WorkbenchAreaSplitIdSchema,
 	WorkbenchProjectIdSchema,
 	WorkbenchRequestIdSchema,
 	WorkbenchRevisionSchema,
@@ -300,6 +301,51 @@ const WorkbenchContentMoveDestinationSchema = z.discriminatedUnion('kind', [
 		})
 		.readonly(),
 	WorkbenchFloatDestinationSchema,
+]);
+
+/** An Area of a Workspace: an Area of Tabs by its Terminal Context, or the Workspace's one File Bar. */
+const WorkbenchAreaReferenceSchema = z.discriminatedUnion('kind', [
+	z
+		.strictObject({ kind: z.literal('tabs'), terminalContextId: WorkbenchTerminalContextIdSchema })
+		.readonly(),
+	z.strictObject({ kind: z.literal('file-bar') }).readonly(),
+]);
+
+/** Where `tab.relocate` puts one Tab or one Tab Group. */
+const WorkbenchTabRelocateDestinationSchema = z.discriminatedUnion('kind', [
+	// Another Area of Tabs, of any Workspace, at a boundary among its Tabs or at its end.
+	z
+		.strictObject({
+			kind: z.literal('area'),
+			terminalContextId: WorkbenchTerminalContextIdSchema,
+			index: WorkbenchNewTabIndexSchema.optional(),
+		})
+		.readonly(),
+	// A new Area of Tabs of the source's Workspace beside a docked target, or along the layout's edge.
+	z
+		.strictObject({
+			kind: z.literal('new-area'),
+			target: WorkbenchAreaReferenceSchema.optional(),
+			direction: WorkbenchPanelSplitDirectionSchema,
+		})
+		.readonly(),
+	WorkbenchFloatDestinationSchema,
+]);
+
+/**
+ * Where `area.relocate` puts an Area: docked beside a docked target or along the layout's edge,
+ * floating, or back into the layout.
+ */
+const WorkbenchAreaRelocateDestinationSchema = z.discriminatedUnion('kind', [
+	z
+		.strictObject({
+			kind: z.literal('edge'),
+			target: WorkbenchAreaReferenceSchema.optional(),
+			direction: WorkbenchPanelSplitDirectionSchema,
+		})
+		.readonly(),
+	WorkbenchFloatDestinationSchema,
+	z.strictObject({ kind: z.literal('layout') }).readonly(),
 ]);
 
 /** Where `content.file.open` puts a new file content. */
@@ -820,6 +866,36 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 			kind: z.literal('area.merge'),
 			terminalContextId: WorkbenchTerminalContextIdSchema,
 			targetTerminalContextId: WorkbenchTerminalContextIdSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('tab.relocate'),
+			terminalContextId: WorkbenchTerminalContextIdSchema,
+			tabId: WorkbenchTabIdSchema.optional(),
+			groupId: WorkbenchTabGroupIdSchema.optional(),
+			destination: WorkbenchTabRelocateDestinationSchema,
+		})
+		.refine(
+			(value) => (value.tabId === undefined) !== (value.groupId === undefined),
+			'One Tab or one Tab Group moves',
+		)
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('area.relocate'),
+			workspaceId: WorkbenchWorkspaceIdSchema,
+			area: WorkbenchAreaReferenceSchema,
+			destination: WorkbenchAreaRelocateDestinationSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('area.set-split-ratio'),
+			workspaceId: WorkbenchWorkspaceIdSchema,
+			splitId: WorkbenchAreaSplitIdSchema,
+			previousRatio: WorkbenchSplitRatioSchema,
+			ratio: WorkbenchSplitRatioSchema,
 		})
 		.readonly(),
 	z

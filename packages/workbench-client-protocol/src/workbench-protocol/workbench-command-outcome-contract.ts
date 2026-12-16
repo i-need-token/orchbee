@@ -62,6 +62,7 @@ const WorkbenchRejectionReasonSchema = z.enum([
 	'content-unavailable',
 	'area-unavailable',
 	'content-unsaved',
+	'last-docked-area',
 ]);
 
 const WorkbenchCommandUnavailableReasonSchema = z.enum([
@@ -384,6 +385,18 @@ export const WorkbenchCommandOutcomeSchema = z.discriminatedUnion('kind', [
 			revision: WorkbenchRevisionSchema,
 			targetTerminalContextId: WorkbenchTerminalContextIdSchema,
 		})
+		.readonly(),
+	// Where the Tab, or the moved group's first Tab, now sits.
+	z
+		.strictObject({
+			kind: z.literal('tab-relocated'),
+			revision: WorkbenchRevisionSchema,
+			terminalContextId: WorkbenchTerminalContextIdSchema,
+			tabId: WorkbenchTabIdSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({ kind: z.literal('area-relocated'), revision: WorkbenchRevisionSchema })
 		.readonly(),
 	z
 		.strictObject({

@@ -1887,7 +1887,20 @@
 					"$ref": "#/$defs/publicPanel_d70"
 				},
 				{
-					"$ref": "#/$defs/publicPanel_d71"
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["areaId", "kind"],
+					"properties": {
+						"areaId": {
+							"$ref": "#/$defs/publicPanel_d72"
+						},
+						"kind": {
+							"const": "file-bar"
+						},
+						"side": {
+							"enum": ["left", "right"]
+						}
+					}
 				}
 			]
 		},

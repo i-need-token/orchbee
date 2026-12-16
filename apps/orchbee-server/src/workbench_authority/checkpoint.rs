@@ -825,7 +825,7 @@ fn validate_identities(
         if let Some(layout) = &workspace.layout {
             ids.layout(&layout.root)?;
             for floating in &layout.floating {
-                if let FloatingArea::FileBar { area_id } = floating {
+                if let FloatingArea::FileBar { area_id, .. } = floating {
                     ids.insert(area_id.as_str())?;
                 }
             }

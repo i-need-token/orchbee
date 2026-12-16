@@ -1827,6 +1827,9 @@ impl PureWorkbenchAction {
             | WorkbenchAction::PanelRelocate { .. }
             | WorkbenchAction::ContentClose { .. }
             | WorkbenchAction::ContentCloseIfIdle { .. }
+            | WorkbenchAction::TabRelocate { .. }
+            | WorkbenchAction::AreaRelocate { .. }
+            | WorkbenchAction::AreaSplitRatioSet { .. }
             | WorkbenchAction::WorkspaceClose { .. }
             | WorkbenchAction::WorkspaceCloseIfIdle { .. }
             | WorkbenchAction::ProjectDissolveIfIdle { .. } => return None,

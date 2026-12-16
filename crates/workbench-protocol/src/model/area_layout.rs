@@ -127,13 +127,21 @@ impl WorkspaceLayout {
     }
 }
 
-/// Where a new Workspace's File Bar sits beside its first Area of Tabs.
+/// Where a new Workspace's File Bar sits beside its first Area of Tabs, and the layout edge a
+/// floating File Bar goes back to.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum FileBarSide {
     Left,
     #[default]
     Right,
+}
+
+impl FileBarSide {
+    #[must_use]
+    pub const fn is_right(&self) -> bool {
+        matches!(self, Self::Right)
+    }
 }
 
 /// A node of a Workspace's Area split tree.
@@ -226,6 +234,9 @@ pub enum FloatingArea {
     },
     FileBar {
         area_id: WorkbenchAreaId,
+        /// The layout edge it goes back to; absent means the right.
+        #[serde(default, skip_serializing_if = "FileBarSide::is_right")]
+        side: FileBarSide,
     },
 }
 
