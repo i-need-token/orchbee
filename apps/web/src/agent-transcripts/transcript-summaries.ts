@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { AgentConversationSource } from '../agent-conversation-model';
+import { isCompressedRecord, unpackStart } from './compressed-records';
 import { antigravityMessageText, plainText } from './transcript-content';
 import { firstLine, recordTime, taggedText } from './transcript-reader';
 import type { TranscriptFileRole } from './transcriptFileRoles';
@@ -12,7 +13,10 @@ export interface TranscriptSummary {
 	readonly conversationId: string | null;
 	readonly title: string | null;
 	readonly workspace: string | null;
-	/** When its last record was written, or the file last changed where no record says. */
+	/**
+	 * When its last record was written, by its records or by the Agent's own index, whichever is
+	 * later; when the file last changed where neither says.
+	 */
 	readonly updatedAt: number;
 	readonly size: number;
 	/** Whether an Agent's subagent wrote it, which a step of its parent's conversation opens. */
@@ -24,6 +28,8 @@ export interface TranscriptIndexes {
 	readonly antigravityTitles: ReadonlyMap<string, string>;
 	readonly antigravityWorkspaces: ReadonlyMap<string, string>;
 	readonly codexTitles: ReadonlyMap<string, string>;
+	/** When Codex last wrote to each conversation, which a compressed record's start cannot say. */
+	readonly codexUpdates: ReadonlyMap<string, number>;
 }
 
 /** An index file the person picked, with what it is. */
@@ -40,7 +46,11 @@ const TITLE_LENGTH = 200;
 
 const optionalString = z.string().optional().catch(undefined);
 
-const codexIndexLine = z.object({ id: z.string(), thread_name: z.string() });
+const codexIndexLine = z.object({
+	id: z.string(),
+	thread_name: z.string(),
+	updated_at: optionalString,
+});
 const antigravityHistoryLine = z.object({ conversationId: z.string(), workspace: z.string() });
 
 const claudeLine = z.object({
@@ -185,6 +195,7 @@ export async function readTranscriptIndexes(
 	files: readonly TranscriptIndexFile[],
 ): Promise<TranscriptIndexes> {
 	const codexTitles = new Map<string, string>();
+	const codexUpdates = new Map<string, number>();
 	const antigravityTitles = new Map<string, string>();
 	const antigravityWorkspaces = new Map<string, string>();
 	for (const { file, role } of files) {
@@ -199,9 +210,10 @@ export async function readTranscriptIndexes(
 			const value = parseLine(line);
 			if (role.kind === 'codex-index') {
 				const entry = codexIndexLine.safeParse(value);
-				if (entry.success && entry.data.thread_name !== '') {
-					codexTitles.set(entry.data.id, entry.data.thread_name);
-				}
+				if (!entry.success) continue;
+				if (entry.data.thread_name !== '') codexTitles.set(entry.data.id, entry.data.thread_name);
+				const updated = recordTime(entry.data.updated_at);
+				if (updated !== null) codexUpdates.set(entry.data.id, updated);
 			} else {
 				const entry = antigravityHistoryLine.safeParse(value);
 				if (entry.success)
@@ -209,7 +221,7 @@ export async function readTranscriptIndexes(
 			}
 		}
 	}
-	return { antigravityTitles, antigravityWorkspaces, codexTitles };
+	return { antigravityTitles, antigravityWorkspaces, codexTitles, codexUpdates };
 }
 
 /** Which Agent wrote a transcript, from its first lines; null for a file none of them wrote. */
@@ -277,7 +289,7 @@ function codexSummary(
 	head: readonly unknown[],
 	tail: readonly unknown[],
 	parts: SummaryParts,
-	titles: ReadonlyMap<string, string>,
+	{ codexTitles, codexUpdates }: TranscriptIndexes,
 ): boolean {
 	let prompt: string | null = null;
 	for (const [index, value] of [...head, ...tail].entries()) {
@@ -314,8 +326,11 @@ function codexSummary(
 			if (!CODEX_INJECTED.test(text)) prompt = titleLine(text);
 		}
 	}
-	const indexed = parts.conversationId === null ? undefined : titles.get(parts.conversationId);
-	parts.title = indexed ?? prompt;
+	const id = parts.conversationId;
+	const updated = id === null ? undefined : codexUpdates.get(id);
+	if (updated !== undefined && (parts.updatedAt === null || updated > parts.updatedAt))
+		parts.updatedAt = updated;
+	parts.title = (id === null ? undefined : codexTitles.get(id)) ?? prompt;
 	return parts.title !== null;
 }
 
@@ -345,7 +360,8 @@ function antigravitySummary(
 
 /**
  * What a list shows of a transcript, from its first and last lines only, so that a folder of large
- * transcripts lists quickly; null for a file that no Agent the reader knows wrote.
+ * transcripts lists quickly; null for a file that no Agent the reader knows wrote. A compressed
+ * record is read from its start alone, since reaching its end takes unpacking all of it.
  */
 export async function summarizeTranscript(
 	fileId: number,
@@ -353,8 +369,11 @@ export async function summarizeTranscript(
 	role: Extract<TranscriptFileRole, { readonly kind: 'transcript' }>,
 	indexes: TranscriptIndexes,
 ): Promise<TranscriptSummary | null> {
-	let head = await headLines(file, HEAD_BYTES);
-	const tail = file.size > HEAD_BYTES ? await tailLines(file, TAIL_BYTES) : [];
+	const compressed = await isCompressedRecord(file);
+	const start = async (bytes: number): Promise<unknown[]> =>
+		headLines(compressed ? await unpackStart(file, bytes) : file, bytes);
+	let head = await start(HEAD_BYTES);
+	const tail = !compressed && file.size > HEAD_BYTES ? await tailLines(file, TAIL_BYTES) : [];
 	const source = role.source ?? sniffSource(head);
 	if (source === null) return null;
 	const parts: SummaryParts = {
@@ -369,9 +388,9 @@ export async function summarizeTranscript(
 			claudeSummary(head, tail, parts);
 			break;
 		case 'codex':
-			if (!codexSummary(head, tail, parts, indexes.codexTitles) && file.size > HEAD_BYTES) {
-				head = await headLines(file, LONG_HEAD_BYTES);
-				codexSummary(head, tail, parts, indexes.codexTitles);
+			if (!codexSummary(head, tail, parts, indexes) && (compressed || file.size > HEAD_BYTES)) {
+				head = await start(LONG_HEAD_BYTES);
+				codexSummary(head, tail, parts, indexes);
 			}
 			break;
 		case 'antigravity':

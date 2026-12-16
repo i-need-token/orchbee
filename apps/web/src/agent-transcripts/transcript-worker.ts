@@ -4,8 +4,9 @@ import { conversationForms } from '../agent-conversation-policy';
 import { AntigravityTranscript } from './AntigravityTranscript';
 import { ClaudeCodeTranscript } from './ClaudeCodeTranscript';
 import { CodexTranscript } from './CodexTranscript';
+import { isCompressedRecord, unpackLines, unpackRecord } from './compressed-records';
 import { conversationPieceBatches } from './conversation-pieces';
-import { readJsonlLines } from './jsonl-lines';
+import { readJsonlLines, type JsonlLine } from './jsonl-lines';
 import { readContent } from './transcript-content';
 import type {
 	ConversationStage,
@@ -66,12 +67,19 @@ function sendConversation(
 
 async function open(
 	requestId: number,
-	file: File,
+	picked: File,
 	source: AgentConversationSource,
 	context: TranscriptOpenContext,
 	forms: boolean,
 ): Promise<void> {
 	const isCancelled = (): boolean => cancelled.has(requestId);
+	// A compressed record is unpacked into a file of its own first, which later reads of its content
+	// take in its place.
+	const file = (await isCompressedRecord(picked))
+		? await unpackRecord(picked, isCancelled)
+		: picked;
+	if (file === null || isCancelled()) return;
+	if (file !== picked) post({ file, kind: 'unpacked', requestId });
 	if (file.size > PROVISIONAL_FILE_BYTES) {
 		const reader = createReader(source, { ...context, partial: true });
 		await readJsonlLines(file, (line) => reader.read(line), {
@@ -107,11 +115,15 @@ async function countRecord(
 	file: File,
 	source: AgentConversationSource,
 ): Promise<void> {
+	const isCancelled = (): boolean => cancelled.has(requestId);
 	const reader = createReader(source, { id: null, partial: false, title: null, workspace: null });
-	await readJsonlLines(file, (line) => reader.read(line), {
-		cancelled: () => cancelled.has(requestId),
-	});
-	if (cancelled.has(requestId)) return;
+	const read = (line: JsonlLine): void => {
+		reader.read(line);
+	};
+	// A scan reads many records at once, so a compressed one is read as it unpacks.
+	if (await isCompressedRecord(file)) await unpackLines(file, read, isCancelled);
+	else await readJsonlLines(file, read, { cancelled: isCancelled });
+	if (isCancelled()) return;
 	const conversation = reader.finish();
 	post({
 		census: reader.census(),

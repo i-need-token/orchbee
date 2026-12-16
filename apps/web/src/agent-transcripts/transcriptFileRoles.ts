@@ -21,6 +21,8 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/u;
 const ANTIGRAVITY_LOGS = '/.system_generated/logs/';
 const ANTIGRAVITY_FULL = 'transcript_full.jsonl';
 const ANTIGRAVITY_SHORT = 'transcript.jsonl';
+/** The suffix Codex adds to the name of a record it compressed. */
+const COMPRESSED_SUFFIX = '.zst';
 
 function segmentsOf(path: string): string[] {
 	return path.split(/[\\/]/u).filter((segment) => segment !== '');
@@ -34,15 +36,19 @@ function antigravityLogs(path: string): string | null {
 
 function roleOf(path: string, fullLogs: ReadonlySet<string>): TranscriptFileRole | null {
 	const segments = segmentsOf(path);
-	const name = segments.at(-1) ?? '';
+	const fileName = segments.at(-1) ?? '';
 	const parent = segments.at(-2) ?? '';
-	if (name === 'session_index.jsonl') return { kind: 'codex-index' };
-	if (name === 'history.jsonl') {
+	if (fileName === 'session_index.jsonl') return { kind: 'codex-index' };
+	if (fileName === 'history.jsonl') {
 		return parent === 'antigravity-cli' ? { kind: 'antigravity-history' } : null;
 	}
-	if (parent === 'annotations' && name.endsWith('.pbtxt')) {
-		return { conversationId: name.slice(0, -'.pbtxt'.length), kind: 'antigravity-title' };
+	if (parent === 'annotations' && fileName.endsWith('.pbtxt')) {
+		return { conversationId: fileName.slice(0, -'.pbtxt'.length), kind: 'antigravity-title' };
 	}
+	// A compressed record is what the name it has without the suffix says.
+	const name = fileName.endsWith(COMPRESSED_SUFFIX)
+		? fileName.slice(0, -COMPRESSED_SUFFIX.length)
+		: fileName;
 	if (!name.endsWith('.jsonl')) return null;
 	const logs = antigravityLogs(path.replaceAll('\\', '/'));
 	if (logs !== null) {
@@ -75,9 +81,9 @@ function roleOf(path: string, fullLogs: ReadonlySet<string>): TranscriptFileRole
 
 /**
  * What each picked file is, by its path in the folder the person picked: a transcript of Claude
- * Code, Codex or Antigravity, or one of their indexes; null for a file the reader has no use for.
- * Antigravity keeps a short transcript beside the full one, which is read only where the full one
- * is missing.
+ * Code, Codex or Antigravity, plain or as Codex compresses older ones, or one of their indexes; null
+ * for a file the reader has no use for. Antigravity keeps a short transcript beside the full one,
+ * which is read only where the full one is missing.
  */
 export function transcriptFileRoles(paths: readonly string[]): (TranscriptFileRole | null)[] {
 	const fullLogs = new Set<string>();

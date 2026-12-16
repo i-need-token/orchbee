@@ -49,7 +49,7 @@ export function PreviewHeader({ library }: PreviewHeaderProps): ReactNode {
 			/>
 			<input
 				ref={filesInput}
-				accept='.jsonl,.pbtxt'
+				accept='.jsonl,.pbtxt,.zst'
 				className={styles['input']}
 				multiple
 				type='file'

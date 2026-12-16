@@ -36,6 +36,11 @@ export interface TranscriptOpenListener {
 	failed(message: string): void;
 	/** The forms the view shows of the whole conversation, after its final stage; only where asked for. */
 	forms?(forms: readonly ConversationFormCount[]): void;
+	/**
+	 * A compressed record's content, unpacked before the conversation arrives, which reads of the
+	 * conversation's content take in the record's place.
+	 */
+	unpacked?(file: File): void;
 }
 
 /** What a whole record holds by type, and the forms the view shows of it. */
@@ -111,6 +116,9 @@ export class TranscriptWorkerClient {
 					return;
 				case 'progress':
 					listener.progress(response.read, response.total);
+					return;
+				case 'unpacked':
+					listener.unpacked?.(response.file);
 					return;
 				case 'failed':
 					this.#handlers.delete(requestId);
