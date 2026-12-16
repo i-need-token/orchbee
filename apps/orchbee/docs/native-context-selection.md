@@ -217,6 +217,11 @@ picture-in-picture shows it, so one is a key away even while an Area holds no Ta
 arrow or `h j k l` at the focused Panel's edge crosses into the Area in its place beside the focused
 one on that side, the one sharing the most of that edge. The Tab keys act on the focused Area.
 
+`Ctrl+b Z` maximizes the focused Area over the layout's others until pressed again or until this
+window focuses another Area of the layout; nothing folds while it covers them, and a floating window
+still shows over it. On a floating window `Ctrl+b Z` expands it over the layout or returns it to its
+box. `Ctrl+b z` stays the focused Panel's maximize. Like the folds, it never reaches the Server.
+
 The sidebar and navigator list each Workspace once, at its first Area. Selecting a Workspace there,
 or with the Workspace keys, shows it again on the Area of Tabs this window showed there last, while
 the Workspace still holds that Area; else on its first Area. A reconnect to the same Session, and a

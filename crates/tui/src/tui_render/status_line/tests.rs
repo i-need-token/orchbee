@@ -24,6 +24,7 @@ fn facts(primary: &str) -> StatusFacts<'_> {
         secondary_notice: None,
         secondary_shorter: &[],
         zoomed: false,
+        area_maximized: false,
         panels: None,
         floating: 0,
         read_only: false,

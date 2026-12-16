@@ -3,6 +3,7 @@
 	"catalogs": {
 		"workbench": [
 			"workbench.agent.navigate",
+			"workbench.area.maximize.toggle",
 			"workbench.client.update",
 			"workbench.floating.close",
 			"workbench.floating.merge",

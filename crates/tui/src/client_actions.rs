@@ -95,6 +95,9 @@ pub enum ClientAction {
     OpenContentMoves,
     /// `Ctrl+B F`: the current Workspace's next Area of Tabs, its floating Areas included.
     NextArea,
+    /// `Ctrl+B Z`: maximizes the focused Area of Tabs over the layout's others, or restores them;
+    /// on a floating window, expands it over the layout or returns it to its box.
+    ToggleAreaZoom,
     MovePanelFocus(PanelDirection),
     /// Pointer gesture: focus the panel with this stable identity in the
     /// active tab.
@@ -169,6 +172,7 @@ impl ClientAction {
             | Self::NextContent
             | Self::OpenContentMoves
             | Self::NextArea
+            | Self::ToggleAreaZoom
             | Self::MovePanelFocus(_)
             | Self::FocusPanel(_)
             | Self::ToggleZoom => None,
@@ -265,6 +269,8 @@ pub enum MenuAction {
     FloatPanel,
     /// Shows the current Workspace's next Area of Tabs, its floating Areas included.
     NextArea,
+    /// Maximizes the focused Area of Tabs over the layout's others, or restores them.
+    ToggleAreaZoom,
     /// Shows the layout again, leaving the floating Area this window shows picture-in-picture.
     ShrinkFloatingArea,
     /// Joins the floating Area this window shows to the end of the Area of Tabs its Workspace's
@@ -609,6 +615,7 @@ impl MenuAction {
             Self::NextContent => ClientAction::NextContent,
             Self::PreviousContent => ClientAction::PreviousContent,
             Self::NextArea => ClientAction::NextArea,
+            Self::ToggleAreaZoom => ClientAction::ToggleAreaZoom,
             Self::NextWorkspace => ClientAction::SelectNextContext,
             Self::PreviousWorkspace => ClientAction::SelectPreviousContext,
             Self::FocusPanel(direction) => ClientAction::MovePanelFocus(*direction),

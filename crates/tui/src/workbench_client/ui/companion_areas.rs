@@ -32,6 +32,28 @@ impl WorkbenchClientUi {
         }
     }
 
+    /// `Ctrl+b Z`: maximizes the Area of Tabs this window focuses in its layout over the others,
+    /// or restores them; on a floating window, expands it over the layout or returns it to its
+    /// box.
+    pub(super) fn toggle_area_zoom(&mut self) -> super::ClientActionDisposition {
+        if self
+            .state
+            .as_ref()
+            .is_some_and(|state| state.cache().shows_floating_area())
+        {
+            return self.resize_floating_area();
+        }
+        if self
+            .state
+            .as_mut()
+            .is_some_and(crate::workbench_state::WorkbenchClientState::toggle_area_maximize)
+        {
+            return super::ClientActionDisposition::LayoutChanged;
+        }
+        self.note_action_menu_unavailable();
+        super::ClientActionDisposition::KeepNavigator
+    }
+
     /// `Ctrl+b` and an arrow at the focused Panel's edge: focuses the Area of Tabs beside the
     /// focused one on `direction`'s side, the one that shares the most of that edge.
     pub(super) fn cross_area(
@@ -94,6 +116,14 @@ impl<'a> WorkbenchClientView<'a> {
     /// its place.
     pub(crate) fn layout_focus(&self) -> Option<&WorkbenchTerminalContextId> {
         self.state.as_ref()?.layout_focus()
+    }
+
+    /// Whether this window maximized an Area of Tabs of the current Workspace's layout over the
+    /// others.
+    pub(crate) fn area_maximized(&self) -> bool {
+        self.state
+            .as_ref()
+            .is_some_and(|state| state.maximized_area().is_some())
     }
 
     /// The name of the current Workspace's Area of Tabs `terminal_context_id`: the label of the

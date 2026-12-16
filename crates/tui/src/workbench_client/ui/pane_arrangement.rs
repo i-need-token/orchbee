@@ -94,6 +94,13 @@ impl WorkbenchClientView<'_> {
             areas.tabs.width,
             areas.tabs.height + areas.panel.height,
         );
+        // An Area this window maximized covers the others, which show no names.
+        if let Some(maximized) = state.maximized_area().filter(|area| held.contains(area)) {
+            return Some(tui_layout::DockedLayout {
+                places: vec![(maximized.clone(), region)],
+                ..tui_layout::DockedLayout::default()
+            });
+        }
         let focused = state
             .shown_area_id()
             .filter(|_| !state.shows_floating_area());

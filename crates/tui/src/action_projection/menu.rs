@@ -721,6 +721,15 @@ impl MenuAction {
                     &[alias::AREA, alias::FLOATING],
                 ),
             ),
+            // Shares the GUI's maximize of the focused Area over the layout's others.
+            Self::ToggleAreaZoom => declared(
+                words("Maximize / Restore Area", "最大化 / 还原区域"),
+                built_in(
+                    "workbench.area.maximize.toggle",
+                    C::Navigation,
+                    &[alias::AREA],
+                ),
+            ),
             // Shares the GUI's shrink of a floating window to picture-in-picture.
             Self::ShrinkFloatingArea => declared(
                 words("Shrink to Picture in Picture", "缩成画中画"),

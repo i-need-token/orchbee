@@ -4717,6 +4717,11 @@ impl<'a> WorkbenchClientView<'a> {
         self.state.layout_focus()
     }
 
+    /// The Area of Tabs the current Workspace's layout splits that this window maximized.
+    pub(crate) fn maximized_area(&self) -> Option<&WorkbenchTerminalContextId> {
+        self.state.maximized_area()
+    }
+
     /// Whether the floating Area this window shows holds one Tab of one Panel.
     pub(crate) fn lone_floating_panel(&self) -> bool {
         self.state.cache.shows_floating_area()

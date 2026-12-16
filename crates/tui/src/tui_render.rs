@@ -1148,6 +1148,9 @@ pub fn render_terminal_shell_with_resize<'a>(
                 secondary_notice: notice,
                 secondary_shorter: notice_forms.get(1..).unwrap_or_default(),
                 zoomed,
+                area_maximized: workbench_client
+                    .as_ref()
+                    .is_some_and(|native| native.area_maximized()),
                 panels: hidden_panels,
                 floating: floating_marked,
                 read_only,

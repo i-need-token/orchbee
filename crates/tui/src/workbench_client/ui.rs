@@ -3958,6 +3958,7 @@ impl WorkbenchClientUi {
             ClientAction::NextContent => self.cycle_content(true),
             ClientAction::OpenContentMoves => self.open_content_moves(),
             ClientAction::NextArea => self.next_area(),
+            ClientAction::ToggleAreaZoom => self.toggle_area_zoom(),
             ClientAction::MovePanelFocus(direction) => {
                 self.structure_action(StructureAction::Focus(direction))
             }

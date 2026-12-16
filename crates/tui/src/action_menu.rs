@@ -295,6 +295,7 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::FindInTerminal,
     MenuAction::Copy,
     MenuAction::NextArea,
+    MenuAction::ToggleAreaZoom,
     MenuAction::ShrinkFloatingArea,
     MenuAction::MergeFloatingArea,
     MenuAction::CloseFloatingArea,
@@ -418,6 +419,7 @@ pub(crate) fn menu_binding_action(
         (T::Global, M::PreviousContent) => PrefixAction::Client(A::PreviousContent),
         (T::Global, M::ContentMoves) => PrefixAction::Client(A::OpenContentMoves),
         (T::Global, M::NextArea) => PrefixAction::Client(A::NextArea),
+        (T::Global, M::ToggleAreaZoom) => PrefixAction::Client(A::ToggleAreaZoom),
         (T::Global, M::NextWorkspace) => PrefixAction::Client(A::SelectNextContext),
         (T::Global, M::PreviousWorkspace) => PrefixAction::Client(A::SelectPreviousContext),
         (T::Global, M::RenameWorkspace) => PrefixAction::Client(A::RequestWorkspaceRename),
@@ -731,6 +733,7 @@ fn global_menu_group(action: &MenuAction) -> GlobalMenuGroup {
         | MenuAction::ChildTerminalChoices
         | MenuAction::NewContentTerminal => GlobalMenuGroup::ChildCreation,
         MenuAction::NextArea
+        | MenuAction::ToggleAreaZoom
         | MenuAction::ShrinkFloatingArea
         | MenuAction::MergeFloatingArea
         | MenuAction::CloseFloatingArea => GlobalMenuGroup::Area,
