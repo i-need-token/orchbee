@@ -1260,6 +1260,12 @@ impl<H: ClientHost> TerminalInputPort for WorkbenchClient<H> {
         self.backend.native_mut()?.tab_drag_source()
     }
 
+    fn focuses_area(&self, area: &orchbee_workbench_protocol::WorkbenchTerminalContextId) -> bool {
+        match &self.backend {
+            ClientBackend::Native(native) => native.shows_area(area),
+        }
+    }
+
     fn pending_resize_projection(
         &mut self,
         viewport: ratatui::layout::Rect,

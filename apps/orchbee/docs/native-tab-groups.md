@@ -125,7 +125,10 @@ exact Session/revision, context, ordered metadata and token rectangles. A Tab's 
 spans its close track whether the control is revealed or hidden, so a pointer that reveals or hides
 `[x]` neither moves nor cancels the drag. A two-cell horizontal move or a row change starts a static
 grabbed highlight over whole tokens and an insertion marker on the edge cell of the token the drop
-lands beside; terminal output continues.
+lands beside; terminal output continues. On the Tab row of an Area this window draws without the
+focus, a release before that move acts as the row's click, and the move first focuses the Area:
+the drag then starts against the first frame that paints its row with the focus, and a focus that
+waits for its selection ends the press.
 Motion is private. A valid left release emits exactly one `move-tabs-by-drag` with a bounded
 selected ID set, original-order insertion boundary and nullable destination group.
 Pinned and unpinned members never mix. Complete selected groups retain identity; partial members

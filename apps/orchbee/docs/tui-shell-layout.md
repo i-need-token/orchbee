@@ -471,10 +471,11 @@ current Tab in the focus color; the others draw their strip without `+` and thei
 unfocused frame, live as [floating windows](#floating-windows) describe. A press on one of their
 controls acts at once and focuses that Area as well: a Tab shows that Tab there, the `[x]` of the
 Tab shown closes that Tab as the strip of the focused Area closes it, a group's header folds or
-unfolds the group, and a divider between its Panels drags as the focused Area's does. The focus
-moves at once while nothing else is under way, and a press that waits for it only focuses the
-Area. A press elsewhere on one focuses it. A folded group stays folded in every Area this window
-draws.
+unfolds the group, and a divider between its Panels drags as the focused Area's does. A drag of a
+Tab or a group's header focuses that Area and goes on as a drag on the focused strip does, and the
+secondary button on one opens its menu there. The focus moves at once while nothing else is under
+way, and a press that waits for it only focuses the Area. A press elsewhere on one focuses it. A
+folded group stays folded in every Area this window draws.
 
 Each Area keeps at least 60 columns by 12 rows. Where the layout has no room for every Area, those
 farthest from the Area this window keeps fold, by the splits between them and then by the distance

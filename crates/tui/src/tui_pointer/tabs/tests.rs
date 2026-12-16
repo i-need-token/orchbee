@@ -16,6 +16,11 @@ struct Port {
     writes: Vec<TabConfiguration>,
     actions: Vec<ClientAction>,
     follows: Vec<WorkbenchTabId>,
+    /// Another Area's Tab row, which a restore of that Area makes the focused one unless the
+    /// focus waits.
+    elsewhere: Option<TabDragSource>,
+    focus_waits: bool,
+    restores: Vec<WorkbenchTerminalContextId>,
 }
 impl Port {
     fn request_drawn_tab_rename(
@@ -65,8 +70,23 @@ impl TerminalInputPort for Port {
                 self.commit_tab_drag(source, operation);
                 None
             }
+            SurfaceAction::FloatingArea(crate::tui_hit_map::FloatingAreaControl::Restore(area)) => {
+                self.restores.push(area.clone());
+                if !self.focus_waits
+                    && let Some(source) = self
+                        .elsewhere
+                        .take_if(|source| source.drawn.location.terminal_context_id() == Some(area))
+                {
+                    self.elsewhere = Some(std::mem::replace(&mut self.source, source));
+                }
+                Some(ClientActionDisposition::KeepNavigator)
+            }
             _ => None,
         }
+    }
+
+    fn focuses_area(&self, area: &WorkbenchTerminalContextId) -> bool {
+        self.source.drawn.location.terminal_context_id() == Some(area)
     }
 
     fn forward(&mut self, _: &[u8]) -> Result<(), TerminalInputUnavailable> {
@@ -176,6 +196,9 @@ fn fixture(collapsed: bool) -> (PointerState, Port, ClientView, FrameHitMap) {
             writes: Vec::new(),
             actions: Vec::new(),
             follows: Vec::new(),
+            elsewhere: None,
+            focus_waits: false,
+            restores: Vec::new(),
         },
         ClientView::new(120),
         map,
@@ -789,5 +812,129 @@ fn a_drag_keeps_whole_tokens_while_the_close_track_reveals_or_hides() {
             0,
         );
         assert_eq!(port.writes.len(), 1, "{hovered_before_press}");
+    }
+}
+
+/// Another Area's Tab row works on the first press, as the focused row does: a click shows the
+/// Tab there, and a drag focuses that Area and carries the Tab once a frame paints its row with the
+/// focus. A focus that waits for its selection leaves the press at that.
+#[test]
+fn a_drag_starts_straight_from_another_areas_tab_row() {
+    let area = WorkbenchTerminalContextId::parse(&format!("{:032x}", 60)).unwrap();
+    let elsewhere = |source: &TabDragSource| TabDragSource {
+        drawn: DrawnTabCreate {
+            source: source.drawn.source.clone(),
+            location: ClientContextLocation::Workspace {
+                workspace_id: orchbee_workbench_protocol::WorkbenchWorkspaceId::parse(
+                    area.as_str(),
+                )
+                .unwrap(),
+                terminal_context_id: area.clone(),
+            },
+        },
+        tabs: [7, 8]
+            .map(|n| TabDragTab {
+                id: id(n),
+                pinned: false,
+                group: None,
+                selected: false,
+                collapsed: false,
+            })
+            .to_vec(),
+    };
+    // The frame before the press draws the other Area's row without the focus, and the one after
+    // the focus moved draws it as the focused row.
+    let unfocused = |source: &TabDragSource| {
+        let mut hits = HitMapBuilder::new();
+        hits.record_action_menu_source(Some(source.drawn.source.clone()));
+        for (x, n) in [(0, 7), (10, 8)] {
+            let cells = Rect::new(x, 5, 9, 1);
+            hits.record_interaction(
+                HitLayer::Foreground,
+                cells,
+                cells,
+                InteractionTarget::FloatingArea(
+                    crate::tui_hit_map::FloatingAreaControl::SelectTab {
+                        area: area.clone(),
+                        tab: id(n),
+                    },
+                ),
+                InteractionSpec::enabled(PrimaryContract::ActivateOnRelease),
+            );
+        }
+        hits.finish()
+    };
+    let focused = |source: &TabDragSource| {
+        let mut hits = HitMapBuilder::new();
+        hits.record_action_menu_source(Some(source.drawn.source.clone()));
+        for (x, n) in [(0, 7), (10, 8)] {
+            hits.record_tab_target(&source.drawn, Rect::new(x, 5, 9, 1), HitTarget::Tab(id(n)));
+        }
+        hits.finish()
+    };
+    let report = |pointer: &mut PointerState, port: &mut Port, action, x| {
+        pointer.event(
+            &mut ClientView::new(120),
+            port,
+            Instant::now(),
+            MouseEvent {
+                action,
+                button: MouseButton::Left,
+                mods: Modifiers::NONE,
+                column: x,
+                row: 5,
+            },
+        )
+    };
+
+    // A click shows the Tab there, as it always did.
+    let (mut pointer, mut port, _, _) = fixture(false);
+    pointer.publish(unfocused(&port.source));
+    report(&mut pointer, &mut port, MouseAction::Press, 2);
+    assert_eq!(
+        report(&mut pointer, &mut port, MouseAction::Release, 2),
+        PointerOutcome::Interaction {
+            target: InteractionTarget::FloatingArea(
+                crate::tui_hit_map::FloatingAreaControl::SelectTab {
+                    area: area.clone(),
+                    tab: id(7),
+                }
+            ),
+            contract: PrimaryContract::ActivateOnRelease,
+        }
+    );
+    assert!(port.restores.is_empty());
+
+    for focus_waits in [false, true] {
+        let (mut pointer, mut port, _, _) = fixture(false);
+        port.elsewhere = Some(elsewhere(&port.source));
+        port.focus_waits = focus_waits;
+        pointer.publish(unfocused(&port.source));
+        report(&mut pointer, &mut port, MouseAction::Press, 2);
+        report(&mut pointer, &mut port, MouseAction::Motion, 5);
+        assert_eq!(port.restores, std::slice::from_ref(&area));
+        assert!(pointer.tab_drag_preview().is_none());
+        if !focus_waits {
+            pointer.publish(focused(&port.source));
+            assert!(pointer.tab_drag_preview().is_some());
+            report(&mut pointer, &mut port, MouseAction::Motion, 16);
+        }
+        assert_ne!(
+            report(&mut pointer, &mut port, MouseAction::Release, 16),
+            PointerOutcome::Ignored
+        );
+        assert_eq!(
+            port.writes,
+            if focus_waits {
+                Vec::new()
+            } else {
+                vec![TabConfiguration::MoveTabsByDrag {
+                    tab_ids: vec![id(7)].try_into().unwrap(),
+                    insert_index: WorkbenchTabInsertIndex::new(2).unwrap(),
+                    group_id: None,
+                }]
+            },
+            "focus waits: {focus_waits}"
+        );
     }
 }

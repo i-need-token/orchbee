@@ -20,8 +20,11 @@ use orchbee_workbench_protocol::{
     WorkbenchTabInsertIndex,
 };
 use ratatui::layout::Rect;
+mod area_press;
 #[cfg(test)]
 mod tests;
+
+pub(super) use area_press::AreaTabPress;
 
 pub(super) struct TabClick {
     source: DrawnTabCreate,
@@ -271,6 +274,17 @@ impl TabDrag {
 
     fn over_pressed_target(&self, column: u16, row: u16) -> bool {
         self.pressed.iter().any(|area| contains(*area, column, row))
+    }
+
+    /// Carries the drag to `(column, row)` of `map`: where a release there lands, on its row or
+    /// off it.
+    fn drag_to(&mut self, map: Option<&FrameHitMap>, column: u16, row: u16) {
+        let drop = self.destination(column, row);
+        self.landing = drop
+            .is_none()
+            .then(|| map.and_then(|map| self.area_landing(map, column, row)))
+            .flatten();
+        self.phase = Phase::Dragging(drop);
     }
 
     /// A drop on the Tab list, by rows rather than columns: a spaced row's text line inserts before
@@ -629,13 +643,13 @@ impl PointerState {
     }
 
     pub(crate) fn tab_drag_captured(&self) -> bool {
-        matches!(self.gesture, Gesture::Tab(_))
+        matches!(self.gesture, Gesture::Tab(_) | Gesture::AreaTab(_))
     }
 
     /// Cancels an armed or dragging tab gesture. A remembered completed click survives: map
     /// invalidation after its own tab selection must not erase the first half of a double click.
     pub(crate) fn cancel_tab_drag(&mut self) -> bool {
-        if matches!(self.gesture, Gesture::Tab(_)) {
+        if self.tab_drag_captured() {
             self.gesture = Gesture::TabCancelled;
             true
         } else {
@@ -789,16 +803,7 @@ impl PointerState {
                 drag.origin.0.abs_diff(event.column) >= 2 || drag.origin.1 != event.row
             };
             if matches!(drag.phase, Phase::Dragging(_)) || crossed_drag_threshold {
-                let drop = drag.destination(event.column, event.row);
-                drag.landing = drop
-                    .is_none()
-                    .then(|| {
-                        self.map
-                            .as_ref()
-                            .and_then(|map| drag.area_landing(map, event.column, event.row))
-                    })
-                    .flatten();
-                drag.phase = Phase::Dragging(drop);
+                drag.drag_to(self.map.as_ref(), event.column, event.row);
             } else if let Phase::Pressed {
                 activation_cancelled,
             } = &mut drag.phase

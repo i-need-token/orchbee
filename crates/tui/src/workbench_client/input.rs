@@ -297,6 +297,12 @@ pub trait TerminalInputPort {
         None
     }
 
+    /// Whether this window focuses the Area of Tabs `area`, which a press on another Area's
+    /// controls moves the focus to. The default focuses none.
+    fn focuses_area(&self, _area: &orchbee_workbench_protocol::WorkbenchTerminalContextId) -> bool {
+        false
+    }
+
     /// Revalidates the full painted source without taking input control or submitting work.
     fn pointer_divider_ready(
         &mut self,

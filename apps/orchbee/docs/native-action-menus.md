@@ -119,9 +119,9 @@ the Server refuses because it would leave the layout without an Area of Tabs say
 longer changes anything says it was not applied.
 
 An Area's own menu, titled with its name, opens by a right-click on the blank cells of the focused
-Area's Tab row while the layout splits several Areas, and on the blank cells of the focused floating
-window's title row; the blank cells of the only Area's Tab row keep listing the new-Tab profiles as
-its `+` does. For an Area of the layout it holds Maximize / Restore Area, Float Area, a **Merge into
+Area's Tab row while the layout splits several Areas, and on the blank cells of a floating window's
+title row, which first focuses a window drawn without the focus; the blank cells of the only Area's
+Tab row keep listing the new-Tab profiles as its `+` does. For an Area of the layout it holds Maximize / Restore Area, Float Area, a **Merge into
 Area “{name}”** row for each Area beside it that shows a Tab, and a separated Close Area, as the
 GUI's Area menu does; for a floating window, Put back in layout, a merge row for each Area of the
 layout that shows a Tab and, while the window holds one Tab with one Panel, Dock to current Tab, or
