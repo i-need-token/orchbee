@@ -12,11 +12,16 @@ export {
 	readWorkbenchClientSelection,
 	readWorkbenchShownContentId,
 	readWorkbenchShownFileContents,
+	readWorkbenchShownAreas,
 	readWorkbenchShownPresentationId,
 	readWorkbenchShownTabIds,
 	showWorkbenchClientTarget,
 } from './model/workbench-client-selection';
-export type { WorkbenchClientTarget } from './model/workbench-client-selection';
+export type { WorkbenchClientTarget, WorkbenchShownArea } from './model/workbench-client-selection';
+export type {
+	WorkbenchFloatingWindowView,
+	WorkbenchWindowView,
+} from './model/workbench-window-view';
 export type { WorkbenchAgentCatalogSource } from './types/workbench-agent-start';
 export type {
 	WorkbenchClientUpdate,

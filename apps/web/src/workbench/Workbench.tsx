@@ -78,6 +78,7 @@ import { useWorkbenchSessionAgentNotifications } from './hooks/useWorkbenchSessi
 import { useWorkbenchActionShortcutLabel } from './hooks/useWorkbenchActionShortcutLabel';
 import { useWorkbenchMachineMenu } from './hooks/useWorkbenchMachineMenu';
 import { useWorkbenchAreaFolds } from './hooks/useWorkbenchAreaFolds';
+import { useWorkbenchWindowView } from './hooks/useWorkbenchWindowView';
 import { useWorkbenchSessionSwitcher } from './hooks/useWorkbenchSessionSwitcher';
 import { useWorkbenchSessionSwitcherPlace } from './hooks/useWorkbenchSessionSwitcherPlace';
 import type {
@@ -617,6 +618,15 @@ export function Workbench({
 		view.floatingAreas.places.raise(floatingFileBarId);
 	}, [fileBarFocusRequest, fileBarShown, floatingFileBarId, view.floatingAreas]);
 	const fileBarContent = fileBarColumn ?? fileBarOverlay ?? fileBarFloating;
+	useWorkbenchWindowView({
+		fileBarShown,
+		fileBarView: fileBarContent?.activeView ?? null,
+		floatingFileBarId,
+		hiddenDockedAreas,
+		modes: view.floatingAreas.modes,
+		places: view.floatingAreas.places,
+		runtime: projectWorkspaceRuntime,
+	});
 	const FileBarColumn = fileBarContent?.content ?? null;
 	const fileBarGitSession = fileBar?.gitSession ?? null;
 	const FileBarGitSession = fileBarGitSession?.GitSession ?? null;
