@@ -305,6 +305,27 @@ impl NavigationMemory {
         })
     }
 
+    /// The Panel this Client focused last in `tab` at `location`, by its index there, while it
+    /// shows one of its files, with that file's identity.
+    fn shown_file(
+        &self,
+        location: &ClientContextLocation,
+        tab: &ClientTab,
+    ) -> Option<(usize, String)> {
+        let entry = self
+            .contexts
+            .iter()
+            .find(|entry| &entry.location == location)?;
+        let index = tab.panel_index(&entry.panels.get(tab.tab_id())?.id)?;
+        let panel = tab.panel(index)?;
+        let identity = &entry.contents.get(panel.panel_id())?.identity;
+        panel
+            .contents()
+            .get(panel.content_position(identity)?)?
+            .file()?;
+        Some((index, identity.clone()))
+    }
+
     pub(super) fn tab(&self, location: &ClientContextLocation) -> Option<&WorkbenchTabId> {
         self.contexts
             .iter()
@@ -533,9 +554,20 @@ impl WorkbenchClientState {
     }
 
     /// Takes on the selection memory of the Client this one replaces for the same window, as the
-    /// Session holds its locations now.
-    pub(crate) fn inherit_navigation_memory(&mut self, older: NavigationMemory) {
+    /// Session holds its locations now. A start names a terminal alone, so where that Client's
+    /// focused Panel of the selected Tab showed a file, the Panel and the file return, by the Tab's
+    /// index, for the window to show again.
+    pub(crate) fn inherit_navigation_memory(
+        &mut self,
+        older: NavigationMemory,
+    ) -> Option<(usize, WorkbenchPanelId, String)> {
+        let shown_file = self.active().and_then(|active| {
+            let tab = self.cache.tabs().get(active.index())?;
+            let (panel, file) = older.shown_file(self.cache.location(), tab)?;
+            Some((active.index(), tab.panel(panel)?.panel_id().clone(), file))
+        });
         self.navigation_memory.inherit_older(older);
         self.prune_navigation_memory();
+        shown_file
     }
 }

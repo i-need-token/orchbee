@@ -2297,9 +2297,10 @@ impl WorkbenchClientUi {
     }
 
     pub fn inherit_retained_frame_bank(&mut self, older: RetainedFrameBank) {
+        let mut shown_file = None;
         if let Some(state) = &mut self.state {
             state.inherit_floating_memory(older.floating);
-            state.inherit_navigation_memory(older.navigation);
+            shown_file = state.inherit_navigation_memory(older.navigation);
         }
         if let Some(state) = &self.state {
             self.presentation_titles.inherit_older(older.titles);
@@ -2314,6 +2315,14 @@ impl WorkbenchClientUi {
                     .inherit_older(older.history, state);
                 self.history_positions.projections_cleared();
             }
+        }
+        // The file the replaced Client showed in the focused Panel shows there again.
+        if let Some((index, panel, file)) = shown_file {
+            let _shown = self.select_content(
+                index,
+                &panel,
+                &crate::workbench_state::ContentChoice::File(file),
+            );
         }
     }
 

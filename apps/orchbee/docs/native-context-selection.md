@@ -101,7 +101,7 @@ persistent storage. A Client that replaces a lost one for the same window starts
 lost one focused, under the restoration rules below, and takes on its history for each location it
 holds none for yet, so every Area shows the Tab it showed. Where the focused Panel showed a file,
 it starts at that Panel's first terminal, else at the first terminal of the Tab, so it still comes
-back on that Tab.
+back on that Tab, and then shows that file in that Panel again.
 
 | Input                           | Guard and result                                                                                                                                                                                                                                                                                                                                        |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
