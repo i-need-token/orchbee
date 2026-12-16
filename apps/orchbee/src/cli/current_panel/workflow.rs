@@ -120,9 +120,10 @@ fn collect(
                 return Err(Failure::new(FailureKind::InternalFailure));
             };
             // A Panel holds one content, and a Client shows the content of the Panel it selected:
-            // one that selected a Panel holding a file shows that file, so no terminal is current.
-            let shows_file = selected.is_some() && !doc.row.stands_for_one_terminal();
-            let origin = if shows_file {
+            // one that selected a Panel holding a file or a page shows it, so no terminal is
+            // current.
+            let shows_no_terminal = selected.is_some() && !doc.row.stands_for_one_terminal();
+            let origin = if shows_no_terminal {
                 None
             } else if let Some(record) = &selected {
                 let panel_id =
@@ -163,7 +164,7 @@ fn collect(
                 signals,
             )
             .map(|(source, mut document)| {
-                document.shows_file = shows_file;
+                document.shows_no_terminal = shows_no_terminal;
                 (
                     source,
                     results::Projection::WorkbenchQuery(Box::new(document)),

@@ -43,7 +43,7 @@ fn document(command: &QueryCommand, state: &Snapshot) -> Document {
     Document {
         panel_table: None,
         current_member: None,
-        shows_file: false,
+        shows_no_terminal: false,
         projection: Box::new(results::project(command, state).unwrap()),
         client: Some(record()),
         sole_selection: None,
@@ -191,22 +191,13 @@ fn selected_queries_publish_global_focus_and_client_memory_with_closed_schemas()
     }
 }
 
-/// A Client that selected a Panel holding a file shows that file there: `panel current` says so,
-/// with no current terminal, in a document its published schema admits.
+/// A Client that selected a Panel holding a file or a page shows it there: `panel current` says so,
+/// with no current terminal, in a document its published schema admits. A page's address leaves
+/// out its query and fragment, which may hold tokens.
 #[cfg(windows)]
 #[test]
-fn a_client_showing_a_file_reports_it_with_no_current_terminal() {
-    let state: Snapshot = serde_json::from_value(json!({"protocolVersion":1,"sessionId":id(2),"revision":"12",
-        "navigation":{"projects":[], "directories":[], "workspaces":[{"workspaceId":id(4),"terminalContextId":id(4),"projectId":null,"primaryDirectoryId":null,"label":"Workspace"}]},
-        "terminalContexts":[{"terminalContextId":id(4),"groups":[],"tabs":[{"tabId":id(5),"label":"notes","pinned":false,"groupId":null,
-        "root":{"kind":"panel","panelId":id(6),"content":{"kind":"file","contentId":id(7),"editor":"{}","label":"notes\u{1b}.md","machine":"local","path":"/a/notes.md"}}}]}]})).unwrap();
+fn a_client_showing_a_file_or_page_reports_it_with_no_current_terminal() {
     let command = QueryCommand::PanelCurrent(crate::invocation::PanelQueryTarget::Current);
-    let shown = || {
-        let mut document = document(&QueryCommand::PanelGet(Target::Id(id(6))), &state);
-        document.contexts.truncate(1);
-        document.shows_file = true;
-        Projection::WorkbenchQuery(Box::new(document))
-    };
     let published = crate::cli::schema::answer(
         Some(results::schema_id(&command)),
         OutputFormat::Json,
@@ -214,39 +205,59 @@ fn a_client_showing_a_file_reports_it_with_no_current_terminal() {
     );
     let catalog: Value = serde_json::from_slice(&published.stdout).unwrap();
     let validator = jsonschema::validator_for(&catalog["result"]["schema"]["document"]).unwrap();
-    let output = success_output(
-        shown(),
-        results::snapshot_source(&state),
-        &command,
-        OutputFormat::Json,
-        Locale::EnUs,
-    );
-    assert_eq!(output.status, 0);
-    let doc: Value = serde_json::from_slice(&output.stdout).unwrap();
-    if let Err(error) = validator.validate(&doc) {
-        panic!("{error}: {doc:#}");
-    }
-    assert_eq!(doc["result"]["panel"]["content"]["kind"], "file");
-    assert_eq!(doc["result"]["panel"]["currentPresentation"], Value::Null);
-    for locale in [Locale::EnUs, Locale::ZhCn] {
+    let file = json!({"kind":"file","contentId":id(7),"editor":"{}","label":"notes\u{1b}.md",
+        "machine":"local","path":"/a/notes.md"});
+    let page = json!({"kind":"web","contentId":id(7),"machine":"local","profile":{"kind":"default"},
+        "title":"Preview","url":"http://localhost:5173/app?token=secret#top"});
+    for content in [file, page] {
+        let kind = content["kind"].clone();
+        let state: Snapshot = serde_json::from_value(json!({"protocolVersion":1,"sessionId":id(2),"revision":"12",
+            "navigation":{"projects":[], "directories":[], "workspaces":[{"workspaceId":id(4),"terminalContextId":id(4),"projectId":null,"primaryDirectoryId":null,"label":"Workspace"}]},
+            "terminalContexts":[{"terminalContextId":id(4),"groups":[],"tabs":[{"tabId":id(5),"label":"notes","pinned":false,"groupId":null,
+            "root":{"kind":"panel","panelId":id(6),"content":content}}]}]})).unwrap();
+        let shown = || {
+            let mut document = document(&QueryCommand::PanelGet(Target::Id(id(6))), &state);
+            document.contexts.truncate(1);
+            document.shows_no_terminal = true;
+            Projection::WorkbenchQuery(Box::new(document))
+        };
         let output = success_output(
             shown(),
             results::snapshot_source(&state),
             &command,
-            OutputFormat::Text,
-            locale,
+            OutputFormat::Json,
+            Locale::EnUs,
         );
         assert_eq!(output.status, 0);
-        let text = String::from_utf8(output.stdout).unwrap();
-        assert!(!text.contains('\u{1b}'), "{text}");
-        assert!(
-            text.contains(&format!(
-                "{}: {}",
-                CliText::new(locale).cli_current_file_label(),
-                id(7)
-            )),
-            "{text}"
-        );
+        let doc: Value = serde_json::from_slice(&output.stdout).unwrap();
+        if let Err(error) = validator.validate(&doc) {
+            panic!("{error}: {doc:#}");
+        }
+        assert_eq!(doc["result"]["panel"]["content"]["kind"], kind);
+        assert_eq!(doc["result"]["panel"]["currentPresentation"], Value::Null);
+        assert!(!doc.to_string().contains("secret"), "{doc:#}");
+        for locale in [Locale::EnUs, Locale::ZhCn] {
+            let output = success_output(
+                shown(),
+                results::snapshot_source(&state),
+                &command,
+                OutputFormat::Text,
+                locale,
+            );
+            assert_eq!(output.status, 0);
+            let text = String::from_utf8(output.stdout).unwrap();
+            assert!(
+                !text.contains('\u{1b}') && !text.contains("secret"),
+                "{text}"
+            );
+            let cli = CliText::new(locale);
+            let label = if kind == "web" {
+                cli.cli_current_page_label()
+            } else {
+                cli.cli_current_file_label()
+            };
+            assert!(text.contains(&format!("{label}: {}", id(7))), "{text}");
+        }
     }
 }
 

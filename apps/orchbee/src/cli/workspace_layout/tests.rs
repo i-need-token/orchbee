@@ -1,7 +1,8 @@
 //! The `workspace layout` document is a public machine contract built from a snapshot and a
 //! window's report. Every form it takes follows its embedded schema: no window, a window's view,
 //! a view with a floating File Bar, and a window that cannot report one. The text names every
-//! Panel the document names, and marks what a window shows only with that window's view.
+//! Panel the document names, and marks what a window shows only with that window's view. Neither
+//! gives a page's query or fragment, which may hold tokens.
 use super::{document, ready_client, shared::Shared, window};
 use crate::{cli::results, cli_text::CliText, invocation::handles, localization::Locale};
 use orchbee_workbench_protocol::{
@@ -33,6 +34,12 @@ fn file(panel: u8, content: u8) -> Value {
         "path": "/a/notes.md"}})
 }
 
+fn page(panel: u8, content: u8) -> Value {
+    json!({"kind": "panel", "panelId": hex(panel), "content": {"kind": "web",
+        "contentId": hex(content), "machine": "local", "profile": {"kind": "default"},
+        "title": "Preview", "url": "http://localhost:5173/?token=secret#top"}})
+}
+
 fn split(id: u8, orientation: &str, first: Value, second: Value) -> Value {
     json!({"kind": "split", "splitId": hex(id), "orientation": orientation, "children": [
         {"slotId": hex(id + 1), "node": first}, {"slotId": hex(id + 2), "node": second}]})
@@ -48,8 +55,8 @@ fn tabs(context: u8) -> Value {
 
 /// The Workspace the corpus window view reads: two docked Areas of Tabs split down beside the
 /// File Bar, and a floating Area of Tabs. A pinned Tab splits a terminal running a child beside an
-/// ended one, a grouped Tab holds a file, and one terminal runs on another machine. A second
-/// Workspace keeps the implicit layout.
+/// ended one, a grouped Tab holds a file, and a terminal on another machine sits above a page. A
+/// second Workspace keeps the implicit layout.
 fn snapshot() -> Snapshot {
     let mut docked = split(
         0x60,
@@ -97,7 +104,8 @@ fn snapshot() -> Snapshot {
                     grouped,
                 ]},
             {"terminalContextId": hex(0x08), "groups": [], "tabs": [
-                tab(0x09, "logs", terminal(0x13, remote, Vec::new()))]},
+                tab(0x09, "logs", split(0x6c, "vertical", terminal(0x13, remote, Vec::new()),
+                    page(0x15, 0x16)))]},
             {"terminalContextId": hex(0x0b), "groups": [], "tabs": [
                 tab(0x0c, "float", terminal(0x0f, presentation(0x31, Some(0x75)), Vec::new()))]},
             {"terminalContextId": hex(0x50), "groups": [], "tabs": [
@@ -203,6 +211,7 @@ fn every_layout_document_follows_its_schema_and_its_text_names_every_panel() {
             if let Err(error) = validator.validate(&document) {
                 panic!("{error}: {document:#}");
             }
+            assert!(!document.to_string().contains("secret"), "{document:#}");
             let mut panels = Vec::new();
             panel_ids(&document["result"]["shared"], &mut panels);
             assert!(!panels.is_empty());
@@ -212,6 +221,8 @@ fn every_layout_document_follows_its_schema_and_its_text_names_every_panel() {
                     assert!(text.contains(&handles::panel(panel)), "{panel} in {text}");
                 }
                 assert_eq!(text.contains('▸'), shows, "{text}");
+                assert!(!viewed || text.contains("localhost:5173"), "{text}");
+                assert!(!text.contains("secret"), "{text}");
             }
         }
     }

@@ -40,8 +40,9 @@ pub(crate) struct Document {
     /// `focused` alone.
     sole_selection: Option<ClientViewSelection>,
     current_member: Option<super::current_presentation::Resolved>,
-    /// Whether the selected Client shows the file the Panel holds, so no terminal is current.
-    pub(super) shows_file: bool,
+    /// Whether the selected Client shows the file or page the Panel holds, so no terminal is
+    /// current.
+    pub(super) shows_no_terminal: bool,
     agents: Option<super::workbench_agents::Document>,
     terminals: Option<super::workbench_terminals::Document>,
     viewports: Option<super::workbench_viewports::Document>,
@@ -75,7 +76,7 @@ impl Document {
             client: None,
             sole_selection: None,
             current_member: None,
-            shows_file: false,
+            shows_no_terminal: false,
             agents: None,
             terminals: None,
             viewports: None,
@@ -692,7 +693,7 @@ impl Document {
         let mut value = self.projection.result();
         if let Some(member) = &self.current_member {
             value["panel"]["currentPresentation"] = member.value();
-        } else if self.shows_file {
+        } else if self.shows_no_terminal {
             value["panel"]["currentPresentation"] = Value::Null;
         }
         if let Some(agents) = &self.agents {
@@ -809,12 +810,13 @@ impl Document {
                 member.panel_id
             ))?;
             member.render(out, locale)?;
-        } else if self.shows_file
+        } else if self.shows_no_terminal
             && let Projection::PanelGet(panel) = self.projection.as_ref()
         {
+            let cli = CliText::new(locale);
             out.write(format_args!(
                 "{}: {}\n",
-                CliText::new(locale).cli_current_panel_label(),
+                cli.cli_current_panel_label(),
                 panel.row.panel_id
             ))?;
             match &panel.row.content {
@@ -822,9 +824,20 @@ impl Document {
                     content_id, label, ..
                 } => out.write(format_args!(
                     "{}: {}  {}\n",
-                    CliText::new(locale).cli_current_file_label(),
+                    cli.cli_current_file_label(),
                     content_id,
                     crate::cli_text::escape::escape(label)
+                ))?,
+                ContentRow::Web {
+                    content_id, url, ..
+                } => out.write(format_args!(
+                    "{}: {}  {}\n",
+                    cli.cli_current_page_label(),
+                    content_id,
+                    url.as_deref().map_or_else(
+                        || cli.cli_labels().blank_page.to_owned(),
+                        crate::cli_text::escape::escape
+                    )
                 ))?,
                 ContentRow::Terminal { .. } => {}
             }

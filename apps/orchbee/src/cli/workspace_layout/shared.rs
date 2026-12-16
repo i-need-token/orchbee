@@ -182,10 +182,7 @@ impl Shared<'_> {
     /// The content as `panel get` spells it; a terminal also names the machine it runs on and the
     /// most urgent state of the Agents in it, null for none.
     fn content(&self, content: &PanelContent) -> Value {
-        let Some(row) = results::content_row(content) else {
-            return Value::Null;
-        };
-        let mut value = results::content_json(&row, true);
+        let mut value = results::content_json(&results::content_row(content), true);
         if let PanelContent::Terminal(terminal) = content {
             value["machine"] = json!(terminal.primary_presentation.placement(&self.placement()));
             value["agentStatus"] = self.agent_status(terminal);
@@ -211,8 +208,8 @@ impl Shared<'_> {
         }
     }
 
-    /// The other machines the Workspace places something on: its own and those of its terminals
-    /// and files.
+    /// The other machines the Workspace places something on: its own and those of its terminals,
+    /// files and pages.
     fn machines(&self, placement: &WorkbenchPlacement) -> BTreeSet<String> {
         let mut machines = BTreeSet::new();
         let mut name = |placement: &WorkbenchPlacement| {

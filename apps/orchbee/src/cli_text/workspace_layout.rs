@@ -20,6 +20,8 @@ struct Words {
     terminal: &'static str,
     child_terminal: &'static str,
     file: &'static str,
+    page: &'static str,
+    blank_page: &'static str,
     group: &'static str,
     pinned: &'static str,
     not_running: &'static str,
@@ -74,6 +76,8 @@ const EN: Words = Words {
     terminal: "terminal",
     child_terminal: "child terminal",
     file: "file",
+    page: "page",
+    blank_page: "blank page",
     group: "group",
     pinned: "pinned",
     not_running: "not running",
@@ -129,6 +133,8 @@ const ZH: Words = Words {
     terminal: "终端",
     child_terminal: "子终端",
     file: "文件",
+    page: "网页",
+    blank_page: "空白页",
     group: "分组",
     pinned: "置顶",
     not_running: "未运行",
@@ -245,6 +251,19 @@ fn area_handle(id: &str) -> String {
 
 fn content_handle(id: &str) -> String {
     handles::stable("content", &[id]).remove(0)
+}
+
+/// A page's address as the tree names it, which the document already gives without its query and
+/// fragment: without its scheme, and a site's root without its lone `/`.
+fn address(url: &str) -> &str {
+    let rest = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))
+        .unwrap_or(url);
+    match rest.split_once('/') {
+        Some((host, "")) => host,
+        _ => rest,
+    }
 }
 
 impl super::CliText {
@@ -758,6 +777,23 @@ impl<'a> Tree<'a> {
                     line.push(' ');
                     line.push_str(&unquoted(path));
                 }
+                if content["machine"] != self.shared["machine"] {
+                    line.push_str(&format!(" · {}", self.machine(text(&content["machine"]))));
+                }
+                line.push(' ');
+                line.push_str(&content_handle(text(&content["contentId"])));
+                self.push(line, Vec::new());
+            }
+            Some("web") => {
+                let mut line = format!(
+                    "{indent}{}{} {}",
+                    if area.is_some() { "▸ " } else { "  " },
+                    self.words.page,
+                    content["url"].as_str().map_or_else(
+                        || self.words.blank_page.to_owned(),
+                        |url| unquoted(address(url))
+                    )
+                );
                 if content["machine"] != self.shared["machine"] {
                     line.push_str(&format!(" · {}", self.machine(text(&content["machine"]))));
                 }

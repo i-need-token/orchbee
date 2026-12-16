@@ -1834,6 +1834,47 @@
 							]
 						}
 					}
+				},
+				{
+					"description": "A web page, by the address it shows without its query and fragment.",
+					"type": "object",
+					"required": ["kind", "contentId", "title", "url", "machine"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "web"
+						},
+						"contentId": {
+							"$ref": "#/$defs/id"
+						},
+						"title": {
+							"description": "The title the page last named, empty while it names none.",
+							"type": "string"
+						},
+						"url": {
+							"description": "The address without its query and fragment; null for a blank page.",
+							"anyOf": [
+								{
+									"type": "string",
+									"minLength": 1
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
+						"machine": {
+							"description": "Where its requests leave from: local for this computer, else the machine's ID.",
+							"anyOf": [
+								{
+									"const": "local"
+								},
+								{
+									"$ref": "#/$defs/id"
+								}
+							]
+						}
+					}
 				}
 			]
 		}

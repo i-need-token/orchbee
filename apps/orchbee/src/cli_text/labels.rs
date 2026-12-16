@@ -73,8 +73,11 @@ pub(crate) struct CliLabels {
     pub(crate) directory_unavailable: &'static str,
     /// The `panel get` line of a child terminal a restore held.
     pub(crate) child_terminal: &'static str,
-    /// The `panel get` line of a file a Panel stacks.
+    /// The `panel get` line of a file a Panel holds.
     pub(crate) file: &'static str,
+    /// The `panel get` line of a web page a Panel holds, and what it says of a blank page.
+    pub(crate) page: &'static str,
+    pub(crate) blank_page: &'static str,
     pub(crate) terminal_list_headers: [&'static str; 9],
     // Agent read field labels and column headers.
     pub(crate) agent_session: &'static str,
@@ -145,6 +148,8 @@ const EN_US_LABELS: CliLabels = CliLabels {
     directory_unavailable: "Directory unavailable",
     child_terminal: "Child terminal",
     file: "File",
+    page: "Page",
+    blank_page: "blank page",
     terminal_list_headers: [
         "HANDLE",
         "TITLE",
@@ -224,6 +229,8 @@ const ZH_CN_LABELS: CliLabels = CliLabels {
     directory_unavailable: "目录不可用",
     child_terminal: "子终端",
     file: "文件",
+    page: "网页",
+    blank_page: "空白页",
     terminal_list_headers: [
         "句柄",
         "标题",
@@ -319,6 +326,14 @@ impl super::CliText {
         match self.locale {
             Locale::EnUs => "Current file",
             Locale::ZhCn => "当前文件",
+        }
+    }
+
+    /// The web page a Client shows in the Panel it selected, which then has no current terminal.
+    pub(crate) const fn cli_current_page_label(self) -> &'static str {
+        match self.locale {
+            Locale::EnUs => "Current page",
+            Locale::ZhCn => "当前网页",
         }
     }
 }

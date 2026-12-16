@@ -14,8 +14,8 @@ use orchbee_terminal_protocol::MAXIMUM_FRAME_ROWS;
 use orchbee_workbench_protocol::{
     LaunchProfileCatalogRevision, LaunchProfileEntry, PanelContent, PanelNode, PanelSlot,
     Presentation, PresentationHold, PresentationTerminalEnd, Project, Snapshot, Tab,
-    TerminalContext, WorkbenchPanelId, WorkbenchProtocolDocument, Workspace, WorktreeEntry,
-    WorktreeEntryText,
+    TerminalContext, WebContent, WorkbenchPanelId, WorkbenchProtocolDocument, Workspace,
+    WorktreeEntry, WorktreeEntryText,
 };
 use serde_json::{Map, Value, json};
 
@@ -259,7 +259,7 @@ impl PanelRow {
     pub(crate) const fn main_presentation(&self) -> Option<&PresentationRow> {
         match &self.content {
             ContentRow::Terminal { primary, .. } => Some(primary),
-            ContentRow::File { .. } => None,
+            ContentRow::File { .. } | ContentRow::Web { .. } => None,
         }
     }
 
@@ -268,7 +268,7 @@ impl PanelRow {
         let (primary, children): (Option<&PresentationRow>, &[PresentationRow]) =
             match &self.content {
                 ContentRow::Terminal { primary, children } => (Some(primary), children),
-                ContentRow::File { .. } => (None, &[]),
+                ContentRow::File { .. } | ContentRow::Web { .. } => (None, &[]),
             };
         primary.into_iter().chain(children)
     }
@@ -288,6 +288,15 @@ pub(crate) enum ContentRow {
         label: String,
         machine: String,
         path: Option<String>,
+    },
+    /// A web page, by the address it shows without its query and fragment, which may hold
+    /// tokens; the full address is the page commands' to give.
+    Web {
+        content_id: String,
+        title: String,
+        /// None for a blank page.
+        url: Option<String>,
+        machine: String,
     },
 }
 
@@ -2121,6 +2130,18 @@ pub(super) fn content_json(content: &ContentRow, presentations: bool) -> Value {
             "machine": machine,
             "path": path,
         }),
+        ContentRow::Web {
+            content_id,
+            title,
+            url,
+            machine,
+        } => json!({
+            "kind": "web",
+            "contentId": content_id,
+            "title": title,
+            "url": url,
+            "machine": machine,
+        }),
     }
 }
 
@@ -2670,7 +2691,7 @@ pub(crate) fn project(command: &QueryCommand, snapshot: &Snapshot) -> Result<Pro
                 ContentRow::Terminal { primary, children } => {
                     (Some(primary.clone()), children.clone())
                 }
-                ContentRow::File { .. } => (None, Vec::new()),
+                ContentRow::File { .. } | ContentRow::Web { .. } => (None, Vec::new()),
             };
             Ok(Projection::PanelGet(Box::new(PanelDoc {
                 row,
@@ -3034,27 +3055,23 @@ fn collect_panels<'a>(
 ) {
     match node {
         PanelNode::Panel(panel) => {
-            let Some(content) = content_row(&panel.content) else {
-                return;
-            };
+            let content = content_row(&panel.content);
             let terminal = panel.sole_terminal();
             let main = terminal.map(|terminal| &terminal.primary_presentation);
-            let file_label = || {
-                panel
-                    .content
-                    .file()
-                    .map(|file| file.label.clone())
-                    .unwrap_or_default()
+            let content_label = || match &panel.content {
+                PanelContent::File(file) => file.label.clone(),
+                PanelContent::Web(web) => page_label(web),
+                PanelContent::Terminal(_) => String::new(),
             };
             visit(
                 PanelRow {
                     workspace_id: workspace_id.to_owned(),
-                    label: main.map_or_else(file_label, |main| main.label.clone()),
+                    label: main.map_or_else(content_label, |main| main.label.clone()),
                     custom_label: main
                         .and_then(|main| main.custom_label.as_ref())
                         .map(|label| label.as_str().to_owned()),
                     display_label: main
-                        .map_or_else(file_label, |main| main.display_label().to_owned()),
+                        .map_or_else(content_label, |main| main.display_label().to_owned()),
                     launch_program: main.and_then(launch_program),
                     panel_id: panel.panel_id.as_str().to_owned(),
                     tab_id: tab.tab_id.as_str().to_owned(),
@@ -3082,24 +3099,42 @@ fn collect_panels<'a>(
     }
 }
 
-/// The content of a Panel as the Panel documents show it, which show no web page yet.
-pub(super) fn content_row(content: &PanelContent) -> Option<ContentRow> {
+/// The content of a Panel as the Panel documents show it.
+pub(super) fn content_row(content: &PanelContent) -> ContentRow {
     match content {
-        PanelContent::Terminal(terminal) => Some(ContentRow::Terminal {
+        PanelContent::Terminal(terminal) => ContentRow::Terminal {
             primary: presentation_row(&terminal.primary_presentation),
             children: terminal
                 .child_presentations
                 .iter()
                 .map(presentation_row)
                 .collect(),
-        }),
-        PanelContent::File(file) => Some(ContentRow::File {
+        },
+        PanelContent::File(file) => ContentRow::File {
             content_id: file.content_id.as_str().to_owned(),
             label: file.label.clone(),
             machine: file.machine.as_str().to_owned(),
             path: file.path.as_ref().map(|path| path.as_str().to_owned()),
-        }),
-        PanelContent::Web(_) => None,
+        },
+        PanelContent::Web(web) => ContentRow::Web {
+            content_id: web.content_id.as_str().to_owned(),
+            title: web.title.as_str().to_owned(),
+            url: web.url.as_ref().map(|url| url.without_query().to_owned()),
+            machine: web.machine.as_str().to_owned(),
+        },
+    }
+}
+
+/// A page's name: its title, else its address without its query and fragment, as the TUI names
+/// its card.
+fn page_label(web: &WebContent) -> String {
+    if web.title.as_str().is_empty() {
+        web.url
+            .as_ref()
+            .map_or("about:blank", |url| url.without_query())
+            .to_owned()
+    } else {
+        web.title.as_str().to_owned()
     }
 }
 
