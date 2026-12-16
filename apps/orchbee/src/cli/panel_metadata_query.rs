@@ -408,6 +408,11 @@ pub(super) fn empty_fixture(
         super::results::Projection::PanelGet(doc) => vec![&doc.row],
         _ => return None,
     };
+    // As the read, only a Panel that holds a terminal has metadata.
+    let rows: Vec<_> = rows
+        .into_iter()
+        .filter(|row| row.stands_for_one_terminal())
+        .collect();
     Some(Document {
         reports: Some(reports::fixture(
             snapshot,

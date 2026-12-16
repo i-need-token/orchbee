@@ -119,41 +119,51 @@ fn collect(
             let results::Projection::PanelGet(doc) = &projection else {
                 return Err(Failure::new(FailureKind::InternalFailure));
             };
-            let origin = if let Some(record) = &selected {
+            // A Panel holds one content, and a Client shows the content of the Panel it selected:
+            // one that selected a Panel holding a file shows that file, so no terminal is current.
+            let shows_file = selected.is_some() && !doc.row.stands_for_one_terminal();
+            let origin = if shows_file {
+                None
+            } else if let Some(record) = &selected {
                 let panel_id =
                     orchbee_workbench_protocol::WorkbenchPanelId::parse(&doc.row.panel_id)
                         .map_err(|_| Failure::new(FailureKind::InternalFailure))?;
                 // The current member depends on the Client's selection and member, not its whole
                 // view, which also steps when unrelated commits refresh the Client.
-                Origin::Client(Box::new(current_presentation::read_with_receipt(
-                    &mut client,
-                    &snapshot,
-                    record,
-                    &panel_id,
-                    ViewFence::Selection,
-                    deadline,
-                    signals,
-                )?))
+                Some(Origin::Client(Box::new(
+                    current_presentation::read_with_receipt(
+                        &mut client,
+                        &snapshot,
+                        record,
+                        &panel_id,
+                        ViewFence::Selection,
+                        deadline,
+                        signals,
+                    )?,
+                )))
             } else if let Some(terminal) = caller_terminal {
-                Origin::Caller(terminal)
+                Some(Origin::Caller(terminal))
             } else {
                 // An explicit Panel stands for its one terminal.
                 results::panel_terminal(&snapshot, &panel)
                     .map_err(|error| error.source(source.clone()))?;
-                Origin::Primary
+                Some(Origin::Primary)
             };
-            let member = Resolved::new(doc, origin)?;
+            let member = origin
+                .map(|origin| Resolved::new(doc, origin))
+                .transpose()?;
             workbench_query::collect(
                 &mut client,
                 &snapshot,
                 projection,
                 selected,
-                Some(member),
+                member,
                 crate::cli::workbench_worktrees::ListJoin::Observe,
                 deadline,
                 signals,
             )
-            .map(|(source, document)| {
+            .map(|(source, mut document)| {
+                document.shows_file = shows_file;
                 (
                     source,
                     results::Projection::WorkbenchQuery(Box::new(document)),
