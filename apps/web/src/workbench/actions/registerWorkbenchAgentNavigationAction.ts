@@ -9,7 +9,7 @@ import { workbenchMessages } from '@orchbee/i18n';
 
 import {
 	findPanel,
-	panelTerminalContents,
+	panelTerminal,
 	type TabPanelWorkspace,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { PanelWorkspaceStore } from '../components/workbench-panel-workspace/model/PanelWorkspaceStore';
@@ -179,13 +179,14 @@ function prepareWorkbenchAgentNavigation(
 	const panelTab = panelTabFor(context.panelWorkspaceStore, target.tabId);
 	const panel = panelTab === null ? null : findPanel(panelTab.root, target.panelId);
 	if (panel === null || panel === undefined) return null;
-	const terminalExists = panelTerminalContents(panel).some((content) =>
-		target.terminalPosition.kind === 'primary'
-			? content.primaryPresentation.presentationId === target.presentationId
-			: content.childPresentations.some(
+	const terminal = panelTerminal(panel);
+	const terminalExists =
+		terminal !== null &&
+		(target.terminalPosition.kind === 'primary'
+			? terminal.primaryPresentation.presentationId === target.presentationId
+			: terminal.childPresentations.some(
 					(presentation) => presentation.presentationId === target.presentationId,
-				),
-	);
+				));
 	return terminalExists ? { context, target } : null;
 }
 

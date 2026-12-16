@@ -6,7 +6,7 @@ import {
 	findPanel,
 	getDisplayedTerminal,
 	panelContentId,
-	panelTerminalContents,
+	panelTerminal,
 	panelTerminalPresentations,
 	type PanelLeaf,
 	type PanelWorkspaceEvent,
@@ -35,8 +35,8 @@ export type WorkbenchClientTarget =
 	| { readonly kind: 'tab'; readonly tabId: string; readonly terminalContextId: string }
 	| {
 			/**
-			 * The content the Panel shows afterwards, by its content id, a terminal's being its main
-			 * terminal's; absent, the Panel keeps showing what it showed.
+			 * The content the Panel holds, by its content id, a terminal's being its main terminal's;
+			 * nothing shows while the Panel holds another.
 			 */
 			readonly contentId?: string | undefined;
 			readonly kind: 'panel';
@@ -140,11 +140,7 @@ export function showWorkbenchClientTarget(
 			changed = true;
 		}
 		if (target.kind === 'panel' && panel !== null) {
-			for (const event of [
-				panelFocusEvent(tab, target),
-				contentShownEvent(panel, target),
-				...terminalShownEvents(panel, target),
-			]) {
+			for (const event of [panelFocusEvent(tab, target), ...terminalShownEvents(panel, target)]) {
 				if (event !== null) {
 					changed = context.panelWorkspaceStore.transition(event).outcome === 'applied' || changed;
 				}
@@ -185,25 +181,12 @@ export function readWorkbenchShownContentId(
 	const context = runtime.getTerminalContext(terminalContextId);
 	const tab = context === null ? null : panelTab(context, tabId);
 	const panel = tab === null ? null : findPanel(tab.root, panelId);
-	return panel === null ? null : panel.shownContentId;
+	return panel === null ? null : panelContentId(panel.content);
 }
 
 /** Whether the Panel holds the content a target names; a target that names none asks for none. */
 function holdsContent(panel: PanelLeaf, contentId: string | undefined): boolean {
-	return (
-		contentId === undefined ||
-		panel.contents.some((content) => panelContentId(content) === contentId)
-	);
-}
-
-/** The change that shows the content a target names in its Panel, if it names one not shown. */
-function contentShownEvent(
-	panel: PanelLeaf,
-	{ contentId, panelId, tabId }: Extract<WorkbenchClientTarget, { readonly kind: 'panel' }>,
-): PanelWorkspaceEvent | null {
-	return contentId === undefined || panel.shownContentId === contentId
-		? null
-		: { contentId, panelId, tabId, type: 'content-shown' };
+	return contentId === undefined || panelContentId(panel.content) === contentId;
 }
 
 /**
@@ -230,9 +213,7 @@ function terminalShownEvents(
 	{ panelId, presentationId, tabId }: Extract<WorkbenchClientTarget, { readonly kind: 'panel' }>,
 ): readonly PanelWorkspaceEvent[] {
 	if (presentationId === undefined) return [];
-	const main = panelTerminalContents(panel).some(
-		(content) => content.primaryPresentation.presentationId === presentationId,
-	);
+	const main = panelTerminal(panel)?.primaryPresentation.presentationId === presentationId;
 	return main
 		? [
 				{ contentId: presentationId, panelId, tabId, type: 'content-shown' },
@@ -260,8 +241,8 @@ export function readWorkbenchShownFileContents(
 		(
 			runtime.getTerminalContext(terminalContextId)?.panelWorkspaceStore.getSnapshot().tabs ?? []
 		).flatMap(({ root }) =>
-			collectPanelLeaves(root).flatMap((panel) =>
-				panel.contents.flatMap((content) => (content.kind === 'file' ? [content.contentId] : [])),
+			collectPanelLeaves(root).flatMap(({ content }) =>
+				content.kind === 'file' ? [content.contentId] : [],
 			),
 		),
 	);

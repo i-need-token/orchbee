@@ -18,7 +18,7 @@ import {
 	collectPanelLeaves,
 	findPanel,
 	getDisplayedTerminal,
-	panelShownTerminal,
+	panelTerminal,
 	projectPanelDrag,
 	transitionPanelWorkspace,
 	validatePanelWorkspaceState,
@@ -436,9 +436,9 @@ describe('panel workspace state', () => {
 		}).state;
 		const primaryPanel = requireDefined(findPanel(requireTab(primary).root, fixturePanelId(1)));
 
-		expect(panelShownTerminal(primaryPanel)?.activeChildPresentationId).toBeNull();
+		expect(panelTerminal(primaryPanel)?.activeChildPresentationId).toBeNull();
 		expect(getDisplayedTerminal(primaryPanel)).toBe(
-			panelShownTerminal(primaryPanel)?.primaryPresentation,
+			panelTerminal(primaryPanel)?.primaryPresentation,
 		);
 	});
 

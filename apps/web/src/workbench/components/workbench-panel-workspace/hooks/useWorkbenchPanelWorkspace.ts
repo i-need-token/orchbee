@@ -48,9 +48,7 @@ import {
 	getTerminalDisplayTitle,
 	panelContentId,
 	panelContentTitle,
-	panelMainTerminal,
-	panelShownContent,
-	panelTerminalContents,
+	panelTerminal,
 	panelTerminalPresentations,
 	type PanelLayoutNode,
 	type PanelSplitDirection,
@@ -194,11 +192,8 @@ function isSamePanelClose(left: PendingPanelClose, right: PendingPanelClose): bo
 	return (
 		left.dissolvesTab === right.dissolvesTab &&
 		left.tabTitle === right.tabTitle &&
-		left.targets.length === right.targets.length &&
-		left.targets.every(
-			(target, index) =>
-				target.id === right.targets[index]?.id && target.name === right.targets[index]?.name,
-		)
+		left.target.id === right.target.id &&
+		left.target.name === right.target.name
 	);
 }
 const noMoveTarget = (): WorkbenchContentMoveMenuTarget | null => null;
@@ -272,9 +267,7 @@ export function useWorkbenchPanelWorkspace({
 		if (openedMove === null || openedMove.terminalContextId !== terminalContextId) return;
 		const panel =
 			activeTab?.tabId === openedMove.tabId ? findPanel(activeTab.root, openedMove.panelId) : null;
-		if (
-			panel?.contents.some((content) => panelContentId(content) === openedMove.contentId) !== true
-		) {
+		if (panel === null || panelContentId(panel.content) !== openedMove.contentId) {
 			moveMenu?.close();
 		}
 	}, [activeTab, moveMenu, openedMove, terminalContextId]);
@@ -655,10 +648,7 @@ export function useWorkbenchPanelWorkspace({
 						impact: { ended, running },
 						panelId,
 						tabTitle,
-						targets: panel.contents.map((content) => ({
-							id: panelContentId(content),
-							name: panelContentTitle(content),
-						})),
+						target: { id: panelContentId(panel.content), name: panelContentTitle(panel.content) },
 					};
 				};
 				const close = read();
@@ -836,7 +826,7 @@ export function useWorkbenchPanelWorkspace({
 				grabOffsetX: (event.clientX - sourceBounds.left) * previewScale,
 				grabOffsetY: (event.clientY - sourceBounds.top) * previewScale,
 				hover,
-				label: panelContentTitle(panelShownContent(panel)),
+				label: panelContentTitle(panel.content),
 				landing,
 				panelId,
 				pointerId: event.pointerId,
@@ -1252,7 +1242,7 @@ export function useWorkbenchPanelWorkspace({
 		// A Panel runs where its main terminal runs.
 		panelMachineMenu: (panelId) => {
 			const panel = activeTab === null ? null : findPanel(activeTab.root, panelId);
-			const main = panel === null ? null : panelMainTerminal(panel);
+			const main = panel === null ? null : panelTerminal(panel);
 			return main === null || activeTab === null
 				? undefined
 				: machineMenu?.({
@@ -1433,9 +1423,7 @@ export function useWorkbenchPanelWorkspace({
 			if (activeTab === null) return [];
 			const panel = findPanel(activeTab.root, panelId);
 			if (panel === null) return [];
-			const primary = panelTerminalContents(panel).some(
-				(content) => content.primaryPresentation.presentationId === presentationId,
-			);
+			const primary = panelTerminal(panel)?.primaryPresentation.presentationId === presentationId;
 			const terminal = panelTerminalPresentations(panel).find(
 				(candidate) => candidate.presentationId === presentationId,
 			);

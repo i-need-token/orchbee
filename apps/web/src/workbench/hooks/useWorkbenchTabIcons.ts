@@ -1,10 +1,7 @@
 import { FileIcon } from '@orchbee/ui/file-icon';
 import * as React from 'react';
 
-import {
-	findPanel,
-	panelShownContent,
-} from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import { findPanel } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { PanelWorkspaceStore } from '../components/workbench-panel-workspace/model/PanelWorkspaceStore';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
 
@@ -36,7 +33,7 @@ export function useWorkbenchTabIcons(
 		const fileIcons = new Map<string, TabFileIcon>();
 		for (const tab of tabs) {
 			const panel = findPanel(tab.root, tab.focusedPanelId);
-			const shown = panel === null ? null : panelShownContent(panel);
+			const shown = panel?.content;
 			if (shown?.kind !== 'file' || agentIcons?.has(tab.tabId) === true) continue;
 			const path = shown.path ?? shown.label;
 			const prior = lastFileIcons.current.get(tab.tabId);

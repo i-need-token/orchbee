@@ -115,9 +115,7 @@ export function registerWorkbenchAreaActions({
 						tabId: place.tabId,
 						terminalContextId: place.terminalContextId,
 					});
-		const shown = panel?.contents.find(
-			(content) => panelContentId(content) === panel.shownContentId,
-		);
+		const shown = panel?.content;
 		if (shown?.kind === 'file') {
 			projectWorkspaceRuntime.claimFileContentInputFocus()?.(shown.contentId);
 			return;
@@ -184,7 +182,7 @@ export function registerWorkbenchAreaActions({
 		focusShown(shown, handover);
 		return { kind: 'completed' };
 	};
-	/** The content the focused Panel of the active Tab shows. */
+	/** The content the focused Panel of the active Tab holds. */
 	const activeContent = () => {
 		const terminalContext = projectWorkspaceRuntime.getFocusedTerminalContext();
 		const store = terminalContext?.panelWorkspaceStore;
@@ -194,7 +192,7 @@ export function registerWorkbenchAreaActions({
 		const panel = findPanel(tab.root, tab.maximizedPanelId ?? tab.focusedPanelId);
 		if (panel === null) return null;
 		return {
-			contentId: panel.shownContentId,
+			contentId: panelContentId(panel.content),
 			panelId: panel.id,
 			tabId,
 			terminalContextId: terminalContext.terminalContextId,
@@ -255,13 +253,15 @@ export function registerWorkbenchAreaActions({
 			defineAction({
 				category,
 				execution,
-				getAvailability: (_context, input) =>
-					hiddenWithoutAreas() ??
-					(panelAt(input)?.contents.some(
-						(content) => panelContentId(content) === input.contentId,
-					) === true
-						? { kind: 'enabled' }
-						: { kind: 'disabled' }),
+				getAvailability: (_context, input) => {
+					const panel = panelAt(input);
+					return (
+						hiddenWithoutAreas() ??
+						(panel !== null && panelContentId(panel.content) === input.contentId
+							? { kind: 'enabled' }
+							: { kind: 'disabled' })
+					);
+				},
 				handler: {
 					execute: (context, input) =>
 						change(

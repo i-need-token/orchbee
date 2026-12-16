@@ -338,7 +338,6 @@ export function useWorkbenchActions({
 				typedRuntime,
 			}),
 			...registerWorkbenchActiveTerminalActions({
-				closesContents: authority.areaCommands === true,
 				hiddenDockedAreas,
 				projectWorkspaceRuntime,
 				runtime,

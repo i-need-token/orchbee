@@ -23,8 +23,6 @@ import {
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
 import {
 	collectPanelLeaves,
-	panelShownContent,
-	type PanelContent,
 	type PanelFileContent,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
@@ -113,24 +111,25 @@ function pendingUpdate(
 	return request?.kind === 'updating' && request.waiting.includes(content.editor) ? request : null;
 }
 
-/** A Workspace's Panels as this window's requests for their file contents leave them. */
+/**
+ * A Workspace's Panels as this window's requests for their file contents leave them, without those
+ * whose file this window is closing.
+ */
 function withPendingContents(
 	panels: readonly PlacedPanel[],
 	pending: ReadonlyMap<string, PendingFileContent>,
 ): PlacedPanel[] {
 	if (pending.size === 0) return [...panels];
-	return panels.map((placed) => {
-		const contents = placed.panel.contents.flatMap((content): PanelContent[] => {
-			if (content.kind !== 'file') return [content];
-			if (pending.get(content.contentId)?.kind === 'closing') return [];
-			const update = pendingUpdate(content, pending);
-			return [
-				update === null
-					? content
-					: { ...content, editor: update.editor, label: update.label, path: update.path },
-			];
-		});
-		return { ...placed, panel: { ...placed.panel, contents } };
+	return panels.flatMap((placed) => {
+		const { content } = placed.panel;
+		if (content.kind !== 'file') return [placed];
+		if (pending.get(content.contentId)?.kind === 'closing') return [];
+		const update = pendingUpdate(content, pending);
+		if (update === null) return [placed];
+		const { editor, label, path } = update;
+		return [
+			{ ...placed, panel: { ...placed.panel, content: { ...content, editor, label, path } } },
+		];
 	});
 }
 
@@ -139,8 +138,9 @@ interface WorkbenchFileContents {
 	readonly attach: WorkbenchPanelFileAttach;
 	/**
 	 * Opens a file the File Bar opened as a content of the Workspace and shows it: where it is open
-	 * already, else in the Panel of the Workspace that last showed a file in this window, else in a new
-	 * floating Area. Answers whether this window shows it in a Panel of the active Workspace.
+	 * already, else as a new Tab in the Area of Tabs of the Workspace that last showed a file in this
+	 * window, else in a new floating Area. Answers whether this window shows it in a Panel of the
+	 * active Workspace.
 	 */
 	readonly open: (workspaceId: string, event: FileOpened) => Promise<boolean>;
 	/** The views of the Panels that show a file content, which the overlay draws; absent without Areas. */
@@ -189,25 +189,21 @@ function workspaceFileContents(
 		if (terminals === null) {
 			terminals = new Map();
 			for (const { panel } of panels) {
-				for (const content of panel.contents) {
-					if (content.kind !== 'terminal') continue;
-					const { presentationId } = content.primaryPresentation;
-					const there = machineOf(presentationId);
-					if (!terminals.has(there)) terminals.set(there, presentationId);
-				}
+				if (panel.content.kind !== 'terminal') continue;
+				const { presentationId } = panel.content.primaryPresentation;
+				const there = machineOf(presentationId);
+				if (!terminals.has(there)) terminals.set(there, presentationId);
 			}
 		}
 		return terminals.get(machine);
 	};
-	return panels.flatMap(({ panel }) =>
-		panel.contents.flatMap((content) => {
-			if (content.kind !== 'file') return [];
-			const tab = fileContentTab(content, workspaceMachine);
-			if (tab === null) return [];
-			const terminal = tab.machine === undefined ? undefined : terminalOn(tab.machine);
-			return [{ input: tab.input, machine: tab.machine, terminal }];
-		}),
-	);
+	return panels.flatMap(({ panel: { content } }) => {
+		if (content.kind !== 'file') return [];
+		const tab = fileContentTab(content, workspaceMachine);
+		if (tab === null) return [];
+		const terminal = tab.machine === undefined ? undefined : terminalOn(tab.machine);
+		return [{ input: tab.input, machine: tab.machine, terminal }];
+	});
 }
 
 /** What a sync of a Workspace's contents compares, so an unchanged one sends nothing. */
@@ -263,12 +259,12 @@ export function useWorkbenchFileContents({
 	const followMovedElsewhere = useMemoizedFn(
 		(id: string, panels: readonly PlacedPanel[], workspaceMachine: string) => {
 			const shown = new Map<string, ContentTab>();
-			for (const { panel } of panels) {
-				for (const content of panel.contents) {
-					if (content.kind !== 'file') continue;
-					const tab = fileContentTab(content, workspaceMachine);
-					if (tab !== null) shown.set(content.contentId, tab);
-				}
+			for (const {
+				panel: { content },
+			} of panels) {
+				if (content.kind !== 'file') continue;
+				const tab = fileContentTab(content, workspaceMachine);
+				if (tab !== null) shown.set(content.contentId, tab);
 			}
 			const before = contentTabs.current.get(id);
 			contentTabs.current.set(id, shown);
@@ -304,10 +300,10 @@ export function useWorkbenchFileContents({
 		if (pending.current.size === 0) return;
 		const editors = new Map<string, string>();
 		for (const workspace of workspaces) {
-			for (const { panel } of workspacePanels(runtime, workspace)) {
-				for (const content of panel.contents) {
-					if (content.kind === 'file') editors.set(content.contentId, content.editor);
-				}
+			for (const {
+				panel: { content },
+			} of workspacePanels(runtime, workspace)) {
+				if (content.kind === 'file') editors.set(content.contentId, content.editor);
 			}
 		}
 		let settled = false;
@@ -360,7 +356,7 @@ export function useWorkbenchFileContents({
 			const focused = panels.find(
 				(each) => each.tabId === activeTabId && each.panel.id === tab?.focusedPanelId,
 			);
-			const shown = focused === undefined ? null : panelShownContent(focused.panel);
+			const shown = focused?.panel.content;
 			if (focused === undefined || shown?.kind !== 'file') continue;
 			lastFileAreas.current.set(workspace.id, focused.terminalContextId);
 			const active = fileContentTab(shown, workspaceMachine);
@@ -455,17 +451,15 @@ export function useWorkbenchFileContents({
 		if (workspace === undefined) return;
 		const workspaceMachine = machineOf(id);
 		const files = panelsOf(workspace).flatMap(({ panel, tabId, terminalContextId }) =>
-			panel.contents.flatMap((content) =>
-				content.kind === 'file'
-					? [
-							{
-								content,
-								place: { panelId: panel.id, tabId, terminalContextId },
-								tabId: fileContentTab(content, workspaceMachine)?.id,
-							},
-						]
-					: [],
-			),
+			panel.content.kind === 'file'
+				? [
+						{
+							content: panel.content,
+							place: { panelId: panel.id, tabId, terminalContextId },
+							tabId: fileContentTab(panel.content, workspaceMachine)?.id,
+						},
+					]
+				: [],
 		);
 		for (const change of changes) {
 			const tabId = change.kind === 'discarded' ? change.tab.id : change.from.id;
@@ -494,12 +488,12 @@ export function useWorkbenchFileContents({
 			const tabIds = unsavedTabs.get(workspace.id);
 			if (tabIds === undefined) continue;
 			const workspaceMachine = machineOf(workspace.id);
-			for (const { panel } of panelsOf(workspace)) {
-				for (const content of panel.contents) {
-					if (content.kind !== 'file') continue;
-					const tab = fileContentTab(content, workspaceMachine);
-					if (tab !== null && tabIds.has(tab.id)) held.push(content.contentId);
-				}
+			for (const {
+				panel: { content },
+			} of panelsOf(workspace)) {
+				if (content.kind !== 'file') continue;
+				const tab = fileContentTab(content, workspaceMachine);
+				if (tab !== null && tabIds.has(tab.id)) held.push(content.contentId);
 			}
 		}
 		runtime.holdUnsavedContents(held);
@@ -524,13 +518,11 @@ export function useWorkbenchFileContents({
 			if (store === null) continue;
 			const workspaceMachine = machineOf(workspace.id);
 			const ids = new Set(
-				panelsOf(workspace).flatMap(({ panel }) =>
-					panel.contents.flatMap((content) => {
-						if (content.kind !== 'file' || !wanted.has(content.contentId)) return [];
-						const tab = fileContentTab(content, workspaceMachine);
-						return tab === null ? [] : [tab.id];
-					}),
-				),
+				panelsOf(workspace).flatMap(({ panel: { content } }) => {
+					if (content.kind !== 'file' || !wanted.has(content.contentId)) return [];
+					const tab = fileContentTab(content, workspaceMachine);
+					return tab === null ? [] : [tab.id];
+				}),
 			);
 			const unsaved = store.state
 				.getState()
@@ -575,7 +567,7 @@ export function useWorkbenchFileContents({
 			tab === undefined
 				? undefined
 				: collectPanelLeaves(tab.root).find((each) => each.id === tab.focusedPanelId);
-		const shown = panel === undefined ? null : panelShownContent(panel);
+		const shown = panel?.content;
 		return shown?.kind === 'file' ? shown.contentId : null;
 	});
 	// A request from another Client to show a file content gives it the keyboard once its Panel shows

@@ -1,11 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
-import {
-	panelShownContent,
-	type PanelLeaf,
-	type TerminalPresentation,
-} from '../../../../model/panel-workspace-state';
+import { type PanelLeaf, type TerminalPresentation } from '../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../types/panel-workspace-view';
 import type { TerminalTabPresentationLayer } from '../../../../types/terminal-tab-presentation-layer';
 import type { WorkbenchTerminalSurface } from '../../../../../../types/workbench-terminal-surface';
@@ -47,7 +43,7 @@ export function WorkbenchPanel({
 	terminalSurface,
 	view,
 }: WorkbenchPanelProps): React.ReactNode {
-	const shown = panelShownContent(panel);
+	const shown = panel.content;
 	// The terminal content the Panel shows; a file the Panel shows draws no terminal.
 	const content = shown.kind === 'terminal' ? shown : null;
 	const machine =

@@ -19,7 +19,6 @@ import type { WorkbenchMachineMark } from '../../../../../../../../types/workben
 import { WORKBENCH_ACTION_IDS } from '../../../../../../../../actions/workbench-action-ids';
 import {
 	getTerminalDisplayTitle,
-	panelShownContent,
 	type PanelLeaf,
 } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
@@ -46,7 +45,7 @@ export function WorkbenchPanelHeader({
 }: WorkbenchPanelHeaderProps): React.ReactNode {
 	// The header names the main terminal, or the file the Panel shows; the child terminal drawer names
 	// the child it shows.
-	const shown = panelShownContent(panel);
+	const shown = panel.content;
 	const agentStatus =
 		shown.kind === 'terminal'
 			? view.presentationAgentStatuses.get(shown.primaryPresentation.presentationId)

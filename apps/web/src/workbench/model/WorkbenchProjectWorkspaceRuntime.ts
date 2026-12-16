@@ -922,25 +922,22 @@ function hydratePanelNode(
 	observedTerminals: ReadonlyMap<string, TerminalPresentation>,
 ): PanelLayoutNode {
 	if (node.kind === 'panel') {
-		const panelView = requireDefined(panelViews.get(node.id));
-		const activeChildren = new Set<string>(panelView.activeChildPresentationIds);
+		const { activeChildPresentationId } = requireDefined(panelViews.get(node.id));
+		const { content } = node;
+		if (content.kind === 'file') return node;
 		return {
 			...node,
-			contents: node.contents.map((content) =>
-				content.kind === 'file'
-					? content
-					: {
-							...content,
-							activeChildPresentationId:
-								content.childPresentations.find((child) => activeChildren.has(child.presentationId))
-									?.presentationId ?? null,
-							childPresentations: content.childPresentations.map((terminal) =>
-								observedTerminal(terminal, observedTerminals),
-							),
-							primaryPresentation: observedTerminal(content.primaryPresentation, observedTerminals),
-						},
-			),
-			shownContentId: panelView.shownContentId,
+			content: {
+				...content,
+				activeChildPresentationId:
+					content.childPresentations.find(
+						(child) => child.presentationId === activeChildPresentationId,
+					)?.presentationId ?? null,
+				childPresentations: content.childPresentations.map((terminal) =>
+					observedTerminal(terminal, observedTerminals),
+				),
+				primaryPresentation: observedTerminal(content.primaryPresentation, observedTerminals),
+			},
 		};
 	}
 	return {

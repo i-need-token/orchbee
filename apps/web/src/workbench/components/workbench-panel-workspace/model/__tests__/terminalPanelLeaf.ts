@@ -1,14 +1,9 @@
 import type { PanelLeaf, PanelTerminalContent } from '../panel-workspace-state';
 
-/** A Panel that holds one terminal content alone, as every Panel of an earlier Server does. */
+/** A Panel that holds a terminal content. */
 export function terminalPanelLeaf(
 	id: string,
 	content: Omit<PanelTerminalContent, 'kind'>,
 ): PanelLeaf {
-	return {
-		contents: [{ ...content, kind: 'terminal' }],
-		id,
-		kind: 'panel',
-		shownContentId: content.primaryPresentation.presentationId,
-	};
+	return { content: { ...content, kind: 'terminal' }, id, kind: 'panel' };
 }

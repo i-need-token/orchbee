@@ -2,7 +2,6 @@ import {
 	collectPanelLeaves,
 	getDisplayedTerminal,
 	panelContentTitle,
-	panelShownContent,
 	type PanelWorkspaceState,
 } from '../../../../workbench-panel-workspace/model/panel-workspace-state';
 
@@ -23,15 +22,11 @@ export function floatingAreaSummary(
 	state: PanelWorkspaceState,
 	activeTabId: string | null,
 ): FloatingAreaSummary {
-	const count = state.tabs.reduce(
-		(total, tab) =>
-			total + collectPanelLeaves(tab.root).reduce((sum, panel) => sum + panel.contents.length, 0),
-		0,
-	);
+	const count = state.tabs.reduce((total, tab) => total + collectPanelLeaves(tab.root).length, 0);
 	const tab = state.tabs.find((each) => each.tabId === activeTabId) ?? state.tabs[0];
 	const panels = tab === undefined ? [] : collectPanelLeaves(tab.root);
 	const panel = panels.find((each) => each.id === tab?.focusedPanelId) ?? panels[0];
-	const shown = panel === undefined ? undefined : panelShownContent(panel);
+	const shown = panel?.content;
 	return {
 		count,
 		detail: shown?.kind === 'file' ? shown.path : null,

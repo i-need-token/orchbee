@@ -1,7 +1,6 @@
 import {
 	WORKBENCH_ACTION_IDS,
 	type WorkbenchChildTerminalTargetInput,
-	type WorkbenchContentTargetInput,
 } from '../actions/workbench-action-ids';
 import {
 	CHILD_TERMINAL_DRAWER_ACTION_IDS,
@@ -18,7 +17,7 @@ import {
 import {
 	collectPanelLeaves,
 	findPanel,
-	panelShownTerminal,
+	panelTerminal,
 	type PanelSplitDirection,
 	type PanelWorkspaceState,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
@@ -122,8 +121,6 @@ const PANEL_VISUAL_SELECTION_UNAVAILABLE_REASON_BY_REASON = {
 
 interface ResolveActiveTerminalCommandOptions {
 	readonly activeTabId: string | null;
-	/** Whether the authority closes one content of a Panel, as the Close of a Panel of several needs. */
-	readonly closesContents?: boolean | undefined;
 	readonly command: ActiveTerminalCommand;
 	readonly state: PanelWorkspaceState;
 	readonly targetPanelId: string | null;
@@ -135,12 +132,6 @@ export type ActiveTerminalCommandResolution =
 	| {
 			readonly actionId: typeof PANEL_ACTION_IDS.activateChildTerminal;
 			readonly input: PanelChildTerminalInput;
-			readonly kind: 'ready';
-			readonly panelId: string;
-	  }
-	| {
-			readonly actionId: typeof WORKBENCH_ACTION_IDS.closeContentTarget;
-			readonly input: WorkbenchContentTargetInput;
 			readonly kind: 'ready';
 			readonly panelId: string;
 	  }
@@ -229,7 +220,6 @@ export type ActiveTerminalCommandResolution =
 
 export function resolveActiveTerminalCommand({
 	activeTabId,
-	closesContents = false,
 	command,
 	state,
 	targetPanelId,
@@ -253,7 +243,7 @@ export function resolveActiveTerminalCommand({
 		// order, wrapping at both ends.
 		case 'child-terminal-next':
 		case 'child-terminal-previous': {
-			const content = panelShownTerminal(panel);
+			const content = panelTerminal(panel);
 			const terminals = [
 				null,
 				...(content?.childPresentations ?? []).map((child) => child.presentationId),
@@ -279,11 +269,10 @@ export function resolveActiveTerminalCommand({
 					};
 		}
 		// Close acts on what it is invoked on. A child terminal the drawer shows closes alone, as its
-		// bottom bar item's close does; otherwise the content the Panel shows closes. A Panel's only
-		// content closes its whole Panel, and the Server closes a last Panel's Tab with it.
+		// bottom bar item's close does; otherwise the Panel closes with its content, and the Server
+		// closes a last Panel's Tab with it.
 		case 'close': {
-			const activeChildPresentationId =
-				panelShownTerminal(panel)?.activeChildPresentationId ?? null;
+			const activeChildPresentationId = panelTerminal(panel)?.activeChildPresentationId ?? null;
 			if (activeChildPresentationId !== null) {
 				return {
 					actionId: WORKBENCH_ACTION_IDS.closeChildTerminalTarget,
@@ -297,27 +286,12 @@ export function resolveActiveTerminalCommand({
 					panelId,
 				};
 			}
-			if (panel.contents.length === 1) {
-				return {
-					actionId: PANEL_ACTION_IDS.close,
-					input: { panelId, tabId: activeTabId },
-					kind: 'ready',
-					panelId,
-				};
-			}
-			return closesContents
-				? {
-						actionId: WORKBENCH_ACTION_IDS.closeContentTarget,
-						input: {
-							contentId: panel.shownContentId,
-							panelId,
-							tabId: activeTabId,
-							terminalContextId,
-						},
-						kind: 'ready',
-						panelId,
-					}
-				: { kind: 'unavailable', reason: 'panel-unavailable' };
+			return {
+				actionId: PANEL_ACTION_IDS.close,
+				input: { panelId, tabId: activeTabId },
+				kind: 'ready',
+				panelId,
+			};
 		}
 		case 'split-above':
 		case 'split-below':
@@ -349,7 +323,7 @@ export function resolveActiveTerminalCommand({
 			// with one Panel or a maximized one too; Left and Right still move a divider.
 			if (
 				(command === 'resize-down' || command === 'resize-up') &&
-				(panelShownTerminal(panel)?.activeChildPresentationId ?? null) !== null
+				(panelTerminal(panel)?.activeChildPresentationId ?? null) !== null
 			) {
 				return {
 					actionId: CHILD_TERMINAL_DRAWER_ACTION_IDS.moveEdge,

@@ -335,10 +335,7 @@ export interface WorkbenchTerminalMachineInput {
 	/** The machine's name as its row shows it, which the question before a restart says. */
 	readonly machineName: string;
 	readonly panelId: string;
-	/**
-	 * The terminal by its Presentation: a child terminal, or a terminal content's main terminal,
-	 * which a Panel of several terminal contents needs; absent, the Panel's only main terminal.
-	 */
+	/** The terminal by its Presentation, the Panel's main terminal or a child; absent, the main one. */
 	readonly presentationId?: string | undefined;
 	readonly tabId: string;
 	readonly terminalContextId: string;
@@ -479,8 +476,8 @@ export interface WorkbenchFloatingAreaInput {
 }
 
 /**
- * What an Agent row's Close ends: a main terminal with its child terminals, which is its whole Panel
- * unless the Panel holds other contents, or one child terminal alone.
+ * What an Agent row's Close ends: a main terminal with its child terminals, which is its whole
+ * Panel, or one child terminal alone.
  */
 export type WorkbenchAgentCloseInput = WorkbenchPanelTargetInput & {
 	readonly main: boolean;

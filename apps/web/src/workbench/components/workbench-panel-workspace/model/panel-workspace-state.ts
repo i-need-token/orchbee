@@ -52,7 +52,7 @@ export type PanelWorkspaceEvent =
 			readonly tabId: string;
 			readonly type: 'child-terminal-activated';
 	  }
-	/** Shows one of a Panel's contents in this window, which focuses the Panel. */
+	/** Focuses the Panel that holds a content, which shows it in this window. */
 	| {
 			readonly contentId: string;
 			readonly panelId: string;
@@ -178,12 +178,13 @@ function mapTerminal(
 	update: (terminal: TerminalPresentation) => TerminalPresentation,
 ): TreeUpdate {
 	if (node.kind === 'panel') {
-		const contents = node.contents.map((content) =>
-			content.kind === 'terminal' ? mapContentTerminal(content, presentationId, update) : content,
-		);
-		return contents.every((content, index) => content === node.contents[index])
+		const content =
+			node.content.kind === 'terminal'
+				? mapContentTerminal(node.content, presentationId, update)
+				: node.content;
+		return content === node.content
 			? { changed: false, node }
-			: { changed: true, node: { ...node, contents } };
+			: { changed: true, node: { ...node, content } };
 	}
 	for (const [index, child] of node.children.entries()) {
 		const result = mapTerminal(child.node, presentationId, update);
@@ -439,46 +440,29 @@ export function findPanel(root: PanelLayoutNode, panelId: string): PanelLeaf | n
 	return findPanelInNode(root, panelId);
 }
 
-/** What names a content among a Panel's: a terminal by its main Presentation, a file by its own. */
+/** What names a content: a terminal by its main Presentation, a file by its own. */
 export function panelContentId(content: PanelContent): string {
 	return content.kind === 'terminal'
 		? content.primaryPresentation.presentationId
 		: content.contentId;
 }
 
-/** What a content's tab and its Panel's header name it: a terminal's title, a file's label. */
+/** What a content's Panel header names it: a terminal's title, a file's label. */
 export function panelContentTitle(content: PanelContent): string {
 	return content.kind === 'terminal'
 		? getTerminalDisplayTitle(content.primaryPresentation)
 		: content.label;
 }
 
-/** The content this window shows in a Panel. */
-export function panelShownContent(panel: PanelLeaf): PanelContent {
-	const shown = panel.contents.find((content) => panelContentId(content) === panel.shownContentId);
-	if (shown === undefined) throw new Error(`Panel ${panel.id} shows no content of its own.`);
-	return shown;
+/** The terminal a Panel holds with its child terminals; null while it holds a file. */
+export function panelTerminal(panel: PanelLeaf): PanelTerminalContent | null {
+	return panel.content.kind === 'terminal' ? panel.content : null;
 }
 
-/** The terminal content this window shows in a Panel; null while it shows another content. */
-export function panelShownTerminal(panel: PanelLeaf): PanelTerminalContent | null {
-	const shown = panelShownContent(panel);
-	return shown.kind === 'terminal' ? shown : null;
-}
-
-/** A Panel's terminal contents, in tab order. */
-export function panelTerminalContents(panel: PanelLeaf): readonly PanelTerminalContent[] {
-	return panel.contents.filter(
-		(content): content is PanelTerminalContent => content.kind === 'terminal',
-	);
-}
-
-/** Every terminal a Panel holds: each main terminal before its children, in tab order. */
+/** Every terminal a Panel holds: its main terminal, then its children; none for a file. */
 export function panelTerminalPresentations(panel: PanelLeaf): readonly TerminalPresentation[] {
-	return panelTerminalContents(panel).flatMap((content) => [
-		content.primaryPresentation,
-		...content.childPresentations,
-	]);
+	const terminal = panelTerminal(panel);
+	return terminal === null ? [] : [terminal.primaryPresentation, ...terminal.childPresentations];
 }
 
 /** The terminal a terminal content shows in this window: its active child, else its main terminal. */
@@ -490,21 +474,10 @@ export function getContentDisplayedTerminal(content: PanelTerminalContent): Term
 	);
 }
 
-/** The terminal this window shows in a Panel; null while the Panel shows another content. */
+/** The terminal this window shows in a Panel; null while the Panel holds a file. */
 export function getDisplayedTerminal(panel: PanelLeaf): TerminalPresentation | null {
-	const shown = panelShownTerminal(panel);
-	return shown === null ? null : getContentDisplayedTerminal(shown);
-}
-
-/**
- * The terminal content a command on a Panel's terminal acts on: the one this window shows, else the
- * Panel's only one; null while the Panel shows another content beside several terminals or none.
- */
-export function panelMainTerminal(panel: PanelLeaf): PanelTerminalContent | null {
-	const shown = panelShownTerminal(panel);
-	if (shown !== null) return shown;
-	const terminals = panelTerminalContents(panel);
-	return terminals.length === 1 ? (terminals[0] ?? null) : null;
+	const terminal = panelTerminal(panel);
+	return terminal === null ? null : getContentDisplayedTerminal(terminal);
 }
 
 export function getTerminalDisplayTitle(terminal: TerminalPresentation): string {
@@ -600,50 +573,30 @@ export function transitionPanelWorkspace(
 	}
 
 	if (event.type === 'content-shown') {
-		if (!panel.contents.some((content) => panelContentId(content) === event.contentId)) {
+		if (panelContentId(panel.content) !== event.contentId) {
 			return rejected(state, 'content-not-found');
 		}
-		if (panel.shownContentId === event.contentId) {
-			return tab.focusedPanelId === event.panelId && tab.keyboardWithheld !== true
-				? unchanged(state)
-				: applied(replaceTab(state, tabIndex, focusPanelInTab(tab, event.panelId)));
-		}
-		const result = mapPanel(tab.root, event.panelId, (currentPanel) => ({
-			...currentPanel,
-			shownContentId: event.contentId,
-		}));
-		return applied(
-			replaceTab(state, tabIndex, {
-				...focusPanelInTab(tab, event.panelId),
-				root: result.node,
-			}),
-		);
+		return tab.focusedPanelId === event.panelId && tab.keyboardWithheld !== true
+			? unchanged(state)
+			: applied(replaceTab(state, tabIndex, focusPanelInTab(tab, event.panelId)));
 	}
 
 	if (event.type === 'child-terminal-activated') {
-		const owner = panelTerminalContents(panel).find((content) =>
-			content.childPresentations.some(
+		const owner = panelTerminal(panel);
+		if (
+			owner === null ||
+			!owner.childPresentations.some(
 				(terminal) => terminal.presentationId === event.childPresentationId,
-			),
-		);
-		if (owner === undefined) {
+			)
+		) {
 			return rejected(state, 'child-terminal-not-found');
 		}
-		const ownerId = panelContentId(owner);
-		if (
-			owner.activeChildPresentationId === event.childPresentationId &&
-			panel.shownContentId === ownerId
-		) {
+		if (owner.activeChildPresentationId === event.childPresentationId) {
 			return unchanged(state);
 		}
 		const result = mapPanel(tab.root, event.panelId, (currentPanel) => ({
 			...currentPanel,
-			contents: currentPanel.contents.map((content) =>
-				content === owner
-					? { ...owner, activeChildPresentationId: event.childPresentationId }
-					: content,
-			),
-			shownContentId: ownerId,
+			content: { ...owner, activeChildPresentationId: event.childPresentationId },
 		}));
 		return applied(
 			replaceTab(state, tabIndex, {
@@ -654,15 +607,13 @@ export function transitionPanelWorkspace(
 	}
 
 	if (event.type === 'primary-terminal-shown') {
-		const shown = panelShownTerminal(panel);
-		if (shown === null || shown.activeChildPresentationId === null) {
+		const terminal = panelTerminal(panel);
+		if (terminal === null || terminal.activeChildPresentationId === null) {
 			return unchanged(state);
 		}
 		const result = mapPanel(tab.root, event.panelId, (currentPanel) => ({
 			...currentPanel,
-			contents: currentPanel.contents.map((content) =>
-				content === shown ? { ...shown, activeChildPresentationId: null } : content,
-			),
+			content: { ...terminal, activeChildPresentationId: null },
 		}));
 		return applied(replaceTab(state, tabIndex, { ...returningKeyboard(tab), root: result.node }));
 	}
@@ -735,35 +686,28 @@ export function validatePanelWorkspaceState(state: PanelWorkspaceState): readonl
 					errors.push(`Duplicate panel id: ${node.id}`);
 				}
 				panelIds.add(node.id);
-				if (node.contents.length === 0) {
-					errors.push(`Panel holds no content: ${node.id}`);
+				const { content } = node;
+				if (content.kind === 'file') {
+					if (presentationIds.has(content.contentId)) {
+						errors.push(`Duplicate content id: ${content.contentId}`);
+					}
+					presentationIds.add(content.contentId);
+					return;
 				}
-				if (!node.contents.some((content) => panelContentId(content) === node.shownContentId)) {
-					errors.push(`Missing shown content: ${node.shownContentId}`);
+				const childIds = new Set(
+					content.childPresentations.map((terminal) => terminal.presentationId),
+				);
+				if (
+					content.activeChildPresentationId !== null &&
+					!childIds.has(content.activeChildPresentationId)
+				) {
+					errors.push(`Missing active child terminal: ${content.activeChildPresentationId}`);
 				}
-				for (const content of node.contents) {
-					if (content.kind === 'file') {
-						if (presentationIds.has(content.contentId)) {
-							errors.push(`Duplicate content id: ${content.contentId}`);
-						}
-						presentationIds.add(content.contentId);
-						continue;
+				for (const terminal of [content.primaryPresentation, ...content.childPresentations]) {
+					if (presentationIds.has(terminal.presentationId)) {
+						errors.push(`Duplicate terminal id: ${terminal.presentationId}`);
 					}
-					const childIds = new Set(
-						content.childPresentations.map((terminal) => terminal.presentationId),
-					);
-					if (
-						content.activeChildPresentationId !== null &&
-						!childIds.has(content.activeChildPresentationId)
-					) {
-						errors.push(`Missing active child terminal: ${content.activeChildPresentationId}`);
-					}
-					for (const terminal of [content.primaryPresentation, ...content.childPresentations]) {
-						if (presentationIds.has(terminal.presentationId)) {
-							errors.push(`Duplicate terminal id: ${terminal.presentationId}`);
-						}
-						presentationIds.add(terminal.presentationId);
-					}
+					presentationIds.add(terminal.presentationId);
 				}
 				return;
 			}

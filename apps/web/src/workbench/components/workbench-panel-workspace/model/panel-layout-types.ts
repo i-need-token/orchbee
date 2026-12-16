@@ -51,12 +51,10 @@ export interface PanelFileContent {
 export type PanelContent = PanelFileContent | PanelTerminalContent;
 
 export interface PanelLeaf {
-	/** In tab order, at least one, as every Client shares them. */
-	readonly contents: readonly PanelContent[];
+	/** What the Panel holds, as every Client shares it: a terminal with its children, or a file. */
+	readonly content: PanelContent;
 	readonly id: string;
 	readonly kind: 'panel';
-	/** The content this window shows, by `panelContentId`. */
-	readonly shownContentId: string;
 }
 
 interface PanelSplitChild {

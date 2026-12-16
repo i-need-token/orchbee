@@ -42,8 +42,6 @@ export interface WorkbenchFocusRecovery {
 
 interface WorkbenchPresentationLocation {
 	readonly activeChildPresentationId: TerminalPresentationId | null;
-	/** The terminal content that holds it, by its main terminal. */
-	readonly contentId: TerminalPresentationId;
 	readonly panelId: string;
 	readonly tabId: string;
 	readonly terminalContextId: string;
@@ -146,11 +144,7 @@ export function createFocusRecoveredWorkbenchClientView(
 									? {
 											...panel,
 											// A default view shows no child terminal anywhere.
-											activeChildPresentationIds:
-												location.activeChildPresentationId === null
-													? []
-													: [location.activeChildPresentationId],
-											shownContentId: location.contentId,
+											activeChildPresentationId: location.activeChildPresentationId,
 										}
 									: panel,
 							),
@@ -183,27 +177,19 @@ function findPresentationLocation(
 function findPresentationInPanelTree(
 	node: WorkbenchPublishedTab['root'],
 	presentationId: TerminalPresentationId,
-): Pick<
-	WorkbenchPresentationLocation,
-	'activeChildPresentationId' | 'contentId' | 'panelId'
-> | null {
+): Pick<WorkbenchPresentationLocation, 'activeChildPresentationId' | 'panelId'> | null {
 	if (node.kind === 'panel') {
-		for (const content of node.contents) {
-			if (content.kind !== 'terminal') continue;
-			if (content.primaryPresentation.presentationId === presentationId) {
-				return { activeChildPresentationId: null, contentId: presentationId, panelId: node.id };
-			}
-			if (
-				content.childPresentations.some(
-					(presentation) => presentation.presentationId === presentationId,
-				)
-			) {
-				return {
-					activeChildPresentationId: presentationId,
-					contentId: content.primaryPresentation.presentationId,
-					panelId: node.id,
-				};
-			}
+		const { content } = node;
+		if (content.kind !== 'terminal') return null;
+		if (content.primaryPresentation.presentationId === presentationId) {
+			return { activeChildPresentationId: null, panelId: node.id };
+		}
+		if (
+			content.childPresentations.some(
+				(presentation) => presentation.presentationId === presentationId,
+			)
+		) {
+			return { activeChildPresentationId: presentationId, panelId: node.id };
 		}
 		return null;
 	}

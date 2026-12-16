@@ -162,7 +162,7 @@ describe('WorkbenchProjectWorkspaceRuntime', () => {
 		);
 		expect(
 			activeTerminalContext(runtime).panelWorkspaceStore.getSnapshot().tabs[0]?.root,
-		).toMatchObject({ contents: [{ primaryPresentation: { lifecycle: { kind: 'running' } } }] });
+		).toMatchObject({ content: { primaryPresentation: { lifecycle: { kind: 'running' } } } });
 	});
 
 	it('keeps Panel focus history across a publication without recording it in the Client View', () => {
@@ -232,7 +232,7 @@ describe('WorkbenchProjectWorkspaceRuntime', () => {
 			maximizedPanelId: fixturePanelId(2),
 			panels: [
 				{ panelId: fixturePanelId(1) },
-				{ activeChildPresentationIds: [fixturePresentationId(5)], panelId: fixturePanelId(2) },
+				{ activeChildPresentationId: fixturePresentationId(5), panelId: fixturePanelId(2) },
 			],
 		});
 
