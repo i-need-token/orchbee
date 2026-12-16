@@ -126,11 +126,9 @@ pub enum SurfaceAction<'a> {
     Layout(LayoutAction<'a>),
     /// Activates one painted presentation target.
     Presentation(&'a DrawnPresentationTarget),
-    /// Shows the content one painted content tab names.
-    PanelContent(&'a crate::tui_hit_map::DrawnContentTarget),
-    /// Moves what a drag of a content tab or a Panel's title carried to where it was released.
+    /// Moves the Panel a drag of its title carried to where it was released.
     ContentDrop {
-        subject: &'a crate::tui_hit_map::DragSubject,
+        subject: &'a crate::tui_hit_map::DrawnPanelTitle,
         destination: &'a crate::tui_hit_map::DropDestination,
     },
     /// Activates one painted button of the shown content's card.

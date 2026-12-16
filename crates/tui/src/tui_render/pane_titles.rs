@@ -1,7 +1,7 @@
 //! Framed panes title themselves on the frame or divider line above them, so a title never takes a
 //! terminal row. Titles paint after the focus outline, keeping a neighbor's title in its own color.
-//! Where drops land, a drag of a title's name, or of its cells beside the name or tabs that no
-//! divider takes, moves the whole Panel.
+//! Where drops land, a drag of a title's name, or of its cells beside the name that no divider
+//! takes, moves the whole Panel.
 use super::{
     ClientTabView, Frame, HitMapBuilder, Locale, Rect, Role, ShellText, Theme, WorkbenchClientView,
     controls::ControlSurface, presentation_selector::PresentationSelector,
@@ -28,15 +28,12 @@ pub(super) struct PaneTitle<'a> {
     pub(super) locale: Locale,
     /// The machine the Panel's main terminal runs on, where that differs from its Tab's.
     pub(super) mark: Option<super::machine_marks::Mark>,
-    pub(super) client_view: &'a crate::client_view::ClientView,
 }
 
-/// What a title line holds for drags: the tabs painted for its Panel's contents, and the cells
-/// beside its name or tabs that drag the whole Panel unless a divider takes them, which the caller
-/// records once the dividers are.
+/// What a title line holds for drags: the cells beside its name that drag the whole Panel unless a
+/// divider takes them, which the caller records once the dividers are.
 #[derive(Default)]
 pub(super) struct TitleCells {
-    pub(super) tabs: Vec<(usize, Rect)>,
     pub(super) free: Option<(Rect, DrawnPanelTitle)>,
 }
 
@@ -77,37 +74,6 @@ pub(super) fn paint(
             .map(|grip| (Rect::new(start, line.y, end - start, 1), grip))
     };
     let flat = |role: Role| theme.style(role).remove_modifier(Modifier::BOLD);
-    // A Panel holding several contents names each on its tabs instead of naming itself.
-    if let Some(tabs) = panel.and_then(|panel| {
-        super::content_tabs_of(
-            &title.tab,
-            panel,
-            (title.focused, true),
-            native,
-            title.client_view,
-            locale,
-        )
-    }) {
-        let badge =
-            (title.zoomed && selector.is_none()).then(|| format!(" {} ", locale.zoomed_panes()));
-        let right = selector.as_ref().map_or_else(
-            || badge.as_deref().map_or(0, display_width),
-            |selector| usize::from(selector.area.width),
-        );
-        let room = u16::try_from(usize::from(line.width).saturating_sub(right + 1)).unwrap_or(0);
-        let painted = super::content_tabs::paint(
-            frame,
-            Rect::new(line.x, line.y, room, 1),
-            &tabs,
-            theme,
-            hits,
-        );
-        paint_end(frame, line, selector.as_ref(), badge, locale, theme, hits);
-        return TitleCells {
-            free: free(line.x.saturating_add(painted.width), right),
-            tabs: painted.tabs,
-        };
-    }
     let name_style = if title.focused {
         theme.style(Role::AccentFocus).add_modifier(Modifier::BOLD)
     } else {
@@ -209,7 +175,6 @@ pub(super) fn paint(
     let right = right(&badge);
     paint_end(frame, line, selector.as_ref(), badge, locale, theme, hits);
     TitleCells {
-        tabs: Vec::new(),
         free: free(line.x.saturating_add(width), right),
     }
 }

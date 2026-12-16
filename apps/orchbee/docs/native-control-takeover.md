@@ -10,7 +10,7 @@ Every attached Client can read the public ownership and focus order.
 
 Host focus gain and foreground pane changes arm one activation, including while the new pane's
 controller mode is still unknown. The activation waits for attachment readiness and capture to
-clear, and for the release of a held press on a Tab, a content tab or a Panel's title: a Takeover
+clear, and for the release of a held press on a Tab or a Panel's title: a Takeover
 reads the Workbench again, which would end that click or drag. It reads Server ownership before
 requesting Takeover. Verified self ownership at the same geometry keeps the current frame, grant
 and input sequence without another Host acquisition, projection reactivation or control-acquired

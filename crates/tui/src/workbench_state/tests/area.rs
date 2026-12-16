@@ -58,11 +58,6 @@ fn file_baseline() -> (Snapshot, WorkbenchPanelId) {
     (baseline, panel_id)
 }
 
-/// The first Panel of the fixture's Tab, which holds its terminal.
-fn peer(state: &WorkbenchClientState) -> WorkbenchPanelId {
-    state.tab(0).unwrap().panel(0).unwrap().panel_id().clone()
-}
-
 /// Takes the file out of `snapshot` as the Server does when it moves the file elsewhere: its Panel
 /// closes and the Tab keeps the first Panel alone. Answers the file content.
 fn take_file(snapshot: &mut Snapshot) -> orchbee_workbench_protocol::PanelContent {
@@ -154,21 +149,6 @@ fn content() -> String {
 
 #[test]
 fn content_moves_send_the_corpus_commands() {
-    let peer = peer(&ready_with_file().0);
-    assert_eq!(
-        sent(
-            &AreaRequest::MoveContent {
-                content: content(),
-                destination: ContentDestination::Split {
-                    beside: peer.clone(),
-                    direction: crate::client_view::PanelDirection::Right,
-                },
-            },
-            Some((peer.as_str(), 0x08)),
-        ),
-        case("content-move-split"),
-        "a split goes beside another Panel of the content's Tab"
-    );
     assert_eq!(
         sent(
             &AreaRequest::MoveContent {
@@ -561,40 +541,16 @@ fn a_content_moved_to_a_new_tab_shows_there_unless_the_person_acted_since() {
 }
 
 #[test]
-fn moves_refuse_what_does_nothing() {
+fn a_move_into_its_own_tab_does_nothing() {
     let (state, panel) = ready_with_file();
-    let plan = |destination| {
-        state.plan_area(
-            WorkbenchRequestId::parse(&id(REQUEST)).unwrap(),
-            &panel,
-            &AreaRequest::MoveContent {
-                content: content(),
-                destination,
-            },
-            Instant::now() + OPERATION_TOTAL,
-        )
-    };
-    assert!(
-        plan(ContentDestination::Panel {
-            panel: panel.clone(),
-            index: None,
-        })
-        .is_none(),
-        "its own Panel is no other Panel"
+    let planned = state.plan_area(
+        WorkbenchRequestId::parse(&id(REQUEST)).unwrap(),
+        &panel,
+        &AreaRequest::MoveContent {
+            content: content(),
+            destination: ContentDestination::Tab(state.tab(0).unwrap().tab_id().clone()),
+        },
+        Instant::now() + OPERATION_TOTAL,
     );
-    assert!(
-        plan(ContentDestination::Split {
-            beside: panel.clone(),
-            direction: crate::client_view::PanelDirection::Right,
-        })
-        .is_none(),
-        "beside its own Panel, which holds nothing else, it would only move the Panel"
-    );
-    assert!(
-        plan(ContentDestination::Tab(
-            state.tab(0).unwrap().tab_id().clone()
-        ))
-        .is_none(),
-        "its own Tab is no other Tab"
-    );
+    assert!(planned.is_none(), "its own Tab is no other Tab");
 }

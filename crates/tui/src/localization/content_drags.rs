@@ -1,16 +1,14 @@
-//! Copy for a drag of a content tab or a Panel's title: what a release does where the pointer is,
+//! Copy for a drag of a Panel's title or a Tab: what a release does where the pointer is,
 //! inside the place it outlines, on the place that floats what the drag carries, and on the status
 //! line with the way to cancel. The words follow the GUI's.
 
 use super::{Locale, PanelDirection};
 use crate::terminal_text::sanitize_terminal_text;
 
-/// What a release of a dragged content or whole Panel does where the pointer is.
+/// What a release of a dragged Panel or Tab does where the pointer is.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ContentDropLabel {
-    /// It joins the Panel beneath, named by the title of the content it shows.
-    Join(String),
-    /// It moves to another place among its own Panel's tabs.
+    /// A dragged Tab moves to another place on its own Tab row.
     Reorder,
     /// It becomes a new Panel on that side of the Panel beneath.
     Split(PanelDirection),
@@ -38,12 +36,6 @@ pub enum ContentDropHint {
 impl Locale {
     pub(crate) fn content_drop_label(self, label: &ContentDropLabel) -> String {
         let text = match (self, label) {
-            (Self::EnUs, ContentDropLabel::Join(name)) => {
-                return format!("Join Panel “{}”", sanitize_terminal_text(name));
-            }
-            (Self::ZhCn, ContentDropLabel::Join(name)) => {
-                return format!("并入“{}”面板", sanitize_terminal_text(name));
-            }
             (Self::EnUs, ContentDropLabel::Reorder) => "Move here",
             (Self::ZhCn, ContentDropLabel::Reorder) => "移到这里",
             (Self::EnUs, ContentDropLabel::Split(PanelDirection::Left)) => "Split Panel left",

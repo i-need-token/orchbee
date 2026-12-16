@@ -1,15 +1,13 @@
-//! A drag of a content tab or a Panel's title. A press arms it; a move of two columns or onto
-//! another row drags it; a release on a place the frame painted for drops moves what it carries
-//! there, and a release on a content tab before any drag shows that content. The places stay as the
+//! A drag of a Panel's title. A press arms it; a move of two columns or onto another row drags it;
+//! a release on a place the frame painted for drops moves the Panel there. The places stay as the
 //! press found them: a repaint that changes them, an overlay, a modifier, focus loss or Esc cancels
 //! the drag, and its release then does nothing.
 //!
-//! Drops resolve in this order: the place at the layout's top right floats what the drag carries;
-//! the Area's Tab row makes a new Tab at the boundary nearest the pointer; a Panel's title line or
-//! content row joins it at the tab boundary nearest the pointer; the quarter of a Panel at each
-//! edge splits it on that side, and the rest joins it. While a Panel is maximized no Panel takes a
-//! drop. A drop that would leave everything as it is, such as a whole Panel onto itself, does
-//! nothing.
+//! Drops resolve in this order: the place at the layout's top right floats the Panel; the Area's
+//! Tab row makes a new Tab at the boundary nearest the pointer; the quarter of another Panel at each
+//! edge splits it on that side, and the rest of it, its title line included, makes a new Tab right
+//! after the Tab this window shows, as a drop on the middle of a VS Code editor group does. While a
+//! Panel is maximized no Panel takes a drop, and the Panel never lands on itself or its own edges.
 
 use super::{
     Gesture, MouseAction, MouseButton, MouseEvent, PointerOutcome, PointerState, contains,
@@ -18,7 +16,8 @@ use crate::client_view::{ClientView, Modifiers, PanelDirection};
 use crate::localization::{ContentDropHint, ContentDropLabel};
 use crate::tui_hit_map::tabs::tab_regions;
 use crate::tui_hit_map::{
-    ContentDragPreview, DragSubject, DropDestination, DropZones, FrameHitMap, HitTarget, PanelDrop,
+    ContentDragPreview, DrawnPanelTitle, DropDestination, DropZones, FrameHitMap, HitTarget,
+    PanelDrop,
 };
 use crate::workbench_client::input::{SurfaceAction, TabDragSource, TerminalInputPort};
 use orchbee_workbench_protocol::WorkbenchTabInsertIndex;
@@ -83,29 +82,21 @@ impl Landing {
     }
 }
 
-/// The place at the layout's top right `subject` floats on, unless it is all the floating window
-/// it sits in holds, which a new floating window would only move whole.
-fn float_place(subject: &DragSubject, zones: &DropZones) -> Option<Rect> {
-    let all = match subject {
-        DragSubject::Panel(_) => true,
-        DragSubject::Content(content) => zones
-            .panels
-            .iter()
-            .find(|panel| panel.panel == content.panel)
-            .is_some_and(|panel| panel.contents.len() == 1),
-    };
-    zones.float.filter(|_| !(zones.lone_float && all))
+/// The place at the layout's top right the Panel floats on, unless it is all the floating window it
+/// sits in holds, which a new floating window would only move whole.
+const fn float_place(zones: &DropZones) -> Option<Rect> {
+    if zones.lone_float { None } else { zones.float }
 }
 
 /// Where `subject` lands at `(column, row)` among `zones`, and on `strip` while the Tab row resolves.
 pub(super) fn landing(
-    subject: &DragSubject,
+    subject: &DrawnPanelTitle,
     zones: &DropZones,
     strip: Option<&Strip>,
     column: u16,
     row: u16,
 ) -> Landing {
-    if float_place(subject, zones).is_some_and(|place| contains(place, column, row)) {
+    if float_place(zones).is_some_and(|place| contains(place, column, row)) {
         return Landing {
             destination: Some(DropDestination::Float),
             hint: ContentDropHint::Lands(ContentDropLabel::Float),
@@ -121,17 +112,19 @@ pub(super) fn landing(
     if zones.zoomed {
         return Landing::nowhere();
     }
-    for panel in &zones.panels {
-        if let Some(header) = panel.header.filter(|rect| contains(*rect, column, row)) {
-            return header_landing(subject, panel, header, column);
-        }
+    if let Some(panel) = zones.panels.iter().find(|panel| {
+        panel
+            .header
+            .is_some_and(|header| contains(header, column, row))
+    }) {
+        return middle_landing(subject, panel, zones.after_shown);
     }
     zones
         .panels
         .iter()
         .find(|panel| contains(panel.body, column, row))
         .map_or_else(Landing::nowhere, |panel| {
-            body_landing(subject, panel, column, row)
+            body_landing(subject, panel, zones.after_shown, column, row)
         })
 }
 
@@ -197,105 +190,49 @@ fn strip_landing(strip: &Strip, column: u16, row: u16) -> Landing {
     }
 }
 
-/// Into `panel` at the boundary among its painted tabs nearest the pointer: before the first whose
-/// middle is right of it, else after the last; a Panel without tabs takes it at its end.
-fn header_landing(subject: &DragSubject, panel: &PanelDrop, header: Rect, column: u16) -> Landing {
-    let own = subject.panel() == &panel.panel;
-    let from = match subject {
-        DragSubject::Panel(_) if own => return Landing::nowhere(),
-        DragSubject::Panel(_) => None,
-        DragSubject::Content(content) => panel
-            .contents
-            .iter()
-            .position(|held| held == &content.content),
-    };
-    let Some(&(last_position, last)) = panel.tabs.last() else {
-        return if own {
-            Landing::nowhere()
-        } else {
-            Landing::lands(
-                DropDestination::Join {
-                    panel: panel.panel.clone(),
-                    index: None,
-                },
-                ContentDropLabel::Join(panel.name.clone()),
-                panel.frame,
-            )
-        };
-    };
-    let (index, marker) = panel
-        .tabs
-        .iter()
-        .enumerate()
-        .find(|(_, (_, rect))| rect.x + rect.width / 2 > column)
-        .map_or(
-            (
-                last_position + 1,
-                last.right().min(header.right().saturating_sub(1)),
-            ),
-            |(painted, (position, rect))| {
-                // The marker takes the cell that parts the tab from the one before it.
-                let marker = if painted == 0 {
-                    rect.x
-                } else {
-                    rect.x.saturating_sub(1)
-                };
-                (*position, marker)
-            },
-        );
-    let label = if own {
-        match from {
-            Some(from) if index != from && index != from + 1 => ContentDropLabel::Reorder,
-            _ => return Landing::nowhere(),
-        }
-    } else {
-        ContentDropLabel::Join(panel.name.clone())
-    };
-    Landing {
-        marker: Some((marker, header.y)),
-        ..Landing::lands(
-            DropDestination::Join {
-                panel: panel.panel.clone(),
-                index: Some(index),
-            },
-            label,
-            panel.frame,
-        )
-    }
-}
-
-/// A split of `panel` on the side whose quarter holds the pointer, else a join at its end.
-fn body_landing(subject: &DragSubject, panel: &PanelDrop, column: u16, row: u16) -> Landing {
-    let own = subject.panel() == &panel.panel;
-    if own && matches!(subject, DragSubject::Panel(_)) {
+/// A new Tab right after the one this window shows, `after_shown`, for a drop on `panel`'s middle
+/// or title line; nothing on the dragged Panel itself.
+fn middle_landing(
+    subject: &DrawnPanelTitle,
+    panel: &PanelDrop,
+    after_shown: Option<WorkbenchTabInsertIndex>,
+) -> Landing {
+    if subject.panel == panel.panel {
         return Landing::nowhere();
     }
-    match edge(panel.body, column, row) {
-        // A split from a Panel that holds nothing else would only move the Panel.
-        Some(_) if own && panel.contents.len() < 2 => Landing::nowhere(),
-        Some(direction) => {
-            let half = half(panel.frame, direction);
-            Landing {
-                divide: Some(inner_edge(half, direction)),
-                ..Landing::lands(
-                    DropDestination::Split {
-                        panel: panel.panel.clone(),
-                        direction,
-                    },
-                    ContentDropLabel::Split(direction),
-                    half,
-                )
-            }
-        }
-        None if own => Landing::nowhere(),
-        None => Landing::lands(
-            DropDestination::Join {
+    Landing::lands(
+        DropDestination::NewTab { index: after_shown },
+        ContentDropLabel::NewTab,
+        panel.frame,
+    )
+}
+
+/// A split of `panel` on the side whose quarter holds the pointer, else a new Tab right after the
+/// one this window shows; nothing on the dragged Panel itself.
+fn body_landing(
+    subject: &DrawnPanelTitle,
+    panel: &PanelDrop,
+    after_shown: Option<WorkbenchTabInsertIndex>,
+    column: u16,
+    row: u16,
+) -> Landing {
+    if subject.panel == panel.panel {
+        return Landing::nowhere();
+    }
+    let Some(direction) = edge(panel.body, column, row) else {
+        return middle_landing(subject, panel, after_shown);
+    };
+    let half = half(panel.frame, direction);
+    Landing {
+        divide: Some(inner_edge(half, direction)),
+        ..Landing::lands(
+            DropDestination::Split {
                 panel: panel.panel.clone(),
-                index: None,
+                direction,
             },
-            ContentDropLabel::Join(panel.name.clone()),
-            panel.frame,
-        ),
+            ContentDropLabel::Split(direction),
+            half,
+        )
     }
 }
 
@@ -365,7 +302,7 @@ fn strip(
     map: &FrameHitMap,
     zones: &DropZones,
     source: &TabDragSource,
-    subject: &DragSubject,
+    subject: &DrawnPanelTitle,
 ) -> Option<Strip> {
     let row = zones.strip?.y;
     if map.menu_source.as_ref() != Some(&source.drawn.source) {
@@ -422,30 +359,23 @@ fn strip(
             _ => None,
         })
         .collect();
-    let empties = zones.panel_count == 1
-        && match subject {
-            DragSubject::Panel(_) => true,
-            DragSubject::Content(content) => zones
-                .panels
-                .iter()
-                .find(|panel| panel.panel == content.panel)
-                .is_some_and(|panel| panel.contents.len() == 1),
-        };
+    // The Panel is all its Tab holds, so the move closes that Tab.
+    let empties = zones.panel_count == 1;
     Some(Strip {
         slots,
         pinned: source.tabs.iter().map(|tab| tab.pinned).collect(),
-        closing: empties.then(|| position(subject.tab())).flatten(),
+        closing: empties.then(|| position(&subject.tab)).flatten(),
     })
 }
 
 enum Phase {
-    Pressed { activation_cancelled: bool },
+    Pressed,
     Dragging(Landing),
 }
 
 pub(super) struct ContentDrag {
-    subject: DragSubject,
-    /// The cells the tab or title was painted on at the press.
+    subject: DrawnPanelTitle,
+    /// The cells the title was painted on at the press.
     pressed: Vec<Rect>,
     origin: (u16, u16),
     /// Where the drag may land, unless the frame painted no places for it.
@@ -463,11 +393,10 @@ impl ContentDrag {
         target: &HitTarget,
         event: MouseEvent,
     ) -> Option<Self> {
-        let subject = match target {
-            HitTarget::PanelContent(content) => DragSubject::Content(content.clone()),
-            HitTarget::PanelTitle(title) => DragSubject::Panel(title.clone()),
-            _ => return None,
+        let HitTarget::PanelTitle(subject) = target else {
+            return None;
         };
+        let subject = subject.clone();
         let pressed = map.drag_subject_cells(&subject);
         if pressed.is_empty() {
             return None;
@@ -484,13 +413,11 @@ impl ContentDrag {
             zones,
             source,
             strip,
-            phase: Phase::Pressed {
-                activation_cancelled: false,
-            },
+            phase: Phase::Pressed,
         })
     }
 
-    /// Whether `map` paints the tab or title and the places for drops as the press found them.
+    /// Whether `map` paints the title and the places for drops as the press found them.
     fn painted_in(&self, map: &FrameHitMap) -> bool {
         map.drag_subject_cells(&self.subject) == self.pressed
             && map.drop_zones() == self.zones.as_ref()
@@ -500,10 +427,6 @@ impl ContentDrag {
                 .zip(self.source.as_ref())
                 .and_then(|(zones, source)| strip(map, zones, source, &self.subject))
                 == self.strip
-    }
-
-    fn over_pressed(&self, column: u16, row: u16) -> bool {
-        self.pressed.iter().any(|rect| contains(*rect, column, row))
     }
 
     /// Where a release at `(column, row)` of `map` lands. A surface painted over the places takes
@@ -524,10 +447,7 @@ impl ContentDrag {
         let Phase::Dragging(landing) = &self.phase else {
             return None;
         };
-        let place = self
-            .zones
-            .as_ref()
-            .and_then(|zones| float_place(&self.subject, zones));
+        let place = self.zones.as_ref().and_then(float_place);
         Some(ContentDragPreview {
             grabbed: self.pressed.clone(),
             float: place.map(|place| (place, landing.floats)),
@@ -556,8 +476,8 @@ impl PointerState {
         matches!(self.gesture, Gesture::ContentDrag(_))
     }
 
-    /// Cancels an armed or running drag of a content tab or a Panel's title; its release then
-    /// ends it, as a cancelled Tab drag's does.
+    /// Cancels an armed or running drag of a Panel's title; its release then ends it, as a
+    /// cancelled Tab drag's does.
     pub(crate) fn cancel_content_drag(&mut self) -> bool {
         if matches!(self.gesture, Gesture::ContentDrag(_)) {
             self.gesture = Gesture::TabCancelled;
@@ -622,15 +542,7 @@ impl PointerState {
         if ends(event) {
             self.gesture = Gesture::Idle;
             let disposition = match &drag.phase {
-                Phase::Pressed {
-                    activation_cancelled: false,
-                } if drag.over_pressed(event.column, event.row) => match &drag.subject {
-                    DragSubject::Content(content) => {
-                        port.surface_action(SurfaceAction::PanelContent(content))
-                    }
-                    DragSubject::Panel(_) => None,
-                },
-                Phase::Pressed { .. } => None,
+                Phase::Pressed => None,
                 Phase::Dragging(_) => self
                     .map
                     .as_ref()
@@ -660,15 +572,6 @@ impl PointerState {
                     .filter(|_| dragging)
                 {
                     drag.phase = Phase::Dragging(landing);
-                } else if let Phase::Pressed {
-                    activation_cancelled,
-                } = &mut drag.phase
-                    && !drag
-                        .pressed
-                        .iter()
-                        .any(|rect| contains(*rect, event.column, event.row))
-                {
-                    *activation_cancelled = true;
                 }
                 self.gesture = Gesture::ContentDrag(drag);
                 PointerOutcome::Handled

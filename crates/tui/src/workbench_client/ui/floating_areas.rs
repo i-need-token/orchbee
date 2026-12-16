@@ -76,7 +76,7 @@ impl WorkbenchClientView<'_> {
             .is_some_and(|state| state.lone_floating_panel())
     }
 
-    /// Whether a drag of a content tab or a Panel's title moves it.
+    /// Whether a drag of a Panel's title moves it.
     pub(crate) const fn content_drags(&self) -> bool {
         self.content_drags
     }

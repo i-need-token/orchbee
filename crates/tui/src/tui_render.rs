@@ -82,7 +82,6 @@ mod agent_sidebar;
 mod child_drawer;
 mod content_drag;
 pub use content_drag::render_content_drag_preview;
-mod content_tabs;
 mod contexts;
 pub(crate) mod controls;
 mod copy_mode;
@@ -2415,7 +2414,6 @@ fn render_native_workbench(
                     text,
                     locale,
                     mark,
-                    client_view,
                 },
                 native,
                 theme,
@@ -2426,7 +2424,6 @@ fn render_native_workbench(
                 let area = leaf.leaf;
                 drops.push(content_drag::panel_drop(
                     panel,
-                    shown_title(panel, native, locale),
                     (
                         (area.y > 0).then(|| Rect::new(area.x, area.y - 1, area.width, 1)),
                         area,
@@ -2437,7 +2434,6 @@ fn render_native_workbench(
                             area.height.saturating_add(2),
                         ),
                     ),
-                    cells.tabs,
                 ));
             }
             free_titles.extend(cells.free);
@@ -2457,82 +2453,12 @@ fn render_native_workbench(
                 zoomed: native.zoom_active(),
                 lone_float: native.lone_floating_panel(),
                 strip: Some(tabs_area).filter(|strip| strip.height > 0),
+                after_shown: after_shown_tab(native),
                 float: None,
                 stratum: 0,
             });
         }
     } else {
-        // A bare pane whose Panel holds several contents names them on a row above it, where the
-        // tier frames panes.
-        let bare_panel = active_tab
-            .and_then(|tab| Some((tab, tab.active_panel().and_then(|index| tab.panel(index))?)));
-        let mut header = None;
-        let (panel_area, content_area) = match bare_panel {
-            Some((tab, panel))
-                if crate::tui_layout::content_row(areas.tier, panel.contents().len()) =>
-            {
-                let (row, pane) = crate::tui_layout::split_content_row(panel_area);
-                frame
-                    .buffer_mut()
-                    .set_style(row, theme.style(Role::SurfaceStrip));
-                let painted = content_tabs_of(
-                    &tab,
-                    panel,
-                    (pane_focused, false),
-                    native,
-                    client_view,
-                    locale,
-                )
-                .map(|tabs| content_tabs::paint(frame, row, &tabs, theme, hits));
-                // The row's cells beside its tabs drag the whole Panel.
-                let width = painted.as_ref().map_or(0, |painted| painted.width);
-                if native.content_drags() && width < row.width {
-                    hits.record_panel_title(
-                        Rect::new(row.x + width, row.y, row.width - width, 1),
-                        crate::tui_hit_map::DrawnPanelTitle {
-                            tab: tab.tab_id().clone(),
-                            panel: panel.panel_id().clone(),
-                        },
-                    );
-                }
-                header = Some((row, painted.map(|painted| painted.tabs).unwrap_or_default()));
-                (pane, native_terminal_area(pane, PaneFrame::Bare))
-            }
-            _ => (panel_area, content_area),
-        };
-        if native.content_drags()
-            && let Some((tab, panel)) = bare_panel
-        {
-            // A bare pane's frame is its box's, else its own edge cells.
-            let whole = header
-                .as_ref()
-                .map_or(panel_area, |(row, _)| row.union(panel_area));
-            let frame_area = if boxed {
-                Rect::new(
-                    whole.x.saturating_sub(1),
-                    whole.y.saturating_sub(1),
-                    whole.width.saturating_add(2),
-                    whole.height.saturating_add(2),
-                )
-            } else {
-                whole
-            };
-            let (row, tabs) = header.map_or((None, Vec::new()), |(row, tabs)| (Some(row), tabs));
-            hits.record_drop_zones(crate::tui_hit_map::DropZones {
-                panels: vec![content_drag::panel_drop(
-                    panel,
-                    shown_title(panel, native, locale),
-                    (row, panel_area, frame_area),
-                    tabs,
-                )],
-                panel_count: tab.panel_count(),
-                zoomed: native.zoom_active(),
-                lone_float: native.lone_floating_panel(),
-                strip: Some(tabs_area).filter(|strip| strip.height > 0),
-                float: None,
-                stratum: 0,
-            });
-        }
         // A bare pane that shows a child terminal draws it in the drawer over its main terminal.
         let drawer = active_tab
             .and_then(|tab| tab.active_panel().and_then(|index| tab.panel(index)))
@@ -2845,73 +2771,16 @@ fn file_mark(
     (file.machine() != tab_machine).then(|| machine_marks::Mark::of(client_view, file.machine()))
 }
 
-/// The content tabs of `panel`, which holds several contents, as this Client shows them:
-/// `(focused, embedded)` say whether its Panel owns input and whether the tabs sit on a frame line.
-/// The title of the content `panel` shows, as its tab names it.
-fn shown_title(
-    panel: &crate::workbench_projection::ClientPanel,
+/// The boundary among the shown Area's Tabs right after the Tab this window shows there, past the
+/// pinned Tabs, where a Panel dropped on another Panel's middle opens its new Tab.
+fn after_shown_tab(
     native: &WorkbenchClientView<'_>,
-    locale: Locale,
-) -> String {
-    use crate::workbench_projection::ShownContent;
-    match native.shown_content(panel) {
-        Some(ShownContent::Terminal { terminal, .. }) => native
-            .presentation_label(panel, terminal.primary(), locale)
-            .into_owned(),
-        Some(ShownContent::File(file)) => file.label().to_owned(),
-        None => String::new(),
-    }
-}
-
-fn content_tabs_of(
-    tab: &ClientTabView<'_>,
-    panel: &crate::workbench_projection::ClientPanel,
-    (focused, embedded): (bool, bool),
-    native: &WorkbenchClientView<'_>,
-    client_view: &ClientView,
-    locale: Locale,
-) -> Option<content_tabs::ContentTabs> {
-    use crate::workbench_projection::ClientContent;
-    if panel.contents().len() < 2 {
-        return None;
-    }
-    let shown = native.shown_content(panel)?.identity().to_owned();
-    let placements = native.placements();
-    let contents = panel
-        .contents()
-        .iter()
-        .map(|content| match content {
-            ClientContent::Terminal(terminal) => {
-                let member = terminal.primary();
-                content_tabs::ContentTab {
-                    identity: content.identity().to_owned(),
-                    name: native
-                        .presentation_label(panel, member, locale)
-                        .into_owned(),
-                    state: panel_reports::agent_state(native.presentation_report(panel, member)),
-                    mark: placements
-                        .as_ref()
-                        .and_then(|placements| placements.shown_mark(member.presentation_id()))
-                        .map(|machine| machine_marks::Mark::of(client_view, machine)),
-                }
-            }
-            ClientContent::File(file) => content_tabs::ContentTab {
-                identity: content.identity().to_owned(),
-                name: file.label().to_owned(),
-                state: None,
-                mark: file_mark(file, tab, native, client_view),
-            },
-        })
-        .collect();
-    Some(content_tabs::ContentTabs {
-        tab: tab.tab_id().clone(),
-        panel: panel.panel_id().clone(),
-        contents,
-        shown,
-        focused,
-        embedded,
-        working_frame: client_view.machines.working_frame(),
-    })
+) -> Option<orchbee_workbench_protocol::WorkbenchTabInsertIndex> {
+    let after = native.active_position()?;
+    let pinned = (0..native.tab_count())
+        .take_while(|index| native.tab(*index).is_some_and(|tab| tab.pinned()))
+        .count();
+    orchbee_workbench_protocol::WorkbenchTabInsertIndex::new(after.max(pinned)).ok()
 }
 
 /// The drawer `panel` shows its child terminal in over its pane, but the child terminal itself.
@@ -3355,7 +3224,6 @@ fn file_card_of<'a>(
     native: &WorkbenchClientView<'_>,
     locale: Locale,
 ) -> file_card::Card<'a> {
-    let content = file.content_id().as_str().to_owned();
     file_card::Card {
         file,
         mark,
@@ -3364,8 +3232,7 @@ fn file_card_of<'a>(
         target: crate::tui_hit_map::DrawnContentTarget {
             tab: tab.clone(),
             panel: panel.panel_id().clone(),
-            content: content.clone(),
-            shown: content,
+            content: file.content_id().as_str().to_owned(),
         },
         locale,
     }

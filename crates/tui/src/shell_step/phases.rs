@@ -203,7 +203,7 @@ impl ShellStep {
             dispatcher.invalidate_hit_map(surface);
         }
         // A claim of the focused terminal reads the Workbench again, which would end a held press
-        // on a Tab, a content tab or a Panel's title, so the Client lets the claim wait for the
+        // on a Tab or a Panel's title, so the Client lets the claim wait for the
         // release.
         surface.observe_terminal(TerminalObservation::StructurePressHeld(
             dispatcher.structure_press_held(),

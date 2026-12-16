@@ -722,7 +722,7 @@ impl InputDispatcher {
         self.pointer.content_drag_preview()
     }
 
-    /// Whether the pointer holds a press on a Tab, a content tab or a Panel's title, whose click or
+    /// Whether the pointer holds a press on a Tab or a Panel's title, whose click or
     /// drag lasts only while the Workbench reads as it did at the press.
     pub fn structure_press_held(&self) -> bool {
         self.pointer.tab_drag_captured() || self.pointer.content_drag_captured()

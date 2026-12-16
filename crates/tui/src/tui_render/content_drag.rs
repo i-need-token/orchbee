@@ -1,7 +1,7 @@
-//! What a drag of a content tab or a Panel's title shows over the frame: the dragged tab or title
-//! tinted as a dragged Tab, the place at the layout's top right that floats what it carries, the
-//! cells a release would take or join outlined in the focus color with what it does inside, the
-//! boundary among tabs it inserts at, and the status line saying what a release does.
+//! What a drag of a Panel's title shows over the frame: the dragged title tinted as a dragged Tab,
+//! the place at the layout's top right that floats the Panel, the cells a release would take
+//! outlined in the focus color with what it does inside, the boundary among the Tabs it inserts at,
+//! and the status line saying what a release does.
 
 use ratatui::{
     Frame,
@@ -15,26 +15,17 @@ use crate::terminal_text::{display_width, truncate_display};
 use crate::tui_hit_map::{ContentDragPreview, PanelDrop};
 use crate::tui_theme::{Role, Theme};
 
-/// One Panel of the shown Tab as the frame painted it for drops, named by the title of the content
-/// it shows, with its cells: its header, its body, its frame and its painted tabs.
+/// One Panel of the shown Tab as the frame painted it for drops, with its cells: its title line,
+/// its body and its frame.
 pub(super) fn panel_drop(
     panel: &crate::workbench_projection::ClientPanel,
-    name: String,
     (header, body, frame): (Option<Rect>, Rect, Rect),
-    tabs: Vec<(usize, Rect)>,
 ) -> PanelDrop {
     PanelDrop {
-        name,
         panel: panel.panel_id().clone(),
         header,
         body,
         frame,
-        contents: panel
-            .contents()
-            .iter()
-            .map(|content| content.identity().to_owned())
-            .collect(),
-        tabs,
     }
 }
 

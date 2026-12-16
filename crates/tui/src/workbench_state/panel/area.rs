@@ -95,18 +95,6 @@ pub(crate) enum AreaDestination {
 /// Where a moved content goes, as the person chose it from this window.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum ContentDestination {
-    /// A Panel of the same Tab, at its content boundary `index`, else after its last content. In
-    /// its own Panel only a boundary that moves it.
-    Panel {
-        panel: WorkbenchPanelId,
-        index: Option<usize>,
-    },
-    /// A new Panel on the `direction` side of `beside`, a Panel of the same Tab; beside its own
-    /// only while that keeps other contents.
-    Split {
-        beside: WorkbenchPanelId,
-        direction: PanelDirection,
-    },
     /// A new Tab of the same Area at the boundary `index` among its Tabs, else at their end.
     NewTab {
         index: Option<WorkbenchTabInsertIndex>,
@@ -123,12 +111,6 @@ pub(crate) enum ContentDestination {
 /// Where a Panel moved whole goes among its own Area's Panels and Tabs.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum PanelPlace {
-    /// Every content joins `panel`, another Panel of the same Tab, at its content boundary
-    /// `index`, else after its last content.
-    Join {
-        panel: WorkbenchPanelId,
-        index: Option<usize>,
-    },
     /// The Panel moves to the `direction` side of `panel`, another Panel of the same Tab.
     Beside {
         panel: WorkbenchPanelId,
@@ -208,30 +190,6 @@ impl WorkbenchClientState {
                 // A moved content shows where it lands: a terminal's main terminal, or the file.
                 shown = ContentChoice::of(panel, content);
                 let destination = match destination {
-                    // A Panel holds one content, so a drop on another Panel opens a new Tab after
-                    // the selected one.
-                    ContentDestination::Panel {
-                        panel: panel_id, ..
-                    } => {
-                        tab.panel_index(panel_id)?;
-                        (panel_id != panel.panel_id()).then_some(())?;
-                        WorkbenchContentMoveDestination::NewTab {
-                            terminal_context_id: None,
-                            label: None,
-                            index: Some(WorkbenchTabInsertIndex::new(active.index() + 1).ok()?),
-                        }
-                    }
-                    // Split from a Panel holding nothing else would only move the Panel.
-                    ContentDestination::Split { beside, direction } => {
-                        tab.panel_index(beside)?;
-                        (beside != panel.panel_id() || panel.contents().len() > 1).then_some(())?;
-                        WorkbenchContentMoveDestination::Split {
-                            terminal_context_id: None,
-                            tab_id: tab.tab_id().clone(),
-                            target_panel_id: Some(beside.clone()),
-                            direction: wire_direction(*direction),
-                        }
-                    }
                     ContentDestination::NewTab { index } => {
                         WorkbenchContentMoveDestination::NewTab {
                             terminal_context_id: None,
@@ -276,19 +234,6 @@ impl WorkbenchClientState {
                 }
             }
             AreaRequest::PlacePanel(place) => match place {
-                // A Panel holds one content, so joining another Panel opens a new Tab after the
-                // selected one.
-                PanelPlace::Join { panel: target, .. } => {
-                    (target != panel.panel_id()).then_some(())?;
-                    tab.panel_index(target)?;
-                    PanelIntent::Relocate {
-                        destination: WorkbenchPanelRelocateDestination::NewTab {
-                            terminal_context_id: None,
-                            label: None,
-                            index: Some(WorkbenchTabInsertIndex::new(active.index() + 1).ok()?),
-                        },
-                    }
-                }
                 // Within its Tab a Panel moves by `panel.move`.
                 PanelPlace::Beside {
                     panel: target,

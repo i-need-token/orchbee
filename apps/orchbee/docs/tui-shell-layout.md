@@ -398,26 +398,15 @@ another machine than its Tab, its [machine mark](machines.md#machine-marks) foll
 a bare pane's stands at the strip's end, before the selector. The mark only names its machine;
 Change machine stays in the pane menu. Selectors on a divider line take pointer precedence over
 that divider, and so does the title's text where a drag of it moves the Panel, as
-[dragging](#dragging-contents-and-panels) describes; the other title cells keep the divider's drag
+[dragging](#dragging-panels) describes; the other title cells keep the divider's drag
 target. A pointer resting on a title's text opens a
 [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) that gives a cut name
 in full; its state glyph names nothing.
 
-### Content tabs
+### Files in Panels
 
-A Panel holding several contents names each on a tab instead of naming itself, in the order the
-Panel holds them: a terminal by its main terminal's name, led by its Agent's state glyph, and a file
-by its title. A content on another machine than its Tab adds its machine mark. In split and
-maximized views the tabs take the leaf's title line, each padded by a cell and parted from the
-next by the frame's rule, before the member selector or maximization badge. A bare pane holding
-several contents gives its top row to the tabs over the strip surface, at Full and Compact only; its
-terminal starts below that row in drawing, PTY geometry and input. Minimal and Mobile draw no
-tabs, and `Ctrl+b t` / `Ctrl+b T` still switch. The shown content's tab rests on the current fill in
-bold, in the focus accent while its Panel is focused, and the others read `text-secondary`. Tabs
-past the line's end give way to an ellipsis after the last that fits, and the shown tab always
-stays. A click on another tab shows that content in this window only, a drag of a tab moves that
-content as [dragging](#dragging-contents-and-panels) describes, and a tab's secondary button opens
-that content's menu, [Move to… and its close](native-action-menus.md). A Panel that shows a file
+A Panel holds one content, a terminal or a file, so a Panel draws no tabs of its own: every file is
+its own Tab in its Area's Tab row, and Panels only split a Tab. A Panel that shows a file
 attaches no terminal: its card names the file's path, below its title where that says more than the
 file's name, as a change's does, or its title alone where it names no single file, and the file's
 machine mark where it differs from its Tab's. While the Client views list another
@@ -430,32 +419,31 @@ list answers. Copy path writes through the outer terminal's clipboard on the sam
 selection copy, under no pane, so it survives a focus or Tab change and reports only a failed or
 unconfirmed copy. A press anywhere else on the card focuses its Panel, as one on a terminal does.
 
-### Dragging contents and Panels
+### Dragging Panels
 
-While the Session serves the Area commands, a drag of a content tab moves that content, and a drag
-of a Panel's title moves the whole Panel: its text, which takes pointer precedence over the divider
-beneath, and the cells of its title line or content row beside its text or tabs that no divider
-takes. Movement of two columns or one row latches the drag; until then a release on a content tab
-shows that content. A release where the drag shows a place moves what it carries there, as
-[Move to…](native-action-menus.md) moves a content:
+While the Session serves the Area commands, a drag of a Panel's title moves the whole Panel: its
+text, which takes pointer precedence over the divider beneath, and the cells of its title line
+beside its text that no divider takes. Movement of two columns or one row latches the drag. A
+release where the drag shows a place moves the Panel there, as [Move to…](native-action-menus.md)
+moves a content:
 
 - `Make a floating window` (`放成浮窗`), a box at the layout's top right while the drag runs, floats
   it, unless it is all a floating window holds.
 - The Tab row makes it a new Tab at the boundary nearest the pointer, marked as a Tab drag's drop,
   never between pinned Tabs and nowhere beside the Tab it empties, which closes.
-- A Panel's title line or content row joins that Panel at the tab boundary nearest the pointer; in
-  its own Panel, the content moves to that boundary.
-- The quarter of a Panel at each edge splits it on that side, where a whole Panel moves beside it,
-  and the rest of a Panel joins it at its end.
+- The quarter of another Panel at each edge splits that Panel on that side, where the Panel moves
+  beside it.
+- The rest of another Panel, its title line included, makes it a new Tab right after the Tab this
+  window shows in that Area, as a drop on the middle of a VS Code editor group opens there, past
+  the pinned Tabs.
 
-What a drop moves shows where it lands and takes the focus, as after Move to…: a Panel that joins
-another shows there what it showed, as does a Panel moved beside another or to a new Tab. While a
-Panel is maximized, no Panel takes a drop. A drop that would leave everything as it is, such as a
-whole Panel onto itself, a content onto its own place, or a split of a Panel by its only content,
-moves nothing. The dragged tab or title takes a dragged Tab's tint; the place a release takes or
-joins is outlined in the bold focus color around what the release does, such as `Join Panel “zsh”`
-(`并入“zsh”面板`), which names the content the Panel shows, with a split's new divider drawn; and the
-status line reads `Release: Split Panel right · Esc cancel` (`松开：向右拆分面板 · Esc 取消`), or
+What a drop moves shows where it lands and takes the focus, as after Move to…: a Panel moved beside
+another or to a new Tab shows there what it showed. While a Panel is maximized, no Panel takes a
+drop. A Panel dropped anywhere on itself, its edges and title included, moves nothing. The dragged
+title takes a dragged Tab's tint; the place a release takes is outlined in the bold focus color
+around what the release does, such as `Move to a new Tab` (`移到新标签页`), with a split's new
+divider drawn; and
+the status line reads `Release: Split Panel right · Esc cancel` (`松开：向右拆分面板 · Esc 取消`), or
 `Can't go between pinned Tabs · Esc cancel` or `Release here to cancel · Esc cancel` where a release
 moves nothing. Escape, a modifier, focus loss, an overlay, or a repaint that moves a place cancels
 the drag, and its release then does nothing.
@@ -538,7 +526,7 @@ there are several. A strip narrower than 16 cells, and the Mobile Tab bar, keep 
 the global menu still reaches them. At Full, each floating Area shrunk to picture-in-picture is a
 picture-in-picture box at the layout's bottom right, 32 cells wide, stacked upward above the last
 row while the upper half stays clear. Its first row names the content a restore shows, as that
-content's tab does, followed by `· {count} items` (`等 {count} 项`) while it holds several contents;
+Panel's title does, followed by `· {count} items` (`等 {count} 项`) while it holds several contents;
 the name gives way first. A second row follows with the state of the Agent in the Tab a restore
 shows, else the path of the file it shows.
 While the Tab shows a terminal, a last row in `text-secondary` holds the terminal's bottom-most row

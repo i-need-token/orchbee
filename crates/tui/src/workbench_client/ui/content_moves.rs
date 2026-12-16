@@ -1,17 +1,17 @@
-//! Move to…: the places one content of a Panel of the selected Tab can go, as its key, the global
-//! menu and a content tab's secondary button list them, and the `content.move` a row sends; where
-//! a drag of a content tab or a Panel's title released, the move of that content or Panel; and
-//! showing what a move of this window's put elsewhere once the layout holds it. Only a Session
-//! that serves the Area commands is offered them, so no row or drag reaches an earlier one.
+//! Move to…: the places the content of a Panel of the selected Tab can go, as its key and the
+//! global menu list them, and the `content.move` a row sends; where a drag of a Panel's title
+//! released, the move of that Panel; and showing what a move of this window's put elsewhere once
+//! the layout holds it. Only a Session that serves the Area commands is offered them, so no row or
+//! drag reaches an earlier one.
 
 use super::{ActionBuildError, WorkbenchClientUi};
 use crate::action_menu::{MenuAction, MenuTarget};
 use crate::client_actions::ContentMove;
-use crate::client_view::{ClientActionDisposition, PanelDirection};
+use crate::client_view::ClientActionDisposition;
 use crate::localization::{ContentMoveLabel, MenuUnavailable};
-use crate::tui_hit_map::{DragSubject, DropDestination};
+use crate::tui_hit_map::{DrawnPanelTitle, DropDestination};
 use crate::workbench_client::mailbox::MutationAdmissionError;
-use crate::workbench_projection::{ClientContent, ShownContent};
+use crate::workbench_projection::ClientContent;
 use crate::workbench_state::{
     AreaRequest, ContentDestination, DrawnContentTarget, PanelPlace, WorkbenchClientState,
 };
@@ -35,8 +35,7 @@ impl WorkbenchClientUi {
         Some(DrawnContentTarget {
             tab: tab.tab_id().clone(),
             panel: panel.panel_id().clone(),
-            content: shown.clone(),
-            shown,
+            content: shown,
         })
     }
 
@@ -54,10 +53,11 @@ impl WorkbenchClientUi {
     }
 
     /// What Move to… lists for `drawn`, in the order the GUI's list has: a new Tab, a new floating
-    /// window, the splits, the other Panels of its Tab, the other Tabs of its Area, the other Areas
-    /// of its Workspace, the layout's in its order and then each floating window, and the other
-    /// Workspaces; a Tab with no other Panel and an Area with no other Tab say so on a grey row.
-    /// Nothing while the content is no longer where the list names it.
+    /// window, the other Tabs of its Area, each of which it splits at the right, the other Areas of
+    /// its Workspace, the layout's in its order and then each floating window, and the other
+    /// Workspaces; an Area with no other Tab says so on a grey row. A Panel holds one content, so
+    /// no row joins or splits a Panel. Nothing while the content is no longer where the list names
+    /// it.
     pub(super) fn content_moves(&self, drawn: &DrawnContentTarget) -> Option<ContentMoves> {
         let state = self.state.as_ref()?;
         let active = state.active()?;
@@ -70,13 +70,6 @@ impl WorkbenchClientUi {
         let position = panel.content_position(&drawn.content)?;
         let locale = self.authored_locale();
         let view = self.view();
-        // A Panel goes by what it shows in this window, as its frame names it.
-        let name = |panel, shown| match shown {
-            ShownContent::Terminal { member, .. } => {
-                view.presentation_label(panel, member, locale).into_owned()
-            }
-            ShownContent::File(file) => file.label().to_owned(),
-        };
         let title = match panel.contents().get(position)? {
             ClientContent::Terminal(terminal) => view
                 .presentation_label(panel, terminal.primary(), locale)
@@ -88,29 +81,6 @@ impl WorkbenchClientUi {
             (ContentMove::NewTab, label(ContentMoveLabel::NewTab)),
             (ContentMove::Float, label(ContentMoveLabel::Float)),
         ];
-        for direction in [PanelDirection::Right, PanelDirection::Down] {
-            rows.push((
-                ContentMove::Split(direction),
-                label(ContentMoveLabel::Split(direction)),
-            ));
-        }
-        let panels: Vec<_> = (0..tab.panel_count())
-            .filter_map(|index| tab.panel(index))
-            .filter(|other| other.panel_id() != panel.panel_id())
-            .filter_map(|other| {
-                Some((
-                    ContentMove::IntoPanel(other.panel_id().clone()),
-                    name(other, state.shown_content(other)?),
-                ))
-            })
-            .collect();
-        if panels.is_empty() {
-            rows.push((
-                ContentMove::NoOtherPanel,
-                label(ContentMoveLabel::NoOtherPanel),
-            ));
-        }
-        rows.extend(panels);
         // A Tab goes by the name its strip shows.
         let others: Vec<_> = (0..tabs.len())
             .filter_map(|index| view.tab(index))
@@ -148,22 +118,12 @@ impl WorkbenchClientUi {
     ) -> ClientActionDisposition {
         let destination = match row {
             ContentMove::NewTab => ContentDestination::NewTab { index: None },
-            ContentMove::Split(direction) => ContentDestination::Split {
-                beside: drawn.panel.clone(),
-                direction: *direction,
-            },
-            ContentMove::IntoPanel(panel) => ContentDestination::Panel {
-                panel: panel.clone(),
-                index: None,
-            },
             ContentMove::IntoTab(tab) => ContentDestination::Tab(tab.clone()),
             ContentMove::Area(context) | ContentMove::Workspace(context) => {
                 ContentDestination::Area(context.clone())
             }
             ContentMove::Float => ContentDestination::Float,
-            ContentMove::NoOtherPanel | ContentMove::NoOtherTab => {
-                return ClientActionDisposition::KeepNavigator;
-            }
+            ContentMove::NoOtherTab => return ClientActionDisposition::KeepNavigator,
         };
         self.area_operation(
             &drawn.panel,
@@ -174,56 +134,32 @@ impl WorkbenchClientUi {
         )
     }
 
-    /// Moves what a drag carried, one content or a whole Panel of the selected Tab, to where it
-    /// was released.
+    /// Moves the Panel of the selected Tab a drag of its title carried to where it was released.
     pub(super) fn drop_dragged(
         &mut self,
-        subject: &DragSubject,
+        subject: &DrawnPanelTitle,
         destination: &DropDestination,
     ) -> ClientActionDisposition {
         let selected = self.state.as_ref().and_then(|state| {
             let active = state.active()?;
-            Some(state.cache().tabs().get(active.index())?.tab_id() == subject.tab())
+            Some(state.cache().tabs().get(active.index())?.tab_id() == &subject.tab)
         });
         if self.modal_owns_input() || selected != Some(true) {
             return ClientActionDisposition::KeepNavigator;
         }
-        let request = match (subject, destination) {
-            (DragSubject::Content(drawn), destination) => AreaRequest::MoveContent {
-                content: drawn.content.clone(),
-                destination: match destination {
-                    DropDestination::Join { panel, index } => ContentDestination::Panel {
-                        panel: panel.clone(),
-                        index: *index,
-                    },
-                    DropDestination::Split { panel, direction } => ContentDestination::Split {
-                        beside: panel.clone(),
-                        direction: *direction,
-                    },
-                    DropDestination::NewTab { index } => {
-                        ContentDestination::NewTab { index: *index }
-                    }
-                    DropDestination::Float => ContentDestination::Float,
-                },
-            },
-            (DragSubject::Panel(_), DropDestination::Join { panel, index }) => {
-                AreaRequest::PlacePanel(PanelPlace::Join {
-                    panel: panel.clone(),
-                    index: *index,
-                })
-            }
-            (DragSubject::Panel(_), DropDestination::Split { panel, direction }) => {
+        let request = match destination {
+            DropDestination::Split { panel, direction } => {
                 AreaRequest::PlacePanel(PanelPlace::Beside {
                     panel: panel.clone(),
                     direction: *direction,
                 })
             }
-            (DragSubject::Panel(_), DropDestination::NewTab { index }) => {
+            DropDestination::NewTab { index } => {
                 AreaRequest::PlacePanel(PanelPlace::NewTab { index: *index })
             }
-            (DragSubject::Panel(_), DropDestination::Float) => AreaRequest::FloatPanel,
+            DropDestination::Float => AreaRequest::FloatPanel,
         };
-        self.area_operation(subject.panel(), request)
+        self.area_operation(&subject.panel, request)
     }
 
     /// Admits one Area request of the Panel `panel` of the selected Tab, as a split or a move of
@@ -327,38 +263,25 @@ impl WorkbenchClientUi {
 }
 
 /// Why a row of the Move to… list `entry` is grey, as the GUI's list says: a new Tab for all a Tab
-/// holds would only move the Tab, a new floating window for all a floating window holds would only
-/// move the window, and a split from a Panel that holds nothing else would only move the Panel. A
-/// row that says its list holds nothing is grey too.
+/// holds would only move the Tab, and a new floating window for all a floating window holds would
+/// only move the window. A row that says its list holds nothing is grey too.
 pub(super) fn unavailable(
     entry: &MenuTarget,
     state: Option<&WorkbenchClientState>,
     action: &MenuAction,
 ) -> Option<MenuUnavailable> {
-    let (
-        MenuTarget::ContentMoves(drawn) | MenuTarget::Content(drawn),
-        MenuAction::MoveContent(row),
-    ) = (entry, action)
-    else {
+    let (MenuTarget::ContentMoves(drawn), MenuAction::MoveContent(row)) = (entry, action) else {
         return None;
     };
     let state = state?;
     let tabs = state.cache().tabs();
     let tab = tabs.get(state.cache().tab_index(&drawn.tab)?)?;
-    let panel = tab.panel(tab.panel_index(&drawn.panel)?)?;
-    let only_content = panel.contents().len() < 2;
     match row {
-        ContentMove::NewTab => {
-            (only_content && tab.panel_count() == 1).then_some(MenuUnavailable::AloneInTab)
-        }
+        ContentMove::NewTab => (tab.panel_count() == 1).then_some(MenuUnavailable::AloneInTab),
         ContentMove::Float => state
             .alone_in_floating_area(&drawn.panel, true)
             .then_some(MenuUnavailable::AloneInFloatingWindow),
-        ContentMove::Split(_) => only_content.then_some(MenuUnavailable::OnlyContent),
-        ContentMove::NoOtherPanel | ContentMove::NoOtherTab => Some(MenuUnavailable::NothingListed),
-        ContentMove::IntoPanel(_)
-        | ContentMove::IntoTab(_)
-        | ContentMove::Area(_)
-        | ContentMove::Workspace(_) => None,
+        ContentMove::NoOtherTab => Some(MenuUnavailable::NothingListed),
+        ContentMove::IntoTab(_) | ContentMove::Area(_) | ContentMove::Workspace(_) => None,
     }
 }

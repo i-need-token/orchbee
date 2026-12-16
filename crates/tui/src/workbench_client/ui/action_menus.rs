@@ -490,25 +490,6 @@ fn action_availability(
             _ => ActionAvailability::Hidden,
         };
     }
-    // Only a Panel holding several contents has another to show.
-    if matches!(target, Target::Global)
-        && matches!(
-            action,
-            MenuAction::NextContent | MenuAction::PreviousContent
-        )
-        && state
-            .and_then(|state| {
-                let active = state.active()?;
-                state
-                    .cache()
-                    .tabs()
-                    .get(active.index())?
-                    .panel(active.panel_index())
-            })
-            .is_none_or(|panel| panel.contents().len() < 2)
-    {
-        return ActionAvailability::Hidden;
-    }
     if matches!(target, Target::Global)
         && matches!(
             action,
@@ -1050,7 +1031,7 @@ impl WorkbenchClientUi {
         // Move to… opens only on a content still where its list names it, for a Session that
         // serves the Area commands.
         let content_moves = match &target {
-            MenuTarget::ContentMoves(drawn) | MenuTarget::Content(drawn) => {
+            MenuTarget::ContentMoves(drawn) => {
                 if !self.menu_carrier_live() || !self.serves_area_commands() {
                     return false;
                 }
@@ -1114,7 +1095,6 @@ impl WorkbenchClientUi {
             | MenuTarget::ChildProfiles(_)
             | MenuTarget::PanelTerminals(_)
             | MenuTarget::ContentMoves(_)
-            | MenuTarget::Content(_)
             | MenuTarget::TabMoves(_)
             | MenuTarget::AreaMerges
             | MenuTarget::AreaMenu(_) => MenuTarget::Global,
@@ -1350,7 +1330,6 @@ impl WorkbenchClientUi {
             | MenuTarget::ChildProfiles(_)
             | MenuTarget::PanelTerminals(_)
             | MenuTarget::ContentMoves(_)
-            | MenuTarget::Content(_)
             | MenuTarget::TabMoves(_)
             | MenuTarget::AreaMerges
             | MenuTarget::AreaMenu(_)
@@ -1543,10 +1522,6 @@ impl WorkbenchClientUi {
                 .iter()
                 .map(|(row, _)| MenuAction::MoveContent(row.clone()))
                 .collect();
-            if matches!(entry, MenuTarget::Content(_)) {
-                actions.push(MenuAction::CloseContent);
-                close_label = Some(self.authored_locale().content_close_row(&moves.title));
-            }
             title = moves.title;
             move_labels = moves.rows;
             move_notes = moves.notes;
@@ -2917,8 +2892,7 @@ impl WorkbenchClientUi {
                 return None;
             }
             MenuAction::MoveContent(row) => {
-                let (MenuTarget::ContentMoves(drawn) | MenuTarget::Content(drawn)) = intent.entry()
-                else {
+                let MenuTarget::ContentMoves(drawn) = intent.entry() else {
                     self.fail_action_menu();
                     return None;
                 };
@@ -3012,11 +2986,9 @@ impl WorkbenchClientUi {
                 };
                 return None;
             }
-            // A content menu closes the content it opened on; the global menu the focused Panel's
-            // shown content.
+            // The global menu closes the focused Panel's shown content.
             MenuAction::CloseContent => {
                 let drawn = match intent.entry() {
-                    MenuTarget::Content(drawn) => Some(drawn.clone()),
                     MenuTarget::Global => self.focused_content(),
                     _ => None,
                 };

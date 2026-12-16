@@ -83,10 +83,6 @@ pub(crate) trait TabPanes {
 
     /// The identity of the Panel at `index`.
     fn panel_id(&self, index: usize) -> Option<&WorkbenchPanelId>;
-
-    /// How many contents the Panel at `index` holds; a bare pane holding several names them on a
-    /// row above it.
-    fn content_count(&self, index: usize) -> usize;
 }
 
 /// The pane geometry of a shell without a Workbench Client, computed from the same pure layout
@@ -131,15 +127,7 @@ pub(crate) fn arranged_pane_area(
     let framed = areas.tier.shows_panel_frame();
     let tab = arrangement.active_tab()?;
     let frame = PaneFrame::of(framed, tab.drawn_panel_count(), arrangement.zoom_active());
-    let panel = if frame == PaneFrame::Bare
-        && super::content_row(
-            areas.tier,
-            tab.content_count(tab.active_panel().unwrap_or(0)),
-        ) {
-        super::split_content_row(areas.panel).1
-    } else {
-        areas.panel
-    };
+    let panel = areas.panel;
     let content = native_terminal_area(panel, frame);
     let area = if framed && tab.drawn_panel_count() > 1 && !arrangement.zoom_active() {
         project_panel_tree(
@@ -263,12 +251,7 @@ fn arranged_panes(
         return Vec::new();
     };
     let index = tab.active_panel().unwrap_or(0);
-    let pane = if super::content_row(areas.tier, tab.content_count(index)) {
-        super::split_content_row(areas.panel).1
-    } else {
-        areas.panel
-    };
-    vec![(panel_id.clone(), index, pane)]
+    vec![(panel_id.clone(), index, areas.panel)]
 }
 
 /// The terminal geometry of a presentable pane `area`.

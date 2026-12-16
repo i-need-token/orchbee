@@ -666,23 +666,6 @@ impl MenuAction {
                     &[alias::PANE, alias::SELECT],
                 ),
             ),
-            // Share the GUI Workbench identities: the same walk through the focused Panel's contents.
-            Self::NextContent => declared(
-                words("Show next content in Panel", "显示面板中的下一个内容"),
-                built_in(
-                    "workbench.panel.content.select-next",
-                    C::Navigation,
-                    &[alias::PANE, alias::SELECT],
-                ),
-            ),
-            Self::PreviousContent => declared(
-                words("Show previous content in Panel", "显示面板中的上一个内容"),
-                built_in(
-                    "workbench.panel.content.select-previous",
-                    C::Navigation,
-                    &[alias::PANE, alias::SELECT],
-                ),
-            ),
             // Shares the GUI's close of one content named by its location; its row names the
             // content.
             Self::CloseContent => declared(

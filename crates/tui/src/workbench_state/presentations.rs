@@ -8,17 +8,15 @@ use crate::workbench_projection::{
 };
 use orchbee_workbench_protocol::{TerminalPresentationId, WorkbenchTabId};
 
-/// One content tab exactly as it was drawn: the Tab and Panel it was drawn on, the content it
-/// names, and the content the Panel showed then. Release revalidates all of them against the
-/// current membership before switching, so a tab drawn over an older layout does nothing.
+/// A Panel's content exactly as this window showed it: the Tab and Panel it was shown in, and the
+/// content. What acts on it revalidates them against the current membership first, so a target
+/// taken from an older layout does nothing.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DrawnContentTarget {
     pub(crate) tab: WorkbenchTabId,
     pub(crate) panel: WorkbenchPanelId,
     /// The content's identity, as [`crate::workbench_projection::ClientContent::identity`] names it.
     pub(crate) content: String,
-    /// The identity of the content the Panel showed when the tab was drawn.
-    pub(crate) shown: String,
 }
 
 /// Which content of a Panel a Switch shows: a terminal by the member it shows, or a file by its
@@ -423,35 +421,6 @@ impl WorkbenchClientState {
         self.navigation_memory
             .remember_content(&self.cache, &selected, identity);
         true
-    }
-
-    /// The focused Panel's next or previous content after the one it shows, wrapping around.
-    pub(crate) fn next_content(
-        &self,
-        forward: bool,
-    ) -> Option<(usize, WorkbenchPanelId, ContentChoice)> {
-        let active = self.active()?;
-        let panel = self
-            .cache
-            .tabs()
-            .get(active.index())?
-            .panel(active.panel_index())?;
-        let count = panel.contents().len();
-        if count < 2 {
-            return None;
-        }
-        let current = panel.content_position(self.shown_content(panel)?.identity())?;
-        let next = if forward {
-            (current + 1) % count
-        } else {
-            (current + count - 1) % count
-        };
-        let identity = panel.contents().get(next)?.identity();
-        Some((
-            active.index(),
-            panel.panel_id().clone(),
-            ContentChoice::of(panel, identity)?,
-        ))
     }
 
     pub(crate) fn next_presentation(

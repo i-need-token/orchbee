@@ -1,7 +1,7 @@
 //! Copy for a Panel's contents: the buttons on a file's card, why Open in Desktop is disabled, the
 //! places Move to… lists, and the row that closes one content.
 
-use super::{Locale, PanelDirection};
+use super::Locale;
 
 #[derive(Clone, Copy)]
 pub(crate) enum ContentCardLabel {
@@ -41,10 +41,7 @@ impl Locale {
 #[derive(Clone, Copy)]
 pub(crate) enum ContentMoveLabel {
     NewTab,
-    Split(PanelDirection),
     Float,
-    /// The grey row Join Panel lists while the Tab holds no other Panel.
-    NoOtherPanel,
     /// The grey row Into Tab lists while the Area holds no other Tab.
     NoOtherTab,
     /// The layout's Area of Tabs while it holds no Tab to name it by.
@@ -75,22 +72,8 @@ impl Locale {
         match (self, row) {
             (Self::EnUs, ContentMoveLabel::NewTab) => "Move to new Tab",
             (Self::ZhCn, ContentMoveLabel::NewTab) => "移到新标签页",
-            (Self::EnUs, ContentMoveLabel::Split(direction)) => match direction {
-                PanelDirection::Left => "Split left",
-                PanelDirection::Right => "Split right",
-                PanelDirection::Up => "Split up",
-                PanelDirection::Down => "Split down",
-            },
-            (Self::ZhCn, ContentMoveLabel::Split(direction)) => match direction {
-                PanelDirection::Left => "向左拆分",
-                PanelDirection::Right => "向右拆分",
-                PanelDirection::Up => "向上拆分",
-                PanelDirection::Down => "向下拆分",
-            },
             (Self::EnUs, ContentMoveLabel::Float) => "Move to new floating window",
             (Self::ZhCn, ContentMoveLabel::Float) => "移到新浮窗",
-            (Self::EnUs, ContentMoveLabel::NoOtherPanel) => "No other Panel in this Tab",
-            (Self::ZhCn, ContentMoveLabel::NoOtherPanel) => "这个标签页里没有别的面板",
             (Self::EnUs, ContentMoveLabel::NoOtherTab) => "No other Tab in this Area",
             (Self::ZhCn, ContentMoveLabel::NoOtherTab) => "这个区域里没有别的标签页",
             (Self::EnUs, ContentMoveLabel::Layout) => "Layout",

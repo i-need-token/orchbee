@@ -22,7 +22,7 @@ pub(super) struct FocusControl {
     pending: Option<FocusActivation>,
     activated: bool,
     input: Option<FocusInput>,
-    /// The pointer holds a press on a Tab, a content tab or a Panel's title.
+    /// The pointer holds a press on a Tab or a Panel's title.
     press_held: bool,
 }
 
@@ -95,7 +95,7 @@ impl WorkbenchClientUi {
         self.focus_control.foreground(input, viewing);
     }
 
-    /// A press on a Tab, a content tab or a Panel's title is held, or no longer is. A claim reads
+    /// A press on a Tab or a Panel's title is held, or no longer is. A claim reads
     /// the Workbench again, which would end that click or drag, so it waits for the release.
     pub(in crate::workbench_client) const fn observe_structure_press(&mut self, held: bool) {
         self.focus_control.press_held = held;
