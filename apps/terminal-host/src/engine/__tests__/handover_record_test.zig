@@ -237,11 +237,11 @@ fn withScreen(record: []const u8, screen: []const u8) ![]u8 {
 const full_screen_corpus = "\x1b]2;handover-tier\x1b\\\x1b[?1049h\x1b[?2004h\x1b[?1002h\x1b[?1006h\x1b[>1u" ++
     "full-screen text\r\n";
 
-/// Imports `record`, which must keep `kept` of its screen, and shows its program still runs.
-fn expectMoved(stand_in: *const fixture.StandIn, record: []const u8, kept: Kept) !fixture.Imported {
+/// Imports `record`, which must keep `kept` of its screen, and shows its program still runs. The
+/// runtime reads through `output` until it is destroyed, so `output` must outlive it.
+fn expectMoved(stand_in: *const fixture.StandIn, output: *ScriptedOutput, record: []const u8, kept: Kept) !fixture.Imported {
     try std.testing.expect(try reachesWorkers(stand_in, record));
-    var output: ScriptedOutput = .{};
-    var imported = try fixture.importScripted(record, &output, stand_in);
+    var imported = try fixture.importScripted(record, output, stand_in);
     errdefer imported.deinit();
     try std.testing.expectEqual(kept, imported.facts.screen.kept);
     try std.testing.expect(imported.facts.screen.dropped_by != null);
@@ -266,7 +266,8 @@ test "a record whose screen does not restore moves its program with what of the 
         defer allocator.free(forged);
         const moved = try withScreen(record, forged);
         defer allocator.free(moved);
-        var imported = try expectMoved(&stand_in, moved, .modes);
+        var output: ScriptedOutput = .{};
+        var imported = try expectMoved(&stand_in, &output, moved, .modes);
         defer imported.deinit();
         const state = harness.runtimeState(imported.runtime);
         state.terminal_mutex.lock();
@@ -285,7 +286,8 @@ test "a record whose screen does not restore moves its program with what of the 
         content.pin = "ghostty-1.3.2-dev-foreign";
         const foreign = try reframe(content);
         defer allocator.free(foreign);
-        var imported = try expectMoved(&stand_in, foreign, .nothing);
+        var output: ScriptedOutput = .{};
+        var imported = try expectMoved(&stand_in, &output, foreign, .nothing);
         defer imported.deinit();
         try std.testing.expectEqual(error.ForeignPin, imported.facts.screen.dropped_by.?);
         const state = harness.runtimeState(imported.runtime);
@@ -312,7 +314,8 @@ test "a history page that does not decode ends the history and keeps the screen"
     defer allocator.free(forged);
     const moved = try withScreen(record, forged);
     defer allocator.free(moved);
-    var imported = try expectMoved(&stand_in, moved, .screens);
+    var output: ScriptedOutput = .{};
+    var imported = try expectMoved(&stand_in, &output, moved, .screens);
     defer imported.deinit();
     var capture = try screen_text.read(imported.runtime, allocator, 1024 * 1024);
     defer capture.deinit();
@@ -343,7 +346,8 @@ test "a screen section whose pages would exceed the page bound moves its program
         try std.testing.expectError(error.RecordTooLarge, reframe(content));
         const forged_record = try withScreen(record, forged);
         defer allocator.free(forged_record);
-        var imported = try expectMoved(&stand_in, forged_record, .modes);
+        var output: ScriptedOutput = .{};
+        var imported = try expectMoved(&stand_in, &output, forged_record, .modes);
         defer imported.deinit();
         try std.testing.expectEqual(error.RecordTooLarge, imported.facts.screen.dropped_by.?);
     }
