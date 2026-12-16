@@ -6,10 +6,12 @@ import type {
 } from '@orchbee/workbench-client-protocol';
 
 /**
- * `refused` means the request was turned down or never left; `unknown` means it may have taken
- * effect, so repeating it is the way to be sure.
+ * `refused` means the request was turned down or never left; `busy` that it was turned down because
+ * the terminal's machine had no room for another window to type into it, which the attachment then
+ * asks for again by itself; `unknown` means it may have taken effect, so repeating it is the way to
+ * be sure.
  */
-export type ProjectedTerminalTakeControlOutcome = 'acquired' | 'refused' | 'unknown';
+export type ProjectedTerminalTakeControlOutcome = 'acquired' | 'busy' | 'refused' | 'unknown';
 
 /**
  * What carrying a paste's files to the machine a terminal runs on came to: where each was stored, in
@@ -46,6 +48,11 @@ export interface ProjectedTerminalTransport {
 	 * before this settles, and no renderer command can make the request.
 	 */
 	takeControl?: (() => Promise<ProjectedTerminalTakeControlOutcome>) | undefined;
+	/**
+	 * Present where taking the terminal's input and size can wait for room on its machine. Hears each
+	 * request this attachment made by itself, as its terminal took the focus, that came back `busy`.
+	 */
+	subscribeControlBusy?: ((listener: () => void) => () => void) | undefined;
 	/**
 	 * Present where the Server can store files on the machine the terminal runs on. Carries `files`
 	 * there one chunk at a time, behind any transfer before it, and settles with where they went;

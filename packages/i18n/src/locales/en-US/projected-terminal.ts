@@ -71,6 +71,8 @@ export const enUSProjectedTerminalMessages = {
 		"Programs keep running, but Orchbee can't reach them. Stop All Sessions and Quit stops them; the next start reopens your layout.",
 	'terminal.projected.runtime.reconnectingDescription':
 		"Orchbee lost contact with its terminals and is reconnecting. Programs keep running; anything you type until then isn't sent.",
+	'terminal.projected.control.busy':
+		"Couldn't type here: Orchbee's windows show too many terminals at once. Show fewer, then try again.",
 	'terminal.projected.control.outcomeUnknown': 'Not sure it finished. Check, then try again.',
 	'terminal.projected.control.refused': "Couldn't switch typing to this window.",
 	'terminal.projected.control.take': 'Type here',

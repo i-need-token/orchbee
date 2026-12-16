@@ -34,6 +34,8 @@ function refusedRequest(code: string, retryable: boolean): TerminalProjectionReq
  * A projection holds its lane past release in two cases, while it delivers what was typed into it
  * and while it finishes opening, so the opens of one terminal wait for both. Each end a projection
  * sees reaches `onSettled` with the binding it opened, which the Presentation may have left since.
+ * A closed lane may free the room on its machine that another projection waits for to take its
+ * terminal's input, so each one waiting asks again then, the focused one first.
  */
 export class ServerTerminalProjectionClient implements TerminalProjectionClient {
 	readonly #closing = new Map<string, Promise<void>>();
@@ -98,6 +100,7 @@ export class ServerTerminalProjectionClient implements TerminalProjectionClient 
 			this.#closing.set(key, closing);
 			void closing.then(() => {
 				if (this.#closing.get(key) === closing) this.#closing.delete(key);
+				this.#roomFreed();
 			});
 		};
 		this.#releases.add(release);
@@ -131,6 +134,15 @@ export class ServerTerminalProjectionClient implements TerminalProjectionClient 
 			if (this.#tails.get(key) === settled) this.#tails.delete(key);
 		});
 		return { release, result };
+	}
+
+	#roomFreed(): void {
+		if (this.#disposed) return;
+		const focused = this.#focus === null ? undefined : this.#opened.get(this.#focus.id);
+		focused?.roomFreed();
+		for (const projection of this.#opened.values()) {
+			if (projection !== focused) projection.roomFreed();
+		}
 	}
 
 	dispose(): void {

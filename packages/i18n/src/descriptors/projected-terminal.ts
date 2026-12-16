@@ -15,6 +15,7 @@ export const projectedTerminalMessages = defineMessages({
 	connectionRecovering: message('terminal.projected.connectionRecovering'),
 	disconnected: message('terminal.projected.disconnected'),
 	terminalExited: message('terminal.projected.exited'),
+	controlBusy: message('terminal.projected.control.busy'),
 	controlFailure: message('terminal.projected.failure.control'),
 	controlOutcomeUnknown: message('terminal.projected.control.outcomeUnknown'),
 	controlRefused: message('terminal.projected.control.refused'),

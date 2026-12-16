@@ -21,6 +21,12 @@ export interface ProjectedTerminalControlTarget {
 	takeControl(): Promise<ProjectedTerminalTakeControlOutcome>;
 }
 
+const TAKE_CONTROL_FAILURES = {
+	busy: 'terminal-control-busy',
+	refused: 'terminal-control-refused',
+	unknown: 'terminal-control-outcome-unknown',
+} as const;
+
 /** As in the TUI, Take control exists only while another Client holds the terminal. */
 export function registerProjectedTerminalControlAction(
 	typedRuntime: TypedActionRuntime<ProjectedTerminalActionCatalog>,
@@ -54,15 +60,7 @@ export function registerProjectedTerminalControlAction(
 						context.markCommitted();
 						return { kind: 'completed' };
 					}
-					return {
-						failure: {
-							code:
-								outcome === 'unknown'
-									? 'terminal-control-outcome-unknown'
-									: 'terminal-control-refused',
-						},
-						kind: 'failed',
-					};
+					return { failure: { code: TAKE_CONTROL_FAILURES[outcome] }, kind: 'failed' };
 				},
 			},
 			id: PROJECTED_TERMINAL_ACTION_IDS.takeControl,
