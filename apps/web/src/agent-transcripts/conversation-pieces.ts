@@ -62,11 +62,14 @@ interface DraftSeparator {
 export class ConversationPieceAssembler {
 	readonly #header: ConversationHeader;
 	readonly #entries: (DraftSeparator | DraftTurn)[] = [];
+	/** The entries the conversation before had too, which the pieces follow. */
+	readonly #kept: readonly ConversationEntry[];
 	#separator: DraftSeparator | null = null;
 	#turn: DraftTurn | null = null;
 
-	constructor(header: ConversationHeader) {
+	constructor(header: ConversationHeader, kept: readonly ConversationEntry[] = []) {
 		this.#header = header;
+		this.#kept = kept;
 	}
 
 	add(pieces: readonly ConversationPiece[]): void {
@@ -104,6 +107,6 @@ export class ConversationPieceAssembler {
 			}
 			return turnOf(entry);
 		});
-		return { ...this.#header, entries };
+		return { ...this.#header, entries: [...this.#kept, ...entries] };
 	}
 }

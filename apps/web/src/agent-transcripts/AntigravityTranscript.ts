@@ -10,7 +10,12 @@ import type {
 	ConversationToolAction,
 	ConversationToolStatus,
 } from '../agent-conversation-model';
-import { ConversationAssembler, type DraftToolStep, type DraftTurn } from './ConversationAssembler';
+import {
+	ConversationAssembler,
+	type AssemblerMark,
+	type DraftToolStep,
+	type DraftTurn,
+} from './ConversationAssembler';
 import type { JsonlLine } from './jsonl-lines';
 import {
 	labelledOptions,
@@ -271,6 +276,8 @@ export class AntigravityTranscript implements TranscriptReader {
 	readonly #questions = new Map<ConversationItem, QuestionCall>();
 	/** Turns whose last response made no call, which the Agent ended itself. */
 	readonly #answered = new Set<DraftTurn>();
+	/** Each step read, in order, with where reading stood before it, for a rewind back to it. */
+	readonly #steps: { readonly mark: AssemblerMark; readonly step: number }[] = [];
 	#firstPrompt: string | null = null;
 
 	constructor(context: TranscriptContext) {
@@ -293,6 +300,7 @@ export class AntigravityTranscript implements TranscriptReader {
 		const record = parsed.data;
 		const time = recordTime(record.created_at);
 		const id = String(line.start);
+		this.#startStep(record.step_index, line, time);
 		switch (record.type) {
 			case 'USER_INPUT':
 				this.#census.count(record.type, 'message');
@@ -376,6 +384,34 @@ export class AntigravityTranscript implements TranscriptReader {
 
 	census(): readonly CensusEntry[] {
 		return this.#census.entries();
+	}
+
+	/**
+	 * Notes where a step starts. A step number that comes again, or an earlier one, says the person
+	 * rewound the conversation to it, which took back that step and every one after it: they leave
+	 * the conversation for a rewind divider, and it goes on from there.
+	 */
+	#startStep(step: number, line: JsonlLine, time: number | null): void {
+		let kept = this.#steps.length;
+		while (kept > 0 && (this.#steps[kept - 1]?.step ?? -1) >= step) kept -= 1;
+		const rewound = this.#steps[kept];
+		if (rewound !== undefined) {
+			this.#steps.length = kept;
+			// A map lets the entry it is at go while it iterates.
+			for (const pending of this.#pending.keys()) {
+				if (pending >= step) this.#pending.delete(pending);
+			}
+			this.#assembler.rewind(rewound.mark, {
+				compaction: null,
+				id: `r${String(line.start)}`,
+				kind: 'separator',
+				separator: 'rewind',
+				settings: [],
+				time,
+				turns: [],
+			});
+		}
+		this.#steps.push({ mark: this.#assembler.mark(), step });
 	}
 
 	#unrecognized(

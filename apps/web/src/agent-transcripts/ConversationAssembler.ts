@@ -38,6 +38,13 @@ export interface DraftSeparator extends Mutable<
 /** What settles a turn as the conversation is finished: whether it is the last, then any more. */
 export type TurnSettler = (turn: DraftTurn, last: boolean) => void;
 
+/** Where reading stood: how many entries there were, and the open turn with its items then. */
+export interface AssemblerMark {
+	readonly entries: number;
+	readonly items: number;
+	readonly turn: DraftTurn | null;
+}
+
 /**
  * Puts a conversation's items into turns in the order a reader meets them: a prompt starts a turn,
  * anything after a turn closed starts one without a prompt, and a separator cuts the open turn, whose
@@ -45,6 +52,8 @@ export type TurnSettler = (turn: DraftTurn, last: boolean) => void;
  */
 export class ConversationAssembler {
 	readonly #entries: (DraftSeparator | DraftTurn)[] = [];
+	/** The turns a rewind took back, under the separator that marks it. */
+	readonly #rewound = new Map<DraftSeparator, DraftTurn[]>();
 	#turn: DraftTurn | null = null;
 	/** Whether the next turn carries on the one a separator cut. */
 	#cut = false;
@@ -110,29 +119,77 @@ export class ConversationAssembler {
 		this.open(`t${record.id}`, time).unrecognized.push(record);
 	}
 
-	/** The entries, after `settle` has decided how each turn ended. */
+	/** Where reading stands, for a rewind back to it. */
+	mark(): AssemblerMark {
+		return {
+			entries: this.#entries.length,
+			items: this.#turn?.items.length ?? 0,
+			turn: this.#turn,
+		};
+	}
+
+	/**
+	 * Takes back everything read since `mark`, which `separator` holds as rewound turns, as the record
+	 * says the person rewound the conversation there; what is read next goes on from it.
+	 */
+	rewind(mark: AssemblerMark, separator: DraftSeparator): void {
+		const rewound: DraftTurn[] = [];
+		const { turn } = mark;
+		if (turn !== null && turn.items.length > mark.items) {
+			rewound.push({
+				...turn,
+				continued: true,
+				id: `${turn.id}${separator.id}`,
+				items: turn.items.splice(mark.items),
+				prompt: null,
+				unrecognized: [],
+			});
+		}
+		for (const entry of this.#entries.splice(mark.entries)) {
+			if (entry.kind === 'turn') rewound.push(entry);
+			else rewound.push(...(this.#rewound.get(entry) ?? []));
+		}
+		if (turn !== null) turn.closed = true;
+		this.#rewound.set(separator, rewound);
+		this.#entries.push(separator);
+		this.#turn = null;
+		this.#cut = false;
+	}
+
+	/**
+	 * The entries, after `settle` has decided how each turn ended. What it decides goes only into the
+	 * entries, so a reader that reads on as its record grows can finish again.
+	 */
 	finish(settle: TurnSettler): ConversationEntry[] {
 		const turns = this.#entries.filter((entry): entry is DraftTurn => entry.kind === 'turn');
 		const lastTurn = turns.at(-1);
-		for (const turn of turns) {
-			settle(turn, turn === lastTurn);
-			if (turn.durationMs === null && turn.startedAt !== null && turn.lastTime !== null) {
-				turn.durationMs = Math.max(0, turn.lastTime - turn.startedAt);
+		const settled = (turn: DraftTurn, last: boolean): ConversationTurn => {
+			const { ending, items } = turn;
+			settle(turn, last);
+			let { durationMs } = turn;
+			if (durationMs === null && turn.startedAt !== null && turn.lastTime !== null) {
+				durationMs = Math.max(0, turn.lastTime - turn.startedAt);
 			}
-		}
-		return this.#entries.map((entry): ConversationEntry => {
-			if (entry.kind === 'separator') return { ...entry };
-			return {
-				continued: entry.continued,
-				durationMs: entry.durationMs,
-				ending: entry.ending,
-				id: entry.id,
-				items: entry.items,
+			const entry: ConversationTurn = {
+				continued: turn.continued,
+				durationMs,
+				ending: turn.ending,
+				id: turn.id,
+				items: [...turn.items],
 				kind: 'turn',
-				prompt: entry.prompt,
-				startedAt: entry.startedAt,
-				unrecognized: entry.unrecognized,
+				prompt: turn.prompt,
+				startedAt: turn.startedAt,
+				unrecognized: [...turn.unrecognized],
 			};
+			turn.ending = ending;
+			turn.items = items;
+			return entry;
+		};
+		return this.#entries.map((entry): ConversationEntry => {
+			if (entry.kind === 'turn') return settled(entry, entry === lastTurn);
+			const rewound = this.#rewound.get(entry);
+			if (rewound === undefined) return { ...entry };
+			return { ...entry, turns: rewound.map((turn) => settled(turn, false)) };
 		});
 	}
 }

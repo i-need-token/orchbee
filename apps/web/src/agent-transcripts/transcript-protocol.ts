@@ -62,7 +62,30 @@ export type TranscriptRequest =
 			readonly source: AgentConversationSource;
 	  }
 	| {
-			readonly file: File;
+			/** The end of a large record that grows, read on its own while the rest is read. */
+			readonly bytes: Uint8Array;
+			readonly context: TranscriptOpenContext;
+			readonly kind: 'live-tail';
+			readonly offset: number;
+			readonly requestId: number;
+			readonly source: AgentConversationSource;
+	  }
+	| {
+			/**
+			 * The next bytes of a record that grows, in order from its start; `caughtUp` once they reach
+			 * its end as it stood when they were read.
+			 */
+			readonly bytes: Uint8Array;
+			readonly caughtUp: boolean;
+			readonly context: TranscriptOpenContext;
+			readonly kind: 'live-bytes';
+			readonly offset: number;
+			readonly requestId: number;
+			readonly source: AgentConversationSource;
+	  }
+	| {
+			/** The record, or a copy of only the bytes the token names. */
+			readonly file: Blob;
 			readonly kind: 'read-content';
 			readonly requestId: number;
 			readonly token: string;
@@ -95,11 +118,22 @@ export type TranscriptResponse =
 	  }
 	| {
 			readonly header: ConversationHeader;
+			/**
+			 * How many entries of the conversation sent before this one keeps as they were, which the
+			 * pieces follow; none where the conversation is sent whole.
+			 */
+			readonly keep: number;
 			readonly kind: 'conversation-start';
 			readonly requestId: number;
 			readonly stage: ConversationStage;
 	  }
 	| { readonly kind: 'failed'; readonly message: string; readonly requestId: number }
+	| {
+			/** How far into a record that grows the reader has read the bytes it was sent. */
+			readonly kind: 'live-read';
+			readonly offset: number;
+			readonly requestId: number;
+	  }
 	| {
 			/**
 			 * A compressed record's content, unpacked before its conversation is read, which later

@@ -20,7 +20,7 @@ interface FileMenuProps {
 
 /**
  * The menu a conversation's list opens on a file's name, with the product's file actions: open the
- * file, show it in the File Bar, copy its path. It keeps the file asked for while it closes. As the
+ * file, show it in the File Bar where one can, copy its path. It keeps the file asked for while it closes. As the
  * product's tree menus do, it gives the keys back to what had them before a chosen action runs, so
  * an action that moves them, as opening the file does, keeps them where it moved them.
  */
@@ -55,6 +55,7 @@ export function FileMenu({ onClose, ports, request }: FileMenuProps): ReactNode 
 	});
 	if (shown === null || anchor === null) return null;
 	const { path } = shown;
+	const { revealFile } = ports;
 	const messages = agentConversationNavigationMessages;
 	return (
 		<DropdownMenu
@@ -71,13 +72,15 @@ export function FileMenu({ onClose, ports, request }: FileMenuProps): ReactNode 
 				>
 					{intl.formatMessage(messages.fileOpen)}
 				</DropdownMenuItem>
-				<DropdownMenuItem
-					onClick={() => {
-						chosen.current = () => ports.revealFile(path);
-					}}
-				>
-					{intl.formatMessage(messages.fileReveal)}
-				</DropdownMenuItem>
+				{revealFile === undefined ? null : (
+					<DropdownMenuItem
+						onClick={() => {
+							chosen.current = () => revealFile(path);
+						}}
+					>
+						{intl.formatMessage(messages.fileReveal)}
+					</DropdownMenuItem>
+				)}
 				<DropdownMenuSeparator />
 				<DropdownMenuItem
 					onClick={() => {

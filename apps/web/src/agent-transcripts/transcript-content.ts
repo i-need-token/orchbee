@@ -103,6 +103,20 @@ function decodeContentToken(token: string): ContentLocation | null {
 }
 
 /**
+ * The bytes of the record a token reads, and the token that reads the same content from a copy of
+ * only those bytes, for a reader that fetches them from where the record is; null for a token no
+ * transcript wrote.
+ */
+export function contentTokenBytes(
+	token: string,
+): { readonly end: number; readonly start: number; readonly token: string } | null {
+	const location = decodeContentToken(token);
+	if (location === null || location.start > location.end) return null;
+	const { end, start } = location;
+	return { end, start, token: encodeContentToken({ ...location, end: end - start, start: 0 }) };
+}
+
+/**
  * A copy of a text that holds no more than itself. An engine keeps a slice as a view onto the string
  * it was cut from, so the few hundred characters a conversation keeps of each long output would keep
  * every output whole until the read ends; a string joined to another and cut again is copied out.

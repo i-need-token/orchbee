@@ -24,6 +24,10 @@ import { conversationText, type ContentMode, type TextLimits } from './transcrip
  */
 export interface TranscriptReader {
 	read(line: JsonlLine): void;
+	/**
+	 * The conversation of the lines read so far. A reader that reads on as its record grows finishes
+	 * again, each time from what the lines say, as no finish changes what the next one finds.
+	 */
 	finish(): AgentConversation;
 	/** How many records of each type the lines held and where each landed, once `finish` ran. */
 	census(): readonly CensusEntry[];
@@ -271,17 +275,20 @@ export function settleUnresolvedSteps(
 	let status: ConversationToolStatus = 'unknown';
 	if (turn.ending === 'unfinished') status = 'running';
 	else if (turn.ending === 'interrupted') status = 'interrupted';
-	for (const item of turn.items) {
-		if (item.kind !== 'tool') continue;
-		const step: DraftToolStep = item;
-		const state = step.subagent?.state;
-		if (
-			step.subagent !== null &&
+	// A settled step is a copy in the step's place, so a conversation that is finished again as its
+	// record grows settles each step afresh.
+	turn.items = turn.items.map((item) => {
+		if (item.kind !== 'tool') return item;
+		const state = item.subagent?.state;
+		const ended =
+			item.subagent !== null &&
 			turn.ending !== 'unfinished' &&
-			(state === 'running' || state === 'starting')
-		) {
-			step.subagent = { ...step.subagent, state: 'unknown' };
-		}
-		if (!resolved.has(item) && item.status === 'unknown') step.status = status;
-	}
+			(state === 'running' || state === 'starting');
+		const unresolved = !resolved.has(item) && item.status === 'unknown';
+		if (!ended && !unresolved) return item;
+		const step: DraftToolStep = { ...item };
+		if (ended && step.subagent !== null) step.subagent = { ...step.subagent, state: 'unknown' };
+		if (unresolved) step.status = status;
+		return step;
+	});
 }
