@@ -1114,3 +1114,4 @@ mod split_ratios;
 mod background_read;
 mod divider;
 mod keyboard;
+mod other_area;

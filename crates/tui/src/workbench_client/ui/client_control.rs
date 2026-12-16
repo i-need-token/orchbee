@@ -656,11 +656,12 @@ impl WorkbenchClientUi {
                 return ControlStep::Failed(Reason::TargetUnavailable);
             };
             self.select_location(location);
-            if self
-                .state
-                .as_ref()
-                .is_some_and(|state| state.context_selection_deadlines().is_some())
-            {
+            // An Area this window draws takes the keys at once; any other lands with its
+            // selection.
+            if self.state.as_ref().is_some_and(|state| {
+                state.context_selection_deadlines().is_some()
+                    || state.cache().terminal_context_id() == Some(context_id)
+            }) {
                 progress.context_attempted = true;
                 progress.had_effect = true;
                 return ControlStep::Changed;

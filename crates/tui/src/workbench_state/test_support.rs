@@ -5,9 +5,11 @@ use super::{ControllerMode, FrameIdentity, WorkbenchClientState};
 use crate::workbench_projection::{ClientContextTabs, ClientMemberTarget};
 use orchbee_client_server_protocol::{ControllerId, Geometry};
 use orchbee_workbench_protocol::{
-    Navigation, PanelNode, Presentation, PresentationBinding, ProtocolVersion, SessionId, Snapshot,
-    Tab, TerminalContext, TerminalId, TerminalPresentationId, WorkbenchPanelId, WorkbenchRevision,
-    WorkbenchTabId, WorkbenchTerminalContextId, WorkerId,
+    AreaNode, AreaSlot, Navigation, PanelNode, PanelOrientation, PanelSlot, Presentation,
+    PresentationBinding, ProtocolVersion, SessionId, Snapshot, Tab, TerminalContext, TerminalId,
+    TerminalPresentationId, WorkbenchAreaSlotId, WorkbenchAreaSplitId, WorkbenchPanelId,
+    WorkbenchPanelSlotId, WorkbenchRevision, WorkbenchSplitId, WorkbenchSplitRatio, WorkbenchTabId,
+    WorkbenchTerminalContextId, WorkerId, WorkspaceLayout,
 };
 
 /// A state whose first pane is installed, configured as controlling, drawn, acknowledged, and
@@ -57,6 +59,58 @@ pub fn ready_at(
 /// The controlling mode of the fixture controller.
 pub(crate) fn controlling() -> ControllerMode {
     ControllerMode::Controlling(ControllerId::parse(&id(700)).unwrap())
+}
+
+/// [`snapshot`]'s Session of four Tabs with its Workspace's layout split between two docked
+/// Areas of Tabs: the first, which the Session focuses and which keeps the first two Tabs, and
+/// context 30, which shows the other two as one Tab of two Panels side by side that show no
+/// terminal.
+pub fn two_docked_areas() -> Snapshot {
+    let mut session = snapshot(4, 1, None);
+    let mut beside: Vec<_> = session.terminal_contexts[0].tabs.drain(2..).collect();
+    let second = beside.pop().unwrap().root;
+    let mut tab = beside.pop().unwrap();
+    let slots = [(tab.root.clone(), 7_001), (second, 7_002)].map(|(mut node, seed)| {
+        let PanelNode::Panel(panel) = &mut node else {
+            unreachable!()
+        };
+        panel
+            .sole_terminal_mut()
+            .unwrap()
+            .primary_presentation
+            .binding = None;
+        PanelSlot {
+            node,
+            slot_id: WorkbenchPanelSlotId::parse(&id(seed)).unwrap(),
+        }
+    });
+    tab.root = PanelNode::Split {
+        ratio: WorkbenchSplitRatio::HALF,
+        children: Box::new(slots),
+        orientation: PanelOrientation::Horizontal,
+        split_id: WorkbenchSplitId::parse(&id(7_003)).unwrap(),
+    };
+    session.terminal_contexts.push(TerminalContext {
+        groups: Vec::new(),
+        tabs: vec![tab],
+        terminal_context_id: context_id(30),
+    });
+    let slot = |area, seed| AreaSlot {
+        node: AreaNode::Tabs {
+            terminal_context_id: context_id(area),
+        },
+        slot_id: WorkbenchAreaSlotId::parse(&id(seed)).unwrap(),
+    };
+    session.navigation.workspaces[0].layout = Some(WorkspaceLayout {
+        floating: Vec::new(),
+        root: AreaNode::Split {
+            children: Box::new([slot(2, 501), slot(30, 502)]),
+            orientation: PanelOrientation::Horizontal,
+            split_id: WorkbenchAreaSplitId::parse(&id(506)).unwrap(),
+            ratio: WorkbenchSplitRatio::HALF,
+        },
+    });
+    session
 }
 
 /// One Workspace's Session at `revision` with `tab_count` Tabs; the last Tab and its terminal
