@@ -23,9 +23,24 @@ pub fn ready_at(
     cache: ClientContextTabs,
     selection: Option<&ClientMemberTarget>,
 ) -> WorkbenchClientState {
-    let mut state = WorkbenchClientState::starting_at(cache, 1, geometry(80), selection)
+    let mut state = starting_at(cache, selection);
+    settle_start(&mut state);
+    state
+}
+
+/// A state over `cache` whose start at `selection`, when one is given, has not settled yet.
+pub fn starting_at(
+    cache: ClientContextTabs,
+    selection: Option<&ClientMemberTarget>,
+) -> WorkbenchClientState {
+    WorkbenchClientState::starting_at(cache, 1, geometry(80), selection)
         .unwrap()
-        .0;
+        .0
+}
+
+/// Settles the start of `state`: its pane is installed, configured as controlling, drawn,
+/// acknowledged, and ready.
+pub fn settle_start(state: &mut WorkbenchClientState) {
     let key = state.desired().unwrap().clone();
     assert!(
         state
@@ -53,7 +68,6 @@ pub fn ready_at(
             Some(geometry(80)),
         )
     }));
-    state
 }
 
 /// The controlling mode of the fixture controller.

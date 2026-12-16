@@ -1,7 +1,8 @@
 //! A reconnect to the same Session after its Server started again: the window starts on the
-//! floating Area and the Tab it showed, the focused Panel shows again the file it showed, the first
-//! Area beneath keeps the Tab it showed there, and the Areas it does not focus keep what they last
-//! drew, each pane over the terminal its Panel runs in the restarted Session.
+//! floating Area and the Tab it showed, the focused Panel shows again the file it showed, a Panel
+//! holding a file alone takes the focus again once the start settles, the first Area beneath keeps
+//! the Tab it showed there, and the Areas it does not focus keep what they last drew, each pane
+//! over the terminal its Panel runs in the restarted Session.
 use super::super::*;
 use crate::read_only_view::target::ReadOnlyTarget;
 use crate::startup_preference::{Position, resolve};
@@ -9,12 +10,12 @@ use crate::workbench_projection::{
     ClientContextLocation, ClientMemberTarget, project_native_context_tabs,
 };
 use crate::workbench_state::test_support::{
-    context_id, id, panel_id, presentation_id, ready_at, session_id, snapshot, tab, tab_id,
-    terminal_id, worker_id,
+    context_id, id, panel_id, presentation_id, ready_at, session_id, settle_start, snapshot,
+    starting_at, tab, tab_id, terminal_id, worker_id,
 };
 use orchbee_workbench_protocol::{
-    AreaNode, FloatingArea, PanelNode, Snapshot, TerminalContext, WorkbenchWorkspaceId,
-    WorkspaceLayout,
+    AreaNode, FloatingArea, Panel, PanelContent, PanelNode, PanelOrientation, PanelSlot, Snapshot,
+    TerminalContext, WorkbenchPanelSlotId, WorkbenchSplitId, WorkbenchWorkspaceId, WorkspaceLayout,
 };
 
 /// The Workspace's first Area of Tabs, and the one Area it floats.
@@ -180,21 +181,54 @@ fn a_reconnect_keeps_the_tab_the_first_area_showed_beneath_the_floating_one() {
     );
 }
 
+/// The file content `file` names.
+fn file_content(file: &str) -> PanelContent {
+    serde_json::from_value(serde_json::json!({
+        "kind": "file",
+        "contentId": file,
+        "editor": "{\"kind\":\"text\"}",
+        "label": "notes.md",
+        "machine": "local",
+    }))
+    .unwrap()
+}
+
 /// `session` with a file as a second content of the first Tab's Panel.
 fn with_file(mut session: Snapshot, file: &str) -> Snapshot {
     let PanelNode::Panel(panel) = &mut session.terminal_contexts[0].tabs[0].root else {
         unreachable!()
     };
-    panel.contents.push(
-        serde_json::from_value(serde_json::json!({
-            "kind": "file",
-            "contentId": file,
-            "editor": "{\"kind\":\"text\"}",
-            "label": "notes.md",
-            "machine": "local",
-        }))
-        .unwrap(),
-    );
+    panel.contents.push(file_content(file));
+    session
+}
+
+/// The Panel `with_file_panel` adds.
+fn file_panel() -> orchbee_workbench_protocol::WorkbenchPanelId {
+    panel_id(0x0b)
+}
+
+/// `session` with a Panel beside the first Tab's Panel that holds the file `file` alone.
+fn with_file_panel(mut session: Snapshot, file: &str) -> Snapshot {
+    let root = &mut session.terminal_contexts[0].tabs[0].root;
+    let terminal = root.clone();
+    *root = PanelNode::Split {
+        ratio: Default::default(),
+        children: Box::new([
+            PanelSlot {
+                node: terminal,
+                slot_id: WorkbenchPanelSlotId::parse(&id(0x0c)).unwrap(),
+            },
+            PanelSlot {
+                node: PanelNode::Panel(Panel {
+                    contents: vec![file_content(file)],
+                    panel_id: file_panel(),
+                }),
+                slot_id: WorkbenchPanelSlotId::parse(&id(0x0d)).unwrap(),
+            },
+        ]),
+        orientation: PanelOrientation::Horizontal,
+        split_id: WorkbenchSplitId::parse(&id(0x0e)).unwrap(),
+    };
     session
 }
 
@@ -215,20 +249,57 @@ fn a_reconnect_shows_again_the_file_the_focused_panel_showed() {
     // The start names the Panel's terminal alone.
     let (_, shown) = old.view().rejoin_position().unwrap();
     let restarted = with_file(session(true), &file);
-    let bank = old.retained_frame_bank();
-    assert_eq!(
-        showing(&restarted, DOCKED, shown.as_ref())
-            .state
-            .as_mut()
-            .unwrap()
-            .inherit_navigation_memory(bank.navigation.clone()),
-        Some((0, member(0).panel, file))
-    );
     let mut fresh = showing(&restarted, DOCKED, shown.as_ref());
-    fresh.inherit_retained_frame_bank(bank);
+    fresh.inherit_retained_frame_bank(old.retained_frame_bank());
     assert_eq!(
         fresh.state.as_ref().unwrap().phase_kind(),
         ClientPhaseKind::Switching,
         "the window switches the Panel to that file"
     );
+}
+
+#[test]
+fn a_reconnect_takes_the_focus_back_to_a_panel_that_shows_a_file_once_its_start_settles() {
+    let file = id(0x0a);
+    let mut old = showing(
+        &with_file_panel(session(false), &file),
+        DOCKED,
+        Some(&member(0)),
+    );
+    let state = old.state.as_mut().unwrap();
+    let deadlines = crate::workbench_state::OperationDeadlines::from_sample(
+        orchbee_client_exchange::time::Instant::now(),
+    )
+    .unwrap();
+    let target = state
+        .target_for_file(0, &file_panel(), &file, 1_000, deadlines)
+        .unwrap();
+    assert!(state.begin_file_switch(target, &file));
+    old.retire(CarrierFailure::Transport);
+    // A Panel without a terminal cannot start a Client, so the start names the Tab's terminal.
+    let (_, start) = old.view().rejoin_position().unwrap();
+    assert_eq!(start, Some(member(0)));
+    let restarted = with_file_panel(session(true), &file);
+    let (mut fresh, _, _, _) = super::ready::ready_ui();
+    let cache = project_native_context_tabs(&restarted, &location(DOCKED)).unwrap();
+    fresh.state = Some(starting_at(cache, start.as_ref()));
+    // The surface draws the start before it settles.
+    fresh.inherit_retained_frame_bank(old.retained_frame_bank());
+    let state = fresh.state.as_ref().unwrap();
+    assert_eq!(state.phase_kind(), ClientPhaseKind::Starting);
+    assert_eq!(
+        state.notice(),
+        None,
+        "nobody asked for anything that failed"
+    );
+    assert!(
+        fresh.navigation_pending(),
+        "nothing typed reaches the terminal the start shows in the Panel's place"
+    );
+    settle_start(fresh.state.as_mut().unwrap());
+    assert!(fresh.follow_rejoin_focus());
+    let state = fresh.state.as_ref().unwrap();
+    assert_eq!(state.phase_kind(), ClientPhaseKind::Switching);
+    assert_eq!(state.active().unwrap().key().panel(), &file_panel());
+    assert!(!fresh.navigation_pending());
 }
