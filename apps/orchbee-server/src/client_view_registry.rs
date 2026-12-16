@@ -41,6 +41,8 @@ pub(crate) struct ViewCapabilities {
     pub(crate) terminal_focus: bool,
     /// `content-focus`, under `workbench-areas`.
     pub(crate) content_focus: bool,
+    /// `workspace-view`, under `workbench-areas`.
+    pub(crate) workspace_view: bool,
     /// The unsaved file contents a view names, kept under `workbench-areas` and ignored otherwise,
     /// so that only such a Client keeps a removal from going ahead.
     pub(crate) unsaved_contents: bool,
@@ -53,6 +55,7 @@ impl ViewCapabilities {
         match intent {
             ClientViewIntent::TerminalFocus { .. } => self.terminal_focus,
             ClientViewIntent::ContentFocus { .. } => self.content_focus,
+            ClientViewIntent::WorkspaceView { .. } => self.workspace_view,
             _ => true,
         }
     }
@@ -87,6 +90,10 @@ impl Receipt {
             }
             ClientViewControlStatus::LayoutRead { layout, .. } => serde_json::to_vec(layout)
                 .map_or(MAXIMUM_ENCODED_CLIENT_LAYOUT_BYTES, |encoded| encoded.len()),
+            ClientViewControlStatus::WorkspaceViewRead { workspace, .. } => {
+                serde_json::to_vec(workspace)
+                    .map_or(MAXIMUM_ENCODED_CLIENT_LAYOUT_BYTES, |encoded| encoded.len())
+            }
             ClientViewControlStatus::PopupOpened { .. }
             | ClientViewControlStatus::PopupClosed { .. }
             | ClientViewControlStatus::PresentationRead { .. }
@@ -368,6 +375,7 @@ impl ClientViewRegistry {
                 | ClientViewControlStatus::DirectionFocused { .. }
                 | ClientViewControlStatus::DirectionUnchanged { .. }
                 | ClientViewControlStatus::LayoutRead { .. }
+                | ClientViewControlStatus::WorkspaceViewRead { .. }
                 | ClientViewControlStatus::Applied { .. }
                 | ClientViewControlStatus::ZoomUnchanged { .. }
                 | ClientViewControlStatus::ZoomToggled { .. }
@@ -422,7 +430,10 @@ impl ClientViewRegistry {
             orchbee_workbench_protocol::MAXIMUM_ENCODED_CLIENT_NAVIGATION_BYTES
         } else if command.intent.is_attention_read() {
             MAXIMUM_ENCODED_CLIENT_ATTENTION_BYTES
-        } else if matches!(command.intent, ClientViewIntent::Layout { .. }) {
+        } else if matches!(
+            command.intent,
+            ClientViewIntent::Layout { .. } | ClientViewIntent::WorkspaceView { .. }
+        ) {
             MAXIMUM_ENCODED_CLIENT_LAYOUT_BYTES
         } else {
             0
@@ -572,6 +583,12 @@ impl ClientViewRegistry {
                 ClientViewCompletionOutcome::LayoutRead { layout } => {
                     ClientViewControlStatus::LayoutRead {
                         layout: layout.clone(),
+                        view: view.clone(),
+                    }
+                }
+                ClientViewCompletionOutcome::WorkspaceViewRead { workspace } => {
+                    ClientViewControlStatus::WorkspaceViewRead {
+                        workspace: workspace.clone(),
                         view: view.clone(),
                     }
                 }

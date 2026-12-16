@@ -596,6 +596,7 @@ fn viewport(
             | ClientViewControlStatus::DirectionFocused { .. }
             | ClientViewControlStatus::DirectionUnchanged { .. }
             | ClientViewControlStatus::LayoutRead { .. }
+            | ClientViewControlStatus::WorkspaceViewRead { .. }
             | ClientViewControlStatus::Applied { .. }
             | ClientViewControlStatus::ZoomUnchanged { .. }
             | ClientViewControlStatus::ZoomToggled { .. }

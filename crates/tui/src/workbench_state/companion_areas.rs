@@ -285,6 +285,41 @@ impl WorkbenchClientState {
         self.navigation_memory.shown(location, panel)
     }
 
+    /// Whether this window holds the control of the terminal `panel` of the Area of Tabs at
+    /// `location` shows while it shows `tab`, which sizes it and takes its input: the grant of the
+    /// viewer that draws it, in the focus lane for the Area this window focuses and in the
+    /// companion lane for another; `false` without a viewer, `None` while one sets up.
+    pub(crate) fn holds_control(
+        &self,
+        location: &ClientContextLocation,
+        tab: &WorkbenchTabId,
+        panel: &WorkbenchPanelId,
+    ) -> Option<bool> {
+        let record = if location == self.cache.location() {
+            self.pane_by_panel(panel)
+                .filter(|record| record.key.anchor().tab_id() == tab)
+        } else {
+            self.companions
+                .anchor_of(location)
+                .filter(|anchor| anchor.tab_id() == tab)
+                .and_then(|anchor| {
+                    self.companions.records.iter().find(|record| {
+                        record.key.anchor() == anchor
+                            && record.key.panel() == panel
+                            && !record.departing
+                    })
+                })
+        };
+        let Some(record) = record else {
+            return Some(false);
+        };
+        match (record.attached(), record.mode()) {
+            (true, Some(ControllerMode::Controlling(_))) => Some(true),
+            (true, Some(ControllerMode::ReadOnly)) => Some(false),
+            _ => None,
+        }
+    }
+
     /// Whether the companion lane keeps a viewer coming for `panel` of the visible Area at
     /// `location` while it shows `tab`: its own viewer draws the pane once it attaches.
     fn companion_tracks(

@@ -760,6 +760,22 @@ fn prepare_control(
                 ),
         ));
     }
+    if matches!(command.intent, ClientViewIntent::WorkspaceView { .. }) {
+        return Err(Box::new(
+            match (snapshot, viewport) {
+                (Some(snapshot), Some((viewport, sidebar))) => {
+                    native.read_workspace_view(command, snapshot, viewport, sidebar)
+                }
+                _ => Err(Reason::ProjectionUnavailable),
+            }
+            .map_or_else(
+                |reason| ClientViewCompletionOutcome::Rejected { reason },
+                |workspace| ClientViewCompletionOutcome::WorkspaceViewRead {
+                    workspace: Box::new(workspace),
+                },
+            ),
+        ));
+    }
     if let ClientViewIntent::TerminalAgentAttention { bindings } = &command.intent {
         return Err(Box::new(
             native.read_terminal_agent_attention(bindings).map_or(

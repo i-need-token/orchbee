@@ -174,6 +174,7 @@ fn execute(
         ViewCapabilities {
             terminal_focus: true,
             content_focus: true,
+            workspace_view: true,
             unsaved_contents: true,
             shown_tabs: true,
         },

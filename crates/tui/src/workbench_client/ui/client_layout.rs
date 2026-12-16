@@ -1,6 +1,7 @@
 //! Read-only target projection using canonical membership and the observing Client's geometry.
 mod adjustment;
 mod divider;
+mod workspace_view;
 use super::WorkbenchClientUi;
 use crate::client_view::SidebarSurface;
 use crate::tui_layout::{self, ViewportTier};

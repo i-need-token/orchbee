@@ -217,6 +217,12 @@ pub enum ClientViewIntent {
     Selections {
         terminal_context_ids: Vec<WorkbenchTerminalContextId>,
     },
+    /// Read how this window shows one Workspace: what each of its Areas shows, where the keys
+    /// are and how the window lays the Areas out. Only a Client whose handshake lists
+    /// `workbench-areas` is sent one.
+    WorkspaceView {
+        workspace_id: crate::WorkbenchWorkspaceId,
+    },
     TerminalAgentAttention {
         bindings: Vec<orchbee_agent_observation_protocol::AgentLaunchBinding>,
     },
@@ -329,6 +335,7 @@ impl ClientViewIntent {
             self,
             Self::Presentation { .. }
                 | Self::Viewports { .. }
+                | Self::WorkspaceView { .. }
                 | Self::AgentAttention { .. }
                 | Self::TerminalAgentAttention { .. }
         )
@@ -448,6 +455,7 @@ impl ClientViewIntent {
             | Self::Presentation { .. }
             | Self::Viewports { .. }
             | Self::Selections { .. }
+            | Self::WorkspaceView { .. }
             | Self::ToggleZoom { .. }
             | Self::Layout { .. }
             | Self::FocusDirection { .. }
@@ -646,6 +654,9 @@ pub enum ClientViewCompletionOutcome {
     LayoutRead {
         layout: Box<ClientPanelLayout>,
     },
+    WorkspaceViewRead {
+        workspace: Box<super::client_workspace_view::ClientWorkspaceView>,
+    },
     Applied {},
     ZoomUnchanged {},
     ZoomToggled {
@@ -716,6 +727,10 @@ pub enum ClientViewControlStatus {
         layout: Box<ClientPanelLayout>,
         view: ClientViewObservation,
     },
+    WorkspaceViewRead {
+        workspace: Box<super::client_workspace_view::ClientWorkspaceView>,
+        view: ClientViewObservation,
+    },
     Queued {},
     Delivered {},
     Applied {
@@ -757,6 +772,7 @@ impl ClientViewControlStatus {
             | Self::DirectionFocused { view, .. }
             | Self::DirectionUnchanged { view, .. }
             | Self::LayoutRead { view, .. }
+            | Self::WorkspaceViewRead { view, .. }
             | Self::Applied { view }
             | Self::ZoomUnchanged { view }
             | Self::ZoomToggled { view, .. } => Some(view),
@@ -833,6 +849,15 @@ impl ClientViewOperation {
                     view,
                     self.command.minimum_workbench_revision,
                 ) {
+                    return Err(ContractError::InvalidDocument);
+                }
+            }
+            ClientViewControlStatus::WorkspaceViewRead { workspace, view } => {
+                view.validate()?;
+                let ClientViewIntent::WorkspaceView { workspace_id } = &self.command.intent else {
+                    return Err(ContractError::InvalidDocument);
+                };
+                if !workspace.answers(workspace_id, view, self.command.minimum_workbench_revision) {
                     return Err(ContractError::InvalidDocument);
                 }
             }
@@ -1187,6 +1212,13 @@ impl WorkbenchClientViewRequest {
             }) = completion
             {
                 layout.validate()?;
+            }
+            if let Some(ClientViewCompletion {
+                outcome: ClientViewCompletionOutcome::WorkspaceViewRead { workspace },
+                ..
+            }) = completion
+            {
+                workspace.validate()?;
             }
             if let Some(ClientViewCompletion {
                 outcome: ClientViewCompletionOutcome::LayoutAdjusted { adjustment },

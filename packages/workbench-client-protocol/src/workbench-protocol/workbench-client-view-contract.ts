@@ -11,6 +11,7 @@ import {
 	ClientPanelLayoutSchema,
 } from './workbench-client-layout-contract';
 import { z } from 'zod';
+import { ClientWorkspaceViewSchema } from './workbench-client-workspace-view-contract';
 import {
 	ClientViewportPanelsSchema,
 	ClientViewportSnapshotSchema,
@@ -28,6 +29,7 @@ import {
 	WorkbenchSplitIdSchema,
 	WorkbenchPanelSlotIdSchema,
 	WorkbenchRevisionSchema,
+	WorkbenchWorkspaceIdSchema,
 } from './workbench-semantic-contract';
 
 const WORKBENCH_MAXIMUM_CLIENT_VIEWS = 32;
@@ -322,6 +324,9 @@ const ClientViewIntentSchema = z.discriminatedUnion('kind', [
 		})
 		.readonly(),
 	z.strictObject({ kind: z.literal('layout'), ...panelTarget }).readonly(),
+	z
+		.strictObject({ kind: z.literal('workspace-view'), workspaceId: WorkbenchWorkspaceIdSchema })
+		.readonly(),
 	z.strictObject({ kind: z.literal('context'), ...contextTarget }).readonly(),
 	z.strictObject({ kind: z.literal('tab'), ...tabTarget }).readonly(),
 	z.strictObject({ kind: z.literal('panel'), ...panelTarget }).readonly(),
@@ -398,6 +403,12 @@ const ClientViewCompletionSchema = z
 				.readonly(),
 			z
 				.strictObject({ kind: z.literal('layout-read'), layout: ClientPanelLayoutSchema })
+				.readonly(),
+			z
+				.strictObject({
+					kind: z.literal('workspace-view-read'),
+					workspace: ClientWorkspaceViewSchema,
+				})
 				.readonly(),
 			z.strictObject({ kind: z.literal('zoom-toggled'), previouslyZoomed: z.boolean() }).readonly(),
 			z.strictObject({ kind: z.enum(['applied', 'zoom-unchanged']) }).readonly(),
@@ -485,6 +496,13 @@ const ClientViewControlStatusSchema = z.discriminatedUnion('kind', [
 		.strictObject({
 			kind: z.literal('layout-read'),
 			layout: ClientPanelLayoutSchema,
+			view: ClientViewObservationSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('workspace-view-read'),
+			workspace: ClientWorkspaceViewSchema,
 			view: ClientViewObservationSchema,
 		})
 		.readonly(),
@@ -716,6 +734,28 @@ const ClientViewOperationSchema = z
 			}
 			return;
 		}
+		if (status.kind === 'workspace-view-read') {
+			const { workspace, view } = status;
+			const { intent } = command;
+			const { selection } = view;
+			const selected =
+				selection === null
+					? undefined
+					: workspace.areas.find((area) => area.terminalContextId === selection.terminalContextId);
+			if (
+				intent.kind !== 'workspace-view' ||
+				workspace.workspaceId !== intent.workspaceId ||
+				BigInt(workspace.workbenchRevision) < BigInt(command.minimumWorkbenchRevision) ||
+				BigInt(workspace.workbenchRevision) < BigInt(view.workbenchRevision) ||
+				(selected !== undefined && selected.shownTabId !== selection?.tabId)
+			) {
+				context.addIssue({
+					code: 'custom',
+					message: 'Workspace view receipt does not match the requested Workspace or view',
+				});
+			}
+			return;
+		}
 		if (status.kind === 'layout-read') {
 			const { layout, view } = status;
 			const { intent } = command;
@@ -788,6 +828,7 @@ const ClientViewOperationSchema = z
 			intent.kind === 'agent-attention' ||
 			intent.kind === 'terminal-agent-attention' ||
 			intent.kind === 'selections' ||
+			intent.kind === 'workspace-view' ||
 			intent.kind === 'presentation' ||
 			intent.kind === 'viewports'
 		) {

@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 const EVERY_CAPABILITY: ViewCapabilities = ViewCapabilities {
     terminal_focus: true,
     content_focus: true,
+    workspace_view: true,
     unsaved_contents: true,
     shown_tabs: true,
 };

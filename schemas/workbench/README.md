@@ -700,6 +700,22 @@ events alike. Its cases live in
 [a corpus of their own](v1/workbench-client-view-shown-tabs-conformance-v1.json), which the same
 witnesses read.
 
+A `workspace-view` intent asks one window how it shows one Workspace, and the window answers
+`workspace-view-read` with its view of it: whether it shows the Workspace, its size, where its keys
+are, each Area of Tabs it draws in layout order with the Tab it shows, how much of the Area a person
+sees (`visible`, `covered` by an expanded floating window, the Peek or an opened folded Area,
+`folded`, or `hidden`), whether it maximizes the Area, the Area's focused and maximized Panel, the
+terminal each terminal Panel of the shown Tab shows with whether the window holds its input, and a
+floating Area's mode, place and stacking; then the File Bar's visibility, view and the terminal it
+follows, and the Peek. Whatever the window has not worked out reads `unknown` or null. A window
+that does not show the Workspace names no Area; an answer must name the intent's Workspace at or
+after the control's minimum revision and agree with the selection of the view it was answered in.
+Only a Client that negotiated `workbench-areas` is sent the intent; the Server refuses it as
+`unsupported` for any other. It is a passive read, delivered while the Client is busy. Its
+completion and status travel on frames 27/28 under the 1 MiB layout ceiling, and its cases live in
+[a corpus of their own](v1/workbench-client-view-workspace-view-conformance-v1.json), which the same
+witnesses read.
+
 ## Client layout observations
 
 The Client view contract additionally owns `layout` intents and `layout-read` completions/status. OBWP kinds 27/28 use a dedicated 1 MiB pre-allocation ceiling; kinds 25/26 keep 16 KiB/64 KiB limits. Payloads preserve required nullable focus and geometry, canonical Panel/split identities, finite ratios, source availability and four recomputed neighbors. Rust and TypeScript independently enforce bounds, references, actual cell containment and exact request/view correspondence against the extended shared corpus. The [Windows layout owner](../../apps/orchbee/docs/windows-client-layout.md) defines geometry, memory reservations and read-only behavior.

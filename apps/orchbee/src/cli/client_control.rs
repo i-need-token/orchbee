@@ -130,6 +130,7 @@ fn outcome_exit(outcome: &ClientViewOutcome) -> u8 {
             | ClientViewControlStatus::AttentionRead { .. }
             | ClientViewControlStatus::TerminalAttentionRead { .. }
             | ClientViewControlStatus::NavigationRead { .. }
+            | ClientViewControlStatus::WorkspaceViewRead { .. }
             | ClientViewControlStatus::PresentationRead { .. }
             | ClientViewControlStatus::ViewportRead { .. }
             | ClientViewControlStatus::Applied { .. }

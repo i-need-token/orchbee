@@ -1,7 +1,7 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "urn:orchbee:schema:workbench-client-view:v1",
-	"$comment": "Independent bindings enforce sequence bounds, Client ownership and selection, exact layout targets, cell containment, canonical neighbor ordering, node/identity limits and encoded layout envelope reservation. OBWP25/26 retain16KiB/64KiB; layout completion/result use27/28 at1MiB. Geometry is an ephemeral Client observation. Client ratio adjustments preserve selection, validate exact intent/revision and normalized signed delta, and use ordinary25/26 limits.",
+	"$comment": "Independent bindings enforce sequence bounds, Client ownership and selection, exact layout targets, cell containment, canonical neighbor ordering, node/identity limits and encoded layout envelope reservation. OBWP25/26 retain16KiB/64KiB; layout and Workspace view completion/result use27/28 at1MiB. Geometry is an ephemeral Client observation. Client ratio adjustments preserve selection, validate exact intent/revision and normalized signed delta, and use ordinary25/26 limits.",
 	"oneOf": [
 		{
 			"$ref": "#/$defs/request"
@@ -280,6 +280,19 @@
 						}
 					},
 					"required": ["kind", "terminalContextId", "tabId", "panelId"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "workspace-view"
+						},
+						"workspaceId": {
+							"$ref": "#/$defs/workspaceId"
+						}
+					},
+					"required": ["kind", "workspaceId"],
 					"additionalProperties": false
 				},
 				{
@@ -809,6 +822,19 @@
 							"type": "object",
 							"properties": {
 								"kind": {
+									"const": "workspace-view-read"
+								},
+								"workspace": {
+									"$ref": "#/$defs/workspaceView"
+								}
+							},
+							"required": ["kind", "workspace"],
+							"additionalProperties": false
+						},
+						{
+							"type": "object",
+							"properties": {
+								"kind": {
 									"const": "direction-focused"
 								},
 								"panelId": {
@@ -1055,6 +1081,22 @@
 						}
 					},
 					"required": ["kind", "layout", "view"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "workspace-view-read"
+						},
+						"workspace": {
+							"$ref": "#/$defs/workspaceView"
+						},
+						"view": {
+							"$ref": "#/$defs/view"
+						}
+					},
+					"required": ["kind", "workspace", "view"],
 					"additionalProperties": false
 				},
 				{
@@ -1728,6 +1770,270 @@
 				"neighbors",
 				"panels",
 				"splits"
+			],
+			"additionalProperties": false
+		},
+		"workspaceId": {
+			"$ref": "urn:orchbee:schema:workbench:v1#/$defs/workspaceId"
+		},
+		"presentationId": {
+			"$ref": "urn:orchbee:schema:workbench:v1#/$defs/presentationId"
+		},
+		"areaVisibility": {
+			"enum": ["visible", "covered", "folded", "hidden", "unknown"]
+		},
+		"floatingView": {
+			"type": "object",
+			"properties": {
+				"mode": {
+					"enum": ["normal", "expanded", "picture-in-picture", "unknown"]
+				},
+				"bounds": {
+					"anyOf": [
+						{
+							"type": "object",
+							"properties": {
+								"x": {
+									"type": "integer",
+									"minimum": -2147483648,
+									"maximum": 2147483647
+								},
+								"y": {
+									"type": "integer",
+									"minimum": -2147483648,
+									"maximum": 2147483647
+								},
+								"width": {
+									"type": "integer",
+									"minimum": 1,
+									"maximum": 4294967295
+								},
+								"height": {
+									"type": "integer",
+									"minimum": 1,
+									"maximum": 4294967295
+								}
+							},
+							"required": ["x", "y", "width", "height"],
+							"additionalProperties": false
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"stack": {
+					"anyOf": [
+						{
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 65535
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			},
+			"required": ["mode", "bounds", "stack"],
+			"additionalProperties": false
+		},
+		"areaView": {
+			"type": "object",
+			"properties": {
+				"terminalContextId": {
+					"$ref": "#/$defs/terminalContextId"
+				},
+				"shownTabId": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/tabId"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"visibility": {
+					"$ref": "#/$defs/areaVisibility"
+				},
+				"maximized": {
+					"type": ["boolean", "null"]
+				},
+				"focusedPanelId": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/panelId"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"maximizedPanelId": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/panelId"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"terminals": {
+					"type": "array",
+					"maxItems": 256,
+					"items": {
+						"type": "object",
+						"properties": {
+							"panelId": {
+								"$ref": "#/$defs/panelId"
+							},
+							"presentationId": {
+								"$ref": "#/$defs/presentationId"
+							},
+							"holdsInput": {
+								"type": ["boolean", "null"]
+							}
+						},
+						"required": ["panelId", "presentationId", "holdsInput"],
+						"additionalProperties": false
+					}
+				},
+				"floating": {
+					"$ref": "#/$defs/floatingView"
+				}
+			},
+			"required": [
+				"terminalContextId",
+				"shownTabId",
+				"visibility",
+				"maximized",
+				"focusedPanelId",
+				"maximizedPanelId",
+				"terminals"
+			],
+			"additionalProperties": false
+		},
+		"workspaceView": {
+			"type": "object",
+			"properties": {
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"workbenchRevision": {
+					"$ref": "#/$defs/revision"
+				},
+				"shown": {
+					"type": "boolean"
+				},
+				"window": {
+					"anyOf": [
+						{
+							"type": "object",
+							"properties": {
+								"width": {
+									"type": "integer",
+									"minimum": 0,
+									"maximum": 4294967295
+								},
+								"height": {
+									"type": "integer",
+									"minimum": 0,
+									"maximum": 4294967295
+								},
+								"unit": {
+									"enum": ["pixel", "cell"]
+								}
+							},
+							"required": ["width", "height", "unit"],
+							"additionalProperties": false
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"focus": {
+					"oneOf": [
+						{
+							"type": "object",
+							"properties": {
+								"kind": {
+									"const": "area"
+								},
+								"terminalContextId": {
+									"$ref": "#/$defs/terminalContextId"
+								}
+							},
+							"required": ["kind", "terminalContextId"],
+							"additionalProperties": false
+						},
+						{
+							"type": "object",
+							"properties": {
+								"kind": {
+									"enum": ["file-bar", "none", "unknown"]
+								}
+							},
+							"required": ["kind"],
+							"additionalProperties": false
+						}
+					]
+				},
+				"areas": {
+					"type": "array",
+					"maxItems": 256,
+					"items": {
+						"$ref": "#/$defs/areaView"
+					}
+				},
+				"fileBar": {
+					"type": "object",
+					"properties": {
+						"visibility": {
+							"$ref": "#/$defs/areaVisibility"
+						},
+						"view": {
+							"enum": ["explorer", "search", "source-control", "unknown"]
+						},
+						"followsPresentationId": {
+							"anyOf": [
+								{
+									"$ref": "#/$defs/presentationId"
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
+						"floating": {
+							"$ref": "#/$defs/floatingView"
+						}
+					},
+					"required": ["visibility", "view", "followsPresentationId"],
+					"additionalProperties": false
+				},
+				"peek": {
+					"type": "object",
+					"properties": {
+						"state": {
+							"enum": ["none", "unknown"]
+						}
+					},
+					"required": ["state"],
+					"additionalProperties": false
+				}
+			},
+			"required": [
+				"workspaceId",
+				"workbenchRevision",
+				"shown",
+				"window",
+				"focus",
+				"areas",
+				"fileBar",
+				"peek"
 			],
 			"additionalProperties": false
 		},

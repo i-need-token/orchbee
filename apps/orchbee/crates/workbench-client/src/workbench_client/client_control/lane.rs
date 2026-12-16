@@ -327,6 +327,7 @@ fn run(
                     | ClientViewIntent::TerminalFocus { .. }
                     | ClientViewIntent::ContentFocus { .. }
                     | ClientViewIntent::Selections { .. }
+                    | ClientViewIntent::WorkspaceView { .. }
                     | ClientViewIntent::Presentation { .. }
                     | ClientViewIntent::Viewports { .. }
                     | ClientViewIntent::Layout { .. }

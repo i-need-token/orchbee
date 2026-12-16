@@ -584,6 +584,7 @@ impl WorkbenchClientUi {
         }
         let (context_id, tab_id, panel_id) = match &command.intent {
             ClientViewIntent::Selections { .. }
+            | ClientViewIntent::WorkspaceView { .. }
             | ClientViewIntent::Presentation { .. }
             | ClientViewIntent::Viewports { .. }
             | ClientViewIntent::AgentAttention { .. }

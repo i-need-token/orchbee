@@ -214,6 +214,11 @@ pub use command::{
     WorktreeWorkspaceDisposition, parse_workbench_request, parse_workbench_response,
     serialize_workbench_request, serialize_workbench_response,
 };
+pub use command::{
+    ClientAreaView, ClientAreaVisibility, ClientFileBarPane, ClientFileBarView, ClientFloatingMode,
+    ClientFloatingView, ClientPeekView, ClientShownTerminal, ClientWindowBounds, ClientWindowSize,
+    ClientWindowUnit, ClientWorkspaceFocus, ClientWorkspaceView, MAXIMUM_CLIENT_SHOWN_TERMINALS,
+};
 
 pub use directory::{
     MAXIMUM_DIRECTORY_PATH_BYTES, WorkbenchDirectoryPath, WorkbenchDirectoryPathError,
