@@ -54,10 +54,12 @@ interface UseWorkbenchAreaDropOptions {
  * whole of a floating window's, joins the Area at its end. The File Bar's middle and the Tab's own
  * Area's middle refuse it with the no-drop pointer, as do the edges of an Area of another Workspace and
  * the edges of the docked Area the Tab alone fills. A whole docked Area dragged here moves to the side
- * whose edge the pointer is at, and over the middle of another Area of Tabs merges into it; its own
- * Area, a move that leaves the layout as it is, and the File Bar's middle, or the File Bar's drag over
- * any middle, refuse it. With Alt held a release floats what the drag carries instead, which lights
- * the place to float it. Returns what the Area shows.
+ * whose edge the pointer is at, and over the middle of another Area of Tabs merges into it; the File
+ * Bar on a left or right edge that is the layout's own docks along that side of the whole layout
+ * instead, as Move File Bar Left or Right does. Its own Area, a move that leaves the layout as it is,
+ * and the File Bar's middle, or the File Bar's drag over any middle, refuse it. With Alt held a
+ * release floats what the drag carries instead, which lights the place to float it. Returns what the
+ * Area shows.
  */
 export function useWorkbenchAreaDrop(
 	element: HTMLElement | null,
@@ -123,17 +125,32 @@ export function useWorkbenchAreaDrop(
 					right: workbenchMessages.areaDropRight,
 				}[side],
 			);
+		const fileBarEdgeHint = (side: 'left' | 'right') =>
+			intl.formatMessage(
+				side === 'left'
+					? workbenchMessages.areaDropFileBarLeft
+					: workbenchMessages.areaDropFileBarRight,
+			);
 		const answerArea = (payload: WorkbenchAreaDragPayload, point: PointerDragPoint) => {
 			if (payload.workspaceId !== workspaceId) return REFUSED;
 			const side = sideOf(point);
 			if (side !== null) {
-				if (!payload.changesBeside(target, side)) return REFUSED;
+				const drop = payload.edgeDrop(target, side);
+				if (drop === null) return REFUSED;
 				return {
 					kind: 'lands',
 					land: () => {
-						payload.relocate({ direction: side, kind: 'edge', target });
+						payload.relocate(
+							drop.kind === 'layout-edge'
+								? { direction: drop.side, kind: 'edge' }
+								: { direction: drop.side, kind: 'edge', target: drop.target },
+						);
 					},
-					zone: { hint: areaSideHint(side), kind: 'side', side },
+					zone: {
+						hint: drop.kind === 'layout-edge' ? fileBarEdgeHint(drop.side) : areaSideHint(side),
+						kind: 'side',
+						side,
+					},
 				} as const;
 			}
 			const { area: moved } = payload;

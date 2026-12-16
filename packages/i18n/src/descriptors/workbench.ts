@@ -2754,6 +2754,18 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.below'],
 		description: 'Hint while a whole dragged Area would move below the Area under the pointer.',
 	},
+	areaDropFileBarLeft: {
+		id: 'workbench.areas.drop.fileBarLeft',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.fileBarLeft'],
+		description:
+			"Hint while the File Bar, dragged by its views row onto the left edge of an Area at the layout's own left edge, would dock along the whole layout's left side as a full-height column, as Move File Bar Left does.",
+	},
+	areaDropFileBarRight: {
+		id: 'workbench.areas.drop.fileBarRight',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.fileBarRight'],
+		description:
+			"Hint while the File Bar, dragged by its views row onto the right edge of an Area at the layout's own right edge, would dock along the whole layout's right side as a full-height column, as Move File Bar Right does.",
+	},
 	areaDropMerge: {
 		id: 'workbench.areas.drop.merge',
 		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.merge'],

@@ -672,6 +672,8 @@ export const zhCNWorkbenchMessages = {
 	'workbench.areas.drop.right': '区域挪到右边',
 	'workbench.areas.drop.above': '区域挪到上边',
 	'workbench.areas.drop.below': '区域挪到下边',
+	'workbench.areas.drop.fileBarLeft': '文件栏放到左边',
+	'workbench.areas.drop.fileBarRight': '文件栏放到右边',
 	'workbench.areas.drop.merge': '并入“{name}”区域',
 	'workbench.contents.move.menu': '移到',
 	'workbench.contents.move.action': '把内容移到…',
