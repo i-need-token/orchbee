@@ -61,7 +61,7 @@ export const TerminalPresentationIdSchema = identitySchema.brand<'TerminalPresen
 export const WorkbenchContentIdSchema = identitySchema.brand<'WorkbenchContentId'>();
 /** An Area other than an Area of Tabs, whose Terminal Context names it instead. */
 const WorkbenchAreaIdSchema = identitySchema.brand<'WorkbenchAreaId'>();
-const WorkbenchAreaSplitIdSchema = identitySchema.brand<'WorkbenchAreaSplitId'>();
+export const WorkbenchAreaSplitIdSchema = identitySchema.brand<'WorkbenchAreaSplitId'>();
 const WorkbenchAreaSlotIdSchema = identitySchema.brand<'WorkbenchAreaSlotId'>();
 export const WorkerIdSchema = identitySchema.brand<'WorkerId'>();
 /** A machine of the Session's own catalog, as the `id` of its record names it. */
@@ -496,6 +496,14 @@ const WorkbenchTabsAreaSchema = z
 const WorkbenchFileBarAreaSchema = z
 	.strictObject({ areaId: WorkbenchAreaIdSchema, kind: z.literal('file-bar') })
 	.readonly();
+/** A floating File Bar, with the layout edge it goes back to; absent means the right. */
+const WorkbenchFloatingFileBarAreaSchema = z
+	.strictObject({
+		areaId: WorkbenchAreaIdSchema,
+		kind: z.literal('file-bar'),
+		side: z.enum(['left', 'right']).optional(),
+	})
+	.readonly();
 
 const WorkbenchAreaNodeSchema: z.ZodType<WorkbenchAreaNode> = z.lazy(() =>
 	z.discriminatedUnion('kind', [
@@ -529,7 +537,9 @@ const WorkbenchAreaNodeSchema: z.ZodType<WorkbenchAreaNode> = z.lazy(() =>
 const WorkbenchWorkspaceLayoutSchema: z.ZodType<WorkbenchWorkspaceLayout> = z
 	.strictObject({
 		floating: z
-			.array(z.discriminatedUnion('kind', [WorkbenchTabsAreaSchema, WorkbenchFileBarAreaSchema]))
+			.array(
+				z.discriminatedUnion('kind', [WorkbenchTabsAreaSchema, WorkbenchFloatingFileBarAreaSchema]),
+			)
 			.max(WORKBENCH_MAXIMUM_AREAS_PER_WORKSPACE)
 			.readonly()
 			.optional(),

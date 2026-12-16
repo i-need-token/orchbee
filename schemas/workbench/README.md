@@ -179,8 +179,9 @@ name a Terminal Context), the Workspace's File Bar (`file-bar`, with its `areaId
 at most 16 nodes deep, and the `floating` Areas, oldest first. Every Terminal Context the layout
 names belongs to that Workspace alone, the File Bar appears exactly once, the split tree holds at
 least one Area of Tabs, and the first of them is the Workspace's `terminalContextId`. A Workspace has
-at most 256 Areas of Tabs. Without a layout, a Workspace shows its one Area of Tabs with its File
-Bar beside it.
+at most 256 Areas of Tabs. A floating File Bar may carry the `side`, `left` or `right`, of the
+layout edge it goes back to; absent means the right. Without a layout, a Workspace shows its one
+Area of Tabs with its File Bar on its right.
 
 A Server sends `contents` and `layout` only to a Client whose `client-server` handshake answer lists
 `workbench-areas`. The [areas corpus](v1/workbench-areas-conformance-v1.json) holds their cases for
@@ -748,9 +749,40 @@ explicit null is invalid.
   authority's own evidence shows idle shells, else it is rejected `confirmation-required`.
 - After a move or a close, an emptied Panel closes, then its emptied Tab, then its emptied floating
   Area.
-- `area.merge` joins the Tabs of the floating Area `terminalContextId`, in their order, to the end
-  of another Area of Tabs of its Workspace, `targetTerminalContextId`; the floating Area goes.
+- `area.merge` joins the Tabs of the Area of Tabs `terminalContextId`, docked or floating, in their
+  order and with their groups, to the end of another Area of Tabs of its Workspace,
+  `targetTerminalContextId`, pinned Tabs joining the end of its pinned ones; the source Area goes.
   `area-merged` names the target.
+- An Area of a Workspace is named as `{"kind":"tabs","terminalContextId":…}`, an Area of Tabs, or
+  as `{"kind":"file-bar"}`, the Workspace's one File Bar, which a Workspace without a layout also
+  has.
+- `tab.relocate` moves one Tab of the Area of Tabs `terminalContextId`, named by `tabId`, or one of
+  its Tab Groups whole, named by `groupId`; exactly one of the two is present. Its `destination` is
+  `area`, another Area of Tabs `terminalContextId` of any Workspace, at the optional `index`, a
+  boundary among that Area's Tabs, else at its end; `new-area`, a new Area of Tabs of the source's
+  Workspace on the `direction` side of the docked Area `target`, taking half its space, or along
+  the layout's edge without one; or `float`, a new floating Area of the source's Workspace. A single
+  Tab leaves its group, and a group keeps its name and color. Pinned Tabs join the target's pinned
+  ones; an `index` that would break the pinned prefix or a group is `tab-move-order-conflict`, and
+  one past the target's Tabs is `tab-unavailable`. A move that would leave everything where it is,
+  such as an Area's every Tab onto that Area's own edge, is `area-unavailable`. `tab-relocated`
+  names the Area and the Tab, for a group its first Tab, where it now is.
+- `area.relocate` moves the Area `area` of `workspaceId`. Its `destination` is `edge`, docked on the
+  `direction` side of the docked Area `target`, taking half its space, or along the layout's edge
+  without one, a docked Area leaving its place first; `float`; or `layout`, which puts a floating
+  Area back: an Area of Tabs as the rightmost docked one, at about a third of the layout's width and
+  left of a File Bar at the right edge, and the File Bar at the edge of the side it remembers. The
+  File Bar moves to the other side as `edge` along the layout's edge on that side. An Area onto its
+  own edge is `area-unavailable`. `area-relocated` carries the new revision; an Area of Tabs keeps
+  its Terminal Context.
+- `area.set-split-ratio` sets the `ratio` of the split `splitId` of the layout of `workspaceId`,
+  the first of its two Areas' share, when it still is `previousRatio`, else it is rejected
+  `revision-mismatch`; a split the layout does not hold is `split-unavailable`. It answers
+  `split-ratio-configured`, or `unchanged` when the ratio already is `ratio`.
+- After any command, an emptied Area of Tabs leaves the layout, docked or floating, and in the split
+  tree the other side of its split takes the split's place; a Workspace's last docked Area of Tabs
+  stays, empty. `last-docked-area` rejects a command that would float that Area or join it to a
+  floating Area.
 - `content.file.open` opens a file content of `workspaceId` on `machine`, with its `label`, `editor`
   text and optional `path`, in a `panel` destination, which names its Terminal Context, Tab and
   Panel and takes an optional `index`, or in `float`. A file content of that Workspace on the same
@@ -779,8 +811,8 @@ explicit null is invalid.
 - `panel.rename` also takes an optional `presentationId`, the terminal content it renames by its
   primary Presentation identity, which a Panel with several terminal contents needs. A child
   Presentation, or one the Panel does not hold, is `content-unavailable`.
-- `content-unavailable` rejects a content the Panel does not hold, and `area-unavailable` a Terminal
-  Context that is no Area of Tabs the command can use.
+- `content-unavailable` rejects a content the Panel does not hold, and `area-unavailable` an Area
+  the command cannot use there.
 - `content-unsaved` rejects a command that would remove a file content some Client lists in its
   view's `unsavedContents`: `content.close` of it, `panel.close`, `tab.close` or `workspace.close`
   over it, or their `if-idle` forms. A Tab set close, a Workspace group close and a Worktree removal

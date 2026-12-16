@@ -105,8 +105,12 @@ pub use client_viewport::{
     ClientViewportPending, ClientViewportSnapshot, ClientViewportSource, ClientViewportUnavailable,
     MAXIMUM_CLIENT_VIEWPORT_PANELS, MAXIMUM_ENCODED_CLIENT_VIEWPORT_BYTES,
 };
+mod area;
 mod client_attention;
 mod content;
+pub use area::{
+    WorkbenchAreaReference, WorkbenchAreaRelocateDestination, WorkbenchTabRelocateDestination,
+};
 pub use client_attention::{
     ClientAgentAttentionEntry, ClientAgentAttentionSnapshot, ClientAgentAttentionVersion,
     ClientTerminalAgentAttentionEntry, ClientTerminalAgentAttentionSnapshot,
@@ -1023,13 +1027,54 @@ pub enum WorkbenchAction {
         panel_id: WorkbenchPanelId,
         content_id: WorkbenchContentId,
     },
-    /// Join the Tabs of a floating Area to the end of another Area of Tabs of its Workspace, in
-    /// their order, keeping their groups, pinned Tabs joining the pinned ones; the floating Area
-    /// goes. Sent only to a Server that lists `workbench-areas`.
+    /// Join the Tabs of an Area of Tabs, docked or floating, to the end of another Area of Tabs of
+    /// its Workspace, in their order, keeping their groups, pinned Tabs joining the pinned ones;
+    /// the source Area goes. The last docked Area of Tabs never joins a floating one. Sent only to
+    /// a Server that lists `workbench-areas`.
     #[serde(rename = "area.merge")]
     AreaMerge {
         terminal_context_id: WorkbenchTerminalContextId,
         target_terminal_context_id: WorkbenchTerminalContextId,
+    },
+    /// Move one Tab of an Area of Tabs, by `tab_id`, or one of its Tab Groups whole, by
+    /// `group_id`, to another Area of Tabs, a new docked Area or a new floating Area. A single Tab
+    /// leaves its group; a group keeps its name and color; pinned Tabs join the target's pinned
+    /// ones. An emptied source Area goes, unless it is its Workspace's last docked Area of Tabs.
+    /// Sent only to a Server that lists `workbench-areas`.
+    #[serde(rename = "tab.relocate")]
+    TabRelocate {
+        terminal_context_id: WorkbenchTerminalContextId,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        tab_id: Option<WorkbenchTabId>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        group_id: Option<crate::WorkbenchTabGroupId>,
+        destination: WorkbenchTabRelocateDestination,
+    },
+    /// Move an Area of a Workspace, an Area of Tabs or its File Bar: dock it beside another Area
+    /// or along the layout's edge, float it, or put a floating one back into the layout. The last
+    /// docked Area of Tabs never floats. Sent only to a Server that lists `workbench-areas`.
+    #[serde(rename = "area.relocate")]
+    AreaRelocate {
+        workspace_id: WorkbenchWorkspaceId,
+        area: WorkbenchAreaReference,
+        destination: WorkbenchAreaRelocateDestination,
+    },
+    /// Set the share of the first of the two Areas a split of a Workspace's layout divides, if it
+    /// is still `previous_ratio`. Sent only to a Server that lists `workbench-areas`.
+    #[serde(rename = "area.set-split-ratio")]
+    AreaSplitRatioSet {
+        workspace_id: WorkbenchWorkspaceId,
+        split_id: crate::WorkbenchAreaSplitId,
+        previous_ratio: crate::WorkbenchSplitRatio,
+        ratio: crate::WorkbenchSplitRatio,
     },
     /// Open a file content of a Workspace in one of its Panels or in a new floating Area. A content
     /// of the Workspace on the same machine with equal `editor` text is the same view: the Server
@@ -1475,11 +1520,15 @@ pub enum WorkbenchRejectionReason {
     SameTab,
     /// The named Panel holds no content with that identity.
     ContentUnavailable,
-    /// The named Terminal Context is no Area of Tabs the command can use: `area.merge` takes a
-    /// floating Area and another Area of Tabs of its Workspace.
+    /// The named Area is none the command can use there: `area.merge` takes two different Areas
+    /// of Tabs of one Workspace, and a move needs an Area that exists where the command looks,
+    /// docked or floating as the destination requires, and a destination that changes something.
     AreaUnavailable,
     /// A Client holds unsaved changes to a file content the command would remove.
     ContentUnsaved,
+    /// The command would take a Workspace's last docked Area of Tabs out of its layout: float it,
+    /// or join it to a floating Area.
+    LastDockedArea,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -1799,10 +1848,21 @@ pub enum WorkbenchCommandOutcome {
         panel_id: WorkbenchPanelId,
         content_id: WorkbenchContentId,
     },
-    /// The floating Area's Tabs joined `target_terminal_context_id`.
+    /// The source Area's Tabs joined `target_terminal_context_id`.
     AreaMerged {
         revision: WorkbenchRevision,
         target_terminal_context_id: WorkbenchTerminalContextId,
+    },
+    /// The Tab, or the moved group's first Tab, now sits in `terminal_context_id`: the Area it
+    /// joined or the Area the move made.
+    TabRelocated {
+        revision: WorkbenchRevision,
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+    },
+    /// The Area stands where the destination put it; an Area of Tabs keeps its Terminal Context.
+    AreaRelocated {
+        revision: WorkbenchRevision,
     },
     /// The file content sits in `panel_id`: opened there, or, with `existing`, the same view that
     /// was already open, left where it was.
@@ -2129,6 +2189,10 @@ fn validate_request(request: &WorkbenchRequest) -> Result<(), ContractError> {
             editor: None,
             ..
         } => true,
+        // A relocation moves one Tab or one Tab Group.
+        WorkbenchAction::TabRelocate {
+            tab_id, group_id, ..
+        } => tab_id.is_some() == group_id.is_some(),
         // Only launch-bearing actions expose mutually exclusive program/profile/plugin selectors.
         _ => false,
     };

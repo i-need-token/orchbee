@@ -2476,7 +2476,8 @@
 				"launch-request-too-large",
 				"content-unavailable",
 				"area-unavailable",
-				"content-unsaved"
+				"content-unsaved",
+				"last-docked-area"
 			]
 		},
 		"wc_commandUnavailableReason": {

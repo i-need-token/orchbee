@@ -417,7 +417,7 @@ fn validate_workspace_layout(
     let mut file_bars = 0_usize;
     validate_area_node(&layout.root, 1, &mut file_bars, identities)?;
     for area in &layout.floating {
-        if let FloatingArea::FileBar { area_id } = area {
+        if let FloatingArea::FileBar { area_id, .. } = area {
             file_bars += 1;
             if !identities.area_ids.insert(area_id.clone()) {
                 return Err(ValidationError);

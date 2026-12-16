@@ -22,6 +22,11 @@ interface WorkbenchFileBarArea {
 	readonly kind: 'file-bar';
 }
 
+/** A floating File Bar, with the layout edge it goes back to; absent means the right. */
+interface WorkbenchFloatingFileBarArea extends WorkbenchFileBarArea {
+	readonly side?: 'left' | 'right' | undefined;
+}
+
 interface WorkbenchAreaSlot {
 	readonly node: WorkbenchAreaNode;
 	readonly slotId: WorkbenchAreaSlotId;
@@ -43,7 +48,7 @@ export type WorkbenchAreaNode = WorkbenchAreaSplit | WorkbenchFileBarArea | Work
  * the Workspace and its File Bar appear once, and the tree holds an Area of Tabs.
  */
 export interface WorkbenchWorkspaceLayout {
-	readonly floating?: readonly (WorkbenchFileBarArea | WorkbenchTabsArea)[] | undefined;
+	readonly floating?: readonly (WorkbenchFloatingFileBarArea | WorkbenchTabsArea)[] | undefined;
 	readonly root: WorkbenchAreaNode;
 }
 

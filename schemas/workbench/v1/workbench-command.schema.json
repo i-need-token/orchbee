@@ -928,6 +928,88 @@
 					"additionalProperties": false
 				},
 				{
+					"$comment": "One Tab, by tabId, or one Tab Group whole, by groupId.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "tab.relocate"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"groupId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabGroupId"
+						},
+						"destination": {
+							"$ref": "#/$defs/tabRelocateDestination"
+						}
+					},
+					"required": ["kind", "terminalContextId", "destination"],
+					"additionalProperties": false,
+					"oneOf": [
+						{
+							"required": ["tabId"],
+							"properties": {
+								"tabId": {}
+							}
+						},
+						{
+							"required": ["groupId"],
+							"properties": {
+								"groupId": {}
+							}
+						}
+					]
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "area.relocate"
+						},
+						"workspaceId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/workspaceId"
+						},
+						"area": {
+							"$ref": "#/$defs/areaReference"
+						},
+						"destination": {
+							"$ref": "#/$defs/areaRelocateDestination"
+						}
+					},
+					"required": ["kind", "workspaceId", "area", "destination"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "area.set-split-ratio"
+						},
+						"workspaceId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/workspaceId"
+						},
+						"splitId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/areaSplitId"
+						},
+						"previousRatio": {
+							"type": "number",
+							"minimum": 0.1,
+							"maximum": 0.9
+						},
+						"ratio": {
+							"type": "number",
+							"minimum": 0.1,
+							"maximum": 0.9
+						}
+					},
+					"required": ["kind", "workspaceId", "splitId", "previousRatio", "ratio"],
+					"additionalProperties": false
+				},
+				{
 					"type": "object",
 					"properties": {
 						"kind": {
@@ -1814,7 +1896,8 @@
 				"launch-request-too-large",
 				"content-unavailable",
 				"area-unavailable",
-				"content-unsaved"
+				"content-unsaved",
+				"last-docked-area"
 			]
 		},
 		"commandUnavailableReason": {
@@ -2546,6 +2629,39 @@
 						}
 					},
 					"required": ["kind", "revision", "targetTerminalContextId"],
+					"additionalProperties": false
+				},
+				{
+					"$comment": "Where the Tab, or the moved group's first Tab, now sits.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "tab-relocated"
+						},
+						"revision": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						}
+					},
+					"required": ["kind", "revision", "terminalContextId", "tabId"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "area-relocated"
+						},
+						"revision": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
+						}
+					},
+					"required": ["kind", "revision"],
 					"additionalProperties": false
 				},
 				{
@@ -4228,6 +4344,112 @@
 				},
 				{
 					"$ref": "#/$defs/floatDestination"
+				}
+			]
+		},
+		"areaReference": {
+			"$comment": "An Area of a Workspace: an Area of Tabs by its Terminal Context, or the Workspace's one File Bar.",
+			"oneOf": [
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "tabs"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						}
+					},
+					"required": ["kind", "terminalContextId"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "file-bar"
+						}
+					},
+					"required": ["kind"],
+					"additionalProperties": false
+				}
+			]
+		},
+		"tabRelocateDestination": {
+			"$comment": "Where tab.relocate puts a Tab or a Tab Group.",
+			"oneOf": [
+				{
+					"$comment": "Another Area of Tabs, of any Workspace, at a boundary among its Tabs or at its end; the Server checks the Area's own count.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "area"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"index": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 256
+						}
+					},
+					"required": ["kind", "terminalContextId"],
+					"additionalProperties": false
+				},
+				{
+					"$comment": "A new Area of Tabs of the source's Workspace beside a docked target, or along the layout's edge without one.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "new-area"
+						},
+						"target": {
+							"$ref": "#/$defs/areaReference"
+						},
+						"direction": {
+							"enum": ["above", "below", "left", "right"]
+						}
+					},
+					"required": ["kind", "direction"],
+					"additionalProperties": false
+				},
+				{
+					"$ref": "#/$defs/floatDestination"
+				}
+			]
+		},
+		"areaRelocateDestination": {
+			"$comment": "Where area.relocate puts an Area: docked beside a docked target or along the layout's edge, floating, or back into the layout.",
+			"oneOf": [
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "edge"
+						},
+						"target": {
+							"$ref": "#/$defs/areaReference"
+						},
+						"direction": {
+							"enum": ["above", "below", "left", "right"]
+						}
+					},
+					"required": ["kind", "direction"],
+					"additionalProperties": false
+				},
+				{
+					"$ref": "#/$defs/floatDestination"
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "layout"
+						}
+					},
+					"required": ["kind"],
+					"additionalProperties": false
 				}
 			]
 		},
