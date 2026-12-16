@@ -721,6 +721,8 @@ export const enUSWorkbenchMessages = {
 	'workbench.areas.drop.right': 'Move Area to the right',
 	'workbench.areas.drop.above': 'Move Area above',
 	'workbench.areas.drop.below': 'Move Area below',
+	'workbench.areas.drop.fileBarLeft': 'Move File Bar to the left',
+	'workbench.areas.drop.fileBarRight': 'Move File Bar to the right',
 	'workbench.areas.drop.merge': 'Merge into Area “{name}”',
 	'workbench.contents.move.menu': 'Move to',
 	'workbench.contents.move.action': 'Move Content To…',

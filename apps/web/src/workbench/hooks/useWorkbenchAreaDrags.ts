@@ -12,9 +12,15 @@ import {
 	type WorkbenchAreaDragPayload,
 	type WorkbenchTabDragPayload,
 } from '../model/workbench-area-drag';
-import { movesDockedArea, readWorkbenchDockedLayout } from '../model/workbench-docked-layout';
+import {
+	fileBarEdge,
+	fileBarLayoutEdge,
+	movesDockedArea,
+	readWorkbenchDockedLayout,
+} from '../model/workbench-docked-layout';
 import type { WorkbenchDragHover } from '../model/WorkbenchDragHover';
 import type { WorkbenchFloatDrop } from '../model/WorkbenchFloatDrop';
+import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAreaReference, WorkbenchAuthority } from '../types/workbench-authority';
 import type { useWorkbenchActions } from './useWorkbenchActions';
@@ -41,6 +47,8 @@ export interface WorkbenchAreaDrags {
 interface UseWorkbenchAreaDragsOptions {
 	readonly authority: WorkbenchAuthority;
 	readonly float: WorkbenchFloatDrop;
+	/** The docked Areas this window keeps out of view, whose edges are none of the layout's. */
+	readonly hiddenDockedAreas: WorkbenchHiddenDockedAreas;
 	readonly hover: WorkbenchDragHover;
 	readonly invoke: ReturnType<typeof useWorkbenchActions>['invoke'];
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
@@ -56,6 +64,7 @@ interface UseWorkbenchAreaDragsOptions {
 export function useWorkbenchAreaDrags({
 	authority,
 	float,
+	hiddenDockedAreas,
 	hover,
 	invoke,
 	projectWorkspaceRuntime,
@@ -92,12 +101,26 @@ export function useWorkbenchAreaDrags({
 				}
 				const payload: WorkbenchAreaDragPayload = {
 					area,
-					changesBeside: (target, side) => {
+					edgeDrop: (target, side) => {
 						const now = findWorkbenchWorkspace(projectWorkspaceRuntime.getSnapshot(), workspaceId);
-						return (
-							now !== undefined &&
-							movesDockedArea(readWorkbenchDockedLayout(now), area, target, side)
-						);
+						if (now === undefined) return null;
+						const layout = readWorkbenchDockedLayout(now);
+						const edge =
+							area.kind === 'file-bar' && target.kind === 'tabs'
+								? fileBarLayoutEdge(
+										layout,
+										target.terminalContextId,
+										side,
+										hiddenDockedAreas.getSnapshot(),
+									)
+								: null;
+						// Along the layout's edge, as Move File Bar Left or Right, which changes nothing there.
+						if (edge !== null) {
+							return fileBarEdge(layout) === edge ? null : { kind: 'layout-edge', side: edge };
+						}
+						return movesDockedArea(layout, area, target, side)
+							? { kind: 'beside', side, target }
+							: null;
 					},
 					merge: (targetTerminalContextId) => {
 						if (area.kind !== 'tabs') return;

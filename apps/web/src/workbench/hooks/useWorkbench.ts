@@ -1409,6 +1409,7 @@ export function useWorkbench({
 	const areaDrags = useWorkbenchAreaDrags({
 		authority: authorityNotice.authority,
 		float: floatDrop,
+		hiddenDockedAreas,
 		hover: dragHover,
 		invoke: actions.invoke,
 		projectWorkspaceRuntime,

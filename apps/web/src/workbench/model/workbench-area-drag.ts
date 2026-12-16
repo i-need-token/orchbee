@@ -39,10 +39,28 @@ export interface WorkbenchTabDragPayload {
 export const WORKBENCH_TAB_DRAG = new PointerDragKind<WorkbenchTabDragPayload>();
 
 /** A whole docked Area a drag carries: an Area of Tabs by its Tab row's blank space, or the File Bar. */
+/**
+ * Where a release on a docked Area's edge moves a whole Area: beside that Area on that side, or, for
+ * the File Bar on a left or right edge that is the layout's own, along that side of the whole layout.
+ */
+type WorkbenchAreaEdgeDrop =
+	| {
+			readonly kind: 'beside';
+			readonly side: WorkbenchAreaSide;
+			readonly target: WorkbenchAreaReference;
+	  }
+	| { readonly kind: 'layout-edge'; readonly side: 'left' | 'right' };
+
 export interface WorkbenchAreaDragPayload {
 	readonly area: WorkbenchAreaReference;
-	/** Whether moving it beside the docked Area `target`, on `side`, would change the layout. */
-	readonly changesBeside: (target: WorkbenchAreaReference, side: WorkbenchAreaSide) => boolean;
+	/**
+	 * Where a release on the `side` edge of the docked Area `target` moves it; null where that would
+	 * leave the layout as it is.
+	 */
+	readonly edgeDrop: (
+		target: WorkbenchAreaReference,
+		side: WorkbenchAreaSide,
+	) => WorkbenchAreaEdgeDrop | null;
 	/** Moves its Tabs to the end of another Area of Tabs, as its Area menu's merge does. */
 	readonly merge: (targetTerminalContextId: string) => void;
 	/** Moves it there, as its Area menu does. */

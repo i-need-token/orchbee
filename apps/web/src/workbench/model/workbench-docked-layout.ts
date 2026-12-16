@@ -251,6 +251,23 @@ export function movesDockedArea(
 	return after !== null && !arrangedAs(after, layout);
 }
 
+/**
+ * The side of the whole layout the File Bar docks along, as a full-height column, when dropped on
+ * the `side` edge of the docked Area of Tabs `terminalContextId`: that side where the edge is the
+ * layout's own left or right edge as this window draws it, the File Bar and the Areas it keeps out
+ * of view left out, as Move File Bar Left or Right moves it; null where it goes beside that Area.
+ */
+export function fileBarLayoutEdge(
+	layout: WorkbenchDockedArea,
+	terminalContextId: string,
+	side: WorkbenchDockedSide,
+	hidden: ReadonlySet<string>,
+): 'left' | 'right' | null {
+	if (side !== 'left' && side !== 'right') return null;
+	const shown = shownDockedLayout(layout, hidden);
+	return shown !== null && edgeAreas(shown, side).includes(terminalContextId) ? side : null;
+}
+
 /** The least room an Area of Tabs takes, as the terminal area always kept beside the File Bar. */
 export const WORKBENCH_AREA_MINIMUM = { height: 240, width: 481 } as const;
 
