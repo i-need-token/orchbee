@@ -2732,6 +2732,34 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Accessible name of a folded Area's name: {name} is the title of the Tab the Area shows and {state} the most pressing Agent state among its Tabs, such as needing attention.",
 	},
+	areaDropLeft: {
+		id: 'workbench.areas.drop.left',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.left'],
+		description:
+			'Hint while a whole Area, dragged by its Tab row or the File Bar by its views row, would move to the left of the Area under the pointer.',
+	},
+	areaDropRight: {
+		id: 'workbench.areas.drop.right',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.right'],
+		description:
+			'Hint while a whole dragged Area would move to the right of the Area under the pointer.',
+	},
+	areaDropAbove: {
+		id: 'workbench.areas.drop.above',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.above'],
+		description: 'Hint while a whole dragged Area would move above the Area under the pointer.',
+	},
+	areaDropBelow: {
+		id: 'workbench.areas.drop.below',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.below'],
+		description: 'Hint while a whole dragged Area would move below the Area under the pointer.',
+	},
+	areaDropMerge: {
+		id: 'workbench.areas.drop.merge',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.merge'],
+		description:
+			"Hint while a whole dragged Area of Tabs would merge into the Area under the pointer, its Tabs joining that Area's end. {name} names that Area by the title of the Tab it shows.",
+	},
 	contentMoveMenu: {
 		id: 'workbench.contents.move.menu',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.menu'],

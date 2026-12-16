@@ -447,12 +447,17 @@ export type WorkbenchContentMoveInput = WorkbenchContentTargetInput & {
 	readonly destination: WorkbenchContentDestination;
 };
 
-/** One Tab's move out of its Area of Tabs, from where this Client last saw it. */
-export interface WorkbenchTabRelocateInput {
+/**
+ * One Tab's move out of its Area of Tabs, or a whole Tab Group's by its group, from where this Client
+ * last saw it.
+ */
+export type WorkbenchTabRelocateInput = {
 	readonly destination: WorkbenchTabDestination;
-	readonly tabId: string;
 	readonly terminalContextId: string;
-}
+} & (
+	| { readonly groupId: string; readonly tabId?: undefined }
+	| { readonly groupId?: undefined; readonly tabId: string }
+);
 
 /** An Area of Tabs whose Tabs join the end of another's, and which then leaves. */
 export interface WorkbenchAreaMergeInput {
@@ -1283,11 +1288,15 @@ export const workbenchTabRelocateInput: ActionInputValidation<WorkbenchTabReloca
 	name: 'WorkbenchTabRelocateInput',
 	parse: (input) => {
 		if (!isRecord(input)) return { success: false, code: 'expected-tab-relocate-input' };
-		const { tabId, terminalContextId } = input;
+		const { groupId, tabId, terminalContextId } = input;
 		const destination = parseTabDestination(input['destination']);
-		if (!isId(tabId) || !isId(terminalContextId) || destination === null)
+		if (!isId(terminalContextId) || destination === null)
 			return { success: false, code: 'expected-tab-relocate-input' };
-		return { success: true, data: { destination, tabId, terminalContextId } };
+		if (isId(tabId) && groupId === undefined)
+			return { success: true, data: { destination, tabId, terminalContextId } };
+		if (isId(groupId) && tabId === undefined)
+			return { success: true, data: { destination, groupId, terminalContextId } };
+		return { success: false, code: 'expected-tab-relocate-input' };
 	},
 };
 

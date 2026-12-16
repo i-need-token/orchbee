@@ -199,6 +199,7 @@ import {
 	type WorkbenchShortcutSequenceNotice,
 } from './useWorkbenchShortcuts';
 import { useWorkbenchAgentNavigation } from './useWorkbenchAgentNavigation';
+import { useWorkbenchAreaDrags, type WorkbenchAreaDrags } from './useWorkbenchAreaDrags';
 import { useWorkbenchAreaLayout, type WorkbenchAreaLayout } from './useWorkbenchAreaLayout';
 import { useWorkbenchTabMoves, type WorkbenchTabMoves } from './useWorkbenchTabMoves';
 import { useWorkbenchTabSelectionFocus } from './useWorkbenchTabSelectionFocus';
@@ -425,6 +426,8 @@ export interface WorkbenchView {
 	readonly dockedAreaTabs: WorkbenchDockedAreaTabs;
 	/** The menus and moves of whole Areas, and which docked Area this window maximizes. */
 	readonly areaLayout: WorkbenchAreaLayout;
+	/** Drags of whole Tabs and Areas; absent without the Area commands. */
+	readonly areaDrags: WorkbenchAreaDrags | undefined;
 	/** Where whole Tabs move, by a Tab's menu and the keyboard; absent without the Area commands. */
 	readonly tabMoves: WorkbenchTabMoves | undefined;
 	/** The keyboard's Move to menu, and where a content of an Area can move. */
@@ -1355,6 +1358,13 @@ export function useWorkbench({
 		maximizedAreas,
 		projectWorkspaceRuntime,
 	});
+	const areaDrags = useWorkbenchAreaDrags({
+		authority: authorityNotice.authority,
+		float: floatDrop,
+		hover: dragHover,
+		invoke: actions.invoke,
+		projectWorkspaceRuntime,
+	});
 	const hostReplacement = useWorkbenchHostReplacement(clientUpdate);
 	const startAgent = useMemoizedFn((input: WorkbenchAgentStartInput) => {
 		// No stacked dialogs: New Worktree… closes Start Agent and its form opens in its place.
@@ -2104,6 +2114,7 @@ export function useWorkbench({
 		onTabsChange: changeSharedTabs,
 		floatingAreas,
 		dockedAreaTabs,
+		areaDrags,
 		areaLayout,
 		tabMoves,
 		contentMoves,

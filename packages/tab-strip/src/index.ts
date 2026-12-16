@@ -11,6 +11,7 @@ export {
 	type TabStripArrangementChange,
 	type TabStripChangeCallback,
 	type TabStripCloseCallback,
+	type TabStripDragDetach,
 	type TabStripGroupNameRequest,
 	type TabCloseInput,
 	type TabSelectionInput,
