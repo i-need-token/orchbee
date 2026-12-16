@@ -56,13 +56,10 @@ pub fn placements(snapshot: &Snapshot) -> Result<Vec<Placement>, ()> {
                 )
             },
         );
-        // Its first Area of Tabs, then its floating ones, whose Tabs follow in order.
-        let floating = workspace
-            .layout
-            .iter()
-            .flat_map(orchbee_workbench_protocol::WorkspaceLayout::floating_terminal_contexts);
+        // Its Areas of Tabs in its layout's order, then its floating ones, whose Tabs follow in
+        // order.
         let mut tabs_before = 0;
-        for id in std::iter::once(&workspace.terminal_context_id).chain(floating) {
+        for id in workspace.terminal_contexts() {
             let context = snapshot
                 .terminal_contexts
                 .iter()

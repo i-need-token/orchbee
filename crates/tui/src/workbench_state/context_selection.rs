@@ -19,8 +19,8 @@ use orchbee_workbench_protocol::{
 pub(super) struct ContextSelection {
     generation: u64,
     target: ClientContextLocation,
-    /// Where the selection lands instead once `target`, a floating Area this window lands on
-    /// again, no longer floats: its Workspace's first Area of Tabs.
+    /// Where the selection lands instead once `target`, an Area of Tabs this window lands on
+    /// again, has left its Workspace: that Workspace's first Area of Tabs.
     fallback: Option<ClientContextLocation>,
     deadlines: OperationDeadlines,
     member: Option<ClientMemberSelection>,
@@ -258,8 +258,8 @@ impl WorkbenchClientState {
         }
     }
 
-    /// Starts showing `target`, a [selectable](Self::selectable_location) location: a Workspace's
-    /// first Area of Tabs or one of its floating Areas, with `member` as the explicit terminal to
+    /// Starts showing `target`, a [selectable](Self::selectable_location) location: one of a
+    /// Workspace's Areas of Tabs, docked or floating, with `member` as the explicit terminal to
     /// show there. Showing the current location again is a no-op.
     pub(crate) fn start_location_selection(
         &mut self,

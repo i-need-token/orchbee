@@ -34,6 +34,8 @@ pub(super) struct Companion<'a> {
     pub(super) layout: CompanionLayout<'a>,
     /// Its Tabs, as its strip names them.
     pub(super) tabs: Vec<GroupTabDisplay<'a>>,
+    /// The Tab each of `tabs` stands for.
+    pub(super) tab_ids: Vec<&'a WorkbenchTabId>,
     /// What each leaf of the Tab it shows draws, in the layout's leaf order.
     pub(super) leaves: Vec<CompanionLeaf<'a>>,
 }
@@ -92,9 +94,28 @@ pub(super) fn paint_companion(
         working_frame,
         None,
         GroupInteractions::new(
-            &mut (),
-            &mut |(): &(), _: usize, _: StripPart, _: Rect| ProjectedPointer::Rest,
-            &mut |(): &mut (), _: usize, _: StripPart, _: Rect, _: PartCue<'_>| {},
+            hits,
+            &mut |_: &HitMapBuilder, _: usize, _: StripPart, _: Rect| ProjectedPointer::Rest,
+            &mut |hits: &mut HitMapBuilder,
+                  index: usize,
+                  part: StripPart,
+                  cells: Rect,
+                  _: PartCue<'_>| {
+                if part == StripPart::Tab
+                    && let Some(tab) = companion.tab_ids.get(index)
+                {
+                    hits.record_interaction(
+                        HitLayer::Foreground,
+                        cells,
+                        cells,
+                        InteractionTarget::FloatingArea(FloatingAreaControl::SelectTab {
+                            area: companion.terminal_context_id.clone(),
+                            tab: (*tab).clone(),
+                        }),
+                        InteractionSpec::enabled(PrimaryContract::ActivateOnRelease),
+                    );
+                }
+            },
         ),
     );
     match (layout.frame, layout.body) {

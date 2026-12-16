@@ -269,7 +269,7 @@ impl WorkbenchClientState {
             AreaRequest::MergeFloating => {
                 (self.cache.shows_floating_area()).then_some(())?;
                 PanelIntent::Merge {
-                    target: self.cache.docked_location().terminal_context_id()?.clone(),
+                    target: self.layout_location().terminal_context_id()?.clone(),
                 }
             }
         };

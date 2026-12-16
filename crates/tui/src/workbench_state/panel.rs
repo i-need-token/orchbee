@@ -775,8 +775,8 @@ enum PreparedPanelResult {
         pending: PendingPanelCommit,
         candidate: Option<ClientContextTabs>,
     },
-    /// The commit took away the floating Area this window shows: the read after it lands on the
-    /// Workspace's first Area, as a peer's removal of it would.
+    /// The commit took away the Area of Tabs this window shows: the read after it lands where a
+    /// peer's removal of it would.
     LeftArea {
         pending: PendingPanelCommit,
     },

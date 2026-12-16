@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use orchbee_terminal_protocol::TerminalTextFrame;
-use orchbee_workbench_protocol::{WorkbenchPanelId, WorkbenchTabId};
+use orchbee_workbench_protocol::{WorkbenchPanelId, WorkbenchTabId, WorkbenchTerminalContextId};
 
 use super::super::mailbox::{AdmissionError, CommandMailbox, QueuedCommand, Tagged};
 use super::{ClientProjectionStatus, WorkbenchClientUi, WorkbenchClientView};
@@ -15,7 +15,104 @@ use crate::read_only_view::ReadOnlyTarget;
 use crate::workbench_projection::{ClientContextLocation, ClientPanel, ShownContent};
 use crate::workbench_state::{CarrierFailure, ClientPhaseKind, CompanionLeaves};
 
+impl WorkbenchClientUi {
+    /// Follows the Area of Tabs the focus shows in its place in the layout of `areas`: the layout
+    /// keeps it from now on when the window is too small for every Area. A folded Area the focus
+    /// shows over the layout changes nothing.
+    pub fn observe_layout_focus(&mut self, areas: &crate::tui_layout::ShellAreas) {
+        self.layout_areas = Some(*areas);
+        let placed = {
+            let view = self.view();
+            view.docked_layout(areas)
+                .zip(view.shown_area_id())
+                .is_some_and(|(layout, focused)| layout.place(focused).is_some())
+        };
+        if placed && let Some(state) = self.state.as_mut() {
+            state.note_layout_focus();
+        }
+    }
+
+    /// `Ctrl+b` and an arrow at the focused Panel's edge: focuses the Area of Tabs beside the
+    /// focused one on `direction`'s side, the one that shares the most of that edge.
+    pub(super) fn cross_area(
+        &mut self,
+        direction: crate::client_view::PanelDirection,
+    ) -> super::ClientActionDisposition {
+        use crate::client_view::PanelDirection;
+        let target = self.layout_areas.and_then(|areas| {
+            let view = self.view();
+            let layout = view.docked_layout(&areas)?;
+            let from = layout.place(view.shown_area_id()?)?;
+            layout
+                .places
+                .iter()
+                .filter_map(|(area, place)| {
+                    let (gap, overlap) = match direction {
+                        PanelDirection::Left => (
+                            from.x.checked_sub(place.right())?,
+                            span_overlap((from.y, from.bottom()), (place.y, place.bottom())),
+                        ),
+                        PanelDirection::Right => (
+                            place.x.checked_sub(from.right())?,
+                            span_overlap((from.y, from.bottom()), (place.y, place.bottom())),
+                        ),
+                        PanelDirection::Up => (
+                            from.y.checked_sub(place.bottom())?,
+                            span_overlap((from.x, from.right()), (place.x, place.right())),
+                        ),
+                        PanelDirection::Down => (
+                            place.y.checked_sub(from.bottom())?,
+                            span_overlap((from.x, from.right()), (place.x, place.right())),
+                        ),
+                    };
+                    (overlap > 0).then_some((gap, std::cmp::Reverse(overlap), area))
+                })
+                .min_by_key(|(gap, overlap, _)| (*gap, *overlap))
+                .map(|(_, _, area)| area.clone())
+        });
+        let location = target.and_then(|area| {
+            let state = self.state.as_ref()?;
+            state
+                .cache()
+                .location_of(&area)
+                .filter(|location| state.selectable_location(location))
+        });
+        if let Some(location) = location {
+            self.select_location(location);
+        }
+        super::ClientActionDisposition::KeepNavigator
+    }
+}
+
+/// How many cells the spans `a` and `b`, each a start and an end, share.
+fn span_overlap(a: (u16, u16), b: (u16, u16)) -> u16 {
+    a.1.min(b.1).saturating_sub(a.0.max(b.0))
+}
+
 impl<'a> WorkbenchClientView<'a> {
+    /// The Area of Tabs the current Workspace's layout splits that this window focused last in
+    /// its place.
+    pub(crate) fn layout_focus(&self) -> Option<&WorkbenchTerminalContextId> {
+        self.state.as_ref()?.layout_focus()
+    }
+
+    /// The name of the current Workspace's Area of Tabs `terminal_context_id`: the label of the
+    /// Tab it shows in this window, with every Tab it holds.
+    pub(crate) fn area_title(
+        &self,
+        terminal_context_id: &WorkbenchTerminalContextId,
+    ) -> Option<(String, Vec<WorkbenchTabId>)> {
+        let state = self.state.as_ref()?;
+        let area = state.companion_area(&state.area_location(terminal_context_id)?)?;
+        Some((
+            area.tab().display_label(area.shown()).into_owned(),
+            area.tabs()
+                .iter()
+                .map(|shown| shown.tab_id().clone())
+                .collect(),
+        ))
+    }
+
     /// What `panel` of the visible Area of Tabs at `location` shows in this window.
     pub(crate) fn companion_content<'p>(
         &self,

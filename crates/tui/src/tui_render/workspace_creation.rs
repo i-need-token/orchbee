@@ -68,6 +68,7 @@ fn render_pending_tab(
             selected: false,
             pinned: false,
             agent: None,
+            focused: false,
         }],
         theme,
         locale.shell().unnamed_tab_group,

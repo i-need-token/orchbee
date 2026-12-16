@@ -896,6 +896,13 @@ impl<H: ClientHost> WorkbenchClient<H> {
         self.finalize_native_retirement();
     }
 
+    /// Follows the Area of Tabs the focus shows in its place in the layout of `areas`.
+    pub fn observe_layout_focus(&mut self, areas: &crate::tui_layout::ShellAreas) {
+        match &mut self.backend {
+            ClientBackend::Native(native) => native.observe_layout_focus(areas),
+        }
+    }
+
     /// Applies one measured host geometry, then settles any retirement it made due.
     pub(crate) fn observe_geometry(&mut self, geometry: Geometry) {
         match &mut self.backend {
@@ -1395,6 +1402,9 @@ impl<H: ClientHost> ShellSurface for WorkbenchClient<H> {
     }
     fn observe_companion_panes(&mut self, areas: &[crate::workbench_state::CompanionLeaves]) {
         self.observe_companion_panes(areas)
+    }
+    fn observe_layout_focus(&mut self, areas: &crate::tui_layout::ShellAreas) {
+        self.observe_layout_focus(areas);
     }
     fn after_close_draw(&mut self, receipt: crate::workbench_client::DrawReceipt) {
         self.after_close_draw(receipt)

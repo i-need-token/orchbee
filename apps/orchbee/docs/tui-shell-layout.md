@@ -460,6 +460,29 @@ status line reads `Release: Split Panel right · Esc cancel` (`松开：向右�
 moves nothing. Escape, a modifier, focus loss, an overlay, or a repaint that moves a place cancels
 the drag, and its release then does nothing.
 
+### Areas side by side
+
+At Full, the current Workspace's layout splits its [Areas of Tabs](native-context-selection.md#areas-of-tabs)
+side by side or one above another by the split ratios the Session holds, with a one-cell line in
+`frame-divider` between them, joined where lines meet; the File Bar takes no room, its place going
+to its neighbor. Each Area has its own Tab strip on its top row, drawn as the top strip, and its
+Panel below. While other Areas stand beside it, the strip of the Area this window focuses names its
+current Tab in the focus color; the others draw their strip without controls and their Panel in the
+unfocused frame, live as [floating windows](#floating-windows) describe. A press on a Tab in one of
+their strips shows that Tab there and focuses the Area, and a press elsewhere on one focuses it.
+
+Each Area keeps at least 60 columns by 12 rows. Where the layout has no room for every Area, those
+farthest from the Area this window keeps fold, by the splits between them and then by the distance
+between their centers, until the rest fit; the Area kept never folds. Compact folds every Area but
+the kept one, and Mobile and Minimal draw the focused Area alone with no names. The folded Areas'
+names lead the layout's top row in the layout's order, within half the row: each `‹name glyph›`
+(`<name glyph>` in ASCII) in `text-secondary`, the label of the Tab the Area shows, cut with an
+ellipsis past 16 cells, and the state glyph of the Agent among its Tabs that most needs a person,
+attention pulsing as on a Tab; the strip that starts there begins after them. A press on a name
+shows that Area over the whole layout, as an expanded floating window shows, its name in the current
+Tab's bold `text-primary` on `surface-current`; a press on that name again, or focusing an Area in
+its place, folds it back.
+
 ### Floating windows
 
 At Full, a [floating Area](native-context-selection.md#floating-areas) shown as a window is a box

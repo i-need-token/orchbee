@@ -104,6 +104,17 @@ pub fn observe_surface_geometry(
         resize.1,
     );
 
+    // The Area of Tabs the layout keeps follows the focus first, so this frame's panes and the
+    // Areas beside them take their places from it.
+    let areas = terminal_input.view().map(|native| {
+        crate::tui_layout::project_shell_areas(
+            to_area(*dimensions),
+            native.sidebar_surface(view.sidebar_surface()),
+        )
+    });
+    if let Some(areas) = areas {
+        terminal_input.observe_layout_focus(&areas);
+    }
     let mut client_view = terminal_input.view();
     if let Some(native) = client_view.as_mut() {
         native.set_resize_projection(&resize);

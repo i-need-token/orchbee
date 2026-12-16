@@ -475,11 +475,12 @@ input or resize control never authorizes a Workbench mutation, and a read-only a
 input or resize regardless of any Workbench grant.
 
 While the Session serves the Area commands, an Area of Tabs this window shows at Full without the
-focus, the layout beneath the focused box or another box, keeps live panes too. Their records form
+focus, one beside the focused Area in the layout, the layout beneath the focused box, or another
+box, keeps live panes too. Their records form
 a companion lane beside the focus lane: each pane of the Tab such an Area shows has a record under
 an anchor of that Area's own, minted at the mailbox's current attachment generation, and attaches,
 polls, resizes and fences as a focused pane does, but never takes input. The lane holds at most
-twelve panes, the layout's first, then the boxes in their order. Its reconcile is a queued command
+twelve panes, the layout's first, in its order, then the boxes in theirs. Its reconcile is a queued command
 of its own that runs all its detaches in one lease, then one attach per lease, and skips a step
 under the anchor the focus lane holds by then. A focus move onto such an Area while both lanes are
 quiet trades records: the target's become the focus lane's under its anchor, the left Area's join

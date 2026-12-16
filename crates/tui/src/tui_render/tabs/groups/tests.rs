@@ -90,6 +90,7 @@ fn tab<'a>(label: &str, active: bool, group: Option<&'a TabGroup>) -> GroupTabDi
         selected: false,
         pinned: false,
         agent: None,
+        focused: false,
     }
 }
 

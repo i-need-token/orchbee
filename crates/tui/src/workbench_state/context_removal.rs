@@ -161,30 +161,40 @@ impl WorkbenchClientState {
                 .navigation
                 .workspaces
                 .iter()
-                .any(|workspace| &workspace.terminal_context_id == removed_id)
+                .any(|workspace| workspace.holds_terminal_context(removed_id))
         }) {
             return None;
         }
-        // A floating Area that joined another Area or closed lands on its Workspace's first Area.
-        if self.cache.shows_floating_area()
-            && let ClientContextLocation::Workspace {
-                workspace_id,
-                terminal_context_id,
-            } = self.cache.location()
+        // An Area of Tabs that left its Workspace, merged into another, emptied by a move or
+        // closed, lands on the Area of that Workspace nearest it in the layout this window showed,
+        // by the splits between them; a floating one on the Area this window focused last in the
+        // layout; else on the first Area.
+        if let ClientContextLocation::Workspace {
+            workspace_id,
+            terminal_context_id,
+        } = self.cache.location()
             && let Some(workspace) = snapshot.navigation.workspace(workspace_id)
         {
-            if workspace
-                .layout
-                .as_ref()
-                .is_some_and(|layout| layout.floats(terminal_context_id))
-            {
-                return None;
-            }
+            let remaining = workspace.terminal_contexts();
+            let nearest = self.cache.docked_tree().and_then(|tree| {
+                tree.areas()
+                    .into_iter()
+                    .filter(|area| remaining.contains(area))
+                    .filter_map(|area| Some((tree.distance(terminal_context_id, area)?, area)))
+                    .min_by_key(|(splits, _)| *splits)
+                    .map(|(_, area)| area.clone())
+            });
+            let kept = self
+                .layout_focus()
+                .filter(|area| remaining.contains(area))
+                .cloned();
             return project_native_context_tabs(
                 snapshot,
                 &ClientContextLocation::Workspace {
                     workspace_id: workspace_id.clone(),
-                    terminal_context_id: workspace.terminal_context_id.clone(),
+                    terminal_context_id: nearest
+                        .or(kept)
+                        .unwrap_or_else(|| workspace.terminal_context_id.clone()),
                 },
             )
             .ok();

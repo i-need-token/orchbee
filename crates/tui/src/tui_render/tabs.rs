@@ -96,6 +96,7 @@ pub(super) fn shown_tabs<'a>(
     native: &crate::workbench_client::WorkbenchClientView<'a>,
     view: &ClientView,
     locale: Locale,
+    focused: bool,
 ) -> (Vec<usize>, Vec<groups::GroupTabDisplay<'a>>) {
     let selected = native.selected_tab_ids();
     let placements = native.placements();
@@ -122,6 +123,7 @@ pub(super) fn shown_tabs<'a>(
                             .is_some_and(|group| native.group_collapsed(&group.group_id)),
                         pinned: tab.pinned(),
                         agent: view.machines.tab_agent(tab.tab_id()),
+                        focused,
                     },
                 )
             })

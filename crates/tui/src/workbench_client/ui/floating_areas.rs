@@ -1,8 +1,8 @@
-//! This window's floating Areas: `Ctrl+b F` walks the current Workspace's first Area of Tabs and
-//! each floating Area, a floating Area shows expanded in place of the layout, and shrinking it
-//! leaves it picture-in-picture. Floating a Panel or content, merging a floating Area back and
-//! closing one go to the Server as Area commands, so only a Session that serves them is offered
-//! any of it. `apps/orchbee/docs/workbench-client-runtime.md` owns the rules.
+//! This window's floating Areas: `Ctrl+b F` walks the current Workspace's Areas of Tabs, those of
+//! its layout and then each floating Area, a floating Area shows expanded in place of the layout,
+//! and shrinking it leaves it picture-in-picture. Floating a Panel or content, merging a floating
+//! Area back and closing one go to the Server as Area commands, so only a Session that serves them
+//! is offered any of it. `apps/orchbee/docs/workbench-client-runtime.md` owns the rules.
 
 use super::{WorkbenchClientUi, WorkbenchClientView};
 use crate::client_view::ClientActionDisposition;
@@ -149,8 +149,9 @@ impl WorkbenchClientView<'_> {
 }
 
 impl WorkbenchClientUi {
-    /// `Ctrl+b F`: shows the current Workspace's next Area of Tabs, from its first Area through
-    /// each floating Area and back, restoring a picture-in-picture it reaches.
+    /// `Ctrl+b F`: shows the current Workspace's next Area of Tabs, from those its layout splits,
+    /// in its order, through each floating Area and back, restoring a picture-in-picture it
+    /// reaches and showing a folded Area over the layout.
     pub(super) fn next_area(&mut self) -> ClientActionDisposition {
         let next = self
             .state
@@ -186,6 +187,14 @@ impl WorkbenchClientUi {
                 }
                 self.restore_floating_area(area)
             }
+            FloatingAreaControl::SelectTab { area, tab } => {
+                if let Some(state) = self.state.as_mut()
+                    && let Some(location) = state.cache().location_of(area)
+                {
+                    state.prefer_tab(&location, tab);
+                }
+                self.restore_floating_area(area)
+            }
         }
     }
 
@@ -198,7 +207,7 @@ impl WorkbenchClientUi {
             .and_then(|state| {
                 Some((
                     state.cache().terminal_context_id()?.clone(),
-                    state.cache().docked_location().clone(),
+                    state.layout_location(),
                 ))
             });
         if let Some((terminal_context_id, docked)) = shown
@@ -257,7 +266,8 @@ impl WorkbenchClientUi {
         ClientActionDisposition::KeepNavigator
     }
 
-    /// Joins the floating Area this window shows to the end of its Workspace's first Area of Tabs.
+    /// Joins the floating Area this window shows to the end of the Area of Tabs its Workspace's
+    /// layout takes the focus back on: the one this window focused last there, else the first.
     pub(super) fn merge_floating_area(&mut self) -> ClientActionDisposition {
         match self
             .state
@@ -271,7 +281,8 @@ impl WorkbenchClientUi {
     }
 
     /// The merge and close rows while this window shows a floating Area: the merge names the Tab
-    /// the first Area of Tabs shows, and the close how many contents it closes.
+    /// the Area of Tabs the layout takes the focus back on shows, and the close how many contents
+    /// it closes.
     pub(super) fn floating_rows(&self) -> Option<(String, String)> {
         let state = self
             .state

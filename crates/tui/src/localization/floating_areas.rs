@@ -62,8 +62,8 @@ impl Locale {
         }
     }
 
-    /// The merge row, which names the Tab the first Area of Tabs shows; one without a Tab takes
-    /// the floating window's Tabs as its own.
+    /// The merge row, which names the Tab the Area of Tabs the layout takes the focus back on
+    /// shows; one without a Tab takes the floating window's Tabs as its own.
     pub(crate) fn floating_merge_row(self, area: Option<&str>) -> String {
         match (self, area.map(sanitize_terminal_text)) {
             (Self::EnUs, Some(name)) => format!("Merge into Area “{name}”"),

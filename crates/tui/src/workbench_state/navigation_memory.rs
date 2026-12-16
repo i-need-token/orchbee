@@ -182,6 +182,23 @@ impl NavigationMemory {
             .insert(tab.clone(), RememberedPanel::new(panel.clone(), None));
     }
 
+    /// Like [`Self::prefer`], keeping the Panel remembered for `tab`.
+    fn prefer_tab(&mut self, location: &ClientContextLocation, tab: &WorkbenchTabId) {
+        match self
+            .contexts
+            .iter_mut()
+            .find(|entry| &entry.location == location)
+        {
+            Some(entry) => entry.last_tab = Some(tab.clone()),
+            None => {
+                let mut entry = ContextMemory::new(location.clone());
+                entry.last_tab = Some(tab.clone());
+                // A preference is no visit, so it does not make the location recent.
+                self.contexts.insert(0, entry);
+            }
+        }
+    }
+
     /// Takes on `older`, the memory of the Client this one replaces for the same window, as less
     /// recent than its own, for each location it holds nothing for yet.
     fn inherit_older(&mut self, older: Self) {
@@ -497,6 +514,12 @@ impl WorkbenchClientState {
         panel: &WorkbenchPanelId,
     ) {
         self.navigation_memory.prefer(location, tab, panel);
+    }
+
+    /// The Tab `tab` is the one this window shows at `location` from now on, with the Panel it
+    /// focused there last.
+    pub(crate) fn prefer_tab(&mut self, location: &ClientContextLocation, tab: &WorkbenchTabId) {
+        self.navigation_memory.prefer_tab(location, tab);
     }
 
     pub(super) fn prune_navigation_memory(&mut self) {

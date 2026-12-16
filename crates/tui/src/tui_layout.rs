@@ -4,6 +4,10 @@
 
 mod child_drawer;
 mod companion_area;
+mod docked_areas;
+pub(crate) use docked_areas::{
+    AreaSeparator, DockedLayout, area_rows, dock_areas, docked_shell_areas,
+};
 mod divider;
 mod floating_box;
 mod pane_geometry;

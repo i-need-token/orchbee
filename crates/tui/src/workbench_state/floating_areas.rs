@@ -15,7 +15,7 @@ use orchbee_workbench_protocol::{
 };
 
 /// An Area of Tabs of the current Workspace as this window would show it: a floating Area it shows
-/// as picture-in-picture, or the first Area beneath the floating Area it shows.
+/// as picture-in-picture, or the Area of the layout beneath the floating Area it shows.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct AreaSummary {
     pub(crate) terminal_context_id: WorkbenchTerminalContextId,
@@ -86,8 +86,11 @@ pub(crate) struct FloatingBox {
 #[derive(Clone, Debug)]
 struct WorkspaceWindows {
     workspace_id: WorkbenchWorkspaceId,
-    /// The Area of Tabs this window focused there last: its first Area, or a floating one.
+    /// The Area of Tabs this window focused there last: one its layout splits, or a floating one.
     focused: WorkbenchTerminalContextId,
+    /// The Area of Tabs its layout splits that this window focused last in its place, which the
+    /// layout keeps when the window is too small for every Area.
+    layout_focus: Option<WorkbenchTerminalContextId>,
     /// Its floating windows, the bottom of the stack first.
     windows: Vec<FloatingWindow>,
     /// The default place the next window to join takes.
@@ -159,6 +162,11 @@ impl FloatingWindows {
             entry
                 .windows
                 .retain(|window| floating.contains(&&window.terminal_context_id));
+            if entry.layout_focus.as_ref().is_some_and(|area| {
+                floating.contains(&area) || !workspace.holds_terminal_context(area)
+            }) {
+                entry.layout_focus = None;
+            }
             for terminal_context_id in floating.iter().copied() {
                 if entry.window_mut(terminal_context_id).is_none() {
                     entry.join(
@@ -171,7 +179,7 @@ impl FloatingWindows {
                     );
                 }
             }
-            if !floating.contains(&&entry.focused) {
+            if !workspace.holds_terminal_context(&entry.focused) {
                 entry.focused.clone_from(&workspace.terminal_context_id);
             }
             true
@@ -198,6 +206,7 @@ impl FloatingWindows {
                 let mut entry = WorkspaceWindows {
                     workspace_id: workspace_id.clone(),
                     focused: workspace.terminal_context_id.clone(),
+                    layout_focus: None,
                     windows: Vec::new(),
                     next_slot: 0,
                 };
@@ -259,6 +268,19 @@ impl FloatingWindows {
             .map(|entry| &entry.focused)
     }
 
+    /// The Area of Tabs the layout of the Workspace `workspace_id` splits that this window
+    /// focused last in its place.
+    fn layout_focus(
+        &self,
+        workspace_id: &WorkbenchWorkspaceId,
+    ) -> Option<&WorkbenchTerminalContextId> {
+        self.workspaces
+            .iter()
+            .find(|entry| &entry.workspace_id == workspace_id)?
+            .layout_focus
+            .as_ref()
+    }
+
     /// Whether the floating Area `terminal_context_id` is one of the windows this window knows.
     fn holds(&self, terminal_context_id: &WorkbenchTerminalContextId) -> bool {
         self.workspaces.iter().any(|entry| {
@@ -278,7 +300,11 @@ impl WorkbenchClientState {
         self.cache
             .area_locations()
             .into_iter()
-            .skip(1)
+            .filter(|location| {
+                location
+                    .terminal_context_id()
+                    .is_some_and(|area| self.cache.floats(area))
+            })
             .filter(|location| location != self.cache.location())
             .filter(|location| {
                 location.terminal_context_id().is_none_or(|area| {
@@ -382,9 +408,9 @@ impl WorkbenchClientState {
     }
 
     /// Where `Ctrl+b F` goes from the Area of Tabs this window shows: the current Workspace's next
-    /// one, from its first Area through each floating Area and back, passing what it may not show.
-    /// Reaching a picture-in-picture shows it, which restores it, so one is a key away even while
-    /// the first Area holds no Tab.
+    /// one, from those its layout splits, in its order, through each floating Area and back,
+    /// passing what it may not show. Reaching a picture-in-picture shows it, which restores it, so
+    /// one is a key away even while an Area holds no Tab.
     pub(crate) fn next_area_location(&self) -> Option<ClientContextLocation> {
         let areas = self.cache.area_locations();
         let count = areas.len();
@@ -399,12 +425,12 @@ impl WorkbenchClientState {
             .find(|location| self.selectable_location(location))
     }
 
-    /// The current Workspace's first Area of Tabs while this window shows one of its floating
-    /// Areas; `None` otherwise, and while that Area has no Tab.
+    /// The current Workspace's Area of Tabs the layout takes the focus back on, while this
+    /// window shows one of its floating Areas; `None` otherwise, and while that Area has no Tab.
     pub(crate) fn docked_area(&self) -> Option<AreaSummary> {
         self.cache
             .shows_floating_area()
-            .then(|| self.area_summary(self.cache.docked_location()))
+            .then(|| self.area_summary(&self.layout_location()))
             .flatten()
     }
 
@@ -544,8 +570,62 @@ impl WorkbenchClientState {
         }
     }
 
+    /// The Area of Tabs the current Workspace's layout splits that this window focused last in its
+    /// place: the one the layout keeps when the window is too small for every Area.
+    pub(crate) fn layout_focus(&self) -> Option<&WorkbenchTerminalContextId> {
+        let ClientContextLocation::Workspace { workspace_id, .. } = self.cache.location() else {
+            return None;
+        };
+        self.floating_windows.layout_focus(workspace_id)
+    }
+
+    /// Where the current Workspace's layout takes the focus back: the Area of Tabs this window
+    /// focused last in its place there while the layout still splits it, else the first Area.
+    pub(crate) fn layout_location(&self) -> ClientContextLocation {
+        let docked = self.cache.docked_location().clone();
+        let ClientContextLocation::Workspace { workspace_id, .. } = &docked else {
+            return docked;
+        };
+        self.layout_focus()
+            .filter(|area| {
+                self.cache
+                    .docked_tree()
+                    .is_some_and(|tree| tree.areas().contains(area))
+            })
+            .map_or_else(
+                || docked.clone(),
+                |area| ClientContextLocation::Workspace {
+                    workspace_id: workspace_id.clone(),
+                    terminal_context_id: area.clone(),
+                },
+            )
+    }
+
+    /// The Area of Tabs this window focuses is the one its layout keeps from now on: it shows in
+    /// its place there.
+    pub(crate) fn note_layout_focus(&mut self) {
+        let ClientContextLocation::Workspace {
+            workspace_id,
+            terminal_context_id,
+        } = self.cache.location()
+        else {
+            return;
+        };
+        if self.cache.shows_floating_area() {
+            return;
+        }
+        if let Some(entry) = self
+            .floating_windows
+            .workspaces
+            .iter_mut()
+            .find(|entry| &entry.workspace_id == workspace_id)
+        {
+            entry.layout_focus = Some(terminal_context_id.clone());
+        }
+    }
+
     /// Where selecting the Workspace whose first Area of Tabs `docked` names lands: the Area this
-    /// window focused there last, while it still floats there and may show; else `docked`.
+    /// window focused there last, while it is still there and may show; else `docked`.
     pub(super) fn workspace_landing(&self, docked: ClientContextLocation) -> ClientContextLocation {
         let ClientContextLocation::Workspace { workspace_id, .. } = &docked else {
             return docked;

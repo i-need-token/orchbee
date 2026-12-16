@@ -87,6 +87,7 @@ mod contexts;
 pub(crate) mod controls;
 mod copy_mode;
 mod divider_resize;
+mod docked_areas;
 mod environment_marker;
 mod file_card;
 mod find_bar;
@@ -365,6 +366,62 @@ pub fn render_terminal_shell_with_resize<'a>(
         }
         None => Vec::new(),
     };
+    // The Areas the layout folds lead its top row by name, and the Tab row that starts there makes
+    // room for them.
+    let docked_layout = workbench_client
+        .as_ref()
+        .and_then(|native| native.docked_layout(&areas));
+    let layout_shown = live_box.is_some()
+        || docked_layout.as_ref().is_some_and(|layout| {
+            shown_area
+                .as_ref()
+                .is_some_and(|shown| layout.place(shown).is_some())
+        });
+    // The focused Area's Tab row takes the focus color while other Areas stand beside it.
+    let layout_beside = live_box.is_none()
+        && layout_shown
+        && docked_layout
+            .as_ref()
+            .is_some_and(|layout| layout.places.len() > 1);
+    let names = match (workbench_client.as_ref(), &docked_layout) {
+        (Some(native), Some(layout)) if live_box.is_some() || !native.shows_floating_area() => {
+            folded_names(native, view, layout)
+        }
+        _ => Vec::new(),
+    };
+    let names_row = Rect::new(
+        areas.tabs.x,
+        areas.tabs.y,
+        areas.tabs.width,
+        areas.tabs.height.min(1),
+    );
+    let (name_cells, names_width) = docked_areas::place_folded_names(names_row, &names, theme);
+    let make_room = |strip: Rect| {
+        if names_width > 0 && strip.x == names_row.x && strip.y == names_row.y {
+            Rect::new(
+                strip.x.saturating_add(names_width),
+                strip.y,
+                strip.width.saturating_sub(names_width),
+                strip.height,
+            )
+        } else {
+            strip
+        }
+    };
+    let companions: Vec<(CompanionArea, CompanionPlace, bool)> = companions
+        .into_iter()
+        .map(|(area, place, above)| match place {
+            CompanionPlace::Layout { strip, panel } => (
+                area,
+                CompanionPlace::Layout {
+                    strip: make_room(strip),
+                    panel,
+                },
+                above,
+            ),
+            CompanionPlace::Box(_) => (area, place, above),
+        })
+        .collect();
     let floating_marked =
         pictures.len() - placed_pictures.len() + if floats_shown { 0 } else { unshown_boxes };
     let mut picture_views = Vec::new();
@@ -539,17 +596,20 @@ pub fn render_terminal_shell_with_resize<'a>(
                 );
             }
             if tier != ViewportTier::TooSmall {
+                if layout_shown && let Some(layout) = &docked_layout {
+                    docked_areas::paint_separators(frame, &layout.separators, theme);
+                }
+                // The Areas of the layout without the focus, and the boxes below the focused one.
+                companion_views.extend(paint_companions(
+                    frame,
+                    &companions,
+                    false,
+                    (native, locale),
+                    view,
+                    theme,
+                    hits,
+                ));
                 if let Some(live) = live_box {
-                    // The layout beneath the focused box, and the boxes below it.
-                    companion_views.extend(paint_companions(
-                        frame,
-                        &companions,
-                        false,
-                        (native, locale),
-                        view,
-                        theme,
-                        hits,
-                    ));
                     floating_boxes::paint_live_box(
                         frame,
                         live,
@@ -569,9 +629,11 @@ pub fn render_terminal_shell_with_resize<'a>(
                         hits.record_floating_box_grip(drawn, crate::tui_layout::BoxGrip::Corner);
                     }
                 }
+                let mut located = native.located(areas);
+                located.tabs = make_room(located.tabs);
                 render_native_workbench(
                     frame,
-                    &native.located(areas),
+                    &located,
                     view,
                     locale,
                     native,
@@ -584,7 +646,7 @@ pub fn render_terminal_shell_with_resize<'a>(
                     &mut graphics_draws,
                     &mut pane_cursor,
                     &mut copy_crop,
-                    live_box.is_some(),
+                    (live_box.is_some(), layout_beside),
                 );
                 // A drag floats what it carries on the place at the layout's top right.
                 if let Some(place) = content_drag::float_place(areas.panel, locale) {
@@ -609,6 +671,13 @@ pub fn render_terminal_shell_with_resize<'a>(
                     );
                     hits.record_floating_box_grip(drawn, crate::tui_layout::BoxGrip::Title);
                 }
+                docked_areas::paint_folded_names(
+                    frame,
+                    names_row,
+                    (&names, &name_cells),
+                    (theme, view.machines.working_frame()),
+                    hits,
+                );
                 companion_views.extend(paint_companions(
                     frame,
                     &companions,
@@ -1704,6 +1773,41 @@ fn render_unavailable_workbench(
 /// Paints the boxes of floating windows this window does not focus, those above the focused Area
 /// while `above` and those below it otherwise, bottom first, each as it last drew; returns each
 /// one's pane terminals in that order.
+/// The names of the Areas of Tabs `layout` folds, each its shown Tab's with the state of the Agent
+/// among its Tabs that most needs a person: a press on one shows that Area over the layout, and on
+/// the one shown there folds it again.
+fn folded_names(
+    native: &WorkbenchClientView<'_>,
+    view: &ClientView,
+    layout: &crate::tui_layout::DockedLayout,
+) -> Vec<docked_areas::FoldedName> {
+    let shown = native.shown_area_id();
+    let kept = native
+        .layout_focus()
+        .filter(|area| layout.place(area).is_some())
+        .or_else(|| layout.places.first().map(|(area, _)| area));
+    layout
+        .folded
+        .iter()
+        .filter_map(|area| {
+            let (label, tabs) = native.area_title(area)?;
+            let showing = Some(area) == shown;
+            let agent = crate::machine_picker::most_urgent(
+                tabs.iter()
+                    .filter_map(|tab| view.machines.tab_agent(tab))
+                    .map(|agent| agent.state),
+            )
+            .map(|state| crate::machine_picker::TabAgent { state });
+            Some(docked_areas::FoldedName {
+                label,
+                agent,
+                shown: showing,
+                target: if showing { kept?.clone() } else { area.clone() },
+            })
+        })
+        .collect()
+}
+
 /// Paints the visible Areas of Tabs this window draws without the focus that stand `above` the
 /// focused box, or the rest, and returns the terminals their read-only views follow.
 fn paint_companions(
@@ -1743,6 +1847,7 @@ fn paint_companions(
                     selected: false,
                     pinned: shown.pinned(),
                     agent: view.machines.tab_agent(shown.tab_id()),
+                    focused: false,
                 })
                 .collect();
             let layout = crate::tui_layout::companion_layout(*place, area);
@@ -1785,6 +1890,7 @@ fn paint_companions(
                 place: *place,
                 layout,
                 tabs,
+                tab_ids: area.tabs().iter().map(|shown| shown.tab_id()).collect(),
                 leaves,
             };
             Some(floating_boxes::paint_companion(
@@ -1810,7 +1916,7 @@ fn render_native_workbench(
     graphics_draws: &mut Vec<crate::workbench_client::PaneGraphicsDraw>,
     pane_cursor: &mut Option<Caret>,
     copy_crop: &mut Option<crate::terminal_copy_mode::CopyCrop>,
-    boxed: bool,
+    (boxed, beside): (bool, bool),
 ) {
     if let Some(preview) = native
         .workspace_creation_preview()
@@ -1959,7 +2065,15 @@ fn render_native_workbench(
     }
     // The Mobile tier's bar stands for the strip and its end controls.
     if areas.tier != ViewportTier::Mobile {
-        render_tab_strip(frame, tabs_area, native, client_view, locale, theme, hits);
+        render_tab_strip(
+            frame,
+            (tabs_area, beside),
+            native,
+            client_view,
+            locale,
+            theme,
+            hits,
+        );
     }
     if let Some(selector) = strip_selector
         .as_ref()
@@ -2882,9 +2996,11 @@ fn render_raster(
     }
 }
 
+/// Paints the Tab row of the Area this window shows in `tabs_area`; `focused` while other Areas
+/// stand beside it.
 fn render_tab_strip(
     frame: &mut Frame<'_>,
-    tabs_area: Rect,
+    (tabs_area, focused): (Rect, bool),
     native: &WorkbenchClientView<'_>,
     view: &ClientView,
     locale: Locale,
@@ -2920,7 +3036,7 @@ fn render_tab_strip(
 
     let create_offset = {
         // Strip indices map through `shown`.
-        let (shown, displayed) = tabs::shown_tabs(native, view, locale);
+        let (shown, displayed) = tabs::shown_tabs(native, view, locale, focused);
         let shown_tab = |index: usize| native.tab(*shown.get(index)?);
         let tab_target = |index: usize, part: tabs::groups::StripPart| {
             let tab = shown_tab(index)?;

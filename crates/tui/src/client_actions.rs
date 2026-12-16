@@ -267,7 +267,8 @@ pub enum MenuAction {
     NextArea,
     /// Shows the layout again, leaving the floating Area this window shows picture-in-picture.
     ShrinkFloatingArea,
-    /// Joins the floating Area this window shows to the end of its Workspace's first Area.
+    /// Joins the floating Area this window shows to the end of the Area of Tabs its Workspace's
+    /// layout takes the focus back on.
     MergeFloatingArea,
     /// Closes the floating Area this window shows, with all its Tabs.
     CloseFloatingArea,

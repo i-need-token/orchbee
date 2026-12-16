@@ -195,38 +195,55 @@ This contract separates durable advice, Client-local selection, pending draw pro
 storage publication. Exact membership and pane incarnation guard publication; restart resolves
 current membership before bootstrap. Failure preserves terminal state.
 
+## Areas of Tabs
+
+While the Session serves the Area commands, each Area of Tabs of a Workspace is a location. This
+window shows and focuses one Area of Tabs at a time, at the Tab it showed there last, and the Tabs,
+Panel and focus it reports are that Area's: one of the Areas its Workspace's layout splits, in its
+place there, or one of its floating Areas, in its box or expanded over the layout. The
+[shell layout](tui-shell-layout.md#areas-side-by-side) draws the other Areas of the layout beside
+it, live; focusing one moves the keyboard there, and the Area it leaves goes on drawing live while
+this window still shows it, or else keeps its terminals' size, as a Tab it leaves does. The panes of
+an Area shown without the focus attach as the focused Area's do, so this window sizes their
+terminals, while keys go only to the focused Area. Which Areas fold where the window has no room
+for all of them follows the Area this window focused last in its place: focusing a folded Area
+shows it over the whole layout without folding another, and focusing an Area in its place, or
+pressing the shown Area's name again, folds it back; Escape does not. None of this reaches the
+Server, and a larger window shows the folded Areas again.
+
+`Ctrl+b F` (Focus next Area) walks the current Workspace's Areas in the layout's order, folded ones
+included, then each floating Area, oldest first, and back, passing one it may not show; reaching a
+picture-in-picture shows it, so one is a key away even while an Area holds no Tab. `Ctrl+b` with an
+arrow or `h j k l` at the focused Panel's edge crosses into the Area in its place beside the focused
+one on that side, the one sharing the most of that edge. The Tab keys act on the focused Area.
+
+The sidebar and navigator list each Workspace once, at its first Area. Selecting a Workspace there,
+or with the Workspace keys, shows it again on the Area of Tabs this window showed there last, while
+the Workspace still holds that Area; else on its first Area. A reconnect to the same Session, and a
+restart, come back on the Area of the layout this window showed. When the Area this window shows
+leaves its Workspace, merged into another, emptied by a move or closed, the window shows the Area
+nearest it in the layout it showed, by the splits between them, at the Tab it showed there last; for
+a floating Area, the Area of the layout this window focused last in its place; else the first Area.
+
 ## Floating Areas
 
-While the Session serves the Area commands, a Workspace's floating Areas of Tabs are locations too.
-This window shows and focuses one Area of Tabs at a time: the Workspace's first, in the layout, or
-one of its floating Areas, in its box or expanded over the layout. Every other floating Area is a
-box that draws live, or a picture-in-picture, as the
-[shell layout](tui-shell-layout.md#floating-windows) draws them; focusing one moves the keyboard
-there, and the Area it leaves goes on drawing live while this window still shows it, or else keeps
-its terminals' size, as a Tab it leaves does. Which one it shows, how each floating
-Area shows, where its box stands and their order are this window's alone and never reach the Server:
-a floating Area another window creates starts here as picture-in-picture, a reconnect to the same
-Session keeps them as they were, a restart shows the first Area, and the sidebar and navigator list
-each Workspace once, at its first Area. An expanded floating
-Area returns to its box when the focus leaves it. Selecting a Workspace there, or with the Workspace keys, shows it again on
-the Area of Tabs this window showed there last, while that Area still floats; one that stopped
-floating meanwhile leaves the first Area to show. A picture-in-picture attaches at most a read-only
-viewer, for the last line it shows, so its terminal keeps its size and takes no input. The panes of
-an Area shown without the focus attach as the focused Area's do, so this window sizes their
-terminals, while keys go only to the focused Area. While a
-floating Area shows, the Tabs, Panel and focus this window reports are its own.
+A Workspace's floating Areas of Tabs are boxes that draw live, or a picture-in-picture, as the
+[shell layout](tui-shell-layout.md#floating-windows) draws them. How each floating Area shows,
+where its box stands and their order are this window's alone and never reach the Server: a floating
+Area another window creates starts here as picture-in-picture, a reconnect to the same Session keeps
+them as they were, and a restart shows the layout. An expanded floating Area returns to its box when
+the focus leaves it. A picture-in-picture attaches at most a read-only viewer, for the last line it
+shows, so its terminal keeps its size and takes no input.
 
-`Ctrl+b F` (Focus next Area) walks the current Workspace's first Area, then each floating Area,
-oldest first, and back, passing one it may not show; reaching a picture-in-picture shows it, so one
-is a key away even while the first Area holds no Tab. Shrinking shows the first Area again. A
-floating window this window makes shows here as a window, never as picture-in-picture. A content, a
-Panel or a merged floating Area's Tab that this window moves then shows where it lands, with the
-keyboard: at once in the Area this window shows, and in a new floating window or another Workspace
-once the layout read after the commit holds it. This window stays where it is instead once the
-person pressed or acted in it since sending the move, or while it shows another Area than the one
-the move left and that Area remains. Other windows go on showing what they showed. When the
-floating Area this window shows merges, the window goes on showing its Tab in the first Area; when
-it closes or leaves elsewhere, the window shows the first Area, at the Tab it showed there last.
+Shrinking a floating Area shows the layout again, at the Area of Tabs this window focused last in
+its place there, and merging one joins its Tabs to the end of that Area. A floating window this
+window makes shows here as a window, never as picture-in-picture. A content, a Panel or a merged
+floating Area's Tab that this window moves then shows where it lands, with the keyboard: at once in
+the Area this window shows, and in a new floating window or another Workspace once the layout read
+after the commit holds it. This window stays where it is instead once the person pressed or acted
+in it since sending the move, or while it shows another Area than the one the move left and that
+Area remains. Other windows go on showing what they showed. When the floating Area this window shows
+merges, the window goes on showing its Tab in the Area it joined.
 
 ## Correctness evidence
 
