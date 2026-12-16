@@ -154,6 +154,8 @@ function useNoFileBarView(): null {
 
 /** Stands for the one Area the window shows while no Workspace is open. */
 const NO_WORKSPACE_AREA = '';
+/** A menu button, whose press opens its menu rather than starting a drag of the row it stands in. */
+const AREA_MENU = '[aria-haspopup="menu"]';
 /** A folded Area shown over the layout, below the layout's top row, reaches none of its edges. */
 const FOLDED_AREA_PLACE: WorkbenchDockedAreaPlace = { end: false, start: false, top: false };
 
@@ -970,6 +972,13 @@ export function Workbench({
 				newTabSections={view.newTabSections}
 				onNewTerminal={view.newTab}
 				onTabDragDetach={carryTabFrom(terminalContextId)}
+				onBlankPointerDown={
+					areaDrags === undefined || dockedTreeAreas.length < 2
+						? undefined
+						: (event) => {
+								areaDrags.pressArea({ kind: 'tabs', terminalContextId }, event);
+							}
+				}
 				onCloseTabs={
 					first
 						? view.onCloseTabs
@@ -1110,6 +1119,16 @@ export function Workbench({
 		);
 	};
 
+	// Among several docked Areas of Tabs, a drag of the File Bar's toggles row moves it as a whole Area;
+	// beside one, it moves the File Bar to the other side, as it always has. Its ⋯ keeps its press.
+	const fileBarRowPress =
+		areaDrags === undefined || dockedTreeAreas.length < 2
+			? (fileBarColumn?.onRowPointerDown ?? null)
+			: (event: React.PointerEvent<HTMLElement>) => {
+					const menu = event.target instanceof Element && event.target.closest(AREA_MENU) !== null;
+					if (!menu) areaDrags.pressArea({ kind: 'file-bar' }, event);
+				};
+
 	// The File Bar's landmark, docked in the layout, opened over the terminal area or filling the window.
 	// At the window's top, docked or filling the window, its own top row is its part of the title bar
 	// and holds the places of the buttons floating over it; over the terminal area it starts below the
@@ -1152,7 +1171,7 @@ export function Workbench({
 							localFileHost={fileBarView.localFileHost}
 							localHistory={fileBarView.localHistory}
 							notifications={fileBarView.sourceControlNotifications}
-							onRowPointerDown={fileBarColumn?.onRowPointerDown ?? null}
+							onRowPointerDown={fileBarRowPress}
 							onSelectView={fileBarContent.onSelectView}
 							openEditors={fileBarView.openEditors}
 							openEditorsRequest={fileBarContent.openEditorsRequest}

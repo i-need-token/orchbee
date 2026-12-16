@@ -186,6 +186,7 @@ export function OpenEditors({
 				frameDrop?.open(drag, before?.id ?? null);
 			},
 			over: (drag) => (frameDrop?.accepts(drag) === true ? { between: true } : null),
+			takes: (drag) => frameDrop?.accepts(drag) === true,
 			reorder: (rows, before) =>
 				host.move(
 					rows.map(({ key }) => key),

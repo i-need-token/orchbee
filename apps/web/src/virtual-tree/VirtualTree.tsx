@@ -261,6 +261,7 @@ export function VirtualTree<K, T>({
 		(items: readonly VirtualTreeSegment<K, T>[], pressed: VirtualTreeSegment<K, T>) =>
 			dragAndDrop?.drag?.(items, pressed) ?? null,
 	);
+	const dragTakes = useMemoizedFn((drag: PointerDrag) => dragAndDrop?.takes?.(drag) !== false);
 	const dragOver = useMemoizedFn(
 		(drag: PointerDrag, target: VirtualTreeSegment<K, T> | null) =>
 			dragAndDrop?.over?.(drag, target) ?? null,
@@ -280,6 +281,7 @@ export function VirtualTree<K, T>({
 		drag: dragAndDrop?.drag === undefined || reorders ? null : dragItems,
 		drop: dropOn,
 		over: dragAndDrop?.over === undefined ? null : dragOver,
+		takes: dragAndDrop?.takes === undefined ? null : dragTakes,
 	});
 	useTreeReorder(frameReference, scrollbarReference, viewport, platform, {
 		carry: dragItems,

@@ -1,6 +1,7 @@
 import { PointerDragKind } from '../../pointer-drag';
 import type {
 	WorkbenchAreaDestination,
+	WorkbenchAreaReference,
 	WorkbenchTabDestination,
 } from '../types/workbench-authority';
 
@@ -31,6 +32,21 @@ export interface WorkbenchTabDragPayload {
 
 /** Drags of a Tab, or a Tab Group by its name, that left their Area's Tab row. */
 export const WORKBENCH_TAB_DRAG = new PointerDragKind<WorkbenchTabDragPayload>();
+
+/** A whole docked Area a drag carries: an Area of Tabs by its Tab row's blank space, or the File Bar. */
+export interface WorkbenchAreaDragPayload {
+	readonly area: WorkbenchAreaReference;
+	/** Whether moving it beside the docked Area `target`, on `side`, would change the layout. */
+	readonly changesBeside: (target: WorkbenchAreaReference, side: WorkbenchAreaSide) => boolean;
+	/** Moves its Tabs to the end of another Area of Tabs, as its Area menu's merge does. */
+	readonly merge: (targetTerminalContextId: string) => void;
+	/** Moves it there, as its Area menu does. */
+	readonly relocate: (destination: WorkbenchAreaDestination) => void;
+	readonly workspaceId: string;
+}
+
+/** Drags of a whole docked Area. */
+export const WORKBENCH_AREA_DRAG = new PointerDragKind<WorkbenchAreaDragPayload>();
 
 /** How much of an Area each edge takes for a drop beside it, as an editor group's edges in VS Code. */
 const AREA_EDGE_SHARE = 0.25;

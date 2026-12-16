@@ -1,5 +1,5 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { useOrchbeeIntl, workbenchTabMessages } from '@orchbee/i18n';
+import { useOrchbeeIntl, workbenchMessages, workbenchTabMessages } from '@orchbee/i18n';
 import * as React from 'react';
 
 import {
@@ -8,8 +8,10 @@ import {
 	type PointerDragPoint,
 } from '../../../../pointer-drag';
 import {
+	WORKBENCH_AREA_DRAG,
 	WORKBENCH_TAB_DRAG,
 	workbenchAreaDropSide,
+	type WorkbenchAreaDragPayload,
 	type WorkbenchAreaSide,
 	type WorkbenchTabDragPayload,
 } from '../../../model/workbench-area-drag';
@@ -48,8 +50,12 @@ interface UseWorkbenchAreaDropOptions {
  * Lets a whole Tab, or a Tab Group, dragged out of its Tab row drop on `element`, a docked Area: the
  * quarter at an edge makes a new Area of Tabs on that side, and the middle joins the Area at its end.
  * The File Bar's middle and the Tab's own Area's middle refuse it with the no-drop pointer, as do the
- * edges of an Area of another Workspace and the edges of the docked Area the Tab alone fills. With Alt
- * held a release floats it instead, which lights the place to float it. Returns what the Area shows.
+ * edges of an Area of another Workspace and the edges of the docked Area the Tab alone fills. A whole
+ * docked Area dragged here moves to the side whose edge the pointer is at, and over the middle of
+ * another Area of Tabs merges into it; its own Area, a move that leaves the layout as it is, and the
+ * File Bar's middle, or the File Bar's drag over any middle, refuse it. With Alt held a release
+ * floats what the drag carries instead, which lights the place to float it. Returns what the Area
+ * shows.
  */
 export function useWorkbenchAreaDrop(
 	element: HTMLElement | null,
@@ -104,19 +110,72 @@ export function useWorkbenchAreaDrop(
 				},
 			} as const;
 		};
+		const areaSideHint = (side: WorkbenchAreaSide) =>
+			intl.formatMessage(
+				{
+					above: workbenchMessages.areaDropAbove,
+					below: workbenchMessages.areaDropBelow,
+					left: workbenchMessages.areaDropLeft,
+					right: workbenchMessages.areaDropRight,
+				}[side],
+			);
+		const answerArea = (payload: WorkbenchAreaDragPayload, point: PointerDragPoint) => {
+			if (payload.workspaceId !== workspaceId) return REFUSED;
+			const side = workbenchAreaDropSide(element.getBoundingClientRect(), point);
+			if (side !== null) {
+				if (!payload.changesBeside(target, side)) return REFUSED;
+				return {
+					kind: 'lands',
+					land: () => {
+						payload.relocate({ direction: side, kind: 'edge', target });
+					},
+					zone: { hint: areaSideHint(side), kind: 'side', side },
+				} as const;
+			}
+			const { area: moved } = payload;
+			if (tabsId === null || moved.kind !== 'tabs' || moved.terminalContextId === tabsId) {
+				return REFUSED;
+			}
+			return {
+				kind: 'lands',
+				land: () => {
+					payload.merge(tabsId);
+				},
+				zone: {
+					hint: intl.formatMessage(workbenchMessages.areaDropMerge, { name: nameOf() }),
+					kind: 'middle',
+				},
+			} as const;
+		};
 		const answer = (drag: PointerDrag, point: PointerDragPoint): AreaDropAnswer | null => {
 			const tab = WORKBENCH_TAB_DRAG.read(drag);
-			return tab === undefined ? null : answerTab(tab, point);
+			if (tab !== undefined) return answerTab(tab, point);
+			const dragged = WORKBENCH_AREA_DRAG.read(drag);
+			return dragged === undefined ? null : answerArea(dragged, point);
 		};
-		/** Whether floating what the drag carries would change something. */
-		const floats = (drag: PointerDrag): boolean =>
-			WORKBENCH_TAB_DRAG.read(drag)?.aloneInWindow === false;
+		/** What a release floats, or null where floating what the drag carries would change nothing. */
+		const floating = (drag: PointerDrag): (() => void) | null => {
+			const tab = WORKBENCH_TAB_DRAG.read(drag);
+			if (tab !== undefined) {
+				return tab.aloneInWindow
+					? null
+					: () => {
+							tab.move({ kind: 'float' });
+						};
+			}
+			const dragged = WORKBENCH_AREA_DRAG.read(drag);
+			return dragged === undefined
+				? null
+				: () => {
+						dragged.relocate({ kind: 'float' });
+					};
+		};
 		return registerPointerDropTarget(element, {
 			drop: (drag, point) => {
 				show(null);
 				float.light(false);
 				if (drag.modifiers.altKey) {
-					if (floats(drag)) WORKBENCH_TAB_DRAG.read(drag)?.move({ kind: 'float' });
+					floating(drag)?.();
 					return;
 				}
 				const next = answer(drag, point);
@@ -129,7 +188,7 @@ export function useWorkbenchAreaDrop(
 			over: (drag, point) => {
 				if (drag.modifiers.altKey) {
 					show(null);
-					const lands = floats(drag);
+					const lands = floating(drag) !== null;
 					float.light(lands);
 					return lands;
 				}
@@ -146,7 +205,8 @@ export function useWorkbenchAreaDrop(
 				show(next.zone);
 				return true;
 			},
-			takes: (drag) => WORKBENCH_TAB_DRAG.read(drag) !== undefined,
+			takes: (drag) =>
+				WORKBENCH_TAB_DRAG.read(drag) !== undefined || WORKBENCH_AREA_DRAG.read(drag) !== undefined,
 		});
 	}, [element, float, intl, nameOf, tabsId, workspaceId]);
 	return zone;

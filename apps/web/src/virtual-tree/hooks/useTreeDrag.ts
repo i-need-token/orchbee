@@ -35,6 +35,7 @@ interface TreeDragParts<K, T> {
 		target: VirtualTreeSegment<K, T> | null,
 		side: VirtualTreeDropSide,
 	) => void;
+	readonly takes: ((drag: PointerDrag) => boolean) | null;
 }
 
 /** The view's last answer, kept while the item under the pointer and the keys held stay the same. */
@@ -92,7 +93,7 @@ export function useTreeDrag<K, T>(
 	frameReference: React.RefObject<HTMLElement | null>,
 	scrollbarReference: React.RefObject<HTMLElement | null>,
 	viewport: TreeViewport<K, T>,
-	{ drag, drop, over }: TreeDragParts<K, T>,
+	{ drag, drop, over, takes }: TreeDragParts<K, T>,
 ): void {
 	React.useEffect(() => {
 		const frame = frameReference.current;
@@ -191,6 +192,7 @@ export function useTreeDrag<K, T>(
 				}
 				return reaction.copies === true ? 'copy' : true;
 			},
+			takes: (active) => takes === null || takes(active),
 		};
 		const unregister = registerPointerDropTarget(frame, target);
 		const unregisterFiles = registerSystemFileDropTarget(frame, target);
@@ -199,5 +201,5 @@ export function useTreeDrag<K, T>(
 			unregisterFiles();
 			viewport.setDropTarget(null);
 		};
-	}, [drop, frameReference, over, scrollbarReference, viewport]);
+	}, [drop, frameReference, over, scrollbarReference, takes, viewport]);
 }

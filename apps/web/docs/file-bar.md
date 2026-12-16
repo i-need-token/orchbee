@@ -264,7 +264,8 @@ is 4 ms.
 - In Desktop the empty space of the rows along the window's top, the Tab rows and the File Bar's top
   row, is the window's drag region, as the Sidebar's top row is; a Tab row lower in the layout is
   not. The toggles row is not one, so a drag from anywhere in it moves the File Bar to the other
-  side.
+  side; while the Workspace has several docked Areas of Tabs, it drags the File Bar as a whole Area
+  instead, as [`workbench.md`](workbench.md#panel-workspace) says.
 
 ## File overlay
 

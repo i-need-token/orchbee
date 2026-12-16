@@ -20,7 +20,7 @@ import {
 	type TabTitleMark,
 } from '@orchbee/tab-strip';
 import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
-import { memo, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { memo, useState, type PointerEvent, type ReactNode, type SyntheticEvent } from 'react';
 
 import { useWorkbenchTabIcons } from '../../hooks/useWorkbenchTabIcons';
 import type {
@@ -92,6 +92,11 @@ interface WorkbenchTabBarProps {
 		| undefined;
 	readonly onDraggingChange?: ((dragging: boolean) => void) | undefined;
 	/**
+	 * Follows a press on the row's blank space, which a drag turns into moving its docked Area among
+	 * several; absent, the press does nothing of its own.
+	 */
+	readonly onBlankPointerDown?: ((event: PointerEvent<HTMLElement>) => void) | undefined;
+	/**
 	 * Carries on a drag of a Tab, or of a Tab Group by its name, that left the row, and answers whether
 	 * it does; absent, such a drag stays in the row.
 	 */
@@ -133,6 +138,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	onNewTerminal,
 	onCloseTabs,
 	onDraggingChange,
+	onBlankPointerDown,
 	onTabDragDetach,
 	focusRequest,
 	getTabCreationAvailability,
@@ -178,6 +184,9 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 				// Only the row's blank space opens the Area's menu; a Tab and a control keep theirs.
 				onContextMenu={(event) => {
 					if (!onBlankSpace(event)) event.preventBaseUIHandler();
+				}}
+				onPointerDown={(event) => {
+					if (onBlankSpace(event)) onBlankPointerDown?.(event);
 				}}
 				ref={setRoot}
 			>

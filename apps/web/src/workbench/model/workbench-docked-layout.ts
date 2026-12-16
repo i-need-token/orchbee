@@ -3,6 +3,12 @@ import type { PanelFocusDirection } from '../components/workbench-panel-workspac
 
 type WorkbenchDockedSplit = Extract<WorkbenchDockedArea, { readonly kind: 'split' }>;
 
+/** One Area of a layout: an Area of Tabs or the File Bar. */
+type WorkbenchDockedLeaf = Exclude<WorkbenchDockedArea, { readonly kind: 'split' }>;
+
+/** A side of a docked Area, where another one moves beside it. */
+type WorkbenchDockedSide = 'above' | 'below' | 'left' | 'right';
+
 /** Names the split of a Workspace the authority lays out in no Areas, which no command reaches. */
 const IMPLICIT_SPLIT_ID = 'implicit';
 
@@ -133,6 +139,86 @@ export function neighborDockedAreas(
 	};
 	visit(layout);
 	return neighbors;
+}
+
+/** Whether a part of a layout is the Area `leaf`. */
+function isLeaf(node: WorkbenchDockedArea, leaf: WorkbenchDockedLeaf): boolean {
+	switch (node.kind) {
+		case 'split':
+			return false;
+		case 'file-bar':
+			return leaf.kind === 'file-bar';
+		case 'tabs':
+			return leaf.kind === 'tabs' && leaf.terminalContextId === node.terminalContextId;
+	}
+}
+
+/** `node` without the Area `leaf` below it, the other part of its split taking the split's place. */
+function withoutLeaf(
+	node: WorkbenchDockedArea,
+	leaf: WorkbenchDockedLeaf,
+): WorkbenchDockedArea | null {
+	if (node.kind !== 'split') return null;
+	if (isLeaf(node.first, leaf)) return node.second;
+	if (isLeaf(node.second, leaf)) return node.first;
+	const first = withoutLeaf(node.first, leaf);
+	if (first !== null) return { ...node, first };
+	const second = withoutLeaf(node.second, leaf);
+	return second === null ? null : { ...node, second };
+}
+
+/** `node` with `leaf` on `side` of the Area `beside`, which gives it half its place. */
+function withLeafBeside(
+	node: WorkbenchDockedArea,
+	beside: WorkbenchDockedLeaf,
+	leaf: WorkbenchDockedLeaf,
+	side: WorkbenchDockedSide,
+): WorkbenchDockedArea | null {
+	if (isLeaf(node, beside)) {
+		const before = side === 'left' || side === 'above';
+		return {
+			first: before ? leaf : node,
+			kind: 'split',
+			orientation: side === 'left' || side === 'right' ? 'horizontal' : 'vertical',
+			ratio: 0.5,
+			second: before ? node : leaf,
+			splitId: '',
+		};
+	}
+	if (node.kind !== 'split') return null;
+	const first = withLeafBeside(node.first, beside, leaf, side);
+	if (first !== null) return { ...node, first };
+	const second = withLeafBeside(node.second, beside, leaf, side);
+	return second === null ? null : { ...node, second };
+}
+
+/** Whether two layouts set the same Areas in the same splits, whatever their shares. */
+function arrangedAs(node: WorkbenchDockedArea, other: WorkbenchDockedArea): boolean {
+	if (node.kind !== 'split' || other.kind !== 'split') {
+		return other.kind !== 'split' && isLeaf(node, other);
+	}
+	return (
+		node.orientation === other.orientation &&
+		arrangedAs(node.first, other.first) &&
+		arrangedAs(node.second, other.second)
+	);
+}
+
+/**
+ * Whether moving the docked Area `moved` to `side` of the docked Area `target` changes `layout`, as
+ * the Session decides: an Area onto its own edge, a layout of one Area, and a move that leaves every
+ * Area where it stood change nothing.
+ */
+export function movesDockedArea(
+	layout: WorkbenchDockedArea,
+	moved: WorkbenchDockedLeaf,
+	target: WorkbenchDockedLeaf,
+	side: WorkbenchDockedSide,
+): boolean {
+	if (isLeaf(target, moved)) return false;
+	const rest = withoutLeaf(layout, moved);
+	const after = rest === null ? null : withLeafBeside(rest, target, moved, side);
+	return after !== null && !arrangedAs(after, layout);
 }
 
 /** The least room an Area of Tabs takes, as the terminal area always kept beside the File Bar. */
