@@ -8,7 +8,7 @@ use crate::{
     identity::PromptId,
     json::read_object,
     request::Operation,
-    value::{CommitName, Counter, FilePath, InvalidValue, List, SafeInteger, Text, some},
+    value::{CommitName, Counter, FilePath, InvalidValue, List, SafeInteger, Signed, Text, some},
 };
 
 /// Which notice of a subscription a record is.
@@ -483,6 +483,19 @@ pub enum RelayUpdate {
     },
 }
 
+/// `fs.follow`'s Snapshot or Update: the followed file as it is now.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct FollowState {
+    /// Counts the files the path held since the follow started, from 0: it grows when the file
+    /// shrank or another file took its place, whose bytes then count from offset 0.
+    pub epoch: SafeInteger,
+    /// The size in bytes.
+    pub size: SafeInteger,
+    /// The modification time in milliseconds since the Unix epoch.
+    pub mtime_ms: Signed,
+}
+
 /// One Notice record's JSON body.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum FilesNotice {
@@ -496,6 +509,8 @@ pub enum FilesNotice {
     RelaySnapshot(RelaySnapshot),
     /// `relay.subscribe`'s Update.
     RelayUpdate(RelayUpdate),
+    /// `fs.follow`'s Snapshot or Update.
+    FollowState(FollowState),
 }
 
 /// Reads the JSON body of a Notice record that a subscription of `operation` streams as `kind`.
@@ -521,6 +536,7 @@ pub fn parse_notice(
         (Operation::RelaySubscribe, NoticeKind::Update) => {
             FilesNotice::RelayUpdate(read_object(json)?)
         }
+        (Operation::FsFollow, _) => FilesNotice::FollowState(read_object(json)?),
         _ => return Err(InvalidValue),
     })
 }
@@ -534,6 +550,7 @@ pub fn encode_notice(notice: &FilesNotice) -> Vec<u8> {
         FilesNotice::ScmSummary(summary) => serde_json::to_vec(summary),
         FilesNotice::RelaySnapshot(snapshot) => serde_json::to_vec(snapshot),
         FilesNotice::RelayUpdate(update) => serde_json::to_vec(update),
+        FilesNotice::FollowState(state) => serde_json::to_vec(state),
     };
     encoded.expect("every notice value encodes as JSON")
 }

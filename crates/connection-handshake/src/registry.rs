@@ -200,6 +200,13 @@ pub const MACHINE_RELEASE: &str = "machine-release";
 /// `confirmation-decline` Panel Agent actions. A Client without it shows nothing about them.
 pub const AGENT_CONFIRMATION: &str = "agent-confirmation";
 
+/// The `client-server` capability before a Client may follow, while it shows an Agent's
+/// conversation, the record that Agent keeps of it: the `conversation` Panel Agent read names the
+/// record a Presentation's Agent writes now and the folder its parts sit in, and the File Bar's
+/// `fs.follow` follows that record's growth on the machine that runs the terminal, where `fs.read`
+/// then reads it. It requires `files-terminal`, so an answer without that name never lists it.
+pub const AGENT_CONVERSATION: &str = "agent-conversation";
+
 /// The `client-server` capability before a Client may send the `completion-acknowledge` Panel
 /// Agent action, which marks an Agent's finished turn as seen without typing into its terminal. A
 /// Client without it leaves a finished turn to typed input.
@@ -399,6 +406,7 @@ impl ConnectionKind {
             Self::ClientServer => &[
                 AGENT_COMPLETION_ACKNOWLEDGE,
                 AGENT_CONFIRMATION,
+                AGENT_CONVERSATION,
                 AGENT_INPUT_AREA,
                 AGENT_PROVIDER_DOUBAO,
                 CHILD_TERMINAL_ACTIONS,
@@ -467,6 +475,7 @@ impl ConnectionKind {
             Self::ClientServer => capability_set(&[
                 AGENT_COMPLETION_ACKNOWLEDGE,
                 AGENT_CONFIRMATION,
+                AGENT_CONVERSATION,
                 AGENT_INPUT_AREA,
                 AGENT_PROVIDER_DOUBAO,
                 CHILD_TERMINAL_ACTIONS,

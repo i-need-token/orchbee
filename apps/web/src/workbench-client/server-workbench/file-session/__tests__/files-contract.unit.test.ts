@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import {
+	FILES_FOLLOW_STREAM,
 	FILES_OPERATIONS,
 	FILES_READ_CHUNK,
 	FILES_RELAY_STREAM,
@@ -53,6 +54,9 @@ const historyCorpus = z
 const searchCorpus = z
 	.looseObject({ replies: documents, requests: documents })
 	.parse(await readSchemaFile('files-search-conformance-v1.json'));
+const conversationCorpus = z
+	.looseObject({ notices: documents, replies: documents, requests: documents })
+	.parse(await readSchemaFile('agent-conversation-conformance-v1.json'));
 /**
  * A capability's documents for its own operations. Its documents for the operations of other
  * capabilities, such as a Save As grant, an export read or a history read, belong to slices this
@@ -69,19 +73,24 @@ const editDocument = ownDocument(editCorpus);
 const historyDocument = ownDocument(historyCorpus);
 /** Every capability's documents, which the binding admits or refuses for the operations it binds. */
 const corpus = {
-	notices: filesCorpus.notices,
+	notices: {
+		invalid: [...filesCorpus.notices.invalid, ...conversationCorpus.notices.invalid],
+		valid: [...filesCorpus.notices.valid, ...conversationCorpus.notices.valid],
+	},
 	replies: {
 		invalid: [
 			...filesCorpus.replies.invalid,
 			...editCorpus.replies.invalid.filter(editDocument),
 			...historyCorpus.replies.invalid.filter(historyDocument),
 			...searchCorpus.replies.invalid,
+			...conversationCorpus.replies.invalid,
 		],
 		valid: [
 			...filesCorpus.replies.valid,
 			...editCorpus.replies.valid.filter(editDocument),
 			...historyCorpus.replies.valid.filter(historyDocument),
 			...searchCorpus.replies.valid,
+			...conversationCorpus.replies.valid,
 		],
 	},
 	requests: {
@@ -90,12 +99,14 @@ const corpus = {
 			...editCorpus.requests.invalid.filter(editDocument),
 			...historyCorpus.requests.invalid.filter(historyDocument),
 			...searchCorpus.requests.invalid,
+			...conversationCorpus.requests.invalid,
 		],
 		valid: [
 			...filesCorpus.requests.valid,
 			...editCorpus.requests.valid.filter(editDocument),
 			...historyCorpus.requests.valid.filter(historyDocument),
 			...searchCorpus.requests.valid,
+			...conversationCorpus.requests.valid,
 		],
 	},
 };
@@ -131,6 +142,7 @@ interface BoundStream {
 }
 
 const EVENTS_STREAMS: ReadonlyMap<string, BoundStream> = new Map<string, BoundStream>([
+	['fs.follow', FILES_FOLLOW_STREAM],
 	['fs.subscribe', FILES_ROOT_STREAM],
 	['relay.subscribe', FILES_RELAY_STREAM],
 	['scm.subscribe', FILES_SCM_STREAM],

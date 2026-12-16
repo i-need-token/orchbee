@@ -6,6 +6,7 @@
 			"capabilities": [
 				{ "name": "agent-completion-acknowledge", "addedIn": "0.1.0-beta.25" },
 				{ "name": "agent-confirmation", "addedIn": "0.1.0-beta.23" },
+				{ "name": "agent-conversation", "addedIn": "0.1.0-beta.34" },
 				{ "name": "agent-input-area", "addedIn": "0.1.0" },
 				{ "name": "agent-provider-doubao", "addedIn": "0.1.0-beta.31" },
 				{ "name": "child-terminal-actions", "addedIn": "0.1.0-beta.27" },
@@ -195,6 +196,9 @@
 		{
 			"path": "schemas/connection/v1/fixtures/valid.json",
 			"sha256": "ae53f043efb489ed56914789ae78df933dba81734b7e472cfe70236e271d1f9a"
+		},
+		{
+			"path": "schemas/files/v1/agent-conversation-conformance-v1.json"
 		},
 		{
 			"path": "schemas/files/v1/files-conformance-v1.json"
@@ -485,6 +489,9 @@
 		{
 			"path": "schemas/workbench/v1/workbench-panel-agent-conformance-v1.json",
 			"sha256": "05922fe8c01ed8297e85a00ad7c3483855860fb3a0bf2561ec4d6e4b548443cf"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-panel-agent-conversation-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-panel-graphics-conformance-v1.json",

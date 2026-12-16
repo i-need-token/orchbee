@@ -16,8 +16,11 @@ use std::{
 };
 
 mod claude;
+mod records;
 mod run_tables;
 mod session_stores;
+
+pub(crate) use records::{ConversationRun, RecordMemory, locate, locates};
 
 /// A record or session written this long before the instant it must follow still counts: Agents
 /// write some times in whole seconds.

@@ -168,6 +168,7 @@ fn read_presentation_agent<G: Guard>(
         | PanelAgentOutcome::Confirmations { .. }
         | PanelAgentOutcome::ConfirmationChosen { .. }
         | PanelAgentOutcome::CompletionAcknowledged { .. }
+        | PanelAgentOutcome::Conversation { .. }
         | PanelAgentOutcome::PresentationsRead { .. }
         | PanelAgentOutcome::Explained { .. }
         | PanelAgentOutcome::Identified { .. }
@@ -216,6 +217,7 @@ fn fence_presentation_agent<G: Guard>(
         | PanelAgentOutcome::Confirmations { .. }
         | PanelAgentOutcome::ConfirmationChosen { .. }
         | PanelAgentOutcome::CompletionAcknowledged { .. }
+        | PanelAgentOutcome::Conversation { .. }
         | PanelAgentOutcome::PresentationsRead { .. }
         | PanelAgentOutcome::Explained { .. }
         | PanelAgentOutcome::Identified { .. }

@@ -12,6 +12,7 @@ mod edit;
 mod entry;
 mod error;
 mod exit;
+mod follows;
 mod fs;
 mod git;
 mod grants;

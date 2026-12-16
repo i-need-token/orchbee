@@ -113,6 +113,40 @@ const PresentationConfirmationRowSchema = z
 	})
 	.refine((row) => row.confirmation === null || row.binding !== null)
 	.readonly();
+const conversationPath = z
+	.string()
+	.refine(
+		(v) => v.length > 0 && !v.includes('\u0000') && new TextEncoder().encode(v).length <= 4096,
+	);
+/**
+ * The record the Agent in a Presentation's terminal writes now, on the terminal's machine, or why
+ * there is none; `directory` holds the record's parts, such as a subagent's own record.
+ */
+const AgentConversationSchema = z.discriminatedUnion('kind', [
+	z
+		.strictObject({
+			kind: z.literal('located'),
+			provider: z.enum(['claude-code', 'codex', 'antigravity']),
+			conversationId: z.string().regex(/^[0-9A-Za-z_-]{1,128}$/u),
+			record: conversationPath,
+			directory: conversationPath.nullable(),
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('absent'),
+			reason: z.enum([
+				'no-agent',
+				'unsupported-agent',
+				'not-started',
+				'not-found',
+				'shared-directory',
+				'other-machine',
+			]),
+		})
+		.readonly(),
+]);
+export type AgentConversation = z.infer<typeof AgentConversationSchema>;
 const PanelAgentActionSchema = z.discriminatedUnion('kind', [
 	z
 		.strictObject({
@@ -230,6 +264,10 @@ const PanelAgentActionSchema = z.discriminatedUnion('kind', [
 			presentationId: TerminalPresentationIdSchema,
 			expectedBinding: WorkbenchPresentationBindingSchema,
 		})
+		.readonly(),
+	/** The record the Agent in the Presentation's terminal writes now, read only while it is shown. */
+	z
+		.strictObject({ kind: z.literal('conversation'), presentationId: TerminalPresentationIdSchema })
 		.readonly(),
 ]);
 /** Server-owned completion acknowledgement, independent of provider status and Client unread state. */
@@ -735,6 +773,13 @@ const PanelAgentOutcomeSchema = z.discriminatedUnion('kind', [
 			presentationId: TerminalPresentationIdSchema,
 			binding: WorkbenchPresentationBindingSchema,
 			changed: z.boolean(),
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('conversation'),
+			presentationId: TerminalPresentationIdSchema,
+			conversation: AgentConversationSchema,
 		})
 		.readonly(),
 	z.strictObject({ kind: z.literal('failed'), reason: PanelAgentFailureSchema }).readonly(),

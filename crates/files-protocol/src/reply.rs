@@ -894,7 +894,8 @@ pub fn parse_reply(operation: Operation, json: &[u8]) -> Result<FilesReply, Inva
         return Ok(FilesReply::Error(reply.error));
     }
     Ok(match operation {
-        Operation::FsSubscribe
+        Operation::FsFollow
+        | Operation::FsSubscribe
         | Operation::ScmSubscribe
         | Operation::RelaySubscribe
         | Operation::FsReadChunk => return Err(InvalidValue),

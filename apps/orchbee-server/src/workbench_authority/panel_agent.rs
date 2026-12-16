@@ -379,14 +379,16 @@ impl WorkbenchAuthority {
         };
         match &request.action {
             // Host diagnostics and physical titles are composed by LocalTerminalService, never by
-            // the canonical owner. Identity results belong to the Session's process observation.
+            // the canonical owner. Identity results belong to the Session's process observation,
+            // and a conversation's record to the Client connection that shows it.
             Action::Explain { .. }
             | Action::Titles { .. }
             | Action::PresentationTitles { .. }
             | Action::Identify { .. }
             | Action::Confirmations { .. }
             | Action::ConfirmationChoose { .. }
-            | Action::ConfirmationDecline { .. } => Err(Failure::Unavailable),
+            | Action::ConfirmationDecline { .. }
+            | Action::Conversation { .. } => Err(Failure::Unavailable),
             Action::CompletionAcknowledge {
                 presentation_id,
                 expected_binding,
@@ -513,7 +515,8 @@ impl WorkbenchAuthority {
                     | Action::Confirmations { .. }
                     | Action::ConfirmationChoose { .. }
                     | Action::ConfirmationDecline { .. }
-                    | Action::CompletionAcknowledge { .. } => None,
+                    | Action::CompletionAcknowledge { .. }
+                    | Action::Conversation { .. } => None,
                 };
                 let binding = if let Some(id) = presentation_id {
                     if membership.owners.get(id) != Some(panel_id) {

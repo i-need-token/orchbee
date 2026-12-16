@@ -15,8 +15,8 @@ use std::{
 };
 
 use orchbee_files_protocol::{
-    CallClose, CallId, Chunk, ConnectionId, FilesNotice, FilesRecord, FilesReply, FrameKind,
-    LaneId, LinkMessage, encode_link_message, encode_notice, encode_reply,
+    CallClose, CallId, Chunk, ConnectionId, FilesError, FilesNotice, FilesRecord, FilesReply,
+    FrameKind, LaneId, LinkMessage, encode_link_message, encode_notice, encode_reply,
 };
 
 use crate::outbound::{self, Outbound};
@@ -177,6 +177,11 @@ pub(crate) struct Call {
 }
 
 impl Call {
+    /// The call's identity.
+    pub(crate) const fn id(&self) -> CallId {
+        self.id
+    }
+
     /// The connection that made the call.
     pub(crate) const fn connection(&self) -> ConnectionId {
         self.connection
@@ -294,6 +299,11 @@ impl Events {
         let record = FilesRecord::Notice(encode_notice(notice));
         let frame = outbound::frame(self.call.id, FrameKind::Update, &record);
         self.call.calls.outbound.update(self.call.id, notice, frame);
+    }
+
+    /// Ends the subscription with `error` as its Result record.
+    pub(crate) fn fail(self, error: &FilesError) {
+        self.call.reply(&FilesReply::Error(error.clone()));
     }
 }
 

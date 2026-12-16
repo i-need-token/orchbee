@@ -29,6 +29,13 @@ use crate::{blocking::Helpers, fs::background};
 
 type Answer = Box<dyn FnOnce(Result<Chunk, FilesError>) + Send>;
 
+/// The file a read opens: one its Workspace's scope admitted, or one `admission` admits until it
+/// no longer does, after which the read serves no chunk.
+pub(crate) struct ReadFile {
+    pub(crate) path: PathBuf,
+    pub(crate) admission: Option<super::Admission>,
+}
+
 /// How far a read got.
 pub(super) enum Stage {
     Opening(VecDeque<Waiting>),
@@ -61,18 +68,19 @@ impl Stage {
 }
 
 impl Transfers {
-    /// Opens transfer `transfer` of `connection` on `lane` to read `path`, which scope admitted.
-    /// `done` receives what the read found, or why it did not open.
+    /// Opens transfer `transfer` of `connection` on `lane` to read `file`. `done` receives what
+    /// the read found, or why it did not open.
     pub(crate) fn open(
         &self,
         connection: ConnectionId,
         lane: LaneId,
         transfer: TransferId,
-        path: PathBuf,
+        file: ReadFile,
         request: ReadRequest,
         done: impl FnOnce(Result<ReadFacts, Unopened>) + Send + 'static,
     ) {
-        match self.begin(connection, lane, transfer) {
+        let ReadFile { path, admission } = file;
+        match self.begin_admitted(connection, lane, transfer, admission) {
             Ok(opening) => opening.read_file(path, request, done),
             Err(refusal) => done(Err(refusal)),
         }
@@ -91,10 +99,25 @@ impl Transfers {
         lane: LaneId,
         transfer: TransferId,
     ) -> Result<Opening, Unopened> {
+        self.begin_admitted(connection, lane, transfer, None)
+    }
+
+    /// [`Self::begin`] for a read that `admission`, when present, admits in place of the
+    /// Workspace's scope.
+    fn begin_admitted(
+        &self,
+        connection: ConnectionId,
+        lane: LaneId,
+        transfer: TransferId,
+        admission: Option<super::Admission>,
+    ) -> Result<Opening, Unopened> {
         let key = (connection, transfer);
         let mut table = lock(&self.shared);
         table.admit(key)?;
         let instance = table.insert(key, lane, Kind::Read(Stage::Opening(VecDeque::new())));
+        if let Some(open) = table.open.get_mut(&key) {
+            open.admission = admission;
+        }
         Ok(Opening {
             shared: Arc::clone(&self.shared),
             helpers: self.helpers.clone(),
@@ -123,6 +146,24 @@ impl Transfers {
             answer: Box::new(answer),
         };
         let mut table = lock(&self.shared);
+        let revoked = table.open.get(&key).is_some_and(|open| {
+            open.admission
+                .as_ref()
+                .is_some_and(|admission| !admission())
+        });
+        if revoked {
+            let removed = table.remove(&key);
+            drop(table);
+            if let Some(Transfer {
+                kind: Kind::Read(stage),
+                ..
+            }) = removed
+            {
+                discard(&self.helpers, vec![stage]);
+            }
+            (request.answer)(Err(FilesError::new(ErrorCode::Denied)));
+            return;
+        }
         let Some(Transfer {
             kind: Kind::Read(stage),
             ..

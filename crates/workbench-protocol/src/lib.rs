@@ -310,10 +310,12 @@ pub use command::{
 
 pub use command::{
     AgentCompletion, AgentConfirmationChoice, AgentConfirmationKind, AgentConfirmationPress,
-    AgentConfirmationView, AgentConfirmationWait, AgentDetectionEvaluation, AgentDetectionEvidence,
+    AgentConfirmationView, AgentConfirmationWait, AgentConversation, AgentConversationAbsence,
+    AgentConversationProvider, AgentDetectionEvaluation, AgentDetectionEvidence,
     AgentDetectionManifest, AgentDetectionRule, AgentDetectionSample, AgentManifestSource,
     AgentManifestWarning, AgentManifestWarningKind, AgentScreenExplanation,
     MAXIMUM_AGENT_CONFIRMATION_ROWS, MAXIMUM_AGENT_CONFIRMATION_TEXT_BYTES,
+    MAXIMUM_AGENT_CONVERSATION_ID_BYTES, MAXIMUM_AGENT_CONVERSATION_PATH_BYTES,
     MAXIMUM_ENCODED_PANEL_AGENT_RESULT_BYTES, MAXIMUM_PANEL_AGENT_READ_ROWS,
     MAXIMUM_PRESENTATION_TITLE_BYTES, MAXIMUM_PRESENTATION_TITLE_ROWS,
     MAXIMUM_TERMINAL_AGENT_CHANGES, MAXIMUM_TERMINAL_AGENT_STATE_ROWS,

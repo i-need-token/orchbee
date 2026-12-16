@@ -305,6 +305,24 @@ impl LocalTerminalService {
             .workbench_session_matches(session)
     }
 
+    /// The record the Agent in `presentation`'s terminal writes now, located with `memory`: the
+    /// Session lock is held only to name the Agent's run, and the record is located outside it.
+    pub(crate) fn agent_conversation(
+        &self,
+        presentation: &orchbee_workbench_protocol::TerminalPresentationId,
+        memory: &mut crate::session_coordinator::RecordMemory,
+    ) -> orchbee_workbench_protocol::AgentConversation {
+        use orchbee_workbench_protocol::{AgentConversation, AgentConversationAbsence};
+        let probe = match self.coordinator.lock() {
+            Ok(coordinator) => coordinator.conversation_probe(presentation),
+            Err(_) => Err(AgentConversationAbsence::NotFound),
+        };
+        match probe {
+            Ok(probe) => crate::session_coordinator::locate_conversation(&probe, memory),
+            Err(reason) => AgentConversation::Absent { reason },
+        }
+    }
+
     /// The production prepared-read provider for Agent OBAP reads. One
     /// private four-second window is minted here — after the executor's
     /// policy gate has already admitted this request and before any

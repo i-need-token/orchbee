@@ -77,6 +77,7 @@ pub fn settled_states(
         | PanelAgentOutcome::Confirmations { .. }
         | PanelAgentOutcome::ConfirmationChosen { .. }
         | PanelAgentOutcome::CompletionAcknowledged { .. }
+        | PanelAgentOutcome::Conversation { .. }
         | PanelAgentOutcome::PresentationsRead { .. }
         | PanelAgentOutcome::Explained { .. }
         | PanelAgentOutcome::Identified { .. }

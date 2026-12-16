@@ -19,8 +19,8 @@ use std::{
 };
 
 use orchbee_connection_handshake::{
-    AGENT_PROVIDER_DOUBAO, AcceptorLoad, AcceptorMessage, AcceptorProfile, Build,
-    CANDIDATE_DEADLINE, CLIENT_KIND, CONFIGURED_COMMAND_SOURCE_EXITED, CapabilityName,
+    AGENT_CONVERSATION, AGENT_PROVIDER_DOUBAO, AcceptorLoad, AcceptorMessage, AcceptorProfile,
+    Build, CANDIDATE_DEADLINE, CLIENT_KIND, CONFIGURED_COMMAND_SOURCE_EXITED, CapabilityName,
     CohortIdentity, ConnectionKind, Decision, DrainResult, ENDED_BEFORE_RESTART, ExitResult,
     Extensions, FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH, FILES_TERMINAL,
     LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED, ProductVersion, RECONNECT, ReadError, RequestKind,
@@ -131,7 +131,7 @@ impl ServerIdentity {
     }
 
     /// This identity for a Server that runs no File Bar, which therefore lists none of `files`,
-    /// `files-edit`, `files-history`, `files-search` and `files-terminal`.
+    /// `files-edit`, `files-history`, `files-search`, `files-terminal` and `agent-conversation`.
     pub(crate) fn without_file_bar(mut self) -> Self {
         self.profile.capabilities = self
             .profile
@@ -140,7 +140,8 @@ impl ServerIdentity {
             .without(FILES_EDIT)
             .without(FILES_HISTORY)
             .without(FILES_SEARCH)
-            .without(FILES_TERMINAL);
+            .without(FILES_TERMINAL)
+            .without(AGENT_CONVERSATION);
         self
     }
 }
@@ -444,6 +445,7 @@ fn handle_candidate_control(
                 worktree_branch_removal: answer.capabilities.contains(WORKTREE_BRANCH_REMOVAL),
                 workbench_areas: answer.capabilities.contains(WORKBENCH_AREAS),
                 workbench_web_pages: answer.capabilities.contains(WORKBENCH_WEB_PAGES),
+                agent_conversation: answer.capabilities.contains(AGENT_CONVERSATION),
             };
             // The answer's capabilities, which the File Bar relay checks, when it lists `files`.
             let files = answer
@@ -665,6 +667,7 @@ fn handle_candidate_control(
         .zip(orchbee_files_protocol::ConnectionId::new(generation.get()))
         .map(|((bar, capabilities), connection)| {
             bar.relay(connection, workbench.file_bar_grant(), capabilities)
+                .admitting_follows(workbench_connection.agent_conversations())
         });
     let connection_result = application_connection::run_network(
         &stream,

@@ -178,7 +178,8 @@ pub(super) fn workbench(request: &WorkbenchRequest) -> Effect {
             | PanelAgentAction::States { .. }
             | PanelAgentAction::Observe { .. }
             | PanelAgentAction::Read { .. }
-            | PanelAgentAction::Confirmations { .. } => Read,
+            | PanelAgentAction::Confirmations { .. }
+            | PanelAgentAction::Conversation { .. } => Read,
             PanelAgentAction::ReportPresentation { .. }
             | PanelAgentAction::Report { .. }
             | PanelAgentAction::ConfirmationChoose { .. }

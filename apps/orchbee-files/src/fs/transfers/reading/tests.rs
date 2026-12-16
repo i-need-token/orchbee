@@ -56,7 +56,10 @@ fn open(
         connection(),
         lane(transfer),
         id(transfer),
-        path.to_path_buf(),
+        ReadFile {
+            path: path.to_path_buf(),
+            admission: None,
+        },
         request,
         move |result| send.send(result).unwrap(),
     );

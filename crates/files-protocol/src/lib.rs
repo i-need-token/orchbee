@@ -27,8 +27,8 @@ pub use link::{
     read_link_message, write_link_message,
 };
 pub use notice::{
-    BusyOperation, Change, ChangeKind, FilesNotice, FsSnapshot, FsUpdate, GitProgram, GitState,
-    Head, NoticeKind, OperatingSystem, Prompt, PromptKind, RelaySnapshot, RelayUpdate,
+    BusyOperation, Change, ChangeKind, FilesNotice, FollowState, FsSnapshot, FsUpdate, GitProgram,
+    GitState, Head, NoticeKind, OperatingSystem, Prompt, PromptKind, RelaySnapshot, RelayUpdate,
     RepositoryKind, RepositoryOperation, Root, ScmRepository, ScmSubmodules, ScmSummary, Separator,
     StatusCounts, Upstream, WatchState, encode_notice, parse_notice,
 };

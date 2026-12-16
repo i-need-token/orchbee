@@ -406,6 +406,19 @@
 						}
 					},
 					"required": ["kind", "presentationId", "expectedBinding"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "conversation"
+						},
+						"presentationId": {
+							"$ref": "#/$defs/identity"
+						}
+					},
+					"required": ["kind", "presentationId"]
 				}
 			]
 		},
@@ -818,6 +831,22 @@
 						}
 					},
 					"required": ["kind", "presentationId", "binding", "changed"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "conversation"
+						},
+						"presentationId": {
+							"$ref": "#/$defs/identity"
+						},
+						"conversation": {
+							"$ref": "#/$defs/conversation"
+						}
+					},
+					"required": ["kind", "presentationId", "conversation"]
 				}
 			]
 		},
@@ -1752,6 +1781,66 @@
 					}
 				}
 			}
+		},
+		"conversationPath": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 4096,
+			"pattern": "^[^\\u0000]+$"
+		},
+		"conversation": {
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "located"
+						},
+						"provider": {
+							"enum": ["claude-code", "codex", "antigravity"]
+						},
+						"conversationId": {
+							"type": "string",
+							"pattern": "^[0-9A-Za-z_-]{1,128}$"
+						},
+						"record": {
+							"$ref": "#/$defs/conversationPath"
+						},
+						"directory": {
+							"anyOf": [
+								{
+									"$ref": "#/$defs/conversationPath"
+								},
+								{
+									"type": "null"
+								}
+							]
+						}
+					},
+					"required": ["kind", "provider", "conversationId", "record", "directory"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "absent"
+						},
+						"reason": {
+							"enum": [
+								"no-agent",
+								"unsupported-agent",
+								"not-started",
+								"not-found",
+								"shared-directory",
+								"other-machine"
+							]
+						}
+					},
+					"required": ["kind", "reason"]
+				}
+			]
 		}
 	}
 }
