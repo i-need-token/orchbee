@@ -347,7 +347,7 @@ export function useWorkbenchAuthorityNotice(
 			areaCommands: authority.areaCommands,
 			childTerminalActions: authority.childTerminalActions,
 			machinePlacement: authority.machinePlacement,
-			webPageCommands: authority.webPageCommands,
+			webContents: authority.webContents,
 			acknowledgeAgentCompletion: authority.acknowledgeAgentCompletion,
 			agentCatalog: authority.agentCatalog,
 			agentConfirmations: authority.agentConfirmations,

@@ -147,6 +147,8 @@ import {
 import { buildWorkbenchAgentRowMenu } from './utils/workbench-agent-row-menu';
 import { subscribeToNothing } from './utils/subscribeToNothing';
 import { useWebPageCommands } from './web-pages/useWebPageCommands';
+import { useWebPageOpening } from './web-pages/useWebPageOpening';
+import { useWebPagesSandboxed } from './web-pages/useWebPagesSandboxed';
 import { useWorkbenchWebPages } from './web-pages/useWorkbenchWebPages';
 import type { WorkbenchTerminalMenuTarget } from './components/workbench-panel-workspace/types/panel-workspace-view';
 import styles from './Workbench.module.css';
@@ -337,6 +339,7 @@ export function Workbench({
 		() => ({ covers: coveredByOverlay, focus: focusOverlay }),
 		[coveredByOverlay, focusOverlay],
 	);
+	const webPagesSandboxed = useWebPagesSandboxed(webPages);
 	const view = useWorkbench({
 		actionRuntime,
 		agentObservationSource,
@@ -363,6 +366,7 @@ export function Workbench({
 		storage: layoutStorage,
 		suppressClientUpdateFailureNotice,
 		terminalSurfaceAvailable: terminalSurface !== undefined,
+		webPagesShown: webPagesSandboxed !== null,
 	});
 	const { navigateAgent } = view;
 	React.useEffect(
@@ -797,11 +801,21 @@ export function Workbench({
 		configuredCommandKeys: configuredCommandKeys.keys,
 		platform: shortcutPlatform,
 		projectWorkspaceRuntime,
+		sandboxed: webPagesSandboxed,
 		scopedShortcutBindings: effectiveScopedShortcutBindings,
 		shortcutBindings: effectiveShortcutBindings,
 		storage: layoutStorage,
 		system: desktopFileHost?.local.system ?? 'other',
 		webPages,
+	});
+	useWebPageOpening({
+		actionRuntime,
+		otherMachines,
+		projectWorkspaceRuntime,
+		reportActionOutcome: view.reportActionOutcome,
+		scope: view.actionScope,
+		webContents: authority.webContents,
+		webPages: webPageHost?.pages ?? null,
 	});
 	// The Workbench's own rows of a Tab's menu, in the row of any Area, docked or floating: Move to,
 	// which lists where the whole Tab can go, then Change machine, or for a Tab that is one web page,

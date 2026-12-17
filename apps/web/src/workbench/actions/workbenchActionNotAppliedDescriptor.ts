@@ -1,9 +1,10 @@
-import { workbenchMessages } from '@orchbee/i18n';
+import { webPageMessages, workbenchMessages } from '@orchbee/i18n';
 
 import { PANEL_ACTION_IDS } from '../components/workbench-panel-workspace/actions/panel-action-contracts';
+import type { WorkbenchAuthorityNotice } from '../model/workbench-authority-notice';
 import { WORKBENCH_ACTION_IDS } from './workbench-action-ids';
 
-type WorkbenchNoticeDescriptor = (typeof workbenchMessages)[keyof typeof workbenchMessages];
+type WorkbenchNoticeDescriptor = WorkbenchAuthorityNotice['descriptor'];
 
 /**
  * The TUI's sentence for an Action that was refused or failed, keyed by Action ID, so a control, menu,
@@ -19,6 +20,7 @@ const WORKBENCH_ACTION_NOT_APPLIED: Readonly<Partial<Record<string, WorkbenchNot
 	[WORKBENCH_ACTION_IDS.createTabAfterActive]: workbenchMessages.tabCreateNotCreated,
 	[WORKBENCH_ACTION_IDS.createTerminal]: workbenchMessages.tabCreateNotCreated,
 	[WORKBENCH_ACTION_IDS.createTerminalInCurrentDirectory]: workbenchMessages.tabCreateNotCreated,
+	[WORKBENCH_ACTION_IDS.createWebPage]: webPageMessages.newWebPageFailed,
 	[WORKBENCH_ACTION_IDS.createWorkspace]: workbenchMessages.workspaceCreateNotApplied,
 	[WORKBENCH_ACTION_IDS.duplicateActiveTabs]: workbenchMessages.tabDuplicationNotCreated,
 	[WORKBENCH_ACTION_IDS.moveActivePanelDown]: workbenchMessages.panelsMoveNotApplied,

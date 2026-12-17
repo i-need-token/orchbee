@@ -48,6 +48,8 @@ export const webPageMessages = defineMessages({
 	goForward: message('webPages.goForward'),
 	loading: message('webPages.loading'),
 	moreActions: message('webPages.moreActions'),
+	newWebPage: message('webPages.new'),
+	newWebPageFailed: message('webPages.new.failed'),
 	openInSystemBrowser: message('webPages.openInSystemBrowser'),
 	openInSystemBrowserOnlyOn: message('webPages.openInSystemBrowser.onlyOn'),
 	permissionAllow: message('webPages.permission.allow'),

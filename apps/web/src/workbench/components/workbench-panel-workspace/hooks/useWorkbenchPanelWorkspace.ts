@@ -1,4 +1,4 @@
-import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import { useOrchbeeIntl, webPageMessages, workbenchMessages } from '@orchbee/i18n';
 import type {
 	ActionExecution,
 	ActionInvocationSource,
@@ -321,6 +321,7 @@ export function useWorkbenchPanelWorkspace({
 				intl.formatMessage(workbenchMessages.panelChildTerminalsOverflowLabel, { count }),
 			restore: intl.formatMessage(workbenchMessages.panelMenuRestore),
 			startInNewChildTerminal: intl.formatMessage(workbenchMessages.panelStartInNewChildTerminal),
+			newWebPage: intl.formatMessage(webPageMessages.newWebPage),
 			splitBelow: intl.formatMessage(workbenchMessages.panelSplitBelow),
 			splitRight: intl.formatMessage(workbenchMessages.panelSplitRight),
 			contentMoveRows: {
@@ -1261,6 +1262,21 @@ export function useWorkbenchPanelWorkspace({
 						tabId: activeTab.tabId,
 						terminalContextId,
 					});
+		},
+		newWebPage: (panelId, source) => {
+			if (activeTab === null) return null;
+			const actionId = WORKBENCH_ACTION_IDS.createWebPage;
+			const input = { kind: 'after-panel', panelId, tabId: activeTab.tabId, terminalContextId };
+			const invocation = { scope: panelActions.scope, source };
+			const resolved = actionRuntime.resolveAction(actionId, input, invocation);
+			if (resolved === null || resolved.availability.kind !== 'enabled') return null;
+			return () => {
+				reportActionOutcome(
+					source,
+					() => actionRuntime.execute(actionId, input, invocation),
+					workbenchActionNotAppliedDescriptor(actionId),
+				);
+			};
 		},
 		cancelPanelVisualSelection,
 		cancelClose: () => pendingConfirmationRef.current?.(false),

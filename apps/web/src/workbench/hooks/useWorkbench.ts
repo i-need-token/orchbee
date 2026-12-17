@@ -633,6 +633,8 @@ interface UseWorkbenchOptions {
 	readonly storage: WorkbenchLayoutStorage | undefined;
 	readonly suppressClientUpdateFailureNotice?: boolean | undefined;
 	readonly terminalSurfaceAvailable: boolean;
+	/** Whether Desktop shows pages in this window, where a Session that serves them opens new ones. */
+	readonly webPagesShown: boolean;
 }
 
 export function useWorkbench({
@@ -661,6 +663,7 @@ export function useWorkbench({
 	storage,
 	suppressClientUpdateFailureNotice = false,
 	terminalSurfaceAvailable,
+	webPagesShown,
 }: UseWorkbenchOptions): WorkbenchView {
 	const intl = useOrchbeeIntl();
 	const visibleShortcutLabel = (label: string | null): string | undefined =>
@@ -1525,6 +1528,9 @@ export function useWorkbench({
 	const createDefaultTab = useMemoizedFn(() => {
 		actions.invoke(WORKBENCH_ACTION_IDS.createTerminal, { groupId: null }, 'context-menu');
 	});
+	const createWebPage = useMemoizedFn(() => {
+		actions.invoke(WORKBENCH_ACTION_IDS.createWebPage, undefined, 'context-menu');
+	});
 	const readMachineLevels = () => otherMachines?.getSnapshot().placement?.levels ?? null;
 	const machineLevels = React.useSyncExternalStore(
 		otherMachines?.subscribe ?? subscribeToNothing,
@@ -1592,6 +1598,10 @@ export function useWorkbench({
 		createChildTerminal: createChildTerminalWith,
 		createDefaultTab,
 		createTab: createTabWithProfile,
+		createWebPage:
+			webPagesShown && authorityNotice.authority.webContents !== undefined
+				? createWebPage
+				: undefined,
 		elsewhere: newTerminalsElsewhere,
 		inWorkspace: projectWorkspaceState.activeLocation.kind === 'workspace',
 		launchProfiles: authorityNotice.authority.launchProfiles,

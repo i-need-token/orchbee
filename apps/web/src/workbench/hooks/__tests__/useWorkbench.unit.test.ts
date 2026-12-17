@@ -37,6 +37,7 @@ function WorkbenchHarness({ actionRuntime, isUserInteraction, storage }: Workben
 		shortcutPlatform: 'apple',
 		storage,
 		terminalSurfaceAvailable: false,
+		webPagesShown: false,
 	});
 	workbench.onLeftPanelResize({ inPixels: 318.4 });
 	workbench.onLayoutChanged({}, { isUserInteraction });
