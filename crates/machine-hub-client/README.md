@@ -50,7 +50,7 @@ outside addresses included, leaves from the Machine, and nothing falls back to t
   the system picks, and runs only while its Machine has pages.
 - A page has 10 seconds for its handshake, a CONNECT waits up to 25 seconds for the Machine, which
   stays within the 30 seconds Chromium allows, and the reply codes follow the refusal, though
-  Chromium reads every refusal alike. The front serves at most 128 connections at once, the
+  Chromium reads every refusal alike. The front serves at most 192 connections at once, the
   Machine's bound of `tcp` channels.
 - Each direction ends on its own. Once the page's side ended, the channel is cancelled when the
   far end stays silent for 5 seconds; `stop` ends every connection and waits up to 2 seconds.

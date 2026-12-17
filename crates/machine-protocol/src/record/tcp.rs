@@ -9,11 +9,11 @@ use serde::{Deserialize, Serialize};
 use crate::TcpHost;
 
 /// The most `tcp` channels one Machine keeps open at once. The hub resets an `open` beyond it with
-/// `capacity`, and so does the helper on its link. It holds two pages' sockets through one SOCKS
-/// proxy at Chromium's own bounds, 32 for ordinary requests and 32 for WebSockets each, and leaves
-/// half of the link's 256 opener channels to the Session, node, relay, files, route and install
-/// channels.
-pub const MAXIMUM_TCP_CHANNELS: usize = 128;
+/// `capacity`, and so does the helper on its link. It holds one page partition's requests through a
+/// SOCKS proxy at Chromium's own bound of 128 sockets, with 64 more for WebSockets and other
+/// partitions, and leaves 64 of the link's 256 opener channels to the Session, node, relay, files,
+/// route and install channels.
+pub const MAXIMUM_TCP_CHANNELS: usize = 192;
 
 /// A TCP destination as the remote machine reads it: its `host` means there what a program of the
 /// helper's user would connect to, `localhost` and the machine's own network names included.
