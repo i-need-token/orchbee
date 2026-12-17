@@ -12,7 +12,7 @@ import * as React from 'react';
 import type {
 	WorkbenchWebPageDownload,
 	WorkbenchWebPages,
-} from '../../../../../../../../../../types/workbench-web-pages';
+} from '../../../../types/workbench-web-pages';
 import styles from './WebPageDownloads.module.css';
 
 interface WebPageDownloadsProps {

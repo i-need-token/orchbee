@@ -11,7 +11,7 @@ import {
 } from '@orchbee/ui/components';
 import * as React from 'react';
 
-import type { WorkbenchWebPages } from '../../../../../../../../../../types/workbench-web-pages';
+import type { WorkbenchWebPages } from '../../../../types/workbench-web-pages';
 import styles from './WebPageFindBar.module.css';
 
 interface WebPageFindBarProps {

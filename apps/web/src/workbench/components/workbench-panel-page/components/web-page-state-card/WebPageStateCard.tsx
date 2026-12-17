@@ -5,7 +5,7 @@ import * as React from 'react';
 import type {
 	WorkbenchWebPageCard,
 	WorkbenchWebPageHost,
-} from '../../../../../../../../../../types/workbench-web-pages';
+} from '../../../../types/workbench-web-pages';
 import { WebPageCard } from '../../../web-page-card/WebPageCard';
 import { describeWebPageSite } from '../../describeWebPageSite';
 import styles from './WebPageStateCard.module.css';

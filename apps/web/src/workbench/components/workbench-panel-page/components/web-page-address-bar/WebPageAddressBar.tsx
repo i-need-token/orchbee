@@ -17,16 +17,16 @@ import {
 } from '@orchbee/ui/components';
 import * as React from 'react';
 
-import type { WorkbenchActionMenuEntry } from '../../../../../../../../../../types/workbench-action-menu';
-import type { WorkbenchMachineMark } from '../../../../../../../../../../types/workbench-other-machines';
+import type { WorkbenchActionMenuEntry } from '../../../../types/workbench-action-menu';
+import type { WorkbenchMachineMark } from '../../../../types/workbench-other-machines';
 import type {
 	WorkbenchWebPageHost,
 	WorkbenchWebPageState,
-} from '../../../../../../../../../../types/workbench-web-pages';
-import { resolveWebPageAddressInput } from '../../../../../../../../../../web-pages/resolveWebPageAddressInput';
-import { webPageKeyLabel } from '../../../../../../../../../../web-pages/web-page-shortcuts';
-import { WorkbenchActionDropdownMenuContent } from '../../../../../../../../../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
-import { WorkbenchMachineMarkText } from '../../../../../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
+} from '../../../../types/workbench-web-pages';
+import { resolveWebPageAddressInput } from '../../../../web-pages/resolveWebPageAddressInput';
+import { webPageKeyLabel } from '../../../../web-pages/web-page-shortcuts';
+import { WorkbenchActionDropdownMenuContent } from '../../../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
+import { WorkbenchMachineMarkText } from '../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import styles from './WebPageAddressBar.module.css';
 
 /** A Change machine entry as the whole of a menu, as the page's machine mark opens it. */

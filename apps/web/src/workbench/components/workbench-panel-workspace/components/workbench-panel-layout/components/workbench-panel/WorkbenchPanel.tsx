@@ -17,7 +17,7 @@ import { WorkbenchPanelDropPlaceholder } from './components/workbench-panel-drop
 import { WorkbenchPanelFile } from './components/workbench-panel-file/WorkbenchPanelFile';
 import { WorkbenchPanelFocusScrim } from './components/workbench-panel-focus-scrim/WorkbenchPanelFocusScrim';
 import { WorkbenchPanelHeader } from './components/workbench-panel-header/WorkbenchPanelHeader';
-import { WorkbenchPanelPage } from './components/workbench-panel-page/WorkbenchPanelPage';
+import { WorkbenchPanelPage } from '../../../../../workbench-panel-page/WorkbenchPanelPage';
 import { WorkbenchPanelPageCard } from './components/workbench-panel-page-card/WorkbenchPanelPageCard';
 import { WorkbenchPanelVisualSelectionTarget } from './components/workbench-panel-visual-selection-target/WorkbenchPanelVisualSelectionTarget';
 import { WorkbenchTerminalViewport } from './components/workbench-terminal-viewport/WorkbenchTerminalViewport';

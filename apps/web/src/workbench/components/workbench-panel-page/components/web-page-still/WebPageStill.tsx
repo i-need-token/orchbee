@@ -3,7 +3,7 @@ import * as React from 'react';
 import type {
 	WorkbenchWebPageStill,
 	WorkbenchWebPages,
-} from '../../../../../../../../../../types/workbench-web-pages';
+} from '../../../../types/workbench-web-pages';
 import styles from './WebPageStill.module.css';
 
 interface WebPageStillProps {

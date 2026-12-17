@@ -15,7 +15,7 @@ import * as React from 'react';
 import type { WorkbenchWebPeekMoveInput } from '../../actions/workbench-action-ids';
 import type { WorkbenchWebPageHost } from '../../types/workbench-web-pages';
 import type { WorkbenchWebPeekView } from '../../web-pages/useWorkbenchWebPeek';
-import { WorkbenchPanelPage } from '../workbench-panel-workspace/components/workbench-panel-layout/components/workbench-panel/components/workbench-panel-page/WorkbenchPanelPage';
+import { WorkbenchPanelPage } from '../workbench-panel-page/WorkbenchPanelPage';
 import styles from './WorkbenchWebPeek.module.css';
 
 interface WorkbenchWebPeekProps {
