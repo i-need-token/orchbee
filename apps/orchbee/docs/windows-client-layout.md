@@ -19,6 +19,8 @@ Navigation uses unmaximized outer leaf rectangles, not content rectangles shorte
 The observation carries four nullable source neighbors. Directional edges compare the visible unmaximized source rectangle against the terminal area boundary. No-neighbor and physical-edge are distinct facts. A hidden source has no edge claim. Maximization does not erase an otherwise valid unmaximized neighbor. Navigation orders candidates by distance, overlap, center, then canonical traversal.
 Doubled-center arithmetic uses a widened type across the admitted coordinate range.
 
+On each side where the source sits at its Area of Tabs' edge, the observation also names the Area beyond: the one the TUI's keys move the focus into past that edge, the nearest beyond it and then the one that shares the most of it, with the Tab and Panel the focus lands on there as the window last left them. Null on a side means no Area beyond. Only the TUI names them, and only for an Area of the Workspace it shows; a layout without them leaves the Areas beyond unknown. A Server leaves them out of the layout it delivers to a peer that does not list `workbench-areas`.
+
 ## Routing, lifetime and bounds
 
 Layout is a read intent on the existing Client control route, with a distinct layout-read completion and retained status. It inherits exact Client/caller selection, operation identity, freshness, one delivery, queued expiry, disconnect settlement and caller timeout/cancellation behavior from [Client view control](windows-client-control.md). A read result cannot acknowledge a navigation or `panel zoom` command, and ordinary applied success cannot acknowledge a layout read.
@@ -34,7 +36,7 @@ Server reserves 1 MiB from a 16 MiB encoded-layout budget before queuing each qu
 `panel layout`, `panel neighbor --direction left|right|up|down` and `panel edges` accept a positional Panel or exclusive `--panel` / `--current`, with the existing Client selection rules for geometry. Explicit `panel layout <panel>` without
 `--client` instead reads canonical topology and ratios headlessly (`orchbee.panel.structure` v1,
 `scope:shared`); it contains no viewport, focus or maximized-state claim. Add `--client` to request geometry.
-All three reads reject `--request-id` and `--detach`. Parsing finishes before connection or effects. Machine output preserves the full layout observation and a required nullable `projection`: neighbor results carry direction, source availability and a nullable neighbor ID; edges carry source availability and four nullable physical-edge booleans. Projection is null until a layout result arrives; hidden source edge booleans are null. Text output presents the requested projection without hiding unavailable geometry.
+All three reads reject `--request-id` and `--detach`. Parsing finishes before connection or effects. Machine output preserves the full layout observation and a required nullable `projection`: neighbor results carry direction, source availability, a nullable neighbor ID and the nullable Area beyond; edges carry source availability, four nullable physical-edge booleans and the nullable Areas beyond, null when the layout does not name them. Projection is null until a layout result arrives; hidden source edge booleans are null. Text output presents the requested projection without hiding unavailable geometry.
 
 Same-author checks do not constitute independent review.
 

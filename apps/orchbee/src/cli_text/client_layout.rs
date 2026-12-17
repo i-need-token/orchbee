@@ -21,14 +21,32 @@ impl super::CliText {
                 Locale::ZhCn => "源面板在当前视口尺寸下隐藏；无法判断邻居和边缘。\n",
             }.into();
         }
+        let beyond = |direction| {
+            layout
+                .areas_beyond
+                .as_ref()
+                .and_then(|areas| areas.get(direction))
+        };
         match query {
-            LayoutQuery::Neighbor(direction) => layout.neighbors.get(direction).map_or_else(
-                || match self.locale {
-                    Locale::EnUs => "No adjacent Panel.\n".into(),
-                    Locale::ZhCn => "没有相邻面板。\n".into(),
-                },
-                |id| format!("{id}\n"),
-            ),
+            LayoutQuery::Neighbor(direction) => {
+                match (layout.neighbors.get(direction), beyond(direction)) {
+                    (Some(id), _) => format!("{id}\n"),
+                    (None, Some(area)) => match self.locale {
+                        Locale::EnUs => format!(
+                            "No adjacent Panel in this Tab. Past its Area's edge the focus goes to Panel {} of Tab {} in Area {}.\n",
+                            area.panel_id, area.tab_id, area.terminal_context_id
+                        ),
+                        Locale::ZhCn => format!(
+                            "此标签页中没有相邻面板。越过所在区域的边缘，焦点会进入区域 {} 中标签页 {} 的面板 {}。\n",
+                            area.terminal_context_id, area.tab_id, area.panel_id
+                        ),
+                    },
+                    (None, None) => match self.locale {
+                        Locale::EnUs => "No adjacent Panel.\n".into(),
+                        Locale::ZhCn => "没有相邻面板。\n".into(),
+                    },
+                }
+            }
             LayoutQuery::Edges => {
                 let edge = match self.locale {
                     Locale::EnUs => "edge",
@@ -51,7 +69,25 @@ impl super::CliText {
                     } else {
                         interior
                     };
-                    text.push_str(&format!("{label}: {value}\n"));
+                    match beyond(direction) {
+                        Some(area) => text.push_str(&match self.locale {
+                            Locale::EnUs => format!(
+                                "{label}: {value}, Area {} beyond\n",
+                                area.terminal_context_id
+                            ),
+                            Locale::ZhCn => format!(
+                                "{label}: {value}，外侧是区域 {}\n",
+                                area.terminal_context_id
+                            ),
+                        }),
+                        None => text.push_str(&format!("{label}: {value}\n")),
+                    }
+                }
+                if layout.areas_beyond.is_none() {
+                    text.push_str(match self.locale {
+                        Locale::EnUs => "Areas beyond the edges: unknown\n",
+                        Locale::ZhCn => "边缘外的区域：未知\n",
+                    });
                 }
                 text
             }
@@ -169,17 +205,17 @@ pub(super) const HELP_LAYOUT_ZH: crate::cli_text::HelpDetails = crate::cli_text:
 );
 pub(super) const HELP_NEIGHBOR_EN: crate::cli_text::HelpDetails = crate::cli_text::HelpDetails::new(
     "orchbee panel neighbor [<panel>] [--current] --direction left|right|up|down [--client <client-id>] [--timeout <ms>] [--format text|json]",
-    "Read the adjacent Panel using the TUI's unmaximized outer rectangles. A visible source without a neighbor succeeds at an edge; a hidden source returns exit 3. JSON retains the full geometry and source availability. No focus changes occur.",
+    "Read the adjacent Panel using the TUI's unmaximized outer rectangles. A visible source without a neighbor succeeds at an edge and names the Area of Tabs beyond it, with the Panel a directional focus lands on there; a hidden source returns exit 3. JSON retains the full geometry and source availability. No focus changes occur.",
 );
 pub(super) const HELP_NEIGHBOR_ZH: crate::cli_text::HelpDetails = crate::cli_text::HelpDetails::new(
     "orchbee panel neighbor [<panel>] [--current] --direction left|right|up|down [--client <client-id>] [--timeout <ms>] [--format text|json]",
-    "按 TUI 的未最大化外框矩形查询相邻面板。源可见且无邻居时成功表示边缘；源隐藏时退出码为 3。JSON 保留完整几何与源可用性。不会改变焦点。",
+    "按 TUI 的未最大化外框矩形查询相邻面板。源可见且无邻居时成功表示边缘，并给出边缘外的标签页区域及方向聚焦会落到的面板；源隐藏时退出码为 3。JSON 保留完整几何与源可用性。不会改变焦点。",
 );
 pub(super) const HELP_EDGES_EN: crate::cli_text::HelpDetails = crate::cli_text::HelpDetails::new(
     "orchbee panel edges [<panel>] [--current] [--client <client-id>] [--timeout <ms>] [--format text|json]",
-    "Read all four directional edges without changing focus. Maximization preserves unmaximized neighbors. A hidden source has no edge claim and returns exit 3. JSON retains the full layout observation.",
+    "Read all four directional edges, and the Area of Tabs beyond each edge, without changing focus. Maximization preserves unmaximized neighbors. A hidden source has no edge claim and returns exit 3. JSON retains the full layout observation.",
 );
 pub(super) const HELP_EDGES_ZH: crate::cli_text::HelpDetails = crate::cli_text::HelpDetails::new(
     "orchbee panel edges [<panel>] [--current] [--client <client-id>] [--timeout <ms>] [--format text|json]",
-    "读取四方向边缘，不改变焦点。最大化保留未最大化邻居。源隐藏时不作边缘判断，退出码为 3。JSON 保留完整布局观测。",
+    "读取四方向边缘及每条边缘外的标签页区域，不改变焦点。最大化保留未最大化邻居。源隐藏时不作边缘判断，退出码为 3。JSON 保留完整布局观测。",
 );

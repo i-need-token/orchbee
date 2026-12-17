@@ -36,10 +36,12 @@ pub(super) fn emit(
     document["result"]["projection"] = layout.map_or(serde_json::Value::Null, |layout| match query {
         LayoutQuery::Layout => json!({"kind":"layout"}),
         LayoutQuery::Neighbor(direction) => json!({"kind":"neighbor","direction":direction,
-            "sourceAvailable":layout.source_available,"neighborPanelId":layout.neighbors.get(direction)}),
+            "sourceAvailable":layout.source_available,"neighborPanelId":layout.neighbors.get(direction),
+            "areaBeyond":layout.areas_beyond.as_ref().and_then(|areas| areas.get(direction))}),
         LayoutQuery::Edges => json!({"kind":"edges","sourceAvailable":layout.source_available,
             "left":layout.at_edge(ClientPanelDirection::Left),"right":layout.at_edge(ClientPanelDirection::Right),
-            "up":layout.at_edge(ClientPanelDirection::Up),"down":layout.at_edge(ClientPanelDirection::Down)}),
+            "up":layout.at_edge(ClientPanelDirection::Up),"down":layout.at_edge(ClientPanelDirection::Down),
+            "areasBeyond":layout.areas_beyond}),
     });
     let encoded = match format {
         OutputFormat::Json => output::encode_document(&document),
