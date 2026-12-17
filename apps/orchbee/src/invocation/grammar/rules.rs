@@ -34,6 +34,124 @@ const CONFLICTS: &[Conflict] = &[
         incompatible: &["--panel", "--area"],
     },
     Conflict {
+        commands: &[CommandPath::BrowserSend],
+        flags: &["--click"],
+        incompatible: &[
+            "--fill",
+            "--type",
+            "--key",
+            "--hover",
+            "--select",
+            "--scroll",
+            "--element",
+            "--text",
+            "--value",
+        ],
+    },
+    Conflict {
+        commands: &[CommandPath::BrowserSend],
+        flags: &["--fill"],
+        incompatible: &[
+            "--click",
+            "--type",
+            "--key",
+            "--hover",
+            "--select",
+            "--scroll",
+            "--element",
+            "--value",
+        ],
+    },
+    Conflict {
+        commands: &[CommandPath::BrowserSend],
+        flags: &["--type"],
+        incompatible: &[
+            "--click", "--fill", "--key", "--hover", "--select", "--scroll", "--text", "--value",
+        ],
+    },
+    Conflict {
+        commands: &[CommandPath::BrowserSend],
+        flags: &["--key"],
+        incompatible: &[
+            "--click", "--fill", "--type", "--hover", "--select", "--scroll", "--text", "--value",
+        ],
+    },
+    Conflict {
+        commands: &[CommandPath::BrowserSend],
+        flags: &["--hover"],
+        incompatible: &[
+            "--click",
+            "--fill",
+            "--type",
+            "--key",
+            "--select",
+            "--scroll",
+            "--element",
+            "--text",
+            "--value",
+        ],
+    },
+    Conflict {
+        commands: &[CommandPath::BrowserSend],
+        flags: &["--select"],
+        incompatible: &[
+            "--click",
+            "--fill",
+            "--type",
+            "--key",
+            "--hover",
+            "--scroll",
+            "--element",
+            "--text",
+        ],
+    },
+    Conflict {
+        commands: &[CommandPath::BrowserSend],
+        flags: &["--scroll"],
+        incompatible: &[
+            "--click", "--fill", "--type", "--key", "--hover", "--select", "--text", "--value",
+        ],
+    },
+    Conflict {
+        commands: &[CommandPath::BrowserSend],
+        flags: &["--element"],
+        incompatible: &["--click", "--fill", "--hover", "--select"],
+    },
+    Conflict {
+        commands: &[CommandPath::BrowserSend],
+        flags: &["--text"],
+        incompatible: &[
+            "--click", "--type", "--key", "--hover", "--select", "--scroll",
+        ],
+    },
+    Conflict {
+        commands: &[CommandPath::BrowserSend],
+        flags: &["--value"],
+        incompatible: &[
+            "--click", "--fill", "--type", "--key", "--hover", "--scroll",
+        ],
+    },
+    Conflict {
+        commands: &[CommandPath::BrowserNavigate],
+        flags: &["--url"],
+        incompatible: &["--back", "--forward", "--reload"],
+    },
+    Conflict {
+        commands: &[CommandPath::BrowserNavigate],
+        flags: &["--back"],
+        incompatible: &["--url", "--forward", "--reload"],
+    },
+    Conflict {
+        commands: &[CommandPath::BrowserNavigate],
+        flags: &["--forward"],
+        incompatible: &["--url", "--back", "--reload"],
+    },
+    Conflict {
+        commands: &[CommandPath::BrowserNavigate],
+        flags: &["--reload"],
+        incompatible: &["--url", "--back", "--forward"],
+    },
+    Conflict {
         commands: &[CommandPath::MachineAdd],
         flags: &["--install"],
         incompatible: &["--no-install"],
@@ -913,6 +1031,31 @@ const REQUIREMENTS: &[Requirement] = &[
         commands: &[CommandPath::BrowserOpen],
         flag: "--focus",
         any: &["--client"],
+    },
+    Requirement {
+        commands: &[CommandPath::BrowserSend],
+        flag: "--text",
+        any: &["--fill"],
+    },
+    Requirement {
+        commands: &[CommandPath::BrowserSend],
+        flag: "--fill",
+        any: &["--text"],
+    },
+    Requirement {
+        commands: &[CommandPath::BrowserSend],
+        flag: "--select",
+        any: &["--value"],
+    },
+    Requirement {
+        commands: &[CommandPath::BrowserSend],
+        flag: "--value",
+        any: &["--select"],
+    },
+    Requirement {
+        commands: &[CommandPath::BrowserSend],
+        flag: "--element",
+        any: &["--type", "--key", "--scroll"],
     },
     Requirement {
         commands: &[CommandPath::ContentMove],

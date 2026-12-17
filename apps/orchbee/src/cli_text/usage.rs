@@ -303,6 +303,38 @@ impl super::CliText {
             }
             (Locale::EnUs, ExpectedValue::SendKey) => "one of the accepted '--key' names",
             (Locale::ZhCn, ExpectedValue::SendKey) => "'--key' 接受的按键名之一",
+            (Locale::EnUs, ExpectedValue::PageTimeout) => "a decimal integer from 1 to 600000",
+            (Locale::ZhCn, ExpectedValue::PageTimeout) => "1–600000 的十进制整数",
+            (Locale::EnUs, ExpectedValue::PageElement) => {
+                "an element reference from 'orchbee browser read', such as @e5"
+            }
+            (Locale::ZhCn, ExpectedValue::PageElement) => {
+                "'orchbee browser read' 给出的元素引用，例如 @e5"
+            }
+            (Locale::EnUs, ExpectedValue::PageKey) => {
+                "a key name of 1–64 ASCII characters without spaces, such as Enter or Control+a"
+            }
+            (Locale::ZhCn, ExpectedValue::PageKey) => {
+                "1–64 个不含空格的 ASCII 字符组成的按键名，例如 Enter 或 Control+a"
+            }
+            (Locale::EnUs, ExpectedValue::PageInputText) => {
+                "text of at most 8 KiB without control characters other than tab and line breaks"
+            }
+            (Locale::ZhCn, ExpectedValue::PageInputText) => {
+                "最多 8 KiB、除制表符和换行外不含控制字符的文本"
+            }
+            (Locale::EnUs, ExpectedValue::PageWaitCondition) => {
+                "load, text:<text> or url:<pattern>, with nonempty text or pattern"
+            }
+            (Locale::ZhCn, ExpectedValue::PageWaitCondition) => {
+                "load、text:<文本> 或 url:<模式>，文本或模式不能为空"
+            }
+            (Locale::EnUs, ExpectedValue::PageSelectValues) => {
+                "at most 64 '--value' options of 8 KiB together"
+            }
+            (Locale::ZhCn, ExpectedValue::PageSelectValues) => {
+                "最多 64 个 '--value'，合计不超过 8 KiB"
+            }
             (Locale::EnUs, ExpectedValue::MachineSelector) => {
                 "a saved machine's ID or exact label, not starting with '-'"
             }

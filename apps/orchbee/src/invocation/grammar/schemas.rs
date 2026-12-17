@@ -273,6 +273,30 @@ pub(crate) const DOCUMENTS: &[(&str, &str)] = &[
         include_str!("../../cli/schemas/orchbee.browser.profile.list.json"),
     ),
     (
+        "orchbee.browser.read",
+        include_str!("../../cli/schemas/orchbee.browser.read.json"),
+    ),
+    (
+        "orchbee.browser.screenshot",
+        include_str!("../../cli/schemas/orchbee.browser.screenshot.json"),
+    ),
+    (
+        "orchbee.browser.send",
+        include_str!("../../cli/schemas/orchbee.browser.send.json"),
+    ),
+    (
+        "orchbee.browser.navigate",
+        include_str!("../../cli/schemas/orchbee.browser.navigate.json"),
+    ),
+    (
+        "orchbee.browser.wait",
+        include_str!("../../cli/schemas/orchbee.browser.wait.json"),
+    ),
+    (
+        "orchbee.browser.cdp",
+        include_str!("../../cli/schemas/orchbee.browser.cdp.json"),
+    ),
+    (
         BROWSER_FAILURE_ID,
         include_str!("../../cli/schemas/orchbee.cli.failure.browser.json"),
     ),

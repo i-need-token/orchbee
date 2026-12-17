@@ -93,7 +93,14 @@ impl super::CliText {
             CommandPath::BrowserList | CommandPath::BrowserProfileList => &[],
             CommandPath::BrowserGet
             | CommandPath::BrowserSetMachine
-            | CommandPath::BrowserSetProfile => &[Argument::Page],
+            | CommandPath::BrowserSetProfile
+            | CommandPath::BrowserRead
+            | CommandPath::BrowserScreenshot
+            | CommandPath::BrowserSend
+            | CommandPath::BrowserNavigate
+            | CommandPath::BrowserWait
+            | CommandPath::BrowserCdpStart
+            | CommandPath::BrowserCdpClose => &[Argument::Page],
             CommandPath::ChannelShow => &[],
             CommandPath::ChannelSet => &[Argument::Channel],
             CommandPath::Update => &[],

@@ -1,11 +1,12 @@
-//! `browser`: the web pages Agents open in the Session, and its browser profiles. Every command
-//! answers `agent-pages-disabled` alike while the setting that lets Agents use web pages is off,
-//! and a page closes with `content close`.
+//! `browser`: the web pages Agents open and operate in the Session, and its browser profiles.
+//! Every command answers `agent-pages-disabled` alike while the setting that lets Agents use web
+//! pages is off, and a page closes with `content close`.
 
 mod address;
 mod change;
 mod listing;
 mod open;
+mod operations;
 mod profiles;
 
 use super::{
@@ -37,6 +38,7 @@ pub(crate) fn run(command: &BrowserCommand, format: OutputFormat, locale: Locale
             change::set_profile(page, profile, format, locale)
         }
         BrowserCommand::ProfileList => profiles::list(format, locale),
+        BrowserCommand::Operate(command) => operations::run(command, format, locale),
     }
 }
 

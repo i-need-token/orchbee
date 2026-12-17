@@ -119,6 +119,13 @@ commands! {
     BrowserSetMachine => ["browser", "set-machine"], 1, Operand, Portable, true, false, false;
     BrowserSetProfile => ["browser", "set-profile"], 1, Operand, Portable, true, false, false;
     BrowserProfileList => ["browser", "profile", "list"], 0, Operand, Portable, true, false, false;
+    BrowserRead => ["browser", "read"], 1, Operand, Portable, true, false, false;
+    BrowserScreenshot => ["browser", "screenshot"], 1, Operand, Portable, true, false, false;
+    BrowserSend => ["browser", "send"], 1, Operand, Portable, true, false, false;
+    BrowserNavigate => ["browser", "navigate"], 1, Operand, Portable, true, false, false;
+    BrowserWait => ["browser", "wait"], 1, Operand, Portable, true, false, false;
+    BrowserCdpStart => ["browser", "cdp", "start"], 1, Operand, Portable, true, false, false;
+    BrowserCdpClose => ["browser", "cdp", "close"], 1, Operand, Portable, true, false, false;
     TerminalList => ["terminal", "list"], 0, Operand, Portable, true, true, false;
     TerminalGet => ["terminal", "get"], 1, Operand, Portable, true, true, false;
     TerminalRead => ["terminal", "read"], 1, TerminalOrPanel, Portable, true, true, false;
