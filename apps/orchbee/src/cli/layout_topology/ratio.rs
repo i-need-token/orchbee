@@ -4,8 +4,9 @@ use crate::{
     local_client::LocalClient,
 };
 use orchbee_workbench_protocol::{
-    ClientSplitIdentity, ProtocolVersion, Snapshot, WorkbenchAction, WorkbenchCommand,
-    WorkbenchRevision, WorkbenchSplitRatio, WorkbenchTabId, WorkbenchTerminalContextId,
+    ClientSplitIdentity, ClientViewControlReason, ProtocolVersion, Snapshot, WorkbenchAction,
+    WorkbenchCommand, WorkbenchRevision, WorkbenchSplitRatio, WorkbenchTabId,
+    WorkbenchTerminalContextId,
 };
 use serde_json::{Value, json};
 use std::time::Instant;
@@ -53,12 +54,14 @@ pub(in crate::cli) fn submit(
     });
     Ok((
         effect,
-        result.map_err(|failure| {
-            Failure::new(if failure.may_have_committed {
-                FailureKind::OutcomeUnknown
-            } else {
-                FailureKind::Rejected
-            })
+        result.map_err(|failure| match failure.reason {
+            _ if failure.may_have_committed => Failure::new(FailureKind::OutcomeUnknown),
+            // Refused only because the Session moved on.
+            ClientViewControlReason::StaleView => {
+                Failure::new(FailureKind::Rejected).mark_stale_view()
+            }
+            // Every other refusal of a ratio answers alike; its effect names the reason.
+            _ => Failure::new(FailureKind::Rejected),
         }),
     ))
 }

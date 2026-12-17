@@ -93,6 +93,90 @@ fn tab() -> Tab {
     "root":{"kind":"panel","panelId":id(2),"primaryPresentation":{"customLabel":null,"presentationId":id(3),"label":"Empty","binding":null},
     "childPresentations":[{"presentationId":id(4),"label":"Child","customLabel":"Manual","binding":null}]}})).unwrap()
 }
+/// A replaced Workspace is the workflow's own only while its Areas, their shares and sides and every
+/// Tab's place and label are the template's; its Tabs come in the template's order, docked first.
+#[test]
+fn a_replaced_workspace_must_hold_exactly_its_template() {
+    let mut value = serde_json::from_str::<Value>(include_str!(
+        "../../../../../../../schemas/workbench/v1/workbench-conformance-v1.json"
+    ))
+    .unwrap()["documents"]["snapshot-full-r2"]
+        .take();
+    for context in value["terminalContexts"].as_array_mut().unwrap() {
+        context["tabs"][0]["pinned"] = json!(false);
+        context["tabs"][0]["groupId"] = Value::Null;
+    }
+    let parse = |value: &Value| -> Snapshot {
+        orchbee_workbench_protocol::parse_snapshot(&serde_json::to_vec(value).unwrap()).unwrap()
+    };
+    let workspace = WorkbenchWorkspaceId::parse(&"3".repeat(32)).unwrap();
+    let tabs = |label: &str| {
+        vec![WorkbenchTemplateTab {
+            label: WorkbenchLabel::parse(label).unwrap(),
+            automatic_label: false,
+            layout: plan().layout,
+        }]
+    };
+    let template = |first: &str, ratio: f64, floating: Vec<WorkbenchFloatingAreaTemplate>| {
+        WorkbenchWorkspaceLayoutTemplate::new(
+            WorkbenchAreaTemplate::Split {
+                children: Box::new([
+                    WorkbenchAreaTemplate::Tabs { tabs: tabs(first) },
+                    WorkbenchAreaTemplate::FileBar {},
+                ]),
+                orientation: PanelOrientation::Horizontal,
+                ratio: orchbee_workbench_protocol::WorkbenchSplitRatio::new(ratio).unwrap(),
+            },
+            floating,
+        )
+        .unwrap()
+    };
+    let labels = |value: &Value, template: &WorkbenchWorkspaceLayoutTemplate| {
+        placed(&parse(value), &workspace, template)
+            .map(|tabs| {
+                tabs.into_iter()
+                    .map(|(_, tab)| tab.label.clone())
+                    .collect::<Vec<_>>()
+            })
+            .map_err(|failure| failure.kind)
+    };
+    let changed = Err(crate::cli::FailureKind::Denied);
+
+    // Without a layout of its own a Workspace holds the implicit one.
+    assert_eq!(
+        labels(&value, &template("Shell", 0.5, vec![])),
+        Ok(vec!["Shell".to_owned()])
+    );
+    assert_eq!(labels(&value, &template("Shell", 0.3, vec![])), changed);
+    assert_eq!(labels(&value, &template("Other", 0.5, vec![])), changed);
+
+    // The second Workspace's Area floats here, so that its Tab comes after the docked one.
+    let floats = |label: &str| vec![WorkbenchFloatingAreaTemplate::Tabs { tabs: tabs(label) }];
+    let full = template("Shell", 0.3, floats("Split"));
+    let mut own = value;
+    own["navigation"]["workspaces"][0]["layout"] = json!({
+        "root":{"kind":"split","splitId":id(70),"orientation":"horizontal","ratio":0.3,"children":[
+            {"slotId":id(71),"node":{"kind":"tabs","terminalContextId":"3".repeat(32)}},
+            {"slotId":id(72),"node":{"kind":"file-bar","areaId":id(73)}}]},
+        "floating":[{"kind":"tabs","terminalContextId":"6".repeat(32)}]});
+    own["navigation"]["workspaces"]
+        .as_array_mut()
+        .unwrap()
+        .pop();
+    assert_eq!(
+        labels(&own, &full),
+        Ok(vec!["Shell".to_owned(), "Split".to_owned()])
+    );
+    for other in [
+        template("Shell", 0.5, floats("Split")),
+        template("Shell", 0.3, vec![]),
+        template("Shell", 0.3, floats("Other")),
+    ] {
+        assert_eq!(labels(&own, &other), changed);
+    }
+    own["terminalContexts"][0]["tabs"][0]["pinned"] = json!(true);
+    assert_eq!(labels(&own, &full), changed);
+}
 #[test]
 fn materialization_must_match_every_member_label_and_unbound_state() {
     let expected = tab();

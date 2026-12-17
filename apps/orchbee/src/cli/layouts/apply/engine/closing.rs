@@ -1,12 +1,12 @@
 //! Await retained Close completion; recovery closes only an unchanged workflow-owned Tab.
-use super::{Engine, error, ownership};
+use super::{Change, Destination, Engine, error, ownership};
 use crate::{
     cli::{Failure, FailureKind, mutation, query, stale_retry},
     local_client::LocalClient,
 };
 use orchbee_workbench_protocol::{
-    ProtocolVersion, SessionId, WorkbenchAction, WorkbenchRequestId, WorkbenchTabCloseRead,
-    WorkbenchTabCloseReadOutcome, WorkbenchTabCloseStatus, WorkbenchTabId,
+    ProtocolVersion, SessionId, WorkbenchAction, WorkbenchRequestId, WorkbenchRevision,
+    WorkbenchTabCloseRead, WorkbenchTabCloseReadOutcome, WorkbenchTabCloseStatus, WorkbenchTabId,
     WorkbenchTerminalContextId,
 };
 use serde_json::json;
@@ -14,14 +14,18 @@ use std::time::{Duration, Instant};
 
 impl Engine<'_> {
     pub(super) fn close_old(&mut self) -> Result<(), Failure> {
-        let Some(old) = self.destination.old.clone() else {
+        let Destination::Tab(tab) = &self.destination else {
             return Ok(());
         };
+        let Some(old) = &tab.old else {
+            return Ok(());
+        };
+        let (context, old) = (tab.context.clone(), old.tab_id.clone());
         let receipt = self.submit(
             "replace",
             WorkbenchAction::TabClose {
-                terminal_context_id: self.destination.context.clone(),
-                tab_id: old.tab_id.clone(),
+                terminal_context_id: context.clone(),
+                tab_id: old.clone(),
                 leave_confirmed: false,
             },
         )?;
@@ -29,51 +33,62 @@ impl Engine<'_> {
             .close_request_id()
             .and_then(|id| WorkbenchRequestId::parse(id).ok())
             .ok_or_else(|| error(FailureKind::ProtocolInvalid, "invalid-receipt"))?;
-        // Keep the acknowledged close ID before checking the signal or deadline.
+        let revision = self.closed(&close, |engine| {
+            read_close(
+                &mut engine.client,
+                &engine.snapshot.session_id,
+                &context,
+                &old,
+                &close,
+                engine.deadline,
+                engine.signals.poll_fd(),
+            )
+        })?;
+        if let Destination::Tab(tab) = &mut self.destination {
+            tab.old = None;
+        }
+        self.refresh(revision)
+    }
+    /// Follows the accepted Close `close` through `read` until it finishes, and returns the revision
+    /// it finished at. The receipt keeps its last status beside its request, which the accepted step
+    /// already recorded, so a signal or the deadline loses neither.
+    pub(super) fn closed(
+        &mut self,
+        close: &WorkbenchRequestId,
+        read: impl Fn(&mut Self) -> Result<WorkbenchTabCloseStatus, Failure>,
+    ) -> Result<WorkbenchRevision, Failure> {
         loop {
             self.check()?;
-            let result = read_close(
-                &mut self.client,
-                &self.snapshot.session_id,
-                &self.destination.context,
-                &old.tab_id,
-                &close,
-                self.deadline,
-                self.signals.poll_fd(),
-            );
-            match result {
-                Ok(status) => {
-                    self.receipt.record(
-                        "replace-status",
-                        json!({"closeRequestId":close,"status":status}),
-                    );
-                    match status {
-                        WorkbenchTabCloseStatus::Closed { revision } => {
-                            self.destination.old = None;
-                            return self.refresh(revision);
-                        }
-                        WorkbenchTabCloseStatus::Closing { .. } => {
-                            self.check()?;
-                            self.pause();
-                        }
-                        WorkbenchTabCloseStatus::OutcomeUnknown { .. } => {
-                            return Err(error(FailureKind::OutcomeUnknown, "close-incomplete"));
-                        }
-                        WorkbenchTabCloseStatus::CleanupBlocked { .. }
-                        | WorkbenchTabCloseStatus::DisposedAwaitingPublication { .. } => {
-                            return Err(error(FailureKind::ServiceUnavailable, "close-incomplete"));
-                        }
-                    }
-                }
+            let status = match read(self) {
+                Ok(status) => status,
                 Err(failure) => {
                     self.check()?;
                     return Err(failure);
                 }
+            };
+            self.receipt.record(
+                "replace-status",
+                json!({"closeRequestId":close,"status":status}),
+            );
+            match status {
+                WorkbenchTabCloseStatus::Closed { revision } => return Ok(revision),
+                WorkbenchTabCloseStatus::Closing { .. } => {
+                    self.check()?;
+                    self.pause();
+                }
+                WorkbenchTabCloseStatus::OutcomeUnknown { .. } => {
+                    return Err(error(FailureKind::OutcomeUnknown, "close-incomplete"));
+                }
+                WorkbenchTabCloseStatus::CleanupBlocked { .. }
+                | WorkbenchTabCloseStatus::DisposedAwaitingPublication { .. } => {
+                    return Err(error(FailureKind::ServiceUnavailable, "close-incomplete"));
+                }
             }
         }
     }
+    /// Closes the new Tab of an application that failed before that Tab was ready.
     pub(super) fn recover(&mut self) {
-        if self.receipt.new_tab.is_none() {
+        if !matches!(self.receipt.change, Change::Tab { new: Some(_), .. }) {
             return;
         }
         let result = self.recover_known();
@@ -84,13 +99,14 @@ impl Engine<'_> {
     }
     fn recover_known(&mut self) -> Result<(), Failure> {
         let expected = self
-            .expected
-            .as_ref()
+            .owned
+            .first()
             .ok_or_else(|| error(FailureKind::Denied, "ownership-unverified"))?;
         if Instant::now() >= self.total_deadline {
             return Err(error(FailureKind::Timeout, "recovery-expired"));
         }
-        let mut owned = expected.clone();
+        let context = &expected.context;
+        let mut owned = expected.tab.clone();
         let mut retries = 0;
         let mut refused = None;
         let (mut client, snapshot, receipt) = loop {
@@ -105,7 +121,7 @@ impl Engine<'_> {
             }
             // A launch that failed after the last owned read leaves its failure on the binding,
             // and its files and pages what they reported.
-            let fresh = ownership::unchanged_owned(&snapshot, &self.destination.context, &owned)?;
+            let fresh = ownership::unchanged_owned(&snapshot, context, &owned)?;
             // A Close refused only because the Session moved on goes again, as the engine's
             // steps do.
             if let Some(failure) = refused.take()
@@ -121,7 +137,7 @@ impl Engine<'_> {
                 &mut client,
                 &snapshot,
                 WorkbenchAction::TabClose {
-                    terminal_context_id: self.destination.context.clone(),
+                    terminal_context_id: context.clone(),
                     tab_id: owned.tab_id.clone(),
                     leave_confirmed: false,
                 },
@@ -150,8 +166,8 @@ impl Engine<'_> {
             let status = read_close(
                 &mut client,
                 &snapshot.session_id,
-                &self.destination.context,
-                &expected.tab_id,
+                context,
+                &owned.tab_id,
                 &close,
                 self.total_deadline,
                 None,

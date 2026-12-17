@@ -25,7 +25,7 @@ use serde_json::{Value, json};
 use std::{collections::BTreeMap, time::Instant};
 
 /// The export document version: Panels hold a terminal, a file or a page, and a Workspace scope
-/// writes its Areas. Apply still reads version 1.
+/// writes its Areas. Apply reads it and version 1.
 const VERSION: u32 = 2;
 
 pub(super) fn execute(

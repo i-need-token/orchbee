@@ -244,12 +244,7 @@ const CONFLICTS: &[Conflict] = &[
     Conflict {
         commands: &[CommandPath::LayoutApply],
         flags: &["--workspace"],
-        incompatible: &["--tab", "--confirm"],
-    },
-    Conflict {
-        commands: &[CommandPath::LayoutApply],
-        flags: &["--confirm"],
-        incompatible: &["--workspace"],
+        incompatible: &["--tab"],
     },
     Conflict {
         commands: &[CommandPath::LayoutApply],

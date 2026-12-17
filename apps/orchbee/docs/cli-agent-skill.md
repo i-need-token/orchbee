@@ -229,8 +229,12 @@ are supported. `layout export` also writes file and page Panels, and `--workspac
 exports a whole Workspace. `layout apply` reads version 1 and 2 and opens a Tab layout's files by
 their paths and its pages at their addresses, each on its machine. A Tab it replaces closes once the
 new one is ready; a file there with unsaved changes or a page there that asks before it is left
-refuses that Close (`content-unsaved`, `page-unsaved`), and both Tabs stay. It refuses a Workspace
-layout (`workspace-template-unsupported`). Add `--client` for Client geometry/observations, or `--focus` when applying to a
+refuses that Close (`content-unsaved`, `page-unsaved`), and both Tabs stay. A Workspace layout
+replaces a whole Workspace with `--workspace <workspace> --confirm`: one step ends every terminal
+there and puts the layout's Areas and Tabs in their place, and nothing is taken back afterwards. The
+same two refusals leave the Workspace as it was. Run it from a terminal outside that Workspace
+(`own-workspace`), and raise `--timeout` when the layout starts many terminals. Add `--client` for
+Client geometry/observations, or `--focus` when applying a Tab layout to a
 Client. Directional neighbors, resize, and `panel maximize` require Client geometry. Only stop, close,
 and worktree commands accept `--request-id` or `--detach`. Inspect unknown mutation receipts before another submission.
 

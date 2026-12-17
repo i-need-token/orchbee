@@ -2,6 +2,13 @@ use super::*;
 use crate::cli_text::CliText;
 use crate::invocation::{SendSourceCause, UsageReason};
 
+fn tab(new: Option<&str>) -> Change {
+    Change::Tab {
+        old: None,
+        new: new.map(|id| WorkbenchTabId::parse(id).unwrap()),
+    }
+}
+
 #[test]
 fn text_failure_retains_localized_source_diagnostic_and_escapes_untrusted_paths() {
     for locale in [Locale::EnUs, Locale::ZhCn] {
@@ -12,7 +19,7 @@ fn text_failure_retains_localized_source_diagnostic_and_escapes_untrusted_paths(
             cause: SendSourceCause::NotRegularFile,
         }));
         let diagnostic = CliText::new(locale).cli_failure(&failure);
-        let result = Receipt::new().emit(Some(failure), OutputFormat::Text, locale);
+        let result = Receipt::new(tab(None)).emit(Some(failure), OutputFormat::Text, locale);
         assert_eq!(result.status, 2);
         assert!(result.stdout.is_empty());
         assert!(result.stderr.contains(&diagnostic));
@@ -22,7 +29,7 @@ fn text_failure_retains_localized_source_diagnostic_and_escapes_untrusted_paths(
 
 #[test]
 fn repeated_close_observations_retain_latest_status_without_unbounded_output() {
-    let mut receipt = Receipt::new();
+    let mut receipt = Receipt::new(tab(None));
     receipt.record("replace", json!({"request":"retained"}));
     for _ in 0..10000 {
         receipt.record("replace-status", json!({"status":{"kind":"closing"}}));
@@ -62,9 +69,8 @@ fn large_valid_member_layout_keeps_all_recovery_identities_within_the_native_out
     let layout = json!({"workspaceId":id(5),"terminalContextId":id(2),"tabId":id(3),"maximized":false,"focusedPanelId":id(101),"root":root(24,&mut 100)});
     let export = json!({"schema":"orchbee.layout.export","version":1,"source":{"kind":"layout-observation","scope":"client","sessionId":id(1),"revision":"500","clientId":id(4),"viewRevision":"2"},"result":{"layout":layout}});
     assert!(output::encode_document(&export).unwrap().len() <= 1024 * 1024);
-    let mut receipt = Receipt::new();
+    let mut receipt = Receipt::new(tab(Some(&id(3))));
     receipt.stage = "complete";
-    receipt.new_tab = Some(WorkbenchTabId::parse(&id(3)).unwrap());
     receipt.layout = Some(layout);
     for n in 0..408 {
         receipt.record("launch",json!({"action":"panel.create-terminal","sessionId":id(1),"requestId":id(n+1000),"baseRevision":n.to_string(),
@@ -86,7 +92,7 @@ fn large_valid_member_layout_keeps_all_recovery_identities_within_the_native_out
 
 #[test]
 fn both_text_locales_retain_exact_layout_request_id_on_unknown_launch() {
-    let mut receipt = Receipt::new();
+    let mut receipt = Receipt::new(tab(None));
     receipt.stage = "launch";
     let request = "00000000000000000000000000001234";
     receipt.record(
@@ -113,9 +119,8 @@ fn a_completed_receipt_with_file_and_page_panels_matches_its_schema() {
     let id = |n: u32| format!("{n:032x}");
     let file = json!({"type":"panel","panelId":id(7),"content":{"kind":"file","path":"C:\\src\\main.rs","machine":"local","label":"main.rs"}});
     let page = json!({"type":"panel","panelId":id(8),"content":{"kind":"web","url":"https://example.com/","machine":"local"}});
-    let mut receipt = Receipt::new();
+    let mut receipt = Receipt::new(tab(Some(&id(3))));
     receipt.stage = "complete";
-    receipt.new_tab = Some(WorkbenchTabId::parse(&id(3)).unwrap());
     receipt.layout = Some(
         json!({"workspaceId":id(5),"terminalContextId":id(2),"tabId":id(3),"maximized":null,"focusedPanelId":null,
         "root":{"type":"split","direction":"right","ratio":0.5,"first":file,"second":page}}),
@@ -132,4 +137,65 @@ fn a_completed_receipt_with_file_and_page_panels_matches_its_schema() {
         .unwrap()
         .validate(&serde_json::from_slice(&output.stdout).unwrap())
         .unwrap();
+}
+
+/// A Workspace's receipt names the Workspace and its new Tabs in place of one Tab, whether the
+/// replacement went through or was refused before anything changed.
+#[test]
+fn a_workspace_receipt_matches_its_schema_and_names_what_it_replaced() {
+    let id = |n: u32| format!("{n:032x}");
+    let schema: Value =
+        serde_json::from_str(include_str!("../../../schemas/orchbee.layout.apply.json")).unwrap();
+    let schema = jsonschema::validator_for(&schema).unwrap();
+    let action = json!({"action":"workspace.replace-layout","sessionId":id(1),"requestId":id(9),"baseRevision":"4"});
+    let with = |result: Value| {
+        let mut effect = action.clone();
+        effect["result"] = result;
+        effect
+    };
+    let receipt = |tabs: Vec<WorkbenchTabId>| {
+        Receipt::new(Change::Workspace {
+            id: Some(WorkbenchWorkspaceId::parse(&id(5)).unwrap()),
+            tabs,
+        })
+    };
+
+    let page = json!({"type":"panel","panelId":id(8),"content":{"kind":"web","url":null,"machine":"local"}});
+    let area = json!({"type":"tabs","terminalContextId":id(2),"tabs":[{"tabId":id(3),"label":null,"root":page}]});
+    let mut completed = receipt(vec![WorkbenchTabId::parse(&id(3)).unwrap()]);
+    completed.stage = "complete";
+    completed.recovery = json!({"outcome":"preserved"});
+    completed.record(
+        "replace",
+        with(
+            json!({"kind":"workspace-close-accepted","closeRequestId":id(9),"workspaceId":id(5),
+            "terminalContextId":id(2),"acceptedRevision":"4"}),
+        ),
+    );
+    completed.record(
+        "replace-status",
+        json!({"closeRequestId":id(9),"status":{"kind":"closed","revision":"5"}}),
+    );
+    completed.layout = Some(json!({"workspaceId":id(5),"floating":[],
+        "root":{"type":"split","direction":"right","ratio":0.5,"first":area,"second":{"type":"file-bar","areaId":null}}}));
+    let output = completed.emit(None, OutputFormat::Json, Locale::EnUs);
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    schema.validate(&document).unwrap();
+    assert_eq!(document["result"]["newTabIds"], json!([id(3)]));
+    assert!(document["result"].get("newTabId").is_none());
+
+    let mut refused = receipt(vec![]);
+    refused.stage = "replace";
+    refused.record(
+        "replace",
+        with(json!({"kind":"rejected","revision":"4","reason":"page-unsaved"})),
+    );
+    let failure = || super::super::error(FailureKind::Rejected, "page-unsaved");
+    let output = refused.emit(Some(failure()), OutputFormat::Json, Locale::EnUs);
+    schema
+        .validate(&serde_json::from_slice(&output.stdout).unwrap())
+        .unwrap();
+    let text = refused.emit(Some(failure()), OutputFormat::Text, Locale::EnUs);
+    assert_eq!((output.status, text.status), (3, 3));
+    assert!(text.stderr.contains("Nothing was changed."));
 }

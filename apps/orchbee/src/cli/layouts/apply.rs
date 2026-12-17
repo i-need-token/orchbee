@@ -9,18 +9,26 @@ use super::{template, workflow};
 use crate::{
     cli::{
         Failure, FailureKind, Output,
-        caller_context::PanelTarget,
+        caller_context::{CallerTerminal, PanelTarget},
         client_control::{exchange as control, selection},
         command_interrupt::{self as source, ArmedSignals, Finish},
         console_interrupt::{SignalWatch, SourceFailure},
         query,
     },
-    invocation::{LayoutApplyCommand, LayoutDestination, OutputFormat},
+    invocation::{
+        LayoutApplyCommand, LayoutDestination, LayoutTabDestination, OutputFormat, Target,
+    },
+    local_client::LocalClient,
     localization::Locale,
 };
-use orchbee_workbench_protocol::{ClientViewAction, ClientViewOutcome, ClientViewPhase};
+use orchbee_connection_handshake::{WORKBENCH_AREAS, WORKBENCH_WEB_PAGES};
+use orchbee_workbench_protocol::{
+    ClientViewAction, ClientViewOutcome, ClientViewPhase, ClientViewRecord, Snapshot,
+    WorkbenchWorkspaceLayoutTemplate,
+};
 use serde_json::{Map, json};
 use std::time::{Duration, Instant};
+use targeting::Destination;
 
 pub(super) fn error(kind: FailureKind, reason: &'static str) -> Failure {
     Failure::new(kind)
@@ -36,7 +44,16 @@ pub(crate) fn run(command: &LayoutApplyCommand, format: OutputFormat, locale: Lo
     let total = Duration::from_millis(u64::from(command.timeout_ms));
     let deadline = Instant::now() + total;
     let work_deadline = deadline - total.div_f32(5.0).min(Duration::from_secs(2));
-    let mut receipt = receipt::Receipt::new();
+    let mut receipt = receipt::Receipt::new(match &command.destination {
+        LayoutDestination::Tab(_) => receipt::Change::Tab {
+            old: None,
+            new: None,
+        },
+        LayoutDestination::Workspace(_) => receipt::Change::Workspace {
+            id: None,
+            tabs: Vec::new(),
+        },
+    });
     let mut signals = match ArmedSignals::arm_interrupts() {
         Ok(value) => value,
         Err(_) => {
@@ -75,6 +92,13 @@ pub(crate) fn run(command: &LayoutApplyCommand, format: OutputFormat, locale: Lo
     output
 }
 
+/// What the command changes and what it changes to: a Tab takes the one plan read beside it, and a
+/// Workspace its whole layout.
+enum Scope<'a> {
+    Tab(&'a LayoutTabDestination),
+    Workspace(&'a Target, WorkbenchWorkspaceLayoutTemplate),
+}
+
 fn execute(
     command: &LayoutApplyCommand,
     mut work_deadline: Instant,
@@ -97,26 +121,51 @@ fn execute(
     })?;
     // A Windows stdin helper's start moved the work deadline; settlement keeps its allowance.
     deadline += work_deadline.saturating_duration_since(requested);
-    let plan = template::parse(&bytes)
-        .map_err(|error| self::error(error.kind(), error.reason()))?
-        .plan();
-    let prepared = launch::prepare(&plan, work_deadline, signals)?;
+    let layout = template::parse(&bytes)
+        .map_err(|error| self::error(FailureKind::InvalidUsage, error.reason()))?;
+    let (plans, scope) = match (layout, &command.destination) {
+        (template::Layout::Tab(root), LayoutDestination::Tab(destination)) => {
+            (vec![root.plan()], Scope::Tab(destination))
+        }
+        (template::Layout::Workspace(workspace), LayoutDestination::Workspace(target)) => {
+            (workspace.plans, Scope::Workspace(target, workspace.layout))
+        }
+        (template::Layout::Tab(_), LayoutDestination::Workspace(_))
+        | (template::Layout::Workspace(_), LayoutDestination::Tab(_)) => {
+            return Err(error(FailureKind::InvalidUsage, "layout-scope-mismatch"));
+        }
+    };
+    let prepared = plans
+        .iter()
+        .map(|plan| launch::prepare(plan, work_deadline, signals))
+        .collect::<Result<Vec<_>, _>>()?;
     receipt.stage = "discovery";
     let needs_client = command.client.is_some()
         || command.focus
-        || matches!(command.destination, LayoutDestination::New(None));
+        || matches!(scope, Scope::Tab(LayoutTabDestination::New(None)));
     let caller = if needs_client && command.client.is_none() {
         PanelTarget::prepare_optional(|name| std::env::var_os(name))?
     } else {
         None
     };
+    // Replacing a Workspace's layout closes every terminal in it, this command's own included.
+    let own = match scope {
+        Scope::Workspace(..) => CallerTerminal::read_optional(|name| std::env::var_os(name))?,
+        Scope::Tab(_) => None,
+    };
     let session = query::stream_snapshot(work_deadline, signals.poll_fd());
     signals.check_before(work_deadline)?;
     let (mut client, snapshot) = session?;
+    if matches!(scope, Scope::Workspace(..)) && !client.server_serves(WORKBENCH_AREAS) {
+        return Err(error(
+            FailureKind::Incompatible,
+            "workspace-template-unsupported",
+        ));
+    }
     // A Session that did not list the capability holds no file or page of its own to open.
-    if (plan.holds_file() && !client.server_serves(orchbee_connection_handshake::WORKBENCH_AREAS))
-        || (plan.holds_page()
-            && !client.server_serves(orchbee_connection_handshake::WORKBENCH_WEB_PAGES))
+    if (plans.iter().any(template::Plan::holds_file) && !client.server_serves(WORKBENCH_AREAS))
+        || (plans.iter().any(template::Plan::holds_page)
+            && !client.server_serves(WORKBENCH_WEB_PAGES))
     {
         return Err(error(
             FailureKind::Incompatible,
@@ -124,50 +173,49 @@ fn execute(
         ));
     }
     let caller = caller.map(|value| value.resolve(&snapshot)).transpose()?;
-    let selected = if needs_client {
-        let reply = control::exchange(
-            &mut client,
-            &snapshot.session_id,
-            ClientViewAction::List {},
-            work_deadline,
-            signals,
-        )?;
-        let clients = match reply.outcome {
-            ClientViewOutcome::Listed { clients } => clients,
-            ClientViewOutcome::Denied {} => {
-                return Err(error(FailureKind::Denied, "client-unavailable"));
+    let selected = needs_client
+        .then(|| {
+            select_client(
+                command,
+                &mut client,
+                &snapshot,
+                caller.as_ref(),
+                work_deadline,
+                signals,
+            )
+        })
+        .transpose()?;
+    let destination = match &scope {
+        Scope::Tab(destination) => {
+            let new = targeting::tab(
+                command,
+                destination,
+                &snapshot,
+                selected.as_ref(),
+                caller.as_ref(),
+            )?;
+            if let receipt::Change::Tab { old, .. } = &mut receipt.change {
+                *old = new.old.as_ref().map(|tab| tab.tab_id.clone());
             }
-            ClientViewOutcome::Synchronized { .. }
-            | ClientViewOutcome::Found { .. }
-            | ClientViewOutcome::Operation { .. }
-            | ClientViewOutcome::NotFound { .. }
-            | ClientViewOutcome::Conflict { .. }
-            | ClientViewOutcome::Unavailable { .. } => {
-                return Err(error(FailureKind::ServiceUnavailable, "client-unavailable"));
-            }
-        };
-        let selected = selection::select(
-            &clients,
-            command.client.as_ref(),
-            caller.as_ref(),
-            &snapshot,
-        )?
-        .clone();
-        if selected.view.phase != ClientViewPhase::Ready {
-            return Err(error(FailureKind::ServiceUnavailable, "client-unavailable"));
+            Destination::Tab(Box::new(new))
         }
-        Some(selected)
-    } else {
-        None
+        Scope::Workspace(target, layout) => {
+            let workspace_id = targeting::workspace(target, &snapshot, own.as_ref())?;
+            if let receipt::Change::Workspace { id, .. } = &mut receipt.change {
+                *id = Some(workspace_id.clone());
+            }
+            Destination::Workspace {
+                workspace_id,
+                layout,
+            }
+        }
     };
-    let destination = targeting::resolve(command, &snapshot, selected.as_ref(), caller.as_ref())?;
     receipt.source = Some(
         json!({"kind":"layout-application","sessionId":snapshot.session_id,"baseRevision":snapshot.revision,"clientId":selected.as_ref().map(|client| &client.client_id)}),
     );
-    receipt.old_tab = destination.old.as_ref().map(|tab| tab.tab_id.clone());
     let mut engine = engine::Engine::new(
-        command,
-        &plan,
+        command.timeout_ms,
+        &plans,
         prepared,
         destination,
         client,
@@ -178,6 +226,48 @@ fn execute(
         signals,
         receipt,
     );
-    engine.prepare_directory()?;
-    workflow::execute(&plan, &mut engine)
+    match scope {
+        Scope::Tab(_) => {
+            engine.prepare_directory()?;
+            workflow::open_tab(&plans[0], &mut engine)
+        }
+        Scope::Workspace(..) => workflow::replace_workspace(&plans, &mut engine),
+    }
+}
+
+/// The one Ready Client the command names, its caller is shown by, or that stands alone.
+fn select_client(
+    command: &LayoutApplyCommand,
+    client: &mut LocalClient,
+    snapshot: &Snapshot,
+    caller: Option<&Target>,
+    deadline: Instant,
+    signals: &mut ArmedSignals,
+) -> Result<ClientViewRecord, Failure> {
+    let reply = control::exchange(
+        client,
+        &snapshot.session_id,
+        ClientViewAction::List {},
+        deadline,
+        signals,
+    )?;
+    let clients = match reply.outcome {
+        ClientViewOutcome::Listed { clients } => clients,
+        ClientViewOutcome::Denied {} => {
+            return Err(error(FailureKind::Denied, "client-unavailable"));
+        }
+        ClientViewOutcome::Synchronized { .. }
+        | ClientViewOutcome::Found { .. }
+        | ClientViewOutcome::Operation { .. }
+        | ClientViewOutcome::NotFound { .. }
+        | ClientViewOutcome::Conflict { .. }
+        | ClientViewOutcome::Unavailable { .. } => {
+            return Err(error(FailureKind::ServiceUnavailable, "client-unavailable"));
+        }
+    };
+    let selected = selection::select(&clients, command.client.as_ref(), caller, snapshot)?.clone();
+    if selected.view.phase != ClientViewPhase::Ready {
+        return Err(error(FailureKind::ServiceUnavailable, "client-unavailable"));
+    }
+    Ok(selected)
 }

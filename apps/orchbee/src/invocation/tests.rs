@@ -6527,6 +6527,15 @@ fn reusable_layout_apply_requires_a_source_and_confirmed_exclusive_destination()
             "new",
             "--timeout=1",
         ],
+        vec![
+            "layout",
+            "apply",
+            "--stdin",
+            "--workspace",
+            "work",
+            "--confirm",
+            "--no-focus",
+        ],
     ] {
         let Request::LayoutApply { command, .. } = parse(&words).expect("admitted apply") else {
             panic!("apply expected");
@@ -6539,6 +6548,16 @@ fn reusable_layout_apply_requires_a_source_and_confirmed_exclusive_destination()
         vec!["--confirm"],
         vec!["--file", "x", "--stdin"],
         vec!["--tab", "old", "--confirm", "--workspace", "work"],
+        // A whole Workspace's layout has no one Tab to label, show or focus.
+        vec!["--workspace", "work", "--confirm", "--label", "new"],
+        vec!["--workspace", "work", "--confirm", "--focus"],
+        vec![
+            "--workspace",
+            "work",
+            "--confirm",
+            "--client",
+            "11111111111111111111111111111111",
+        ],
         vec!["--workspace", "work", "--standalone"],
         vec!["--focus", "--no-focus"],
         vec!["extra"],

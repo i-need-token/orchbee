@@ -1,9 +1,11 @@
-//! Protocol-owned reply admission for the two opaque layout/terminal creation operations.
+//! Protocol-owned reply admission for the opaque layout and terminal creation operations: a Tab's
+//! layout, a Workspace's, and one Panel terminal.
 use super::{
     WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome as Outcome,
     WorkbenchCommandUnavailableReason as Unavailable, WorkbenchPanelTerminalTarget,
-    WorkbenchRejectionReason as Rejection, WorkbenchTerminalOutcome,
+    WorkbenchRejectionReason as Rejection, WorkbenchTerminalOutcome, WorkbenchWorkspaceId,
 };
+use crate::WorkbenchWorkspaceLayoutTemplate;
 
 impl WorkbenchCommand {
     /// Admits only layout/terminal creation receipts, including revision and target echoes.
@@ -12,6 +14,11 @@ impl WorkbenchCommand {
         let structure = match &self.action {
             WorkbenchAction::TabCreateLayout { .. } => true,
             WorkbenchAction::PanelCreateTerminal { .. } => false,
+            WorkbenchAction::WorkspaceReplaceLayout {
+                workspace_id,
+                layout,
+                ..
+            } => return self.admits_layout_replacement_outcome(workspace_id, layout, outcome),
             WorkbenchAction::ProjectCreate { .. }
             | WorkbenchAction::ProjectRename { .. }
             | WorkbenchAction::ProjectDissolve { .. }
@@ -25,7 +32,6 @@ impl WorkbenchCommand {
             | WorkbenchAction::WorkspaceMoveBlock { .. }
             | WorkbenchAction::WorkspaceClose { .. }
             | WorkbenchAction::WorkspaceCloseIfIdle { .. }
-            | WorkbenchAction::WorkspaceReplaceLayout { .. }
             | WorkbenchAction::WorkspacePrimaryDirectoryAccept { .. }
             | WorkbenchAction::WorkspaceSetMachine { .. }
             | WorkbenchAction::TabRename { .. }
@@ -200,6 +206,56 @@ impl WorkbenchCommand {
                     Outcome::PanelTerminalCreated { terminal_outcome: WorkbenchTerminalOutcome::Started { geometry: actual }, .. } if actual != geometry)
             }
             // Creation admits only the two success classes above; other result classes are invalid.
+            _ => false,
+        }
+    }
+
+    /// A layout replacement answers as the Workspace Close it runs as. It joins no other Close, so
+    /// the accepted one is its own, at the revision it was sent at or the later one current once
+    /// the pages it closes passed their leave checks.
+    fn admits_layout_replacement_outcome(
+        &self,
+        workspace_id: &WorkbenchWorkspaceId,
+        layout: &WorkbenchWorkspaceLayoutTemplate,
+        outcome: &Outcome,
+    ) -> bool {
+        match outcome {
+            Outcome::Denied {} => true,
+            Outcome::WorkspaceCloseAccepted {
+                close_request_id,
+                workspace_id: closed,
+                accepted_revision,
+                ..
+            } => {
+                close_request_id == &self.request_id
+                    && closed == workspace_id
+                    && *accepted_revision >= self.expected_revision
+                    && accepted_revision.value() != u64::MAX
+            }
+            Outcome::Rejected { reason, .. } => match reason {
+                Rejection::UrlInvalid | Rejection::AgentPagesDisabled => layout.holds_page(),
+                reason => matches!(
+                    reason,
+                    Rejection::SessionMismatch
+                        | Rejection::RevisionMismatch
+                        | Rejection::WorkspaceUnavailable
+                        | Rejection::ContentUnsaved
+                        | Rejection::PageUnsaved
+                        | Rejection::ResourceLimit
+                        | Rejection::IdentityExhausted
+                        | Rejection::RevisionExhausted
+                        | Rejection::RequestIdentityConflict
+                ),
+            },
+            Outcome::Unavailable { reason } => matches!(
+                reason,
+                Unavailable::RequestLedgerFull
+                    | Unavailable::TerminalBusy
+                    | Unavailable::TerminalRuntimeUnavailable
+                    | Unavailable::ServerBusy
+                    | Unavailable::ServiceUnavailable
+            ),
+            // Every other result class answers another command.
             _ => false,
         }
     }

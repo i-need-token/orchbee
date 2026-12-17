@@ -1,5 +1,6 @@
 use super::*;
 use orchbee_client_server_protocol::MAXIMUM_LAUNCH_SELECTION_BYTES;
+use orchbee_workbench_protocol::WorkbenchAreaTemplate;
 use serde_json::{Value, json};
 
 fn leaf(name: &str) -> Value {
@@ -8,7 +9,7 @@ fn leaf(name: &str) -> Value {
 fn split(first: Value, second: Value) -> Value {
     json!({"type":"split","direction":"right","ratio":0.3,"first":first,"second":second})
 }
-fn parse_value(value: Value) -> Result<Node, InputError> {
+fn parse_value(value: Value) -> Result<Layout, InputError> {
     parse(&serde_json::to_vec(&value).expect("fixture"))
 }
 fn primary(leaf: &Leaf) -> &Member {
@@ -24,7 +25,7 @@ fn exports_and_templates_keep_literal_launch_values_without_reusing_ids() {
         "cwd":"C:\\含 空格", "command":["pwsh","-Command","$x='literal'",""],
         "env":{"LAYOUT_EMPTY":"","LAYOUT_LITERAL":"$(not executed)"}});
     let node = parse_value(root.clone()).expect("Panel template");
-    let Node::Panel(leaf) = &node else {
+    let Layout::Tab(Node::Panel(leaf)) = &node else {
         panic!("leaf")
     };
     assert_eq!(
@@ -98,9 +99,9 @@ fn exports_and_templates_keep_literal_launch_values_without_reusing_ids() {
 }
 
 /// Version 2 reads a terminal Tab as version 1 does, and a Panel holding a file or a page as that
-/// content, which the layout creates by its path or its address; a whole Workspace is refused.
+/// content, which the layout creates by its path or its address.
 #[test]
-fn version_two_reads_files_and_pages_and_refuses_workspaces() {
+fn version_two_reads_files_and_pages() {
     let terminal = json!({"type":"panel","panelId":"5".repeat(32),"children":[],
         "primary":{"presentationId":"6".repeat(32),"name":"Shell","label":null,"cwd":null,
             "command":null,"env":{},"start":false}});
@@ -149,15 +150,98 @@ fn version_two_reads_files_and_pages_and_refuses_workspaces() {
             Err(InputError::InvalidLayout)
         );
     }
-    let mut workspace = export(2, Value::Null);
-    workspace["result"] = json!({"workspace":{"workspaceId":"7".repeat(32),
-        "root":{"type":"tabs","terminalContextId":"3".repeat(32),"tabs":[]},"floating":[]}});
+}
+
+/// A whole Workspace reads as its Areas, with one plan for each Tab in the order the template names
+/// them, the docked ones first. A Tab without a manual label is numbered by its place in its Area.
+#[test]
+fn a_workspace_export_reads_as_its_areas_and_one_plan_for_each_tab() {
+    let terminal = json!({"type":"panel","panelId":"5".repeat(32),"children":[],
+        "primary":{"presentationId":"6".repeat(32),"name":"Shell","label":null,"cwd":null,
+            "command":null,"env":{},"start":true}});
+    let page = json!({"type":"panel","panelId":"9".repeat(32),
+        "content":{"kind":"web","url":null,"machine":"local"}});
+    let area = |tabs: &[(Value, &Value)]| {
+        json!({"type":"tabs","terminalContextId":"3".repeat(32),"tabs":tabs.iter()
+            .map(|(label, root)| json!({"tabId":"4".repeat(32),"label":label,"root":root}))
+            .collect::<Vec<_>>()})
+    };
+    let both = split(terminal.clone(), page.clone());
+    let docked = json!({"type":"split","direction":"down","ratio":0.7,
+        "first":area(&[(json!("Build"), &terminal), (Value::Null, &both)]),
+        "second":{"type":"file-bar","areaId":null}});
+    let export = json!({"schema":"orchbee.layout.export","version":2,
+        "source":{"kind":"layout-observation","scope":"shared","sessionId":"1".repeat(32),
+            "revision":"1","clientId":null,"viewRevision":null},
+        "result":{"workspace":{"workspaceId":"7".repeat(32),"root":docked,
+            "floating":[area(&[(Value::Null, &page)])]}}});
+    let Ok(Layout::Workspace(workspace)) = parse_value(export.clone()) else {
+        panic!("a Workspace layout")
+    };
+    let WorkbenchAreaTemplate::Split {
+        orientation, ratio, ..
+    } = workspace.layout.root()
+    else {
+        panic!("a split")
+    };
     assert_eq!(
-        parse_value(workspace.clone()),
-        Err(InputError::WorkspaceTemplate)
+        (*orientation, ratio.value()),
+        (PanelOrientation::Vertical, 0.7)
     );
-    workspace["version"] = json!(1);
-    assert_eq!(parse_value(workspace), Err(InputError::InvalidLayout));
+    assert_eq!(
+        workspace
+            .layout
+            .tabs()
+            .map(|tab| (tab.label.as_str(), tab.automatic_label, &tab.layout))
+            .collect::<Vec<_>>(),
+        [("Build", false), ("2", true), ("1", true)]
+            .into_iter()
+            .zip(&workspace.plans)
+            .map(|((label, automatic), plan)| (label, automatic, &plan.layout))
+            .collect::<Vec<_>>()
+    );
+    let panels = |plan: &Plan| (plan.leaves.len(), plan.holds_page());
+    assert_eq!(
+        workspace.plans.iter().map(panels).collect::<Vec<_>>(),
+        [(1, false), (2, true), (1, true)]
+    );
+
+    let mut deep = area(&[(Value::Null, &page)]);
+    for _ in 0..16 {
+        deep = split(deep, area(&[(Value::Null, &page)]));
+    }
+    let root = "/result/workspace/root";
+    for (pointer, value, error) in [
+        ("/version", json!(1), InputError::InvalidLayout),
+        // A Workspace layout holds no Client's view.
+        (
+            "/source",
+            json!({"kind":"layout-observation","scope":"client","sessionId":"1".repeat(32),
+                "revision":"1","clientId":"2".repeat(32),"viewRevision":"1"}),
+            InputError::InvalidLayout,
+        ),
+        (
+            "/result/workspace/floating/0",
+            json!({"type":"file-bar","areaId":"a".repeat(32)}),
+            InputError::InvalidLayout,
+        ),
+        // Only one File Bar, and no floating Area without a Tab.
+        (
+            "/result/workspace/floating/0",
+            json!({"type":"file-bar","areaId":"a".repeat(32),"side":"left"}),
+            InputError::InvalidLayout,
+        ),
+        (
+            "/result/workspace/floating/0",
+            area(&[]),
+            InputError::InvalidLayout,
+        ),
+        (root, deep, InputError::TooLarge),
+    ] {
+        let mut changed = export.clone();
+        *changed.pointer_mut(pointer).unwrap() = value;
+        assert_eq!(parse_value(changed), Err(error), "{pointer}");
+    }
 }
 
 #[test]

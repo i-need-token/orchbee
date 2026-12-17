@@ -2,10 +2,12 @@
 use super::error;
 use crate::cli::{Failure, FailureKind};
 use orchbee_workbench_protocol::{
-    ClientLayoutAdjustment, ClientLayoutChange, ClientSplitIdentity, PanelContent, PanelNode,
-    Presentation, Snapshot, Tab, TerminalPresentationId, WorkbenchLayoutNode,
+    AreaNode, ClientLayoutAdjustment, ClientLayoutChange, ClientSplitIdentity, FloatingArea,
+    PanelContent, PanelNode, PanelOrientation, Presentation, Snapshot, Tab, TerminalPresentationId,
+    WorkbenchAreaTemplate, WorkbenchFloatingAreaTemplate, WorkbenchLabel, WorkbenchLayoutNode,
     WorkbenchLayoutPresentation, WorkbenchPanelId, WorkbenchPanelSplitDirection, WorkbenchTabId,
-    WorkbenchTerminalContextId,
+    WorkbenchTemplateTab, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
+    WorkbenchWorkspaceLayoutTemplate,
 };
 
 pub(super) fn tab<'a>(
@@ -205,6 +207,167 @@ pub(super) fn member<'a>(
     found.sole_terminal()?.presentations().nth(index)
 }
 
+/// Whether `tab` is as it was created: labelled so, and neither pinned nor in a group.
+pub(super) fn plain(tab: &Tab, label: &WorkbenchLabel, automatic: bool) -> bool {
+    tab.label == label.as_str()
+        && tab.automatic_label == automatic
+        && !tab.pinned
+        && tab.group_id.is_none()
+}
+
+/// Every Tab of the Workspace `workspace_id` with its Area, in the order `template.tabs()` gives
+/// them, while the Workspace's whole layout is `template`: its Areas, their shares and sides, and in
+/// each Area of Tabs the Tabs it places there.
+pub(super) fn placed<'a>(
+    snapshot: &'a Snapshot,
+    workspace_id: &WorkbenchWorkspaceId,
+    template: &WorkbenchWorkspaceLayoutTemplate,
+) -> Result<Vec<(&'a WorkbenchTerminalContextId, &'a Tab)>, Failure> {
+    struct Placed<'a> {
+        snapshot: &'a Snapshot,
+        tabs: Vec<(&'a WorkbenchTerminalContextId, &'a Tab)>,
+    }
+    impl<'a> Placed<'a> {
+        fn docked(&mut self, expected: &WorkbenchAreaTemplate, actual: &'a AreaNode) -> bool {
+            match (expected, actual) {
+                (
+                    WorkbenchAreaTemplate::Tabs { tabs },
+                    AreaNode::Tabs {
+                        terminal_context_id,
+                    },
+                ) => self.area(tabs, terminal_context_id),
+                (WorkbenchAreaTemplate::FileBar {}, AreaNode::FileBar { .. }) => true,
+                (
+                    WorkbenchAreaTemplate::Split {
+                        children,
+                        orientation,
+                        ratio,
+                    },
+                    AreaNode::Split {
+                        children: actual,
+                        orientation: actual_orientation,
+                        ratio: actual_ratio,
+                        ..
+                    },
+                ) => {
+                    orientation == actual_orientation
+                        && ratio == actual_ratio
+                        && self.docked(&children[0], &actual[0].node)
+                        && self.docked(&children[1], &actual[1].node)
+                }
+                _ => false,
+            }
+        }
+
+        fn floating(
+            &mut self,
+            expected: &WorkbenchFloatingAreaTemplate,
+            actual: &'a FloatingArea,
+        ) -> bool {
+            match (expected, actual) {
+                (
+                    WorkbenchFloatingAreaTemplate::Tabs { tabs },
+                    FloatingArea::Tabs {
+                        terminal_context_id,
+                    },
+                ) => self.area(tabs, terminal_context_id),
+                (
+                    WorkbenchFloatingAreaTemplate::FileBar { side },
+                    FloatingArea::FileBar { side: actual, .. },
+                ) => side == actual,
+                _ => false,
+            }
+        }
+
+        fn area(
+            &mut self,
+            expected: &[WorkbenchTemplateTab],
+            terminal_context_id: &'a WorkbenchTerminalContextId,
+        ) -> bool {
+            let Some(context) = self
+                .snapshot
+                .terminal_contexts
+                .iter()
+                .find(|context| &context.terminal_context_id == terminal_context_id)
+            else {
+                return false;
+            };
+            self.tabs
+                .extend(context.tabs.iter().map(|tab| (terminal_context_id, tab)));
+            context.tabs.len() == expected.len()
+                && context
+                    .tabs
+                    .iter()
+                    .zip(expected)
+                    .all(|(tab, expected)| plain(tab, &expected.label, expected.automatic_label))
+        }
+    }
+    let workspace = snapshot
+        .navigation
+        .workspace(workspace_id)
+        .ok_or_else(changed)?;
+    let mut placed = Placed {
+        snapshot,
+        tabs: Vec::new(),
+    };
+    let same = match &workspace.layout {
+        Some(layout) => {
+            placed.docked(template.root(), &layout.root)
+                && layout.floating.len() == template.floating().len()
+                && template
+                    .floating()
+                    .iter()
+                    .zip(&layout.floating)
+                    .all(|(expected, actual)| placed.floating(expected, actual))
+        }
+        // The Server leaves out a layout equal to the implicit one: one Area of Tabs with the File
+        // Bar on its right at even shares, and nothing floating.
+        None => match template.root() {
+            WorkbenchAreaTemplate::Split {
+                children,
+                orientation: PanelOrientation::Horizontal,
+                ratio,
+            } if ratio.is_half() && template.floating().is_empty() => match children.as_ref() {
+                [
+                    WorkbenchAreaTemplate::Tabs { tabs },
+                    WorkbenchAreaTemplate::FileBar {},
+                ] => placed.area(tabs, &workspace.terminal_context_id),
+                _ => false,
+            },
+            _ => false,
+        },
+    };
+    if same {
+        Ok(placed.tabs)
+    } else {
+        Err(changed())
+    }
+}
+
+/// The Panel tree of every Tab a Workspace export writes, in the order `placed` gives the Tabs.
+pub(super) fn exported_tabs(workspace: &serde_json::Value) -> Vec<&serde_json::Value> {
+    fn walk<'a>(area: &'a serde_json::Value, roots: &mut Vec<&'a serde_json::Value>) {
+        if area["type"] == "split" {
+            walk(&area["first"], roots);
+            walk(&area["second"], roots);
+        } else {
+            roots.extend(
+                area["tabs"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|tab| &tab["root"]),
+            );
+        }
+    }
+    let mut roots = Vec::new();
+    walk(&workspace["root"], &mut roots);
+    for area in workspace["floating"].as_array().into_iter().flatten() {
+        walk(area, &mut roots);
+    }
+    roots
+}
+
 /// Prove the complete identity-free skeleton before claiming ownership of any allocated IDs.
 pub(super) fn materialized(
     plan: &super::super::template::Plan,
@@ -361,31 +524,6 @@ pub(super) fn bind(
         return Err(changed());
     }
     Ok(candidate)
-}
-
-/// Whether a file or page that `plan` placed, at the Panels `panels` name in `root`, has reported
-/// anything since it was created: a window named the file's view, or the page reported where it
-/// landed or a title.
-pub(super) fn reported(
-    plan: &super::super::template::Plan,
-    panels: &[WorkbenchPanelId],
-    root: &PanelNode,
-) -> bool {
-    use super::super::template::{Content, Leaf};
-    panels.iter().zip(&plan.leaves).any(|(id, expected)| {
-        let Some(PanelNode::Panel(panel)) = leaf(root, id) else {
-            return false;
-        };
-        match (expected, &panel.content) {
-            (Leaf::Content(Content::File { .. }), PanelContent::File(file)) => {
-                file.editor.is_some()
-            }
-            (Leaf::Content(Content::Web { url, .. }), PanelContent::Web(page)) => {
-                &page.url != url || !page.title.as_str().is_empty()
-            }
-            _ => false,
-        }
-    })
 }
 
 pub(super) fn matches_template(

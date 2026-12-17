@@ -1,4 +1,5 @@
-//! Send-once transport for unbound layout structure and terminal member creation.
+//! Send-once transport for unbound layout structure, a Tab's or a Workspace's, and terminal member
+//! creation.
 use crate::time::Instant;
 use crate::{Exchange, ExchangeAttempt, Exchanges};
 use orchbee_workbench_protocol::{
@@ -13,7 +14,9 @@ impl TryFrom<WorkbenchCommand> for CreationRequest {
     fn try_from(command: WorkbenchCommand) -> Result<Self, Self::Error> {
         if matches!(
             command.action,
-            WorkbenchAction::TabCreateLayout { .. } | WorkbenchAction::PanelCreateTerminal { .. }
+            WorkbenchAction::TabCreateLayout { .. }
+                | WorkbenchAction::WorkspaceReplaceLayout { .. }
+                | WorkbenchAction::PanelCreateTerminal { .. }
         ) {
             Ok(Self(command))
         } else {

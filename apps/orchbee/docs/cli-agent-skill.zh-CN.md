@@ -224,8 +224,8 @@ channel 选择也可通过帮助发现。`channel set` 保存选择并发起更�
 `layout export --tab <tab>`、`layout set-split-ratio --tab <tab> --path root --ratio 0.6`
 以及 `panel swap <panel> --with <other-panel>`。共享回执保留规范身份及结果，不声明视口或焦点。
 `layout apply --file layout.json --workspace <workspace>` 也可无头运行；支持显式 Workspace 和已确认的 Tab 目的地。
-`layout export` 也会写出放着文件和网页的 Panel，`--workspace <workspace>` 可导出整个 Workspace。`layout apply` 读取版本 1 和 2，按路径打开 Tab 布局中的文件、按地址打开其中的网页，各在自己的机器上。要替换的 Tab 在新 Tab 就绪后才关闭；其中有未保存修改的文件或离开前要求确认的网页时，关闭被拒绝（`content-unsaved`、`page-unsaved`），两个 Tab 都保留。Workspace 布局会被拒绝（`workspace-template-unsupported`）。
-添加 `--client` 可获取 Client 几何／观察，应用时添加 `--focus` 可请求 Client 聚焦。
+`layout export` 也会写出放着文件和网页的 Panel，`--workspace <workspace>` 可导出整个 Workspace。`layout apply` 读取版本 1 和 2，按路径打开 Tab 布局中的文件、按地址打开其中的网页，各在自己的机器上。要替换的 Tab 在新 Tab 就绪后才关闭；其中有未保存修改的文件或离开前要求确认的网页时，关闭被拒绝（`content-unsaved`、`page-unsaved`），两个 Tab 都保留。Workspace 布局用 `--workspace <workspace> --confirm` 替换整个 Workspace：一步结束其中所有终端，并换上布局中的各 Area 和 Tab，之后不会回退；遇到同样两种拒绝时 Workspace 保持原样。请在该 Workspace 之外的终端中运行（`own-workspace`）；布局要启动很多终端时请调大 `--timeout`。
+添加 `--client` 可获取 Client 几何／观察，应用 Tab 布局时添加 `--focus` 可请求 Client 聚焦。
 方向邻居、resize 和 `panel maximize` 需要 Client 几何。只有 stop、close 和 worktree 命令接受 `--request-id` 或 `--detach`。
 修改结果未知时，先检查回执再重新提交。
 
