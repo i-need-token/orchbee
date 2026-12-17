@@ -1,7 +1,7 @@
 //! The native popup run behind the popup port: one thread that opens, projects, controls and
 //! closes a popup over its own logical lane on the Client Connection.
 
-use super::{Geometry, Input, Latest, Phase, PopupLaunch, PopupRun, PopupSpec, Reason};
+use super::{Geometry, Input, InputQueue, Latest, Phase, PopupLaunch, PopupRun, PopupSpec, Reason};
 use crate::background_thread::BackgroundThread;
 use crate::local_client::{LocalClient, LocalClientOrigin, LocalOperationClock};
 use crate::terminal_projection::TerminalProjection;
@@ -21,7 +21,6 @@ use std::{
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
-        mpsc::Receiver,
     },
     thread,
     time::{Duration, Instant},
@@ -51,7 +50,7 @@ impl Run {
             output,
             desired,
             close,
-            commands,
+            input,
         } = launch;
         let stopping = Arc::new(AtomicBool::new(false));
         let (reader, wake) = LocalStream::pair()?;
@@ -66,7 +65,7 @@ impl Run {
                 desired,
                 close,
                 stop,
-                commands,
+                input,
             };
             if let Err(reason) = workbench_client.run(origin, spec, geometry) {
                 workbench_client.publish(Phase::Failed(reason), None, None);
@@ -107,7 +106,7 @@ struct PopupRunner {
     desired: Arc<Mutex<Geometry>>,
     close: Arc<AtomicBool>,
     stop: Arc<AtomicBool>,
-    commands: Receiver<Input>,
+    input: InputQueue,
 }
 impl PopupRunner {
     fn deadline(&self) -> Instant {
@@ -212,14 +211,16 @@ impl PopupRunner {
         .map_err(|_| Reason::Busy)?;
         let kind = PopupKind::of(&spec);
         let opened = match spec {
-            PopupSpec::Configured(spec) => self.configured(
-                &mut client,
-                orchbee_workbench_protocol::ConfiguredCommandAction::PopupOpen {
-                    popup_id: self.id.clone(),
-                    spec,
-                    geometry: launch_geometry,
-                },
-            ),
+            PopupSpec::Configured(spec) => self
+                .configured(
+                    &mut client,
+                    orchbee_workbench_protocol::ConfiguredCommandAction::PopupOpen {
+                        popup_id: self.id.clone(),
+                        spec,
+                        geometry: launch_geometry,
+                    },
+                )
+                .and_then(PopupOutcome::configured),
             PopupSpec::Plugin(spec) => self
                 .plugin(
                     &mut client,
@@ -303,7 +304,7 @@ impl PopupRunner {
                 self.publish(Phase::Opening, None, Some((projection.clone(), geometry)));
             }
             // One queued input per turn, so projection and close are never starved.
-            if let Ok(input) = self.commands.try_recv() {
+            if let Some(input) = self.input.take() {
                 let action = match input {
                     Input::Bytes(bytes) => TerminalControlAction::Input {
                         attachment_id: attachment_id.clone(),
@@ -365,11 +366,11 @@ impl PopupRunner {
                 }
             }
             if self.clock.now() >= observe_at {
-                match self.observe_popup(&mut client, kind, false)? {
+                match self.read_popup(&mut client, kind)? {
                     PopupOutcome::State(true) | PopupOutcome::Closed => {
                         self.close.store(true, Ordering::Release)
                     }
-                    PopupOutcome::State(false) => {}
+                    PopupOutcome::State(false) | PopupOutcome::Unread => {}
                     _ => return Err(Reason::Interrupted),
                 }
                 observe_at = self.clock.now() + Duration::from_secs(1);
@@ -385,7 +386,7 @@ impl PopupRunner {
         ) {
             return Err(Reason::Interrupted);
         }
-        match self.observe_popup(&mut client, kind, true)? {
+        match self.close_popup(&mut client, kind)? {
             PopupOutcome::Closed => {}
             PopupOutcome::Closing => {
                 let deadline = self.clock.now() + Duration::from_secs(30);
@@ -393,10 +394,12 @@ impl PopupRunner {
                     if self.stop.load(Ordering::Acquire) || self.clock.now() >= deadline {
                         return Err(Reason::Expired);
                     }
-                    match self.observe_popup(&mut client, kind, false)? {
+                    match self.read_popup(&mut client, kind)? {
                         PopupOutcome::Closed => break,
                         // Host termination completion has no event source in this protocol.
-                        PopupOutcome::State(_) => thread::sleep(Duration::from_millis(100)),
+                        PopupOutcome::State(_) | PopupOutcome::Unread => {
+                            thread::sleep(Duration::from_millis(100));
+                        }
                         _ => return Err(Reason::Interrupted),
                     }
                 }

@@ -78,7 +78,7 @@ fn popup_admission_rejects_changed_source_generation_or_incarnation_before_a_lan
                 ui.begin_popup_control(&command, Some(&source)),
                 Err(Reason::StaleView)
             );
-            assert!(!ui.popup.busy());
+            assert!(!ui.popup.captured());
         }
     }
 }
@@ -270,5 +270,33 @@ fn popup_admission_names_an_open_action_menu_as_modal() {
         ui.begin_popup_control(&command, Some(&source)),
         Err(Reason::ModalOpen)
     );
-    assert!(!ui.popup.busy());
+    assert!(!ui.popup.captured());
+}
+
+/// A switch keeps the last frame on screen until the next terminal's first one, but never a frame
+/// that shows a popup: once the popup has ended, keys go to the Panel under its picture.
+#[test]
+fn a_switch_keeps_no_frame_that_shows_a_popup() {
+    use crate::client_view::{ClientAction, SidebarSurface};
+    use crate::workbench_client::ui::NavigationHold;
+
+    let viewport = Rect::new(0, 0, 80, 24);
+    for (popup, hold) in [
+        (None, NavigationHold::Frame),
+        (Some(false), NavigationHold::None),
+    ] {
+        let (mut ui, _mailbox, _, _) = super::super::tests::ready::ready_ui_with_snapshot(
+            super::super::tests::membership::snapshot(6, 1),
+        );
+        super::super::tests::viewport::install_projection(&mut ui, Some((9, false, 24)), 0);
+        ui.popup = crate::independent_popup::Driver::composition_fixture(popup, None);
+        ui.prepare_draw(viewport, SidebarSurface::Hidden, false);
+        ui.after_draw();
+        ui.popup = crate::independent_popup::Driver::default();
+        ui.apply_client_action(ClientAction::SelectTab(5));
+        assert_eq!(
+            ui.prepare_draw(viewport, SidebarSurface::Hidden, true),
+            hold
+        );
+    }
 }

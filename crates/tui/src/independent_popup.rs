@@ -19,12 +19,12 @@ use orchbee_workbench_protocol::{
 };
 use ratatui::layout::Rect;
 use std::{
+    collections::VecDeque,
     io,
     rc::Rc,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
-        mpsc::{self, Receiver, SyncSender},
     },
 };
 
@@ -76,6 +76,42 @@ pub enum Input {
     Paste(PasteContent),
 }
 
+/// Input on its way to a popup's terminal, in order. The Driver adds it without waiting, and the
+/// run takes one input per turn.
+#[derive(Clone, Default)]
+pub struct InputQueue(Arc<Mutex<VecDeque<Input>>>);
+
+impl InputQueue {
+    /// How many inputs may wait.
+    const BOUND: usize = 16;
+
+    /// Adds `input`, or returns `false` when too much waits. Keys that wait together become one
+    /// input, so a burst neither fills the queue nor falls behind; only a lone Esc takes none
+    /// after it, because a program reads Esc with a key behind it as Alt and that key.
+    fn add(&self, input: Input) -> bool {
+        let Ok(mut waiting) = self.0.lock() else {
+            return false;
+        };
+        if let (Some(Input::Bytes(last)), Input::Bytes(next)) = (waiting.back_mut(), &input)
+            && !last.as_bytes().ends_with(b"\x1b")
+            && let Ok(joined) = ControlInput::new([last.as_bytes(), next.as_bytes()].concat())
+        {
+            *last = joined;
+            return true;
+        }
+        if waiting.len() == Self::BOUND {
+            return false;
+        }
+        waiting.push_back(input);
+        true
+    }
+
+    /// The next input, if one waits.
+    pub fn take(&self) -> Option<Input> {
+        self.0.lock().ok()?.pop_front()
+    }
+}
+
 /// What one popup's run shares with the Driver that starts it.
 pub struct PopupLaunch {
     pub session: SessionId,
@@ -89,8 +125,8 @@ pub struct PopupLaunch {
     pub desired: Arc<Mutex<Geometry>>,
     /// Set once the Driver asks the popup to close.
     pub close: Arc<AtomicBool>,
-    /// Input for the popup's terminal, in order.
-    pub commands: Receiver<Input>,
+    /// Input for the popup's terminal.
+    pub input: InputQueue,
 }
 
 /// Starts the runs that open, project and close popups on the Session's Server.
@@ -110,7 +146,7 @@ pub trait PopupRun {
 }
 
 struct Lane {
-    sender: Option<SyncSender<Input>>,
+    input: InputQueue,
     latest: Arc<Mutex<Latest>>,
     resize: Arc<Mutex<Geometry>>,
     closing: Arc<AtomicBool>,
@@ -119,7 +155,6 @@ struct Lane {
 impl Lane {
     fn interrupt(&mut self) {
         self.run.interrupt();
-        self.sender.take();
     }
     /// Joins the interrupted run; only Client retirement waits here.
     fn close(mut self) {
@@ -286,11 +321,7 @@ impl Driver {
         self.mouse_pressed = false;
         self.last_mouse_cell = None;
     }
-    pub(crate) fn busy(&self) -> bool {
-        self.latest
-            .as_ref()
-            .is_some_and(|latest| !matches!(latest.phase, Phase::Closed | Phase::Refused(_)))
-    }
+    /// Whether the last popup ended without a known close or refusal.
     pub(crate) fn failed(&self) -> bool {
         self.latest
             .as_ref()
@@ -299,6 +330,7 @@ impl Driver {
     pub(crate) fn identity(&self) -> Option<&WorkbenchRequestId> {
         self.captured().then_some(self.id.as_ref()).flatten()
     }
+    /// Whether a popup is open, from its opening until its run ends for any reason.
     pub(crate) fn captured(&self) -> bool {
         self.latest.as_ref().is_some_and(|latest| {
             matches!(
@@ -358,7 +390,7 @@ impl Driver {
         id: WorkbenchRequestId,
         spec: PopupSpec,
     ) -> Result<(), Reason> {
-        if self.busy() {
+        if self.captured() {
             return Err(Reason::ModalOpen);
         }
         let origin = self.origin.clone().ok_or(Reason::ProjectionUnavailable)?;
@@ -377,7 +409,7 @@ impl Driver {
         }));
         let resize = Arc::new(Mutex::new(geometry));
         let closing = Arc::new(AtomicBool::new(false));
-        let (sender, commands) = mpsc::sync_channel(16);
+        let input = InputQueue::default();
         let run = origin
             .popup_run(PopupLaunch {
                 session,
@@ -387,7 +419,7 @@ impl Driver {
                 output: Arc::clone(&latest),
                 desired: Arc::clone(&resize),
                 close: Arc::clone(&closing),
-                commands,
+                input: input.clone(),
             })
             .map_err(|_| Reason::Busy)?;
         self.latest = latest.lock().ok().map(|latest| latest.clone());
@@ -397,7 +429,7 @@ impl Driver {
         self.last_mouse_cell = None;
         self.mouse_pressed = false;
         self.lane = Some(Lane {
-            sender: Some(sender),
+            input,
             latest,
             resize,
             closing,
@@ -457,10 +489,11 @@ impl Driver {
         operation: &WorkbenchRequestId,
         open: bool,
     ) -> Option<ClientViewCompletionOutcome> {
-        let Some(latest) = &self.latest else {
-            return (!open)
-                .then_some(ClientViewCompletionOutcome::PopupClosed { had_popup: false });
-        };
+        // A close found no popup, however the last one ended.
+        if !open && !self.close_had_popup {
+            return Some(ClientViewCompletionOutcome::PopupClosed { had_popup: false });
+        }
+        let latest = self.latest.as_ref()?;
         match latest.phase {
             Phase::Active
                 if open
@@ -474,9 +507,9 @@ impl Driver {
                     popup_id: operation.clone(),
                 })
             }
-            Phase::Closed if !open => Some(ClientViewCompletionOutcome::PopupClosed {
-                had_popup: self.close_had_popup,
-            }),
+            Phase::Closed if !open => {
+                Some(ClientViewCompletionOutcome::PopupClosed { had_popup: true })
+            }
             Phase::Closed if open => Some(ClientViewCompletionOutcome::Incomplete {
                 reason: Reason::Interrupted,
             }),
@@ -550,12 +583,7 @@ impl Driver {
             == Some(latest.geometry)
     }
     fn enqueue(&mut self, input: Input) {
-        if !self
-            .lane
-            .as_ref()
-            .and_then(|lane| lane.sender.as_ref())
-            .is_some_and(|sender| sender.try_send(input).is_ok())
-        {
+        if !self.lane.as_ref().is_some_and(|lane| lane.input.add(input)) {
             self.begin_close();
         }
     }

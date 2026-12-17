@@ -284,10 +284,6 @@ impl Locale {
                 "Terminal moved. Click to type here.",
                 "终端已移走，点一下在这里输入。",
             )),
-            N::PopupUnavailable => Some(self.say(
-                "Popup connection or cleanup uncertain",
-                "popup 连接或清理状态不确定",
-            )),
             N::CommandRefused(
                 orchbee_workbench_protocol::ConfiguredCommandFailure::SourceExited,
             ) => Some(self.say("Terminal exited.", "终端已退出。")),
@@ -443,10 +439,9 @@ impl Locale {
             N::AgentNotResumed(agent, _) => self.agent_not_resumed(agent),
             N::LinkNoLink => say("Couldn't find a link there.", "没能在这里找到链接。"),
             N::LinkBusy | N::LinkFailed => say("Couldn't open the link.", "没能打开链接。"),
-            // Reopening needs a fresh session, which no notice class says.
-            N::PopupUnavailable => say(
-                "Popup connection or cleanup uncertain · restart the session before reopening",
-                "popup 连接或清理状态不确定 · 重启会话后再打开",
+            N::PopupLost => say(
+                "Popup closed: its connection was lost.",
+                "popup 已关闭：连接断开了。",
             ),
             N::HistoryUnavailable => say("Couldn't show earlier output.", "没能显示先前的输出。"),
             N::HistoryPositionLost => say(

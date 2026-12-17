@@ -1,5 +1,6 @@
 use super::test_support::{TestResult, id, spec};
 use super::*;
+use std::cell::RefCell;
 /// An origin that starts no run: these tests end before the Driver asks for one.
 struct NoRuns;
 impl PopupOrigin for NoRuns {
@@ -91,6 +92,87 @@ fn popup_open_names_a_surface_that_cannot_fit_the_smallest_frame() -> TestResult
     assert_eq!(open(&mut driver)?, Err(Reason::InsufficientSpace));
     driver.observe_surface(Rect::new(0, 0, 5, 3), (8, 16));
     assert_eq!(open(&mut driver)?, Err(Reason::InsufficientSpace));
-    assert!(!driver.busy());
+    assert!(!driver.captured());
+    Ok(())
+}
+
+/// A run whose connection fails ends its popup for good. Nothing of it stands in the way of the
+/// next one, and a close finds no popup.
+#[test]
+fn a_popup_whose_run_failed_leaves_room_for_the_next_one() -> TestResult {
+    struct Ends;
+    impl PopupRun for Ends {
+        fn interrupt(&mut self) {}
+        fn join(&mut self) {}
+        fn join_before(&mut self, _: Instant) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    #[derive(Default)]
+    struct Runs(RefCell<Vec<Arc<Mutex<Latest>>>>);
+    impl PopupOrigin for Runs {
+        fn popup_run(&self, launch: PopupLaunch) -> io::Result<Box<dyn PopupRun>> {
+            self.0.borrow_mut().push(launch.output);
+            Ok(Box::new(Ends))
+        }
+    }
+    let runs = Rc::new(Runs::default());
+    let mut driver = Driver::default();
+    driver.set_origin(Rc::clone(&runs) as Rc<dyn PopupOrigin>);
+    driver.observe_surface(Rect::new(0, 0, 80, 24), (8, 16));
+    let (first, second) = (
+        WorkbenchRequestId::parse(&id(10))?,
+        WorkbenchRequestId::parse(&id(11))?,
+    );
+    assert_eq!(
+        driver.begin_open(SessionId::parse(&id(2))?, first.clone(), spec()),
+        Ok(())
+    );
+    {
+        let runs = runs.0.borrow();
+        let mut latest = runs[0].lock().unwrap();
+        latest.serial += 1;
+        latest.phase = Phase::Failed(Reason::ProjectionUnavailable);
+    }
+    assert!(driver.tick());
+    assert!(!driver.captured());
+    assert!(!driver.begin_close());
+    assert_eq!(
+        driver.completion(&first, false),
+        Some(ClientViewCompletionOutcome::PopupClosed { had_popup: false })
+    );
+    assert_eq!(
+        driver.begin_open(SessionId::parse(&id(2))?, second.clone(), spec()),
+        Ok(())
+    );
+    assert_eq!(driver.identity(), Some(&second));
+    Ok(())
+}
+
+/// Keys that come faster than the run sends them wait as one input, however many they are: a full
+/// queue would close the popup. A lone Esc ends its input, because a program reads Esc with a key
+/// behind it as Alt and that key.
+#[test]
+fn a_burst_of_keys_waits_as_one_input() -> TestResult {
+    let queue = InputQueue::default();
+    let key = |key: u8| ControlInput::new(vec![key]).map(Input::Bytes);
+    for _ in 0..60 {
+        assert!(queue.add(key(b'a')?));
+    }
+    assert!(queue.add(key(0x1b)?));
+    assert!(queue.add(key(b'j')?));
+    assert!(queue.add(Input::Paste(PasteContent::new(b"paste".to_vec())?)));
+    assert!(queue.add(key(b'k')?));
+    let waiting: Vec<_> = std::iter::from_fn(|| queue.take())
+        .map(|input| match input {
+            Input::Bytes(bytes) => bytes.as_bytes().to_vec(),
+            Input::Paste(text) => text.as_bytes().to_vec(),
+        })
+        .collect();
+    let burst = [[b'a'; 60].as_slice(), b"\x1b"].concat();
+    assert_eq!(
+        waiting,
+        [burst, b"j".to_vec(), b"paste".to_vec(), b"k".to_vec()]
+    );
     Ok(())
 }

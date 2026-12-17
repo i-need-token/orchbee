@@ -153,6 +153,15 @@ const SELECTION_COPY_KEY: Option<crate::client_view::Binding> = if cfg!(windows)
     None
 };
 
+/// Whether `event` presses a mouse button, as a wheel step or a movement does not.
+fn presses_button(event: super::MouseEvent) -> bool {
+    event.action == super::MouseAction::Press
+        && matches!(
+            event.button,
+            super::MouseButton::Left | super::MouseButton::Middle | super::MouseButton::Right
+        )
+}
+
 /// Adapts one decoded item to the confirmation port's decision vocabulary. Only
 /// legal single keys convert; every other complete item (modified keys,
 /// navigation keys, paste runs, non-decision sequences) maps to `Other` so an
@@ -1719,6 +1728,7 @@ impl InputDispatcher {
             return Ok(DispatchOutcome::Continue);
         }
         if let DecodedKind::Mouse(event) = item.kind {
+            self.observe_button_press(event);
             if self.pointer_capture != PointerCaptureRequest::Release
                 && !self.pointer_transition_failed
                 && event.action == super::MouseAction::Motion
@@ -1943,14 +1953,8 @@ impl InputDispatcher {
         } {
             port.observe_terminal(TerminalObservation::InputIntent);
         }
-        if let DecodedKind::Mouse(event) = &item.kind
-            && event.action == super::mouse::MouseAction::Press
-            && matches!(
-                event.button,
-                super::mouse::MouseButton::Left
-                    | super::mouse::MouseButton::Middle
-                    | super::mouse::MouseButton::Right
-            )
+        if let DecodedKind::Mouse(event) = item.kind
+            && presses_button(event)
         {
             // Observed before routing, so the press's own probe already sees the claim.
             port.observe_terminal(TerminalObservation::PointerPress);
@@ -3141,17 +3145,11 @@ impl InputDispatcher {
                 continue;
             };
             if let ModalInputEvent::Mouse(event) = event {
+                self.observe_button_press(event);
                 self.pointer.external_capture_event(event);
                 let decision = self.pointer.modal_event(port, event);
                 self.capture_modal_release(event);
-                if event.action == super::MouseAction::Press
-                    && matches!(
-                        event.button,
-                        super::MouseButton::Left
-                            | super::MouseButton::Right
-                            | super::MouseButton::Middle
-                    )
-                {
+                if presses_button(event) {
                     self.modal_release = Some(event.button);
                 }
                 if decision {
@@ -3424,6 +3422,14 @@ impl InputDispatcher {
                 } else {
                     ModalCapacity::Scalars512
                 });
+        }
+    }
+
+    /// A button press reaches this Client only while its window is in front, so the pointer acts on
+    /// it even when the host's focus-in report is late or went missing.
+    fn observe_button_press(&mut self, event: super::MouseEvent) {
+        if presses_button(event) {
+            self.pointer.set_host_focus(true);
         }
     }
 

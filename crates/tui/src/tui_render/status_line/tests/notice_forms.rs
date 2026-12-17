@@ -98,7 +98,7 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
         N::PositionLocationChanged,
         N::PositionLocationChangedEmpty,
         N::PositionUnavailable,
-        N::PopupUnavailable,
+        N::PopupLost,
         N::CommandFailed,
         N::CommandUnknown,
         N::LaunchProfileUnavailable,
@@ -302,7 +302,7 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
             | N::PositionLocationChanged
             | N::PositionLocationChangedEmpty
             | N::PositionUnavailable
-            | N::PopupUnavailable
+            | N::PopupLost
             | N::CommandFailed
             | N::CommandUnknown
             | N::LaunchProfileUnavailable

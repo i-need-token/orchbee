@@ -2,13 +2,17 @@
 //! popup and its correlated completion. It does not own the popup's physical launch or
 //! authorize input to another presentation.
 
-use super::WorkbenchClientUi;
+use super::{WorkbenchClientNotice, WorkbenchClientUi};
 use orchbee_workbench_protocol::{
     ClientPopupSource, ClientViewCompletionOutcome, ClientViewControl,
     ClientViewControlReason as Reason, ClientViewIntent, ClientViewPhase, SessionId, Snapshot,
     WorkbenchRequestId, WorkbenchRevision,
 };
 use ratatui::layout::Rect;
+use std::time::Duration;
+
+/// How long the notice of a lost popup stays on the status line.
+const NOTICE: Duration = Duration::from_secs(5);
 
 impl super::WorkbenchClientView<'_> {
     pub(crate) fn popup(&self) -> Option<crate::independent_popup::PopupView<'_>> {
@@ -36,6 +40,19 @@ impl WorkbenchClientUi {
         pixels: (u16, u16),
     ) {
         self.popup.observe_surface(surface, pixels);
+    }
+    /// Takes what the popup's run published, and says so when the popup went without being closed.
+    pub(super) fn follow_popup(&mut self) -> bool {
+        let changed = self.popup.tick();
+        if changed && self.popup.failed() {
+            self.command_notice.set(
+                self.clock
+                    .now()
+                    .checked_add(NOTICE)
+                    .map(|until| (WorkbenchClientNotice::PopupLost, until)),
+            );
+        }
+        changed
     }
     pub(in crate::workbench_client) fn popup_input(
         &mut self,
@@ -134,8 +151,7 @@ impl WorkbenchClientUi {
     /// such as the action menu or copy mode, owns the input a new popup would take; Client
     /// overlays and modes are reported by the caller that observes them.
     pub(in crate::workbench_client) fn popup_modal_open(&self) -> bool {
-        self.popup.busy()
-            || self.control_modal()
+        self.control_modal()
             || crate::tui_composition::project_capture(
                 crate::tui_composition::ClientCaptureClaims::default(),
                 self.capture_claims(),
