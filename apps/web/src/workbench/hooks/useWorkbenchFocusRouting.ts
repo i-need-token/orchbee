@@ -158,14 +158,15 @@ export function useWorkbenchFocusRouting({
 			else requestTerminalFocus();
 		};
 		return {
-			complete: () => {
+			complete: (focus) => {
 				if (!held()) return;
+				const give = focus ?? handOver;
 				// A closing menu or dialog still gives focus back, so the keyboard moves after that.
 				if (typeof document !== 'undefined' && hasWorkbenchExclusiveFocusSurface(document)) {
-					pendingFocusReference.current = handOver;
+					pendingFocusReference.current = give;
 					return;
 				}
-				handOver();
+				give();
 			},
 			held,
 		};

@@ -60,9 +60,10 @@ export interface WorkbenchTerminalHandover {
 	/**
 	 * Gives the terminal the keyboard, once whatever surface asked has finished closing. While the
 	 * terminal shown as the request began still shows, nothing replaced it, so what covers it takes the
-	 * keyboard back instead.
+	 * keyboard back instead. `focus`, when given, gives the keyboard in the terminal's place at that
+	 * moment, as to the view of a file that moved.
 	 */
-	readonly complete: () => void;
+	readonly complete: (focus?: () => void) => void;
 	readonly held: () => boolean;
 }
 

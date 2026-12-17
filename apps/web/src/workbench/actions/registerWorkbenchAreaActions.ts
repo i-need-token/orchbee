@@ -105,7 +105,10 @@ export function registerWorkbenchAreaActions({
 	};
 	const hiddenWithoutAreas = (): ActionAvailability | null =>
 		authority.changeAreas === undefined ? { kind: 'hidden' } : null;
-	/** The keyboard follows what moved: a file to its view, anything else as a terminal takes it. */
+	/**
+	 * The keyboard follows what moved: a file to its view, anything else as a terminal takes it, once
+	 * the menu that asked has closed, as the file's view takes no keys while one shows.
+	 */
 	const focusShown = (place: WorkbenchAreaChangeReceipt, handover: WorkbenchTerminalHandover) => {
 		const panel =
 			place.tabId === undefined || place.panelId === undefined
@@ -117,7 +120,8 @@ export function registerWorkbenchAreaActions({
 					});
 		const shown = panel?.content;
 		if (shown?.kind === 'file') {
-			projectWorkspaceRuntime.claimFileContentInputFocus()?.(shown.contentId);
+			const { contentId } = shown;
+			handover.complete(() => projectWorkspaceRuntime.claimFileContentInputFocus()?.(contentId));
 			return;
 		}
 		handover.complete();
