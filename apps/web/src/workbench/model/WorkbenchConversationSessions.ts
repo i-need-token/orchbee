@@ -178,9 +178,7 @@ function subagentRecord(follow: WorkbenchAgentConversationFollow): LiveRecordFol
 				return UNREADABLE_RECORD;
 			case 'located':
 				if (followed.unreadable) return UNREADABLE_RECORD;
-				return followed.record === null
-					? NO_RECORD
-					: { file: followed.record.file, kind: 'file', size: followed.record.size };
+				return followed.record === null ? NO_RECORD : { kind: 'file', record: followed.record };
 		}
 	};
 	return {
@@ -421,7 +419,7 @@ class WorkbenchConversationSession {
 		}
 		// While the Session finds the file again, the conversation read so far stays.
 		if (followed.kind === 'located' && followed.record !== null) {
-			conversation.live.update(followed.record.file, followed.record.size);
+			conversation.live.update(followed.record);
 		}
 		const reading = conversation.live.getSnapshot();
 		if (reading.kind === 'failed') {

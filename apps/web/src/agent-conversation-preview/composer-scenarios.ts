@@ -3,11 +3,14 @@ import { agentConversationPreviewMessages, type MessageDescriptor } from '@orchb
 import type {
 	AgentConversation,
 	ConversationActivity,
+	ConversationError,
 	ConversationNotice,
 } from '../agent-conversation-model';
 import type { ConversationActions, ConversationSnapshot } from '../agent-conversation-view';
 import {
 	scenarioAttach,
+	scenarioCompact,
+	scenarioControlStops,
 	scenarioDraft,
 	scenarioQueueActions,
 	scenarioSend,
@@ -19,6 +22,7 @@ import {
 	scenarioSwitchToTerminal,
 } from './composer-scenario-agent';
 import {
+	antigravityControls,
 	backgroundTasks,
 	CAPABLE,
 	cartConversation,
@@ -27,7 +31,12 @@ import {
 	queuedMessage,
 } from './composer-scenario-data';
 import type { PreviewScenario, PreviewScenarioArea, ScenarioStage } from './preview-scenario';
-import { scenarioActivity, scenarioSnapshot, scenarioUserMessage } from './scenario-builders';
+import {
+	scenarioActivity,
+	scenarioSnapshot,
+	scenarioTurn,
+	scenarioUserMessage,
+} from './scenario-builders';
 
 const MINUTE = 60_000;
 const messages = agentConversationPreviewMessages;
@@ -49,6 +58,7 @@ function capableActions(stage: ScenarioStage, draft: string): Partial<Conversati
 		...scenarioDraft(draft),
 		...scenarioQueueActions(stage),
 		attach: scenarioAttach(stage),
+		compact: scenarioCompact(stage),
 		send: scenarioSend(stage, { kind: 'taken' }),
 		setAutoAllow: scenarioSetAutoAllow(stage),
 		setControl: scenarioSetControl(stage, null),
@@ -115,6 +125,22 @@ function autoAllowStopped(time: number): ConversationNotice {
 		time,
 		topic: 'auto-allow-stopped',
 	};
+}
+
+/** The made-up conversation grown past what the model reads, which its last message ran into. */
+function tooLongConversation(id: string, stage: ScenarioStage): AgentConversation {
+	const conversation = cartConversation(id, stage);
+	const startedAt = stage.now() - MINUTE;
+	const error: ConversationError = {
+		cause: 'too-long',
+		id: 'turn-3:too-long',
+		kind: 'error',
+		resetsAt: null,
+		text: { kind: 'inline', text: 'prompt is too long: 208310 tokens > 200000 maximum' },
+		time: startedAt + 2_000,
+	};
+	const turn = scenarioTurn('turn-3', startedAt, 'Check the coupon path too.', [error], 2_000);
+	return { ...conversation, entries: [...conversation.entries, { ...turn, ending: 'failed' }] };
 }
 
 /**
@@ -205,6 +231,28 @@ export const composerScenarios: readonly PreviewScenario[] = [
 		...busyAgent('composer-locked', stage),
 		snapshot: { controls: claudeControls({ state: 'locked' }) },
 	})),
+	scenario('composer', 'composer-mode-stopped', messages.scenarioComposerModeStopped, (stage) => ({
+		activity: scenarioActivity('idle', null),
+		actions: {
+			setControl: scenarioControlStops(
+				stage,
+				'accept-edits',
+				'You typed in the terminal, so it stopped',
+			),
+		},
+		conversation: cartConversation('composer-mode-stopped', stage, { source: 'antigravity' }),
+		snapshot: {
+			controls: antigravityControls('default', { auto: { unavailable: 'not-offered' } }),
+		},
+	})),
+	scenario('composer', 'composer-mode-in-turn', messages.scenarioComposerModeInTurn, (stage) => ({
+		...busyAgent('composer-mode-in-turn', stage),
+		conversation: cartConversation('composer-mode-in-turn', stage, {
+			busy: true,
+			source: 'antigravity',
+		}),
+		snapshot: { controls: antigravityControls('auto', { plan: { fromNextMessage: true } }) },
+	})),
 	scenario('composer', 'composer-no-model-list', messages.scenarioComposerNoModelList, (stage) => ({
 		...idleAgent('composer-no-model-list', stage),
 		snapshot: {
@@ -259,7 +307,8 @@ export const composerScenarios: readonly PreviewScenario[] = [
 		},
 	})),
 	scenario('composer', 'composer-context-full', messages.scenarioComposerContextFull, (stage) => ({
-		...idleAgent('composer-context-full', stage),
+		activity: scenarioActivity('idle', null),
+		conversation: tooLongConversation('composer-context-full', stage),
 		snapshot: {
 			usage: {
 				context: 0.93,

@@ -55,9 +55,14 @@ export interface ConversationControlOption {
 	readonly description: string | null;
 	/** Whether the value lets the Agent act without asking, as a mode that asks nothing. */
 	readonly danger: boolean;
-	/** Why it cannot be chosen now, in the Agent's words; null where it can. */
-	readonly unavailable: string | null;
+	/** Why it cannot be chosen now; null where it can. */
+	readonly unavailable: ConversationOptionUnavailable | null;
+	/** Whether, chosen now, it counts only from the person's next message, not for the turn under way. */
+	readonly fromNextMessage: boolean;
 }
+
+/** Why an option cannot be chosen: only once the turn under way ends, or not at all where the Agent runs. */
+export type ConversationOptionUnavailable = 'after-turn' | 'not-offered';
 
 /** How much of its context and of the person's quota the Agent has used, as it reports. */
 export interface ConversationUsage {

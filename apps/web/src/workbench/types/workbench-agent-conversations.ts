@@ -27,8 +27,13 @@ export type WorkbenchConversationAbsence =
 	| 'shared-directory'
 	| 'unsupported-agent';
 
-/** The record of a conversation as it stands: the file to read, and how many bytes it holds. */
+/**
+ * The record of a conversation as it stands: the file to read, how many bytes it holds, and the run
+ * of the Agent that writes it.
+ */
 interface WorkbenchConversationRecord {
+	/** When the run started, by the clock that times the record; null where the Session cannot tell. */
+	readonly agentStartedAt: number | null;
 	/** The same object while the same file holds the record; another file starts the reading over. */
 	readonly file: LiveRecordFile;
 	readonly size: number;

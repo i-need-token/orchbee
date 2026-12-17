@@ -5,9 +5,11 @@ import type {
 	ConversationUserMessage,
 	QueuedMessage,
 } from '../agent-conversation-model';
+import { COMPACT_COMMAND } from '../agent-conversation-policy';
 import type { ConversationOutgoingMessage } from '../agent-conversation-view';
 import type {
 	LiveActResult,
+	LiveCompactResult,
 	LiveConversationActivity,
 	LiveInterfaceAct,
 	LiveSendResult,
@@ -21,8 +23,12 @@ import type {
 const UNRECORDED_MS = 10_000;
 /** How many of the record's new messages that matched none sent wait for one the Agent takes later. */
 const UNMATCHED_KEPT = 8;
+/** How long an Agent that took the command to compact may go without starting before it has not. */
+const START_MS = 3_000;
 
 const DONE: LiveActResult = { kind: 'done' };
+const NO_EFFECT: LiveCompactResult = { kind: 'refused', reason: 'no-effect' };
+const NOT_STARTED: LiveCompactResult = { kind: 'not-started' };
 
 /**
  * Where a message shows until its copy is recorded: in a turn of its own, in the turn under way, or
@@ -55,7 +61,7 @@ interface Outgoing {
 	recorded: boolean;
 }
 
-function compact(text: string): string {
+function withoutSpace(text: string): string {
 	return text.replace(/\s+/gu, '');
 }
 
@@ -100,6 +106,11 @@ function lastUserMessage(conversation: AgentConversation): string | null {
 	return null;
 }
 
+function viaOf({ place, text }: Outgoing): ConversationUserMessage['via'] {
+	if (place === 'item') return 'queued';
+	return text === COMPACT_COMMAND ? 'command' : 'typed';
+}
+
 function shownMessage(sent: Outgoing): ConversationUserMessage {
 	return {
 		files: [],
@@ -111,7 +122,7 @@ function shownMessage(sent: Outgoing): ConversationUserMessage {
 		sending: sent.sending ? { localId: sent.localId, sentAt: sent.sentAt } : null,
 		text: { kind: 'inline', text: sent.text },
 		time: sent.sentAt,
-		via: sent.place === 'item' ? 'queued' : 'typed',
+		via: viaOf(sent),
 	};
 }
 
@@ -134,7 +145,10 @@ function shownTurn(sent: Outgoing): ConversationTurn {
  * them. A message shows where it goes at once, and the record's own copy takes its place once the
  * Agent writes it, matched by its text, or else by order once the Agent's screen showed it taken.
  */
-export class LiveTerminal implements Pick<LiveTerminalActions, 'send' | 'sendQueuedNow' | 'stop'> {
+export class LiveTerminal implements Pick<
+	LiveTerminalActions,
+	'compact' | 'send' | 'sendQueuedNow' | 'stop'
+> {
 	readonly #act: LiveInterfaceAct;
 	#activity: LiveConversationActivity;
 	readonly #changed: () => void;
@@ -151,6 +165,8 @@ export class LiveTerminal implements Pick<LiveTerminalActions, 'send' | 'sendQue
 	 * null otherwise. Until the Agent's state next changes, that turn is under way, not cut short.
 	 */
 	#startedBy: string | null = null;
+	/** What waits to see the Agent start on something, told whenever it may have. */
+	readonly #startWaits = new Set<() => void>();
 	/** Stops whose outcome was not seen, each answered once the Agent no longer works. */
 	readonly #stops = new Set<() => void>();
 	#sweep: ReturnType<typeof setTimeout> | null = null;
@@ -174,20 +190,8 @@ export class LiveTerminal implements Pick<LiveTerminalActions, 'send' | 'sendQue
 	}
 
 	async send(message: ConversationOutgoingMessage): Promise<LiveSendResult> {
-		const { mode, text } = message;
-		const sent: Outgoing = {
-			after: this.#recordedCount,
-			deliveredAt: null,
-			key: compact(text),
-			localId: message.localId,
-			place: mode === null ? 'turn' : PLACES[mode],
-			recorded: false,
-			sending: true,
-			sentAt: Date.now(),
-			text,
-		};
-		this.#messages = [...this.#messages, sent];
-		this.#changed();
+		const { localId, mode, text } = message;
+		const sent = this.#show(localId, text, mode === null ? 'turn' : PLACES[mode]);
 		const typed = await this.#act({ kind: 'send', text });
 		if (typed.kind === 'refused') {
 			this.#remove(sent);
@@ -218,6 +222,24 @@ export class LiveTerminal implements Pick<LiveTerminalActions, 'send' | 'sendQue
 		return new Promise((resolve) => {
 			this.#stops.add(() => resolve(DONE));
 		});
+	}
+
+	/**
+	 * Has the Agent compact what came before, which shows at once as the command the Agent records as
+	 * it starts. One with nothing to compact yet takes the command all the same and says so on its
+	 * screen alone, so an Agent that does not start within a few seconds is not going to.
+	 */
+	async compact(): Promise<LiveCompactResult> {
+		const sent = this.#show(globalThis.crypto.randomUUID(), COMPACT_COMMAND, 'turn');
+		const typed = await this.#act({ kind: 'compact' });
+		if (typed.kind === 'refused') {
+			this.#remove(sent);
+			return typed;
+		}
+		if (typed.kind === 'confirmed') this.#delivered(sent);
+		if (await this.#startsOn(sent)) return DONE;
+		this.#remove(sent);
+		return typed.kind === 'confirmed' ? NOT_STARTED : NO_EFFECT;
 	}
 
 	async sendQueuedNow(messageId: string): Promise<LiveActResult> {
@@ -254,7 +276,7 @@ export class LiveTerminal implements Pick<LiveTerminalActions, 'send' | 'sendQue
 		for (const message of arrived) {
 			this.#recordedCount += 1;
 			const count = this.#recordedCount;
-			const key = message.text.kind === 'inline' ? compact(message.text.text) : null;
+			const key = message.text.kind === 'inline' ? withoutSpace(message.text.text) : null;
 			const earlier = this.#messages.filter((sent) => sent.after < count);
 			const copied =
 				earlier.find((sent) => sent.key === key) ??
@@ -272,6 +294,7 @@ export class LiveTerminal implements Pick<LiveTerminalActions, 'send' | 'sendQue
 		this.#startedBy = null;
 		this.#idleSince = activity === 'idle' ? (this.#idleSince ?? Date.now()) : null;
 		if (!busy(activity)) this.#answerStops();
+		for (const told of this.#startWaits) told();
 		this.#schedule();
 	}
 
@@ -326,6 +349,42 @@ export class LiveTerminal implements Pick<LiveTerminalActions, 'send' | 'sendQue
 		if (this.#sweep !== null) clearTimeout(this.#sweep);
 		this.#sweep = null;
 		this.#answerStops();
+		for (const told of this.#startWaits) told();
+	}
+
+	/** Shows `text` where it goes in the conversation at once, as on its way to the Agent. */
+	#show(localId: string, text: string, place: Place): Outgoing {
+		const sent: Outgoing = {
+			after: this.#recordedCount,
+			deliveredAt: null,
+			key: withoutSpace(text),
+			localId,
+			place,
+			recorded: false,
+			sending: true,
+			sentAt: Date.now(),
+			text,
+		};
+		this.#messages = [...this.#messages, sent];
+		this.#changed();
+		return sent;
+	}
+
+	/** Whether the Agent starts on `sent` soon, which it does once it works or recorded it. */
+	#startsOn(sent: Outgoing): Promise<boolean> {
+		return new Promise((resolve) => {
+			const settle = (): void => {
+				clearTimeout(timer);
+				this.#startWaits.delete(look);
+				resolve(sent.recorded || busy(this.#activity));
+			};
+			const look = (): void => {
+				if (this.#disposed || sent.recorded || busy(this.#activity)) settle();
+			};
+			const timer = setTimeout(settle, START_MS);
+			this.#startWaits.add(look);
+			look();
+		});
 	}
 
 	#delivered(sent: Outgoing): void {
@@ -346,6 +405,7 @@ export class LiveTerminal implements Pick<LiveTerminalActions, 'send' | 'sendQue
 		sent.recorded = true;
 		this.#messages = this.#messages.filter((one) => one !== sent);
 		if (sent.place === 'turn' && !busy(this.#activity)) this.#startedBy = copy;
+		for (const told of this.#startWaits) told();
 	}
 
 	#remove(sent: Outgoing): void {

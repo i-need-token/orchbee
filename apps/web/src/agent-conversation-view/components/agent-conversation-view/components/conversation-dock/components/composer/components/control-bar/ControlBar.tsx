@@ -27,6 +27,7 @@ import type {
 	AgentConversationSource,
 	ConversationAutoAllow,
 	ConversationControl,
+	ConversationControlOption,
 	ConversationUsage,
 } from '../../../../../../../../../agent-conversation-model';
 import { CONVERSATION_LIMITS } from '../../../../../../../../../agent-conversation-policy';
@@ -88,6 +89,22 @@ const CATEGORY_ICONS: Readonly<Record<ConversationControl['category'], ProductIc
 
 /** The order controls go into the "More" menu: effort first, then modes, the model last. */
 const COLLAPSE_ORDER: readonly ConversationControl['category'][] = ['effort', 'mode', 'model'];
+
+/** What an option says of choosing it now: why it cannot be chosen, or when it would count; null for nothing. */
+function optionNote(
+	intl: IntlShape,
+	source: AgentConversationSource,
+	option: ConversationControlOption,
+): string | null {
+	switch (option.unavailable) {
+		case 'after-turn':
+			return intl.formatMessage(messages.optionAfterTurn);
+		case 'not-offered':
+			return intl.formatMessage(messages.modeNotOffered, { agent: agentName(intl, source) });
+		case null:
+			return option.fromNextMessage ? intl.formatMessage(messages.optionFromNextMessage) : null;
+	}
+}
 
 function shownControl(
 	intl: IntlShape,
@@ -206,8 +223,9 @@ function AutoAllowGroup({
 
 /**
  * What a control's menu lists: each value the Agent offers, under Orchbee's name with the Agent's
- * beside it and a line of what it does, those it cannot take now greyed with why; or, where the Agent
- * gives no list, the way to its own picker in its terminal.
+ * beside it and a line of what it does, those it cannot take now greyed with why, and one that counts
+ * only from the next message saying so; or, where the Agent gives no list, the way to its own picker
+ * in its terminal.
  */
 function ControlOptions({
 	onChoose,
@@ -260,6 +278,7 @@ function ControlOptions({
 					if (description === null && option.danger) {
 						description = intl.formatMessage(messages.modeAsksNothing);
 					}
+					const note = locked ? null : optionNote(intl, source, option);
 					return (
 						<DropdownMenuRadioItem
 							key={option.id}
@@ -280,9 +299,7 @@ function ControlOptions({
 								{description === null ? null : (
 									<span className={styles['description']}>{description}</span>
 								)}
-								{option.unavailable === null ? null : (
-									<span className={styles['description']}>{option.unavailable}</span>
-								)}
+								{note === null ? null : <span className={styles['description']}>{note}</span>}
 							</span>
 						</DropdownMenuRadioItem>
 					);

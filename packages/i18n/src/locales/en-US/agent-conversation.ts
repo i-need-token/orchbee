@@ -31,6 +31,7 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.activity.writing': 'Writing',
 	'agentConversation.changes.more': 'Show {count, plural, one {# more file} other {# more files}}',
 	'agentConversation.changes.title': 'Changed {count, plural, one {# file} other {# files}}',
+	'agentConversation.compact': 'Compact earlier messages',
 	'agentConversation.details.copied': 'Copied',
 	'agentConversation.details.copyAnswer': 'Copy answer',
 	'agentConversation.details.copyCommand': 'Copy command',

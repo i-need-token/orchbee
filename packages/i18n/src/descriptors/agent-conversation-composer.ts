@@ -135,6 +135,18 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.commandInTerminal',
 		"Why a message cannot be sent from here: it starts with one of the Agent's commands, which it takes only in its terminal; command is the command, such as /compact.",
 	),
+	compactFailed: message(
+		'agentConversationComposer.compact.failed',
+		'Shown when the Agent did not compact the earlier messages after the person asked it to; a reason may follow.',
+	),
+	compactNothing: message(
+		'agentConversationComposer.compact.nothing',
+		'Why the Agent did not compact, as the reason after a colon: it took the command and did nothing, as it does when there is little to compact.',
+	),
+	compactWhenIdle: message(
+		'agentConversationComposer.compact.whenIdle',
+		'Why the typed command to compact cannot run now: the Agent works, and compacts only between turns.',
+	),
 	contextChip: message(
 		'agentConversationComposer.usage.contextChip',
 		"Button shown once the Agent's context is 70% full; share is how full.",
@@ -170,6 +182,14 @@ export const agentConversationComposerMessages = defineMessages({
 	controlOriginal: message(
 		'agentConversationComposer.control.original',
 		"After a value's translated name, the name the Agent gives it.",
+	),
+	controlStopped: message(
+		'agentConversationComposer.control.stopped',
+		'Shown when changing a setting stopped partway: value is the value the person chose, stopped the one the Agent is at now.',
+	),
+	controlStoppedFreer: message(
+		'agentConversationComposer.control.stoppedFreer',
+		'As control.stopped, where the Agent asks the person less in the mode it stopped at than before.',
 	),
 	controlSwitching: message(
 		'agentConversationComposer.control.switching',
@@ -269,6 +289,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.mode.acceptEditsDescription',
 		'What the Agent does in the mode that edits files without asking.',
 	),
+	modeAcceptEditsRestDescription: message(
+		'agentConversationComposer.mode.acceptEditsRestDescription',
+		"What Antigravity does in the mode that edits files without asking; agent is the Agent's name.",
+	),
 	modeAsksNothing: message(
 		'agentConversationComposer.mode.asksNothing',
 		'What the Agent does in a mode that asks nothing before acting.',
@@ -293,6 +317,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.mode.defaultDescription',
 		'What the Agent does in its default permission mode.',
 	),
+	modeDefaultOwnDescription: message(
+		'agentConversationComposer.mode.defaultOwnDescription',
+		"What Antigravity does in its default mode, where its own permission setting decides what it asks; agent is the Agent's name.",
+	),
 	modeFullAccess: message(
 		'agentConversationComposer.mode.fullAccess',
 		"Codex's permission mode that asks nothing and has no sandbox.",
@@ -300,6 +328,10 @@ export const agentConversationComposerMessages = defineMessages({
 	modeFullAccessDescription: message(
 		'agentConversationComposer.mode.fullAccessDescription',
 		'What Codex does in its full-access permission mode.',
+	),
+	modeNotOffered: message(
+		'agentConversationComposer.mode.notOffered',
+		"Why a mode cannot be chosen: the Agent leaves it out on this computer; agent is the Agent's name. Follows the note that a mode did not change, or stands under the mode in the menu.",
 	),
 	modePlan: message(
 		'agentConversationComposer.mode.plan',
@@ -328,6 +360,14 @@ export const agentConversationComposerMessages = defineMessages({
 	notSent: message(
 		'agentConversationComposer.notSent',
 		'Shown when the Agent said a message did not arrive, whose text and files are back in the input box.',
+	),
+	optionAfterTurn: message(
+		'agentConversationComposer.option.afterTurn',
+		"Under a value in a setting's menu that can be chosen only once the Agent's turn ends.",
+	),
+	optionFromNextMessage: message(
+		'agentConversationComposer.option.fromNextMessage',
+		"Under a value in a setting's menu while the Agent works: chosen now, it counts only from the person's next message.",
 	),
 	otherWays: message(
 		'agentConversationComposer.send.otherWays',

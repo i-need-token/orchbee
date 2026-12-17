@@ -72,6 +72,7 @@ export const zhCNAgentConversationRequestsMessages = {
 	'agentConversationRequests.question.next': '下一题',
 	'agentConversationRequests.question.notePlaceholder': '给 Agent 的说明',
 	'agentConversationRequests.question.other': '其他……',
+	'agentConversationRequests.question.place': '第 {index} 题，共 {count} 题',
 	'agentConversationRequests.question.position': '{index}/{count}',
 	'agentConversationRequests.question.previewOf': '“{option}”的预览',
 	'agentConversationRequests.question.submit': '提交',

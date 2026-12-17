@@ -1,6 +1,7 @@
 import type {
 	AgentConversation,
 	ConversationActivity,
+	ConversationEntry,
 	ConversationSeparator,
 	ConversationTurn,
 } from '../agent-conversation-model';
@@ -39,6 +40,8 @@ interface TurnShape {
 	readonly handoff: boolean;
 	/** What the Agent is doing, for the turn under way. */
 	readonly activity: ConversationActivity | null;
+	/** Whether the conversation ends with the error the turn ended on. */
+	readonly lastError: boolean;
 }
 
 interface TurnRows extends TurnShape {
@@ -111,6 +114,16 @@ function subagentEnds(conversation: AgentConversation): {
 	return { first, last };
 }
 
+/** The last of the conversation's entries, but for the lines that only say a setting changed. */
+function lastEntry({ entries }: AgentConversation): ConversationEntry | null {
+	for (let index = entries.length - 1; index >= 0; index -= 1) {
+		const entry = entries[index];
+		if (entry === undefined) continue;
+		if (entry.kind !== 'separator' || entry.separator !== 'settings') return entry;
+	}
+	return null;
+}
+
 function turnShape(
 	input: Pick<
 		ConversationTimelineInput,
@@ -123,6 +136,10 @@ function turnShape(
 		activity: turn.ending === null ? input.activity : null,
 		handoff: turn === ends.last,
 		internal: input.showInternalSteps,
+		lastError:
+			turn.ending !== null &&
+			turn.items.at(-1)?.kind === 'error' &&
+			turn === lastEntry(input.conversation),
 		task: turn === ends.first,
 		thinking: input.showThinking,
 		workspace: input.conversation.workspace,
@@ -387,6 +404,7 @@ export class ConversationTimeline {
 			activity: shape.activity,
 			disclosure: this.#disclosure,
 			handoff: shape.handoff,
+			lastError: shape.lastError,
 			showInternalSteps: shape.internal,
 			showThinking: shape.thinking,
 			task: shape.task,
@@ -421,6 +439,7 @@ export class ConversationTimeline {
 			kept.workspace === shape.workspace &&
 			kept.task === shape.task &&
 			kept.handoff === shape.handoff &&
+			kept.lastError === shape.lastError &&
 			kept.activity === shape.activity
 			? kept.rows
 			: null;

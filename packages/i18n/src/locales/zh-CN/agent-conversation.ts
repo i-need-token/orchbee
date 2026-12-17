@@ -31,6 +31,7 @@ export const zhCNAgentConversationMessages = {
 	'agentConversation.activity.writing': '正在写回答',
 	'agentConversation.changes.more': '显示其余 {count} 个文件',
 	'agentConversation.changes.title': '改了 {count} 个文件',
+	'agentConversation.compact': '压缩较早的内容',
 	'agentConversation.details.copied': '已复制',
 	'agentConversation.details.copyAnswer': '复制回答',
 	'agentConversation.details.copyCommand': '复制命令',

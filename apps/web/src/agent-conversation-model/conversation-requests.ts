@@ -70,6 +70,11 @@ export interface ConversationApproval {
 /** Questions the Agent asks at once, which one answer carries back. */
 export interface ConversationQuestionSet {
 	readonly questions: readonly ConversationQuestion[];
+	/**
+	 * Where the one question here stands among several the Agent asks one at a time, from 1: an answer
+	 * to it, or the way out, brings the next. Null where `questions` holds all that the Agent asks.
+	 */
+	readonly position: { readonly index: number; readonly count: number } | null;
 	/** Whether the Agent takes an answer that leaves some questions unanswered. */
 	readonly allowsPartial: boolean;
 	/** The way out without an answer, in the Agent's own words; null where it offers none. */

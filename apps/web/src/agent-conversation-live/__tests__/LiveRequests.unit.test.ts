@@ -43,7 +43,18 @@ function question(writing: boolean): LiveInterfaceReading {
 	};
 }
 
-const INPUT_BOX: LiveInterfaceReading = { kind: 'read', surface: { kind: 'main', subagent: null } };
+/** The question at `index` of the three an Agent asks in one form, one at a time. */
+function formQuestion(index: number): LiveInterfaceReading {
+	const asked = question(false);
+	if (asked.kind !== 'read' || asked.surface.kind !== 'question') return asked;
+	const surface = { ...asked.surface, index, question: `Question ${String(index)}?`, total: 3 };
+	return { kind: 'read', surface };
+}
+
+const INPUT_BOX: LiveInterfaceReading = {
+	kind: 'read',
+	surface: { kind: 'main', mode: null, model: null, subagent: null },
+};
 const UNREADABLE: LiveInterfaceReading = { kind: 'unknown' };
 const CONFIRMED: LiveInterfaceOutcome = { kind: 'confirmed' };
 const UNKNOWN: LiveInterfaceOutcome = { kind: 'unknown' };
@@ -164,6 +175,42 @@ describe('LiveRequests', () => {
 
 		live.read(INPUT_BOX);
 		expect(live.askedIn()).toBe('nowhere');
+	});
+
+	it('goes from one question of several to the next, read before the answer is taken or after', async () => {
+		const { live, shownId } = requests(CONFIRMED, CONFIRMED);
+		const answer = () =>
+			live.answer({
+				answers: [{ note: null, optionIds: ['1'], other: null, questionId: 'question' }],
+				command: null,
+				note: null,
+				optionId: null,
+				requestId: shownId() ?? '',
+			});
+		const shown = (): readonly (string | undefined)[] => {
+			const [request] = live.pending();
+			return request?.kind === 'question'
+				? [request.questions.questions[0]?.title, request.state]
+				: [];
+		};
+		live.read(formQuestion(1));
+		const first = answer();
+		live.read(formQuestion(2));
+		expect(shown()).toEqual(['Question 1?', 'submitting']);
+		await first;
+		expect(shown()).toEqual(['Question 2?', 'open']);
+
+		await answer();
+		// The answered question holds its place until the next one shows.
+		expect(shown()).toEqual(['Question 2?', 'submitting']);
+		live.read(formQuestion(1));
+		expect(shown()).toEqual(['Question 1?', 'open']);
+
+		// The form may end early, as where the turn is stopped.
+		const last = answer();
+		live.read(INPUT_BOX);
+		await last;
+		expect(live.pending()).toEqual([]);
 	});
 
 	it('refuses an answer to a request the screen moved on from', async () => {

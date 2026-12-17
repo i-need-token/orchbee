@@ -946,6 +946,14 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.composer.modelFailed',
 		"Scenario: the person changes the Agent's model, and the Agent says why it did not.",
 	),
+	scenarioComposerModeInTurn: message(
+		'agentConversationPreview.scenario.composer.modeInTurn',
+		"Scenario: the person changes the Agent's mode while a turn runs, where one holds only from the next message.",
+	),
+	scenarioComposerModeStopped: message(
+		'agentConversationPreview.scenario.composer.modeStopped',
+		"Scenario: the person changes the Agent's mode, and the change stops partway, where the Agent asks less than before.",
+	),
 	scenarioComposerNoModelList: message(
 		'agentConversationPreview.scenario.composer.noModelList',
 		'Scenario: the Agent gives no list of models.',

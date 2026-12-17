@@ -352,6 +352,8 @@ export interface NoticeRow extends RowBase {
 export interface ErrorRow extends RowBase {
 	readonly kind: 'error';
 	readonly error: ConversationError;
+	/** Whether the conversation ends with it, so that what the person can do about it is still to do. */
+	readonly last: boolean;
 }
 
 export interface ChangesRow extends RowBase {

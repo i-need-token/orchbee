@@ -6,6 +6,7 @@ import type {
 } from '../agent-conversation-model';
 import { LiveTranscript, type LiveTranscriptClient } from '../agent-transcripts';
 import type { LiveSubagentRecords } from './agent-conversation-live-contract';
+import { endedWithEarlierRun } from './endedWithEarlierRun';
 import { readRecord } from './readRecord';
 import { recordedSubagentState } from './recordedSubagentState';
 
@@ -14,6 +15,8 @@ const MAXIMUM_FOLLOWED = 8;
 
 /** A subagent whose state its main conversation leaves open. */
 interface OpenSubagent {
+	/** Whether it worked for an earlier run of the Agent, with which its work ended. */
+	readonly earlier: boolean;
 	readonly link: ConversationLink;
 	/** When it was last set to work, after which what its record said before no longer counts. */
 	readonly since: number | null;
@@ -59,22 +62,43 @@ export class SubagentStates {
 		this.#options = options;
 	}
 
-	/** What the main conversation says now goes on in the background, whose open subagents are read. */
-	watch(background: readonly BackgroundTask[]): void {
+	/**
+	 * What the main conversation says now goes on in the background, whose open subagents are read, and
+	 * when the Agent's present run started.
+	 */
+	watch(background: readonly BackgroundTask[], agentStartedAt: number | null): void {
 		if (this.#disposed) return;
+		const { source } = this.#options;
 		const open = new Map(
 			background
 				.filter(({ kind, state }) => kind === 'subagent' && state === 'unknown')
 				.map((task) => [task.id, task]),
 		);
 		for (const [id, subagent] of this.#open) {
-			if (open.get(id)?.startedAt === subagent.since && open.has(id)) continue;
+			const task = open.get(id);
+			if (
+				task !== undefined &&
+				task.startedAt === subagent.since &&
+				endedWithEarlierRun(task, source, agentStartedAt) === subagent.earlier
+			) {
+				continue;
+			}
 			subagent.stop?.();
 			this.#open.delete(id);
 		}
-		for (const [id, { conversation: link, startedAt: since, stepId }] of open) {
+		for (const [id, task] of open) {
+			const { conversation: link, startedAt: since, stepId } = task;
 			if (link === null || stepId === null || this.#open.has(id)) continue;
-			this.#open.set(id, { link, settled: false, since, state: null, stepId, stop: null });
+			const earlier = endedWithEarlierRun(task, source, agentStartedAt);
+			this.#open.set(id, {
+				earlier,
+				link,
+				settled: false,
+				since,
+				state: null,
+				stepId,
+				stop: null,
+			});
 		}
 		this.#advance();
 	}
@@ -125,6 +149,10 @@ export class SubagentStates {
 						settle(state);
 						return;
 					}
+					if (subagent.earlier) {
+						settle('stopped');
+						return;
+					}
 					subagent.state = state;
 					this.#advance();
 				},
@@ -134,7 +162,7 @@ export class SubagentStates {
 		// The record may settle it before the follow is in hand, which then ends at once.
 		const stopReading = readRecord(
 			records.follow(link),
-			(file, size) => transcript.update(file, size),
+			({ file, size }) => transcript.update(file, size),
 			() => settle(null),
 		);
 		const stop = (): void => {

@@ -1,4 +1,9 @@
-import { agentConversationComposerMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import {
+	agentConversationComposerMessages,
+	agentConversationMessages,
+	useOrchbeeIntl,
+} from '@orchbee/i18n';
+import { Button } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import type { ConversationUsage } from '../../../../../../../../../agent-conversation-model';
@@ -12,16 +17,27 @@ interface UsageDetailsProps {
 	readonly usage: ConversationUsage;
 	/** The time now, against which a reset that is not today names its day. */
 	readonly now: () => number;
+	/** Has the Agent compact what came before; null where the view cannot ask it to. */
+	readonly onCompact: (() => void) | null;
+	/** Whether the Agent takes that now, which it does only between turns. */
+	readonly canCompact: boolean;
 }
 
 const messages = agentConversationComposerMessages;
 
 /**
  * What the Agent reports of its context and the person's quota, below the input box once a usage
- * button opens it: how much context is used and what happens when it fills, the quota and when it
- * resets, and how long the conversation ran and what it cost, where the Agent reports them.
+ * button opens it: how much context is used, what happens when it fills and the way to make room in
+ * it, the quota and when it resets, and how long the conversation ran and what it cost, where the
+ * Agent reports them.
  */
-export function UsageDetails({ id, now, usage }: UsageDetailsProps): ReactNode {
+export function UsageDetails({
+	canCompact,
+	id,
+	now,
+	onCompact,
+	usage,
+}: UsageDetailsProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { context, cost, durationMs, quota } = usage;
 	return (
@@ -40,6 +56,18 @@ export function UsageDetails({ id, now, usage }: UsageDetailsProps): ReactNode {
 					{intl.formatMessage(messages.contextNearlyFull)}
 				</p>
 			) : null}
+			{context === null || onCompact === null ? null : (
+				<Button
+					className={styles['compact']}
+					disabled={!canCompact}
+					size='xs'
+					type='button'
+					variant='secondary'
+					onClick={onCompact}
+				>
+					{intl.formatMessage(agentConversationMessages.compact)}
+				</Button>
+			)}
 			{quota === null ? null : <p className={styles['line']}>{quotaLabel(intl, quota, now())}</p>}
 			{durationMs === null ? null : (
 				<p className={styles['line']}>

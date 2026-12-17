@@ -28,6 +28,10 @@
 	font: var(--ob-sys-typography-body-sm);
 }
 
+.action {
+	margin-inline-start: var(--ob-ref-space-6);
+}
+
 .toggle {
 	display: inline-flex;
 	align-items: center;

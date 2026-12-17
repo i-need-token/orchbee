@@ -22,6 +22,18 @@ export type LiveConversationReading =
 	| { readonly kind: 'opening' }
 	| { readonly kind: 'shown'; readonly feed: LiveConversationFeed };
 
+/** A conversation's record as it stands. */
+export interface LiveRecord {
+	/**
+	 * When the run of the Agent that writes it started, by the clock that times the record; null where
+	 * the Session cannot tell. What an earlier run left going on in the background ended with it.
+	 */
+	readonly agentStartedAt: number | null;
+	readonly file: LiveRecordFile;
+	/** How many bytes the file holds. */
+	readonly size: number;
+}
+
 /**
  * One conversation of an Agent read from its record as the record grows, on a reader of its own.
  * What it reads stays in memory while it lasts; nothing keeps it after.
@@ -29,8 +41,8 @@ export type LiveConversationReading =
 export interface LiveConversation {
 	readonly getSnapshot: () => LiveConversationReading;
 	readonly subscribe: (listener: () => void) => () => void;
-	/** The record's file and how many bytes it holds now; another file reads it again from the start. */
-	update(file: LiveRecordFile, size: number): void;
+	/** Reads on in the record as it stands now; another file reads it again from the start. */
+	update(record: LiveRecord): void;
 	setActivity(activity: LiveConversationActivity): void;
 	/**
 	 * Leaves a line in the conversation, where it stands now, that a screen it does not show was dealt
@@ -54,16 +66,20 @@ export type LiveInterfaceIntent =
 	| { readonly kind: 'send-now'; readonly text: string }
 	/** Stops the turn under way. */
 	| { readonly kind: 'stop' }
-	/** Chooses an option of the question the Agent asks alone, which answers it. */
+	/** Has an idle Agent compact what came before in its conversation. */
+	| { readonly kind: 'compact' }
+	/** Goes round the Agent's modes until its screen names this one. */
+	| { readonly kind: 'mode'; readonly mode: LiveInterfaceMode }
+	/** Chooses an option of the question the Agent asks, which answers it. */
 	| {
 			readonly kind: 'answer';
 			readonly question: string;
 			readonly option: number;
 			readonly label: string;
 	  }
-	/** Answers the question the Agent asks alone in the person's own words. */
+	/** Answers the question the Agent asks in the person's own words. */
 	| { readonly kind: 'write-in'; readonly question: string; readonly text: string }
-	/** Passes over the question the Agent asks alone. */
+	/** Passes over the question the Agent asks, and over none of those after it. */
 	| { readonly kind: 'skip'; readonly question: string }
 	/** Chooses an option of the confirmation the Agent shows for a command or a file write. */
 	| {
@@ -73,8 +89,11 @@ export type LiveInterfaceIntent =
 			readonly option: number;
 			readonly label: string;
 	  }
-	/** Approves what a subagent waits for. */
-	| { readonly kind: 'approve'; readonly name: string; readonly call: string };
+	/** Approves or refuses what a subagent waits for. */
+	| { readonly kind: 'approve' | 'deny'; readonly name: string; readonly call: string };
+
+/** One of Antigravity CLI's modes, which say how much it does without asking. */
+export type LiveInterfaceMode = 'accept-edits' | 'auto' | 'default' | 'plan';
 
 /** What a confirmation on the Agent's screen asks to allow. */
 type LiveInterfaceDialog = 'command' | 'file-write';
@@ -103,13 +122,22 @@ export interface LiveInterfaceOption {
 export interface LiveInterfaceSubagentRequest {
 	readonly name: string;
 	readonly tool: string;
+	/** The call as the Agent draws it, with the call's own line breaks. */
 	readonly call: string;
 }
 
 /** What the Agent's screen shows, read whole. */
 export type LiveInterfaceSurface =
-	/** The input box, with what a subagent waits for the person to approve, where one does. */
-	| { readonly kind: 'main'; readonly subagent: LiveInterfaceSubagentRequest | null }
+	/** The input box, with what the screen shows around it. */
+	| {
+			readonly kind: 'main';
+			/** What a subagent waits for the person to approve; null where none does. */
+			readonly subagent: LiveInterfaceSubagentRequest | null;
+			/** The mode the Agent works in; null where the screen names none, as a narrow one. */
+			readonly mode: LiveInterfaceMode | null;
+			/** The model the Agent answers with, as drawn; null where the screen names none. */
+			readonly model: string | null;
+	  }
 	| {
 			readonly kind: 'dialog';
 			readonly dialog: LiveInterfaceDialog;
@@ -215,11 +243,36 @@ export type LiveSendResult =
  */
 export type LiveAnswerResult = LiveActResult | { readonly kind: 'unconfirmed' };
 
+/**
+ * What became of a compaction: as for any act, or the Agent took the command and did nothing, as one
+ * with nothing to compact yet does.
+ */
+export type LiveCompactResult = LiveActResult | { readonly kind: 'not-started' };
+
+/**
+ * What became of a change of one of the Agent's settings: as for any act; a value the Agent does not
+ * have where it runs; or stopped on the way at another value, which the Agent keeps.
+ */
+export type LiveControlResult =
+	| LiveActResult
+	| { readonly kind: 'not-offered' }
+	| {
+			readonly kind: 'stopped';
+			readonly optionId: string;
+			/** Whether the Agent asks the person less there than before the change. */
+			readonly freer: boolean;
+			readonly reason: LiveInterfaceRefusal;
+	  };
+
 /** What the person does in a live conversation through the Agent's terminal, answered in reasons. */
 export interface LiveTerminalActions {
 	send(message: ConversationOutgoingMessage): Promise<LiveSendResult>;
 	stop(): Promise<LiveActResult>;
+	/** Has the Agent compact what came before, which is done once it starts to. */
+	compact(): Promise<LiveCompactResult>;
 	sendQueuedNow(messageId: string): Promise<LiveActResult>;
+	/** Changes one of the settings the conversation's controls show to one of its options. */
+	setControl(controlId: string, optionId: string): Promise<LiveControlResult>;
 	/** Answers the request with this id while the Agent's screen still shows it. */
 	answer(answer: PendingAnswer): Promise<LiveAnswerResult>;
 	/** Takes the way out the Agent's screen offers instead of an answer. */
@@ -242,7 +295,7 @@ export interface LiveConversationFeed extends ConversationFeed {
 
 /** What a follow of a record says: the file as it stands, none for now, or that it cannot be read. */
 export type LiveRecordState =
-	| { readonly kind: 'file'; readonly file: LiveRecordFile; readonly size: number }
+	| { readonly kind: 'file'; readonly record: LiveRecord }
 	| { readonly kind: 'none' }
 	| { readonly kind: 'unreadable' };
 
