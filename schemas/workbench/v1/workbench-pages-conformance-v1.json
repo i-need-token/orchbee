@@ -1533,7 +1533,8 @@
 								"operator": {
 									"kind": "terminal",
 									"presentationId": "0000000000000000000000000000000f",
-									"name": "Claude Code"
+									"name": "Claude Code",
+									"machine": "0000000000000000000000000000002a"
 								},
 								"timeoutMs": 30000,
 								"operation": {
@@ -3041,6 +3042,74 @@
 									"kind": "terminal",
 									"presentationId": "0000000000000000000000000000000f",
 									"name": "Codex "
+								},
+								"state": {
+									"kind": "placed"
+								}
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "pages-operator-local-machine",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.pages.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "current",
+					"registry": {
+						"revision": "4",
+						"desktop": "running",
+						"pages": [
+							{
+								"contentId": "0000000000000000000000000000000a",
+								"confirmsLeaving": false,
+								"debugConnection": false,
+								"operator": {
+									"kind": "terminal",
+									"presentationId": "0000000000000000000000000000000f",
+									"name": "Codex",
+									"machine": "local"
+								},
+								"state": {
+									"kind": "placed"
+								}
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "pages-operator-null-machine",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.pages.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "current",
+					"registry": {
+						"revision": "4",
+						"desktop": "running",
+						"pages": [
+							{
+								"contentId": "0000000000000000000000000000000a",
+								"confirmsLeaving": false,
+								"debugConnection": false,
+								"operator": {
+									"kind": "terminal",
+									"presentationId": "0000000000000000000000000000000f",
+									"name": "Codex",
+									"machine": null
 								},
 								"state": {
 									"kind": "placed"

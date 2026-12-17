@@ -140,7 +140,7 @@
 			]
 		},
 		"operator": {
-			"$comment": "What operates a page now: an Agent in a terminal, by the Presentation it runs in, or a program over the page's debug connection.",
+			"$comment": "What operates a page now: an Agent in a terminal, by the Presentation it runs in and, for a terminal on a remote machine, that machine, or a program outside the Session's terminals.",
 			"oneOf": [
 				{
 					"type": "object",
@@ -155,6 +155,9 @@
 						},
 						"name": {
 							"$ref": "#/$defs/operatorName"
+						},
+						"machine": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/machineId"
 						}
 					}
 				},

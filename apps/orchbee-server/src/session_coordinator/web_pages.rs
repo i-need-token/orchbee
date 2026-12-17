@@ -1,15 +1,14 @@
 //! The Session's pages under the Session gate, as the page registry reads and changes them: the
-//! layout's pages and the Desktop windows' Peek pages, and the name a page operation's terminal
-//! shows.
+//! layout's pages and the Desktop windows' Peek pages, and who a page operation's terminal shows as.
 
 use super::SessionCoordinator;
 use crate::page_registry::{LivePage, LivePages, PageUpdate};
 use orchbee_server::PeekRefusal;
 use orchbee_workbench_protocol::{
-    MAXIMUM_PAGE_OPERATOR_NAME_BYTES, PageOperatorName, SessionId, TerminalPresentationId,
-    WebContentOpener, WebContentProfile, WebContentProfileChoice, WebContentTitle, WebContentUrl,
-    WorkbenchBrowserProfileId, WorkbenchClientId, WorkbenchCommandOutcome, WorkbenchContentId,
-    WorkbenchPlacement, WorkbenchRevision,
+    MAXIMUM_PAGE_OPERATOR_NAME_BYTES, PageOperator, PageOperatorName, SessionId,
+    TerminalPresentationId, WebContentOpener, WebContentProfile, WebContentProfileChoice,
+    WebContentTitle, WebContentUrl, WorkbenchBrowserProfileId, WorkbenchClientId,
+    WorkbenchCommandOutcome, WorkbenchContentId, WorkbenchPlacement, WorkbenchRevision,
 };
 use std::sync::MutexGuard;
 
@@ -119,19 +118,23 @@ impl<'a> WebPagesGate<'a> {
             .update_web_content(content_id, update.url, update.title)
     }
 
-    /// The name a page operation from the terminal `presentation_id` shows for its operator: its
-    /// Agent's, else the terminal's own; none when no Tab holds that terminal.
-    pub(crate) fn operator_name(
+    /// What a page operation from the terminal `presentation_id` shows as its operator, by the name
+    /// of the terminal's Agent, else its own; none when no Tab holds that terminal.
+    pub(crate) fn operator(
         &self,
         presentation_id: &TerminalPresentationId,
-    ) -> Option<PageOperatorName> {
+    ) -> Option<PageOperator> {
         let facts = self.0.terminal_agent_bindings().ok()?;
-        let label = self
+        let (label, machine) = self
             .0
             .workbench
             .as_ref()?
-            .terminal_operator_name(&facts, presentation_id)?;
-        operator_name(&label)
+            .terminal_operator(&facts, presentation_id)?;
+        Some(PageOperator::Terminal {
+            presentation_id: presentation_id.clone(),
+            name: operator_name(&label)?,
+            machine,
+        })
     }
 }
 

@@ -384,12 +384,7 @@ impl WorkbenchClientConnection<'_> {
         let operator = request
             .caller
             .as_ref()
-            .and_then(|caller| {
-                Some(PageOperator::Terminal {
-                    name: gate.operator_name(&caller.presentation_id)?,
-                    presentation_id: caller.presentation_id.clone(),
-                })
-            })
+            .and_then(|caller| gate.operator(&caller.presentation_id))
             .unwrap_or(PageOperator::External {});
         service.read_live(&gate, at, false);
         drop(gate);

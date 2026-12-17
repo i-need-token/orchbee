@@ -77,6 +77,7 @@ fn agent() -> PageOperator {
     PageOperator::Terminal {
         presentation_id: TerminalPresentationId::parse(&identity(5)).unwrap(),
         name: orchbee_workbench_protocol::PageOperatorName::parse("claude").unwrap(),
+        machine: None,
     }
 }
 
