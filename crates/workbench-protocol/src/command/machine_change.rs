@@ -74,7 +74,13 @@ impl WorkbenchCommand {
                 | Rejection::ContentUnavailable
                 | Rejection::AreaUnavailable
                 | Rejection::ContentUnsaved
-                | Rejection::LastDockedArea => false,
+                | Rejection::LastDockedArea
+                | Rejection::PageUnsaved
+                | Rejection::ProfileUnavailable
+                | Rejection::ProfileInUse
+                | Rejection::ProfileNameTaken
+                | Rejection::UrlInvalid
+                | Rejection::AgentPagesDisabled => false,
             },
             Outcome::Unavailable { reason } => match reason {
                 Unavailable::RequestLedgerFull

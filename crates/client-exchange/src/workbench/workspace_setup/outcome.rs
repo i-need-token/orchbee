@@ -367,7 +367,13 @@ fn compatible_rejection(action: &WorkbenchAction, reason: WorkbenchRejectionReas
         | WorkbenchRejectionReason::ContentUnavailable
         | WorkbenchRejectionReason::AreaUnavailable
         | WorkbenchRejectionReason::ContentUnsaved
-        | WorkbenchRejectionReason::LastDockedArea => false,
+        | WorkbenchRejectionReason::LastDockedArea
+        | WorkbenchRejectionReason::PageUnsaved
+        | WorkbenchRejectionReason::ProfileUnavailable
+        | WorkbenchRejectionReason::ProfileInUse
+        | WorkbenchRejectionReason::ProfileNameTaken
+        | WorkbenchRejectionReason::UrlInvalid
+        | WorkbenchRejectionReason::AgentPagesDisabled => false,
         WorkbenchRejectionReason::TerminalContextUnavailable
         | WorkbenchRejectionReason::TabUnavailable
         | WorkbenchRejectionReason::TabGroupUnavailable => {

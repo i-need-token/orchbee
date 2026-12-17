@@ -89,6 +89,9 @@ pub fn write_workbench_response(
 
 fn request_kind(request: &WorkbenchRequest) -> u16 {
     match request {
+        WorkbenchRequest::PageHost(_) => 91,
+        WorkbenchRequest::PageOperation(_) => 89,
+        WorkbenchRequest::Pages(_) => 87,
         WorkbenchRequest::WorktreeRemovalFacts(_) => 85,
         WorkbenchRequest::MachineRelease(_) => 83,
         WorkbenchRequest::WorkspaceIdle(_) => 81,
@@ -149,6 +152,9 @@ fn request_kind(request: &WorkbenchRequest) -> u16 {
 
 fn response_kind(response: &WorkbenchResponse) -> u16 {
     match response {
+        WorkbenchResponse::PageHost(_) => 92,
+        WorkbenchResponse::PageOperation(_) => 90,
+        WorkbenchResponse::Pages(_) => 88,
         WorkbenchResponse::WorktreeRemovalFacts(_) => 86,
         WorkbenchResponse::MachineRelease(_) => 84,
         WorkbenchResponse::WorkspaceIdle(_) => 82,
@@ -250,6 +256,9 @@ fn read_frame(reader: &mut impl Read, request: bool) -> Result<(u16, Vec<u8>), W
                     | 81
                     | 83
                     | 85
+                    | 87
+                    | 89
+                    | 91
             ))
         || (!request
             && !matches!(
@@ -293,6 +302,9 @@ fn read_frame(reader: &mut impl Read, request: bool) -> Result<(u16, Vec<u8>), W
                     | 82
                     | 84
                     | 86
+                    | 88
+                    | 90
+                    | 92
             ))
     {
         return Err(WorkbenchWireError::InvalidHeader);
@@ -365,6 +377,16 @@ fn read_frame(reader: &mut impl Read, request: bool) -> Result<(u16, Vec<u8>), W
         crate::MAXIMUM_ENCODED_WORKSPACE_IDLE_RESULT_BYTES
     } else if kind == 78 {
         crate::MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES
+    } else if matches!(kind, 25 | 89) {
+        crate::MAXIMUM_ENCODED_WEB_PAGE_REQUEST_BYTES
+    } else if kind == 88 {
+        crate::MAXIMUM_ENCODED_PAGES_RESULT_BYTES
+    } else if kind == 90 {
+        crate::MAXIMUM_ENCODED_PAGE_OPERATION_RESULT_BYTES
+    } else if kind == 91 {
+        crate::MAXIMUM_ENCODED_PAGE_HOST_REQUEST_BYTES
+    } else if kind == 92 {
+        crate::MAXIMUM_ENCODED_PAGE_HOST_RESULT_BYTES
     } else {
         MAXIMUM_ENCODED_INTENT_BYTES
     };

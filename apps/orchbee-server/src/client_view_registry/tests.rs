@@ -177,6 +177,7 @@ fn execute(
             workspace_view: true,
             unsaved_contents: true,
             shown_tabs: true,
+            peek: true,
         },
         action,
         now,

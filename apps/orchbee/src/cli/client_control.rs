@@ -121,6 +121,7 @@ fn outcome_exit(outcome: &ClientViewOutcome) -> u8 {
         ClientViewOutcome::Operation { operation } => match &operation.status {
             ClientViewControlStatus::PopupOpened { .. }
             | ClientViewControlStatus::PopupClosed { .. }
+            | ClientViewControlStatus::PeekOpened { .. }
             | ClientViewControlStatus::Queued {}
             | ClientViewControlStatus::Delivered {}
             | ClientViewControlStatus::LayoutAdjusted { .. }

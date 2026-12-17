@@ -560,6 +560,47 @@
 				}
 			]
 		},
+		"webContentProfileChoice": {
+			"$comment": "The profile a command gives a page: the Default profile, a named profile of the catalog, or a Temporary instance, a new blank one when no temporaryId names a live instance to share.",
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"const": "default"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "profileId"],
+					"properties": {
+						"kind": {
+							"const": "named"
+						},
+						"profileId": {
+							"$ref": "#/$defs/browserProfileId"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"const": "temporary"
+						},
+						"temporaryId": {
+							"$ref": "#/$defs/temporaryProfileId"
+						}
+					}
+				}
+			]
+		},
 		"webContentOpener": {
 			"$comment": "What opened the page: a terminal by the Presentation it runs in, or another page.",
 			"oneOf": [

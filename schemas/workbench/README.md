@@ -669,6 +669,17 @@ view of that Panel, and a Panel without that content answers `target-unavailable
 witnesses read. Only a Client whose `client-server` offer lists `workbench-areas` decodes it; the
 Server settles one for any other Client as `rejected: unsupported` at Submit, before delivery.
 
+`peek` opens `url` in the window's Peek, over what it shows, on `machine` with a `profile` given as
+a command gives it and an optional `opener`, on ordinary frames 25/26, whose request bound is the 32
+KiB of a page request. The page host registers the page, and only a `peek-opened` receipt
+acknowledges it, naming the page's `contentId` with the window's view. A busy phase does not hold
+it; a window whose Peek the person is using answers `peek-busy`, and a Peek that comes through the
+Session API while the setting that lets Agents use web pages is off is `agent-pages-disabled`. Its
+cases live in [a corpus of their own](v1/workbench-client-view-peek-conformance-v1.json), which the
+same witnesses read. Only a Client whose `client-server` offer lists `workbench-web-pages` decodes
+it; the Server settles one for any other Client as `rejected: unsupported` at Submit, before
+delivery, and a peer without that capability finds no Peek operation.
+
 Synchronize and every Client record accept an optional non-null `clientKind`, `desktop` or `tui`,
 the kind of Client that publishes the view; an explicit null or another value is invalid. With the
 negotiated `client-kind` capability a Client names it and the Server keeps it in that Client's
@@ -718,7 +729,7 @@ witnesses read.
 
 ## Client layout observations
 
-The Client view contract additionally owns `layout` intents and `layout-read` completions/status. OBWP kinds 27/28 use a dedicated 1 MiB pre-allocation ceiling; kinds 25/26 keep 16 KiB/64 KiB limits. Payloads preserve required nullable focus and geometry, canonical Panel/split identities, finite ratios, source availability and four recomputed neighbors. Rust and TypeScript independently enforce bounds, references, actual cell containment and exact request/view correspondence against the extended shared corpus. The [Windows layout owner](../../apps/orchbee/docs/windows-client-layout.md) defines geometry, memory reservations and read-only behavior.
+The Client view contract additionally owns `layout` intents and `layout-read` completions/status. OBWP kinds 27/28 use a dedicated 1 MiB pre-allocation ceiling; kinds 25/26 keep 32 KiB/64 KiB limits, the first being the page request bound a `peek` needs. Payloads preserve required nullable focus and geometry, canonical Panel/split identities, finite ratios, source availability and four recomputed neighbors. Rust and TypeScript independently enforce bounds, references, actual cell containment and exact request/view correspondence against the extended shared corpus. The [Windows layout owner](../../apps/orchbee/docs/windows-client-layout.md) defines geometry, memory reservations and read-only behavior.
 
 Directional control adds `focus-direction` intent and `direction-focused` / `direction-unchanged` receipts on ordinary frames 25/26. Focus success validates an exact destination distinct from the source and its observed view. No-neighbor validates the source layout revision while allowing an unrelated current context. The shared corpus covers closed shapes, revisions, target/intent mismatches and invalid directions.
 
@@ -874,6 +885,54 @@ explicit null is invalid.
 
 The [Area command corpus](v1/workbench-command-areas-conformance-v1.json) holds their cases for
 every binding.
+
+## Web page commands
+
+A Client sends these commands, and `leaveConfirmed`, only to a Server whose `client-server`
+handshake answer lists `workbench-web-pages`. Optional fields are omitted, and explicit null is
+invalid. A command gives a page a profile as `{"kind":"default"}`, `{"kind":"named","profileId":…}`,
+`{"kind":"temporary"}`, a new Temporary instance, or `{"kind":"temporary","temporaryId":…}`, the
+live instance whose logins the page shares.
+
+- `content.web.open` opens a page of `workspaceId` on `machine` with `profile`: at `url`, else
+  blank, with an optional `opener`. With `adopt`, the `contentId` of the page a Desktop window
+  shows as its Peek, that page enters the layout under its identity. Its `destination` is `beside`, the caller's
+  `terminalContextId`, `tabId` and `panelId`; `new-tab`, a new Tab of the Area of Tabs
+  `terminalContextId`, docked or floating, at the optional `index` as `content.file.open` places
+  one; or `float`. The Server resolves `beside` by the layout's split structure alone. For a docked
+  caller it takes the nearest left-right split with the caller's Area on its left and opens a new
+  Tab in the first Area of Tabs of its right side in reading order, never the File Bar; without such
+  a split it opens a new Area right of the caller's. For a floating caller it splits the caller's
+  Panel to the right while nothing is there, else opens a new Tab after the caller's Tab in that
+  float.
+- `web-content-opened` names the page's Panel and how it was shown: `placed` is `new-tab`,
+  `new-area`, `split` or `float`. When the Server refuses the new Area or split, the page opens in
+  a new Tab after the caller's, and `fallback`, `area-limit` or `split-limit`, says why; only
+  `new-tab` carries one. A page of the Workspace that already shows `url` on the same machine and
+  profile in the Area the new one would join is shown again without loading: the answer names it
+  with `existing: true` and without `placed`.
+- `content.web.update` records the `url` or `title` a page shows now, at least one of them. Only
+  the Session's page host sends it.
+- `content.web.set-machine` and `content.web.set-profile` move a page to another `machine` or give
+  it another `profile`, with which it loads its address again as a new instance. They, and
+  `content.close` of a page, are rejected `page-unsaved` while the page asks before it is left,
+  unless `leaveConfirmed: true` says a person confirmed leaving it in a window.
+- `browser-profile.create` adds a profile of `name` to the catalog, answered
+  `browser-profile-created` with its `profileId`; a name the catalog holds in any case is
+  `profile-name-taken`. `browser-profile.delete` starts deleting a profile no page uses, in a
+  Workspace or a Peek, else it is `profile-in-use`: answered `browser-profile-deleting`, the
+  profile stays in the catalog as `deleting` until the page host has cleared its logins on every
+  machine and sends `browser-profile.delete-complete`, answered `browser-profile-deleted`. Asking
+  again while it is deleting asks the page host to clear them again.
+- `profile-unavailable` rejects a profile a page cannot take: no named profile of the catalog, one
+  being deleted, or no live Temporary instance. `url-invalid` rejects an address the Server does not
+  open. `agent-pages-disabled` rejects a page command that comes through the Session API while the
+  setting that lets Agents use web pages is off. A Client without `workbench-web-pages` reads none
+  of these reasons.
+
+`content.web.open` and `content.web.update` take the 32 KiB bound of a page request, so the
+longest address fits. The [web page command corpus](v1/workbench-command-web-pages-conformance-v1.json)
+holds their cases for every binding.
 
 ## Workspace metadata
 
@@ -1318,6 +1377,63 @@ to a Server whose `client-server` answer lists the
 TypeScript and structural schema validation; the request keeps the 16 KiB intent cap and the result
 an 8 KiB bound. The [Server](../../apps/orchbee-server/README.md#retained-worktree-continuation)
 owns the read and the deletion.
+
+## Web page registry, operations and page host
+
+[`workbench-pages.schema.json`](v1/workbench-pages.schema.json) owns three requests and their
+results, which a Client sends only to a Server whose `client-server` answer lists
+`workbench-web-pages`.
+
+`workbench.pages`, OBWP kinds 87/88, reads the Session's live pages. The request names only the
+Session and opens a State stream. An outcome is `current` with a `registry` or `failed` with
+`denied` or `unavailable`. A registry carries a nonzero `revision`; `desktop`, `running`,
+`not-running`, or `elsewhere` while Desktop runs in another Session; and `pages` in content identity
+order, each once, at most 1,024 and at most 64 of them Peek pages. A page carries its `contentId`;
+`confirmsLeaving`, whether it asks before it is left; `debugConnection`, whether a program holds its
+debug connection; the `operator` that operates it now, `{"kind":"terminal","presentationId":…,"name":…}`
+for an Agent in a terminal or `{"kind":"external"}`; `peek`, for a page a window shows as its Peek,
+with that window's `clientId`, the page's `machine`, `profile`, `title`, `url` and `opener`; and its
+`state`: `placed`, `waiting-for-desktop`, `loading` or `ready` with its load's `loadId`, or `failed`
+with a `reason`, `unreachable`, `machine-disconnected`, `certificate`, `crashed` or `unresponsive`,
+and the `loadId` of the load that failed when one started. A `loadId` is nonzero decimal text that every load, reload and new instance of the
+page replaces; element references bind to it. An operator's name holds 1–128 bytes of UTF-8 without
+control characters, line breaks or surrounding whitespace. The result is bounded to 4 MiB.
+
+`workbench.page-operation`, OBWP kinds 89/90, runs one `operation` on the page `contentId` within
+`timeoutMs`, 1 to 600,000, for an optional `caller`, the Presentation of the terminal an Agent runs
+in. It runs once and opens no stream. `read` of the `snapshot`, `text` or `console`, `screenshot`
+and `wait` only look at the page; `send`, `navigate`, `cdp-start` and `cdp-close` act on it. `send`
+carries an `input`: `click`, `fill`, `type`, `key`, `hover`, `select` or `scroll`, naming an
+`element`, which `type`, `key` and `scroll` may omit, by the number of its `@eN` reference. Text an input sends or a wait looks for has no
+control characters but tab and line breaks and at most 8 KiB of UTF-8, which also bounds a
+`select`'s 1–64 values together; a `key` is 1–64 printable ASCII characters, such as `Control+a`.
+`navigate` goes `to` a `url`, `back`, `forward` or `reload`; `wait` waits `until` `load`, a `text` or
+a `url` pattern. An outcome is `snapshot` or `text` with the `loadId` and at most 1 MiB of text;
+`console` with the `loadId` and at most 500 `error` or `warning` entries of at most 2 KiB;
+`screenshot` with the `loadId`, the `mediaType` `image/png`, a `width` and `height` of 1 to 16,384
+and `dataBase64`, 1 byte to 16 MiB in canonical base64; `done` for an operation that acts; `debug-connection` with a `ws://127.0.0.1:` `endpoint`
+and the `token` it asks for; or `failed` with a reason: `content-unavailable`, `element-stale` when
+the reference belongs to an earlier load, `auth-required`, `page-unsaved`, `page-failed`,
+`desktop-not-running`, `desktop-elsewhere`, `devtools-open`, `timed-out`, `outcome-unknown` when the
+page host ended before it answered an operation that acts, which may have run,
+`agent-pages-disabled`, `denied` or `unavailable`. The request takes the 32 KiB bound of a page
+request; the result is bounded to the base64 of 16 MiB and 4 KiB more.
+
+`workbench.page-host`, OBWP kinds 91/92, is the channel of the Session's page host, the Desktop
+that runs its pages. `attach` makes the sender the page host and answers `attached` with its
+`inbox`: a nonzero `revision` and at most 64 `operations`, each with its `operationId`, `contentId`,
+`operator` and `operation`, and at most 64 `unloads`, each with its `unloadId` and `contentId`,
+every identity once; it opens a State stream. `report` sets a page's `state`, `confirmsLeaving` and
+`debugConnection`; `answer` gives an operation's `outcome`; `unloaded` answers an unload: whether
+the page unloaded, or it asks before it is left; `register-peek` registers a window's Peek page, answered
+`peek-registered` with its `contentId` and the profile it took; `end-peek` ends one; `detach`
+leaves, for the `reason` `session-switched` or `quitting`. The others answer `accepted`. `failed` carries `denied`,
+`unavailable`, `busy` while another Desktop hosts the Session's pages, `not-attached`,
+`content-unavailable` or `entry-unavailable` when the operation or unload no longer waits. The
+request is bounded to the operation result's bound and 1 KiB more, the result to 2 MiB.
+
+The [shared corpus](v1/workbench-pages-conformance-v1.json) checks closed shapes, the vocabulary,
+the byte budgets and the frame kinds in Rust, TypeScript and JSON Schema.
 
 ## Agent integration jobs
 

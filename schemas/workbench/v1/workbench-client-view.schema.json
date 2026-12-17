@@ -693,6 +693,29 @@
 					},
 					"required": ["kind", "spec"],
 					"additionalProperties": false
+				},
+				{
+					"$comment": "Open url in the window's Peek, over what it shows, on machine with profile: a page the Session's page host registers, whose identity the receipt names. Sent only to a Client that lists workbench-web-pages; a terminal answers unsupported.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "peek"
+						},
+						"url": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentUrl"
+						},
+						"machine": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+						},
+						"profile": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentProfileChoice"
+						},
+						"opener": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentOpener"
+						}
+					},
+					"required": ["kind", "url", "machine", "profile"],
+					"additionalProperties": false
 				}
 			]
 		},
@@ -725,6 +748,7 @@
 			"additionalProperties": false
 		},
 		"reason": {
+			"$comment": "peek-busy: the person is using the window's Peek, which a Peek never replaces. agent-pages-disabled: the setting that lets Agents use web pages is off.",
 			"enum": [
 				"busy",
 				"modal-open",
@@ -735,7 +759,9 @@
 				"interrupted",
 				"client-disconnected",
 				"expired",
-				"unsupported"
+				"unsupported",
+				"peek-busy",
+				"agent-pages-disabled"
 			]
 		},
 		"completion": {
@@ -959,6 +985,19 @@
 								}
 							},
 							"required": ["kind", "hadPopup"],
+							"additionalProperties": false
+						},
+						{
+							"type": "object",
+							"properties": {
+								"kind": {
+									"const": "peek-opened"
+								},
+								"contentId": {
+									"$ref": "#/$defs/contentId"
+								}
+							},
+							"required": ["kind", "contentId"],
 							"additionalProperties": false
 						}
 					]
@@ -1257,6 +1296,23 @@
 						}
 					},
 					"required": ["kind", "hadPopup", "view"],
+					"additionalProperties": false
+				},
+				{
+					"$comment": "The Peek shows the page the Session's page host registered as contentId; only a Peek intent has it.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "peek-opened"
+						},
+						"contentId": {
+							"$ref": "#/$defs/contentId"
+						},
+						"view": {
+							"$ref": "#/$defs/view"
+						}
+					},
+					"required": ["kind", "contentId", "view"],
 					"additionalProperties": false
 				}
 			]

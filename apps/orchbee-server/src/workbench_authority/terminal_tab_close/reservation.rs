@@ -347,6 +347,7 @@ fn command_owned_bytes(command: &WorkbenchCommand) -> Option<usize> {
             tab_id,
             panel_id,
             content_id,
+            ..
         }
         | WorkbenchAction::ContentCloseIfIdle {
             terminal_context_id,

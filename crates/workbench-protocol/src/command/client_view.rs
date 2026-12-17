@@ -233,6 +233,21 @@ pub enum ClientViewIntent {
         panel_id: WorkbenchPanelId,
         content_id: WorkbenchContentId,
     },
+    /// Open `url` in the window's Peek, over what it shows, on `machine` with `profile`: a page the
+    /// Session's page host registers, whose identity the receipt names. A window whose Peek the
+    /// person is using answers `peek-busy`. Only a Client whose handshake lists
+    /// `workbench-web-pages` is sent one, and a TUI answers it as `unsupported`.
+    Peek {
+        url: crate::WebContentUrl,
+        machine: crate::WorkbenchPlacement,
+        profile: crate::WebContentProfileChoice,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "super::json_fields::deserialize_present"
+        )]
+        opener: Option<crate::WebContentOpener>,
+    },
     Presentation {
         panel_id: WorkbenchPanelId,
     },
@@ -338,6 +353,7 @@ impl ClientViewIntent {
                     Self::AgentFocus { .. }
                         | Self::TerminalFocus { .. }
                         | Self::ContentFocus { .. }
+                        | Self::Peek { .. }
                         | Self::Panel { .. }
                         | Self::FocusDirection { .. }
                         | Self::PopupClose {}
@@ -475,6 +491,7 @@ impl ClientViewIntent {
             Self::CommandPopupOpen { .. }
             | Self::PopupOpen { .. }
             | Self::PopupClose {}
+            | Self::Peek { .. }
             | Self::TerminalAgentAttention { .. }
             | Self::AgentAttention { .. }
             | Self::Presentation { .. }
@@ -637,6 +654,12 @@ pub enum ClientViewControlReason {
     ClientDisconnected,
     Expired,
     Unsupported,
+    /// The person is using the window's Peek: it holds the keyboard, or they typed or navigated
+    /// in it. A Peek never replaces it.
+    PeekBusy,
+    /// The setting that lets Agents use web pages is off, so the Server refuses a Peek that comes
+    /// through the Session API.
+    AgentPagesDisabled,
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(
@@ -681,6 +704,10 @@ pub enum ClientViewCompletionOutcome {
     },
     WorkspaceViewRead {
         workspace: Box<super::client_workspace_view::ClientWorkspaceView>,
+    },
+    /// The Peek shows the page the Session's page host registered as `content_id`.
+    PeekOpened {
+        content_id: WorkbenchContentId,
     },
     Applied {},
     ZoomUnchanged {},
@@ -756,6 +783,10 @@ pub enum ClientViewControlStatus {
         workspace: Box<super::client_workspace_view::ClientWorkspaceView>,
         view: ClientViewObservation,
     },
+    PeekOpened {
+        content_id: WorkbenchContentId,
+        view: ClientViewObservation,
+    },
     Queued {},
     Delivered {},
     Applied {
@@ -798,6 +829,7 @@ impl ClientViewControlStatus {
             | Self::DirectionUnchanged { view, .. }
             | Self::LayoutRead { view, .. }
             | Self::WorkspaceViewRead { view, .. }
+            | Self::PeekOpened { view, .. }
             | Self::Applied { view }
             | Self::ZoomUnchanged { view }
             | Self::ZoomToggled { view, .. } => Some(view),
@@ -1049,6 +1081,12 @@ impl ClientViewOperation {
                     return Err(ContractError::InvalidDocument);
                 }
             }
+            ClientViewControlStatus::PeekOpened { view, .. } => {
+                view.validate()?;
+                if !matches!(self.command.intent, ClientViewIntent::Peek { .. }) {
+                    return Err(ContractError::InvalidDocument);
+                }
+            }
             ClientViewControlStatus::Applied { view } => {
                 view.validate()?;
                 if !self
@@ -1123,6 +1161,13 @@ pub enum ClientViewAction {
     },
 }
 impl ClientViewAction {
+    /// Whether only a Client whose handshake answer lists `workbench-web-pages` sends the action:
+    /// the submission of a Peek.
+    #[must_use]
+    pub(crate) fn names_web_pages(&self) -> bool {
+        matches!(self, Self::Submit { command } if matches!(command.intent, ClientViewIntent::Peek { .. }))
+    }
+
     /// Admits this action's result and echoed payload; connection identity is checked separately.
     #[must_use]
     pub fn admits(&self, outcome: &ClientViewOutcome) -> bool {

@@ -1,0 +1,1125 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:orchbee:schema:workbench-pages:v1",
+	"title": "Workbench page registry, page operations and page host",
+	"oneOf": [
+		{
+			"$ref": "#/$defs/pagesRequest"
+		},
+		{
+			"$ref": "#/$defs/pagesResult"
+		},
+		{
+			"$ref": "#/$defs/pageOperationRequest"
+		},
+		{
+			"$ref": "#/$defs/pageOperationResult"
+		},
+		{
+			"$ref": "#/$defs/pageHostRequest"
+		},
+		{
+			"$ref": "#/$defs/pageHostResult"
+		}
+	],
+	"$defs": {
+		"nonzeroRevision": {
+			"allOf": [
+				{
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
+				}
+			],
+			"not": {
+				"const": "0"
+			}
+		},
+		"loadId": {
+			"$comment": "One load of a page, which every load, reload and new instance of the page replaces; the element references an operator reads bind to it.",
+			"allOf": [
+				{
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
+				}
+			],
+			"not": {
+				"const": "0"
+			}
+		},
+		"pageState": {
+			"$comment": "placed: no Desktop shows the page yet. waiting-for-desktop: Desktop is not running, or runs in another Session. failed carries the load it ended, when one began.",
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"const": "placed"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"const": "waiting-for-desktop"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "loadId"],
+					"properties": {
+						"kind": {
+							"const": "loading"
+						},
+						"loadId": {
+							"$ref": "#/$defs/loadId"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "loadId"],
+					"properties": {
+						"kind": {
+							"const": "ready"
+						},
+						"loadId": {
+							"$ref": "#/$defs/loadId"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "reason"],
+					"properties": {
+						"kind": {
+							"const": "failed"
+						},
+						"reason": {
+							"enum": [
+								"unreachable",
+								"machine-disconnected",
+								"certificate",
+								"crashed",
+								"unresponsive"
+							]
+						},
+						"loadId": {
+							"$ref": "#/$defs/loadId"
+						}
+					}
+				}
+			]
+		},
+		"operatorName": {
+			"$comment": "The name of what operates a page, as the page's mark shows it. The independent bindings bound it to 128 UTF-8 bytes.",
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 128,
+			"pattern": "^[^\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff](?:[\\s\\S]*[^\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff])?(?![\\s\\S])",
+			"allOf": [
+				{
+					"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\uD800-\\uDFFF]*$"
+				}
+			]
+		},
+		"operator": {
+			"$comment": "What operates a page now: an Agent in a terminal, by the Presentation it runs in, or a program over the page's debug connection.",
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "presentationId", "name"],
+					"properties": {
+						"kind": {
+							"const": "terminal"
+						},
+						"presentationId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/presentationId"
+						},
+						"name": {
+							"$ref": "#/$defs/operatorName"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"const": "external"
+						}
+					}
+				}
+			]
+		},
+		"peekPage": {
+			"$comment": "A page a Desktop window shows as its Peek, outside every Workspace.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["clientId", "machine", "profile", "title"],
+			"properties": {
+				"clientId": {
+					"type": "string",
+					"pattern": "^[0-9a-f]{32}$",
+					"not": {
+						"const": "00000000000000000000000000000000"
+					}
+				},
+				"machine": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+				},
+				"opener": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentOpener"
+				},
+				"profile": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentProfile"
+				},
+				"title": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentTitle"
+				},
+				"url": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentUrl"
+				}
+			}
+		},
+		"registeredPage": {
+			"$comment": "A live page: one of a Workspace, whose content the snapshot holds, or with peek one a window shows as its Peek. confirmsLeaving: the page asks before it is left. debugConnection: a program holds the page's debug connection.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["contentId", "confirmsLeaving", "debugConnection", "state"],
+			"properties": {
+				"contentId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+				},
+				"confirmsLeaving": {
+					"type": "boolean"
+				},
+				"debugConnection": {
+					"type": "boolean"
+				},
+				"operator": {
+					"$ref": "#/$defs/operator"
+				},
+				"peek": {
+					"$ref": "#/$defs/peekPage"
+				},
+				"state": {
+					"$ref": "#/$defs/pageState"
+				}
+			}
+		},
+		"registry": {
+			"$comment": "The Session's live pages in content identity order, each once, at most 64 of them Peek pages, which the independent bindings enforce. desktop: whether a Desktop of this Session hosts its pages, none runs, or one runs in another Session.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["revision", "desktop", "pages"],
+			"properties": {
+				"revision": {
+					"$ref": "#/$defs/nonzeroRevision"
+				},
+				"desktop": {
+					"enum": ["running", "not-running", "elsewhere"]
+				},
+				"pages": {
+					"type": "array",
+					"maxItems": 1024,
+					"items": {
+						"$ref": "#/$defs/registeredPage"
+					}
+				}
+			}
+		},
+		"pagesRequest": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "protocolVersion", "requestId", "sessionId"],
+			"properties": {
+				"kind": {
+					"const": "workbench.pages"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/requestId"
+				},
+				"sessionId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/sessionId"
+				}
+			}
+		},
+		"pagesResult": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "protocolVersion", "requestId", "sessionId", "outcome"],
+			"properties": {
+				"kind": {
+					"const": "workbench.pages.result"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/requestId"
+				},
+				"sessionId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/sessionId"
+				},
+				"outcome": {
+					"oneOf": [
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "registry"],
+							"properties": {
+								"kind": {
+									"const": "current"
+								},
+								"registry": {
+									"$ref": "#/$defs/registry"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "reason"],
+							"properties": {
+								"kind": {
+									"const": "failed"
+								},
+								"reason": {
+									"enum": ["denied", "unavailable"]
+								}
+							}
+						}
+					]
+				}
+			}
+		},
+		"inputText": {
+			"$comment": "Text an input sends or a wait looks for, without control characters but tab and line breaks. The independent bindings bound it to 8 KiB of UTF-8.",
+			"type": "string",
+			"maxLength": 8192,
+			"pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]*$"
+		},
+		"element": {
+			"$comment": "An element reference @eN of the page's latest read, by its number.",
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 4294967295
+		},
+		"input": {
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "element"],
+					"properties": {
+						"kind": {
+							"const": "click"
+						},
+						"element": {
+							"$ref": "#/$defs/element"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "element", "text"],
+					"properties": {
+						"kind": {
+							"const": "fill"
+						},
+						"element": {
+							"$ref": "#/$defs/element"
+						},
+						"text": {
+							"$ref": "#/$defs/inputText"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "text"],
+					"properties": {
+						"kind": {
+							"const": "type"
+						},
+						"element": {
+							"$ref": "#/$defs/element"
+						},
+						"text": {
+							"$ref": "#/$defs/inputText"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "key"],
+					"properties": {
+						"kind": {
+							"const": "key"
+						},
+						"element": {
+							"$ref": "#/$defs/element"
+						},
+						"key": {
+							"$comment": "A key or key combination, such as Enter or Control+a.",
+							"type": "string",
+							"pattern": "^[!-~]{1,64}$"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "element"],
+					"properties": {
+						"kind": {
+							"const": "hover"
+						},
+						"element": {
+							"$ref": "#/$defs/element"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "element", "values"],
+					"properties": {
+						"kind": {
+							"const": "select"
+						},
+						"element": {
+							"$ref": "#/$defs/element"
+						},
+						"values": {
+							"$comment": "Options by value or label, of at most 8 KiB of UTF-8 together, which the independent bindings enforce.",
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 64,
+							"items": {
+								"$ref": "#/$defs/inputText"
+							}
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "direction"],
+					"properties": {
+						"kind": {
+							"const": "scroll"
+						},
+						"element": {
+							"$ref": "#/$defs/element"
+						},
+						"direction": {
+							"enum": ["up", "down", "left", "right"]
+						}
+					}
+				}
+			]
+		},
+		"operation": {
+			"$comment": "read, screenshot and wait only look; the others act on the page. cdp-start opens the page's debug connection and cdp-close ends it.",
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "source"],
+					"properties": {
+						"kind": {
+							"const": "read"
+						},
+						"source": {
+							"enum": ["snapshot", "text", "console"]
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"const": "screenshot"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "input"],
+					"properties": {
+						"kind": {
+							"const": "send"
+						},
+						"input": {
+							"$ref": "#/$defs/input"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "to"],
+					"properties": {
+						"kind": {
+							"const": "navigate"
+						},
+						"to": {
+							"oneOf": [
+								{
+									"type": "object",
+									"additionalProperties": false,
+									"required": ["kind", "url"],
+									"properties": {
+										"kind": {
+											"const": "url"
+										},
+										"url": {
+											"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentUrl"
+										}
+									}
+								},
+								{
+									"type": "object",
+									"additionalProperties": false,
+									"required": ["kind"],
+									"properties": {
+										"kind": {
+											"const": "back"
+										}
+									}
+								},
+								{
+									"type": "object",
+									"additionalProperties": false,
+									"required": ["kind"],
+									"properties": {
+										"kind": {
+											"const": "forward"
+										}
+									}
+								},
+								{
+									"type": "object",
+									"additionalProperties": false,
+									"required": ["kind"],
+									"properties": {
+										"kind": {
+											"const": "reload"
+										}
+									}
+								}
+							]
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "until"],
+					"properties": {
+						"kind": {
+							"const": "wait"
+						},
+						"until": {
+							"oneOf": [
+								{
+									"type": "object",
+									"additionalProperties": false,
+									"required": ["kind"],
+									"properties": {
+										"kind": {
+											"const": "load"
+										}
+									}
+								},
+								{
+									"type": "object",
+									"additionalProperties": false,
+									"required": ["kind", "text"],
+									"properties": {
+										"kind": {
+											"const": "text"
+										},
+										"text": {
+											"$ref": "#/$defs/inputText"
+										}
+									}
+								},
+								{
+									"type": "object",
+									"additionalProperties": false,
+									"required": ["kind", "pattern"],
+									"properties": {
+										"kind": {
+											"const": "url"
+										},
+										"pattern": {
+											"$ref": "#/$defs/inputText"
+										}
+									}
+								}
+							]
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"const": "cdp-start"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"const": "cdp-close"
+						}
+					}
+				}
+			]
+		},
+		"pageOperationRequest": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": [
+				"kind",
+				"protocolVersion",
+				"requestId",
+				"sessionId",
+				"contentId",
+				"timeoutMs",
+				"operation"
+			],
+			"properties": {
+				"kind": {
+					"const": "workbench.page-operation"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/requestId"
+				},
+				"sessionId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/sessionId"
+				},
+				"contentId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+				},
+				"caller": {
+					"$comment": "The terminal an Agent runs in, which the page's mark names.",
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["presentationId"],
+					"properties": {
+						"presentationId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/presentationId"
+						}
+					}
+				},
+				"timeoutMs": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 600000
+				},
+				"operation": {
+					"$ref": "#/$defs/operation"
+				}
+			}
+		},
+		"readText": {
+			"$comment": "The independent bindings bound it to 1 MiB of UTF-8.",
+			"type": "string",
+			"maxLength": 1048576,
+			"pattern": "^[^\\uD800-\\uDFFF]*$"
+		},
+		"operationOutcome": {
+			"oneOf": [
+				{
+					"$comment": "The page's accessibility tree with element references, bound to loadId.",
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "loadId", "text"],
+					"properties": {
+						"kind": {
+							"const": "snapshot"
+						},
+						"loadId": {
+							"$ref": "#/$defs/loadId"
+						},
+						"text": {
+							"$ref": "#/$defs/readText"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "loadId", "text"],
+					"properties": {
+						"kind": {
+							"const": "text"
+						},
+						"loadId": {
+							"$ref": "#/$defs/loadId"
+						},
+						"text": {
+							"$ref": "#/$defs/readText"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "loadId", "entries"],
+					"properties": {
+						"kind": {
+							"const": "console"
+						},
+						"loadId": {
+							"$ref": "#/$defs/loadId"
+						},
+						"entries": {
+							"type": "array",
+							"maxItems": 500,
+							"items": {
+								"type": "object",
+								"additionalProperties": false,
+								"required": ["level", "text"],
+								"properties": {
+									"level": {
+										"enum": ["error", "warning"]
+									},
+									"text": {
+										"$comment": "The independent bindings bound it to 2 KiB of UTF-8.",
+										"type": "string",
+										"maxLength": 2048,
+										"pattern": "^[^\\uD800-\\uDFFF]*$"
+									}
+								}
+							}
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "loadId", "mediaType", "width", "height", "dataBase64"],
+					"properties": {
+						"kind": {
+							"const": "screenshot"
+						},
+						"loadId": {
+							"$ref": "#/$defs/loadId"
+						},
+						"mediaType": {
+							"const": "image/png"
+						},
+						"width": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 16384
+						},
+						"height": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 16384
+						},
+						"dataBase64": {
+							"$comment": "Canonical padded base64 of 1 byte to 16 MiB, which the independent bindings enforce.",
+							"type": "string",
+							"minLength": 4,
+							"maxLength": 22369624,
+							"pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{4})$"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"const": "done"
+						}
+					}
+				},
+				{
+					"$comment": "The page's debug connection, for a program on this computer: the endpoint and the token it asks for.",
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "endpoint", "token"],
+					"properties": {
+						"kind": {
+							"const": "debug-connection"
+						},
+						"endpoint": {
+							"type": "string",
+							"maxLength": 2048,
+							"pattern": "^ws://127\\.0\\.0\\.1:[!-~]*$"
+						},
+						"token": {
+							"type": "string",
+							"pattern": "^[A-Za-z0-9_-]{16,256}$"
+						}
+					}
+				},
+				{
+					"$comment": "element-stale: the reference belongs to an earlier load, so the page reads again. outcome-unknown: the page host ended before it answered an operation that acts, which may have run.",
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "reason"],
+					"properties": {
+						"kind": {
+							"const": "failed"
+						},
+						"reason": {
+							"enum": [
+								"content-unavailable",
+								"element-stale",
+								"auth-required",
+								"page-unsaved",
+								"page-failed",
+								"desktop-not-running",
+								"desktop-elsewhere",
+								"devtools-open",
+								"timed-out",
+								"outcome-unknown",
+								"agent-pages-disabled",
+								"denied",
+								"unavailable"
+							]
+						}
+					}
+				}
+			]
+		},
+		"pageOperationResult": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "protocolVersion", "requestId", "sessionId", "outcome"],
+			"properties": {
+				"kind": {
+					"const": "workbench.page-operation.result"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/requestId"
+				},
+				"sessionId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/sessionId"
+				},
+				"outcome": {
+					"$ref": "#/$defs/operationOutcome"
+				}
+			}
+		},
+		"hostAction": {
+			"$comment": "attach: the Desktop of the Session hosts its pages. report: a page's state and marks now. answer: an operation's outcome. unloaded: whether a page was unloaded, or asks before it is left. register-peek and end-peek: a window's Peek page. detach: the page host leaves.",
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"const": "attach"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "contentId", "state", "confirmsLeaving", "debugConnection"],
+					"properties": {
+						"kind": {
+							"const": "report"
+						},
+						"contentId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+						},
+						"state": {
+							"$ref": "#/$defs/pageState"
+						},
+						"confirmsLeaving": {
+							"type": "boolean"
+						},
+						"debugConnection": {
+							"type": "boolean"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "operationId", "outcome"],
+					"properties": {
+						"kind": {
+							"const": "answer"
+						},
+						"operationId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/requestId"
+						},
+						"outcome": {
+							"$ref": "#/$defs/operationOutcome"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "unloadId", "unloaded"],
+					"properties": {
+						"kind": {
+							"const": "unloaded"
+						},
+						"unloadId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/requestId"
+						},
+						"unloaded": {
+							"type": "boolean"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "clientId", "url", "machine", "profile"],
+					"properties": {
+						"kind": {
+							"const": "register-peek"
+						},
+						"clientId": {
+							"type": "string",
+							"pattern": "^[0-9a-f]{32}$",
+							"not": {
+								"const": "00000000000000000000000000000000"
+							}
+						},
+						"url": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentUrl"
+						},
+						"machine": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+						},
+						"profile": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentProfileChoice"
+						},
+						"opener": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentOpener"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "contentId"],
+					"properties": {
+						"kind": {
+							"const": "end-peek"
+						},
+						"contentId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "reason"],
+					"properties": {
+						"kind": {
+							"const": "detach"
+						},
+						"reason": {
+							"enum": ["session-switched", "quitting"]
+						}
+					}
+				}
+			]
+		},
+		"pageHostRequest": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "protocolVersion", "requestId", "sessionId", "action"],
+			"properties": {
+				"kind": {
+					"const": "workbench.page-host"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/requestId"
+				},
+				"sessionId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/sessionId"
+				},
+				"action": {
+					"$ref": "#/$defs/hostAction"
+				}
+			}
+		},
+		"inbox": {
+			"$comment": "What the Server hands the page host now, each operation and unload once by its identity, which the independent bindings enforce.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["revision", "operations", "unloads"],
+			"properties": {
+				"revision": {
+					"$ref": "#/$defs/nonzeroRevision"
+				},
+				"operations": {
+					"type": "array",
+					"maxItems": 64,
+					"items": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": ["operationId", "contentId", "operator", "operation"],
+						"properties": {
+							"operationId": {
+								"$ref": "urn:orchbee:schema:workbench:v1#/$defs/requestId"
+							},
+							"contentId": {
+								"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+							},
+							"operator": {
+								"$ref": "#/$defs/operator"
+							},
+							"operation": {
+								"$ref": "#/$defs/operation"
+							}
+						}
+					}
+				},
+				"unloads": {
+					"type": "array",
+					"maxItems": 64,
+					"items": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": ["unloadId", "contentId"],
+						"properties": {
+							"unloadId": {
+								"$ref": "urn:orchbee:schema:workbench:v1#/$defs/requestId"
+							},
+							"contentId": {
+								"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+							}
+						}
+					}
+				}
+			}
+		},
+		"pageHostResult": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "protocolVersion", "requestId", "sessionId", "outcome"],
+			"properties": {
+				"kind": {
+					"const": "workbench.page-host.result"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/requestId"
+				},
+				"sessionId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/sessionId"
+				},
+				"outcome": {
+					"oneOf": [
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "inbox"],
+							"properties": {
+								"kind": {
+									"const": "attached"
+								},
+								"inbox": {
+									"$ref": "#/$defs/inbox"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind"],
+							"properties": {
+								"kind": {
+									"const": "accepted"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "contentId", "profile"],
+							"properties": {
+								"kind": {
+									"const": "peek-registered"
+								},
+								"contentId": {
+									"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+								},
+								"profile": {
+									"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentProfile"
+								}
+							}
+						},
+						{
+							"$comment": "busy: another Desktop of the Session hosts its pages. entry-unavailable: the operation or unload is no longer waiting.",
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "reason"],
+							"properties": {
+								"kind": {
+									"const": "failed"
+								},
+								"reason": {
+									"enum": [
+										"denied",
+										"unavailable",
+										"busy",
+										"not-attached",
+										"content-unavailable",
+										"entry-unavailable"
+									]
+								}
+							}
+						}
+					]
+				}
+			}
+		}
+	}
+}

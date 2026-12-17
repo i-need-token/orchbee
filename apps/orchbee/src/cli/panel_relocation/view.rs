@@ -129,6 +129,7 @@ pub(super) fn layout(
                 ClientViewControlStatus::LayoutRead { layout, .. } => Some(layout),
                 ClientViewControlStatus::PopupOpened { .. }
                 | ClientViewControlStatus::PopupClosed { .. }
+                | ClientViewControlStatus::PeekOpened { .. }
                 | ClientViewControlStatus::PresentationRead { .. }
                 | ClientViewControlStatus::ViewportRead { .. }
                 | ClientViewControlStatus::NavigationRead { .. }

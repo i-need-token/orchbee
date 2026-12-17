@@ -326,6 +326,7 @@ pub(in crate::cli) fn read_many(
         }),
         ClientViewControlStatus::PopupOpened { .. }
         | ClientViewControlStatus::PopupClosed { .. }
+        | ClientViewControlStatus::PeekOpened { .. }
         | ClientViewControlStatus::PresentationRead { .. }
         | ClientViewControlStatus::ViewportRead { .. }
         | ClientViewControlStatus::NavigationRead { .. }

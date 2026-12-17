@@ -224,6 +224,8 @@ impl ApplicationRequest {
             ApplicationRequestKind::Workbench(WorkbenchRequest::WorkspaceIdle(_)) => false,
             // Each evaluation would run Git in the checkout again; it stays one-shot.
             ApplicationRequestKind::Workbench(WorkbenchRequest::WorktreeRemovalFacts(_)) => false,
+            // Each evaluation would run the operation on the page again; it stays one-shot.
+            ApplicationRequestKind::Workbench(WorkbenchRequest::PageOperation(_)) => false,
             // Each evaluation of a refresh would ask for another lookup; a stream reads `current`.
             ApplicationRequestKind::Workbench(WorkbenchRequest::AgentCatalog(request))
                 if matches!(

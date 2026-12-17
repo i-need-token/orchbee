@@ -56,7 +56,14 @@ impl WorkbenchCommand {
             | WorkbenchAction::FileContentOpen { .. }
             | WorkbenchAction::FileContentUpdate { .. }
             | WorkbenchAction::LaunchProfileCreate { .. }
-            | WorkbenchAction::LaunchProfileDelete { .. } => return false,
+            | WorkbenchAction::LaunchProfileDelete { .. }
+            | WorkbenchAction::WebContentOpen { .. }
+            | WorkbenchAction::WebContentUpdate { .. }
+            | WorkbenchAction::WebContentSetMachine { .. }
+            | WorkbenchAction::WebContentSetProfile { .. }
+            | WorkbenchAction::BrowserProfileCreate { .. }
+            | WorkbenchAction::BrowserProfileDelete { .. }
+            | WorkbenchAction::BrowserProfileDeleteComplete { .. } => return false,
         };
         match outcome {
             Outcome::Denied {} => return true,
@@ -107,7 +114,13 @@ impl WorkbenchCommand {
                     | Rejection::SameTab
                     | Rejection::AreaUnavailable
                     | Rejection::ContentUnsaved
-                    | Rejection::LastDockedArea => false,
+                    | Rejection::LastDockedArea
+                    | Rejection::PageUnsaved
+                    | Rejection::ProfileUnavailable
+                    | Rejection::ProfileInUse
+                    | Rejection::ProfileNameTaken
+                    | Rejection::UrlInvalid
+                    | Rejection::AgentPagesDisabled => false,
                 };
             }
             Outcome::Unavailable { reason } => {

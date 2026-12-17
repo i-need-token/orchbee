@@ -5,9 +5,9 @@ use orchbee_agent_observation_protocol::{AgentNamesRequest, AgentRequest};
 use orchbee_client_server_protocol::{ClientMessage, TerminalControlAction, TerminalViewerAction};
 use orchbee_workbench_protocol::{
     AgentIntegrationAction, AgentManifestsAction, AgentViewAction, ClientViewAction,
-    ConfigurationAction, ConfiguredCommandAction, NotificationAction, PaneGraphicsAction,
-    PanelAgentAction, PanelMetadataAction, PluginAction, SemanticEventsAction, SettingsOperation,
-    TabDuplicateAction, TabSetCloseAction, WindowTitleAction, WorkbenchRequest,
+    ConfigurationAction, ConfiguredCommandAction, NotificationAction, PageHostAction,
+    PaneGraphicsAction, PanelAgentAction, PanelMetadataAction, PluginAction, SemanticEventsAction,
+    SettingsOperation, TabDuplicateAction, TabSetCloseAction, WindowTitleAction, WorkbenchRequest,
     WorkbenchWorktreeAction, WorkspaceGroupCloseAction, WorkspaceMetadataAction,
 };
 
@@ -105,6 +105,25 @@ pub(super) fn workbench(request: &WorkbenchRequest) -> Effect {
         WorkbenchRequest::Command(_)
         | WorkbenchRequest::TabCloseResume(_)
         | WorkbenchRequest::WorkspaceCloseResume(_) => Intent,
+        WorkbenchRequest::Pages(_) => Read,
+        WorkbenchRequest::PageOperation(request) => {
+            if request.operation.reads() {
+                Read
+            } else {
+                Intent
+            }
+        }
+        // An answer or an unload settles what the Server already handed the page host, and a
+        // detach releases the requester's own role.
+        WorkbenchRequest::PageHost(request) => match request.action {
+            PageHostAction::Answer { .. }
+            | PageHostAction::Unloaded { .. }
+            | PageHostAction::Detach { .. } => Read,
+            PageHostAction::Attach {}
+            | PageHostAction::Report { .. }
+            | PageHostAction::RegisterPeek { .. }
+            | PageHostAction::EndPeek { .. } => Intent,
+        },
         WorkbenchRequest::PaneGraphics(request) => match request.action {
             PaneGraphicsAction::Observe { .. }
             | PaneGraphicsAction::Info { .. }

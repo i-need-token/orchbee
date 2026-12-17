@@ -595,7 +595,9 @@ impl WorkbenchClientUi {
             | ClientViewIntent::SetSplitRatio { .. }
             | ClientViewIntent::CommandPopupOpen { .. }
             | ClientViewIntent::PopupOpen { .. }
-            | ClientViewIntent::PopupClose { .. } => {
+            | ClientViewIntent::PopupClose { .. }
+            // A Peek page needs Desktop; a terminal shows no web page.
+            | ClientViewIntent::Peek { .. } => {
                 return ControlStep::Failed(Reason::Unsupported);
             }
             ClientViewIntent::Context {

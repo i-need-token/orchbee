@@ -14,6 +14,7 @@ mod events;
 mod machine_release;
 mod multiplex_conformance;
 mod notification;
+mod pages;
 mod pane_graphics;
 mod panel_agent;
 mod panel_labels;

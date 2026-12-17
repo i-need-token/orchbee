@@ -220,6 +220,7 @@ fn monotonic(previous: &WorkbenchClientViewResult, next: &WorkbenchClientViewRes
             }
             ClientViewControlStatus::PopupOpened { .. }
             | ClientViewControlStatus::PopupClosed { .. }
+            | ClientViewControlStatus::PeekOpened { .. }
             | ClientViewControlStatus::PresentationRead { .. }
             | ClientViewControlStatus::ViewportRead { .. }
             | ClientViewControlStatus::NavigationRead { .. }

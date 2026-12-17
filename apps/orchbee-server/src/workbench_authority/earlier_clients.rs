@@ -95,6 +95,7 @@ impl<'a> Closing<'a> {
                     tab_id,
                     panel_id,
                     content_id,
+                    ..
                 }
                 | WorkbenchAction::ContentCloseIfIdle {
                     terminal_context_id,

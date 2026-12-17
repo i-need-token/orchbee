@@ -205,6 +205,7 @@ fn execute(
                 CliText::new(locale).cli_popup_closed(*had_popup).into()
             }
             ClientViewControlStatus::PresentationRead { .. }
+            | ClientViewControlStatus::PeekOpened { .. }
             | ClientViewControlStatus::ViewportRead { .. }
             | ClientViewControlStatus::NavigationRead { .. }
             | ClientViewControlStatus::WorkspaceViewRead { .. }
