@@ -2,11 +2,13 @@
 //! that Machine at it, so the page's whole traffic leaves from the Machine: each CONNECT becomes
 //! one `tcp` channel, and a name goes to the Machine unresolved, so `localhost` and the Machine's
 //! own network names mean what they mean there. It listens on 127.0.0.1 at a port the system
-//! picks, serves CONNECT without authentication and nothing else, and admits a connection only
-//! when a process of this user holds its other end. Nothing here records a destination or the
+//! picks and serves CONNECT without authentication and nothing else. On Linux it admits a
+//! connection only when a process of this user holds its other end; on Windows and macOS it admits
+//! every loopback connection without a peer lookup. Nothing here records a destination or the
 //! bytes. `README.md#page-proxy` owns the rules.
 
 use crate::{HubClient, TcpChannel, TcpRefusal};
+#[cfg(target_os = "linux")]
 use orchbee_local_runtime::{LoopbackPeer, loopback_peer};
 use orchbee_machine_protocol::{
     MAXIMUM_TCP_CHANNELS, MachineId, ResetReason, TcpDestination, TcpHost,
@@ -194,9 +196,9 @@ impl Front {
     }
 
     /// Serves one page connection: admission, the SOCKS5 handshake, the channel, the relay. A
-    /// connection whose other end this user's processes do not hold is closed before any byte.
+    /// connection the front does not admit is closed before any byte.
     fn serve(&self, page: &TcpStream) {
-        if loopback_peer(page) != LoopbackPeer::ThisUser {
+        if !admitted(page) {
             return;
         }
         let _immediate = page.set_nodelay(true);
@@ -372,6 +374,20 @@ fn waiting(error: &io::Error) -> bool {
         error.kind(),
         io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
     )
+}
+
+/// Whether the front serves `page`, a connection its loopback listener accepted: on Linux only one
+/// whose other end a process of this user holds, as the connection table shows.
+#[cfg(target_os = "linux")]
+fn admitted(page: &TcpStream) -> bool {
+    loopback_peer(page) == LoopbackPeer::ThisUser
+}
+
+/// Whether the front serves `page`, a connection its loopback listener accepted: on Windows and
+/// macOS every one, without a peer lookup, as a forwarded port of VS Code's.
+#[cfg(not(target_os = "linux"))]
+const fn admitted(_page: &TcpStream) -> bool {
+    true
 }
 
 /// Reads the greeting and the request before `deadline` and answers the greeting; the destination
