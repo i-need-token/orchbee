@@ -233,8 +233,14 @@ export function WorkbenchWorktreeFormDialog({
 	if (!visible) return null;
 	return (
 		<Dialog
-			onOpenChange={(open) => {
-				if (!open) onCancel();
+			onOpenChange={(open, details) => {
+				if (open) return;
+				// The Escape that closes Settings shows this form again before it reaches the document.
+				if (details.reason === 'escape-key' && details.event.defaultPrevented) {
+					details.cancel();
+					return;
+				}
+				onCancel();
 			}}
 			open
 		>
