@@ -43,10 +43,11 @@ outside addresses included, leaves from the Machine, and nothing falls back to t
 - It listens on 127.0.0.1 at a port the system picks and serves CONNECT without authentication;
   any other method, command or address type gets the SOCKS5 refusal for it. Each CONNECT opens one
   `tcp` channel, and a name goes to the Machine unresolved: nothing resolves on this computer.
-- It admits a connection only when `loopback_peer` of the local runtime finds a process of this
-  user at its other end, and closes any other before reading a byte. Linux reads the owner from
-  `/proc/self/net/tcp` and `tcp6`. Windows and macOS do not read it yet, so the front refuses every
-  connection there until their reads land.
+- On Linux it admits a connection only when `loopback_peer` of the local runtime finds a process of
+  this user at its other end, as `/proc/self/net/tcp` and `tcp6` show, and closes any other before
+  reading a byte. On Windows and macOS it admits every loopback connection without a peer lookup,
+  as a forwarded port of VS Code's does: the listener takes loopback connections alone, at a port
+  the system picks, and runs only while its Machine has pages.
 - A page has 10 seconds for its handshake, a CONNECT waits up to 25 seconds for the Machine, which
   stays within the 30 seconds Chromium allows, and the reply codes follow the refusal, though
   Chromium reads every refusal alike. The front serves at most 128 connections at once, the

@@ -1,24 +1,27 @@
 //! Who holds the other end of a loopback TCP connection this process accepted: this user, another
 //! user, or nobody this host can name. A loopback listener that serves only its own user admits
-//! [`LoopbackPeer::ThisUser`] alone, so every doubt refuses. Linux reads the owner from the
-//! connection table under `/proc`, a file read that needs no unsafe code; on Windows and macOS the
-//! owner is not read yet, so every peer there is [`LoopbackPeer::Unknown`].
+//! `LoopbackPeer::ThisUser` alone, so every doubt refuses. Only Linux reads it, from the connection
+//! table under `/proc`, a file read that needs no unsafe code; Windows and macOS have no peer
+//! lookup.
 
+#[cfg(target_os = "linux")]
 use std::net::{SocketAddr, TcpStream};
 
 /// The owner of a loopback connection's other end.
+#[cfg(any(target_os = "linux", test))]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LoopbackPeer {
     /// A process of the user this process runs as.
     ThisUser,
     /// A process of another user.
     OtherUser,
-    /// No owner was found: the connection is not on loopback, its other end is already gone, the
-    /// table could not be read, or this platform cannot tell.
+    /// No owner was found: the connection is not on loopback, its other end is already gone, or the
+    /// table could not be read.
     Unknown,
 }
 
 /// The owner of `stream`'s other end, which this process accepted on a loopback listener.
+#[cfg(target_os = "linux")]
 pub fn loopback_peer(stream: &TcpStream) -> LoopbackPeer {
     let (Ok(server), Ok(client)) = (stream.local_addr(), stream.peer_addr()) else {
         return LoopbackPeer::Unknown;
@@ -48,11 +51,6 @@ fn owner(server: SocketAddr, client: SocketAddr) -> LoopbackPeer {
             return connection_table::judge(row, user);
         }
     }
-    LoopbackPeer::Unknown
-}
-
-#[cfg(not(target_os = "linux"))]
-const fn owner(_server: SocketAddr, _client: SocketAddr) -> LoopbackPeer {
     LoopbackPeer::Unknown
 }
 
