@@ -810,6 +810,7 @@ export function Workbench({
 		reportActionOutcome: view.reportActionOutcome,
 		scope: view.actionScope,
 		webContents: authority.webContents,
+		webPages,
 	});
 	const webPageHost = useWorkbenchWebPages({
 		commands: webPageCommands,

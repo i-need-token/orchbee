@@ -49,6 +49,8 @@ export type {
 export type {
 	WorkbenchWebPageEvent,
 	WorkbenchWebPageKey,
+	WorkbenchWebPageLogins,
+	WorkbenchWebPageLoginsCleared,
 	WorkbenchWebPageNavigation,
 	WorkbenchWebPageSlot,
 	WorkbenchWebPageStill,

@@ -19,6 +19,7 @@ import * as React from 'react';
 import type { PanelWebProfile } from '../../../../../../../../model/panel-workspace-state';
 import type { WorkbenchBrowserProfile } from '../../../../../../../../../../types/workbench-web-contents';
 import type {
+	WorkbenchWebPageLogins,
 	WorkbenchWebPageProfileRefusal,
 	WorkbenchWebPageProfileUser,
 	WorkbenchWebPageProfiles,
@@ -52,7 +53,8 @@ interface WebPageProfileMenuProps {
  * why beneath, and Escape leaves the field. A named profile's row shows Delete at its end while
  * hovered; Delete, a right-click or → asks in a menu of its own whether to delete it, or, while pages
  * use it, names them instead. A profile whose deletion has not finished says so, takes no page, and
- * offers to try again.
+ * offers to try again. Where the window keeps sign-ins, the last row clears those of the page's own
+ * profile, Default or a named one, after asking.
  */
 export function WebPageProfileMenu({
 	contentId,
@@ -62,7 +64,7 @@ export function WebPageProfileMenu({
 	profiles,
 }: WebPageProfileMenuProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
-	const { catalog } = profiles;
+	const { catalog, clearSignIns } = profiles;
 	const named = React.useSyncExternalStore(
 		catalog.subscribe,
 		catalog.getSnapshot,
@@ -74,6 +76,7 @@ export function WebPageProfileMenu({
 	const newProfileRow = React.useRef<HTMLDivElement>(null);
 	const defaultName = intl.formatMessage(webPageMessages.profileDefault);
 	const shownName = webPageProfileName(profile, intl);
+	const signIns = clearSignIns === undefined ? null : signInsOf(profile, defaultName);
 	// A named profile the catalog has not named yet goes by the button's name alone meanwhile.
 	let label = intl.formatMessage(webPageMessages.profileMenu);
 	if (shownName !== null) label = intl.formatMessage(webPageMessages.profile, { name: shownName });
@@ -170,9 +173,38 @@ export function WebPageProfileMenu({
 						{intl.formatMessage(webPageMessages.profileNew)}
 					</DropdownMenuItem>
 				)}
+				{signIns === null ? null : (
+					<>
+						<DropdownMenuSeparator />
+						<DropdownMenuItem onClick={() => clearSignIns?.(signIns.logins, 'menu')}>
+							<ProductIcon name='clear-all' size='menu-leading' />
+							{intl.formatMessage(webPageMessages.profileClear, { name: signIns.name })}
+						</DropdownMenuItem>
+					</>
+				)}
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);
+}
+
+/**
+ * The page's profile as a clear of its sign-ins names it; null for Temporary, which keeps none, and
+ * for a named profile the catalog has not named yet.
+ */
+function signInsOf(
+	profile: PanelWebProfile,
+	defaultName: string,
+): { readonly logins: WorkbenchWebPageLogins; readonly name: string } | null {
+	switch (profile.kind) {
+		case 'default':
+			return { logins: { kind: 'default' }, name: defaultName };
+		case 'named':
+			return profile.name === ''
+				? null
+				: { logins: { kind: 'named', profileId: profile.profileId }, name: profile.name };
+		case 'temporary':
+			return null;
+	}
 }
 
 interface ProfileRowProps {

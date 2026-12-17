@@ -7,6 +7,8 @@ import {
 import type {
 	WorkbenchWebPageEvent,
 	WorkbenchWebPageKey,
+	WorkbenchWebPageLogins,
+	WorkbenchWebPageLoginsCleared,
 	WorkbenchWebPageNavigation,
 	WorkbenchWebPageSlot,
 	WorkbenchWebPageStill,
@@ -54,11 +56,14 @@ function stillSource(image: Uint8Array): Promise<string> {
  * layout and keys go only when they change.
  */
 export class DesktopWebPagesClient implements WorkbenchWebPages {
+	/** Each clear of a profile's sign-ins Main has not answered yet, by the document's number for it. */
+	readonly #clears = new Map<number, (cleared: WorkbenchWebPageLoginsCleared) => void>();
 	#disposed = false;
 	readonly #events = new Set<(event: WorkbenchWebPageEvent) => void>();
 	readonly #listeners = new Set<() => void>();
 	readonly #port: MessagePort;
 	readonly #sent = new Map<string, string>();
+	#lastClearId = 0;
 	#snapshot = EMPTY;
 	/** The newest still Main sent for each page, which an earlier one still reading never replaces. */
 	readonly #stillIds = new Map<string, number>();
@@ -97,6 +102,8 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 	dispose(): void {
 		if (this.#disposed) return;
 		this.#disposed = true;
+		for (const settle of this.#clears.values()) settle({ kind: 'failed' });
+		this.#clears.clear();
 		this.#events.clear();
 		this.#listeners.clear();
 		this.#port.close();
@@ -132,6 +139,27 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 
 	readonly cancelDownload = (downloadId: number): void => {
 		this.#send({ downloadId, type: 'desktop-web-page-download-cancel-requested' });
+	};
+
+	readonly clearLogins = (
+		profile: WorkbenchWebPageLogins,
+		leave: boolean,
+	): Promise<WorkbenchWebPageLoginsCleared> => {
+		if (this.#disposed) return Promise.resolve({ kind: 'failed' });
+		this.#lastClearId += 1;
+		const clearId = this.#lastClearId;
+		return new Promise((settle) => {
+			this.#clears.set(clearId, settle);
+			this.#send({
+				clearId,
+				leave,
+				profile:
+					profile.kind === 'named'
+						? { kind: 'named', profileId: profile.profileId }
+						: { kind: 'default' },
+				type: 'desktop-web-profile-clear-requested',
+			});
+		});
 	};
 
 	readonly closeDebugConnection = (contentId: string): void => {
@@ -298,6 +326,13 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 					url: message.url,
 				});
 				return;
+			case 'desktop-web-profile-cleared': {
+				const settle = this.#clears.get(message.clearId);
+				if (settle === undefined) return;
+				this.#clears.delete(message.clearId);
+				settle(message.outcome);
+				return;
+			}
 		}
 	}
 

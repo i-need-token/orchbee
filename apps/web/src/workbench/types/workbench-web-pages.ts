@@ -232,9 +232,34 @@ export interface WorkbenchWebPageProfileUser {
 /** What refused a new profile once asked for: its name is taken, or anything else. */
 export type WorkbenchWebPageProfileRefusal = 'failed' | 'taken';
 
+/**
+ * A profile whose sign-ins Desktop keeps on this computer: Default or a named one, as Temporary keeps
+ * none.
+ */
+export type WorkbenchWebPageLogins =
+	| { readonly kind: 'default' }
+	| { readonly kind: 'named'; readonly profileId: string };
+
+/**
+ * How clearing a profile's sign-ins ended: cleared, the pages that use it loaded again; not cleared,
+ * as the pages named ask before they are left, which stay as they are while the others load again;
+ * or failed.
+ */
+export type WorkbenchWebPageLoginsCleared =
+	| { readonly kind: 'cleared' }
+	| { readonly contentIds: readonly string[]; readonly kind: 'confirms-leaving' }
+	| { readonly kind: 'failed' };
+
 /** The Session's browser profiles, as a page's Profile menu offers them. */
 export interface WorkbenchWebPageProfiles {
 	readonly catalog: WorkbenchBrowserProfiles;
+	/**
+	 * Clears a profile's sign-ins on this computer, for every machine, once the person confirms;
+	 * absent where the window runs no pages.
+	 */
+	readonly clearSignIns:
+		| ((profile: WorkbenchWebPageLogins, source: ActionInvocationSource) => void)
+		| undefined;
 	/** Gives a page the Default profile, a named one, or a new blank Temporary one. */
 	readonly choose: (
 		contentId: string,
@@ -298,6 +323,14 @@ export interface WorkbenchWebPages {
 	readonly answerDialog: (contentId: string, dialogId: number, accept: boolean) => void;
 	readonly answerPermission: (contentId: string, promptId: number, allow: boolean) => void;
 	readonly cancelDownload: (downloadId: number) => void;
+	/**
+	 * Clears a profile's sign-ins on this computer, for every machine, after the leave check of the
+	 * pages that use it unless `leave`; a window that ends first hears that it failed.
+	 */
+	readonly clearLogins: (
+		profile: WorkbenchWebPageLogins,
+		leave: boolean,
+	) => Promise<WorkbenchWebPageLoginsCleared>;
 	/** Closes the page's debug connection, which ends its programs' connections and voids its token. */
 	readonly closeDebugConnection: (contentId: string) => void;
 	readonly closePopup: (contentId: string, popupId: number) => void;
