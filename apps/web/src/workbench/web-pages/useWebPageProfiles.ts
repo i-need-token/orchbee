@@ -1,0 +1,147 @@
+import {
+	createTypedActionRuntime,
+	type ActionInvocationSource,
+	type ActionRuntime,
+	type ActionScope,
+} from '@orchbee/actions';
+import { useMemoizedFn } from '@orchbee/foundation/react';
+import { webPageMessages } from '@orchbee/i18n';
+import * as React from 'react';
+
+import { listWorkspaceAreaContexts } from '../../project-workspace';
+import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/workbench-action-ids';
+import {
+	collectPanelLeaves,
+	panelContentTitle,
+} from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
+import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type {
+	WorkbenchWebContentProfileChoice,
+	WorkbenchWebContents,
+} from '../types/workbench-web-contents';
+import type {
+	WorkbenchWebPageProfileRefusal,
+	WorkbenchWebPageProfileUser,
+	WorkbenchWebPageProfiles,
+} from '../types/workbench-web-pages';
+import { registerWebPageProfileActions } from './registerWebPageProfileActions';
+
+interface UseWebPageProfilesOptions {
+	readonly actionRuntime: ActionRuntime;
+	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
+	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
+	/** The Workbench's scope, where the profile Actions are registered and run. */
+	readonly scope: ActionScope;
+	/** The Session's commands on pages; absent where it serves none. */
+	readonly webContents: WorkbenchWebContents | undefined;
+}
+
+/**
+ * Registers the Session's browser profile Actions in the window and gives what a page's Profile menu
+ * runs, which says by itself what a change or a deletion could not do. A new profile's refusal is the
+ * menu's to say, beside the name it refused.
+ */
+export function useWebPageProfiles({
+	actionRuntime,
+	projectWorkspaceRuntime,
+	reportActionOutcome,
+	scope,
+	webContents,
+}: UseWebPageProfilesOptions): WorkbenchWebPageProfiles | undefined {
+	const typedRuntime = React.useMemo(
+		() => createTypedActionRuntime<WorkbenchActionCatalog>(actionRuntime),
+		[actionRuntime],
+	);
+	React.useEffect(() => {
+		if (webContents === undefined) return undefined;
+		const registrations = registerWebPageProfileActions({
+			projectWorkspaceRuntime,
+			scope,
+			typedRuntime,
+			webContents,
+		});
+		return () => {
+			for (const registration of registrations) registration.dispose();
+		};
+	}, [projectWorkspaceRuntime, scope, typedRuntime, webContents]);
+	const choose = useMemoizedFn(
+		(
+			contentId: string,
+			profile: WorkbenchWebContentProfileChoice,
+			source: ActionInvocationSource,
+		): void => {
+			reportActionOutcome(
+				source,
+				() =>
+					typedRuntime.execute(
+						WORKBENCH_ACTION_IDS.setWebPageProfile,
+						{ contentId, profile },
+						{ scope, source },
+					),
+				webPageMessages.profileChangeFailed,
+			);
+		},
+	);
+	const create = useMemoizedFn(
+		async (
+			contentId: string,
+			name: string,
+			source: ActionInvocationSource,
+		): Promise<WorkbenchWebPageProfileRefusal | null> => {
+			const result = await typedRuntime.execute(
+				WORKBENCH_ACTION_IDS.createBrowserProfile,
+				{ name },
+				{ scope, source },
+			).completion;
+			if (result.kind === 'blocked' && result.code === 'profile-name-taken') return 'taken';
+			if (result.kind !== 'completed' || result.value === undefined) return 'failed';
+			choose(contentId, { kind: 'named', profileId: result.value }, source);
+			return null;
+		},
+	);
+	const remove = useMemoizedFn((profileId: string, source: ActionInvocationSource): void => {
+		reportActionOutcome(
+			source,
+			() =>
+				typedRuntime.execute(
+					WORKBENCH_ACTION_IDS.deleteBrowserProfile,
+					{ profileId },
+					{ scope, source },
+				),
+			webPageMessages.profileDeleteFailed,
+		);
+	});
+	const users = useMemoizedFn((profileId: string): readonly WorkbenchWebPageProfileUser[] =>
+		projectWorkspaceRuntime.getSnapshot().workspaces.flatMap((workspace) =>
+			listWorkspaceAreaContexts(workspace).flatMap((terminalContextId) =>
+				(
+					projectWorkspaceRuntime
+						.getTerminalContext(terminalContextId)
+						?.panelWorkspaceStore.getSnapshot().tabs ?? []
+				).flatMap((tab) =>
+					collectPanelLeaves(tab.root).flatMap(({ content }) =>
+						content.kind === 'web' &&
+						content.profile.kind === 'named' &&
+						content.profile.profileId === profileId
+							? [
+									{
+										contentId: content.contentId,
+										title: panelContentTitle(content),
+										workspace: workspace.name,
+									},
+								]
+							: [],
+					),
+				),
+			),
+		),
+	);
+	return React.useMemo(
+		() =>
+			webContents === undefined
+				? undefined
+				: { catalog: webContents.profiles, choose, create, remove, users },
+		[choose, create, remove, users, webContents],
+	);
+}

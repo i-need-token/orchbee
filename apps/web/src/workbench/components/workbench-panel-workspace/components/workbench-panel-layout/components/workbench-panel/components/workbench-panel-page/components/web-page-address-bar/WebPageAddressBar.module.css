@@ -23,6 +23,12 @@
 	font: var(--ob-sys-typography-label-md);
 }
 
+/* The field's end leaves the address at least half the field, so a long profile name is cut short. */
+.end {
+	min-width: 0;
+	max-width: 50%;
+}
+
 .hint {
 	overflow: hidden;
 	color: var(--ob-sys-color-status-danger-text);

@@ -29,6 +29,7 @@ import type {
 	WorkbenchContentDestination,
 	WorkbenchTabDestination,
 } from '../types/workbench-authority';
+import type { WorkbenchWebContentProfileChoice } from '../types/workbench-web-contents';
 
 export const WORKBENCH_ACTION_IDS = {
 	chooseAgentConfirmation: 'workbench.agent.confirmation.choose',
@@ -67,13 +68,16 @@ export const WORKBENCH_ACTION_IDS = {
 	resizeAreaSplit: 'workbench.area.split.resize',
 	toggleMaximizeArea: 'workbench.area.maximize.toggle',
 	copyWebPageUrl: 'workbench.web-page.copy-url',
+	createBrowserProfile: 'workbench.browser-profile.create',
 	createWebPage: 'workbench.web-page.create',
+	deleteBrowserProfile: 'workbench.browser-profile.delete',
 	goBackWebPage: 'workbench.web-page.go-back',
 	goForwardWebPage: 'workbench.web-page.go-forward',
 	openWebPageInSystemBrowser: 'workbench.web-page.open-in-system-browser',
 	reloadWebPage: 'workbench.web-page.reload',
 	resetWebPageZoom: 'workbench.web-page.zoom.reset',
 	setWebPageMachine: 'workbench.web-page.set-machine',
+	setWebPageProfile: 'workbench.web-page.set-profile',
 	stopWebPage: 'workbench.web-page.stop',
 	toggleWebPageDevTools: 'workbench.web-page.devtools.toggle',
 	zoomInWebPage: 'workbench.web-page.zoom.in',
@@ -509,6 +513,21 @@ export interface WorkbenchWebPageMachineInput extends WorkbenchWebPageInput {
 	readonly machine: string;
 }
 
+/** A web page and the profile it is to use: a Temporary one without an instance is a new blank one. */
+export interface WorkbenchWebPageProfileInput extends WorkbenchWebPageInput {
+	readonly profile: WorkbenchWebContentProfileChoice;
+}
+
+/** A name for a new browser profile of the Session. */
+export interface WorkbenchBrowserProfileCreateInput {
+	readonly name: string;
+}
+
+/** A named browser profile of the Session. */
+export interface WorkbenchBrowserProfileInput {
+	readonly profileId: string;
+}
+
 /** A floating Area of Tabs, by its Terminal Context. */
 export interface WorkbenchFloatingAreaInput {
 	readonly terminalContextId: string;
@@ -666,13 +685,19 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.resizeAreaSplit]: ActionSignature<WorkbenchAreaSplitRatioInput>;
 	readonly [WORKBENCH_ACTION_IDS.toggleMaximizeArea]: ActionSignature<WorkbenchDockedAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.copyWebPageUrl]: ActionSignature<WorkbenchWebPageInput>;
+	readonly [WORKBENCH_ACTION_IDS.createBrowserProfile]: ActionSignature<
+		WorkbenchBrowserProfileCreateInput,
+		string
+	>;
 	readonly [WORKBENCH_ACTION_IDS.createWebPage]: ActionSignature<WorkbenchWebPageCreateInput>;
+	readonly [WORKBENCH_ACTION_IDS.deleteBrowserProfile]: ActionSignature<WorkbenchBrowserProfileInput>;
 	readonly [WORKBENCH_ACTION_IDS.goBackWebPage]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.goForwardWebPage]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.openWebPageInSystemBrowser]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.reloadWebPage]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.resetWebPageZoom]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.setWebPageMachine]: ActionSignature<WorkbenchWebPageMachineInput>;
+	readonly [WORKBENCH_ACTION_IDS.setWebPageProfile]: ActionSignature<WorkbenchWebPageProfileInput>;
 	readonly [WORKBENCH_ACTION_IDS.stopWebPage]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.toggleWebPageDevTools]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.zoomInWebPage]: ActionSignature<WorkbenchWebPageInput>;
@@ -893,6 +918,23 @@ function isRecord(input: unknown): input is Readonly<Record<string, unknown>> {
 
 function isId(value: unknown): value is string {
 	return typeof value === 'string' && value.length > 0;
+}
+
+function webContentProfileChoice(input: unknown): WorkbenchWebContentProfileChoice | null {
+	if (!isRecord(input)) return null;
+	switch (input['kind']) {
+		case 'default':
+			return { kind: 'default' };
+		case 'named':
+			return isId(input['profileId']) ? { kind: 'named', profileId: input['profileId'] } : null;
+		case 'temporary': {
+			const { temporaryId } = input;
+			if (temporaryId === undefined) return { kind: 'temporary' };
+			return isId(temporaryId) ? { kind: 'temporary', temporaryId } : null;
+		}
+		default:
+			return null;
+	}
 }
 
 function isWorkbenchSearchFilter(input: unknown): input is WorkbenchSearchFilter {
@@ -1402,6 +1444,33 @@ export const workbenchWebPageMachineInput: ActionInputValidation<WorkbenchWebPag
 		isRecord(input) && isId(input['contentId']) && isId(input['machine'])
 			? { success: true, data: { contentId: input['contentId'], machine: input['machine'] } }
 			: { success: false, code: 'expected-web-page-machine-input' },
+};
+
+export const workbenchWebPageProfileInput: ActionInputValidation<WorkbenchWebPageProfileInput> = {
+	name: 'WorkbenchWebPageProfileInput',
+	parse: (input) => {
+		const profile = isRecord(input) ? webContentProfileChoice(input['profile']) : null;
+		return isRecord(input) && isId(input['contentId']) && profile !== null
+			? { success: true, data: { contentId: input['contentId'], profile } }
+			: { success: false, code: 'expected-web-page-profile-input' };
+	},
+};
+
+export const workbenchBrowserProfileCreateInput: ActionInputValidation<WorkbenchBrowserProfileCreateInput> =
+	{
+		name: 'WorkbenchBrowserProfileCreateInput',
+		parse: (input) =>
+			isRecord(input) && isId(input['name'])
+				? { success: true, data: { name: input['name'] } }
+				: { success: false, code: 'expected-browser-profile-create-input' },
+	};
+
+export const workbenchBrowserProfileInput: ActionInputValidation<WorkbenchBrowserProfileInput> = {
+	name: 'WorkbenchBrowserProfileInput',
+	parse: (input) =>
+		isRecord(input) && isId(input['profileId'])
+			? { success: true, data: { profileId: input['profileId'] } }
+			: { success: false, code: 'expected-browser-profile-input' },
 };
 
 export const workbenchWebPageCreateInput: ActionInputValidation<WorkbenchWebPageCreateInput> = {

@@ -57,15 +57,19 @@ interface WebPageAddressBarProps {
 	readonly machineMenu: WorkbenchActionMenuEntry | undefined;
 	readonly mark: WorkbenchMachineMark | undefined;
 	readonly onFind: () => void;
+	/** Opens the page's Profile menu, as `⋯`'s Profile row does; absent where the Session has none. */
+	readonly onProfileMenu: (() => void) | undefined;
+	/** The page's Profile button with its menu, at the field's end after its machine. */
+	readonly profileMenu: React.ReactElement | null;
 	readonly state: WorkbenchWebPageState | null;
 }
 
 /**
  * A page's address bar, as a browser's toolbar: back, forward, and reload or stop while it loads,
- * the address it shows, which the person edits and opens with Enter, its machine and zoom, and the
- * page's other commands under `⋯`. A line runs along its bottom while the page loads. Where the
- * Session changes the page's machine, the machine's mark opens the page's Change machine list, as
- * `⋯` offers it after the address's own rows.
+ * the address it shows, which the person edits and opens with Enter, its machine, profile and zoom,
+ * and the page's other commands under `⋯`. A line runs along its bottom while the page loads. Where
+ * the Session changes the page's machine, the machine's mark opens the page's Change machine list, as
+ * `⋯` offers it after the address's own rows, and its Profile row opens the Profile button's menu.
  */
 export function WebPageAddressBar({
 	autoFocus,
@@ -76,6 +80,8 @@ export function WebPageAddressBar({
 	machineMenu: machineEntry,
 	mark,
 	onFind,
+	onProfileMenu,
+	profileMenu,
 	state,
 }: WebPageAddressBarProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
@@ -84,6 +90,8 @@ export function WebPageAddressBar({
 	const menuTrigger = React.useRef<HTMLButtonElement>(null);
 	/** Find's row gives the keyboard to the find bar, where the menu's closing leaves it. */
 	const findChosen = React.useRef(false);
+	/** Profile's row opens the Profile menu once this one has closed, which then has the keyboard. */
+	const profileChosen = React.useRef(false);
 	/** A press that focuses the field selects the whole address once released, as a browser's does. */
 	const selectsOnRelease = React.useRef(false);
 	/** What the person typed and has not opened or dropped; null shows the page's address. */
@@ -171,6 +179,19 @@ export function WebPageAddressBar({
 		return [
 			...commands.addressRows(contentId, 'menu'),
 			...(machineEntry === undefined ? [] : [machineEntry]),
+			...(onProfileMenu === undefined
+				? []
+				: [
+						{
+							icon: 'account',
+							id: 'profile',
+							kind: 'command',
+							label: intl.formatMessage(webPageMessages.profileMenu),
+							onSelect: () => {
+								profileChosen.current = true;
+							},
+						} as const,
+					]),
 			{ id: 'address-separator', kind: 'separator' },
 			{
 				disabled: state === null,
@@ -251,14 +272,15 @@ export function WebPageAddressBar({
 							event.currentTarget.ownerDocument.activeElement !== event.currentTarget;
 					}}
 				/>
-				{!invalid && mark === undefined && zoomPercent === 100 ? null : (
-					<InputGroupAddon align='inline-end'>
+				{!invalid && mark === undefined && profileMenu === null && zoomPercent === 100 ? null : (
+					<InputGroupAddon align='inline-end' className={styles['end']}>
 						{invalid ? (
 							<span className={styles['hint']} id={hintId}>
 								{addressHint}
 							</span>
 						) : null}
 						{markItem}
+						{profileMenu}
 						{zoomPercent === 100 ? null : (
 							<Tooltip>
 								<TooltipTrigger
@@ -281,7 +303,14 @@ export function WebPageAddressBar({
 					</InputGroupAddon>
 				)}
 			</InputGroup>
-			<DropdownMenu>
+			<DropdownMenu
+				onOpenChange={(shown) => {
+					if (shown) profileChosen.current = false;
+				}}
+				onOpenChangeComplete={(shown) => {
+					if (!shown && profileChosen.current) onProfileMenu?.();
+				}}
+			>
 				<Tooltip>
 					<DropdownMenuTrigger
 						render={
@@ -306,6 +335,8 @@ export function WebPageAddressBar({
 					align='end'
 					entries={menuEntries()}
 					finalFocus={() => {
+						// The Profile menu takes the keyboard from here, whenever this one lets go of it.
+						if (profileChosen.current) return false;
 						if (!findChosen.current) return menuTrigger.current ?? true;
 						findChosen.current = false;
 						return false;

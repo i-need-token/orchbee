@@ -1,15 +1,55 @@
-import type { WorkbenchWebContentOpened, WorkbenchWebContents } from '../../workbench';
+import type { WorkbenchSnapshot } from '@orchbee/workbench-client-protocol';
+
+import type {
+	WorkbenchBrowserProfile,
+	WorkbenchBrowserProfiles,
+	WorkbenchWebContentOpened,
+	WorkbenchWebContents,
+} from '../../workbench';
 
 import { handOverServerWorkbenchAction } from './handOverServerWorkbenchAction';
 import { readServerWorkbenchAction } from './readServerWorkbenchAction';
 import type { ServerWorkbenchSession } from './ServerWorkbenchSession';
 import { serverWorkbenchResult } from './serverWorkbenchResult';
 
-/** The Session's commands on web pages, said to the Server as `content.web.*`. */
+type ServerBrowserProfiles = WorkbenchSnapshot['navigation']['browserProfiles'];
+
+/**
+ * The Session's commands on web pages, said to the Server as `content.web.*`, and on its browser
+ * profiles, as `browser-profile.*`, whose catalog each snapshot publishes.
+ */
 export function createServerWebContents(
-	session: Pick<ServerWorkbenchSession, 'submit'>,
+	session: Pick<ServerWorkbenchSession, 'snapshot' | 'submit' | 'subscribe'>,
 ): WorkbenchWebContents {
 	return {
+		createProfile: async (context, { name }) =>
+			serverWorkbenchResult<string>(
+				context,
+				await session.submit(() =>
+					handOverServerWorkbenchAction(
+						context,
+						readServerWorkbenchAction({ kind: 'browser-profile.create', name }),
+					),
+				),
+				(outcome) =>
+					outcome.kind === 'browser-profile-created'
+						? { kind: 'completed', value: outcome.profileId }
+						: { failure: { code: 'unexpected-outcome' }, kind: 'failed' },
+			),
+		deleteProfile: async (context, { profileId }) =>
+			serverWorkbenchResult<void>(
+				context,
+				await session.submit(() =>
+					handOverServerWorkbenchAction(
+						context,
+						readServerWorkbenchAction({ kind: 'browser-profile.delete', profileId }),
+					),
+				),
+				(outcome) =>
+					outcome.kind === 'browser-profile-deleting' || outcome.kind === 'browser-profile-deleted'
+						? { kind: 'completed' }
+						: { failure: { code: 'unexpected-outcome' }, kind: 'failed' },
+			),
 		open: async (context, { destination, machine, opener, profile, url, workspaceId }) =>
 			serverWorkbenchResult<WorkbenchWebContentOpened>(
 				context,
@@ -43,6 +83,7 @@ export function createServerWebContents(
 							}
 						: { failure: { code: 'unexpected-outcome' }, kind: 'failed' },
 			),
+		profiles: serverBrowserProfiles(session),
 		setMachine: async (context, { contentId, machine }) =>
 			serverWorkbenchResult<void>(
 				context,
@@ -57,5 +98,42 @@ export function createServerWebContents(
 						? { kind: 'completed' }
 						: { failure: { code: 'unexpected-outcome' }, kind: 'failed' },
 			),
+		setProfile: async (context, { contentId, profile }) =>
+			serverWorkbenchResult<void>(
+				context,
+				await session.submit(() =>
+					handOverServerWorkbenchAction(
+						context,
+						readServerWorkbenchAction({ contentId, kind: 'content.web.set-profile', profile }),
+					),
+				),
+				(outcome) =>
+					outcome.kind === 'web-content-updated'
+						? { kind: 'completed' }
+						: { failure: { code: 'unexpected-outcome' }, kind: 'failed' },
+			),
+	};
+}
+
+/** The catalog as the snapshot shown publishes it, the same list until a snapshot changes it. */
+function serverBrowserProfiles(
+	session: Pick<ServerWorkbenchSession, 'snapshot' | 'subscribe'>,
+): WorkbenchBrowserProfiles {
+	let read: ServerBrowserProfiles | null = null;
+	let profiles: readonly WorkbenchBrowserProfile[] = [];
+	return {
+		getSnapshot: () => {
+			const published = session.snapshot.navigation.browserProfiles;
+			if (published !== read) {
+				read = published;
+				profiles = (published ?? []).map(({ deleting, name, profileId }) => ({
+					deleting: deleting === true,
+					name,
+					profileId,
+				}));
+			}
+			return profiles;
+		},
+		subscribe: (listener) => session.subscribe(() => listener()),
 	};
 }

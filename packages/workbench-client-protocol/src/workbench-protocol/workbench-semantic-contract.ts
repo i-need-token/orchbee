@@ -30,12 +30,17 @@ const WORKBENCH_MAXIMUM_FILE_EDITOR_BYTES = 8 * 1024;
 const WORKBENCH_MAXIMUM_WEB_CONTENT_URL_BYTES = 8 * 1024;
 const WORKBENCH_MAXIMUM_WEB_CONTENT_TITLE_LENGTH = 512;
 const WORKBENCH_MAXIMUM_BROWSER_PROFILES = 64;
-const WORKBENCH_MAXIMUM_BROWSER_PROFILE_NAME_BYTES = 128;
+export const WORKBENCH_MAXIMUM_BROWSER_PROFILE_NAME_BYTES = 128;
 /**
  * The Default and Temporary profiles' names in every locale Orchbee ships, which no named profile
  * takes in any case.
  */
-const WORKBENCH_RESERVED_BROWSER_PROFILE_NAMES = ['Default', 'Temporary', '默认', '临时'];
+export const WORKBENCH_RESERVED_BROWSER_PROFILE_NAMES: readonly string[] = [
+	'Default',
+	'Temporary',
+	'默认',
+	'临时',
+];
 const WORKBENCH_MAXIMUM_TAB_GROUPS_PER_CONTEXT = 64;
 export const WORKBENCH_MAXIMUM_TABS_PER_CONTEXT = 256;
 export const WORKBENCH_MAXIMUM_PANEL_NODE_DEPTH = 16;
