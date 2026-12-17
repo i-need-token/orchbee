@@ -48,7 +48,8 @@ export const zhCNWebPagesMessages = {
 	'webPages.goBack': '后退',
 	'webPages.goForward': '前进',
 	'webPages.leave.confirm': '离开',
-	'webPages.leave.description': '{pages}要求离开前确认，在其中所做的更改可能不会保存。',
+	'webPages.leave.description':
+		'{pages}{count, plural, other {要求离开前确认}}，在其中所做的更改可能不会保存。',
 	'webPages.leave.pages': '{names}{more, plural, =0 {} other {……以及另外 # 个}}',
 	'webPages.leave.title': '{count, plural, =1 {离开网页？} other {离开 # 个网页？}}',
 	'webPages.leave.unnamed': '{count, plural, =1 {有个网页} other {# 个网页}}',
