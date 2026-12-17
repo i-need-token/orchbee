@@ -18,6 +18,7 @@ import { WebPageDownloads } from './components/web-page-downloads/WebPageDownloa
 import { WebPageFindBar } from './components/web-page-find-bar/WebPageFindBar';
 import { WebPagePermissionBar } from './components/web-page-permission-bar/WebPagePermissionBar';
 import { WebPagePopupHeader } from './components/web-page-popup-header/WebPagePopupHeader';
+import { WebPageProfileMenu } from './components/web-page-profile-menu/WebPageProfileMenu';
 import { WebPageSandboxWarning } from './components/web-page-sandbox-warning/WebPageSandboxWarning';
 import { WebPageStateCard } from './components/web-page-state-card/WebPageStateCard';
 import { WebPageStill } from './components/web-page-still/WebPageStill';
@@ -82,6 +83,7 @@ export function WorkbenchPanelPage({
 	const [popupHeader, setPopupHeader] = React.useState<HTMLDivElement | null>(null);
 	const [find, setFind] = React.useState(CLOSED_FIND);
 	const [addressRequest, setAddressRequest] = React.useState(0);
+	const [profileMenuOpen, setProfileMenuOpen] = React.useState(false);
 	const registration = React.useRef<WorkbenchWebPageSlotRegistration | null>(null);
 	const url = state?.url ?? content.url;
 	// The machine names a site only for a page whose `localhost` is not this computer's.
@@ -166,6 +168,17 @@ export function WorkbenchPanelPage({
 				onAnswer={(accept) => pages.answerDialog(contentId, dialog.dialogId, accept)}
 			/>
 		);
+	const { profiles } = host;
+	const profileMenu =
+		profiles === undefined ? null : (
+			<WebPageProfileMenu
+				contentId={contentId}
+				open={profileMenuOpen}
+				profile={content.profile}
+				profiles={profiles}
+				onOpenChange={setProfileMenuOpen}
+			/>
+		);
 	return (
 		<div
 			className={styles['root']}
@@ -181,8 +194,10 @@ export function WorkbenchPanelPage({
 				host={host}
 				mark={view.machineMarks?.pages[contentId]}
 				machineMenu={view.panelMachineMenu(panelId)}
+				profileMenu={profileMenu}
 				state={state}
 				onFind={() => onCommand('find')}
+				onProfileMenu={profiles === undefined ? undefined : () => setProfileMenuOpen(true)}
 			/>
 			{host.sandboxWarning ? (
 				<WebPageSandboxWarning onDismiss={host.dismissSandboxWarning} />

@@ -43,15 +43,51 @@ export interface WorkbenchWebContentOpened {
 	readonly terminalContextId: string;
 }
 
-/** The Session's commands on web pages, offered where it serves them. */
+/** A named browser profile of the Session. */
+export interface WorkbenchBrowserProfile {
+	/**
+	 * Whether it is being deleted: no page takes it while Desktop clears its sign-ins on every
+	 * machine, and it stays listed until they are cleared, as after a clearing that failed.
+	 */
+	readonly deleting: boolean;
+	readonly name: string;
+	readonly profileId: string;
+}
+
+/** The Session's named browser profiles in the order they were created, as each change publishes them. */
+export interface WorkbenchBrowserProfiles {
+	readonly getSnapshot: () => readonly WorkbenchBrowserProfile[];
+	readonly subscribe: (listener: () => void) => () => void;
+}
+
+/** The Session's commands on web pages and their browser profiles, offered where it serves them. */
 export interface WorkbenchWebContents {
+	/** Adds a named profile; what it answers is the new profile's identity. */
+	readonly createProfile: (
+		context: WebContentsContext,
+		request: { readonly name: string },
+	) => Promise<ActionResult<string>>;
+	/**
+	 * Deletes a named profile no page uses: it is marked as being deleted until Desktop cleared its
+	 * sign-ins on every machine. Asked again of a profile being deleted, Desktop clears them again.
+	 */
+	readonly deleteProfile: (
+		context: WebContentsContext,
+		request: { readonly profileId: string },
+	) => Promise<ActionResult<void>>;
 	readonly open: (
 		context: WebContentsContext,
 		request: WorkbenchWebContentOpen,
 	) => Promise<ActionResult<WorkbenchWebContentOpened>>;
+	readonly profiles: WorkbenchBrowserProfiles;
 	/** Opens a page's address again on another machine, `local` or a saved one, in a new instance. */
 	readonly setMachine: (
 		context: WebContentsContext,
 		change: { readonly contentId: string; readonly machine: string },
+	) => Promise<ActionResult<void>>;
+	/** Opens a page's address again with another profile, in a new instance. */
+	readonly setProfile: (
+		context: WebContentsContext,
+		change: { readonly contentId: string; readonly profile: WorkbenchWebContentProfileChoice },
 	) => Promise<ActionResult<void>>;
 }

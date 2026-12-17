@@ -1,0 +1,140 @@
+/* The Profile button: a person, then the profile's name unless it is Default, cut short before it
+   crowds out the address. */
+.button {
+	min-width: 0;
+	max-width: 100%;
+	flex-shrink: 1;
+}
+
+.name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* A profile row, as a Session's row in the Session switcher: the check of the profile the page uses,
+   its name, then Delete or the state of an unfinished deletion. */
+.check {
+	display: inline-flex;
+	width: var(--ob-ref-size-icon-md);
+	flex: none;
+	justify-content: center;
+}
+
+.label {
+	min-width: 0;
+	flex: 0 1 auto;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.state,
+.delete {
+	flex: none;
+	margin-inline-start: auto;
+	padding-inline-start: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	white-space: nowrap;
+}
+
+/* The menus standard's trailing action: hidden at rest, shown muted while the row is hovered or
+   highlighted, primary while directly hovered or its question is open. */
+.delete {
+	visibility: hidden;
+}
+
+.row:is(:hover, :focus, [data-highlighted], [data-popup-open]) .delete {
+	visibility: visible;
+}
+
+.delete:hover,
+.row[data-popup-open] .delete {
+	color: var(--ob-sys-color-text-primary);
+}
+
+/* Without hover, Delete stays where a press can find it. */
+@media (hover: none) {
+	.delete {
+		visibility: visible;
+	}
+}
+
+/* The question beside a row: what deleting does, or why it cannot, and the pages in the way. */
+.text {
+	margin: 0;
+	padding: var(--ob-ref-space-1-5);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.users {
+	margin: 0;
+	padding: 0 var(--ob-ref-space-1-5) var(--ob-ref-space-1-5);
+	list-style: none;
+}
+
+/* A page's title, then its Workspace, which gives way only once the title is down to two fifths. */
+.user {
+	display: flex;
+	min-width: 0;
+	gap: var(--ob-ref-space-2);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.userTitle,
+.userWorkspace {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.userTitle {
+	flex: 1 1 auto;
+	color: var(--ob-sys-color-text-primary);
+}
+
+.userWorkspace {
+	max-width: 60%;
+	flex: 0 1 auto;
+	color: var(--ob-sys-color-text-muted);
+}
+
+/* New Profile… as a field in its row's place, as a menu's search field sits in its menu. */
+.naming {
+	display: flex;
+	flex-direction: column;
+}
+
+.field {
+	height: var(--ob-ref-size-control-md);
+	padding-inline: var(--ob-ref-space-2-5);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-md);
+	outline: none;
+	color: var(--ob-sys-color-text-primary);
+	background: transparent;
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.field:focus {
+	border-color: var(--ob-sys-color-border-focus);
+}
+
+.field[aria-invalid='true'] {
+	border-color: var(--ob-sys-color-status-danger-border);
+}
+
+.field::placeholder {
+	color: var(--ob-sys-color-text-placeholder);
+}
+
+.reason {
+	margin: 0;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-1-5) 0;
+	color: var(--ob-sys-color-status-danger-text);
+	font: var(--ob-sys-typography-label-sm);
+}

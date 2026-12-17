@@ -2,6 +2,10 @@ import type { ActionInvocationSource } from '@orchbee/actions';
 
 import type { WorkbenchActionMenuCommand } from './workbench-action-menu';
 import type { WorkbenchShortcutPlatform } from './workbench-shortcut-platform';
+import type {
+	WorkbenchBrowserProfiles,
+	WorkbenchWebContentProfileChoice,
+} from './workbench-web-contents';
 
 /**
  * A page's own rows of a menu, by its content: Open in System Browser and Copy URL, where they
@@ -214,6 +218,38 @@ export interface WorkbenchWebPageSlotRegistration {
 }
 
 /** The window's pages for its Panels: Desktop's pages, where each shows, and their commands. */
+/** A page that uses a named profile, as the profile's menu lists it. */
+export interface WorkbenchWebPageProfileUser {
+	readonly contentId: string;
+	readonly title: string;
+	/** The name of the Workspace it is in. */
+	readonly workspace: string;
+}
+
+/** What refused a new profile once asked for: its name is taken, or anything else. */
+export type WorkbenchWebPageProfileRefusal = 'failed' | 'taken';
+
+/** The Session's browser profiles, as a page's Profile menu offers them. */
+export interface WorkbenchWebPageProfiles {
+	readonly catalog: WorkbenchBrowserProfiles;
+	/** Gives a page the Default profile, a named one, or a new blank Temporary one. */
+	readonly choose: (
+		contentId: string,
+		profile: WorkbenchWebContentProfileChoice,
+		source: ActionInvocationSource,
+	) => void;
+	/** Adds a named profile and gives the page it: null once added, else what refused it. */
+	readonly create: (
+		contentId: string,
+		name: string,
+		source: ActionInvocationSource,
+	) => Promise<WorkbenchWebPageProfileRefusal | null>;
+	/** Deletes a named profile, or for one being deleted, has Desktop clear its sign-ins again. */
+	readonly remove: (profileId: string, source: ActionInvocationSource) => void;
+	/** The pages of every Workspace that use a named profile, which keep it from being deleted. */
+	readonly users: (profileId: string) => readonly WorkbenchWebPageProfileUser[];
+}
+
 export interface WorkbenchWebPageHost {
 	readonly commands: WorkbenchWebPageCommands;
 	/** Ends the sandbox warning on every page of this install until the sandbox state changes. */
@@ -227,6 +263,8 @@ export interface WorkbenchWebPageHost {
 	readonly pages: WorkbenchWebPages;
 	/** The platform whose page keys the pages use. */
 	readonly platform: WorkbenchShortcutPlatform;
+	/** The Session's browser profiles, where it serves them. */
+	readonly profiles: WorkbenchWebPageProfiles | undefined;
 	readonly register: (
 		contentId: string,
 		handlers: WorkbenchWebPageSlotHandlers,

@@ -10,6 +10,7 @@ import {
 	sessionSwitcherMessages,
 	terminalSettingsMessages,
 	useOrchbeeIntl,
+	webPageMessages,
 	workbenchMessages,
 	workbenchTabMessages,
 } from '@orchbee/i18n';
@@ -40,7 +41,10 @@ import type { WorkbenchTerminalsLeftChannel } from './model/WorkbenchTerminalsLe
 import { WorkbenchTerminalsLeftDialog } from './components/workbench-terminals-left-dialog/WorkbenchTerminalsLeftDialog';
 import { WorkbenchAgentStartDialog } from './components/workbench-agent-start-dialog/WorkbenchAgentStartDialog';
 import { WorkbenchActionContextMenuItems } from './components/workbench-action-context-menu-items/WorkbenchActionContextMenuItems';
-import type { WorkbenchActionMenuEntry } from './types/workbench-action-menu';
+import type {
+	WorkbenchActionMenuChoice,
+	WorkbenchActionMenuEntry,
+} from './types/workbench-action-menu';
 import type { WorkbenchPanelAgentConversations } from './types/workbench-panel-agent-conversations';
 import { WorkbenchColumnToggle } from './components/workbench-column-toggle/WorkbenchColumnToggle';
 import { WorkbenchConfirmationDialog } from './components/workbench-confirmation-dialog/WorkbenchConfirmationDialog';
@@ -115,7 +119,8 @@ import type {
 } from './types/workbench-agent-observation';
 import type { WorkbenchTerminalLastLines } from './types/workbench-terminal-last-lines';
 import type { WorkbenchWorkspaceLocationSource } from './types/workbench-workspace-location';
-import type { WorkbenchWebPages } from './types/workbench-web-pages';
+import type { WorkbenchWebContentProfileChoice } from './types/workbench-web-contents';
+import type { WorkbenchWebPageProfiles, WorkbenchWebPages } from './types/workbench-web-pages';
 import type { WorkbenchProjectFolderAcquisition } from './types/workbench-project-folder-acquisition';
 import type {
 	WorkbenchProjectWorkspaceRuntime,
@@ -147,6 +152,7 @@ import {
 import { buildWorkbenchAgentRowMenu } from './utils/workbench-agent-row-menu';
 import { subscribeToNothing } from './utils/subscribeToNothing';
 import { useWebPageCommands } from './web-pages/useWebPageCommands';
+import { useWebPageProfiles } from './web-pages/useWebPageProfiles';
 import { useWebPageOpening } from './web-pages/useWebPageOpening';
 import { useWebPagesSandboxed } from './web-pages/useWebPagesSandboxed';
 import { useWorkbenchWebPages } from './web-pages/useWorkbenchWebPages';
@@ -797,10 +803,18 @@ export function Workbench({
 		webPages,
 	});
 	const webPageMenu = webPageCommands.addressRows;
+	const webPageProfiles = useWebPageProfiles({
+		actionRuntime,
+		projectWorkspaceRuntime,
+		reportActionOutcome: view.reportActionOutcome,
+		scope: view.actionScope,
+		webContents: authority.webContents,
+	});
 	const webPageHost = useWorkbenchWebPages({
 		commands: webPageCommands,
 		configuredCommandKeys: configuredCommandKeys.keys,
 		platform: shortcutPlatform,
+		profiles: webPageProfiles,
 		projectWorkspaceRuntime,
 		sandboxed: webPagesSandboxed,
 		scopedShortcutBindings: effectiveScopedShortcutBindings,
@@ -820,13 +834,45 @@ export function Workbench({
 	});
 	// The Workbench's own rows of a Tab's menu, in the row of any Area, docked or floating: Move to,
 	// which lists where the whole Tab can go, then Change machine, or for a Tab that is one web page,
-	// the page's own rows and its Change machine. Each Area keeps its function while what the rows
-	// read stays the same, so its Tab row draws again only for its own reasons.
+	// the page's own rows, its Change machine and its Profile, which lists the profiles it can take;
+	// a new one and deleting one are the Profile button's. Each Area keeps its function while what the
+	// rows read stays the same, so its Tab row draws again only for its own reasons.
 	const tabMoveGroups = view.tabMoves?.groups;
 	const pagesChangeMachine = authority.webContents !== undefined;
 	const tabMenuItemsOf = React.useMemo(() => {
 		const moveLabel = intl.formatMessage(workbenchTabMessages.tabMoveMenu);
 		const byArea = new Map<string, (tabId: string) => React.ReactNode>();
+		const webPageProfileChoice = (
+			page: PanelWebContent,
+			profiles: WorkbenchWebPageProfiles,
+		): WorkbenchActionMenuChoice => {
+			const choose = (asked: WorkbenchWebContentProfileChoice) => () =>
+				profiles.choose(page.contentId, asked, 'context-menu');
+			const { profile } = page;
+			return {
+				icon: 'account',
+				id: 'web-page-profile',
+				kind: 'choice',
+				label: intl.formatMessage(webPageMessages.profileMenu),
+				// A profile being deleted takes no page; a Temporary page has none of these checked.
+				options: [
+					{
+						id: 'default',
+						label: intl.formatMessage(webPageMessages.profileDefault),
+						onSelect: choose({ kind: 'default' }),
+					},
+					...profiles.catalog
+						.getSnapshot()
+						.filter(({ deleting }) => !deleting)
+						.map(({ name, profileId }) => ({
+							id: `named:${profileId}`,
+							label: name,
+							onSelect: choose({ kind: 'named', profileId }),
+						})),
+				],
+				value: profile.kind === 'named' ? `named:${profile.profileId}` : profile.kind,
+			};
+		};
 		const pageOf = (terminalContextId: string, tabId: string): PanelWebContent | null => {
 			const root = projectWorkspaceRuntime
 				.getTerminalContext(terminalContextId)
@@ -845,14 +891,19 @@ export function Workbench({
 					page === null || !pagesChangeMachine
 						? undefined
 						: machineMenu?.({ contentId: page.contentId, kind: 'page', machine: page.machine });
-				const pageRows: readonly WorkbenchActionMenuEntry[] =
+				const pageProfile =
+					page === null || webPageProfiles === undefined
+						? undefined
+						: webPageProfileChoice(page, webPageProfiles);
+				const pageRows: readonly (WorkbenchActionMenuChoice | WorkbenchActionMenuEntry)[] =
 					page === null
 						? []
 						: [
 								...webPageMenu(page.contentId, 'context-menu'),
 								...(pageMachine === undefined ? [] : [pageMachine]),
+								...(pageProfile === undefined ? [] : [pageProfile]),
 							];
-				const entries: readonly WorkbenchActionMenuEntry[] = [
+				const entries: readonly (WorkbenchActionMenuChoice | WorkbenchActionMenuEntry)[] = [
 					...(tabMoveGroups === undefined
 						? []
 						: [
@@ -879,7 +930,15 @@ export function Workbench({
 			byArea.set(terminalContextId, items);
 			return items;
 		};
-	}, [intl, machineMenu, pagesChangeMachine, projectWorkspaceRuntime, tabMoveGroups, webPageMenu]);
+	}, [
+		intl,
+		machineMenu,
+		pagesChangeMachine,
+		projectWorkspaceRuntime,
+		tabMoveGroups,
+		webPageMenu,
+		webPageProfiles,
+	]);
 	// The keyboard's Move to menu of a Tab of this Area, open below the Tab in its row; a Tab that left
 	// the Area closes it.
 	// Each docked Area's menu among several, the same function for an Area across renders.

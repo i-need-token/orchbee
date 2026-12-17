@@ -128,6 +128,8 @@ export type {
 	WorkbenchTabDuplicationStop,
 } from './types/workbench-authority';
 export type {
+	WorkbenchBrowserProfile,
+	WorkbenchBrowserProfiles,
 	WorkbenchWebContentOpened,
 	WorkbenchWebContents,
 } from './types/workbench-web-contents';

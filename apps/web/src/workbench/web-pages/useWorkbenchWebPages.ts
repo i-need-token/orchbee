@@ -10,6 +10,7 @@ import type {
 	WorkbenchWebPageCommands,
 	WorkbenchWebPageHost,
 	WorkbenchWebPageKey,
+	WorkbenchWebPageProfiles,
 	WorkbenchWebPages,
 } from '../types/workbench-web-pages';
 import type {
@@ -28,6 +29,8 @@ interface UseWorkbenchWebPagesOptions {
 	readonly commands: WorkbenchWebPageCommands;
 	readonly configuredCommandKeys: WorkbenchConfiguredCommandKeys;
 	readonly platform: WorkbenchShortcutPlatform;
+	/** The Session's browser profiles, where it serves them. */
+	readonly profiles: WorkbenchWebPageProfiles | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	/** Whether Chromium's sandbox contains the pages, once Desktop says it shows them; null before. */
 	readonly sandboxed: boolean | null;
@@ -93,6 +96,7 @@ export function useWorkbenchWebPages({
 	commands,
 	configuredCommandKeys,
 	platform,
+	profiles,
 	projectWorkspaceRuntime,
 	sandboxed,
 	scopedShortcutBindings,
@@ -182,11 +186,22 @@ export function useWorkbenchWebPages({
 						isCovered: slots.isCovered,
 						pages: webPages,
 						platform,
+						profiles,
 						register: slots.register,
 						sandboxWarning,
 						subscribeCovered: slots.subscribeCovered,
 						system,
 					},
-		[commands, dismissSandboxWarning, platform, ready, sandboxWarning, slots, system, webPages],
+		[
+			commands,
+			dismissSandboxWarning,
+			platform,
+			profiles,
+			ready,
+			sandboxWarning,
+			slots,
+			system,
+			webPages,
+		],
 	);
 }
