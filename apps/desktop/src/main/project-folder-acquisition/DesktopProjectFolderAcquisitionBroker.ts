@@ -15,7 +15,7 @@ export type DesktopProjectFolderAcquisitionBrokerResult =
 	| { readonly code: DesktopProjectFolderAcquisitionFailureCode; readonly kind: 'failed' };
 
 export interface DesktopProjectFolderAcquisitionBrokerRuntime {
-	selectExistingFolder(): Promise<DesktopProjectFolderAcquisitionBrokerResult>;
+	selectExistingFolder(besideFolder?: string): Promise<DesktopProjectFolderAcquisitionBrokerResult>;
 	createFolder(
 		parentPath: string,
 		name: string,
@@ -166,7 +166,9 @@ export class DesktopProjectFolderAcquisitionBroker {
 			}
 		} else {
 			try {
-				result = await this.#runtime.selectExistingFolder();
+				result = await this.#runtime.selectExistingFolder(
+					'besideFolder' in command ? command.besideFolder : undefined,
+				);
 			} catch {
 				result = { code: 'dialog-failed', kind: 'failed' };
 			}

@@ -34,6 +34,7 @@ interface PendingSelection {
 
 export class DesktopProjectFolderAcquisitionClient implements WorkbenchProjectFolderAcquisition {
 	readonly #createRequestId: () => DesktopProjectFolderAcquisitionRequestId;
+	readonly #besideFolder: () => string | undefined;
 	readonly #confirmProject: (receipt: WorkbenchProjectCreationReceipt) => Promise<boolean>;
 	readonly #lifetime = new AbortController();
 	#pending: PendingSelection | undefined;
@@ -60,8 +61,10 @@ export class DesktopProjectFolderAcquisitionClient implements WorkbenchProjectFo
 		createRequestId: () => string = defaultRequestId,
 		confirmProject: (receipt: WorkbenchProjectCreationReceipt) => Promise<boolean> = async () =>
 			false,
+		besideFolder: () => string | undefined = () => undefined,
 	) {
 		this.#port = port;
+		this.#besideFolder = besideFolder;
 		this.#confirmProject = confirmProject;
 		this.#createRequestId = () =>
 			DesktopProjectFolderAcquisitionRequestIdSchema.parse(
@@ -75,7 +78,11 @@ export class DesktopProjectFolderAcquisitionClient implements WorkbenchProjectFo
 
 	async selectExistingFolder(): Promise<WorkbenchProjectFolderAcquisitionResult> {
 		const result = await this.#request(
-			{ requestId: this.#createRequestId(), type: 'desktop-project-folder-selection-requested' },
+			{
+				besideFolder: this.#besideFolder(),
+				requestId: this.#createRequestId(),
+				type: 'desktop-project-folder-selection-requested',
+			},
 			'selection',
 		);
 		return result.kind === 'selected' || result.kind === 'cancelled' || result.kind === 'failed'
@@ -86,7 +93,11 @@ export class DesktopProjectFolderAcquisitionClient implements WorkbenchProjectFo
 	async #selectParent(): Promise<WorkbenchNewProjectFolderParentResult> {
 		const requestId = this.#createRequestId();
 		const result = await this.#request(
-			{ requestId, type: 'desktop-project-folder-parent-requested' },
+			{
+				besideFolder: this.#besideFolder(),
+				requestId,
+				type: 'desktop-project-folder-parent-requested',
+			},
 			'parent',
 		);
 		if (result.kind === 'parent-selected' && !this.#lifetime.signal.aborted) {

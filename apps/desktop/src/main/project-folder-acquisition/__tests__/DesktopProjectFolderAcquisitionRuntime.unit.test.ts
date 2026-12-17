@@ -77,9 +77,10 @@ describe('DesktopProjectFolderAcquisitionRuntime', () => {
 			kind: 'selected',
 			path: '/workspace/project',
 		});
-		expect(dependencies.showOpenDialog).toHaveBeenCalledWith(expect.anything(), {
-			properties: ['openDirectory'],
-		});
+		expect(dependencies.showOpenDialog).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({ properties: ['openDirectory'] }),
+		);
 		expect(dependencies.resolveSelectedFolder).toHaveBeenCalledWith('/workspace/project');
 	});
 
@@ -122,6 +123,7 @@ function createDependencies(): DesktopProjectFolderAcquisitionRuntimeDependencie
 	readonly showOpenDialog: ReturnType<typeof vi.fn>;
 } {
 	return {
+		homeFolder: () => '/home/person',
 		resolveSelectedFolder: vi.fn<
 			DesktopProjectFolderAcquisitionRuntimeDependencies['resolveSelectedFolder']
 		>(async (path) => ({ kind: 'selected', path })),

@@ -1,6 +1,7 @@
 import type { DesktopProjectFolderAcquisitionResult } from '@orchbee/desktop-client-protocol';
 import { app, dialog, type BrowserWindow, type OpenDialogOptions } from 'electron';
 import { createOrchbeeIntl, resolveOrchbeeLocale, workbenchMessages } from '@orchbee/i18n';
+import { dirname } from 'node:path';
 
 import type { DesktopProjectFolderAcquisitionBrokerResult } from './DesktopProjectFolderAcquisitionBroker';
 import {
@@ -15,6 +16,7 @@ interface NativeFolderSelection {
 }
 
 export interface DesktopProjectFolderAcquisitionRuntimeDependencies {
+	readonly homeFolder: () => string;
 	readonly resolveSelectedFolder: (path: string) => Promise<SelectedProjectFolderValidationResult>;
 	readonly showOpenDialog: (
 		window: BrowserWindow,
@@ -23,6 +25,7 @@ export interface DesktopProjectFolderAcquisitionRuntimeDependencies {
 }
 
 const defaultDependencies: DesktopProjectFolderAcquisitionRuntimeDependencies = {
+	homeFolder: () => app.getPath('home'),
 	resolveSelectedFolder: resolveSelectedProjectFolder,
 	showOpenDialog: (window, options) => dialog.showOpenDialog(window, options),
 };
@@ -39,10 +42,18 @@ export class DesktopProjectFolderAcquisitionRuntime {
 		this.#dependencies = dependencies;
 	}
 
-	async selectExistingFolder(): Promise<DesktopProjectFolderAcquisitionBrokerResult> {
+	/**
+	 * Lets the person choose one folder. Electron opens a dialog that names no folder in Downloads,
+	 * so it starts beside `besideFolder`, as VS Code's starts beside the open folder, else in home.
+	 */
+	async selectExistingFolder(
+		besideFolder?: string,
+	): Promise<DesktopProjectFolderAcquisitionBrokerResult> {
 		let nativeSelection: NativeFolderSelection;
 		try {
 			nativeSelection = await this.#dependencies.showOpenDialog(this.#window, {
+				defaultPath:
+					besideFolder === undefined ? this.#dependencies.homeFolder() : dirname(besideFolder),
 				properties: ['openDirectory'],
 			});
 		} catch {
