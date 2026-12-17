@@ -94,7 +94,7 @@ fn unbound_export_preserves_members_without_runtime_reads_or_focus_changes() {
         &document,
         include_str!("../src/cli/schemas/orchbee.layout.export.json"),
     );
-    assert_eq!(document["version"], 1);
+    assert_eq!(document["version"], 2);
     assert_eq!(document["source"]["scope"], "client");
     assert_eq!(document["result"]["layout"]["maximized"], false);
     assert_eq!(document["result"]["layout"]["focusedPanelId"], id(6));
