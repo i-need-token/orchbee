@@ -33,12 +33,13 @@ use crate::time::Instant;
 use std::{fmt, io};
 
 use orchbee_workbench_protocol::{
-    PublicationReadIntent, SnapshotReadIntent, WorkbenchAction, WorkbenchCommandOutcome,
-    WorkbenchCommandUnavailableReason, WorkbenchPublicationResult, WorkbenchRejectionReason,
-    WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse, WorkbenchRevision,
-    WorkbenchSnapshotResult, WorkbenchTerminalContextId, WorkbenchTerminalGeometry,
-    WorkbenchTerminalOutcome, WorkbenchWireError, WorkbenchWorktreeListRead,
-    WorkbenchWorktreeListResult, read_workbench_response, write_workbench_request,
+    PublicationReadIntent, SnapshotReadIntent, WorkbenchAction, WorkbenchCommand,
+    WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason, WorkbenchPublicationResult,
+    WorkbenchRejectionReason, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
+    WorkbenchRevision, WorkbenchSnapshotResult, WorkbenchTerminalContextId,
+    WorkbenchTerminalGeometry, WorkbenchTerminalOutcome, WorkbenchWireError,
+    WorkbenchWorktreeListRead, WorkbenchWorktreeListResult, read_workbench_response,
+    write_workbench_request,
 };
 
 use super::{Exchange, ExchangeAttempt, Exchanges};
@@ -1037,6 +1038,20 @@ impl std::error::Error for PublicationReadFailure {
             Self::UnexpectedResponse | Self::CorrelationMismatch { .. } => None,
         }
     }
+}
+
+/// Whether a Close accepted at `accepted_revision` answers `command`. A command that leaves web
+/// pages runs once their leave checks pass, at the revision current then, so its own Close answers
+/// at the revision it was sent at or a later one. A Close it joined answers at that Close's own
+/// revision. Each accepted Close leaves a revision for its removal.
+fn admits_close_accepted(
+    command: &WorkbenchCommand,
+    close_request_id: &WorkbenchRequestId,
+    accepted_revision: WorkbenchRevision,
+) -> bool {
+    accepted_revision.value() != u64::MAX
+        && (close_request_id != &command.request_id
+            || accepted_revision >= command.expected_revision)
 }
 
 #[cfg(any(test, feature = "test-support"))]

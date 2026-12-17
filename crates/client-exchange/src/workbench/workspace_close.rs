@@ -166,11 +166,7 @@ fn classify_command_result(
             accepted_revision,
         } => {
             validate_scope(expected_workspace, &workspace_id)?;
-            if accepted_revision.value() == u64::MAX
-                || accepted_revision > command.expected_revision
-                || (close_request_id == command.request_id
-                    && accepted_revision != command.expected_revision)
-            {
+            if !super::admits_close_accepted(command, &close_request_id, accepted_revision) {
                 return Err(WorkbenchWorkspaceCloseFailure::AcceptedRevisionMismatch {
                     admitted: command.expected_revision,
                     received: accepted_revision,
@@ -190,10 +186,12 @@ fn classify_command_result(
                 WorkbenchWorkspaceClosePrecommit::Denied,
             ))
         }
+        // Only a conditional close may come back asking for confirmation, at the revision it was
+        // sent at or the later one its leave checks passed at.
         WorkbenchCommandOutcome::Rejected { revision, reason }
             if (reason == WorkbenchRejectionReason::ConfirmationRequired
                 && matches!(command.action, WorkbenchAction::WorkspaceCloseIfIdle { .. })
-                && revision == command.expected_revision)
+                && revision >= command.expected_revision)
                 || matches!(
                     reason,
                     WorkbenchRejectionReason::SessionMismatch

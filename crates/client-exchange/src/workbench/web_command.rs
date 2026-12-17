@@ -1,9 +1,10 @@
 //! Submits one web page command a Client sends, `content.web.open`, `content.web.set-machine`,
 //! `content.web.set-profile`, `browser-profile.create` or `browser-profile.delete`, and checks
 //! that its outcome answers it: the correlated request, a committed revision that succeeds the
-//! expected one or a revision that stays where it was, and the identities the command named. It
-//! sends only what the caller admitted for a Server that lists `workbench-web-pages`, and it does
-//! not authorize replay after unknown delivery.
+//! expected one or a revision that stays where it was, either of them later once a moved page
+//! passed its leave check, and the identities the command named. It sends only what the caller
+//! admitted for a Server that lists `workbench-web-pages`, and it does not authorize replay after
+//! unknown delivery.
 
 use crate::time::Instant;
 use std::{fmt, io};
@@ -320,12 +321,12 @@ pub fn classify_web_outcome(
             WorkbenchAction::WebContentSetMachine { .. }
             | WorkbenchAction::WebContentSetProfile { .. },
             WorkbenchCommandOutcome::WebContentUpdated { revision },
-        ) if successor(revision) => Commit::WebContentUpdated { revision },
+        ) if revision > expected => Commit::WebContentUpdated { revision },
         (
             WorkbenchAction::WebContentSetMachine { .. }
             | WorkbenchAction::WebContentSetProfile { .. },
             WorkbenchCommandOutcome::Unchanged { revision },
-        ) if revision == expected => Commit::Unchanged { revision },
+        ) if revision >= expected => Commit::Unchanged { revision },
         (
             WorkbenchAction::BrowserProfileCreate { .. },
             WorkbenchCommandOutcome::BrowserProfileCreated {

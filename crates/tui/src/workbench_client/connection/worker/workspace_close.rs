@@ -114,12 +114,6 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 return Err(CarrierFailure::Transport);
             }
             WorkbenchWorkspaceCloseSubmission::DefinitePrecommit(reason) => {
-                let review = matches!(
-                    operation.workspace_command().map(|command| command.action),
-                    Some(orchbee_workbench_protocol::WorkbenchAction::WorkspaceCloseIfIdle { .. })
-                ) && matches!(reason, WorkbenchWorkspaceClosePrecommit::Rejected {
-                        revision, reason: orchbee_workbench_protocol::WorkbenchRejectionReason::ConfirmationRequired,
-                    } if revision == operation.baseline.revision());
                 // The Server committed nothing: another commit advanced the revision first.
                 let raced =
                     matches!(reason, WorkbenchWorkspaceClosePrecommit::Rejected {
@@ -132,7 +126,9 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 };
                 self.retain_workspace_close(
                     operation,
-                    if review {
+                    if rejected_for(
+                        orchbee_workbench_protocol::WorkbenchRejectionReason::ConfirmationRequired,
+                    ) {
                         WorkspaceCloseResult::ConfirmationRequired
                     } else if raced {
                         WorkspaceCloseResult::Stale

@@ -477,8 +477,13 @@ impl PendingPanelCommit {
             return false;
         };
         let tab = &self.operation.baseline.tabs()[index];
-        self.operation.baseline.revision().value().checked_add(1)
-            == Some(self.commit.revision().value())
+        let (base, committed) = (self.operation.baseline.revision(), self.commit.revision());
+        let follows = match &self.operation.intent {
+            // A closed page's close runs once its leave check passed, at the revision current then.
+            PanelIntent::ContentClose { .. } => committed > base,
+            _ => base.value().checked_add(1) == Some(committed.value()),
+        };
+        follows
             && self.operation.baseline.terminal_context_id()
                 == Some(self.commit.terminal_context_id())
             && self.operation.target.tab_id() == self.commit.tab_id()
@@ -1125,7 +1130,6 @@ impl WorkbenchClientState {
                 if Some(&accepted.terminal_context_id) == operation.baseline.terminal_context_id()
                     && &accepted.tab_id == operation.target.tab_id()
                     && accepted.panel_id == operation.panel_id
-                    && accepted.accepted_revision <= operation.baseline.revision()
                 {
                     PreparedPanelResult::CloseAccepted(accepted)
                 } else {

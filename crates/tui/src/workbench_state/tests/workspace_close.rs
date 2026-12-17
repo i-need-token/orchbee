@@ -590,7 +590,8 @@ fn close_scope_guards_reject_cross_kind_operation_workspace_context_and_revision
         match case {
             0 => result.workspace_id = workspace_id(1),
             1 => result.terminal_context_id = context_id(999),
-            _ => result.accepted_revision = WorkbenchRevision::new(2),
+            // Its own Close cannot have been accepted before it was sent.
+            _ => result.accepted_revision = WorkbenchRevision::new(0),
         }
         assert!(!operation.admits(&WorkspaceCloseResult::WorkspaceAccepted(result)));
     }

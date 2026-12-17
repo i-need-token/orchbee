@@ -222,10 +222,12 @@ fn workspace_close_preserves_every_compatible_precommit_on_the_carrier() -> Test
 
 #[test]
 fn workspace_close_accepted_boundary_checks_revision_scope_and_correlation() -> TestResult {
+    // The Server runs a close that leaves pages at the revision current once their checks passed.
     for (canonical, revision) in [
-        (SECOND_REQUEST_ID, 7),
+        (SECOND_REQUEST_ID, 9),
         (SECOND_REQUEST_ID, 6),
         (FIRST_REQUEST_ID, 7),
+        (FIRST_REQUEST_ID, 9),
     ] {
         match submit_close_response(
             command_response(FIRST_REQUEST_ID, accepted(canonical, revision)),
@@ -238,9 +240,9 @@ fn workspace_close_accepted_boundary_checks_revision_scope_and_correlation() -> 
             other => panic!("expected typed accepted result, received {other:?}"),
         }
     }
-    // A replay echo whose revision moved, any revision above the admitted
-    // base, and the maximum revision all retire the session as unknown.
-    for (canonical, revision) in [(SECOND_REQUEST_ID, 8), (SECOND_REQUEST_ID, u64::MAX)] {
+    // A close accepted before it was sent, and the maximum revision, which leaves none for the
+    // removal, retire the session as unknown.
+    for (canonical, revision) in [(FIRST_REQUEST_ID, 6), (SECOND_REQUEST_ID, u64::MAX)] {
         assert!(matches!(
             submit_close_response(
                 command_response(FIRST_REQUEST_ID, accepted(canonical, revision)),
