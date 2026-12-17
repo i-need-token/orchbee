@@ -105,6 +105,29 @@ mapped_values!(NOTIFICATION_SOUNDS, notification_sound, NotificationSound, {
 });
 /// `browser open --placement`: beside the Panel, in a new Tab, in a floating Area, or in a Peek.
 pub(crate) const BROWSER_PLACEMENTS: &[&str] = &["beside", "tab", "float", "peek"];
+/// `browser read --source`: the elements with their references, the visible text, or the console.
+pub(crate) const BROWSER_READ_SOURCES: &[&str] = &["snapshot", "text", "console"];
+/// `browser wait --until`: the load, or text or an address after the colon.
+pub(crate) const BROWSER_WAIT_CONDITIONS: &[&str] = &["load", "text:", "url:"];
+/// `browser send --scroll`.
+pub(crate) const BROWSER_SCROLL_DIRECTIONS: &[&str] = &["up", "down", "left", "right"];
+/// `browser send --key`: common keys as browsers name them; any other such name is accepted.
+pub(crate) const BROWSER_KEYS: &[&str] = &[
+    "Enter",
+    "Tab",
+    "Escape",
+    "Backspace",
+    "Delete",
+    "Space",
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "Home",
+    "End",
+    "PageUp",
+    "PageDown",
+];
 /// The presets, offered first; `--color` also takes `#rrggbb`.
 pub(crate) const MACHINE_COLORS: &[&str] = &crate::machines::Preset::NAMES;
 /// `machine set-updates --to`: kept on this computer's version, or asked before installing.

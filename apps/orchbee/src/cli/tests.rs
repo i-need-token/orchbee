@@ -867,6 +867,7 @@ fn fixed_outputs_are_far_below_the_bound() {
         Family::Lent,
         Family::Browser,
         Family::BrowserProfile,
+        Family::BrowserCdp,
         Family::LaunchProfile,
         Family::Panel,
         Family::Layout,
@@ -974,6 +975,13 @@ fn fixed_outputs_are_far_below_the_bound() {
         CommandPath::BrowserSetMachine,
         CommandPath::BrowserSetProfile,
         CommandPath::BrowserProfileList,
+        CommandPath::BrowserRead,
+        CommandPath::BrowserScreenshot,
+        CommandPath::BrowserSend,
+        CommandPath::BrowserNavigate,
+        CommandPath::BrowserWait,
+        CommandPath::BrowserCdpStart,
+        CommandPath::BrowserCdpClose,
         CommandPath::ProjectCreate,
         CommandPath::ProjectDissolve,
         CommandPath::ProjectCloseAll,
@@ -1174,6 +1182,8 @@ fn fixed_outputs_are_far_below_the_bound() {
         "schema",
         "send",
         "send-keys",
+        "screenshot",
+        "navigate",
         "snapshot",
         "split",
         "start",
@@ -1210,6 +1220,10 @@ fn fixed_outputs_are_far_below_the_bound() {
     collect(&["help", "plugin", "log", "list"]);
     collect(&["browser", "profile", "list", "--help"]);
     collect(&["help", "browser", "profile", "list"]);
+    for verb in ["start", "close"] {
+        collect(&["browser", "cdp", verb, "--help"]);
+        collect(&["help", "browser", "cdp", verb]);
+    }
     for (root, family, verbs) in [
         ("terminal", "session", &["observe", "control"][..]),
         ("plugin", "panel", &["open", "focus", "close"][..]),

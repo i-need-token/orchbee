@@ -329,7 +329,14 @@ impl super::CliText {
                 | CommandPath::BrowserGet
                 | CommandPath::BrowserSetMachine
                 | CommandPath::BrowserSetProfile
-                | CommandPath::BrowserProfileList,
+                | CommandPath::BrowserProfileList
+                | CommandPath::BrowserRead
+                | CommandPath::BrowserScreenshot
+                | CommandPath::BrowserSend
+                | CommandPath::BrowserNavigate
+                | CommandPath::BrowserWait
+                | CommandPath::BrowserCdpStart
+                | CommandPath::BrowserCdpClose,
             ) => self.cli_browser_help(path),
             (
                 _,

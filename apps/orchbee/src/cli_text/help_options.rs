@@ -274,6 +274,104 @@ impl super::CliText {
                 "Desktop window for a Peek or for --focus, as orchbee client list prints it.",
                 "弹出预览或 --focus 所用的桌面端窗口，取 orchbee client list 输出的 ID。",
             ),
+            (CommandPath::BrowserRead, "--source") => (
+                "<snapshot|text|console>",
+                "What to read: the elements with their references, the visible text, or the console's errors and warnings; default: snapshot.",
+                "读取的内容：带引用的元素、可见文字，或控制台的错误和警告；默认 snapshot。",
+            ),
+            (CommandPath::BrowserNavigate | CommandPath::BrowserWait, "--timeout") => (
+                "<ms>",
+                "How long the page may take, 1 to 600000 ms; default: 30000.",
+                "网页最多可用的时间，1–600000 毫秒；默认 30000。",
+            ),
+            (
+                CommandPath::BrowserRead
+                | CommandPath::BrowserScreenshot
+                | CommandPath::BrowserSend
+                | CommandPath::BrowserCdpStart
+                | CommandPath::BrowserCdpClose,
+                "--timeout",
+            ) => (
+                "<ms>",
+                "How long the page may take, 1 to 600000 ms; default: 10000.",
+                "网页最多可用的时间，1–600000 毫秒；默认 10000。",
+            ),
+            (CommandPath::BrowserScreenshot, "--output") => (
+                "<file>",
+                "File the PNG image is written to, on the machine this command runs on.",
+                "写入 PNG 图片的文件，位于运行这条命令的机器上。",
+            ),
+            (CommandPath::BrowserSend, "--click") => (
+                "<ref>",
+                "Click the element, a reference such as @e3.",
+                "点击这个元素，即 @e3 这样的引用。",
+            ),
+            (CommandPath::BrowserSend, "--fill") => (
+                "<ref>",
+                "Replace the text of the input with --text.",
+                "把这个输入框的文字换成 --text。",
+            ),
+            (CommandPath::BrowserSend, "--text") => (
+                "<text>",
+                "Text --fill puts in the input.",
+                "--fill 填进输入框的文字。",
+            ),
+            (CommandPath::BrowserSend, "--type") => (
+                "<text>",
+                "Type the text where the keyboard is, or into --element.",
+                "在键盘所在的位置或 --element 里输入这段文字。",
+            ),
+            (CommandPath::BrowserSend, "--key") => (
+                "<key>",
+                "Press a key or combination, such as Enter or Control+a, where the keyboard is or on --element.",
+                "在键盘所在的位置或 --element 上按下一个键或组合键，例如 Enter 或 Control+a。",
+            ),
+            (CommandPath::BrowserSend, "--hover") => (
+                "<ref>",
+                "Move the pointer over the element.",
+                "把指针移到这个元素上。",
+            ),
+            (CommandPath::BrowserSend, "--select") => (
+                "<ref>",
+                "Pick the options --value names in the select.",
+                "在这个下拉框里选中 --value 指定的选项。",
+            ),
+            (CommandPath::BrowserSend, "--value") => (
+                "<value>",
+                "Value or label of one option --select picks; repeat it for several.",
+                "--select 选中的一个选项的值或标签；多个选项就重复给出。",
+            ),
+            (CommandPath::BrowserSend, "--scroll") => (
+                "<up|down|left|right>",
+                "Scroll the page, or --element, by most of what it shows.",
+                "把网页或 --element 滚动大约一屏。",
+            ),
+            (CommandPath::BrowserSend, "--element") => (
+                "<ref>",
+                "Element --type, --key or --scroll acts on; default: where the keyboard is, or the page.",
+                "--type、--key 或 --scroll 作用的元素；默认是键盘所在的位置或整个网页。",
+            ),
+            (CommandPath::BrowserNavigate, "--url") => (
+                "<url>",
+                "Address to go to, read as orchbee browser open reads it.",
+                "要转到的地址，读法同 orchbee browser open。",
+            ),
+            (CommandPath::BrowserNavigate, "--back") => {
+                ("", "Go back one page in its history.", "在历史里后退一页。")
+            }
+            (CommandPath::BrowserNavigate, "--forward") => (
+                "",
+                "Go forward one page in its history.",
+                "在历史里前进一页。",
+            ),
+            (CommandPath::BrowserNavigate, "--reload") => {
+                ("", "Load the current address again.", "重新加载当前地址。")
+            }
+            (CommandPath::BrowserWait, "--until") => (
+                "<load|text:<text>|url:<pattern>>",
+                "What to wait for: the load, text on the page, or an address the pattern matches.",
+                "等待的条件：加载完成、网页上出现文字，或地址与模式匹配。",
+            ),
             (CommandPath::BrowserSetMachine, "--to") => (
                 "<machine>",
                 "Where the page runs and loads its address again: a saved machine's ID or exact name, or local for this computer.",

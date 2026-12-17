@@ -818,7 +818,11 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         values: &[],
         closed_values: false,
         string_rule: None,
-        commands: &[CommandPath::ApiSchema, CommandPath::DiagnosticsCreate],
+        commands: &[
+            CommandPath::ApiSchema,
+            CommandPath::DiagnosticsCreate,
+            CommandPath::BrowserScreenshot,
+        ],
         role: OptionRole::Business,
         value: Some("filter"),
         repeatable: false,
@@ -1825,6 +1829,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::PanelReportMetadata,
             CommandPath::TerminalRead,
             CommandPath::TerminalWaitOutput,
+            CommandPath::BrowserRead,
         ],
         role: OptionRole::Business,
         value: Some("output_source"),
@@ -1957,6 +1962,13 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::WorktreeOpen,
             CommandPath::WorktreeRemove,
             CommandPath::ContentFocus,
+            CommandPath::BrowserRead,
+            CommandPath::BrowserScreenshot,
+            CommandPath::BrowserSend,
+            CommandPath::BrowserNavigate,
+            CommandPath::BrowserWait,
+            CommandPath::BrowserCdpStart,
+            CommandPath::BrowserCdpClose,
         ],
         role: OptionRole::Business,
         value: Some("filter"),
@@ -1973,7 +1985,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         values: &[],
         closed_values: false,
         string_rule: None,
-        commands: &[CommandPath::TerminalSend],
+        commands: &[CommandPath::TerminalSend, CommandPath::BrowserSend],
         role: OptionRole::Business,
         value: Some("filter"),
         repeatable: false,
@@ -2005,7 +2017,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         values: super::values::KEY_VALUES,
         closed_values: false,
         string_rule: None,
-        commands: &[CommandPath::TerminalSend],
+        commands: &[CommandPath::TerminalSend, CommandPath::BrowserSend],
         role: OptionRole::Business,
         value: Some("key"),
         repeatable: true,
@@ -2276,6 +2288,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::EventsWait,
             CommandPath::AgentPrompt,
             CommandPath::AgentWait,
+            CommandPath::BrowserWait,
         ],
         role: OptionRole::Business,
         value: Some("until"),
@@ -2355,6 +2368,198 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         help: None,
         apply: |options, _, _| {
             options.temporary = true;
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--click",
+        values: &[],
+        closed_values: false,
+        string_rule: None,
+        commands: &[CommandPath::BrowserSend],
+        role: OptionRole::Business,
+        value: Some("filter"),
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, value, _| {
+            options.page.click = Some(value);
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--fill",
+        values: &[],
+        closed_values: false,
+        string_rule: None,
+        commands: &[CommandPath::BrowserSend],
+        role: OptionRole::Business,
+        value: Some("filter"),
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, value, _| {
+            options.page.fill = Some(value);
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--type",
+        values: &[],
+        closed_values: false,
+        string_rule: None,
+        commands: &[CommandPath::BrowserSend],
+        role: OptionRole::Business,
+        value: Some("filter"),
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, value, _| {
+            options.page.type_text = Some(value);
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--hover",
+        values: &[],
+        closed_values: false,
+        string_rule: None,
+        commands: &[CommandPath::BrowserSend],
+        role: OptionRole::Business,
+        value: Some("filter"),
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, value, _| {
+            options.page.hover = Some(value);
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--select",
+        values: &[],
+        closed_values: false,
+        string_rule: None,
+        commands: &[CommandPath::BrowserSend],
+        role: OptionRole::Business,
+        value: Some("filter"),
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, value, _| {
+            options.page.select = Some(value);
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--scroll",
+        values: super::values::BROWSER_SCROLL_DIRECTIONS,
+        closed_values: true,
+        string_rule: None,
+        commands: &[CommandPath::BrowserSend],
+        role: OptionRole::Business,
+        value: Some("filter"),
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, value, _| {
+            options.page.scroll = Some(value);
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--element",
+        values: &[],
+        closed_values: false,
+        string_rule: None,
+        commands: &[CommandPath::BrowserSend],
+        role: OptionRole::Business,
+        value: Some("filter"),
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, value, _| {
+            options.page.element = Some(value);
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--value",
+        values: &[],
+        closed_values: false,
+        string_rule: None,
+        commands: &[CommandPath::BrowserSend],
+        role: OptionRole::Business,
+        value: Some("filter"),
+        repeatable: true,
+        joined: true,
+        help: None,
+        apply: |options, value, _| {
+            options.page.values.push(value);
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--url",
+        values: &[],
+        closed_values: false,
+        string_rule: None,
+        commands: &[CommandPath::BrowserNavigate],
+        role: OptionRole::Business,
+        value: Some("filter"),
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, value, _| {
+            options.page.url = Some(value);
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--back",
+        values: &[],
+        closed_values: false,
+        string_rule: None,
+        commands: &[CommandPath::BrowserNavigate],
+        role: OptionRole::Business,
+        value: None,
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, _, _| {
+            options.page.back = true;
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--forward",
+        values: &[],
+        closed_values: false,
+        string_rule: None,
+        commands: &[CommandPath::BrowserNavigate],
+        role: OptionRole::Business,
+        value: None,
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, _, _| {
+            options.page.forward = true;
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--reload",
+        values: &[],
+        closed_values: false,
+        string_rule: None,
+        commands: &[CommandPath::BrowserNavigate],
+        role: OptionRole::Business,
+        value: None,
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, _, _| {
+            options.page.reload = true;
             Ok(())
         },
     },

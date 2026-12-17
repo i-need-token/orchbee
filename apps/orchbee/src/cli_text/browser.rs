@@ -2,12 +2,14 @@
 //! own refusals. Each text reads the command's machine document alone, so both formats say the
 //! same; a page's title and address are the site's, escaped before they reach the terminal.
 
+mod operations;
+
 use super::{
     CliText, HelpDetails,
     escape::{escape, table_label},
 };
 use crate::{cli_outcome::Failure, invocation::CommandPath, localization::Locale};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 impl CliText {
     pub(crate) const fn cli_browser_help(self, path: CommandPath) -> HelpDetails {
@@ -53,7 +55,7 @@ impl CliText {
                     "给网页换一个身份，之后使用那个身份的登录：--profile 指定一个身份（含「默认」），--temporary 使用新的空白临时身份。网页以同一个句柄重新加载同一个地址。网页要求离开确认时以 page-unsaved 拒绝：只有人能离开它。JSON 输出 orchbee.browser.change v1。"
                 },
             ),
-            _ => HelpDetails::new(
+            CommandPath::BrowserProfileList => HelpDetails::new(
                 "orchbee browser profile list [--format text|json]",
                 if en {
                     "List the browser profiles a page can use: Default, which every page starts in, Temporary, a blank one erased once its pages close, and the Session's named profiles. People add and delete profiles from a page's profile menu. JSON emits orchbee.browser.profile.list v1."
@@ -61,6 +63,7 @@ impl CliText {
                     "列出网页可用的身份：每个网页一开始使用的「默认」、空白且在它的网页都关闭后清除的「临时」，以及会话里有名字的身份。身份由人在网页的身份菜单里添加和删除。JSON 输出 orchbee.browser.profile.list v1。"
                 },
             ),
+            _ => self.cli_browser_operation_help(path),
         }
     }
 
@@ -426,12 +429,30 @@ impl CliText {
 
     /// A browser command's own refusal.
     pub(crate) fn cli_browser_failure(self, failure: &Failure) -> String {
+        self.cli_browser_refusal(failure.details.as_ref())
+    }
+
+    /// A browser command's own refusal from its machine details, with what the page raised before
+    /// it.
+    pub(crate) fn cli_browser_refusal(self, details: Option<&Map<String, Value>>) -> String {
+        let raised = details
+            .and_then(|details| details.get("raised"))
+            .map(|raised| self.browser_raised(raised))
+            .unwrap_or_default();
+        format!("{}{raised}", self.browser_refusal_line(details))
+    }
+
+    fn browser_refusal_line(self, details: Option<&Map<String, Value>>) -> String {
         let en = matches!(self.locale, Locale::EnUs);
-        let details = failure.details.as_ref();
         let reason = details
             .and_then(|details| details.get("reason"))
             .and_then(Value::as_str)
             .unwrap_or_default();
+        if let Some(line) =
+            details.and_then(|details| self.browser_operation_refusal(reason, details))
+        {
+            return format!("{line}\n");
+        }
         let line = match (reason, en) {
             ("url-invalid", true) => {
                 "That is not an address a page can open: give an http or https address, a host such as localhost:5173, or a port. Nothing was opened."

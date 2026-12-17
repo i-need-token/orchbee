@@ -287,12 +287,44 @@ impl super::CliText {
                 "收回其他电脑的一个会话在这台电脑上运行的终端。",
             ),
             HelpTopic::Family(Family::Browser) => (
-                "Open, list and move the web pages Agents use.",
-                "打开、列出和调整 Agent 使用的网页。",
+                "Open, read, operate and move the web pages Agents use.",
+                "打开、读取、操作和调整 Agent 使用的网页。",
             ),
             HelpTopic::Family(Family::BrowserProfile) => (
                 "See the browser profiles whose logins pages use.",
                 "查看网页使用其登录的浏览器身份。",
+            ),
+            HelpTopic::Family(Family::BrowserCdp) => (
+                "Open and close a web page's debug connection for tools such as Playwright.",
+                "为 Playwright 这样的工具打开和关闭网页的调试连接。",
+            ),
+            HelpTopic::Command(CommandPath::BrowserRead) => (
+                "Read a web page's elements, text or console.",
+                "读取网页的元素、文字或控制台。",
+            ),
+            HelpTopic::Command(CommandPath::BrowserScreenshot) => (
+                "Save the visible part of a web page as an image.",
+                "把网页的可见区域保存为图片。",
+            ),
+            HelpTopic::Command(CommandPath::BrowserSend) => (
+                "Click, fill, type, press a key, hover, select or scroll in a web page.",
+                "在网页里点击、填写、输入、按键、悬停、选择或滚动。",
+            ),
+            HelpTopic::Command(CommandPath::BrowserNavigate) => (
+                "Go to an address in a web page, or back, forward or reload.",
+                "让网页转到一个地址，或后退、前进、重新加载。",
+            ),
+            HelpTopic::Command(CommandPath::BrowserWait) => (
+                "Wait until a web page loads, shows text or reaches an address.",
+                "等到网页加载完成、出现文字或到达某个地址。",
+            ),
+            HelpTopic::Command(CommandPath::BrowserCdpStart) => (
+                "Open a debug connection to one web page.",
+                "为一个网页打开调试连接。",
+            ),
+            HelpTopic::Command(CommandPath::BrowserCdpClose) => (
+                "Close a web page's debug connection.",
+                "关闭网页的调试连接。",
             ),
             HelpTopic::Command(CommandPath::BrowserOpen) => (
                 "Open a web page beside the terminal, in a Tab, a floating Area or a Peek.",

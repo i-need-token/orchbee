@@ -161,6 +161,19 @@ pub(crate) enum ExpectedValue {
     /// The `operation resume --generation` operand: the caller's
     /// last-observed nonzero attempt generation, canonical decimal text.
     CloseGeneration,
+    /// The `--timeout` of a page operation: 1 to 600000 ms.
+    PageTimeout,
+    /// An element reference a page snapshot lists, such as `@e5`.
+    PageElement,
+    /// A key as browsers name it, such as `Enter` or `Control+a`.
+    PageKey,
+    /// Text typed, filled or waited for in a page: at most 8 KiB without control characters
+    /// other than tab and line breaks.
+    PageInputText,
+    /// `browser wait --until`: `load`, `text:<text>` or `url:<pattern>`.
+    PageWaitCondition,
+    /// The `--value` options of one `browser send --select`: at most 64, 8 KiB together.
+    PageSelectValues,
 }
 
 /// Why an `invalid-usage` failure was reached. Carried for the localized

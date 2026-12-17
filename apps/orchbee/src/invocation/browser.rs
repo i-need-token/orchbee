@@ -1,7 +1,12 @@
-//! `browser`: the web pages Agents open and the Session's browser profiles, parsed before any
-//! effect. Where a page opens, on which machine and with which profile follow from the caller's
-//! terminal and the options; the snapshot settles them when the command runs. A page closes with
-//! `content close`.
+//! `browser`: the web pages Agents open and operate, and the Session's browser profiles, parsed
+//! before any effect. Where a page opens, on which machine and with which profile follow from the
+//! caller's terminal and the options; the snapshot settles them when the command runs. A page
+//! closes with `content close`.
+
+mod operations;
+
+pub(super) use operations::PageOptions;
+pub(crate) use operations::{BrowserNavigation, BrowserOperation, PageCommand};
 
 use super::{
     ExpectedValue, FailureEnvelope, Options, OutputFormat, ParseFailure, Request, Resource, Target,
@@ -26,6 +31,9 @@ pub(crate) enum BrowserCommand {
         profile: BrowserProfileChoice,
     },
     ProfileList,
+    /// `browser read|screenshot|send|navigate|wait` and `browser cdp start|close`: one operation
+    /// on one page.
+    Operate(PageCommand),
 }
 
 /// `browser open <url>`: the address as typed, which the command completes as the address bar
@@ -153,6 +161,38 @@ pub(super) fn parse(
             )?;
             BrowserCommand::ProfileList
         }
+        [
+            "browser",
+            verb @ ("read" | "screenshot" | "send" | "navigate" | "wait"),
+            page,
+        ] => operations::parse(path(verb), page, options, envelope)?,
+        ["browser", "cdp", verb @ ("start" | "close"), page] => {
+            operations::parse(cdp_path(verb), page, options, envelope)?
+        }
+        ["browser", "cdp", verb @ ("start" | "close")] => {
+            return Err(missing_required(
+                UsageContext::Path(cdp_path(verb)),
+                "<page>",
+                envelope,
+            ));
+        }
+        ["browser", "cdp", verb @ ("start" | "close"), _, extra, ..] => {
+            return Err(unexpected_argument(
+                UsageContext::Path(cdp_path(verb)),
+                extra,
+                envelope,
+            ));
+        }
+        ["browser", "cdp", verb, ..] => {
+            return Err(unknown_command(
+                UsageContext::Path("browser cdp"),
+                verb,
+                envelope,
+            ));
+        }
+        ["browser", "cdp"] => {
+            return Err(missing_command(UsageContext::Path("browser cdp"), envelope));
+        }
         ["browser", "open"] => {
             return Err(missing_required(
                 UsageContext::Path("browser open"),
@@ -160,18 +200,31 @@ pub(super) fn parse(
                 envelope,
             ));
         }
-        ["browser", verb @ ("get" | "set-machine" | "set-profile")] => {
-            return Err(missing_required(path(verb), "<page>", envelope));
+        [
+            "browser",
+            verb @ ("get" | "set-machine" | "set-profile" | "read" | "screenshot" | "send"
+            | "navigate" | "wait"),
+        ] => {
+            return Err(missing_required(
+                UsageContext::Path(path(verb)),
+                "<page>",
+                envelope,
+            ));
         }
         [
             "browser",
-            verb @ ("open" | "get" | "set-machine" | "set-profile"),
+            verb @ ("open" | "get" | "set-machine" | "set-profile" | "read" | "screenshot" | "send"
+            | "navigate" | "wait"),
             _,
             extra,
             ..,
         ]
         | ["browser", verb @ "list", extra, ..] => {
-            return Err(unexpected_argument(path(verb), extra, envelope));
+            return Err(unexpected_argument(
+                UsageContext::Path(path(verb)),
+                extra,
+                envelope,
+            ));
         }
         ["browser", "profile", "list", extra, ..] => {
             return Err(unexpected_argument(
@@ -208,14 +261,27 @@ pub(super) fn parse(
     })
 }
 
-fn path(verb: &str) -> UsageContext {
-    UsageContext::Path(match verb {
+fn path(verb: &str) -> &'static str {
+    match verb {
         "open" => "browser open",
         "list" => "browser list",
         "get" => "browser get",
         "set-machine" => "browser set-machine",
-        _ => "browser set-profile",
-    })
+        "set-profile" => "browser set-profile",
+        "read" => "browser read",
+        "screenshot" => "browser screenshot",
+        "send" => "browser send",
+        "navigate" => "browser navigate",
+        _ => "browser wait",
+    }
+}
+
+fn cdp_path(verb: &str) -> &'static str {
+    if verb == "start" {
+        "browser cdp start"
+    } else {
+        "browser cdp close"
+    }
 }
 
 fn page_target(value: &str, envelope: FailureEnvelope) -> Result<Target, ParseFailure> {

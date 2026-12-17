@@ -3,11 +3,11 @@
 //! A list names each address without its query and fragment, which may carry a one-time login code
 //! or a signature; `get` names it whole, as an Agent needs it.
 
-use super::{answer, machine_label, profile_json, registry};
+use super::{answer, machine_label, profile_json, refusal, registry};
 use crate::{
     cli::{
-        Failure, Output, command_interrupt::ArmedSignals, console_interrupt::SignalWatch,
-        execution, query, results,
+        Failure, FailureKind, Output, command_interrupt::ArmedSignals,
+        console_interrupt::SignalWatch, execution, query, results,
     },
     invocation::{OutputFormat, Resource, Target},
     localization::Locale,
@@ -40,8 +40,8 @@ pub(super) fn get(page: &Target, format: OutputFormat, locale: Locale) -> Output
 }
 
 /// One page the Session holds.
-struct Page<'a> {
-    content_id: &'a str,
+pub(super) struct Page<'a> {
+    pub(super) content_id: &'a str,
     place: Value,
     url: Option<&'a WebContentUrl>,
     title: &'a WebContentTitle,
@@ -80,12 +80,8 @@ fn read(
             },
         })),
         Some(target) => {
-            let found = results::resolve_or_fail(
-                pages.iter().map(|page| (page.content_id, "", page)),
-                target,
-                Resource::Content,
-            )
-            .map_err(|failure| failure.source(source.clone()))?;
+            let found = resolve(&snapshot, &pages, target)
+                .map_err(|failure| failure.source(source.clone()))?;
             Ok(json!({
                 "schema": "orchbee.browser.get",
                 "version": 1,
@@ -99,8 +95,36 @@ fn read(
     }
 }
 
+/// The page `target` names among `pages`.
+///
+/// # Errors
+/// `not-a-page` for content of the layout that is no web page, else the target's failure.
+pub(super) fn resolve<'a, 'b>(
+    snapshot: &Snapshot,
+    pages: &'b [Page<'a>],
+    target: &Target,
+) -> Result<&'b Page<'a>, Failure> {
+    results::resolve_or_fail(
+        pages.iter().map(|page| (page.content_id, "", page)),
+        target,
+        Resource::Content,
+    )
+    .map_err(|failure| {
+        if failure.kind == FailureKind::NotFound
+            && results::locate_content(snapshot, target).is_ok()
+        {
+            refusal(FailureKind::Rejected, "not-a-page")
+        } else {
+            failure
+        }
+    })
+}
+
 /// Every page of every Workspace in layout order, then the Peek pages the registry names.
-fn pages<'a>(snapshot: &'a Snapshot, registry: Option<&'a PageRegistry>) -> Vec<Page<'a>> {
+pub(super) fn pages<'a>(
+    snapshot: &'a Snapshot,
+    registry: Option<&'a PageRegistry>,
+) -> Vec<Page<'a>> {
     let registered = |content_id: &str| {
         registry.and_then(|registry| {
             registry

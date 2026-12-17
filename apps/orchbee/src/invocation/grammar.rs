@@ -270,6 +270,24 @@ const VALUE_OVERRIDES: &[ValueOverride] = &[
         closed: true,
     },
     ValueOverride {
+        commands: &[CommandPath::BrowserRead],
+        flag: "--source",
+        values: values::BROWSER_READ_SOURCES,
+        closed: true,
+    },
+    ValueOverride {
+        commands: &[CommandPath::BrowserWait],
+        flag: "--until",
+        values: values::BROWSER_WAIT_CONDITIONS,
+        closed: false,
+    },
+    ValueOverride {
+        commands: &[CommandPath::BrowserSend],
+        flag: "--key",
+        values: values::BROWSER_KEYS,
+        closed: false,
+    },
+    ValueOverride {
         commands: &[CommandPath::EventsSubscribe, CommandPath::EventsWait],
         flag: "--until",
         values: values::PANEL_AGENT_STATES,

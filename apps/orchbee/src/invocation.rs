@@ -36,7 +36,8 @@ mod lent;
 pub(crate) use lent::LentCommand;
 mod browser;
 pub(crate) use browser::{
-    BrowserCommand, BrowserOpen, BrowserPlace, BrowserPlacement, BrowserProfileChoice,
+    BrowserCommand, BrowserNavigation, BrowserOpen, BrowserOperation, BrowserPlace,
+    BrowserPlacement, BrowserProfileChoice, PageCommand,
 };
 mod creation;
 pub(crate) mod program;
@@ -1149,6 +1150,8 @@ struct Options {
     /// `browser open --temporary` and `browser set-profile --temporary`: a new blank Temporary
     /// profile instead of a named one.
     temporary: bool,
+    /// `browser send` and `browser navigate`: the input or destination and their operands.
+    page: browser::PageOptions,
     /// `agent start --here`: type at the reference Panel's own prompt.
     here: bool,
     /// `agent start --wait-ready`: return once the Agent is idle.
