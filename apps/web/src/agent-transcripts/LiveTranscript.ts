@@ -16,6 +16,9 @@ export interface LiveRecordFile {
 	read(start: number, end: number, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>>;
 }
 
+/** The worker that reads the record, which may read others beside it. */
+export type LiveTranscriptClient = Pick<TranscriptWorkerClient, 'live' | 'readContent'>;
+
 export interface LiveTranscriptListener {
 	/**
 	 * The conversation as read so far, again each time more is read; `unread` bytes at the record's
@@ -53,7 +56,7 @@ class LiveFileRead {
 	#wake: (() => void) | null = null;
 
 	constructor(
-		client: TranscriptWorkerClient,
+		client: LiveTranscriptClient,
 		file: LiveRecordFile,
 		size: number,
 		source: AgentConversationSource,
@@ -149,14 +152,14 @@ class LiveFileRead {
  * its place and the reading starts over.
  */
 export class LiveTranscript {
-	readonly #client: TranscriptWorkerClient;
+	readonly #client: LiveTranscriptClient;
 	readonly #context: TranscriptOpenContext;
 	readonly #listener: LiveTranscriptListener;
 	#reading: LiveFileRead | null = null;
 	readonly #source: AgentConversationSource;
 
 	constructor(
-		client: TranscriptWorkerClient,
+		client: LiveTranscriptClient,
 		source: AgentConversationSource,
 		context: TranscriptOpenContext,
 		listener: LiveTranscriptListener,

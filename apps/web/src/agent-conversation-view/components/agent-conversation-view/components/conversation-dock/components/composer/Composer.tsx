@@ -43,9 +43,9 @@ import { conversationShortcutKeys } from '../../../../../../agent-conversation-s
 import type { OutboxReturn } from '../../../../../../ConversationOutbox';
 import { controlValueName } from '../../../../utils/control-names';
 import type { ComposerHandle, ComposerHost, ComposerWait } from '../../types/dock-parts';
+import { BackgroundList } from '../background-list/BackgroundList';
 import styles from './Composer.module.css';
 import { AttachmentStrip } from './components/attachment-strip/AttachmentStrip';
-import { BackgroundList } from './components/background-list/BackgroundList';
 import { ComposerInput } from './components/composer-input/ComposerInput';
 import { ComposerNotes } from './components/composer-notes/ComposerNotes';
 import { ControlBar } from './components/control-bar/ControlBar';
@@ -103,7 +103,6 @@ const messages = agentConversationComposerMessages;
 const NO_MENTIONS: ReadonlySet<string> = new Set();
 const NO_SWITCHING: ReadonlyMap<string, string> = new Map();
 const NO_WORK: ReadonlyMap<string, QueueWork> = new Map();
-const NO_TASKS: ReadonlySet<string> = new Set();
 
 const PLACEHOLDERS: Readonly<Record<ConversationSendMode, MessageDescriptor>> = {
 	'after-turn': messages.placeholderAfterTurn,
@@ -167,13 +166,11 @@ export const Composer = memo(function Composer({
 	const [recall, setRecall] = useState<Recall | null>(null);
 	const [notes, setNotes] = useState<readonly ComposerNote[]>([]);
 	const [queueOpen, setQueueOpen] = useState(false);
-	const [backgroundOpen, setBackgroundOpen] = useState(false);
 	const [usageOpen, setUsageOpen] = useState(false);
 	const [stoppedQueue, setStoppedQueue] = useState<StoppedQueue>('none');
 	const [switching, setSwitching] = useState<ReadonlyMap<string, string>>(NO_SWITCHING);
 	const [autoAllowPending, setAutoAllowPending] = useState<ConversationAutoAllow | null>(null);
 	const [queueWork, setQueueWork] = useState<ReadonlyMap<string, QueueWork>>(NO_WORK);
-	const [stoppingTasks, setStoppingTasks] = useState<ReadonlySet<string>>(NO_TASKS);
 	const [dragging, setDragging] = useState(false);
 	const noteSerial = useRef(0);
 	const withdrawn = useSyncExternalStore(host.outbox.subscribe, host.outbox.withdrawn);
@@ -465,7 +462,6 @@ export const Composer = memo(function Composer({
 	});
 	const toggleUsage = useMemoizedFn(() => setUsageOpen((open) => !open));
 	const toggleQueue = useMemoizedFn(() => setQueueOpen((open) => !open));
-	const toggleBackground = useMemoizedFn(() => setBackgroundOpen((open) => !open));
 
 	/** Does what the person asked of a queued message, which waits until the Agent answers. */
 	const actOnQueued = useMemoizedFn(
@@ -526,34 +522,9 @@ export const Composer = memo(function Composer({
 		[queue, withdrawn],
 	);
 
-	const stopTask = useMemoizedFn((task: BackgroundTask) => {
-		const { stopBackground } = actions;
-		if (stopBackground === undefined) return;
-		setStoppingTasks((current) => new Set([...current, task.id]));
-		const settle = (result: ConversationActionResult): void => {
-			setStoppingTasks((current) => new Set([...current].filter((id) => id !== task.id)));
-			if (result.kind === 'done') return;
-			const said = intl.formatMessage(messages.backgroundStopFailed, { title: task.title });
-			note(failure(intl, said, result.reason));
-		};
-		stopBackground(task.id)
-			.then(settle)
-			.catch(() => settle({ kind: 'failed', reason: null }));
+	const stopTaskFailed = useMemoizedFn(({ title }: BackgroundTask, why: string | null) => {
+		note(failure(intl, intl.formatMessage(messages.backgroundStopFailed, { title }), why));
 	});
-	const openTask = useMemoizedFn((task: BackgroundTask): (() => void) | null => {
-		const { conversation: link, stepId } = task;
-		if (link === null || stepId === null || !host.ports.canOpenConversation(link)) return null;
-		return () =>
-			host.ports.openConversation(link, { itemId: stepId, name: task.title, siblings: [] });
-	});
-	const backgroundActions = useMemo(
-		() => ({
-			open: openTask,
-			reveal: revealItem,
-			stop: actions.stopBackground === undefined ? null : stopTask,
-		}),
-		[actions.stopBackground, openTask, revealItem, stopTask],
-	);
 
 	const focus = useMemoizedFn(() => input.current?.focus());
 	const appendToDraft = useMemoizedFn((appended: string) => {
@@ -603,16 +574,13 @@ export const Composer = memo(function Composer({
 	return (
 		<div className={styles['root']}>
 			<div className={styles['column']}>
-				{background.length === 0 ? null : (
-					<BackgroundList
-						actions={backgroundActions}
-						clock={host.clock}
-						open={backgroundOpen}
-						stopping={stoppingTasks}
-						tasks={background}
-						onToggle={toggleBackground}
-					/>
-				)}
+				<BackgroundList
+					host={host}
+					revealItem={revealItem}
+					stopTask={actions.stopBackground ?? null}
+					tasks={background}
+					onStopFailed={stopTaskFailed}
+				/>
 				{shownQueue.length === 0 ? null : (
 					<QueueList
 						actions={queueActions}

@@ -268,6 +268,7 @@ export function backgroundTasks(stage: ScenarioStage): readonly BackgroundTask[]
 		{
 			canStop: true,
 			conversation: null,
+			endsAt: null,
 			id: 'task-dev-server',
 			kind: 'command',
 			nextFireAt: null,
@@ -279,6 +280,7 @@ export function backgroundTasks(stage: ScenarioStage): readonly BackgroundTask[]
 		{
 			canStop: true,
 			conversation: null,
+			endsAt: null,
 			id: 'task-log',
 			kind: 'monitor',
 			nextFireAt: null,
@@ -290,6 +292,7 @@ export function backgroundTasks(stage: ScenarioStage): readonly BackgroundTask[]
 		{
 			canStop: false,
 			conversation: null,
+			endsAt: null,
 			id: 'task-deploy-check',
 			kind: 'schedule',
 			nextFireAt: now + 7 * MINUTE,

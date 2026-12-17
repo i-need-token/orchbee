@@ -9,6 +9,7 @@ import type {
 	WorkbenchAgentConversationFollow,
 	WorkbenchAgentConversations,
 	WorkbenchAgentConversationState,
+	WorkbenchConversationSubagent,
 } from '../../workbench';
 import {
 	decodeWorkbenchResponse,
@@ -53,6 +54,9 @@ export type FollowServerAgentRecord = (options: {
 /** A stream the Server closed for capacity is opened again after this long. */
 const CAPACITY_RETRY_MILLISECONDS = 5000;
 
+/** The ID of one of Claude Code's subagents, which names a file and never a way to another folder. */
+const CLAUDE_CODE_SUBAGENT = /^[\w-]{1,128}$/u;
+
 const LOCATING: WorkbenchAgentConversationState = { kind: 'locating' };
 const UNAVAILABLE: WorkbenchAgentConversationState = { kind: 'unavailable' };
 
@@ -64,7 +68,17 @@ interface FollowedRecord {
 }
 
 /**
- * One Panel's follow of its Agent's conversation, or of a subagent's that conversation started: the
+ * The record of one of Claude Code's subagents, which lies in the folder the Session names beside the
+ * conversation's own, whichever subagent started it; null where that folder can hold none by this ID.
+ */
+function claudeCodeRecord(directory: string | null, id: string): string | null {
+	if (directory === null || !CLAUDE_CODE_SUBAGENT.test(id)) return null;
+	const separator = directory.startsWith('/') ? '/' : '\\';
+	return [directory, 'subagents', `agent-${id}.jsonl`].join(separator);
+}
+
+/**
+ * One Panel's follow of its Agent's conversation, or of a subagent's that works for it: the
  * Session's answer to which record it is now, which it streams only while the follow lasts, and the
  * record's file as the files process follows it. Nothing here keeps any of the record.
  */
@@ -82,7 +96,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 	readonly #session: Pick<ServerWorkbenchSession, 'snapshot'>;
 	#state = LOCATING;
 	/** The subagent whose conversation this follows instead of the Agent's own; null for none. */
-	readonly #subagentId: string | null;
+	readonly #subagent: WorkbenchConversationSubagent | null;
 	#subscription: ServerSubscription | null = null;
 
 	constructor(
@@ -91,7 +105,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 		followRecord: FollowServerAgentRecord,
 		remote: boolean,
 		presentationId: TerminalPresentationId,
-		subagentId: string | null,
+		subagent: WorkbenchConversationSubagent | null,
 		onClose: () => void,
 	) {
 		this.#connection = connection;
@@ -100,7 +114,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 		this.#presentationId = presentationId;
 		this.#remote = remote;
 		this.#session = session;
-		this.#subagentId = subagentId;
+		this.#subagent = subagent;
 		this.#open();
 	}
 
@@ -133,7 +147,9 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 	#open(): void {
 		const requestId = createWorkbenchRequestId();
 		this.#requestId = requestId;
-		const subagentId = this.#subagentId;
+		// The Session names the record of every Agent's subagent but Claude Code's, which lies in the
+		// folder it names for the conversation.
+		const named = this.#subagent?.provider === 'claude-code' ? null : this.#subagent;
 		try {
 			this.#subscription = this.#connection.subscribe(
 				'state',
@@ -141,7 +157,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 					action: {
 						kind: 'conversation',
 						presentationId: this.#presentationId,
-						...(subagentId === null ? {} : { subagentId }),
+						...(named === null ? {} : { subagentId: named.id }),
 					},
 					kind: 'workbench.panel-agent',
 					protocolVersion: WORKBENCH_PROTOCOL_VERSION,
@@ -203,20 +219,20 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 			this.#publish({ kind: 'absent', reason: conversation.reason });
 			return;
 		}
-		const current = this.#record;
-		if (
-			current?.path === conversation.record &&
-			current.conversationId === conversation.conversationId
-		) {
+		const { conversationId, directory, provider, record: own } = conversation;
+		const subagent = this.#subagent;
+		const path =
+			subagent?.provider === 'claude-code' ? claudeCodeRecord(directory, subagent.id) : own;
+		if (path === null) {
+			this.#endRecord();
+			this.#publish({ kind: 'absent', reason: 'not-found' });
 			return;
 		}
+		const current = this.#record;
+		if (current?.path === path && current.conversationId === conversationId) return;
 		this.#endRecord();
 		const followed: { record: FollowedRecord | null } = { record: null };
-		const base = {
-			conversationId: conversation.conversationId,
-			kind: 'located',
-			provider: conversation.provider,
-		} as const;
+		const base = { conversationId, kind: 'located', provider } as const;
 		this.#publish({ ...base, record: null, unreadable: false });
 		const follow = this.#followRecord({
 			changed: (state: ServerAgentRecordState) => {
@@ -232,15 +248,11 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 				}
 			},
 			connection: this.#connection,
-			path: conversation.record,
+			path,
 			presentationId: this.#presentationId,
 			remote: this.#remote,
 		});
-		followed.record = {
-			conversationId: conversation.conversationId,
-			follow,
-			path: conversation.record,
-		};
+		followed.record = { conversationId, follow, path };
 		this.#record = followed.record;
 	}
 
@@ -290,7 +302,7 @@ export class ServerAgentConversations implements WorkbenchAgentConversations {
 
 	follow(
 		presentationId: TerminalPresentationId,
-		subagentId: string | null,
+		subagent: WorkbenchConversationSubagent | null,
 	): WorkbenchAgentConversationFollow {
 		const follow: ServerConversationFollow = new ServerConversationFollow(
 			this.#connection,
@@ -298,7 +310,7 @@ export class ServerAgentConversations implements WorkbenchAgentConversations {
 			this.#followRecord,
 			this.#remote,
 			presentationId,
-			subagentId,
+			subagent,
 			() => this.#follows.delete(follow),
 		);
 		this.#follows.add(follow);

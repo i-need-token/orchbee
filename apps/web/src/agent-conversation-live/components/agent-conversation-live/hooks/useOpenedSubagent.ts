@@ -18,6 +18,7 @@ import type {
 	LiveSubagentRecords,
 } from '../../../agent-conversation-live-contract';
 import { readSubagent } from '../../../readSubagent';
+import { recordedSubagentState } from '../../../recordedSubagentState';
 
 /** Whether a subagent's last turn still goes on, by what it does. */
 const ACTIVITIES: Readonly<Record<ConversationSubagentState, LiveConversationActivity>> = {
@@ -37,13 +38,13 @@ interface SubagentRequest {
 	readonly origin: ConversationOrigin;
 }
 
-/** A subagent's conversation as read so far, which shows in the main conversation's place. */
-interface OpenedSubagent extends SubagentRequest {
+/** A subagent's conversation as read so far, which shows in the place of the one it was opened from. */
+export interface OpenedSubagent extends SubagentRequest {
 	readonly conversation: LiveConversation;
 	readonly feed: LiveConversationFeed;
 }
 
-/** The states a card leaves a subagent in that its own record may know has stopped. */
+/** The states a card leaves a subagent in that its own record may know better. */
 const UNSETTLED: ReadonlySet<ConversationSubagentState> = new Set([
 	'running',
 	'starting',
@@ -52,16 +53,17 @@ const UNSETTLED: ReadonlySet<ConversationSubagentState> = new Set([
 ]);
 
 /**
- * What a subagent does, by its card's word where its own record does not know better: the record of
- * one that has stopped ends with a turn that ended, which the main conversation may never be told.
+ * What a subagent does, by its card's word where its own record does not know better: that it has
+ * stopped, of which the conversation that started it may never be told, or that it works where the
+ * card cannot say.
  */
 function stateOf(
 	own: AgentConversation,
 	card: ConversationSubagentState,
 ): ConversationSubagentState {
-	const last = own.entries.at(-1);
-	const stopped = last?.kind === 'turn' && last.ending !== null && last.ending !== 'unfinished';
-	return stopped && UNSETTLED.has(card) ? 'idle' : card;
+	const recorded = recordedSubagentState(own);
+	if (recorded === null || !UNSETTLED.has(card)) return card;
+	return recorded === 'running' && card !== 'unknown' ? card : recorded;
 }
 
 /** What the main conversation says now of the subagent `stepId` started, and of those started with it. */
@@ -153,17 +155,20 @@ export function useOpenedSubagent(
 				current?.feed === next.feed && current.origin === next.origin ? current : next,
 			);
 		};
-		const stopReading = readSubagent(main, subagents, link, {
-			shown: (conversation, feed) => {
-				if (feed !== shown?.feed) {
-					stopFeed?.();
-					stopFeed = feed.subscribe(show);
-				}
-				shown = { conversation, feed };
-				show();
+		const stopReading = readSubagent(
+			{ link, main, opened: true, subagents },
+			{
+				shown: (conversation, feed) => {
+					if (feed !== shown?.feed) {
+						stopFeed?.();
+						stopFeed = feed.subscribe(show);
+					}
+					shown = { conversation, feed };
+					show();
+				},
+				unreadable: close,
 			},
-			unreadable: close,
-		});
+		);
 		const stopMain = main.subscribe(show);
 		return () => {
 			stopMain();

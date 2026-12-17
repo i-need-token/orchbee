@@ -189,6 +189,7 @@ export type {
 	WorkbenchAgentConversationState,
 	WorkbenchAgentInterfaces,
 	WorkbenchAgentInterfaceWatch,
+	WorkbenchConversationSubagent,
 } from './types/workbench-agent-conversations';
 export type {
 	WorkbenchAgentNames,

@@ -1,0 +1,85 @@
+import { useMemo, type ReactNode } from 'react';
+
+import {
+	AgentConversationView,
+	type ConversationOrigin,
+	type ConversationTrail,
+} from '../../../../../agent-conversation-view';
+import type { ConversationLink } from '../../../../../agent-conversation-model';
+import type { AgentConversationLiveProps } from '../../../../agent-conversation-live-contract';
+import { useConversationPorts } from '../../hooks/useConversationPorts';
+import { useOpenedSubagent, type OpenedSubagent } from '../../hooks/useOpenedSubagent';
+
+interface SubagentConversationProps extends Pick<
+	AgentConversationLiveProps,
+	'focusRequest' | 'hoverless' | 'island' | 'ports' | 'subagents'
+> {
+	/** The conversations it was opened from, the main one first, each with the way back to it. */
+	readonly ancestors: ConversationTrail['ancestors'];
+	/** Shows another subagent, started with this one, in its place. */
+	readonly open: (link: ConversationLink, origin: ConversationOrigin) => void;
+	readonly opened: OpenedSubagent;
+}
+
+/**
+ * A subagent's conversation in the place of the one it was opened from, with the way back to each
+ * conversation on the path to it. It is only read, since the subagent takes its messages from the
+ * Agent that started it alone, and a subagent of its own opens from its card in the same way.
+ */
+export function SubagentConversation({
+	ancestors,
+	focusRequest,
+	hoverless,
+	island,
+	open,
+	opened: { conversation, feed, origin },
+	ports,
+	subagents,
+}: SubagentConversationProps): ReactNode {
+	const { close, open: openOwn, opened: own, returned } = useOpenedSubagent(feed, subagents);
+	const viewPorts = useConversationPorts({ conversation, feed, open: openOwn, ports, subagents });
+	const path = useMemo(
+		() => [...ancestors, { back: close, name: origin.name }],
+		[ancestors, close, origin.name],
+	);
+	const trail = useMemo<ConversationTrail>(
+		() => ({
+			ancestors,
+			name: origin.name,
+			siblings: origin.siblings,
+			stepId: origin.itemId,
+			switchTo: ({ link, name, stepId }) => {
+				if (link !== null) open(link, { ...origin, itemId: stepId, name });
+			},
+		}),
+		[ancestors, open, origin],
+	);
+	if (own !== null) {
+		return (
+			<SubagentConversation
+				key={own.link.id}
+				ancestors={path}
+				focusRequest={focusRequest}
+				hoverless={hoverless}
+				island={island}
+				open={openOwn}
+				opened={own}
+				ports={ports}
+				subagents={subagents}
+			/>
+		);
+	}
+	return (
+		<AgentConversationView
+			feed={feed}
+			// Each switch shows another view, whose first request for the keys takes them from the last.
+			focusRequest={focusRequest + 1 + (returned?.serial ?? 0)}
+			hoverless={hoverless}
+			island={island}
+			ports={viewPorts}
+			revealRequest={returned}
+			showInternalSteps={false}
+			trail={trail}
+		/>
+	);
+}

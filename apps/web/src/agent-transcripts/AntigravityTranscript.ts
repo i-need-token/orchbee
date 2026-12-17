@@ -9,6 +9,7 @@ import type {
 	ConversationNotice,
 	ConversationQuestion,
 	ConversationQuestionAnswer,
+	ConversationSubagent,
 	ConversationSubagentState,
 	ConversationTarget,
 	ConversationTaskReport,
@@ -16,6 +17,7 @@ import type {
 	ConversationToolAction,
 	ConversationToolStatus,
 } from '../agent-conversation-model';
+import { BackgroundTasks } from './BackgroundTasks';
 import {
 	ConversationAssembler,
 	type AssemblerMark,
@@ -52,6 +54,7 @@ import {
 	settleUnresolvedSteps,
 	startedSubagent,
 	stepCommand,
+	subagentOnItsWay,
 	TEXT_LIMITS,
 	toolStep,
 	userMessageItem,
@@ -102,6 +105,8 @@ const SUBAGENT_STATES: ReadonlyMap<string, ConversationSubagentState> = new Map(
 	['errored', 'failed'],
 	['idle', 'idle'],
 	['running', 'running'],
+	// It waits for the subagents it started itself.
+	['waiting_for_dependents', 'running'],
 	// What it asks shows as a request, and nothing here says when the person has answered it.
 	['waiting_for_input', 'running'],
 ]);
@@ -140,8 +145,10 @@ const toolArguments = z.object({
 	CommandLine: optionalString,
 	Content: optionalString,
 	ConversationIds: z.unknown().optional(),
+	CronExpression: optionalString,
 	DurationSeconds: optionalCount,
 	EndLine: optionalCount,
+	MaxIterations: optionalCount,
 	Message: optionalString,
 	Model: optionalString,
 	Overwrite: z.boolean().optional().catch(undefined),
@@ -198,6 +205,23 @@ const TASK_SENDER = new RegExp(`^${CONVERSATION_ID}/task-\\d+$`, 'u');
 const TASK_REPORT = /^Task id "([^"]+)" (finished|was canceled) with result:/u;
 /** The line of a background command's report that says how it exited. */
 const TASK_EXIT = /^Command exited with code (\d+)/mu;
+/** The line of a background task's status that says whether it still runs. */
+const TASK_STATUS = /^Status: (\w+)/mu;
+/** How the list of the background tasks that run begins, which leaves out every one that ended. */
+const TASKS_LISTED =
+	/^(?:No background tasks are|You have \d+ background task\S*) currently running/mu;
+/** What the system says once it started again, which ended all that the conversation had running. */
+const RESTARTED = /^\[Notice\] All your subagents and background tasks have been stopped/u;
+/** What the system says of a subagent the person stopped where Antigravity lists them. */
+const SUBAGENT_STOPPED = new RegExp(
+	`^Subagent "(${CONVERSATION_ID})" has been explicitly canceled by the user`,
+	'u',
+);
+/** What the system says of a subagent that an error ended, before the error itself. */
+const SUBAGENT_FAILED = new RegExp(
+	`^The subagent .{0,400}? with id "(${CONVERSATION_ID})" encountered an error[^:]*:?\\s*`,
+	'su',
+);
 
 /** Antigravity's arguments, some of whose strings it writes as JSON again, as `"\"list\""`. */
 function unquoted(value: unknown): unknown {
@@ -308,6 +332,14 @@ interface PendingCall {
 	readonly turn: DraftTurn | null;
 }
 
+/** A schedule that has not ended: what cuts it short, and how often it still fires. */
+interface PendingSchedule {
+	/** A message from anyone, as `any`, or from this sender ends it before its time. */
+	readonly endedBy: string | null;
+	/** Null for one that fires until it is stopped. */
+	readonly left: number | null;
+}
+
 /**
  * Antigravity's transcript of one conversation, numbered by step. The result of a response's i-th
  * call is the record at the response's step plus 1 plus i. A person's message starts a turn; a
@@ -328,8 +360,16 @@ export class AntigravityTranscript implements TranscriptReader {
 	readonly #subagents = new Map<string, DraftToolStep>();
 	/** For a subagent's conversation, the conversation of the Agent that handed it its task. */
 	#parent: ConversationLink | null = null;
-	/** The steps of the commands that went on in the background, by their tasks' ids. */
+	/** The steps of the commands and schedules that went on in the background, by their tasks' ids. */
 	readonly #tasks = new Map<string, DraftToolStep>();
+	/** The commands, schedules and subagents that go on, by their tasks' or conversations' ids. */
+	readonly #background = new BackgroundTasks();
+	readonly #schedules = new Map<string, PendingSchedule>();
+	/**
+	 * The turn that last set a subagent to work, while the conversation itself tells that it works: once
+	 * the turn is over, or the subagent has sent a message, which may be its answer, it no longer does.
+	 */
+	readonly #setToWork = new Map<string, DraftTurn>();
 	/** Each step read, in order, with where reading stood before it, for a rewind back to it. */
 	readonly #steps: { readonly mark: AssemblerMark; readonly step: number }[] = [];
 	#firstPrompt: string | null = null;
@@ -375,14 +415,9 @@ export class AntigravityTranscript implements TranscriptReader {
 					return;
 				}
 				this.#census.count(record.type, 'notice');
-				const text = lineText(
-					line,
-					antigravityMessageText(content),
-					['content'],
-					'agy-message',
-					TEXT_LIMITS.notice,
-				);
-				this.#assembler.add(noticeItem(id, time, 'system', text));
+				const said = antigravityMessageText(content);
+				const text = lineText(line, said, ['content'], 'agy-message', TEXT_LIMITS.notice);
+				this.#assembler.add(this.#systemNotice(said, text, id, time));
 				return;
 			}
 			case 'ERROR_MESSAGE': {
@@ -427,9 +462,16 @@ export class AntigravityTranscript implements TranscriptReader {
 			else if (this.#answered.has(turn)) turn.ending = 'completed';
 			else if (!last && turn.ending === 'unfinished') turn.ending = 'interrupted';
 			placeRequests(turn, this.#questions);
-			settleUnresolvedSteps(turn, this.#resolved);
+			settleUnresolvedSteps(turn, this.#resolved, (subagent) => this.#tells(subagent));
 		});
 		return {
+			background: this.#background
+				.list()
+				.map((task) =>
+					task.kind === 'subagent' && !this.#tellsOf(task.id)
+						? { ...task, state: 'unknown' }
+						: task,
+				),
 			entries,
 			id: this.#context.id ?? 'antigravity',
 			parent: this.#parent,
@@ -503,16 +545,15 @@ export class AntigravityTranscript implements TranscriptReader {
 		const text = (limits: TextLimits): ConversationText =>
 			lineText(line, content, ['content'], 'agy-message', limits);
 		const from = idle ?? sender;
+		this.#heard(from);
 		const card = this.#subagents.get(from);
 		const subagent = card?.subagent ?? null;
 		if (card !== undefined && subagent !== null) {
 			this.#census.count('SYSTEM_MESSAGE/subagent', 'subagent');
 			const result = content === '' ? null : text(TEXT_LIMITS.reply);
-			card.subagent = {
-				...subagent,
-				result: result ?? subagent.result,
-				state: idle === null ? subagent.state : 'idle',
-			};
+			card.subagent = { ...subagent, result: result ?? subagent.result };
+			this.#setToWork.delete(from);
+			if (idle !== null) this.#does([from], 'idle', time);
 			const task: ConversationTaskReport = {
 				exitCode: null,
 				result,
@@ -545,7 +586,7 @@ export class AntigravityTranscript implements TranscriptReader {
 			this.#assembler.add(noticeItem(id, time, 'message', text(TEXT_LIMITS.notice), { task }));
 		} else if (sender === 'system') {
 			this.#census.count('SYSTEM_MESSAGE/system', 'notice');
-			this.#assembler.add(noticeItem(id, time, 'system', text(TEXT_LIMITS.notice)));
+			this.#assembler.add(this.#systemNotice(content, text(TEXT_LIMITS.notice), id, time));
 		} else {
 			this.#unrecognized(line, 'SYSTEM_MESSAGE', time, 'record');
 		}
@@ -557,8 +598,68 @@ export class AntigravityTranscript implements TranscriptReader {
 	}
 
 	/**
+	 * What the system says to the conversation: that it started again, which ended all that ran, or
+	 * that a subagent was stopped or failed, which its card then shows; anything else in its words.
+	 */
+	#systemNotice(
+		said: string,
+		text: ConversationText,
+		id: string,
+		time: number | null,
+	): ConversationNotice {
+		if (RESTARTED.test(said)) {
+			this.#background.endWhere(({ kind }) => kind !== 'subagent');
+			this.#does(this.#subagents.keys(), 'stopped', time, true);
+			return noticeItem(id, time, 'restarted', text);
+		}
+		const failed = SUBAGENT_FAILED.exec(said);
+		const subagent = failed?.[1] ?? SUBAGENT_STOPPED.exec(said)?.[1];
+		const card = subagent === undefined ? undefined : this.#subagents.get(subagent);
+		if (subagent === undefined || card === undefined) return noticeItem(id, time, 'system', text);
+		const state = failed === null ? 'stopped' : 'failed';
+		this.#does([subagent], state, time);
+		if (failed !== null) {
+			const error = firstLine(said.slice(failed[0].length));
+			card.failure = { httpStatus: null, reason: null, text: error === '' ? null : error };
+		}
+		const task: ConversationTaskReport = {
+			exitCode: null,
+			result: null,
+			state,
+			stepId: card.id,
+			target: { id: subagent, kind: 'subagent', name: card.subagent?.name ?? null },
+		};
+		return noticeItem(id, time, 'task', text, { task });
+	}
+
+	/** Ends the schedules that a message from `sender` cuts short, as the Agent set them to be. */
+	#heard(sender: string): void {
+		for (const [task, { endedBy }] of this.#schedules) {
+			if (endedBy === 'any' || endedBy === sender) this.#endTask(task);
+		}
+	}
+
+	/** Takes note that a schedule fired, which ends one that fires no more. */
+	#fired(task: string): void {
+		const schedule = this.#schedules.get(task);
+		const set = this.#background.get(task);
+		const left = (schedule?.left ?? Number.POSITIVE_INFINITY) - 1;
+		if (schedule === undefined || set === undefined || left <= 0) {
+			this.#endTask(task);
+			return;
+		}
+		this.#schedules.set(task, { ...schedule, left: Number.isFinite(left) ? left : null });
+		this.#background.start(task, { ...set, nextFireAt: null });
+	}
+
+	#endTask(task: string): void {
+		this.#background.end(task);
+		this.#schedules.delete(task);
+	}
+
+	/**
 	 * What a background task hands on: a timer's firing, in the words the Agent set it with, or the
-	 * task's report, which says how it ended where it says so and links the step that started it.
+	 * task's report, which says how it ended where it says so; each links the step that started it.
 	 */
 	#taskReport(
 		sender: string,
@@ -568,10 +669,20 @@ export class AntigravityTranscript implements TranscriptReader {
 		time: number | null,
 	): ConversationNotice {
 		const report = TASK_REPORT.exec(content);
-		const step = this.#tasks.get(report?.[1] ?? sender);
+		const taskId = report?.[1] ?? sender;
+		const step = this.#tasks.get(taskId);
 		if (report === null && step?.action === 'schedule') {
-			return noticeItem(id, time, 'schedule', text(TEXT_LIMITS.notice));
+			this.#fired(taskId);
+			const task: ConversationTaskReport = {
+				exitCode: null,
+				result: null,
+				state: null,
+				stepId: step.id,
+				target: { id: taskId, kind: 'task', name: step.subject },
+			};
+			return noticeItem(id, time, 'schedule', text(TEXT_LIMITS.notice), { task });
 		}
+		if (report !== null) this.#endTask(taskId);
 		const result = text(TEXT_LIMITS.reply);
 		const exit = TASK_EXIT.exec(content)?.[1];
 		const exitCode = exit === undefined ? null : Number(exit);
@@ -703,7 +814,7 @@ export class AntigravityTranscript implements TranscriptReader {
 				step.schedule = {
 					afterMs: seconds === undefined ? null : seconds * 1000,
 					change: 'set',
-					description: args.TimerCondition ?? null,
+					description: args.CronExpression ?? null,
 				};
 				step.subject = args.Prompt === undefined ? null : firstLine(args.Prompt);
 				break;
@@ -756,36 +867,122 @@ export class AntigravityTranscript implements TranscriptReader {
 	}
 
 	/** What a call that worked leaves the subagents doing: a message sets one to work, a kill ends them. */
-	#acted(name: string, args: ToolArguments, shown: string): void {
+	#acted(name: string, args: ToolArguments, shown: string, time: number | null): void {
 		if (name === 'send_message') {
-			this.#does([args.Recipient ?? ''], 'running');
+			const to = args.Recipient ?? '';
+			// Its work counts from this message, whether or not it was still at work.
+			this.#background.end(to);
+			this.#does([to], 'running', time);
 		} else if (name === 'manage_subagents') {
-			if (args.Action === 'list') this.#listed(shown);
-			else if (args.Action === 'kill') this.#does(namedConversations(args), 'stopped');
-			else if (args.Action === 'kill_all') this.#does(this.#subagents.keys(), 'stopped');
+			if (args.Action === 'list') this.#listed(shown, time);
+			else if (args.Action === 'kill') this.#does(namedConversations(args), 'stopped', time);
+			else if (args.Action === 'kill_all') this.#does(this.#subagents.keys(), 'stopped', time);
 		}
 	}
 
 	/** What the Agent's list of its subagents says each does now. */
-	#listed(shown: string): void {
+	#listed(shown: string, time: number | null): void {
 		const listed = listedSubagents.safeParse(jsonOf(shown.slice(shown.indexOf('['))));
 		if (!listed.success) return;
 		for (const { conversationId, state: word, stateDetail } of listed.data) {
 			const state = SUBAGENT_STATES.get(word);
 			if (state === undefined) continue;
-			this.#does([conversationId], state);
+			this.#does([conversationId], state, time);
 			const card = this.#subagents.get(conversationId);
 			if (card === undefined || state !== 'failed') continue;
 			card.failure = { httpStatus: null, reason: null, text: firstLine(stateDetail ?? '') || null };
 		}
 	}
 
-	/** Puts what the subagents of these conversations do now on their cards. */
-	#does(conversations: Iterable<string>, state: ConversationSubagentState): void {
+	/**
+	 * Puts what the subagents of these conversations do now on their cards, `onlyAtWork` on those of the
+	 * ones that work; one that works goes on in the background from then on.
+	 */
+	#does(
+		conversations: Iterable<string>,
+		state: ConversationSubagentState,
+		time: number | null,
+		onlyAtWork = false,
+	): void {
 		for (const id of conversations) {
 			const card = this.#subagents.get(id);
-			if (card === undefined || card.subagent === null) continue;
-			card.subagent = { ...card.subagent, state };
+			const subagent = card?.subagent ?? null;
+			if (card === undefined || subagent === null) continue;
+			if (onlyAtWork && !subagentOnItsWay(subagent)) continue;
+			card.subagent = { ...subagent, state };
+			if (state !== 'running') {
+				this.#setToWork.delete(id);
+				this.#background.end(id);
+				continue;
+			}
+			const { turn } = this.#assembler;
+			if (turn !== null) this.#setToWork.set(id, turn);
+			// A card that stands for several subagents is listed once, by the one it opens.
+			if (this.#background.get(id) !== undefined || subagent.conversation?.id !== id) continue;
+			this.#background.start(id, {
+				conversation: subagent.conversation,
+				kind: 'subagent',
+				startedAt: time,
+				stepId: card.id,
+				title: subagent.name ?? card.subject ?? '',
+			});
+		}
+	}
+
+	/** Whether the conversation itself tells that a subagent whose card says it works does. */
+	#tells({ conversation }: ConversationSubagent): boolean {
+		return conversation !== null && this.#tellsOf(conversation.id);
+	}
+
+	#tellsOf(conversation: string): boolean {
+		const turn = this.#setToWork.get(conversation);
+		return turn !== undefined && !turn.closed && turn === this.#assembler.turn;
+	}
+
+	/**
+	 * Puts what goes on by itself in the background, as the result of the call that started it says: a
+	 * command, or a schedule, of which a timer is over once its time has come, though the Agent takes
+	 * its word only when it can.
+	 */
+	#startTask(task: string, { args, step }: PendingCall, time: number | null): void {
+		this.#tasks.set(task, step);
+		step.backgroundId = task;
+		const title =
+			step.command === null ? (step.subject ?? '') : firstLine(step.command.commandLine);
+		const started = { startedAt: step.time, stepId: step.id, title };
+		if (step.action !== 'schedule') {
+			this.#background.start(task, { ...started, kind: 'command' });
+			return;
+		}
+		const after = step.schedule?.afterMs ?? null;
+		const nextFireAt = after === null || time === null ? null : time + after;
+		this.#background.start(task, {
+			...started,
+			endsAt: nextFireAt,
+			kind: 'schedule',
+			nextFireAt,
+		});
+		this.#schedules.set(task, {
+			endedBy: args.TimerCondition ?? null,
+			left: after === null ? (args.MaxIterations ?? null) : 1,
+		});
+	}
+
+	/**
+	 * What a call about the background tasks says of them: one it stopped, or could not as it no longer
+	 * ran, has ended, as has one whose status says so and every one a list leaves out.
+	 */
+	#checkedTasks(args: ToolArguments, shown: string): void {
+		const { Action: action, TaskId: task = '' } = args;
+		if (action === 'kill') this.#endTask(task);
+		else if (action === 'status') {
+			const status = TASK_STATUS.exec(shown)?.[1];
+			if (status !== undefined && status !== 'RUNNING') this.#endTask(task);
+		} else if (action === 'list' && TASKS_LISTED.test(shown)) {
+			const listed = new Set(shown.match(TASK_ID));
+			for (const { id, kind } of this.#background.list()) {
+				if (kind !== 'subagent' && !listed.has(id)) this.#endTask(id);
+			}
 		}
 	}
 
@@ -840,6 +1037,7 @@ export class AntigravityTranscript implements TranscriptReader {
 		if (call === undefined) return false;
 		this.#pending.delete(record.step_index);
 		const { args, name, step } = call;
+		const time = recordTime(record.created_at);
 		this.#resolved.add(step);
 		const content = record.content ?? '';
 		const shown = antigravityOutputText(content);
@@ -881,12 +1079,14 @@ export class AntigravityTranscript implements TranscriptReader {
 					...step.subagent,
 					conversation: step.subagent.conversation ?? { id: started },
 				};
+				this.#does([started], 'running', step.time);
 			}
 		}
 		if (status === 'background') {
-			for (const [task] of shown.matchAll(TASK_ID)) this.#tasks.set(task, step);
+			for (const [task] of shown.matchAll(TASK_ID)) this.#startTask(task, call, time);
 		}
-		if (status === 'succeeded') this.#acted(name, args, shown);
+		if (status === 'succeeded') this.#acted(name, args, shown, time);
+		if (name === 'manage_task') this.#checkedTasks(args, shown);
 		const asked = this.#questions.get(step);
 		if (asked !== undefined) asked.settled = settledQuestions(asked.questions, shown, status);
 		return true;

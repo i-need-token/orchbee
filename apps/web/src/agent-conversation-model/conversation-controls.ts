@@ -1,4 +1,4 @@
-import type { ConversationLink, ConversationSending } from './agent-conversation';
+import type { ConversationSending } from './agent-conversation';
 
 /**
  * How a message reaches an Agent that is busy: after the turn under way, into it now, or by stopping
@@ -25,24 +25,6 @@ export interface QueuedMessage {
 	readonly canSendNow: boolean;
 	/** For a message just sent from the view that the Agent has not confirmed queueing; null once it has. */
 	readonly sending: ConversationSending | null;
-}
-
-/** Something the Agent started and went on without waiting for: a command, a subagent, a watch or a schedule. */
-export interface BackgroundTask {
-	readonly id: string;
-	readonly kind: 'command' | 'monitor' | 'schedule' | 'subagent';
-	/** The command, the subagent's name, or what the schedule does. */
-	readonly title: string;
-	/** As the Agent last reported it; `unknown` where its reports no longer tell. */
-	readonly state: 'running' | 'unknown' | 'waiting';
-	readonly startedAt: number | null;
-	/** When a schedule fires next. */
-	readonly nextFireAt: number | null;
-	/** The step that started the task; null where the source does not tie it to one. */
-	readonly stepId: string | null;
-	/** A subagent's own conversation. */
-	readonly conversation: ConversationLink | null;
-	readonly canStop: boolean;
 }
 
 /** One of the values the Agent lets the person choose: its model, its reasoning effort, or a mode. */

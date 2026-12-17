@@ -133,6 +133,7 @@ export const zhCNAgentConversationMessages = {
 	'agentConversation.notice.goalPaused': '目标：{goal}（已暂停）',
 	'agentConversation.notice.hook': '钩子的消息',
 	'agentConversation.notice.recap': '离开期间的小结',
+	'agentConversation.notice.restarted': 'Agent 重新启动了，之前的子 Agent 和后台任务都已停止',
 	'agentConversation.notice.subagentsStopped': '子 Agent 已全部停止',
 	'agentConversation.placeholder.reading': '正在读更早的内容……',
 	'agentConversation.reason.changedSinceRead': '文件在读过之后又改过',

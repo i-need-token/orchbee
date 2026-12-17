@@ -80,6 +80,7 @@ export const zhCNAgentConversationPreviewMessages = {
 	'agentConversationPreview.form.noticeHook': '钩子',
 	'agentConversationPreview.form.noticeMessage': '其他 Agent 的消息',
 	'agentConversationPreview.form.noticeRecap': '回顾',
+	'agentConversationPreview.form.noticeRestarted': '重新启动',
 	'agentConversationPreview.form.noticeSchedule': '定时',
 	'agentConversationPreview.form.noticeSubagentsStopped': '子 Agent 被停止',
 	'agentConversationPreview.form.noticeSystem': '系统通知',

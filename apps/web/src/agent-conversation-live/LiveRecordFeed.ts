@@ -1,8 +1,10 @@
 import type {
 	AgentConversation,
+	BackgroundTask,
 	ConversationActivity,
 	ConversationCapabilities,
 	ConversationRequestRecord,
+	ConversationSubagentState,
 	ConversationTurn,
 } from '../agent-conversation-model';
 import {
@@ -41,6 +43,13 @@ const TERMINAL_CAPABILITIES: ConversationCapabilities = {
 };
 /** How tall the part of a record still being read is guessed to be, for each megabyte of it. */
 const PLACEHOLDER_PIXELS_PER_MEGABYTE = 400;
+/** The longest one timer waits, as a timer takes no more than 2^31 - 1 milliseconds. */
+const LONGEST_WAIT = 24 * 60 * 60 * 1000;
+
+/** How the subagents stand whose states the record leaves open, by the step that started each. */
+type SubagentStatesByStep = ReadonlyMap<string, ConversationSubagentState>;
+
+const NO_STATES: SubagentStatesByStep = new Map();
 
 function activityOf(state: LiveConversationActivity): ConversationActivity {
 	return {
@@ -77,6 +86,22 @@ function withLeftLines(turn: ConversationTurn, lines: readonly LeftLine[]): Conv
 	return items === turn.items ? turn : { ...turn, items };
 }
 
+/** The turn with the states known of the subagents whose states the record leaves open. */
+function withSubagentStates(
+	turn: ConversationTurn,
+	states: SubagentStatesByStep,
+): ConversationTurn {
+	let known = false;
+	const items = turn.items.map((item) => {
+		if (item.kind !== 'tool' || item.subagent?.state !== 'unknown') return item;
+		const state = states.get(item.id);
+		if (state === undefined) return item;
+		known = true;
+		return { ...item, subagent: { ...item.subagent, state } };
+	});
+	return known ? { ...turn, items } : turn;
+}
+
 /**
  * The conversation as the view takes it. A record ends with a turn it does not say has ended while
  * the Agent still works on it, so that turn shows as going on while the Agent works or waits for the
@@ -85,15 +110,15 @@ function withLeftLines(turn: ConversationTurn, lines: readonly LeftLine[]): Conv
 function shownConversation(
 	recorded: AgentConversation,
 	activity: LiveConversationActivity,
-	lines: readonly LeftLine[],
+	shownTurn: ((turn: ConversationTurn) => ConversationTurn) | null,
 ): AgentConversation {
 	const conversation =
-		lines.length === 0
+		shownTurn === null
 			? recorded
 			: {
 					...recorded,
 					entries: recorded.entries.map((entry) =>
-						entry.kind === 'turn' ? withLeftLines(entry, lines) : entry,
+						entry.kind === 'turn' ? shownTurn(entry) : entry,
 					),
 				};
 	if (activity !== 'working' && activity !== 'waiting') return conversation;
@@ -114,10 +139,15 @@ function shownConversation(
 export class LiveRecordFeed implements LiveConversationFeed {
 	#activity: LiveConversationActivity;
 	#conversation: AgentConversation;
+	/** When the next background task is over by itself, and the timer that takes it off the list then. */
+	#ending: { readonly at: number; readonly timer: ReturnType<typeof setTimeout> } | null = null;
 	#lines: readonly LeftLine[] = [];
 	readonly #listeners = new Set<() => void>();
 	readonly #requests: LiveRequests | null;
 	#snapshot: ConversationSnapshot;
+	#subagentStates = NO_STATES;
+	/** The turns that show `#subagentStates`, so that one the record leaves as it was stays the same. */
+	#statedTurns = new WeakMap<ConversationTurn, ConversationTurn>();
 	readonly #terminal: LiveTerminal | null;
 	#unread: number;
 
@@ -201,7 +231,16 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#changed();
 	}
 
+	/** How the subagents stand whose states the record leaves open, as their own records say. */
+	setSubagentStates(states: SubagentStatesByStep): void {
+		this.#subagentStates = states;
+		this.#statedTurns = new WeakMap();
+		this.#changed();
+	}
+
 	dispose(): void {
+		if (this.#ending !== null) clearTimeout(this.#ending.timer);
+		this.#ending = null;
 		this.#terminal?.dispose();
 		this.#requests?.dispose();
 		this.#listeners.clear();
@@ -218,19 +257,71 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#changed();
 	}
 
+	/** The turn with what the record leaves out of it, or null where it leaves nothing out of any. */
+	#shownTurn(): ((turn: ConversationTurn) => ConversationTurn) | null {
+		const lines = this.#lines;
+		const states = this.#subagentStates;
+		if (lines.length === 0 && states.size === 0) return null;
+		return (turn) => {
+			let stated = this.#statedTurns.get(turn);
+			if (stated === undefined) {
+				stated = withSubagentStates(turn, states);
+				this.#statedTurns.set(turn, stated);
+			}
+			return withLeftLines(stated, lines);
+		};
+	}
+
+	/**
+	 * What goes on in the background now: nothing that is over by its own time, and a subagent whose
+	 * state the record leaves open only where its own record says it works.
+	 */
+	#background(): readonly BackgroundTask[] {
+		const now = this.now();
+		const tasks: BackgroundTask[] = [];
+		let next: number | null = null;
+		for (const task of this.#conversation.background) {
+			if (task.endsAt !== null) {
+				if (task.endsAt <= now) continue;
+				next = Math.min(next ?? task.endsAt, task.endsAt);
+			}
+			if (task.kind !== 'subagent' || task.state !== 'unknown') tasks.push(task);
+			else if (task.stepId !== null && this.#subagentStates.get(task.stepId) === 'running') {
+				tasks.push({ ...task, state: 'running' });
+			}
+		}
+		this.#awaitEnd(next);
+		return tasks;
+	}
+
+	/** Takes the list anew once its next task is over by itself. */
+	#awaitEnd(at: number | null): void {
+		if (at === (this.#ending?.at ?? null)) return;
+		if (this.#ending !== null) clearTimeout(this.#ending.timer);
+		const end = (): void => {
+			this.#ending = null;
+			this.#changed();
+		};
+		this.#ending =
+			at === null ? null : { at, timer: setTimeout(end, Math.min(at - this.now(), LONGEST_WAIT)) };
+	}
+
 	#take(): ConversationSnapshot {
 		const terminal = this.#terminal;
 		// A turn a message sent here started is under way before the Agent is seen working on it.
 		const activity =
 			terminal?.startedTurn(this.#conversation) === true ? 'working' : this.#activity;
-		const conversation = shownConversation(this.#conversation, activity, this.#lines);
-		const snapshot = recordedSnapshot(
-			terminal === null ? conversation : terminal.placed(conversation),
-			activityOf(activity),
-			this.#unread === 0
-				? null
-				: Math.round((this.#unread / MEGABYTE) * PLACEHOLDER_PIXELS_PER_MEGABYTE),
-		);
+		const conversation = shownConversation(this.#conversation, activity, this.#shownTurn());
+		const snapshot: ConversationSnapshot = {
+			...recordedSnapshot(
+				terminal === null ? conversation : terminal.placed(conversation),
+				activityOf(activity),
+				this.#unread === 0
+					? null
+					: Math.round((this.#unread / MEGABYTE) * PLACEHOLDER_PIXELS_PER_MEGABYTE),
+			),
+			background: this.#background(),
+		};
 		return terminal === null
 			? snapshot
 			: {

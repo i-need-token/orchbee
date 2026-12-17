@@ -25,6 +25,7 @@ export function scenarioConversation(
 	entries: readonly ConversationEntry[],
 ): AgentConversation {
 	return {
+		background: [],
 		entries,
 		id,
 		parent: null,

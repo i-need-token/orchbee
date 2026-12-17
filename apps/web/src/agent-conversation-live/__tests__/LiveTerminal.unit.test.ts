@@ -45,6 +45,7 @@ function turn(id: string, text: string): ConversationTurn {
 /** A record whose turns each start with one of `texts`, ids by position, as a record's lines are. */
 function record(texts: readonly string[], truncatedStart = false): AgentConversation {
 	return {
+		background: [],
 		entries: texts.map((text, index) => turn(String(index), text)),
 		id: 'conversation',
 		parent: null,

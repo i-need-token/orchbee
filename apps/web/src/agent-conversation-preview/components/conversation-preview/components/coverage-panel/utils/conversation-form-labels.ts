@@ -79,6 +79,7 @@ export const FORM_LABELS = {
 	'notice-hook': messages.formNoticeHook,
 	'notice-message': messages.formNoticeMessage,
 	'notice-recap': messages.formNoticeRecap,
+	'notice-restarted': messages.formNoticeRestarted,
 	'notice-schedule': messages.formNoticeSchedule,
 	'notice-subagents-stopped': messages.formNoticeSubagentsStopped,
 	'notice-system': messages.formNoticeSystem,

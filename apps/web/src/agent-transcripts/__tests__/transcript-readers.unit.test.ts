@@ -122,6 +122,83 @@ describe('Claude Code transcripts', () => {
 		expect(text(steps[0]?.output)).toContain('failed');
 	});
 
+	it('keeps in the background what Claude Code has not reported ended', async () => {
+		const calls = [
+			['c1', 'Bash', { command: 'npm run dev' }],
+			['c2', 'Bash', { command: 'npm test' }],
+			['c3', 'Agent', { description: 'review', prompt: 'Review it.' }],
+			['c4', 'CronCreate', { cron: '0 9 * * *', prompt: 'Look again.' }],
+		] as const;
+		const results: readonly object[] = [
+			{ backgroundTaskId: 'dev' },
+			{ backgroundTaskId: 'test' },
+			{ agentId: 'reviewer', status: 'async_launched' },
+			{ humanSchedule: 'Every day at 09:00', id: 'cron', recurring: true },
+		];
+		const started = [
+			user('u1', null, 'start them'),
+			assistant(
+				'a1',
+				'u1',
+				'm1',
+				calls.map(([id, name, input]) => ({ id, input, name, type: 'tool_use' })),
+			),
+			...results.map((toolUseResult, index) => ({
+				...user(`r${String(index)}`, index === 0 ? 'a1' : `r${String(index - 1)}`, [
+					{ content: 'started', tool_use_id: calls[index]?.[0], type: 'tool_result' },
+				]),
+				toolUseResult,
+			})),
+			assistant('a2', 'r3', 'm2', [{ text: 'All started.', type: 'text' }]),
+		];
+		const notice = (uuid: string, parent: string, task: string, summary: string): object => ({
+			...user(
+				uuid,
+				parent,
+				`<task-notification>\n<task-id>${task}</task-id>\n<status>completed</status>\n<summary>${summary}</summary>\n</task-notification>`,
+			),
+			origin: { kind: 'task-notification' },
+		});
+		const left = async (...more: readonly object[]): Promise<unknown[]> => {
+			const conversation = await read(
+				new ClaudeCodeTranscript(CONTEXT),
+				transcript([...started, ...more]),
+			);
+			return conversation.background.map(({ id, kind }) => [id, kind]);
+		};
+		expect(await left()).toEqual([
+			['dev', 'command'],
+			['test', 'command'],
+			['reviewer', 'subagent'],
+			['cron', 'schedule'],
+		]);
+		const done = notice(
+			'n1',
+			'a2',
+			'test',
+			'Background command "npm test" completed (exit code 0)',
+		);
+		// It only waits for what it started itself, and reports once more when that is over.
+		const waits = notice(
+			'n2',
+			'n1',
+			'reviewer',
+			'Agent "review" is waiting on its own background work',
+		);
+		expect(await left(done, waits)).toEqual([
+			['dev', 'command'],
+			['reviewer', 'subagent'],
+			['cron', 'schedule'],
+		]);
+		const resumed = notice(
+			'n3',
+			'n2',
+			'dev',
+			'Background command "npm run dev" didn\'t finish before the previous session ended',
+		);
+		expect(await left(done, waits, resumed)).toEqual([['cron', 'schedule']]);
+	});
+
 	it('shows a record it does not know, or a line that is not JSON, and reads it back', async () => {
 		const unknown = { ...base, parentUuid: 'u1', type: 'brand-new-record', uuid: 'x1' };
 		const blob = transcript([user('u1', null, 'hello'), unknown, '{not json']);
@@ -335,7 +412,7 @@ describe('Antigravity transcripts', () => {
 			]),
 		);
 		const turns = turnsOf(conversation.entries);
-		const [card, run] = stepsOf(turns[0]);
+		const [card, run, look] = stepsOf(turns[0]);
 		expect(conversation.parent).toBeNull();
 		expect(card?.subagent?.conversation).toEqual({ id: child });
 		const notices = turns.flatMap(({ items }) => items.filter((item) => item.kind === 'notice'));
@@ -343,7 +420,7 @@ describe('Antigravity transcripts', () => {
 			['message', card?.id],
 			['message', card?.id],
 			['task', run?.id],
-			['schedule', null],
+			['schedule', look?.id],
 		]);
 		expect(text(notices[0]?.task?.result)).toBe('Looks good.\nNo issues.');
 		expect(text(card?.subagent?.result)).toBe('Done.');
@@ -420,6 +497,75 @@ describe('Antigravity transcripts', () => {
 			{ id: null, kind: 'subagent', name: null },
 			{ id: busy, kind: 'subagent', name: 'two' },
 		]);
+	});
+
+	it('keeps in the background only what no record says ended', async () => {
+		const own = '99999999-8888-4777-8666-555555555555';
+		const child = '11111111-2222-4333-8444-555555555555';
+		const background = (step: number, task: number): object =>
+			record(step, 'GENERIC', {
+				content: `Tool is running as a background task with task id: ${own}/task-${String(task)}`,
+				status: 'RUNNING',
+			});
+		const handedOn = (step: number, sender: string, content: string): object =>
+			record(step, 'SYSTEM_MESSAGE', {
+				content: `<SYSTEM_MESSAGE>\n[Message] timestamp=2026-01-01T00:00:05Z sender=${sender} priority=MESSAGE_PRIORITY_HIGH content=${content}\n</SYSTEM_MESSAGE>`,
+			});
+		const manage = (Action: string, task?: number): object => ({
+			args: { Action, ...(task === undefined ? {} : { TaskId: `${own}/task-${String(task)}` }) },
+			name: 'manage_task',
+		});
+		const started = [
+			record(0, 'USER_INPUT', { content: '<USER_REQUEST>watch it</USER_REQUEST>' }),
+			record(1, 'PLANNER_RESPONSE', {
+				tool_calls: [
+					...['serve', 'lint', 'test', 'build'].map((CommandLine) => ({
+						args: { CommandLine },
+						name: 'run_command',
+					})),
+					{ args: { DurationSeconds: 60, Prompt: 'a', TimerCondition: 'any' }, name: 'schedule' },
+					{ args: { DurationSeconds: 60, Prompt: 'b', TimerCondition: 'never' }, name: 'schedule' },
+					{ args: { Prompt: 'review', Role: 'reviewer' }, name: 'invoke_subagent' },
+				],
+			}),
+			...[2, 3, 4, 5, 6, 7].map((step) => background(step, step - 1)),
+			record(8, 'GENERIC', { content: `Created:\n{\n  "conversationId": "${child}",\n}` }),
+			record(9, 'PLANNER_RESPONSE', { content: 'Waiting.' }),
+		];
+		const ended = [
+			handedOn(10, `${own}/task-2`, `Task id "${own}/task-2" finished with result:\nok`),
+			record(11, 'PLANNER_RESPONSE', { tool_calls: [manage('kill', 3), manage('list')] }),
+			record(12, 'GENERIC', { content: `Task "${own}/task-3" cancelled.` }),
+			record(13, 'GENERIC', {
+				content: `You have 2 background task(s) currently running:\n${JSON.stringify([{ taskId: `${own}/task-1` }, { taskId: `${own}/task-6` }])}`,
+			}),
+			record(14, 'PLANNER_RESPONSE', { content: 'Still serving.' }),
+		];
+		const left = async (records: readonly object[]): Promise<unknown[]> => {
+			const conversation = await read(new AntigravityTranscript(CONTEXT), transcript(records));
+			return conversation.background.map(({ kind, state, title }) => [kind, title, state]);
+		};
+		expect(await left(started)).toEqual([
+			['command', 'serve', 'running'],
+			['command', 'lint', 'running'],
+			['command', 'test', 'running'],
+			['command', 'build', 'running'],
+			['schedule', 'a', 'waiting'],
+			['schedule', 'b', 'waiting'],
+			// Its turn over, the conversation no longer tells whether it works.
+			['subagent', 'reviewer', 'unknown'],
+		]);
+		// The report cut the timer short that any message ends.
+		expect(await left([...started, ...ended])).toEqual([
+			['command', 'serve', 'running'],
+			['schedule', 'b', 'waiting'],
+			['subagent', 'reviewer', 'unknown'],
+		]);
+		const restarted = record(15, 'SYSTEM_MESSAGE', {
+			content:
+				'[Notice] All your subagents and background tasks have been stopped due to server restart.',
+		});
+		expect(await left([...started, ...ended, restarted])).toEqual([]);
 	});
 
 	it('opens a subagent’s conversation with the task the main agent handed it', async () => {

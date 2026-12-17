@@ -2,6 +2,7 @@ export type {
 	AgentConversation,
 	ConversationActivity,
 	AgentConversationSource,
+	BackgroundTask,
 	ConversationAssistantMessage,
 	ConversationCompaction,
 	ConversationContent,
@@ -43,7 +44,6 @@ export type {
 	ConversationUserMessage,
 } from './agent-conversation';
 export type {
-	BackgroundTask,
 	ConversationAttachment,
 	ConversationAutoAllow,
 	ConversationCapabilities,

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { RecordCensus, type CensusEntry, type RecordLanding } from '../agent-conversation-coverage';
 import type {
 	AgentConversation,
+	BackgroundTask,
 	ConversationFileChange,
 	ConversationImage,
 	ConversationItem,
@@ -49,6 +50,7 @@ import {
 	settleUnresolvedSteps,
 	startedSubagent,
 	stepCommand,
+	subagentOnItsWay,
 	TEXT_LIMITS,
 	toolStep,
 	userMessageItem as newUserMessage,
@@ -693,6 +695,11 @@ export class CodexTranscript implements TranscriptReader {
 	readonly #resolved = new Set<ConversationItem>();
 	/** Subagents' steps, by their thread's id, their path and their name. */
 	readonly #subagentCards = new Map<string, DraftToolStep>();
+	/** When each subagent was last set to work, and the turn that did. */
+	readonly #setToWork = new Map<
+		DraftToolStep,
+		{ readonly time: number | null; readonly turn: DraftTurn | null }
+	>();
 	/** What the Agent wrote to each running command, by the command's session, with the calls that wrote it. */
 	readonly #stdin = new Map<
 		string,
@@ -793,6 +800,7 @@ export class CodexTranscript implements TranscriptReader {
 		}
 		this.#finishedCensus = census.entries();
 		return {
+			background: this.#background(),
 			entries,
 			id: this.#id ?? this.#context.id ?? 'codex',
 			parent: this.#parent,
@@ -806,6 +814,39 @@ export class CodexTranscript implements TranscriptReader {
 
 	census(): readonly CensusEntry[] {
 		return this.#finishedCensus;
+	}
+
+	/**
+	 * The subagents whose cards say they work, which is all Codex records of what goes on in the
+	 * background: it records a command only once the command ends. The rollout no longer tells of one
+	 * once the turn that set it to work is over.
+	 */
+	#background(): readonly BackgroundTask[] {
+		const open = this.#events.assembler.turn;
+		return [...new Set(this.#subagentCards.values())].flatMap((card) => {
+			const { subagent } = card;
+			if (subagent === null || !subagentOnItsWay(subagent)) return [];
+			const work = this.#setToWork.get(card);
+			const told = open !== null && !open.closed && work?.turn === open;
+			return [
+				{
+					canStop: false,
+					conversation: subagent.conversation,
+					endsAt: null,
+					id: subagent.conversation?.id ?? card.id,
+					kind: 'subagent',
+					nextFireAt: null,
+					startedAt: work?.time ?? card.time,
+					state: told ? 'running' : 'unknown',
+					stepId: card.id,
+					title: subagent.name ?? card.subject ?? '',
+				},
+			];
+		});
+	}
+
+	#works(card: DraftToolStep, time: number | null): void {
+		this.#setToWork.set(card, { time, turn: this.#events.assembler.turn });
 	}
 
 	#assemblies(): CodexAssembly[] {
@@ -1133,6 +1174,7 @@ export class CodexTranscript implements TranscriptReader {
 				model: subagent.model ?? model ?? null,
 				state: state ?? subagent.state,
 			};
+			if (state === 'running') this.#works(card, time);
 			this.#register(card, thread, path);
 			return null;
 		}
@@ -1144,6 +1186,7 @@ export class CodexTranscript implements TranscriptReader {
 			state: state ?? 'running',
 		});
 		activity.status = 'succeeded';
+		this.#works(activity, time);
 		this.#register(activity, thread, path);
 		return activity;
 	}
@@ -1179,6 +1222,7 @@ export class CodexTranscript implements TranscriptReader {
 			call.subagent = startedSubagent(null, {
 				conversation: thread === undefined ? null : { id: thread },
 			});
+			this.#works(call, time);
 			this.#register(call, thread, undefined);
 		} else if (thread !== undefined) {
 			call.target = { id: thread, kind: 'subagent', name: card?.subagent?.name ?? null };

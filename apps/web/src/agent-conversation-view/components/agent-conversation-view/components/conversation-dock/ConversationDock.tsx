@@ -11,6 +11,7 @@ import {
 	type IslandCardHandle,
 } from '../../../../../agent-conversation-island';
 
+import { BackgroundList } from './components/background-list/BackgroundList';
 import { Composer } from './components/composer/Composer';
 import { PendingDock } from './components/pending-dock/PendingDock';
 import type {
@@ -106,6 +107,16 @@ export const ConversationDock = memo(function ConversationDock({
 				revealItem={revealItem}
 				source={snapshot.conversation.source}
 			/>
+			{input === undefined || snapshot.background.length === 0 ? null : (
+				<div className={styles['background']}>
+					<BackgroundList
+						host={host}
+						revealItem={revealItem}
+						stopTask={null}
+						tasks={snapshot.background}
+					/>
+				</div>
+			)}
 			{input ?? (
 				<Composer
 					ref={composer}

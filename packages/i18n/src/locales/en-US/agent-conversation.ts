@@ -143,6 +143,8 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.notice.goalPaused': 'Goal: {goal} (paused)',
 	'agentConversation.notice.hook': 'Hook message',
 	'agentConversation.notice.recap': 'While you were away',
+	'agentConversation.notice.restarted':
+		'The agent restarted, so its subagents and background tasks stopped',
 	'agentConversation.notice.subagentsStopped': 'All subagents were stopped',
 	'agentConversation.placeholder.reading': 'Reading earlier messages…',
 	'agentConversation.reason.changedSinceRead': 'the file changed since it was read',

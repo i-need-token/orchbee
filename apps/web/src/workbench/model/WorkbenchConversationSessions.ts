@@ -264,12 +264,11 @@ class WorkbenchConversationSession {
 		this.#provider = start.provider;
 		this.#workspace = start.workspace;
 		this.#follow = ports.conversations.follow(presentationId, null);
-		// Only Antigravity CLI keeps a subagent's record apart, which the Session names.
 		this.#subagents = {
-			follow: (link) => subagentRecord(ports.conversations.follow(presentationId, link.id)),
-			names: () => {
+			follow: ({ id }) => {
 				const followed = this.#follow.getSnapshot();
-				return followed.kind === 'located' && followed.provider === 'antigravity';
+				const provider = followed.kind === 'located' ? followed.provider : this.#provider;
+				return subagentRecord(ports.conversations.follow(presentationId, { id, provider }));
 			},
 		};
 		this.#stopFollow = this.#follow.subscribe(() => this.#refresh());
@@ -406,6 +405,7 @@ class WorkbenchConversationSession {
 				activity: this.#activity,
 				context: { id, workspace: this.#workspace },
 				source: followed.kind === 'located' ? followed.provider : 'antigravity',
+				subagents: this.#subagents,
 			});
 			const presentationId = this.#presentationId;
 			const opened: OpenConversation = {
