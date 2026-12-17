@@ -83,7 +83,6 @@ import { useWorkbenchTerminalsLeft } from './hooks/useWorkbenchTerminalsLeft';
 import { useWorkbenchSessionAgentNotifications } from './hooks/useWorkbenchSessionAgentNotifications';
 import { useWorkbenchActionShortcutLabel } from './hooks/useWorkbenchActionShortcutLabel';
 import { useWorkbenchMachineMenu } from './hooks/useWorkbenchMachineMenu';
-import { useWorkbenchAreaFolds } from './hooks/useWorkbenchAreaFolds';
 import { useWorkbenchWindowView } from './hooks/useWorkbenchWindowView';
 import { useWorkbenchSessionSwitcher } from './hooks/useWorkbenchSessionSwitcher';
 import { useWorkbenchSessionSwitcherPlace } from './hooks/useWorkbenchSessionSwitcherPlace';
@@ -94,8 +93,6 @@ import type {
 } from './file-bar-host/workbench-file-bar-host-contract';
 import type { WorkbenchConfiguredCommandKeysView } from './hooks/useWorkbenchConfiguredCommandKeys';
 import { useWorkbenchTabStripMessages } from './hooks/useWorkbenchTabStripMessages';
-import { FoldedAreaNames } from './components/workbench-tab-bar/components/folded-area-names/FoldedAreaNames';
-import { describeFoldedArea } from './utils/describeFoldedArea';
 import type { WorkbenchAreaReference, WorkbenchAuthority } from './types/workbench-authority';
 import type { WorkbenchClientUpdate } from './types/workbench-client-update';
 import type { WorkbenchTerminalActionShortcutLabels } from './types/workbench-terminal-action-shortcut-labels';
@@ -134,9 +131,9 @@ import {
 	findFileBarPlace,
 	findFileBarSplit,
 	implicitWorkbenchDockedLayout,
+	minimumWidthBesideFileBar,
 	placeWorkbenchFileBar,
 	readWorkbenchDockedLayout,
-	WORKBENCH_AREA_MINIMUM,
 	type WorkbenchDockedAreaPlace,
 } from './model/workbench-docked-layout';
 import {
@@ -183,8 +180,6 @@ const AREA_MENU = '[aria-haspopup="menu"]';
 const ROW_CONTROL = 'button';
 /** The File Bar's landmark, wherever it shows. */
 const FILE_BAR = '[data-slot="file-bar"]';
-/** A folded Area shown over the layout, below the layout's top row, reaches none of its edges. */
-const FOLDED_AREA_PLACE: WorkbenchDockedAreaPlace = { end: false, start: false, top: false };
 
 interface WorkbenchProps {
 	readonly actionRuntime: ActionRuntime;
@@ -453,85 +448,35 @@ export function Workbench({
 			maximizedAreas.set(shownWorkspace.id, null);
 		}
 	}, [maximizedArea, maximizedAreas, shownWorkspace, storedMaximized]);
-	// A narrow window folds the docked Areas it has no room for, unless one is maximized; a folded Area
-	// the keys act on shows over the layout.
-	const folds = useWorkbenchAreaFolds({
-		enabled: !view.mobileLayout && maximizedArea === null && dockedTreeAreas.length > 1,
-		keysArea,
-		layout: dockedTree,
-	});
 	const hiddenAreas = React.useMemo(
 		() =>
-			maximizedArea === null
-				? folds.folded
-				: new Set(dockedTreeAreas.filter((id) => id !== maximizedArea)),
-		[dockedTreeAreas, folds.folded, maximizedArea],
+			new Set(maximizedArea === null ? [] : dockedTreeAreas.filter((id) => id !== maximizedArea)),
+		[dockedTreeAreas, maximizedArea],
 	);
-	// The File Bar taking the keyboard puts the folded Area shown over the layout away, as a floating
-	// window taking the keys does. The keys stay with that Area, so the File Bar goes on following its
-	// terminal, and the next request for the keyboard's return to a terminal shows it again.
-	const focusRequestSequence = view.terminalFocusRequest?.sequence ?? 0;
-	const [foldPutAway, setFoldPutAway] = React.useState<{
-		readonly area: string;
-		readonly sequence: number;
-	} | null>(null);
-	if (foldPutAway !== null && foldPutAway.area !== folds.shown) setFoldPutAway(null);
-	const shownFold =
-		folds.shown !== null &&
-		(foldPutAway?.area !== folds.shown || foldPutAway.sequence !== focusRequestSequence)
-			? folds.shown
-			: null;
-	React.useEffect(() => {
-		if (shownFold === null) return undefined;
-		const putAway = (event: FocusEvent): void => {
-			const { target } = event;
-			if (
-				target instanceof Element &&
-				target.closest('[data-workbench-focus-region="file-bar"]') !== null
-			) {
-				setFoldPutAway({ area: shownFold, sequence: focusRequestSequence });
-			}
-		};
-		document.addEventListener('focusin', putAway, true);
-		return () => document.removeEventListener('focusin', putAway, true);
-	}, [focusRequestSequence, shownFold]);
-	// The docked Areas the person cannot see, whose terminals the Agent notices leave out: those the
-	// layout hides, but a folded one shown over it, and those the mobile layout leaves out.
+	// The docked Areas the person cannot see, whose terminals the Agent notices leave out: those behind
+	// a maximized one, and those the mobile layout leaves out.
 	const { hiddenDockedAreas } = view.areaLayout;
 	React.useLayoutEffect(() => {
 		const shown = new Set(dockedTreeAreas.filter((id) => !hiddenAreas.has(id)));
-		if (shownFold !== null) shown.add(shownFold);
 		hiddenDockedAreas.set(
 			shownWorkspace === undefined
 				? []
 				: listWorkspaceDockedContexts(shownWorkspace).filter((id) => !shown.has(id)),
-			shownFold,
 			maximizedArea,
 		);
 	});
-	// The folded Areas' names start the first shown Area's Tab row; a press shows one with the keys,
-	// and another gives the keys back to that first Area.
-	const namesArea =
-		folds.folded.size === 0 ? null : (dockedTreeAreas.find((id) => !hiddenAreas.has(id)) ?? null);
-	const toggleFold = useMemoizedFn((terminalContextId: string) => {
-		projectWorkspaceRuntime.focusArea(
-			shownFold === terminalContextId ? namesArea : terminalContextId,
-		);
-		requestAnimationFrame(() => view.returnToTerminal());
-	});
 	// Where the authority lays Workspaces out, the File Bar keeps to the side the Workspace's layout
 	// gives it, the right without a layout of its own, and its moves change that layout; elsewhere the
-	// device's setting places it as it always has. It stands beside the Areas this window shows, so
-	// where those it stood beside fold, it stands beside the next ones.
+	// device's setting places it as it always has. A maximized Area covers its place, where it opens
+	// from its side of that Area.
 	// A floating File Bar shows in a window over the layout, and goes back to the side it left.
 	const placedByLayout =
 		view.areaLayout.serves && !view.mobileLayout && shownWorkspace !== undefined;
 	const floatingFileBar = placedByLayout ? (shownWorkspace.floatingFileBar ?? null) : null;
 	const fileBarSplit = findFileBarSplit(dockedTree, hiddenAreas);
 	const fileBarLayoutPlace: WorkbenchFileBarHostOptions['layoutPlace'] = {
-		areasMinimumWidth: fileBarSplit?.neighborMinimumWidth ?? WORKBENCH_AREA_MINIMUM.width,
+		areasMinimumWidth: minimumWidthBesideFileBar(dockedTree),
 		covered: maximizedArea !== null,
-		fits: folds.fileBarDocks,
 		floats: floatingFileBar !== null,
 		moveTo: placedByLayout ? view.areaLayout.moveFileBar : undefined,
 		relocate: placedByLayout ? view.areaLayout.relocateFileBar : undefined,
@@ -1326,27 +1271,6 @@ export function Workbench({
 				statusAdornments={agentPresentation.tabStatusAdornments}
 				tabIdentityIcons={agentPresentation.tabIdentityIcons}
 				areaMenu={dockedTreeAreas.length > 1 ? areaMenuOf(terminalContextId) : undefined}
-				foldedAreas={
-					terminalContextId === namesArea ? (
-						<FoldedAreaNames
-							names={dockedTreeAreas
-								.filter((id) => folds.folded.has(id))
-								.map((id) => {
-									const tabs = projectWorkspaceRuntime
-										.getTerminalContext(id)
-										?.tabModel.getSnapshot();
-									return describeFoldedArea({
-										activeTabId: tabs?.activeTabId ?? null,
-										adornments: agentPresentation.tabStatusAdornments,
-										shown: shownFold === id,
-										tabs: tabs?.tabs ?? [],
-										terminalContextId: id,
-									});
-								})}
-							onToggle={toggleFold}
-						/>
-					) : undefined
-				}
 				groupMenuItems={groupMenuItemsOf(terminalContextId)}
 				moveMenu={tabMoveMenuOf(context)}
 				tabMenuItems={tabMenuItemsOf(terminalContextId)}
@@ -1514,8 +1438,7 @@ export function Workbench({
 	// At the window's top, docked or filling the window, the File Bar's own top row is its part of the
 	// title bar and holds the places of the buttons floating over it; over the terminal area it starts
 	// below the Tab row, and floating below its window's title bar.
-	const dockedFileBarPlace =
-		fileBarColumn === null ? null : findFileBarPlace(dockedLayout, hiddenAreas);
+	const dockedFileBarPlace = fileBarColumn === null ? null : findFileBarPlace(dockedLayout);
 	let fileBarTopRow: {
 		readonly leadingPlace: React.ReactElement | null;
 		readonly trailingPlaces: boolean;
@@ -1638,9 +1561,9 @@ export function Workbench({
 									id: fileBarColumn.id,
 									maxSize: fileBarColumn.maxSize,
 									minSize: fileBarColumn.minSize,
+									neighborMinSize: fileBarColumn.neighborMinSize,
 									onResize: fileBarColumn.onResize,
 									panelReference: fileBarColumn.panelReference,
-									terminalAreaMinSize: fileBarColumn.terminalAreaMinSize,
 								},
 					onLayoutChanged: fileBar.onLayoutChanged,
 				};
@@ -1852,11 +1775,6 @@ export function Workbench({
 			data-workbench-focus-region='terminal'
 			ref={fileOverlay?.terminalAreaReference}
 		>
-			{shownFold === null ? null : (
-				<div className={styles['foldedArea']} data-slot='workbench-folded-area'>
-					{renderDockedArea(shownFold, FOLDED_AREA_PLACE)}
-				</div>
-			)}
 			{view.floatingTerminalContexts.length === 0 && floatingFileBarWindow === null ? null : (
 				<WorkbenchFloatingAreas
 					agentStatuses={agentPresentation.presentationAgentStatuses}
@@ -2027,11 +1945,7 @@ export function Workbench({
 					{/* The docked Areas and the File Bar share their own group, so resizing the Sidebar or the
 					    window leaves the File Bar's width as it was, wherever it stands. */}
 					<ResizablePanel id='workbench-main'>
-						<div
-							className={styles['rightPanel']}
-							data-slot='workbench-right-panel'
-							ref={folds.roomReference}
-						>
+						<div className={styles['rightPanel']} data-slot='workbench-right-panel'>
 							<WorkbenchDockedLayout
 								fileBar={dockedFileBar}
 								hiddenAreas={hiddenAreas}

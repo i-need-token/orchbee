@@ -83,8 +83,7 @@ export function registerWorkbenchActiveTerminalActions({
 	/**
 	 * The docked Area of Tabs a Panel focus key crosses into from its Tab's edge: the one beside the
 	 * keys' docked Area on that side of the layout as this window shows it, and from a maximized Area
-	 * as it shows without, which taking the keys restores; null for none, as from a floating window or
-	 * a folded Area shown over the layout.
+	 * as it shows without, which taking the keys restores; null for none, as from a floating window.
 	 */
 	const areaBeside = (resolution: ActiveTerminalCommandResolution): string | null => {
 		if (
@@ -102,11 +101,8 @@ export function registerWorkbenchActiveTerminalActions({
 		const from = projectWorkspaceRuntime.getFocusedTerminalContext();
 		if (workspace === undefined || from === null) return null;
 		// Behind a maximized Area the others keep their places in the layout.
-		const unplaced = new Set(
-			hiddenDockedAreas.maximized() === null ? hiddenDockedAreas.getSnapshot() : [],
-		);
-		const over = hiddenDockedAreas.over();
-		if (over !== null) unplaced.add(over);
+		const unplaced =
+			hiddenDockedAreas.maximized() === null ? hiddenDockedAreas.getSnapshot() : new Set<string>();
 		return dockedAreaBeside(
 			readWorkbenchDockedLayout(workspace),
 			unplaced,

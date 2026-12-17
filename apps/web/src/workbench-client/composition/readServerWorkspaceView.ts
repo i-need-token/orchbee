@@ -116,9 +116,8 @@ function areaView(area: WorkbenchShownArea, window: WorkbenchWindowView | null) 
 }
 
 /**
- * How much of an Area a person sees: the Peek covers the docked layout and every floating window, an
- * expanded floating window covers the docked layout and every window below it, and a folded Area
- * shown over the layout covers the other docked Areas.
+ * How much of an Area a person sees: the Peek covers the docked layout and every floating window, and
+ * an expanded floating window covers the docked layout and every window below it.
  */
 function visibility(area: WorkbenchShownArea, window: WorkbenchWindowView | null) {
 	if (window === null) return 'unknown';
@@ -135,14 +134,8 @@ function visibility(area: WorkbenchShownArea, window: WorkbenchWindowView | null
 		if (own === undefined) return 'unknown';
 		return peeked || (own.mode !== 'pip' && expandedAbove) ? 'covered' : 'visible';
 	}
-	if (window.hiddenAreas.has(terminalContextId)) {
-		return window.maximizedArea === null ? 'folded' : 'hidden';
-	}
-	return peeked ||
-		expandedAbove ||
-		(window.overArea !== null && window.overArea !== terminalContextId)
-		? 'covered'
-		: 'visible';
+	if (window.hiddenAreas.has(terminalContextId)) return 'hidden';
+	return peeked || expandedAbove ? 'covered' : 'visible';
 }
 
 function floatingView(window: WorkbenchWindowView | null, id: string) {

@@ -239,8 +239,8 @@ export function bindServerClientView({
 		/**
 		 * Shows the target in front, with the keys on its Area of Tabs: a floating window out of picture in
 		 * picture and above the others, or the docked Area out from under a window expanded over it, which
-		 * the keys also bring out of a fold or from under another docked Area maximized. Waits until React
-		 * has drawn it; the reason it could not otherwise.
+		 * the keys also bring from under another docked Area maximized. Waits until React has drawn it;
+		 * the reason it could not otherwise.
 		 */
 		const show = async (next: WorkbenchClientTarget): Promise<Reason | null> => {
 			const navigation = showWorkbenchClientTarget(runtime, next);

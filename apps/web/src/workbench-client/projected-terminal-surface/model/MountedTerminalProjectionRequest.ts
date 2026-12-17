@@ -19,9 +19,9 @@ type MeasureMountedTerminalGeometry = typeof measureMountedTerminalGeometry;
 /**
  * What a mounted root's geometry follows while none fits it: the root's size, heard by one observer
  * for the whole wait, and the presentation configuration. An observer reports the size it starts
- * with, even one that has not changed, as a root hidden by a folded or maximized-over Area keeps its
- * full width or height; a new observer for each try would start another within the same delivery
- * each frame, which the browser reports as a resize loop for as long as the root stays so.
+ * with, even one that has not changed, as a root hidden behind a maximized Area keeps its full width
+ * or height; a new observer for each try would start another within the same delivery each frame,
+ * which the browser reports as a resize loop for as long as the root stays so.
  */
 class MountedSurfaceChanges {
 	#heard = false;

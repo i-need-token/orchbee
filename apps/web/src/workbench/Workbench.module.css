@@ -422,15 +422,6 @@ button.statusNoticeText {
 	pointer-events: none;
 }
 
-/* A folded Area shown over the docked Areas below their top row, which keeps its names. */
-.foldedArea {
-	position: absolute;
-	inset: 0;
-	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-	background: var(--ob-sys-color-surface-canvas);
-	pointer-events: auto;
-}
-
 .dockedLayer[data-touch] {
 	inset-block-start: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
 }

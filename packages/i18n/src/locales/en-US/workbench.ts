@@ -711,8 +711,6 @@ export const enUSWorkbenchMessages = {
 	'workbench.areas.relocate': 'Move Area',
 	'workbench.areas.mergeAction': 'Merge Area',
 	'workbench.areas.splitResize': 'Resize Areas',
-	'workbench.areas.folded': 'Folded Areas',
-	'workbench.areas.foldedName': '{name}, {state}',
 	'workbench.areas.place':
 		'{cell, select, left {On the left} right {On the right} top {At the top} bottom {At the bottom} topLeft {At the top left} topRight {At the top right} bottomLeft {At the bottom left} bottomRight {At the bottom right} other {In the middle}}',
 	'workbench.areas.placeOrdered':
