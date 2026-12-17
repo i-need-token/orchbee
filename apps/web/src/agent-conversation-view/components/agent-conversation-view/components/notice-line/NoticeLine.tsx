@@ -87,6 +87,7 @@ function subagentText(intl: IntlShape, task: Extract<TaskNotice, { kind: 'subage
 }
 
 function messageText(intl: IntlShape, task: Extract<TaskNotice, { kind: 'message' }>): string {
+	if (task.from === 'main') return intl.formatMessage(messages.triggerMessageMain);
 	const name = task.name === null || task.name === '' ? null : task.name;
 	return name === null
 		? intl.formatMessage(messages.triggerMessage)

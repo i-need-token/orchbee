@@ -81,6 +81,16 @@ export function firstLine(text: string): string {
 	return (newline < 0 ? text : text.slice(0, newline)).trim();
 }
 
+/** A text's value as JSON, or null where it is none. */
+export function jsonOf(text: string): unknown {
+	try {
+		const value: unknown = JSON.parse(text);
+		return value;
+	} catch {
+		return null;
+	}
+}
+
 /** The text between an element's tags in a text that an Agent wrapped in tags; null without them. */
 export function taggedText(text: string, tag: string): string | null {
 	const open = `<${tag}>`;

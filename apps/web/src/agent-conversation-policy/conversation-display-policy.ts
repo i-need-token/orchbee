@@ -218,15 +218,15 @@ const TASK_PATTERNS: readonly (readonly [RegExp, (match: RegExpExecArray) => Tas
 /**
  * What a notice about a background task or a subagent says: as the Agent reported it, or where it
  * says it only in words, as those words follow the Agent's usual pattern. A message names the
- * subagent that sent it where the report does.
+ * subagent that sent it where the report does, or the main Agent.
  */
 function taskNotice(notice: ConversationNotice): TaskNotice | null {
 	const report = notice.task;
 	if (notice.topic === 'message') {
 		const target = report?.target ?? null;
-		if (report === null || target?.kind !== 'subagent') return null;
+		if (report === null || (target?.kind !== 'subagent' && target?.kind !== 'main')) return null;
 		const name = target.name === null ? null : withoutDirectionControls(target.name);
-		return { kind: 'message', name, stepId: report.stepId };
+		return { from: target.kind, kind: 'message', name, stepId: report.stepId };
 	}
 	if (notice.topic !== 'task') return null;
 	if (report !== null && report.target !== null && report.state !== null) {

@@ -225,7 +225,8 @@ export type TaskNotice =
 	  }
 	| {
 			readonly kind: 'message';
-			/** The subagent that sent it. */
+			/** Who sent it: a subagent, or the main Agent in a subagent's conversation. */
+			readonly from: 'main' | 'subagent';
 			readonly name: string | null;
 			readonly stepId: string | null;
 	  };
