@@ -2,12 +2,14 @@
 //! endpoint through two workers, a `route` channel runs one routed command after the opener's
 //! `end`, an `ensure-session` channel starts a Session, a `node` channel starts a remote node and
 //! relays its Worker's connection as a `session` channel relays, a `relay` channel relays one
-//! command a node's terminal ran the same way, and an `install` channel receives a release. Workers
-//! commit link data only below a per-channel mark and wait on their channel's signal.
+//! command a node's terminal ran the same way, an `install` channel receives a release, and a
+//! `tcp` channel relays a connection it made from this machine. Workers commit link data only below
+//! a per-channel mark and wait on their channel's signal.
 
 use super::{
     commands, endpoint, files, node,
     state::{End, Entry, Shared, State, Work},
+    tcp,
 };
 use crate::{
     cli::machines::routing,
@@ -44,7 +46,12 @@ pub(super) fn deliver(link: &Arc<Shared>, state: &mut State, delivery: Delivery<
             let length = bytes.len();
             if let Some(entry) = state.channels.live(channel) {
                 match entry.work {
-                    Work::Session | Work::Node | Work::Relay | Work::Files | Work::Install => {
+                    Work::Session
+                    | Work::Node
+                    | Work::Relay
+                    | Work::Files
+                    | Work::Install
+                    | Work::Tcp => {
                         entry.inbound.push_back(bytes);
                         entry.signal.notify_all();
                     }
@@ -61,7 +68,12 @@ pub(super) fn deliver(link: &Arc<Shared>, state: &mut State, delivery: Delivery<
                 return;
             };
             match entry.work {
-                Work::Session | Work::Node | Work::Relay | Work::Files | Work::Install => {
+                Work::Session
+                | Work::Node
+                | Work::Relay
+                | Work::Files
+                | Work::Install
+                | Work::Tcp => {
                     entry.opener_ended = true;
                     entry.signal.notify_all();
                 }
@@ -171,6 +183,7 @@ fn open_channel(link: &Arc<Shared>, state: &mut State, channel: u32, open: link:
                 super::install::receive(&worker, channel, &open, cancel);
             });
         }
+        link::Channel::Tcp(destination) => tcp::open(link, state, channel, destination),
     }
 }
 

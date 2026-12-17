@@ -1,8 +1,8 @@
 //! The value grammars the records of both machine connections share: names, tokens, machine ids,
-//! installation and Session ids, Session names, paths, ids, counts, times, host keys, the one-shot
-//! answer token, and the reset reasons of every channel kind. Each
-//! meaning has its own checked type, so a machine id never stands in for a Session name. Whether a
-//! value fits the person's catalog or the remote system belongs to the endpoints.
+//! installation and Session ids, Session names, paths, ids, counts, times, host keys, the host a
+//! `tcp` channel reaches, the one-shot answer token, and the reset reasons of every channel kind.
+//! Each meaning has its own checked type, so a machine id never stands in for a Session name.
+//! Whether a value fits the person's catalog or the remote system belongs to the endpoints.
 
 use std::{error::Error, fmt, num::NonZeroU32};
 
@@ -32,6 +32,8 @@ const MAXIMUM_KEY_FINGERPRINT_BYTES: usize = 128;
 const MACHINE_ID_DIGITS: usize = 32;
 const NODE_ID_DIGITS: usize = 32;
 const ANSWER_TOKEN_BYTES: usize = 16;
+const MAXIMUM_TCP_HOST_BYTES: usize = 253;
+const MAXIMUM_TCP_HOST_LABEL_BYTES: usize = 63;
 
 /// Whether `text` follows the `OBHS` name grammar.
 pub(crate) fn is_name(text: &str) -> bool {
@@ -75,6 +77,22 @@ fn is_display_name(text: &str) -> bool {
     !text.trim().is_empty()
         && text.chars().count() <= MAXIMUM_DISPLAY_NAME_CHARACTERS
         && !text.chars().any(char::is_control)
+}
+
+/// Whether `text` is an IPv4 or IPv6 address literal, without brackets or zone, or a name of
+/// dot-separated labels of ASCII letters, digits, `-` and `_`, optionally ending in `.`.
+fn is_tcp_host(text: &str) -> bool {
+    if text.parse::<std::net::IpAddr>().is_ok() {
+        return true;
+    }
+    let name = text.strip_suffix('.').unwrap_or(text);
+    (1..=MAXIMUM_TCP_HOST_BYTES).contains(&text.len())
+        && name.split('.').all(|label| {
+            (1..=MAXIMUM_TCP_HOST_LABEL_BYTES).contains(&label.len())
+                && label
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+        })
 }
 
 fn is_visible_ascii(text: &str, maximum: usize) -> bool {
@@ -201,6 +219,13 @@ text_value!(
     /// A host key fingerprint as `ssh` prints it: 1–128 bytes from `!` to `~`.
     KeyFingerprint,
     |text| is_visible_ascii(text, MAXIMUM_KEY_FINGERPRINT_BYTES)
+);
+text_value!(
+    /// The host a `tcp` channel connects to, which the remote machine resolves: 1–253 bytes, an
+    /// IPv4 or IPv6 address literal without brackets or zone, or a name of dot-separated labels of
+    /// 1–63 ASCII letters, digits, `-` and `_`, optionally ending in `.`.
+    TcpHost,
+    is_tcp_host
 );
 
 impl Name {
@@ -452,7 +477,8 @@ name_enum!(
     pub enum ResetReason {
         /// The responder does not know the channel kind.
         Unsupported = "unsupported",
-        /// The opener already holds 256 open channels.
+        /// The responder has no room for the channel: the opener already holds 256 open channels,
+        /// or a `tcp` channel would pass its Machine's bound.
         Capacity = "capacity",
         /// The opener cancelled.
         Cancelled = "cancelled",
@@ -477,6 +503,15 @@ name_enum!(
         /// `node`: the machine's person reclaimed the node, and no open said since that the
         /// Session recorded it; nothing started.
         Reclaimed = "reclaimed",
+        /// `tcp`: the remote machine resolved the host name to no address.
+        Unresolved = "unresolved",
+        /// `tcp`: the destination refused the connection; nothing listens at its port.
+        Refused = "refused",
+        /// `tcp`: the remote machine reached no route to the destination, or its system refused
+        /// to connect there.
+        Unreachable = "unreachable",
+        /// `tcp`: the destination did not answer within the helper's connect window.
+        Timeout = "timeout",
         /// A reason this build does not know for the channel.
         Unknown = "unknown",
     }

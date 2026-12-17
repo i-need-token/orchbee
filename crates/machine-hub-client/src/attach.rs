@@ -16,8 +16,8 @@ use super::{
 };
 use crate::endpoint::LocalStream;
 use orchbee_connection_handshake::{
-    Answer, Build, CapabilitySet, ConnectionKind, InitiatorMessage, Offer, OfferFailure,
-    ProductVersion, Rejection, RejectionReason, SESSIONS, conclude_offer,
+    Answer, Build, CapabilityName, CapabilitySet, ConnectionKind, InitiatorMessage, Offer,
+    OfferFailure, ProductVersion, Rejection, RejectionReason, SESSIONS, TCP, conclude_offer,
 };
 use orchbee_local_runtime::{
     DataRoot, PRODUCT_VERSION, RetainedChild, SessionName, compare_product_versions,
@@ -483,12 +483,19 @@ fn older(version: &str) -> bool {
 
 /// Offers `machine-hub` and returns the hub's answer.
 fn offer(stream: &LocalStream, deadline: Instant) -> Result<Answer, Attempt> {
-    let offer = Offer::local(
+    let mut offer = Offer::local(
         ConnectionKind::MachineHub,
         ProductVersion::new(PRODUCT_VERSION).expect("the product version is printable ASCII"),
         Build::default(),
         orchbee_local_runtime::environment_name(),
     );
+    // A release build carries no page's connections until pages ship.
+    if orchbee_local_runtime::web_pages_live() {
+        offer.capabilities = offer
+            .capabilities
+            .with(CapabilityName::new(TCP).expect("a registered name"))
+            .expect("one more name stays within the capability bound");
+    }
     let reply = exchange(stream, &InitiatorMessage::Offer(offer.clone()), deadline)
         .map_err(|_| Attempt::Lost)?;
     match conclude_offer(&offer, reply) {

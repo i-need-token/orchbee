@@ -15,7 +15,7 @@
 
 use super::super::{
     askpass::{Pairing, TICKET_BYTES, VARIABLE},
-    shared_carrier::{frames, source_commit},
+    shared_carrier::{frames, source_commit, with_pages},
 };
 use super::{
     environment::{Environment, StandIn},
@@ -25,7 +25,7 @@ use super::{
 };
 use orchbee_connection_handshake::{
     AcceptorMessage, Build, CAPACITY, ConnectionKind, InitiatorMessage, NODE, Offer,
-    ProductVersion, ReadError, encode_initiator_frame, read_acceptor_message,
+    ProductVersion, ReadError, TCP, encode_initiator_frame, read_acceptor_message,
 };
 use orchbee_local_runtime::SessionName as LocalSession;
 use orchbee_machine_protocol::{
@@ -131,6 +131,8 @@ pub(super) struct Handle {
     pub(super) ticket: [u8; TICKET_BYTES],
     /// The helper serves `node` channels: its answer listed `node`.
     pub(super) node: bool,
+    /// The helper serves `tcp` channels: its answer listed `tcp`.
+    pub(super) tcp: bool,
     /// The release a copy carrier sends, once its copy line named the remote system, until the
     /// remote installed it, or the release a staging sends on the link.
     source: Option<Arc<Source>>,
@@ -164,6 +166,7 @@ impl Handle {
             releases,
             ticket,
             node: false,
+            tcp: false,
             source: None,
             ended: Arc::new(AtomicBool::new(false)),
             staging: None,
@@ -356,7 +359,7 @@ impl Launch {
         endpoint: String,
         downloads: Option<Arc<Downloads>>,
     ) -> Option<Self> {
-        let offer = Offer::local(
+        let mut offer = Offer::local(
             ConnectionKind::MachineLink,
             ProductVersion::new(env!("CARGO_PKG_VERSION"))
                 .expect("the package version is printable ASCII"),
@@ -366,6 +369,7 @@ impl Launch {
             },
             orchbee_local_runtime::environment_name(),
         );
+        offer.capabilities = with_pages(offer.capabilities);
         Some(Self {
             stand_in: environment.stand_in(),
             environment: environment.child(),
@@ -766,6 +770,7 @@ fn admitted(shared: &Shared, carrier: u64, line: &LinkLine, output: &mut PipeRea
                     .answered(carrier, answer.capabilities.contains(CAPACITY));
                 if let Some(handle) = hub.carriers.get_mut(&carrier) {
                     handle.node = answer.capabilities.contains(NODE);
+                    handle.tcp = answer.capabilities.contains(TCP);
                 }
                 let (version, commit) = (answer.product_version, answer.build.commit);
                 hub.machine_of(carrier, |machine, _| {

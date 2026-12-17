@@ -330,6 +330,14 @@ pub const INSTALL: &str = "install";
 /// the `machine` member `follow`. A hub without it installs only when a `connect` consents.
 pub const FOLLOW: &str = "follow";
 
+/// The `machine-hub` and `machine-link` capability before a client may open a `tcp` channel to a
+/// Machine, and the hub a `tcp` channel to its helper, which connects to a host and port it
+/// resolves itself and relays that connection, so a web page of that machine reaches what the
+/// machine reaches. Release builds offer it only once `orchbee-local-runtime`'s `web_pages_live`
+/// says so, which [`ConnectionKind::capabilities`] cannot, so it is declared but not offered
+/// there.
+pub const TCP: &str = "tcp";
+
 /// The `worker-host` capability before a Worker may ask a Host to run a program without a terminal,
 /// which outlives the Worker, and the Host reports its exit with `ProgramExited`.
 pub const BACKGROUND_PROGRAMS: &str = "background-programs";
@@ -546,10 +554,16 @@ impl ConnectionKind {
                 TERMINAL_LIFECYCLE_READ,
             ]),
             Self::Keeper => capability_set(&[PARENT, PROGRAMS, PTY, RECOVERY, REEXEC]),
-            Self::MachineHub => {
-                capability_set(&[CAPACITY, CATALOG_PARTS, FOLLOW, INSTALL, NODE, SESSIONS])
-            }
-            Self::MachineLink => capability_set(&[CAPACITY, INSTALL, NODE]),
+            Self::MachineHub => capability_set(&[
+                CAPACITY,
+                CATALOG_PARTS,
+                FOLLOW,
+                INSTALL,
+                NODE,
+                SESSIONS,
+                TCP,
+            ]),
+            Self::MachineLink => capability_set(&[CAPACITY, INSTALL, NODE, TCP]),
         }
     }
 

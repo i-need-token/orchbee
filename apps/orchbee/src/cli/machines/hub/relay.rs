@@ -8,7 +8,7 @@
 use super::state::Hub;
 use orchbee_local_runtime::SessionName;
 use orchbee_machine_protocol::{
-    MachineId, ResetReason, SendError,
+    MAXIMUM_TCP_CHANNELS, MachineId, ResetReason, SendError,
     hub::{self, ChannelKind, Outcome},
     link,
 };
@@ -100,6 +100,14 @@ impl Relays {
         self.by_link.get(&(carrier, link)).copied()
     }
 
+    /// The `tcp` pairs relayed over the carrier `carrier`, its Machine's pages' connections.
+    fn tcp_on(&self, carrier: u64) -> usize {
+        self.pairs
+            .values()
+            .filter(|pair| pair.kind == ChannelKind::Tcp && pair.carrier == carrier)
+            .count()
+    }
+
     fn keys(&self, mut pick: impl FnMut(&Pair) -> bool) -> Vec<u64> {
         self.pairs
             .iter()
@@ -112,7 +120,11 @@ impl Relays {
 /// How a pair ends when its carrier ends: `link-lost` only where no effect can have started.
 pub(super) const fn carrier_end(kind: ChannelKind, accepted: bool, dispatched: bool) -> Ending {
     match kind {
-        ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay | ChannelKind::Files
+        ChannelKind::Session
+        | ChannelKind::Node
+        | ChannelKind::Relay
+        | ChannelKind::Files
+        | ChannelKind::Tcp
             if accepted =>
         {
             Ending::Close(Outcome::Lost)
@@ -122,7 +134,8 @@ pub(super) const fn carrier_end(kind: ChannelKind, accepted: bool, dispatched: b
         | ChannelKind::Route
         | ChannelKind::Node
         | ChannelKind::Relay
-        | ChannelKind::Files => Ending::Reset(ResetReason::LinkLost),
+        | ChannelKind::Files
+        | ChannelKind::Tcp => Ending::Reset(ResetReason::LinkLost),
     }
 }
 
@@ -142,8 +155,8 @@ pub(super) const fn link_reset_end(
 }
 
 /// What a closing hub does with a pair at `now`, closing having begun at `began`: a `session`,
-/// `node` or `relay` ends at once, a `route` may finish until the allowance and then ends as at its
-/// carrier's end.
+/// `node`, `relay`, `files` or `tcp` ends at once, a `route` may finish until the allowance and
+/// then ends as at its carrier's end.
 pub(super) fn closing(
     kind: ChannelKind,
     accepted: bool,
@@ -152,14 +165,20 @@ pub(super) fn closing(
     now: Instant,
 ) -> Ending {
     match kind {
-        ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay | ChannelKind::Files
+        ChannelKind::Session
+        | ChannelKind::Node
+        | ChannelKind::Relay
+        | ChannelKind::Files
+        | ChannelKind::Tcp
             if accepted =>
         {
             Ending::Close(Outcome::Lost)
         }
-        ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay | ChannelKind::Files => {
-            Ending::Reset(ResetReason::Stopping)
-        }
+        ChannelKind::Session
+        | ChannelKind::Node
+        | ChannelKind::Relay
+        | ChannelKind::Files
+        | ChannelKind::Tcp => Ending::Reset(ResetReason::Stopping),
         ChannelKind::Route if now < began + ALLOWANCE => Ending::Keep,
         ChannelKind::Route => carrier_end(kind, accepted, dispatched),
     }
@@ -175,11 +194,19 @@ pub(super) fn closing_done(routes: usize, reloads: usize, began: Instant, now: I
 const fn relayed(kind: ChannelKind, outcome: &link::Outcome) -> Outcome {
     match (kind, outcome) {
         (
-            ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay | ChannelKind::Files,
+            ChannelKind::Session
+            | ChannelKind::Node
+            | ChannelKind::Relay
+            | ChannelKind::Files
+            | ChannelKind::Tcp,
             link::Outcome::Ended,
         ) => Outcome::Ended,
         (
-            ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay | ChannelKind::Files,
+            ChannelKind::Session
+            | ChannelKind::Node
+            | ChannelKind::Relay
+            | ChannelKind::Files
+            | ChannelKind::Tcp,
             link::Outcome::Failed,
         ) => Outcome::Failed,
         (ChannelKind::Route, link::Outcome::Replied) => Outcome::Replied,
@@ -241,6 +268,9 @@ impl Hub {
                 hub::Channel::Node { node, .. } => Some(link::Channel::Node(node.clone())),
                 hub::Channel::Relay { relay, .. } => Some(link::Channel::Relay(relay.clone())),
                 hub::Channel::Files { relay, .. } => Some(link::Channel::Files(relay.clone())),
+                hub::Channel::Tcp { destination, .. } => {
+                    Some(link::Channel::Tcp(destination.clone()))
+                }
             };
             match self.open_link(&session, open.machine(), link) {
                 Ok((carrier, link)) => {
@@ -255,9 +285,10 @@ impl Hub {
     }
 
     /// Opens a link channel toward the `online` Machine `machine` of the local Session `local`:
-    /// `route`, `node` or `relay` when `channel` names it, otherwise `session` for the record's
-    /// remote Session. A link whose helper does not serve `node` refuses a `node` or a `relay` with
-    /// `unsupported`.
+    /// the kind `channel` names, otherwise `session` for the record's remote Session. A link whose
+    /// helper does not serve `node` refuses a `node`, a `relay` or a `files` with `unsupported`, as
+    /// one that does not serve `tcp` refuses a `tcp`; a Machine already relaying its bound of `tcp`
+    /// channels refuses another with `capacity`.
     fn open_link(
         &self,
         local: &SessionName,
@@ -276,6 +307,14 @@ impl Hub {
         ) && !handle.node
         {
             return Err(ResetReason::Unsupported);
+        }
+        if matches!(channel, Some(link::Channel::Tcp(_))) {
+            if !handle.tcp {
+                return Err(ResetReason::Unsupported);
+            }
+            if self.relays.tcp_on(carrier) >= MAXIMUM_TCP_CHANNELS {
+                return Err(ResetReason::Capacity);
+            }
         }
         let channel = channel.unwrap_or(link::Channel::Session { session });
         let mut wire = handle.line().lock();

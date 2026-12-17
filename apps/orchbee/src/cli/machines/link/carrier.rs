@@ -11,7 +11,7 @@ use crate::cli::update::{ReceptionReadiness, reception_readiness};
 use orchbee_connection_handshake::{
     AcceptorLoad, AcceptorMessage, CANDIDATE_DEADLINE, CAPACITY, ConnectionKind, Decision,
     DrainResult, ExitResult, Extensions, INSTALL, NODE, ProcessRole, ProcessState, RejectionReason,
-    RequestKind, Unsupported, read_initiator_message,
+    RequestKind, TCP, Unsupported, read_initiator_message,
 };
 use orchbee_machine_protocol::{
     Connection, Frame, FrameDecoder, FrameKind, Gates, PathText, Token, link,
@@ -62,8 +62,8 @@ pub(super) fn serve() -> u8 {
             input,
             capacity,
             node,
-            install,
-        } => run(input, output, facts, capacity, node, install),
+            gates,
+        } => run(input, output, facts, capacity, node, gates),
         Admission::Done(status) => status,
     }
 }
@@ -98,12 +98,12 @@ fn facts() -> Option<link::Facts> {
 
 enum Admission {
     /// The offer was answered; the link runs on this input, answering `capacity` and serving
-    /// `node` and `install` channels when the hub negotiated each.
+    /// `node`, `install` and `tcp` channels when the hub negotiated each.
     Link {
         input: File,
         capacity: bool,
         node: bool,
-        install: bool,
+        gates: Gates,
     },
     /// The frame was answered and the helper exits with this status.
     Done(u8),
@@ -151,13 +151,17 @@ fn admit(mut input: File, output: &mut File, started: Instant) -> Admission {
         Decision::Accept(reply) => {
             let capacity = reply.capabilities.contains(CAPACITY);
             let node = reply.capabilities.contains(NODE);
-            let install = reply.capabilities.contains(INSTALL);
+            let gates = Gates {
+                install: reply.capabilities.contains(INSTALL),
+                tcp: reply.capabilities.contains(TCP),
+                ..Gates::NONE
+            };
             if answer(output, &AcceptorMessage::Answer(reply)) {
                 Admission::Link {
                     input,
                     capacity,
                     node,
-                    install,
+                    gates,
                 }
             } else {
                 Admission::Done(ENDED)
@@ -205,18 +209,18 @@ fn admit(mut input: File, output: &mut File, started: Instant) -> Admission {
     }
 }
 
-/// Runs the admitted link until it ends and its farewell and commands settle. With `install`,
-/// `facts` says whether this helper serves an `install` channel.
+/// Runs the admitted link until it ends and its farewell and commands settle. With `install`
+/// among the negotiated `gates`, `facts` says whether this helper serves an `install` channel.
 fn run(
     input: File,
     output: File,
     mut facts: link::Facts,
     capacity: bool,
     node: bool,
-    install: bool,
+    gates: Gates,
 ) -> u8 {
     let sampler = if capacity { Sampler::start() } else { None };
-    facts.install = install.then(|| match reception_readiness() {
+    facts.install = gates.install.then(|| match reception_readiness() {
         ReceptionReadiness::Ready => link::InstallFact::Available,
         ReceptionReadiness::ForeignArchitecture => {
             link::InstallFact::Unavailable(link::InstallUnavailable::ForeignArchitecture)
@@ -227,10 +231,7 @@ fn run(
     });
     let installs = facts.install == Some(link::InstallFact::Available);
     let mut connection = Connection::<link::Link>::acceptor(facts);
-    connection.set_gates(Gates {
-        install,
-        ..Gates::NONE
-    });
+    connection.set_gates(gates);
     let mut state = State::new(connection, sampler, node);
     state.installs = installs;
     let link = Arc::new(Shared::new(state));

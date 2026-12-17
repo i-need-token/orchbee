@@ -1,0 +1,172 @@
+{
+	"cases": [
+		{
+			"name": "link-tcp-open-without-port",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"localhost\"}",
+			"layer": "record"
+		},
+		{
+			"name": "link-tcp-open-without-host",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"port\":5173}",
+			"layer": "record"
+		},
+		{
+			"name": "link-tcp-port-zero",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"localhost\",\"port\":0}",
+			"layer": "record"
+		},
+		{
+			"name": "link-tcp-port-above-65535",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"localhost\",\"port\":65536}",
+			"layer": "record"
+		},
+		{
+			"name": "link-tcp-port-negative",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"localhost\",\"port\":-1}",
+			"layer": "encoding"
+		},
+		{
+			"name": "link-tcp-port-as-text",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"localhost\",\"port\":\"5173\"}",
+			"layer": "record"
+		},
+		{
+			"name": "link-tcp-host-empty",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"\",\"port\":5173}",
+			"layer": "record"
+		},
+		{
+			"name": "link-tcp-host-beyond-its-bound",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc\",\"port\":5173}",
+			"layer": "record"
+		},
+		{
+			"name": "link-tcp-host-label-beyond-its-bound",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.lan\",\"port\":5173}",
+			"layer": "record"
+		},
+		{
+			"name": "link-tcp-host-empty-label",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"build..lan\",\"port\":5173}",
+			"layer": "record"
+		},
+		{
+			"name": "link-tcp-host-only-a-dot",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\".\",\"port\":5173}",
+			"layer": "record"
+		},
+		{
+			"name": "link-tcp-host-bracketed-ipv6",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"[::1]\",\"port\":5173}",
+			"layer": "record"
+		},
+		{
+			"name": "link-tcp-host-with-zone",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"fe80::1%eth0\",\"port\":5173}",
+			"layer": "record"
+		},
+		{
+			"name": "link-tcp-host-with-port",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"localhost:5173\",\"port\":5173}",
+			"layer": "record"
+		},
+		{
+			"name": "link-tcp-host-with-space",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"dev box\",\"port\":5173}",
+			"layer": "record"
+		},
+		{
+			"name": "link-tcp-host-not-ascii",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"bücher.example\",\"port\":443}",
+			"layer": "record"
+		},
+		{
+			"name": "link-tcp-unknown-member",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"localhost\",\"port\":5173,\"family\":\"ipv4\"}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-tcp-open-without-machine",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"localhost\",\"port\":5173}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-tcp-port-zero",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"host\":\"localhost\",\"port\":0}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-tcp-host-bracketed-ipv6",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"host\":\"[::1]\",\"port\":5173}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-tcp-unknown-member",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"host\":\"localhost\",\"port\":5173,\"family\":\"ipv4\"}",
+			"layer": "record"
+		}
+	]
+}

@@ -8,7 +8,7 @@ use orchbee_machine_hub_client::LocalStream;
 use orchbee_machine_protocol::{ByeReason, Connection, ResetReason, link};
 use std::{
     collections::{BTreeMap, VecDeque},
-    net::Shutdown,
+    net::{Shutdown, TcpStream},
     path::PathBuf,
     sync::{
         Arc, Condvar, PoisonError,
@@ -132,6 +132,7 @@ pub(super) enum Work {
     Relay,
     Files,
     Install,
+    Tcp,
 }
 
 /// One channel the hub opened, from `open` until its last worker settles.
@@ -150,10 +151,12 @@ pub(super) struct Entry {
     /// The Session's, the node Worker's or the command's connection, to close it when the channel
     /// ends.
     pub(super) endpoint: Option<LocalStream>,
-    /// `session`, `node`, `relay` and `install`: the hub's bytes for the endpoint or the worker,
-    /// bounded by the credit this end granted.
+    /// `tcp`: the connection the channel reached, to close it when the channel ends.
+    pub(super) connection: Option<TcpStream>,
+    /// `session`, `node`, `relay`, `install` and `tcp`: the hub's bytes for the endpoint, the
+    /// worker or the connection, bounded by the credit this end granted.
     pub(super) inbound: VecDeque<Vec<u8>>,
-    /// `session`, `node`, `relay` and `install`: the opener sent `end`.
+    /// `session`, `node`, `relay`, `install` and `tcp`: the opener sent `end`.
     pub(super) opener_ended: bool,
     /// `route`: the request packet until the opener's `end`, bounded by the state machine.
     pub(super) request: Vec<u8>,
@@ -170,6 +173,7 @@ impl Entry {
             begun: false,
             cancel: Arc::new(AtomicBool::new(false)),
             endpoint: None,
+            connection: None,
             inbound: VecDeque::new(),
             opener_ended: false,
             request: Vec::new(),
@@ -184,6 +188,9 @@ impl Entry {
         self.inbound.clear();
         if let Some(endpoint) = self.endpoint.take() {
             let _closed = endpoint.shutdown(Shutdown::Both);
+        }
+        if let Some(connection) = self.connection.take() {
+            let _closed = connection.shutdown(Shutdown::Both);
         }
         self.signal.notify_all();
     }
@@ -226,6 +233,14 @@ impl Table {
     /// Installs still running; a link serves one at a time.
     pub(super) fn installs(&self) -> usize {
         self.running(Work::Install)
+    }
+
+    /// `tcp` channels kept, counting closed ones whose workers still settle.
+    pub(super) fn tcp(&self) -> usize {
+        self.entries
+            .values()
+            .filter(|entry| entry.work == Work::Tcp)
+            .count()
     }
 
     fn running(&self, work: Work) -> usize {
@@ -271,13 +286,16 @@ impl Table {
         }
     }
 
-    /// One worker of `channel` left; the last one ends the channel and forgets it.
+    /// One worker of `channel` left, which wakes the others; the last one ends the channel and
+    /// forgets it.
     pub(super) fn release(&mut self, channel: u32) {
         if let Some(entry) = self.entries.get_mut(&channel) {
             entry.workers = entry.workers.saturating_sub(1);
             if entry.workers == 0 {
                 entry.finish();
                 self.entries.remove(&channel);
+            } else {
+                entry.signal.notify_all();
             }
         }
     }
