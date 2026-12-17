@@ -745,6 +745,7 @@ fn prepare(
                     .ok_or_else(|| Failure::new(FailureKind::ServiceUnavailable))?,
                 orchbee_workbench_protocol::ClientViewControlStatus::PopupOpened { .. }
                 | orchbee_workbench_protocol::ClientViewControlStatus::PopupClosed { .. }
+                | orchbee_workbench_protocol::ClientViewControlStatus::PeekOpened { .. }
                 | orchbee_workbench_protocol::ClientViewControlStatus::ViewportRead { .. }
                 | orchbee_workbench_protocol::ClientViewControlStatus::NavigationRead { .. }
                 | orchbee_workbench_protocol::ClientViewControlStatus::WorkspaceViewRead {

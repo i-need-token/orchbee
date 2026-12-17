@@ -1352,6 +1352,8 @@ mod workflow {
                     tab_id: located.tab.tab_id.clone(),
                     panel_id: located.panel.panel_id.clone(),
                     content_id: content_id(&located)?,
+                    // No person confirms leaving a page from a command line.
+                    leave_confirmed: false,
                 })
             }
             MutationCommand::LaunchProfileCreate { name, launch } => {
@@ -2749,6 +2751,7 @@ mod workflow {
                 tab_id,
                 panel_id,
                 content_id,
+                ..
             } => {
                 let action = if matches!(&resolved.action, WorkbenchAction::ContentMove { .. }) {
                     "content.move"
@@ -2842,7 +2845,15 @@ mod workflow {
             | WorkbenchAction::AreaRelocate { .. }
             | WorkbenchAction::AreaSplitRatioSet { .. }
             | WorkbenchAction::FileContentOpen { .. }
-            | WorkbenchAction::FileContentUpdate { .. } => {
+            | WorkbenchAction::FileContentUpdate { .. }
+            // Nor to a web page or browser profile command.
+            | WorkbenchAction::WebContentOpen { .. }
+            | WorkbenchAction::WebContentUpdate { .. }
+            | WorkbenchAction::WebContentSetMachine { .. }
+            | WorkbenchAction::WebContentSetProfile { .. }
+            | WorkbenchAction::BrowserProfileCreate { .. }
+            | WorkbenchAction::BrowserProfileDelete { .. }
+            | WorkbenchAction::BrowserProfileDeleteComplete { .. } => {
                 Err(Failure::new(FailureKind::InternalFailure))
             }
         }
@@ -3149,6 +3160,12 @@ mod workflow {
             WorkbenchRejectionReason::AreaUnavailable => "area-unavailable",
             WorkbenchRejectionReason::ContentUnsaved => "content-unsaved",
             WorkbenchRejectionReason::LastDockedArea => "last-docked-area",
+            WorkbenchRejectionReason::PageUnsaved => "page-unsaved",
+            WorkbenchRejectionReason::ProfileUnavailable => "profile-unavailable",
+            WorkbenchRejectionReason::ProfileInUse => "profile-in-use",
+            WorkbenchRejectionReason::ProfileNameTaken => "profile-name-taken",
+            WorkbenchRejectionReason::UrlInvalid => "url-invalid",
+            WorkbenchRejectionReason::AgentPagesDisabled => "agent-pages-disabled",
         }
     }
 

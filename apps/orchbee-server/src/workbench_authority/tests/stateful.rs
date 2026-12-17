@@ -447,6 +447,15 @@ fn run(steps: &[Step]) -> Result<(), String> {
                 | WorkbenchAction::LaunchProfileDelete { .. } => {
                     return Err("navigation trace generated a launch-profile mutation".to_owned());
                 }
+                WorkbenchAction::WebContentOpen { .. }
+                | WorkbenchAction::WebContentUpdate { .. }
+                | WorkbenchAction::WebContentSetMachine { .. }
+                | WorkbenchAction::WebContentSetProfile { .. }
+                | WorkbenchAction::BrowserProfileCreate { .. }
+                | WorkbenchAction::BrowserProfileDelete { .. }
+                | WorkbenchAction::BrowserProfileDeleteComplete { .. } => {
+                    return Err("navigation trace generated a web page command".to_owned());
+                }
             }
         } else {
             require(

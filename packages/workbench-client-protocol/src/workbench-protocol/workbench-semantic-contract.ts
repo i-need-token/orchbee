@@ -75,7 +75,7 @@ export const WorkerIdSchema = identitySchema.brand<'WorkerId'>();
 /** A machine of the Session's own catalog, as the `id` of its record names it. */
 export const WorkbenchMachineIdSchema = identitySchema.brand<'WorkbenchMachineId'>();
 /** A named browser profile of the Session's catalog. */
-const WorkbenchBrowserProfileIdSchema = identitySchema.brand<'WorkbenchBrowserProfileId'>();
+export const WorkbenchBrowserProfileIdSchema = identitySchema.brand<'WorkbenchBrowserProfileId'>();
 /** A Temporary profile instance, which the pages opened from one another share. */
 const WorkbenchTemporaryProfileIdSchema = identitySchema.brand<'WorkbenchTemporaryProfileId'>();
 /** Where a level places its terminals: `local` for this computer, else a machine of the catalog. */
@@ -459,7 +459,7 @@ const WorkbenchFileContentSchema = z
 	.readonly();
 
 /** An absolute `http` or `https` address as a browser serializes it: printable ASCII, a lowercase scheme, then a host. */
-const WorkbenchWebContentUrlSchema = z
+export const WorkbenchWebContentUrlSchema = z
 	.string()
 	.max(WORKBENCH_MAXIMUM_WEB_CONTENT_URL_BYTES)
 	.regex(
@@ -470,7 +470,7 @@ const WorkbenchWebContentUrlSchema = z
 /** Control characters and line breaks, which a page host replaces before reporting a title. */
 const controlsOrBreaksLine = /[\p{Cc}\u2028\u2029\uD800-\uDFFF]/u;
 
-const WorkbenchWebContentTitleSchema = z
+export const WorkbenchWebContentTitleSchema = z
 	.string()
 	.refine(
 		(value) => !controlsOrBreaksLine.test(value),
@@ -481,7 +481,7 @@ const WorkbenchWebContentTitleSchema = z
 		"A web content's title exceeds the Unicode code-point limit",
 	);
 
-const WorkbenchWebContentProfileSchema = z.discriminatedUnion('kind', [
+export const WorkbenchWebContentProfileSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ kind: z.literal('default') }).readonly(),
 	z
 		.strictObject({ kind: z.literal('named'), profileId: WorkbenchBrowserProfileIdSchema })
@@ -491,7 +491,24 @@ const WorkbenchWebContentProfileSchema = z.discriminatedUnion('kind', [
 		.readonly(),
 ]);
 
-const WorkbenchWebContentOpenerSchema = z.discriminatedUnion('kind', [
+/**
+ * The profile a command gives a page: the Default profile, a named profile of the catalog, or a
+ * Temporary instance, a new blank one when no `temporaryId` names a live instance to share.
+ */
+export const WorkbenchWebContentProfileChoiceSchema = z.discriminatedUnion('kind', [
+	z.strictObject({ kind: z.literal('default') }).readonly(),
+	z
+		.strictObject({ kind: z.literal('named'), profileId: WorkbenchBrowserProfileIdSchema })
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('temporary'),
+			temporaryId: WorkbenchTemporaryProfileIdSchema.optional(),
+		})
+		.readonly(),
+]);
+
+export const WorkbenchWebContentOpenerSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ contentId: WorkbenchContentIdSchema, kind: z.literal('page') }).readonly(),
 	z
 		.strictObject({ kind: z.literal('terminal'), presentationId: TerminalPresentationIdSchema })
@@ -525,7 +542,7 @@ function sameBrowserProfileName(left: string, right: string): boolean {
  * A named profile's name: 1 to 128 UTF-8 bytes without control characters or line breaks, neither
  * starting nor ending with whitespace, and never Default or Temporary in any shipped locale or case.
  */
-const WorkbenchBrowserProfileNameSchema = z
+export const WorkbenchBrowserProfileNameSchema = z
 	.string()
 	.min(1)
 	.refine(

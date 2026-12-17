@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { WorkbenchTerminalOutcomeSchema } from './workbench-terminal-launch-contract';
 import {
 	TerminalPresentationIdSchema,
+	WorkbenchBrowserProfileIdSchema,
 	WorkbenchContentIdSchema,
 	WorkbenchDirectoryIdSchema,
 	WorkbenchPanelIdSchema,
@@ -63,6 +64,12 @@ const WorkbenchRejectionReasonSchema = z.enum([
 	'area-unavailable',
 	'content-unsaved',
 	'last-docked-area',
+	'page-unsaved',
+	'profile-unavailable',
+	'profile-in-use',
+	'profile-name-taken',
+	'url-invalid',
+	'agent-pages-disabled',
 ]);
 
 const WorkbenchCommandUnavailableReasonSchema = z.enum([
@@ -402,6 +409,45 @@ export const WorkbenchCommandOutcomeSchema = z.discriminatedUnion('kind', [
 		.readonly(),
 	z
 		.strictObject({ kind: z.literal('file-content-updated'), revision: WorkbenchRevisionSchema })
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('web-content-opened'),
+			revision: WorkbenchRevisionSchema,
+			contentId: WorkbenchContentIdSchema,
+			terminalContextId: WorkbenchTerminalContextIdSchema,
+			tabId: WorkbenchTabIdSchema,
+			panelId: WorkbenchPanelIdSchema,
+			// How a new page was shown; `fallback` names the limit that turned a new Area or split
+			// into a new Tab after the caller's Tab.
+			placed: z.enum(['new-tab', 'new-area', 'split', 'float']).optional(),
+			fallback: z.enum(['area-limit', 'split-limit']).optional(),
+			// The page was already open where it would land, and shows again without reloading.
+			existing: z.boolean().optional(),
+		})
+		.refine(
+			({ placed, fallback, existing }) =>
+				existing === true
+					? placed === undefined && fallback === undefined
+					: placed !== undefined && (fallback === undefined || placed === 'new-tab'),
+			'A page opens new with its placement, or shows again as it was',
+		)
+		.readonly(),
+	z
+		.strictObject({ kind: z.literal('web-content-updated'), revision: WorkbenchRevisionSchema })
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('browser-profile-created'),
+			revision: WorkbenchRevisionSchema,
+			profileId: WorkbenchBrowserProfileIdSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.enum(['browser-profile-deleting', 'browser-profile-deleted']),
+			revision: WorkbenchRevisionSchema,
+		})
 		.readonly(),
 	z
 		.strictObject({

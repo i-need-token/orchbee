@@ -2487,7 +2487,13 @@
 				"content-unavailable",
 				"area-unavailable",
 				"content-unsaved",
-				"last-docked-area"
+				"last-docked-area",
+				"page-unsaved",
+				"profile-unavailable",
+				"profile-in-use",
+				"profile-name-taken",
+				"url-invalid",
+				"agent-pages-disabled"
 			]
 		},
 		"wc_commandUnavailableReason": {

@@ -881,6 +881,10 @@
 						},
 						"contentId": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+						},
+						"leaveConfirmed": {
+							"$comment": "A person confirmed leaving a page that asks before it is left; omitted while false.",
+							"type": "boolean"
 						}
 					},
 					"required": ["kind", "terminalContextId", "tabId", "panelId", "contentId"],
@@ -1830,6 +1834,154 @@
 					},
 					"required": ["kind", "operation"],
 					"additionalProperties": false
+				},
+				{
+					"$comment": "Open a web page in a Workspace: a new page at url, a blank one without it, or with adopt the page a Desktop window shows as its Peek, which enters the layout under its identity. A page of the Workspace already showing url on the same machine and profile in the Area the new one would join shows again instead. Sent only to a Server that lists workbench-web-pages.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "content.web.open"
+						},
+						"workspaceId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/workspaceId"
+						},
+						"machine": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+						},
+						"profile": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentProfileChoice"
+						},
+						"url": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentUrl"
+						},
+						"opener": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentOpener"
+						},
+						"adopt": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+						},
+						"destination": {
+							"$ref": "#/$defs/webOpenDestination"
+						}
+					},
+					"required": ["kind", "workspaceId", "machine", "profile", "destination"],
+					"additionalProperties": false
+				},
+				{
+					"$comment": "Record the address or title a page shows now; only the Session's page host sends it. Sent only to a Server that lists workbench-web-pages.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "content.web.update"
+						},
+						"contentId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+						},
+						"url": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentUrl"
+						},
+						"title": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentTitle"
+						}
+					},
+					"required": ["kind", "contentId"],
+					"additionalProperties": false,
+					"anyOf": [
+						{
+							"required": ["url"],
+							"properties": {
+								"url": {}
+							}
+						},
+						{
+							"required": ["title"],
+							"properties": {
+								"title": {}
+							}
+						}
+					]
+				},
+				{
+					"$comment": "Move a page to another machine, where it loads its address again as a new instance. Sent only to a Server that lists workbench-web-pages.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "content.web.set-machine"
+						},
+						"contentId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+						},
+						"machine": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+						},
+						"leaveConfirmed": {
+							"type": "boolean"
+						}
+					},
+					"required": ["kind", "contentId", "machine"],
+					"additionalProperties": false
+				},
+				{
+					"$comment": "Give a page another profile, with which it loads its address again as a new instance. Sent only to a Server that lists workbench-web-pages.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "content.web.set-profile"
+						},
+						"contentId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+						},
+						"profile": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentProfileChoice"
+						},
+						"leaveConfirmed": {
+							"type": "boolean"
+						}
+					},
+					"required": ["kind", "contentId", "profile"],
+					"additionalProperties": false
+				},
+				{
+					"$comment": "Add a named profile to the Session's catalog. Sent only to a Server that lists workbench-web-pages.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "browser-profile.create"
+						},
+						"name": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/browserProfileName"
+						}
+					},
+					"required": ["kind", "name"],
+					"additionalProperties": false
+				},
+				{
+					"$comment": "Start deleting a named profile that no page uses: it stays in the catalog as deleting until the page host has cleared its logins on every machine. Sent only to a Server that lists workbench-web-pages.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "browser-profile.delete"
+						},
+						"profileId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/browserProfileId"
+						}
+					},
+					"required": ["kind", "profileId"],
+					"additionalProperties": false
+				},
+				{
+					"$comment": "The page host cleared a deleting profile's logins on every machine; only the Session's page host sends it. Sent only to a Server that lists workbench-web-pages.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "browser-profile.delete-complete"
+						},
+						"profileId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/browserProfileId"
+						}
+					},
+					"required": ["kind", "profileId"],
+					"additionalProperties": false
 				}
 			]
 		},
@@ -1890,7 +2042,13 @@
 				"content-unavailable",
 				"area-unavailable",
 				"content-unsaved",
-				"last-docked-area"
+				"last-docked-area",
+				"page-unsaved",
+				"profile-unavailable",
+				"profile-in-use",
+				"profile-name-taken",
+				"url-invalid",
+				"agent-pages-disabled"
 			]
 		},
 		"commandUnavailableReason": {
@@ -2668,6 +2826,151 @@
 					"properties": {
 						"kind": {
 							"const": "file-content-updated"
+						},
+						"revision": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
+						}
+					},
+					"required": ["kind", "revision"],
+					"additionalProperties": false
+				},
+				{
+					"$comment": "A page opened new, with placed naming how it was shown and fallback the limit that turned a new Area or split into a new Tab after the caller's; or, with existing, a page already open where it would land, shown again without reloading.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "web-content-opened"
+						},
+						"revision": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
+						},
+						"contentId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"placed": {
+							"enum": ["new-tab", "new-area", "split", "float"]
+						},
+						"fallback": {
+							"enum": ["area-limit", "split-limit"]
+						},
+						"existing": {
+							"type": "boolean"
+						}
+					},
+					"required": ["kind", "revision", "contentId", "terminalContextId", "tabId", "panelId"],
+					"additionalProperties": false,
+					"oneOf": [
+						{
+							"required": ["existing"],
+							"properties": {
+								"existing": {
+									"const": true
+								}
+							},
+							"not": {
+								"anyOf": [
+									{
+										"required": ["placed"],
+										"properties": {
+											"placed": {}
+										}
+									},
+									{
+										"required": ["fallback"],
+										"properties": {
+											"fallback": {}
+										}
+									}
+								]
+							}
+						},
+						{
+							"required": ["placed"],
+							"properties": {
+								"existing": {
+									"const": false
+								},
+								"placed": {}
+							},
+							"anyOf": [
+								{
+									"not": {
+										"required": ["fallback"],
+										"properties": {
+											"fallback": {}
+										}
+									}
+								},
+								{
+									"properties": {
+										"placed": {
+											"const": "new-tab"
+										}
+									}
+								}
+							]
+						}
+					]
+				},
+				{
+					"$comment": "The page shows what the command asked; a Peek page's change leaves the revision as it was.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "web-content-updated"
+						},
+						"revision": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
+						}
+					},
+					"required": ["kind", "revision"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "browser-profile-created"
+						},
+						"revision": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
+						},
+						"profileId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/browserProfileId"
+						}
+					},
+					"required": ["kind", "revision", "profileId"],
+					"additionalProperties": false
+				},
+				{
+					"$comment": "The profile is deleting until the page host has cleared its logins on every machine.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "browser-profile-deleting"
+						},
+						"revision": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
+						}
+					},
+					"required": ["kind", "revision"],
+					"additionalProperties": false
+				},
+				{
+					"$comment": "The profile left the catalog.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "browser-profile-deleted"
 						},
 						"revision": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
@@ -4370,6 +4673,49 @@
 		"fileOpenDestination": {
 			"$comment": "Where content.file.open puts a new file content: a new Tab of an Area of Tabs of the Workspace, at a boundary among its Tabs that a window sends as the one after its current Tab there, or at its end; or a new floating Area.",
 			"oneOf": [
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "new-tab"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"index": {
+							"$ref": "#/$defs/newTabIndex"
+						}
+					},
+					"required": ["kind", "terminalContextId"],
+					"additionalProperties": false
+				},
+				{
+					"$ref": "#/$defs/floatDestination"
+				}
+			]
+		},
+		"webOpenDestination": {
+			"$comment": "Where content.web.open puts a new page: beside the caller's Panel by the layout's split structure alone, which the Server resolves; a new Tab of an Area of Tabs of the Workspace at a boundary among its Tabs or at its end; or a new floating Area.",
+			"oneOf": [
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "beside"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						}
+					},
+					"required": ["kind", "terminalContextId", "tabId", "panelId"],
+					"additionalProperties": false
+				},
 				{
 					"type": "object",
 					"properties": {

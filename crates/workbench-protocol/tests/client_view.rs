@@ -1,6 +1,6 @@
 use orchbee_workbench_protocol::{
     MAXIMUM_ENCODED_CLIENT_ATTENTION_BYTES, MAXIMUM_ENCODED_CLIENT_VIEW_RESULT_BYTES,
-    MAXIMUM_ENCODED_INTENT_BYTES, WorkbenchWireError, parse_workbench_request,
+    MAXIMUM_ENCODED_WEB_PAGE_REQUEST_BYTES, WorkbenchWireError, parse_workbench_request,
     parse_workbench_response, read_workbench_request, read_workbench_response,
     serialize_workbench_request, serialize_workbench_response, write_workbench_request,
     write_workbench_response,
@@ -41,6 +41,10 @@ fn shared_client_view_corpus_has_matching_typed_json_and_frame_results() {
         "../../../schemas/workbench/v1/workbench-client-view-workspace-view-conformance-v1.json"
     ))
     .unwrap();
+    let peek: Value = serde_json::from_str(include_str!(
+        "../../../schemas/workbench/v1/workbench-client-view-peek-conformance-v1.json"
+    ))
+    .unwrap();
     for corpus in [
         corpus(),
         terminal_focus,
@@ -49,6 +53,7 @@ fn shared_client_view_corpus_has_matching_typed_json_and_frame_results() {
         unsaved_contents,
         shown_tabs,
         workspace_view,
+        peek,
     ] {
         client_view_corpus_holds(&corpus);
     }
@@ -112,7 +117,8 @@ fn client_view_corpus_holds(corpus: &Value) {
 #[test]
 fn client_view_frame_limits_apply_before_reading_or_allocating_the_body() {
     for (kind, maximum) in [
-        (25_u16, MAXIMUM_ENCODED_INTENT_BYTES),
+        // A regular control carries a Peek, whose page address may take longer than an intent.
+        (25_u16, MAXIMUM_ENCODED_WEB_PAGE_REQUEST_BYTES),
         (26, MAXIMUM_ENCODED_CLIENT_VIEW_RESULT_BYTES),
         (29, MAXIMUM_ENCODED_CLIENT_ATTENTION_BYTES),
     ] {

@@ -28,7 +28,11 @@ import {
 	WorkbenchPresentationBindingSchema,
 	WorkbenchSplitIdSchema,
 	WorkbenchPanelSlotIdSchema,
+	WorkbenchPlacementSchema,
 	WorkbenchRevisionSchema,
+	WorkbenchWebContentOpenerSchema,
+	WorkbenchWebContentProfileChoiceSchema,
+	WorkbenchWebContentUrlSchema,
 	WorkbenchWorkspaceIdSchema,
 } from './workbench-semantic-contract';
 
@@ -290,6 +294,16 @@ const ClientViewIntentSchema = z.discriminatedUnion('kind', [
 			contentId: WorkbenchContentIdSchema,
 		})
 		.readonly(),
+	// Opens a page in the window's Peek; sent only to a Client that lists `workbench-web-pages`.
+	z
+		.strictObject({
+			kind: z.literal('peek'),
+			url: WorkbenchWebContentUrlSchema,
+			machine: WorkbenchPlacementSchema,
+			profile: WorkbenchWebContentProfileChoiceSchema,
+			opener: WorkbenchWebContentOpenerSchema.optional(),
+		})
+		.readonly(),
 	z
 		.strictObject({ kind: z.literal('terminal-agent-attention'), bindings: physicalBindings })
 		.readonly(),
@@ -353,6 +367,9 @@ const ClientViewControlReasonSchema = z.enum([
 	'client-disconnected',
 	'expired',
 	'unsupported',
+	// The person is using the window's Peek, which a Peek never replaces.
+	'peek-busy',
+	'agent-pages-disabled',
 ]);
 const ClientViewCompletionSchema = z
 	.strictObject({
@@ -411,6 +428,9 @@ const ClientViewCompletionSchema = z
 				})
 				.readonly(),
 			z.strictObject({ kind: z.literal('zoom-toggled'), previouslyZoomed: z.boolean() }).readonly(),
+			z
+				.strictObject({ kind: z.literal('peek-opened'), contentId: WorkbenchContentIdSchema })
+				.readonly(),
 			z.strictObject({ kind: z.enum(['applied', 'zoom-unchanged']) }).readonly(),
 			z
 				.strictObject({ kind: z.literal('rejected'), reason: ClientViewControlReasonSchema })
@@ -510,6 +530,13 @@ const ClientViewControlStatusSchema = z.discriminatedUnion('kind', [
 		.strictObject({
 			kind: z.literal('zoom-toggled'),
 			previouslyZoomed: z.boolean(),
+			view: ClientViewObservationSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('peek-opened'),
+			contentId: WorkbenchContentIdSchema,
 			view: ClientViewObservationSchema,
 		})
 		.readonly(),
@@ -785,6 +812,11 @@ const ClientViewOperationSchema = z
 			}
 			return;
 		}
+		if (status.kind === 'peek-opened') {
+			if (command.intent.kind !== 'peek')
+				context.addIssue({ code: 'custom', message: 'A Peek receipt requires a Peek intent' });
+			return;
+		}
 		if (
 			status.kind !== 'applied' &&
 			status.kind !== 'zoom-unchanged' &&
@@ -830,7 +862,8 @@ const ClientViewOperationSchema = z
 			intent.kind === 'selections' ||
 			intent.kind === 'workspace-view' ||
 			intent.kind === 'presentation' ||
-			intent.kind === 'viewports'
+			intent.kind === 'viewports' ||
+			intent.kind === 'peek'
 		) {
 			context.addIssue({ code: 'custom', message: 'Read cannot acknowledge navigation' });
 			return;

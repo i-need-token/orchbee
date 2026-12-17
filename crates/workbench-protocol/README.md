@@ -522,6 +522,25 @@ or `Unknown`; without `deleteBranch` both fields are absent and the bytes are un
 and TypeScript; the [Server](../../apps/orchbee-server/README.md#retained-worktree-continuation)
 owns the read and the deletion.
 
+## Web pages
+
+The web page commands, `content.web.*` and `browser-profile.*`, add `WorkbenchAction` variants whose
+profile is a `WebContentProfileChoice` and whose `content.web.open` destination is a
+`WorkbenchWebOpenDestination`; `WebContentOpened` names a new page's `WebContentPlacement` and any
+`WebContentPlacementFallback`, or that the page was `existing`, which `validate_response` keeps
+exclusive. `ContentClose` and the machine and profile changes carry `leave_confirmed`, omitted while
+false. `ClientViewIntent::Peek` opens a page in a window's Peek, acknowledged only by
+`PeekOpened`. `PagesRequest`/`PagesResult` read the `PageRegistry` on OBWP kinds 87/88,
+`PageOperationRequest`/`PageOperationResult` run one `PageOperation` on kinds 89/90, and
+`PageHostRequest`/`PageHostResult` carry the page host's `PageHostAction`s and `PageHostInbox` on
+kinds 91/92; `answers` correlates each result with its request and `PageOperation::admits` an
+outcome with its operation. `names_web_pages` says which requests, actions and rejection reasons
+only a peer that lists `workbench-web-pages` sends or reads. `MAXIMUM_ENCODED_WEB_PAGE_REQUEST_BYTES`
+bounds a request carrying a page address or text for a page, the regular Client view frame 25
+included, and each new kind has its own bound. The
+[schema and shared corpora](../../schemas/workbench/README.md#web-page-commands) cover both Rust and
+TypeScript.
+
 ## Plugin overlay observation and Client return identity
 
 Read-only `PanelObserve` carries exact `PluginPaneInfo`; `PanelObserved` echoes it with a nonzero canonical revision and a boolean settlement fact. Correlation includes selector, context/Tab/Panel/Presentation and binding. It grants no lifecycle mutation. Private Client `Overlay` control carries the created bound member, exact nullable return member and previous zoom. Validation rejects self-return identities; Applied requires the requested focused member, zoom and multiple leaves. Required nullability and semantic failures share the Rust/TypeScript corpus. [Windows plugins](../../apps/orchbee/docs/windows-plugins.md#overlay-lifecycle-model) owns runtime records, observation cleanup and canonical Close. These extensions require the matched native cohort and add no Desktop command.

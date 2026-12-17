@@ -390,6 +390,7 @@ impl PanelOperation {
                 tab_id,
                 panel_id,
                 content_id: content_id.clone(),
+                leave_confirmed: false,
             },
             PanelIntent::Relocate { destination } => WorkbenchAction::PanelRelocate {
                 terminal_context_id,

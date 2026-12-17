@@ -188,6 +188,12 @@ Such a Client's `tab.close`, `panel.close` without `presentationId`, `workspace.
 
 A Client whose handshake answer lists `workbench-areas` but not `workbench-web-pages` reads the Session without its browser profiles and web pages: a Panel holding a page leaves its split, a Tab left without a Panel leaves its Area of Tabs with any Tab group only it held, and an Area of Tabs left without a Tab leaves its Workspace's layout as an emptied one does. A Client without `workbench-areas` reads that projection as [Clients without Areas](#clients-without-areas) states. The journal keeps such a Client's publications and events beside the others, by the same rules, and its closes, `content.close` included, are refused alike when they would close a page.
 
+Such a Client's [web page commands](../../../schemas/workbench/README.md#web-page-commands), Peeks and [page requests](../../../schemas/workbench/README.md#web-page-registry-operations-and-page-host) are answered `denied`, and a command answer it reads with a page rejection reason, such as `page-unsaved`, reaches it as `unavailable: terminal-busy`. The Server settles a Peek aimed at such a Client as `rejected: unsupported` at Submit, before delivery, and a Peek operation such a Client reads is `not-found`.
+
+## Web pages
+
+Until the Server serves them, every web page command is answered `unavailable: service-unavailable`, and `workbench.pages`, `workbench.page-operation` and `workbench.page-host` are answered `failed: unavailable`. Their admission already holds: the registry and an operation that only looks at a page need read permission, an operation that acts on a page needs navigation permission, and only a Client connection with both may host the Session's pages, never the Session API. A drained Server keeps serving the reads and the page host's answers, unloads and detach, which settle what it already handed out, and refuses the rest. The registry and a page host's `attach` open State streams; a page operation runs once and never becomes a stream, since each evaluation would run it on the page again.
+
 ## Accepted Workspace ordering model
 
 Users reorder a Session-wide Workspace list without moving Projects, directories, terminal contexts,

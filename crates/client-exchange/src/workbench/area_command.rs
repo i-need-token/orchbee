@@ -304,6 +304,7 @@ pub fn classify_area_outcome(
                 tab_id: tab,
                 panel_id: panel,
                 content_id: content,
+                ..
             }
             | WorkbenchAction::ContentCloseIfIdle {
                 terminal_context_id: context,

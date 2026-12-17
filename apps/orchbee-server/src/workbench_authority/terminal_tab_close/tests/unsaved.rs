@@ -86,6 +86,7 @@ fn an_unsaved_file_content_refuses_every_close_over_it_until_its_client_lets_it_
                 tab_id: tab_id.clone(),
                 panel_id: panel_id.clone(),
                 content_id: content_id.clone(),
+                leave_confirmed: false,
             }
         };
     for (id, action) in [
@@ -214,6 +215,7 @@ fn an_unsaved_file_content_refuses_every_close_over_it_until_its_client_lets_it_
             tab_id: moved_tab,
             panel_id: moved_panel,
             content_id,
+            leave_confirmed: false,
         },
     );
     let WorkbenchTabCloseBegin::Admitted(admission) =

@@ -247,7 +247,10 @@ impl TryFrom<WorkbenchRequest> for WorkbenchReadOrNavigationRequest {
             | WorkbenchRequest::WorkspaceIdle(_)
             | WorkbenchRequest::ConfiguredCommand(_)
             | WorkbenchRequest::Events(_)
-            | WorkbenchRequest::PaneGraphics(_)) => Err(request),
+            | WorkbenchRequest::PaneGraphics(_)
+            | WorkbenchRequest::Pages(_)
+            | WorkbenchRequest::PageOperation(_)
+            | WorkbenchRequest::PageHost(_)) => Err(request),
         }
     }
 }
@@ -1977,7 +1980,14 @@ impl PureWorkbenchAction {
             | WorkbenchAction::ContentCloseIfIdle { .. }
             | WorkbenchAction::WorkspaceClose { .. }
             | WorkbenchAction::WorkspaceCloseIfIdle { .. }
-            | WorkbenchAction::ProjectDissolveIfIdle { .. } => return None,
+            | WorkbenchAction::ProjectDissolveIfIdle { .. }
+            | WorkbenchAction::WebContentOpen { .. }
+            | WorkbenchAction::WebContentUpdate { .. }
+            | WorkbenchAction::WebContentSetMachine { .. }
+            | WorkbenchAction::WebContentSetProfile { .. }
+            | WorkbenchAction::BrowserProfileCreate { .. }
+            | WorkbenchAction::BrowserProfileDelete { .. }
+            | WorkbenchAction::BrowserProfileDeleteComplete { .. } => return None,
         })
     }
 }

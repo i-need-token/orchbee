@@ -206,7 +206,26 @@ import {
 	TerminalPresentationIdSchema,
 	WorkbenchContentIdSchema,
 	WorkbenchFileContentEditorSchema,
+	WorkbenchBrowserProfileIdSchema,
+	WorkbenchBrowserProfileNameSchema,
+	WorkbenchWebContentOpenerSchema,
+	WorkbenchWebContentProfileChoiceSchema,
+	WorkbenchWebContentTitleSchema,
+	WorkbenchWebContentUrlSchema,
 } from './workbench-semantic-contract';
+import {
+	PageHostRequestSchema,
+	PageHostResultSchema,
+	PageOperationRequestSchema,
+	PageOperationResultSchema,
+	PagesRequestSchema,
+	PagesResultSchema,
+	WORKBENCH_MAXIMUM_ENCODED_PAGE_HOST_REQUEST_BYTES,
+	WORKBENCH_MAXIMUM_ENCODED_PAGE_HOST_RESULT_BYTES,
+	WORKBENCH_MAXIMUM_ENCODED_PAGE_OPERATION_RESULT_BYTES,
+	WORKBENCH_MAXIMUM_ENCODED_PAGES_RESULT_BYTES,
+	WORKBENCH_MAXIMUM_ENCODED_WEB_PAGE_REQUEST_BYTES,
+} from './workbench-pages-contract';
 
 const WORKBENCH_MAXIMUM_ENCODED_WORKSPACE_ORDER_BYTES = 48 * 1024;
 
@@ -324,14 +343,32 @@ const WorkbenchAreaRelocateDestinationSchema = z.discriminatedUnion('kind', [
  * at a boundary among its Tabs that a window sends as the one after its current Tab there, or at
  * its end; or a new floating Area.
  */
+const WorkbenchNewContentTabDestinationSchema = z
+	.strictObject({
+		kind: z.literal('new-tab'),
+		terminalContextId: WorkbenchTerminalContextIdSchema,
+		index: WorkbenchNewTabIndexSchema.optional(),
+	})
+	.readonly();
 const WorkbenchFileOpenDestinationSchema = z.discriminatedUnion('kind', [
+	WorkbenchNewContentTabDestinationSchema,
+	WorkbenchFloatDestinationSchema,
+]);
+
+/**
+ * Where `content.web.open` puts a new page: as a file, or beside the caller's Panel by the layout's
+ * split structure alone, which the Server resolves.
+ */
+const WorkbenchWebOpenDestinationSchema = z.discriminatedUnion('kind', [
 	z
 		.strictObject({
-			kind: z.literal('new-tab'),
+			kind: z.literal('beside'),
 			terminalContextId: WorkbenchTerminalContextIdSchema,
-			index: WorkbenchNewTabIndexSchema.optional(),
+			tabId: WorkbenchTabIdSchema,
+			panelId: WorkbenchPanelIdSchema,
 		})
 		.readonly(),
+	WorkbenchNewContentTabDestinationSchema,
 	WorkbenchFloatDestinationSchema,
 ]);
 
@@ -828,7 +865,14 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 			destination: WorkbenchContentMoveDestinationSchema,
 		})
 		.readonly(),
-	z.strictObject({ kind: z.literal('content.close'), ...panelContent }).readonly(),
+	z
+		.strictObject({
+			kind: z.literal('content.close'),
+			...panelContent,
+			// A person confirmed leaving a page that asks before it is left.
+			leaveConfirmed: z.boolean().optional(),
+		})
+		.readonly(),
 	z.strictObject({ kind: z.literal('content.close-if-idle'), ...panelContent }).readonly(),
 	z
 		.strictObject({
@@ -891,6 +935,59 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 				value.label !== undefined || value.path !== undefined || value.editor !== undefined,
 			'An update changes at least one thing',
 		)
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('content.web.open'),
+			workspaceId: WorkbenchWorkspaceIdSchema,
+			machine: WorkbenchPlacementSchema,
+			profile: WorkbenchWebContentProfileChoiceSchema,
+			url: WorkbenchWebContentUrlSchema.optional(),
+			opener: WorkbenchWebContentOpenerSchema.optional(),
+			// The Peek page a window shows, which enters the layout under its identity.
+			adopt: WorkbenchContentIdSchema.optional(),
+			destination: WorkbenchWebOpenDestinationSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('content.web.update'),
+			contentId: WorkbenchContentIdSchema,
+			url: WorkbenchWebContentUrlSchema.optional(),
+			title: WorkbenchWebContentTitleSchema.optional(),
+		})
+		.refine(
+			(value) => value.url !== undefined || value.title !== undefined,
+			'An update changes at least one thing',
+		)
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('content.web.set-machine'),
+			contentId: WorkbenchContentIdSchema,
+			machine: WorkbenchPlacementSchema,
+			leaveConfirmed: z.boolean().optional(),
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('content.web.set-profile'),
+			contentId: WorkbenchContentIdSchema,
+			profile: WorkbenchWebContentProfileChoiceSchema,
+			leaveConfirmed: z.boolean().optional(),
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('browser-profile.create'),
+			name: WorkbenchBrowserProfileNameSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.enum(['browser-profile.delete', 'browser-profile.delete-complete']),
+			profileId: WorkbenchBrowserProfileIdSchema,
+		})
 		.readonly(),
 ]);
 
@@ -956,6 +1053,9 @@ export const WorkbenchRequestSchema = z
 		WorkbenchMachineReleaseRequestSchema,
 		WorkbenchUpdateCheckRequestSchema,
 		WorkbenchClientViewRequestSchema,
+		PagesRequestSchema,
+		PageOperationRequestSchema,
+		PageHostRequestSchema,
 	])
 	.refine((value) => {
 		let maximum = WORKBENCH_MAXIMUM_ENCODED_INTENT_BYTES;
@@ -997,6 +1097,17 @@ export const WorkbenchRequestSchema = z
 			maximum = WORKBENCH_MAXIMUM_ENCODED_CLIENT_LAYOUT_BYTES;
 		if (value.kind === 'workbench.command' && value.action.kind === 'workspace.move-block')
 			maximum = WORKBENCH_MAXIMUM_ENCODED_WORKSPACE_ORDER_BYTES;
+		if (
+			value.kind === 'workbench.page-operation' ||
+			(value.kind === 'workbench.command' &&
+				(value.action.kind === 'content.web.open' || value.action.kind === 'content.web.update')) ||
+			(value.kind === 'workbench.client-view' &&
+				value.action.kind === 'submit' &&
+				value.action.command.intent.kind === 'peek')
+		)
+			maximum = WORKBENCH_MAXIMUM_ENCODED_WEB_PAGE_REQUEST_BYTES;
+		if (value.kind === 'workbench.page-host')
+			maximum = WORKBENCH_MAXIMUM_ENCODED_PAGE_HOST_REQUEST_BYTES;
 		return encodedBytes(value) <= maximum;
 	}, 'Workbench request exceeds its encoded limit');
 
@@ -1100,6 +1211,9 @@ export const WorkbenchResponseSchema = z
 		WorkbenchMachineReleaseResultSchema,
 		WorkbenchUpdateCheckResultSchema,
 		WorkbenchClientViewResultSchema,
+		PagesResultSchema,
+		PageOperationResultSchema,
+		PageHostResultSchema,
 	])
 	.superRefine((value, context) => {
 		let maximum = WORKBENCH_MAXIMUM_ENCODED_INTENT_BYTES;
@@ -1157,6 +1271,12 @@ export const WorkbenchResponseSchema = z
 			maximum = WORKBENCH_MAXIMUM_ENCODED_AGENT_CATALOG_BYTES;
 		} else if (value.kind === 'workbench.agent-integration.result') {
 			maximum = WORKBENCH_MAXIMUM_ENCODED_AGENT_INTEGRATION_RESULT_BYTES;
+		} else if (value.kind === 'workbench.pages.result') {
+			maximum = WORKBENCH_MAXIMUM_ENCODED_PAGES_RESULT_BYTES;
+		} else if (value.kind === 'workbench.page-operation.result') {
+			maximum = WORKBENCH_MAXIMUM_ENCODED_PAGE_OPERATION_RESULT_BYTES;
+		} else if (value.kind === 'workbench.page-host.result') {
+			maximum = WORKBENCH_MAXIMUM_ENCODED_PAGE_HOST_RESULT_BYTES;
 		}
 
 		if (value.kind === 'workbench.command.result' && value.outcome.kind === 'workspaces-reordered')

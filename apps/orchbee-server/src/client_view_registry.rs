@@ -49,6 +49,8 @@ pub(crate) struct ViewCapabilities {
     /// The Tab each Area of Tabs of a view's Workspace shows, kept under `workbench-areas` and
     /// dropped otherwise, so that no Client finds a view through Areas its peer never named.
     pub(crate) shown_tabs: bool,
+    /// `peek`, under `workbench-web-pages`.
+    pub(crate) peek: bool,
 }
 impl ViewCapabilities {
     fn decodes(self, intent: &ClientViewIntent) -> bool {
@@ -56,6 +58,7 @@ impl ViewCapabilities {
             ClientViewIntent::TerminalFocus { .. } => self.terminal_focus,
             ClientViewIntent::ContentFocus { .. } => self.content_focus,
             ClientViewIntent::WorkspaceView { .. } => self.workspace_view,
+            ClientViewIntent::Peek { .. } => self.peek,
             _ => true,
         }
     }
@@ -96,6 +99,7 @@ impl Receipt {
             }
             ClientViewControlStatus::PopupOpened { .. }
             | ClientViewControlStatus::PopupClosed { .. }
+            | ClientViewControlStatus::PeekOpened { .. }
             | ClientViewControlStatus::PresentationRead { .. }
             | ClientViewControlStatus::ViewportRead { .. }
             | ClientViewControlStatus::NavigationRead { .. }
@@ -366,6 +370,7 @@ impl ClientViewRegistry {
                 },
                 ClientViewControlStatus::PopupOpened { .. }
                 | ClientViewControlStatus::PopupClosed { .. }
+                | ClientViewControlStatus::PeekOpened { .. }
                 | ClientViewControlStatus::PresentationRead { .. }
                 | ClientViewControlStatus::ViewportRead { .. }
                 | ClientViewControlStatus::NavigationRead { .. }
@@ -613,6 +618,12 @@ impl ClientViewRegistry {
                         view: view.clone(),
                     }
                 }
+                ClientViewCompletionOutcome::PeekOpened { content_id } => {
+                    ClientViewControlStatus::PeekOpened {
+                        content_id: content_id.clone(),
+                        view: view.clone(),
+                    }
+                }
                 ClientViewCompletionOutcome::Applied {} => {
                     ClientViewControlStatus::Applied { view: view.clone() }
                 }
@@ -715,8 +726,21 @@ struct Synchronized {
 
 /// Takes out of every Client record and view `outcome` carries what a peer cannot read: the kind
 /// unless its handshake answer lists `client-kind`, since one such as 0.1.0-beta.27 refuses a record
-/// that names it, and the unsaved file contents and shown Tabs unless it lists `workbench-areas`.
-pub(crate) fn for_peer(outcome: &mut ClientViewOutcome, client_kind: bool, workbench_areas: bool) {
+/// that names it, and the unsaved file contents and shown Tabs unless it lists `workbench-areas`. A
+/// peer without `workbench-web-pages` finds no Peek operation, which it could not decode.
+pub(crate) fn for_peer(
+    outcome: &mut ClientViewOutcome,
+    client_kind: bool,
+    workbench_areas: bool,
+    web_pages: bool,
+) {
+    if !web_pages
+        && let ClientViewOutcome::Operation { operation } = outcome
+        && matches!(operation.command.intent, ClientViewIntent::Peek { .. })
+    {
+        *outcome = ClientViewOutcome::NotFound {};
+        return;
+    }
     let clear = |client: &mut ClientViewRecord| {
         if !client_kind {
             client.client_kind = None;

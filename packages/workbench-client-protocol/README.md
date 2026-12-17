@@ -520,6 +520,21 @@ optional `branch` outcome. It consumes the
 independent Rust binding. The [Server](../../apps/orchbee-server/README.md#retained-worktree-continuation)
 owns the read.
 
+## Web pages
+
+The command binding takes the
+[web page commands](../../schemas/workbench/README.md#web-page-commands), their outcomes and
+rejection reasons, and `leaveConfirmed` on `content.close`; the Client view binding takes the
+`peek` intent and its `peek-opened` receipt. `workbench-pages-contract.ts` joins the main
+request/response unions with `workbench.pages`, `workbench.page-operation` and `workbench.page-host`
+and their results, and checks the byte budgets of their text, registry order and inbox identities
+as the Rust binding does. A command or Peek carrying a page address and a page operation take the
+32 KiB page request bound. The bindings consume the
+[command](../../schemas/workbench/v1/workbench-command-web-pages-conformance-v1.json),
+[Peek](../../schemas/workbench/v1/workbench-client-view-peek-conformance-v1.json) and
+[page request](../../schemas/workbench/v1/workbench-pages-conformance-v1.json) corpora with the
+independent Rust binding.
+
 ## Agent integration jobs
 
 `workbench-agent-integration-contract.ts` joins the main request/response unions with the job

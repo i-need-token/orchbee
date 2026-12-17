@@ -89,7 +89,15 @@ impl<X: Exchange> Exchanges<X> {
                             | WorkbenchRejectionReason::ContentUnavailable
                             | WorkbenchRejectionReason::AreaUnavailable
                             | WorkbenchRejectionReason::ContentUnsaved
-                            | WorkbenchRejectionReason::LastDockedArea => Reason::TargetUnavailable,
+                            | WorkbenchRejectionReason::LastDockedArea
+                            | WorkbenchRejectionReason::PageUnsaved
+                            | WorkbenchRejectionReason::ProfileUnavailable
+                            | WorkbenchRejectionReason::ProfileInUse
+                            | WorkbenchRejectionReason::ProfileNameTaken
+                            | WorkbenchRejectionReason::UrlInvalid
+                            | WorkbenchRejectionReason::AgentPagesDisabled => {
+                                Reason::TargetUnavailable
+                            }
                         };
                         return Err(before(reason));
                     }

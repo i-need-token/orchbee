@@ -146,6 +146,16 @@ impl WorkbenchService {
             WorkbenchRequest::MachineRelease(_) => false,
             // Only the Client connection knows whether its Client shows line counts.
             WorkbenchRequest::WorkspaceGit(_) => false,
+            // Only a Client connection hosts the Session's pages.
+            WorkbenchRequest::PageHost(_) => false,
+            WorkbenchRequest::Pages(_) => self.policy.read,
+            WorkbenchRequest::PageOperation(request) => {
+                if request.operation.reads() {
+                    self.policy.read
+                } else {
+                    self.policy.manage_navigation
+                }
+            }
             WorkbenchRequest::AgentView(request) => if request.action.mutating() { self.policy.manage_navigation } else { self.policy.read },
             WorkbenchRequest::Plugin(request) => self.policy.read && (!request.action.mutating() || (self.policy.create_terminal && self.policy.manage_terminal_lifecycle)),
             WorkbenchRequest::AgentIntegration(request) => self.policy.read && (!request.action.mutating() || (self.policy.create_terminal && self.policy.manage_terminal_lifecycle)),
@@ -300,7 +310,11 @@ impl WorkbenchService {
             return WorkbenchExecution::Response(busy_over_unread(request));
         }
         match &request {
-            WorkbenchRequest::PaneGraphics(_) | WorkbenchRequest::ConfiguredCommand(_) | WorkbenchRequest::Events(_) | WorkbenchRequest::SessionStop(_) | WorkbenchRequest::UpdateCheck(_) | WorkbenchRequest::MachineRelease(_) | WorkbenchRequest::WorkspaceGit(_) => return WorkbenchExecution::Response(unavailable_or_denied(request, true)),
+            WorkbenchRequest::PaneGraphics(_) | WorkbenchRequest::ConfiguredCommand(_) | WorkbenchRequest::Events(_) | WorkbenchRequest::SessionStop(_) | WorkbenchRequest::UpdateCheck(_) | WorkbenchRequest::MachineRelease(_) | WorkbenchRequest::WorkspaceGit(_) | WorkbenchRequest::PageHost(_) => return WorkbenchExecution::Response(unavailable_or_denied(request, true)),
+            // The page registry and page operations are not served yet.
+            WorkbenchRequest::Pages(_) | WorkbenchRequest::PageOperation(_) => {
+                return WorkbenchExecution::Response(unavailable_or_denied(request, false));
+            }
         WorkbenchRequest::Plugin(request) => {
                 return WorkbenchExecution::Response(WorkbenchResponse::Plugin(self.terminals.execute_plugin(request.clone())));
             }
@@ -657,6 +671,48 @@ fn busy_over_unread(request: WorkbenchRequest) -> WorkbenchResponse {
 
 pub(crate) fn unavailable_or_denied(request: WorkbenchRequest, denied: bool) -> WorkbenchResponse {
     match request {
+        WorkbenchRequest::Pages(request) => {
+            WorkbenchResponse::Pages(orchbee_workbench_protocol::PagesResult {
+                protocol_version: ProtocolVersion,
+                request_id: request.request_id,
+                session_id: request.session_id,
+                outcome: orchbee_workbench_protocol::PagesOutcome::Failed {
+                    reason: if denied {
+                        orchbee_workbench_protocol::PagesFailure::Denied
+                    } else {
+                        orchbee_workbench_protocol::PagesFailure::Unavailable
+                    },
+                },
+            })
+        }
+        WorkbenchRequest::PageOperation(request) => {
+            WorkbenchResponse::PageOperation(orchbee_workbench_protocol::PageOperationResult {
+                protocol_version: ProtocolVersion,
+                request_id: request.request_id,
+                session_id: request.session_id,
+                outcome: orchbee_workbench_protocol::PageOperationOutcome::Failed {
+                    reason: if denied {
+                        orchbee_workbench_protocol::PageOperationFailure::Denied
+                    } else {
+                        orchbee_workbench_protocol::PageOperationFailure::Unavailable
+                    },
+                },
+            })
+        }
+        WorkbenchRequest::PageHost(request) => {
+            WorkbenchResponse::PageHost(orchbee_workbench_protocol::PageHostResult {
+                protocol_version: ProtocolVersion,
+                request_id: request.request_id,
+                session_id: request.session_id,
+                outcome: orchbee_workbench_protocol::PageHostOutcome::Failed {
+                    reason: if denied {
+                        orchbee_workbench_protocol::PageHostFailure::Denied
+                    } else {
+                        orchbee_workbench_protocol::PageHostFailure::Unavailable
+                    },
+                },
+            })
+        }
         WorkbenchRequest::CloseOperationRead(read) => {
             WorkbenchResponse::CloseOperation(orchbee_workbench_protocol::CloseOperationResult {
                 protocol_version: read.protocol_version,
@@ -1404,6 +1460,15 @@ impl WorkbenchClientConnection<'_> {
         lane: orchbee_workbench_protocol::MultiplexLaneId,
     ) -> WorkbenchExecution {
         let owner = crate::local_terminal_service::PopupOwner::new(self.generation, lane);
+        if !self.named.workbench_web_pages && request.names_web_pages() {
+            return WorkbenchExecution::Response(unavailable_or_denied(request, true));
+        }
+        if let WorkbenchRequest::PageHost(_) = &request {
+            // The Session's page host attaches through its Desktop's own connection; it is not
+            // served yet.
+            let allowed = self.service.policy.read && self.service.policy.manage_navigation;
+            return WorkbenchExecution::Response(unavailable_or_denied(request, !allowed));
+        }
         if let WorkbenchRequest::PaneGraphics(graphics) = &request {
             let allowed = if graphics.action.writes() {
                 self.service.policy.manage_navigation
@@ -1732,6 +1797,7 @@ impl Naming {
             workspace_view: self.workbench_areas,
             unsaved_contents: self.workbench_areas,
             shown_tabs: self.workbench_areas,
+            peek: self.workbench_web_pages,
         }
     }
 }
@@ -1877,6 +1943,16 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
                     reason: Reason::TerminalBusy,
                 };
             }
+            // Nor can one without `workbench-web-pages` read a page's refusal, such as a page that
+            // asks before it is left; it reads that as busy too.
+            if !named.workbench_web_pages
+                && let WorkbenchCommandOutcome::Rejected { reason, .. } = &result.outcome
+                && reason.names_web_pages()
+            {
+                result.outcome = WorkbenchCommandOutcome::Unavailable {
+                    reason: Reason::TerminalBusy,
+                };
+            }
             if let WorkbenchCommandOutcome::Unavailable { reason } = &mut result.outcome {
                 *reason = match *reason {
                     Reason::TerminalLimitReached if !named.terminal_limit => Reason::ServerBusy,
@@ -1889,12 +1965,13 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
             WorkbenchExecution::Response(WorkbenchResponse::Command(result))
         }
         WorkbenchExecution::Response(WorkbenchResponse::ClientView(mut result))
-            if !named.client_kind || !named.workbench_areas =>
+            if !named.client_kind || !named.workbench_areas || !named.workbench_web_pages =>
         {
             crate::client_view_registry::for_peer(
                 &mut result.outcome,
                 named.client_kind,
                 named.workbench_areas,
+                named.workbench_web_pages,
             );
             WorkbenchExecution::Response(WorkbenchResponse::ClientView(result))
         }
@@ -1911,6 +1988,7 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
                     &mut control.outcome,
                     named.client_kind,
                     named.workbench_areas,
+                    named.workbench_web_pages,
                 );
             }
             WorkbenchExecution::Response(WorkbenchResponse::ConfiguredCommand(result))

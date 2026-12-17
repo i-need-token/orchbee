@@ -49,6 +49,7 @@ fn content_close(
             tab_id: context.tabs[0].tab_id.clone(),
             panel_id: panel_id.clone(),
             content_id: content_id.clone(),
+            leave_confirmed: false,
         },
     )
 }

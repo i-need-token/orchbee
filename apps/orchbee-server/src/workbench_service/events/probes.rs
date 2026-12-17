@@ -588,6 +588,7 @@ fn viewport(
             }
             ClientViewControlStatus::PopupOpened { .. }
             | ClientViewControlStatus::PopupClosed { .. }
+            | ClientViewControlStatus::PeekOpened { .. }
             | ClientViewControlStatus::PresentationRead { .. }
             | ClientViewControlStatus::NavigationRead { .. }
             | ClientViewControlStatus::TerminalAttentionRead { .. }

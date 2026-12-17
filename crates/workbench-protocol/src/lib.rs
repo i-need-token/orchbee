@@ -60,6 +60,24 @@ pub use command::{
     CurrentDirectoryRequest, CurrentDirectoryResult, MAXIMUM_CURRENT_DIRECTORY_BYTES,
 };
 pub use command::{
+    DesktopPresence, MAXIMUM_ENCODED_PAGE_HOST_REQUEST_BYTES,
+    MAXIMUM_ENCODED_PAGE_HOST_RESULT_BYTES, MAXIMUM_ENCODED_PAGE_OPERATION_RESULT_BYTES,
+    MAXIMUM_ENCODED_PAGES_RESULT_BYTES, MAXIMUM_ENCODED_WEB_PAGE_REQUEST_BYTES,
+    MAXIMUM_PAGE_CONSOLE_ENTRIES, MAXIMUM_PAGE_CONSOLE_TEXT_BYTES, MAXIMUM_PAGE_HOST_OPERATIONS,
+    MAXIMUM_PAGE_HOST_UNLOADS, MAXIMUM_PAGE_INPUT_TEXT_BYTES, MAXIMUM_PAGE_OPERATOR_NAME_BYTES,
+    MAXIMUM_PAGE_READ_BYTES, MAXIMUM_PAGE_SCREENSHOT_BYTES, MAXIMUM_PAGE_SELECT_VALUES,
+    MAXIMUM_PAGE_TIMEOUT_MS, MAXIMUM_PEEK_PAGES, MAXIMUM_REGISTERED_PAGES, PageCaller,
+    PageConsoleEntry, PageConsoleLevel, PageDebugEndpoint, PageDebugToken, PageElement,
+    PageFailure, PageHostAction, PageHostDeparture, PageHostFailure, PageHostInbox,
+    PageHostOperation, PageHostOutcome, PageHostRequest, PageHostResult, PageHostUnload,
+    PageImageType, PageInput, PageInputText, PageKey, PageLoadId, PageNavigation, PageOperation,
+    PageOperationFailure, PageOperationOutcome, PageOperationRequest, PageOperationResult,
+    PageOperator, PageOperatorName, PageReadSource, PageReadText, PageRegistry,
+    PageScrollDirection, PageState, PageWaitCondition, PagesFailure, PagesOutcome, PagesRequest,
+    PagesResult, PeekPage, RegisteredPage, WebContentPlacement, WebContentPlacementFallback,
+    WebContentProfileChoice, WorkbenchWebOpenDestination,
+};
+pub use command::{
     GitChanges, GitDivergence, MAXIMUM_WORKSPACE_GIT_BYTES, WorkspaceGitFailure,
     WorkspaceGitOutcome, WorkspaceGitRequest, WorkspaceGitResult,
 };

@@ -120,6 +120,28 @@ pub use client_attention::{
     MAXIMUM_ENCODED_CLIENT_ATTENTION_BYTES,
 };
 pub use content::{WorkbenchContentMoveDestination, WorkbenchFileOpenDestination};
+mod pages;
+pub use pages::{
+    DesktopPresence, MAXIMUM_ENCODED_PAGE_HOST_REQUEST_BYTES,
+    MAXIMUM_ENCODED_PAGE_HOST_RESULT_BYTES, MAXIMUM_ENCODED_PAGE_OPERATION_RESULT_BYTES,
+    MAXIMUM_ENCODED_PAGES_RESULT_BYTES, MAXIMUM_PAGE_CONSOLE_ENTRIES,
+    MAXIMUM_PAGE_CONSOLE_TEXT_BYTES, MAXIMUM_PAGE_HOST_OPERATIONS, MAXIMUM_PAGE_HOST_UNLOADS,
+    MAXIMUM_PAGE_INPUT_TEXT_BYTES, MAXIMUM_PAGE_OPERATOR_NAME_BYTES, MAXIMUM_PAGE_READ_BYTES,
+    MAXIMUM_PAGE_SCREENSHOT_BYTES, MAXIMUM_PAGE_SELECT_VALUES, MAXIMUM_PAGE_TIMEOUT_MS,
+    MAXIMUM_PEEK_PAGES, MAXIMUM_REGISTERED_PAGES, PageCaller, PageConsoleEntry, PageConsoleLevel,
+    PageDebugEndpoint, PageDebugToken, PageElement, PageFailure, PageHostAction, PageHostDeparture,
+    PageHostFailure, PageHostInbox, PageHostOperation, PageHostOutcome, PageHostRequest,
+    PageHostResult, PageHostUnload, PageImageType, PageInput, PageInputText, PageKey, PageLoadId,
+    PageNavigation, PageOperation, PageOperationFailure, PageOperationOutcome,
+    PageOperationRequest, PageOperationResult, PageOperator, PageOperatorName, PageReadSource,
+    PageReadText, PageRegistry, PageScrollDirection, PageState, PageWaitCondition, PagesFailure,
+    PagesOutcome, PagesRequest, PagesResult, PeekPage, RegisteredPage,
+};
+mod web_content;
+pub use web_content::{
+    MAXIMUM_ENCODED_WEB_PAGE_REQUEST_BYTES, WebContentPlacement, WebContentPlacementFallback,
+    WebContentProfileChoice, WorkbenchWebOpenDestination,
+};
 mod client_layout;
 mod client_layout_adjustment;
 pub use client_layout::{
@@ -1007,16 +1029,20 @@ pub enum WorkbenchAction {
         content_id: WorkbenchContentId,
         destination: WorkbenchContentMoveDestination,
     },
-    /// Close a Panel's content: a terminal content with its child terminals, or a file content,
-    /// which the Server refuses while a window holds unsaved edits of it. Its Panel closes, then
-    /// its emptied Tab, then its emptied floating Area. Sent only to a Server that lists
-    /// `workbench-areas`.
+    /// Close a Panel's content: a terminal content with its child terminals, a file content,
+    /// which the Server refuses while a window holds unsaved edits of it, or a web page, which it
+    /// refuses as `page-unsaved` while the page asks before it is left, unless the person
+    /// confirmed leaving it in the window that sends `leave_confirmed`. Its Panel closes, then its
+    /// emptied Tab, then its emptied floating Area. Sent only to a Server that lists
+    /// `workbench-areas`, and with `leave_confirmed` only to one that lists `workbench-web-pages`.
     #[serde(rename = "content.close")]
     ContentClose {
         terminal_context_id: WorkbenchTerminalContextId,
         tab_id: WorkbenchTabId,
         panel_id: WorkbenchPanelId,
         content_id: WorkbenchContentId,
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        leave_confirmed: bool,
     },
     /// `content.close` only after the authority's own evidence shows that the content's terminals
     /// run nothing beyond an idle shell; otherwise `confirmation_required`.
@@ -1130,6 +1156,93 @@ pub enum WorkbenchAction {
     /// name cardinality (not-found/single/ambiguous).
     #[serde(rename = "launch-profile.delete")]
     LaunchProfileDelete { selector: LaunchProfileSelector },
+    /// Open a web page in a Workspace: a new page at `url`, or a blank one without it, or, with
+    /// `adopt`, the page a Desktop window shows as its Peek, which enters the layout under its
+    /// identity. A page of the Workspace already showing `url` on the same machine and profile in
+    /// the Area the new one would join is shown again instead, without loading. Sent only to a
+    /// Server that lists `workbench-web-pages`.
+    #[serde(rename = "content.web.open")]
+    WebContentOpen {
+        workspace_id: WorkbenchWorkspaceId,
+        machine: WorkbenchPlacement,
+        profile: WebContentProfileChoice,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        url: Option<crate::WebContentUrl>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        opener: Option<crate::WebContentOpener>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        adopt: Option<WorkbenchContentId>,
+        destination: WorkbenchWebOpenDestination,
+    },
+    /// Record the address or title a page shows now. Only the Session's page host sends it, which
+    /// the Server may coalesce. Sent only to a Server that lists `workbench-web-pages`.
+    #[serde(rename = "content.web.update")]
+    WebContentUpdate {
+        content_id: WorkbenchContentId,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        url: Option<crate::WebContentUrl>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        title: Option<crate::WebContentTitle>,
+    },
+    /// Move a page to another machine, where it loads its address again as a new instance; the
+    /// Server refuses it as `page-unsaved` while the page asks before it is left, unless
+    /// `leave_confirmed`. Sent only to a Server that lists `workbench-web-pages`.
+    #[serde(rename = "content.web.set-machine")]
+    WebContentSetMachine {
+        content_id: WorkbenchContentId,
+        machine: WorkbenchPlacement,
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        leave_confirmed: bool,
+    },
+    /// Give a page another profile, with which it loads its address again as a new instance; the
+    /// Server refuses it as `page-unsaved` while the page asks before it is left, unless
+    /// `leave_confirmed`. Sent only to a Server that lists `workbench-web-pages`.
+    #[serde(rename = "content.web.set-profile")]
+    WebContentSetProfile {
+        content_id: WorkbenchContentId,
+        profile: WebContentProfileChoice,
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        leave_confirmed: bool,
+    },
+    /// Add a named profile to the Session's catalog. Sent only to a Server that lists
+    /// `workbench-web-pages`.
+    #[serde(rename = "browser-profile.create")]
+    BrowserProfileCreate { name: crate::BrowserProfileName },
+    /// Start deleting a named profile that no page uses, in any Workspace or Peek: it stays in the
+    /// catalog as `deleting`, which no new page takes, until the page host has cleared its logins
+    /// on every machine. Asking again while it is deleting asks the page host to clear them again.
+    /// Sent only to a Server that lists `workbench-web-pages`.
+    #[serde(rename = "browser-profile.delete")]
+    BrowserProfileDelete {
+        profile_id: crate::WorkbenchBrowserProfileId,
+    },
+    /// The page host cleared a deleting profile's logins on every machine, so it leaves the
+    /// catalog. Only the Session's page host sends it. Sent only to a Server that lists
+    /// `workbench-web-pages`.
+    #[serde(rename = "browser-profile.delete-complete")]
+    BrowserProfileDeleteComplete {
+        profile_id: crate::WorkbenchBrowserProfileId,
+    },
 }
 
 /// Structural destination for a retained Panel. An omitted context uses the
@@ -1397,6 +1510,12 @@ pub enum WorkbenchRequest {
     TerminalRuntime(TerminalRuntimeRequest),
     #[serde(rename = "workbench.workspace-idle")]
     WorkspaceIdle(WorkspaceIdleRequest),
+    #[serde(rename = "workbench.pages")]
+    Pages(PagesRequest),
+    #[serde(rename = "workbench.page-operation")]
+    PageOperation(PageOperationRequest),
+    #[serde(rename = "workbench.page-host")]
+    PageHost(PageHostRequest),
     #[serde(rename = "workbench.client-view")]
     ClientView(WorkbenchClientViewRequest),
     #[serde(rename = "workbench.workspace-group-close")]
@@ -1478,6 +1597,21 @@ pub enum WorkbenchRejectionReason {
     /// The command would take a Workspace's last docked Area of Tabs out of its layout: float it,
     /// or join it to a floating Area.
     LastDockedArea,
+    /// The page asks before it is left, as when a form holds unsent input: a person decides in a
+    /// Desktop window, and no command decides for them.
+    PageUnsaved,
+    /// The named profile is not one a page can take: no named profile of the catalog, one being
+    /// deleted, or no live Temporary instance.
+    ProfileUnavailable,
+    /// A page uses the profile, in a Workspace or a Peek.
+    ProfileInUse,
+    /// The catalog names a profile that way already, in any case.
+    ProfileNameTaken,
+    /// The address is no page address the Server opens.
+    UrlInvalid,
+    /// The setting that lets Agents use web pages is off, so the Server refuses page commands
+    /// that come through the Session API rather than from a window.
+    AgentPagesDisabled,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -1819,6 +1953,47 @@ pub enum WorkbenchCommandOutcome {
     FileContentUpdated {
         revision: WorkbenchRevision,
     },
+    /// The page sits in `panel_id` of `tab_id`: placed there as `placed` says, with `fallback`
+    /// when a `beside` page became a new Tab after the caller's instead; or, with `existing`, the
+    /// page that already showed the address there, shown again without loading and without
+    /// `placed`.
+    WebContentOpened {
+        revision: WorkbenchRevision,
+        content_id: WorkbenchContentId,
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        placed: Option<WebContentPlacement>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        fallback: Option<WebContentPlacementFallback>,
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        existing: bool,
+    },
+    /// The page shows what the command asked; a Peek page's change leaves the revision as it was.
+    WebContentUpdated {
+        revision: WorkbenchRevision,
+    },
+    BrowserProfileCreated {
+        revision: WorkbenchRevision,
+        profile_id: crate::WorkbenchBrowserProfileId,
+    },
+    /// The profile is `deleting` until the page host has cleared its logins on every machine.
+    BrowserProfileDeleting {
+        revision: WorkbenchRevision,
+    },
+    /// The profile left the catalog.
+    BrowserProfileDeleted {
+        revision: WorkbenchRevision,
+    },
     /// One catalog entry committed; `revision` is the new Workbench revision
     /// (every committed command advances it) and `catalog_revision` is the
     /// new catalog-private counter.
@@ -1924,6 +2099,12 @@ pub enum WorkbenchResponse {
     TerminalRuntime(TerminalRuntimeResult),
     #[serde(rename = "workbench.workspace-idle.result")]
     WorkspaceIdle(WorkspaceIdleResult),
+    #[serde(rename = "workbench.pages.result")]
+    Pages(PagesResult),
+    #[serde(rename = "workbench.page-operation.result")]
+    PageOperation(PageOperationResult),
+    #[serde(rename = "workbench.page-host.result")]
+    PageHost(PageHostResult),
     #[serde(rename = "workbench.client-view.result")]
     ClientView(WorkbenchClientViewResult),
     #[serde(rename = "workbench.workspace-group-close.result")]
@@ -1967,7 +2148,8 @@ pub fn parse_workbench_request(encoded: &[u8]) -> Result<WorkbenchRequest, Contr
         encoded,
         MAXIMUM_ENCODED_CLIENT_LAYOUT_BYTES
             .max(crate::MAXIMUM_ENCODED_LAYOUT_COMMAND_BYTES)
-            .max(MAXIMUM_GRAPHICS_REQUEST_BYTES),
+            .max(MAXIMUM_GRAPHICS_REQUEST_BYTES)
+            .max(MAXIMUM_ENCODED_PAGE_HOST_REQUEST_BYTES),
     )?;
     let request: WorkbenchRequest =
         serde_json::from_slice(encoded).map_err(|_error| ContractError::InvalidDocument)?;
@@ -1981,6 +2163,12 @@ pub fn parse_workbench_request(encoded: &[u8]) -> Result<WorkbenchRequest, Contr
 /// terminal-launch actions.
 fn validate_request(request: &WorkbenchRequest) -> Result<(), ContractError> {
     if let WorkbenchRequest::Settings(request) = request {
+        return request.validate();
+    }
+    if let WorkbenchRequest::PageOperation(request) = request {
+        return request.validate();
+    }
+    if let WorkbenchRequest::PageHost(request) = request {
         return request.validate();
     }
     if let WorkbenchRequest::PaneGraphics(request) = request {
@@ -2129,6 +2317,11 @@ fn validate_request(request: &WorkbenchRequest) -> Result<(), ContractError> {
             path: None,
             editor: None,
             ..
+        }
+        | WorkbenchAction::WebContentUpdate {
+            url: None,
+            title: None,
+            ..
         } => true,
         // A relocation moves one Tab or one Tab Group.
         WorkbenchAction::TabRelocate {
@@ -2146,6 +2339,28 @@ fn validate_request(request: &WorkbenchRequest) -> Result<(), ContractError> {
 fn request_byte_limit(request: &WorkbenchRequest) -> usize {
     if matches!(request, WorkbenchRequest::Settings(_)) {
         return MAXIMUM_SETTINGS_REQUEST_BYTES;
+    }
+    if matches!(request, WorkbenchRequest::PageHost(_)) {
+        return MAXIMUM_ENCODED_PAGE_HOST_REQUEST_BYTES;
+    }
+    if matches!(request, WorkbenchRequest::PageOperation(_))
+        || matches!(
+            request,
+            WorkbenchRequest::Command(WorkbenchCommand {
+                action: WorkbenchAction::WebContentOpen { .. }
+                    | WorkbenchAction::WebContentUpdate { .. },
+                ..
+            })
+        )
+        || matches!(
+            request,
+            WorkbenchRequest::ClientView(WorkbenchClientViewRequest {
+                action: ClientViewAction::Submit { command },
+                ..
+            }) if matches!(command.intent, ClientViewIntent::Peek { .. })
+        )
+    {
+        return MAXIMUM_ENCODED_WEB_PAGE_REQUEST_BYTES;
     }
     if matches!(request, WorkbenchRequest::PaneGraphics(_)) {
         return MAXIMUM_GRAPHICS_REQUEST_BYTES;
@@ -2235,7 +2450,9 @@ pub fn serialize_workbench_request(request: &WorkbenchRequest) -> Result<Vec<u8>
 pub fn parse_workbench_response(encoded: &[u8]) -> Result<WorkbenchResponse, ContractError> {
     enforce_encoded_limit(
         encoded,
-        MAXIMUM_ENCODED_SNAPSHOT_RESULT_BYTES.max(MAXIMUM_ENCODED_PLUGIN_RESULT_BYTES),
+        MAXIMUM_ENCODED_SNAPSHOT_RESULT_BYTES
+            .max(MAXIMUM_ENCODED_PLUGIN_RESULT_BYTES)
+            .max(MAXIMUM_ENCODED_PAGE_OPERATION_RESULT_BYTES),
     )?;
     let response =
         serde_json::from_slice(encoded).map_err(|_error| ContractError::InvalidDocument)?;
@@ -2257,6 +2474,26 @@ fn validate_response(response: &WorkbenchResponse, encoded: &[u8]) -> Result<(),
         ..
     }) = response
         && candidate_ids.len() > MAXIMUM_LAUNCH_PROFILE_CANDIDATES
+    {
+        return Err(ContractError::InvalidDocument);
+    }
+    // A page placed anew says where; one already open says nothing of placing; only a new Tab
+    // may stand in for `beside`.
+    if let WorkbenchResponse::Command(WorkbenchCommandResult {
+        outcome:
+            WorkbenchCommandOutcome::WebContentOpened {
+                placed,
+                fallback,
+                existing,
+                ..
+            },
+        ..
+    }) = response
+        && !(match (existing, placed) {
+            (true, None) => fallback.is_none(),
+            (false, Some(placed)) => fallback.is_none() || *placed == WebContentPlacement::NewTab,
+            _ => false,
+        })
     {
         return Err(ContractError::InvalidDocument);
     }
@@ -2328,6 +2565,18 @@ fn validate_response(response: &WorkbenchResponse, encoded: &[u8]) -> Result<(),
         }
         WorkbenchResponse::WorkspaceIdle(result) => {
             enforce_encoded_limit(encoded, MAXIMUM_ENCODED_WORKSPACE_IDLE_RESULT_BYTES)?;
+            result.validate()
+        }
+        WorkbenchResponse::Pages(result) => {
+            enforce_encoded_limit(encoded, MAXIMUM_ENCODED_PAGES_RESULT_BYTES)?;
+            result.validate()
+        }
+        WorkbenchResponse::PageOperation(result) => {
+            enforce_encoded_limit(encoded, MAXIMUM_ENCODED_PAGE_OPERATION_RESULT_BYTES)?;
+            result.validate()
+        }
+        WorkbenchResponse::PageHost(result) => {
+            enforce_encoded_limit(encoded, MAXIMUM_ENCODED_PAGE_HOST_RESULT_BYTES)?;
             result.validate()
         }
         WorkbenchResponse::WorkspaceMetadata(result) => {

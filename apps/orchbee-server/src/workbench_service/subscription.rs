@@ -2,7 +2,7 @@
 //! Multiplex subscription admission separately excludes reads with delivery side effects.
 use orchbee_workbench_protocol::{
     AgentManifestsAction, ClientViewAction, ConfigurationAction, ConfiguredCommandAction,
-    NotificationAction, PaneGraphicsAction, PanelAgentAction, PanelMetadataAction,
+    NotificationAction, PageHostAction, PaneGraphicsAction, PanelAgentAction, PanelMetadataAction,
     SemanticEventsAction, SettingsOperation, TabDuplicateAction, TabSetCloseAction,
     WindowTitleAction, WorkbenchRequest, WorkbenchWorktreeAction, WorkspaceMetadataAction,
 };
@@ -27,6 +27,15 @@ pub(crate) fn subscription_request(request: &WorkbenchRequest) -> bool {
         WorkbenchRequest::WorkspaceIdle(_) => true,
         // It reads Git and changes nothing.
         WorkbenchRequest::WorktreeRemovalFacts(_) => true,
+        // The registry publishes its own revisions.
+        WorkbenchRequest::Pages(_) => true,
+        // An operation commits nothing; what it changes on a page arrives as the page host's
+        // report.
+        WorkbenchRequest::PageOperation(_) => true,
+        // The inbox publishes its own revisions; the host's reports change the registry.
+        WorkbenchRequest::PageHost(request) => {
+            matches!(request.action, PageHostAction::Attach {})
+        }
         WorkbenchRequest::Configuration(request) => {
             matches!(request.action, ConfigurationAction::Current)
         }

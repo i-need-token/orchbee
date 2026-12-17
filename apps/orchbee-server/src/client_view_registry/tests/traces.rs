@@ -8,6 +8,7 @@ const EVERY_CAPABILITY: ViewCapabilities = ViewCapabilities {
     workspace_view: true,
     unsaved_contents: true,
     shown_tabs: true,
+    peek: true,
 };
 
 fn replay(tape: &[u8]) -> Result<(), String> {
