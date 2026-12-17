@@ -1,6 +1,8 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import type { KeyboardShortcutChord } from '@orchbee/keyboard-shortcuts';
 import * as React from 'react';
 
+import type { WorkbenchLayoutStorage } from '../../workbench-layout-storage';
 import type { WorkbenchConfiguredCommandKeys } from '../model/workbench-configured-command-keys';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
@@ -15,6 +17,10 @@ import type {
 	WorkbenchShortcutBindings,
 } from '../utils/workbench-shortcuts';
 import { findWorkbenchWebPage } from './findWorkbenchWebPage';
+import {
+	readWebPageSandboxWarningDismissed,
+	writeWebPageSandboxWarningDismissed,
+} from './web-page-sandbox-warning-storage';
 import { readWebPageKey, webPageKeys } from './web-page-shortcuts';
 import { WebPageSlots } from './WebPageSlots';
 
@@ -25,6 +31,8 @@ interface UseWorkbenchWebPagesOptions {
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly scopedShortcutBindings: readonly WorkbenchScopedShortcutBinding[] | undefined;
 	readonly shortcutBindings: WorkbenchShortcutBindings;
+	/** The install's own records, where the sandbox warning's dismissal is kept. */
+	readonly storage: WorkbenchLayoutStorage | undefined;
 	readonly system: string;
 	readonly webPages: WorkbenchWebPages | undefined;
 }
@@ -91,6 +99,7 @@ export function useWorkbenchWebPages({
 	projectWorkspaceRuntime,
 	scopedShortcutBindings,
 	shortcutBindings,
+	storage,
 	system,
 	webPages,
 }: UseWorkbenchWebPagesOptions): WorkbenchWebPageHost | null {
@@ -98,10 +107,26 @@ export function useWorkbenchWebPages({
 		() => (webPages === undefined ? null : new WebPageSlots(webPages, document)),
 		[webPages],
 	);
-	const ready = React.useSyncExternalStore(
+	const sandboxed = React.useSyncExternalStore(
 		webPages?.subscribe ?? unsubscribed,
-		() => webPages !== undefined && webPages.getSnapshot().sandboxed !== null,
+		() => webPages?.getSnapshot().sandboxed ?? null,
 	);
+	const ready = sandboxed !== null;
+	const [sandboxWarningDismissed, setSandboxWarningDismissed] = React.useState(() =>
+		readWebPageSandboxWarningDismissed(storage),
+	);
+	React.useEffect(() => {
+		// A dismissal holds while the sandbox stays off: Desktop sends its state once per start, and one
+		// that has the sandbox again ends it, so the warning shows again whenever the sandbox is next off.
+		if (sandboxed === true && sandboxWarningDismissed) {
+			writeWebPageSandboxWarningDismissed(storage, false);
+		}
+	}, [sandboxWarningDismissed, sandboxed, storage]);
+	const dismissSandboxWarning = useMemoizedFn((): void => {
+		setSandboxWarningDismissed(true);
+		writeWebPageSandboxWarningDismissed(storage, true);
+	});
+	const sandboxWarning = sandboxed === false && !sandboxWarningDismissed;
 	const keys = React.useMemo(() => {
 		const chords: KeyboardShortcutChord[] = [];
 		for (const bound of Object.values(shortcutBindings)) if (bound !== null) chords.push(bound);
@@ -157,14 +182,16 @@ export function useWorkbenchWebPages({
 				? null
 				: {
 						commands,
+						dismissSandboxWarning,
 						focus: slots.focus,
 						isCovered: slots.isCovered,
 						pages: webPages,
 						platform,
 						register: slots.register,
+						sandboxWarning,
 						subscribeCovered: slots.subscribeCovered,
 						system,
 					},
-		[commands, platform, ready, slots, system, webPages],
+		[commands, dismissSandboxWarning, platform, ready, sandboxWarning, slots, system, webPages],
 	);
 }

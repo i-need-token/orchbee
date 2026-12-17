@@ -61,6 +61,8 @@ export const webPageMessages = defineMessages({
 	popupClose: message('webPages.popup.close'),
 	profile: message('webPages.profile'),
 	reload: message('webPages.reload'),
+	sandboxWarning: message('webPages.sandboxWarning'),
+	sandboxWarningDismiss: message('webPages.sandboxWarning.dismiss'),
 	signIn: message('webPages.signIn'),
 	signInCancel: message('webPages.signIn.cancel'),
 	signInPassword: message('webPages.signIn.password'),
