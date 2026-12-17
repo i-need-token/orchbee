@@ -274,6 +274,14 @@ export class PageReferences {
 		return backendNodeId;
 	}
 
+	/**
+	 * The reference of element `backendNodeId` for `operator` in load `loadId`, as for an element the
+	 * person picked for an Agent: the number the element has for that operator, or a new one.
+	 */
+	issue(operator: string, backendNodeId: number, loadId: string): number {
+		return this.#number(this.#table(operator, loadId), backendNodeId);
+	}
+
 	/** Reads the page's interactive elements for `operator`, giving each its reference. */
 	async snapshot(
 		debug: PageDebugger,
@@ -281,11 +289,7 @@ export class PageReferences {
 		operator: string,
 		loadId: string,
 	): Promise<string> {
-		let table = this.#tables.get(operator);
-		if (table?.loadId !== loadId || table.elements.size >= MAXIMUM_REFERENCES) {
-			table = { elements: new Map(), loadId, numbers: new Map() };
-			this.#tables.set(operator, table);
-		}
+		const table = this.#table(operator, loadId);
 		const lines = await this.#frame(debug, run, table, undefined, 0, new Set());
 		const snapshot = lines.join('\n').trim();
 		return snapshot === '' ? '(no interactive elements)' : snapshot;
@@ -341,6 +345,16 @@ export class PageReferences {
 		await run.within(this.#hint(debug, nodes));
 		if (depth < MAXIMUM_FRAME_DEPTH) await this.#frames(debug, run, table, nodes, depth, visited);
 		return render(nodes, roots);
+	}
+
+	/** The references of `operator` in load `loadId`, which start anew past their bound. */
+	#table(operator: string, loadId: string): ReferenceTable {
+		let table = this.#tables.get(operator);
+		if (table?.loadId !== loadId || table.elements.size >= MAXIMUM_REFERENCES) {
+			table = { elements: new Map(), loadId, numbers: new Map() };
+			this.#tables.set(operator, table);
+		}
+		return table;
 	}
 
 	#number(table: ReferenceTable, backendNodeId: number): number {

@@ -9,8 +9,36 @@ const DesktopWebIdentitySchema = z
 /** The web content a message is about, by the `contentId` the Session's Workbench gave it. */
 export const DesktopWebPageIdSchema = DesktopWebIdentitySchema;
 
-/** Main's number for one question about a page, one still, or one download, which an answer names. */
+/**
+ * The number of one question about a page, one still, download or pick, or one request, which an
+ * answer names.
+ */
 const DesktopWebPageNumberSchema = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
+
+/**
+ * An element the person picked in a page, named for a reference, made of the page's untrusted text
+ * made safe to type into a terminal: the page's address without its query, fragment or
+ * credentials, or its site alone; the element's role, else its tag; its accessible name, else its
+ * text, on one line of at most 80 characters with no control or format characters, never the value
+ * of what a person types into; and up to three enclosing landmarks, else its nearest parents, then
+ * its tag, joined by ` > `.
+ */
+const DesktopWebPagePickedSchema = z.strictObject({
+	address: z
+		.string()
+		.max(512)
+		.regex(/^https?:\/\/[!-~]+$/u),
+	name: z
+		.string()
+		.max(160)
+		.regex(/^[^\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]*$/u),
+	path: z
+		.string()
+		.max(200)
+		.regex(/^[a-z][a-z0-9-]*(?: > [a-z][a-z0-9-]*)*$/u),
+	pickId: DesktopWebPageNumberSchema,
+	role: z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,39}$/u),
+});
 
 /**
  * An absolute `http` or `https` address as a browser serializes it, as the Workbench bounds a web
@@ -168,6 +196,9 @@ function uniqueContents(items: readonly { readonly contentId: string }[]): boole
  * - Before the document shows another Session, the leave check of every page the window runs, and
  *   that the window stays after all, which loads the pages the check unloaded again at once; they
  *   load again shortly by themselves too.
+ * - The person's selection of an element of a page, which then takes the keyboard, and its end
+ *   without a pick; and the reference `@eN` of an element picked for the Agent of a terminal, by
+ *   the terminal's presentation, which only that Agent's operations resolve.
  */
 export const DesktopWebPagesRendererMessageSchema = z.discriminatedUnion('type', [
 	z.strictObject({
@@ -285,6 +316,21 @@ export const DesktopWebPagesRendererMessageSchema = z.discriminatedUnion('type',
 		type: z.literal('desktop-web-pages-leave-requested'),
 	}),
 	z.strictObject({ type: z.literal('desktop-web-pages-stay-requested') }),
+	z.strictObject({
+		contentId: DesktopWebPageIdSchema,
+		type: z.literal('desktop-web-page-pick-requested'),
+	}),
+	z.strictObject({
+		contentId: DesktopWebPageIdSchema,
+		type: z.literal('desktop-web-page-pick-cancelled'),
+	}),
+	z.strictObject({
+		contentId: DesktopWebPageIdSchema,
+		pickId: DesktopWebPageNumberSchema,
+		presentationId: DesktopWebIdentitySchema,
+		referenceId: DesktopWebPageNumberSchema,
+		type: z.literal('desktop-web-page-reference-requested'),
+	}),
 ]);
 
 /** A failure Chromium names, as `net::ERR_CONNECTION_REFUSED` is named without its prefix. */
@@ -378,8 +424,9 @@ const DesktopWebPageDownloadSchema = z.strictObject({
  *   address and title it shows, none before its first address, whether it loads, can go back or
  *   forward, the zoom of what it shows, the card it shows instead of itself, the permissions it and
  *   its popups ask for, the JavaScript dialog of the topmost of them that shows one, its last
- *   downloads, the popup it shows, and whether a program may connect to it through its debug
- *   connection, which the address bar shows while it is open.
+ *   downloads, the popup it shows, whether a program may connect to it through its debug
+ *   connection, which the address bar shows while it is open, and whether the person selects an
+ *   element of it.
  * - That a page took the keyboard, when the document lets go of its own focused element.
  * - A still of a page the layout covers, which the document shows where the page was, below the
  *   header for a still of its popup, and answers once shown; Main then hides the page. Main sends
@@ -395,6 +442,10 @@ const DesktopWebPageDownloadSchema = z.strictObject({
  *   as the pages it names ask before they are left, while the others load again; or failed.
  * - The pages that ask before they are left, after the leave check of every page; the others
  *   unloaded.
+ * - How the person's selection of an element of a page ended: with the element picked, or none, as
+ *   when the person ended it, the page left its document or the person could no longer use it. And
+ *   the reference a pick gives the Agent of a terminal, none once the page left the document the
+ *   element was picked in.
  */
 export const DesktopWebPagesMainMessageSchema = z.discriminatedUnion('type', [
 	z.strictObject({ sandboxed: z.boolean(), type: z.literal('desktop-web-pages-ready') }),
@@ -408,6 +459,7 @@ export const DesktopWebPagesMainMessageSchema = z.discriminatedUnion('type', [
 		downloads: z.array(DesktopWebPageDownloadSchema).max(8),
 		loading: z.boolean(),
 		permissionPrompts: z.array(DesktopWebPagePermissionPromptSchema).max(16),
+		picking: z.boolean(),
 		popup: DesktopWebPagePopupSchema.nullable(),
 		title: z.string().max(1024),
 		type: z.literal('desktop-web-page-state'),
@@ -472,6 +524,16 @@ export const DesktopWebPagesMainMessageSchema = z.discriminatedUnion('type', [
 		contentIds: z.array(DesktopWebPageIdSchema).max(4096),
 		leaveId: DesktopWebPageNumberSchema,
 		type: z.literal('desktop-web-pages-left'),
+	}),
+	z.strictObject({
+		contentId: DesktopWebPageIdSchema,
+		picked: DesktopWebPagePickedSchema.nullable(),
+		type: z.literal('desktop-web-page-pick-ended'),
+	}),
+	z.strictObject({
+		element: DesktopWebPageNumberSchema.nullable(),
+		referenceId: DesktopWebPageNumberSchema,
+		type: z.literal('desktop-web-page-reference'),
 	}),
 ]);
 

@@ -1,5 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 
+import type { Input } from 'electron';
 import { z } from 'zod';
 
 import {
@@ -22,6 +23,7 @@ import {
 import { holdsTextExpression, TEXT_EXPRESSION } from './page-scripts';
 import { PageDebugger } from './PageDebugger';
 import { PageInteraction } from './PageInteraction';
+import { PagePicker, type PickedElement } from './PagePicker';
 import { PageReferences } from './PageReferences';
 import { PageRelay } from './PageRelay';
 import type { PageDialog, PageSurface } from './PageSurface';
@@ -44,6 +46,8 @@ const ANSWER_MILLISECONDS = 5_000;
 /** Chromium's `net::ERR_ABORTED`: another navigation, or a download, replaced the load. */
 const ERR_ABORTED = -3;
 const DONE: PageOperationOutcome = { kind: 'done' };
+/** How many of its last picks a page keeps for the references the document asks of them. */
+const KEPT_PICKS = 16;
 
 const LogEntrySchema = z.object({
 	entry: z.object({
@@ -63,13 +67,21 @@ function nextLoadId(): string {
 	return String(lastLoadId);
 }
 
+/** The last pick id handed out: the picks of every page differ, as the document names them. */
+let lastPickId = 0;
+
 function failed(reason: OperationFailure['reason']): PageFailedOutcome {
 	return { kind: 'failed', reason };
 }
 
 /** Whose references an operation uses: each terminal's Agent reads its own. */
 function operatorKey(operator: PageOperator): string {
-	return operator.kind === 'terminal' ? `terminal:${operator.presentationId}` : 'external';
+	return operator.kind === 'terminal' ? terminalKey(operator.presentationId) : 'external';
+}
+
+/** The references of the Agent of terminal `presentationId`. */
+function terminalKey(presentationId: string): string {
+	return `terminal:${presentationId}`;
 }
 
 /** A PNG image's size, from its header. */
@@ -102,6 +114,9 @@ interface ConsoleRecord {
 	readonly text: string;
 }
 
+/** An element the person picked in the page, as the document hears of it. */
+type PagePick = Omit<PickedElement, 'backendNodeId'> & { readonly pickId: number };
+
 /** What the operations need of the page they run on. */
 export interface PageOperationsOwner {
 	/** Navigates the page as the document's address bar does, opening a page that closed itself again. */
@@ -114,6 +129,8 @@ export interface PageOperationsOwner {
 	dialogClosed(): void;
 	/** The JavaScript dialog of the page that waits for the person, if one does. */
 	heldDialog(): PageDialogNote | null;
+	/** The person's selection of an element of the page ended: with the element picked, or none. */
+	picked(pick: PagePick | null): void;
 }
 
 /**
@@ -166,6 +183,9 @@ export class PageOperations {
 	 */
 	#relayDriven = false;
 	#sending = 0;
+	/** The person's selection of an element, while one runs, and the elements picked in the load. */
+	#picker: PagePicker | null = null;
+	readonly #picks = new Map<number, number>();
 
 	constructor(owner: PageOperationsOwner, surface: PageSurface) {
 		this.#owner = owner;
@@ -176,12 +196,12 @@ export class PageOperations {
 		this.#follow(surface);
 	}
 
-	/** Whether the page asked before it was left in its current load. */
 	/** Whether an operation runs on the page now. */
 	get running(): boolean {
 		return this.#runs.size > 0;
 	}
 
+	/** Whether the page asked before it was left in its current load. */
 	get confirmsLeaving(): boolean {
 		return this.#confirmsLeaving;
 	}
@@ -202,9 +222,52 @@ export class PageOperations {
 		this.#owner.debugConnectionChanged();
 	}
 
+	/** Whether the person selects an element of the page now. */
+	get picking(): boolean {
+		return this.#picker !== null;
+	}
+
+	/**
+	 * Starts the person's selection of an element of the page, unless it shows a card instead; the
+	 * owner hears how it ended. Whether a selection runs.
+	 */
+	pick(): boolean {
+		if (this.#picker !== null) return true;
+		const surface = this.#surface;
+		if (this.#disposed || surface.ended || surface.card !== null) return false;
+		const loadId = this.#committed;
+		const picker: PagePicker = new PagePicker(surface.contents, this.#debugger, (element) =>
+			this.#picked(picker, loadId, element),
+		);
+		this.#picker = picker;
+		picker.start(this.#sending > 0);
+		return true;
+	}
+
+	/** Ends the person's selection of an element without a pick. */
+	endPick(): void {
+		this.#picker?.end();
+	}
+
+	/** Whether the person's key `input` belongs to their selection, which the page then never sees. */
+	pickKey(input: Input): boolean {
+		return this.#picker?.key(input) ?? false;
+	}
+
+	/**
+	 * The reference `@eN` of pick `pickId` for the Agent of terminal `presentationId`, which only its
+	 * operations resolve; null once the load the element was picked in ended.
+	 */
+	reference(pickId: number, presentationId: string): number | null {
+		const backendNodeId = this.#picks.get(pickId);
+		if (backendNodeId === undefined) return null;
+		return this.#references.issue(terminalKey(presentationId), backendNodeId, this.#committed);
+	}
+
 	/** Follows the page's new surface, as a page that closed itself opens again: a new load. */
 	bind(surface: PageSurface): void {
 		if (surface === this.#surface || this.#disposed) return;
+		this.#picker?.end();
 		this.closeDebugConnection();
 		this.#surface = surface;
 		this.#debugger = this.#debuggerOf(surface);
@@ -362,6 +425,7 @@ export class PageOperations {
 	dispose(): void {
 		if (this.#disposed) return;
 		this.#disposed = true;
+		this.#picker?.end();
 		this.closeDebugConnection();
 		for (const run of this.#runs) run.stop('closed');
 		this.#leave?.(true);
@@ -409,6 +473,8 @@ export class PageOperations {
 		const current = (): boolean => this.#surface === surface && !this.#disposed;
 		contents.on('did-start-navigation', (details) => {
 			if (!current() || !details.isMainFrame || details.isSameDocument) return;
+			// A selection is of the document the person sees, which the navigation leaves.
+			this.#picker?.end();
 			this.#pending = nextLoadId();
 			this.#starts += 1;
 			this.#owner.changed();
@@ -452,6 +518,7 @@ export class PageOperations {
 		});
 		contents.on('destroyed', () => {
 			if (!current()) return;
+			this.#picker?.end();
 			for (const run of this.#runs) run.stop(this.#leave === null ? 'page-gone' : 'closed');
 			this.#poke();
 		});
@@ -494,11 +561,30 @@ export class PageOperations {
 		this.#console = [];
 		this.#networkSeen.clear();
 		this.#references.clear();
+		this.#picks.clear();
 		this.#owner.changed();
 		this.#poke();
 	}
 
+	#picked(picker: PagePicker, loadId: string, element: PickedElement | null): void {
+		if (this.#picker !== picker) return;
+		this.#picker = null;
+		if (element === null || loadId !== this.#committed || this.#disposed) {
+			this.#owner.picked(null);
+			return;
+		}
+		const { backendNodeId, ...named } = element;
+		lastPickId += 1;
+		this.#picks.set(lastPickId, backendNodeId);
+		for (const pickId of this.#picks.keys()) {
+			if (this.#picks.size <= KEPT_PICKS) break;
+			this.#picks.delete(pickId);
+		}
+		this.#owner.picked({ ...named, pickId: lastPickId });
+	}
+
 	#debuggerEvent(method: string, params: unknown): void {
+		this.#picker?.event(method, params);
 		if (method === 'Page.fileChooserOpened') {
 			for (const run of this.#runs) run.raise({ kind: 'file-chooser' });
 			return;
@@ -679,11 +765,13 @@ export class PageOperations {
 		this.#showing();
 		this.#sending += 1;
 		try {
-			await run.within(this.#intercept());
+			// The overlay of the person's selection would take the input's clicks for picks.
+			await run.within(Promise.all([this.#intercept(), this.#picker?.hold(true)]));
 			await this.#input(run, operator, input);
 		} finally {
 			this.#sending -= 1;
 			this.#intercept().catch(() => undefined);
+			if (this.#sending === 0) this.#picker?.hold(false).catch(() => undefined);
 		}
 	}
 
