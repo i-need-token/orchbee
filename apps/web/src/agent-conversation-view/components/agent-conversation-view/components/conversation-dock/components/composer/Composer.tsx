@@ -74,6 +74,8 @@ interface ComposerProps {
 	readonly revealItem: (itemId: string) => void;
 	readonly host: ComposerHost;
 	readonly source: AgentConversationSource;
+	/** Whether the conversation is a subagent's, which takes its messages from the main Agent. */
+	readonly subagent: boolean;
 	/** What the Agent is doing now; null for a conversation read from a record. */
 	readonly agentState: ConversationActivity['state'] | null;
 	/** Whether the Agent says it is stopping. */
@@ -150,6 +152,7 @@ export const Composer = memo(function Composer({
 	revealItem,
 	source,
 	stopping,
+	subagent,
 	usage,
 	waitsOn,
 }: ComposerProps): ReactNode {
@@ -568,7 +571,9 @@ export const Composer = memo(function Composer({
 	let terminalWay = false;
 	if (ended) reason = intl.formatMessage(messages.disabledEnded);
 	else if (disconnected) reason = intl.formatMessage(messages.disabledDisconnected);
-	else if (actions.send === undefined) reason = intl.formatMessage(messages.disabledReplay);
+	else if (actions.send === undefined && subagent) {
+		reason = intl.formatMessage(messages.disabledSubagent);
+	} else if (actions.send === undefined) reason = intl.formatMessage(messages.disabledReplay);
 	else if (waitsOn === 'question') reason = intl.formatMessage(messages.answerFirst);
 	else if (waitsOn === 'step-above') reason = intl.formatMessage(messages.dealWithAbove);
 	else if (waitsOn === 'terminal') {

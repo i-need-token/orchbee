@@ -11,6 +11,7 @@ export {
 	latestSteps,
 	measureKeyOf,
 	startedSubagents,
+	subagentSiblings,
 	textAtHand,
 	turnRows,
 	withoutDirectionControls,

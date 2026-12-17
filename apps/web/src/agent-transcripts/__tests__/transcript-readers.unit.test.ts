@@ -336,6 +336,8 @@ describe('Antigravity transcripts', () => {
 		);
 		const turns = turnsOf(conversation.entries);
 		const [card, run] = stepsOf(turns[0]);
+		expect(conversation.parent).toBeNull();
+		expect(card?.subagent?.conversation).toEqual({ id: child });
 		const notices = turns.flatMap(({ items }) => items.filter((item) => item.kind === 'notice'));
 		expect(notices.map(({ task: report, topic }) => [topic, report?.stepId ?? null])).toEqual([
 			['message', card?.id],
@@ -351,5 +353,27 @@ describe('Antigravity transcripts', () => {
 		expect(turns.slice(1).map(({ prompt }) => prompt)).toEqual([null, null, null, null, null]);
 		expect(turns.at(-1)?.unrecognized.map(({ typeName }) => typeName)).toEqual(['SYSTEM_MESSAGE']);
 		expect(JSON.stringify(conversation)).not.toContain('[Message]');
+	});
+
+	it('opens a subagent’s conversation with the task the main agent handed it', async () => {
+		const main = '99999999-8888-4777-8666-555555555555';
+		const fromMain = (step: number, content: string): object =>
+			record(step, 'SYSTEM_MESSAGE', {
+				content: `<SYSTEM_MESSAGE>\n[Message] timestamp=2026-01-01T00:00:05Z sender=${main} priority=MESSAGE_PRIORITY_HIGH content=${content}\n</SYSTEM_MESSAGE>`,
+			});
+		const conversation = await read(
+			new AntigravityTranscript(CONTEXT),
+			transcript([
+				fromMain(0, 'Review a.ts.'),
+				record(1, 'PLANNER_RESPONSE', { content: 'Reviewing.' }),
+				fromMain(2, 'Also b.ts.'),
+				record(3, 'PLANNER_RESPONSE', { content: 'Both fine.' }),
+			]),
+		);
+		const turns = turnsOf(conversation.entries);
+		expect(conversation.parent).toEqual({ id: main });
+		expect(turns.map(({ prompt }) => text(prompt?.text))).toEqual(['Review a.ts.', null]);
+		const notices = turns.flatMap(({ items }) => items.filter((item) => item.kind === 'notice'));
+		expect(notices.map(({ topic }) => topic)).toEqual(['message']);
 	});
 });

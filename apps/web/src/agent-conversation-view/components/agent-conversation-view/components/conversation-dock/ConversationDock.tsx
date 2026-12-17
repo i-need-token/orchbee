@@ -120,6 +120,7 @@ export const ConversationDock = memo(function ConversationDock({
 					revealItem={revealItem}
 					source={snapshot.conversation.source}
 					stopping={activity?.stopping ?? false}
+					subagent={snapshot.conversation.parent !== null}
 					usage={snapshot.usage}
 					waitsOn={composerWait(snapshot, island)}
 				/>

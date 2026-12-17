@@ -208,24 +208,30 @@ export class OpenedTranscript {
 	}
 
 	/** Reads a conversation a card links to, all of it, for what the card shows of it. */
-	#readConversation(link: ConversationLink): Promise<AgentConversation | null> {
+	#followConversation(
+		link: ConversationLink,
+		read: (conversation: AgentConversation | null) => void,
+	): () => void {
 		const summary = this.#summaryOf(link);
 		const file = summary === undefined ? undefined : this.#library.fileOf(summary.fileId);
-		if (summary === undefined || file === undefined) return Promise.resolve(null);
+		if (summary === undefined || file === undefined) {
+			read(null);
+			return () => undefined;
+		}
 		const context = {
 			id: summary.conversationId,
 			title: summary.title,
 			workspace: summary.workspace,
 		};
-		return new Promise((resolve) => {
-			this.#client.open(file, summary.source, context, {
-				conversation: (conversation, stage) => {
-					if (stage === 'final') resolve(conversation);
-				},
-				failed: () => resolve(null),
-				progress: () => undefined,
-			});
+		// A picked file does not grow, so what it holds is read once.
+		const request = this.#client.open(file, summary.source, context, {
+			conversation: (conversation, stage) => {
+				if (stage === 'final') read(conversation);
+			},
+			failed: () => read(null),
+			progress: () => undefined,
 		});
+		return () => request.cancel();
 	}
 
 	#show(summary: TranscriptSummary, pending: PendingReveal | null): void {
@@ -240,11 +246,11 @@ export class OpenedTranscript {
 			canOpenConversation: (link) => this.#summaryOf(link) !== undefined,
 			copyPath: this.#messagePorts.copyPath,
 			highlight: this.#messagePorts.highlight,
+			followConversation: (link, read) => this.#followConversation(link, read),
 			openConversation: (link, origin) => this.#openConversation(link, origin),
 			openFile: this.#messagePorts.openFile,
 			openLink: this.#messagePorts.openLink,
 			readContent: (reference) => this.#client.readContent(lines, reference.token),
-			readConversation: (link) => this.#readConversation(link),
 			revealFile: this.#messagePorts.revealFile,
 			shortcutPlatform: this.#messagePorts.shortcutPlatform,
 		};

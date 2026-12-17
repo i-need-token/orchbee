@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import type { AgentConversationSource } from '../agent-conversation-model';
+import type { AgentConversationSource, ConversationLink } from '../agent-conversation-model';
 import type { ConversationIsland } from '../agent-conversation-island';
 import type {
 	AgentConversationViewPorts,
@@ -234,6 +234,31 @@ export interface LiveConversationFeed extends ConversationFeed {
 	readonly askedIn: () => LiveAskedIn;
 }
 
+/** What a follow of a record says: the file as it stands, none for now, or that it cannot be read. */
+export type LiveRecordState =
+	| { readonly kind: 'file'; readonly file: LiveRecordFile; readonly size: number }
+	| { readonly kind: 'none' }
+	| { readonly kind: 'unreadable' };
+
+/** One follow of a record, which lasts until `close`. */
+export interface LiveRecordFollow {
+	readonly getSnapshot: () => LiveRecordState;
+	readonly subscribe: (listener: () => void) => () => void;
+	close(): void;
+}
+
+/**
+ * The records of the conversations of the subagents of the conversation that shows, by the link on
+ * each subagent's card, which the window follows only while that card is open or the subagent's
+ * conversation shows.
+ */
+export interface LiveSubagentRecords {
+	/** Whether the Session can name the record of the conversation `link` names. */
+	names(link: ConversationLink): boolean;
+	/** Follows that record, which reads as unreadable where the Session names none. */
+	follow(link: ConversationLink): LiveRecordFollow;
+}
+
 /**
  * What the person typed in a conversation's input box and has not sent, which the window keeps in its
  * memory while the conversation does not show, as while its Panel shows the terminal; nothing stores it.
@@ -264,6 +289,8 @@ export interface AgentConversationLiveProps {
 	/** The Agent's terminal shown above what the Agent asks of the person; null for none. */
 	readonly island: ConversationIsland | null;
 	readonly ports: LiveConversationPorts;
+	/** The records of the conversation's subagents, whose conversations open from their cards. */
+	readonly subagents: LiveSubagentRecords;
 	/** Shows the Agent's terminal in the conversation's place. */
 	readonly switchToTerminal: () => void;
 	/**

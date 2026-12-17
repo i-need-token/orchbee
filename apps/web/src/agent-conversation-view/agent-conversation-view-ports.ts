@@ -184,10 +184,14 @@ export interface AgentConversationViewPorts {
 	readonly canOpenConversation: (link: ConversationLink) => boolean;
 	readonly openConversation: (link: ConversationLink, origin: ConversationOrigin) => void;
 	/**
-	 * Reads a conversation a step links to, for what a subagent's card shows of it; null where it
-	 * cannot be read.
+	 * Follows a conversation a step links to, for what a subagent's card shows of it while the card is
+	 * open: `read` takes the conversation as read so far, again each time more of it is, and null where
+	 * it cannot be read. Returns what ends it.
 	 */
-	readonly readConversation: (link: ConversationLink) => Promise<AgentConversation | null>;
+	readonly followConversation: (
+		link: ConversationLink,
+		read: (conversation: AgentConversation | null) => void,
+	) => () => void;
 	readonly highlight: MarkdownMessagePorts['highlight'];
 	/** Opens what a link in a message names. */
 	readonly openLink: MarkdownMessagePorts['openLink'];

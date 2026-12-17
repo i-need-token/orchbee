@@ -50,6 +50,7 @@ export const zhCNAgentConversationComposerMessages = {
 	'agentConversationComposer.disabled.disconnected': '和 Agent 断开了',
 	'agentConversationComposer.disabled.ended': 'Agent 已经退出',
 	'agentConversationComposer.disabled.replay': '回放里不能发消息',
+	'agentConversationComposer.disabled.subagent': '这个子 Agent 只接收主 Agent 的消息',
 	'agentConversationComposer.dismiss': '关掉',
 	'agentConversationComposer.divider.effort': '思考强度改成了{value}',
 	'agentConversationComposer.divider.join': '{before} · {after}',

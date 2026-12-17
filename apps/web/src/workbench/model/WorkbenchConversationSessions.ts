@@ -8,9 +8,13 @@ import {
 	type LiveConversationDraft,
 	type LiveConversationFeed,
 	type LiveInterfaceAct,
+	type LiveRecordFollow,
+	type LiveRecordState,
+	type LiveSubagentRecords,
 } from '../../agent-conversation-live';
 import type {
 	WorkbenchAgentConversationFollow,
+	WorkbenchAgentConversationState,
 	WorkbenchAgentConversations,
 	WorkbenchAgentInterfaces,
 	WorkbenchAgentInterfaceWatch,
@@ -43,6 +47,7 @@ export type WorkbenchConversationShown =
 			readonly draft: LiveConversationDraft;
 			readonly feed: LiveConversationFeed;
 			readonly module: AgentConversationLiveModule;
+			readonly subagents: LiveSubagentRecords;
 	  };
 
 /** One Panel's hold of its conversation, which ends with `release`. */
@@ -153,6 +158,45 @@ function draftKey(presentationId: TerminalPresentationId, id: string | null): st
 	return id === null ? `${presentationId}\n` : `${presentationId}\n${id}`;
 }
 
+const NO_RECORD: LiveRecordState = { kind: 'none' };
+const UNREADABLE_RECORD: LiveRecordState = { kind: 'unreadable' };
+
+/**
+ * The record a subagent's follow names, as the conversation view takes it: none until the subagent
+ * writes one, as before its transcript exists, and unreadable where the Session names none.
+ */
+function subagentRecord(follow: WorkbenchAgentConversationFollow): LiveRecordFollow {
+	let seen: WorkbenchAgentConversationState | null = null;
+	let state = NO_RECORD;
+	const recordOf = (followed: WorkbenchAgentConversationState): LiveRecordState => {
+		switch (followed.kind) {
+			case 'locating':
+				return NO_RECORD;
+			case 'absent':
+				return followed.reason === 'not-started' ? NO_RECORD : UNREADABLE_RECORD;
+			case 'unavailable':
+				return UNREADABLE_RECORD;
+			case 'located':
+				if (followed.unreadable) return UNREADABLE_RECORD;
+				return followed.record === null
+					? NO_RECORD
+					: { file: followed.record.file, kind: 'file', size: followed.record.size };
+		}
+	};
+	return {
+		close: () => follow.close(),
+		getSnapshot: () => {
+			const followed = follow.getSnapshot();
+			if (followed !== seen) {
+				seen = followed;
+				state = recordOf(followed);
+			}
+			return state;
+		},
+		subscribe: follow.subscribe,
+	};
+}
+
 /** The conversation read now: its ID, null for one before the Agent's first message. */
 interface OpenConversation {
 	id: string | null;
@@ -194,6 +238,7 @@ class WorkbenchConversationSession {
 	#refreshing = false;
 	#shown: WorkbenchConversationShown = LOCATING;
 	readonly #stopChunk: () => void;
+	readonly #subagents: LiveSubagentRecords;
 	readonly #stopFollow: () => void;
 	#watch: { readonly watch: WorkbenchAgentInterfaceWatch; readonly stop: () => void } | null = null;
 	readonly #workspace: string | null;
@@ -218,7 +263,15 @@ class WorkbenchConversationSession {
 		this.#presentationId = presentationId;
 		this.#provider = start.provider;
 		this.#workspace = start.workspace;
-		this.#follow = ports.conversations.follow(presentationId);
+		this.#follow = ports.conversations.follow(presentationId, null);
+		// Only Antigravity CLI keeps a subagent's record apart, which the Session names.
+		this.#subagents = {
+			follow: (link) => subagentRecord(ports.conversations.follow(presentationId, link.id)),
+			names: () => {
+				const followed = this.#follow.getSnapshot();
+				return followed.kind === 'located' && followed.provider === 'antigravity';
+			},
+		};
 		this.#stopFollow = this.#follow.subscribe(() => this.#refresh());
 		this.#stopChunk = chunk.subscribe(() => this.#refresh());
 		this.#watchScreen();
@@ -392,6 +445,7 @@ class WorkbenchConversationSession {
 					feed: reading.feed,
 					kind: 'shown',
 					module,
+					subagents: this.#subagents,
 				};
 	}
 

@@ -64,7 +64,15 @@ export interface WorkbenchAgentConversationFollow {
  * the terminals' machines only while a view shows them; nothing keeps a copy.
  */
 export interface WorkbenchAgentConversations {
-	follow(presentationId: TerminalPresentationId): WorkbenchAgentConversationFollow;
+	/**
+	 * Follows the conversation the Agent in a Presentation's terminal holds now, or with `subagentId`
+	 * that of a subagent this conversation started, by the ID its card links, which the Session names
+	 * only for Antigravity CLI and only while the Agent's own files show the conversation started it.
+	 */
+	follow(
+		presentationId: TerminalPresentationId,
+		subagentId: string | null,
+	): WorkbenchAgentConversationFollow;
 }
 
 /** One Panel's watch of what the Session reads of its Agent's screen, which lasts while its view shows. */

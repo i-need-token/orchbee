@@ -5,6 +5,7 @@ import type {
 	AgentConversation,
 	ConversationImage,
 	ConversationItem,
+	ConversationLink,
 	ConversationNotice,
 	ConversationQuestion,
 	ConversationQuestionAnswer,
@@ -296,6 +297,8 @@ export class AntigravityTranscript implements TranscriptReader {
 	readonly #answered = new Set<DraftTurn>();
 	/** The cards of the subagents this conversation started, by their conversations' ids. */
 	readonly #subagents = new Map<string, DraftToolStep>();
+	/** For a subagent's conversation, the conversation of the Agent that handed it its task. */
+	#parent: ConversationLink | null = null;
 	/** The steps of the commands that went on in the background, by their tasks' ids. */
 	readonly #tasks = new Map<string, DraftToolStep>();
 	/** Each step read, in order, with where reading stood before it, for a rewind back to it. */
@@ -400,7 +403,7 @@ export class AntigravityTranscript implements TranscriptReader {
 		return {
 			entries,
 			id: this.#context.id ?? 'antigravity',
-			parent: null,
+			parent: this.#parent,
 			pullRequest: null,
 			source: 'antigravity',
 			title: this.#context.title ?? this.#firstPrompt,
@@ -462,8 +465,9 @@ export class AntigravityTranscript implements TranscriptReader {
 	 * A message Antigravity hands on to the conversation, which never shows as the person's: a
 	 * subagent's, or what it last said as it stopped for now, goes on the card of the call that started
 	 * it, with a line where the Agent took it; a background task's report says how the task ended, and
-	 * a timer's says it fired; one from another Agent, as the one that started this subagent, is a
-	 * message; the system's is a notice. A sender of no such form is unrecognized.
+	 * a timer's says it fired; one from another Agent that opens the conversation is the task of the
+	 * subagent whose conversation this is, and any other is a message; the system's is a notice. A
+	 * sender of no such form is unrecognized.
 	 */
 	#handedOn(handedOn: AntigravityHandedOn, line: JsonlLine, id: string, time: number | null): void {
 		const { content, idle, sender } = handedOn;
@@ -491,6 +495,12 @@ export class AntigravityTranscript implements TranscriptReader {
 		} else if (TASK_SENDER.test(sender)) {
 			this.#census.count('SYSTEM_MESSAGE/task', 'trigger');
 			this.#assembler.add(this.#taskReport(sender, content, text, id, time));
+		} else if (idle === null && AGENT_SENDER.test(sender) && this.#opens()) {
+			this.#census.count('SYSTEM_MESSAGE/parent', 'message');
+			this.#parent = { id: sender };
+			this.#firstPrompt ??= content === '' ? null : firstLine(content).slice(0, 200);
+			const task = userMessageItem(id, time, text(TEXT_LIMITS.prompt), 'typed');
+			this.#assembler.start(`t${id}`, task, time);
 		} else if (idle !== null || AGENT_SENDER.test(sender)) {
 			this.#census.count('SYSTEM_MESSAGE/agent', 'trigger');
 			this.#assembler.add(noticeItem(id, time, 'message', text(TEXT_LIMITS.notice)));
@@ -500,6 +510,11 @@ export class AntigravityTranscript implements TranscriptReader {
 		} else {
 			this.#unrecognized(line, 'SYSTEM_MESSAGE', time, 'record');
 		}
+	}
+
+	/** Whether what is read now opens the conversation, which a reading from partway in never knows. */
+	#opens(): boolean {
+		return !this.#context.partial && this.#assembler.mark().entries === 0;
 	}
 
 	/**
@@ -762,7 +777,14 @@ export class AntigravityTranscript implements TranscriptReader {
 		}
 		step.status = status;
 		if (step.subagent !== null) {
-			for (const [, started = ''] of shown.matchAll(STARTED_ID)) this.#subagents.set(started, step);
+			for (const [, started = ''] of shown.matchAll(STARTED_ID)) {
+				this.#subagents.set(started, step);
+				// The subagent's own conversation, which its card opens.
+				step.subagent = {
+					...step.subagent,
+					conversation: step.subagent.conversation ?? { id: started },
+				};
+			}
 		}
 		if (status === 'background') {
 			for (const [task] of shown.matchAll(TASK_ID)) this.#tasks.set(task, step);
