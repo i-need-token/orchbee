@@ -1,9 +1,9 @@
 //! Paints the Peek box a clicked web address opened: the address without its query and fragment,
 //! with the machine the page would run on unless both it and its Workspace are this computer, why
 //! only Orchbee opens an address local to a remote machine, that pages show only in Desktop, what
-//! a key that left the box open says, and its keys, the exit first. The keys that do not fit the
-//! window go from the last. It returns token-bound geometry and presentation evidence and performs
-//! no effect.
+//! a key that left the box open says, and its keys, the exit first; Desktop's is disabled while no
+//! Desktop window is open. The keys that do not fit the window go from the last. It returns
+//! token-bound geometry and presentation evidence and performs no effect.
 
 use super::machine_marks::Mark;
 use super::modal::{
@@ -22,9 +22,10 @@ use ratatui::{Frame, layout::Rect};
 /// The cells a dialog's frame and padding take beside its content.
 const FRAME_CELLS: u16 = 6;
 
+/// `desktop` says whether a Desktop window is open to show the page in its Peek.
 pub(super) fn render(
     frame: &mut Frame<'_>,
-    locale: Locale,
+    (locale, desktop): (Locale, bool),
     card: &PeekCard,
     client_view: &ClientView,
     theme: &Theme,
@@ -49,7 +50,11 @@ pub(super) fn render(
     if let Some(status) = card.status {
         let role = match status {
             PeekStatus::Busy => Role::TextSecondary,
-            PeekStatus::NoBrowser => Role::StatusWarning,
+            PeekStatus::DesktopOpening => Role::StatusPending,
+            PeekStatus::NoBrowser
+            | PeekStatus::DesktopBusy
+            | PeekStatus::NoDesktop
+            | PeekStatus::DesktopFailed => Role::StatusWarning,
         };
         rows.push(DialogRow::Status(locale.peek_status(status).into(), role));
     }
@@ -59,12 +64,19 @@ pub(super) fn render(
         (key(KeyCode::Enter), PeekHint::Beside),
         (key(KeyCode::Char('f')), PeekHint::Float),
         (key(KeyCode::Char('t')), PeekHint::NewTab),
+        (key(KeyCode::Char('d')), PeekHint::Desktop),
         (key(KeyCode::Char('b')), PeekHint::Browser),
     ];
     let mut hints = keys
         .iter()
         .filter(|(_, hint)| *hint != PeekHint::Browser || card.browser == PeekBrowser::Available)
-        .map(|(key, hint)| KeyHint::new(key, locale.peek_hint(*hint)))
+        .map(|(key, hint)| {
+            if *hint == PeekHint::Desktop && !desktop {
+                KeyHint::disabled(key, locale.peek_hint(*hint))
+            } else {
+                KeyHint::new(key, locale.peek_hint(*hint))
+            }
+        })
         .collect::<Vec<_>>();
     let room = usize::from(frame.area().width.saturating_sub(FRAME_CELLS));
     while hints.len() > 1 && measure_overlay_hints(&hints, theme).is_none_or(|width| width > room) {

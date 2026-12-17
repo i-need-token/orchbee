@@ -1,9 +1,9 @@
 //! The Peek box: the box in the middle of the window that a click on a web address opens when the
 //! link setting sends the address to Orchbee, since this window shows no page itself. It names the
 //! address and the machine the page would run on, and its keys put the page beside the clicked
-//! terminal, in a floating window or in a new Tab, or open it in the system browser. These are its
-//! values: its token, what it shows and whether the system browser can open the address; the
-//! window's UI owns the box and every effect.
+//! terminal, in a floating window or in a new Tab, open it in a Desktop window's Peek, or open it
+//! in the system browser. These are its values: its token, what it shows and whether the system
+//! browser can open the address; the window's UI owns the box and every effect.
 // module-layer: values
 
 use crate::tui_presentation::PresentationPhase;
@@ -39,6 +39,14 @@ pub enum PeekStatus {
     Busy,
     /// The system browser cannot open the address here.
     NoBrowser,
+    /// A Desktop window is asked to show the page in its Peek; the box stays until it does.
+    DesktopOpening,
+    /// The person is using the Desktop window's Peek, which a page never replaces.
+    DesktopBusy,
+    /// No Desktop window is open to show the page.
+    NoDesktop,
+    /// The Desktop window did not show the page, or whether it did is unknown.
+    DesktopFailed,
 }
 
 /// What the box shows.

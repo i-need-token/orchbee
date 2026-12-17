@@ -19,11 +19,26 @@ use ratatui::{
 pub(crate) struct KeyHint<'a> {
     key: &'a str,
     label: &'a str,
+    /// The action cannot act now; the hint stays so the action is still found.
+    disabled: bool,
 }
 
 impl<'a> KeyHint<'a> {
     pub(crate) const fn new(key: &'a str, label: &'a str) -> Self {
-        Self { key, label }
+        Self {
+            key,
+            label,
+            disabled: false,
+        }
+    }
+
+    /// A hint whose action cannot act now, painted disabled in its place.
+    pub(crate) const fn disabled(key: &'a str, label: &'a str) -> Self {
+        Self {
+            key,
+            label,
+            disabled: true,
+        }
     }
 }
 
@@ -41,6 +56,7 @@ struct ResolvedHint {
     key: String,
     label: String,
     width: usize,
+    disabled: bool,
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -132,10 +148,15 @@ fn render_hints(
                 theme.style(Role::HintLabel),
             ));
         }
-        spans.push(Span::styled(item.key, theme.style(Role::HintKey)));
+        let (key_role, label_role) = if item.disabled {
+            (Role::TextDisabled, Role::TextDisabled)
+        } else {
+            (Role::HintKey, Role::HintLabel)
+        };
+        spans.push(Span::styled(item.key, theme.style(key_role)));
         spans.push(Span::styled(
             format!(" {}", item.label),
-            theme.style(Role::HintLabel),
+            theme.style(label_role),
         ));
     }
     frame.render_widget(Paragraph::new(Line::from(spans)), rect);
@@ -180,6 +201,7 @@ fn resolve_hints(
             key: key.into_owned(),
             label: label.into_owned(),
             width: item_width,
+            disabled: item.disabled,
         });
     }
     Some(ResolvedHints {

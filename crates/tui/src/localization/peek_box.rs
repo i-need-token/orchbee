@@ -15,6 +15,8 @@ pub(crate) enum PeekHint {
     Float,
     /// Puts the page in a new Tab after the clicked terminal's.
     NewTab,
+    /// Opens the page in a Desktop window's Peek.
+    Desktop,
     /// Opens the address in the system browser instead.
     Browser,
 }
@@ -37,6 +39,8 @@ impl Locale {
             (Self::ZhCn, PeekHint::Float) => "转为浮窗",
             (Self::EnUs, PeekHint::NewTab) => "new Tab",
             (Self::ZhCn, PeekHint::NewTab) => "新标签页",
+            (Self::EnUs, PeekHint::Desktop) => "Peek in Desktop",
+            (Self::ZhCn, PeekHint::Desktop) => "在桌面端预览",
             (Self::EnUs, PeekHint::Browser) => "system browser",
             (Self::ZhCn, PeekHint::Browser) => "系统浏览器",
         }
@@ -57,6 +61,16 @@ impl Locale {
             (Self::ZhCn, PeekStatus::Busy) => "另一个网页还在打开，请稍后再试。",
             (Self::EnUs, PeekStatus::NoBrowser) => "There's no system browser here.",
             (Self::ZhCn, PeekStatus::NoBrowser) => "这里没有可用的系统浏览器。",
+            (Self::EnUs, PeekStatus::DesktopOpening) => "Opening in Desktop…",
+            (Self::ZhCn, PeekStatus::DesktopOpening) => "正在桌面端打开…",
+            (Self::EnUs, PeekStatus::DesktopBusy) => {
+                "Desktop's Peek is in use. Close it there to try again."
+            }
+            (Self::ZhCn, PeekStatus::DesktopBusy) => "桌面端的弹出预览正在使用，关掉后可以再试。",
+            (Self::EnUs, PeekStatus::NoDesktop) => "No Desktop window is open.",
+            (Self::ZhCn, PeekStatus::NoDesktop) => "没有打开的桌面端窗口。",
+            (Self::EnUs, PeekStatus::DesktopFailed) => "Couldn't open it in Desktop. Try again.",
+            (Self::ZhCn, PeekStatus::DesktopFailed) => "没能在桌面端打开，请再试一次。",
         }
     }
 }

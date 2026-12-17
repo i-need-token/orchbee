@@ -240,6 +240,9 @@ pub struct ClientControl {
     viewport: Option<(ratatui::layout::Rect, crate::client_view::SidebarSurface)>,
     /// When this window last asked the lane to list the Client views for a shown file card.
     desktop_asked: Option<Instant>,
+    /// While a Desktop window is asked to show a page in its Peek: when to read its answer
+    /// again, and when to stop waiting for it.
+    peek_wait: Option<(Instant, Instant)>,
 }
 impl ClientControl {
     pub fn invoke_configured(
@@ -278,6 +281,7 @@ impl ClientControl {
             dismiss_shell_modes: false,
             viewport: None,
             desktop_asked: None,
+            peek_wait: None,
         }
     }
     pub fn observe_geometry(
