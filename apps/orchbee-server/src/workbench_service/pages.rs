@@ -88,7 +88,11 @@ impl WorkbenchService {
             return;
         }
         let live = gate.live();
-        self.with_pages(|registry| registry.live(live, Some(seen), at));
+        let clears = gate.profile_clears();
+        self.with_pages(|registry| {
+            registry.profile_clears(clears);
+            registry.live(live, Some(seen), at);
+        });
     }
 
     /// Whether a Desktop window shows the Session, from the Client view registry, whose lock the

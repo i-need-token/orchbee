@@ -200,6 +200,16 @@ fn in_use<'a>(
     pages(snapshot).any(|page| named(&page.profile)) || peeks.into_iter().any(named)
 }
 
+/// The named profiles of `snapshot`'s catalog being deleted, in catalog order.
+pub(super) fn deleting(snapshot: &Snapshot) -> impl Iterator<Item = &WorkbenchBrowserProfileId> {
+    snapshot
+        .navigation
+        .browser_profiles
+        .iter()
+        .filter(|profile| profile.deleting)
+        .map(|profile| &profile.profile_id)
+}
+
 /// Every page of `snapshot`'s layout.
 pub(super) fn pages(snapshot: &Snapshot) -> impl Iterator<Item = &WebContent> {
     snapshot

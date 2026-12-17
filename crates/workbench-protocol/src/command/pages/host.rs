@@ -1,7 +1,8 @@
 //! The Session's page host: the one Desktop process that runs the Session's pages. It attaches with
-//! a State stream of its inbox, the operations, unloads and reloads the Server hands it, and
-//! reports each page's state, each operation's outcome, each unload and reload, and each Peek page
-//! a window opens, shows or closes.
+//! a State stream of its inbox, the operations, unloads and reloads the Server hands it, the
+//! profiles it clears and whether Agents may use pages, and reports each page's state, each
+//! operation's outcome, each unload and reload, and each Peek page a window opens, shows or
+//! closes.
 
 use std::num::NonZeroU32;
 
@@ -13,9 +14,10 @@ use super::operation::{
 };
 use super::{MAXIMUM_ENCODED_PAGE_OPERATION_RESULT_BYTES, PageOperator, PageState};
 use crate::{
-    ContractError, ProtocolVersion, SessionId, WebContentOpener, WebContentProfile,
-    WebContentProfileChoice, WebContentTitle, WebContentUrl, WorkbenchClientId, WorkbenchContentId,
-    WorkbenchPlacement, WorkbenchRequestId, WorkbenchRevision,
+    ContractError, MAXIMUM_BROWSER_PROFILES, ProtocolVersion, SessionId, WebContentOpener,
+    WebContentProfile, WebContentProfileChoice, WebContentTitle, WebContentUrl,
+    WorkbenchBrowserProfileId, WorkbenchClientId, WorkbenchContentId, WorkbenchPlacement,
+    WorkbenchRequestId, WorkbenchRevision,
 };
 
 /// The most operations an inbox holds: one at a time per page, for this many pages at once.
@@ -176,7 +178,7 @@ pub struct PageHostReload {
 }
 
 /// What the Server hands the page host now; an entry leaves once answered, or once the Server
-/// gave up on it.
+/// gave up on it. An operation that leaves unanswered is withdrawn, and the page host stops it.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PageHostInbox {
@@ -185,6 +187,13 @@ pub struct PageHostInbox {
     pub operations: Vec<PageHostOperation>,
     pub unloads: Vec<PageHostUnload>,
     pub reloads: Vec<PageHostReload>,
+    /// The named profiles being deleted, each once: the page host clears each one's logins on
+    /// every machine, then sends `browser-profile.delete-complete`, after which the profile leaves
+    /// the catalog and this list. A page host that attaches meanwhile clears them too.
+    pub profile_clears: Vec<WorkbenchBrowserProfileId>,
+    /// Whether `agents.web_pages` lets Agents use pages: while it is off, the page host closes
+    /// every debug connection and opens none.
+    pub agent_pages: bool,
 }
 
 impl PageHostInbox {
@@ -210,6 +219,9 @@ impl PageHostInbox {
             .collect::<Vec<_>>();
         reloads.sort_unstable();
         reloads.dedup();
+        let mut profile_clears = self.profile_clears.iter().collect::<Vec<_>>();
+        profile_clears.sort_unstable();
+        profile_clears.dedup();
         for operation in &self.operations {
             if !(1..=MAXIMUM_PAGE_TIMEOUT_MS).contains(&operation.timeout_ms) {
                 return Err(ContractError::InvalidDocument);
@@ -223,6 +235,8 @@ impl PageHostInbox {
             || operations.len() != self.operations.len()
             || unloads.len() != self.unloads.len()
             || reloads.len() != self.reloads.len()
+            || self.profile_clears.len() > MAXIMUM_BROWSER_PROFILES
+            || profile_clears.len() != self.profile_clears.len()
         {
             return Err(ContractError::InvalidDocument);
         }

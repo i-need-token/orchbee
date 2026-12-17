@@ -1521,7 +1521,8 @@ impl WorkbenchAuthority {
                         &profile_id,
                         event,
                     )? {
-                        // Nothing changes; the page host clears the logins again.
+                        // Nothing changes: the page host clears the logins while its inbox lists
+                        // the profile.
                         browser_profiles::Step::AskAgain => {
                             return Ok(self.settled(
                                 WorkbenchCommandOutcome::BrowserProfileDeleting {

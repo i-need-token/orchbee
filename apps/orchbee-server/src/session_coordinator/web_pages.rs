@@ -8,8 +8,8 @@ use orchbee_server::PeekRefusal;
 use orchbee_workbench_protocol::{
     MAXIMUM_PAGE_OPERATOR_NAME_BYTES, PageOperatorName, SessionId, TerminalPresentationId,
     WebContentOpener, WebContentProfile, WebContentProfileChoice, WebContentTitle, WebContentUrl,
-    WorkbenchClientId, WorkbenchCommandOutcome, WorkbenchContentId, WorkbenchPlacement,
-    WorkbenchRevision,
+    WorkbenchBrowserProfileId, WorkbenchClientId, WorkbenchCommandOutcome, WorkbenchContentId,
+    WorkbenchPlacement, WorkbenchRevision,
 };
 use std::sync::MutexGuard;
 
@@ -55,6 +55,15 @@ impl<'a> WebPagesGate<'a> {
             )
         });
         layout.chain(peeks).collect()
+    }
+
+    /// The named profiles being deleted, in catalog order; none before the Workbench starts.
+    pub(crate) fn profile_clears(&self) -> Vec<WorkbenchBrowserProfileId> {
+        self.0
+            .workbench
+            .as_ref()
+            .map(|workbench| workbench.deleting_profiles().cloned().collect())
+            .unwrap_or_default()
     }
 
     pub(crate) fn register_peek(

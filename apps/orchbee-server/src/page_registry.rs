@@ -1,16 +1,17 @@
 //! The Session's page registry and its page host: which Desktop process hosts the Session's pages
 //! and whether a Desktop shows the Session, how each live page stands and what operates it, and
 //! the page operations that wait for the page host or run there. Its states and the events that
-//! change them are explicit, and the caller passes the time, the live pages, the Agent switch and
-//! whether a departed Desktop still runs, so every order of events has one answer. No lock,
-//! transport, process or clock read happens here.
+//! change them are explicit, and the caller passes the time, the live pages and the profiles being
+//! deleted, the Agent switch and whether a departed Desktop still runs, so every order of events has
+//! one answer. No lock, transport, process or clock read happens here.
 
 use orchbee_workbench_protocol::{
     DesktopPresence, MAXIMUM_PAGE_HOST_OPERATIONS, MAXIMUM_PAGE_TIMEOUT_MS,
     MAXIMUM_REGISTERED_PAGES, PageHostDeparture, PageHostFailure, PageHostInbox, PageHostOperation,
     PageOperation, PageOperationFailure, PageOperationOutcome, PageOperator, PageRaised,
     PageRegistry, PageState, PeekPage, RegisteredPage, WebContentProfile, WebContentTitle,
-    WebContentUrl, WorkbenchContentId, WorkbenchPlacement, WorkbenchRequestId, WorkbenchRevision,
+    WebContentUrl, WorkbenchBrowserProfileId, WorkbenchContentId, WorkbenchPlacement,
+    WorkbenchRequestId, WorkbenchRevision,
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -192,6 +193,10 @@ pub(crate) struct Registry {
     dispatch_prefix: u64,
     dispatched: u64,
     inbox_revision: u64,
+    /// The named profiles being deleted, which the page host clears.
+    profile_clears: Vec<WorkbenchBrowserProfileId>,
+    /// Whether the Agent switch let Agents use pages at the last event.
+    agent_pages: bool,
     published: Option<(DesktopPresence, Vec<RegisteredPage>)>,
     revision: u64,
     changed: bool,
@@ -214,6 +219,8 @@ impl Registry {
             dispatch_prefix,
             dispatched: 0,
             inbox_revision: 1,
+            profile_clears: Vec::new(),
+            agent_pages: true,
             published: None,
             revision: 0,
             changed: false,
@@ -254,6 +261,15 @@ impl Registry {
             true
         });
         self.settle(at);
+    }
+
+    /// The Session's named profiles being deleted now, read with the live pages.
+    pub(crate) fn profile_clears(&mut self, clears: Vec<WorkbenchBrowserProfileId>) {
+        if clears != self.profile_clears {
+            self.profile_clears = clears;
+            self.inbox_revision += 1;
+            self.changed = true;
+        }
     }
 
     /// Whether a Desktop window shows the Session now. What that ends waits for the next event or
@@ -691,6 +707,8 @@ impl Registry {
                 .collect(),
             unloads: Vec::new(),
             reloads: Vec::new(),
+            profile_clears: self.profile_clears.clone(),
+            agent_pages: self.agent_pages,
         }
     }
 
@@ -710,6 +728,11 @@ impl Registry {
 
     /// Ends what can no longer run, then hands each free page its next operation.
     fn settle(&mut self, at: At) {
+        if self.agent_pages != at.agent_pages {
+            self.agent_pages = at.agent_pages;
+            self.inbox_revision += 1;
+            self.changed = true;
+        }
         let presence = self.presence();
         let attached = matches!(self.host, Host::Attached { .. });
         let mut handed_back = Vec::new();

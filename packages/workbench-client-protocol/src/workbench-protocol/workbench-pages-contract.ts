@@ -5,6 +5,7 @@ import {
 	SessionIdSchema,
 	TerminalPresentationIdSchema,
 	WORKBENCH_PROTOCOL_VERSION,
+	WorkbenchBrowserProfileIdSchema,
 	WorkbenchContentIdSchema,
 	WorkbenchPlacementSchema,
 	WorkbenchRequestIdSchema,
@@ -46,6 +47,7 @@ const MAXIMUM_PAGE_CONSOLE_ENTRIES = 500;
 const MAXIMUM_PAGE_CONSOLE_TEXT_BYTES = 2 * 1024;
 const MAXIMUM_PAGE_SCREENSHOT_EXTENT = 16_384;
 const MAXIMUM_PAGE_HOST_ENTRIES = 64;
+const MAXIMUM_BROWSER_PROFILES = 64;
 const MAXIMUM_PAGE_RAISED = 16;
 const MAXIMUM_PAGE_DIALOG_MESSAGE_BYTES = 2 * 1024;
 
@@ -506,6 +508,14 @@ const PageHostInboxSchema = z
 			.max(MAXIMUM_PAGE_HOST_ENTRIES)
 			.refine((reloads) => uniqueBy(reloads, (reload) => reload.reloadId))
 			.readonly(),
+		// The named profiles being deleted, whose logins the page host clears on every machine.
+		profileClears: z
+			.array(WorkbenchBrowserProfileIdSchema)
+			.max(MAXIMUM_BROWSER_PROFILES)
+			.refine((profiles) => uniqueBy(profiles, (profile) => profile))
+			.readonly(),
+		// While it is false, the page host closes every debug connection and opens none.
+		agentPages: z.boolean(),
 	})
 	.readonly();
 

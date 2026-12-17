@@ -9,8 +9,9 @@ use std::collections::BTreeMap;
 
 use orchbee_workbench_protocol::{
     MAXIMUM_PEEK_PAGES, MAXIMUM_REGISTERED_PAGES, PeekPage, WebContent, WebContentOpener,
-    WebContentProfile, WebContentProfileChoice, WebContentTitle, WebContentUrl, WorkbenchClientId,
-    WorkbenchCommandOutcome, WorkbenchContentId, WorkbenchPlacement, WorkbenchTemporaryProfileId,
+    WebContentProfile, WebContentProfileChoice, WebContentTitle, WebContentUrl,
+    WorkbenchBrowserProfileId, WorkbenchClientId, WorkbenchCommandOutcome, WorkbenchContentId,
+    WorkbenchPlacement, WorkbenchTemporaryProfileId,
 };
 
 use super::{CommitPlan, PlanFailure, WorkbenchAuthority, allocate, browser_profiles, identity};
@@ -165,6 +166,11 @@ impl WorkbenchAuthority {
     /// Every page of the layout, in any Workspace.
     pub fn web_pages(&self) -> impl Iterator<Item = &WebContent> {
         browser_profiles::pages(self.snapshot())
+    }
+
+    /// The named profiles being deleted, whose logins the page host clears, in catalog order.
+    pub fn deleting_profiles(&self) -> impl Iterator<Item = &WorkbenchBrowserProfileId> {
+        browser_profiles::deleting(self.snapshot())
     }
 
     /// The last identity the Session's allocator gave out, which a Peek page advances without a
