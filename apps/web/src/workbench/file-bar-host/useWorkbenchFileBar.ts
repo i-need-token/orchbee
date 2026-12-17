@@ -222,11 +222,8 @@ interface WorkbenchFileBarToggle {
 }
 
 export interface WorkbenchFileBarView {
-	/**
-	 * Takes the panel group the File Bar shares with its neighbor in the layout, whose width decides
-	 * the dock.
-	 */
-	readonly areaReference: React.RefCallback<HTMLDivElement>;
+	/** Takes the panel group the File Bar shares with its neighbor in the layout. */
+	readonly areaReference: (element: HTMLDivElement | null) => void;
 	/** Shows the Explorer, which the ask then reaches. */
 	readonly askExplorer: (ask: ExplorerAsk) => void;
 	/** Present while it shows docked. */
@@ -277,12 +274,14 @@ export interface WorkbenchFileBarView {
 /** The File Bar's place in the layout of the Workspace the window shows, as the window lays it out. */
 export interface WorkbenchFileBarLayoutPlace {
 	/**
-	 * The least width of the part of the layout beside it, where each docked Area, folded or not, keeps
-	 * its least width at the layout's shares; it docks only beside that.
+	 * The least width of the part of the layout beside it, where each docked Area the window shows
+	 * keeps its least width at the layout's shares; docked, it gives way to that.
 	 */
 	readonly areasMinimumWidth: number;
 	/** Whether an Area maximized over the layout covers its place too, so it steps aside meanwhile. */
 	readonly covered: boolean;
+	/** Whether the window has the room to dock it there, at its narrowest; else it steps aside. */
+	readonly fits: boolean;
 	/** Whether it floats in a window over the layout, which needs no room to dock. */
 	readonly floats: boolean;
 	/**
@@ -420,11 +419,12 @@ function sameLayout(left: FileBarLayout, right: FileBarLayout): boolean {
  * questions and notices follow it from then on. A Workspace whose machine was deleted has no files
  * to show: the File Bar holds no session of it and says so in place of its views.
  *
- * It docks while the terminal area keeps 481px beside it at its narrowest, narrowing first as the
- * room does. With less room it steps aside, as the Sidebar does in a narrow window: its button opens
- * it at its width over the terminal area from its side, where it takes the keys until Esc, a press
- * outside or a file opening closes it. Only a docked choice persists, so room regained docks it again
- * as it was left. In the mobile layout it opens filling the window, as the sidebar list does.
+ * It docks while the docked Areas the window shows keep their least widths beside it at its
+ * narrowest, narrowing first as the room does. With less room it steps aside, as the Sidebar does in a
+ * narrow window: its button opens it at its width over the terminal area from its side, where it takes
+ * the keys until Esc, a press outside or a file opening closes it. Only a docked choice persists, so
+ * room regained docks it again as it was left. In the mobile layout it opens filling the window, as
+ * the sidebar list does.
  */
 export function useWorkbenchFileBar({
 	actionRuntime,
@@ -559,21 +559,18 @@ export function useWorkbenchFileBar({
 		setLoad((current) => (current.kind === 'failed' ? IDLE_LOAD : current));
 		liveWidth.current = layoutReference.current.width;
 	});
-	// Whether the panel group the File Bar shares with the terminal area leaves that area its minimum
-	// beside the File Bar at its narrowest; unmeasured, it does.
-	const [roomToDock, setRoomToDock] = React.useState(true);
 	const [overlayOpen, setOverlayOpen] = React.useState(false);
-	// The mobile layout never docks it, whatever room its panel group reports.
+	// The mobile layout never docks it, whatever room the layout has.
 	// An Area maximized over the layout covers the File Bar's place too.
-	const { floats } = layoutPlace;
-	const stepsAside = !floats && (mobile || layoutPlace.covered || !roomToDock);
+	const { covered, fits, floats } = layoutPlace;
+	const stepsAside = !floats && (mobile || covered || !fits);
 	// Losing the room to dock puts the docked File Bar aside, and regained room docks it again as it
 	// was left, as the Sidebar does across its docking width, while crossing the mobile width alone
 	// keeps it open in the other form, as it keeps the Sidebar; a surface opening over the content in
 	// its place closes it too. Open over the terminal area or the window as the room comes back, as a
-	// wider window or an Area another window closed gives it, it stays shown where it now fits, so the
-	// keys it held stay in it; docked with the keys as the room goes, it opens over the layout with
-	// them, as the room measure decides.
+	// wider window, a fold or an Area another window closed gives it, it stays shown where it now fits,
+	// so the keys it held stay in it; docked with the keys as the room goes, it opens over the layout
+	// with them.
 	const [stepsAsideSeen, setStepsAsideSeen] = React.useState(stepsAside);
 	const [keptFromOverlay, setKeptFromOverlay] = React.useState(false);
 	if (stepsAsideSeen !== stepsAside) {
@@ -592,8 +589,6 @@ export function useWorkbenchFileBar({
 	const floatingShown = floats && (visible || keptFromOverlay);
 	const overlayShown = stepsAside && overlayOpen;
 	const shown = docked || floatingShown || overlayShown;
-	// Whether the File Bar, docked, holds the keys, which it keeps over the layout as its room goes.
-	const keysStayOverLayout = useMemoizedFn(() => docked && containsFocus(elementReference.current));
 	// The File Bar kept from over the terminal area shows from then on as any shown File Bar does.
 	const keepShownFromOverlay = useMemoizedFn(() => {
 		setKeptFromOverlay(false);
@@ -961,29 +956,25 @@ export function useWorkbenchFileBar({
 		toggle,
 		typedRuntime,
 	]);
-	// The room the File Bar shares with the terminal area decides whether it docks. As the room
-	// narrows, the terminal area's minimum takes from the docked File Bar, whose pixel width the panel
-	// group then keeps as the room widens again, so the File Bar widens back itself, a frame later,
-	// once the group has followed the room, which no group reports while a divider drags.
+	// As the room narrows, the terminal area's minimum takes from the docked File Bar, whose pixel
+	// width the panel group then keeps as the room widens again or that minimum falls, so the File Bar
+	// widens back itself, a frame later, once the group has followed the room, which no group reports
+	// while a divider drags.
 	React.useLayoutEffect(() => {
 		if (area === null) return undefined;
 		let frame = 0;
-		const measure = (): void => {
-			const { width } = area.getBoundingClientRect();
-			const room = width === 0 || width - DIVIDER_WIDTH - areasMinimumWidth >= minimumWidth;
-			if (!room && keysStayOverLayout()) setOverlayOpen(true);
-			setRoomToDock(room);
+		const fit = (): void => {
 			cancelAnimationFrame(frame);
 			frame = requestAnimationFrame(fitColumn);
 		};
-		measure();
-		const observer = new ResizeObserver(measure);
+		fit();
+		const observer = new ResizeObserver(fit);
 		observer.observe(area);
 		return () => {
 			cancelAnimationFrame(frame);
 			observer.disconnect();
 		};
-	}, [area, areasMinimumWidth, fitColumn, keysStayOverLayout, minimumWidth]);
+	}, [area, areasMinimumWidth, fitColumn]);
 	// Over the terminal area the File Bar opens at its own place in the layout, the part of the layout
 	// that holds it beside its neighbor: on the left from that part's start, towards the root's end,
 	// and on the right from its end, back towards the terminal area's start. A measure that finds the
@@ -1038,17 +1029,26 @@ export function useWorkbenchFileBar({
 	}
 	// Keys the File Bar held as it left its place go to its active view where it shows next, or to what
 	// shows in front while it shows nowhere, unless a file's tab or a surface over the content took them.
+	// Where it docked and only its room went, it opens over the layout to keep them.
+	const roomWent = visible && !floats && !mobile && !covered && !fits;
 	const placed = React.useRef(placement);
 	React.useLayoutEffect(() => {
 		if (placed.current === placement) return;
+		const wasDocked = placed.current === 'left' || placed.current === 'right';
 		placed.current = placement;
 		const focusLeft = focusLeftWithColumn.current && !keysWentToFile.current;
 		focusLeftWithColumn.current = false;
 		keysWentToFile.current = false;
 		if (!focusLeft) return;
-		if (placement !== 'hidden') setViewFocusRequest((request) => request + 1);
-		else if (!surfacesOverContent) returnFocus();
-	}, [placement, returnFocus, surfacesOverContent]);
+		if (placement !== 'hidden') {
+			setViewFocusRequest((request) => request + 1);
+		} else if (wasDocked && roomWent) {
+			setOverlayOpen(true);
+			setViewFocusRequest((request) => request + 1);
+		} else if (!surfacesOverContent) {
+			returnFocus();
+		}
+	}, [placement, returnFocus, roomWent, surfacesOverContent]);
 	// The shown File Bar takes its place in the region cycle, where its active view takes the keys.
 	// A docked one behind a maximized Area keeps its place there, which restores the layout first.
 	const behindMaximized = !floats && !mobile && visible && layoutPlace.uncover !== undefined;
@@ -1065,7 +1065,7 @@ export function useWorkbenchFileBar({
 		});
 	}, [behindMaximized, restoreLayoutForKeys, shown, supplyFocusRegion]);
 	React.useEffect(() => {
-		if (!keysAfterUncover.current || layoutPlace.covered) return;
+		if (!keysAfterUncover.current || covered) return;
 		keysAfterUncover.current = false;
 		focusView();
 	});

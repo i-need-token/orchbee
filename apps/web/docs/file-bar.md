@@ -227,13 +227,13 @@ is 4 ms.
   Where the authority lays out no Workspaces, as the demo, the setting places it in every Workspace
   and a move writes the setting. The Sidebar never moves. Its width commits on release, while the
   terminals follow its divider as it moves, a resize per column, as they follow the Sidebar's. It
-  docks only where each docked Area of Tabs beside it, folded ones included, keeps 481 px at the
-  layout's shares, wherever the layout holds it; otherwise it steps aside as the Sidebar does, as it
-  does while an Area is maximized, and opens over the layout from the side it stands on, and only a
-  docked choice persists, so regained room docks it as it was left; open over the layout as the room
-  comes back, from a wider window or an Area another window closed, it stays shown where it now fits,
-  with the keys it held, and docked with the keys as the room goes, it opens over the layout with
-  them.
+  docks only where each Area of Tabs this window shows beside it keeps 481 px at the layout's shares,
+  so also once others have folded, as [`workbench.md`](workbench.md#panel-workspace) says; otherwise
+  it steps aside as the Sidebar does, as it does while an Area is maximized, and opens over the layout
+  from the side it stands on, and only a docked choice persists, so regained room docks it as it was
+  left; open over the layout as the room comes back, from a wider window, a fold or an Area another
+  window closed, it stays shown where it now fits, with the keys it held, and docked with the keys as
+  the room goes, it opens over the layout with them.
 - The toggles row ends in ⋯, the File Bar's Area menu, whose items also end the row's right-click
   menu: Float File Bar, or Put back in layout while it floats, where the authority lays Workspaces
   out; Move File Bar Left or Right while it docks; and Hide File Bar. Floating, by any window, it shows

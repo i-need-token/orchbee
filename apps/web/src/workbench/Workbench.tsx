@@ -131,9 +131,8 @@ import { workbenchEnvironmentMarkerView } from './model/workbenchEnvironmentMark
 import { WorkbenchConversationSessions } from './model/WorkbenchConversationSessions';
 import { WORKBENCH_RESIZE_TARGET_SIZE_PX } from './model/workbench-resize-target';
 import {
-	fileBarSide,
+	findFileBarSplit,
 	implicitWorkbenchDockedLayout,
-	leastWidthBesideFileBar,
 	placeWorkbenchFileBar,
 	readWorkbenchDockedLayout,
 	WORKBENCH_AREA_MINIMUM,
@@ -521,20 +520,21 @@ export function Workbench({
 	});
 	// Where the authority lays Workspaces out, the File Bar keeps to the side the Workspace's layout
 	// gives it, the right without a layout of its own, and its moves change that layout; elsewhere the
-	// device's setting places it as it always has. It docks only where each docked Area beside it,
-	// folded or not, keeps its least width at the layout's shares, so it steps aside before any Area
-	// folds, from where the layout holds it.
+	// device's setting places it as it always has. It stands beside the Areas this window shows, so
+	// where those it stood beside fold, it stands beside the next ones.
 	// A floating File Bar shows in a window over the layout, and goes back to the side it left.
 	const placedByLayout =
 		view.areaLayout.serves && !view.mobileLayout && shownWorkspace !== undefined;
 	const floatingFileBar = placedByLayout ? (shownWorkspace.floatingFileBar ?? null) : null;
+	const fileBarSplit = findFileBarSplit(dockedTree, hiddenAreas);
 	const fileBarLayoutPlace: WorkbenchFileBarHostOptions['layoutPlace'] = {
-		areasMinimumWidth: leastWidthBesideFileBar(dockedTree) ?? WORKBENCH_AREA_MINIMUM.width,
+		areasMinimumWidth: fileBarSplit?.neighborMinimumWidth ?? WORKBENCH_AREA_MINIMUM.width,
 		covered: maximizedArea !== null,
+		fits: folds.fileBarDocks,
 		floats: floatingFileBar !== null,
 		moveTo: placedByLayout ? view.areaLayout.moveFileBar : undefined,
 		relocate: placedByLayout ? view.areaLayout.relocateFileBar : undefined,
-		side: placedByLayout ? (floatingFileBar?.side ?? fileBarSide(dockedTree) ?? 'right') : null,
+		side: placedByLayout ? (floatingFileBar?.side ?? fileBarSplit?.side ?? 'right') : null,
 		uncover:
 			maximizedArea === null || shownWorkspace === undefined
 				? undefined
