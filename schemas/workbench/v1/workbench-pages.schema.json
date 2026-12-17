@@ -800,7 +800,7 @@
 					}
 				},
 				{
-					"$comment": "element-stale: the reference belongs to an earlier load, so the page reads again. element-not-actionable: the element is there, but the timeout passed while it could not be acted on; cause, which it alone carries, says why it last could not. input-invalid: the input cannot apply to the page. outcome-unknown: the page host ended before it answered an operation that acts, which may have run.",
+					"$comment": "element-stale: the reference belongs to an earlier load, so the page reads again. element-not-actionable: the element is there, but the timeout passed while it could not be acted on; cause, which it alone carries, says why it last could not. input-invalid: the input cannot apply to the page. dialog-open: a dialog the page opened waits for the person. outcome-unknown: the page host ended before it answered an operation that acts, which may have run.",
 					"type": "object",
 					"additionalProperties": false,
 					"required": ["kind", "reason"],
@@ -817,6 +817,7 @@
 								"page-failed",
 								"element-not-actionable",
 								"input-invalid",
+								"dialog-open",
 								"desktop-not-running",
 								"desktop-elsewhere",
 								"timed-out",

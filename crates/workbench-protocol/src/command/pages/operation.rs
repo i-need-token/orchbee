@@ -460,6 +460,8 @@ pub enum PageOperationFailure {
     /// The input cannot apply to the page: an unknown key, a target that is no select or lacks the
     /// option, several values for a select of one, or a step back or forward with no history.
     InputInvalid,
+    /// A dialog the page opened waits for the person, and the page runs nothing until it closes.
+    DialogOpen,
     /// No Desktop shows the Session.
     DesktopNotRunning,
     /// The Desktop that showed the Session switched to another one.

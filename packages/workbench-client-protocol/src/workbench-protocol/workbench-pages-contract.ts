@@ -348,6 +348,7 @@ const PageOperationOutcomeSchema = z.discriminatedUnion('kind', [
 				'page-failed',
 				'element-not-actionable',
 				'input-invalid',
+				'dialog-open',
 				'desktop-not-running',
 				'desktop-elsewhere',
 				'timed-out',

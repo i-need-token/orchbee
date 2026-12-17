@@ -1141,6 +1141,20 @@
 			}
 		},
 		{
+			"name": "operation-failed-dialog-open",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.page-operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "failed",
+					"reason": "dialog-open"
+				}
+			}
+		},
+		{
 			"name": "operation-failed-desktop-not-running",
 			"direction": "response",
 			"document": {
