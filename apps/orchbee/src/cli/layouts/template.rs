@@ -141,13 +141,29 @@ pub(super) enum InputError {
     InvalidLayout,
     TooLarge,
     UnsupportedVersion(u32),
+    /// A Panel holds a file or a page, which applying a layout does not open.
+    ContentUnsupported,
+    /// The layout describes a whole Workspace, which apply does not take.
+    WorkspaceTemplate,
 }
 impl InputError {
     pub(super) const fn reason(self) -> &'static str {
         match self {
             Self::InvalidLayout => "invalid-layout",
             Self::TooLarge => "layout-too-large",
-            Self::UnsupportedVersion(_) => "layout-version-1-required",
+            Self::UnsupportedVersion(_) => "layout-version-unsupported",
+            Self::ContentUnsupported => super::model::CONTENT_UNSUPPORTED,
+            Self::WorkspaceTemplate => "workspace-template-unsupported",
+        }
+    }
+
+    /// A valid layout this build cannot apply is refused; anything else is invalid input.
+    pub(super) const fn kind(self) -> crate::cli::FailureKind {
+        match self {
+            Self::ContentUnsupported | Self::WorkspaceTemplate => crate::cli::FailureKind::Denied,
+            Self::InvalidLayout | Self::TooLarge | Self::UnsupportedVersion(_) => {
+                crate::cli::FailureKind::InvalidUsage
+            }
         }
     }
 }
@@ -155,9 +171,17 @@ impl From<&'static str> for InputError {
     fn from(reason: &'static str) -> Self {
         match reason {
             "layout-too-large" => Self::TooLarge,
+            super::model::CONTENT_UNSUPPORTED => Self::ContentUnsupported,
             _ => Self::InvalidLayout,
         }
     }
+}
+
+/// Which grammar a node follows: a hand-written description, or a native export of a version.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Grammar {
+    Description,
+    Export { version: u32 },
 }
 
 pub(super) fn parse(bytes: &[u8]) -> Result<Node, InputError> {
@@ -166,13 +190,12 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Node, InputError> {
     }
     let bytes = bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(bytes);
     let mut fields: Object = serde_json::from_slice(bytes).map_err(|_| "invalid-layout")?;
-    let current_export = fields.contains("schema");
-    let root = if current_export {
+    let (root, grammar) = if fields.contains("schema") {
         let version = fields.decode::<u32>("version")?;
         if fields.string("schema")? != "orchbee.layout.export" {
             return Err(InputError::InvalidLayout);
         }
-        if version != 1 {
+        if !matches!(version, 1 | 2) {
             return Err(InputError::UnsupportedVersion(version));
         }
         let mut source = Object::parse(&fields.take("source")?)?;
@@ -192,16 +215,33 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Node, InputError> {
         };
         source.finish()?;
         let mut result = Object::parse(&fields.take("result")?)?;
+        if version == 2 && result.contains("workspace") {
+            let mut workspace = Object::parse(&result.take("workspace")?)?;
+            workspace.decode::<orchbee_workbench_protocol::WorkbenchWorkspaceId>("workspaceId")?;
+            workspace.take("root")?;
+            workspace.take("floating")?;
+            workspace.finish()?;
+            result.finish()?;
+            fields.finish()?;
+            // A Workspace layout holds no Client's view.
+            if !shared {
+                return Err(InputError::InvalidLayout);
+            }
+            return Err(InputError::WorkspaceTemplate);
+        }
         let layout = result.take("layout")?;
         result.finish()?;
         fields.finish()?;
-        export_description(Object::parse(&layout)?, shared)?
+        (
+            export_description(Object::parse(&layout)?, shared)?,
+            Grammar::Export { version },
+        )
     } else if fields.contains("root") {
-        description(fields)?
+        (description(fields)?, Grammar::Description)
     } else {
-        return node(fields, 1, &mut 0, false).map_err(Into::into);
+        return node(fields, 1, &mut 0, Grammar::Description).map_err(Into::into);
     };
-    node(Object::parse(&root)?, 1, &mut 0, current_export).map_err(Into::into)
+    node(Object::parse(&root)?, 1, &mut 0, grammar).map_err(Into::into)
 }
 
 fn export_description(mut fields: Object, shared: bool) -> Result<Box<RawValue>, &'static str> {
@@ -242,14 +282,26 @@ fn node(
     mut fields: Object,
     depth: usize,
     count: &mut usize,
-    current_export: bool,
+    grammar: Grammar,
 ) -> Result<Node, &'static str> {
     if depth > super::model::MAX_DEPTH {
         return Err("layout-too-large");
     }
+    let current_export = matches!(grammar, Grammar::Export { .. });
     let kind = fields.string("type")?;
     match kind.as_str() {
         "panel" => {
+            // A version 2 Panel holding a file or a page names its content.
+            if grammar == (Grammar::Export { version: 2 }) && fields.contains("content") {
+                *count += 1;
+                if *count > super::model::MAX_PANELS {
+                    return Err("layout-too-large");
+                }
+                fields.decode::<orchbee_workbench_protocol::WorkbenchPanelId>("panelId")?;
+                content(Object::parse(&fields.take("content")?)?)?;
+                fields.finish()?;
+                return Err(super::model::CONTENT_UNSUPPORTED);
+            }
             if current_export {
                 fields.require(&["panelId", "primary", "children"])?;
             }
@@ -312,25 +364,41 @@ fn node(
             let first = fields.take("first")?;
             let second = fields.take("second")?;
             fields.finish()?;
-            Ok(Node::Split {
-                direction,
-                ratio,
-                first: Box::new(node(
-                    Object::parse(&first)?,
-                    depth + 1,
-                    count,
-                    current_export,
-                )?),
-                second: Box::new(node(
-                    Object::parse(&second)?,
-                    depth + 1,
-                    count,
-                    current_export,
-                )?),
-            })
+            let first = node(Object::parse(&first)?, depth + 1, count, grammar);
+            let second = node(Object::parse(&second)?, depth + 1, count, grammar);
+            match (first, second) {
+                (Ok(first), Ok(second)) => Ok(Node::Split {
+                    direction,
+                    ratio,
+                    first: Box::new(first),
+                    second: Box::new(second),
+                }),
+                // A refused content waits for the rest of the tree, which may still be invalid.
+                (Err(super::model::CONTENT_UNSUPPORTED), Err(error)) => Err(error),
+                (Err(error), _) | (Ok(_), Err(error)) => Err(error),
+            }
         }
         _ => Err("invalid-layout"),
     }
+}
+
+/// A file or page content as an export writes it, read in full so that a malformed one is
+/// invalid rather than refused.
+fn content(mut fields: Object) -> Result<(), &'static str> {
+    use orchbee_workbench_protocol::{WebContentUrl, WorkbenchDirectoryPath, WorkbenchPlacement};
+    match fields.string("kind")?.as_str() {
+        "file" => {
+            fields.decode::<WorkbenchDirectoryPath>("path")?;
+            fields.decode::<WorkbenchPlacement>("machine")?;
+            fields.string("label")?;
+        }
+        "web" => {
+            fields.decode::<Option<WebContentUrl>>("url")?;
+            fields.decode::<WorkbenchPlacement>("machine")?;
+        }
+        _ => return Err("invalid-layout"),
+    }
+    fields.finish()
 }
 
 #[cfg(test)]

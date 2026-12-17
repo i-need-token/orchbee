@@ -254,6 +254,11 @@ impl super::CliText {
                 "Workspace whose first Area takes the new Tab.",
                 "由其第一个区域接收新标签页的工作区。",
             ),
+            (CommandPath::LayoutExport, "--workspace") => (
+                "<target>",
+                "Export this whole Workspace: its Areas of Tabs, floating Areas and File Bar.",
+                "导出整个工作区：其标签页区域、浮动区域和文件栏。",
+            ),
             (CommandPath::ContentMove, "--float") => (
                 "",
                 "Open the content in a new floating window of its Workspace.",

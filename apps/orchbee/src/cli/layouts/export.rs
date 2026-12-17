@@ -8,20 +8,25 @@ use crate::{
         client_control::{exchange as control, selection},
         command_interrupt::ArmedSignals,
         console_interrupt::SignalWatch,
-        query,
+        query, results,
     },
-    invocation::{ClientLayoutTarget, LayoutExportCommand, Target},
+    invocation::{ClientLayoutTarget, LayoutExportCommand, LayoutExportScope, Resource, Target},
     local_client::LocalClient,
 };
 use orchbee_client_server_protocol::{
     TerminalId, TerminalLaunchReadOutcome, TerminalLaunchReadRequest, TerminalLaunchState,
 };
 use orchbee_workbench_protocol::{
-    ClientViewAction, ClientViewOutcome, ClientViewPhase, ClientViewRecord, Snapshot,
-    WorkbenchDirectoryPath,
+    ClientViewAction, ClientViewOutcome, ClientViewPhase, ClientViewRecord, Presentation, Snapshot,
+    TerminalPresentationId, WorkbenchDirectoryPath, WorkbenchPanelId, WorkbenchSplitRatio,
+    WorkbenchTabId, WorkbenchTerminalContextId,
 };
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, time::Instant};
+
+/// The export document version: Panels hold a terminal, a file or a page, and a Workspace scope
+/// writes its Areas. Apply still reads version 1.
+const VERSION: u32 = 2;
 
 pub(super) fn execute(
     command: &LayoutExportCommand,
@@ -29,7 +34,10 @@ pub(super) fn execute(
     signals: &mut ArmedSignals,
 ) -> Result<Value, Failure> {
     signals.check_before(deadline)?;
-    let implicit = matches!(command.target, ClientLayoutTarget::Panel(None));
+    let implicit = matches!(
+        command.scope,
+        LayoutExportScope::Tab(ClientLayoutTarget::Panel(None))
+    );
     let caller = if implicit && command.client.is_none() {
         PanelTarget::prepare_optional(|name| std::env::var_os(name))?
     } else {
@@ -39,7 +47,7 @@ pub(super) fn execute(
     signals.check_before(deadline)?;
     let (mut client, snapshot) = session?;
     let caller = caller.map(|caller| caller.resolve(&snapshot)).transpose()?;
-    observe(command, &mut client, &snapshot, caller, deadline, signals)
+    scoped(command, &mut client, &snapshot, caller, deadline, signals)
 }
 
 pub(super) fn from_snapshot(
@@ -49,10 +57,10 @@ pub(super) fn from_snapshot(
     deadline: Instant,
     signals: &mut ArmedSignals,
 ) -> Result<Value, Failure> {
-    observe(command, client, snapshot, None, deadline, signals)
+    scoped(command, client, snapshot, None, deadline, signals)
 }
 
-fn observe(
+fn scoped(
     command: &LayoutExportCommand,
     client: &mut LocalClient,
     snapshot: &Snapshot,
@@ -60,7 +68,26 @@ fn observe(
     deadline: Instant,
     signals: &mut ArmedSignals,
 ) -> Result<Value, Failure> {
-    let implicit = matches!(command.target, ClientLayoutTarget::Panel(None));
+    match &command.scope {
+        LayoutExportScope::Tab(target) => {
+            observe(command, target, client, snapshot, caller, deadline, signals)
+        }
+        LayoutExportScope::Workspace(target) => {
+            workspace(target, client, snapshot, deadline, signals)
+        }
+    }
+}
+
+fn observe(
+    command: &LayoutExportCommand,
+    target: &ClientLayoutTarget,
+    client: &mut LocalClient,
+    snapshot: &Snapshot,
+    caller: Option<Target>,
+    deadline: Instant,
+    signals: &mut ArmedSignals,
+) -> Result<Value, Failure> {
+    let implicit = matches!(target, ClientLayoutTarget::Panel(None));
     signals.check_before(deadline)?;
     let selected = if command.client.is_some() || implicit {
         let observed = control::exchange(
@@ -93,12 +120,7 @@ fn observe(
     } else {
         None
     };
-    let target = target(
-        snapshot,
-        &command.target,
-        caller.as_ref(),
-        selected.as_ref(),
-    )?;
+    let target = resolve(snapshot, target, caller.as_ref(), selected.as_ref())?;
     let context = target.context;
     let tab = target.tab;
     if !model::portable(&tab.root) {
@@ -120,8 +142,157 @@ fn observe(
         .map(|_| shown.is_some_and(|selection| selection.zoomed));
     let focused = shown
         .and_then(|selection| selection.panel_id.as_ref())
-        .filter(|panel| leaves.iter().any(|(id, _)| id == panel))
+        .filter(|panel| {
+            tab.root
+                .panels()
+                .into_iter()
+                .any(|found| &found.panel_id == *panel)
+        })
         .cloned();
+    let facts = facts(
+        client,
+        snapshot,
+        &context.terminal_context_id,
+        &tab.tab_id,
+        leaves,
+        deadline,
+        signals,
+    )?;
+    let root = model::shared_tree(&tab.root, &facts)
+        .map_err(|reason| failure(FailureKind::Denied, reason))?;
+    let after = query::refresh_snapshot(
+        client,
+        &snapshot.session_id,
+        snapshot.revision,
+        deadline,
+        signals,
+    )?;
+    if after.revision != snapshot.revision {
+        return Err(failure(FailureKind::Denied, "layout-changed"));
+    }
+    let workspace = snapshot
+        .navigation
+        .context_workspace(&context.terminal_context_id)
+        .ok_or_else(|| failure(FailureKind::ProtocolInvalid, "workspace-unavailable"))?;
+    let document = json!({"schema":"orchbee.layout.export","version":VERSION,
+        "source":{"kind":"layout-observation","scope":if selected.is_some() {"client"} else {"shared"},"sessionId":snapshot.session_id,"revision":snapshot.revision,
+            "clientId":selected.as_ref().map(|client| &client.client_id),"viewRevision":selected.as_ref().map(|client| client.view_revision)},
+        "result":{"layout":{"workspaceId":&workspace.workspace_id,
+            "terminalContextId":context.terminal_context_id,"tabId":tab.tab_id,
+            "maximized":maximized,"focusedPanelId":focused,"root":root}}});
+    bounded(document)
+}
+
+/// A whole Workspace from shared structure: each Area of Tabs with every Tab, in the docked tree
+/// and floating, and the File Bar where it sits. Every Tab is checked before any terminal read.
+fn workspace(
+    target: &Target,
+    client: &mut LocalClient,
+    snapshot: &Snapshot,
+    deadline: Instant,
+    signals: &mut ArmedSignals,
+) -> Result<Value, Failure> {
+    signals.check_before(deadline)?;
+    let workspace = results::resolve_or_fail(
+        snapshot.navigation.workspaces.iter().map(|workspace| {
+            (
+                workspace.workspace_id.as_str(),
+                workspace.label.as_str(),
+                workspace,
+            )
+        }),
+        target,
+        Resource::Workspace,
+    )?;
+    let mut areas = Vec::new();
+    for terminal_context_id in workspace.terminal_contexts() {
+        let context = snapshot
+            .terminal_contexts
+            .iter()
+            .find(|context| &context.terminal_context_id == terminal_context_id)
+            .ok_or_else(|| failure(FailureKind::ProtocolInvalid, "workspace-unavailable"))?;
+        for tab in &context.tabs {
+            if !model::portable(&tab.root) {
+                return Err(failure(FailureKind::Denied, model::CONTENT_UNSUPPORTED));
+            }
+            model::leaves(&tab.root).map_err(|reason| failure(FailureKind::CheckFailed, reason))?;
+        }
+        areas.push(context);
+    }
+    let mut written = BTreeMap::new();
+    for context in areas {
+        let mut tabs = Vec::new();
+        for tab in &context.tabs {
+            let leaves = model::leaves(&tab.root)
+                .map_err(|reason| failure(FailureKind::CheckFailed, reason))?;
+            let facts = facts(
+                client,
+                snapshot,
+                &context.terminal_context_id,
+                &tab.tab_id,
+                leaves,
+                deadline,
+                signals,
+            )?;
+            let root = model::shared_tree(&tab.root, &facts)
+                .map_err(|reason| failure(FailureKind::Denied, reason))?;
+            tabs.push(json!({"tabId":tab.tab_id,
+                "label":(!tab.automatic_label).then_some(&tab.label),"root":root}));
+        }
+        written.insert(context.terminal_context_id.clone(), tabs);
+    }
+    let after = query::refresh_snapshot(
+        client,
+        &snapshot.session_id,
+        snapshot.revision,
+        deadline,
+        signals,
+    )?;
+    if after.revision != snapshot.revision {
+        return Err(failure(FailureKind::Denied, "layout-changed"));
+    }
+    let tabs = |terminal_context_id: &WorkbenchTerminalContextId| {
+        json!({"type":"tabs","terminalContextId":terminal_context_id,
+            "tabs":written.get(terminal_context_id).cloned().unwrap_or_default()})
+    };
+    let (root, floating) = match &workspace.layout {
+        Some(layout) => (
+            model::area_tree(&layout.root, &tabs),
+            layout
+                .floating
+                .iter()
+                .map(|area| model::floating_area(area, &tabs))
+                .collect(),
+        ),
+        // The Server leaves out a layout equal to the implicit one: the Workspace's one Area of
+        // Tabs with the File Bar on its right at even shares and nothing floating, which names no
+        // Area for that File Bar.
+        None => (
+            json!({"type":"split","direction":"right","ratio":WorkbenchSplitRatio::HALF,
+                "first":tabs(&workspace.terminal_context_id),
+                "second":{"type":"file-bar","areaId":null}}),
+            Vec::new(),
+        ),
+    };
+    let document = json!({"schema":"orchbee.layout.export","version":VERSION,
+        "source":{"kind":"layout-observation","scope":"shared","sessionId":snapshot.session_id,
+            "revision":snapshot.revision,"clientId":null,"viewRevision":null},
+        "result":{"workspace":{"workspaceId":workspace.workspace_id,"root":root,
+            "floating":floating}}});
+    bounded(document)
+}
+
+/// The launch facts of the bound members `leaves` names in one Tab, each fenced by its exact
+/// binding and route at the snapshot's revision.
+fn facts(
+    client: &mut LocalClient,
+    snapshot: &Snapshot,
+    terminal_context_id: &WorkbenchTerminalContextId,
+    tab_id: &WorkbenchTabId,
+    leaves: Vec<(&WorkbenchPanelId, &Presentation)>,
+    deadline: Instant,
+    signals: &mut ArmedSignals,
+) -> Result<BTreeMap<TerminalPresentationId, model::Leaf>, Failure> {
     let mut facts = BTreeMap::new();
     for (panel_id, presentation) in leaves {
         signals.check_before(deadline)?;
@@ -158,8 +329,8 @@ fn observe(
             || terminal.worker_id().as_str() != binding.worker_id.as_str()
             || route.presentation_id().as_str() != presentation.presentation_id.as_str()
             || route.panel_id().as_str() != panel_id.as_str()
-            || route.tab_id().as_str() != tab.tab_id.as_str()
-            || route.terminal_context_id().as_str() != context.terminal_context_id.as_str()
+            || route.tab_id().as_str() != tab_id.as_str()
+            || route.terminal_context_id().as_str() != terminal_context_id.as_str()
         {
             return Err(failure(FailureKind::Denied, "terminal-binding-changed"));
         }
@@ -193,28 +364,11 @@ fn observe(
             },
         );
     }
-    let root = model::shared_tree(&tab.root, &facts)
-        .map_err(|reason| failure(FailureKind::Denied, reason))?;
-    let after = query::refresh_snapshot(
-        client,
-        &snapshot.session_id,
-        snapshot.revision,
-        deadline,
-        signals,
-    )?;
-    if after.revision != snapshot.revision {
-        return Err(failure(FailureKind::Denied, "layout-changed"));
-    }
-    let workspace = snapshot
-        .navigation
-        .context_workspace(&context.terminal_context_id)
-        .ok_or_else(|| failure(FailureKind::ProtocolInvalid, "workspace-unavailable"))?;
-    let document = json!({"schema":"orchbee.layout.export","version":1,
-        "source":{"kind":"layout-observation","scope":if selected.is_some() {"client"} else {"shared"},"sessionId":snapshot.session_id,"revision":snapshot.revision,
-            "clientId":selected.as_ref().map(|client| &client.client_id),"viewRevision":selected.as_ref().map(|client| client.view_revision)},
-        "result":{"layout":{"workspaceId":&workspace.workspace_id,
-            "terminalContextId":context.terminal_context_id,"tabId":tab.tab_id,
-            "maximized":maximized,"focusedPanelId":focused,"root":root}}});
+    Ok(facts)
+}
+
+/// `document` within the export bound.
+fn bounded(document: Value) -> Result<Value, Failure> {
     if !crate::cli::output::encode_document(&document)
         .is_ok_and(|bytes| bytes.len() <= super::template::MAX_BYTES)
     {
@@ -225,7 +379,7 @@ fn observe(
 
 type LayoutTarget<'a> = crate::cli::layout_topology::Resolved<'a>;
 
-fn target<'a>(
+fn resolve<'a>(
     snapshot: &'a Snapshot,
     target: &ClientLayoutTarget,
     caller: Option<&Target>,

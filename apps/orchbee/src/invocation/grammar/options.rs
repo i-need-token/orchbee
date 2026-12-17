@@ -1142,6 +1142,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::CommandInvoke,
             CommandPath::PluginPaneOpen,
             CommandPath::LayoutApply,
+            CommandPath::LayoutExport,
             CommandPath::WorkspaceCreate,
             CommandPath::TabList,
             CommandPath::TabCreate,

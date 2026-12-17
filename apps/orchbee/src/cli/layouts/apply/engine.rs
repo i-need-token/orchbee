@@ -10,7 +10,9 @@ use crate::{
         layouts::{export, template, workflow},
         mutation, query,
     },
-    invocation::{ClientLayoutTarget, LayoutApplyCommand, LayoutExportCommand, Target},
+    invocation::{
+        ClientLayoutTarget, LayoutApplyCommand, LayoutExportCommand, LayoutExportScope, Target,
+    },
     local_client::LocalClient,
 };
 use orchbee_client_server_protocol::{
@@ -505,9 +507,23 @@ impl workflow::Port for Engine<'_> {
         if self.selected.is_some() {
             self.current_view()?;
         }
+        let new_tab = self.new_tab()?;
+        // A Panel of the new Tab that came to hold a file or a page is a changed layout, and the
+        // receipt names only terminals.
+        if self
+            .snapshot
+            .terminal_contexts
+            .iter()
+            .flat_map(|context| &context.tabs)
+            .any(|tab| tab.tab_id == new_tab && !super::super::model::terminals_only(&tab.root))
+        {
+            return Err(ownership::changed());
+        }
         let document = export::from_snapshot(
             &LayoutExportCommand {
-                target: ClientLayoutTarget::Tab(Target::Id(self.new_tab()?.to_string())),
+                scope: LayoutExportScope::Tab(ClientLayoutTarget::Tab(Target::Id(
+                    new_tab.to_string(),
+                ))),
                 client: self
                     .selected
                     .as_ref()

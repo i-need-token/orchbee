@@ -1,7 +1,7 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "orchbee.layout.export",
-	"title": "Windows portable layout export",
+	"title": "Portable layout export",
 	"type": "object",
 	"additionalProperties": false,
 	"required": ["schema", "version", "source", "result"],
@@ -10,7 +10,7 @@
 			"const": "orchbee.layout.export"
 		},
 		"version": {
-			"const": 1
+			"const": 2
 		},
 		"source": {
 			"type": "object",
@@ -52,50 +52,28 @@
 			}
 		},
 		"result": {
-			"type": "object",
-			"additionalProperties": false,
-			"required": ["layout"],
-			"properties": {
-				"layout": {
+			"oneOf": [
+				{
 					"type": "object",
 					"additionalProperties": false,
-					"required": [
-						"workspaceId",
-						"terminalContextId",
-						"tabId",
-						"maximized",
-						"focusedPanelId",
-						"root"
-					],
+					"required": ["layout"],
 					"properties": {
-						"workspaceId": {
-							"$ref": "#/$defs/id"
-						},
-						"terminalContextId": {
-							"$ref": "#/$defs/id"
-						},
-						"tabId": {
-							"$ref": "#/$defs/id"
-						},
-						"maximized": {
-							"type": ["boolean", "null"]
-						},
-						"focusedPanelId": {
-							"oneOf": [
-								{
-									"$ref": "#/$defs/id"
-								},
-								{
-									"type": "null"
-								}
-							]
-						},
-						"root": {
-							"$ref": "#/$defs/node"
+						"layout": {
+							"$ref": "#/$defs/tabLayout"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["workspace"],
+					"properties": {
+						"workspace": {
+							"$ref": "#/$defs/workspaceLayout"
 						}
 					}
 				}
-			}
+			]
 		}
 	},
 	"$defs": {
@@ -106,6 +84,182 @@
 		"decimal": {
 			"type": "string",
 			"pattern": "^(0|[1-9][0-9]*)$"
+		},
+		"tabLayout": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": [
+				"workspaceId",
+				"terminalContextId",
+				"tabId",
+				"maximized",
+				"focusedPanelId",
+				"root"
+			],
+			"properties": {
+				"workspaceId": {
+					"$ref": "#/$defs/id"
+				},
+				"terminalContextId": {
+					"$ref": "#/$defs/id"
+				},
+				"tabId": {
+					"$ref": "#/$defs/id"
+				},
+				"maximized": {
+					"type": ["boolean", "null"]
+				},
+				"focusedPanelId": {
+					"oneOf": [
+						{
+							"$ref": "#/$defs/id"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"root": {
+					"$ref": "#/$defs/node"
+				}
+			}
+		},
+		"workspaceLayout": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["workspaceId", "root", "floating"],
+			"properties": {
+				"workspaceId": {
+					"$ref": "#/$defs/id"
+				},
+				"root": {
+					"$ref": "#/$defs/area"
+				},
+				"floating": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/floatingArea"
+					}
+				}
+			}
+		},
+		"area": {
+			"oneOf": [
+				{
+					"$ref": "#/$defs/tabsArea"
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["type", "areaId"],
+					"properties": {
+						"type": {
+							"const": "file-bar"
+						},
+						"areaId": {
+							"anyOf": [
+								{
+									"$ref": "#/$defs/id"
+								},
+								{
+									"type": "null"
+								}
+							]
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["type", "direction", "ratio", "first", "second"],
+					"properties": {
+						"type": {
+							"const": "split"
+						},
+						"direction": {
+							"enum": ["right", "down"]
+						},
+						"ratio": {
+							"type": "number",
+							"minimum": 0.1,
+							"maximum": 0.9
+						},
+						"first": {
+							"$ref": "#/$defs/area"
+						},
+						"second": {
+							"$ref": "#/$defs/area"
+						}
+					}
+				}
+			]
+		},
+		"floatingArea": {
+			"oneOf": [
+				{
+					"$ref": "#/$defs/tabsArea"
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["type", "areaId", "side"],
+					"properties": {
+						"type": {
+							"const": "file-bar"
+						},
+						"areaId": {
+							"$ref": "#/$defs/id"
+						},
+						"side": {
+							"enum": ["left", "right"]
+						}
+					}
+				}
+			]
+		},
+		"tabsArea": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["type", "terminalContextId", "tabs"],
+			"properties": {
+				"type": {
+					"const": "tabs"
+				},
+				"terminalContextId": {
+					"$ref": "#/$defs/id"
+				},
+				"tabs": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/tab"
+					}
+				}
+			}
+		},
+		"tab": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["tabId", "label", "root"],
+			"properties": {
+				"tabId": {
+					"$ref": "#/$defs/id"
+				},
+				"label": {
+					"anyOf": [
+						{
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 512
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"root": {
+					"$ref": "#/$defs/node"
+				}
+			}
 		},
 		"node": {
 			"oneOf": [
@@ -135,6 +289,29 @@
 				{
 					"type": "object",
 					"additionalProperties": false,
+					"required": ["type", "panelId", "content"],
+					"properties": {
+						"type": {
+							"const": "panel"
+						},
+						"panelId": {
+							"$ref": "#/$defs/id"
+						},
+						"content": {
+							"oneOf": [
+								{
+									"$ref": "#/$defs/file"
+								},
+								{
+									"$ref": "#/$defs/web"
+								}
+							]
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
 					"required": ["type", "direction", "ratio", "first", "second"],
 					"properties": {
 						"type": {
@@ -155,6 +332,64 @@
 							"$ref": "#/$defs/node"
 						}
 					}
+				}
+			]
+		},
+		"file": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "path", "machine", "label"],
+			"properties": {
+				"kind": {
+					"const": "file"
+				},
+				"path": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 4096
+				},
+				"machine": {
+					"$ref": "#/$defs/machine"
+				},
+				"label": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 512
+				}
+			}
+		},
+		"web": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "url", "machine"],
+			"properties": {
+				"kind": {
+					"const": "web"
+				},
+				"url": {
+					"anyOf": [
+						{
+							"type": "string",
+							"maxLength": 8192,
+							"pattern": "^https?://[^/?#][^?#]*$"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"machine": {
+					"$ref": "#/$defs/machine"
+				}
+			}
+		},
+		"machine": {
+			"anyOf": [
+				{
+					"const": "local"
+				},
+				{
+					"$ref": "#/$defs/id"
 				}
 			]
 		},
@@ -272,6 +507,7 @@
 				}
 			},
 			"result": {
+				"required": ["layout"],
 				"properties": {
 					"layout": {
 						"properties": {

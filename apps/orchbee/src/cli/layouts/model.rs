@@ -1,22 +1,32 @@
 //! Pure portable tree projection; canonical identities fence all leaf facts.
 use orchbee_client_server_protocol::LaunchSelection;
 use orchbee_workbench_protocol::{
-    PanelNode, PanelOrientation, Presentation, TerminalPresentationId, WorkbenchPanelId,
+    AreaNode, FloatingArea, Panel, PanelContent, PanelNode, PanelOrientation, Presentation,
+    TerminalPresentationId, WebContentProfile, WorkbenchPanelId, WorkbenchTerminalContextId,
 };
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) const MAX_PANELS: usize = 24;
 pub(super) const MAX_DEPTH: usize = 16;
-/// The refusal of a Tab with a Panel a layout cannot hold: one holding a file.
+/// The refusal of a Panel a layout cannot hold, or apply cannot open.
 pub(super) const CONTENT_UNSUPPORTED: &str = "content-unsupported";
 
-/// Whether a layout can hold every Panel of `root`: each holds a terminal.
+/// Whether an export can hold every Panel of `root`: each holds a terminal, a page, or a file it
+/// shows by its path. A view without one, such as a change or a search editor, lives only in the
+/// editor state an export never writes.
 pub(super) fn portable(root: &PanelNode) -> bool {
-    match root {
-        PanelNode::Panel(panel) => panel.is_sole_terminal(),
-        PanelNode::Split { children, .. } => children.iter().all(|child| portable(&child.node)),
-    }
+    root.panels().into_iter().all(|panel| match &panel.content {
+        PanelContent::Terminal(_) | PanelContent::Web(_) => true,
+        PanelContent::File(file) => file.path.is_some(),
+    })
+}
+
+/// Whether every Panel of `root` holds a terminal, the only content applying a layout opens.
+pub(super) fn terminals_only(root: &PanelNode) -> bool {
+    root.panels()
+        .into_iter()
+        .all(|panel| panel.sole_terminal().is_some())
 }
 pub(super) struct Leaf {
     pub(super) cwd: Option<String>,
@@ -38,18 +48,27 @@ pub(super) fn leaves(
         match node {
             PanelNode::Panel(panel) => {
                 let panel_id = &panel.panel_id;
-                let terminal = panel.sole_terminal().ok_or(CONTENT_UNSUPPORTED)?;
-                let primary_presentation = &terminal.primary_presentation;
-                let child_presentations = &terminal.child_presentations;
-                if child_presentations.len() > orchbee_workbench_protocol::MAXIMUM_LAYOUT_CHILDREN {
+                let terminal = panel.sole_terminal();
+                if terminal.is_some_and(|terminal| {
+                    terminal.child_presentations.len()
+                        > orchbee_workbench_protocol::MAXIMUM_LAYOUT_CHILDREN
+                }) {
                     return Err("layout-too-large");
                 }
                 if *panels == MAX_PANELS {
                     return Err("layout-too-large");
                 }
                 *panels += 1;
-                out.push((panel_id, primary_presentation));
-                out.extend(child_presentations.iter().map(|member| (panel_id, member)));
+                // Only a terminal has members whose launch facts an export reads.
+                if let Some(terminal) = terminal {
+                    out.push((panel_id, &terminal.primary_presentation));
+                    out.extend(
+                        terminal
+                            .child_presentations
+                            .iter()
+                            .map(|member| (panel_id, member)),
+                    );
+                }
             }
             PanelNode::Split { children, .. } => {
                 for child in children.iter() {
@@ -90,7 +109,9 @@ pub(super) fn shared_tree(
         match node {
             PanelNode::Panel(panel) => {
                 let panel_id = &panel.panel_id;
-                let terminal = panel.sole_terminal().ok_or(CONTENT_UNSUPPORTED)?;
+                let Some(terminal) = panel.sole_terminal() else {
+                    return content(panel);
+                };
                 let primary_presentation = &terminal.primary_presentation;
                 let child_presentations = &terminal.child_presentations;
                 fn member(
@@ -129,14 +150,78 @@ pub(super) fn shared_tree(
                 if !used.insert(split_id.to_string()) {
                     return Err("layout-changed");
                 }
-                Ok(json!({"type":"split","direction":match orientation {
-                    PanelOrientation::Horizontal => "right", PanelOrientation::Vertical => "down",
-                },"ratio":ratio,"first":walk(&children[0].node,facts,used)?,
+                Ok(json!({"type":"split","direction":direction(*orientation),
+                    "ratio":ratio,"first":walk(&children[0].node,facts,used)?,
                     "second":walk(&children[1].node,facts,used)?}))
             }
         }
     }
     walk(root, facts, &mut used)
+}
+
+/// A Panel holding a file or a page, which names its content. A file keeps its path, machine and
+/// label; a page keeps its address without query and fragment and its machine. A Temporary page
+/// exports as a blank page, since its address belongs to logins that end with it; no profile,
+/// opener, title or editor state is written.
+fn content(panel: &Panel) -> Result<Value, &'static str> {
+    let content = match &panel.content {
+        PanelContent::Terminal(_) => return Err(CONTENT_UNSUPPORTED),
+        PanelContent::File(file) => json!({"kind":"file",
+            "path":file.path.as_ref().ok_or(CONTENT_UNSUPPORTED)?,
+            "machine":file.machine,"label":file.label}),
+        PanelContent::Web(web) => {
+            let url = match web.profile {
+                WebContentProfile::Temporary { .. } => None,
+                WebContentProfile::Default {} | WebContentProfile::Named { .. } => {
+                    web.url.as_ref().map(|url| url.without_query())
+                }
+            };
+            json!({"kind":"web","url":url,"machine":web.machine})
+        }
+    };
+    Ok(json!({"type":"panel","panelId":panel.panel_id,"content":content}))
+}
+
+const fn direction(orientation: PanelOrientation) -> &'static str {
+    match orientation {
+        PanelOrientation::Horizontal => "right",
+        PanelOrientation::Vertical => "down",
+    }
+}
+
+/// The portable tree of a Workspace's docked Areas, with each Area of Tabs as `tabs` writes it.
+pub(super) fn area_tree(
+    node: &AreaNode,
+    tabs: &dyn Fn(&WorkbenchTerminalContextId) -> Value,
+) -> Value {
+    match node {
+        AreaNode::Tabs {
+            terminal_context_id,
+        } => tabs(terminal_context_id),
+        AreaNode::FileBar { area_id } => json!({"type":"file-bar","areaId":area_id}),
+        AreaNode::Split {
+            children,
+            orientation,
+            ratio,
+            ..
+        } => json!({"type":"split","direction":direction(*orientation),"ratio":ratio,
+            "first":area_tree(&children[0].node,tabs),"second":area_tree(&children[1].node,tabs)}),
+    }
+}
+
+/// A floating Area of a Workspace; a floating File Bar names the layout edge it goes back to.
+pub(super) fn floating_area(
+    area: &FloatingArea,
+    tabs: &dyn Fn(&WorkbenchTerminalContextId) -> Value,
+) -> Value {
+    match area {
+        FloatingArea::Tabs {
+            terminal_context_id,
+        } => tabs(terminal_context_id),
+        FloatingArea::FileBar { area_id, side } => {
+            json!({"type":"file-bar","areaId":area_id,"side":side})
+        }
+    }
 }
 
 #[cfg(test)]

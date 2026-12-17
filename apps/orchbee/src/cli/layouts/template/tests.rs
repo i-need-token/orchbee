@@ -49,7 +49,7 @@ fn exports_and_templates_keep_literal_launch_values_without_reusing_ids() {
     let mut earlier = export.clone();
     earlier["result"]["layout"]["root"]["rightClick"] = json!("orchbee");
     assert_eq!(parse_value(earlier), parse_value(export.clone()));
-    for version in [2, 3, 99] {
+    for version in [0, 3, 99] {
         let mut invalid = export.clone();
         invalid["version"] = json!(version);
         assert_eq!(
@@ -89,6 +89,63 @@ fn exports_and_templates_keep_literal_launch_values_without_reusing_ids() {
     let mut invalid = export;
     invalid["result"]["layout"]["root"] = root;
     assert_eq!(parse_value(invalid), Err(InputError::InvalidLayout));
+}
+
+/// Version 2 reads a terminal Tab exactly as version 1 does, and refuses, before any effect, what
+/// apply cannot open: a Panel holding a file or a page, and a whole Workspace.
+#[test]
+fn version_two_applies_terminal_tabs_and_refuses_contents_and_workspaces() {
+    let terminal = json!({"type":"panel","panelId":"5".repeat(32),"children":[],
+        "primary":{"presentationId":"6".repeat(32),"name":"Shell","label":null,"cwd":null,
+            "command":null,"env":{},"start":false}});
+    let export = |version: u32, root: Value| {
+        json!({"schema":"orchbee.layout.export","version":version,
+            "source":{"kind":"layout-observation","scope":"shared","sessionId":"1".repeat(32),
+                "revision":"1","clientId":null,"viewRevision":null},
+            "result":{"layout":{"workspaceId":"7".repeat(32),"terminalContextId":"3".repeat(32),
+                "tabId":"4".repeat(32),"focusedPanelId":null,"maximized":null,"root":root}}})
+    };
+    assert_eq!(
+        parse_value(export(2, split(terminal.clone(), terminal.clone()))),
+        parse_value(export(1, split(terminal.clone(), terminal.clone())))
+    );
+    let file = json!({"type":"panel","panelId":"8".repeat(32),
+        "content":{"kind":"file","path":"C:\\notes.md","machine":"local","label":"notes.md"}});
+    let page = json!({"type":"panel","panelId":"9".repeat(32),
+        "content":{"kind":"web","url":null,"machine":"a".repeat(32)}});
+    for content in [file.clone(), page] {
+        assert_eq!(
+            parse_value(export(2, split(terminal.clone(), content.clone()))),
+            Err(InputError::ContentUnsupported)
+        );
+        // Version 1 never named a content, and a malformed one is invalid, not refused.
+        assert_eq!(
+            parse_value(export(1, split(terminal.clone(), content.clone()))),
+            Err(InputError::InvalidLayout)
+        );
+        // The rest of the tree is still read: an invalid sibling is invalid input.
+        let mut sibling = terminal.clone();
+        sibling["primary"]["extra"] = json!(true);
+        assert_eq!(
+            parse_value(export(2, split(content.clone(), sibling))),
+            Err(InputError::InvalidLayout)
+        );
+        let mut malformed = content;
+        malformed["content"]["extra"] = json!(true);
+        assert_eq!(
+            parse_value(export(2, malformed)),
+            Err(InputError::InvalidLayout)
+        );
+    }
+    let mut workspace = export(2, Value::Null);
+    workspace["result"] = json!({"workspace":{"workspaceId":"7".repeat(32),
+        "root":{"type":"tabs","terminalContextId":"3".repeat(32),"tabs":[]},"floating":[]}});
+    assert_eq!(
+        parse_value(workspace.clone()),
+        Err(InputError::WorkspaceTemplate)
+    );
+    workspace["version"] = json!(1);
+    assert_eq!(parse_value(workspace), Err(InputError::InvalidLayout));
 }
 
 #[test]

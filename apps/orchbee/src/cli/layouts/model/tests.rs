@@ -143,3 +143,98 @@ fn portable_bounds_are_checked_before_terminal_reads_and_never_drop_child_presen
     assert!(plan.leaves[0].primary.start);
     assert!(!plan.leaves[0].children[0].start);
 }
+
+/// A file or a page Panel names only what opens it again: a page's address without query and
+/// fragment, a Temporary page as a blank page, and never a profile, opener, title or editor state.
+/// A view without a file has nothing to name and is refused before any read. Both export scopes
+/// fit the closed document.
+#[test]
+fn file_and_page_panels_export_only_what_opens_them_again() {
+    let content = |panel: usize, content: Value| -> PanelNode {
+        serde_json::from_value(json!({"kind":"panel","panelId":id(panel),"content":content}))
+            .unwrap()
+    };
+    let file = content(
+        1,
+        json!({"kind":"file","contentId":id(101),"editor":"view","label":"notes.md",
+            "machine":"local","path":"C:\\notes.md"}),
+    );
+    let page = content(
+        2,
+        json!({"kind":"web","contentId":id(102),"machine":id(30),
+            "profile":{"kind":"named","profileId":id(31)},"title":"Docs",
+            "opener":{"kind":"page","contentId":id(103)},"url":"https://example.com/a?token=1#part"}),
+    );
+    let temporary = content(
+        3,
+        json!({"kind":"web","contentId":id(104),"machine":"local",
+            "profile":{"kind":"temporary","temporaryId":id(32)},"title":"Login",
+            "url":"https://example.com/login"}),
+    );
+    let mut next = 10;
+    let pair = branch(file, page, &mut next);
+    let root = branch(pair, temporary, &mut next);
+    assert!(portable(&root) && !terminals_only(&root));
+    assert!(leaves(&root).unwrap().is_empty());
+    let tree = shared_tree(&root, &BTreeMap::new()).unwrap();
+    assert_eq!(
+        tree["first"]["first"],
+        json!({"type":"panel","panelId":id(1),
+            "content":{"kind":"file","path":"C:\\notes.md","machine":"local","label":"notes.md"}})
+    );
+    assert_eq!(
+        tree["first"]["second"]["content"],
+        json!({"kind":"web","url":"https://example.com/a","machine":id(30)})
+    );
+    assert_eq!(
+        tree["second"]["content"],
+        json!({"kind":"web","url":null,"machine":"local"})
+    );
+    let changes = content(
+        4,
+        json!({"kind":"file","contentId":id(105),"editor":"changes","label":"Changes",
+            "machine":"local"}),
+    );
+    assert!(!portable(&changes));
+
+    let schema: Value =
+        serde_json::from_str(include_str!("../../schemas/orchbee.layout.export.json")).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let source = |scope: &str| {
+        json!({"kind":"layout-observation","scope":scope,"sessionId":id(40),"revision":"7",
+            "clientId":null,"viewRevision":null})
+    };
+    let tab = json!({"schema":"orchbee.layout.export","version":2,"source":source("shared"),
+        "result":{"layout":{"workspaceId":id(41),"terminalContextId":id(42),"tabId":id(43),
+            "maximized":null,"focusedPanelId":null,"root":tree}}});
+    validator.validate(&tab).unwrap();
+    let areas: orchbee_workbench_protocol::WorkspaceLayout = serde_json::from_value(json!({
+        "root":{"kind":"split","splitId":id(50),"orientation":"vertical","ratio":0.3,"children":[
+            {"slotId":id(51),"node":{"kind":"tabs","terminalContextId":id(42)}},
+            {"slotId":id(52),"node":{"kind":"file-bar","areaId":id(53)}}]},
+        "floating":[{"kind":"tabs","terminalContextId":id(44)},
+            {"kind":"file-bar","areaId":id(54),"side":"left"}]}))
+    .unwrap();
+    let tabs = |terminal_context_id: &WorkbenchTerminalContextId| {
+        json!({"type":"tabs","terminalContextId":terminal_context_id,
+            "tabs":[{"tabId":id(43),"label":null,"root":tree}]})
+    };
+    let workspace = json!({"schema":"orchbee.layout.export","version":2,
+        "source":source("shared"),"result":{"workspace":{"workspaceId":id(41),
+            "root":area_tree(&areas.root,&tabs),
+            "floating":areas.floating.iter().map(|area| floating_area(area,&tabs)).collect::<Vec<_>>()}}});
+    validator.validate(&workspace).unwrap();
+    assert_eq!(
+        workspace["result"]["workspace"]["root"]["direction"],
+        "down"
+    );
+    assert_eq!(
+        workspace["result"]["workspace"]["floating"][1],
+        json!({"type":"file-bar","areaId":id(54),"side":"left"})
+    );
+    // A Workspace holds no Client's view.
+    let mut client = workspace;
+    client["source"] = json!({"kind":"layout-observation","scope":"client","sessionId":id(40),
+        "revision":"7","clientId":id(45),"viewRevision":"1"});
+    assert!(!validator.is_valid(&client));
+}

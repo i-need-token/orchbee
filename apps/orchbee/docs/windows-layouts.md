@@ -5,8 +5,8 @@ Client view state and read-only terminal facts.
 
 ## Export
 
-`layout export [--tab <target> | --panel <target> | --current] [--client <id>]
-[--timeout <milliseconds>] [--format text|json]` emits `orchbee.layout.export` v1 JSON in either
+`layout export [--tab <target> | --panel <target> | --current | --workspace <target>] [--client <id>]
+[--timeout <milliseconds>] [--format text|json]` emits `orchbee.layout.export` v2 JSON in either
 format on success; failures follow the requested format. The default total timeout is 30,000 ms.
 Ctrl+C exits 130 and releases owned temporary viewers and the admitted session.
 
@@ -20,18 +20,33 @@ asks a Client for its layout, so a Desktop window serves it as a TUI does. An om
 selected Client Panel. Explicit targets ignore caller metadata. Tab targets admit ID, suffix or
 unique label; Panel targets admit ID or suffix. Exporting a Panel exports its containing Tab.
 Export never activates a Tab, changes focus, resizes a Host or acquires terminal control.
-A template holds only Panels holding a terminal: a Tab with a Panel holding a file is refused with
+A Panel holds a terminal, a file or a page. A view without a file, such as changes or a search
+editor, lives only in editor state an export never writes, so a Tab with one is refused with
 `denied` and reason `content-unsupported` before any read.
 
-The result contains `layout:{workspaceId,terminalContextId,tabId,maximized,focusedPanelId,root}`.
+A Tab export's result contains `layout:{workspaceId,terminalContextId,tabId,maximized,focusedPanelId,root}`.
 The Workspace ID is required. Splits contain `type:split`, `direction:right|down`, `ratio`,
-`first` and `second`. Panels contain `type:panel`, descriptive `panelId`, `primary`
-and ordered `children`. Members contain descriptive `presentationId`, fallback `name`, required-nullable
+`first` and `second`. A Panel holding a terminal contains `type:panel`, descriptive `panelId`, `primary`
+and ordered `children`, as in v1. A Panel holding a file or a page contains `type:panel`, `panelId` and
+`content`: a file is `kind:file` with its `path`, `machine` and `label`; a page is `kind:web` with
+its `machine` and its `url` without query and fragment, null for a blank page. A Temporary page
+exports as a blank page. No browser profile, login, debug token, Peek, opener, title, editor state
+or unsaved text is exported. Members contain descriptive `presentationId`, fallback `name`, required-nullable
 manual `label`, `cwd` and `command`, plus `start` and empty `env`. Bound members carry available cwd
 and immutable explicit command argv; unavailable cwd and default-shell command are null. Unbound members have `start:false`
 and cause neither terminal reads nor a later default-shell launch. No environment values are exported.
 
-At most 24 Panels, 16 levels including the root, 16 children per Panel and 1 MiB are admitted.
+`--workspace` exports a whole Workspace from shared structure without a Client (`scope:shared`;
+it conflicts with `--client`). Its result is `workspace:{workspaceId,root,floating}`: `root` is the
+docked Area tree, whose splits match the Panel splits and whose leaves are `type:tabs`, with the
+descriptive `terminalContextId` and every Tab as `{tabId,label,root}` (a manual label, else null),
+or `type:file-bar` with its nullable `areaId`. `floating` lists the floating Areas oldest first; a
+floating File Bar adds the `side` it goes back to. A Workspace the Server keeps on the implicit
+layout exports one Area of Tabs beside the File Bar on its right at even shares. Every Tab is
+checked before any terminal read.
+
+At most 24 Panels, 16 levels including the root and 16 children per Panel are admitted in each Tab,
+and 1 MiB in all.
 Split IDs are unique and every bound primary/child must match the captured tree. Runtime facts
 are joined by exact Presentation identity and binding. Unknown launch facts or unavailable runtime
 observations fail without partial success. The source contains Session/revision and, for Client export, the Client/view
@@ -43,8 +58,8 @@ atomic process snapshot. A final canonical revision check rejects interleaved me
 `layout apply (--file <path> | --stdin) [--tab <target> --confirm | --workspace <target>] [--label <label>] [--client <id>] [--focus | --no-focus]
 [--timeout <milliseconds>] [--format text|json]` creates a new Tab or replaces the selected Tab.
 An omitted destination opens the new Tab in the caller's Area of Tabs, else in the selected
-Client's focused one. Replacing a Tab with a Panel holding a file is refused with `denied` and
-reason `content-unsupported` before any effect. Replacement requires confirmation; exported
+Client's focused one. Apply opens only terminals: replacing a Tab with a Panel holding a file or a
+page is refused with `denied` and reason `content-unsupported` before any effect. Replacement requires confirmation; exported
 IDs never select a destination or reuse processes. Explicit destinations without `--client` or
 `--focus` run headlessly (v1), including confirmed replacement. Ratios use the shared Server CAS.
 An omitted destination, `--client` or `--focus` requires a Ready Client (v1). Default focus is false;
@@ -52,9 +67,11 @@ replacing that selected Client's active Tab selects the new Tab. Explicit label 
 otherwise the old custom Tab label is retained or numbering remains automatic.
 
 Acquire the entire file or inherited noninteractive stdin before effects, with optional UTF-8 BOM
-and the export bounds. Accept only current v1 native export envelopes, descriptions containing root or bare
-nodes. Native envelopes require all fields and exact current shapes; other versions/shapes return a
-typed layout-input error with an expected-version-1 diagnostic. No migration occurs. A Panel
+and the export bounds. Accept v1 and v2 native export envelopes, descriptions containing root or bare
+nodes. Native envelopes require all fields and exact shapes of their version; other versions return
+`layout-version-unsupported` and other shapes `invalid-layout`, both typed layout-input errors. No migration occurs.
+A v2 layout with a Panel holding a file or a page is refused with `denied` and `content-unsupported`,
+and a v2 Workspace layout with `denied` and `workspace-template-unsupported`, both before any effect. A Panel
 `rightClick` of `orchbee` or `panel`, written by earlier builds, is accepted and ignored. Flat `type:panel` templates describe one starting primary with numeric fallback names;
 layout identity fields use camelCase. Structured members preserve their fallback names, labels and start intent.
 Description IDs and focus and maximized state remain descriptive; new layouts start unmaximized. Mixing flat launch
@@ -100,7 +117,7 @@ bounded effect receipts, recovery, structured final layout and failure, under th
 output ceiling. The final export still has its own 1 MiB limit; exceeding it leaves an incomplete
 post-ready receipt with the new Tab and effects preserved. Layout effects record only
 action, Session, request, base revision and validated outcome, never launch arguments or environment.
-The catalog describes both output versions and the unchanged layout-apply failure v1.
+The catalog describes the export v2 and apply v1 documents and the layout-apply failure v1.
 Headless v1 records null source Client identity and retains each shared ratio CAS effect separately. Text diagnostics
 remain localized. Group/pin roundtrip and complete saved-focus restoration remain separate work.
 

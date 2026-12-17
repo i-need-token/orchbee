@@ -98,7 +98,7 @@ fn execute(
     // A Windows stdin helper's start moved the work deadline; settlement keeps its allowance.
     deadline += work_deadline.saturating_duration_since(requested);
     let plan = template::parse(&bytes)
-        .map_err(|error| self::error(FailureKind::InvalidUsage, error.reason()))?
+        .map_err(|error| self::error(error.kind(), error.reason()))?
         .plan();
     let prepared = launch::prepare(&plan, work_deadline, signals)?;
     receipt.stage = "discovery";
