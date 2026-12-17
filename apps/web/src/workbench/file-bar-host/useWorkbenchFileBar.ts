@@ -277,8 +277,8 @@ export interface WorkbenchFileBarView {
 /** The File Bar's place in the layout of the Workspace the window shows, as the window lays it out. */
 export interface WorkbenchFileBarLayoutPlace {
 	/**
-	 * The least width of the part of the layout beside it, where each docked Area keeps its least
-	 * width at the layout's shares; it docks only beside that.
+	 * The least width of the part of the layout beside it, where each docked Area, folded or not, keeps
+	 * its least width at the layout's shares; it docks only beside that.
 	 */
 	readonly areasMinimumWidth: number;
 	/** Whether an Area maximized over the layout covers its place too, so it steps aside meanwhile. */
@@ -572,13 +572,14 @@ export function useWorkbenchFileBar({
 	// keeps it open in the other form, as it keeps the Sidebar; a surface opening over the content in
 	// its place closes it too. Open over the terminal area or the window as the room comes back, as a
 	// wider window or an Area another window closed gives it, it stays shown where it now fits, so the
-	// keys it held stay in it.
+	// keys it held stay in it; docked with the keys as the room goes, it opens over the layout with
+	// them, as the room measure decides.
 	const [stepsAsideSeen, setStepsAsideSeen] = React.useState(stepsAside);
 	const [keptFromOverlay, setKeptFromOverlay] = React.useState(false);
 	if (stepsAsideSeen !== stepsAside) {
 		setStepsAsideSeen(stepsAside);
 		setKeptFromOverlay(!stepsAside && overlayOpen);
-		setOverlayOpen(false);
+		if (!stepsAside) setOverlayOpen(false);
 	}
 	const [surfacesSeen, setSurfacesSeen] = React.useState(surfacesOverContent);
 	if (surfacesSeen !== surfacesOverContent) {
@@ -591,6 +592,8 @@ export function useWorkbenchFileBar({
 	const floatingShown = floats && (visible || keptFromOverlay);
 	const overlayShown = stepsAside && overlayOpen;
 	const shown = docked || floatingShown || overlayShown;
+	// Whether the File Bar, docked, holds the keys, which it keeps over the layout as its room goes.
+	const keysStayOverLayout = useMemoizedFn(() => docked && containsFocus(elementReference.current));
 	// The File Bar kept from over the terminal area shows from then on as any shown File Bar does.
 	const keepShownFromOverlay = useMemoizedFn(() => {
 		setKeptFromOverlay(false);
@@ -967,7 +970,9 @@ export function useWorkbenchFileBar({
 		let frame = 0;
 		const measure = (): void => {
 			const { width } = area.getBoundingClientRect();
-			setRoomToDock(width === 0 || width - DIVIDER_WIDTH - areasMinimumWidth >= minimumWidth);
+			const room = width === 0 || width - DIVIDER_WIDTH - areasMinimumWidth >= minimumWidth;
+			if (!room && keysStayOverLayout()) setOverlayOpen(true);
+			setRoomToDock(room);
 			cancelAnimationFrame(frame);
 			frame = requestAnimationFrame(fitColumn);
 		};
@@ -978,7 +983,7 @@ export function useWorkbenchFileBar({
 			cancelAnimationFrame(frame);
 			observer.disconnect();
 		};
-	}, [area, areasMinimumWidth, fitColumn, minimumWidth]);
+	}, [area, areasMinimumWidth, fitColumn, keysStayOverLayout, minimumWidth]);
 	// Over the terminal area the File Bar opens at its own place in the layout, the part of the layout
 	// that holds it beside its neighbor: on the left from that part's start, towards the root's end,
 	// and on the right from its end, back towards the terminal area's start. A measure that finds the
