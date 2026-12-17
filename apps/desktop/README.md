@@ -695,6 +695,7 @@ its process and reloads it once that process is gone.
   | Unoccupied horizontal Tab-bar, mobile-bar, open Tab-list band, or no-Workspace background | `drag`         | Starts native window movement                    |
   | Reserved trailing space under the Windows caption buttons                                 | `drag`         | The native caption buttons take the pointer      |
   | Sidebar toggle, Session switcher, their place in the chrome beneath, Tab, group, button   | `no-drag`      | Retains the control's ordinary pointer behavior  |
+  | The part of a scrolling Tab row that shows its Tabs, instead of each Tab in it            | `no-drag`      | The Tabs scrolled out of it leave the bar free   |
   | Overlay sidebar's scrim                                                                   | `no-drag`      | A click outside the overlay closes it            |
   | Layout covered by the overlay or filling sidebar, the Tab list, or a stopped Session      | Unset          | The covering surface alone decides               |
   | Content outside the horizontal chrome                                                     | Unset          | Retains its existing non-window-drag interaction |
@@ -702,7 +703,9 @@ its process and reloads it once that process is gone.
 - **Invariants and transitions:** Native window controls and rendered Workbench controls always
   take precedence over a background drag region. Electron folds app regions in document order, a
   drag region adding its box and a no-drag region removing its own, so a drag region later in the
-  document covers an earlier control whatever their stacking. Every drag region therefore precedes
+  document covers an earlier control whatever their stacking. A region is the element's whole border
+  box: Chromium never clips it by an ancestor that scrolls or clips, so an element that scrolls out
+  of sight keeps its region where it would stand. Every drag region therefore precedes
   the controls over it: a control inside a drag region follows it; the sidebar toggle and the Session
   switcher floating after it, which precede the layout to stay first in the focus order, have a
   no-drag place inside each chrome that can lie beneath them; and the surfaces that cover the layout, which precede it for the same reason,

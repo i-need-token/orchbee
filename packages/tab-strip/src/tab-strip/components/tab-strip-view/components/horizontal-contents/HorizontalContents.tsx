@@ -321,6 +321,7 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 			<div
 				className={styles['ct-horizontal-viewport']}
 				data-horizontal-viewport=''
+				data-overflowing={horizontalClipWidth !== null || undefined}
 				style={
 					{
 						'--ob-comp-tab-strip-inline-size':

@@ -11,7 +11,10 @@
    that sits over it: a control inside a drag region follows it, the sidebar and File Bar buttons'
    places in the chrome beneath them are no-drag after that chrome's drag region, the File Bar button
    follows the layout and the File Bar filling the window, whose top rows it covers, and a covered
-   layout, which follows the surfaces over it, claims no region. */
+   layout, which follows the surfaces over it, claims no region. A region is an element's whole box,
+   which nothing that scrolls or clips it cuts, so in a Tab row too full to show every Tab the clip
+   that shows them is no-drag, never the Tabs, which would reach past it over the rest of the title
+   bar. */
 .root
 	:global(
 		:is(
@@ -37,7 +40,12 @@
 			[data-slot='workbench-sidebar-scrim'],
 			[data-slot='workbench-file-bar-scrim'],
 			[data-slot='workbench-tab-bar'][data-orientation='horizontal']
-				:is([data-tab-id], [data-group-id], button),
+				:is(
+					[data-horizontal-viewport][data-overflowing],
+					:is([data-tab-id], [data-group-id], button):not(
+						[data-horizontal-viewport][data-overflowing] *
+					)
+				),
 			[data-slot='workbench-mobile-bar'] button,
 			[data-slot='workbench-tab-list-band'] button
 		):not([data-covered] *)
