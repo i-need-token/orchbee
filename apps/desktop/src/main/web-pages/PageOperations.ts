@@ -23,6 +23,7 @@ import { holdsTextExpression, TEXT_EXPRESSION } from './page-scripts';
 import { PageDebugger } from './PageDebugger';
 import { PageInteraction } from './PageInteraction';
 import { PageReferences } from './PageReferences';
+import { PageRelay } from './PageRelay';
 import type { PageDialog, PageSurface } from './PageSurface';
 
 const MAXIMUM_CONSOLE_ENTRIES = 500;
@@ -107,6 +108,10 @@ export interface PageOperationsOwner {
 	navigate(target: PageNavigationTarget | { readonly kind: 'stop' }): void;
 	/** Something the page host reports of the page changed. */
 	changed(): void;
+	/** The page's debug connection opened or closed. */
+	debugConnectionChanged(): void;
+	/** The page closed its JavaScript dialog, as a debug connection's program answered it. */
+	dialogClosed(): void;
 	/** The JavaScript dialog of the page that waits for the person, if one does. */
 	heldDialog(): PageDialogNote | null;
 }
@@ -153,6 +158,14 @@ export class PageOperations {
 	#sized = false;
 	/** The check of whether the page answers that runs, if any. */
 	#answerCheck: object | null = null;
+	/** The page's debug connection, while one is open. */
+	#relay: PageRelay | null = null;
+	/**
+	 * Whether a debug connection's program is connected, and how many operations send input: the
+	 * page's file choosers are cancelled while either is.
+	 */
+	#relayDriven = false;
+	#sending = 0;
 
 	constructor(owner: PageOperationsOwner, surface: PageSurface) {
 		this.#owner = owner;
@@ -173,9 +186,26 @@ export class PageOperations {
 		return this.#confirmsLeaving;
 	}
 
+	/** Whether the page's debug connection is open. */
+	get debugConnection(): boolean {
+		return this.#relay !== null;
+	}
+
+	/** Closes the page's debug connection, its programs' connections with it, and voids its token. */
+	closeDebugConnection(): void {
+		const relay = this.#relay;
+		if (relay === null) return;
+		this.#relay = null;
+		relay.close();
+		this.#relayDriven = false;
+		if (!this.#surface.ended) this.#intercept().catch(() => undefined);
+		this.#owner.debugConnectionChanged();
+	}
+
 	/** Follows the page's new surface, as a page that closed itself opens again: a new load. */
 	bind(surface: PageSurface): void {
 		if (surface === this.#surface || this.#disposed) return;
+		this.closeDebugConnection();
 		this.#surface = surface;
 		this.#debugger = this.#debuggerOf(surface);
 		this.#interaction = new PageInteraction(surface.contents, this.#debugger);
@@ -231,6 +261,8 @@ export class PageOperations {
 			this.#card = card;
 			// A page whose process ended answers nothing more: what waits on it ends now.
 			if (card === 'crashed') for (const run of this.#runs) run.stop('page-gone');
+			// Nor does its debug connection's: its programs' connections end instead of waiting.
+			this.#relay?.suspend(card === 'crashed' || card === 'unresponsive');
 		}
 		this.#poke();
 	}
@@ -324,6 +356,7 @@ export class PageOperations {
 	dispose(): void {
 		if (this.#disposed) return;
 		this.#disposed = true;
+		this.closeDebugConnection();
 		for (const run of this.#runs) run.stop('closed');
 		this.#leave?.(true);
 	}
@@ -464,6 +497,10 @@ export class PageOperations {
 			for (const run of this.#runs) run.raise({ kind: 'file-chooser' });
 			return;
 		}
+		if (method === 'Page.javascriptDialogClosed') {
+			this.#owner.dialogClosed();
+			return;
+		}
 		if (method !== 'Log.entryAdded') return;
 		const parsed = LogEntrySchema.safeParse(params);
 		if (!parsed.success) return;
@@ -545,10 +582,12 @@ export class PageOperations {
 				return this.#navigate(run, operation.to);
 			case 'wait':
 				return this.#wait(run, operation.until);
-			case 'cdp-close':
 			case 'cdp-start':
-				// The debug connection is the relay's, which Main does not run yet.
-				throw new OperationFailure('unavailable');
+				return this.#openDebugConnection(run);
+			case 'cdp-close':
+				run.reached = true;
+				this.closeDebugConnection();
+				return DONE;
 		}
 	}
 
@@ -632,17 +671,76 @@ export class PageOperations {
 	 */
 	async #send(run: OperationRun, operator: string, input: PageInput): Promise<void> {
 		this.#showing();
-		await run.within(this.#debugger.send('Page.enable'));
-		await run.within(
-			this.#debugger.send('Page.setInterceptFileChooserDialog', { cancel: true, enabled: true }),
-		);
+		this.#sending += 1;
 		try {
+			await run.within(this.#intercept());
 			await this.#input(run, operator, input);
 		} finally {
-			this.#debugger
-				.send('Page.setInterceptFileChooserDialog', { enabled: false })
-				.catch(() => undefined);
+			this.#sending -= 1;
+			this.#intercept().catch(() => undefined);
 		}
+	}
+
+	/**
+	 * Cancels the page's file choosers while an operation sends input or a debug connection's program
+	 * is connected, as Agents upload no files, and lets the person's own input open this computer's
+	 * otherwise. Both commands leave at once, so the last call decides.
+	 */
+	#intercept(): Promise<unknown> {
+		const enabled = this.#sending > 0 || this.#relayDriven;
+		// Interception needs the page domain, which the page's own session keeps on once it is.
+		if (enabled) this.#debugger.send('Page.enable').catch(() => undefined);
+		return this.#debugger.send(
+			'Page.setInterceptFileChooserDialog',
+			enabled ? { cancel: true, enabled } : { enabled },
+		);
+	}
+
+	/**
+	 * Opens a debug connection to the page with a token of its own. One open before closes first,
+	 * its programs' connections and token with it, as each start gives a new token.
+	 */
+	async #openDebugConnection(run: OperationRun): Promise<PageOperationOutcome> {
+		// A page that crashed or does not answer takes no program until it loads again.
+		if (this.#card === 'crashed' || this.#card === 'unresponsive') {
+			throw new OperationFailure('page-failed');
+		}
+		this.#showing();
+		run.reached = true;
+		this.closeDebugConnection();
+		const surface = this.#surface;
+		let relay: PageRelay | null = null;
+		const opening = PageRelay.open({
+			contents: surface.contents,
+			debug: this.#debugger,
+			driven: (driven) => {
+				if (relay === null || this.#relay !== relay) return;
+				this.#relayDriven = driven;
+				this.#intercept().catch(() => undefined);
+			},
+			ended: () => {
+				if (relay === null || this.#relay !== relay) return;
+				this.#relay = null;
+				this.#relayDriven = false;
+				this.#owner.debugConnectionChanged();
+			},
+		});
+		try {
+			relay = await run.within(opening);
+		} catch (error) {
+			opening.then(
+				(late) => late.close(),
+				() => undefined,
+			);
+			throw error;
+		}
+		if (this.#disposed || this.#surface !== surface) {
+			relay.close();
+			throw new OperationFailure('content-unavailable');
+		}
+		this.#relay = relay;
+		this.#owner.debugConnectionChanged();
+		return { endpoint: relay.endpoint, kind: 'debug-connection', token: relay.token };
 	}
 
 	async #input(run: OperationRun, operator: string, input: PageInput): Promise<void> {

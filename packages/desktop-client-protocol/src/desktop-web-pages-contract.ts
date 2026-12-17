@@ -128,7 +128,7 @@ function uniqueContents(items: readonly { readonly contentId: string }[]): boole
  * - That the document shows the still Main sent for a covered page.
  * - The person's navigation requests for a page, and their zoom, find and DevTools requests for what
  *   the page shows: its popup while it shows one.
- * - The person closing a page's popup from its header.
+ * - The person closing a page's popup from its header, or its debug connection from its address bar.
  * - The person's answers to a page's questions: a permission, a certificate the person accepts, the
  *   credentials a site asks for, or none, and a JavaScript dialog.
  * - A request to cancel a download, or to show a downloaded file in its folder.
@@ -211,6 +211,10 @@ export const DesktopWebPagesRendererMessageSchema = z.discriminatedUnion('type',
 		contentId: DesktopWebPageIdSchema,
 		popupId: DesktopWebPageNumberSchema,
 		type: z.literal('desktop-web-page-popup-close-requested'),
+	}),
+	z.strictObject({
+		contentId: DesktopWebPageIdSchema,
+		type: z.literal('desktop-web-page-debug-connection-close-requested'),
 	}),
 	z.strictObject({
 		downloadId: DesktopWebPageNumberSchema,
@@ -313,7 +317,8 @@ const DesktopWebPageDownloadSchema = z.strictObject({
  *   address and title it shows, none before its first address, whether it loads, can go back or
  *   forward, the zoom of what it shows, the card it shows instead of itself, the permissions it and
  *   its popups ask for, the JavaScript dialog of the topmost of them that shows one, its last
- *   downloads, and the popup it shows.
+ *   downloads, the popup it shows, and whether a program may connect to it through its debug
+ *   connection, which the address bar shows while it is open.
  * - That a page took the keyboard, when the document lets go of its own focused element.
  * - A still of a page the layout covers, which the document shows where the page was, below the
  *   header for a still of its popup, and answers once shown; Main then hides the page. Main sends
@@ -330,6 +335,7 @@ export const DesktopWebPagesMainMessageSchema = z.discriminatedUnion('type', [
 		canGoForward: z.boolean(),
 		card: DesktopWebPageCardSchema.nullable(),
 		contentId: DesktopWebPageIdSchema,
+		debugConnection: z.boolean(),
 		dialog: DesktopWebPageDialogSchema.nullable(),
 		downloads: z.array(DesktopWebPageDownloadSchema).max(8),
 		loading: z.boolean(),

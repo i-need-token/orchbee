@@ -276,6 +276,14 @@ export class DesktopWebPages {
 	}
 
 	/**
+	 * Closes every page's debug connection, as when Agents may no longer use web pages: their
+	 * programs' connections end and their tokens are void.
+	 */
+	closeDebugConnections(): void {
+		for (const page of this.#pages.values()) page.closeDebugConnection();
+	}
+
+	/**
 	 * Loads content `contentId` again where a window shows it, after its unload for a close or a move
 	 * that did not happen after all.
 	 */
@@ -363,6 +371,9 @@ export class DesktopWebPages {
 				return;
 			case 'desktop-web-page-dialog-answered':
 				page.answerDialog(message.dialogId, message.accept);
+				return;
+			case 'desktop-web-page-debug-connection-close-requested':
+				page.closeDebugConnection();
 				return;
 			case 'desktop-web-page-popup-close-requested':
 				page.closePopup(message.popupId);

@@ -46,7 +46,7 @@ export type PageOperation =
 	| { readonly input: PageInput; readonly kind: 'send' }
 	| { readonly kind: 'wait'; readonly until: PageWaitCondition };
 
-export type PageOperationFailure =
+type PageOperationFailure =
 	| 'agent-pages-disabled'
 	| 'auth-required'
 	| 'content-unavailable'
@@ -84,6 +84,7 @@ export type PageOperationOutcome =
 			readonly loadId: string;
 	  }
 	| { readonly kind: 'done' }
+	| { readonly endpoint: string; readonly kind: 'debug-connection'; readonly token: string }
 	| PageFailedOutcome
 	| {
 			readonly cause: PageElementCause;

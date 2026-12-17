@@ -27,6 +27,7 @@ export class PageDebugger {
 	readonly #contents: WebContents;
 	readonly #attached: () => void;
 	#attachedNow = false;
+	#sessions: ((sessionId: string, method: string, params: unknown) => void) | null = null;
 
 	/**
 	 * Sends the protocol's events to `listener`; `attached` runs each time the session attaches,
@@ -39,9 +40,14 @@ export class PageDebugger {
 	) {
 		this.#contents = contents;
 		this.#attached = attached;
-		contents.debugger.on('message', (_event, method: string, params: unknown) => {
-			listener(method, params);
-		});
+		contents.debugger.on(
+			'message',
+			(_event, method: string, params: unknown, sessionId: string) => {
+				// The page's own session has no name; the others are debug connections' own.
+				if (sessionId === '') listener(method, params);
+				else this.#sessions?.(sessionId, method, params);
+			},
+		);
 		contents.debugger.on('detach', () => {
 			this.#attachedNow = false;
 		});
@@ -56,6 +62,30 @@ export class PageDebugger {
 			this.#attached();
 		}
 		const answer: unknown = await this.#contents.debugger.sendCommand(method, params);
+		return answer;
+	}
+
+	/**
+	 * Sends the events of the sessions that debug connections attached through the page's own to
+	 * `listener`; null stops them.
+	 */
+	followSessions(
+		listener: ((sessionId: string, method: string, params: unknown) => void) | null,
+	): void {
+		this.#sessions = listener;
+	}
+
+	/**
+	 * Sends `method` to session `sessionId`, which a debug connection attached through the page's own;
+	 * it leaves at once, in the order of the calls.
+	 */
+	async sendTo(
+		sessionId: string,
+		method: string,
+		params: Readonly<Record<string, unknown>>,
+	): Promise<unknown> {
+		if (this.#contents.isDestroyed()) throw new Error('The page is gone.');
+		const answer: unknown = await this.#contents.debugger.sendCommand(method, params, sessionId);
 		return answer;
 	}
 
