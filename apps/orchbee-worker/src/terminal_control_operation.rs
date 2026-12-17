@@ -548,7 +548,8 @@ fn controlled_semantic_input(
         | InputMessage::PasteAutoInput(_)
         | InputMessage::PromptLineInput(_)
         | InputMessage::ScreenGatedKeyInput(_)
-        | InputMessage::PasteFileInput(_) => return None,
+        | InputMessage::PasteFileInput(_)
+        | InputMessage::RegionGatedKeyInput(_) => return None,
     }
     Some(message)
 }

@@ -11,6 +11,7 @@ use orchbee_terminal_protocol::{
     MOUSE_INPUT_BYTES, MessageRole, MouseAction, MouseButton, PASTE_AUTO_INPUT_HEADER_BYTES,
     PASTE_INPUT_HEADER_BYTES, PROMPT_LINE_INPUT_HEADER_BYTES, PasteAutoInput, PasteInput,
     PayloadEncoding, PromptLineInput, ProtocolError, ProtocolErrorCode,
+    REGION_GATED_KEY_INPUT_HEADER_BYTES, RegionGatedAction, RegionGatedKey, RegionGatedKeyInput,
     SCREEN_GATED_KEY_INPUT_BYTES, ScreenGatedAction, ScreenGatedKey, ScreenGatedKeyInput,
     ScreenGatedKeyRequest, ScreenGatedProcess, TEXT_INPUT_HEADER_BYTES, TerminalKeyCode, TextInput,
     decode_input_message, decode_transport_envelope, encode_input_message,
@@ -33,6 +34,8 @@ const PROMPT_LINE_FIXTURE: &[u8] =
     include_bytes!("../../../schemas/terminal/v1/fixtures/prompt-line-input.bin");
 const SCREEN_GATED_KEY_FIXTURE: &[u8] =
     include_bytes!("../../../schemas/terminal/v1/fixtures/screen-gated-key-input.bin");
+const REGION_GATED_KEY_FIXTURE: &[u8] =
+    include_bytes!("../../../schemas/terminal/v1/fixtures/region-gated-key-input.bin");
 
 #[test]
 fn every_canonical_semantic_input_decodes_and_reencodes_byte_for_byte() -> Result<(), Box<dyn Error>>
@@ -140,6 +143,38 @@ fn canonical_payloads_retain_complete_semantic_input_facts() -> Result<(), Box<d
     };
     assert_authority(gated.attachment_id.to_text(), gated.capability_revision);
     assert_eq!(gated.action, ScreenGatedAction::Key(fixture_gated_key()?));
+
+    let InputMessage::RegionGatedKeyInput(region) =
+        decode_input_message(88, MessageRole::Request, REGION_GATED_KEY_FIXTURE)?
+    else {
+        return Err(fixture_error("region-gated fixture decoded to the wrong variant").into());
+    };
+    assert_authority(region.attachment_id.to_text(), region.capability_revision);
+    assert_eq!(
+        region.action,
+        RegionGatedAction::Key(RegionGatedKey::Digit2)
+    );
+    let request = region.request;
+    assert_eq!(
+        (
+            request.pid.get(),
+            request.creation_time.get(),
+            request.generation.get()
+        ),
+        (4242, 133_769_000_000_000_000, 3)
+    );
+    assert_eq!((request.revision, request.first_revision), (41, 40));
+    let geometry = request.region;
+    assert_eq!(
+        (
+            geometry.columns.get(),
+            geometry.rows.get(),
+            geometry.first_row,
+            geometry.row_count.get()
+        ),
+        (120, 40, 30, 2)
+    );
+    assert_eq!(geometry.digest[..4], [0x9f, 0x03, 0xed, 0x07]);
     Ok(())
 }
 
@@ -760,6 +795,94 @@ fn screen_gated_input_checks_each_admitted_shape() -> Result<(), Box<dyn Error>>
     Ok(())
 }
 
+/// A region-gated input names one key of its table, or one paste, and rows inside its geometry.
+#[test]
+fn region_gated_input_checks_each_admitted_shape() -> Result<(), Box<dyn Error>> {
+    for (offset, value) in [(25, 1), (26, 1), (27, 1)] {
+        let mut flagged = REGION_GATED_KEY_FIXTURE.to_vec();
+        flagged[offset] = value;
+        assert_payload_code(88, &flagged, ProtocolErrorCode::UnknownRequiredFlag);
+    }
+    assert_payload_code(
+        88,
+        &REGION_GATED_KEY_FIXTURE[..REGION_GATED_KEY_INPUT_HEADER_BYTES - 1],
+        ProtocolErrorCode::Truncated,
+    );
+    let mut longer = REGION_GATED_KEY_FIXTURE.to_vec();
+    longer.push(b'x');
+    assert_payload_code(88, &longer, ProtocolErrorCode::LengthMismatch);
+    for key in [23, 0x7f, 0xff] {
+        let mut other_key = REGION_GATED_KEY_FIXTURE.to_vec();
+        other_key[24] = key;
+        assert_payload_code(88, &other_key, ProtocolErrorCode::InvalidField);
+    }
+    for (offset, width) in [(28, 4), (32, 8), (56, 8), (64, 2), (66, 2), (70, 2)] {
+        let mut zero = REGION_GATED_KEY_FIXTURE.to_vec();
+        write_bytes(&mut zero, offset, &vec![0; width])?;
+        assert_payload_code(88, &zero, ProtocolErrorCode::InvalidField);
+    }
+    let mut first_after = REGION_GATED_KEY_FIXTURE.to_vec();
+    write_u64(&mut first_after, 48, 42)?;
+    assert_payload_code(88, &first_after, ProtocolErrorCode::InvalidField);
+    let mut below = REGION_GATED_KEY_FIXTURE.to_vec();
+    write_bytes(&mut below, 68, &39_u16.to_le_bytes())?;
+    assert_payload_code(88, &below, ProtocolErrorCode::InvalidField);
+
+    let InputMessage::RegionGatedKeyInput(fixture) =
+        decode_input_message(88, MessageRole::Request, REGION_GATED_KEY_FIXTURE)?
+    else {
+        return Err(fixture_error("region-gated fixture decoded to the wrong variant").into());
+    };
+    let paste = |content: &str| {
+        InputMessage::RegionGatedKeyInput(RegionGatedKeyInput {
+            action: RegionGatedAction::Paste(content.to_owned()),
+            ..fixture.clone()
+        })
+    };
+    let pasted = encode_input_message(&paste("第一行\n\tsecond"))?;
+    assert_eq!(pasted.payload[24], 0);
+    assert_eq!(
+        &pasted.payload[REGION_GATED_KEY_INPUT_HEADER_BYTES..],
+        "第一行\n\tsecond".as_bytes()
+    );
+    assert_eq!(
+        decode_input_message(88, MessageRole::Request, &pasted.payload)?,
+        paste("第一行\n\tsecond")
+    );
+    for content in ["", "a\rb", "a\u{1b}b", "a\u{7f}"] {
+        assert_code(
+            encode_input_message(&paste(content)),
+            ProtocolErrorCode::InvalidField,
+        );
+        let mut raw = pasted.payload[..REGION_GATED_KEY_INPUT_HEADER_BYTES].to_vec();
+        raw.extend_from_slice(content.as_bytes());
+        assert_payload_code(88, &raw, ProtocolErrorCode::InvalidField);
+    }
+    let mut invalid_utf8 = pasted.payload[..REGION_GATED_KEY_INPUT_HEADER_BYTES].to_vec();
+    invalid_utf8.push(0xff);
+    assert_payload_code(88, &invalid_utf8, ProtocolErrorCode::InvalidUtf8);
+    invalid_utf8.resize(
+        REGION_GATED_KEY_INPUT_HEADER_BYTES
+            + orchbee_terminal_protocol::MAXIMUM_PASTE_AUTO_INPUT_BYTES
+            + 1,
+        b'x',
+    );
+    assert_payload_code(88, &invalid_utf8, ProtocolErrorCode::LimitExceeded);
+    for key in RegionGatedKey::ALL {
+        let typed = InputMessage::RegionGatedKeyInput(RegionGatedKeyInput {
+            action: RegionGatedAction::Key(key),
+            ..fixture.clone()
+        });
+        let encoded = encode_input_message(&typed)?;
+        assert_eq!(encoded.payload[24], key.code());
+        assert_eq!(
+            decode_input_message(88, MessageRole::Request, &encoded.payload)?,
+            typed
+        );
+    }
+    Ok(())
+}
+
 fn fixture_gated_key() -> Result<ScreenGatedKeyRequest, io::Error> {
     Ok(ScreenGatedKeyRequest {
         key: ScreenGatedKey::Enter,
@@ -774,7 +897,7 @@ fn fixture_gated_key() -> Result<ScreenGatedKeyRequest, io::Error> {
     })
 }
 
-fn fixture_cases() -> [(u16, &'static [u8]); 9] {
+fn fixture_cases() -> [(u16, &'static [u8]); 10] {
     [
         (34, KEY_FIXTURE),
         (35, TEXT_FIXTURE),
@@ -785,6 +908,7 @@ fn fixture_cases() -> [(u16, &'static [u8]); 9] {
         (84, PROMPT_LINE_FIXTURE),
         (85, SCREEN_GATED_KEY_FIXTURE),
         (87, PASTE_FILE_FIXTURE),
+        (88, REGION_GATED_KEY_FIXTURE),
     ]
 }
 

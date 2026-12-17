@@ -528,6 +528,62 @@ key decided before the move therefore names a first-seen revision at or before t
 rule 6 refuses it however late it arrives, a key retried after `terminal-quiesced` included; a
 prompt first seen after the arrival is answered once the quiet time since the arrival has passed.
 
+`RegionGatedKeyInput` (kind 88, raw-bytes request answered by `InputAccepted`) types one key a
+person asked for, from a fixed table, or one paste, while the rows the sender decided on still read
+as they did. It names a region of the screen instead of a whole frame, so output elsewhere, such as
+an animated progress row, does not refuse it. The 104-byte header starts with the 24-byte
+authority.
+
+| Bytes    | Field                                                                                                                                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `24`     | Key: `0` pastes. `1` to `9` are the digits 1 to 9, `10` Enter, `11` Escape, `12` Tab, `13` Shift+Tab, `14` Space, `15` to `18` Up, Down, Left and Right, `19` Alt+M, `20` Ctrl+K, `21` Alt+J and `22` Ctrl+R. |
+| `25`     | Flags, zero.                                                                                                                                                                                                  |
+| `26-27`  | Reserved zero.                                                                                                                                                                                                |
+| `28-31`  | Process ID of the program the key is for.                                                                                                                                                                     |
+| `32-39`  | Generation of the frame the sender decided on.                                                                                                                                                                |
+| `40-47`  | Content revision of that frame.                                                                                                                                                                               |
+| `48-55`  | First revision: content revision of the first frame the sender read for the person's request. Never after the revision.                                                                                       |
+| `56-63`  | Creation time of that process, as the Host's process sample reports it.                                                                                                                                       |
+| `64-67`  | Columns, then rows, of the frame the sender read.                                                                                                                                                             |
+| `68-71`  | First row of the region, counted from the top of the visible screen, then its row count. The region ends inside the frame's rows.                                                                             |
+| `72-103` | SHA-256 of the region's text.                                                                                                                                                                                 |
+| `104+`   | For key `0`, one nonempty UTF-8 text without DEL or C0 controls other than tab and line feed, within the `PasteAutoInput` content bound. A key carries nothing.                                               |
+
+Nonzero flags or reserved bytes, an undefined key, a zero process ID, creation time, generation,
+column count, row count or region row count, and a first revision after the revision are rejected.
+The region's text is each of its rows as a text [row window](#current-packed-terminal-row-window) carries the active screen's
+text, the cells up to the last that holds text with a blank cell as one space and wide-character
+spacers skipped, each row followed by one line feed. The sender hashes the rows it read; the Host
+hashes its screen when it checks.
+
+The Host types the input only when all of these hold:
+
+1. The terminal runs and takes client input.
+2. A process sample taken for this request lists the named process ID with the named creation
+   time.
+3. The terminal's generation equals the named one, its content revision is at or after the named
+   one, no reader batch is between its parse and its commit, the screen has the named columns and
+   rows, and the region's text hashes to the named digest.
+4. No gated input was typed while the screen showed the named revision or a later one, so each
+   input is decided on a frame drawn after the one before it.
+5. No other client queue entry is pending. Host terminal replies do not count.
+6. No person's input was recorded at or after the first revision.
+7. The latest person's input, and the latest pointer motion that reached the program, are each at
+   least the quiet time old, as for `ScreenGatedKeyInput`.
+
+A paste also requires bracketed-paste mode, and fails rule 3 without it. Rules 3 to 7 and the mode
+are checked at preparation and again at publication under the same locks as a screen-gated key,
+after one process sample taken before them. An admitted key is queued as one client entry holding
+the key's press and release as a person's keyboard sends them in the terminal's current keyboard
+mode; a paste is queued as one bracketed paste. `acceptedBytes` reports the length. Either gated
+kind records the content revision the screen showed when it was typed. Like a screen-gated key, a
+region-gated input is not a person's input, and a refusal is the same non-retryable `TypedFailure`
+naming the first rule that failed, with the same codes in the same order.
+
+A Host that serves `RegionGatedKeyInput` lists the capability `region-gated-input` in its
+`worker-host` handshake answer. A Worker whose Host answer lacks it refuses the request before
+attachment.
+
 ## Host handover
 
 Kinds 90 to 106 move a running terminal between Terminal Hosts through the
@@ -739,7 +795,7 @@ into the Host, and these kinds freeze with it.
 | `41-58`   | Projection and effects                     | `SnapshotFrame=41`, `DeltaFrame=42`, `FrameApplied=43`, `NeedSnapshot=44`, `ReadRows=45`, `RowsSnapshot=46`, `SetProjectionDemand=47`, `ProjectionDemandAccepted=48`, `ProjectionBlocked=49`, `RowsApplied=50`, `SetHistoryDemand=51`, `HistoryDemandAccepted=52`, `HistoryChanged=53`, `HistoryObserved=54`, `TerminalBell=55`, `TerminalClipboardWriteRequest=56`, `TerminalMetadataChanged=57`, `TerminalApplicationSignal=58` |
 | `60-68`   | Selection and export                       | `SelectionGesture=60`, `SelectionCommand=61`, `SelectionChanged=62`, `SelectionExport=63`, `SelectionExportStarted=64`, `SelectionExportChunk=65`, `SelectionExportChunkApplied=66`, `SelectionExportFinished=67`, `SelectionExportCancel=68`                                                                                                                                                                                     |
 | `70-78`   | Terminal configuration, control, and theme | `SetTerminalDefaults=70`, `TerminalDefaultsAccepted=71`, `UpdateTerminalConfiguration=72`, `TerminalConfigurationAccepted=73`, `ClearTerminal=74`, `ResetTerminal=75`, `TerminalControlAccepted=76`, `ApplyTerminalTheme=77`, `TerminalThemeResult=78`                                                                                                                                                                            |
-| `79-87`   | Host services                              | `ReadProcessInfo=79`, `DecodeGraphicsPng=80`, `GraphicsPngDecoded=81`, `StageTerminalOutput=82`, `TerminalOutputStaged=83`, `PromptLineInput=84`, `ScreenGatedKeyInput=85`, `ReadTerminalLifecycle=86`, `PasteFileInput=87`                                                                                                                                                                                                       |
+| `79-88`   | Host services                              | `ReadProcessInfo=79`, `DecodeGraphicsPng=80`, `GraphicsPngDecoded=81`, `StageTerminalOutput=82`, `TerminalOutputStaged=83`, `PromptLineInput=84`, `ScreenGatedKeyInput=85`, `ReadTerminalLifecycle=86`, `PasteFileInput=87`, `RegionGatedKeyInput=88`                                                                                                                                                                             |
 | `90-106`  | Host handover                              | `AttachKeeper=90`, `DetachKeeper=91`, `KeeperLost=92`, `KeeperUnresponsive=93`, `TerminalUnheld=94`, `QuiesceTerminal=95`, `ReadHandoverRecord=96`, `HandoverRecordChunk=97`, `ResumeTerminal=98`, `DropTerminal=99`, `ImportTerminal=100`, `WriteHandoverRecord=101`, `HandoverRecordWritten=102`, `RestoreTerminal=103`, `ClaimTerminal=104`, `DiscardImport=105`, `RecoverTerminal=106`                                        |
 | `110-116` | Background programs                        | `StartProgram=110`, `ProgramExited=111`, `CancelProgram=112`, `ReadProgramOutput=113`, `DisposeProgram=114`, `ListPrograms=115`, `RecoverProgram=116`                                                                                                                                                                                                                                                                             |
 
@@ -1287,6 +1343,7 @@ The handshake may select smaller transport payload bounds. It never raises these
 | `PasteFileInput` raw payload           |          4 KiB + 287 B |
 | Pasted content one terminal holds      |       4 pastes, 64 MiB |
 | `ScreenGatedKeyInput` raw payload      |         256 KiB + 64 B |
+| `RegionGatedKeyInput` raw payload      |        256 KiB + 104 B |
 | Largest semantic input payload         |           1 MiB + 32 B |
 | Pending ordered input per terminal     |                  4 MiB |
 | Scrollback configuration per terminal  |        1,000,000,000 B |

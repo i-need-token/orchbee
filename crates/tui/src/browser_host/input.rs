@@ -101,7 +101,8 @@ impl Encoder {
             | InputMessage::PasteAutoInput(_)
             | InputMessage::PromptLineInput(_)
             | InputMessage::ScreenGatedKeyInput(_)
-            | InputMessage::PasteFileInput(_) => return Err(Refused::Unsupported),
+            | InputMessage::PasteFileInput(_)
+            | InputMessage::RegionGatedKeyInput(_) => return Err(Refused::Unsupported),
         }
         Ok(())
     }

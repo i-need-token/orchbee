@@ -645,6 +645,13 @@ pub const MESSAGE_CONTRACTS: &[MessageContract] = &[
         None
     ),
     contract!(
+        88,
+        "RegionGatedKeyInput",
+        None,
+        Some(request(PayloadEncoding::RawBytes, 31)),
+        None
+    ),
+    contract!(
         90,
         "AttachKeeper",
         None,

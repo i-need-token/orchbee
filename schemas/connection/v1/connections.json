@@ -127,6 +127,7 @@
 				{ "name": "paste-events", "addedIn": "0.1.0-beta.32" },
 				{ "name": "prompt-gated-input", "addedIn": "0.1.0" },
 				{ "name": "recovery", "addedIn": "0.1.0-beta.23" },
+				{ "name": "region-gated-input", "addedIn": "0.1.0-beta.34" },
 				{ "name": "screen-gated-input", "addedIn": "0.1.0-beta.22" },
 				{ "name": "screen-gated-prompt", "addedIn": "0.1.0-beta.23" },
 				{ "name": "screen-gated-send", "addedIn": "0.1.0-beta.23" },
@@ -324,6 +325,9 @@
 		{
 			"path": "schemas/terminal/v1/fixtures/prompt-line-input.bin",
 			"sha256": "a8d8ef64fda941a663ad7ec7905c0b5912c4159d640a48d321d6cc2e4c567cda"
+		},
+		{
+			"path": "schemas/terminal/v1/fixtures/region-gated-key-input.bin"
 		},
 		{
 			"path": "schemas/terminal/v1/fixtures/selection-export-chunk.bin",
