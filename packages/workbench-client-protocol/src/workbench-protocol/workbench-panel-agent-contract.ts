@@ -122,12 +122,14 @@ const conversationPath = z
  * The record the Agent in a Presentation's terminal writes now, on the terminal's machine, or why
  * there is none; `directory` holds the record's parts, such as a subagent's own record.
  */
+/** An Agent's own identity of a conversation. */
+const AgentConversationIdSchema = z.string().regex(/^[0-9A-Za-z_-]{1,128}$/u);
 const AgentConversationSchema = z.discriminatedUnion('kind', [
 	z
 		.strictObject({
 			kind: z.literal('located'),
 			provider: z.enum(['claude-code', 'codex', 'antigravity']),
-			conversationId: z.string().regex(/^[0-9A-Za-z_-]{1,128}$/u),
+			conversationId: AgentConversationIdSchema,
 			record: conversationPath,
 			directory: conversationPath.nullable(),
 		})
@@ -431,9 +433,16 @@ const PanelAgentActionSchema = z.discriminatedUnion('kind', [
 			expectedBinding: WorkbenchPresentationBindingSchema,
 		})
 		.readonly(),
-	/** The record the Agent in the Presentation's terminal writes now, read only while it is shown. */
+	/**
+	 * The record the Agent in the Presentation's terminal writes now, or with `subagentId` that of
+	 * a subagent its conversation started, read only while it is shown.
+	 */
 	z
-		.strictObject({ kind: z.literal('conversation'), presentationId: TerminalPresentationIdSchema })
+		.strictObject({
+			kind: z.literal('conversation'),
+			presentationId: TerminalPresentationIdSchema,
+			subagentId: AgentConversationIdSchema.optional(),
+		})
 		.readonly(),
 	/** Carries out one intent on the interface of the Agent in the Presentation's terminal. */
 	z

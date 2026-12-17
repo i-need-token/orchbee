@@ -70,16 +70,31 @@ impl AgentConversation {
                 directory,
                 ..
             } => {
-                (1..=MAXIMUM_AGENT_CONVERSATION_ID_BYTES).contains(&conversation_id.len())
-                    && conversation_id
-                        .bytes()
-                        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+                valid_id(conversation_id)
                     && valid_path(record)
                     && directory.as_deref().is_none_or(valid_path)
             }
             Self::Absent { .. } => true,
         }
     }
+
+    /// Whether this answers a read of the conversation `id`: its record, or none.
+    pub(super) fn names(&self, id: &str) -> bool {
+        match self {
+            Self::Located {
+                conversation_id, ..
+            } => conversation_id == id,
+            Self::Absent { .. } => true,
+        }
+    }
+}
+
+/// Whether `id` is an Agent's own conversation identity as the protocol carries one.
+pub(super) fn valid_id(id: &str) -> bool {
+    (1..=MAXIMUM_AGENT_CONVERSATION_ID_BYTES).contains(&id.len())
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
 fn valid_path(path: &str) -> bool {

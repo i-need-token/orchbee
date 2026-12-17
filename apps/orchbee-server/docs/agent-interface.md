@@ -97,7 +97,7 @@ scripts only after a compatibility check:
    `--agent-interface <terminal-id> '<intent JSON>'`, which prints the Server's answer, and watch
    each surface with `--agent-interface <terminal-id> watch`, which prints what the terminal's
    `interface` stream reads for half a minute, or `watch-conversation` for its `conversation`
-   stream; no release accepts them.
+   stream and `watch-subagent:<id>` for that of a subagent; no release accepts them.
 
 ## Antigravity CLI
 

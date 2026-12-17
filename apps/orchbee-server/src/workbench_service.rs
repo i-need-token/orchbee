@@ -1414,13 +1414,15 @@ impl WorkbenchClientConnection<'_> {
     pub(crate) fn agent_conversations(&self) -> Arc<AgentConversations> {
         Arc::clone(&self.conversations)
     }
-    /// The record the Agent of a Presentation writes now, for this connection's conversation
-    /// stream `request`: only a Client whose answer lists `agent-conversation` and that may create
-    /// terminals, as following it on the File Bar needs, reads one.
+    /// The record the Agent of a Presentation writes now, or that of the conversation's subagent
+    /// `subagent`, for this connection's conversation stream `request`: only a Client whose answer
+    /// lists `agent-conversation` and that may create terminals, as following it on the File Bar
+    /// needs, reads one.
     fn agent_conversation(
         &self,
         request: &orchbee_workbench_protocol::PanelAgentRequest,
         presentation: &orchbee_workbench_protocol::TerminalPresentationId,
+        subagent: Option<&str>,
     ) -> orchbee_workbench_protocol::PanelAgentResult {
         use orchbee_workbench_protocol::{
             PanelAgentFailure as Failure, PanelAgentOutcome as Outcome, PanelAgentResult,
@@ -1448,7 +1450,7 @@ impl WorkbenchClientConnection<'_> {
                     .answer(&request.request_id, presentation, |memory| {
                         self.service
                             .terminals
-                            .agent_conversation(presentation, memory)
+                            .agent_conversation(presentation, subagent, memory)
                     });
             Outcome::Conversation {
                 presentation_id: presentation.clone(),
@@ -1717,11 +1719,13 @@ impl WorkbenchClientConnection<'_> {
             ));
         }
         if let WorkbenchRequest::PanelAgent(agent) = &request
-            && let orchbee_workbench_protocol::PanelAgentAction::Conversation { presentation_id } =
-                &agent.action
+            && let orchbee_workbench_protocol::PanelAgentAction::Conversation {
+                presentation_id,
+                subagent_id,
+            } = &agent.action
         {
             return WorkbenchExecution::Response(WorkbenchResponse::PanelAgent(
-                self.agent_conversation(agent, presentation_id),
+                self.agent_conversation(agent, presentation_id, subagent_id.as_deref()),
             ));
         }
         if let WorkbenchRequest::PanelAgent(agent) = &request

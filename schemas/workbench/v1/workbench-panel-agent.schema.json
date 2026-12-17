@@ -416,6 +416,10 @@
 						},
 						"presentationId": {
 							"$ref": "#/$defs/identity"
+						},
+						"subagentId": {
+							"type": "string",
+							"pattern": "^[0-9A-Za-z_-]{1,128}$"
 						}
 					},
 					"required": ["kind", "presentationId"]
