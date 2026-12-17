@@ -693,6 +693,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.contents.move.layout': '布局',
 	'workbench.contents.close.unsavedElsewhere':
 		'没有关闭：有文件在另一个窗口里有未保存的修改。请先在那个窗口保存或放弃修改。',
+	'workbench.contents.leave.unanswered': '有网页没有响应，无法离开，未做任何更改。',
 	'workbench.contents.drop.split-above': '向上拆分面板',
 	'workbench.contents.drop.split-below': '向下拆分面板',
 	'workbench.contents.drop.split-left': '向左拆分面板',

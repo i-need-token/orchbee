@@ -22,6 +22,7 @@ import type {
 	WorkbenchWebContents,
 } from '../types/workbench-web-contents';
 import { findWorkbenchWebPage } from './findWorkbenchWebPage';
+import { movePageConfirmingLeave } from './movePageConfirmingLeave';
 
 interface RegisterWebPageProfileActionsOptions {
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
@@ -73,7 +74,14 @@ export function registerWebPageProfileActions({
 						const page = findWorkbenchWebPage(projectWorkspaceRuntime, contentId);
 						if (page === null) return SCOPE_CHANGED;
 						if (sameProfile(page.content.profile, profile)) return UNCHANGED;
-						return webContents.setProfile(context, { contentId, profile });
+						return movePageConfirmingLeave(
+							projectWorkspaceRuntime,
+							webContents,
+							contentId,
+							context.signal,
+							(leaveConfirmed) =>
+								webContents.setProfile(context, { contentId, leaveConfirmed, profile }),
+						);
 					},
 				},
 				id: WORKBENCH_ACTION_IDS.setWebPageProfile,

@@ -2842,6 +2842,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Status notice after the Session refused a close because a file it would remove has unsaved changes in another window, which keeps that file until they are saved or discarded there.',
 	},
+	contentLeaveUnanswered: {
+		id: 'workbench.contents.leave.unanswered',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.leave.unanswered'],
+		description:
+			'Status notice after a close, a move of a web page or a worktree removal stopped because a web page did not answer whether it may be left, so nobody could be asked about it and nothing changed.',
+	},
 	contentDropSplitAbove: {
 		id: 'workbench.contents.drop.split-above',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.split-above'],

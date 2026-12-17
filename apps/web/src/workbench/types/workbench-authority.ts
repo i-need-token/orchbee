@@ -333,6 +333,12 @@ export type WorkbenchAuthorityContext = Pick<ActionExecutionContext, 'markCommit
  * Tabs and a Panel of several never call it.
  */
 export interface WorkbenchAuthorityCloseContext extends WorkbenchAuthorityContext {
+	/**
+	 * The person in this window chose to leave the pages of the close that the Session knows ask
+	 * before they are left, which then close without asking; any other page still asks, and a close it
+	 * keeps is refused `page-unsaved` again. A content's if-idle close never carries it.
+	 */
+	readonly leaveConfirmed?: boolean | undefined;
 	readonly markLeft?: (() => void) | undefined;
 }
 

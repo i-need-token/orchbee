@@ -45,6 +45,11 @@ interface WorkbenchSaveQuestionView {
 		resource: FileResource,
 	) => Promise<boolean>;
 	/**
+	 * Asks whether to leave the web pages `contentIds` that ask before they are left, which a close or
+	 * a move would unload, and answers whether the person leaves them.
+	 */
+	readonly leavePages: (contentIds: readonly string[], signal: AbortSignal) => Promise<boolean>;
+	/**
 	 * Asks about the Workspaces' running file operations and unsaved files, and answers whether the
 	 * Workspaces may close.
 	 */
@@ -67,7 +72,8 @@ const WORK: DesktopLeaveQuestion = { pages: [], work: true };
  * own. Once a save fails because the connection to the machine was lost, the question asks again
  * about the files it left unsaved, as a card that says so may be covered. Desktop's question also
  * names the web pages that ask before they are left, as Chrome asks before it quits: beside the files,
- * whose every answer but Cancel leaves them, or, with no file unsaved, in a question of their own.
+ * whose every answer but Cancel leaves them, or, with no file unsaved, in a question of their own,
+ * which is also Chrome's question before a close or a move unloads such a page.
  */
 export function useWorkbenchSaveQuestion({
 	nameWebPages,
@@ -134,10 +140,16 @@ export function useWorkbenchSaveQuestion({
 					pages: nameWebPages(pages),
 				});
 	/** Chrome's question about the pages that ask before they are left, where no file is unsaved. */
-	const askAboutPages = async (count: number, line: string): Promise<boolean> => {
-		if (gone.current) return false;
+	const askAboutPages = async (
+		count: number,
+		line: string,
+		signal?: AbortSignal,
+	): Promise<boolean> => {
+		if (gone.current || signal?.aborted === true) return false;
 		const asked = new AbortController();
-		cancelAsked.current = () => asked.abort();
+		const withdraw = (): void => asked.abort();
+		cancelAsked.current = withdraw;
+		signal?.addEventListener('abort', withdraw, { once: true });
 		const answer = await questions.ask(
 			{
 				answers: [intl.formatMessage(webPageMessages.leaveConfirm)],
@@ -147,6 +159,7 @@ export function useWorkbenchSaveQuestion({
 			},
 			asked.signal,
 		);
+		signal?.removeEventListener('abort', withdraw);
 		cancelAsked.current = null;
 		return answer !== null;
 	};
@@ -226,6 +239,12 @@ export function useWorkbenchSaveQuestion({
 	const leaveWorkspaces = useMemoizedFn((workspaceIds: readonly string[]) =>
 		inTurn(() => ask(new Set(workspaceIds))),
 	);
+	const leavePages = useMemoizedFn((contentIds: readonly string[], signal: AbortSignal) =>
+		inTurn(async () => {
+			const line = pagesLine(contentIds);
+			return line === null || askAboutPages(contentIds.length, line, signal);
+		}),
+	);
 	const leaveText = useMemoizedFn(
 		(workspaceId: string, machine: string | undefined, { key }: FileResource) =>
 			inTurn(async () => {
@@ -251,5 +270,5 @@ export function useWorkbenchSaveQuestion({
 			}),
 	);
 	const question = React.useMemo(() => ({ ...shown, onDecide }), [onDecide, shown]);
-	return { leaveText, leaveWorkspaces, question };
+	return { leavePages, leaveText, leaveWorkspaces, question };
 }

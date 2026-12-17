@@ -9,6 +9,7 @@ import type {
 
 import { handOverServerWorkbenchAction } from './handOverServerWorkbenchAction';
 import { readServerWorkbenchAction } from './readServerWorkbenchAction';
+import type { ServerPagesConfirmingLeave } from './ServerPagesConfirmingLeave';
 import type { ServerWorkbenchSession } from './ServerWorkbenchSession';
 import { serverWorkbenchResult } from './serverWorkbenchResult';
 
@@ -20,6 +21,7 @@ type ServerBrowserProfiles = WorkbenchSnapshot['navigation']['browserProfiles'];
  */
 export function createServerWebContents(
 	session: Pick<ServerWorkbenchSession, 'snapshot' | 'submit' | 'subscribe'>,
+	pagesConfirmingLeave: Pick<ServerPagesConfirmingLeave, 'watch'>,
 ): WorkbenchWebContents {
 	return {
 		createProfile: async (context, { name }) =>
@@ -84,13 +86,18 @@ export function createServerWebContents(
 						: { failure: { code: 'unexpected-outcome' }, kind: 'failed' },
 			),
 		profiles: serverBrowserProfiles(session),
-		setMachine: async (context, { contentId, machine }) =>
+		setMachine: async (context, { contentId, leaveConfirmed, machine }) =>
 			serverWorkbenchResult<void>(
 				context,
 				await session.submit(() =>
 					handOverServerWorkbenchAction(
 						context,
-						readServerWorkbenchAction({ contentId, kind: 'content.web.set-machine', machine }),
+						readServerWorkbenchAction({
+							contentId,
+							kind: 'content.web.set-machine',
+							machine,
+							...(leaveConfirmed === true ? { leaveConfirmed } : {}),
+						}),
 					),
 				),
 				(outcome) =>
@@ -98,13 +105,18 @@ export function createServerWebContents(
 						? { kind: 'completed' }
 						: { failure: { code: 'unexpected-outcome' }, kind: 'failed' },
 			),
-		setProfile: async (context, { contentId, profile }) =>
+		setProfile: async (context, { contentId, leaveConfirmed, profile }) =>
 			serverWorkbenchResult<void>(
 				context,
 				await session.submit(() =>
 					handOverServerWorkbenchAction(
 						context,
-						readServerWorkbenchAction({ contentId, kind: 'content.web.set-profile', profile }),
+						readServerWorkbenchAction({
+							contentId,
+							kind: 'content.web.set-profile',
+							profile,
+							...(leaveConfirmed === true ? { leaveConfirmed } : {}),
+						}),
 					),
 				),
 				(outcome) =>
@@ -112,6 +124,7 @@ export function createServerWebContents(
 						? { kind: 'completed' }
 						: { failure: { code: 'unexpected-outcome' }, kind: 'failed' },
 			),
+		watchPagesConfirmingLeave: pagesConfirmingLeave.watch,
 	};
 }
 

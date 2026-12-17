@@ -25,6 +25,7 @@ import {
 	workbenchTabsFailureNotice,
 	workbenchWorktreeOutcomeNotice,
 	workbenchWorktreeProgressNotice,
+	WORKBENCH_PAGE_LEAVE_UNANSWERED_NOTICE,
 	type WorkbenchAuthorityNotice,
 } from '../model/workbench-authority-notice';
 import {
@@ -32,6 +33,7 @@ import {
 	isWorkbenchAgentConfirmationAllowedNotice,
 } from '../model/workbench-agent-confirmation-news';
 import { formatWorkbenchConfiguredCommandName } from '../model/workbench-configured-command-name';
+import { listClosedPanels } from '../model/listClosedPanels';
 import { workbenchWorktreeFailureDescriptor } from '../model/workbench-worktree-failure';
 import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
 import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
@@ -52,13 +54,17 @@ import type { WorkbenchConfiguredCommands } from '../types/workbench-configured-
 import type { WorkbenchOtherMachines } from '../types/workbench-other-machines';
 import { useWorkbenchProgress, type WorkbenchProgress } from './useWorkbenchProgress';
 import type {
+	WorkbenchWorktreeCommand,
 	WorkbenchWorktreeFailureCause,
+	WorkbenchWorktreeOutcome,
 	WorkbenchWorktrees,
 } from '../types/workbench-worktrees';
 import { listShownTerminalPresentationIds } from '../utils/listShownTerminalPresentationIds';
 import type { WorkbenchSessionUpdateOffer } from './useWorkbenchClientUpdate';
 import type { WorkbenchSessionSwitcherNotice } from './useWorkbenchSessionSwitcher';
 import { formatWorkbenchAgentProvider } from '../utils/workbench-agent-names';
+import { closeConfirmingPageLeave } from '../web-pages/closeConfirmingPageLeave';
+import { confirmPageLeave, type WorkbenchPageLeave } from '../web-pages/confirmPageLeave';
 
 export interface WorkbenchAuthorityNoticeView {
 	readonly authority: WorkbenchAuthority;
@@ -155,24 +161,46 @@ function reportingWorktrees(
 	worktrees: WorkbenchWorktrees,
 	setNotice: React.Dispatch<React.SetStateAction<WorkbenchAuthorityNotice | null>>,
 	track: ReturnType<typeof useWorkbenchProgress>['track'],
+	/**
+	 * Where the Session serves web pages: how a removal a page refused asks to leave the pages of its
+	 * Workspace, which the window shows.
+	 */
+	leaving: {
+		readonly leave: WorkbenchPageLeave;
+		readonly pages: (workspaceId: string) => readonly string[];
+	} | null,
 ): WorkbenchWorktrees {
+	const report = async (command: WorkbenchWorktreeCommand): Promise<WorkbenchWorktreeOutcome> => {
+		const progress = workbenchWorktreeProgressNotice(command);
+		setNotice(progress);
+		try {
+			const outcome = await track(command, (onRepository) => worktrees.run(command, onRepository));
+			const next = workbenchWorktreeOutcomeNotice(command, outcome);
+			if (next !== null) setNotice(next);
+			return outcome;
+		} finally {
+			setNotice((current) => (current === progress ? null : current));
+		}
+	};
+	const refusedForPage = (outcome: WorkbenchWorktreeOutcome): boolean =>
+		outcome.kind === 'failed' && outcome.cause === 'page-unsaved';
 	return {
 		discover: (workspaceId, panel, directory) => worktrees.discover(workspaceId, panel, directory),
 		locate: (workspaceId, panel, directory) => worktrees.locate(workspaceId, panel, directory),
 		removalFacts: (workspaceId) => worktrees.removalFacts(workspaceId),
 		run: async (command) => {
-			const progress = workbenchWorktreeProgressNotice(command);
-			setNotice(progress);
-			try {
-				const outcome = await track(command, (onRepository) =>
-					worktrees.run(command, onRepository),
-				);
-				const next = workbenchWorktreeOutcomeNotice(command, outcome);
-				if (next !== null) setNotice(next);
-				return outcome;
-			} finally {
-				setNotice((current) => (current === progress ? null : current));
-			}
+			if (command.kind !== 'remove' || leaving === null) return report(command);
+			// As a close does, a removal asks only once a page of its Workspace refused it.
+			const outcome = await confirmPageLeave(
+				leaving.leave,
+				() => leaving.pages(command.workspaceId),
+				new AbortController().signal,
+				(leaveConfirmed) => report(leaveConfirmed ? { ...command, leaveConfirmed } : command),
+				refusedForPage,
+			);
+			if (outcome === null) return { cause: 'page-unsaved', kind: 'failed', resumable: null };
+			if (refusedForPage(outcome)) setNotice(WORKBENCH_PAGE_LEAVE_UNANSWERED_NOTICE);
+			return outcome;
 		},
 	};
 }
@@ -280,7 +308,8 @@ function sameWords(
  * the same words already showing keep their time; so is an Agent start a new terminal carried that
  * did not happen. A confirmation Orchbee answered for an Agent in view is said once, and so is
  * answering that stopped. A task refused because its machine is not connected names that machine,
- * as the TUI's notice does.
+ * as the TUI's notice does. A close or a Worktree removal a web page refused asks whether to leave
+ * the page, and goes again once the person leaves it.
  */
 export function useWorkbenchAuthorityNotice(
 	authority: WorkbenchAuthority,
@@ -341,7 +370,82 @@ export function useWorkbenchAuthorityNotice(
 	);
 	// Every field is named, the optional ones too, so a new one cannot quietly drop out here.
 	const reportingAuthority = React.useMemo<Required<WorkbenchAuthority>>(() => {
-		const { changeAreas } = authority;
+		const { changeAreas, webContents } = authority;
+		// A close or a removal a page refused asks whether to leave it where the Session serves pages.
+		const pageLeave: WorkbenchPageLeave | null =
+			webContents === undefined
+				? null
+				: {
+						ask: (contentIds, signal) =>
+							projectWorkspaceRuntime.askToLeavePages(contentIds, signal),
+						watch: webContents.watchPagesConfirmingLeave,
+					};
+		/** Each close as it goes to the authority, with its own progress and its own notice. */
+		const reportClose: WorkbenchAuthority['close'] = async (context, closure) => {
+			const subject = readWorkbenchCloseSubject(closure, projectWorkspaceRuntime);
+			// One Tab's close says Closing only once its Tab has left the strip and it still runs a
+			// second after it began, as the TUI's does, and its end says nothing.
+			const tab = subject.kind === 'tab';
+			let progress: WorkbenchAuthorityNotice | null = null;
+			let closingShown = false;
+			let left = false;
+			let settled = false;
+			const showProgress = (): void => {
+				if (!closingShown || settled || (tab && !left)) return;
+				progress = workbenchCloseProgressNotice(subject);
+				setNotice(progress);
+			};
+			setNotice(null);
+			const closingDelay = setTimeout(
+				() => {
+					closingShown = true;
+					showProgress();
+				},
+				tab ? SLOW_TAB_CLOSE_MILLISECONDS : CLOSING_NOTICE_DELAY_MILLISECONDS,
+			);
+			const stopWatching = projectWorkspaceRuntime.subscribe(showProgress);
+			// As in the TUI, a close whose Workspaces have left reads as done while it settles: what it
+			// said leaves with the landing, and only a later failure or lost outcome says more.
+			const settle = (): void => {
+				settled = true;
+				clearTimeout(closingDelay);
+				const shown = progress;
+				setNotice((current) => (current === shown ? null : current));
+			};
+			const markLeft = (): void => {
+				if (!left) {
+					left = true;
+					if (tab) showProgress();
+					else settle();
+				}
+				context.markLeft?.();
+			};
+			try {
+				const result = await track(closure, () =>
+					authority.close(
+						{
+							leaveConfirmed: context.leaveConfirmed,
+							markCommitted: () => context.markCommitted(),
+							markLeft,
+							signal: context.signal,
+						},
+						closure,
+					),
+				);
+				if (settled && result.kind === 'completed') return result;
+				const next = workbenchCloseResultNotice(subject, result);
+				const shown = progress;
+				setNotice((current) => {
+					// Saying nothing removes only what this close said, not what later work says.
+					if (next === null) return current === shown ? null : current;
+					return current?.lifetime === 'until-press' && next.lifetime === 'timed' ? current : next;
+				});
+				return result;
+			} finally {
+				clearTimeout(closingDelay);
+				stopWatching();
+			}
+		};
 		return {
 			minimumSplitPercent: authority.minimumSplitPercent,
 			areaCommands: authority.areaCommands,
@@ -395,68 +499,23 @@ export function useWorkbenchAuthorityNotice(
 				}
 				return result;
 			},
-			close: async (context, closure) => {
-				const subject = readWorkbenchCloseSubject(closure, projectWorkspaceRuntime);
-				// One Tab's close says Closing only once its Tab has left the strip and it still runs a
-				// second after it began, as the TUI's does, and its end says nothing.
-				const tab = subject.kind === 'tab';
-				let progress: WorkbenchAuthorityNotice | null = null;
-				let closingShown = false;
-				let left = false;
-				let settled = false;
-				const showProgress = (): void => {
-					if (!closingShown || settled || (tab && !left)) return;
-					progress = workbenchCloseProgressNotice(subject);
-					setNotice(progress);
-				};
-				setNotice(null);
-				const closingDelay = setTimeout(
-					() => {
-						closingShown = true;
-						showProgress();
-					},
-					tab ? SLOW_TAB_CLOSE_MILLISECONDS : CLOSING_NOTICE_DELAY_MILLISECONDS,
-				);
-				const stopWatching = projectWorkspaceRuntime.subscribe(showProgress);
-				// As in the TUI, a close whose Workspaces have left reads as done while it settles: what it
-				// said leaves with the landing, and only a later failure or lost outcome says more.
-				const settle = (): void => {
-					settled = true;
-					clearTimeout(closingDelay);
-					const shown = progress;
-					setNotice((current) => (current === shown ? null : current));
-				};
-				const markLeft = (): void => {
-					if (!left) {
-						left = true;
-						if (tab) showProgress();
-						else settle();
-					}
-					context.markLeft?.();
-				};
-				try {
-					const result = await track(closure, () =>
-						authority.close(
-							{ markCommitted: () => context.markCommitted(), markLeft, signal: context.signal },
-							closure,
-						),
-					);
-					if (settled && result.kind === 'completed') return result;
-					const next = workbenchCloseResultNotice(subject, result);
-					const shown = progress;
-					setNotice((current) => {
-						// Saying nothing removes only what this close said, not what later work says.
-						if (next === null) return current === shown ? null : current;
-						return current?.lifetime === 'until-press' && next.lifetime === 'timed'
-							? current
-							: next;
-					});
-					return result;
-				} finally {
-					clearTimeout(closingDelay);
-					stopWatching();
-				}
-			},
+			close:
+				pageLeave === null
+					? reportClose
+					: async (context, closure) => {
+							const result = await closeConfirmingPageLeave(
+								pageLeave,
+								projectWorkspaceRuntime,
+								context,
+								closure,
+								reportClose,
+							);
+							// A page refused it while nobody could be asked about it.
+							if (result.kind === 'blocked' && result.code === 'page-unsaved') {
+								setNotice(WORKBENCH_PAGE_LEAVE_UNANSWERED_NOTICE);
+							}
+							return result;
+						},
 			create: async (context, creation) => {
 				setNotice(null);
 				const result = await track(creation, () => authority.create(context, creation));
@@ -552,7 +611,23 @@ export function useWorkbenchAuthorityNotice(
 			worktrees:
 				authority.worktrees === undefined
 					? undefined
-					: reportingWorktrees(authority.worktrees, setNotice, track),
+					: reportingWorktrees(
+							authority.worktrees,
+							setNotice,
+							track,
+							pageLeave === null
+								? null
+								: {
+										leave: pageLeave,
+										pages: (workspaceId) =>
+											listClosedPanels(projectWorkspaceRuntime, {
+												type: 'workspace-close',
+												workspaceId,
+											}).flatMap(({ content }) =>
+												content.kind === 'web' ? [content.contentId] : [],
+											),
+									},
+						),
 			configuredCommands:
 				authority.configuredCommands === undefined
 					? undefined

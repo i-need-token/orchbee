@@ -43,6 +43,7 @@ import {
 } from './server-workbench-panels';
 import { serverProfileLaunch, tabCreateAction, tabsChangeAction } from './server-workbench-tabs';
 import type { ServerLeave } from './ServerLeaving';
+import type { ServerPagesConfirmingLeave } from './ServerPagesConfirmingLeave';
 import { serverWorkbenchResult } from './serverWorkbenchResult';
 import {
 	findServerChildTerminalMachine,
@@ -89,8 +90,12 @@ interface ServerWorkbenchAuthorityOptions {
 	 * its handshake answer lists `worktree-branch-removal`.
 	 */
 	readonly worktreeRemovalFacts?: boolean;
-	/** The Session serves web pages, as its handshake answer lists `workbench-web-pages`. */
-	readonly webPageCommands?: boolean;
+	/**
+	 * Present where the Session serves web pages, as its handshake answer lists `workbench-web-pages`:
+	 * the pages it knows ask before they are left, which a close or a move then leaves once the person
+	 * confirmed it.
+	 */
+	readonly pagesConfirmingLeave?: Pick<ServerPagesConfirmingLeave, 'watch'> | undefined;
 	/** Absent where the Session takes no completion acknowledgement besides typed input. */
 	readonly acknowledgeAgentCompletion?: WorkbenchAuthority['acknowledgeAgentCompletion'];
 	/** Absent where the Session does not act on its Agents' screens for the person. */
@@ -399,14 +404,18 @@ export function createServerWorkbenchAuthority({
 	leave,
 	machineHome = false,
 	machinePlacement = false,
+	pagesConfirmingLeave,
 	session,
 	terminalStopped,
-	webPageCommands = false,
 	worktreeRemovalFacts = false,
 	worktreesPath = false,
 }: ServerWorkbenchAuthorityOptions): WorkbenchAuthority {
 	return {
-		...createServerWorkbenchClose(session, leave, { areaCommands, childTerminalActions }),
+		...createServerWorkbenchClose(session, leave, {
+			areaCommands,
+			childTerminalActions,
+			webPages: pagesConfirmingLeave !== undefined,
+		}),
 		areaCommands,
 		...(areaCommands
 			? {
@@ -470,7 +479,9 @@ export function createServerWorkbenchAuthority({
 			: {}),
 		childTerminalActions,
 		machinePlacement,
-		...(webPageCommands ? { webContents: createServerWebContents(session) } : {}),
+		...(pagesConfirmingLeave === undefined
+			? {}
+			: { webContents: createServerWebContents(session, pagesConfirmingLeave) }),
 		...(acknowledgeAgentCompletion === undefined ? {} : { acknowledgeAgentCompletion }),
 		...(actOnAgentInterface === undefined ? {} : { actOnAgentInterface }),
 		...(agentCatalog === undefined ? {} : { agentCatalog }),

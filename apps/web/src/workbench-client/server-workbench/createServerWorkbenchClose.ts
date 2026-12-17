@@ -81,6 +81,13 @@ interface CloseContext extends WorkbenchAuthorityCloseContext {
 	readonly handedOver: () => boolean;
 }
 
+/** What a close says of the pages it leaves: `leaveConfirmed` only once the person confirmed it. */
+function leaveConfirmation({ leaveConfirmed }: WorkbenchAuthorityCloseContext): {
+	readonly leaveConfirmed?: true;
+} {
+	return leaveConfirmed === true ? { leaveConfirmed } : {};
+}
+
 /** The identity of a followed Tab close that ended without closing its Tab, which the Server keeps. */
 type UnsettledTabClose = CloseOperationResult['operationId'];
 
@@ -235,10 +242,12 @@ function delay(milliseconds: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-function closeContext(context: WorkbenchAuthorityCloseContext): CloseContext {
+/** `leaveConfirmed` reaches only a Server that serves web pages, the only one that reads it. */
+function closeContext(context: WorkbenchAuthorityCloseContext, webPages: boolean): CloseContext {
 	let handedOver = false;
 	return {
 		handedOver: () => handedOver,
+		leaveConfirmed: webPages && context.leaveConfirmed === true,
 		markCommitted: () => {
 			handedOver = true;
 			context.markCommitted();
@@ -451,8 +460,16 @@ async function closeWorkspace(
 		context,
 		readServerWorkbenchAction(
 			closure.type === 'workspace-close-if-idle'
-				? { kind: 'workspace.close-if-idle', workspaceId: closure.workspaceId }
-				: { kind: 'workspace.close', workspaceId: closure.workspaceId },
+				? {
+						kind: 'workspace.close-if-idle',
+						workspaceId: closure.workspaceId,
+						...leaveConfirmation(context),
+					}
+				: {
+						kind: 'workspace.close',
+						workspaceId: closure.workspaceId,
+						...leaveConfirmation(context),
+					},
 		),
 		(snapshot) => closureFacts(closure, snapshot),
 	);
@@ -491,7 +508,12 @@ async function closeTabs(
 	const submission = await submitClose(
 		session,
 		context,
-		readServerWorkbenchAction({ kind: 'tab.close', tabId, terminalContextId }),
+		readServerWorkbenchAction({
+			kind: 'tab.close',
+			tabId,
+			terminalContextId,
+			...leaveConfirmation(context),
+		}),
 		(snapshot) => tabFacts(snapshot, terminalContextId, tabId),
 		tabFacts(session.snapshot, terminalContextId, tabId),
 	);
@@ -615,6 +637,7 @@ async function closeTabSet(
 				kind: 'start',
 				operationId,
 				...held,
+				...leaveConfirmation(context),
 			},
 			operationId,
 		);
@@ -690,7 +713,12 @@ async function closeTabIfIdle(
 	const submission = await submitShownClose(
 		session,
 		context,
-		readServerWorkbenchAction({ kind: 'tab.close-if-idle', tabId, terminalContextId }),
+		readServerWorkbenchAction({
+			kind: 'tab.close-if-idle',
+			tabId,
+			terminalContextId,
+			...leaveConfirmation(context),
+		}),
 		(snapshot) => tabFacts(snapshot, terminalContextId, tabId),
 	);
 	if (submission.kind === 'ended') return submission.result;
@@ -746,6 +774,7 @@ async function closePanel(
 		tabId,
 		terminalContextId,
 		...(presentationId === undefined ? {} : { presentationId }),
+		...leaveConfirmation(context),
 	};
 	const submission =
 		closure.type === 'panel-close-if-idle'
@@ -810,6 +839,7 @@ async function closeContent(
 	const { contentId, panelId, tabId, terminalContextId } = closure;
 	const factsOf = (snapshot: WorkbenchSnapshot): string => closureFacts(closure, snapshot);
 	const target = { contentId, panelId, tabId, terminalContextId };
+	// The if-idle form takes no `leaveConfirmed`: a page, which runs no terminal, closes as a whole.
 	const submission =
 		closure.type === 'content-close-if-idle'
 			? await submitShownClose(
@@ -821,7 +851,11 @@ async function closeContent(
 			: await submitClose(
 					session,
 					context,
-					readServerWorkbenchAction({ kind: 'content.close', ...target }),
+					readServerWorkbenchAction({
+						kind: 'content.close',
+						...target,
+						...leaveConfirmation(context),
+					}),
 					factsOf,
 					factsOf(session.snapshot),
 				);
@@ -922,7 +956,7 @@ async function closeProject(
 	context.markCommitted();
 	const started = await askGroupClose(
 		session,
-		{ kind: 'start', operationId, projectId: project.projectId },
+		{ kind: 'start', operationId, projectId: project.projectId, ...leaveConfirmation(context) },
 		operationId,
 	);
 	if (started.kind === 'not-submitted') return NOT_SUBMITTED;
@@ -1005,7 +1039,13 @@ export function createServerWorkbenchClose(
 	{
 		areaCommands = false,
 		childTerminalActions = false,
-	}: { readonly areaCommands?: boolean; readonly childTerminalActions?: boolean } = {},
+		webPages = false,
+	}: {
+		readonly areaCommands?: boolean;
+		readonly childTerminalActions?: boolean;
+		/** The Server serves web pages, so a close carries the person's `leaveConfirmed`. */
+		readonly webPages?: boolean;
+	} = {},
 ): Pick<WorkbenchAuthority, 'close' | 'watchClose'> {
 	const unsettledTabCloses = new Map<string, UnsettledTabClose>();
 	const follow: TabCloseFollow = {
@@ -1037,25 +1077,26 @@ export function createServerWorkbenchClose(
 	};
 	return {
 		close: (context, closure) => {
+			const shown = closeContext(context, webPages);
 			switch (closure.type) {
 				case 'workspace-close':
 				case 'workspace-close-if-idle':
-					return closeWorkspace(session, closeContext(context), closure, follow);
+					return closeWorkspace(session, shown, closure, follow);
 				case 'project-workspaces-close':
-					return closeProject(session, context, closure, follow.leave);
+					return closeProject(session, shown, closure, follow.leave);
 				case 'tabs-close':
 				case 'tabs-close-if-idle':
-					return closeTabs(session, closeContext(context), closure, follow);
+					return closeTabs(session, shown, closure, follow);
 				case 'panel-close':
 				case 'panel-close-if-idle':
 					if (closure.presentationId !== undefined && !childTerminalActions) {
 						return Promise.resolve({ kind: 'unsupported' });
 					}
-					return closePanel(session, closeContext(context), closure, follow);
+					return closePanel(session, shown, closure, follow);
 				case 'content-close':
 				case 'content-close-if-idle':
 					return areaCommands
-						? closeContent(session, closeContext(context), closure, follow)
+						? closeContent(session, shown, closure, follow)
 						: Promise.resolve({ kind: 'unsupported' });
 			}
 		},

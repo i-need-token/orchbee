@@ -76,6 +76,7 @@ import {
 	ServerAgentNameSource,
 	ServerAgentCatalog,
 	ServerLeaving,
+	ServerPagesConfirmingLeave,
 	ServerTerminalAgentSource,
 	ServerTerminalEndObserver,
 	ServerTerminalLastLines,
@@ -463,6 +464,9 @@ export function createServerWorkbenchRuntime({
 		runtime: projectWorkspaceRuntime,
 		session,
 	});
+	const pagesConfirmingLeave = webPageCommands
+		? new ServerPagesConfirmingLeave({ connection, sessionId: session.snapshot.sessionId })
+		: undefined;
 	const agentObservationSource = new ServerTerminalAgentSource(connection, session);
 	const confirmations = agentConfirmations
 		? new ServerAgentConfirmations(connection, session)
@@ -486,7 +490,7 @@ export function createServerWorkbenchRuntime({
 		machinePlacement,
 		worktreesPath,
 		worktreeRemovalFacts,
-		webPageCommands,
+		pagesConfirmingLeave,
 		acknowledgeAgentCompletion: agentCompletionAcknowledgement
 			? (presentationId) => acknowledgeServerAgentCompletion(session, presentationId)
 			: undefined,
@@ -787,6 +791,7 @@ export function createServerWorkbenchRuntime({
 					() => stopPublication(),
 					() => fileSessionPort?.dispose(),
 					() => agentCatalog.dispose(),
+					() => pagesConfirmingLeave?.dispose(),
 					() => configuredCommands.dispose(),
 					() => clientView?.dispose(),
 					() => terminalEnds.dispose(),
