@@ -1,10 +1,12 @@
-//! Where a Tab dragged off its Tab row may land, as the frame painted it: each Area of Tabs of the
-//! layout with its name and Tab row, and the Area this window focuses, beneath the boxes painted
-//! after them.
+//! Where a Tab dragged off its Tab row, or a dragged Panel, may land, as the frame painted it: each
+//! Area of Tabs of the layout with its name, its Tab row and the Panels of the Tab it shows, and the
+//! Area this window focuses, beneath the boxes painted after them.
 
 use super::{FrameHitMap, HitMapBuilder, PanelDrop};
 use crate::workbench_projection::ClientContextLocation;
-use orchbee_workbench_protocol::{WorkbenchTabInsertIndex, WorkbenchTerminalContextId};
+use orchbee_workbench_protocol::{
+    WorkbenchTabId, WorkbenchTabInsertIndex, WorkbenchTerminalContextId,
+};
 use ratatui::layout::Rect;
 
 /// One Area of Tabs of the layout as the frame painted it.
@@ -17,6 +19,20 @@ pub struct AreaDrop {
     pub(crate) name: String,
     /// Its Tab row as painted beside the Area this window focuses; absent for that Area's own.
     pub(crate) row: Option<AreaRow>,
+    /// The Tab it shows as painted beside the Area this window focuses; absent for that Area's own,
+    /// and while it shows none.
+    pub(crate) shown: Option<AreaShownTab>,
+}
+
+/// The Tab an Area of Tabs shows beside the Area this window focuses, with its Panels as painted,
+/// which take a dragged Panel as the focused Area's Panels do.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AreaShownTab {
+    pub(crate) tab: WorkbenchTabId,
+    pub(crate) panels: Vec<PanelDrop>,
+    /// The boundary right after the Tab, past the pinned Tabs, where a Panel dropped on a Panel's
+    /// middle opens its new Tab.
+    pub(crate) after_shown: Option<WorkbenchTabInsertIndex>,
 }
 
 /// A stretch of an Area's Tab row a dropped Tab lands before or after: a Tab, or a Tab Group's
@@ -105,9 +121,6 @@ pub struct ShownAreaDrop {
     /// The boundary right after the Tab it shows, past the pinned Tabs, where a carried Panel
     /// dropped on a Panel's middle opens its new Tab.
     pub(crate) after_shown: Option<WorkbenchTabInsertIndex>,
-    /// The Panel of the Tab it shows while no frame divides that Tab, which takes a carried Panel
-    /// as a framed Panel's body does.
-    pub(crate) bare: Option<PanelDrop>,
     /// The stratum it was recorded at, above the docked Areas while it is a floating window: a box
     /// painted over it takes the pointer instead.
     pub(crate) stratum: u32,
@@ -150,6 +163,22 @@ impl HitMapBuilder {
                 stratum: self.map.stratum,
                 ..shown
             });
+        }
+    }
+
+    /// Records the Tab `area`, one of the Areas recorded for a drag, shows, as painted.
+    pub(crate) fn record_area_tab(
+        &mut self,
+        area: &WorkbenchTerminalContextId,
+        shown: AreaShownTab,
+    ) {
+        if let Some(drop) = self
+            .map
+            .area_drops
+            .as_mut()
+            .and_then(|drops| drops.areas.iter_mut().find(|drop| &drop.area == area))
+        {
+            drop.shown = Some(shown);
         }
     }
 

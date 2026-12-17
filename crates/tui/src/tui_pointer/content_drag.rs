@@ -8,6 +8,8 @@
 //! edge splits it on that side, and the rest of it, its title line included, makes a new Tab right
 //! after the Tab this window shows, as a drop on the middle of a VS Code editor group does. While a
 //! Panel is maximized no Panel takes a drop, and the Panel never lands on itself or its own edges.
+//! Another Area of the layout takes the Panel as its own Area does: its Tab row past its pinned
+//! Tabs, and the Panels of the Tab it shows, right after which the middle of one opens the new Tab.
 
 use super::{
     Gesture, MouseAction, MouseButton, MouseEvent, PointerOutcome, PointerState, contains,
@@ -16,8 +18,8 @@ use crate::client_view::{ClientView, Modifiers, PanelDirection};
 use crate::localization::{ContentDropHint, ContentDropLabel};
 use crate::tui_hit_map::tabs::tab_regions;
 use crate::tui_hit_map::{
-    ContentDragPreview, DrawnPanelTitle, DropDestination, DropZones, FrameHitMap, HitTarget,
-    PanelDrop,
+    AreaDrop, AreaDrops, ContentDragPreview, DrawnPanelTitle, DropDestination, DropZones,
+    FrameHitMap, HitTarget, PanelDrop,
 };
 use crate::workbench_client::input::{
     CarriedFrom, SurfaceAction, TabDragSource, TerminalInputPort,
@@ -224,18 +226,111 @@ fn body_landing(
     let Some(direction) = edge(panel.body, column, row) else {
         return middle_landing(subject, panel, after_shown);
     };
+    split_landing(
+        panel,
+        direction,
+        DropDestination::Split {
+            panel: panel.panel.clone(),
+            direction,
+        },
+    )
+}
+
+/// `destination`, a split of `panel` on its `direction` side, outlining the half it would take.
+fn split_landing(
+    panel: &PanelDrop,
+    direction: PanelDirection,
+    destination: DropDestination,
+) -> Landing {
     let half = half(panel.frame, direction);
     Landing {
         divide: Some(inner_edge(half, direction)),
-        ..Landing::lands(
-            DropDestination::Split {
+        ..Landing::lands(destination, ContentDropLabel::Split(direction), half)
+    }
+}
+
+/// Where a Panel lands at `(column, row)` on `drop`, another Area of the layout as painted: its Tab
+/// row makes a new Tab at the boundary nearest the pointer, past its pinned Tabs; the quarter of a
+/// Panel of the Tab it shows at each edge splits that Panel on that side, and the rest of the Panel,
+/// its title line included, makes a new Tab right after that Tab. Its other cells land nowhere.
+fn area_landing(drop: &AreaDrop, column: u16, row: u16) -> Landing {
+    let area = drop.area.clone();
+    let (strip, _) = crate::tui_layout::area_rows(drop.frame);
+    if contains(strip, column, row) {
+        let Some((index, marker)) = drop
+            .row
+            .as_ref()
+            .map(|painted| painted.place(column, false))
+        else {
+            return Landing::nowhere();
+        };
+        let Ok(index) = index.map(WorkbenchTabInsertIndex::new).transpose() else {
+            return Landing::nowhere();
+        };
+        return Landing {
+            destination: Some(DropDestination::AreaTab { area, index }),
+            hint: ContentDropHint::Lands(ContentDropLabel::NewTab),
+            outline: None,
+            divide: None,
+            marker: marker.map(|marker| (marker, strip.y)),
+            floats: false,
+        };
+    }
+    let Some(shown) = drop.shown.as_ref() else {
+        return Landing::nowhere();
+    };
+    let header = shown.panels.iter().find(|panel| {
+        panel
+            .header
+            .is_some_and(|header| contains(header, column, row))
+    });
+    let body = || {
+        shown
+            .panels
+            .iter()
+            .find(|panel| contains(panel.body, column, row))
+    };
+    let Some(panel) = header.or_else(body) else {
+        return Landing::nowhere();
+    };
+    match edge(panel.body, column, row).filter(|_| header.is_none()) {
+        Some(direction) => split_landing(
+            panel,
+            direction,
+            DropDestination::AreaSplit {
+                area,
+                tab: shown.tab.clone(),
                 panel: panel.panel.clone(),
                 direction,
             },
-            ContentDropLabel::Split(direction),
-            half,
-        )
+        ),
+        None => Landing::lands(
+            DropDestination::AreaTab {
+                area,
+                index: shown.after_shown,
+            },
+            ContentDropLabel::NewTab,
+            panel.frame,
+        ),
     }
+}
+
+/// The Area of the layout other than the one this window focuses that `drops` painted at
+/// `(column, row)` of `map`, unless a box painted over it there takes the pointer.
+fn other_area<'a>(
+    map: &FrameHitMap,
+    drops: &'a AreaDrops,
+    column: u16,
+    row: u16,
+) -> Option<&'a AreaDrop> {
+    if map.floor(column, row) > drops.stratum {
+        return None;
+    }
+    drops
+        .areas
+        .iter()
+        .filter(|drop| drops.own.as_ref() != Some(&drop.area))
+        .find(|drop| contains(drop.frame, column, row))
 }
 
 /// The side of `area` within a quarter of whose length the center of the cell `(column, row)`
@@ -382,6 +477,9 @@ pub(super) struct ContentDrag {
     origin: (u16, u16),
     /// Where the drag may land, unless the frame painted no places for it.
     zones: Option<DropZones>,
+    /// The Areas of the layout it may land on as the press found them, which a repaint that moves
+    /// them cancels it for.
+    areas: Option<AreaDrops>,
     /// The Tabs the strip drew at the press.
     source: Option<TabDragSource>,
     strip: Option<Strip>,
@@ -413,17 +511,22 @@ impl ContentDrag {
             pressed,
             origin: (event.column, event.row),
             zones,
+            areas: map.area_drops().cloned(),
             source,
             strip,
             phase: Phase::Pressed,
         })
     }
 
-    /// Whether `map` paints the title and the places for drops as the press found them.
-    /// Whether `map` paints the drag's title, its places and its Tab row as its press found them.
+    /// Whether `map` paints the drag's title, its places, its Tab row and the other Areas where its
+    /// press found them.
     pub(super) fn painted_in(&self, map: &FrameHitMap) -> bool {
         map.drag_subject_cells(&self.subject) == self.pressed
             && map.drop_zones() == self.zones.as_ref()
+            && self.areas.as_ref().is_none_or(|areas| {
+                map.area_drops()
+                    .is_some_and(|painted| areas.same_places(painted))
+            })
             && self
                 .zones
                 .as_ref()
@@ -432,18 +535,26 @@ impl ContentDrag {
                 == self.strip
     }
 
-    /// Where a release at `(column, row)` of `map` lands. A surface painted over the places takes
+    /// Where a release at `(column, row)` of `map` lands: on the Area this window focuses, else on
+    /// another Area of the layout as this frame painted it. A surface painted over the places takes
     /// the pointer from them, all but the floating place, which the preview paints on top.
     fn landing(&self, map: &FrameHitMap, column: u16, row: u16) -> Option<Landing> {
         let zones = self.zones.as_ref()?;
         let landing = landing(&self.subject, zones, self.strip.as_ref(), column, row);
-        Some(
-            if !landing.floats && map.floor(column, row) > zones.stratum {
-                Landing::nowhere()
-            } else {
-                landing
-            },
-        )
+        if landing.floats {
+            return Some(landing);
+        }
+        if let Some(other) = map
+            .area_drops()
+            .and_then(|drops| other_area(map, drops, column, row))
+        {
+            return Some(area_landing(other, column, row));
+        }
+        Some(if map.floor(column, row) > zones.stratum {
+            Landing::nowhere()
+        } else {
+            landing
+        })
     }
 
     /// The Tab row of the Area the drag started in, as its press found it.

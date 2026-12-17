@@ -27,7 +27,7 @@ pub(crate) enum AreaRequest {
     /// Closes the content named by `content`; `confirmed` once the person agreed to end what runs
     /// in its terminals.
     CloseContent { content: String, confirmed: bool },
-    /// Places the Panel whole as `place` says, among its own Area's Panels and Tabs.
+    /// Places the Panel whole as `place` says, among its own Area's Panels and Tabs or another's.
     PlacePanel(PanelPlace),
     /// Floats the Panel whole into a new floating window.
     FloatPanel,
@@ -106,7 +106,8 @@ pub(crate) enum ContentDestination {
     Area(WorkbenchTerminalContextId),
 }
 
-/// Where a Panel moved whole goes among its own Area's Panels and Tabs.
+/// Where a Panel moved whole goes among its own Area's Panels and Tabs, or another Area's of its
+/// Workspace.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum PanelPlace {
     /// The Panel moves to the `direction` side of `panel`, another Panel of the same Tab.
@@ -118,6 +119,20 @@ pub(crate) enum PanelPlace {
     /// at their end.
     NewTab {
         index: Option<WorkbenchTabInsertIndex>,
+    },
+    /// The Panel moves to a new Tab of `area`, another Area of Tabs, at the boundary `index` among
+    /// its Tabs, else at their end.
+    AreaTab {
+        area: WorkbenchTerminalContextId,
+        index: Option<WorkbenchTabInsertIndex>,
+    },
+    /// The Panel moves to the `direction` side of `panel`, a Panel of the Tab `tab` that `area`,
+    /// another Area of Tabs, shows.
+    AreaSplit {
+        area: WorkbenchTerminalContextId,
+        tab: WorkbenchTabId,
+        panel: WorkbenchPanelId,
+        direction: PanelDirection,
     },
 }
 
@@ -221,6 +236,34 @@ impl WorkbenchClientState {
                         index: *index,
                     },
                 },
+                PanelPlace::AreaTab { area, index } => {
+                    (Some(area) != self.cache.terminal_context_id()).then_some(())?;
+                    self.cache.location_of(area)?;
+                    PanelIntent::Relocate {
+                        destination: WorkbenchPanelRelocateDestination::NewTab {
+                            terminal_context_id: Some(area.clone()),
+                            label: None,
+                            index: *index,
+                        },
+                    }
+                }
+                PanelPlace::AreaSplit {
+                    area,
+                    tab: target_tab,
+                    panel: target,
+                    direction,
+                } => {
+                    (Some(area) != self.cache.terminal_context_id()).then_some(())?;
+                    self.cache.location_of(area)?;
+                    PanelIntent::Relocate {
+                        destination: WorkbenchPanelRelocateDestination::Tab {
+                            terminal_context_id: Some(area.clone()),
+                            tab_id: target_tab.clone(),
+                            target_panel_id: Some(target.clone()),
+                            direction: wire_direction(*direction),
+                        },
+                    }
+                }
             },
             AreaRequest::FloatPanel => PanelIntent::Relocate {
                 destination: WorkbenchPanelRelocateDestination::Float {},

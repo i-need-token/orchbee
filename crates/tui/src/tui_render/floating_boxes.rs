@@ -22,15 +22,17 @@ use crate::read_only_view::ReadOnlyTarget;
 use crate::terminal_live_view::LiveView;
 use crate::terminal_text::{sanitize_terminal_text, truncate_display, wrap_text};
 use crate::tui_hit_map::{
-    AreaRow, AreaRowSlot, FloatingAreaControl, HitLayer, HitMapBuilder, InteractionSpec,
-    InteractionTarget, PrimaryContract, ProjectedPointer,
+    AreaRow, AreaRowSlot, AreaShownTab, FloatingAreaControl, HitLayer, HitMapBuilder,
+    InteractionSpec, InteractionTarget, PanelDrop, PrimaryContract, ProjectedPointer,
 };
 use crate::tui_layout::{
     BoxGrip, CompanionLayout, CompanionPlace, DrawnDivider, DrawnFloatingBox, LeafArea, PaneFrame,
 };
 use crate::tui_theme::{Role, Theme};
 use orchbee_terminal_protocol::TerminalTextFrame;
-use orchbee_workbench_protocol::{WorkbenchPanelId, WorkbenchTabId, WorkbenchTerminalContextId};
+use orchbee_workbench_protocol::{
+    WorkbenchPanelId, WorkbenchTabId, WorkbenchTabInsertIndex, WorkbenchTerminalContextId,
+};
 
 /// An Area of Tabs this window draws without the focus, laid out where it stands.
 pub(super) struct Companion<'a> {
@@ -207,6 +209,9 @@ pub(super) fn paint_companion(
         companion.terminal_context_id,
         area_row(&companion.tabs, &painted),
     );
+    if let Some(shown) = shown_tab(companion) {
+        hits.record_area_tab(companion.terminal_context_id, shown);
+    }
     match (layout.frame, layout.body) {
         (PaneFrame::Bare, Some(body)) => {
             frame.render_widget(frame_block(theme, Role::FrameUnfocused), body);
@@ -270,6 +275,41 @@ pub(super) fn paint_companion(
         );
     }
     views
+}
+
+/// The Tab `companion` shows with its Panels as painted, which take a dragged Panel as the focused
+/// Area's do: a framed Panel by the line above it too, and its frame outlined.
+fn shown_tab(companion: &Companion<'_>) -> Option<AreaShownTab> {
+    let shown = companion.tabs.iter().position(|tab| tab.tab.active)?;
+    let pinned = companion.tabs.iter().take_while(|tab| tab.pinned).count();
+    let bare = companion.layout.frame == PaneFrame::Bare;
+    let panels = companion
+        .leaves
+        .iter()
+        .map(|leaf| {
+            let area = leaf.area.leaf;
+            PanelDrop {
+                panel: leaf.panel.clone(),
+                header: (!bare && area.y > 0).then(|| Rect::new(area.x, area.y - 1, area.width, 1)),
+                body: area,
+                frame: if bare {
+                    area
+                } else {
+                    Rect::new(
+                        area.x.saturating_sub(1),
+                        area.y.saturating_sub(1),
+                        area.width.saturating_add(2),
+                        area.height.saturating_add(2),
+                    )
+                },
+            }
+        })
+        .collect();
+    Some(AreaShownTab {
+        tab: (*companion.tab_ids.get(shown)?).clone(),
+        panels,
+        after_shown: WorkbenchTabInsertIndex::new((shown + 1).max(pinned)).ok(),
+    })
 }
 
 /// The Tab row of an Area holding `tabs` as its strip painted them, each painted part with the

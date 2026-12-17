@@ -159,7 +159,10 @@ impl WorkbenchClientUi {
                             index: *index,
                         }
                     }
-                    DropDestination::Float => return None,
+                    // A carried Panel lands on the Area this window focuses alone.
+                    DropDestination::Float
+                    | DropDestination::AreaTab { .. }
+                    | DropDestination::AreaSplit { .. } => return None,
                 };
                 (
                     WorkbenchAction::PanelRelocate {

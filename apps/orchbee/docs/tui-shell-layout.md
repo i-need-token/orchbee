@@ -490,6 +490,9 @@ moves a content:
   window shows in that Area, as a drop on the middle of a VS Code editor group opens there, past
   the pinned Tabs.
 
+Another Area of the layout takes the Panel the same way: its Tab row, and the Panels of the Tab it
+shows. A box over the layout takes the pointer from the Areas beneath it.
+
 What a drop moves shows where it lands and takes the focus, as after Move to…: a Panel moved beside
 another or to a new Tab shows there what it showed. While a Panel is maximized, no Panel takes a
 drop. A Panel dropped anywhere on itself, its edges and title included, moves nothing. The dragged
