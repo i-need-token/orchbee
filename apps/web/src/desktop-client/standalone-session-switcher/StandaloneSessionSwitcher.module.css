@@ -21,6 +21,11 @@
 	);
 }
 
+/* After the caption buttons a Linux desktop may draw at the top start. */
+.position[data-window-controls='trailing'] {
+	margin-inline-start: env(titlebar-area-x);
+}
+
 /* The Workbench's status line at the bottom end, which waits for a key or a press. */
 .notice {
 	position: absolute;
