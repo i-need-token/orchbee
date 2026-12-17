@@ -106,6 +106,9 @@ const DesktopWebPageNavigationSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ kind: z.literal('stop') }),
 ]);
 
+/** The most UTF-16 code units of a dialog's message that Main sends; it shortens longer ones. */
+export const DESKTOP_WEB_PAGE_DIALOG_TEXT_LENGTH = 4096;
+
 function uniqueContents(items: readonly { readonly contentId: string }[]): boolean {
 	return new Set(items.map((item) => item.contentId)).size === items.length;
 }
@@ -126,8 +129,8 @@ function uniqueContents(items: readonly { readonly contentId: string }[]): boole
  * - The person's navigation requests for a page, and their zoom, find and DevTools requests for what
  *   the page shows: its popup while it shows one.
  * - The person closing a page's popup from its header.
- * - The person's answers to a page's questions: a permission, a certificate the person accepts, and
- *   the credentials a site asks for, or none.
+ * - The person's answers to a page's questions: a permission, a certificate the person accepts, the
+ *   credentials a site asks for, or none, and a JavaScript dialog.
  * - A request to cancel a download, or to show a downloaded file in its folder.
  */
 export const DesktopWebPagesRendererMessageSchema = z.discriminatedUnion('type', [
@@ -197,6 +200,12 @@ export const DesktopWebPagesRendererMessageSchema = z.discriminatedUnion('type',
 			.nullable(),
 		promptId: DesktopWebPageNumberSchema,
 		type: z.literal('desktop-web-page-authentication-answered'),
+	}),
+	z.strictObject({
+		accept: z.boolean(),
+		contentId: DesktopWebPageIdSchema,
+		dialogId: DesktopWebPageNumberSchema,
+		type: z.literal('desktop-web-page-dialog-answered'),
 	}),
 	z.strictObject({
 		contentId: DesktopWebPageIdSchema,
@@ -271,6 +280,21 @@ const DesktopWebPagePermissionPromptSchema = z.strictObject({
 	promptId: DesktopWebPageNumberSchema,
 });
 
+/**
+ * A JavaScript dialog a page or its popup shows, which waits for the person: an alert or a confirm,
+ * what it says, the site of the frame that asks, none for a frame without one, as `data` is, and
+ * whether it takes the keyboard, as it does when the person was in the page. Main covers the page
+ * while it shows one, so the document shows the dialog over the page's still. A navigation, or the
+ * page's end, withdraws it. Electron's pages have no `prompt`.
+ */
+const DesktopWebPageDialogSchema = z.strictObject({
+	dialogId: DesktopWebPageNumberSchema,
+	kind: z.enum(['alert', 'confirm']),
+	message: z.string().max(DESKTOP_WEB_PAGE_DIALOG_TEXT_LENGTH),
+	origin: DesktopWebPageOriginSchema.nullable(),
+	takesKeyboard: z.boolean(),
+});
+
 /** One download of a page into this computer's Downloads folder, under the name it took there. */
 const DesktopWebPageDownloadSchema = z.strictObject({
 	downloadId: DesktopWebPageNumberSchema,
@@ -288,7 +312,8 @@ const DesktopWebPageDownloadSchema = z.strictObject({
  * - Each page's state whenever it changes, and every running page's once a document attaches: the
  *   address and title it shows, none before its first address, whether it loads, can go back or
  *   forward, the zoom of what it shows, the card it shows instead of itself, the permissions it and
- *   its popups ask for, its last downloads, and the popup it shows.
+ *   its popups ask for, the JavaScript dialog of the topmost of them that shows one, its last
+ *   downloads, and the popup it shows.
  * - That a page took the keyboard, when the document lets go of its own focused element.
  * - A still of a page the layout covers, which the document shows where the page was, below the
  *   header for a still of its popup, and answers once shown; Main then hides the page. Main sends
@@ -305,6 +330,7 @@ export const DesktopWebPagesMainMessageSchema = z.discriminatedUnion('type', [
 		canGoForward: z.boolean(),
 		card: DesktopWebPageCardSchema.nullable(),
 		contentId: DesktopWebPageIdSchema,
+		dialog: DesktopWebPageDialogSchema.nullable(),
 		downloads: z.array(DesktopWebPageDownloadSchema).max(8),
 		loading: z.boolean(),
 		permissionPrompts: z.array(DesktopWebPagePermissionPromptSchema).max(16),

@@ -10,8 +10,10 @@ import {
 	wellFormed,
 	type PageHostState,
 	type PageInput,
+	type PageDialogNote,
 	type PageNavigationTarget,
 	type PageOperation,
+	type PageOperationAnswer,
 	type PageOperationOutcome,
 	type PageOperator,
 	type PageWaitCondition,
@@ -20,7 +22,7 @@ import { holdsTextExpression, TEXT_EXPRESSION } from './page-scripts';
 import { PageDebugger } from './PageDebugger';
 import { PageInteraction } from './PageInteraction';
 import { PageReferences } from './PageReferences';
-import type { PageSurface } from './PageSurface';
+import type { PageDialog, PageSurface } from './PageSurface';
 
 const MAXIMUM_CONSOLE_ENTRIES = 500;
 const MAXIMUM_CONSOLE_TEXT_BYTES = 2 * 1024;
@@ -104,6 +106,8 @@ export interface PageOperationsOwner {
 	navigate(target: PageNavigationTarget | { readonly kind: 'stop' }): void;
 	/** Something the page host reports of the page changed. */
 	changed(): void;
+	/** The JavaScript dialog of the page that waits for the person, if one does. */
+	heldDialog(): PageDialogNote | null;
 }
 
 /**
@@ -159,6 +163,11 @@ export class PageOperations {
 	}
 
 	/** Whether the page asked before it was left in its current load. */
+	/** Whether an operation runs on the page now. */
+	get running(): boolean {
+		return this.#runs.size > 0;
+	}
+
 	get confirmsLeaving(): boolean {
 		return this.#confirmsLeaving;
 	}
@@ -234,7 +243,7 @@ export class PageOperations {
 		operation: PageOperation,
 		deadline: number,
 		unshownSize: { readonly height: number; readonly width: number },
-	): Promise<PageOperationOutcome> {
+	): Promise<PageOperationAnswer> {
 		const run = new OperationRun(deadline);
 		const previous = this.#queue;
 		const outcome = (async (): Promise<PageOperationOutcome> => {
@@ -242,6 +251,8 @@ export class PageOperations {
 				await run.within(previous);
 				if (this.#disposed) throw new OperationFailure('content-unavailable');
 				this.#runs.add(run);
+				// The page waits on the person's answer to its dialog, which no operation gives for them.
+				if (this.#owner.heldDialog() !== null) throw new OperationFailure('unavailable');
 				await this.#size(run, unshownSize);
 				return await this.#perform(run, operatorKey(operator), operation);
 			} catch (error) {
@@ -254,7 +265,22 @@ export class PageOperations {
 			}
 		})();
 		this.#queue = outcome.then(() => undefined);
-		return outcome;
+		return outcome.then((ended) => ({ outcome: ended, raised: run.raised }));
+	}
+
+	/**
+	 * Names a dialog the page showed while an operation ran in that operation's answer, which the
+	 * page's owner answered at once, as nobody waits on it.
+	 */
+	dialogAnswered(dialog: PageDialog, accepted: boolean): void {
+		for (const run of this.#runs) {
+			run.raise({
+				answer: accepted ? 'accepted' : 'dismissed',
+				dialog: dialog.kind,
+				kind: 'dialog',
+				message: dialog.message,
+			});
+		}
 	}
 
 	/**
@@ -398,14 +424,14 @@ export class PageOperations {
 	 */
 	#checkAnswers(): void {
 		const surface = this.#surface;
-		if (this.#answerCheck !== null || this.#disposed || surface.ended || surface.card !== null)
-			return;
+		// A page that waits on the person's answer to a dialog answers nothing else meanwhile.
+		const waits = (): boolean =>
+			surface.ended || surface.card !== null || this.#owner.heldDialog() !== null;
+		if (this.#answerCheck !== null || this.#disposed || waits()) return;
 		const check = {};
 		this.#answerCheck = check;
 		const timer = setTimeout(() => {
-			if (this.#answerCheck === check && surface.card === null && !surface.ended) {
-				surface.showCard({ kind: 'unresponsive' });
-			}
+			if (this.#answerCheck === check && !waits()) surface.showCard({ kind: 'unresponsive' });
 		}, ANSWER_MILLISECONDS);
 		// A check its process ending cuts short tells nothing; the page shows that it ended instead.
 		const settle = (answered: boolean): void => {
@@ -433,6 +459,10 @@ export class PageOperations {
 	}
 
 	#debuggerEvent(method: string, params: unknown): void {
+		if (method === 'Page.fileChooserOpened') {
+			for (const run of this.#runs) run.raise({ kind: 'file-chooser' });
+			return;
+		}
 		if (method !== 'Log.entryAdded') return;
 		const parsed = LogEntrySchema.safeParse(params);
 		if (!parsed.success) return;
@@ -594,8 +624,27 @@ export class PageOperations {
 		};
 	}
 
+	/**
+	 * Sends `input` as a person's. An Agent uploads no files, so a file chooser the input opens is
+	 * cancelled, as the protocol cancels one it intercepts, and the answer says so; the person's own
+	 * input still opens this computer's.
+	 */
 	async #send(run: OperationRun, operator: string, input: PageInput): Promise<void> {
 		this.#showing();
+		await run.within(this.#debugger.send('Page.enable'));
+		await run.within(
+			this.#debugger.send('Page.setInterceptFileChooserDialog', { cancel: true, enabled: true }),
+		);
+		try {
+			await this.#input(run, operator, input);
+		} finally {
+			this.#debugger
+				.send('Page.setInterceptFileChooserDialog', { enabled: false })
+				.catch(() => undefined);
+		}
+	}
+
+	async #input(run: OperationRun, operator: string, input: PageInput): Promise<void> {
 		const loadId = this.#committed;
 		const node = (element: number): number => this.#references.element(operator, element, loadId);
 		const optionalNode = (element: number | undefined): number | undefined =>

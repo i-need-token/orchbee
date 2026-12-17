@@ -1,6 +1,9 @@
-import type {
-	DesktopWebPagesMainMessage,
-	DesktopWebPagesRendererMessage,
+import type { EventEmitter } from 'node:events';
+
+import {
+	DESKTOP_WEB_PAGE_DIALOG_TEXT_LENGTH,
+	type DesktopWebPagesMainMessage,
+	type DesktopWebPagesRendererMessage,
 } from '@orchbee/desktop-client-protocol';
 import {
 	webContents,
@@ -18,6 +21,8 @@ import {
 	type WindowOpenHandlerResponse,
 } from 'electron';
 
+import { z } from 'zod';
+
 import type { DesktopDiagnosticRecorder } from '../diagnostics';
 import {
 	acceptCertificate,
@@ -25,6 +30,7 @@ import {
 	answerForPage,
 	type DesktopWebPageGrant,
 } from './page-partitions';
+import { wellFormed } from './page-operations';
 
 type PageState = Extract<DesktopWebPagesMainMessage, { type: 'desktop-web-page-state' }>;
 /** What a page or its popup shows instead of itself. */
@@ -35,6 +41,16 @@ type PageNavigation = Extract<
 >['navigation'];
 
 /** What a surface needs of the page it belongs to. */
+/**
+ * A JavaScript dialog a page shows: an alert, a confirm or a prompt, which only a frame Electron left
+ * its own `prompt` reaches, what it says, and the site of the frame that asks, none for one without.
+ */
+export interface PageDialog {
+	readonly kind: 'alert' | 'confirm' | 'prompt';
+	readonly message: string;
+	readonly origin: string | null;
+}
+
 export interface PageSurfaceOwner {
 	readonly partition: string;
 	readonly recordEvent: DesktopDiagnosticRecorder;
@@ -67,6 +83,10 @@ export interface PageSurfaceOwner {
 	allows(grant: DesktopWebPageGrant, origin: string): boolean;
 	downloadStarted(item: DownloadItem, path: string): void;
 	found(activeMatch: number, matches: number): void;
+	/** The surface's page shows `dialog` and waits until `answer` closes it, once: accepted or not. */
+	dialogOpened(surface: PageSurface, dialog: PageDialog, answer: (accept: boolean) => void): void;
+	/** Chromium withdrew the surface's dialogs, as a navigation or its end does. */
+	dialogsWithdrawn(surface: PageSurface): void;
 	/** Something the document shows of the surface changed, its card among it. */
 	changed(surface: PageSurface): void;
 	/**
@@ -86,6 +106,31 @@ const WORKBENCH_URL = /^https?:\/\/[!"$-.0->@-~][!-~]*$/u;
 const WORKBENCH_URL_BYTES = 8 * 1024;
 const ORIGIN = /^https?:\/\/[!-~]+$/u;
 const ORIGIN_BYTES = 1024;
+/** What Electron says of a JavaScript dialog it asks for. */
+const DialogRequestSchema = z.object({
+	dialogType: z.enum(['alert', 'confirm', 'prompt']),
+	frame: z.unknown(),
+	messageText: z.string(),
+});
+
+/** The first `DESKTOP_WEB_PAGE_DIALOG_TEXT_LENGTH` code units of a dialog's message, whole characters. */
+function dialogText(text: string): string {
+	return wellFormed(text.slice(0, DESKTOP_WEB_PAGE_DIALOG_TEXT_LENGTH)).replace(/\uFFFD$/u, '');
+}
+
+const FrameSchema = z.object({ origin: z.string() });
+
+/** The site of the frame that asks, none for one without, or one gone already, whose getter throws. */
+function frameOrigin(frame: unknown): string | null {
+	try {
+		const parsed = FrameSchema.safeParse(frame);
+		if (!parsed.success) return null;
+		const { origin } = parsed.data;
+		return ORIGIN.test(origin) && origin.length <= ORIGIN_BYTES ? origin : null;
+	} catch {
+		return null;
+	}
+}
 
 /**
  * A page's settings: sandboxed and context-isolated, with no Node, no `<webview>` and no spellchecker,
@@ -489,8 +534,47 @@ export class PageSurface {
 		return { action: 'deny' };
 	}
 
+	/**
+	 * Takes the page's JavaScript dialogs from Electron, whose own listener of this internal event
+	 * shows them as the system's message boxes over the whole window, so that they show in the page's
+	 * place.
+	 */
+	#takeDialogs(): void {
+		const emitter: EventEmitter = this.#contents;
+		if (emitter.listenerCount('-run-dialog') === 0) {
+			// Electron changed how it asks: its dialogs show as before, which its upgrade should see.
+			this.#owner.recordEvent('warning', 'web-page-dialogs-unowned');
+			return;
+		}
+		emitter.removeAllListeners('-run-dialog');
+		emitter.removeAllListeners('-cancel-dialogs');
+		emitter.on('-run-dialog', (request: unknown, callback: unknown) => {
+			if (typeof callback !== 'function') return;
+			let answered = false;
+			const answer = (accept: boolean): void => {
+				if (answered) return;
+				answered = true;
+				Reflect.apply(callback, undefined, [accept, '']);
+			};
+			const parsed = DialogRequestSchema.safeParse(request);
+			if (!parsed.success || this.#ended) {
+				answer(false);
+				return;
+			}
+			const { dialogType, frame, messageText } = parsed.data;
+			const dialog: PageDialog = {
+				kind: dialogType,
+				message: dialogText(messageText),
+				origin: frameOrigin(frame),
+			};
+			this.#owner.dialogOpened(this, dialog, answer);
+		});
+		emitter.on('-cancel-dialogs', () => this.#owner.dialogsWithdrawn(this));
+	}
+
 	#follow(): void {
 		const contents = this.#contents;
+		this.#takeDialogs();
 		contents.on('focus', () => {
 			this.#focused = true;
 			this.#owner.focused(this);

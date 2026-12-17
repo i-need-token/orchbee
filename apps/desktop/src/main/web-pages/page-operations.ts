@@ -85,6 +85,37 @@ export type PageOperationOutcome =
 	| { readonly kind: 'snapshot'; readonly loadId: string; readonly text: string }
 	| { readonly kind: 'text'; readonly loadId: string; readonly text: string };
 
+/** A JavaScript dialog: its kind and what it says. */
+export interface PageDialogNote {
+	readonly kind: 'alert' | 'confirm' | 'prompt';
+	readonly message: string;
+}
+
+/**
+ * Something a page raised while an operation ran, which only a person would otherwise have seen: a
+ * JavaScript dialog, which the operation answered at once, accepting an alert and dismissing a
+ * confirm or prompt, or a file chooser its input opened, which it cancelled.
+ */
+export type PageRaised =
+	| {
+			readonly answer: 'accepted' | 'dismissed';
+			readonly dialog: PageDialogNote['kind'];
+			readonly kind: 'dialog';
+			readonly message: string;
+	  }
+	| { readonly kind: 'file-chooser' };
+
+/** An operation's answer: its outcome, and what the page raised while it ran, in order. */
+export interface PageOperationAnswer {
+	readonly outcome: PageOperationOutcome;
+	readonly raised: readonly PageRaised[];
+}
+
+/** The answer of an operation that ended at `outcome` with nothing raised. */
+export function answerOf(outcome: PageOperationOutcome): PageOperationAnswer {
+	return { outcome, raised: [] };
+}
+
 /**
  * A page's state as the page host reports it: one a window has not loaded yet, its load, or the
  * failure it shows in place of the site, naming the load that failed when one started.
@@ -115,6 +146,9 @@ export interface PageHostReport {
 
 /** The most UTF-8 bytes of a snapshot's or a text read's text. */
 export const MAXIMUM_READ_BYTES = 1024 * 1024;
+/** How many raised things one answer names, the first ones, and the most UTF-8 bytes of a message. */
+const MAXIMUM_RAISED = 16;
+const MAXIMUM_DIALOG_MESSAGE_BYTES = 2 * 1024;
 
 /** An operation's end without its result, for a reason the protocol names. */
 export class OperationFailure extends Error {
@@ -152,6 +186,8 @@ class RunStopped extends Error {
 export class OperationRun {
 	readonly deadline: number;
 	reached = false;
+	/** What the page raised while the run ran, in order. */
+	readonly raised: PageRaised[] = [];
 	readonly #stopped: Promise<never>;
 	#stop: (stop: RunStop) => void = () => undefined;
 	#reason: RunStop | null = null;
@@ -188,6 +224,19 @@ export class OperationRun {
 
 	stop(stop: RunStop): void {
 		this.#stop(stop);
+	}
+
+	/** Names something the page raised in the run's answer. */
+	raise(raised: PageRaised): void {
+		if (this.raised.length >= MAXIMUM_RAISED) return;
+		this.raised.push(
+			raised.kind === 'dialog'
+				? {
+						...raised,
+						message: utf8Prefix(wellFormed(raised.message), MAXIMUM_DIALOG_MESSAGE_BYTES),
+					}
+				: raised,
+		);
 	}
 
 	end(): void {

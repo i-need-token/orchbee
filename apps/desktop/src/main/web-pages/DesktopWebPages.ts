@@ -19,11 +19,12 @@ import {
 	type DesktopWebPageEntry,
 	type DesktopWebPageHost,
 } from './DesktopWebPage';
-import type {
-	PageHostReport,
-	PageOperation,
-	PageOperationOutcome,
-	PageOperator,
+import {
+	answerOf,
+	type PageHostReport,
+	type PageOperation,
+	type PageOperationAnswer,
+	type PageOperator,
 } from './page-operations';
 import { clearPartition, pagePartition } from './page-partitions';
 
@@ -120,6 +121,10 @@ export class DesktopWebPages {
 		this.#recordEvent = recordEvent;
 		this.#host = {
 			downloadStarted: (item, path) => this.#downloadStarted(item, path),
+			hasKeyboard: (page) => this.#keyboard === page,
+			keyboardReturned: (page) => {
+				if (!this.#window.isDestroyed() && this.#window.isFocused()) page.focus();
+			},
 			focused: (page) => {
 				this.#keyboard = page;
 				this.#send({ contentId: page.contentId, type: 'desktop-web-page-focused' });
@@ -237,15 +242,15 @@ export class DesktopWebPages {
 		operator: PageOperator,
 		operation: PageOperation,
 		timeoutMs: number,
-	): Promise<PageOperationOutcome> {
+	): Promise<PageOperationAnswer> {
 		const deadline = Date.now() + timeoutMs;
 		const entry = this.#catalog.get(contentId);
 		if (entry === undefined) {
-			return Promise.resolve({ kind: 'failed', reason: 'content-unavailable' });
+			return Promise.resolve(answerOf({ kind: 'failed', reason: 'content-unavailable' }));
 		}
 		this.#holdUnloaded(contentId, null);
 		const page = this.#pages.get(contentId) ?? this.#open(entry);
-		if (page === null) return Promise.resolve({ kind: 'failed', reason: 'unavailable' });
+		if (page === null) return Promise.resolve(answerOf({ kind: 'failed', reason: 'unavailable' }));
 		return page.operate(operator, operation, deadline);
 	}
 
@@ -345,6 +350,9 @@ export class DesktopWebPages {
 				return;
 			case 'desktop-web-page-authentication-answered':
 				page.answerAuthentication(message.promptId, message.credentials);
+				return;
+			case 'desktop-web-page-dialog-answered':
+				page.answerDialog(message.dialogId, message.accept);
 				return;
 			case 'desktop-web-page-popup-close-requested':
 				page.closePopup(message.popupId);

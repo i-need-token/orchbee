@@ -58,6 +58,7 @@ export type {
 } from './desktop-notification-claim-contract';
 
 export {
+	DESKTOP_WEB_PAGE_DIALOG_TEXT_LENGTH,
 	DesktopWebPagesMainMessageSchema,
 	DesktopWebPagesRendererMessageSchema,
 	type DesktopWebPagesMainMessage,
