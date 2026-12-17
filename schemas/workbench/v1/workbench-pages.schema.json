@@ -828,7 +828,7 @@
 							]
 						},
 						"cause": {
-							"enum": ["hidden", "disabled", "covered", "detached"]
+							"enum": ["hidden", "disabled", "covered"]
 						}
 					},
 					"if": {

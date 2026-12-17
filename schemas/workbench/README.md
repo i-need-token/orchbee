@@ -1438,9 +1438,10 @@ a `url` pattern. An outcome is `snapshot` or `text` with the `loadId` and at mos
 `screenshot` with the `loadId`, the `mediaType` `image/png`, a `width` and `height` of 1 to 16,384
 and `dataBase64`, 1 byte to 16 MiB in canonical base64; `done` for an operation that acts; `debug-connection` with a `ws://127.0.0.1:` `endpoint`
 and the `token` it asks for; or `failed` with a reason: `content-unavailable`, `element-stale` when
-the reference belongs to an earlier load, `auth-required`, `page-unsaved`, `page-failed`,
+the reference no longer holds, because the page loaded again, the element left the page or another
+operator read it, `auth-required`, `page-unsaved`, `page-failed`,
 `element-not-actionable` when the timeout passed while the element was there but could not be acted
-on, with the `cause` it last had, `hidden`, `disabled`, `covered` or `detached`, which no other
+on, with the `cause` it last had, `hidden`, `disabled` or `covered`, which no other
 reason carries; `input-invalid` when the input cannot apply to the page: an unknown key, a target
 that is no select or lacks the option, several values for a select of one, or a step back or forward
 with no history; `dialog-open` when a dialog the page opened waits for the person, and the page
