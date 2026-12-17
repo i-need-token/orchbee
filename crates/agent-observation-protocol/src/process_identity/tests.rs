@@ -809,6 +809,12 @@ fn recognition_matrix_rows_and_counterexamples() {
         ),
         (
             "interactive form",
+            "codex.exe",
+            Some(vec!["codex", "--no-daemon", "fix it"]),
+            interactive(P::Codex, S::NativeImage),
+        ),
+        (
+            "interactive form",
             "gemini.exe",
             Some(vec!["gemini", "-i", "summarize"]),
             interactive(P::Gemini, S::NativeImage),

@@ -59,8 +59,8 @@ struct Binding {
     options: &'static [&'static str],
     /// A first positional word after which the next positional is the id.
     subcommand: Option<&'static str>,
-    /// Flags that leave the process in another conversation than any bound id: continuing the
-    /// latest one, or forking a new one from it.
+    /// Options that leave the process in another conversation than any bound id: continuing the
+    /// latest one, opening a list of them, forking one or starting one in a place of its own.
     voiding: &'static [&'static str],
 }
 
@@ -84,7 +84,13 @@ const fn binding(provider: AgentResumeProvider) -> Binding {
         P::Codex => Binding {
             options: &[],
             subcommand: Some("resume"),
-            voiding: &["--last"],
+            voiding: &[
+                "--last",
+                "--all",
+                "--include-non-interactive",
+                "--worktree",
+                "--env",
+            ],
         },
         P::Grok => options(
             &["--resume", "-r", "--session-id", "-s"],

@@ -93,6 +93,8 @@ impl AgentStartSelector {
                     "--dangerously-bypass-approvals-and-sandbox",
                     "--sandbox",
                     "--ask-for-approval",
+                    "--approve-for-me",
+                    "--not-so-yolo",
                     "--full-auto",
                     "--yolo",
                 ],
