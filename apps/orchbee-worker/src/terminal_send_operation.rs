@@ -5,7 +5,9 @@
 //! Host `PromptLineInput`, typed only at a confirmed fresh prompt, and a Host refusal is returned
 //! as is; the Worker never waits for a settling prompt and never falls back to an ungated send.
 //! A screen-gated send also uses one exchange. The Host `ScreenGatedKeyInput` names the frame
-//! and submits Enter or a whole prompt line. A hold records human input and queues no bytes.
+//! and submits Enter or a whole prompt line. A hold records human input and queues no bytes. A
+//! region-gated send is one `RegionGatedKeyInput`: one key of its table, or one paste, typed only
+//! while the rows it names still read as they did.
 
 mod stroke;
 
@@ -19,17 +21,18 @@ use std::{
 
 use orchbee_capability_node_protocol::{
     SendAcceptedBytes, SendCleanupStatus, SendPrecondition, SendProgress, SendPromptLine,
-    SendPromptState, SendRecord, SendRejection, SendScreenGate, SendScreenState, SendUnavailable,
-    TerminalSendOutcome, TerminalSendRequest, TerminalSendResult,
+    SendPromptState, SendRecord, SendRegionGate, SendRegionInput, SendRejection, SendScreenGate,
+    SendScreenState, SendUnavailable, TerminalSendOutcome, TerminalSendRequest, TerminalSendResult,
 };
 use orchbee_local_worker_protocol::WorkerId;
 use orchbee_terminal_protocol::{
     AttachTerminal, AttachmentCapabilityState, AttachmentControl, AttachmentId, AttachmentTarget,
     CURRENT_PROTOCOL_VERSION, ConnectionControl, CorrelationId, Envelope, InputAccepted,
     InputMessage, MessageRole, PasteAutoInput, PayloadEncoding, PromptLineInput,
-    PromptUnconfirmedReason, ScreenGatedAction, ScreenGatedKey, ScreenGatedKeyInput,
-    ScreenGatedKeyRequest, ScreenGatedProcess, TerminalId, TypedFailure, TypedFailureReason,
-    WriteInput, decode_attachment_control, decode_connection_control, decode_input_message,
+    PromptUnconfirmedReason, RegionGatedAction, RegionGatedKeyInput, RegionGatedRequest,
+    ScreenGatedAction, ScreenGatedKey, ScreenGatedKeyInput, ScreenGatedKeyRequest,
+    ScreenGatedProcess, ScreenRegion, TerminalId, TypedFailure, TypedFailureReason, WriteInput,
+    decode_attachment_control, decode_connection_control, decode_input_message,
     decode_transport_envelope, encode_attachment_control, encode_input_message,
     encode_transport_envelope,
 };
@@ -219,7 +222,15 @@ fn gated_input_rejection(
         Gate::Screen(_) | Gate::ScreenHold if !host.screen_gated_send() => {
             Some(SendRejection::HostScreenGateUnsupported)
         }
-        Gate::None | Gate::IdlePrompt | Gate::Screen(_) | Gate::ScreenHold => None,
+        Gate::Region(_) if records.region_input().is_none() => {
+            Some(SendRejection::HostInputInvalid)
+        }
+        Gate::Region(_) if !host.region_gated_input() => {
+            Some(SendRejection::HostScreenGateUnsupported)
+        }
+        Gate::None | Gate::IdlePrompt | Gate::Screen(_) | Gate::ScreenHold | Gate::Region(_) => {
+            None
+        }
     }
 }
 
@@ -367,6 +378,12 @@ fn apply(
             .collect::<Vec<_>>(),
         SendPrecondition::Screen(gate) => vec![Step::Screen(gate, request.records.prompt_line())],
         SendPrecondition::ScreenHold => vec![Step::ScreenHold],
+        SendPrecondition::Region(gate) => request
+            .records
+            .region_input()
+            .map(|input| Step::Region(gate, input))
+            .into_iter()
+            .collect(),
     };
     let mut index = 0;
     for step in steps {
@@ -694,14 +711,15 @@ fn detach(
     }
 }
 
-/// One Host input exchange: a single record, an idle-prompt send's whole line, or a screen-gated
-/// send's key, prompt or hold.
+/// One Host input exchange: a single record, an idle-prompt send's whole line, a screen-gated
+/// send's key, prompt or hold, or a region-gated send's key or paste.
 #[derive(Clone, Copy)]
 enum Step<'a> {
     Record(&'a SendRecord),
     PromptLine(SendPromptLine<'a>),
     Screen(SendScreenGate, Option<SendPromptLine<'a>>),
     ScreenHold,
+    Region(SendRegionGate, SendRegionInput<'a>),
 }
 
 /// The kind of one input step. A typed refusal reads differently by kind: only a prompt line
@@ -718,7 +736,9 @@ impl Step<'_> {
     const fn records(self, record_count: usize) -> usize {
         match self {
             Self::Record(_) => 1,
-            Self::PromptLine(_) | Self::Screen(..) | Self::ScreenHold => record_count,
+            Self::PromptLine(_) | Self::Screen(..) | Self::ScreenHold | Self::Region(..) => {
+                record_count
+            }
         }
     }
 
@@ -726,7 +746,7 @@ impl Step<'_> {
         match self {
             Self::Record(_) => StepKind::Record,
             Self::PromptLine(_) => StepKind::PromptLine,
-            Self::Screen(..) | Self::ScreenHold => StepKind::Screen,
+            Self::Screen(..) | Self::ScreenHold | Self::Region(..) => StepKind::Screen,
         }
     }
 }
@@ -789,6 +809,37 @@ fn step_command(
                     attachment_id,
                     capability_revision,
                     action: ScreenGatedAction::Hold,
+                }))?,
+                None,
+            ));
+        }
+        Step::Region(gate, input) => {
+            return Ok((
+                encode_input_message(&InputMessage::RegionGatedKeyInput(RegionGatedKeyInput {
+                    attachment_id,
+                    capability_revision,
+                    request: RegionGatedRequest {
+                        pid: gate.pid,
+                        creation_time: gate.creation_time,
+                        generation: gate.generation,
+                        revision: gate.revision,
+                        first_revision: gate.first_revision,
+                        region: ScreenRegion {
+                            columns: gate.columns,
+                            rows: gate.rows,
+                            first_row: gate.first_row,
+                            row_count: gate.row_count,
+                            digest: gate.digest,
+                        },
+                    },
+                    action: match input {
+                        SendRegionInput::Key(key) => {
+                            RegionGatedAction::Key(stroke::region_key(key))
+                        }
+                        SendRegionInput::Paste(content) => {
+                            RegionGatedAction::Paste(content.to_owned())
+                        }
+                    },
                 }))?,
                 None,
             ));

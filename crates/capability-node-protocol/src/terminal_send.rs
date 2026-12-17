@@ -6,6 +6,9 @@ use std::num::{NonZeroU32, NonZeroU64};
 
 use crate::{HostTerminalIdentity, OperationId, ProtocolError, WorkerGeneration, WorkerId};
 
+mod region;
+pub use region::{SEND_REGION_DIGEST_BYTES, SendRegionGate, SendRegionInput, SendRegionKey};
+
 /// One admitted send request carries an ordered sequence of input records.
 pub const MAXIMUM_SEND_RECORDS: usize = 64;
 /// Authoritative byte bound for one `text` record: the declared UTF-8 text
@@ -263,6 +266,12 @@ impl SendRecords {
     pub fn screen_key(&self) -> bool {
         matches!(self.0.as_slice(), [enter] if plain_key(enter, SendKey::Enter).is_some())
     }
+    /// The one input these records form under a region gate: one stroke of the fixed table, or
+    /// one paste of nonempty UTF-8 with no DEL and no C0 control but tab and line feed.
+    #[must_use]
+    pub fn region_input(&self) -> Option<SendRegionInput<'_>> {
+        region::region_input(&self.0)
+    }
 }
 
 fn plain_key(record: &SendRecord, key: SendKey) -> Option<()> {
@@ -313,6 +322,10 @@ pub enum SendPrecondition {
     /// type. It is a hold: the Host types nothing and refuses every screen-gated key decided
     /// before it. A Host that does not offer the gate refuses it; it never falls back.
     ScreenHold,
+    /// The records are one input a person asked for ([`SendRecords::region_input`]), which the
+    /// Host types in a single exchange only while the rows the gate names still read as they did.
+    /// A Host that does not offer the gate refuses it; it never falls back.
+    Region(SendRegionGate),
 }
 
 /// Encoded byte count the Host admitted into its bounded input queue for one
@@ -460,8 +473,9 @@ pub enum SendRejection {
     HostPromptGateUnsupported,
     /// The Host refused a screen-gated key and typed nothing; the state names its first unmet rule.
     ScreenRefused(SendScreenState),
-    /// The terminal's Host did not negotiate `screen-gated-send`, so a screen-gated send was
-    /// refused before any attachment.
+    /// The terminal's Host did not negotiate the capability the gate needs, `screen-gated-send`
+    /// for a screen gate or `region-gated-input` for a region gate, so the send was refused before
+    /// any attachment.
     HostScreenGateUnsupported,
 }
 impl SendRejection {
@@ -563,7 +577,8 @@ impl SendPromptState {
     }
 }
 
-/// The first rule the Host found unmet when it refused a screen-gated key, in its check order.
+/// The first rule the Host found unmet when it refused a screen- or region-gated key, in its check
+/// order.
 /// None of them is worth asking again: the Server reads the screen again and decides again.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SendScreenState {
@@ -734,6 +749,11 @@ impl TerminalSendRequest {
             return Err(ProtocolError::InvalidPayload);
         }
         if self.precondition == SendPrecondition::ScreenHold && !self.records.screen_key() {
+            return Err(ProtocolError::InvalidPayload);
+        }
+        if let SendPrecondition::Region(gate) = self.precondition
+            && (!gate.is_consistent() || self.records.region_input().is_none())
+        {
             return Err(ProtocolError::InvalidPayload);
         }
         Ok(())

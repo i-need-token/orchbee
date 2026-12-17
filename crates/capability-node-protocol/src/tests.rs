@@ -1651,13 +1651,117 @@ fn screen_send_carries_its_flag_gate_and_one_enter() -> Result<(), Box<dyn std::
         decode_message(&screen_without_gate),
         Err(ProtocolError::InvalidPayload)
     );
-    // Precondition words other than 0, 1, 2 and 4, combinations included, are refused.
-    for flags in [3, 5, 6, 8] {
+    // Precondition words other than 0, 1, 2, 4 and 8, combinations included, are refused.
+    for flags in [3, 5, 6, 10, 12, 16] {
         assert_eq!(
             decode_message(&send_frame(&screen, flags, &screen[12..])),
             Err(ProtocolError::InvalidPayload)
         );
     }
+    Ok(())
+}
+
+#[test]
+fn region_send_carries_its_flag_gate_and_one_table_input() -> Result<(), Box<dyn std::error::Error>>
+{
+    use crate::{
+        SendPrecondition, SendRecords, SendRegionGate, SendRegionInput, SendRegionKey,
+        SendStrokeKey,
+    };
+    let nonzero = |value| std::num::NonZeroU16::new(value).expect("nonzero");
+    let gate = SendRegionGate {
+        pid: NonZeroU32::new(4242).expect("nonzero"),
+        creation_time: NonZeroU64::new(77).expect("nonzero"),
+        generation: NonZeroU64::new(3).expect("nonzero"),
+        revision: 12,
+        first_revision: 11,
+        columns: nonzero(120),
+        rows: nonzero(40),
+        first_row: 30,
+        row_count: nonzero(2),
+        digest: [0xa5; 32],
+    };
+    let request = |records: Vec<crate::SendRecord>,
+                   gate: SendRegionGate|
+     -> Result<CapabilityNodeMessage, ProtocolError> {
+        let mut request = send_request(SendRecords::new(records)?);
+        request.precondition = SendPrecondition::Region(gate);
+        Ok(CapabilityNodeMessage::TerminalSendRequest(request))
+    };
+    // Every table key and an admissible paste round-trip under flag 8, and the gate closes the
+    // body: pid, creation time, generation, revision, first revision, columns, rows, first row,
+    // row count, digest.
+    for key in SendRegionKey::ALL {
+        let records = SendRecords::new(vec![key.record()])?;
+        assert_eq!(records.region_input(), Some(SendRegionInput::Key(key)));
+        let message = request(vec![key.record()], gate)?;
+        let encoded = encode_message(&message)?;
+        assert_eq!(u16::from_be_bytes([encoded[6], encoded[7]]), 8);
+        assert_eq!(decode_message(&encoded)?, message);
+        assert_eq!(read_message(&mut ChunkedReader::new(encoded, 5))?, message);
+    }
+    let pasted = encode_message(&request(vec![paste("第一行\n\tb".as_bytes())], gate)?)?;
+    let end = pasted.len();
+    let mut gate_bytes = Vec::new();
+    gate_bytes.extend_from_slice(&4242_u32.to_be_bytes());
+    for value in [77_u64, 3, 12, 11] {
+        gate_bytes.extend_from_slice(&value.to_be_bytes());
+    }
+    for value in [120_u16, 40, 30, 2] {
+        gate_bytes.extend_from_slice(&value.to_be_bytes());
+    }
+    gate_bytes.extend_from_slice(&[0xa5; 32]);
+    assert_eq!(&pasted[end - 76..], gate_bytes.as_slice());
+    assert_eq!(SendRegionKey::digit(1), Some(SendRegionKey::Digit1));
+    assert_eq!(SendRegionKey::digit(9), Some(SendRegionKey::Digit9));
+    assert_eq!(SendRegionKey::digit(0), None);
+    assert_eq!(SendRegionKey::digit(10), None);
+
+    // Any other record shape fails to encode: a stroke outside the table, two records, a paste
+    // with another control character, and an empty-looking region or one past the frame's rows.
+    let character = |value, modifiers| {
+        crate::SendRecord::Stroke(
+            crate::SendKeyStroke::new(SendStrokeKey::Character(value), modifiers).expect("stroke"),
+        )
+    };
+    for records in [
+        vec![character('0', 0)],
+        vec![character('m', 0)],
+        vec![character('k', 2)],
+        vec![stroke(crate::SendKey::Enter, 4)],
+        vec![stroke(crate::SendKey::Home, 0)],
+        vec![
+            SendRegionKey::Digit1.record(),
+            SendRegionKey::Enter.record(),
+        ],
+        vec![paste(b"a\rb")],
+        vec![paste(b"a\x1bb")],
+        vec![paste(&[0xff])],
+    ] {
+        assert_eq!(
+            encode_message(&request(records, gate)?),
+            Err(ProtocolError::InvalidPayload)
+        );
+    }
+    let mut late_first = gate;
+    late_first.first_revision = 13;
+    let mut below = gate;
+    below.first_row = 39;
+    for gate in [late_first, below] {
+        assert_eq!(
+            encode_message(&request(vec![SendRegionKey::Enter.record()], gate)?),
+            Err(ProtocolError::InvalidPayload)
+        );
+    }
+    // A zero process ID, creation time, generation, column, row or row count fails to decode, as
+    // does a body that stops before the digest ends.
+    for (offset, width) in [(76, 4), (72, 8), (64, 8), (40, 2), (38, 2), (34, 2)] {
+        let mut zero = pasted.clone();
+        zero[end - offset..end - offset + width].fill(0);
+        assert_eq!(decode_message(&zero), Err(ProtocolError::InvalidPayload));
+    }
+    let short = send_frame(&pasted, 8, &pasted[12..end - 1]);
+    assert_eq!(decode_message(&short), Err(ProtocolError::InvalidPayload));
     Ok(())
 }
 

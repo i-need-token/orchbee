@@ -5,12 +5,12 @@
 use super::{PayloadReader, decode_host_identity, encode_host_identity};
 use crate::{
     HostTerminalIdentity, OperationId, ProtocolError, SendBytes, SendCleanupStatus,
-    SendPasteContent, SendPrecondition, SendProgress, SendRecord, SendRecords, SendRejection,
-    SendScreenGate, SendText, SendTextInput, SendUnavailable, TerminalSendOutcome,
+    SendPasteContent, SendPrecondition, SendProgress, SendRecord, SendRecords, SendRegionGate,
+    SendRejection, SendScreenGate, SendText, SendTextInput, SendUnavailable, TerminalSendOutcome,
     TerminalSendRequest, TerminalSendResult, WorkerGeneration, WorkerId,
 };
 use std::io::Read;
-use std::num::{NonZeroU32, NonZeroU64};
+use std::num::{NonZeroU16, NonZeroU32, NonZeroU64};
 
 /// The send request never rides the standard OBCN frame: a `bytes` record
 /// alone may carry a megabyte of opaque payload, so the whole request is one
@@ -19,12 +19,13 @@ use std::num::{NonZeroU32, NonZeroU64};
 pub(crate) const SEND_RECORD_MAGIC: [u8; 4] = *b"OBNS";
 const SEND_RECORD_HEADER: usize = 12;
 const SEND_RECORD_VERSION: u16 = 1;
-/// The precondition word is one value, not a bit set: `0` none, `1` idle prompt, `2` screen and
-/// `4` screen hold. Any other value, a combination included, is refused, so a decoder that
-/// predates a precondition refuses the record instead of ignoring it.
+/// The precondition word is one value, not a bit set: `0` none, `1` idle prompt, `2` screen,
+/// `4` screen hold and `8` region. Any other value, a combination included, is refused, so a
+/// decoder that predates a precondition refuses the record instead of ignoring it.
 const IDLE_PROMPT_FLAG: u16 = 1;
 const SCREEN_FLAG: u16 = 2;
 const SCREEN_HOLD_FLAG: u16 = 4;
+const REGION_FLAG: u16 = 8;
 /// request_id + worker_id + worker_generation + host identity (3×16) +
 /// attachment + record count.
 const SEND_RECORD_BODY_PREFIX: usize = 16 + 16 + 8 + 48 + 16 + 1;
@@ -33,12 +34,15 @@ const SEND_RECORD_OVERHEAD: usize = 7;
 /// The gate a `Screen` request ends with: a u32 process ID, then the creation time, generation,
 /// revision and first revision as u64.
 const SCREEN_GATE_BYTES: usize = 4 + 8 + 8 + 8 + 8;
+/// The gate a `Region` request ends with: the screen gate's fields, then the region's columns,
+/// rows, first row and row count as u16, then its digest.
+const REGION_GATE_BYTES: usize = SCREEN_GATE_BYTES + 4 * 2 + crate::SEND_REGION_DIGEST_BYTES;
 /// Bounded body a decoder may allocate: the fixed identity prefix plus the
-/// record-count overhead, the aggregate decoded payload bound and the screen gate.
+/// record-count overhead, the aggregate decoded payload bound and the larger gate.
 const MAXIMUM_SEND_RECORD_BODY: usize = SEND_RECORD_BODY_PREFIX
     + MAXIMUM_SEND_RECORDS_WIRE * SEND_RECORD_OVERHEAD
     + crate::terminal_send::MAXIMUM_SEND_AGGREGATE_BYTES
-    + SCREEN_GATE_BYTES;
+    + REGION_GATE_BYTES;
 const MAXIMUM_SEND_RECORDS_WIRE: usize = crate::terminal_send::MAXIMUM_SEND_RECORDS;
 
 const SEND_RESULT_KIND: u8 = 14;
@@ -155,6 +159,48 @@ fn decode_screen_gate(reader: &mut PayloadReader<'_>) -> Result<SendScreenGate, 
     })
 }
 
+fn encode_region_gate(bytes: &mut Vec<u8>, gate: SendRegionGate) {
+    bytes.extend_from_slice(&gate.pid.get().to_be_bytes());
+    bytes.extend_from_slice(&gate.creation_time.get().to_be_bytes());
+    bytes.extend_from_slice(&gate.generation.get().to_be_bytes());
+    bytes.extend_from_slice(&gate.revision.to_be_bytes());
+    bytes.extend_from_slice(&gate.first_revision.to_be_bytes());
+    for value in [
+        gate.columns.get(),
+        gate.rows.get(),
+        gate.first_row,
+        gate.row_count.get(),
+    ] {
+        bytes.extend_from_slice(&value.to_be_bytes());
+    }
+    bytes.extend_from_slice(&gate.digest);
+}
+
+fn decode_region_gate(reader: &mut PayloadReader<'_>) -> Result<SendRegionGate, ProtocolError> {
+    let invalid = ProtocolError::InvalidPayload;
+    let pid = NonZeroU32::new(reader.read_u32()?).ok_or(invalid)?;
+    let creation_time = NonZeroU64::new(reader.read_u64()?).ok_or(invalid)?;
+    let generation = NonZeroU64::new(reader.read_u64()?).ok_or(invalid)?;
+    let revision = reader.read_u64()?;
+    let first_revision = reader.read_u64()?;
+    let columns = NonZeroU16::new(reader.read_u16()?).ok_or(invalid)?;
+    let rows = NonZeroU16::new(reader.read_u16()?).ok_or(invalid)?;
+    let first_row = reader.read_u16()?;
+    let row_count = NonZeroU16::new(reader.read_u16()?).ok_or(invalid)?;
+    Ok(SendRegionGate {
+        pid,
+        creation_time,
+        generation,
+        revision,
+        first_revision,
+        columns,
+        rows,
+        first_row,
+        row_count,
+        digest: reader.read_array()?,
+    })
+}
+
 /// Encode the whole request as one `OBNS` record frame. The record frame's
 /// own version stays 1: it versions this record encoding, not the protocol
 /// — the protocol version bump lives in the connection's frame header.
@@ -173,8 +219,10 @@ pub(crate) fn encode_request_record(
     for record in records {
         encode_record_kind(&mut body, record)?;
     }
-    if let SendPrecondition::Screen(gate) = request.precondition {
-        encode_screen_gate(&mut body, gate);
+    match request.precondition {
+        SendPrecondition::Screen(gate) => encode_screen_gate(&mut body, gate),
+        SendPrecondition::Region(gate) => encode_region_gate(&mut body, gate),
+        SendPrecondition::None | SendPrecondition::IdlePrompt | SendPrecondition::ScreenHold => {}
     }
     if body.len() > MAXIMUM_SEND_RECORD_BODY {
         return Err(ProtocolError::PayloadTooLarge {
@@ -190,6 +238,7 @@ pub(crate) fn encode_request_record(
         SendPrecondition::IdlePrompt => IDLE_PROMPT_FLAG,
         SendPrecondition::Screen(_) => SCREEN_FLAG,
         SendPrecondition::ScreenHold => SCREEN_HOLD_FLAG,
+        SendPrecondition::Region(_) => REGION_FLAG,
     };
     frame.extend_from_slice(&flags.to_be_bytes());
     frame.extend_from_slice(
@@ -240,7 +289,10 @@ fn decode_record_header(header: &[u8; SEND_RECORD_HEADER]) -> Result<(usize, u16
         return Err(ProtocolError::IncompatibleVersion { received: 1 });
     }
     let flags = u16::from_be_bytes([header[6], header[7]]);
-    if !matches!(flags, 0 | IDLE_PROMPT_FLAG | SCREEN_FLAG | SCREEN_HOLD_FLAG) {
+    if !matches!(
+        flags,
+        0 | IDLE_PROMPT_FLAG | SCREEN_FLAG | SCREEN_HOLD_FLAG | REGION_FLAG
+    ) {
         return Err(ProtocolError::InvalidPayload);
     }
     let length = usize::try_from(u32::from_be_bytes(
@@ -275,12 +327,14 @@ fn decode_request_body(body: &[u8], flags: u16) -> Result<TerminalSendRequest, P
     for _ in 0..count {
         records.push(decode_record_kind(&mut reader)?);
     }
-    // The screen gate follows the records, so the precondition word is resolved after them.
+    // A screen or region gate follows the records, so the precondition word is resolved after
+    // them.
     let precondition = match flags {
         0 => SendPrecondition::None,
         IDLE_PROMPT_FLAG => SendPrecondition::IdlePrompt,
         SCREEN_FLAG => SendPrecondition::Screen(decode_screen_gate(&mut reader)?),
         SCREEN_HOLD_FLAG => SendPrecondition::ScreenHold,
+        REGION_FLAG => SendPrecondition::Region(decode_region_gate(&mut reader)?),
         _ => return Err(ProtocolError::InvalidPayload),
     };
     reader.finish()?;

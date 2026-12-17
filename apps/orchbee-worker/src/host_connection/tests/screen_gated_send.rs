@@ -1,27 +1,29 @@
 //! Screen-gated send witness: a `Screen` request is one Host `ScreenGatedKeyInput` between the
 //! transient attach and detach; each screen refusal comes back with its state and zero progress,
 //! leaves the attachment detached and serves the next send; a hold is accepted with zero bytes;
-//! and a Host without `screen-gated-send` is refused before any record reaches it.
+//! and a Host without `screen-gated-send` is refused before any record reaches it. A `Region`
+//! request is one Host `RegionGatedKeyInput` carrying its key and rows, and a Host without
+//! `region-gated-input` gets nothing.
 use super::super::*;
 use orchbee_capability_node_protocol::{
     HostCreationId, HostTerminalId, HostTerminalIdentity, OperationId, SendCleanupStatus, SendKey,
     SendKeyStroke, SendPasteContent, SendPrecondition, SendProgress, SendRecord, SendRecords,
-    SendRejection, SendScreenGate, SendScreenState, SendStrokeKey, TerminalSendOutcome,
-    TerminalSendRequest, WorkerGeneration, WorkerId,
+    SendRegionGate, SendRegionKey, SendRejection, SendScreenGate, SendScreenState, SendStrokeKey,
+    TerminalSendOutcome, TerminalSendRequest, WorkerGeneration, WorkerId,
 };
 use orchbee_terminal_protocol::{
     AttachmentCapabilities, AttachmentControl, AttachmentId, ConnectionControl, Envelope,
-    HostEpoch, InputAccepted, InputMessage, MessageRole, PayloadEncoding, ScreenGatedAction,
-    ScreenGatedKey, ScreenGatedKeyInput, ScreenGatedKeyRequest, ScreenGatedProcess,
-    TRANSPORT_ENVELOPE_HEADER_BYTES, TypedFailure, decode_attachment_control, decode_input_message,
-    decode_transport_envelope, encode_attachment_control, encode_connection_control,
-    encode_input_message, encode_transport_envelope,
+    HostEpoch, InputAccepted, InputMessage, MessageRole, PayloadEncoding, RegionGatedAction,
+    RegionGatedKey, ScreenGatedAction, ScreenGatedKey, ScreenGatedKeyInput, ScreenGatedKeyRequest,
+    ScreenGatedProcess, TRANSPORT_ENVELOPE_HEADER_BYTES, TypedFailure, decode_attachment_control,
+    decode_input_message, decode_transport_envelope, encode_attachment_control,
+    encode_connection_control, encode_input_message, encode_transport_envelope,
 };
 use std::{
     cell::RefCell,
     error::Error,
     io::{Read, Write},
-    num::{NonZeroU32, NonZeroU64},
+    num::{NonZeroU16, NonZeroU32, NonZeroU64},
     rc::Rc,
     thread,
 };
@@ -43,6 +45,7 @@ fn host(screen_gated_send: bool) -> TestResult<(HostBrokerConnection, UnixStream
             terminal_lifecycle_read: false,
             screen_gated_send,
             screen_gated_prompt: false,
+            region_gated_input: false,
             keeper: crate::host_connection::KeeperTerms::default(),
             keeper_events: std::cell::Cell::default(),
             background_programs: false,
@@ -149,11 +152,11 @@ fn reply(
     Ok(())
 }
 
-/// Serves one screen send: the attach, one input that `answer` replies to, then the Detach, which
+/// Serves one gated send: the attach, one input that `answer` replies to, then the Detach, which
 /// the scripted Host accepts. Returns the input the Host received.
 fn serve_one_send(
     peer: &mut UnixStream,
-    answer: impl FnOnce(&ScreenGatedKeyInput) -> PeerResult<(u16, MessageRole, Vec<u8>)>,
+    answer: impl FnOnce(&InputMessage) -> PeerResult<(u16, MessageRole, Vec<u8>)>,
 ) -> PeerResult<InputMessage> {
     let record = read_record(peer)?;
     let envelope = decode_transport_envelope(&record)?;
@@ -183,10 +186,7 @@ fn serve_one_send(
     let envelope = decode_transport_envelope(&record)?;
     assert_eq!(envelope.payload_encoding, PayloadEncoding::RawBytes);
     let input = decode_input_message(envelope.kind, envelope.role, envelope.payload)?;
-    let InputMessage::ScreenGatedKeyInput(key) = &input else {
-        return Err("the screen send did not type one ScreenGatedKeyInput".into());
-    };
-    let (kind, role, payload) = answer(key)?;
+    let (kind, role, payload) = answer(&input)?;
     reply(peer, &record, kind, role, &payload)?;
 
     let record = read_record(peer)?;
@@ -207,12 +207,17 @@ fn serve_one_send(
     Ok(input)
 }
 
-/// Accepts the input, typing `bytes` of it.
-fn accept(key: &ScreenGatedKeyInput, bytes: u32) -> PeerResult<(u16, MessageRole, Vec<u8>)> {
+/// Accepts the gated input, typing `bytes` of it.
+fn accept(input: &InputMessage, bytes: u32) -> PeerResult<(u16, MessageRole, Vec<u8>)> {
+    let (attachment_id, capability_revision) = match input {
+        InputMessage::ScreenGatedKeyInput(key) => (key.attachment_id, key.capability_revision),
+        InputMessage::RegionGatedKeyInput(key) => (key.attachment_id, key.capability_revision),
+        _ => return Err("the send did not type one gated input".into()),
+    };
     let accepted = encode_input_message(&InputMessage::InputAccepted(InputAccepted {
         accepted_bytes: bytes,
-        attachment_id: key.attachment_id,
-        capability_revision: key.capability_revision,
+        attachment_id,
+        capability_revision,
     }))?;
     Ok((accepted.kind, accepted.role, accepted.payload))
 }
@@ -410,5 +415,72 @@ fn a_screen_prompt_is_one_host_exchange_and_requires_the_prompt_capability() -> 
             action: ScreenGatedAction::Prompt { content, right_arrow: true, .. }, ..
         }) if content == prompt
     ));
+    Ok(())
+}
+
+#[test]
+fn region_send_types_one_region_key_and_needs_the_host_gate() -> TestResult {
+    let nonzero = |value| NonZeroU16::new(value).ok_or("zero geometry");
+    let gate = SendRegionGate {
+        pid: NonZeroU32::new(4242).ok_or("zero process")?,
+        creation_time: NonZeroU64::new(77).ok_or("zero creation time")?,
+        generation: NonZeroU64::MIN,
+        revision: 12,
+        first_revision: 11,
+        columns: nonzero(80)?,
+        rows: nonzero(24)?,
+        first_row: 20,
+        row_count: nonzero(3)?,
+        digest: [7; 32],
+    };
+    let mut request = screen_request(40, SendPrecondition::Region(gate))?;
+    request.records = SendRecords::new(vec![SendRegionKey::AltM.record()])?;
+    {
+        let (old_host, mut peer) = host(true)?;
+        assert_eq!(
+            execute(request.clone(), &old_host)?,
+            TerminalSendOutcome::Rejected {
+                reason: SendRejection::HostScreenGateUnsupported,
+                progress: SendProgress::none(),
+                cleanup: SendCleanupStatus::NotNeeded,
+            }
+        );
+        drop(old_host);
+        let mut written = Vec::new();
+        peer.read_to_end(&mut written)?;
+        assert!(written.is_empty());
+    }
+
+    let (mut host, mut peer) = host(true)?;
+    host.region_gated_input = true;
+    let served = thread::spawn(move || serve_one_send(&mut peer, |input| accept(input, 2)));
+    assert_eq!(
+        execute(request, &host)?,
+        TerminalSendOutcome::Accepted {
+            progress: SendProgress::complete(1, 2),
+            cleanup: SendCleanupStatus::Confirmed,
+        }
+    );
+    let input = served
+        .join()
+        .map_err(|_| "the scripted Host panicked")?
+        .map_err(|error| -> Box<dyn Error> { error })?;
+    let InputMessage::RegionGatedKeyInput(key) = input else {
+        return Err("the scripted Host received a non-region input".into());
+    };
+    assert_eq!(key.action, RegionGatedAction::Key(RegionGatedKey::AltM));
+    let sent = key.request;
+    assert_eq!((sent.pid.get(), sent.creation_time.get()), (4242, 77));
+    assert_eq!((sent.revision, sent.first_revision), (12, 11));
+    assert_eq!(
+        (
+            sent.region.columns.get(),
+            sent.region.rows.get(),
+            sent.region.first_row,
+            sent.region.row_count.get(),
+            sent.region.digest
+        ),
+        (80, 24, 20, 3, [7; 32])
+    );
     Ok(())
 }

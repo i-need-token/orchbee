@@ -102,6 +102,8 @@ pub(crate) struct HostBrokerConnection {
     screen_gated_send: bool,
     /// The Host's answer listed `screen-gated-prompt`.
     screen_gated_prompt: bool,
+    /// The Host's answer listed `region-gated-input`.
+    region_gated_input: bool,
     /// The Host's answer listed `keeper`, `recovery`, and `handover`.
     keeper: KeeperTerms,
     /// The Keeper events the Host sent since the Worker last took them.
@@ -249,6 +251,7 @@ impl HostBrokerConnection {
             terminal_lifecycle_read: answer.terminal_lifecycle_read,
             screen_gated_send: answer.screen_gated_send,
             screen_gated_prompt: answer.screen_gated_prompt,
+            region_gated_input: answer.region_gated_input,
             keeper: answer.keeper,
             keeper_events: std::cell::Cell::default(),
             background_programs: answer.background_programs,
@@ -305,6 +308,7 @@ impl HostBrokerConnection {
             terminal_lifecycle_read: answer.terminal_lifecycle_read,
             screen_gated_send: answer.screen_gated_send,
             screen_gated_prompt: answer.screen_gated_prompt,
+            region_gated_input: answer.region_gated_input,
             keeper: answer.keeper,
             keeper_events: std::cell::Cell::default(),
             background_programs: answer.background_programs,
@@ -372,6 +376,12 @@ impl HostBrokerConnection {
 
     pub(crate) const fn screen_gated_prompt(&self) -> bool {
         self.screen_gated_prompt && self.screen_gated_send
+    }
+
+    /// Whether this Host types a region-gated key only while the rows its sender read still
+    /// read as they did.
+    pub(crate) const fn region_gated_input(&self) -> bool {
+        self.region_gated_input
     }
 
     /// Whether this Host holds its running terminals in a Keeper the Worker attaches.

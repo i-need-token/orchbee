@@ -10,7 +10,8 @@
   checking as exact. The pre-admission fence (wrong worker, stale generation,
   stale epoch, disposed terminal, an idle-prompt request whose Host did not
   negotiate `prompt-gated-input`, a screen-gated request whose Host did not
-  negotiate `screen-gated-send`, negotiated-limit excess) is a declared
+  negotiate `screen-gated-send`, a region-gated request whose Host did not
+  negotiate `region-gated-input`, negotiated-limit excess) is a declared
   exclusion: it is a deterministic local decision that emits zero Host bytes
   and contains no interleaving, so its evidence stays with the scripted fence
   test (`send_fence_rejections_never_reach_the_host`). The model starts at the
@@ -238,6 +239,13 @@ the same way, and the Worker's offer does not list it. The Host's `screen-*` ref
 `ScreenRefused(state)`: they type nothing, so the result has zero progress and the attachment is
 still detached. Evidence is the in-crate scripted Host (`host_connection::tests::screen_gated_send`):
 the one-exchange key and prompt, the six refusals, the hold, and the fence refusals with no Host bytes.
+
+A region-gated request carries one key of its table or one paste, and the Worker sends it as one
+Host `RegionGatedKeyInput` carrying the gate's process, frame and rows. It follows the screen-gated
+rules above: a Host whose handshake lacked `region-gated-input` is refused in the fence as
+`HostScreenGateUnsupported` with no Host bytes, and the same `screen-*` refusals map to
+`ScreenRefused(state)` with zero progress. The same scripted Host witnesses the key it carries and
+the fence refusal.
 
 ## Semantic stroke refinement
 

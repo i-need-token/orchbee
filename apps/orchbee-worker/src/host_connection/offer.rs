@@ -12,9 +12,9 @@ use std::{
 use orchbee_connection_handshake::{
     BACKGROUND_PROGRAMS, Build, CapabilityName, CapabilitySet, ConnectionKind, EnvironmentName,
     HANDOVER, InitiatorMessage, KEEPER, Offer, OfferFailure, PASTE_EVENTS, PROMPT_GATED_INPUT,
-    ProductVersion, RECOVERY, ReadError, RejectionReason, SCREEN_GATED_PROMPT, SCREEN_GATED_SEND,
-    SourceCommit, TERMINAL_LIFECYCLE_READ, conclude_offer, encode_initiator_frame,
-    read_acceptor_message,
+    ProductVersion, RECOVERY, REGION_GATED_INPUT, ReadError, RejectionReason, SCREEN_GATED_PROMPT,
+    SCREEN_GATED_SEND, SourceCommit, TERMINAL_LIFECYCLE_READ, conclude_offer,
+    encode_initiator_frame, read_acceptor_message,
 };
 
 /// How long a Worker waits before it dials a busy Host again.
@@ -43,6 +43,10 @@ pub(super) struct Answer {
     pub(super) screen_gated_send: bool,
     /// The Host can queue a whole prompt with the screen gate (`screen-gated-prompt`).
     pub(super) screen_gated_prompt: bool,
+    /// The Host types one key of a fixed table, or one paste, only while the rows its sender read
+    /// still read as they did (`region-gated-input`). Without it such a key is refused, never
+    /// sent ungated.
+    pub(super) region_gated_input: bool,
     pub(super) terminal_lifecycle_read: bool,
     /// Whether the Host holds its running terminals in a Keeper this Worker attaches
     /// (`keeper`) and recovers a program the Keeper kept after its Host ended (`recovery`).
@@ -138,6 +142,7 @@ pub(super) fn exchange(
             prompt_gated_input: answer.capabilities.contains(PROMPT_GATED_INPUT),
             screen_gated_send: answer.capabilities.contains(SCREEN_GATED_SEND),
             screen_gated_prompt: answer.capabilities.contains(SCREEN_GATED_PROMPT),
+            region_gated_input: answer.capabilities.contains(REGION_GATED_INPUT),
             terminal_lifecycle_read: answer.capabilities.contains(TERMINAL_LIFECYCLE_READ),
             keeper: super::KeeperTerms {
                 keeper: answer.capabilities.contains(KEEPER),
