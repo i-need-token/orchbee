@@ -715,18 +715,19 @@ function subagentPresentation(
 		now = reason === '' ? null : reason;
 	}
 	const name = subagent.name ?? (step.subject === null ? null : firstLineOf(step.subject));
+	const works = subagent.state === 'running' || subagent.state === 'starting';
 	return {
 		agentType:
 			subagent.agentType === null || subagent.agentType === USUAL_AGENT_TYPE
 				? null
 				: withoutDirectionControls(subagent.agentType),
-		// A subagent in the background outlives the step that started it, which took no time of its own.
-		durationMs: subagent.background ? null : step.durationMs,
+		durationMs: works ? null : step.durationMs,
 		effort: subagent.effort,
 		model: subagent.model,
 		name: name === null || name === '' ? null : withoutDirectionControls(name),
 		now: now === null ? null : withoutDirectionControls(now),
 		siblings,
+		since: works ? subagent.since : null,
 		state: subagent.state,
 	};
 }
@@ -1429,7 +1430,9 @@ export function turnRows({
 	const isNote = (item: ConversationItem): boolean =>
 		item.kind === 'assistant-message' && item.role === 'note';
 	const ending = turn.ending === 'unfinished' ? 'truncated' : turn.ending;
-	const abnormal = ending !== 'completed';
+	// What only reached the Agent, or what it noted by itself, has no end for the record to miss.
+	const noted = turn.prompt === null && process.every((item) => item.kind === 'notice');
+	const abnormal = ending !== 'completed' && !(ending === 'truncated' && noted);
 	const worked = process.some(
 		(item) =>
 			item.kind === 'tool' ||

@@ -51,10 +51,14 @@ import {
 	lineText,
 	noticeItem,
 	recordTime,
+	leftTurnEnding,
 	settleUnresolvedSteps,
 	startedSubagent,
 	stepCommand,
 	subagentOnItsWay,
+	subagentStands,
+	subagentWorkedUntil,
+	subagentWorks,
 	TEXT_LIMITS,
 	toolStep,
 	userMessageItem,
@@ -210,6 +214,10 @@ const TASK_STATUS = /^Status: (\w+)/mu;
 /** How the list of the background tasks that run begins, which leaves out every one that ended. */
 const TASKS_LISTED =
 	/^(?:No background tasks are|You have \d+ background task\S*) currently running/mu;
+/** The command that compacts what came before, which the record keeps as the person's message. */
+const COMPACT_COMMAND = '/compact';
+/** The error of a response the person stopped. */
+const STOPPED = 'context canceled by user';
 /** What the system says once it started again, which ended all that the conversation had running. */
 const RESTARTED = /^\[Notice\] All your subagents and background tasks have been stopped/u;
 /** What the system says of a subagent the person stopped where Antigravity lists them. */
@@ -354,7 +362,7 @@ export class AntigravityTranscript implements TranscriptReader {
 	readonly #resolved = new Set<ConversationItem>();
 	/** The calls that put questions to the person, which show as the record of what became of them. */
 	readonly #questions = new Map<ConversationItem, QuestionCall>();
-	/** Turns whose last response made no call, which the Agent ended itself. */
+	/** Turns the Agent ended itself: a last response that made no call, or a compaction it was told to make. */
 	readonly #answered = new Set<DraftTurn>();
 	/** The cards of the subagents this conversation started, by their conversations' ids. */
 	readonly #subagents = new Map<string, DraftToolStep>();
@@ -408,6 +416,9 @@ export class AntigravityTranscript implements TranscriptReader {
 				else this.#unrecognized(line, 'GENERIC', time, 'record');
 				return;
 			case 'SYSTEM_MESSAGE': {
+				const { turn: open } = this.#assembler;
+				// An error ends the turn unless agy asks its model again, so what comes to agy next starts one.
+				if (open?.items.at(-1)?.kind === 'error') open.closed = true;
 				const content = record.content ?? '';
 				const handedOn = antigravityHandedOn(content);
 				if (handedOn !== null) {
@@ -431,6 +442,8 @@ export class AntigravityTranscript implements TranscriptReader {
 			case 'CHECKPOINT': {
 				this.#census.count(record.type, 'divider');
 				const content = record.content ?? '';
+				const turn = this.#assembler.turn;
+				if (turn?.prompt?.via === 'command') this.#answered.add(turn);
 				this.#assembler.separate({
 					compaction: {
 						summary:
@@ -460,7 +473,7 @@ export class AntigravityTranscript implements TranscriptReader {
 			const lastItem = turn.items.at(-1);
 			if (lastItem?.kind === 'error') turn.ending = 'failed';
 			else if (this.#answered.has(turn)) turn.ending = 'completed';
-			else if (!last && turn.ending === 'unfinished') turn.ending = 'interrupted';
+			else if (!last && turn.ending === 'unfinished') turn.ending = leftTurnEnding(turn);
 			placeRequests(turn, this.#questions);
 			settleUnresolvedSteps(turn, this.#resolved, (subagent) => this.#tells(subagent));
 		});
@@ -541,7 +554,7 @@ export class AntigravityTranscript implements TranscriptReader {
 	 * sender of no such form is unrecognized.
 	 */
 	#handedOn(handedOn: AntigravityHandedOn, line: JsonlLine, id: string, time: number | null): void {
-		const { content, idle, sender } = handedOn;
+		const { content, idle, sender, sentAt } = handedOn;
 		const text = (limits: TextLimits): ConversationText =>
 			lineText(line, content, ['content'], 'agy-message', limits);
 		const from = idle ?? sender;
@@ -552,8 +565,13 @@ export class AntigravityTranscript implements TranscriptReader {
 			this.#census.count('SYSTEM_MESSAGE/subagent', 'subagent');
 			const result = content === '' ? null : text(TEXT_LIMITS.reply);
 			card.subagent = { ...subagent, result: result ?? subagent.result };
-			this.#setToWork.delete(from);
-			if (idle !== null) this.#does([from], 'idle', time);
+			const at = sentAt ?? time;
+			// One sent before the subagent was last set to work tells of what it did before that.
+			if (subagent.since === null || at === null || at >= subagent.since) {
+				this.#setToWork.delete(from);
+				if (idle === null) subagentWorkedUntil(card, at);
+				else this.#does([from], 'idle', at);
+			}
 			const task: ConversationTaskReport = {
 				exitCode: null,
 				result,
@@ -712,7 +730,8 @@ export class AntigravityTranscript implements TranscriptReader {
 		}
 		this.#pending.clear();
 		const shown = lineText(line, text, ['content'], 'agy-message', TEXT_LIMITS.prompt);
-		this.#assembler.start(`t${id}`, userMessageItem(id, time, shown, 'typed', images), time);
+		const via = text === COMPACT_COMMAND ? 'command' : 'typed';
+		this.#assembler.start(`t${id}`, userMessageItem(id, time, shown, via, images), time);
 	}
 
 	#response(record: AntigravityRecord, line: JsonlLine, id: string, time: number | null): void {
@@ -765,12 +784,15 @@ export class AntigravityTranscript implements TranscriptReader {
 		});
 		const turn = assembler.turn;
 		if (turn === null) return;
-		if (calls.length === 0) {
-			this.#answered.add(turn);
-			turn.closed = true;
-		} else {
+		if (calls.length > 0) {
 			this.#answered.delete(turn);
+			return;
 		}
+		if (record.error === STOPPED) turn.ending = 'interrupted';
+		else this.#answered.add(turn);
+		if (content.trim() !== '' || record.error === STOPPED) turn.closed = true;
+		// One with nothing in it agy records as an error next, and asks its model again in the same turn.
+		else if (!turn.closed) turn.lastTime = time ?? turn.lastTime;
 	}
 
 	#step(
@@ -909,7 +931,9 @@ export class AntigravityTranscript implements TranscriptReader {
 			const subagent = card?.subagent ?? null;
 			if (card === undefined || subagent === null) continue;
 			if (onlyAtWork && !subagentOnItsWay(subagent)) continue;
-			card.subagent = { ...subagent, state };
+			const atWork = this.#background.get(id) !== undefined;
+			if (state === 'running' && !atWork) subagentWorks(card, time);
+			else subagentStands(card, state, time);
 			if (state !== 'running') {
 				this.#setToWork.delete(id);
 				this.#background.end(id);
@@ -918,7 +942,7 @@ export class AntigravityTranscript implements TranscriptReader {
 			const { turn } = this.#assembler;
 			if (turn !== null) this.#setToWork.set(id, turn);
 			// A card that stands for several subagents is listed once, by the one it opens.
-			if (this.#background.get(id) !== undefined || subagent.conversation?.id !== id) continue;
+			if (atWork || subagent.conversation?.id !== id) continue;
 			this.#background.start(id, {
 				conversation: subagent.conversation,
 				kind: 'subagent',
@@ -1056,7 +1080,8 @@ export class AntigravityTranscript implements TranscriptReader {
 					? null
 					: lineText(line, shown, ['content'], 'agy-output', TEXT_LIMITS.output);
 		}
-		step.durationMs = outputDuration(content);
+		// What starts a subagent only starts it, which says nothing of how long it works.
+		if (step.subagent === null) step.durationMs = outputDuration(content);
 		if (step.command !== null) {
 			const failed = FAILED_COMMAND.exec(shown.slice(-300));
 			const exitCode = failed === null ? null : Number(failed[1]);

@@ -380,6 +380,9 @@ export interface SubagentSibling {
 export interface SubagentPresentation {
 	readonly name: string | null;
 	readonly state: ConversationSubagentState;
+	/** When it was last set to work; null unless it works now. */
+	readonly since: number | null;
+	/** How long it worked on its last task; null while it works, and where the record does not say. */
 	readonly durationMs: number | null;
 	/** How it ended, in a line: its result's first line, or why it failed. */
 	readonly now: string | null;

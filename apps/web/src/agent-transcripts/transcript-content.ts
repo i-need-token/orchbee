@@ -7,8 +7,8 @@ import { readJsonlLine } from './jsonl-lines';
  * How a token turns the value it names into what the view shows: the text as it is, any value as
  * indented JSON, Claude Code's patch hunks as a unified diff, a new file as a diff that adds every
  * line, a replacement as a diff of its two texts, Antigravity's message without the tags around it
- * or its tool output without its time lines, an image as a `data:` address, the record itself, or
- * the line as the file has it.
+ * or its tool output without its time lines, what one Codex Agent told another without the lines
+ * before it, an image as a `data:` address, the record itself, or the line as the file has it.
  *
  * Four modes take the last part of the path as their argument instead of a key: `pasted` the index
  * of a block the person pasted, `tag` the tags, separated by `|`, whose elements' texts it reads one
@@ -19,6 +19,7 @@ export type ContentMode =
 	| 'after-tag'
 	| 'agy-message'
 	| 'agy-output'
+	| 'codex-message'
 	| 'created'
 	| 'image'
 	| 'json'
@@ -53,6 +54,7 @@ const MODES: ReadonlySet<string> = new Set<ContentMode>([
 	'after-tag',
 	'agy-message',
 	'agy-output',
+	'codex-message',
 	'created',
 	'image',
 	'json',
@@ -286,7 +288,7 @@ function lastElementText(text: string, tag: string): string | null {
 const ANTIGRAVITY_METADATA = /<(ADDITIONAL_METADATA|USER_SETTINGS_CHANGE)>[\s\S]*?<\/\1>/gu;
 
 /** The header Antigravity puts before a message it hands on to a conversation. */
-const HANDED_ON = /^\[Message\]\s+timestamp=\S+\s+sender=(\S+)\s+priority=\S+\s+content=/u;
+const HANDED_ON = /^\[Message\]\s+timestamp=(\S+)\s+sender=(\S+)\s+priority=\S+\s+content=/u;
 /** What the system says as a subagent stops for now, before what the subagent last said. */
 const SUBAGENT_IDLE =
 	/^Subagent ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}) has gone idle\.(?:[^:\n]*:)?\s*/u;
@@ -298,6 +300,8 @@ const SUBAGENT_IDLE =
  */
 export interface AntigravityHandedOn {
 	readonly sender: string;
+	/** When it was sent, which may be well before the conversation took it; null where it does not say. */
+	readonly sentAt: number | null;
 	/** The conversation of the subagent that stopped for now, where the system says one did. */
 	readonly idle: string | null;
 	/** What the sender said, or what the subagent that stopped last said. */
@@ -309,12 +313,13 @@ export function antigravityHandedOn(content: string): AntigravityHandedOn | null
 	const text = lastElementText(content, 'SYSTEM_MESSAGE');
 	const head = text === null ? null : HANDED_ON.exec(text);
 	if (text === null || head === null) return null;
-	const sender = head[1] ?? '';
+	const sentAt = Date.parse(head[1] ?? '');
+	const message = { sender: head[2] ?? '', sentAt: Number.isNaN(sentAt) ? null : sentAt };
 	const said = text.slice(head[0].length).trim();
-	const idle = sender === 'system' ? SUBAGENT_IDLE.exec(said) : null;
+	const idle = message.sender === 'system' ? SUBAGENT_IDLE.exec(said) : null;
 	return idle === null
-		? { content: said, idle: null, sender }
-		: { content: said.slice(idle[0].length), idle: idle[1] ?? null, sender };
+		? { ...message, content: said, idle: null }
+		: { ...message, content: said.slice(idle[0].length), idle: idle[1] ?? null };
 }
 
 /**
@@ -404,6 +409,22 @@ function elementText(text: string, tag: string): string {
 	return text.slice(start + open.length, end < 0 ? text.length : end).trim();
 }
 
+/** What one Codex Agent told another, and what for, where the message says so. */
+export interface CodexAgentMessage {
+	readonly content: string;
+	readonly type: string | null;
+}
+
+/** The lines Codex puts before what one Agent tells another. */
+const CODEX_ENVELOPE = /^Message Type: (\w+)\n(?:(?:Task name|Sender): [^\n]*\n)*Payload:\n?/u;
+
+export function codexAgentMessage(text: string): CodexAgentMessage {
+	const envelope = CODEX_ENVELOPE.exec(text);
+	return envelope === null
+		? { content: text, type: null }
+		: { content: text.slice(envelope[0].length), type: envelope[1] ?? null };
+}
+
 /** What a value at a token's path shows as in its mode. */
 function contentText(value: unknown, mode: ContentMode): string {
 	switch (mode) {
@@ -417,6 +438,8 @@ function contentText(value: unknown, mode: ContentMode): string {
 			return antigravityMessageText(plainText(value));
 		case 'agy-output':
 			return antigravityOutputText(plainText(value));
+		case 'codex-message':
+			return codexAgentMessage(plainText(value)).content;
 		case 'created':
 			return createdText(plainText(value));
 		case 'image': {

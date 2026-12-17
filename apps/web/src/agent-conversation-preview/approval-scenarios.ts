@@ -518,6 +518,7 @@ export const approvalScenarios: readonly PreviewScenario[] = [
 								model: null,
 								name: 'reviewer',
 								result: null,
+								since: startedAt + 9000,
 								spawned: null,
 								state: 'waiting',
 								task: {

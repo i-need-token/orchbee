@@ -26,7 +26,8 @@ interface FoldedMarkdownProps {
 
 /**
  * Markdown an Agent wrote, laid out as an answer is, folded to its first lines until someone shows
- * all of it: a subagent's task or result, a message to another Agent, a summary.
+ * all of it: a subagent's task or result, a message to another Agent, a summary. One without words is
+ * one the Agent keeps encrypted, which it says instead.
  */
 export function FoldedMarkdown({ lines: limit, part, row, text }: FoldedMarkdownProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -45,17 +46,12 @@ export function FoldedMarkdown({ lines: limit, part, row, text }: FoldedMarkdown
 			toggle: (block, opened) => togglePart(row, `${prefix}${block}`, opened),
 		};
 	}, [part, row, togglePart]);
-	const whole = content?.kind === 'read' ? content.text : null;
-	if (whole === null) {
-		return (
-			<p className={styles['status']}>
-				{intl.formatMessage(
-					content?.kind === 'unreadable'
-						? agentConversationMessages.unreadable
-						: agentConversationMessages.reading,
-				)}
-			</p>
-		);
+	const whole = content?.kind === 'read' ? content.text : '';
+	if (whole === '') {
+		let status = agentConversationMessages.reading;
+		if (content?.kind === 'read') status = agentConversationMessages.encrypted;
+		else if (content?.kind === 'unreadable') status = agentConversationMessages.unreadable;
+		return <p className={styles['status']}>{intl.formatMessage(status)}</p>;
 	}
 	const lines = lineCount(whole);
 	const foldable = lines > limit;

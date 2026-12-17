@@ -352,7 +352,7 @@ export interface ConversationSource {
 }
 
 interface ConversationStepMessage {
-	/** Markdown. */
+	/** Markdown; empty where the Agent keeps it encrypted. */
 	readonly text: ConversationText;
 	/** Whether it gave the other Agent a further task rather than only telling it something. */
 	readonly task: boolean;
@@ -413,9 +413,11 @@ export interface ConversationSubagent {
 	/** What the Agent calls it: a short description of its task, a nickname or a role. */
 	readonly name: string | null;
 	readonly agentType: string | null;
-	/** What the main Agent asked of it, Markdown. */
+	/** What the main Agent asked of it, Markdown; empty where the Agent keeps it encrypted. */
 	readonly task: ConversationText | null;
 	readonly state: ConversationSubagentState;
+	/** When it was last set to work, which counts while it works; null where the record does not say. */
+	readonly since: number | null;
 	/** What it sent back, Markdown. */
 	readonly result: ConversationText | null;
 	/** Whether it ran on while the main Agent went on. */

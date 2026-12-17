@@ -14,6 +14,7 @@ import type {
 	ConversationRequestRecord,
 	ConversationSubagentState,
 	ConversationTarget,
+	ConversationTaskReport,
 	ConversationText,
 	ConversationToolAction,
 	ConversationToolStatus,
@@ -30,11 +31,13 @@ import {
 	type QuestionsSettled,
 } from './recorded-requests';
 import {
+	codexAgentMessage,
 	createdText,
 	diffCounts,
 	encodeContentToken,
 	inlineText,
 	plainText,
+	type TextLimits,
 } from './transcript-content';
 import {
 	commandText,
@@ -45,12 +48,15 @@ import {
 	lineCount,
 	lineText,
 	noticeItem,
+	leftTurnEnding,
 	quietTurn,
 	recordTime,
 	settleUnresolvedSteps,
 	startedSubagent,
 	stepCommand,
 	subagentOnItsWay,
+	subagentStands,
+	subagentWorks,
 	TEXT_LIMITS,
 	toolStep,
 	userMessageItem as newUserMessage,
@@ -165,6 +171,7 @@ const sessionMeta = z.object({
 	id: optionalString,
 	parent_thread_id: optionalString,
 	source: z.unknown().optional(),
+	timestamp: optionalString,
 });
 /** Where a subagent's thread says the thread that started it is. */
 const spawnSource = z.object({
@@ -187,6 +194,8 @@ const itemCompleted = z.object({
 const turnEvent = z.object({
 	duration_ms: optionalNumber,
 	error: z.object({ message: optionalString }).optional().catch(undefined),
+	/** In seconds. */
+	started_at: optionalNumber,
 	turn_id: z.string(),
 });
 const itemType = z.object({ id: z.string(), type: z.string() });
@@ -352,6 +361,8 @@ const agentMessage = z.object({
 	content: contentBlocks,
 	recipient: optionalString,
 });
+/** What Codex has its service encrypt, as what it tells its subagents. */
+const ENCRYPTED = /^gAAAAA[\w-]+=*$/u;
 const callArguments = z.object({
 	chars: optionalString,
 	cmd: optionalString,
@@ -695,11 +706,8 @@ export class CodexTranscript implements TranscriptReader {
 	readonly #resolved = new Set<ConversationItem>();
 	/** Subagents' steps, by their thread's id, their path and their name. */
 	readonly #subagentCards = new Map<string, DraftToolStep>();
-	/** When each subagent was last set to work, and the turn that did. */
-	readonly #setToWork = new Map<
-		DraftToolStep,
-		{ readonly time: number | null; readonly turn: DraftTurn | null }
-	>();
+	/** The turn that last set each subagent to work. */
+	readonly #setToWork = new Map<DraftToolStep, DraftTurn | null>();
 	/** What the Agent wrote to each running command, by the command's session, with the calls that wrote it. */
 	readonly #stdin = new Map<
 		string,
@@ -711,9 +719,13 @@ export class CodexTranscript implements TranscriptReader {
 	readonly #questions = new Map<ConversationItem, QuestionCall>();
 	/** The questions the Agent asked without waiting, by the call that asked them. */
 	readonly #asked = new Map<string, readonly ConversationQuestion[]>();
+	/** Whether what is read is a subagent's copy of what its parent's conversation had said. */
+	#copied = false;
 	#firstPrompt: string | null = null;
 	#id: string | null = null;
 	#parent: ConversationLink | null = null;
+	/** When the conversation began. */
+	#startedAt: number | null = null;
 	#workspace: string | null = null;
 
 	constructor(context: TranscriptContext) {
@@ -737,16 +749,11 @@ export class CodexTranscript implements TranscriptReader {
 		const time = recordTime(timestamp);
 		if (type === 'session_meta') {
 			this.#census.count(type, 'header');
-			const meta = sessionMeta.safeParse(payload);
-			if (meta.success) {
-				this.#id ??= meta.data.id ?? null;
-				this.#workspace ??= localPath(meta.data.cwd);
-				const spawned = spawnSource.safeParse(meta.data.source);
-				const parent =
-					meta.data.parent_thread_id ??
-					(spawned.success ? spawned.data.subagent.thread_spawn.parent_thread_id : undefined);
-				if (parent !== undefined) this.#parent ??= { id: parent };
-			}
+			this.#sessionMeta(payload);
+			return;
+		}
+		if (this.#copied && !this.#startsOwnTurn(type, payload)) {
+			this.#census.count(type, 'duplicate');
 			return;
 		}
 		const setting = SETTINGS.get(type);
@@ -768,6 +775,46 @@ export class CodexTranscript implements TranscriptReader {
 		else this.#unrecognized(line, kind === '' ? type : `${type}/${kind}`, time, 'record');
 	}
 
+	/**
+	 * What a record says of its conversation before anything else. A subagent's then goes on with what
+	 * its parent's says of itself, and a copy of what the parent had said, which is not the subagent's.
+	 */
+	#sessionMeta(payload: unknown): void {
+		const meta = sessionMeta.safeParse(payload);
+		if (!meta.success) return;
+		const { cwd, id, parent_thread_id: named, source, timestamp } = meta.data;
+		if (this.#parent !== null && id !== undefined && id !== this.#id) {
+			this.#copied = true;
+			return;
+		}
+		this.#id ??= id ?? null;
+		this.#startedAt ??= recordTime(timestamp);
+		this.#workspace ??= localPath(cwd);
+		const spawned = spawnSource.safeParse(source);
+		const parent =
+			named ?? (spawned.success ? spawned.data.subagent.thread_spawn.parent_thread_id : undefined);
+		if (parent !== undefined) this.#parent ??= { id: parent };
+	}
+
+	/** Whether a record starts a turn of a subagent's own, which ends the copy before it. */
+	#startsOwnTurn(type: string, payload: unknown): boolean {
+		const typed = typedPayload.safeParse(payload);
+		if (type !== 'event_msg' || !typed.success || typed.data.type !== 'task_started') return false;
+		const event = turnEvent.safeParse(payload);
+		this.#copied = event.success && this.#copiedTurn(event.data.started_at);
+		return !this.#copied;
+	}
+
+	/** Whether a turn is one of the parent's, which began before the subagent did. */
+	#copiedTurn(startedAt: number | undefined): boolean {
+		return (
+			this.#parent !== null &&
+			this.#startedAt !== null &&
+			startedAt !== undefined &&
+			startedAt < Math.floor(this.#startedAt / 1000)
+		);
+	}
+
 	finish(): AgentConversation {
 		const fallback = this.#fallback;
 		const { assembler } = fallback ?? this.#events;
@@ -781,7 +828,7 @@ export class CodexTranscript implements TranscriptReader {
 		}
 		const entries = assembler.finish((turn, last) => {
 			if (turn.ending === 'unfinished' && !last) {
-				turn.ending = quietTurn(turn) ? 'completed' : 'interrupted';
+				turn.ending = quietTurn(turn) ? 'completed' : leftTurnEnding(turn);
 			}
 			if (turn.ending === 'completed' && turn.items.at(-1)?.kind === 'error')
 				turn.ending = 'failed';
@@ -826,8 +873,7 @@ export class CodexTranscript implements TranscriptReader {
 		return [...new Set(this.#subagentCards.values())].flatMap((card) => {
 			const { subagent } = card;
 			if (subagent === null || !subagentOnItsWay(subagent)) return [];
-			const work = this.#setToWork.get(card);
-			const told = open !== null && !open.closed && work?.turn === open;
+			const told = open !== null && !open.closed && this.#setToWork.get(card) === open;
 			return [
 				{
 					canStop: false,
@@ -836,7 +882,7 @@ export class CodexTranscript implements TranscriptReader {
 					id: subagent.conversation?.id ?? card.id,
 					kind: 'subagent',
 					nextFireAt: null,
-					startedAt: work?.time ?? card.time,
+					startedAt: subagent.since ?? card.time,
 					state: told ? 'running' : 'unknown',
 					stepId: card.id,
 					title: subagent.name ?? card.subject ?? '',
@@ -846,7 +892,8 @@ export class CodexTranscript implements TranscriptReader {
 	}
 
 	#works(card: DraftToolStep, time: number | null): void {
-		this.#setToWork.set(card, { time, turn: this.#events.assembler.turn });
+		subagentWorks(card, time);
+		this.#setToWork.set(card, this.#events.assembler.turn);
 	}
 
 	#assemblies(): CodexAssembly[] {
@@ -918,6 +965,10 @@ export class CodexTranscript implements TranscriptReader {
 			const event = turnEvent.safeParse(payload);
 			if (!event.success) {
 				this.#unrecognized(line, `event_msg/${kind}`, time, 'record');
+				return;
+			}
+			if (this.#copiedTurn(event.data.started_at)) {
+				this.#census.count(`event_msg/${kind}`, 'duplicate');
 				return;
 			}
 			this.#census.count(`event_msg/${kind}`, 'fold');
@@ -1086,7 +1137,7 @@ export class CodexTranscript implements TranscriptReader {
 				if (!parsed.success) return null;
 				const call = this.#collaboration(parsed.data, itemId, id, time);
 				if (call !== null) {
-					call.durationMs = elapsed;
+					if (call.subagent === null) call.durationMs = elapsed;
 					add(call);
 				}
 				return landing;
@@ -1160,7 +1211,9 @@ export class CodexTranscript implements TranscriptReader {
 	): DraftToolStep | null {
 		const { agent_path: path, agent_thread_id: thread, kind, model } = item;
 		const effort = item.reasoning_effort ?? null;
-		const state = ACTIVITY_STATES.get(kind ?? '');
+		// A message that gives it no task waits until it works again.
+		const queued = kind === 'interacted' && this.#calls.get(itemId)?.message?.task === false;
+		const state = queued ? undefined : ACTIVITY_STATES.get(kind ?? '');
 		const conversation = thread === undefined ? null : { id: thread };
 		const card = this.#card(thread) ?? this.#card(path);
 		const subagent = card?.subagent;
@@ -1172,9 +1225,9 @@ export class CodexTranscript implements TranscriptReader {
 				conversation: conversation ?? subagent.conversation,
 				effort: subagent.effort ?? effort,
 				model: subagent.model ?? model ?? null,
-				state: state ?? subagent.state,
 			};
 			if (state === 'running') this.#works(card, time);
+			else if (state !== undefined) subagentStands(card, state, time);
 			this.#register(card, thread, path);
 			return null;
 		}
@@ -1183,10 +1236,10 @@ export class CodexTranscript implements TranscriptReader {
 			conversation,
 			effort,
 			model: model ?? null,
-			state: state ?? 'running',
 		});
 		activity.status = 'succeeded';
-		this.#works(activity, time);
+		if (state === undefined || state === 'running') this.#works(activity, time);
+		else subagentStands(activity, state, time);
 		this.#register(activity, thread, path);
 		return activity;
 	}
@@ -1204,9 +1257,7 @@ export class CodexTranscript implements TranscriptReader {
 			const status = typeof reported.data === 'string' ? reported.data : reported.data.status;
 			const state = AGENT_STATUSES.get(status);
 			const card = this.#card(thread);
-			if (state !== undefined && card?.subagent !== undefined && card.subagent !== null) {
-				card.subagent = { ...card.subagent, state };
-			}
+			if (state !== undefined && card !== undefined) subagentStands(card, state, time);
 		}
 		const tool = item.tool ?? 'CollabAgentToolCall';
 		const action = AGENT_CALLS.get(tool) ?? 'other';
@@ -1469,24 +1520,70 @@ export class CodexTranscript implements TranscriptReader {
 			case 'agent_message': {
 				const parsed = agentMessage.safeParse(payload);
 				if (!parsed.success) break;
-				this.#census.count(type, 'trigger');
-				const text = blockTexts(parsed.data.content);
-				const from = parsed.data.author ?? '';
-				const shown: ConversationText = lineText(
-					line,
-					from === '' ? text : `${from}: ${text}`,
-					['payload', 'content'],
-					'text',
-					TEXT_LIMITS.notice,
-				);
-				const notice = noticeItem(id, time, 'message', shown);
-				for (const { assembler } of this.#assemblies()) assembler.add(notice);
+				this.#census.count(type, this.#agentMessage(parsed.data, line, id, time));
 				return;
 			}
 			default:
 				break;
 		}
 		this.#unrecognized(line, `response_item/${kind}`, time, 'record');
+	}
+
+	/**
+	 * What one Agent told another, which never shows as the person's: what opens a subagent's
+	 * conversation is the task it was given, and anything else a line where the Agent took it. What a
+	 * subagent answered once its task was done goes on its card too.
+	 */
+	#agentMessage(
+		{ author, content, recipient }: z.infer<typeof agentMessage>,
+		line: JsonlLine,
+		id: string,
+		time: number | null,
+	): RecordLanding {
+		const { content: said, type } = codexAgentMessage(blockTexts(content));
+		const text = (limits: TextLimits): ConversationText =>
+			lineText(line, said, ['payload', 'content'], 'codex-message', limits);
+		const parent = this.#parent;
+		if (type === 'NEW_TASK' && parent !== null && this.#opens()) {
+			this.#firstPrompt ??= said === '' ? null : firstLine(said).slice(0, 200);
+			const task = newUserMessage(id, time, text(TEXT_LIMITS.prompt), 'typed');
+			for (const { assembler } of this.#assemblies()) {
+				assembler.open(`t${id}`, time).prompt = task;
+			}
+			return 'message';
+		}
+		const result = said === '' ? null : text(TEXT_LIMITS.reply);
+		const card = this.#card(author);
+		const subagent = card?.subagent ?? null;
+		if (card !== undefined && subagent !== null && type === 'FINAL_ANSWER') {
+			card.subagent = { ...subagent, result: result ?? subagent.result };
+		}
+		const name = agentName(author);
+		// A parent's path is the start of its subagents'.
+		const fromParent =
+			parent !== null && `${author ?? ''}/${agentName(recipient) ?? ''}` === recipient;
+		const task: ConversationTaskReport = {
+			exitCode: null,
+			result,
+			state: null,
+			stepId: card?.id ?? null,
+			target: fromParent
+				? { id: parent.id, kind: 'main', name: null }
+				: {
+						id: subagent?.conversation?.id ?? null,
+						kind: 'subagent',
+						name: subagent?.name ?? name,
+					},
+		};
+		const notice = noticeItem(id, time, 'message', text(TEXT_LIMITS.notice), { task });
+		for (const { assembler } of this.#assemblies()) assembler.add(notice);
+		return 'trigger';
+	}
+
+	/** Whether nothing was read of the conversation yet but the start of its first turn. */
+	#opens(): boolean {
+		const { entries, items, turn } = this.#events.assembler.mark();
+		return !this.#context.partial && entries <= 1 && items === 0 && (turn?.prompt ?? null) === null;
 	}
 
 	#fallbackMessage(
@@ -1559,10 +1656,11 @@ export class CodexTranscript implements TranscriptReader {
 		const type = `response_item/${kind}/${name}`;
 		const bare = name.slice(name.lastIndexOf('.') + 1);
 		const landing = CALL_LANDINGS.get(bare) ?? 'step';
-		const argument: ArgumentText = (key, value) =>
-			value === undefined || value.trim() === ''
-				? null
-				: lineText(line, value, ['payload', field, key], 'json-field', TEXT_LIMITS.reply);
+		const argument: ArgumentText = (key, value) => {
+			if (value === undefined || value.trim() === '') return null;
+			if (ENCRYPTED.test(value)) return inlineText('');
+			return lineText(line, value, ['payload', field, key], 'json-field', TEXT_LIMITS.reply);
+		};
 		const waiting = bare === 'request_user_input' ? waitingQuestionsOf(input) : null;
 		const make = (): DraftToolStep => {
 			const call = this.#callStep(name, input, id, time, argument);
@@ -1640,6 +1738,7 @@ export class CodexTranscript implements TranscriptReader {
 				call.subagent = startedSubagent(agentName(args.task_name), {
 					effort: args.reasoning_effort ?? null,
 					model: args.model ?? null,
+					since: time,
 					task: argument('message', args.message),
 				});
 				this.#register(call, undefined, args.task_name);
@@ -1712,8 +1811,9 @@ export class CodexTranscript implements TranscriptReader {
 			const asked = this.#questions.get(call);
 			if (asked !== undefined) asked.settled = waitingSettled(asked.questions, text);
 			if (call.command !== null) call.command = { ...call.command, exitCode };
-			if (call.time !== null && time !== null) call.durationMs = Math.max(0, time - call.time);
-			if (call.subagent !== null) {
+			if (call.subagent === null) {
+				if (call.time !== null && time !== null) call.durationMs = Math.max(0, time - call.time);
+			} else {
 				// A started subagent is known by the path Codex gave it.
 				let spawned: unknown = null;
 				try {

@@ -20,6 +20,7 @@ import { firstMarkdownLine, formatDuration } from '../../utils/conversation-form
 import { stepIcon } from '../../utils/stepIcon';
 import { FoldedMarkdown } from '../folded-markdown/FoldedMarkdown';
 import { RequestSubject } from '../request-subject/RequestSubject';
+import { RunningTime } from '../running-time/RunningTime';
 import { StepTitle } from '../step-title/StepTitle';
 import { SubagentState } from '../subagent-state/SubagentState';
 import styles from './SubagentCard.module.css';
@@ -95,6 +96,7 @@ function SubagentRequest({ request }: SubagentRequestProps): ReactNode {
 /** What an opened card shows of the subagent's own conversation: its last steps, and its own subagents. */
 function SubagentLatest({ linked, spawned }: SubagentLatestProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	const { source } = useConversationView();
 	let body: ReactNode;
 	let started = spawned;
 	if (linked.kind === 'read') {
@@ -115,15 +117,15 @@ function SubagentLatest({ linked, spawned }: SubagentLatestProps): ReactNode {
 			</ul>
 		);
 	} else {
-		body = (
-			<p className={styles['status']}>
-				{intl.formatMessage(
-					linked.kind === 'unreadable'
-						? agentConversationMessages.subagentStepsUnreadable
-						: agentConversationMessages.subagentReading,
-				)}
-			</p>
-		);
+		let status = agentConversationMessages.subagentReading;
+		if (linked.kind === 'unreadable') {
+			// Codex keeps old records in compressed files, which nothing here reads.
+			status =
+				source === 'codex'
+					? agentConversationMessages.subagentStepsUnreadableCodex
+					: agentConversationMessages.subagentStepsUnreadable;
+		}
+		body = <p className={styles['status']}>{intl.formatMessage(status)}</p>;
 	}
 	return (
 		<section className={styles['section']}>
@@ -142,7 +144,7 @@ function SubagentLatest({ linked, spawned }: SubagentLatestProps): ReactNode {
 
 /**
  * A subagent where the Agent started it, in a card of two lines: its name, how it stands and how long
- * it took, then what it is doing, what it waits on the person for, or how it ended. Opened, it shows
+ * it has worked, then what it waits on the person for or how it ended. Opened, it shows
  * the task it was given, its last steps, what it sent back, and a way into its own conversation. One
  * of several started together shows in a single line until it is opened.
  */
@@ -188,6 +190,9 @@ export function SubagentCard({ row }: SubagentCardProps): ReactNode {
 				<ProductIcon name='agent' size='menu-leading' />
 				<span className={styles['name']}>{name}</span>
 				<SubagentState state={state} />
+				{presentation.since === null || request !== undefined ? null : (
+					<RunningTime since={presentation.since} />
+				)}
 				{presentation.durationMs === null ? null : (
 					<span className={styles['fact']}>{formatDuration(intl, presentation.durationMs)}</span>
 				)}

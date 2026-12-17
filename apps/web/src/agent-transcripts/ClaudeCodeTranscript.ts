@@ -62,12 +62,15 @@ import {
 	lineCount,
 	lineText,
 	noticeItem,
+	leftTurnEnding,
 	quietTurn,
 	recordTime,
 	settleUnresolvedSteps,
 	startedSubagent,
 	stepCommand,
 	subagentOnItsWay,
+	subagentStands,
+	subagentWorks,
 	taggedText,
 	TEXT_LIMITS,
 	toolStep,
@@ -965,7 +968,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			if (turn.ending === 'unfinished') {
 				if (lastItem?.kind === 'error') turn.ending = 'failed';
 				else if (stopped.has(turn) || quietTurn(turn)) turn.ending = 'completed';
-				else if (!last) turn.ending = 'interrupted';
+				else if (!last) turn.ending = leftTurnEnding(turn);
 			} else if (turn.ending === 'completed' && lastItem?.kind === 'error') {
 				turn.ending = 'failed';
 			}
@@ -1269,7 +1272,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				let notice: ConversationNotice;
 				if (topic === 'task') {
 					notice = noticeItem(id, time, topic, inlineText(text), {
-						task: this.#taskReport(line, joined, path),
+						task: this.#taskReport(line, joined, path, time),
 					});
 				} else if (topic === 'command') {
 					const command = this.#command;
@@ -1338,6 +1341,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		line: JsonlLine,
 		text: string,
 		path: readonly (number | string)[],
+		time: number | null,
 	): ConversationTaskReport {
 		const callId = taggedText(text, 'tool-use-id');
 		const taskId = taggedText(text, 'task-id');
@@ -1361,7 +1365,8 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		}
 		const ended = state === null ? undefined : ENDED_SUBAGENTS.get(state);
 		if (step !== undefined && step.subagent !== null && ended !== undefined) {
-			step.subagent = { ...step.subagent, result: result ?? step.subagent.result, state: ended };
+			step.subagent = { ...step.subagent, result: result ?? step.subagent.result };
+			subagentStands(step, ended, time);
 		}
 		const reported = taskId ?? step?.backgroundId ?? step?.subagent?.conversation?.id;
 		if (state !== null && reported !== undefined && reported !== null) {
@@ -1390,7 +1395,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			this.#background.end(id);
 			const card = this.#subagents.get(id);
 			if (card !== undefined && card.subagent !== null && subagentOnItsWay(card.subagent)) {
-				card.subagent = { ...card.subagent, state: 'stopped' };
+				subagentStands(card, 'stopped', null);
 			}
 		}
 	}
@@ -1597,6 +1602,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 					background: input.run_in_background === true || input.run_in_background === 'true',
 					effort: input.effort ?? null,
 					model: input.model ?? null,
+					since: time,
 					task: markdown('prompt', input.prompt),
 				});
 				break;
@@ -1858,9 +1864,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			kind: 'subagent',
 			name: card?.subagent?.name ?? step.target?.name ?? null,
 		};
-		if (card?.subagent !== null && card?.subagent !== undefined) {
-			card.subagent = { ...card.subagent, state: 'running' };
-		}
+		if (card !== undefined) subagentWorks(card, step.time);
 		this.#subagentAtWork(woken, step.target.name, card?.id ?? step.id, step.time);
 	}
 
@@ -1937,6 +1941,8 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			if (agentStatus === 'async_launched' || agentStatus === 'forked') {
 				settled = 'background';
 				subagent = { ...subagent, background: true };
+				// The step only started it, which says nothing of how long it works.
+				step.durationMs = null;
 				if (agentId !== undefined) {
 					this.#subagentAtWork(agentId, subagent.name, step.id, step.time);
 				}
@@ -2180,7 +2186,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				const path = ['attachment', 'prompt'];
 				if (attachment.commandMode === 'task-notification') {
 					this.#census.count(type, 'trigger');
-					const task = this.#taskReport(line, text, path);
+					const task = this.#taskReport(line, text, path, time);
 					const notice = noticeItem(id, time, 'task', inlineText(taskSummary(text)), { task });
 					events.push({ item: notice, kind: 'item' });
 					return;

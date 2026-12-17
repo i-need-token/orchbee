@@ -7,6 +7,7 @@ import type {
 	ConversationNotice,
 	ConversationNoticeTopic,
 	ConversationSubagent,
+	ConversationSubagentState,
 	ConversationText,
 	ConversationToolAction,
 	ConversationToolStatus,
@@ -182,6 +183,7 @@ export function startedSubagent(
 		model: null,
 		name,
 		result: null,
+		since: null,
 		spawned: null,
 		state: 'running',
 		task: null,
@@ -192,6 +194,36 @@ export function startedSubagent(
 /** Whether a subagent's state is still one that a later report may end. */
 export function subagentOnItsWay({ state }: ConversationSubagent): boolean {
 	return state === 'running' || state === 'starting';
+}
+
+/**
+ * Puts a subagent to work from `time` on. It goes on after the step that started it, so its card's
+ * time is how long it worked on the last task it was given.
+ */
+export function subagentWorks(card: DraftToolStep, time: number | null): void {
+	if (card.subagent === null) return;
+	card.durationMs = null;
+	card.subagent = { ...card.subagent, since: time, state: 'running' };
+}
+
+/** Notes on a subagent's card that it worked until `time`, where it was still at work. */
+export function subagentWorkedUntil(card: DraftToolStep, time: number | null): void {
+	const { subagent } = card;
+	if (subagent === null || !subagentOnItsWay(subagent)) return;
+	if (subagent.since !== null && time !== null) {
+		card.durationMs = Math.max(0, time - subagent.since);
+	}
+}
+
+/** Puts on a subagent's card how it is said to stand at `time`. */
+export function subagentStands(
+	card: DraftToolStep,
+	state: ConversationSubagentState,
+	time: number | null,
+): void {
+	if (card.subagent === null) return;
+	subagentWorkedUntil(card, time);
+	card.subagent = { ...card.subagent, state };
 }
 
 /** A person's message as its record first says it; any files, parts or output follow. */
@@ -276,6 +308,15 @@ export function quietTurn(turn: DraftTurn): boolean {
 	return (
 		(via === 'shell' || via === 'command') && turn.items.every((item) => item.kind === 'notice')
 	);
+}
+
+/**
+ * How a turn ended that its record goes on after without saying so: cut short, but for one with only
+ * what reached the Agent, or what it noted by itself as a recap, which has nothing of the model's.
+ */
+export function leftTurnEnding({ items, prompt }: DraftTurn): 'completed' | 'interrupted' {
+	const noted = prompt === null && items.every((item) => item.kind === 'notice');
+	return noted ? 'completed' : 'interrupted';
 }
 
 /**
