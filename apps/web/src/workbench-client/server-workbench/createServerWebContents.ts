@@ -52,7 +52,7 @@ export function createServerWebContents(
 						? { kind: 'completed' }
 						: { failure: { code: 'unexpected-outcome' }, kind: 'failed' },
 			),
-		open: async (context, { destination, machine, opener, profile, url, workspaceId }) =>
+		open: async (context, { adopt, destination, machine, opener, profile, url, workspaceId }) =>
 			serverWorkbenchResult<WorkbenchWebContentOpened>(
 				context,
 				await session.submit(() =>
@@ -64,9 +64,8 @@ export function createServerWebContents(
 							machine,
 							profile,
 							workspaceId,
-							...(opener === undefined
-								? {}
-								: { opener: { contentId: opener.contentId, kind: 'page' } }),
+							...(adopt === undefined ? {} : { adopt }),
+							...(opener === undefined ? {} : { opener }),
 							...(url === undefined ? {} : { url }),
 						}),
 					),

@@ -4,7 +4,10 @@ export {
 } from './createProjectedTerminalActionComposition';
 export { PROJECTED_TERMINAL_ACTION_IDS } from './projected-terminal-action-ids';
 export type { ProjectedTerminalControlPresentation } from './registerProjectedTerminalControlAction';
-export type { ProjectedTerminalFileOpener } from './registerProjectedTerminalActions';
+export type {
+	ProjectedTerminalFileOpener,
+	ProjectedTerminalWebLinks,
+} from './registerProjectedTerminalActions';
 export { installProjectedTerminalShortcuts } from './installProjectedTerminalShortcuts';
 export type {
 	ProjectedTerminalShortcutBindingSource,

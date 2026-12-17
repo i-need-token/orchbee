@@ -52,6 +52,11 @@ export interface WorkbenchTerminalLinkActionInput {
 		  }
 		| { readonly kind: 'unknown'; readonly value: string }
 		| { readonly kind: 'url'; readonly url: string };
+	/**
+	 * A web address opens the other way, as the second item of the link's bar does, rather than the
+	 * way the person's setting makes the main one.
+	 */
+	readonly way?: 'other' | undefined;
 }
 
 /** A text for the terminal's find to look for, as Search hands over one that matched nothing. */

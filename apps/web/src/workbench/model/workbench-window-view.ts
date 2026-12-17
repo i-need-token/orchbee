@@ -36,6 +36,8 @@ export interface WorkbenchWindowView {
 	readonly maximizedArea: string | null;
 	/** The folded Area shown over the layout; null for none. */
 	readonly overArea: string | null;
+	/** Whether the window's Peek shows a page over the layout. */
+	readonly peek: boolean;
 	/** The window's size in CSS pixels. */
 	readonly size: { readonly height: number; readonly width: number };
 }

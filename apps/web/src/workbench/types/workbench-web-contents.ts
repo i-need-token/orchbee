@@ -12,18 +12,38 @@ export type WorkbenchWebContentProfileChoice =
 	| { readonly kind: 'named'; readonly profileId: string }
 	| { readonly kind: 'temporary'; readonly temporaryId?: string | undefined };
 
+/** Where a page opened from: another page's link or window, or a terminal's link, by its Presentation. */
+export type WorkbenchWebContentOpener =
+	| { readonly contentId: string; readonly kind: 'page' }
+	| { readonly kind: 'terminal'; readonly presentationId: string };
+
+/**
+ * Where a page opens: beside a Panel, by the Session's rule for the Panel to its right; a new Tab of
+ * an Area of Tabs at `index`, a boundary among its Tabs, or at its end; or a new floating window of
+ * its Workspace.
+ */
+export type WorkbenchWebContentDestination =
+	| {
+			readonly kind: 'beside';
+			readonly panelId: string;
+			readonly tabId: string;
+			readonly terminalContextId: string;
+	  }
+	| {
+			readonly index?: number | undefined;
+			readonly kind: 'new-tab';
+			readonly terminalContextId: string;
+	  }
+	| { readonly kind: 'float' };
+
 /** A page to open in a Workspace, as `content.web.open` names it. */
 export interface WorkbenchWebContentOpen {
-	/** A new Tab of an Area of Tabs at `index`, a boundary among its Tabs, or at its end. */
-	readonly destination: {
-		readonly index?: number | undefined;
-		readonly kind: 'new-tab';
-		readonly terminalContextId: string;
-	};
+	/** The window's Peek page, which enters the layout under its identity without loading again. */
+	readonly adopt?: string | undefined;
+	readonly destination: WorkbenchWebContentDestination;
 	/** The machine its `localhost` and LAN names resolve on: `local` or a saved machine. */
 	readonly machine: string;
-	/** The page whose link or window opened it. */
-	readonly opener?: { readonly contentId: string } | undefined;
+	readonly opener?: WorkbenchWebContentOpener | undefined;
 	readonly profile: WorkbenchWebContentProfileChoice;
 	/** None for a new blank page. */
 	readonly url?: string | undefined;

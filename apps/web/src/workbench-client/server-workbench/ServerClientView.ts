@@ -220,17 +220,25 @@ export class ServerClientView {
 	}
 
 	/**
-	 * The file contents other Clients hold unsaved, as the Server lists their views now, once it
-	 * named this window's own record, which the reading leaves out; null where it did not answer.
+	 * The Server's name for this window's record, once a Synchronize answered; null once publishing
+	 * stopped, which retires the record.
 	 */
-	async heldElsewhere(): Promise<ReadonlySet<string> | null> {
+	async clientId(): Promise<string | null> {
 		if (this.#clientId === null && !this.#stopped) {
 			await new Promise<void>((resolve) => {
 				this.#recordWaiters.add(resolve);
 			});
 		}
-		const own = this.#clientId;
-		if (this.#stopped || own === null) return null;
+		return this.#stopped ? null : this.#clientId;
+	}
+
+	/**
+	 * The file contents other Clients hold unsaved, as the Server lists their views now, once it
+	 * named this window's own record, which the reading leaves out; null where it did not answer.
+	 */
+	async heldElsewhere(): Promise<ReadonlySet<string> | null> {
+		const own = await this.clientId();
+		if (own === null) return null;
 		let request: ClientViewRequest;
 		try {
 			const parsed = parseWorkbenchRequest({

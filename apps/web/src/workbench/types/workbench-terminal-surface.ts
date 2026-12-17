@@ -96,6 +96,48 @@ export interface WorkbenchPanelTerminalFileLinks {
 	) => Promise<boolean | null>;
 }
 
+/**
+ * Which way a followed web address opens: the main way, which a `Ctrl`/`Cmd`+click and the first item
+ * of the link's bar take, or the other way, its second item.
+ */
+export type WorkbenchTerminalLinkWay = 'main' | 'other';
+
+/** Where the second item of a web link's bar opens the address. */
+export interface WorkbenchTerminalLinkOtherWay {
+	readonly kind: 'orchbee' | 'system-browser';
+	/**
+	 * The name of the terminal's machine where only it reaches the address, which the other way then
+	 * cannot open; null where the other way can.
+	 */
+	readonly onlyOn: string | null;
+}
+
+/** How the web addresses a terminal shows open in the window: in its Peek or in the system browser. */
+export interface WorkbenchTerminalWebLinks {
+	/** Opens a followed web address; it settles cancelled once the signal aborts. */
+	readonly open: (
+		url: string,
+		way: WorkbenchTerminalLinkWay,
+		signal: AbortSignal,
+	) => Promise<WorkbenchTerminalFileOpenResult>;
+	/** Where the link's bar opens the address second. */
+	readonly otherWay: (url: string) => WorkbenchTerminalLinkOtherWay;
+}
+
+/** The web links of the terminals Panels show, each opened from its terminal and on its machine. */
+export interface WorkbenchPanelTerminalWebLinks {
+	readonly open: (
+		terminal: WorkbenchPanelTerminal,
+		url: string,
+		way: WorkbenchTerminalLinkWay,
+		signal: AbortSignal,
+	) => Promise<WorkbenchTerminalFileOpenResult>;
+	readonly otherWay: (
+		terminal: WorkbenchPanelTerminal,
+		url: string,
+	) => WorkbenchTerminalLinkOtherWay;
+}
+
 /** Link feedback shares the window's existing, non-blocking notification cards. */
 export interface WorkbenchTerminalNotifications {
 	notify(request: {
@@ -148,6 +190,12 @@ export interface WorkbenchTerminalSurfaceProps {
 	 * saved directory again, or in the home folder. Absent where nothing can hold a restore.
 	 */
 	readonly restoreTerminal?: ((directory: 'home' | 'saved') => Promise<void>) | undefined;
+	/**
+	 * Opens the web addresses the terminal shows in the window, in its Peek or the system browser as
+	 * the person's setting says. Absent in a window that shows no pages, where they open as the
+	 * terminal's own links do; its presence as the terminal starts decides.
+	 */
+	readonly webLinks?: WorkbenchTerminalWebLinks | undefined;
 	/**
 	 * Whether this window's last start of this held terminal in its saved folder found that folder
 	 * gone, so a terminal that had ended before the restart offers the home folder too.

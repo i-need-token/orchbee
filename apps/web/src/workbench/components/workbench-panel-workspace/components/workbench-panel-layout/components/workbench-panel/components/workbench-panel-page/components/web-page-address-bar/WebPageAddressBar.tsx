@@ -47,9 +47,13 @@ const BUTTON_LABELS = {
 interface WebPageAddressBarProps {
 	/** Whether the address field takes the keyboard, as it does for a blank page that would. */
 	readonly autoFocus: boolean;
+	/** What the bar shows between the address field and `⋯`. */
+	readonly buttons?: React.ReactNode;
 	readonly contentId: string;
 	/** The address the page opens at; none for a blank page. */
 	readonly contentUrl: string | null;
+	/** What the bar shows after `⋯`, at its end. */
+	readonly end?: React.ReactNode;
 	/** Counts the requests that take the person into the address field, as a page key's. */
 	readonly focusRequest: number;
 	readonly host: WorkbenchWebPageHost;
@@ -75,8 +79,10 @@ interface WebPageAddressBarProps {
  */
 export function WebPageAddressBar({
 	autoFocus,
+	buttons,
 	contentId,
 	contentUrl,
+	end,
 	focusRequest,
 	host,
 	machineMenu: machineEntry,
@@ -358,6 +364,7 @@ export function WebPageAddressBar({
 					</InputGroupAddon>
 				)}
 			</InputGroup>
+			{buttons}
 			<DropdownMenu
 				onOpenChange={(shown) => {
 					if (shown) profileChosen.current = false;
@@ -398,6 +405,7 @@ export function WebPageAddressBar({
 					}}
 				/>
 			</DropdownMenu>
+			{end}
 			{loading ? (
 				<div className={styles['progress']}>
 					<ViewProgress label={intl.formatMessage(webPageMessages.loading)} />

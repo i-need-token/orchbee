@@ -10,14 +10,21 @@ import { isWorkbenchExclusiveFocusTarget } from '../utils/workbench-focus-dom';
 
 /** A floating window, whose pages show over the docked Areas and under the windows above it. */
 const FLOATING_WINDOW = '[data-slot="workbench-floating-window"]';
+/** The window's Peek, whose page shows over every Area and floating window. */
+const PEEK = '[data-slot="workbench-web-peek"]';
+/** What holds a page above the docked Areas: a floating window or the Peek. */
+const RAISED = `${FLOATING_WINDOW}, ${PEEK}`;
 
 /**
  * The window's own layers that show over Panels: floating windows and their picture-in-picture
- * cards, the file overlay, Settings, and what covers a Session that ended.
+ * cards, the Peek and the layout it dims, the file overlay, Settings, and what covers a Session that
+ * ended.
  */
 const WINDOW_LAYERS = [
 	FLOATING_WINDOW,
 	'[data-slot="workbench-floating-pip"]',
+	PEEK,
+	'[data-slot="workbench-web-peek-scrim"]',
 	'[data-slot="file-overlay-frame"]',
 	'[data-slot="file-overlay-edge"]',
 	'[data-slot="file-overlay-scrim"]',
@@ -249,7 +256,7 @@ export class WebPageSlots {
 					top: Math.round(box.top),
 				},
 				element,
-				floating: element.closest(FLOATING_WINDOW),
+				floating: element.closest(RAISED),
 				registration,
 			});
 		}
@@ -281,7 +288,10 @@ export class WebPageSlots {
 		if (this.#registrations.size === 0) this.#unfollow();
 	}
 
-	/** Docked pages first, in the document's order, then each floating window's from the lowest. */
+	/**
+	 * Docked pages first, in the document's order, then each floating window's from the lowest, and
+	 * the Peek's last.
+	 */
 	#compare(left: Shown, right: Shown): number {
 		const leftLayer = this.#layerOf(left.floating);
 		const rightLayer = this.#layerOf(right.floating);
@@ -294,6 +304,7 @@ export class WebPageSlots {
 
 	#layerOf(floating: Element | null): number {
 		if (floating === null) return Number.NEGATIVE_INFINITY;
+		if (floating.matches(PEEK)) return Number.POSITIVE_INFINITY;
 		const zIndex = Number.parseInt(
 			this.#document.defaultView?.getComputedStyle(floating).zIndex ?? '',
 			10,

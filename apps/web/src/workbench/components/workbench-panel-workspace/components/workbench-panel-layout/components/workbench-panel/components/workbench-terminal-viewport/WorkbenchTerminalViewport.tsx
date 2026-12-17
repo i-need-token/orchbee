@@ -53,6 +53,7 @@ export function WorkbenchTerminalViewport({
 }: WorkbenchTerminalViewportProps): React.ReactNode {
 	const viewportRef = React.useRef<HTMLDivElement>(null);
 	const terminalFileLinks = view.terminalFileLinks;
+	const terminalWebLinks = view.terminalWebLinks;
 	const [displayReady, setDisplayReady] = React.useState<{
 		readonly presentationId: string;
 		readonly surface: WorkbenchTerminalSurface;
@@ -187,6 +188,24 @@ export function WorkbenchTerminalViewport({
 										view.restoreHeldTerminal?.(terminal.presentationId, directory)
 						}
 						restoreFolderGone={view.heldFolderGone?.(terminal.presentationId) === true}
+						webLinks={
+							terminalWebLinks === undefined
+								? undefined
+								: {
+										open: (url, way, signal) =>
+											terminalWebLinks.open(
+												{ panelId, presentationId: terminal.presentationId },
+												url,
+												way,
+												signal,
+											),
+										otherWay: (url) =>
+											terminalWebLinks.otherWay(
+												{ panelId, presentationId: terminal.presentationId },
+												url,
+											),
+									}
+						}
 						onTerminalEdit={() => view.onTerminalEdit?.(terminal.presentationId)}
 						onPresentationReady={(readiness) => {
 							setDisplayReady((current) =>

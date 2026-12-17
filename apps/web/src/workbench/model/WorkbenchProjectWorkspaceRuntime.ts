@@ -41,6 +41,10 @@ import type {
 import { workbenchActiveLocationsEqual } from './workbench-terminal-location-activation';
 import type { WorkbenchTerminalMetadataObservation } from './resolveTerminalMetadataObservation';
 import type { WorkbenchWindowView } from './workbench-window-view';
+import type {
+	WorkbenchWebPeekOpening,
+	WorkbenchWebPeekRequest,
+} from '../types/workbench-web-pages';
 import {
 	revalidateCurrentDirectoryTerminalTarget,
 	resolveCurrentDirectoryTerminalTarget,
@@ -67,6 +71,8 @@ type AskToLeavePages = (contentIds: readonly string[], signal: AbortSignal) => P
 type ShowArea = (terminalContextId: string | null) => boolean;
 /** What the mounted Workbench draws of the shown Workspace, as it draws it now. */
 type ReadWindowView = () => WorkbenchWindowView;
+/** Shows a page an Agent asked for in the window's Peek. */
+type OpenPeek = (request: WorkbenchWebPeekRequest) => Promise<WorkbenchWebPeekOpening>;
 
 export interface WorkbenchTerminalContext {
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
@@ -119,6 +125,7 @@ export class WorkbenchProjectWorkspaceRuntime {
 	private askLeavingPages: AskToLeavePages | undefined;
 	private showAreaInFront: ShowArea | undefined;
 	private readWindow: ReadWindowView | undefined;
+	private openPeekIn: OpenPeek | undefined;
 	private releaseUnsaved: ReleaseUnsavedContents | undefined;
 	/** The file contents whose text this window holds unsaved changes for, sorted. */
 	private heldUnsaved: readonly string[] = [];
@@ -303,6 +310,19 @@ export class WorkbenchProjectWorkspaceRuntime {
 	/** What the mounted Workbench draws of the shown Workspace; null while none is mounted. */
 	public readWindowView(): WorkbenchWindowView | null {
 		return this.readWindow?.() ?? null;
+	}
+
+	/** The mounted Workbench shows the pages an Agent asks the window's Peek to show. */
+	public bindPeek(open: OpenPeek): () => void {
+		this.openPeekIn = open;
+		return () => {
+			if (this.openPeekIn === open) this.openPeekIn = undefined;
+		};
+	}
+
+	/** Shows a page an Agent asked for in the window's Peek; null while nothing here shows a Peek. */
+	public openPeek(request: WorkbenchWebPeekRequest): Promise<WorkbenchWebPeekOpening> | null {
+		return this.openPeekIn?.(request) ?? null;
 	}
 
 	public claimTerminalInputFocus(): TerminalInputFocus | undefined {

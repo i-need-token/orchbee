@@ -45,6 +45,10 @@ export const projectedTerminalLinkActionInput: ActionInputValidation<ProjectedTe
 			const context = optionalLinkContext(input['context']);
 			if (context === false) return { code: 'invalid-terminal-link-target', success: false };
 			const target = input['target'];
+			const way = input['way'];
+			if (way !== undefined && (way !== 'other' || target['kind'] !== 'url')) {
+				return { code: 'invalid-terminal-link-target', success: false };
+			}
 			switch (target['kind']) {
 				case 'file': {
 					const path = boundedString(target['path']);
@@ -87,6 +91,7 @@ export const projectedTerminalLinkActionInput: ActionInputValidation<ProjectedTe
 								data: {
 									...(context === undefined ? {} : { context }),
 									target: { kind: 'url', url },
+									...(way === undefined ? {} : { way }),
 								},
 								success: true,
 							};

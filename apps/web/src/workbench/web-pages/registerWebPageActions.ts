@@ -23,8 +23,8 @@ interface RegisterWebPageActionsOptions {
 	readonly clipboard: Pick<Clipboard, 'writeText'>;
 	/** Opens an address in the person's browser; absent where the window has no way to. */
 	readonly openExternal: ((url: string) => void) | undefined;
-	/** The page with this content in the window now; null where none is. */
-	readonly page: (contentId: string) => PanelWebContent | null;
+	/** The page with this content in the window now, in a Panel or the Peek; null where none is. */
+	readonly page: (contentId: string) => Pick<PanelWebContent, 'machine' | 'url'> | null;
 	readonly scope: ActionScope;
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
 	/** Desktop's pages, which run what a page shows; absent where pages show as their cards. */

@@ -398,6 +398,10 @@ lower-level close operation:
 | A target panel's drawer shows a child terminal | Close that child terminal alone, as its bottom bar item's close does |
 | No valid active Tab or target panel exists     | Unavailable; preserve state and event defaults                       |
 
+While the window shows a Peek, the key closes the Peek instead, wherever the keyboard is, through
+`workbench.web-peek.close`; its page asks first when it asks before it is left. `Esc` closes the Peek
+from its bar, not from its page, which keeps `Esc` for itself.
+
 Closing a Tab's last panel also closes that Tab, as the Server does for `panel.close`, and a Tab
 whose earlier close ended without removing it closes the same way. The context
 Action executes the already-registered panel close or child terminal close Action as a prepared

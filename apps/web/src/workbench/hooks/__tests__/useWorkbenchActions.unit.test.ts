@@ -384,6 +384,8 @@ describe('useWorkbenchActions', () => {
 						// the Workbench shows.
 						!actionId.startsWith('workbench.web-page.') &&
 						!actionId.startsWith('workbench.browser-profile.') &&
+						// Only a window whose Desktop shows a Peek registers the Peek's Actions.
+						!actionId.startsWith('workbench.web-peek.') &&
 						// Only an authority whose Server changes the machine each level runs on offers these.
 						actionId !== WORKBENCH_ACTION_IDS.setWorkspaceMachine &&
 						actionId !== WORKBENCH_ACTION_IDS.setTabMachine &&

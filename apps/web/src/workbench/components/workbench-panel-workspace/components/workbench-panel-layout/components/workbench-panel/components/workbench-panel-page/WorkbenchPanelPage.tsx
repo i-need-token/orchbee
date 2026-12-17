@@ -5,8 +5,10 @@ import * as React from 'react';
 import {
 	webPageAddress,
 	type PanelWebContent,
+	type PanelWebProfile,
 } from '../../../../../../model/panel-workspace-state';
-import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
+import type { WorkbenchActionMenuEntry } from '../../../../../../../../types/workbench-action-menu';
+import type { WorkbenchMachineMark } from '../../../../../../../../types/workbench-other-machines';
 import type {
 	WorkbenchWebPageHost,
 	WorkbenchWebPageSlotRegistration,
@@ -28,14 +30,26 @@ import styles from './WorkbenchPanelPage.module.css';
 interface WorkbenchPanelPageProps {
 	/** Whether the page takes the keyboard, as the focused Panel's content of the shown Tab does. */
 	readonly autoFocus: boolean;
-	readonly content: PanelWebContent;
+	/** What the address bar shows between its field and `⋯`, as the Peek's buttons. */
+	readonly buttons?: React.ReactNode;
+	readonly content: Pick<PanelWebContent, 'contentId' | 'machine' | 'title' | 'url'>;
 	/** Whether the Panel draws over its body, as its drop zone and Move to menu do. */
 	readonly covered: boolean;
+	/** What the address bar shows after `⋯`, as the Peek's Close button. */
+	readonly end?: React.ReactNode;
 	readonly host: WorkbenchWebPageHost;
-	readonly panelId: string;
+	/** The page's Change machine, where the Session changes its machine. */
+	readonly machineMenu: WorkbenchActionMenuEntry | undefined;
+	/** The machine mark of the page's address bar; absent where it names no machine. */
+	readonly mark: WorkbenchMachineMark | undefined;
+	/** Closes the page, as its card's Close button does. */
+	readonly onClose: () => void;
+	/** The page took the keyboard, as a press in it does, which reaches no element of the window. */
+	readonly onFocused: () => void;
+	/** The page's profile, which its Profile button shows; absent for a page that has no button. */
+	readonly profile: PanelWebProfile | undefined;
 	/** Whether the Panel shows its Tab, which a Tab being replaced does not. */
 	readonly shown: boolean;
-	readonly view: WorkbenchPanelWorkspaceView;
 }
 
 interface FindState {
@@ -57,12 +71,17 @@ const CLOSED_FIND: FindState = { matchCase: false, open: false, request: 0, text
  */
 export function WorkbenchPanelPage({
 	autoFocus,
+	buttons,
 	content,
 	covered,
+	end,
 	host,
-	panelId,
+	machineMenu,
+	mark,
+	onClose,
+	onFocused: onPageFocused,
+	profile,
 	shown,
-	view,
 }: WorkbenchPanelPageProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const { contentId } = content;
@@ -87,8 +106,7 @@ export function WorkbenchPanelPage({
 	const registration = React.useRef<WorkbenchWebPageSlotRegistration | null>(null);
 	const url = state?.url ?? content.url;
 	// The machine names a site only for a page whose `localhost` is not this computer's.
-	const machine =
-		content.machine === 'local' ? undefined : view.machineMarks?.pages[contentId]?.name;
+	const machine = content.machine === 'local' ? undefined : mark?.name;
 
 	const onCommand = useMemoizedFn((command: 'find' | 'focus-address') => {
 		if (command === 'focus-address') {
@@ -106,8 +124,7 @@ export function WorkbenchPanelPage({
 		}
 		setFind((before) => ({ ...before, open: true, request: before.request + 1 }));
 	});
-	// A press in the page reaches no element of the window, so its Panel takes focus here.
-	const onFocused = useMemoizedFn(() => view.focusPanel(panelId, 'pointer'));
+	const onFocused = useMemoizedFn(() => onPageFocused());
 	React.useEffect(() => {
 		const next = host.register(contentId, { onCommand, onFocused });
 		registration.current = next;
@@ -170,11 +187,11 @@ export function WorkbenchPanelPage({
 		);
 	const { profiles } = host;
 	const profileMenu =
-		profiles === undefined ? null : (
+		profiles === undefined || profile === undefined ? null : (
 			<WebPageProfileMenu
 				contentId={contentId}
 				open={profileMenuOpen}
-				profile={content.profile}
+				profile={profile}
 				profiles={profiles}
 				onOpenChange={setProfileMenuOpen}
 			/>
@@ -188,16 +205,18 @@ export function WorkbenchPanelPage({
 		>
 			<WebPageAddressBar
 				autoFocus={autoFocus && blank}
+				buttons={buttons}
 				contentId={contentId}
 				contentUrl={content.url}
+				end={end}
 				focusRequest={addressRequest}
 				host={host}
-				mark={view.machineMarks?.pages[contentId]}
-				machineMenu={view.panelMachineMenu(panelId)}
+				mark={mark}
+				machineMenu={machineMenu}
 				profileMenu={profileMenu}
 				state={state}
 				onFind={() => onCommand('find')}
-				onProfileMenu={profiles === undefined ? undefined : () => setProfileMenuOpen(true)}
+				onProfileMenu={profileMenu === null ? undefined : () => setProfileMenuOpen(true)}
 			/>
 			{host.sandboxWarning ? (
 				<WebPageSandboxWarning onDismiss={host.dismissSandboxWarning} />
@@ -243,7 +262,7 @@ export function WorkbenchPanelPage({
 							machine={machine}
 							popup={popup !== null}
 							url={url}
-							onClosePage={() => view.requestClose(panelId, 'button')}
+							onClosePage={onClose}
 						/>
 					)}
 					{stillBelowHeader ? stillView : null}

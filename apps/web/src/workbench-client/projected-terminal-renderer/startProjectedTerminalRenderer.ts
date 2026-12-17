@@ -56,6 +56,7 @@ import {
 	type ProjectedTerminalFileOpener,
 	type ProjectedTerminalShortcutBindingSource,
 	type ProjectedTerminalShortcutPlatform,
+	type ProjectedTerminalWebLinks,
 } from '../projected-terminal-actions';
 import type { ProjectedTerminalPlatformEffects } from '../projected-terminal-platform-effects';
 import type { ProjectedTerminalTransport } from '../terminal-projection';
@@ -184,6 +185,11 @@ export interface ProjectedTerminalWorkbenchHost {
 	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
 	readonly viewport?: HTMLElement | null | undefined;
+	/**
+	 * Opens the web addresses links and hints name in the window. Its presence as the terminal starts
+	 * gives a web link's bar the other way to open it and Copy link.
+	 */
+	readonly webLinks?: ProjectedTerminalWebLinks | undefined;
 }
 
 /** Typed input admission, not DOM keydown: selection, focus and cursor movement keep completion. */
@@ -572,6 +578,29 @@ export async function startProjectedTerminalRenderer(
 			if (statusKind === kind) clearStatus();
 		}, 5_000);
 	};
+	const webLinks = workbenchHost?.webLinks;
+	/** Whether the link followed now opens the other way, as its bar's second item asked. */
+	let linkOpensOtherWay = false;
+	/** Copies a link's address, as its bar's Copy link does, and says so where it could not. */
+	const copyLink = (url: string): void => {
+		void (async () => {
+			let copied: boolean;
+			try {
+				const write = platformEffects.writeClipboardText;
+				if (write === undefined) {
+					await navigator.clipboard.writeText(url);
+					copied = true;
+				} else {
+					copied = (await write(url)).kind === 'completed';
+				}
+			} catch {
+				copied = false;
+			}
+			if (!copied) {
+				showActionStatus({ message: projectedTerminalMessages.linkCopyFailed, role: 'alert' });
+			}
+		})();
+	};
 	const reportActionResult = (event: ProjectedTerminalActionResultEvent): void => {
 		rootElement.dataset['projectedTerminalActionId'] = event.actionId;
 		rootElement.dataset['projectedTerminalActionResult'] = event.result.kind;
@@ -865,7 +894,26 @@ export async function startProjectedTerminalRenderer(
 							(await offerTransferredImage(transferFiles, pasteFile, images, fileTransferStatus)),
 					}),
 			labels: terminalLabels,
-			showLinkAction: (action) => showProjectedTerminalLinkAction(action, intl),
+			showLinkAction: (action) =>
+				showProjectedTerminalLinkAction(
+					action,
+					intl,
+					webLinks === undefined
+						? undefined
+						: {
+								copy: copyLink,
+								// The bar's second item follows the link as its first does, the other way.
+								openOtherWay: () => {
+									linkOpensOtherWay = true;
+									try {
+										action.open();
+									} finally {
+										linkOpensOtherWay = false;
+									}
+								},
+								webLinks,
+							},
+				),
 			...(workbenchHost?.probeFile === undefined ? {} : { probeFileLink: workbenchHost.probeFile }),
 			localFileEffects:
 				bootstrap.localFileEffects === true || workbenchHost?.openFile !== undefined,
@@ -1112,6 +1160,7 @@ export async function startProjectedTerminalRenderer(
 				reportResult: reportActionResult,
 				runtime: actionRuntime,
 				terminalScope: terminalActionScope,
+				webLinks,
 			});
 			const activeActions = pendingActions;
 			const activeFindController = pendingFindController;
@@ -1267,7 +1316,7 @@ export async function startProjectedTerminalRenderer(
 				terminal.onLinkOpenRequest((event) => {
 					void activeActions.execute(
 						PROJECTED_TERMINAL_ACTION_IDS.openLink,
-						event,
+						linkOpensOtherWay ? { ...event, way: 'other' } : event,
 						activeActions.terminalScope,
 						'pointer',
 					).completion;

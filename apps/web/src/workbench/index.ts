@@ -52,10 +52,12 @@ export type {
 	WorkbenchWebPageLogins,
 	WorkbenchWebPageLoginsCleared,
 	WorkbenchWebPageNavigation,
+	WorkbenchWebPageReference,
 	WorkbenchWebPageSlot,
 	WorkbenchWebPageStill,
 	WorkbenchWebPages,
 	WorkbenchWebPagesSnapshot,
+	WorkbenchWebPeekRequest,
 } from './types/workbench-web-pages';
 export type {
 	WorkbenchSessionChange,

@@ -263,9 +263,13 @@ export function WorkbenchPanel({
 							(view.panelVisualSelection !== null && visualSelectionTarget !== undefined)
 						}
 						host={view.webPages}
-						panelId={panel.id}
+						machineMenu={view.panelMachineMenu(panel.id)}
+						mark={view.machineMarks?.pages[shown.contentId]}
+						profile={shown.profile}
 						shown={layer.mode === 'active'}
-						view={view}
+						onClose={() => view.requestClose(panel.id, 'button')}
+						// A press in the page reaches no element of the window, so its Panel takes focus here.
+						onFocused={() => view.focusPanel(panel.id, 'pointer')}
 					/>
 				) : null}
 				{content === null ? null : (

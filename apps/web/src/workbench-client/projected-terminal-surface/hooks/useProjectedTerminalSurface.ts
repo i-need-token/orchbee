@@ -94,14 +94,18 @@ type ProjectedTerminalSurfaceWorkbenchHost = Pick<
 			| 'openFile'
 			| 'probeFile'
 			| 'viewportRef'
+			| 'webLinks'
 		>
 	>;
 
 type WorkbenchTerminalFileOpener = NonNullable<WorkbenchTerminalSurfaceProps['openFile']>;
 type WorkbenchTerminalFileProbe = NonNullable<WorkbenchTerminalSurfaceProps['probeFile']>;
+type WorkbenchTerminalWebLinks = NonNullable<WorkbenchTerminalSurfaceProps['webLinks']>;
 
 /** What a link answers once the host stops opening files, until the terminal starts again without. */
 const NO_FILE_OPENER = { code: 'unsupported', kind: 'failed', retryable: false } as const;
+/** Where a web link's bar opens it second once the host stops opening them. */
+const SYSTEM_BROWSER_WAY = { kind: 'system-browser', onlyOn: null } as const;
 
 export function useProjectedTerminalSurface(
 	presentation: WorkbenchTerminalPresentation,
@@ -127,6 +131,9 @@ export function useProjectedTerminalSurface(
 	const probeFile = workbenchHost?.probeFile;
 	// Whether the host can tell, as the terminal starts, decides whether file links wait for it.
 	const probesFiles = probeFile !== undefined;
+	const webLinks = workbenchHost?.webLinks;
+	// Whether the host opens web addresses decides, as the terminal starts, what a link's bar offers.
+	const opensWebLinks = webLinks !== undefined;
 	const presentationMode = workbenchHost?.presentationMode ?? 'active';
 	const viewportRef = workbenchHost?.viewportRef;
 	const capability = React.useContext(ProjectedTerminalSurfaceCapabilityContext);
@@ -220,6 +227,13 @@ export function useProjectedTerminalSurface(
 	const probeLinkedFile = useMemoizedFn(
 		(target: Parameters<WorkbenchTerminalFileProbe>[0], signal: AbortSignal) =>
 			probeFile === undefined ? Promise.resolve(null) : probeFile(target, signal),
+	);
+	const openWebLink = useMemoizedFn(
+		(...[url, way, signal]: Parameters<WorkbenchTerminalWebLinks['open']>) =>
+			webLinks === undefined ? Promise.resolve(NO_FILE_OPENER) : webLinks.open(url, way, signal),
+	);
+	const otherWebLinkWay = useMemoizedFn(
+		(url: string) => webLinks?.otherWay(url) ?? SYSTEM_BROWSER_WAY,
 	);
 
 	const settlePasteReview = useMemoizedFn((approved: boolean): void => {
@@ -358,6 +372,9 @@ export function useProjectedTerminalSurface(
 								runtime: actionRuntime,
 								scope: actionScope,
 								viewport: viewportRef?.current,
+								webLinks: opensWebLinks
+									? { open: openWebLink, otherWay: otherWebLinkWay }
+									: undefined,
 							},
 					capability.interactionConfigurationSource,
 					capability.presentationSnapshots?.get(presentation.presentationId),
@@ -424,7 +441,10 @@ export function useProjectedTerminalSurface(
 		capability,
 		notifications,
 		openLinkedFile,
+		openWebLink,
 		opensFiles,
+		opensWebLinks,
+		otherWebLinkWay,
 		probeLinkedFile,
 		probesFiles,
 		presentation.presentationId,

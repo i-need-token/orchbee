@@ -148,7 +148,7 @@ export function useWebPageOpening({
 						...(index === undefined ? {} : { index }),
 					},
 					machine: opener.content.machine,
-					opener: { contentId: input.contentId },
+					opener: { contentId: input.contentId, kind: 'page' },
 					profile: openerProfile(opener.content.profile),
 					url: input.url,
 					workspaceId: opener.workspaceId,
@@ -203,6 +203,8 @@ export function useWebPageOpening({
 		);
 		const stopListening = webPages.listen((event) => {
 			if (event.kind !== 'open-requested') return;
+			// A page no Area holds is the window's Peek, which opens what it asks for in itself.
+			if (findWorkbenchWebPage(projectWorkspaceRuntime, event.contentId) === null) return;
 			const input = {
 				background: event.background,
 				contentId: event.contentId,

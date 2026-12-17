@@ -23,6 +23,7 @@ import type { WorkbenchTerminalPathDrops } from '../../../file-bar-host/Workbenc
 import type { WorkbenchTerminalSelections } from '../../../file-bar-host/WorkbenchTerminalSelections';
 import type {
 	WorkbenchPanelTerminalFileLinks,
+	WorkbenchPanelTerminalWebLinks,
 	WorkbenchTerminalNotifications,
 } from '../../../types/workbench-terminal-surface';
 import type { WorkbenchMachineMenu } from '../../../types/workbench-machine-menu';
@@ -113,6 +114,11 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly machineMenu?: WorkbenchMachineMenu | undefined;
 	/** Terminal file links, which open in the file overlay; absent where it is not offered. */
 	readonly terminalFileLinks?: WorkbenchPanelTerminalFileLinks | undefined;
+	/**
+	 * Terminal web links, which open in the window's Peek or the system browser; absent where the window
+	 * shows no pages.
+	 */
+	readonly terminalWebLinks?: WorkbenchPanelTerminalWebLinks | undefined;
 	readonly terminalNotifications?: WorkbenchTerminalNotifications | undefined;
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
 	readonly parentActionScope: ActionScope;
@@ -227,6 +233,7 @@ export function useWorkbenchPanelWorkspace({
 	machineMenu,
 	terminalFileLinks,
 	terminalNotifications,
+	terminalWebLinks,
 	panelWorkspaceStore,
 	parentActionScope,
 	presentationAgentStatuses,
@@ -1246,6 +1253,7 @@ export function useWorkbenchPanelWorkspace({
 		onTerminalEdit,
 		terminalFileLinks,
 		terminalNotifications,
+		terminalWebLinks,
 		childTerminalCreation,
 		childTerminalDrawerStart,
 		resizeChildTerminalDrawer,

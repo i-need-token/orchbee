@@ -11,6 +11,7 @@ import type { WorkbenchPanelAgentConversations } from '../../types/workbench-pan
 import type { WorkbenchMachineMenu } from '../../types/workbench-machine-menu';
 import type {
 	WorkbenchPanelTerminalFileLinks,
+	WorkbenchPanelTerminalWebLinks,
 	WorkbenchTerminalNotifications,
 	WorkbenchTerminalSurface,
 } from '../../types/workbench-terminal-surface';
@@ -56,6 +57,11 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly machineMenu?: WorkbenchMachineMenu | undefined;
 	/** Terminal file links, which open in the file overlay; absent where it is not offered. */
 	readonly terminalFileLinks?: WorkbenchPanelTerminalFileLinks | undefined;
+	/**
+	 * Terminal web links, which open in the window's Peek or the system browser; absent where the window
+	 * shows no pages.
+	 */
+	readonly terminalWebLinks?: WorkbenchPanelTerminalWebLinks | undefined;
 	readonly terminalNotifications?: WorkbenchTerminalNotifications | undefined;
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
 	readonly parentActionScope: ActionScope;
@@ -97,6 +103,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	machineMenu,
 	terminalFileLinks,
 	terminalNotifications,
+	terminalWebLinks,
 	panelWorkspaceStore,
 	parentActionScope,
 	presentationAgentStatuses,
@@ -131,6 +138,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		machineMenu,
 		terminalFileLinks,
 		terminalNotifications,
+		terminalWebLinks,
 		panelWorkspaceStore,
 		parentActionScope,
 		presentationAgentStatuses,
