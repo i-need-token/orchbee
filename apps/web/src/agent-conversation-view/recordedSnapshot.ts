@@ -41,6 +41,7 @@ export function recordedSnapshot(
 		placeholderHeight,
 		plan: null,
 		queue: NONE,
+		unshownCommand: null,
 		usage: null,
 	};
 }

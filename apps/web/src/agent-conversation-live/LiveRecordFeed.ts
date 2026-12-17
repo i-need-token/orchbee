@@ -222,6 +222,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	/** The turns with what is known of their subagents, so that one that stays as it was is the same. */
 	#statedTurns = new WeakMap<ConversationTurn, ConversationTurn>();
 	readonly #switch: LiveConversationSwitch | null;
+	#unshownCommand: ConversationSnapshot['unshownCommand'] = null;
 	readonly #terminal: LiveTerminal | null;
 	#unread: number;
 
@@ -361,6 +362,12 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#settleActivity();
 	}
 
+	/** The command a subagent's request on the Agent's screen leaves out; null for none to tell. */
+	setUnshownCommand(command: ConversationSnapshot['unshownCommand']): void {
+		this.#unshownCommand = command;
+		this.#changed();
+	}
+
 	/** How the subagents stand whose states the record leaves open, as their own records say. */
 	setSubagentStates(states: SubagentStatesByStep): void {
 		this.#subagentStates = states;
@@ -495,6 +502,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			conversation: this.#settingsLines.placed(conversation),
 			pending: this.#requests?.pending() ?? snapshot.pending,
 			queue: terminal.queued(),
+			unshownCommand: this.#unshownCommand,
 		};
 	}
 

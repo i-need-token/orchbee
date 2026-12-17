@@ -134,6 +134,14 @@ export const agentConversationRequestsMessages = defineMessages({
 		'agentConversationRequests.option.declineFeedback',
 		'Option that declines what the Agent asks and opens a box to say what it should do instead.',
 	),
+	unshownCommand: message(
+		'agentConversationRequests.unshownCommand',
+		'Above the Agent’s terminal, which asks whether a subagent may run a command without saying which, and followed by that command; {name} is what the Agent calls the subagent.',
+	),
+	unshownCommandUnnamed: message(
+		'agentConversationRequests.unshownCommand.unnamed',
+		'As unshownCommand, for a subagent without a name.',
+	),
 	originSubagent: message(
 		'agentConversationRequests.origin.subagent',
 		'On a request or its record from a subagent; {name} is what the main Agent calls it.',
