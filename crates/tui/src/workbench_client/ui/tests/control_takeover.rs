@@ -1,3 +1,4 @@
+use super::super::control_takeover::RAISING_PRESS;
 use super::super::tests::ready::ready_ui;
 use super::super::*;
 use crate::workbench_client::mailbox::EventDeadline;
@@ -127,6 +128,7 @@ fn returning_to_a_controlled_terminal_preserves_typing_and_its_current_frame() {
     assert!(!ui.drive_focus_control());
     ui.observe_focus(false);
     ui.observe_focus(true);
+    clock.advance(RAISING_PRESS);
     assert!(ui.drive_focus_control());
     assert!(
         ui.state.as_ref().unwrap().takeover_input_ready(),
@@ -182,6 +184,7 @@ fn returning_to_a_controlled_terminal_preserves_typing_and_its_current_frame() {
 fn keys_in_the_same_packet_as_focus_gain_wait_for_the_activation() {
     let (mut ui, mailbox, _, _) = ready_ui();
     ui.observe_focus(true);
+    ui.observe_keyboard();
     assert!(
         ui.forward(b"echo immediate\r"),
         "the first packet must not require an intervening UI tick"
@@ -261,6 +264,7 @@ fn focus_takeover_keeps_early_keys_until_frame_feedback_then_forwards_the_whole_
 fn an_unknown_focus_transfer_does_not_loop_and_a_later_activation_can_reconcile_it() {
     let (mut ui, mailbox, clock, _) = ready_ui();
     ui.observe_focus(true);
+    clock.advance(RAISING_PRESS);
     assert!(ui.drive_focus_control());
     let lease = mailbox.try_recv().unwrap().unwrap();
     let QueuedCommand::Refresh(marker) = lease.record() else {
@@ -293,6 +297,7 @@ fn an_unknown_focus_transfer_does_not_loop_and_a_later_activation_can_reconcile_
     assert!(!ui.forward(b"uncertain grant"));
     ui.observe_focus(false);
     ui.observe_focus(true);
+    clock.advance(RAISING_PRESS);
     assert!(
         ui.drive_focus_control(),
         "a new activation reads Server authority again"
@@ -300,17 +305,21 @@ fn an_unknown_focus_transfer_does_not_loop_and_a_later_activation_can_reconcile_
     assert!(!ui.drive_focus_control());
 }
 
-/// A claim reads the Workbench again, and a click or drag on a Tab or a Panel's
-/// title ends when the Workbench no longer reads as at its press, so a claim armed while such a
-/// press is held waits for the release.
+/// A claim reads the Workbench again and resizes the terminal, and a click or drag on a Tab, a
+/// Panel's title or a link ends when either no longer reads as at its press, so a claim waits for
+/// the release of such a press. The click that brings the window to the front is reported as focus
+/// first, so the claim that report arms also waits for the press to follow.
 #[test]
-fn a_claim_waits_for_a_held_press_on_a_tab_to_end() {
-    let (mut ui, mailbox, _, _) = ready_ui();
-    ui.observe_structure_press(true);
+fn a_claim_waits_for_the_click_that_raised_the_window_to_end() {
+    let (mut ui, mailbox, clock, _) = ready_ui();
     ui.observe_focus(true);
     assert!(!ui.drive_focus_control());
+    ui.observe_pointer_press();
+    ui.observe_held_press(true);
+    clock.advance(RAISING_PRESS);
+    assert!(!ui.drive_focus_control());
     assert!(mailbox.try_recv().unwrap().is_none());
-    ui.observe_structure_press(false);
+    ui.observe_held_press(false);
     assert!(ui.drive_focus_control());
     let lease = mailbox.try_recv().unwrap().unwrap();
     assert!(
@@ -320,15 +329,17 @@ fn a_claim_waits_for_a_held_press_on_a_tab_to_end() {
 
 #[test]
 fn focus_activation_queues_one_transfer_and_focus_loss_cancels_unsubmitted_intent() {
-    let (mut ui, mailbox, _, _) = ready_ui();
+    let (mut ui, mailbox, clock, _) = ready_ui();
     ui.observe_focus(false);
     assert!(!ui.drive_focus_control());
     assert!(mailbox.try_recv().unwrap().is_none());
     ui.observe_focus(true);
     ui.observe_focus(false);
+    clock.advance(RAISING_PRESS);
     assert!(!ui.drive_focus_control());
     assert!(mailbox.try_recv().unwrap().is_none());
     ui.observe_focus(true);
+    clock.advance(RAISING_PRESS);
     assert!(ui.drive_focus_control());
     assert!(
         !ui.drive_focus_control(),

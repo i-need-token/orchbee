@@ -437,11 +437,13 @@ Client selection.
 ## Link activation
 
 An exact `Ctrl`+primary press with neither `Shift` nor `Alt` claims a pane content cell before
-program tracking, focus, or selection admission. The explicit modifier is a distinct gesture
-owner: an ordinary gesture already owned by `Pane`, `Selection`, or `Pending` cannot be stolen by
-a later Ctrl change, while a `Link` gesture consumes later modifier changes until its matching
-release. It neither focuses the pane nor requests terminal control, so a read-only Client can open
-a link. Movement, a different release cell, capture release, a replaced pane incarnation, a
+program tracking, focus, or selection admission. The explicit modifier is a distinct gesture owner:
+an ordinary gesture already owned by `Pane`, `Selection`, or `Pending` cannot be stolen by a later
+Ctrl change, while a `Link` gesture consumes later modifier changes until its matching release. It
+neither focuses the pane nor requests terminal control, so a read-only Client can open a link. Its
+press is foreground evidence like any other; the claim it arms in a terminal this Client only views
+waits until the click's lookup has ended, because the claim's resize would move the text the link
+was painted on. Movement, a different release cell, capture release, a replaced pane incarnation, a
 changed viewport, or hit-map invalidation cancels without replaying any event to the pane.
 
 The renderer records a link source from the same frame or retained-history window it paints. The

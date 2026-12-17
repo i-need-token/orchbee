@@ -5,12 +5,18 @@ use super::*;
 use crate::{
     terminal_content::TerminalScreen,
     terminal_input::PaneAdmission,
-    terminal_link_activation::{Notice, PaintedLinkSource, PaintedRows, SnapshotMember},
+    terminal_link_activation::{
+        Admission, Notice, PaintedLinkSource, PaintedRows, SnapshotMember,
+        driver::{Job, LinkLane, LinkLaneOrigin, Outcome, Refusal},
+    },
     time::TestClock,
-    workbench_client::input::PointerSelectionCell,
+    workbench_client::{input::PointerSelectionCell, mailbox::QueuedCommand},
 };
 use std::{
+    cell::RefCell,
+    io,
     num::NonZeroU64,
+    rc::Rc,
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
@@ -100,6 +106,56 @@ fn accepted_link_retires_an_older_synchronous_link_notice() {
         ui.view().command_notice,
         Some(WorkbenchClientNotice::CommandFailed),
         "admitting a link must preserve a notice owned by another command"
+    );
+}
+
+/// A link is looked up after its click, in the text this window painted. A claim resizes the
+/// terminal, which moves that text, so it waits until the lookup has ended.
+#[test]
+fn a_claim_waits_for_the_lookup_of_a_clicked_link() {
+    #[derive(Clone, Default)]
+    struct Lookup(Rc<RefCell<Option<Outcome>>>);
+    impl LinkLaneOrigin for Lookup {
+        fn link_lane(&self) -> io::Result<Box<dyn LinkLane>> {
+            Ok(Box::new(self.clone()))
+        }
+    }
+    impl LinkLane for Lookup {
+        fn send(&self, _: Job) -> Result<(), Refusal> {
+            Ok(())
+        }
+        fn take_outcome(&self) -> Option<Outcome> {
+            self.0.borrow_mut().take()
+        }
+        fn finished(&self) -> bool {
+            false
+        }
+        fn interrupt(&mut self) {}
+        fn stop_before(&mut self, _: orchbee_client_exchange::time::Instant) -> io::Result<()> {
+            Ok(())
+        }
+        fn close(self: Box<Self>) {}
+    }
+
+    let (mut ui, mailbox, _, _) = super::super::tests::ready::ready_ui();
+    let lookup = Lookup::default();
+    ui.links.set_origin(Rc::new(lookup.clone()));
+    ui.observe_pointer_press();
+    let web = WebRoute {
+        opening: None,
+        remote: false,
+        browser: true,
+    };
+    assert_eq!(ui.links.admit(source(), (0, 0), web), Admission::Accepted);
+    ui.tick();
+    assert!(mailbox.try_recv().unwrap().is_none());
+
+    *lookup.0.borrow_mut() = Some(Notice::Opened.into());
+    ui.tick();
+    ui.tick();
+    let lease = mailbox.try_recv().unwrap().unwrap();
+    assert!(
+        matches!(lease.record(), QueuedCommand::Refresh(marker) if marker.takeover().is_some())
     );
 }
 

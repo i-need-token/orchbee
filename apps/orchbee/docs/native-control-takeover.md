@@ -10,18 +10,23 @@ Every attached Client can read the public ownership and focus order.
 
 Host focus gain and foreground pane changes arm one activation, including while the new pane's
 controller mode is still unknown. The activation waits for attachment readiness and capture to
-clear, and for the release of a held press on a Tab or a Panel's title: a Takeover
-reads the Workbench again, which would end that click or drag. It reads Server ownership before
-requesting Takeover. Verified self ownership at the same geometry keeps the current frame, grant
-and input sequence without another Host acquisition, projection reactivation or control-acquired
-notice. The first activation also preserves a fresh startup grant, so initial pointer selection
-and drag do not acquire a redundant barrier.
+clear, and for the release of a held press on a Tab, a Panel's title or a link: a Takeover reads the
+Workbench again and resizes the terminal, which would end that click or drag. A clicked link is
+looked up only after its release, in the text it was painted on ([link
+activation](native-mouse-input.md#link-activation)), so the activation waits until that lookup has
+ended too. It reads Server ownership before requesting Takeover. Verified self ownership at the same
+geometry keeps the current frame, grant and input sequence without another Host acquisition,
+projection reactivation or control-acquired notice. The first activation also preserves a fresh
+startup grant, so initial pointer selection and drag do not acquire a redundant barrier.
 
 Routed keyboard input and button presses may precede the emulator's FocusIn report. They supply
 foreground evidence early enough to start the same activation and hold its first keys; the later
-identical focus report cannot rearm it. Background pointer motion, wheel and host-query replies
-supply no such evidence. The pointer acts on a button press by the same evidence, in a popup or
-dialog too, so a report that is late or never comes cannot leave a painted control dead.
+identical focus report cannot rearm it. A click that brings the window to the front is reported the
+other way round, as focus first and as a press some milliseconds later, so an activation that only a
+focus report armed waits 50 ms for that press. The press or any routed input ends this wait.
+Background pointer motion, wheel and host-query replies supply no such evidence. The pointer acts on
+a button press by the same evidence, in a popup or dialog too, so a report that is late or never
+comes cannot leave a painted control dead.
 
 A host's FocusOut can go missing, for example between two emulator windows, so the next FocusIn
 repeats a state the Client already holds. While the Client only views its focused terminal and

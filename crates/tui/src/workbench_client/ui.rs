@@ -2897,9 +2897,10 @@ impl WorkbenchClientUi {
     }
 
     pub fn observe_focus(&mut self, focused: bool) {
-        self.inherit_host_focus(Some(focused));
         if focused {
             self.observe_foreground(false);
+        } else {
+            self.inherit_host_focus(Some(false));
         }
     }
     pub fn observe_keyboard(&mut self) {

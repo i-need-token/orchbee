@@ -731,10 +731,12 @@ impl InputDispatcher {
         self.pointer.content_drag_preview()
     }
 
-    /// Whether the pointer holds a press on a Tab or a Panel's title, whose click or
-    /// drag lasts only while the Workbench reads as it did at the press.
-    pub fn structure_press_held(&self) -> bool {
-        self.pointer.tab_drag_captured() || self.pointer.content_drag_captured()
+    /// Whether the pointer holds a press on a Tab, a Panel's title or a link, whose click or drag
+    /// lasts only while the Workbench and the terminal read as they did at the press.
+    pub fn press_held(&self) -> bool {
+        self.pointer.tab_drag_captured()
+            || self.pointer.content_drag_captured()
+            || self.pointer.link_press_held()
     }
 
     pub fn sidebar_width_preview(&self) -> Option<&crate::tui_layout::SidebarWidthDrag> {

@@ -10,8 +10,13 @@ use crate::workbench_client::mailbox::{
 };
 use crate::workbench_state::control_takeover::{TakeoverEvidence, TakeoverStatus};
 use crate::workbench_state::{CarrierFailure, OperationDeadlines, RefreshDecision};
+use orchbee_client_exchange::time::Instant;
 use orchbee_client_server_protocol::RequestId;
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
+
+/// How long a claim that only a focus report armed waits for a press. A click that brings the
+/// window to the front is reported as focus first and as a press some milliseconds later.
+pub(super) const RAISING_PRESS: Duration = Duration::from_millis(50);
 
 /// A focus activation admits at most one transfer. Failure never rearms it; a later host or
 /// pane focus change, or later foreground evidence while this Client only views the focused
@@ -22,13 +27,15 @@ pub(super) struct FocusControl {
     pending: Option<FocusActivation>,
     activated: bool,
     input: Option<FocusInput>,
-    /// The pointer holds a press on a Tab or a Panel's title.
+    /// The pointer holds a press on a Tab, a Panel's title or a link.
     press_held: bool,
+    /// Until when the press that brought the window to the front may follow its focus report.
+    press_due: Option<Instant>,
 }
 
 struct FocusInput {
     pane: crate::workbench_state::PaneRef,
-    deadline: orchbee_client_exchange::time::Instant,
+    deadline: Instant,
     bytes: Vec<u8>,
 }
 
@@ -73,11 +80,11 @@ impl WorkbenchClientView<'_> {
 }
 impl WorkbenchClientUi {
     /// A focus-in report, or input (a routed key or a button press) that proves the host window
-    /// is in front even when its FocusIn report is late or missing.
+    /// is in front even when its FocusIn report is late or missing. A claim that the report alone
+    /// arms waits briefly for the press that may have caused it.
     pub(super) fn observe_foreground(&mut self, input: bool) {
-        if input {
-            self.inherit_host_focus(Some(true));
-        }
+        let armed = self.focus_control.pending.is_some();
+        self.inherit_host_focus(Some(true));
         let viewing = {
             let view = self.view();
             let ended = view
@@ -93,11 +100,18 @@ impl WorkbenchClientUi {
                 })
         };
         self.focus_control.foreground(input, viewing);
+        if input {
+            self.focus_control.press_due = None;
+        } else if !armed {
+            self.focus_control.press_due = self.clock.now().checked_add(RAISING_PRESS);
+        }
     }
 
-    /// A press on a Tab or a Panel's title is held, or no longer is. A claim reads
-    /// the Workbench again, which would end that click or drag, so it waits for the release.
-    pub(in crate::workbench_client) const fn observe_structure_press(&mut self, held: bool) {
+    /// A press on a Tab, a Panel's title or a link is held, or no longer is. A claim reads the
+    /// Workbench again and resizes the terminal, which would end that click or drag, so it waits
+    /// for the release. A clicked link is looked up only then, in the text it was painted on, so
+    /// the claim waits for that too.
+    pub(in crate::workbench_client) const fn observe_held_press(&mut self, held: bool) {
         self.focus_control.press_held = held;
     }
 
@@ -142,6 +156,11 @@ impl WorkbenchClientUi {
         }
         if self.focus_control.pending.is_none()
             || self.focus_control.press_held
+            || self
+                .focus_control
+                .press_due
+                .is_some_and(|due| self.clock.now() < due)
+            || self.links.looks_up_click()
             || self.outer_focused == Some(false)
             || self.modal_owns_input()
             || self.action_menu_active()
