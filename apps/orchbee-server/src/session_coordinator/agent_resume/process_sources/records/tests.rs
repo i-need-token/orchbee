@@ -1,5 +1,5 @@
 //! A subagent's record goes only with the conversation the Agent's own files tie it to.
-use super::{RecordMemory, antigravity_subagent, codex_subagent};
+use super::antigravity_subagent;
 use orchbee_workbench_protocol::{
     AgentConversation, AgentConversationAbsence as Absence, AgentConversationProvider as Provider,
 };
@@ -50,27 +50,6 @@ impl Home {
         fs::write(&record, "{}\n").unwrap();
         record
     }
-
-    /// Files the record of the Codex thread `id`, started on `day`, with `header` as its line.
-    fn rollout(&self, day: &str, id: &str, header: &str) -> PathBuf {
-        let folder = day
-            .split('-')
-            .fold(self.0.join(".codex").join("sessions"), |path, part| {
-                path.join(part)
-            });
-        fs::create_dir_all(&folder).unwrap();
-        let record = folder.join(format!("rollout-{day}T10-00-00-{id}.jsonl"));
-        fs::write(&record, header).unwrap();
-        record
-    }
-}
-
-/// The leading line Codex writes for the thread `id` of `source`, which the user thread `session`
-/// is at the top of.
-fn header(id: &str, source: &str, session: &str) -> String {
-    format!(
-        r#"{{"type":"session_meta","payload":{{"id":"{id}","session_id":"{session}","cwd":"/work","thread_source":"{source}"}}}}"#
-    ) + "\n"
 }
 
 impl Drop for Home {
@@ -126,33 +105,5 @@ fn an_antigravity_subagent_record_goes_only_with_the_conversation_whose_notes_le
             NOT_FOUND,
             "{subagent}"
         );
-    }
-}
-
-#[test]
-fn a_codex_subagent_record_goes_only_with_the_conversation_its_own_line_names() {
-    let home = Home::new();
-    let mine = home.rollout("2026-11-30", MINE, &header(MINE, "user", MINE));
-    let mut memory = RecordMemory::default();
-    let mut ask = |subagent: &str| codex_subagent(&home.0, MINE, &mine, subagent, &mut memory);
-    let located = |id: &str, record: PathBuf| AgentConversation::Located {
-        provider: Provider::Codex,
-        conversation_id: id.to_owned(),
-        record: record.to_str().unwrap().to_owned(),
-        directory: None,
-        agent_started_at: None,
-    };
-    let record = home.rollout("2026-11-30", SUBAGENT, &header(SUBAGENT, "subagent", MINE));
-    assert_eq!(ask(SUBAGENT), located(SUBAGENT, record));
-    // A subagent of a subagent, started a month later, still names the conversation at the top.
-    // Its line may not be written yet when it is first asked for.
-    home.rollout("2027-01-02", NESTED, "");
-    assert_eq!(ask(NESTED), NOT_FOUND);
-    let nested = home.rollout("2027-01-02", NESTED, &header(NESTED, "subagent", MINE));
-    assert_eq!(ask(NESTED), located(NESTED, nested));
-    // Another conversation's subagent, a person's own thread and part of a name are none.
-    home.rollout("2026-11-30", THEIRS, &header(THEIRS, "subagent", THEIRS));
-    for subagent in [THEIRS, MINE, "70867728950e", "../2026"] {
-        assert_eq!(ask(subagent), NOT_FOUND, "{subagent}");
     }
 }

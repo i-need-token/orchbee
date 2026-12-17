@@ -5,7 +5,8 @@
 //! run started counts. Every read is bounded and every parse strict; anything missing, unreadable,
 //! oversized, malformed or ambiguous is no entry, never an error. The capture rule decides what an
 //! entry is worth. For a conversation view, `records` locates the record of that conversation and
-//! `antigravity` reads what a run's files say of the run itself.
+//! `antigravity` reads what a run's files say of the run itself. `claude` and `codex` read what
+//! those two Agents keep for both, and `locks` the lock files Agents hold.
 
 use super::{ProcessSourceEntry, ProcessSourceKind, RunAnchor, RunProbe};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
@@ -18,6 +19,8 @@ use std::{
 
 mod antigravity;
 mod claude;
+mod codex;
+mod locks;
 mod records;
 mod run_tables;
 mod session_stores;
@@ -143,20 +146,6 @@ fn directories_since(directory: &Path, instant: u64) -> Vec<(String, PathBuf)> {
         })
         .map(|(name, path, _)| (name, path))
         .collect()
-}
-
-/// The day folders, `~/.codex/sessions/<year>/<month>/<day>`, Codex files each thread's record in by
-/// the day the thread started.
-fn codex_days(home: &Path) -> impl Iterator<Item = (PathBuf, Metadata)> {
-    let folders = |directory: &Path| {
-        listed(directory)
-            .into_iter()
-            .filter(|(_, _, metadata)| metadata.is_dir())
-            .map(|(_, path, metadata)| (path, metadata))
-    };
-    folders(&home.join(".codex").join("sessions"))
-        .flat_map(move |(year, _)| folders(&year))
-        .flat_map(move |(month, _)| folders(&month))
 }
 
 /// The files of `directory` with `suffix` written at or after `instant`.

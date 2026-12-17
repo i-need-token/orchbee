@@ -1,0 +1,319 @@
+//! Which thread a Codex run writes, for session resume and for a conversation view, from what
+//! Codex keeps in `~/.codex`:
+//!
+//! - **Records**, `sessions/<year>/<month>/<day>/rollout-<time>-<thread>.jsonl`. Codex makes a
+//!   thread's record with its first message, in the folder of that day, and goes on in it when the
+//!   thread is resumed later, which leaves the folder's own time as it was. A thread a person took
+//!   back to an earlier message goes on in a new record, `rollout-<time>-<thread>_<rollout>.jsonl`,
+//!   in the folder of the day it was taken back. A record's leading line names its thread, the
+//!   thread's directory and whether a person started it. One Codex has compressed since is not
+//!   read; Codex unpacks it as its thread is resumed.
+//! - **Locks**, `thread-writer-locks/<thread>.lock`. The process that opens a thread makes and holds
+//!   its lock, also before the first message, and removes it once the thread is closed, a minute
+//!   after the last run left it. Usually that process is the one server Codex keeps in the
+//!   background for every run of the account, so a lock says that some run shows the thread and
+//!   since when, not which run. A run without that server, as `--no-daemon` starts one, holds the
+//!   locks of its own threads. An older Codex makes none.
+//!
+//! So a run's thread is the one its own processes hold. Without one it is the thread its command
+//! line names or one of its directory, whichever was opened or written last since the run started,
+//! and a thread still open goes before one that no run shows any more.
+
+use super::super::{RunAnchor, RunProbe};
+use super::{
+    leading_lines, listed, locks, modified, rfc3339_milliseconds, same_directory, session, since,
+    text, unix_milliseconds,
+};
+use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
+use orchbee_workbench_protocol::AgentConversationAbsence as Absence;
+use std::{
+    collections::{HashMap, HashSet},
+    fs::Metadata,
+    path::{Path, PathBuf},
+};
+
+#[cfg(test)]
+mod tests;
+
+/// Records whose leading line one conversation stream remembers before it forgets them all.
+const MAXIMUM_REMEMBERED: usize = 1_024;
+/// The end of a day folder's day in the last time zone to reach it, after the day began in UTC.
+const DAY_MILLISECONDS: u64 = 36 * 60 * 60 * 1_000;
+
+/// What a record's leading line says of its thread.
+#[derive(Clone, Debug)]
+struct Thread {
+    id: String,
+    directory: String,
+    /// Whether it is a person's conversation, not a thread Codex started for one.
+    user: bool,
+    /// The user thread at the top of the threads that started it, itself for a user thread; older
+    /// releases name none.
+    session: Option<String>,
+}
+
+/// The leading lines read so far, so a conversation stream reads each record's once it is there.
+#[derive(Debug, Default)]
+pub(super) struct Headers(HashMap<PathBuf, Thread>);
+
+impl Headers {
+    fn thread(&mut self, record: &Path) -> Option<Thread> {
+        if let Some(thread) = self.0.get(record) {
+            return Some(thread.clone());
+        }
+        let thread = header(record)?;
+        if self.0.len() >= MAXIMUM_REMEMBERED {
+            self.0.clear();
+        }
+        self.0.insert(record.to_owned(), thread.clone());
+        Some(thread)
+    }
+}
+
+struct Record {
+    thread: Thread,
+    path: PathBuf,
+    /// When it was last written.
+    written: u64,
+}
+
+/// The threads open now, each with when it was opened, and the records a run may write.
+struct Threads {
+    open: HashMap<String, u64>,
+    records: Vec<Record>,
+}
+
+impl Threads {
+    /// The records of the open threads and of `named`, and every record written since `started`.
+    fn read(home: &Path, named: Option<&str>, started: u64, headers: &mut Headers) -> Self {
+        let open = locks::open(&lock_folder(home), AgentResumeProvider::Codex);
+        let wanted = open.keys().map(String::as_str).chain(named).collect();
+        let records = records(home, &wanted, Some(started), headers);
+        Self { open, records }
+    }
+
+    fn opened(&self, record: &Record) -> Option<u64> {
+        self.open.get(&record.thread.id).copied()
+    }
+
+    /// When `record`'s thread was last opened or written.
+    fn last(&self, record: &Record) -> u64 {
+        record.written.max(self.opened(record).unwrap_or(0))
+    }
+
+    /// The person's thread opened or written last of those `of_run` admits, an open one first.
+    fn newest(&self, of_run: impl Fn(&Record) -> bool) -> Option<&Record> {
+        self.records
+            .iter()
+            .filter(|record| record.thread.user && of_run(record))
+            .max_by_key(|record| (self.opened(record).is_some(), self.last(record)))
+    }
+
+    /// The open threads that `processes` hold themselves, subagents' aside.
+    fn held(&self, home: &Path, processes: &[RunAnchor]) -> HashSet<String> {
+        let subagent = |id: &str| {
+            let mut records = self.records.iter();
+            records.any(|record| record.thread.id == id && !record.thread.user)
+        };
+        locks::held(
+            &lock_folder(home),
+            AgentResumeProvider::Codex,
+            processes,
+            |id| !subagent(id),
+        )
+        .map(HashSet::from_iter)
+        .unwrap_or_default()
+    }
+
+    /// Whether `record`'s thread is one of `directory`, opened or written since `started`.
+    fn of_directory(&self, record: &Record, directory: &str, started: u64) -> bool {
+        same_directory(&record.thread.directory, directory) && since(self.last(record), started)
+    }
+}
+
+fn lock_folder(home: &Path) -> PathBuf {
+    home.join(".codex").join("thread-writer-locks")
+}
+
+/// The thread the run `probe` writes now and its record, or why none is named.
+pub(super) fn current(
+    home: &Path,
+    probe: &RunProbe,
+    headers: &mut Headers,
+) -> Result<(String, PathBuf), Absence> {
+    let started = unix_milliseconds(probe.anchor.created).ok_or(Absence::NotFound)?;
+    let named = probe.named.as_deref();
+    let threads = Threads::read(home, named, started, headers);
+    let held = threads.held(home, &probe.processes);
+    let newest = threads.newest(|record| {
+        let id = record.thread.id.as_str();
+        if !held.is_empty() {
+            held.contains(id)
+        } else if probe.shared_directory {
+            named == Some(id) && threads.open.contains_key(id)
+        } else {
+            named == Some(id)
+                || (probe.directory.as_deref())
+                    .is_some_and(|directory| threads.of_directory(record, directory, started))
+        }
+    });
+    if newest.is_none() && held.is_empty() && probe.shared_directory {
+        return Err(Absence::SharedDirectory);
+    }
+    // A run keeps the thread it shows open, so it left one that is closed for one opened since.
+    let left = newest.map_or(started, |record| threads.last(record).max(started));
+    let mut later = (threads.open.iter())
+        .filter(|(_, opened)| **opened >= left)
+        .map(|(id, _)| id)
+        .peekable();
+    let written = |id: &String| threads.records.iter().any(|record| record.thread.id == *id);
+    match newest {
+        Some(record) if threads.opened(record).is_some() || later.peek().is_none() => {
+            Ok((record.thread.id.clone(), record.path.clone()))
+        }
+        _ if later.peek().is_some() && later.all(written) => Err(Absence::NotFound),
+        _ => Err(Absence::NotStarted),
+    }
+}
+
+/// The session the run's own `processes` hold open: the last opened or written of several.
+pub(super) fn held_session(home: &Path, processes: &[RunAnchor]) -> Option<RetainedAgentSession> {
+    let started = unix_milliseconds(processes.first()?.created)?;
+    let threads = Threads::read(home, None, started, &mut Headers::default());
+    let held = threads.held(home, processes);
+    let newest = threads.newest(|record| held.contains(&record.thread.id))?;
+    session(AgentResumeProvider::Codex, &newest.thread.id)
+}
+
+/// The sessions of `directory` opened or written since `started`, only those still open if any is.
+pub(super) fn stored_sessions(
+    home: &Path,
+    directory: &str,
+    started: u64,
+) -> Vec<RetainedAgentSession> {
+    let threads = Threads::read(home, None, started, &mut Headers::default());
+    let found: Vec<_> = (threads.records.iter())
+        .filter(|record| record.thread.user && threads.of_directory(record, directory, started))
+        .collect();
+    let open = |record: &&Record| threads.opened(record).is_some();
+    let any_open = found.iter().any(open);
+    found
+        .into_iter()
+        .filter(|record| !any_open || open(record))
+        .filter_map(|record| session(AgentResumeProvider::Codex, &record.thread.id))
+        .collect()
+}
+
+/// The record of the subagent thread `subagent` while its leading line names the conversation
+/// `conversation` at the top of the threads that started it.
+pub(super) fn subagent(
+    home: &Path,
+    conversation: &str,
+    subagent: &str,
+    headers: &mut Headers,
+) -> Option<PathBuf> {
+    records(home, &HashSet::from([subagent]), None, headers)
+        .into_iter()
+        .filter(|Record { thread, .. }| {
+            !thread.user && thread.id == subagent && thread.session.as_deref() == Some(conversation)
+        })
+        .max_by_key(|record| record.written)
+        .map(|record| record.path)
+}
+
+/// The records of the `wanted` threads, found by name in the day folders that can hold them, and
+/// every other one written since `started`, in the folders that gained one since.
+fn records(
+    home: &Path,
+    wanted: &HashSet<&str>,
+    started: Option<u64>,
+    headers: &mut Headers,
+) -> Vec<Record> {
+    let recent = |written: Option<u64>| {
+        let both = written.zip(started);
+        both.is_some_and(|(written, started)| since(written, started))
+    };
+    let first = wanted.iter().map(|id| begun(id).unwrap_or(0)).min();
+    let mut records = Vec::new();
+    for (day, metadata) in days(home) {
+        let gained = recent(modified(&metadata));
+        if !gained && first.is_none_or(|first| ended(&day).is_some_and(|ended| ended < first)) {
+            continue;
+        }
+        for (name, path, metadata) in listed(&day) {
+            let wanted = named(&name).is_some_and(|id| wanted.contains(id));
+            if !metadata.is_file() || !name.ends_with(".jsonl") || !(wanted || gained) {
+                continue;
+            }
+            // Windows updates a directory's entry of a file held open late, so the file is asked.
+            let written = std::fs::metadata(&path).ok().as_ref().and_then(modified);
+            let Some(written) = written.filter(|_| wanted || recent(written)) else {
+                continue;
+            };
+            if let Some(thread) = headers.thread(&path) {
+                records.push(Record {
+                    thread,
+                    path,
+                    written,
+                });
+            }
+        }
+    }
+    records
+}
+
+/// The day folders of `~/.codex/sessions`, each with its metadata.
+fn days(home: &Path) -> impl Iterator<Item = (PathBuf, Metadata)> {
+    let folders = |directory: &Path| {
+        listed(directory)
+            .into_iter()
+            .filter(|(_, _, metadata)| metadata.is_dir())
+            .map(|(_, path, metadata)| (path, metadata))
+    };
+    folders(&home.join(".codex").join("sessions"))
+        .flat_map(move |(year, _)| folders(&year))
+        .flat_map(move |(month, _)| folders(&month))
+}
+
+/// When the day of the day folder `<year>/<month>/<day>` had ended everywhere, in Unix
+/// milliseconds: Codex files a record by the local date.
+fn ended(day: &Path) -> Option<u64> {
+    let mut parts = day.iter().rev().map(|part| part.to_str());
+    let (day, month, year) = (parts.next()??, parts.next()??, parts.next()??);
+    let began = rfc3339_milliseconds(&format!("{year}-{month}-{day}T00:00:00Z"))?;
+    Some(began + DAY_MILLISECONDS)
+}
+
+/// When the thread `id` was started, in Unix milliseconds, which a version 7 UUID begins with.
+fn begun(id: &str) -> Option<u64> {
+    if id.as_bytes().get(14) != Some(&b'7') {
+        return None;
+    }
+    u64::from_str_radix(&format!("{}{}", id.get(..8)?, id.get(9..13)?), 16).ok()
+}
+
+/// The thread a record's name gives.
+fn named(record: &str) -> Option<&str> {
+    let name = record.strip_prefix("rollout-")?.strip_suffix(".jsonl")?;
+    let threads = name.get("2026-01-01T00-00-00-".len()..)?;
+    Some(
+        threads
+            .split_once('_')
+            .map_or(threads, |(thread, _)| thread),
+    )
+}
+
+/// The thread a record's leading `session_meta` line names.
+fn header(record: &Path) -> Option<Thread> {
+    let line = leading_lines(record, 1).into_iter().next()?;
+    let payload = line.get("payload")?;
+    let (id, directory) = (text(payload, "id")?, text(payload, "cwd")?);
+    let valid =
+        text(&line, "type")? == "session_meta" && session(AgentResumeProvider::Codex, id).is_some();
+    valid.then(|| Thread {
+        id: id.to_owned(),
+        directory: directory.to_owned(),
+        user: text(payload, "thread_source").is_none_or(|source| source == "user"),
+        session: text(payload, "session_id").map(str::to_owned),
+    })
+}

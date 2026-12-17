@@ -264,11 +264,11 @@ that run's provider. The order is decided in one place, `select` in the Session 
 
 #### Coverage
 
-| Source        | Provider ids                                                                                                   |
-| ------------- | -------------------------------------------------------------------------------------------------------------- |
-| Run table     | `claude-code`, `grok`, `qwen-code`, `github-copilot`, `cline`, `kimi`, `antigravity`; on macOS and Linux `omp` |
-| Session store | `codex`, `pi`, `omp`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`                         |
-| Command line  | every provider in the [table](#rows)                                                                           |
+| Source        | Provider ids                                                                                                                                          |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Run table     | `claude-code`, `grok`, `qwen-code`, `github-copilot`, `cline`, `kimi`, `antigravity`; `codex` without its background server; on macOS and Linux `omp` |
+| Session store | `codex`, `pi`, `omp`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`                                                                |
+| Command line  | every provider in the [table](#rows)                                                                                                                  |
 
 Kilo and MiMo Code keep a session's directory only in SQLite, which the Server does not read.
 Hermes 0.23 records a CLI run under an id that its own session list never holds and keeps the
@@ -299,17 +299,22 @@ most 32 from the latest sample: its process id is one of theirs, and the start i
 time it was written, is that process's creation time or later, so a record a dead process left
 behind never names a later process that reuses its id.
 
-Antigravity and Oh My Pi keep no such record. Each `agy` holds its conversation's empty lock file
-open for as long as it runs that conversation, and Oh My Pi 19.6.1 holds the transcript of the
+Antigravity, Codex and Oh My Pi keep no such record. Each `agy` holds its conversation's empty lock
+file open for as long as it runs that conversation, and Oh My Pi 19.6.1 holds the transcript of the
 session it writes open from that session's first write until it leaves the session, its subagents'
-transcripts a level deeper. On macOS and Linux the Server reads the open files of those same
-processes through `open_files_in` and `open_files_beneath` in `orchbee-local-runtime`, each only
-while its process id still names the process the Host sampled, compared before and after the read,
-so a later process that reuses the id gives nothing. Windows names the processes that hold a file
-open, not the files a process holds open, so there the Server asks which of Antigravity's locks
-those processes hold through `files_held_by`, among the locks another handle holds locked now, of
-the 256 that started last and at most 32, each holder compared by process id and creation time.
-Oh My Pi writes no lock, so on Windows it keeps only its [session store](#session-store) entries.
+transcripts a level deeper. Codex 0.178.0 holds a lock file of its own for each thread it has open,
+but usually in the one server it keeps in the background for every run of the account: only a run
+without that server, such as one started with `--no-daemon`, holds its threads' locks itself.
+
+On macOS and Linux the Server reads the open files of those same processes through `open_files_in`
+and `open_files_beneath` in `orchbee-local-runtime`, each only while its process id still names the
+process the Host sampled, compared before and after the read, so a later process that reuses the id
+gives nothing. Windows names the processes that hold a file open, not the files a process holds
+open, so there the Server asks who holds each lock through `file_holders`, among the locks another
+handle holds locked now, of the 256 made last and at most 32, each holder compared by process id and
+creation time. An answer costs Windows tens of milliseconds of processor time, so it stands until
+the lock is released or its holder ends or takes another lock. Oh My Pi writes no lock, so on
+Windows it keeps only its [session store](#session-store) entries.
 
 | Provider id      | Record                                           | Admitted                                                                                                      |
 | ---------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
@@ -320,6 +325,7 @@ Oh My Pi writes no lock, so on Windows it keeps only its [session store](#sessio
 | `cline`          | `~/.cline/data/sessions/<id>/<id>.json`          | the newest session the process started, named for a time since the run started                                |
 | `kimi`           | `~/.kimi-code/sessions/<folder>/<id>/presence/`  | the one session holding a `<pid>-<uuid>.json` marker of version 1 whose `startedAt` is at or after creation   |
 | `antigravity`    | `~/.gemini/antigravity-cli/presence/<id>.lock`   | the one conversation lock the process holds open                                                              |
+| `codex`          | `~/.codex/thread-writer-locks/<id>.lock`         | of the user threads whose lock the process holds open and that have a record, the one opened or written last  |
 | `omp`            | `~/.omp/agent/sessions/<folder>/<file>.jsonl`    | the one transcript the process holds open, named by its `session` line, on macOS and Linux                    |
 
 Claude Code and Copilot write no conversation before its first message and cannot resume a session
@@ -367,8 +373,11 @@ store holds for the run's directory written since the run started, with one seco
 Agents that write whole seconds. None, or two or more, give nothing, and so does a directory that
 another published run of the same provider shares, since its sessions could be either run's. Only
 folders and files written since the run started are read, so a session reopened inside the Agent
-from an older folder is not seen. Directories compare without a trailing separator and, on Windows,
-without regard to case or separator.
+from an older folder is not seen. Codex is the exception: its locks name the threads open now and
+since when, so a thread opened since the run started counts wherever its record lies, found by the
+day its id begins with, and once one of the directory's threads is open, those that are closed do
+not count. Directories compare without a trailing separator and, on Windows, without regard to case
+or separator.
 
 | Provider id   | Store                                                            | Session                                                                         |
 | ------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |

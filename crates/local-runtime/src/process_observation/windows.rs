@@ -12,7 +12,7 @@ use crate::{
 };
 use std::{
     io,
-    path::PathBuf,
+    path::Path,
     sync::{
         atomic::{AtomicUsize, Ordering},
         mpsc,
@@ -56,51 +56,31 @@ pub fn running_program(process: (u32, u64)) -> Option<std::path::PathBuf> {
         .map(std::path::PathBuf::from)
 }
 
-/// The most files one [`files_held_by`] read asks about.
-const MAXIMUM_HELD_FILES: usize = 32;
-/// How long a [`files_held_by`] read waits for Windows to name the holders.
+/// How long a [`file_holders`] read waits for Windows to name the holders.
 const HOLDERS_BUDGET: Duration = Duration::from_secs(2);
-/// How many [`files_held_by`] reads may wait on Windows at once in this process.
+/// How many [`file_holders`] reads may wait on Windows at once in this process.
 const MAXIMUM_HOLDER_READS: usize = 2;
 static HOLDER_READS: AtomicUsize = AtomicUsize::new(0);
 
-/// Of `files`, full paths, those that one of `processes`, each an ID and creation time, holds
-/// open, as the Restart Manager names each file's holders, so a later process that reuses an ID
-/// never counts: none when more than [`MAXIMUM_HELD_FILES`] are asked about, when a file's holders
-/// cannot be read, or when Windows does not name them within [`HOLDERS_BUDGET`]. Windows can
-/// neither bound nor cancel the reads, so they run on a helper thread, at most
-/// [`MAXIMUM_HOLDER_READS`] at once, and an answer that comes late is dropped.
+/// The processes that hold `file`, a full path, open, as the Restart Manager names them, each as
+/// its ID and creation time, so a later process that reuses an ID is another: none when they
+/// cannot be read or when Windows does not name them within [`HOLDERS_BUDGET`]. One read takes
+/// tens of milliseconds of processor time. Windows can neither bound nor cancel it, so it runs on a
+/// helper thread, at most [`MAXIMUM_HOLDER_READS`] at once, and an answer that comes late is
+/// dropped.
 #[must_use]
-pub fn files_held_by(files: &[PathBuf], processes: &[(u32, u64)]) -> Option<Vec<PathBuf>> {
-    if files.len() > MAXIMUM_HELD_FILES {
-        return None;
-    }
-    if files.is_empty() || processes.is_empty() {
-        return Some(Vec::new());
-    }
+pub fn file_holders(file: &Path) -> Option<Vec<(u32, u64)>> {
     let read = HolderRead::reserve()?;
-    let asked = files.to_vec();
+    let asked = file.to_owned();
     let (answer, answered) = mpsc::sync_channel(1);
     std::thread::Builder::new()
         .name("orchbee-file-holders".to_owned())
         .spawn(move || {
             let _read = read;
-            let holders: Option<Vec<_>> = asked
-                .iter()
-                .map(|file| crate::restart_manager_native::holders(file))
-                .collect();
-            let _ = answer.send(holders);
+            let _ = answer.send(crate::restart_manager_native::holders(&asked));
         })
         .ok()?;
-    let holders = answered.recv_timeout(HOLDERS_BUDGET).ok()??;
-    Some(
-        files
-            .iter()
-            .zip(holders)
-            .filter(|(_, holders)| holders.iter().any(|holder| processes.contains(holder)))
-            .map(|(file, _)| file.clone())
-            .collect(),
-    )
+    answered.recv_timeout(HOLDERS_BUDGET).ok()?
 }
 
 /// One of the [`MAXIMUM_HOLDER_READS`] reads that may wait on Windows at once, released on drop.

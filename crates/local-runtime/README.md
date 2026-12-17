@@ -463,9 +463,10 @@ program as unreadable, and keep the fields after a command name that holds `)` a
 ## Windows file holders
 
 Windows names the processes that hold a file open but, unlike macOS and Linux, not the files a
-process holds open. So `files_held_by` asks from the file's side: of at most 32 files, it names those
-that one of the given processes holds open. A holder counts only by its process ID and its exact
-creation time, so a later process that reuses the ID never does.
+process holds open. So `file_holders` asks from the file's side: it names the processes that hold one
+file open, each by its process ID and its exact creation time, so a later process that reuses the ID
+is another. One read takes Windows tens of milliseconds of processor time, so a caller that reads
+often keeps the answer.
 
 The reads come from the private `src/restart_manager_native.rs` adapter, this crate's fifth authored
 unsafe boundary: `RmStartSession`, `RmRegisterResources`, `RmGetList` and `RmEndSession` of
@@ -487,9 +488,9 @@ nothing. Callers get a file's holders or `None`, and no failure panics.
   only the process ID and start time. After `ERROR_MORE_DATA` the list is read again with the count
   Windows asks for, at most three times and for at most 64 holders; any other status, or a count
   no larger than the buffer, is a failure.
-- **Bounds.** Windows can neither bound nor cancel these reads, so `files_held_by` makes them on a
+- **Bounds.** Windows can neither bound nor cancel these reads, so `file_holders` makes each on a
   helper thread, at most two at once in a process, waits at most two seconds for the answer and
-  drops one that comes later. A read past these bounds names no file rather than guessing.
+  drops one that comes later. A read past these bounds names no process rather than guessing.
 
 The adjacent safe tests find this process among the holders of a file it holds open by its exact
 creation time, and no longer once it closes the file, find no holder of a missing file, refuse a

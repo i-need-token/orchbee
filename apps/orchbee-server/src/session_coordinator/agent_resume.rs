@@ -77,6 +77,8 @@ pub(crate) struct RunProbe {
     pub(crate) processes: Vec<RunAnchor>,
     /// The run's own current directory in its latest sample, if read.
     pub(crate) directory: Option<String>,
+    /// The conversation its own command line names, if any.
+    pub(crate) named: Option<String>,
     /// Whether another published run of the same provider has the same directory.
     pub(crate) shared_directory: bool,
 }
@@ -361,7 +363,7 @@ impl super::SessionCoordinator {
     pub(crate) fn process_source_probes(&self) -> Vec<RunProbe> {
         let mut probes: Vec<RunProbe> = self
             .published_run_processes()
-            .filter_map(|(run, identity, processes)| {
+            .filter_map(|(run, identity, processes, arguments)| {
                 let AgentProcessIdentity::Agent { provider, .. } = identity else {
                     return None;
                 };
@@ -378,6 +380,11 @@ impl super::SessionCoordinator {
                     anchor,
                     processes: processes.map_or_else(|| vec![anchor], |p| p.processes.clone()),
                     directory: processes.and_then(|p| p.directory.clone()),
+                    named: arguments
+                        .and_then(|arguments| {
+                            conversation_ids::command_line_session(provider, arguments)
+                        })
+                        .map(|session| session.session_id().to_owned()),
                     shared_directory: false,
                 })
             })

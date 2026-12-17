@@ -16,12 +16,10 @@
 //!
 //! - Claude Code: the transcript its run table entry names, and the folder beside it that holds its
 //!   subagents' records and large tool results; before the first message there is none.
-//! - Codex: the newest record written since the run started among the user threads of the run's
-//!   directory, so `/new` and `/resume` move to the conversation they open once it is written to;
-//!   before the first message there is none. A subagent's thread has a record of its own, named
-//!   for the thread in the day folder of its start; its leading line names as its `session_id` the
-//!   user thread at the top of the threads that started it. A record Codex has compressed since is
-//!   not found.
+//! - Codex: the record of the thread `codex` names for the run, so the view follows `/new` and
+//!   `/resume`; before the first message there is none. A subagent's thread has a record of its
+//!   own, whose leading line names as its `session_id` the user thread at the top of the threads
+//!   that started it.
 //! - Antigravity: `brain/<id>/.system_generated/logs/transcript_full.jsonl`, else the shorter
 //!   `transcript.jsonl` beside it, of the conversation the run holds open. Antigravity creates a
 //!   conversation's presence lock, `presence/<id>.lock`, when the conversation starts, at its first
@@ -35,60 +33,28 @@
 //!   subagents it starts itself in the same way.
 
 use super::super::RunProbe;
-use super::{
-    claude, codex_days, leading_lines, listed, modified, same_directory, since, text,
-    unix_milliseconds,
-};
+use super::{claude, codex, listed, locks, unix_milliseconds};
 use orchbee_server::AgentResumeProvider;
 use orchbee_workbench_protocol::{
     AgentConversation, AgentConversationAbsence as Absence, AgentConversationProvider as Provider,
     MAXIMUM_AGENT_CONVERSATION_ID_BYTES, MAXIMUM_AGENT_CONVERSATION_PATH_BYTES,
 };
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashSet,
     path::{Path, PathBuf},
 };
 
 #[cfg(test)]
 mod tests;
 
-/// Codex records whose leading line one lease remembers before it forgets them all.
-const MAXIMUM_REMEMBERED: usize = 1_024;
 /// How far below a conversation its Antigravity subagents are followed: those it started itself are
 /// one step down.
 const MAXIMUM_SUBAGENT_DEPTH: usize = 8;
 
-/// What one conversation stream keeps between two locations: the thread each Codex record's leading
-/// line names, so each record's line is read once it is there.
+/// What one conversation stream keeps between two locations.
 #[derive(Debug, Default)]
 pub(crate) struct RecordMemory {
-    codex: HashMap<PathBuf, CodexThread>,
-}
-
-impl RecordMemory {
-    fn codex_thread(&mut self, record: &Path) -> Option<CodexThread> {
-        if let Some(thread) = self.codex.get(record) {
-            return Some(thread.clone());
-        }
-        let thread = codex_thread(record)?;
-        if self.codex.len() >= MAXIMUM_REMEMBERED {
-            self.codex.clear();
-        }
-        self.codex.insert(record.to_owned(), thread.clone());
-        Some(thread)
-    }
-}
-
-/// What a Codex record's leading line says of its thread.
-#[derive(Clone, Debug)]
-struct CodexThread {
-    id: String,
-    directory: String,
-    /// Whether it is a person's conversation, not a thread Codex started for one.
-    user: bool,
-    /// The user thread at the top of the threads that started it, itself for a user thread; older
-    /// releases name none.
-    session: Option<String>,
+    codex: codex::Headers,
 }
 
 /// The record the published run `probe` writes now, or that of the subagent `subagent` of its
@@ -114,7 +80,10 @@ fn find(probe: &RunProbe, subagent: Option<&str>, memory: &mut RecordMemory) -> 
     };
     let conversation = match probe.provider {
         AgentResumeProvider::ClaudeCode => claude_code(probe),
-        AgentResumeProvider::Codex => codex(&home, probe, memory),
+        AgentResumeProvider::Codex => match codex::current(&home, probe, &mut memory.codex) {
+            Ok((id, record)) => located(Provider::Codex, &id, &record, None),
+            Err(reason) => absent(reason),
+        },
         AgentResumeProvider::Antigravity => antigravity(&home, probe),
         _ => absent(Absence::UnsupportedAgent),
     };
@@ -130,15 +99,11 @@ fn find(probe: &RunProbe, subagent: Option<&str>, memory: &mut RecordMemory) -> 
         AgentConversation::Located {
             provider: Provider::Codex,
             conversation_id,
-            record,
             ..
-        } => codex_subagent(
-            &home,
-            &conversation_id,
-            Path::new(&record),
-            subagent,
-            memory,
-        ),
+        } => match codex::subagent(&home, &conversation_id, subagent, &mut memory.codex) {
+            Some(record) => located(Provider::Codex, subagent, &record, None),
+            None => absent(Absence::NotFound),
+        },
         AgentConversation::Located {
             provider: Provider::ClaudeCode,
             ..
@@ -226,91 +191,6 @@ fn claude_code(probe: &RunProbe) -> AgentConversation {
     }
 }
 
-/// The run's directory and start, which the session stores need, or why the run lacks them.
-fn store_probe(probe: &RunProbe) -> Result<(&str, u64), Absence> {
-    if probe.shared_directory {
-        return Err(Absence::SharedDirectory);
-    }
-    let directory = probe.directory.as_deref().ok_or(Absence::NotFound)?;
-    let started = unix_milliseconds(probe.anchor.created).ok_or(Absence::NotFound)?;
-    Ok((directory, started))
-}
-
-/// Codex files each new thread in the day folder of its start and appends to it from then on, so
-/// the thread the run writes now is the user thread of its directory written last among those it
-/// started. A file's own metadata is read, since Windows updates a directory's entry of a file
-/// held open late.
-fn codex(home: &Path, probe: &RunProbe, memory: &mut RecordMemory) -> AgentConversation {
-    let (directory, started) = match store_probe(probe) {
-        Ok(found) => found,
-        Err(reason) => return absent(reason),
-    };
-    let newest = codex_days(home)
-        .filter(|(_, metadata)| modified(metadata).is_some_and(|written| since(written, started)))
-        .flat_map(|(day, _)| listed(&day))
-        .filter(|(name, _, metadata)| metadata.is_file() && name.ends_with(".jsonl"))
-        .filter_map(|(_, path, _)| {
-            let written = modified(&std::fs::metadata(&path).ok()?)?;
-            since(written, started).then_some((written, path))
-        })
-        .filter_map(|(written, path)| {
-            let thread = memory.codex_thread(&path)?;
-            (thread.user && same_directory(&thread.directory, directory))
-                .then_some((written, thread.id, path))
-        })
-        .max_by_key(|(written, _, _)| *written);
-    match newest {
-        Some((_, id, path)) => located(Provider::Codex, &id, &path, None),
-        None => absent(Absence::NotStarted),
-    }
-}
-
-/// The record of `subagent` while its leading line names the conversation `conversation` at the top
-/// of the threads that started it. Such a thread starts after the conversation, so its record lies
-/// in the day folder of `record`, the conversation's own, or a later one.
-fn codex_subagent(
-    home: &Path,
-    conversation: &str,
-    record: &Path,
-    subagent: &str,
-    memory: &mut RecordMemory,
-) -> AgentConversation {
-    let Some(first) = record.parent().filter(|_| identity(subagent)) else {
-        return absent(Absence::NotFound);
-    };
-    let suffix = format!("-{subagent}.jsonl");
-    let found = codex_days(home)
-        .filter(|(day, _)| day.as_path() >= first)
-        .flat_map(|(day, _)| listed(&day))
-        .find(|(name, _, metadata)| metadata.is_file() && name.ends_with(&suffix))
-        .filter(|(_, path, _)| {
-            memory.codex_thread(path).is_some_and(|thread| {
-                !thread.user
-                    && thread.id == subagent
-                    && thread.session.as_deref() == Some(conversation)
-            })
-        });
-    match found {
-        Some((_, path, _)) => located(Provider::Codex, subagent, &path, None),
-        None => absent(Absence::NotFound),
-    }
-}
-
-/// The thread a Codex record's leading `session_meta` line names.
-fn codex_thread(path: &Path) -> Option<CodexThread> {
-    let line = leading_lines(path, 1).into_iter().next()?;
-    let payload = line.get("payload")?;
-    let (id, directory) = (text(payload, "id")?, text(payload, "cwd")?);
-    let valid = text(&line, "type")? == "session_meta"
-        && orchbee_server::RetainedAgentSession::new(AgentResumeProvider::Codex, id).is_some();
-    valid.then(|| CodexThread {
-        id: id.to_owned(),
-        directory: directory.to_owned(),
-        user: text(payload, "thread_source").is_none_or(|source| source == "user"),
-        session: text(payload, "session_id").map(str::to_owned),
-    })
-}
-
 fn antigravity(home: &Path, probe: &RunProbe) -> AgentConversation {
     let root = home.join(".gemini").join("antigravity-cli");
     let id = match antigravity_conversation(&root, probe) {
@@ -367,8 +247,13 @@ fn antigravity_started(brain: &Path, conversation: &str, subagent: &str) -> bool
 
 /// The conversation whose presence lock the run's processes hold open.
 fn antigravity_conversation(root: &Path, probe: &RunProbe) -> Result<String, Absence> {
-    let mut held = super::run_tables::antigravity_held(&root.join("presence"), &probe.processes)
-        .ok_or(Absence::NotFound)?;
+    let mut held = locks::held(
+        &root.join("presence"),
+        AgentResumeProvider::Antigravity,
+        &probe.processes,
+        |_| true,
+    )
+    .ok_or(Absence::NotFound)?;
     held.sort_unstable();
     held.dedup();
     match held.as_slice() {

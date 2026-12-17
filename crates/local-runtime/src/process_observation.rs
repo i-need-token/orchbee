@@ -19,7 +19,7 @@ pub(crate) use windows::{
     ProcessSnapshot, current_identity, identity, observe, presence, role_absent,
 };
 #[cfg(windows)]
-pub use windows::{files_held_by, live_process, running_program};
+pub use windows::{file_holders, live_process, running_program};
 
 /// What [`crate::RetainedSessionRecord::hosts`] observed of a generation's Terminal Host in one slot.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
