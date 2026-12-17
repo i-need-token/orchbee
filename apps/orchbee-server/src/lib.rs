@@ -26,7 +26,7 @@ pub use workbench_authority::{
     CloseStepToken, CloseStepTokenMismatch, CommittedWorkbenchPanelCreateMetadata,
     CommittedWorkbenchTabCreate, CommittedWorkbenchTabCreateMetadata, CreationMachine,
     LaunchProfileUse, MAXIMUM_WORKBENCH_CHECKPOINT_BYTES, OtherMachineLaunch, PanelMachineChange,
-    PanelMachinePreflight, PendingWorkbenchPanelCreate, PendingWorkbenchTabCreate,
+    PanelMachinePreflight, PeekRefusal, PendingWorkbenchPanelCreate, PendingWorkbenchTabCreate,
     PluginPaneLaunch, PreparedPanelMachine, PreparedWorkbenchPanelCreate,
     PreparedWorkbenchPanelCreateSettlement, PreparedWorkbenchPanelPlacement,
     PreparedWorkbenchPanelRelocate, PreparedWorkbenchRestoreBinding, PreparedWorkbenchTabClose,

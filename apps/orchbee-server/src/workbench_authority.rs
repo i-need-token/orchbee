@@ -14,8 +14,10 @@ mod floating_area;
 mod layout_create;
 mod new_tab;
 mod panel_contents;
+mod peek_pages;
 mod unsaved_contents;
 mod web_content;
+pub use peek_pages::PeekRefusal;
 use std::collections::BTreeMap;
 
 use sha2::{Digest, Sha256};
@@ -403,6 +405,8 @@ pub struct WorkbenchAuthority {
     // The file contents whose text some Client holds unsaved changes for, which the Client view
     // registry fills; no request removes one.
     unsaved: crate::UnsavedEdits,
+    // The pages Desktop windows show as their Peek, which live while their page host does.
+    peeks: peek_pages::PeekPages,
     // The side a new Workspace's File Bar takes, which the Session's settings give.
     new_workspace_file_bar: orchbee_workbench_protocol::FileBarSide,
 }
@@ -449,6 +453,7 @@ impl WorkbenchAuthority {
             machine_stops: machine_stops::MachineStops::default(),
             workspace_folders: workspace_folders::WorkspaceFolders::default(),
             unsaved: crate::UnsavedEdits::default(),
+            peeks: peek_pages::PeekPages::default(),
             new_workspace_file_bar: orchbee_workbench_protocol::FileBarSide::Right,
         })
     }
@@ -806,6 +811,7 @@ impl WorkbenchAuthority {
             projection: plan.projection,
             last_identity: plan.last_identity,
             catalog_next: plan.catalog_next,
+            peek: plan.peek,
             next_bytes,
             request_id,
             retained,
@@ -840,6 +846,7 @@ impl WorkbenchAuthority {
             projection: None,
             last_identity: None,
             catalog_next: None,
+            peek: None,
             outcome,
         }
     }
@@ -874,6 +881,7 @@ impl WorkbenchAuthority {
         let mut candidate = current.clone();
         let mut last_identity = self.last_identity;
         let mut catalog_next = None;
+        let mut peek = None;
         let outcome =
             match action {
                 PureWorkbenchAction::TabCreateLayout {
@@ -1457,6 +1465,7 @@ impl WorkbenchAuthority {
                         web_content::WebOpenPlan::Opened(place) => {
                             let revision = self.next_revision()?;
                             candidate.revision = revision;
+                            peek = open.adopt.clone().map(peek_pages::PeekChange::EnterLayout);
                             place.opened(revision)
                         }
                     }
@@ -1465,6 +1474,9 @@ impl WorkbenchAuthority {
                     content_id,
                     machine,
                 } => {
+                    if self.peeks.contains(&content_id) {
+                        return Ok(self.peek_moved(content_id, &machine));
+                    }
                     if !web_content::set_machine(&mut candidate, &content_id, &machine)? {
                         return Ok(self.unchanged());
                     }
@@ -1476,8 +1488,12 @@ impl WorkbenchAuthority {
                     content_id,
                     profile,
                 } => {
+                    if self.peeks.contains(&content_id) {
+                        return self.peek_profiled(content_id, &profile);
+                    }
                     if !web_content::set_profile(
                         &mut candidate,
+                        self.peeks.profiles(),
                         &mut last_identity,
                         &content_id,
                         &profile,
@@ -1499,7 +1515,12 @@ impl WorkbenchAuthority {
                     }
                 }
                 PureWorkbenchAction::BrowserProfileChange { profile_id, event } => {
-                    match browser_profiles::change(&mut candidate, &profile_id, event)? {
+                    match browser_profiles::change(
+                        &mut candidate,
+                        self.peeks.profiles(),
+                        &profile_id,
+                        event,
+                    )? {
                         // Nothing changes; the page host clears the logins again.
                         browser_profiles::Step::AskAgain => {
                             return Ok(self.settled(
@@ -1621,6 +1642,7 @@ impl WorkbenchAuthority {
             projection: Some(projection),
             last_identity: Some(last_identity),
             catalog_next,
+            peek,
             outcome,
         })
     }
@@ -1657,6 +1679,8 @@ struct CommitPlan {
     /// The private catalog replacement committed atomically with the rest of
     /// the plan: present only for committed profile create/delete.
     catalog_next: Option<(Vec<LaunchProfileEntry>, u64)>,
+    /// The change to the Session's Peek pages committed with the rest of the plan.
+    peek: Option<peek_pages::PeekChange>,
     outcome: WorkbenchCommandOutcome,
 }
 
@@ -1665,6 +1689,7 @@ struct PreparedCommandCommit<'a> {
     projection: Option<PreparedProjectionAdvance>,
     last_identity: Option<u128>,
     catalog_next: Option<(Vec<LaunchProfileEntry>, u64)>,
+    peek: Option<peek_pages::PeekChange>,
     next_bytes: usize,
     request_id: WorkbenchRequestId,
     retained: Box<SettledRequest>,
@@ -1682,6 +1707,9 @@ impl PreparedCommandCommit<'_> {
         if let Some((catalog, catalog_revision)) = self.catalog_next {
             self.authority.catalog = catalog;
             self.authority.catalog_revision = catalog_revision;
+        }
+        if let Some(change) = self.peek {
+            self.authority.peeks.apply(change);
         }
         self.authority.ledger_bytes = self.next_bytes;
         self.authority

@@ -47,6 +47,9 @@ fn admitted<Permit>(
 pub(super) struct ApplicationRequest {
     kind: ApplicationRequestKind,
     encoded_length: usize,
+    /// Asked again for an answer that waits on another party: it settles what the Server already
+    /// took, so a drain admits it as a read.
+    awaited: bool,
 }
 #[derive(Clone)]
 enum ApplicationRequestKind {
@@ -60,6 +63,21 @@ impl ApplicationRequest {
             ApplicationRequestKind::Terminal(request) => effect::terminal(request),
             ApplicationRequestKind::Workbench(request) => effect::workbench(request),
             ApplicationRequestKind::Agent(request) => effect::agent(request),
+        }
+    }
+    /// The effect the Server's course admits: a read for a request asked again for its answer.
+    fn admission(&self) -> Effect {
+        if self.awaited {
+            Effect::Read
+        } else {
+            self.effect()
+        }
+    }
+    /// The same request, asked again for the answer it waits for.
+    pub(super) fn awaited(self) -> Self {
+        Self {
+            awaited: true,
+            ..self
         }
     }
     pub(super) fn workbench(&self) -> Option<&WorkbenchRequest> {
@@ -79,6 +97,12 @@ impl ApplicationRequest {
                 Some(WorkbenchRequest::Notification(_))
             )
         )
+    }
+    /// Whether both are the same page operation, which one stream at a time awaits.
+    pub(super) fn same_page_operation(&self, other: &Self) -> bool {
+        matches!((self.workbench(), other.workbench()),
+            (Some(WorkbenchRequest::PageOperation(left)), Some(WorkbenchRequest::PageOperation(right)))
+                if left.request_id == right.request_id)
     }
     pub(super) fn shares_event_cursor(&self, other: &Self) -> bool {
         matches!((self.workbench(), other.workbench()),
@@ -116,6 +140,7 @@ impl ApplicationRequest {
         Ok(Self {
             kind,
             encoded_length: bytes.len(),
+            awaited: false,
         })
     }
     /// Waiting belongs to a subscription, never the sole connection dispatcher.
@@ -231,6 +256,18 @@ impl ApplicationRequest {
             ApplicationRequestKind::Workbench(WorkbenchRequest::WorktreeRemovalFacts(_)) => false,
             // Each evaluation would run the operation on the page again; it stays one-shot.
             ApplicationRequestKind::Workbench(WorkbenchRequest::PageOperation(_)) => false,
+            // Each evaluation would report, answer or register again; only the attachment is a
+            // stream.
+            ApplicationRequestKind::Workbench(WorkbenchRequest::PageHost(request))
+                if !matches!(
+                    request.action,
+                    orchbee_workbench_protocol::PageHostAction::Attach { .. }
+                ) =>
+            {
+                false
+            }
+            // Each evaluation would commit the report again.
+            ApplicationRequestKind::Workbench(WorkbenchRequest::Command(_)) => false,
             // Each evaluation of a refresh would ask for another lookup; a stream reads `current`.
             ApplicationRequestKind::Workbench(WorkbenchRequest::AgentCatalog(request))
                 if matches!(
@@ -284,8 +321,17 @@ impl ApplicationRequest {
     pub(super) fn follows_terminal_runtime(&self) -> bool {
         matches!(self.workbench(), Some(WorkbenchRequest::TerminalRuntime(_)))
     }
-    /// A read answered only while its stream stays open, which a one-shot request may not make: a
-    /// conversation's record, which a stream's lease admits on the File Bar.
+    /// A page registry read or the page host's attachment, whose value changes only with the
+    /// registry's and the inbox's own revisions.
+    pub(super) fn follows_pages(&self) -> bool {
+        matches!(
+            self.workbench(),
+            Some(WorkbenchRequest::Pages(_) | WorkbenchRequest::PageHost(_))
+        )
+    }
+    /// A request answered only while its stream stays open, which a one-shot request may not
+    /// make: a conversation's record, which a stream's lease admits on the File Bar, and the page
+    /// host's attachment, which ends with its stream.
     pub(super) fn stream_only(&self) -> bool {
         self.workbench().is_some_and(stream_only)
     }
@@ -293,7 +339,7 @@ impl ApplicationRequest {
         // Host output and external filesystem/process state currently expose snapshot reads,
         // not change notifications. Commit-backed state, settings included, uses notifications.
         // An Agent's conversation record is such state.
-        if self.stream_only() {
+        if self.workbench().is_some_and(conversation) {
             return true;
         }
         if let Some(WorkbenchRequest::Events(request)) = self.workbench()
@@ -357,7 +403,9 @@ pub(super) fn run_network<Permit>(
             &mut prefixed,
             |request| execute(MultiplexLaneId::ROOT, request),
             |request| {
-                if stream_only(&request) {
+                // Each record is answered before the next, so nothing here outlives its answer or
+                // waits on the page host.
+                if stream_only(&request) || matches!(request, WorkbenchRequest::PageOperation(_)) {
                     WorkbenchExecution::Response(crate::workbench_service::unavailable_or_denied(
                         request, false,
                     ))
@@ -384,7 +432,7 @@ pub(super) fn run_network<Permit>(
         intent_unknown,
         signal,
         |lane, request| {
-            let _permit = admitted(admit(request.effect()))?;
+            let _permit = admitted(admit(request.admission()))?;
             let mut bytes = Vec::new();
             match &request.kind {
                 ApplicationRequestKind::Terminal(request) => {
@@ -392,10 +440,14 @@ pub(super) fn run_network<Permit>(
                         .map_err(ApplicationConnectionError::Write)?
                 }
                 ApplicationRequestKind::Workbench(request) => {
-                    let WorkbenchExecution::Response(response) =
-                        execute_workbench(lane, request.clone())
-                    else {
-                        return Err(ApplicationConnectionError::WorkbenchOutcomeUnknown);
+                    let response = match execute_workbench(lane, request.clone()) {
+                        WorkbenchExecution::Response(response) => response,
+                        WorkbenchExecution::Pending => {
+                            return Err(ApplicationConnectionError::Pending);
+                        }
+                        WorkbenchExecution::OutcomeUnknown => {
+                            return Err(ApplicationConnectionError::WorkbenchOutcomeUnknown);
+                        }
                     };
                     write_workbench_response(&mut bytes, &response)
                         .map_err(ApplicationConnectionError::Workbench)?;
@@ -435,8 +487,17 @@ pub(super) fn run_network<Permit>(
     .map_err(ApplicationConnectionError::Multiplex)
 }
 
-/// Whether `request` is a read answered only while its stream stays open.
+/// Whether `request` is answered only while its stream stays open.
 fn stream_only(request: &WorkbenchRequest) -> bool {
+    conversation(request)
+        || matches!(request, WorkbenchRequest::PageHost(request) if matches!(
+            request.action,
+            orchbee_workbench_protocol::PageHostAction::Attach { .. }
+        ))
+}
+
+/// Whether `request` reads an Agent's conversation record.
+fn conversation(request: &WorkbenchRequest) -> bool {
     matches!(request, WorkbenchRequest::PanelAgent(request) if matches!(
         request.action,
         orchbee_workbench_protocol::PanelAgentAction::Conversation { .. }
@@ -518,6 +579,8 @@ pub(super) enum ApplicationConnectionError {
     Multiplex(io::Error),
     UnknownProtocol,
     WorkbenchOutcomeUnknown,
+    /// The answer waits on another party; the same request asks again for it.
+    Pending,
     Workbench(WorkbenchWireError),
     Agent(AgentWireError),
     AgentFault(AgentReadFault),
@@ -547,6 +610,7 @@ impl ApplicationConnectionError {
             Self::Multiplex(_) => "multiplex",
             Self::UnknownProtocol => "protocol-select",
             Self::WorkbenchOutcomeUnknown => "workbench-outcome",
+            Self::Pending => "workbench-pending",
             Self::Workbench(_) => "workbench-wire",
             Self::Agent(_) => "agent-wire",
             Self::AgentFault(_) => "agent-read",
@@ -574,6 +638,7 @@ impl fmt::Display for ApplicationConnectionError {
             Self::WorkbenchOutcomeUnknown => {
                 formatter.write_str("Workbench command outcome is unknown")
             }
+            Self::Pending => formatter.write_str("Workbench answer is pending"),
             Self::Workbench(error) => error.fmt(formatter),
             Self::Agent(error) => write!(formatter, "OBAP record exchange failed: {error}"),
             Self::AgentFault(error) => {
@@ -590,7 +655,7 @@ impl std::error::Error for ApplicationConnectionError {
         match self {
             Self::Stopping | Self::Draining => None,
             Self::Prefix(error) | Self::Multiplex(error) => Some(error),
-            Self::UnknownProtocol | Self::WorkbenchOutcomeUnknown => None,
+            Self::UnknownProtocol | Self::WorkbenchOutcomeUnknown | Self::Pending => None,
             Self::Workbench(error) => Some(error),
             Self::Agent(error) => Some(error),
             Self::AgentFault(error) => Some(error),

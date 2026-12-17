@@ -69,6 +69,7 @@ impl<'a> WorkbenchPanelPlacementAdmission<'a> {
                 projection: None,
                 last_identity: None,
                 catalog_next: None,
+                peek: None,
                 outcome: self.authority.rejected(reason),
             },
             Err(PlanFailure::Internal) => {
@@ -189,6 +190,7 @@ impl<'a> WorkbenchPanelPlacementAdmission<'a> {
             projection: Some(projection),
             last_identity,
             catalog_next: None,
+            peek: None,
             outcome: match self.placement {
                 Placement::Move(_) => WorkbenchCommandOutcome::PanelMoved {
                     revision,

@@ -188,7 +188,7 @@ pub use standard_rights::{
 };
 mod process_observation;
 pub use process_observation::HostPresence;
-pub use process_observation::running_program;
+pub use process_observation::{live_process, running_program};
 #[cfg(unix)]
 pub use process_observation::{
     open_files_beneath, open_files_in, process_ended, program_file, running_children,

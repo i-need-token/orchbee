@@ -2,9 +2,10 @@
 //! Multiplex subscription admission separately excludes reads with delivery side effects.
 use orchbee_workbench_protocol::{
     AgentManifestsAction, ClientViewAction, ConfigurationAction, ConfiguredCommandAction,
-    NotificationAction, PageHostAction, PaneGraphicsAction, PanelAgentAction, PanelMetadataAction,
+    NotificationAction, PaneGraphicsAction, PanelAgentAction, PanelMetadataAction,
     SemanticEventsAction, SettingsOperation, TabDuplicateAction, TabSetCloseAction,
-    WindowTitleAction, WorkbenchRequest, WorkbenchWorktreeAction, WorkspaceMetadataAction,
+    WindowTitleAction, WorkbenchAction, WorkbenchRequest, WorkbenchWorktreeAction,
+    WorkspaceMetadataAction,
 };
 
 pub(crate) fn subscription_request(request: &WorkbenchRequest) -> bool {
@@ -32,9 +33,15 @@ pub(crate) fn subscription_request(request: &WorkbenchRequest) -> bool {
         // An operation commits nothing; what it changes on a page arrives as the page host's
         // report.
         WorkbenchRequest::PageOperation(_) => true,
-        // The inbox publishes its own revisions; the host's reports change the registry.
-        WorkbenchRequest::PageHost(request) => {
-            matches!(request.action, PageHostAction::Attach { .. })
+        // The registry and the inbox publish their own revisions, and a Peek page commits
+        // nothing.
+        WorkbenchRequest::PageHost(_) => true,
+        // A page's update commits through the event journal, which publishes it; one that waits
+        // for its turn changes nothing yet.
+        WorkbenchRequest::Command(command)
+            if matches!(command.action, WorkbenchAction::WebContentUpdate { .. }) =>
+        {
+            true
         }
         WorkbenchRequest::Configuration(request) => {
             matches!(request.action, ConfigurationAction::Current)

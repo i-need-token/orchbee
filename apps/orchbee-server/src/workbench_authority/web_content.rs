@@ -1,15 +1,16 @@
-//! Opens a web page as a Panel content of its Workspace and moves one to another machine or
-//! browser profile. A page's address must name a host a page can load. `beside` places a page by
-//! the layout's split structure around the caller's Panel and falls back to a new Tab after the
-//! caller's when the Server refuses the new Area or split. A page of the Area a new one would join
-//! with the same address, machine and profile is the same page, so opening it again names it and
-//! opens nothing.
+//! Opens a web page as a Panel content of its Workspace, moves one to another machine or browser
+//! profile, and records what one shows as its page host reports it. A page's address must name a
+//! host a page can load. `beside` places a page by the layout's split structure around the
+//! caller's Panel and falls back to a new Tab after the caller's when the Server refuses the new
+//! Area or split. A page of the Area a new one would join with the same address, machine and
+//! profile is the same page, so opening it again names it and opens nothing. A window's Peek page
+//! enters the layout under its own identity, with the title it showed.
 
 use orchbee_workbench_protocol::{
-    AreaNode, MAXIMUM_AREAS_PER_WORKSPACE, Panel, PanelContent, PanelNode, PanelOrientation,
-    Snapshot, Tab, TerminalContext, WebContent, WebContentOpener, WebContentPlacement,
-    WebContentPlacementFallback, WebContentProfile, WebContentProfileChoice, WebContentTitle,
-    WebContentUrl, WorkbenchCommandOutcome, WorkbenchContentId, WorkbenchPanelId,
+    AreaNode, MAXIMUM_AREAS_PER_WORKSPACE, MAXIMUM_REGISTERED_PAGES, Panel, PanelContent,
+    PanelNode, PanelOrientation, Snapshot, Tab, TerminalContext, WebContent, WebContentOpener,
+    WebContentPlacement, WebContentPlacementFallback, WebContentProfile, WebContentProfileChoice,
+    WebContentTitle, WebContentUrl, WorkbenchCommandOutcome, WorkbenchContentId, WorkbenchPanelId,
     WorkbenchPanelSlotId, WorkbenchPanelSplitDirection, WorkbenchPlacement,
     WorkbenchRejectionReason, WorkbenchRevision, WorkbenchSplitId, WorkbenchTabId,
     WorkbenchTemporaryProfileId, WorkbenchTerminalContextId, WorkbenchWebOpenDestination,
@@ -145,13 +146,26 @@ impl WorkbenchAuthority {
             .ok_or(PlanFailure::Rejected(
                 WorkbenchRejectionReason::WorkspaceUnavailable,
             ))?;
-        // No window has registered a Peek page yet, so none can enter the layout.
-        if open.adopt.is_some() {
-            return Err(PlanFailure::Rejected(
-                WorkbenchRejectionReason::ContentUnavailable,
-            ));
+        match &open.adopt {
+            // Only a window's Peek page enters the layout under its identity.
+            Some(adopted) if !self.peeks.contains(adopted) => {
+                return Err(PlanFailure::Rejected(
+                    WorkbenchRejectionReason::ContentUnavailable,
+                ));
+            }
+            Some(_) => {}
+            // The Session holds no more pages than its registry lists, its Peek pages included.
+            None if self.web_pages().count() + self.peek_pages().count()
+                >= MAXIMUM_REGISTERED_PAGES =>
+            {
+                return Err(PlanFailure::Rejected(
+                    WorkbenchRejectionReason::ResourceLimit,
+                ));
+            }
+            None => {}
         }
-        let profile = browser_profiles::page_profile(snapshot, &open.profile)?;
+        let profile =
+            browser_profiles::page_profile(snapshot, self.peeks.profiles(), &open.profile)?;
         let route = route(snapshot, workspace, &open.destination)?;
         let page = Page {
             open,
@@ -206,6 +220,7 @@ impl WorkbenchAuthority {
         page: &Page<'_>,
     ) -> Result<WebOpenPlan, PlanFailure> {
         if let Some(joined) = landing.joins()
+            && page.open.adopt.is_none()
             && let Some(place) = same_page(self.projection.snapshot(), joined, page)
         {
             return Ok(WebOpenPlan::Existing(place));
@@ -213,8 +228,9 @@ impl WorkbenchAuthority {
         if self.landing_busy(workspace, landing) {
             return Ok(WebOpenPlan::Busy);
         }
-        // The page takes the top identity and its Panel the one below; a new Tab, split, Area or
-        // float mints its own below those, and a new Temporary instance takes the lowest.
+        // The page takes the top identity, which an adopted Peek page leaves unused, and its Panel
+        // the one below; a new Tab, split, Area or float mints its own below those, and a new
+        // Temporary instance takes the lowest.
         let shape = match landing {
             Landing::Tab { .. } => 3,
             Landing::Split { .. } => 5,
@@ -236,7 +252,16 @@ impl WorkbenchAuthority {
                 temporary_id: parse(WorkbenchTemporaryProfileId::parse, top - count + 1)?,
             },
         };
-        let content_id = parse(WorkbenchContentId::parse, top)?;
+        let (content_id, title) = match &page.open.adopt {
+            Some(adopted) => (
+                adopted.clone(),
+                self.peeks.title(adopted).cloned().unwrap_or_default(),
+            ),
+            None => (
+                parse(WorkbenchContentId::parse, top)?,
+                WebContentTitle::default(),
+            ),
+        };
         let panel_id = parse(WorkbenchPanelId::parse, top - 1)?;
         let root = PanelNode::Panel(Panel {
             content: PanelContent::Web(WebContent {
@@ -244,7 +269,7 @@ impl WorkbenchAuthority {
                 machine: page.open.machine.clone(),
                 opener: page.open.opener.clone(),
                 profile,
-                title: WebContentTitle::default(),
+                title,
                 url: page.open.url.clone(),
             }),
             panel_id: panel_id.clone(),
@@ -622,6 +647,47 @@ fn same_page(
     })
 }
 
+impl WorkbenchAuthority {
+    /// Commits what the page `content_id` of the layout shows now, as its page host reports it; an
+    /// absent field stays. No ledger keeps the report. Answers `content-unavailable` for an
+    /// identity no page of the layout holds, and none once the authority retired or the commit
+    /// failed.
+    pub fn update_web_content(
+        &mut self,
+        content_id: &WorkbenchContentId,
+        url: Option<WebContentUrl>,
+        title: Option<WebContentTitle>,
+    ) -> Option<WorkbenchCommandOutcome> {
+        if self.retired {
+            return None;
+        }
+        let current = self.projection.snapshot().revision;
+        let mut candidate = self.projection.snapshot().clone();
+        let Ok(page) = page_mut(&mut candidate, content_id) else {
+            return Some(WorkbenchCommandOutcome::Rejected {
+                revision: current,
+                reason: WorkbenchRejectionReason::ContentUnavailable,
+            });
+        };
+        let url = url.filter(|url| page.url.as_ref() != Some(url));
+        let title = title.filter(|title| &page.title != title);
+        if url.is_none() && title.is_none() {
+            return Some(WorkbenchCommandOutcome::Unchanged { revision: current });
+        }
+        if let Some(url) = url {
+            page.url = Some(url);
+        }
+        if let Some(title) = title {
+            page.title = title;
+        }
+        let revision = WorkbenchRevision::new(current.value().checked_add(1)?);
+        candidate.revision = revision;
+        let prepared = self.projection.prepare_candidate(candidate).ok()?;
+        self.projection.commit_prepared(prepared);
+        Some(WorkbenchCommandOutcome::WebContentUpdated { revision })
+    }
+}
+
 /// Moves the page `content_id` of `candidate` to `machine`; `false` when it already runs there.
 pub(super) fn set_machine(
     candidate: &mut Snapshot,
@@ -638,14 +704,15 @@ pub(super) fn set_machine(
 
 /// Gives the page `content_id` of `candidate` the profile `choice` names, a new Temporary instance
 /// taking the identity after `last_identity`; `false` when it already uses that profile.
-pub(super) fn set_profile(
+pub(super) fn set_profile<'a>(
     candidate: &mut Snapshot,
+    peeks: impl IntoIterator<Item = &'a WebContentProfile>,
     last_identity: &mut u128,
     content_id: &WorkbenchContentId,
     choice: &WebContentProfileChoice,
 ) -> Result<bool, PlanFailure> {
     page_mut(candidate, content_id)?;
-    let profile = match browser_profiles::page_profile(candidate, choice)? {
+    let profile = match browser_profiles::page_profile(candidate, peeks, choice)? {
         Some(profile) => profile,
         None => {
             *last_identity = allocate(*last_identity, 1)?;

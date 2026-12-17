@@ -928,8 +928,10 @@ live instance whose logins the page shares.
   `new-tab` carries one. A page of the Workspace that already shows `url` on the same machine and
   profile in the Area the new one would join is shown again without loading: the answer names it
   with `existing: true` and without `placed`.
-- `content.web.update` records the `url` or `title` a page shows now, at least one of them. Only
-  the Session's page host sends it; from any other connection it is `denied`.
+- `content.web.update` records the `url` or `title` a page of the layout shows now, at least one
+  of them, at most once a second for each page: one within that second answers `unchanged`, and
+  the latest values commit when it is over. Only the Session's page host sends it; from any other
+  connection it is `denied`.
 - `content.web.set-machine` and `content.web.set-profile` move a page to another `machine` or give
   it another `profile`, with which it loads its address again as a new instance, answered
   `web-content-updated`, or `unchanged` when the page already runs there or uses that profile.
@@ -1449,7 +1451,9 @@ control characters, line breaks or surrounding whitespace. The result is bounded
 
 `workbench.page-operation`, OBWP kinds 89/90, runs one `operation` on the page `contentId` within
 `timeoutMs`, 1 to 600,000, for an optional `caller`, the Presentation of the terminal an Agent runs
-in. It runs once and opens no stream. `read` of the `snapshot`, `text` or `console`, `screenshot`
+in. It runs once and opens no stream, and only a multiplexed connection carries it, since its
+answer waits while the page waits its turn or the page host runs it: the Server answers within
+`timeoutMs` and one second more. `read` of the `snapshot`, `text` or `console`, `screenshot`
 and `wait` only look at the page; `send`, `navigate`, `cdp-start` and `cdp-close` act on it. `send`
 carries an `input`: `click`, `fill`, `type`, `key`, `hover`, `select` or `scroll`, naming an
 `element`, which `type`, `key` and `scroll` may omit, by the number of its `@eN` reference. Text an input sends or a wait looks for has no
@@ -1487,15 +1491,19 @@ its `operationId`, `contentId`, `operator`, `timeoutMs`, what remained of the re
 the Server handed it over and which bounds every wait the page host runs for it, and `operation`; at
 most 64 `unloads`, each with its `unloadId` and `contentId`; and at most 64 `reloads`, each with its
 `reloadId` and `contentId`, a page whose unload ran for a close or a move that did not happen, which
-the page host loads again; every identity once. It opens a State stream. `report` sets a page's
+the page host loads again; every identity once. It opens a State stream and is answered only
+there; the sender hosts the Session's pages until it detaches or that stream or its connection
+closes, and the Peek pages it registered end then. `report` sets a page's
 `state`, `confirmsLeaving` and `debugConnection`; `answer` gives an operation's `outcome` and what
 the page `raised` meanwhile; `unloaded` answers an unload: whether the page unloaded, or it asks
 before it is left; `reloaded` answers a reload; `register-peek` registers a window's Peek page,
 answered `peek-registered` with its `contentId` and the profile it took; `update-peek` sets the
 `url`, the `title` or both that a Peek page shows now; `end-peek` ends one; `detach` leaves, for the
 `reason` `session-switched` or `quitting`. The others answer `accepted`. `failed` carries `denied`,
-`unavailable`, `busy` while another Desktop hosts the Session's pages, `not-attached`,
-`content-unavailable` or `entry-unavailable` when the operation, unload or reload no longer waits.
+`unavailable`, `busy` while another Desktop hosts the Session's pages, `not-attached` for a sender
+that does not host them, or an attach stream asking again after it left, `content-unavailable` for
+a page the Session does not hold, or `entry-unavailable` when the operation, unload or reload no
+longer waits.
 The request is bounded to the operation result's bound and 1 KiB more, the result to 2 MiB.
 
 The [shared corpus](v1/workbench-pages-conformance-v1.json) checks closed shapes, the vocabulary,

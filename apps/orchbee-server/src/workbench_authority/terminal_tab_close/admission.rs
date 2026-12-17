@@ -272,6 +272,7 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
                     projection: None,
                     last_identity: None,
                     catalog_next: None,
+                    peek: None,
                     outcome: record.result.outcome.clone(),
                 };
                 return WorkbenchTabCloseResolution::Ready(
@@ -354,6 +355,7 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
                 projection: Some(authority.prepare_projection(candidate)?),
                 last_identity: None,
                 catalog_next: None,
+                peek: None,
                 outcome: WorkbenchCommandOutcome::ContentClosed {
                     revision,
                     terminal_context_id: terminal_context_id.clone(),
@@ -480,6 +482,7 @@ impl<'a> WorkbenchWorkspaceCloseAdmission<'a> {
                     projection: None,
                     last_identity: None,
                     catalog_next: None,
+                    peek: None,
                     outcome: record.result.outcome.clone(),
                 };
                 return WorkbenchTabCloseResolution::Ready(

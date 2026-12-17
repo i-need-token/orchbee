@@ -213,6 +213,14 @@ impl ClientViewRegistry {
             ..Self::default()
         }
     }
+    /// Whether a Desktop window shows the Session: one publishes a current view.
+    pub(crate) fn shows_desktop(&self) -> bool {
+        self.clients.values().any(|client| {
+            client.record.availability == ClientViewAvailability::Current
+                && client.record.client_kind
+                    == Some(orchbee_workbench_protocol::ClientKind::Desktop)
+        })
+    }
     pub(crate) fn observation_busy(&self, id: &WorkbenchClientId) -> bool {
         self.receipts.values().any(|receipt| {
             &receipt.operation.command.client_id == id && receipt.operation.status.pending()

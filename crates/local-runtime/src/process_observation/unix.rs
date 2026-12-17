@@ -106,6 +106,14 @@ pub(crate) fn role_absent(processes: &SessionProcesses, role: ProcessRole) -> bo
     }
 }
 
+/// The live process `pid` names, as its ID and start time, which [`running_program`] takes: none
+/// when no process holds the ID or its start cannot be read.
+#[must_use]
+pub fn live_process(pid: u32) -> Option<(u32, u64)> {
+    let identity = identity(pid).ok()?;
+    Some((identity.pid(), identity.creation_time()))
+}
+
 /// The full path of the program `process`, an ID and start time, runs: none once it ended, when its
 /// ID names a later process, or when its program cannot be read. The start time is compared before
 /// and after the read, so the path is that process's.

@@ -5,6 +5,7 @@ fn mark(revision: u64) -> CheckpointMark {
     CheckpointMark {
         revision: WorkbenchRevision::new(revision),
         machine_stops: 0,
+        identities: 0,
     }
 }
 

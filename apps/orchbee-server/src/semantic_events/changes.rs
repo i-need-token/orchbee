@@ -1,6 +1,6 @@
-//! Commit, output, published-title, Agent catalog, terminal-runtime, Agent confirmation and
-//! terminal-directory invalidation fanout. A listener owns its wait; publishers never wait for
-//! delivery.
+//! Commit, output, published-title, Agent catalog, terminal-runtime, Agent confirmation,
+//! terminal-directory and page-registry invalidation fanout. A listener owns its wait; publishers
+//! never wait for delivery.
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::Duration;
 
@@ -36,6 +36,9 @@ impl SessionChangeSource {
     pub fn notify_terminal_directories(&self) {
         self.each(|listener| listener.notify_terminal_directories());
     }
+    pub fn notify_pages(&self) {
+        self.each(|listener| listener.notify_pages());
+    }
     fn each(&self, mut signal: impl FnMut(&SessionChangeSignal)) {
         let listeners = self
             .0
@@ -61,6 +64,7 @@ struct SignalState {
     terminal_runtime: u64,
     agent_confirmations: u64,
     directories: u64,
+    pages: u64,
     wake: u64,
 }
 impl SessionChangeSignal {
@@ -140,6 +144,17 @@ impl SessionChangeSignal {
         state.wake = state.wake.wrapping_add(1);
         self.changed.notify_all();
     }
+    /// The page registry or the page host's inbox changed. It is neither commit nor output, so only
+    /// the streams that follow pages reevaluate.
+    pub fn notify_pages(&self) {
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        state.pages = state.pages.wrapping_add(1);
+        state.wake = state.wake.wrapping_add(1);
+        self.changed.notify_all();
+    }
     /// Carrier mailbox activity is a wakeup, never a semantic publication.
     pub fn wake(&self) {
         let mut state = self
@@ -190,6 +205,12 @@ impl SessionChangeSignal {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .directories
+    }
+    pub fn pages_revision(&self) -> u64 {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .pages
     }
     pub fn wake_revision(&self) -> u64 {
         self.state

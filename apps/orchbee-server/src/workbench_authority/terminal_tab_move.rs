@@ -66,6 +66,7 @@ impl<'a> WorkbenchTabMoveAdmission<'a> {
                 projection: None,
                 last_identity: None,
                 catalog_next: None,
+                peek: None,
                 outcome: self.authority.rejected(reason),
             },
             Err(PlanFailure::Internal) => {
@@ -148,6 +149,7 @@ impl<'a> WorkbenchTabMoveAdmission<'a> {
             projection: Some(projection),
             last_identity: None,
             catalog_next: None,
+            peek: None,
             outcome: WorkbenchCommandOutcome::TabMoved {
                 revision,
                 terminal_context_id: self.terminal_context_id.clone(),
