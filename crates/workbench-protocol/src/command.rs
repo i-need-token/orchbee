@@ -421,6 +421,13 @@ impl WorkbenchLabel {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// The owned backing capacity of its buffer, an accounting surface for retained-ledger
+    /// budgets.
+    #[must_use]
+    pub fn owned_capacity(&self) -> usize {
+        self.0.capacity()
+    }
 }
 
 impl<'de> Deserialize<'de> for WorkbenchLabel {
@@ -789,6 +796,20 @@ pub enum WorkbenchAction {
     #[serde(rename = "workspace.close-if-idle")]
     WorkspaceCloseIfIdle {
         workspace_id: WorkbenchWorkspaceId,
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        leave_confirmed: bool,
+    },
+    /// Replace a Workspace's Areas with those of a template. Every captured terminal leaf member
+    /// runs the retained Close lifecycle as for `workspace.close`, then one authoritative commit
+    /// removes every Area of Tabs of the Workspace with its Terminal Context and adds the
+    /// template's, each Tab built as `tab.create-layout` builds one; the Workspace, its File Bar
+    /// and everything outside its Areas stay. It is answered and read as a Workspace Close.
+    /// `leave_confirmed` is as for `workspace.close`. Sent only to a Server that lists
+    /// `workbench-areas`.
+    #[serde(rename = "workspace.replace-layout")]
+    WorkspaceReplaceLayout {
+        workspace_id: WorkbenchWorkspaceId,
+        layout: crate::WorkbenchWorkspaceLayoutTemplate,
         #[serde(default, skip_serializing_if = "crate::model::is_false")]
         leave_confirmed: bool,
     },
@@ -2426,7 +2447,8 @@ fn request_byte_limit(request: &WorkbenchRequest) -> usize {
     if matches!(
         request,
         WorkbenchRequest::Command(WorkbenchCommand {
-            action: WorkbenchAction::TabCreateLayout { .. },
+            action: WorkbenchAction::TabCreateLayout { .. }
+                | WorkbenchAction::WorkspaceReplaceLayout { .. },
             ..
         })
     ) {

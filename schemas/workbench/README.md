@@ -898,7 +898,7 @@ explicit null is invalid.
   the command cannot use there.
 - `content-unsaved` rejects a command that would remove a file content some Client lists in its
   view's `unsavedContents`: `content.close` of it, `panel.close`, `tab.close` or `workspace.close`
-  over it, or their `if-idle` forms. A Tab set close, a Workspace group close and a Worktree removal
+  over it, or their `if-idle` forms, or `workspace.replace-layout` over it. A Tab set close, a Workspace group close and a Worktree removal
   answer their own `busy` instead, and a Client without `workbench-areas` reads such a command's
   refusal as `terminal-busy`. Moves and `content.file.update` go ahead.
 
@@ -948,7 +948,8 @@ live instance whose logins the page shares.
   commit after all, the pages it unloaded load again. A page that is not loaded closes without a
   check. These commands are `content.web.set-machine`, `content.web.set-profile`, `content.close`
   and `content.close-if-idle` of a page; `panel.close`, `tab.close` and `workspace.close` with
-  their `-if-idle` forms, which check no page while their terminals are busy; the Start of a
+  their `-if-idle` forms, which check no page while their terminals are busy;
+  `workspace.replace-layout`; the Start of a
   [Tab set Close](#tab-set-close-wire-contract) or a
   [Workspace group Close](#project-organization-and-close-wire-contract); and a Worktree `remove`.
   Each but `content.close-if-idle` carries `leaveConfirmed`. `leaveConfirmed: true` from a
@@ -1111,6 +1112,21 @@ command is bounded to 1 MiB; other commands retain their individual limits even 
 command frame can carry the larger template. The Server owns atomic allocation and publication;
 physical member creation remains a separate retained command. This private contract alone does
 not establish the public CLI export/apply roundtrip.
+
+`workspace.replace-layout {workspaceId, layout, leaveConfirmed?}` replaces a Workspace's Areas
+with a template's: `root`, a tree of `tabs` Areas, the one `file-bar` and binary `split` nodes,
+each with its `orientation` and an optional `ratio` for its first child, absent for half; and the
+optional `floating` Areas, oldest first, where a floating `file-bar` takes an optional `side`,
+absent for the right. Each Tab of a `tabs` Area carries a `label`, `automaticLabel` and a `layout`
+that `tab.create-layout` admits, and the template carries no identity. Rust and TypeScript enforce
+what a Workspace's layout holds beyond the closed JSON structure: exactly one File Bar, a `tabs`
+Area in the tree, a Tab in each floating `tabs` Area and in each `tabs` Area of a tree holding more
+than one, and at most 256 Areas, 256 Tabs per Area and 16 levels. A Client sends it only to a
+Server that lists `workbench-areas`, one holding a page only to a Server that also lists
+`workbench-web-pages`, within the same 1 MiB. It is answered `workspace-close-accepted` and read
+as a Workspace Close until it commits; `leaveConfirmed` is as for `workspace.close`. The
+[Server Close owner](../../apps/orchbee-server/docs/terminal-tab-close.md#workspace-layout-replacement)
+owns its admission, refusals and the one commit that installs the template.
 
 ## Session configuration publication
 

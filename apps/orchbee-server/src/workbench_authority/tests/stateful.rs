@@ -397,7 +397,8 @@ fn run(steps: &[Step]) -> Result<(), String> {
                 | WorkbenchAction::PanelClose { .. }
                 | WorkbenchAction::PanelCloseIfIdle { .. }
                 | WorkbenchAction::WorkspaceClose { .. }
-                | WorkbenchAction::WorkspaceCloseIfIdle { .. } => {
+                | WorkbenchAction::WorkspaceCloseIfIdle { .. }
+                | WorkbenchAction::WorkspaceReplaceLayout { .. } => {
                     return Err("pure trace generated lifecycle close".to_owned());
                 }
                 WorkbenchAction::WorkspaceSetProject { .. }

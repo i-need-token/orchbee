@@ -16,6 +16,22 @@ pub(super) fn admit_pages(
     layout: &WorkbenchLayoutTemplate,
     registered: usize,
 ) -> Result<(), PlanFailure> {
+    admit_page_count(pages(layout)?, registered)
+}
+
+/// Refuses `pages` new pages past what the Session's registry lists beside the `registered` ones
+/// it holds, `resource-limit`.
+pub(super) fn admit_page_count(pages: usize, registered: usize) -> Result<(), PlanFailure> {
+    if pages > 0 && registered + pages > MAXIMUM_REGISTERED_PAGES {
+        return Err(PlanFailure::Rejected(
+            WorkbenchRejectionReason::ResourceLimit,
+        ));
+    }
+    Ok(())
+}
+
+/// The pages a template opens, refusing one whose address no page can load, `url-invalid`.
+pub(super) fn pages(layout: &WorkbenchLayoutTemplate) -> Result<usize, PlanFailure> {
     fn visit(node: &WorkbenchLayoutNode, pages: &mut usize) -> Result<(), PlanFailure> {
         match node {
             WorkbenchLayoutNode::Panel { .. } | WorkbenchLayoutNode::File { .. } => Ok(()),
@@ -33,12 +49,7 @@ pub(super) fn admit_pages(
     }
     let mut pages = 0;
     visit(layout.root(), &mut pages)?;
-    if pages > 0 && registered + pages > MAXIMUM_REGISTERED_PAGES {
-        return Err(PlanFailure::Rejected(
-            WorkbenchRejectionReason::ResourceLimit,
-        ));
-    }
-    Ok(())
+    Ok(pages)
 }
 
 pub(super) fn materialize(

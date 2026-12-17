@@ -5,6 +5,7 @@ import {
 	WorkbenchLabelSchema,
 	WorkbenchPlacementSchema,
 	WorkbenchPresentationSchema,
+	WorkbenchSplitRatioSchema,
 	WorkbenchWebContentUrlSchema,
 } from './workbench-semantic-contract';
 
@@ -86,3 +87,88 @@ export const WorkbenchLayoutTemplateSchema = nodeSchema.refine((root) => {
 	};
 	return walk(root, 1);
 }, 'Layout exceeds its Panel or depth limit');
+
+/** One Tab of an Area of Tabs in a Workspace template, built as `tab.create-layout` builds one. */
+const WorkbenchTemplateTabSchema = z
+	.strictObject({
+		label: WorkbenchLabelSchema,
+		automaticLabel: z.boolean(),
+		layout: WorkbenchLayoutTemplateSchema,
+	})
+	.readonly();
+const WorkbenchTemplateTabsSchema = z.array(WorkbenchTemplateTabSchema).max(256).readonly();
+type WorkbenchAreaTemplate =
+	| { readonly kind: 'tabs'; readonly tabs: readonly z.infer<typeof WorkbenchTemplateTabSchema>[] }
+	| { readonly kind: 'file-bar' }
+	| {
+			readonly kind: 'split';
+			readonly orientation: 'horizontal' | 'vertical';
+			readonly ratio?: number | undefined;
+			readonly children: readonly [WorkbenchAreaTemplate, WorkbenchAreaTemplate];
+	  };
+const areaSchema: z.ZodType<WorkbenchAreaTemplate> = z.lazy(() =>
+	z.discriminatedUnion('kind', [
+		z.strictObject({ kind: z.literal('tabs'), tabs: WorkbenchTemplateTabsSchema }).readonly(),
+		z.strictObject({ kind: z.literal('file-bar') }).readonly(),
+		z
+			.strictObject({
+				kind: z.literal('split'),
+				orientation: z.enum(['horizontal', 'vertical']),
+				// The first child's share of the space both take; absent means half.
+				ratio: WorkbenchSplitRatioSchema.optional(),
+				children: z.tuple([areaSchema, areaSchema]).readonly(),
+			})
+			.readonly(),
+	]),
+);
+const WorkbenchFloatingAreaTemplateSchema = z.discriminatedUnion('kind', [
+	z.strictObject({ kind: z.literal('tabs'), tabs: WorkbenchTemplateTabsSchema }).readonly(),
+	z
+		.strictObject({
+			kind: z.literal('file-bar'),
+			// The layout edge it goes back to; absent means the right.
+			side: z.enum(['left', 'right']).optional(),
+		})
+		.readonly(),
+]);
+/**
+ * The Areas a Workspace template holds: the split tree and the floating Areas, oldest first. As in
+ * a Workspace's layout, the File Bar appears exactly once, the tree holds an Area of Tabs, a
+ * floating Area of Tabs or one beside another Area of Tabs in the tree holds a Tab, and it holds at
+ * most 256 Areas, 16 levels deep.
+ */
+export const WorkbenchWorkspaceLayoutTemplateSchema = z
+	.strictObject({
+		floating: z.array(WorkbenchFloatingAreaTemplateSchema).max(256).readonly().optional(),
+		root: areaSchema,
+	})
+	.readonly()
+	.refine((layout) => {
+		let areas = 0;
+		let fileBars = 0;
+		let tabAreas = 0;
+		let emptyTabAreas = 0;
+		const walk = (area: WorkbenchAreaTemplate, depth: number): boolean => {
+			if (depth > 16) return false;
+			if (area.kind === 'split') {
+				return area.children.every((child) => walk(child, depth + 1));
+			}
+			areas += 1;
+			if (area.kind === 'file-bar') {
+				fileBars += 1;
+				return true;
+			}
+			tabAreas += 1;
+			if (area.tabs.length === 0) emptyTabAreas += 1;
+			return true;
+		};
+		if (!walk(layout.root, 1)) return false;
+		for (const area of layout.floating ?? []) {
+			areas += 1;
+			if (area.kind === 'file-bar') fileBars += 1;
+			else if (area.tabs.length === 0) return false;
+		}
+		return (
+			tabAreas > 0 && (tabAreas === 1 || emptyTabAreas === 0) && fileBars === 1 && areas <= 256
+		);
+	}, 'Workspace layout breaks its Area rules');

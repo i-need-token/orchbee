@@ -23,6 +23,13 @@ impl PanelCustomLabel {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// The owned backing capacity of its buffer, an accounting surface for retained-ledger
+    /// budgets.
+    #[must_use]
+    pub fn owned_capacity(&self) -> usize {
+        self.0.capacity()
+    }
 }
 
 impl<'de> Deserialize<'de> for PanelCustomLabel {

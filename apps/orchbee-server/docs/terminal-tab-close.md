@@ -109,6 +109,32 @@ in one canonical commit and records the Closed tombstone. Project metadata, the 
 other Workspaces' directory associations and the Git checkout are preserved, and no member
 row carries the close revision.
 
+### Workspace layout replacement
+
+`workspace.replace-layout {workspaceId, layout, leaveConfirmed?}` is a Workspace scope Close whose
+publication installs a template's Areas instead of removing the Workspace. It needs the lifecycle
+grant and a navigation grant. It admits, captures, fences, answers `workspace-close-accepted`, reads
+through `workbench.workspace-close.read` and `workbench.close-operation.read`, and resumes as
+`workspace.close` does, under its own fingerprint, and it runs the leave check of every page of
+the Workspace's Areas as `workspace.close` does. It never joins an open Workspace Close and no
+command joins it: either finds the other `terminal-busy`. After the busy and `content-unsaved`
+refusals, admission builds the template over the current snapshot and refuses it before any effect,
+retained as any rejection is: `url-invalid` as `tab.create-layout` refuses a page, and
+`resource-limit` for pages past the registry's 1,024, the Workspace's own counted as gone, or for a
+candidate past an identity, context or projection bound.
+
+Once every captured member is known-disposed and exact cleanup is done, publication re-proves the
+membership of every Area of Tabs of the Workspace, then in one canonical commit removes those Areas
+with their Terminal Contexts and adds the template's, each Tab built as
+[`tab.create-layout`](workbench-authority.md#unbound-layout-creation) builds one with every
+Presentation unbound. The Workspace keeps its identity, Project, primary Directory, machine and
+File Bar identity, and its `terminalContextId` follows the template's first docked Area of Tabs. A
+template the snapshot no longer admits by then parks the operation awaiting publication with
+`preparation-failed`, resumable.
+The Closed record no longer names the Workspace: `workbench.workspace-close.read` answers
+`not-closing`, `workbench.close-operation.read` still reads it by `closeRequestId`, and a later
+`workspace.close` admits a new scope.
+
 ## Conditional idle admission
 
 `workspace.close-if-idle {workspaceId}` is a distinct command fingerprint with the ordinary

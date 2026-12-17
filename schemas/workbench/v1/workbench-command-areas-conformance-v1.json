@@ -879,6 +879,130 @@
 					}
 				}
 			}
+		},
+		{
+			"name": "workspace-replace-layout",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "workspace.replace-layout",
+					"workspaceId": "00000000000000000000000000000002",
+					"layout": {
+						"floating": [
+							{
+								"kind": "tabs",
+								"tabs": [
+									{
+										"label": "notes.md",
+										"automaticLabel": false,
+										"layout": {
+											"kind": "file",
+											"path": "/notes.md",
+											"machine": "local",
+											"label": "notes.md"
+										}
+									}
+								]
+							}
+						],
+						"root": {
+							"kind": "split",
+							"orientation": "horizontal",
+							"ratio": 0.7,
+							"children": [
+								{
+									"kind": "split",
+									"orientation": "vertical",
+									"children": [
+										{
+											"kind": "tabs",
+											"tabs": [
+												{
+													"label": "Build",
+													"automaticLabel": false,
+													"layout": {
+														"kind": "panel",
+														"primary": {
+															"label": "Shell",
+															"customLabel": null
+														},
+														"children": []
+													}
+												},
+												{
+													"label": "Test",
+													"automaticLabel": true,
+													"layout": {
+														"kind": "panel",
+														"primary": {
+															"label": "Shell",
+															"customLabel": null
+														},
+														"children": []
+													}
+												}
+											]
+										},
+										{
+											"kind": "tabs",
+											"tabs": [
+												{
+													"label": "Logs",
+													"automaticLabel": false,
+													"layout": {
+														"kind": "panel",
+														"primary": {
+															"label": "Shell",
+															"customLabel": null
+														},
+														"children": []
+													}
+												}
+											]
+										}
+									]
+								},
+								{
+									"kind": "file-bar"
+								}
+							]
+						}
+					},
+					"leaveConfirmed": true
+				}
+			}
+		},
+		{
+			"name": "workspace-replace-layout-floating-file-bar",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "workspace.replace-layout",
+					"workspaceId": "00000000000000000000000000000002",
+					"layout": {
+						"floating": [
+							{
+								"kind": "file-bar",
+								"side": "left"
+							}
+						],
+						"root": {
+							"kind": "tabs",
+							"tabs": []
+						}
+					}
+				}
+			}
 		}
 	],
 	"invalid": [
@@ -2443,6 +2567,284 @@
 				}
 			},
 			"boundary": "semantic"
+		},
+		{
+			"name": "workspace-replace-layout-without-file-bar",
+			"direction": "request",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "workspace.replace-layout",
+					"workspaceId": "00000000000000000000000000000002",
+					"layout": {
+						"root": {
+							"kind": "tabs",
+							"tabs": [
+								{
+									"label": "Build",
+									"automaticLabel": false,
+									"layout": {
+										"kind": "panel",
+										"primary": {
+											"label": "Shell",
+											"customLabel": null
+										},
+										"children": []
+									}
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "workspace-replace-layout-two-file-bars",
+			"direction": "request",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "workspace.replace-layout",
+					"workspaceId": "00000000000000000000000000000002",
+					"layout": {
+						"floating": [
+							{
+								"kind": "file-bar"
+							}
+						],
+						"root": {
+							"kind": "split",
+							"orientation": "horizontal",
+							"children": [
+								{
+									"kind": "tabs",
+									"tabs": [
+										{
+											"label": "Build",
+											"automaticLabel": false,
+											"layout": {
+												"kind": "panel",
+												"primary": {
+													"label": "Shell",
+													"customLabel": null
+												},
+												"children": []
+											}
+										}
+									]
+								},
+								{
+									"kind": "file-bar"
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "workspace-replace-layout-empty-floating-area",
+			"direction": "request",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "workspace.replace-layout",
+					"workspaceId": "00000000000000000000000000000002",
+					"layout": {
+						"floating": [
+							{
+								"kind": "tabs",
+								"tabs": []
+							}
+						],
+						"root": {
+							"kind": "split",
+							"orientation": "horizontal",
+							"children": [
+								{
+									"kind": "tabs",
+									"tabs": [
+										{
+											"label": "Build",
+											"automaticLabel": false,
+											"layout": {
+												"kind": "panel",
+												"primary": {
+													"label": "Shell",
+													"customLabel": null
+												},
+												"children": []
+											}
+										}
+									]
+								},
+								{
+									"kind": "file-bar"
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "workspace-replace-layout-empty-area-beside-another",
+			"direction": "request",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "workspace.replace-layout",
+					"workspaceId": "00000000000000000000000000000002",
+					"layout": {
+						"root": {
+							"kind": "split",
+							"orientation": "horizontal",
+							"children": [
+								{
+									"kind": "split",
+									"orientation": "horizontal",
+									"children": [
+										{
+											"kind": "tabs",
+											"tabs": [
+												{
+													"label": "Build",
+													"automaticLabel": false,
+													"layout": {
+														"kind": "panel",
+														"primary": {
+															"label": "Shell",
+															"customLabel": null
+														},
+														"children": []
+													}
+												}
+											]
+										},
+										{
+											"kind": "file-bar"
+										}
+									]
+								},
+								{
+									"kind": "tabs",
+									"tabs": []
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "workspace-replace-layout-area-identity",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "workspace.replace-layout",
+					"workspaceId": "00000000000000000000000000000002",
+					"layout": {
+						"root": {
+							"kind": "split",
+							"orientation": "horizontal",
+							"children": [
+								{
+									"kind": "tabs",
+									"terminalContextId": "00000000000000000000000000000004",
+									"tabs": [
+										{
+											"label": "Build",
+											"automaticLabel": false,
+											"layout": {
+												"kind": "panel",
+												"primary": {
+													"label": "Shell",
+													"customLabel": null
+												},
+												"children": []
+											}
+										}
+									]
+								},
+								{
+									"kind": "file-bar"
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "workspace-replace-layout-ratio-out-of-range",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "workspace.replace-layout",
+					"workspaceId": "00000000000000000000000000000002",
+					"layout": {
+						"root": {
+							"kind": "split",
+							"orientation": "horizontal",
+							"children": [
+								{
+									"kind": "tabs",
+									"tabs": [
+										{
+											"label": "Build",
+											"automaticLabel": false,
+											"layout": {
+												"kind": "panel",
+												"primary": {
+													"label": "Shell",
+													"customLabel": null
+												},
+												"children": []
+											}
+										}
+									]
+								},
+								{
+									"kind": "file-bar"
+								}
+							],
+							"ratio": 0.95
+						}
+					}
+				}
+			}
 		}
 	],
 	"validJson": [],

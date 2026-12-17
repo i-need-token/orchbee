@@ -13,6 +13,7 @@ mod earlier_clients;
 mod file_content;
 mod floating_area;
 mod layout_create;
+mod layout_replace;
 mod new_tab;
 mod panel_contents;
 mod peek_pages;
@@ -2159,6 +2160,7 @@ impl PureWorkbenchAction {
             | WorkbenchAction::ContentCloseIfIdle { .. }
             | WorkbenchAction::WorkspaceClose { .. }
             | WorkbenchAction::WorkspaceCloseIfIdle { .. }
+            | WorkbenchAction::WorkspaceReplaceLayout { .. }
             | WorkbenchAction::ProjectDissolveIfIdle { .. }
             // The page host's report of what a page shows is not a ledger request.
             | WorkbenchAction::WebContentUpdate { .. } => return None,

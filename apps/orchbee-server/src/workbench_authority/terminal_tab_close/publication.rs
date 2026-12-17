@@ -5,15 +5,15 @@
 use std::time::Instant;
 
 use orchbee_workbench_protocol::{
-    WorkbenchRequestId, WorkbenchRevision, WorkbenchTabClosePublicationReason,
+    WorkbenchAction, WorkbenchRequestId, WorkbenchRevision, WorkbenchTabClosePublicationReason,
     WorkbenchTabCloseStatus,
 };
 
-use super::super::panel_contents;
 use super::super::terminal_membership::{WorkbenchTerminalInvariantError, workspace_membership};
 use super::super::{
     RetainedRequest, WorkbenchAuthority, WorkbenchTerminalMembership, WorkbenchTerminalTab,
 };
+use super::super::{layout_replace, panel_contents};
 use super::{CloseRecord, CloseScope};
 use crate::workbench_projection::{PreparedProjectionAdvance, WorkbenchProjectionStore};
 use orchbee_workbench_protocol::{PanelNode, TerminalPresentationId, WorkbenchPanelId};
@@ -31,6 +31,9 @@ pub struct PreparedWorkbenchTabClosePublication<'a> {
     projection: &'a mut WorkbenchProjectionStore,
     record: &'a mut CloseRecord,
     retired: &'a mut bool,
+    last_identity: &'a mut u128,
+    /// The last identity a layout replacement's new Areas take.
+    next_identity: Option<u128>,
     prepared: PreparedProjectionAdvance,
     before: WorkbenchTerminalMembership,
     after: WorkbenchTerminalMembership,
@@ -72,6 +75,9 @@ impl PreparedWorkbenchTabClosePublication<'_> {
     #[must_use]
     pub fn commit(self) -> WorkbenchTabCloseStatus {
         self.projection.commit_prepared(self.prepared);
+        if let Some(next_identity) = self.next_identity {
+            *self.last_identity = next_identity;
+        }
         self.record.commit_closed(self.revision);
         self.status
     }
@@ -107,6 +113,10 @@ impl WorkbenchAuthority {
         }
         let targets: Vec<_> = record.targets().cloned().collect();
         let scope = record.scope.clone();
+        let replacement = match &record.command.action {
+            WorkbenchAction::WorkspaceReplaceLayout { layout, .. } => Some(layout.clone()),
+            _ => None,
+        };
         // The scope-level Context identity — never a member — is the
         // publication address; a zero-member Context scope has no first leaf.
         let context_id = record.terminal_context_id.clone();
@@ -182,6 +192,7 @@ impl WorkbenchAuthority {
             );
         }
         let mut candidate = self.projection.snapshot().clone();
+        let mut next_identity = None;
         let Some(revision) = candidate
             .revision
             .value()
@@ -289,6 +300,41 @@ impl WorkbenchAuthority {
                     );
                 }
             }
+            CloseScope::Context { workspace_id, .. } if let Some(layout) = &replacement => {
+                // One authoritative projection commit replaces the Areas of the Workspace, which
+                // stays with its File Bar; the template's Areas take the identities free now.
+                if candidate
+                    .navigation
+                    .workspace(workspace_id)
+                    .is_none_or(|workspace| workspace.terminal_context_id != context_id)
+                {
+                    return self.fail_close_publication(
+                        now,
+                        close_request_id,
+                        WorkbenchTabClosePublicationError::CompositionMismatch,
+                    );
+                }
+                let mut cursor = self.last_identity;
+                let installed = layout_replace::admit_pages(
+                    &candidate,
+                    workspace_id,
+                    layout,
+                    self.peek_pages().count(),
+                )
+                .and_then(|()| {
+                    layout_replace::install(&mut candidate, workspace_id, layout, &mut cursor)
+                });
+                // The Session may hold more pages or Terminal Contexts than it did when the
+                // replacement was accepted; the old Areas then stay until it is resumed.
+                if installed.is_err() {
+                    return self.fail_close_publication(
+                        now,
+                        close_request_id,
+                        WorkbenchTabClosePublicationError::PreparationFailed,
+                    );
+                }
+                next_identity = Some(cursor);
+            }
             CloseScope::Context { workspace_id, .. } => {
                 // One authoritative projection commit removes the Workspace
                 // with the Terminal Context of each of its Areas of Tabs;
@@ -330,7 +376,26 @@ impl WorkbenchAuthority {
             }
         }
         candidate.revision = revision;
-        let after = if matches!(scope, CloseScope::Context { .. }) {
+        let after = if let CloseScope::Context { workspace_id, .. } = &scope
+            && replacement.is_some()
+        {
+            // A replaced layout's terminals have not started, so none is a member yet.
+            match candidate
+                .navigation
+                .workspace(workspace_id)
+                .ok_or(WorkbenchTerminalInvariantError)
+                .and_then(|workspace| workspace_membership(&candidate, workspace))
+            {
+                Ok(membership) => membership,
+                Err(_error) => {
+                    return self.fail_close_publication(
+                        now,
+                        close_request_id,
+                        WorkbenchTabClosePublicationError::CompositionMismatch,
+                    );
+                }
+            }
+        } else if matches!(scope, CloseScope::Context { .. }) {
             WorkbenchTerminalMembership::removed_workspace(context_id.clone())
         } else {
             match super::super::terminal_membership::presentation_membership(
@@ -362,6 +427,8 @@ impl WorkbenchAuthority {
             projection: &mut self.projection,
             record,
             retired: &mut self.retired,
+            last_identity: &mut self.last_identity,
+            next_identity,
             prepared,
             before,
             after,

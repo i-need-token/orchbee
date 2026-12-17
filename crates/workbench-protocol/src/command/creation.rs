@@ -25,6 +25,7 @@ impl WorkbenchCommand {
             | WorkbenchAction::WorkspaceMoveBlock { .. }
             | WorkbenchAction::WorkspaceClose { .. }
             | WorkbenchAction::WorkspaceCloseIfIdle { .. }
+            | WorkbenchAction::WorkspaceReplaceLayout { .. }
             | WorkbenchAction::WorkspacePrimaryDirectoryAccept { .. }
             | WorkbenchAction::WorkspaceSetMachine { .. }
             | WorkbenchAction::TabRename { .. }

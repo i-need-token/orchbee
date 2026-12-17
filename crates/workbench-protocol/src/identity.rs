@@ -158,6 +158,15 @@ impl WorkbenchPlacement {
         machine.map_or(Self::Local, |machine| Self::Machine(machine.clone()))
     }
 
+    /// The owned backing capacity of the machine identity it names, none for this computer.
+    #[must_use]
+    pub fn owned_capacity(&self) -> usize {
+        match self {
+            Self::Local => 0,
+            Self::Machine(machine) => machine.owned_capacity(),
+        }
+    }
+
     /// The machine it names; `None` for this computer.
     #[must_use]
     pub const fn machine(&self) -> Option<&WorkbenchMachineId> {
