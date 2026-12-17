@@ -27,10 +27,9 @@ const FLOATING_MODES = {
 /**
  * What this window shows of a Workspace, as a Client view read asks: the Tab each Area of Tabs shows,
  * where the keys are, how much of each Area a person sees, how the floating windows stand, the File
- * Bar, and whether the window's Peek shows a page over it, which shows only over the Workspace shown
- * and reads unknown while it does, as the view names no open Peek. What the mounted Workbench does not
- * tell reads unknown. Null for a Workspace the window does not list, and for a view the protocol would
- * refuse.
+ * Bar, and the page the window's Peek shows over it, which shows only over the Workspace shown and
+ * reads unknown until Desktop named its page. What the mounted Workbench does not tell reads unknown.
+ * Null for a Workspace the window does not list, and for a view the protocol would refuse.
  */
 export function readServerWorkspaceView(
 	runtime: WorkbenchProjectWorkspaceRuntime,
@@ -43,7 +42,7 @@ export function readServerWorkspaceView(
 	const shown = activeLocation.kind === 'workspace' && activeLocation.workspaceId === workspaceId;
 	const window = runtime.readWindowView();
 	const floatingFileBar = workspaces.find(({ id }) => id === workspaceId)?.floatingFileBar;
-	const fileBarVisibility = shown ? (window?.fileBar.visibility ?? 'unknown') : 'hidden';
+	const fileBarVisibility = shown ? fileBarSeen(window, floatingFileBar !== undefined) : 'hidden';
 	const parsed = ClientWorkspaceViewSchema.safeParse({
 		areas: shown ? areas.map((area) => areaView(area, window)) : [],
 		fileBar: {
@@ -56,13 +55,33 @@ export function readServerWorkspaceView(
 				: { floating: floatingView(shown ? window : null, floatingFileBar.areaId) }),
 		},
 		focus: focusOf(shown, window, areas, view.selection?.terminalContextId),
-		peek: { state: shown && window?.peek !== false ? 'unknown' : 'none' },
+		peek: peekView(shown, window),
 		shown,
 		window: window === null ? null : { ...window.size, unit: 'pixel' },
 		workbenchRevision: view.workbenchRevision,
 		workspaceId,
 	});
 	return parsed.success ? parsed.data : null;
+}
+
+/** How much of the File Bar a person sees: the Peek covers it where it floats, as every floating window. */
+function fileBarSeen(window: WorkbenchWindowView | null, floating: boolean) {
+	if (window === null) return 'unknown';
+	const { fileBar, peek } = window;
+	return fileBar.visibility === 'visible' && floating && peek !== null
+		? 'covered'
+		: fileBar.visibility;
+}
+
+/** The page the window's Peek shows over the Workspace shown, by its content once Desktop named it. */
+function peekView(shown: boolean, window: WorkbenchWindowView | null) {
+	if (!shown) return { state: 'none' };
+	if (window === null) return { state: 'unknown' };
+	const { peek } = window;
+	if (peek === null) return { state: 'none' };
+	return peek.contentId === null
+		? { state: 'unknown' }
+		: { contentId: peek.contentId, state: 'shown' };
 }
 
 /** Where the keys are: in the File Bar, else in the Area the view names; nowhere in a Workspace not shown. */
@@ -97,12 +116,14 @@ function areaView(area: WorkbenchShownArea, window: WorkbenchWindowView | null) 
 }
 
 /**
- * How much of an Area a person sees: an expanded floating window covers the docked layout and every
- * window below it, and a folded Area shown over the layout covers the other docked Areas.
+ * How much of an Area a person sees: the Peek covers the docked layout and every floating window, an
+ * expanded floating window covers the docked layout and every window below it, and a folded Area
+ * shown over the layout covers the other docked Areas.
  */
 function visibility(area: WorkbenchShownArea, window: WorkbenchWindowView | null) {
 	if (window === null) return 'unknown';
 	const { terminalContextId } = area;
+	const peeked = window.peek !== null;
 	const own = window.floating.get(terminalContextId);
 	const expandedAbove = [...window.floating].some(
 		([id, other]) =>
@@ -112,12 +133,14 @@ function visibility(area: WorkbenchShownArea, window: WorkbenchWindowView | null
 	);
 	if (area.floating) {
 		if (own === undefined) return 'unknown';
-		return own.mode !== 'pip' && expandedAbove ? 'covered' : 'visible';
+		return peeked || (own.mode !== 'pip' && expandedAbove) ? 'covered' : 'visible';
 	}
 	if (window.hiddenAreas.has(terminalContextId)) {
 		return window.maximizedArea === null ? 'folded' : 'hidden';
 	}
-	return expandedAbove || (window.overArea !== null && window.overArea !== terminalContextId)
+	return peeked ||
+		expandedAbove ||
+		(window.overArea !== null && window.overArea !== terminalContextId)
 		? 'covered'
 		: 'visible';
 }

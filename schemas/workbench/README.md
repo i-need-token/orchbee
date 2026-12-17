@@ -721,8 +721,9 @@ sees (`visible`, `covered` by an expanded floating window, the Peek or an opened
 `folded`, or `hidden`), whether it maximizes the Area, the Area's focused and maximized Panel, the
 terminal each terminal Panel of the shown Tab shows with whether the window holds its input, and a
 floating Area's mode, place and stacking; then the File Bar's visibility, view and the terminal it
-follows, and the Peek. Whatever the window has not worked out reads `unknown` or null. A window
-that does not show the Workspace names no Area; an answer must name the intent's Workspace at or
+follows, and the Peek: `none`, `shown` with the content the page host registered for its page, as
+`peek-opened` names it, or `unknown` before that. Whatever the window has not worked out reads
+`unknown` or null. A window that does not show the Workspace names no Area and shows no Peek over it; an answer must name the intent's Workspace at or
 after the control's minimum revision and agree with the selection of the view it was answered in.
 Only a Client that negotiated `workbench-areas` is sent the intent; the Server refuses it as
 `unsupported` for any other. It is a passive read, delivered while the Client is busy. Its

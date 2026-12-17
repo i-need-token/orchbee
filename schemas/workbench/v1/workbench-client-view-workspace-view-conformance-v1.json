@@ -456,6 +456,125 @@
 			}
 		},
 		{
+			"name": "workspace-view-read-with-a-peek",
+			"direction": "response",
+			"frameKind": 28,
+			"document": {
+				"kind": "workbench.client-view.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "operation",
+					"operation": {
+						"command": {
+							"operationId": "00000000000000000000000000000003",
+							"clientId": "00000000000000000000000000000007",
+							"expectedViewRevision": "2",
+							"minimumWorkbenchRevision": "12",
+							"intent": {
+								"kind": "workspace-view",
+								"workspaceId": "00000000000000000000000000000040"
+							}
+						},
+						"status": {
+							"kind": "workspace-view-read",
+							"workspace": {
+								"workspaceId": "00000000000000000000000000000040",
+								"workbenchRevision": "12",
+								"shown": true,
+								"window": {
+									"width": 1440,
+									"height": 900,
+									"unit": "pixel"
+								},
+								"focus": {
+									"kind": "area",
+									"terminalContextId": "00000000000000000000000000000004"
+								},
+								"areas": [
+									{
+										"terminalContextId": "00000000000000000000000000000004",
+										"shownTabId": "00000000000000000000000000000005",
+										"visibility": "covered",
+										"maximized": false,
+										"focusedPanelId": "00000000000000000000000000000006",
+										"maximizedPanelId": null,
+										"terminals": [
+											{
+												"panelId": "00000000000000000000000000000006",
+												"presentationId": "00000000000000000000000000000021",
+												"holdsInput": true
+											},
+											{
+												"panelId": "0000000000000000000000000000000e",
+												"presentationId": "00000000000000000000000000000023",
+												"holdsInput": null
+											}
+										]
+									},
+									{
+										"terminalContextId": "00000000000000000000000000000008",
+										"shownTabId": "00000000000000000000000000000009",
+										"visibility": "folded",
+										"maximized": false,
+										"focusedPanelId": null,
+										"maximizedPanelId": null,
+										"terminals": []
+									},
+									{
+										"terminalContextId": "0000000000000000000000000000000b",
+										"shownTabId": "0000000000000000000000000000000c",
+										"visibility": "covered",
+										"maximized": null,
+										"focusedPanelId": "0000000000000000000000000000000f",
+										"maximizedPanelId": null,
+										"terminals": [
+											{
+												"panelId": "0000000000000000000000000000000f",
+												"presentationId": "00000000000000000000000000000031",
+												"holdsInput": false
+											}
+										],
+										"floating": {
+											"mode": "picture-in-picture",
+											"bounds": {
+												"x": 1100,
+												"y": 640,
+												"width": 320,
+												"height": 220
+											},
+											"stack": 0
+										}
+									}
+								],
+								"fileBar": {
+									"visibility": "visible",
+									"view": "explorer",
+									"followsPresentationId": "00000000000000000000000000000021"
+								},
+								"peek": {
+									"state": "shown",
+									"contentId": "00000000000000000000000000000051"
+								}
+							},
+							"view": {
+								"workbenchRevision": "12",
+								"phase": "ready",
+								"selection": {
+									"terminalContextId": "00000000000000000000000000000004",
+									"tabId": "00000000000000000000000000000005",
+									"panelId": "00000000000000000000000000000006",
+									"zoomed": false,
+									"panelCount": 2
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		{
 			"name": "workspace-view-rejected-unsupported",
 			"direction": "response",
 			"document": {
@@ -632,6 +751,124 @@
 								},
 								"peek": {
 									"state": "open"
+								}
+							},
+							"view": {
+								"workbenchRevision": "12",
+								"phase": "ready",
+								"selection": {
+									"terminalContextId": "00000000000000000000000000000004",
+									"tabId": "00000000000000000000000000000005",
+									"panelId": "00000000000000000000000000000006",
+									"zoomed": false,
+									"panelCount": 2
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "workspace-view-read-of-a-peek-without-its-page",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.client-view.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "operation",
+					"operation": {
+						"command": {
+							"operationId": "00000000000000000000000000000003",
+							"clientId": "00000000000000000000000000000007",
+							"expectedViewRevision": "2",
+							"minimumWorkbenchRevision": "12",
+							"intent": {
+								"kind": "workspace-view",
+								"workspaceId": "00000000000000000000000000000040"
+							}
+						},
+						"status": {
+							"kind": "workspace-view-read",
+							"workspace": {
+								"workspaceId": "00000000000000000000000000000040",
+								"workbenchRevision": "12",
+								"shown": true,
+								"window": {
+									"width": 1440,
+									"height": 900,
+									"unit": "pixel"
+								},
+								"focus": {
+									"kind": "area",
+									"terminalContextId": "00000000000000000000000000000004"
+								},
+								"areas": [
+									{
+										"terminalContextId": "00000000000000000000000000000004",
+										"shownTabId": "00000000000000000000000000000005",
+										"visibility": "visible",
+										"maximized": false,
+										"focusedPanelId": "00000000000000000000000000000006",
+										"maximizedPanelId": null,
+										"terminals": [
+											{
+												"panelId": "00000000000000000000000000000006",
+												"presentationId": "00000000000000000000000000000021",
+												"holdsInput": true
+											},
+											{
+												"panelId": "0000000000000000000000000000000e",
+												"presentationId": "00000000000000000000000000000023",
+												"holdsInput": null
+											}
+										]
+									},
+									{
+										"terminalContextId": "00000000000000000000000000000008",
+										"shownTabId": "00000000000000000000000000000009",
+										"visibility": "folded",
+										"maximized": false,
+										"focusedPanelId": null,
+										"maximizedPanelId": null,
+										"terminals": []
+									},
+									{
+										"terminalContextId": "0000000000000000000000000000000b",
+										"shownTabId": "0000000000000000000000000000000c",
+										"visibility": "visible",
+										"maximized": null,
+										"focusedPanelId": "0000000000000000000000000000000f",
+										"maximizedPanelId": null,
+										"terminals": [
+											{
+												"panelId": "0000000000000000000000000000000f",
+												"presentationId": "00000000000000000000000000000031",
+												"holdsInput": false
+											}
+										],
+										"floating": {
+											"mode": "picture-in-picture",
+											"bounds": {
+												"x": 1100,
+												"y": 640,
+												"width": 320,
+												"height": 220
+											},
+											"stack": 0
+										}
+									}
+								],
+								"fileBar": {
+									"visibility": "visible",
+									"view": "explorer",
+									"followsPresentationId": "00000000000000000000000000000021"
+								},
+								"peek": {
+									"state": "shown"
 								}
 							},
 							"view": {
@@ -1348,6 +1585,63 @@
 								},
 								"peek": {
 									"state": "unknown"
+								}
+							},
+							"view": {
+								"workbenchRevision": "12",
+								"phase": "ready",
+								"selection": null
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "workspace-view-read-of-a-peek-over-a-workspace-not-shown",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.client-view.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "operation",
+					"operation": {
+						"command": {
+							"operationId": "00000000000000000000000000000003",
+							"clientId": "00000000000000000000000000000007",
+							"expectedViewRevision": "2",
+							"minimumWorkbenchRevision": "12",
+							"intent": {
+								"kind": "workspace-view",
+								"workspaceId": "00000000000000000000000000000040"
+							}
+						},
+						"status": {
+							"kind": "workspace-view-read",
+							"workspace": {
+								"workspaceId": "00000000000000000000000000000040",
+								"workbenchRevision": "12",
+								"shown": false,
+								"window": {
+									"width": 120,
+									"height": 40,
+									"unit": "cell"
+								},
+								"focus": {
+									"kind": "none"
+								},
+								"areas": [],
+								"fileBar": {
+									"visibility": "hidden",
+									"view": "unknown",
+									"followsPresentationId": null
+								},
+								"peek": {
+									"state": "shown",
+									"contentId": "00000000000000000000000000000051"
 								}
 							},
 							"view": {

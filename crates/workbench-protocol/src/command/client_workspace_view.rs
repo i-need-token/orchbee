@@ -6,8 +6,9 @@ use super::{
     json_fields::{deserialize_nullable, deserialize_present},
 };
 use crate::{
-    ContractError, MAXIMUM_AREAS_PER_WORKSPACE, TerminalPresentationId, WorkbenchPanelId,
-    WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
+    ContractError, MAXIMUM_AREAS_PER_WORKSPACE, TerminalPresentationId, WorkbenchContentId,
+    WorkbenchPanelId, WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalContextId,
+    WorkbenchWorkspaceId,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -177,8 +178,9 @@ pub enum ClientFileBarPane {
     Unknown,
 }
 
-/// The Peek the window shows over this Workspace.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+/// The Peek the window shows over this Workspace: none; the page it shows, as `peek-opened` names
+/// it; or unknown, as before the page host named the page. Only the Workspace shown has one.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(
     tag = "state",
     rename_all = "kebab-case",
@@ -187,6 +189,7 @@ pub enum ClientFileBarPane {
 )]
 pub enum ClientPeekView {
     None {},
+    Shown { content_id: WorkbenchContentId },
     Unknown {},
 }
 
@@ -206,7 +209,8 @@ impl ClientWorkspaceView {
         };
         if self.areas.len() > MAXIMUM_AREAS_PER_WORKSPACE
             || areas.len() != self.areas.len()
-            || (!self.shown && !self.areas.is_empty())
+            || (!self.shown
+                && (!self.areas.is_empty() || matches!(self.peek, ClientPeekView::Shown { .. })))
             || !focus
             || self.areas.iter().any(|area| !area.valid())
             || !self.file_bar.floating.is_none_or(ClientFloatingView::valid)

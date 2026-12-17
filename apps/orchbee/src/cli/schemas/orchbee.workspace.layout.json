@@ -705,14 +705,32 @@
 					}
 				},
 				"peek": {
-					"type": "object",
-					"required": ["state"],
-					"additionalProperties": false,
-					"properties": {
-						"state": {
-							"enum": ["none", "unknown"]
+					"description": "The Peek the window shows over the Workspace: none, the page it shows by its content, or unknown before Desktop named the page.",
+					"oneOf": [
+						{
+							"type": "object",
+							"required": ["state"],
+							"additionalProperties": false,
+							"properties": {
+								"state": {
+									"enum": ["none", "unknown"]
+								}
+							}
+						},
+						{
+							"type": "object",
+							"required": ["state", "contentId"],
+							"additionalProperties": false,
+							"properties": {
+								"state": {
+									"const": "shown"
+								},
+								"contentId": {
+									"$ref": "#/$defs/id"
+								}
+							}
 						}
-					}
+					]
 				}
 			}
 		},

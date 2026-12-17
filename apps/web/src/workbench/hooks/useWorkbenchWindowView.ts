@@ -20,8 +20,8 @@ interface UseWorkbenchWindowViewOptions {
 	readonly floatingFileBarId: string | null;
 	readonly hiddenDockedAreas: WorkbenchHiddenDockedAreas;
 	readonly modes: WorkbenchFloatingAreaModes;
-	/** Whether the window's Peek shows a page now. */
-	readonly peekShown: () => boolean;
+	/** The page the window's Peek shows now, by its content once Desktop named it; null for none. */
+	readonly peekPage: () => { readonly contentId: string | null } | null;
 	readonly places: WorkbenchFloatingAreaPlaces;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
 }
@@ -37,7 +37,7 @@ export function useWorkbenchWindowView({
 	floatingFileBarId,
 	hiddenDockedAreas,
 	modes,
-	peekShown,
+	peekPage,
 	places,
 	runtime,
 }: UseWorkbenchWindowViewOptions): void {
@@ -57,7 +57,7 @@ export function useWorkbenchWindowView({
 					hiddenAreas: hiddenDockedAreas.getSnapshot(),
 					maximizedArea: hiddenDockedAreas.maximized(),
 					overArea: hiddenDockedAreas.over(),
-					peek: peekShown(),
+					peek: peekPage(),
 					size: {
 						height: Math.round(globalThis.innerHeight),
 						width: Math.round(globalThis.innerWidth),
@@ -70,7 +70,7 @@ export function useWorkbenchWindowView({
 			floatingFileBarId,
 			hiddenDockedAreas,
 			modes,
-			peekShown,
+			peekPage,
 			places,
 			runtime,
 		],
