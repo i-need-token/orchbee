@@ -229,7 +229,7 @@ fn preadmitted_input_and_resize_keep_success_while_new_effects_are_fenced_withou
         service.start_close_maintenance().unwrap();
         assert!(matches!(
             service
-                .execute_terminal_tab_close(close.clone())
+                .execute_terminal_tab_close(close.clone(), None)
                 .unwrap()
                 .outcome,
             WorkbenchCommandOutcome::TabCloseAccepted { .. }

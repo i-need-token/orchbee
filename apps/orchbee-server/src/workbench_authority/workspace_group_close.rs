@@ -37,6 +37,13 @@ pub(super) struct WorkspaceGroupCloses {
     records: BTreeMap<WorkbenchRequestId, Record>,
 }
 
+impl WorkspaceGroupCloses {
+    /// Whether the Server already took the operation `operation_id`, which a Start then replays.
+    pub(super) fn holds(&self, operation_id: &WorkbenchRequestId) -> bool {
+        self.records.contains_key(operation_id)
+    }
+}
+
 impl WorkbenchAuthority {
     pub(super) fn workspace_group_close_contains(
         &self,

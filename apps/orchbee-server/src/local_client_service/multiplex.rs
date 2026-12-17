@@ -180,14 +180,16 @@ impl StreamFailure {
         }
     }
 
-    /// The stream failure of an awaited request asked again: it already ran, so a failure leaves an
-    /// intent's outcome unknown. A Session stop ends every connection.
+    /// The stream failure of an awaited request asked again: a page operation already ran, so a
+    /// failure leaves an intent's outcome unknown, while a drain refuses a command that waited for
+    /// its pages' leave checks before it runs. A Session stop ends every connection.
     fn awaited(
         effect: Effect,
         error: ApplicationConnectionError,
         unknown: IntentUnknown,
     ) -> io::Result<Self> {
         match error {
+            ApplicationConnectionError::Draining => Ok(Self::Drained),
             ApplicationConnectionError::Stopping => Err(io::Error::other(error)),
             error if effect == Effect::Read => Ok(Self::Execution(error.stage())),
             error => match unknown {
@@ -664,13 +666,13 @@ fn dispatch(
                     }
                     // A stream owns its event cursor until cancellation. Another stream or
                     // one-shot Read/Close must not advance or destroy that cursor underneath it.
-                    // One stream at a time awaits a page operation.
+                    // One stream at a time awaits a page operation or a command's leave checks.
                     if subscriptions
                         .values()
                         .any(|current: &Subscription| current.request.shares_event_cursor(&parsed))
                         || awaiting
                             .values()
-                            .any(|current| current.request.same_page_operation(&parsed))
+                            .any(|current| current.request.same_awaited(&parsed))
                     {
                         write_multiplex_message(
                             writer,

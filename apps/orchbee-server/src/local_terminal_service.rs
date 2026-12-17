@@ -375,6 +375,31 @@ impl LocalTerminalService {
             .execute_workbench(request, manage_navigation)
     }
 
+    /// Moves a page to another machine or profile once it met the leave gate of its page, under
+    /// the same Session gate as the move.
+    pub(crate) fn execute_web_content_move(
+        &self,
+        mut command: orchbee_workbench_protocol::WorkbenchCommand,
+        leave: &mut crate::page_registry::LeaveGate,
+        manage_navigation: bool,
+    ) -> Option<orchbee_workbench_protocol::WorkbenchResponse> {
+        let mut coordinator = self.coordinator.lock().ok()?;
+        coordinator.continue_command(&mut command, leave);
+        if !coordinator.command_leaves(&command, leave) {
+            return Some(orchbee_workbench_protocol::WorkbenchResponse::Command(
+                crate::session_coordinator::command_page_unsaved(
+                    &command,
+                    coordinator.workbench_revision()?,
+                ),
+            ));
+        }
+        let request = orchbee_server::WorkbenchReadOrNavigationRequest::try_from(
+            orchbee_workbench_protocol::WorkbenchRequest::Command(command),
+        )
+        .ok()?;
+        coordinator.execute_workbench(request, manage_navigation)
+    }
+
     pub(crate) fn execute(&self, request: ClientMessage) -> ServerMessage {
         if let ClientMessage::TerminalSend(request) = request {
             return self.execute_send(&request);

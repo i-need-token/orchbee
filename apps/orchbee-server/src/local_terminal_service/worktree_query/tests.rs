@@ -311,7 +311,10 @@ fn closed_source_cannot_publish_the_stale_git_observation() {
             leave_confirmed: false,
         },
     );
-    fixture.service.execute_workspace_close(command).unwrap();
+    fixture
+        .service
+        .execute_workspace_close(command, None)
+        .unwrap();
     fixture.complete(&poll);
     assert_eq!(
         read.join().unwrap().outcome,

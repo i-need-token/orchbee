@@ -136,7 +136,7 @@ fn a_tab_or_panel_closes_unasked_only_on_the_servers_own_evidence() {
         });
         let mut read = false;
         let result = service
-            .execute_close_if_idle_with(command.clone(), |targets, deadline| {
+            .execute_close_if_idle_with(command.clone(), None, |targets, deadline| {
                 read = true;
                 assert_eq!(targets.len(), 1);
                 assert!(
@@ -177,7 +177,7 @@ fn a_tab_or_panel_closes_unasked_only_on_the_servers_own_evidence() {
                 ordinary.request_id = command.request_id.clone();
                 assert!(
                     rejected(
-                        &service.execute_terminal_tab_close(ordinary).unwrap(),
+                        &service.execute_terminal_tab_close(ordinary, None).unwrap(),
                         WorkbenchRejectionReason::RequestIdentityConflict
                     ),
                     "a refusal never authorizes an unconditional close under its identity"
@@ -201,7 +201,7 @@ fn a_tab_or_panel_closes_unasked_only_on_the_servers_own_evidence() {
             "{case:?}"
         );
         assert_eq!(
-            service.execute_close_if_idle_with(command, |_, _| unreachable!()),
+            service.execute_close_if_idle_with(command, None, |_, _| unreachable!()),
             Some(result),
             "a retried request replays its answer and reads nothing"
         );
@@ -260,7 +260,7 @@ fn a_conditional_close_walks_every_inventory_page_before_it_decides() {
         );
         (peer, action)
     });
-    let result = service.execute_close_if_idle_with(command, |_, _| {
+    let result = service.execute_close_if_idle_with(command, None, |_, _| {
         unreachable!("an ended terminal is not read")
     });
     let (peer, step) = peer_thread.join().unwrap();
@@ -290,7 +290,7 @@ fn final_admission_counts_evidence_only_for_the_runtime_and_revision_it_was_read
         peer
     });
     let result = service
-        .execute_close_if_idle_with(command, |_, _| {
+        .execute_close_if_idle_with(command, None, |_, _| {
             let WorkbenchAction::TabClose {
                 terminal_context_id,
                 tab_id,
@@ -390,7 +390,7 @@ fn final_admission_counts_evidence_only_for_the_runtime_and_revision_it_was_read
         inventory(&mut peer, RUNNING);
         peer
     });
-    let result = service.execute_terminal_tab_close(command).unwrap();
+    let result = service.execute_terminal_tab_close(command, None).unwrap();
     assert!(rejected(
         &result,
         WorkbenchRejectionReason::ConfirmationRequired

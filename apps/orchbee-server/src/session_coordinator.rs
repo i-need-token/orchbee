@@ -27,6 +27,10 @@ pub(crate) use held_restore::PendingHeldRestore;
 mod node_reopen;
 pub(crate) use node_reopen::PendingNodeReopen;
 mod independent_popup;
+mod leave_gate;
+pub(crate) use leave_gate::{
+    command_page_unsaved, group_page_unsaved, tab_set_page_unsaved, worktree_page_unsaved,
+};
 mod plugin_popup;
 mod tab_close;
 pub(crate) use tab_close::IdleCloseMember;

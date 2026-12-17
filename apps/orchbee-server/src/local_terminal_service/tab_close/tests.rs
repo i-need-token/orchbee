@@ -285,7 +285,7 @@ fn accepted_response_does_not_wait_for_worker_and_idle_close_publishes() {
     let client = Arc::clone(&service);
     let command = close.clone();
     let client_thread = thread::spawn(move || {
-        send.send(client.execute_terminal_tab_close(command))
+        send.send(client.execute_terminal_tab_close(command, None))
             .unwrap()
     });
     let query = lifecycle(&mut peer);
@@ -328,7 +328,10 @@ fn accepted_response_does_not_wait_for_worker_and_idle_close_publishes() {
             .all(|context| context.tabs.is_empty())
     );
     service.stop_close_maintenance();
-    assert_eq!(service.execute_terminal_tab_close(close), Some(accepted));
+    assert_eq!(
+        service.execute_terminal_tab_close(close, None),
+        Some(accepted)
+    );
     drop(peer);
     let _exit = worker_thread.join().unwrap();
 }
@@ -342,7 +345,9 @@ fn stopping_owner_waits_for_admitted_receipt_and_preserves_its_known_effect() {
         close,
     } = fixture();
     service.start_close_maintenance().unwrap();
-    let _accepted = service.execute_terminal_tab_close(close.clone()).unwrap();
+    let _accepted = service
+        .execute_terminal_tab_close(close.clone(), None)
+        .unwrap();
     let query = lifecycle(&mut peer);
     reply(&mut peer, query, settled_page());
     let dispose = lifecycle(&mut peer);
@@ -364,10 +369,12 @@ fn stopping_owner_waits_for_admitted_receipt_and_preserves_its_known_effect() {
         }
     ));
     assert_eq!(read_snapshot(&service).revision, WorkbenchRevision::new(1));
-    let original = service.execute_terminal_tab_close(close.clone()).unwrap();
+    let original = service
+        .execute_terminal_tab_close(close.clone(), None)
+        .unwrap();
     let mut alias = close.clone();
     alias.request_id = id(21);
-    let aliased = service.execute_terminal_tab_close(alias).unwrap();
+    let aliased = service.execute_terminal_tab_close(alias, None).unwrap();
     assert_eq!(
         original.outcome, aliased.outcome,
         "owner loss must not hide an effect-free alias"
@@ -474,7 +481,7 @@ fn admission_between_scan_and_wait_cannot_lose_its_wakeup() {
     });
     service.start_close_maintenance().unwrap();
     after_scan.recv_timeout(Duration::from_secs(2)).unwrap();
-    let accepted = service.execute_terminal_tab_close(close).unwrap();
+    let accepted = service.execute_terminal_tab_close(close, None).unwrap();
     assert!(matches!(
         accepted.outcome,
         WorkbenchCommandOutcome::TabCloseAccepted { .. }
@@ -502,13 +509,17 @@ fn round_robin_serves_another_close_before_the_first_next_step() {
     let second = add_terminal(&service, 1);
     close.expected_revision = second.expected_revision;
     service.start_close_maintenance().unwrap();
-    let first_ack = service.execute_terminal_tab_close(close.clone()).unwrap();
+    let first_ack = service
+        .execute_terminal_tab_close(close.clone(), None)
+        .unwrap();
     assert!(matches!(
         first_ack.outcome,
         WorkbenchCommandOutcome::TabCloseAccepted { .. }
     ));
     let first = lifecycle(&mut peer);
-    let second_ack = service.execute_terminal_tab_close(second.clone()).unwrap();
+    let second_ack = service
+        .execute_terminal_tab_close(second.clone(), None)
+        .unwrap();
     assert!(matches!(
         second_ack.outcome,
         WorkbenchCommandOutcome::TabCloseAccepted { .. }
@@ -616,7 +627,9 @@ fn current_reference_retargets_for_both_close_and_create_completion_orders() {
         service.start_close_maintenance().unwrap();
         close.expected_revision = WorkbenchRevision::new(2);
         let mut remove_first = || {
-            let accepted = service.execute_terminal_tab_close(close.clone()).unwrap();
+            let accepted = service
+                .execute_terminal_tab_close(close.clone(), None)
+                .unwrap();
             assert!(matches!(
                 accepted.outcome,
                 WorkbenchCommandOutcome::TabCloseAccepted { .. }
@@ -669,7 +682,7 @@ fn spawn_failure_prevents_primary_acceptance_and_duplicate_start_is_refused() {
     assert!(!service.close_maintenance.available());
     assert!(matches!(
         service
-            .execute_terminal_tab_close(close.clone())
+            .execute_terminal_tab_close(close.clone(), None)
             .unwrap()
             .outcome,
         WorkbenchCommandOutcome::Unavailable {
@@ -686,7 +699,10 @@ fn spawn_failure_prevents_primary_acceptance_and_duplicate_start_is_refused() {
         std::io::ErrorKind::AlreadyExists
     );
     assert!(matches!(
-        service.execute_terminal_tab_close(close).unwrap().outcome,
+        service
+            .execute_terminal_tab_close(close, None)
+            .unwrap()
+            .outcome,
         WorkbenchCommandOutcome::TabCloseAccepted { .. }
     ));
     let query = lifecycle(&mut peer);

@@ -119,12 +119,15 @@ impl Fixture {
     }
     fn apply(&self, action: Action) -> Outcome {
         self.service
-            .execute_worktree_operation(Request {
-                protocol_version: ProtocolVersion,
-                request_id: id(1000),
-                session_id: snapshot(&self.service).session_id,
-                action,
-            })
+            .execute_worktree_operation(
+                Request {
+                    protocol_version: ProtocolVersion,
+                    request_id: id(1000),
+                    session_id: snapshot(&self.service).session_id,
+                    action,
+                },
+                None,
+            )
             .outcome
     }
     fn start(&self, intent: WorktreeIntent) -> Outcome {
@@ -566,16 +569,19 @@ fn failed_remove_can_close_explicitly_without_repeating_git_and_pending_close_is
         let state = snapshot(&fixture.service);
         fixture
             .service
-            .execute_workspace_close(WorkbenchCommand {
-                protocol_version: ProtocolVersion,
-                request_id: id(request),
-                session_id: state.session_id,
-                expected_revision: state.revision,
-                action: WorkbenchAction::WorkspaceClose {
-                    workspace_id: fixture.workspace.clone(),
-                    leave_confirmed: false,
+            .execute_workspace_close(
+                WorkbenchCommand {
+                    protocol_version: ProtocolVersion,
+                    request_id: id(request),
+                    session_id: state.session_id,
+                    expected_revision: state.revision,
+                    action: WorkbenchAction::WorkspaceClose {
+                        workspace_id: fixture.workspace.clone(),
+                        leave_confirmed: false,
+                    },
                 },
-            })
+                None,
+            )
             .unwrap()
     };
     assert!(matches!(
@@ -609,16 +615,19 @@ fn failed_remove_can_close_explicitly_without_repeating_git_and_pending_close_is
     assert!(matches!(
         fixture
             .service
-            .execute_workspace_close(WorkbenchCommand {
-                protocol_version: ProtocolVersion,
-                request_id: id(901),
-                session_id: state.session_id,
-                expected_revision: state.revision,
-                action: WorkbenchAction::WorkspaceClose {
-                    workspace_id: fixture.workspace.clone(),
-                    leave_confirmed: false
-                }
-            })
+            .execute_workspace_close(
+                WorkbenchCommand {
+                    protocol_version: ProtocolVersion,
+                    request_id: id(901),
+                    session_id: state.session_id,
+                    expected_revision: state.revision,
+                    action: WorkbenchAction::WorkspaceClose {
+                        workspace_id: fixture.workspace.clone(),
+                        leave_confirmed: false
+                    }
+                },
+                None
+            )
             .unwrap()
             .outcome,
         WorkbenchCommandOutcome::WorkspaceCloseAccepted { .. }
@@ -803,7 +812,7 @@ fn observed_source_open_then_group_close_retains_tombstones_without_git_deletion
     assert_eq!(
         fixture
             .service
-            .execute_workspace_group_close(read())
+            .execute_workspace_group_close(read(), None)
             .outcome,
         GroupOutcome::NotFound {}
     );
@@ -824,7 +833,7 @@ fn observed_source_open_then_group_close_retains_tombstones_without_git_deletion
     assert!(matches!(
         fixture
             .service
-            .execute_workspace_group_close(start.clone())
+            .execute_workspace_group_close(start.clone(), None)
             .outcome,
         GroupOutcome::Available { .. }
     ));
@@ -832,7 +841,7 @@ fn observed_source_open_then_group_close_retains_tombstones_without_git_deletion
     let closed = loop {
         let result = fixture
             .service
-            .execute_workspace_group_close(read())
+            .execute_workspace_group_close(read(), None)
             .outcome;
         if !matches!(
             result,
@@ -871,7 +880,10 @@ fn observed_source_open_then_group_close_retains_tombstones_without_git_deletion
     );
     assert!(snapshot(&fixture.service).navigation.workspaces.is_empty());
     assert_eq!(
-        fixture.service.execute_workspace_group_close(start).outcome,
+        fixture
+            .service
+            .execute_workspace_group_close(start, None)
+            .outcome,
         closed
     );
     fixture
@@ -882,7 +894,7 @@ fn observed_source_open_then_group_close_retains_tombstones_without_git_deletion
     assert_eq!(
         fixture
             .service
-            .execute_workspace_group_close(read())
+            .execute_workspace_group_close(read(), None)
             .outcome,
         closed
     );
@@ -949,16 +961,19 @@ fn group_owner_resumes_admission_failure_but_refuses_stop_or_removed_source() {
             let head = snapshot(&fixture.service);
             let response = fixture
                 .service
-                .execute_workspace_close(WorkbenchCommand {
-                    protocol_version: ProtocolVersion,
-                    request_id: id(92),
-                    session_id: head.session_id,
-                    expected_revision: head.revision,
-                    action: WorkbenchAction::WorkspaceClose {
-                        workspace_id: fixture.workspace.clone(),
-                        leave_confirmed: false,
+                .execute_workspace_close(
+                    WorkbenchCommand {
+                        protocol_version: ProtocolVersion,
+                        request_id: id(92),
+                        session_id: head.session_id,
+                        expected_revision: head.revision,
+                        action: WorkbenchAction::WorkspaceClose {
+                            workspace_id: fixture.workspace.clone(),
+                            leave_confirmed: false,
+                        },
                     },
-                })
+                    None,
+                )
                 .unwrap();
             assert!(matches!(
                 response.outcome,

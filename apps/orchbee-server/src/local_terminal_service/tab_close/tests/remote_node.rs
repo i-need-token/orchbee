@@ -360,7 +360,7 @@ fn a_workspace_on_a_remote_node_creates_and_closes_its_terminals_there() {
     service.start_close_maintenance().unwrap();
     assert!(matches!(
         service
-            .execute_terminal_tab_close(close.clone())
+            .execute_terminal_tab_close(close.clone(), None)
             .unwrap()
             .outcome,
         WorkbenchCommandOutcome::TabCloseAccepted { .. }
@@ -569,7 +569,7 @@ fn a_terminal_its_machine_stopped_never_starts_there_again_and_its_tab_closes_un
     };
     assert!(matches!(
         service
-            .execute_terminal_tab_close(unasked.clone())
+            .execute_terminal_tab_close(unasked.clone(), None)
             .unwrap()
             .outcome,
         WorkbenchCommandOutcome::TabCloseAccepted { .. }
@@ -706,7 +706,7 @@ fn close_unreachable(
     service.start_close_maintenance().unwrap();
     assert!(matches!(
         service
-            .execute_terminal_tab_close(close.clone())
+            .execute_terminal_tab_close(close.clone(), None)
             .unwrap()
             .outcome,
         WorkbenchCommandOutcome::TabCloseAccepted { .. }

@@ -57,7 +57,7 @@ pub(super) type PageOperations = Mutex<BTreeMap<WorkbenchRequestId, Ticket>>;
 impl WorkbenchService {
     /// The moment of a page event. The setting is read before the Session gate, which the
     /// configuration's lock precedes.
-    fn page_moment(&self) -> At {
+    pub(super) fn page_moment(&self) -> At {
         At {
             now: Instant::now(),
             agent_pages: self.terminals.agent_web_pages_allowed(),
@@ -65,7 +65,7 @@ impl WorkbenchService {
     }
 
     /// Runs `change` over the registry, then tells the streams that follow pages when it changed.
-    fn with_pages<R>(&self, change: impl FnOnce(&mut Registry) -> R) -> R {
+    pub(super) fn with_pages<R>(&self, change: impl FnOnce(&mut Registry) -> R) -> R {
         let mut registry = self
             .pages
             .registry
@@ -82,7 +82,7 @@ impl WorkbenchService {
 
     /// Reads the live pages again under `gate` when the Session committed since the registry last
     /// read them, or with `force` after a Peek page changed, which commits nothing.
-    fn read_live(&self, gate: &WebPagesGate<'_>, at: At, force: bool) {
+    pub(super) fn read_live(&self, gate: &WebPagesGate<'_>, at: At, force: bool) {
         let seen = self.pages.commits.commit_revision();
         if !force && self.with_pages(|registry| registry.live_seen()) == Some(seen) {
             return;
@@ -237,11 +237,17 @@ impl WorkbenchClientConnection<'_> {
                     at,
                 )
             })),
-            _ if !hosts => failed(PageHostFailure::NotAttached),
-            // The inbox hands over no unload or reload yet.
-            PageHostAction::Unloaded { .. } | PageHostAction::Reloaded { .. } => {
-                failed(PageHostFailure::EntryUnavailable)
+            PageHostAction::Unloaded {
+                unload_id,
+                unloaded,
+            } => accepted(
+                service
+                    .with_pages(|registry| registry.unloaded(connection, unload_id, *unloaded, at)),
+            ),
+            PageHostAction::Reloaded { reload_id } => {
+                accepted(service.with_pages(|registry| registry.reloaded(connection, reload_id)))
             }
+            _ if !hosts => failed(PageHostFailure::NotAttached),
             PageHostAction::RegisterPeek {
                 client_id,
                 url,
@@ -464,8 +470,9 @@ impl WorkbenchClientConnection<'_> {
             .with_pages(|registry| registry.hosts(self.generation))
     }
 
-    /// The connection ended: its page operations are forgotten, and the page host leaves when it
-    /// was the page host's.
+    /// The connection ended: its page operations are forgotten, its commands' leave checks end
+    /// with the pages they unloaded loading again, and the page host leaves when it was the page
+    /// host's.
     pub(super) fn pages_disconnect(&self) {
         let service = self.service;
         let at = service.page_moment();
@@ -475,10 +482,14 @@ impl WorkbenchClientConnection<'_> {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner),
         );
+        let leaves = self.take_leave_checks();
         let mut gate = service.terminals.web_pages();
         let left = service.with_pages(|registry| {
             for ticket in tickets.into_values() {
                 registry.abandon(ticket, at);
+            }
+            for ticket in leaves {
+                registry.end_leave(ticket, false, at);
             }
             registry.detach(self.generation, None, at)
         });

@@ -5,6 +5,10 @@
 //! deleted, the Agent switch and whether a departed Desktop still runs, so every order of events has
 //! one answer. No lock, transport, process or clock read happens here.
 
+mod leave;
+
+pub(crate) use leave::{LeaveGate, LeaveTurn};
+
 use orchbee_workbench_protocol::{
     DesktopPresence, MAXIMUM_PAGE_HOST_OPERATIONS, MAXIMUM_PAGE_TIMEOUT_MS,
     MAXIMUM_REGISTERED_PAGES, PageHostDeparture, PageHostFailure, PageHostInbox, PageHostOperation,
@@ -14,7 +18,7 @@ use orchbee_workbench_protocol::{
     WorkbenchRequestId, WorkbenchRevision,
 };
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     num::NonZeroU64,
     time::{Duration, Instant},
 };
@@ -27,7 +31,8 @@ const ANSWER_GRACE: Duration = Duration::from_secs(1);
 const DEPARTED_RECHECK: Duration = Duration::from_secs(5);
 /// The least time between two commits of what a page of the layout shows.
 const UPDATE_INTERVAL: Duration = Duration::from_secs(1);
-/// The most page operations the Server holds at once, waiting or handed over.
+/// The most page operations the Server holds at once, waiting or handed over, and the most
+/// commands whose leave checks it holds.
 const MAXIMUM_OPERATIONS: usize = 256;
 
 /// A Desktop's main process: its ID with its start time, so that a later process reusing the ID
@@ -78,7 +83,7 @@ pub(crate) struct Submission {
 /// How a page operation ended, and what the page raised while it ran.
 pub(crate) type Ended = (PageOperationOutcome, Vec<PageRaised>);
 
-/// The Server's name for a page operation it holds.
+/// The Server's name for a page operation it holds, or for a command's leave checks.
 pub(crate) type Ticket = u64;
 
 /// What a page of the layout shows now, as its page host reports it; an absent field stays.
@@ -187,9 +192,13 @@ pub(crate) struct Registry {
     live_seen: Option<u64>,
     pages: BTreeMap<WorkbenchContentId, Page>,
     operations: BTreeMap<Ticket, Operation>,
+    leaves: BTreeMap<Ticket, leave::Leave>,
+    reloads: VecDeque<leave::Reload>,
+    withdrawn: VecDeque<leave::Withdrawn>,
     next_ticket: Ticket,
-    /// The high half of each operation identity, the Server's own, and the count of handed-over
-    /// operations below it, so an answer meant for an earlier Server never names a later one.
+    /// The high half of each identity the page host is handed, the Server's own, and the count of
+    /// those handed over below it, so an answer meant for an earlier Server never names a later
+    /// one.
     dispatch_prefix: u64,
     dispatched: u64,
     inbox_revision: u64,
@@ -215,6 +224,9 @@ impl Registry {
             live_seen: None,
             pages: BTreeMap::new(),
             operations: BTreeMap::new(),
+            leaves: BTreeMap::new(),
+            reloads: VecDeque::new(),
+            withdrawn: VecDeque::new(),
             next_ticket: 1,
             dispatch_prefix,
             dispatched: 0,
@@ -343,6 +355,7 @@ impl Registry {
         for page in self.pages.values_mut() {
             page.reported = None;
         }
+        self.leave_host_left();
         for operation in self.operations.values_mut() {
             if matches!(operation.stage, Stage::Dispatched { .. }) {
                 // A read changed nothing and runs again for the next page host; an action may have
@@ -548,7 +561,11 @@ impl Registry {
             } if departed.running => Some(departed.checked + DEPARTED_RECHECK),
             _ => None,
         };
-        operations.chain(pages).chain(departed).min()
+        operations
+            .chain(pages)
+            .chain(departed)
+            .chain(self.leave_deadline())
+            .min()
     }
 
     /// The Desktop that left for another Session, when it is time to ask whether it still runs.
@@ -683,7 +700,8 @@ impl Registry {
         }
     }
 
-    /// What the page host runs now: the operations handed over, in the order they came.
+    /// What the page host runs now: the operations and unloads handed over, in the order they
+    /// came, and the pages it loads again.
     pub(crate) fn inbox(&self) -> PageHostInbox {
         PageHostInbox {
             revision: WorkbenchRevision::new(self.inbox_revision),
@@ -705,8 +723,8 @@ impl Registry {
                     Stage::Waiting | Stage::Ended(_) => None,
                 })
                 .collect(),
-            unloads: Vec::new(),
-            reloads: Vec::new(),
+            unloads: self.inbox_unloads(),
+            reloads: self.inbox_reloads(),
             profile_clears: self.profile_clears.clone(),
             agent_pages: self.agent_pages,
         }
@@ -726,7 +744,8 @@ impl Registry {
         self.changed = true;
     }
 
-    /// Ends what can no longer run, then hands each free page its next operation.
+    /// Ends what can no longer run, then hands each free page its next operation and each command
+    /// its next leave check.
     fn settle(&mut self, at: At) {
         if self.agent_pages != at.agent_pages {
             self.agent_pages = at.agent_pages;
@@ -803,6 +822,7 @@ impl Registry {
         if attached {
             self.dispatch(at.now);
         }
+        self.settle_leaves(at.now);
     }
 
     /// Hands each page without an operation at the page host its earliest waiting one, within the
@@ -825,14 +845,10 @@ impl Registry {
             let Some(live) = self.live.get(content_id) else {
                 continue;
             };
-            let Ok(operation_id) = WorkbenchRequestId::parse(&format!(
-                "{:016x}{:016x}",
-                self.dispatch_prefix,
-                self.dispatched + 1
-            )) else {
+            let Some(operation_id) = handed_identity(self.dispatch_prefix, &mut self.dispatched)
+            else {
                 continue;
             };
-            self.dispatched += 1;
             let remaining = operation
                 .submission
                 .deadline
@@ -855,6 +871,19 @@ impl Registry {
             self.changed = true;
         }
     }
+
+    /// The next identity the page host is handed.
+    fn next_id(&mut self) -> Option<WorkbenchRequestId> {
+        handed_identity(self.dispatch_prefix, &mut self.dispatched)
+    }
+}
+
+/// The identity after the `dispatched` ones the Server with `prefix` handed over, which it counts.
+fn handed_identity(prefix: u64, dispatched: &mut u64) -> Option<WorkbenchRequestId> {
+    let identity =
+        WorkbenchRequestId::parse(&format!("{prefix:016x}{:016x}", *dispatched + 1)).ok()?;
+    *dispatched += 1;
+    Some(identity)
 }
 
 #[cfg(test)]
