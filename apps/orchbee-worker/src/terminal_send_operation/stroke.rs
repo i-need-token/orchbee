@@ -1,7 +1,9 @@
-//! A validated programmatic key becomes one Host-owned semantic press.
-use orchbee_capability_node_protocol::{SendKey, SendKeyStroke, SendStrokeKey};
+//! A validated programmatic key becomes one Host-owned semantic press, and a key of the region
+//! table becomes the terminal wire key that names it.
+use orchbee_capability_node_protocol::{SendKey, SendKeyStroke, SendRegionKey, SendStrokeKey};
 use orchbee_terminal_protocol::{
-    AttachmentId, KeyAction, KeyInput, ProtocolError, TerminalKeyCode, TerminalModifiers,
+    AttachmentId, KeyAction, KeyInput, ProtocolError, RegionGatedKey, TerminalKeyCode,
+    TerminalModifiers,
 };
 use std::num::NonZeroU64;
 
@@ -121,3 +123,31 @@ fn shifted(value: char) -> char {
 
 #[cfg(test)]
 mod tests;
+
+/// The terminal wire key that types one key of the region table.
+pub(super) const fn region_key(key: SendRegionKey) -> RegionGatedKey {
+    match key {
+        SendRegionKey::Digit1 => RegionGatedKey::Digit1,
+        SendRegionKey::Digit2 => RegionGatedKey::Digit2,
+        SendRegionKey::Digit3 => RegionGatedKey::Digit3,
+        SendRegionKey::Digit4 => RegionGatedKey::Digit4,
+        SendRegionKey::Digit5 => RegionGatedKey::Digit5,
+        SendRegionKey::Digit6 => RegionGatedKey::Digit6,
+        SendRegionKey::Digit7 => RegionGatedKey::Digit7,
+        SendRegionKey::Digit8 => RegionGatedKey::Digit8,
+        SendRegionKey::Digit9 => RegionGatedKey::Digit9,
+        SendRegionKey::Enter => RegionGatedKey::Enter,
+        SendRegionKey::Escape => RegionGatedKey::Escape,
+        SendRegionKey::Tab => RegionGatedKey::Tab,
+        SendRegionKey::ShiftTab => RegionGatedKey::ShiftTab,
+        SendRegionKey::Space => RegionGatedKey::Space,
+        SendRegionKey::Up => RegionGatedKey::ArrowUp,
+        SendRegionKey::Down => RegionGatedKey::ArrowDown,
+        SendRegionKey::Left => RegionGatedKey::ArrowLeft,
+        SendRegionKey::Right => RegionGatedKey::ArrowRight,
+        SendRegionKey::AltM => RegionGatedKey::AltM,
+        SendRegionKey::ControlK => RegionGatedKey::ControlK,
+        SendRegionKey::AltJ => RegionGatedKey::AltJ,
+        SendRegionKey::ControlR => RegionGatedKey::ControlR,
+    }
+}

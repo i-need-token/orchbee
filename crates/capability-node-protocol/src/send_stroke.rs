@@ -33,6 +33,11 @@ impl SendKeyStroke {
         Ok(Self { key, modifiers })
     }
 
+    /// A stroke of a fixed table whose keys and modifiers [`Self::new`] admits.
+    pub(crate) const fn table(key: SendStrokeKey, modifiers: u8) -> Self {
+        Self { key, modifiers }
+    }
+
     #[must_use]
     pub const fn key(self) -> SendStrokeKey {
         self.key
