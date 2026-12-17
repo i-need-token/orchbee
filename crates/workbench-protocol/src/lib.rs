@@ -127,8 +127,9 @@ pub use navigation::WorkspacePlacement;
 mod split_ratio;
 pub use layout_template::{
     MAXIMUM_ENCODED_LAYOUT_COMMAND_BYTES, MAXIMUM_LAYOUT_CHILDREN, MAXIMUM_LAYOUT_DEPTH,
-    MAXIMUM_LAYOUT_PANELS, WorkbenchLayoutNode, WorkbenchLayoutPresentation,
-    WorkbenchLayoutTemplate,
+    MAXIMUM_LAYOUT_PANELS, WorkbenchAreaTemplate, WorkbenchFloatingAreaTemplate,
+    WorkbenchLayoutNode, WorkbenchLayoutPresentation, WorkbenchLayoutTemplate,
+    WorkbenchTemplateTab, WorkbenchWorkspaceLayoutTemplate,
 };
 pub use split_ratio::WorkbenchSplitRatio;
 mod launch_program;

@@ -415,7 +415,8 @@ impl<'a> WorkbenchWorkspaceCloseAdmission<'a> {
     ) -> WorkbenchTabCloseResolution<'a> {
         let workspace_id = match &self.command.action {
             WorkbenchAction::WorkspaceClose { workspace_id, .. }
-            | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. } => workspace_id.clone(),
+            | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. }
+            | WorkbenchAction::WorkspaceReplaceLayout { workspace_id, .. } => workspace_id.clone(),
             // This adapter owns a specific Workbench action subset; other commands use their own admission and receipt paths.
             _ => return WorkbenchTabCloseResolution::Ready(self.authority.retire(&self.command)),
         };
@@ -445,7 +446,15 @@ impl<'a> WorkbenchWorkspaceCloseAdmission<'a> {
                 return WorkbenchTabCloseResolution::Ready(self.authority.retire(&self.command));
             }
             let close_id = record.command.request_id.clone();
-            if !self.authority.worktree_close_join_allowed(&close_id) {
+            // A layout replacement owns its scope alone: it never joins another Close of its
+            // Workspace, and none joins it, since each would install or remove something else.
+            if !self.authority.worktree_close_join_allowed(&close_id)
+                || record.replaces_layout()
+                || matches!(
+                    self.command.action,
+                    WorkbenchAction::WorkspaceReplaceLayout { .. }
+                )
+            {
                 return WorkbenchTabCloseResolution::Ready(result(
                     &self.command,
                     unavailable(WorkbenchCommandUnavailableReason::TerminalBusy),
@@ -553,6 +562,24 @@ impl<'a> WorkbenchWorkspaceCloseAdmission<'a> {
                 self.authority
                     .retain_rejection(self.command, WorkbenchRejectionReason::ContentUnsaved),
             );
+        }
+        if let WorkbenchAction::WorkspaceReplaceLayout { layout, .. } = &self.command.action {
+            match self
+                .authority
+                .admit_layout_replacement(&workspace_id, layout)
+            {
+                Ok(()) => {}
+                Err(PlanFailure::Rejected(reason)) => {
+                    return WorkbenchTabCloseResolution::Ready(
+                        self.authority.retain_rejection(self.command, reason),
+                    );
+                }
+                Err(PlanFailure::Internal) => {
+                    return WorkbenchTabCloseResolution::Ready(
+                        self.authority.retire(&self.command),
+                    );
+                }
+            }
         }
         WorkbenchTabCloseResolution::Primary(Box::new(WorkbenchTabClosePrimaryAdmission {
             authority: self.authority,
@@ -750,7 +777,8 @@ impl<'a> WorkbenchTabClosePrimaryAdmission<'a> {
                 accepted_revision: self.command.expected_revision,
             },
             WorkbenchAction::WorkspaceClose { workspace_id, .. }
-            | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. } => {
+            | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. }
+            | WorkbenchAction::WorkspaceReplaceLayout { workspace_id, .. } => {
                 WorkbenchCommandOutcome::WorkspaceCloseAccepted {
                     close_request_id: self.command.request_id.clone(),
                     workspace_id: workspace_id.clone(),
@@ -1074,7 +1102,9 @@ impl WorkbenchAuthority {
     ) -> WorkbenchWorkspaceCloseBegin<'_> {
         let authorized = matches!(
             &command.action,
-            WorkbenchAction::WorkspaceClose { .. } | WorkbenchAction::WorkspaceCloseIfIdle { .. }
+            WorkbenchAction::WorkspaceClose { .. }
+                | WorkbenchAction::WorkspaceCloseIfIdle { .. }
+                | WorkbenchAction::WorkspaceReplaceLayout { .. }
         ) && grant
             .is_some_and(|grant| grant.session_id == *self.session_id() && grant.close_terminal);
         if !authorized {
@@ -1107,7 +1137,8 @@ impl WorkbenchAuthority {
         }
         let workspace_id = match &command.action {
             WorkbenchAction::WorkspaceClose { workspace_id, .. }
-            | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. } => workspace_id.clone(),
+            | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. }
+            | WorkbenchAction::WorkspaceReplaceLayout { workspace_id, .. } => workspace_id.clone(),
             // This adapter owns a specific Workbench action subset; other commands use their own admission and receipt paths.
             _ => return WorkbenchWorkspaceCloseBegin::Ready(self.retire(&command)),
         };

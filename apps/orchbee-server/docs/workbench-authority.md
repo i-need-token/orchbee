@@ -167,10 +167,11 @@ request refuses before any effect:
 | Request                                                                                                                               | Answer                                          |
 | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | `content.close` of the file content, `panel.close` without `presentationId`, `tab.close`, `workspace.close` and their `if-idle` forms | `content-unsaved`, retained as any rejection is |
+| `workspace.replace-layout`                                                                                                            | `content-unsaved`, retained as any rejection is |
 | A Tab set close, a Workspace group close, or a Worktree removal, at its Start or a removal's Resume                                   | That operation's `busy`                         |
 
 A close checks the scope it admits: a Panel close the Panel's content, a Tab close every Panel of
-the Tab, a Workspace close every Area of Tabs of the Workspace. Closing a child terminal goes ahead,
+the Tab, a Workspace close or layout replacement every Area of Tabs of the Workspace. Closing a child terminal goes ahead,
 as do moves and `content.file.update`. An open Close or a terminal still settling over the scope answers
 `terminal-busy` first, and a request that joins an open Close goes ahead. A member close an
 operation submits later meets the same refusal, which the operation reports as it reports any
@@ -793,6 +794,13 @@ allocation and the final `tab-layout-created` receipt commit together; exact req
 the same IDs without another effect. Labels survive materialization. Client focus,
 ratios, group assignment, pinning and physical launches are separate owners and are not implied by
 this receipt. An all-unbound Tab participates in checkpoint, selection and zero-terminal Close.
+
+`workspace.replace-layout` builds each Tab of its template's Areas this way when it replaces a
+Workspace's Areas; its [lifecycle](terminal-tab-close.md#workspace-layout-replacement) is a
+Workspace Close's. The Workspace's File Bar keeps its identity wherever the template places it, and
+every other Area takes new identities: an Area of Tabs its Terminal Context, a split its own and two
+slots, and a floating Area those of a floating Area. A template holding a page is refused
+`agent-pages-disabled` as `tab.create-layout` is.
 
 [multi-leaf-tests]: ../src/session_coordinator/tests/multileaf_membership.rs
 [move-tests]: ../src/session_coordinator/tests/tab_create/tab_move.rs

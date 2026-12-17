@@ -1,6 +1,6 @@
 //! What a request that unloads pages names in the projection: the Tabs, Panel, content, Workspace
-//! or Project a close removes, or the page a move loads as another instance, and the web pages
-//! that leaves.
+//! or Project a close removes, the Workspace whose Areas a layout replacement removes, or the page
+//! a move loads as another instance, and the web pages that leaves.
 
 use orchbee_workbench_protocol::{
     Panel, Snapshot, Tab, TabSetCloseAction, WorkbenchAction, WorkbenchCommandOutcome,
@@ -151,7 +151,9 @@ impl<'a> Closing<'a> {
                     content_id,
                 }),
                 WorkbenchAction::WorkspaceClose { workspace_id, .. }
-                | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. } => {
+                | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. }
+                // Replacing a layout closes every Area of Tabs of the Workspace.
+                | WorkbenchAction::WorkspaceReplaceLayout { workspace_id, .. } => {
                     Some(Self::Workspace(workspace_id))
                 }
                 _ => None,

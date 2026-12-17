@@ -2976,6 +2976,7 @@ mod workflow {
             | WorkbenchAction::NavigationConfigure { .. }
             | WorkbenchAction::PanelRestoreTerminal { .. }
             | WorkbenchAction::TabCreateLayout { .. }
+            | WorkbenchAction::WorkspaceReplaceLayout { .. }
             | WorkbenchAction::TabCloseIfIdle { .. }
             | WorkbenchAction::PanelCloseIfIdle { .. }
             | WorkbenchAction::WorkspaceCloseIfIdle { .. }

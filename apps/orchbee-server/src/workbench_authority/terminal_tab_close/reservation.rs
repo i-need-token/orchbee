@@ -43,7 +43,9 @@ pub(super) fn maximum_wire_charge(
 ) -> Option<usize> {
     if matches!(
         &command.action,
-        WorkbenchAction::WorkspaceClose { .. } | WorkbenchAction::WorkspaceCloseIfIdle { .. }
+        WorkbenchAction::WorkspaceClose { .. }
+            | WorkbenchAction::WorkspaceCloseIfIdle { .. }
+            | WorkbenchAction::WorkspaceReplaceLayout { .. }
     ) {
         return maximum_workspace_charge(command, acknowledgment, member_count);
     }
@@ -369,6 +371,14 @@ fn command_owned_bytes(command: &WorkbenchCommand) -> Option<usize> {
         | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. } => {
             Some(workspace_id.owned_capacity())
         }
+        // A replacement also retains its template, so a resent one replays.
+        WorkbenchAction::WorkspaceReplaceLayout {
+            workspace_id,
+            layout,
+            ..
+        } => workspace_id
+            .owned_capacity()
+            .checked_add(layout.owned_capacity()),
         // A retained Close record only ever carries a close action.
         _ => None,
     }?;
@@ -453,7 +463,8 @@ fn maximum_workspace_charge(
 ) -> Option<usize> {
     let workspace_id = match &command.action {
         WorkbenchAction::WorkspaceClose { workspace_id, .. }
-        | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. } => workspace_id,
+        | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. }
+        | WorkbenchAction::WorkspaceReplaceLayout { workspace_id, .. } => workspace_id,
         // Close retention accounting applies only to admitted Close commands and their acceptance receipts.
         _ => return None,
     };

@@ -180,6 +180,27 @@
 					"additionalProperties": false
 				},
 				{
+					"$comment": "Replaces a Workspace's Areas with a template's, answered and read as a Workspace Close; sent only to a Server that lists workbench-areas.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "workspace.replace-layout"
+						},
+						"workspaceId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/workspaceId"
+						},
+						"layout": {
+							"$ref": "#/$defs/workspaceLayoutTemplate"
+						},
+						"leaveConfirmed": {
+							"$comment": "A person confirmed leaving the pages it closes that are known to ask before they are left; omitted while false.",
+							"type": "boolean"
+						}
+					},
+					"required": ["kind", "workspaceId", "layout"],
+					"additionalProperties": false
+				},
+				{
 					"type": "object",
 					"properties": {
 						"kind": {
@@ -4865,6 +4886,123 @@
 					"additionalProperties": false
 				}
 			]
+		},
+		"workspaceLayoutTemplate": {
+			"$comment": "The Areas a Workspace template holds: the split tree and the floating Areas, oldest first. Bindings enforce that the File Bar appears exactly once, that the tree holds an Area of Tabs, that a floating Area of Tabs or one beside another Area of Tabs in the tree holds a Tab, and that it holds at most 256 Areas, 16 levels deep.",
+			"type": "object",
+			"properties": {
+				"floating": {
+					"type": "array",
+					"maxItems": 256,
+					"items": {
+						"$ref": "#/$defs/floatingAreaTemplate"
+					}
+				},
+				"root": {
+					"$ref": "#/$defs/areaTemplate"
+				}
+			},
+			"required": ["root"],
+			"additionalProperties": false
+		},
+		"areaTemplate": {
+			"oneOf": [
+				{
+					"$ref": "#/$defs/tabsAreaTemplate"
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "file-bar"
+						}
+					},
+					"required": ["kind"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "split"
+						},
+						"orientation": {
+							"enum": ["horizontal", "vertical"]
+						},
+						"ratio": {
+							"$comment": "The first child's share of the space both take; absent means half.",
+							"type": "number",
+							"minimum": 0.1,
+							"maximum": 0.9
+						},
+						"children": {
+							"type": "array",
+							"minItems": 2,
+							"maxItems": 2,
+							"items": {
+								"$ref": "#/$defs/areaTemplate"
+							}
+						}
+					},
+					"required": ["kind", "orientation", "children"],
+					"additionalProperties": false
+				}
+			]
+		},
+		"floatingAreaTemplate": {
+			"oneOf": [
+				{
+					"$ref": "#/$defs/tabsAreaTemplate"
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "file-bar"
+						},
+						"side": {
+							"$comment": "The layout edge it goes back to; absent means the right.",
+							"enum": ["left", "right"]
+						}
+					},
+					"required": ["kind"],
+					"additionalProperties": false
+				}
+			]
+		},
+		"tabsAreaTemplate": {
+			"type": "object",
+			"properties": {
+				"kind": {
+					"const": "tabs"
+				},
+				"tabs": {
+					"type": "array",
+					"maxItems": 256,
+					"items": {
+						"$ref": "#/$defs/templateTab"
+					}
+				}
+			},
+			"required": ["kind", "tabs"],
+			"additionalProperties": false
+		},
+		"templateTab": {
+			"$comment": "One Tab of an Area of Tabs, built as tab.create-layout builds one.",
+			"type": "object",
+			"properties": {
+				"label": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/label"
+				},
+				"automaticLabel": {
+					"type": "boolean"
+				},
+				"layout": {
+					"$ref": "#/$defs/layoutNode"
+				}
+			},
+			"required": ["label", "automaticLabel", "layout"],
+			"additionalProperties": false
 		},
 		"pluginPanelSelector": {
 			"type": "object",

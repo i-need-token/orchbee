@@ -434,11 +434,21 @@ impl CloseRecord {
         self.scope == CloseScope::Tab && self.matches_context_tab(context_id, tab_id)
     }
 
+    /// Whether it replaces its Workspace's layout rather than removing the Workspace.
+    fn replaces_layout(&self) -> bool {
+        matches!(
+            self.command.action,
+            WorkbenchAction::WorkspaceReplaceLayout { .. }
+        )
+    }
+
     /// The `(project, workspace)` pair a `workspace.close` names — only
     /// `CloseScope::Context` carries it; the pair identifies the scope's
-    /// Terminal Context uniquely, tombstone reads included.
+    /// Terminal Context uniquely, tombstone reads included. A layout
+    /// replacement that closed no longer names its Workspace, which stays.
     fn matches_context_scope(&self, workspace_id: &WorkbenchWorkspaceId) -> bool {
         !self.workspace_retained
+            && !(self.replaces_layout() && self.is_closed())
             && matches!(
                 &self.scope,
                 CloseScope::Context {

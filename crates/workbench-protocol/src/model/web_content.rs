@@ -126,6 +126,13 @@ impl WebContentUrl {
         &self.0
     }
 
+    /// The owned backing capacity of its buffer, an accounting surface for retained-ledger
+    /// budgets.
+    #[must_use]
+    pub fn owned_capacity(&self) -> usize {
+        self.0.capacity()
+    }
+
     /// The address without its query and fragment, as layouts, status lines, cards, diagnostics
     /// and exports show it.
     #[must_use]

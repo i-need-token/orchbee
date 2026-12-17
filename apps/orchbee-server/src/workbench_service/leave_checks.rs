@@ -27,7 +27,8 @@ pub(super) type LeaveChecks = Mutex<BTreeMap<WorkbenchRequestId, Ticket>>;
 
 /// The identity of `request` when it is a command that may unload pages, which runs their leave
 /// checks first: a page's move to another machine or profile, a close of content, a Panel, a
-/// Tab or a Workspace, the Start of a Tab set or Workspace group Close, and a Worktree removal.
+/// Tab or a Workspace, a Workspace layout replacement, the Start of a Tab set or Workspace group
+/// Close, and a Worktree removal.
 pub(crate) fn leave_checked(request: &WorkbenchRequest) -> Option<&WorkbenchRequestId> {
     match request {
         WorkbenchRequest::Command(command) => matches!(
@@ -42,6 +43,7 @@ pub(crate) fn leave_checked(request: &WorkbenchRequest) -> Option<&WorkbenchRequ
                 | WorkbenchAction::TabCloseIfIdle { .. }
                 | WorkbenchAction::WorkspaceClose { .. }
                 | WorkbenchAction::WorkspaceCloseIfIdle { .. }
+                | WorkbenchAction::WorkspaceReplaceLayout { .. }
         )
         .then_some(&command.request_id),
         WorkbenchRequest::TabSetClose(request) => {
@@ -92,6 +94,9 @@ fn leave_confirmed(request: &WorkbenchRequest) -> bool {
                 leave_confirmed, ..
             }
             | WorkbenchAction::WorkspaceCloseIfIdle {
+                leave_confirmed, ..
+            }
+            | WorkbenchAction::WorkspaceReplaceLayout {
                 leave_confirmed, ..
             } => *leave_confirmed,
             _ => false,

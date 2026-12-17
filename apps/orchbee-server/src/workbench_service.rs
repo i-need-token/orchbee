@@ -302,6 +302,12 @@ impl WorkbenchService {
             {
                 self.policy.manage_terminal_lifecycle
             }
+            // Replacing a layout both closes terminals and changes navigation.
+            WorkbenchRequest::Command(command)
+                if matches!(&command.action, WorkbenchAction::WorkspaceReplaceLayout { .. }) =>
+            {
+                self.policy.manage_navigation && self.policy.manage_terminal_lifecycle
+            }
             WorkbenchRequest::Command(command)
                 if matches!(
                     &command.action,
@@ -557,7 +563,9 @@ impl WorkbenchService {
             WorkbenchRequest::Command(command)
                 if matches!(
                     &command.action,
-                    WorkbenchAction::WorkspaceClose { .. } | WorkbenchAction::WorkspaceCloseIfIdle { .. }
+                    WorkbenchAction::WorkspaceClose { .. }
+                        | WorkbenchAction::WorkspaceCloseIfIdle { .. }
+                        | WorkbenchAction::WorkspaceReplaceLayout { .. }
                 ) =>
             {
                 let response = self
@@ -711,8 +719,8 @@ impl WorkbenchService {
     }
 
     /// The refusal of a page request that came through the Session API while the setting that
-    /// lets Agents use web pages is off: opening a page, a Tab whose template holds one included,
-    /// or moving it to another machine or profile, and reading the page registry; the connection
+    /// lets Agents use web pages is off: opening a page, a Tab or Workspace layout whose template
+    /// holds one included, or moving it to another machine or profile, and reading the page registry; the connection
     /// refuses page operations itself. Closing or moving a page, the profile catalog and layout
     /// reads stay open, since none of them reads what a page holds.
     fn agent_pages_refusal(&self, request: &WorkbenchRequest) -> Option<WorkbenchResponse> {
@@ -726,6 +734,7 @@ impl WorkbenchService {
                     | WorkbenchAction::WebContentSetMachine { .. }
                     | WorkbenchAction::WebContentSetProfile { .. } => true,
                     WorkbenchAction::TabCreateLayout { layout, .. } => layout.root().holds_page(),
+                    WorkbenchAction::WorkspaceReplaceLayout { layout, .. } => layout.holds_page(),
                     _ => false,
                 } =>
             {

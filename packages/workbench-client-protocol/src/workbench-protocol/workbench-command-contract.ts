@@ -64,6 +64,7 @@ import {
 } from './workbench-notification-contract';
 import {
 	WorkbenchLayoutTemplateSchema,
+	WorkbenchWorkspaceLayoutTemplateSchema,
 	WORKBENCH_MAXIMUM_ENCODED_LAYOUT_COMMAND_BYTES,
 } from './workbench-layout-template-contract';
 import {
@@ -525,6 +526,17 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 		.strictObject({
 			kind: z.literal('workspace.close-if-idle'),
 			workspaceId: WorkbenchWorkspaceIdSchema,
+			// A person confirmed leaving the pages it closes that are known to ask before they are left.
+			leaveConfirmed: z.boolean().optional(),
+		})
+		.readonly(),
+	// Replaces a Workspace's Areas with a template's, answered and read as a Workspace Close; sent
+	// only to a Server that lists `workbench-areas`.
+	z
+		.strictObject({
+			kind: z.literal('workspace.replace-layout'),
+			workspaceId: WorkbenchWorkspaceIdSchema,
+			layout: WorkbenchWorkspaceLayoutTemplateSchema,
 			// A person confirmed leaving the pages it closes that are known to ask before they are left.
 			leaveConfirmed: z.boolean().optional(),
 		})
@@ -1082,7 +1094,11 @@ export const WorkbenchRequestSchema = z
 		if (value.kind === 'workbench.panel-graphics') maximum = GRAPHICS_REQUEST_BYTES;
 		if (value.kind === 'workbench.agent-integration')
 			maximum = WORKBENCH_MAXIMUM_ENCODED_AGENT_INTEGRATION_REQUEST_BYTES;
-		if (value.kind === 'workbench.command' && value.action.kind === 'tab.create-layout')
+		if (
+			value.kind === 'workbench.command' &&
+			(value.action.kind === 'tab.create-layout' ||
+				value.action.kind === 'workspace.replace-layout')
+		)
 			maximum = WORKBENCH_MAXIMUM_ENCODED_LAYOUT_COMMAND_BYTES;
 		if (
 			value.kind === 'workbench.command' &&
