@@ -438,6 +438,19 @@
 						}
 					},
 					"required": ["kind", "presentationId", "expectedBinding", "intent"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "interface"
+						},
+						"presentationId": {
+							"$ref": "#/$defs/identity"
+						}
+					},
+					"required": ["kind", "presentationId"]
 				}
 			]
 		},
@@ -885,6 +898,32 @@
 						}
 					},
 					"required": ["kind", "presentationId", "binding", "result"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "interface"
+						},
+						"presentationId": {
+							"$ref": "#/$defs/identity"
+						},
+						"binding": {
+							"anyOf": [
+								{
+									"$ref": "#/$defs/binding"
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
+						"interface": {
+							"$ref": "#/$defs/interface"
+						}
+					},
+					"required": ["kind", "presentationId", "binding", "interface"]
 				}
 			]
 		},
@@ -2078,6 +2117,233 @@
 				}
 			},
 			"required": ["status", "step", "steps", "typed", "reason"]
+		},
+		"interfaceSubject": {
+			"type": "array",
+			"minItems": 1,
+			"maxItems": 8,
+			"items": {
+				"$ref": "#/$defs/interfaceField"
+			}
+		},
+		"interfaceChoice": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"number": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/interfaceOption"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"label": {
+					"$ref": "#/$defs/interfaceField"
+				},
+				"meaning": {
+					"anyOf": [
+						{
+							"enum": [
+								"allow",
+								"allow-in-conversation",
+								"allow-always",
+								"deny",
+								"write-in",
+								"trust",
+								"exit"
+							]
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"writesSettings": {
+					"type": "boolean"
+				}
+			},
+			"required": ["number", "label", "meaning", "writesSettings"]
+		},
+		"interfaceChoices": {
+			"type": "array",
+			"minItems": 1,
+			"maxItems": 9,
+			"items": {
+				"$ref": "#/$defs/interfaceChoice"
+			}
+		},
+		"interfaceSurface": {
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "main"
+						},
+						"busy": {
+							"type": "boolean"
+						},
+						"draft": {
+							"type": "boolean"
+						},
+						"menu": {
+							"type": "boolean"
+						},
+						"queued": {
+							"type": "array",
+							"maxItems": 16,
+							"items": {
+								"type": "object",
+								"additionalProperties": false,
+								"properties": {
+									"text": {
+										"$ref": "#/$defs/interfaceText"
+									},
+									"sendable": {
+										"type": "boolean"
+									}
+								},
+								"required": ["text", "sendable"]
+							}
+						},
+						"subagent": {
+							"anyOf": [
+								{
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"name": {
+											"$ref": "#/$defs/interfaceField"
+										},
+										"tool": {
+											"$ref": "#/$defs/interfaceField"
+										},
+										"call": {
+											"$ref": "#/$defs/interfaceField"
+										}
+									},
+									"required": ["name", "tool", "call"]
+								},
+								{
+									"type": "null"
+								}
+							]
+						}
+					},
+					"required": ["kind", "busy", "draft", "menu", "queued", "subagent"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "dialog"
+						},
+						"dialog": {
+							"enum": ["command", "file-write"]
+						},
+						"subject": {
+							"$ref": "#/$defs/interfaceSubject"
+						},
+						"options": {
+							"$ref": "#/$defs/interfaceChoices"
+						}
+					},
+					"required": ["kind", "dialog", "subject", "options"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "question"
+						},
+						"index": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 255
+						},
+						"total": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 255
+						},
+						"question": {
+							"$ref": "#/$defs/interfaceField"
+						},
+						"options": {
+							"$ref": "#/$defs/interfaceChoices"
+						},
+						"skippable": {
+							"type": "boolean"
+						},
+						"writing": {
+							"type": "boolean"
+						}
+					},
+					"required": ["kind", "index", "total", "question", "options", "skippable", "writing"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "trust"
+						},
+						"subject": {
+							"$ref": "#/$defs/interfaceSubject"
+						},
+						"options": {
+							"$ref": "#/$defs/interfaceChoices"
+						}
+					},
+					"required": ["kind", "subject", "options"]
+				}
+			]
+		},
+		"interface": {
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "read"
+						},
+						"surface": {
+							"$ref": "#/$defs/interfaceSurface"
+						}
+					},
+					"required": ["kind", "surface"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"enum": ["unknown", "pending"]
+						}
+					},
+					"required": ["kind"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "absent"
+						},
+						"reason": {
+							"enum": ["no-agent", "unsupported-agent"]
+						}
+					},
+					"required": ["kind", "reason"]
+				}
+			]
 		}
 	}
 }

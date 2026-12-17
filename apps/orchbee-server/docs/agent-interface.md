@@ -2,12 +2,12 @@
 
 The conversation view lets a person act on an Agent through the Agent's own interface: send a
 message, stop a turn, answer a question, choose an option of a confirmation, approve a sub-agent.
-The Server carries out each such intent by typing the Agent's own keys into its terminal. This
-reference owns the rules of that typing: when a key may go in, how a screen is read, and what an
-answer means. The rules are the module `agent_interface`, which is pure;
+The Server carries out each such intent by typing the Agent's own keys into its terminal, and
+reads what the Agent shows into surfaces the view draws as cards. This reference owns the rules of
+that typing and reading: when a key may go in, how a screen is read, and what an answer means. The rules are the module `agent_interface`, which is pure;
 `local_terminal_service/agent_interface.rs` reads screens through the screen sampler and types
 through the Worker. The [Workbench contract](../../../schemas/workbench/README.md) owns the
-`interface-act` request and its answer, and the Terminal Host's
+`interface-act` request, the `interface` stream and their answers, and the Terminal Host's
 [runtime model](../../terminal-host/docs/runtime-model.md#screen-gated-input) owns the region gate
 each key passes.
 
@@ -51,6 +51,28 @@ as a usage row, so the Agent's own animation does not refuse it.
 - The runner never waits longer than a few seconds on one step, and the whole intent is bounded by
   its steps.
 
+## Surface streams
+
+A conversation view draws what the Agent shows as cards from the Panel Agent `interface` stream:
+the surface the screen reads as now, with each option the Agent draws, in order, and the words an
+intent names. A recognizer that knows what an option does says so, and marks each option that
+writes the Agent's own settings; a Client words the rest by their labels.
+
+- **Only while a stream is open.** A stream holds the terminal its Presentation shows, located
+  again at most once a second. The screen sampler reads a held terminal every turn, reads its
+  screen into a surface only when the frame changed, and drops the reading with the last stream
+  that holds the terminal, whether that stream closed or its connection ended.
+- **Only to Clients that ask for it.** A Client whose handshake answer does not list
+  `agent-interface-surface` is answered `unavailable`.
+- **Nothing logged.** A surface carries words from the Agent's screen, which is conversation
+  content: it stays in memory, reaches only the connection that holds the stream, and no
+  diagnostic names it.
+- **Unknown hands over.** A screen no surface matches whole, or one with words longer than an
+  intent names, reads `unknown`, and the Client gives the person the terminal itself. `pending`
+  stands until the first reading, and again whenever the sampler has not read the terminal for a
+  few seconds; `absent` says that no Agent runs there or that the Server reads none of its
+  screens.
+
 ## Recognizers and versions
 
 Surfaces are data in `resources/agent-interface/`, one file per Agent, compiled into the Server
@@ -72,8 +94,10 @@ scripts only after a compatibility check:
 3. Run the module's tests, which check every fixture reads as the surface it shows and that each
    script types exactly its keys and nothing on a screen that does not hold. Then try each intent
    on the real Agent with a development build's hidden helper,
-   `--agent-interface <terminal-id> '<intent JSON>'`, which prints the Server's answer; no
-   release accepts it.
+   `--agent-interface <terminal-id> '<intent JSON>'`, which prints the Server's answer, and watch
+   each surface with `--agent-interface <terminal-id> watch`, which prints what the terminal's
+   `interface` stream reads for half a minute, or `watch-conversation` for its `conversation`
+   stream; no release accepts them.
 
 ## Antigravity CLI
 

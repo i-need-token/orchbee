@@ -79,6 +79,7 @@ pub fn settled_states(
         | PanelAgentOutcome::CompletionAcknowledged { .. }
         | PanelAgentOutcome::Conversation { .. }
         | PanelAgentOutcome::InterfaceActed { .. }
+        | PanelAgentOutcome::Interface { .. }
         | PanelAgentOutcome::PresentationsRead { .. }
         | PanelAgentOutcome::Explained { .. }
         | PanelAgentOutcome::Identified { .. }

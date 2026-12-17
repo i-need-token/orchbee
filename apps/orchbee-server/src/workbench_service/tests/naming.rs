@@ -39,6 +39,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         workbench_areas: true,
         workbench_web_pages: true,
         agent_conversation: true,
+        agent_interface_surface: true,
     };
     for (reason, named, older) in [
         (

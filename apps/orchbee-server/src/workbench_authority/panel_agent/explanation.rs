@@ -45,6 +45,7 @@ impl WorkbenchAuthority {
             | Outcome::CompletionAcknowledged { .. }
             | Outcome::Conversation { .. }
             | Outcome::InterfaceActed { .. }
+            | Outcome::Interface { .. }
             | Outcome::PresentationsRead { .. }
             | Outcome::Explained { .. }
             | Outcome::Identified { .. }

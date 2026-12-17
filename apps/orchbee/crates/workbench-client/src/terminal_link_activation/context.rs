@@ -170,6 +170,7 @@ fn read_presentation_agent<G: Guard>(
         | PanelAgentOutcome::CompletionAcknowledged { .. }
         | PanelAgentOutcome::Conversation { .. }
         | PanelAgentOutcome::InterfaceActed { .. }
+        | PanelAgentOutcome::Interface { .. }
         | PanelAgentOutcome::PresentationsRead { .. }
         | PanelAgentOutcome::Explained { .. }
         | PanelAgentOutcome::Identified { .. }
@@ -220,6 +221,7 @@ fn fence_presentation_agent<G: Guard>(
         | PanelAgentOutcome::CompletionAcknowledged { .. }
         | PanelAgentOutcome::Conversation { .. }
         | PanelAgentOutcome::InterfaceActed { .. }
+        | PanelAgentOutcome::Interface { .. }
         | PanelAgentOutcome::PresentationsRead { .. }
         | PanelAgentOutcome::Explained { .. }
         | PanelAgentOutcome::Identified { .. }

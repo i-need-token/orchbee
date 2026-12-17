@@ -3,10 +3,12 @@
 //! gate, so it is typed only while the rows it was decided on still hold, the Agent process is the
 //! one the intent began with, and nobody has typed since. `../../docs/agent-interface.md` owns the
 //! rules.
+mod surface;
+
 use std::collections::BTreeSet;
 use std::num::{NonZeroU16, NonZeroU32, NonZeroU64};
 use std::ops::Range;
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use orchbee_agent_observation_protocol::AgentReportProvider;
@@ -29,17 +31,20 @@ use crate::agent_interface::{
 };
 use crate::session_coordinator::{HostAgentRun, ProcessObservationTarget};
 use crate::worker_obcn_carrier::{WorkerOperationResult, WorkerRequestError, WorkerRequestHandle};
+pub(crate) use surface::InterfaceStream;
 
 /// How long one step waits for a screen it can decide on, or for the effect of its key.
 const STEP_TIME: Duration = Duration::from_secs(5);
 /// The wait between two reads of the same step.
 const READ_PAUSE: Duration = Duration::from_millis(60);
 
-/// The bundled recognizers, and the terminals an intent is under way in.
+/// The bundled recognizers, the terminals an intent is under way in, and those whose interface
+/// a stream reads.
 #[derive(Default)]
 pub(super) struct AgentInterfaces {
     recognizers: OnceLock<Option<Recognizers>>,
     running: Mutex<BTreeSet<[u8; 16]>>,
+    surfaces: Arc<surface::Surfaces>,
 }
 
 /// One terminal's claim to an intent, released when dropped.

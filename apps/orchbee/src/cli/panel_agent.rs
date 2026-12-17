@@ -63,6 +63,7 @@ impl Answer {
                 | PanelAgentOutcome::ConfirmationChosen { .. }
                 | PanelAgentOutcome::Conversation { .. }
                 | PanelAgentOutcome::InterfaceActed { .. }
+                | PanelAgentOutcome::Interface { .. }
                 | PanelAgentOutcome::CompletionAcknowledged { .. } => 5,
                 PanelAgentOutcome::Failed { reason } => match reason {
                     PanelAgentFailure::Denied

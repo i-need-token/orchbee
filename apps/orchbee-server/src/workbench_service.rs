@@ -3,6 +3,7 @@
 //! topology itself or treat a Client control's acceptance as completed presentation.
 
 mod agent_conversations;
+mod agent_interfaces;
 mod agent_view;
 mod configured_commands;
 mod events;
@@ -132,6 +133,7 @@ impl WorkbenchService {
             names_source_exited: false,
             named: Naming::default(),
             conversations: Arc::default(),
+            interfaces: agent_interfaces::AgentInterfaces::default(),
             page_operations: pages::PageOperations::default(),
         }
     }
@@ -187,6 +189,7 @@ impl WorkbenchService {
                 | orchbee_workbench_protocol::PanelAgentAction::Confirmations { .. } => self.policy.read,
                 // Following the record it names needs terminal creation on the File Bar.
                 orchbee_workbench_protocol::PanelAgentAction::Conversation { .. } => self.policy.read && self.policy.create_terminal,
+                orchbee_workbench_protocol::PanelAgentAction::Interface { .. } => self.policy.read,
                 orchbee_workbench_protocol::PanelAgentAction::Report { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::ReportPresentation { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::ConfirmationChoose { .. }
@@ -1322,6 +1325,8 @@ pub(crate) struct WorkbenchClientConnection<'a> {
     view_lane: std::sync::Mutex<Option<orchbee_workbench_protocol::MultiplexLaneId>>,
     /// The Agent conversations this connection shows, which its File Bar relay follows.
     conversations: Arc<AgentConversations>,
+    /// The Agent interfaces this connection reads, whose terminals the Server reads for it.
+    interfaces: agent_interfaces::AgentInterfaces,
     event_capture: Arc<std::sync::atomic::AtomicBool>,
     events: std::sync::Mutex<
         std::collections::BTreeMap<
@@ -1395,6 +1400,44 @@ impl WorkbenchClientConnection<'_> {
             outcome,
         }
     }
+    /// The interface the Agent of a Presentation shows now, for this connection's interface
+    /// stream `request`: only a Client whose answer lists `agent-interface-surface` reads one.
+    fn agent_interface(
+        &self,
+        request: &orchbee_workbench_protocol::PanelAgentRequest,
+        presentation: &orchbee_workbench_protocol::TerminalPresentationId,
+    ) -> orchbee_workbench_protocol::PanelAgentResult {
+        use orchbee_workbench_protocol::{
+            PanelAgentFailure as Failure, PanelAgentOutcome as Outcome, PanelAgentResult,
+        };
+        let answer = if !self.named.agent_interface_surface {
+            Err(Failure::Unavailable)
+        } else if !self.service.policy.read {
+            Err(Failure::Denied)
+        } else {
+            self.interfaces
+                .answer(&request.request_id, presentation, |held| {
+                    self.service.terminals.locate_agent_interface(
+                        &request.session_id,
+                        presentation,
+                        held,
+                    )
+                })
+        };
+        PanelAgentResult {
+            protocol_version: request.protocol_version,
+            request_id: request.request_id.clone(),
+            session_id: request.session_id.clone(),
+            outcome: match answer {
+                Ok((binding, interface)) => Outcome::Interface {
+                    presentation_id: presentation.clone(),
+                    binding,
+                    interface: Box::new(interface),
+                },
+                Err(reason) => Outcome::Failed { reason },
+            },
+        }
+    }
     /// Forgets this connection's title listening. When it was in front, the Clients still listening
     /// are asked again, so the one now in front shows the current title without waiting for
     /// another change.
@@ -1431,6 +1474,14 @@ impl WorkbenchClientConnection<'_> {
                 ) =>
             {
                 self.conversations.end(&request.request_id);
+            }
+            WorkbenchRequest::PanelAgent(request)
+                if matches!(
+                    request.action,
+                    orchbee_workbench_protocol::PanelAgentAction::Interface { .. }
+                ) =>
+            {
+                self.interfaces.end(&request.request_id);
             }
             WorkbenchRequest::PageHost(request)
                 if matches!(
@@ -1605,6 +1656,14 @@ impl WorkbenchClientConnection<'_> {
         {
             return WorkbenchExecution::Response(WorkbenchResponse::PanelAgent(
                 self.agent_conversation(agent, presentation_id),
+            ));
+        }
+        if let WorkbenchRequest::PanelAgent(agent) = &request
+            && let orchbee_workbench_protocol::PanelAgentAction::Interface { presentation_id } =
+                &agent.action
+        {
+            return WorkbenchExecution::Response(WorkbenchResponse::PanelAgent(
+                self.agent_interface(agent, presentation_id),
             ));
         }
         if let WorkbenchRequest::WorkspaceGit(read) = &request {
@@ -1931,6 +1990,8 @@ pub(crate) struct Naming {
     /// `agent-conversation`: the Panel Agent `conversation` stream, whose records the connection
     /// follows on its File Bar.
     pub(crate) agent_conversation: bool,
+    /// `agent-interface-surface`: the Panel Agent `interface` stream.
+    pub(crate) agent_interface_surface: bool,
 }
 impl Naming {
     /// How this Client reads the projection.

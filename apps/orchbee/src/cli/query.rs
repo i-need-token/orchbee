@@ -768,6 +768,20 @@ pub(crate) fn stream_snapshot(
     deadline: Instant,
     wake: Option<BorrowedFd<'_>>,
 ) -> Result<(LocalClient, Snapshot), Failure> {
+    admitted_snapshot(deadline, wake, false)
+}
+
+/// `stream_snapshot` on a connection that carries multiplexed streams: the Server decides how a
+/// connection is carried from its first record, so the upgrade comes before the Snapshot read.
+pub(crate) fn multiplexed_snapshot(deadline: Instant) -> Result<(LocalClient, Snapshot), Failure> {
+    admitted_snapshot(deadline, None, true)
+}
+
+fn admitted_snapshot(
+    deadline: Instant,
+    wake: Option<BorrowedFd<'_>>,
+    multiplexed: bool,
+) -> Result<(LocalClient, Snapshot), Failure> {
     let (cohort, session) =
         session_preamble(deadline.min(Instant::now() + COHORT_BUDGET), || Ok(()))?;
     let mut client = LocalClient::connect_before_cancellable(
@@ -777,6 +791,11 @@ pub(crate) fn stream_snapshot(
         wake,
     )
     .map_err(classify_connect)?;
+    if multiplexed {
+        client = client
+            .into_multiplexed()
+            .map_err(|_| Failure::new(FailureKind::ServiceUnavailable))?;
+    }
     let outcome = crate::agent_runtime::startup::snapshot::read(&mut client, deadline, wake)
         .map_err(classify_snapshot)?;
     match outcome {

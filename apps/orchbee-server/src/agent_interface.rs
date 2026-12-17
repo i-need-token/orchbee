@@ -1,16 +1,20 @@
 //! The conversation view's actions on an Agent's own interface: recognizers that read what the
 //! Agent shows into structured surfaces, and scripts that turn a person's intent into keys typed
 //! one at a time, each only while the rows it was decided on still hold. Everything here is pure;
-//! `local_terminal_service::agent_interface` reads screens and types the keys.
+//! `local_terminal_service::agent_interface` reads screens, carries surfaces to conversation views
+//! and types the keys.
 //! `../docs/agent-interface.md` owns the rules.
 mod drive;
 mod recognizer;
 mod script;
+mod surface;
 
 pub(crate) use drive::{Capture, Terminal, Typed, drive};
 pub(crate) use recognizer::Recognizers;
 use script::Next;
 pub(crate) use script::{Intent, Outcome, Script, StepKey, Stop};
+use serde::Deserialize;
+pub(crate) use surface::interface;
 
 /// One screen as the Terminal Host draws it: the text of each visible row, top to bottom, and
 /// where the cursor stands, if it is shown.
@@ -123,10 +127,35 @@ pub(crate) enum Surface {
     Question(Question),
 }
 
+/// What choosing an option does, as the conversation view words it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Meaning {
+    Allow,
+    AllowInConversation,
+    AllowAlways,
+    Deny,
+    WriteIn,
+    Trust,
+    Exit,
+}
+
+/// What a recognizer knows of one option: what choosing it does, and whether that writes the
+/// Agent's own settings.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct OptionMeaning {
+    pub(crate) meaning: Meaning,
+    #[serde(default)]
+    pub(crate) settings: bool,
+}
+
 /// A recognized screen: the surface, and the rows each decision about it may be gated on.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Reading {
     pub(crate) surface: Surface,
+    /// What each option of a dialog or a question does, in order, where the recognizer knows.
+    meanings: Vec<Option<OptionMeaning>>,
     /// The block's rows, from its first row to its last row that is not blank.
     block: std::ops::Range<usize>,
     /// The rows of the main screen's prompt box and of its sub-agent request.
@@ -151,6 +180,12 @@ pub(crate) enum Anchor {
 }
 
 impl Reading {
+    /// What each option of the surface's dialog or question does, in the order drawn, where the
+    /// recognizer knows; empty for the main screen.
+    pub(crate) fn meanings(&self) -> &[Option<OptionMeaning>] {
+        &self.meanings
+    }
+
     /// The rows a key decided on `anchor` is gated on: the anchor's rows and every row of the
     /// block joined to them without a row that changes on its own. Rows that change on their own
     /// at the block's foot, such as agy's usage row, are never gated.

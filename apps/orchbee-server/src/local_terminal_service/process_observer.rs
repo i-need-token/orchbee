@@ -370,7 +370,8 @@ fn turn(
     // The cadence still follows every known Agent, shown or not, so a terminal that some Client
     // shows is sampled as often as before, and so is one whose Agent's confirmation run is on
     // while the Agent works or shows a prompt the run will press, so a prompt is read as it
-    // appears and pressed its settle time later; any other waits about a second.
+    // appears and pressed its settle time later, and one whose interface a conversation view
+    // reads; any other waits about a second.
     let interval = if agents.is_empty() {
         DISCOVERY_INTERVAL
     } else {
@@ -381,6 +382,7 @@ fn turn(
     let due = |target: &ProcessObservationTarget| {
         service.shown_terminals.contains(target.target)
             || watched.contains(&target.target)
+            || service.reads_agent_interface(target.target)
             || schedule
                 .sampled
                 .get(&target.key())

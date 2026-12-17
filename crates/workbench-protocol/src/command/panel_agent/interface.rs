@@ -61,7 +61,7 @@ pub enum AgentInterfaceIntent {
     Approve { name: String, call: String },
 }
 
-fn text(value: &str) -> bool {
+pub(super) fn text(value: &str) -> bool {
     !value.trim().is_empty()
         && value.len() <= MAXIMUM_AGENT_INTERFACE_TEXT_BYTES
         // The Terminal Host pastes no control character other than a tab or a line break.
@@ -70,7 +70,7 @@ fn text(value: &str) -> bool {
             .all(|c| c == '\t' || c == '\n' || !c.is_control())
 }
 
-fn field(value: &str) -> bool {
+pub(super) fn field(value: &str) -> bool {
     !value.trim().is_empty()
         && value.len() <= MAXIMUM_AGENT_INTERFACE_FIELD_BYTES
         && !value.chars().any(char::is_control)

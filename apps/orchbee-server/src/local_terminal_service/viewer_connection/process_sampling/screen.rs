@@ -848,15 +848,19 @@ pub(super) fn observe(
     };
     let identify = viewer.service.agent_run_identifier(viewer.target);
     let selected = identify(&before);
-    // The run both samples name and the screen captured between them, for a confirmation decision.
+    let interface = viewer.service.reads_agent_interface(viewer.target);
+    // The run both samples name and the screen captured between them, for a confirmation decision
+    // and the Agent's interface.
     let mut bracketed = None;
     let (sample, detection) = if let Some(selected) = selected {
         let status = reported_detection(
             projection.and_then(|frame| frame.program_status),
             selected.created(),
         );
-        // A confirmation decision reads the screen even when a status report decides the state.
+        // A confirmation decision and a conversation view read the screen even when a status
+        // report decides the state.
         let captured = (status.is_none()
+            || interface
             || viewer.service.reads_agent_confirmation(selected.provider))
         .then(|| {
             screen.as_ref().and_then(|screen| {
@@ -921,6 +925,16 @@ pub(super) fn observe(
             }),
         detection.map(|detection| detection.state),
     );
+    if interface && !stop.load(Ordering::Acquire) {
+        viewer.service.observe_agent_interface(
+            viewer.target,
+            selected,
+            agent
+                .zip(captured.as_ref())
+                .zip(projection)
+                .map(|((agent, captured), frame)| (agent, captured.text.as_str(), frame)),
+        );
+    }
     if !stop.load(Ordering::Acquire)
         && let Some((resumes, agent)) = quota_resumes.zip(agent)
         && let Some(frame) = projection
