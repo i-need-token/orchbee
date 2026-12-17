@@ -164,7 +164,8 @@ pub(super) struct Host {
     _client: LocalClient,
     origin: LocalClientOrigin,
     session_id: SessionId,
-    /// The revision the connection's snapshot had, which a page host's update only names.
+    /// The revision a command names: the connection's snapshot's, or the one the last refusal named.
+    /// A page host's update only names it, while a profile's deletion completes at the current one.
     revision: WorkbenchRevision,
     desktop: NonZeroU32,
     wakeup: UiWakeup,
@@ -467,6 +468,14 @@ impl Host {
             if let Some(sending) = self.sending.take() {
                 let answer = answer.filter(|answer| answers(answer, &sending.request_id));
                 if let Purpose::Complete(profile_id) = &sending.purpose
+                    && let Some(revision) = moved_past(answer.as_ref())
+                    && revision > self.revision
+                {
+                    self.revision = revision;
+                    self.complete(profile_id.clone());
+                    continue;
+                }
+                if let Purpose::Complete(profile_id) = &sending.purpose
                     && !deleted(answer.as_ref())
                     && let Some(attachment) = &mut self.attachment
                 {
@@ -500,6 +509,21 @@ fn answers(answer: &WorkbenchResponse, request_id: &WorkbenchRequestId) -> bool 
         WorkbenchResponse::PageHost(result) => &result.request_id == request_id,
         WorkbenchResponse::Command(result) => &result.request_id == request_id,
         _ => false,
+    }
+}
+
+/// The Session's revision, when `answer` refuses a command because the layout changed since the
+/// revision it named. Nothing was committed, so the command may go again at this one.
+fn moved_past(answer: Option<&WorkbenchResponse>) -> Option<WorkbenchRevision> {
+    let Some(WorkbenchResponse::Command(result)) = answer else {
+        return None;
+    };
+    match result.outcome {
+        WorkbenchCommandOutcome::Rejected {
+            revision,
+            reason: WorkbenchRejectionReason::RevisionMismatch,
+        } => Some(revision),
+        _ => None,
     }
 }
 
