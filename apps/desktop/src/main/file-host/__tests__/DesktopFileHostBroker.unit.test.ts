@@ -80,14 +80,14 @@ describe('DesktopFileHostBroker', () => {
 		const { broker, port, runtime } = createBroker();
 		port.emit({ type: 'desktop-file-host-unsaved-changed', unsaved: true });
 		expect(broker.unsaved).toBe(true);
-		expect(broker.askQuit(1)).toBe(true);
+		expect(broker.askQuit(1, [])).toBe(true);
 		port.emit({ proceed: false, quitId: 1, type: 'desktop-file-host-quit-answered' });
 		expect({ answers: runtime.quitAnswered.mock.calls, asked: port.messages }).toEqual({
 			answers: [[1, false]],
-			asked: [{ quitId: 1, type: 'desktop-file-host-quit-requested' }],
+			asked: [{ pages: [], quitId: 1, type: 'desktop-file-host-quit-requested' }],
 		});
 		port.emitClose();
-		expect({ asked: broker.askQuit(2), ended: runtime.ended.mock.calls.length }).toEqual({
+		expect({ asked: broker.askQuit(2, []), ended: runtime.ended.mock.calls.length }).toEqual({
 			asked: false,
 			ended: 1,
 		});

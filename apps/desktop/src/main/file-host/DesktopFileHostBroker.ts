@@ -86,9 +86,12 @@ export class DesktopFileHostBroker {
 		this.#port.start();
 	}
 
-	/** Asks the page whether a quit may go ahead; false once the port has ended or before it starts. */
-	askQuit(quitId: number): boolean {
-		return this.#post({ quitId, type: 'desktop-file-host-quit-requested' });
+	/**
+	 * Asks the page whether a quit may go ahead, naming the web pages that asked before they were
+	 * left; false once the port has ended or before it starts.
+	 */
+	askQuit(quitId: number, pages: readonly string[]): boolean {
+		return this.#post({ pages: [...pages], quitId, type: 'desktop-file-host-quit-requested' });
 	}
 
 	/**

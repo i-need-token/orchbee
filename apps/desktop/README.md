@@ -463,6 +463,13 @@ pages asked, while the others load again. Pages that left load again at their ad
 logins are cleared. A named profile's deletion clears its logins on every machine the same way,
 without leave checks.
 
+Before Desktop quits, the window closes, or the window leaves for another version or Session, the
+leave check of every page runs at once, the Peek's included: one that asks before it is left stays
+as it is, and the question about leaving names it; one that leaves unloads as for the Server, and a
+Peek that leaves ends. The pages that left load again at once when the window stays after all
+([Unsaved edits](docs/window-lifecycle.md#unsaved-edits)). The web-pages port carries the same
+check and the stay that follows, for the document to run before it shows another Session.
+
 A page is sandboxed and context-isolated, with no preload, Node or `<webview>`, and holds no bridge
 into Orchbee. Its frames navigate only to `http`, `https`, `blob`, `about:blank` and `about:srcdoc`,
 and its subframes also to `data`; no page opens another program through its protocol. A link that opens a window, and a script's window without a size of its own, open no window: the document hears the request and opens the address as a new page beside it. A script's window at a size of its own, as a sign-in opens, is the page's popup instead, made from the contents Chromium created for it, so `window.opener`, its messages and `popup.closed` work as in Chrome; it shows over the page's place, below a header the document draws at the height each layout slot gives, in the page's partition under the same rules, and only the last popup a page opened shows. A popup ends when it closes itself or the person closes it from the header, taking the popups it opened with it, and the one beneath shows again. The page beneath keeps running at full speed, though it reads as hidden, so it answers its popup at once; the keyboard moves into a popup that opens while the person is in its page, and back once it closes. A hidden page asks for neither, and a page asks for at most five at once, one more every two seconds, and holds four popups at most. The document's zoom, find and DevTools requests act on the popup while one shows, and its navigation on the page. A page asks the person through the document for the camera, the microphone,

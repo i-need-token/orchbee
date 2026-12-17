@@ -180,6 +180,8 @@ export class DesktopWebPages {
 	#downloadIds = 0;
 	readonly #downloads = new Map<number, { readonly item: DownloadItem; readonly path: string }>();
 	readonly #unloaded = new Map<string, UnloadedPage>();
+	/** The contents whose pages `leaveAll` unloaded, which `keepAll` loads again. */
+	readonly #leftAll = new Set<string>();
 	/** What the page host reported last of each content, and where its reports go. */
 	readonly #reported = new Map<string, string>();
 	#reportListener: PageReports | null = null;
@@ -359,6 +361,47 @@ export class DesktopWebPages {
 		return true;
 	}
 
+	/** Whether the window runs a page, whose leave check `leaveAll` runs. */
+	get running(): boolean {
+		return this.#running().length > 0;
+	}
+
+	/** Whether a page the window runs asked before it was left since its document loaded. */
+	get confirmsLeaving(): boolean {
+		return this.#running().some((page) => page.confirmsLeaving);
+	}
+
+	/**
+	 * Runs the leave check of every page the window runs, as before Desktop quits, the window closes,
+	 * or the window shows another Session or version: a page that asks before it is left stays as it
+	 * is, and the others unload, the Peek's page ending the Peek. An unloaded page loads again shortly
+	 * where the layout shows it, unless the window leaves first. Resolves the contents whose pages ask.
+	 */
+	async leaveAll(): Promise<string[]> {
+		const asking: string[] = [];
+		const checks = [...this.#pages.keys()].map(async (contentId) => {
+			if (await this.unload(contentId)) this.#leftAll.add(contentId);
+			else asking.push(contentId);
+		});
+		const peek = this.#peek;
+		const peekPage = peek?.page;
+		if (peek !== null && peekPage !== null && peekPage !== undefined) {
+			const leaving = peekPage.unload().then((left) => {
+				if (!left) asking.push(peekPage.contentId);
+				else this.#endPeek(peek, 'closed');
+			});
+			checks.push(leaving);
+		}
+		await Promise.all(checks);
+		return asking;
+	}
+
+	/** Loads the pages `leaveAll` unloaded again at once, as the window stays after all. */
+	keepAll(): void {
+		for (const contentId of this.#leftAll) this.reload(contentId);
+		this.#leftAll.clear();
+	}
+
 	/**
 	 * Lets Agents use the pages, or no longer: then every page's debug connection closes, its
 	 * programs' connections with it and its token void, and none opens until they may again.
@@ -457,6 +500,17 @@ export class DesktopWebPages {
 				return;
 			case 'desktop-web-profile-clear-requested':
 				this.#clearLogins(message);
+				return;
+			case 'desktop-web-pages-leave-requested': {
+				const { leaveId } = message;
+				this.leaveAll().then(
+					(contentIds) => this.#send({ contentIds, leaveId, type: 'desktop-web-pages-left' }),
+					() => this.#send({ contentIds: [], leaveId, type: 'desktop-web-pages-left' }),
+				);
+				return;
+			}
+			case 'desktop-web-pages-stay-requested':
+				this.keepAll();
 				return;
 			default:
 				this.#receiveForPage(message);

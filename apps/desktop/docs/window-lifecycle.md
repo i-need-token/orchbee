@@ -60,8 +60,9 @@ the normal Electron maximize, unmaximize, and full-screen events consumed by per
 
 Focusing an existing minimized or hidden window first restores and shows it, then focuses it.
 Closing the window or quitting ends only this Client, never its Session, so the window asks nothing
-before it closes unless the File Bar holds unsaved edits ([Unsaved edits](#unsaved-edits)), and the
-window's place is captured at close and flushed before the process exits. A window started
+before it closes unless the File Bar holds unsaved edits or a web page asks before it is left
+([Unsaved edits](#unsaved-edits)), and the window's place is captured at close and flushed before
+the process exits. A window started
 hidden for automation neither restores nor records its place.
 
 ## Running in the notification area
@@ -207,15 +208,22 @@ Code's save question about every Workspace's unsaved files, a gone Workspace's a
 for a machine the window does not show included. The page's answer lets the quit or close go ahead,
 or cancels it and changes nothing else.
 
+The window's web pages hold a quit or close the same way, as Chrome runs their leave checks before
+it quits: while the window runs any, `DesktopQuitVeto` first runs the leave check of every page.
+The pages that leave unload, and load again at once if Desktop stays after all, or shortly by
+themselves; those that ask before they are left stay, and the question names them. Only a page that
+asks, or an unsaved edit, makes the window ask; otherwise the quit or close goes ahead unasked.
+
 - What Main does that ends in a quit, a close or a stopped Session asks the same question before it
   starts, because nothing can be saved once the Session has stopped: Stop All Sessions and Quit…
   after its confirmation, a terminal Host's replacement before its stop, and a switch to another
   window version before it starts that version's Client and again before it starts the launcher,
-  which waits for this window to end. A switch the window makes by itself, which nobody pressed, does not ask before
-  that Client: it waits while edits are unsaved and tries again later. Cancelling the question stops
-  and starts nothing, and is not reported as a failure.
-  Edits the person let go unsaved are not asked about again by the quit or close that follows, unless
-  Desktop stays after all, as when the stop fails.
+  which waits for this window to end. A switch the window makes by itself, which nobody pressed,
+  does not ask before that Client: it waits while edits are unsaved or a web page is known to ask
+  before it is left, and tries again later. Cancelling the question stops and starts nothing, and
+  is not reported as a failure. Edits the person let go unsaved, and pages whose leave checks ran,
+  are not asked about again by the quit or close that follows, unless Desktop stays after all, as
+  when the stop fails.
 - The page asks it itself before it shows another Session, or stops or deletes the one the window
   shows. Before it closes Workspaces or removes their worktrees, it asks about their files alone.
 - A second quit, close or leave while the question waits joins it, and a quit joined to a close

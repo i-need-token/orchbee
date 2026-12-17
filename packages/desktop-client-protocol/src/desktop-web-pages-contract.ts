@@ -7,7 +7,7 @@ const DesktopWebIdentitySchema = z
 	.refine((value) => /[1-9a-f]/u.test(value), 'An identity is never all zero');
 
 /** The web content a message is about, by the `contentId` the Session's Workbench gave it. */
-const DesktopWebPageIdSchema = DesktopWebIdentitySchema;
+export const DesktopWebPageIdSchema = DesktopWebIdentitySchema;
 
 /** Main's number for one question about a page, one still, or one download, which an answer names. */
 const DesktopWebPageNumberSchema = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
@@ -165,6 +165,9 @@ function uniqueContents(items: readonly { readonly contentId: string }[]): boole
  *   in the layout without loading again.
  * - The person clearing a profile's logins on this computer, on every machine, with the leave check
  *   of the pages that use it unless the person chose to leave them.
+ * - Before the document shows another Session, the leave check of every page the window runs, and
+ *   that the window stays after all, which loads the pages the check unloaded again at once; they
+ *   load again shortly by themselves too.
  */
 export const DesktopWebPagesRendererMessageSchema = z.discriminatedUnion('type', [
 	z.strictObject({
@@ -277,6 +280,11 @@ export const DesktopWebPagesRendererMessageSchema = z.discriminatedUnion('type',
 		profile: DesktopWebLoginsSchema,
 		type: z.literal('desktop-web-profile-clear-requested'),
 	}),
+	z.strictObject({
+		leaveId: DesktopWebPageNumberSchema,
+		type: z.literal('desktop-web-pages-leave-requested'),
+	}),
+	z.strictObject({ type: z.literal('desktop-web-pages-stay-requested') }),
 ]);
 
 /** A failure Chromium names, as `net::ERR_CONNECTION_REFUSED` is named without its prefix. */
@@ -385,6 +393,8 @@ const DesktopWebPageDownloadSchema = z.strictObject({
  *   end, as it entered the layout, closed, or got no page from the Server.
  * - How clearing a profile's logins ended: cleared, the pages that use it loaded again; not cleared,
  *   as the pages it names ask before they are left, while the others load again; or failed.
+ * - The pages that ask before they are left, after the leave check of every page; the others
+ *   unloaded.
  */
 export const DesktopWebPagesMainMessageSchema = z.discriminatedUnion('type', [
 	z.strictObject({ sandboxed: z.boolean(), type: z.literal('desktop-web-pages-ready') }),
@@ -457,6 +467,11 @@ export const DesktopWebPagesMainMessageSchema = z.discriminatedUnion('type', [
 			z.strictObject({ kind: z.literal('failed') }),
 		]),
 		type: z.literal('desktop-web-profile-cleared'),
+	}),
+	z.strictObject({
+		contentIds: z.array(DesktopWebPageIdSchema).max(4096),
+		leaveId: DesktopWebPageNumberSchema,
+		type: z.literal('desktop-web-pages-left'),
 	}),
 ]);
 

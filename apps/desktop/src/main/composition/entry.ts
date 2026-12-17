@@ -452,7 +452,8 @@ function createWindowUpdate(): DesktopWindowUpdate {
 		askToLeave,
 		desktopRoot,
 		fallbackFrom: readFallbackFromVersion(process.argv),
-		holdsEdits: () => application?.unsavedEdits ?? false,
+		// A web page that asked before it was left holds a switch nobody pressed, as unsaved edits do.
+		holdsEdits: () => (application?.unsavedEdits ?? false) || (application?.pagesAsk ?? false),
 		installReady: (activeVersion, version) =>
 			desktopRoot === null
 				? Promise.resolve(false)
@@ -942,9 +943,12 @@ async function start(): Promise<void> {
 	background = await createBackground();
 	if (!windowHidden) {
 		const veto = new DesktopQuitVeto({
-			ask: (quitId) => application?.askToQuit(quitId) ?? false,
+			ask: (quitId, pages) => application?.askToQuit(quitId, pages) ?? false,
 			closeWindow: () => application?.window?.close(),
+			keepPages: () => application?.keepPages(),
+			leavePages: () => application?.leavePages() ?? Promise.resolve([]),
 			quit: () => app.quit(),
+			runsPages: () => application?.runsPages ?? false,
 			showWindow: () => void application?.openWindow().catch(() => undefined),
 			unsaved: () => application?.unsavedEdits ?? false,
 		});
@@ -1074,7 +1078,8 @@ if (app.requestSingleInstanceLock()) {
 }
 
 app.on('before-quit', (event) => {
-	// A quit that would drop the File Bar's unsaved work first waits for the person's answer.
+	// A quit that would drop the File Bar's unsaved work or leave web pages first waits for the pages'
+	// leave checks and the person's answer.
 	if (quitVeto?.holdQuit() === true) {
 		event.preventDefault();
 		background?.quitHeld();

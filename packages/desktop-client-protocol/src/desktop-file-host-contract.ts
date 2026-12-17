@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { DesktopWebPageIdSchema } from './desktop-web-pages-contract';
+
 /**
  * A path on this computer, in its system's own form: without NUL, at most the length of the
  * longest Windows extended-length path. Main also requires it to be absolute.
@@ -132,15 +134,16 @@ export const DesktopFileHostRendererMessageSchema = z.discriminatedUnion('type',
 
 /**
  * What Main sends the page over the same port: a quit, or a close of the window that ends its
- * document, which waits while the page holds unsaved work, as VS Code asks before it quits, and
- * which the page answers once, saying whether it may go ahead; a reload Main is about to do by
- * itself, which the page answers the same way; the path a Save As dialog chose, null when the person
- * cancelled it or another dialog was open; whether the person chose where a download goes, which Main
- * alone knows; how each step of one ended; and, as the document connects, the unsaved edits the
- * window's last document left.
+ * document, which waits while the page holds unsaved work or a web page asked before it was left,
+ * as VS Code asks before it quits, and which the page answers once, saying whether it may go ahead;
+ * a reload Main is about to do by itself, which the page answers the same way; the path a Save As
+ * dialog chose, null when the person cancelled it or another dialog was open; whether the person
+ * chose where a download goes, which Main alone knows; how each step of one ended; and, as the
+ * document connects, the unsaved edits the window's last document left.
  */
 export const DesktopFileHostMainMessageSchema = z.discriminatedUnion('type', [
 	z.strictObject({
+		pages: z.array(DesktopWebPageIdSchema).max(4096).optional(),
 		quitId: DesktopQuitIdSchema,
 		type: z.literal('desktop-file-host-quit-requested'),
 	}),
