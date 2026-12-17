@@ -1911,7 +1911,7 @@ fn paint_companions(
                     tab: tabs::TabDisplay {
                         position: index + 1,
                         active: index == area.shown(),
-                        label: shown.display_label(index),
+                        label: native.companion_tab_label(&area.location, shown, index + 1, locale),
                         mark: None,
                         unsaved: native.holds_unsaved(
                             (0..shown.panel_count()).filter_map(|index| shown.panel(index)),

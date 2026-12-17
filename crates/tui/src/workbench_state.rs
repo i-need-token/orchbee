@@ -4698,6 +4698,15 @@ impl<'a> WorkbenchClientView<'a> {
         self.state.companion_content(location, panel)
     }
 
+    /// The Panel of `tab`, a Tab of the Area of Tabs at `location`, that names it.
+    pub(crate) fn companion_naming_panel<'p>(
+        &self,
+        location: &crate::client_context::ClientContextLocation,
+        tab: &'p crate::workbench_projection::ClientTab,
+    ) -> Option<&'p crate::workbench_projection::ClientPanel> {
+        self.state.companion_naming_panel(location, tab)
+    }
+
     /// The terminal `panel` of the Area of Tabs at `location` shows, as a read-only view reads
     /// it, while that Area shows `tab` without the focus and keeps no viewer of its own coming
     /// for the pane.
