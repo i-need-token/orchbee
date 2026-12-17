@@ -27,6 +27,8 @@ type GroupLayoutChanged = NonNullable<
 
 /** The File Bar while it docks in the layout, at the width this window keeps for it. */
 interface WorkbenchDockedFileBarColumn {
+	/** Its place, which takes its landmark wherever the layout holds it. */
+	readonly content: React.ReactNode;
 	readonly defaultSize: string;
 	/** The divider between it and its neighbor side by side. */
 	readonly handle: React.ReactNode;
@@ -35,8 +37,6 @@ interface WorkbenchDockedFileBarColumn {
 	readonly minSize: string;
 	readonly onResize: NonNullable<React.ComponentProps<typeof ResizablePanel>['onResize']>;
 	readonly panelReference: React.RefObject<ResizablePanelHandle | null>;
-	/** Its landmark, with a top row for the edges it reaches. */
-	readonly renderContent: (place: WorkbenchDockedAreaPlace) => React.ReactNode;
 	/** The least its neighbor side by side keeps beside it. */
 	readonly terminalAreaMinSize: string;
 }
@@ -175,7 +175,7 @@ export function WorkbenchDockedLayout({
 					? null
 					: renderArea(node.terminalContextId, place);
 			case 'file-bar':
-				return fileBar?.column?.renderContent(place) ?? null;
+				return fileBar?.column?.content ?? null;
 			case 'split':
 				return holdsFileBar(node) && node.orientation === 'horizontal' ? (
 					<FileBarSplit
@@ -233,8 +233,6 @@ function FileBarSplit({
 	const alone = column !== null && !beside;
 	const fileBarFirst = split.first.kind === 'file-bar';
 	const [firstPlace, secondPlace] = splitPlaces(place, 'horizontal');
-	let fileBarPlace = place;
-	if (!alone) fileBarPlace = fileBarFirst ? firstPlace : secondPlace;
 	// Without the File Bar beside it, the neighbor reaches the edge the File Bar would take.
 	let neighborPlace = place;
 	if (column !== null) neighborPlace = fileBarFirst ? secondPlace : firstPlace;
@@ -242,7 +240,7 @@ function FileBarSplit({
 	const fileBarPanel =
 		column === null ? null : (
 			<SplitPanel column={alone ? null : column} id={column.id}>
-				{column.renderContent(fileBarPlace)}
+				{column.content}
 			</SplitPanel>
 		);
 	return (

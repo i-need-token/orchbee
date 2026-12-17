@@ -189,8 +189,8 @@ button.statusNoticeText {
 	background: var(--ob-sys-color-surface-hovered);
 }
 
-.fileBarOverlay > .fileBarPanel,
-.fileBarFill > .fileBarPanel {
+.fileBarOverlay .fileBarPanel,
+.fileBarFill .fileBarPanel {
 	flex: 1;
 	min-width: var(--ob-ref-space-0);
 }
@@ -294,6 +294,13 @@ button.statusNoticeText {
 	height: 100%;
 	min-height: 0;
 	background: var(--ob-sys-color-surface-subtle);
+}
+
+/* A place that shows the File Bar, with the element that moves between the places and holds its
+   landmark; neither adds a box. */
+.fileBarPlace,
+.fileBarPlace > * {
+	display: contents;
 }
 
 /* The File Bar's views, which lay out as the column's own; hidden while the active Workspace's
