@@ -100,6 +100,21 @@ impl Locale {
             Self::ZhCn => "关闭标签页？",
         }
     }
+    /// The Area of Tabs a person closes, with all its Tabs, by the name of the action they chose.
+    pub(crate) const fn close_area_title(self) -> &'static str {
+        match self {
+            Self::EnUs => "Close Area?",
+            Self::ZhCn => "关闭区域？",
+        }
+    }
+    /// The floating window a person closes, with all its Tabs, by the name of the action they
+    /// chose.
+    pub(crate) const fn close_floating_window_title(self) -> &'static str {
+        match self {
+            Self::EnUs => "Close Floating Window?",
+            Self::ZhCn => "关闭浮窗？",
+        }
+    }
 
     /// One sentence of facts with counts: the terminals a close ends and the retained output it
     /// discards. It serves one Tab, several Tabs and a Panel alike.

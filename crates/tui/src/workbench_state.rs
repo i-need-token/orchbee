@@ -92,7 +92,7 @@ pub(crate) use tab_close::{
 };
 #[cfg(test)]
 pub(crate) use tab_close::{CloseIntent, CloseReadMode, CloseSelection, CloseTarget};
-pub(crate) use tab_close::{CloseSetKind, close_set_targets};
+pub(crate) use tab_close::{CloseSetKind, CloseSetScope, close_set_targets};
 pub(crate) use tab_close::{CloseSetStatus, CloseStatusKind, CloseStatusToken};
 
 pub const OPERATION_TOTAL: Duration = Duration::from_secs(50);

@@ -74,8 +74,18 @@ pub(super) struct LocalFocus {
     presentation: Option<(TerminalPresentationId, Option<ClientTerminalBinding>)>,
 }
 
+/// What a person chose to close with a set of Tabs: the Tabs themselves, or the Area of Tabs or
+/// floating window that holds them, which its confirmation then names.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum CloseSetScope {
+    Tabs,
+    Area,
+    FloatingWindow,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct CloseSetCapture {
+    scope: CloseSetScope,
     first: CloseSelection,
     source: Arc<Snapshot>,
     tabs: Vec<WorkbenchTabId>,
@@ -90,6 +100,9 @@ impl CloseSetCapture {
     }
     pub(crate) fn count(&self) -> usize {
         self.tabs.len()
+    }
+    pub(crate) const fn scope(&self) -> CloseSetScope {
+        self.scope
     }
     pub(super) fn tabs(&self) -> &[WorkbenchTabId] {
         &self.tabs
@@ -592,6 +605,7 @@ impl WorkbenchClientState {
     fn capture_close_set(
         &self,
         ids: &[WorkbenchTabId],
+        scope: CloseSetScope,
     ) -> Result<CloseSetCapture, CloseStateError> {
         let tabs: Vec<_> = self
             .cache
@@ -613,6 +627,7 @@ impl WorkbenchClientState {
             .map(|(index, tab)| (index + 1, tab.display_label(index).into_owned()))
             .collect();
         Ok(CloseSetCapture {
+            scope,
             first,
             source: Arc::new(self.cache.canonical_snapshot().clone()),
             tabs,
@@ -622,7 +637,17 @@ impl WorkbenchClientState {
         })
     }
 
+    #[cfg(test)]
     pub(crate) fn open_close_set(&mut self, ids: &[WorkbenchTabId]) -> Result<(), CloseStateError> {
+        self.open_close_set_in(ids, CloseSetScope::Tabs)
+    }
+
+    /// Asks to close the Tabs `ids`, which close as `scope`, the choice the confirmation names.
+    pub(crate) fn open_close_set_in(
+        &mut self,
+        ids: &[WorkbenchTabId],
+        scope: CloseSetScope,
+    ) -> Result<(), CloseStateError> {
         if !self.close_confirmation_scope_available()
             || ids.is_empty()
             || self.close.set_active()
@@ -631,7 +656,7 @@ impl WorkbenchClientState {
         {
             return Err(CloseStateError::Busy);
         }
-        let capture = self.capture_close_set(ids)?;
+        let capture = self.capture_close_set(ids, scope)?;
         let token = CloseConfirmationToken(self.close.token().ok_or(CloseStateError::Busy)?);
         self.close.confirmation = Some(CloseConfirmation {
             token,
@@ -780,15 +805,16 @@ impl WorkbenchClientState {
                 if self.plan_tab_set_resend(request.clone(), deadline, admitted_at)? != *operation {
                     return Err(CloseStateError::StaleConfirmation);
                 }
-                let tabs = self
+                let (tabs, scope) = self
                     .close
                     .set
                     .as_ref()
-                    .map(|set| set.capture.tabs.clone())
-                    .unwrap_or_default();
+                    .map_or((Vec::new(), CloseSetScope::Tabs), |set| {
+                        (set.capture.tabs.clone(), set.capture.scope)
+                    });
                 // The unchanged members go again as they stand now, and so does the hidden
                 // confirmation of an if-idle set, which the Server's answer still decides.
-                let capture = self.capture_close_set(&tabs)?;
+                let capture = self.capture_close_set(&tabs, scope)?;
                 if self.close.set_confirmation_armed()
                     && let Some(CloseConfirmation {
                         intent: CloseIntent::Set(armed),
@@ -923,7 +949,7 @@ impl WorkbenchClientState {
         }
         let fresh = self
             .close_set_members_unchanged(armed)
-            .then(|| self.capture_close_set(armed.tabs()))
+            .then(|| self.capture_close_set(armed.tabs(), armed.scope))
             .and_then(Result::ok);
         match (fresh, &mut self.close.confirmation) {
             (
