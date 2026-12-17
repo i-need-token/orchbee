@@ -1,0 +1,179 @@
+//! The conversation view's actions on an Agent's own interface: recognizers that read what the
+//! Agent shows into structured surfaces, and scripts that turn a person's intent into keys typed
+//! one at a time, each only while the rows it was decided on still hold. Everything here is pure;
+//! `local_terminal_service::agent_interface` reads screens and types the keys.
+//! `../docs/agent-interface.md` owns the rules.
+mod drive;
+mod recognizer;
+mod script;
+
+pub(crate) use drive::{Capture, Terminal, Typed, drive};
+pub(crate) use recognizer::Recognizers;
+use script::Next;
+pub(crate) use script::{Intent, Outcome, Script, StepKey, Stop};
+
+/// One screen as the Terminal Host draws it: the text of each visible row, top to bottom, and
+/// where the cursor stands, if it is shown.
+pub(crate) struct Screen<'a> {
+    pub(crate) rows: &'a [String],
+    pub(crate) columns: u16,
+    pub(crate) cursor: Option<(u16, u16)>,
+}
+
+/// One option of a dialog, a question or a menu, as drawn.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Choice {
+    /// The number agy draws before the label, which types that option directly.
+    pub(crate) number: Option<u8>,
+    pub(crate) label: String,
+}
+
+/// What the prompt box holds.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum Composer {
+    Empty,
+    /// One of agy's hints, drawn where the text would be while the box is empty.
+    Placeholder,
+    /// The rows of a person's draft, without the prompt marker and indentation.
+    Draft(Vec<String>),
+}
+
+/// A message waiting in agy's queue, or one agy is sending into the running turn.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Queued {
+    pub(crate) text: String,
+    /// The key agy names for sending the waiting message into the turn at once; `None` once
+    /// agy is sending it.
+    pub(crate) send_key: Option<String>,
+}
+
+/// The last row of history when agy drew it itself.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum Notice {
+    Interrupted,
+    Error,
+}
+
+/// A sub-agent's request for approval above the prompt box.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct SubagentRequest {
+    pub(crate) name: String,
+    pub(crate) tool: String,
+    pub(crate) call: String,
+    pub(crate) approve_key: String,
+}
+
+/// agy's main screen: the prompt box and what agy draws around it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Main {
+    pub(crate) composer: Composer,
+    /// The spinner's text while a turn runs, such as `Generating...`.
+    pub(crate) activity: Option<String>,
+    /// The key the footer names for cancelling the running turn.
+    pub(crate) cancel_key: Option<String>,
+    pub(crate) queued: Vec<Queued>,
+    pub(crate) notice: Option<Notice>,
+    pub(crate) subagent: Option<SubagentRequest>,
+    /// The options of the open `/` menu.
+    pub(crate) menu: Option<Vec<Choice>>,
+}
+
+impl Main {
+    /// A turn runs: the spinner turns, or the footer offers to cancel.
+    pub(crate) fn busy(&self) -> bool {
+        self.activity.is_some() || self.cancel_key.is_some()
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum DialogKind {
+    Command,
+    FileWrite,
+    Trust,
+}
+
+/// A dialog that replaces the prompt box until it is answered.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Dialog {
+    pub(crate) kind: DialogKind,
+    /// The command's rows, the path as drawn, or the folder's rows.
+    pub(crate) subject: Vec<String>,
+    pub(crate) options: Vec<Choice>,
+    /// The index in `options` of the option marked `> `.
+    pub(crate) marked: usize,
+}
+
+/// A question from the agent.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Question {
+    pub(crate) index: u8,
+    pub(crate) total: u8,
+    pub(crate) text: String,
+    pub(crate) options: Vec<Choice>,
+    pub(crate) marked: usize,
+    pub(crate) skip_key: Option<String>,
+    /// The answer field's text, when the field is open.
+    pub(crate) answer: Option<String>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum Surface {
+    Main(Main),
+    Dialog(Dialog),
+    Question(Question),
+}
+
+/// A recognized screen: the surface, and the rows each decision about it may be gated on.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Reading {
+    pub(crate) surface: Surface,
+    /// The block's rows, from its first row to its last row that is not blank.
+    block: std::ops::Range<usize>,
+    /// The rows of the main screen's prompt box and of its sub-agent request.
+    composer: Option<std::ops::Range<usize>>,
+    subagent: Option<std::ops::Range<usize>>,
+    /// Rows inside the block that change on their own.
+    volatile: Vec<std::ops::Range<usize>>,
+}
+
+/// The part of a surface a decision rests on.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Anchor {
+    /// The whole block: a dialog or a question.
+    Block,
+    /// The prompt box and the rows joined to it.
+    Composer,
+    /// The prompt box down to the footer, whose hint the decision also rests on, with every row
+    /// between them.
+    ComposerFooter,
+    /// A sub-agent's request and the rows joined to it.
+    Subagent,
+}
+
+impl Reading {
+    /// The rows a key decided on `anchor` is gated on: the anchor's rows and every row of the
+    /// block joined to them without a row that changes on its own.
+    pub(crate) fn region(&self, anchor: Anchor) -> Option<std::ops::Range<usize>> {
+        let core = match anchor {
+            Anchor::Block => return Some(self.block.clone()),
+            Anchor::Composer | Anchor::ComposerFooter => self.composer.clone()?,
+            Anchor::Subagent => self.subagent.clone()?,
+        };
+        let still = |row: usize| !self.volatile.iter().any(|range| range.contains(&row));
+        let mut start = core.start;
+        while start > self.block.start && still(start - 1) {
+            start -= 1;
+        }
+        let mut end = core.end;
+        while end < self.block.end && still(end) {
+            end += 1;
+        }
+        if anchor == Anchor::ComposerFooter {
+            end = self.block.end;
+        }
+        Some(start..end)
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -146,6 +146,96 @@ const AgentConversationSchema = z.discriminatedUnion('kind', [
 		})
 		.readonly(),
 ]);
+const encodedBytes = (value: string) => new TextEncoder().encode(value).length;
+/**
+ * Text an intent sends or writes in: not blank, well formed, and no control character but a tab or
+ * a line break.
+ */
+const interfaceText = z
+	.string()
+	.refine(
+		(value) =>
+			trim(value).length > 0 &&
+			!/[\p{Cc}\uD800-\uDFFF]/u.test(value.replace(/[\t\n]/gu, '')) &&
+			encodedBytes(value) <= 6 * 1024,
+	);
+/** A question, label, name, call or subject row an intent names, as the Agent shows it. */
+const interfaceField = z
+	.string()
+	.refine(
+		(value) =>
+			trim(value).length > 0 && !/[\p{Cc}\uD800-\uDFFF]/u.test(value) && encodedBytes(value) <= 512,
+	);
+const interfaceOption = z.number().int().min(1).max(9);
+/**
+ * One intent of a person, with what they saw when they decided: the Server acts only while the
+ * Agent still shows exactly that.
+ */
+const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
+	z.strictObject({ kind: z.literal('send'), text: interfaceText }).readonly(),
+	z.strictObject({ kind: z.literal('send-now'), text: interfaceText }).readonly(),
+	z.strictObject({ kind: z.literal('stop') }).readonly(),
+	z
+		.strictObject({
+			kind: z.literal('answer'),
+			question: interfaceField,
+			option: interfaceOption,
+			label: interfaceField,
+		})
+		.readonly(),
+	z
+		.strictObject({ kind: z.literal('write-in'), question: interfaceField, text: interfaceText })
+		.readonly(),
+	z.strictObject({ kind: z.literal('skip'), question: interfaceField }).readonly(),
+	z
+		.strictObject({
+			kind: z.literal('choose'),
+			dialog: z.enum(['command', 'file-write']),
+			subject: z.array(interfaceField).min(1).max(8).readonly(),
+			option: interfaceOption,
+			label: interfaceField,
+		})
+		.readonly(),
+	z
+		.strictObject({ kind: z.literal('approve'), name: interfaceField, call: interfaceField })
+		.readonly(),
+]);
+const interfaceCount = z.number().int().min(0).max(255);
+/** How far an intent got, never what the screen showed; `reason` is null exactly when it was confirmed. */
+const AgentInterfaceResultSchema = z
+	.strictObject({
+		status: z.enum(['confirmed', 'refused', 'unknown']),
+		step: interfaceCount.min(1),
+		steps: interfaceCount.min(1),
+		typed: interfaceCount,
+		reason: z
+			.enum([
+				'unknown-screen',
+				'state-changed',
+				'draft-present',
+				'unsupported',
+				'person-typed',
+				'agent-gone',
+				'not-delivered',
+				'no-effect',
+				'busy',
+			])
+			.nullable(),
+	})
+	.refine(({ status, step, steps, typed, reason }) => {
+		if (step > steps) {
+			return false;
+		}
+		switch (status) {
+			case 'confirmed':
+				return reason === null && step === steps && typed === steps;
+			case 'refused':
+				return reason !== null && typed < steps && (typed === step || typed + 1 === step);
+			case 'unknown':
+				return reason !== null && step === steps && typed === steps;
+		}
+	})
+	.readonly();
 const PanelAgentActionSchema = z.discriminatedUnion('kind', [
 	z
 		.strictObject({
@@ -267,6 +357,15 @@ const PanelAgentActionSchema = z.discriminatedUnion('kind', [
 	/** The record the Agent in the Presentation's terminal writes now, read only while it is shown. */
 	z
 		.strictObject({ kind: z.literal('conversation'), presentationId: TerminalPresentationIdSchema })
+		.readonly(),
+	/** Carries out one intent on the interface of the Agent in the Presentation's terminal. */
+	z
+		.strictObject({
+			kind: z.literal('interface-act'),
+			presentationId: TerminalPresentationIdSchema,
+			expectedBinding: WorkbenchPresentationBindingSchema,
+			intent: AgentInterfaceIntentSchema,
+		})
 		.readonly(),
 ]);
 /** Server-owned completion acknowledgement, independent of provider status and Client unread state. */
@@ -779,6 +878,15 @@ const PanelAgentOutcomeSchema = z.discriminatedUnion('kind', [
 			kind: z.literal('conversation'),
 			presentationId: TerminalPresentationIdSchema,
 			conversation: AgentConversationSchema,
+		})
+		.readonly(),
+	/** How far an intent on the Presentation's Agent got. */
+	z
+		.strictObject({
+			kind: z.literal('interface-acted'),
+			presentationId: TerminalPresentationIdSchema,
+			binding: WorkbenchPresentationBindingSchema,
+			result: AgentInterfaceResultSchema,
 		})
 		.readonly(),
 	z.strictObject({ kind: z.literal('failed'), reason: PanelAgentFailureSchema }).readonly(),

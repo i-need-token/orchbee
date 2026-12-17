@@ -64,6 +64,7 @@ fn state_context(
         | PanelAgentOutcome::Confirmations { .. }
         | PanelAgentOutcome::ConfirmationChosen { .. }
         | PanelAgentOutcome::Conversation { .. }
+        | PanelAgentOutcome::InterfaceActed { .. }
         | PanelAgentOutcome::PresentationsRead { .. }
         | PanelAgentOutcome::Explained { .. }
         | PanelAgentOutcome::Identified { .. }

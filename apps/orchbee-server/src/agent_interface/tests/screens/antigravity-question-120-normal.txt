@@ -1,0 +1,41 @@
+size=120x40 cursor=0,30
+────────────────────────────────────────────────────────────
+> summarize notes.txt in one sentence
+
+  notes.txt lists three errands for the weekend.
+
+────────────────────────────────────────────────────────────
+> what is the first errand
+
+  The first errand is to return two library books.
+
+────────────────────────────────────────────────────────────
+> add a fourth errand to buy bread
+
+  Added "buy bread" as the fourth errand in notes.txt.
+
+────────────────────────────────────────────────────────────
+> list the files in this folder
+
+  The folder holds two files: notes.txt and todo.txt.
+
+Question
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Question 1/1: Which drink do you prefer?
+
+> 1. Tea
+  2. Coffee
+  3. Write-in...
+
+  ↑/↓ Navigate · enter Select · esc Skip
+esc to cancel                                                                                     example/model-flash-01
+
+
+
+
+
+
+
+
+

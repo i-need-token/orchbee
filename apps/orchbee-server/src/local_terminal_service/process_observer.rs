@@ -40,6 +40,7 @@ mod agent_resume;
 mod close;
 mod directory;
 mod explanation;
+mod interface;
 mod manifests;
 mod on_demand;
 #[derive(Default)]
@@ -51,6 +52,7 @@ struct Wake {
     closes: close::Requests,
     directories: directory::Requests,
     explanations: explanation::Requests,
+    interfaces: interface::Requests,
     resumes: agent_resume::Requests,
     manifests: manifests::Registry,
 }
@@ -61,12 +63,14 @@ impl Wake {
             || self.closes.waiting()
             || self.directories.waiting()
             || self.explanations.waiting()
+            || self.interfaces.waiting()
     }
     /// A stopping observer serves no read, so none may keep its wait from sleeping.
     fn cancel_reads(&self) {
         self.closes.cancel();
         self.directories.cancel();
         self.explanations.cancel();
+        self.interfaces.cancel();
         self.resumes.cancel();
     }
 }
@@ -471,8 +475,9 @@ fn run(service: Weak<LocalTerminalService>, wake: Arc<Wake>, mut detector: Scree
                 return;
             }
         } else if let Some(service) = service.as_deref() {
-            // A person waits on a close, so its read goes first.
+            // A person waits on a close or on keys typed for them, so those reads go first.
             close::serve(service, &wake);
+            interface::serve(service, &wake);
             directory::serve(service, &wake);
             agent_resume::serve(service, &wake);
             explanation::serve(service, &wake, &detector);

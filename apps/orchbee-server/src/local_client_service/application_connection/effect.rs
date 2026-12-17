@@ -205,7 +205,8 @@ pub(super) fn workbench(request: &WorkbenchRequest) -> Effect {
             | PanelAgentAction::Report { .. }
             | PanelAgentAction::ConfirmationChoose { .. }
             | PanelAgentAction::ConfirmationDecline { .. }
-            | PanelAgentAction::CompletionAcknowledge { .. } => Intent,
+            | PanelAgentAction::CompletionAcknowledge { .. }
+            | PanelAgentAction::InterfaceAct { .. } => Intent,
         },
         WorkbenchRequest::PanelMetadata(request) => {
             match request.action {

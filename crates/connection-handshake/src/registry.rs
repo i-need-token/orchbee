@@ -48,6 +48,12 @@ pub const REGION_GATED_INPUT: &str = "region-gated-input";
 /// input area. A Server without it never receives the flag.
 pub const AGENT_INPUT_AREA: &str = "agent-input-area";
 
+/// The `client-server` capability before a Client may send the `interface-act` Panel Agent
+/// action, which carries out one intent of a person, such as sending a message or answering a
+/// question, on the interface of the Agent in a Presentation's terminal, and answers how far it got.
+/// A Client without it offers no such action.
+pub const AGENT_INTERFACE_ACTIONS: &str = "agent-interface-actions";
+
 /// The `client-server` capability before a Server names Doubao CLI, which joined the startable
 /// Agent catalog after a release sealed it: in a row or the Recent list of
 /// `workbench.agent-catalog`, in a Presentation's Agent start failure, or in a
@@ -414,6 +420,7 @@ impl ConnectionKind {
                 AGENT_CONFIRMATION,
                 AGENT_CONVERSATION,
                 AGENT_INPUT_AREA,
+                AGENT_INTERFACE_ACTIONS,
                 AGENT_PROVIDER_DOUBAO,
                 CHILD_TERMINAL_ACTIONS,
                 CHILD_TERMINAL_LABEL,
@@ -484,6 +491,7 @@ impl ConnectionKind {
                 AGENT_CONFIRMATION,
                 AGENT_CONVERSATION,
                 AGENT_INPUT_AREA,
+                AGENT_INTERFACE_ACTIONS,
                 AGENT_PROVIDER_DOUBAO,
                 CHILD_TERMINAL_ACTIONS,
                 CHILD_TERMINAL_LABEL,

@@ -184,7 +184,8 @@ impl WorkbenchService {
                 | orchbee_workbench_protocol::PanelAgentAction::ReportPresentation { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::ConfirmationChoose { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::ConfirmationDecline { .. }
-                | orchbee_workbench_protocol::PanelAgentAction::CompletionAcknowledge { .. } => self.policy.manage_navigation,
+                | orchbee_workbench_protocol::PanelAgentAction::CompletionAcknowledge { .. }
+                | orchbee_workbench_protocol::PanelAgentAction::InterfaceAct { .. } => self.policy.manage_navigation,
             },
             WorkbenchRequest::CurrentDirectory(_) | WorkbenchRequest::AgentCatalog(_) | WorkbenchRequest::TerminalRuntime(_) | WorkbenchRequest::WorkspaceIdle(_) | WorkbenchRequest::WorktreeRemovalFacts(_) => self.policy.read,
             WorkbenchRequest::WorkspaceMetadata(request) => match request.action {

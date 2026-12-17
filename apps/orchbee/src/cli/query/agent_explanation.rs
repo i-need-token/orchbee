@@ -241,6 +241,7 @@ fn terminal_explanation(
         | PanelAgentOutcome::Confirmations { .. }
         | PanelAgentOutcome::ConfirmationChosen { .. }
         | PanelAgentOutcome::Conversation { .. }
+        | PanelAgentOutcome::InterfaceActed { .. }
         | PanelAgentOutcome::CompletionAcknowledged { .. }
         | PanelAgentOutcome::Identified { .. }
         | PanelAgentOutcome::PresentationsRead { .. }

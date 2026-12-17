@@ -14,6 +14,7 @@ mod version;
 pub(crate) use loading::RemoteCache;
 pub(crate) use stability::Stability;
 pub(crate) use startup::admit as admit_startup_evidence;
+pub(crate) use version::Version;
 #[cfg(test)]
 mod tests;
 

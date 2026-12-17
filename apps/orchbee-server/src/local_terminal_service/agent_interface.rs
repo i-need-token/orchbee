@@ -1,0 +1,421 @@
+//! Carries out a person's intent on the interface of the Agent in one Presentation's terminal.
+//! Each key is decided on a screen read just before it and goes through the Terminal Host's region
+//! gate, so it is typed only while the rows it was decided on still hold, the Agent process is the
+//! one the intent began with, and nobody has typed since. `../../docs/agent-interface.md` owns the
+//! rules.
+use std::collections::BTreeSet;
+use std::num::{NonZeroU16, NonZeroU32, NonZeroU64};
+use std::ops::Range;
+use std::sync::{Mutex, OnceLock, PoisonError};
+use std::time::{Duration, Instant};
+
+use orchbee_agent_observation_protocol::AgentReportProvider;
+use orchbee_capability_node_protocol::{
+    SendPasteContent, SendPrecondition, SendRecord, SendRecords, SendRegionGate, SendRejection,
+    SendScreenState, TerminalSendOutcome,
+};
+use orchbee_workbench_protocol::{
+    AgentInterfaceDialog, AgentInterfaceIntent, AgentInterfaceResult, AgentInterfaceStatus,
+    AgentInterfaceStop, PanelAgentAction, PanelAgentFailure as Failure, PanelAgentOutcome,
+    PanelAgentRequest, PanelAgentResult, PresentationBinding, ProtocolVersion, SessionId,
+    TerminalPresentationId,
+};
+use sha2::{Digest, Sha256};
+
+use super::{LocalTerminalService, serving_placement};
+use crate::agent_interface::{
+    Capture, DialogKind, Intent, Outcome, Recognizers, Script, StepKey, Stop, Terminal, Typed,
+    drive,
+};
+use crate::session_coordinator::{HostAgentRun, ProcessObservationTarget};
+use crate::worker_obcn_carrier::{WorkerOperationResult, WorkerRequestError, WorkerRequestHandle};
+
+/// How long one step waits for a screen it can decide on, or for the effect of its key.
+const STEP_TIME: Duration = Duration::from_secs(5);
+/// The wait between two reads of the same step.
+const READ_PAUSE: Duration = Duration::from_millis(60);
+
+/// The bundled recognizers, and the terminals an intent is under way in.
+#[derive(Default)]
+pub(super) struct AgentInterfaces {
+    recognizers: OnceLock<Option<Recognizers>>,
+    running: Mutex<BTreeSet<[u8; 16]>>,
+}
+
+/// One terminal's claim to an intent, released when dropped.
+struct Claim<'a> {
+    running: &'a Mutex<BTreeSet<[u8; 16]>>,
+    terminal: [u8; 16],
+}
+
+impl Drop for Claim<'_> {
+    fn drop(&mut self) {
+        self.running
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&self.terminal);
+    }
+}
+
+impl AgentInterfaces {
+    fn recognizers(&self) -> Option<&Recognizers> {
+        self.recognizers
+            .get_or_init(|| Recognizers::bundled().ok())
+            .as_ref()
+    }
+
+    /// The claim to `terminal`; none while another intent is under way there.
+    fn claim(&self, terminal: [u8; 16]) -> Option<Claim<'_>> {
+        let inserted = self.running.lock().ok()?.insert(terminal);
+        inserted.then_some(Claim {
+            running: &self.running,
+            terminal,
+        })
+    }
+}
+
+/// The terminal an intent acts on, read and typed into through the Server's own paths.
+struct HostTerminal<'a> {
+    service: &'a LocalTerminalService,
+    target: ProcessObservationTarget,
+    handle: WorkerRequestHandle,
+    /// The Agent run the first read showed, which every later read must show too.
+    agent: Option<HostAgentRun>,
+    /// When the current step has had its time.
+    deadline: Instant,
+}
+
+impl Terminal for HostTerminal<'_> {
+    fn read(&mut self) -> Result<Capture, Stop> {
+        loop {
+            match self.service.request_interface_screen(&self.target) {
+                Some((capture, run)) => {
+                    let agent = *self.agent.get_or_insert(run);
+                    return if run == agent && run.provider == AgentReportProvider::Antigravity {
+                        Ok(capture)
+                    } else {
+                        Err(Stop::AgentGone)
+                    };
+                }
+                // A read fails while the Agent's process changes or the terminal goes away; one
+                // that keeps failing for a whole step leaves nothing to act on.
+                None if self.pause() => {}
+                None => return Err(Stop::AgentGone),
+            }
+        }
+    }
+
+    fn press(
+        &mut self,
+        key: &StepKey,
+        capture: &Capture,
+        rows: Range<usize>,
+        first_revision: u64,
+    ) -> Typed {
+        let Some((gate, records)) = self
+            .agent
+            .and_then(|agent| gate(agent, capture, rows, first_revision))
+            .zip(records(key))
+        else {
+            return Typed::NotSent;
+        };
+        let typed = self
+            .service
+            .send_at_agent_screen(
+                &self.handle,
+                self.target.target,
+                None,
+                SendPrecondition::Region(gate),
+                records,
+                || true,
+            )
+            .map_or(Typed::NotSent, typed);
+        if matches!(typed, Typed::Written | Typed::Uncertain) {
+            self.deadline = Instant::now() + STEP_TIME;
+        }
+        typed
+    }
+
+    fn pause(&mut self) -> bool {
+        if Instant::now() + READ_PAUSE >= self.deadline {
+            return false;
+        }
+        std::thread::sleep(READ_PAUSE);
+        true
+    }
+}
+
+/// The region gate for typing at `rows` of `capture`, the rows hashed as the Host hashes them.
+fn gate(
+    agent: HostAgentRun,
+    capture: &Capture,
+    rows: Range<usize>,
+    first_revision: u64,
+) -> Option<SendRegionGate> {
+    let mut digest = Sha256::new();
+    for row in capture.rows.get(rows.clone())? {
+        digest.update(row.as_bytes());
+        digest.update(b"\n");
+    }
+    let gate = SendRegionGate {
+        pid: NonZeroU32::new(agent.pid())?,
+        creation_time: NonZeroU64::new(agent.created())?,
+        generation: NonZeroU64::new(capture.generation)?,
+        revision: capture.revision,
+        first_revision,
+        columns: NonZeroU16::new(capture.columns)?,
+        rows: NonZeroU16::new(u16::try_from(capture.rows.len()).ok()?)?,
+        first_row: u16::try_from(rows.start).ok()?,
+        row_count: NonZeroU16::new(u16::try_from(rows.len()).ok()?)?,
+        digest: digest.finalize().into(),
+    };
+    gate.is_consistent().then_some(gate)
+}
+
+fn records(key: &StepKey) -> Option<SendRecords> {
+    let record = match key {
+        StepKey::Key(key) => key.record(),
+        StepKey::Paste(text) => SendRecord::Paste {
+            content: SendPasteContent::new(text.as_bytes().to_vec()).ok()?,
+        },
+    };
+    let records = SendRecords::new(vec![record]).ok()?;
+    records.region_input().is_some().then_some(records)
+}
+
+/// Reads one gated key's answer. Only an answer that proves the key was written, refused or never
+/// sent is read as that; anything else leaves the key's fate unknown.
+fn typed(result: Result<WorkerOperationResult, WorkerRequestError>) -> Typed {
+    match result {
+        Ok(WorkerOperationResult::Send(result)) => match result.outcome() {
+            TerminalSendOutcome::Accepted { .. } => Typed::Written,
+            TerminalSendOutcome::Rejected { reason, .. } => match reason {
+                SendRejection::ScreenRefused(state) => match state {
+                    SendScreenState::Changed
+                    | SendScreenState::AlreadyTyped
+                    | SendScreenState::InputPending => Typed::Changed,
+                    SendScreenState::PersonInput | SendScreenState::PersonRecent => Typed::Person,
+                    SendScreenState::AgentGone => Typed::Gone,
+                },
+                SendRejection::HostScreenGateUnsupported => Typed::Unsupported,
+                // Every other rejection proves the record did not reach the Host's queue.
+                SendRejection::WrongWorker
+                | SendRejection::StaleWorkerGeneration
+                | SendRejection::StaleHostEpoch
+                | SendRejection::TerminalUnavailable
+                | SendRejection::HostRejected
+                | SendRejection::HostInputInvalid
+                | SendRejection::HostInputLimitExceeded
+                | SendRejection::HostInputBackpressure
+                | SendRejection::HostInputUnavailable
+                | SendRejection::PromptUnconfirmed(_)
+                | SendRejection::HostPromptGateUnsupported => Typed::NotSent,
+            },
+            TerminalSendOutcome::Unavailable { progress, .. }
+                if progress.records_accepted() == 0 && progress.accepted_encoded_bytes() == 0 =>
+            {
+                Typed::NotSent
+            }
+            TerminalSendOutcome::Unavailable { .. }
+            | TerminalSendOutcome::OutcomeUnknown { .. } => Typed::Uncertain,
+        },
+        Ok(_) | Err(WorkerRequestError::PostDeliveryOutcomeUnknown(_)) => Typed::Uncertain,
+        // A Worker that does not read the region gate declines the request before any effect.
+        Err(WorkerRequestError::Declined) => Typed::Unsupported,
+        Err(
+            WorkerRequestError::Unavailable
+            | WorkerRequestError::Backpressure
+            | WorkerRequestError::WrongWorker
+            | WorkerRequestError::WrongGeneration
+            | WorkerRequestError::InvalidRequest(_)
+            | WorkerRequestError::NotDelivered(_),
+        ) => Typed::NotSent,
+    }
+}
+
+fn intent(intent: &AgentInterfaceIntent) -> Intent {
+    match intent.clone() {
+        AgentInterfaceIntent::Send { text } => Intent::Send { text },
+        AgentInterfaceIntent::SendNow { text } => Intent::SendNow { text },
+        AgentInterfaceIntent::Stop {} => Intent::Stop,
+        AgentInterfaceIntent::Answer {
+            question,
+            option,
+            label,
+        } => Intent::Answer {
+            question,
+            number: option,
+            label,
+        },
+        AgentInterfaceIntent::WriteIn { question, text } => Intent::WriteIn { question, text },
+        AgentInterfaceIntent::Skip { question } => Intent::Skip { question },
+        AgentInterfaceIntent::Choose {
+            dialog,
+            subject,
+            option,
+            label,
+        } => Intent::Choose {
+            kind: match dialog {
+                AgentInterfaceDialog::Command => DialogKind::Command,
+                AgentInterfaceDialog::FileWrite => DialogKind::FileWrite,
+            },
+            subject,
+            number: option,
+            label,
+        },
+        AgentInterfaceIntent::Approve { name, call } => Intent::Approve { name, call },
+    }
+}
+
+fn stop(reason: Stop) -> AgentInterfaceStop {
+    match reason {
+        Stop::UnknownScreen => AgentInterfaceStop::UnknownScreen,
+        Stop::StateChanged => AgentInterfaceStop::StateChanged,
+        Stop::DraftPresent => AgentInterfaceStop::DraftPresent,
+        Stop::Unsupported => AgentInterfaceStop::Unsupported,
+        Stop::PersonTyped => AgentInterfaceStop::PersonTyped,
+        Stop::AgentGone => AgentInterfaceStop::AgentGone,
+        Stop::NotDelivered => AgentInterfaceStop::NotDelivered,
+        Stop::NoEffect => AgentInterfaceStop::NoEffect,
+        Stop::Busy => AgentInterfaceStop::Busy,
+    }
+}
+
+fn result(outcome: Outcome, steps: usize) -> AgentInterfaceResult {
+    let count = |n: usize| u8::try_from(n).unwrap_or(u8::MAX);
+    let (status, step, typed, reason) = match outcome {
+        Outcome::Confirmed { steps } => (AgentInterfaceStatus::Confirmed, steps, steps, None),
+        Outcome::Refused {
+            step,
+            typed,
+            reason,
+        } => (
+            AgentInterfaceStatus::Refused,
+            step,
+            typed,
+            Some(stop(reason)),
+        ),
+        Outcome::Unknown { step, reason } => (
+            AgentInterfaceStatus::Unknown,
+            step,
+            step,
+            Some(stop(reason)),
+        ),
+    };
+    AgentInterfaceResult {
+        status,
+        step: count(step),
+        steps: count(steps),
+        typed: count(typed),
+        reason,
+    }
+}
+
+impl LocalTerminalService {
+    /// The terminal the Presentation shows, while it is still the one `expected` names, and the
+    /// carrier of the Worker that serves it now.
+    fn interface_target(
+        &self,
+        session: &SessionId,
+        presentation_id: &TerminalPresentationId,
+        expected: &PresentationBinding,
+    ) -> Result<(ProcessObservationTarget, WorkerRequestHandle), Failure> {
+        let workers = self.workers.lock().map_err(|_| Failure::Unavailable)?;
+        let mut coordinator = self.coordinator.lock().map_err(|_| Failure::Unavailable)?;
+        let shown = coordinator
+            .presentation_title_targets(session, std::slice::from_ref(presentation_id))?
+            .pop()
+            .ok_or(Failure::Unavailable)?;
+        let binding = shown.binding.ok_or(Failure::Unbound)?;
+        if binding != *expected {
+            return Err(Failure::BindingChanged);
+        }
+        let (generation, identity) = shown.physical.ok_or(Failure::Unavailable)?;
+        let target = coordinator
+            .process_observation_targets()
+            .map_err(|_| Failure::Unavailable)?
+            .into_iter()
+            .find(|target| {
+                target.binding == binding
+                    && target.target.identity == identity
+                    && target.target.worker.generation == generation
+            })
+            .ok_or(Failure::Unavailable)?;
+        let worker = target.target.worker;
+        if serving_placement(&workers, worker.worker_id) != Some(worker) {
+            return Err(Failure::Unavailable);
+        }
+        let handle = workers
+            .handle_for_worker(worker.worker_id)
+            .ok_or(Failure::Unavailable)?;
+        Ok((target, handle))
+    }
+
+    fn act_on_agent_interface(
+        &self,
+        session: &SessionId,
+        presentation_id: &TerminalPresentationId,
+        expected: &PresentationBinding,
+        requested: &AgentInterfaceIntent,
+    ) -> Result<PanelAgentOutcome, Failure> {
+        match self.workbench_session_matches(session) {
+            None => return Err(Failure::Unavailable),
+            Some(false) => return Err(Failure::SessionMismatch),
+            Some(true) => {}
+        }
+        let (target, handle) = self.interface_target(session, presentation_id, expected)?;
+        let recognizers = self
+            .agent_interfaces
+            .recognizers()
+            .ok_or(Failure::Unavailable)?;
+        let script = Script::new(intent(requested));
+        let steps = script.steps();
+        let outcome = match self
+            .agent_interfaces
+            .claim(target.target.terminal_id.as_bytes())
+        {
+            None => script.stopped(Stop::Busy),
+            Some(_claim) => {
+                let mut terminal = HostTerminal {
+                    service: self,
+                    target,
+                    handle,
+                    agent: None,
+                    deadline: Instant::now() + STEP_TIME,
+                };
+                // agy names no version on its screen, so every recognizer without an upper bound
+                // applies.
+                drive(script, recognizers, None, &mut terminal)
+            }
+        };
+        Ok(PanelAgentOutcome::InterfaceActed {
+            presentation_id: presentation_id.clone(),
+            binding: expected.clone(),
+            result: result(outcome, steps),
+        })
+    }
+
+    pub(super) fn execute_agent_interface(&self, request: &PanelAgentRequest) -> PanelAgentResult {
+        let outcome = if let PanelAgentAction::InterfaceAct {
+            presentation_id,
+            expected_binding,
+            intent,
+        } = &request.action
+        {
+            self.act_on_agent_interface(
+                &request.session_id,
+                presentation_id,
+                expected_binding,
+                intent,
+            )
+        } else {
+            Err(Failure::InvalidRequest)
+        };
+        PanelAgentResult {
+            protocol_version: ProtocolVersion,
+            request_id: request.request_id.clone(),
+            session_id: request.session_id.clone(),
+            outcome: outcome.unwrap_or_else(|reason| PanelAgentOutcome::Failed { reason }),
+        }
+    }
+}

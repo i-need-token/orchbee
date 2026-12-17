@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 mod confirmation;
 mod conversation;
 mod explanation;
+mod interface;
 pub(super) mod manifest;
 pub use confirmation::{
     AgentConfirmationChoice, AgentConfirmationKind, AgentConfirmationPress, AgentConfirmationView,
@@ -18,6 +19,11 @@ pub use confirmation::{
 pub use conversation::{
     AgentConversation, AgentConversationAbsence, AgentConversationProvider,
     MAXIMUM_AGENT_CONVERSATION_ID_BYTES, MAXIMUM_AGENT_CONVERSATION_PATH_BYTES,
+};
+pub use interface::{
+    AgentInterfaceDialog, AgentInterfaceIntent, AgentInterfaceResult, AgentInterfaceStatus,
+    AgentInterfaceStop, MAXIMUM_AGENT_INTERFACE_FIELD_BYTES, MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS,
+    MAXIMUM_AGENT_INTERFACE_TEXT_BYTES,
 };
 pub use manifest::{
     AgentDetectionManifest, AgentManifestSource, AgentManifestWarning, AgentManifestWarningKind,
@@ -199,6 +205,14 @@ pub enum PanelAgentAction {
     Conversation {
         presentation_id: TerminalPresentationId,
     },
+    /// Carries out one intent on the interface of the Agent in the Presentation's terminal, typing
+    /// each key only while the screen still shows what it was decided on. Sent only to a Server
+    /// whose handshake answer lists `agent-interface-actions`.
+    InterfaceAct {
+        presentation_id: TerminalPresentationId,
+        expected_binding: PresentationBinding,
+        intent: AgentInterfaceIntent,
+    },
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -278,6 +292,13 @@ impl PanelAgentRequest {
             | PanelAgentAction::ConfirmationDecline { .. }
             | PanelAgentAction::CompletionAcknowledge { .. }
             | PanelAgentAction::Conversation { .. } => Ok(()),
+            PanelAgentAction::InterfaceAct { intent, .. } => {
+                if intent.valid() {
+                    Ok(())
+                } else {
+                    Err(ContractError::InvalidDocument)
+                }
+            }
         }
     }
 }
@@ -460,6 +481,12 @@ pub enum PanelAgentOutcome {
         presentation_id: TerminalPresentationId,
         conversation: AgentConversation,
     },
+    /// How far an intent on the Presentation's Agent got.
+    InterfaceActed {
+        presentation_id: TerminalPresentationId,
+        binding: PresentationBinding,
+        result: AgentInterfaceResult,
+    },
     Failed {
         reason: PanelAgentFailure,
     },
@@ -560,6 +587,7 @@ impl PanelAgentResult {
             }
             PanelAgentOutcome::ConfirmationChosen { presentation } => presentation.valid(),
             PanelAgentOutcome::Conversation { conversation, .. } => conversation.valid(),
+            PanelAgentOutcome::InterfaceActed { result, .. } => result.valid(),
             PanelAgentOutcome::CompletionAcknowledged { .. } | PanelAgentOutcome::Failed { .. } => {
                 true
             }
@@ -682,6 +710,18 @@ impl PanelAgentResult {
                             presentation_id: actual,
                             ..
                         } if presentation_id == actual)
+                        || shared_failure
+                }
+                PanelAgentAction::InterfaceAct {
+                    presentation_id,
+                    expected_binding,
+                    ..
+                } => {
+                    matches!(&self.outcome, PanelAgentOutcome::InterfaceActed {
+                            presentation_id: actual,
+                            binding,
+                            ..
+                        } if presentation_id == actual && expected_binding == binding)
                         || shared_failure
                 }
             }

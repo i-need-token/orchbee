@@ -8,6 +8,7 @@
 				{ "name": "agent-confirmation", "addedIn": "0.1.0-beta.23" },
 				{ "name": "agent-conversation", "addedIn": "0.1.0-beta.34" },
 				{ "name": "agent-input-area", "addedIn": "0.1.0" },
+				{ "name": "agent-interface-actions", "addedIn": "0.1.0-beta.34" },
 				{ "name": "agent-provider-doubao", "addedIn": "0.1.0-beta.31" },
 				{ "name": "child-terminal-actions", "addedIn": "0.1.0-beta.27" },
 				{ "name": "child-terminal-label", "addedIn": "0.1.0-beta.28" },
@@ -499,6 +500,9 @@
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-panel-agent-conversation-conformance-v1.json"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-panel-agent-interface-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-panel-graphics-conformance-v1.json",

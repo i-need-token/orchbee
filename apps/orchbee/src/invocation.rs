@@ -800,6 +800,11 @@ pub(crate) enum Request {
     DesktopMachines,
     /// This computer's Sessions for the desktop window's Session switcher, over pipes.
     DesktopSessions,
+    /// A development build's hidden check of one intent on the Agent in a terminal.
+    AgentInterface {
+        target: String,
+        intent: String,
+    },
     Machine {
         command: MachineCommand,
         format: OutputFormat,
