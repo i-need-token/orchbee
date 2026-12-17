@@ -26,7 +26,7 @@ mod run_tables;
 mod session_stores;
 
 pub(crate) use antigravity::{AntigravityRun, antigravity_run, antigravity_starting};
-pub(crate) use records::{RecordMemory, locate, locates};
+pub(crate) use records::{RecordMemory, antigravity_open, locate, locates};
 
 /// A record or session written this long before the instant it must follow still counts: Agents
 /// write some times in whole seconds.

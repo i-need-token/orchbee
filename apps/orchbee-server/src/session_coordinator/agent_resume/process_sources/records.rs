@@ -245,6 +245,19 @@ fn antigravity_started(brain: &Path, conversation: &str, subagent: &str) -> bool
     false
 }
 
+/// The conversation the Antigravity run `probe` has open, which may have no record yet, and none
+/// before its first.
+pub(crate) fn antigravity_open(probe: &RunProbe) -> Result<Option<String>, Absence> {
+    let home = std::env::home_dir()
+        .filter(|_| probe.provider == AgentResumeProvider::Antigravity)
+        .ok_or(Absence::NotFound)?;
+    match antigravity_conversation(&home.join(".gemini").join("antigravity-cli"), probe) {
+        Ok(id) => Ok(Some(id)),
+        Err(Absence::NotStarted) => Ok(None),
+        Err(reason) => Err(reason),
+    }
+}
+
 /// The conversation whose presence lock the run's processes hold open.
 fn antigravity_conversation(root: &Path, probe: &RunProbe) -> Result<String, Absence> {
     let mut held = locks::held(

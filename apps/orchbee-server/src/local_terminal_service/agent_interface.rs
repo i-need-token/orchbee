@@ -27,11 +27,12 @@ use sha2::{Digest, Sha256};
 
 use super::{LocalTerminalService, serving_placement};
 use crate::agent_interface::{
-    Capture, DialogKind, Intent, Mode, Outcome, Recognizers, Script, StepKey, Stop, Terminal,
+    Capture, DialogKind, Intent, Mode, Open, Outcome, Recognizers, Script, StepKey, Stop, Terminal,
     Typed, drive,
 };
 use crate::session_coordinator::{
-    AntigravityRun, HostAgentRun, ProcessObservationTarget, antigravity_run,
+    AntigravityRun, HostAgentRun, ProcessObservationTarget, RunProbe, antigravity_open,
+    antigravity_run,
 };
 use crate::terminal_coordinator::BindingViewerTarget;
 use crate::worker_obcn_carrier::{WorkerOperationResult, WorkerRequestError, WorkerRequestHandle};
@@ -127,6 +128,8 @@ struct HostTerminal<'a> {
     /// The Agent run whose files were read, else the one the first read showed: every later read
     /// must show it too.
     agent: Option<HostAgentRun>,
+    /// The run whose files tell which conversation it has open, for an intent that leaves it.
+    probe: Option<RunProbe>,
     /// When the current step has had its time.
     deadline: Instant,
 }
@@ -174,6 +177,14 @@ impl Terminal for HostTerminal<'_> {
             self.deadline = Instant::now() + STEP_TIME;
         }
         typed
+    }
+
+    fn open(&mut self) -> Open {
+        match self.probe.as_ref().map(antigravity_open) {
+            Some(Ok(Some(id))) => Open::Conversation(id),
+            Some(Ok(None)) => Open::Nothing,
+            Some(Err(_)) | None => Open::Untold,
+        }
     }
 
     fn pause(&mut self) -> bool {
@@ -320,6 +331,10 @@ fn intent(intent: &AgentInterfaceIntent) -> Intent {
             Intent::ChooseModel { label, effort }
         }
         AgentInterfaceIntent::CloseModels {} => Intent::CloseModels,
+        AgentInterfaceIntent::NewConversation {} => Intent::NewConversation,
+        AgentInterfaceIntent::Resume { conversation_id } => Intent::Resume {
+            conversation: conversation_id,
+        },
     }
 }
 
@@ -468,12 +483,17 @@ impl LocalTerminalService {
                 script.stopped(Stop::Unsupported)
             }
             Some(claim) => {
+                let probe = || {
+                    let coordinator = self.coordinator.lock().ok()?;
+                    coordinator.conversation_probe(presentation_id).ok()
+                };
                 let mut terminal = HostTerminal {
                     service: self,
                     target: place.target,
                     handle: place.handle,
                     began,
                     agent,
+                    probe: script.moves().then(probe).flatten(),
                     deadline: Instant::now() + STEP_TIME,
                 };
                 let version = files.as_ref().map(|files| &files.version);

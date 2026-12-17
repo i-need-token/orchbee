@@ -12,11 +12,11 @@ use orchbee_capability_node_protocol::SendRegionKey;
 use orchbee_workbench_protocol::{AgentInterface, AgentInterfaceMode, AgentInterfaceSurface};
 
 use super::super::{
-    Capture, DialogKind, Intent, Main, Mode, Next, Outcome, Recognizers, Screen, Script, StepKey,
-    Stop, Surface, Terminal, Typed, drive, interface,
+    Capture, DialogKind, Intent, Main, Mode, Next, Open, Outcome, Recognizers, Screen, Script,
+    StepKey, Stop, Surface, Terminal, Typed, drive, interface,
 };
 use super::screens::MODEL;
-use super::{RECORDED, STOP_LINE, long_answer, recording, tall_message};
+use super::{EARLIER, RECORDED, STOP_LINE, long_answer, recording, tall_message};
 
 /// A small deterministic generator, so a failing run replays from its seed.
 struct Rng(u64);
@@ -53,6 +53,8 @@ struct World {
     keys: Vec<(usize, StepKey, usize)>,
     redraws: Vec<(usize, usize)>,
     intruders: Vec<usize>,
+    /// The conversation agy has open at a screen; at every other the one it had before.
+    opens: Vec<(usize, Open)>,
 }
 
 impl World {
@@ -62,6 +64,7 @@ impl World {
             keys: Vec::new(),
             redraws: Vec::new(),
             intruders: Vec::new(),
+            opens: Vec::new(),
         }
     }
 
@@ -127,6 +130,10 @@ struct Agy<'w> {
     /// The chance in percent that an intruder replaces the screen at a read or before a key.
     intrusion: u64,
     ticks: u32,
+    /// The conversation agy's files name, and for how many reads they still do once another is
+    /// open.
+    open: Open,
+    stale: u64,
 }
 
 impl<'w> Agy<'w> {
@@ -146,6 +153,8 @@ impl<'w> Agy<'w> {
             person: false,
             intrusion,
             ticks: 0,
+            open: Open::Nothing,
+            stale: 0,
         }
     }
 
@@ -242,6 +251,24 @@ impl Terminal for Agy<'_> {
         self.pending = Some((to, self.rng.below(4)));
         self.ticks = 0;
         Typed::Written
+    }
+
+    fn open(&mut self) -> Open {
+        if let Some((_, now)) = (self.world.opens.iter()).find(|(screen, _)| *screen == self.state)
+            && *now != self.open
+        {
+            if self.stale > 0 {
+                self.stale -= 1;
+                // Both are held while agy goes from one to the other.
+                if self.rng.chance(30) {
+                    return Open::Untold;
+                }
+            } else {
+                self.open = now.clone();
+                self.stale = self.rng.below(4);
+            }
+        }
+        self.open.clone()
     }
 
     fn pause(&mut self) -> bool {
@@ -436,6 +463,18 @@ fn menu_for(capture: &Capture, command: &str, said: &str) -> Capture {
         row
     };
     capture.rows[at] = format!("> {drawn}");
+    capture
+}
+
+/// `capture` with `command` in its prompt box, which takes an argument: agy then draws neither a
+/// menu nor the left part of the footer.
+fn with_command(capture: &Capture, command: &str) -> Capture {
+    let mut capture = with_draft(capture, command);
+    let hint = "? for shortcuts";
+    let footer = (capture.rows.iter_mut())
+        .rfind(|row| row.starts_with(hint))
+        .expect("footer");
+    *footer = footer.replace(hint, &" ".repeat(hint.len()));
     capture
 }
 
@@ -1108,6 +1147,56 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         );
     }
 
+    // Leave the conversation for a new one or an earlier one, also while a command it started still
+    // runs. The files of agy's run name the other one some time after the box let the command go.
+    let open = |id: &str| Open::Conversation(id.into());
+    for (intent, name, command, said) in [
+        (
+            Intent::NewConversation,
+            "new conversation",
+            "/clear".to_owned(),
+            Some("Clear conversation and start a new one"),
+        ),
+        (
+            Intent::Resume {
+                conversation: EARLIER.into(),
+            },
+            "resume",
+            format!("/resume {EARLIER}"),
+            None,
+        ),
+    ] {
+        for (start, beside) in [("idle", ""), ("background", " beside a background command")] {
+            if !has(start, columns, mode, usage) {
+                continue;
+            }
+            let mut world = World::new(at(start));
+            let typed = match said {
+                Some(said) => menu_for(&at("slash-menu").1, &command, said),
+                None => with_command(&at("idle").1, &command),
+            };
+            let typed = world.screen("typed", typed);
+            let left = world.screen("left", at("idle").1);
+            world.key(0, paste(&command), typed);
+            world.key(typed, key(SendRegionKey::Enter), left);
+            world.opens.push((0, open("the first")));
+            let to = if said.is_some() { "another" } else { EARLIER };
+            world.opens.push((left, open(to)));
+            world.intruder(
+                "another command marked",
+                other_command_marked(&at("slash-menu").1),
+            );
+            world.intruder("working", at("working").1);
+            world.intruder("question", at("question").1);
+            add(
+                &format!("{name}{beside}"),
+                world,
+                intent.clone(),
+                vec![paste(&command), key(SendRegionKey::Enter)],
+            );
+        }
+    }
+
     // Switch the mode: each key goes on to agy's next one, with a message waiting too.
     let default = ["idle", "accept-edits", "plan"];
     for (name, modes, target, presses) in [
@@ -1503,6 +1592,85 @@ fn a_settling_key_without_its_effect_is_never_typed_again() {
             }
         );
         assert_eq!(agy.typed, [paste(DRAFT), key(SendRegionKey::Enter)]);
+        // agy knows no such conversation: it says so and stays in the one it has open.
+        let mut world = World::new(named("idle", columns, mode, usage));
+        let command = format!("/resume {EARLIER}");
+        let idle = world.screens[0].1.clone();
+        let typed = world.screen("typed", with_command(&idle, &command));
+        world.key(0, paste(&command), typed);
+        world.key(typed, key(SendRegionKey::Enter), 0);
+        world
+            .opens
+            .push((0, Open::Conversation("the first".into())));
+        let mut agy = Agy::new(&world, 7, 0, None);
+        let resume = Intent::Resume {
+            conversation: EARLIER.into(),
+        };
+        let outcome = drive(&mut Script::new(resume), &recognizers, None, &mut agy);
+        assert_eq!(
+            outcome,
+            Outcome::Unknown {
+                step: 2,
+                reason: Stop::NoEffect
+            }
+        );
+        assert_eq!(agy.typed, [paste(&command), key(SendRegionKey::Enter)]);
+    }
+}
+
+/// agy leaves a conversation only while it is at rest, and only for another one.
+#[test]
+fn a_conversation_is_left_only_at_rest_and_for_another() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let resume = Intent::Resume {
+        conversation: EARLIER.into(),
+    };
+    let first = Open::Conversation("the first".into());
+    let refusals = [
+        (
+            "idle-80-full",
+            &resume,
+            &Open::Conversation(EARLIER.into()),
+            Stop::StateChanged,
+        ),
+        (
+            "idle-80-full",
+            &Intent::NewConversation,
+            &Open::Untold,
+            Stop::Unsupported,
+        ),
+        (
+            "working-80-full",
+            &Intent::NewConversation,
+            &first,
+            Stop::TurnRunning,
+        ),
+        ("queued-80-full", &resume, &first, Stop::TurnRunning),
+        // A sub-agent works in the background while the prompt box is idle.
+        (
+            "subagent-working-120-full",
+            &Intent::NewConversation,
+            &first,
+            Stop::TurnRunning,
+        ),
+        ("draft-80-full", &resume, &first, Stop::DraftPresent),
+    ];
+    for (start, intent, open, reason) in refusals {
+        let mut world = World::new((start.into(), recording(start)));
+        world.opens.push((0, open.clone()));
+        let mut agy = Agy::new(&world, 3, 0, None);
+        let outcome = drive(
+            &mut Script::new(intent.clone()),
+            &recognizers,
+            None,
+            &mut agy,
+        );
+        let expected = Outcome::Refused {
+            step: 1,
+            typed: 0,
+            reason,
+        };
+        assert_eq!(outcome, expected, "{intent:?} at {start}");
     }
 }
 

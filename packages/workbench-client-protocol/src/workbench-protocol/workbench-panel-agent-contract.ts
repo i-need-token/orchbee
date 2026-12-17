@@ -220,6 +220,10 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 		})
 		.readonly(),
 	z.strictObject({ kind: z.literal('close-models') }).readonly(),
+	z.strictObject({ kind: z.literal('new-conversation') }).readonly(),
+	z
+		.strictObject({ kind: z.literal('resume'), conversationId: AgentConversationIdSchema })
+		.readonly(),
 ]);
 const interfaceCount = z.number().int().min(0).max(255);
 /** How far an intent got, never what the screen showed; `reason` is null exactly when it was confirmed. */

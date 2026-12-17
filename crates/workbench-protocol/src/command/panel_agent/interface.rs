@@ -2,6 +2,7 @@
 //! turns the intent into keys typed one at a time, each only while the screen still shows what it
 //! was decided on, and answers how far it got; the result carries no screen content. A Client
 //! sends this action only to a Server whose handshake answer lists `agent-interface-actions`.
+use super::conversation::valid_id;
 use super::nullable;
 use serde::{Deserialize, Serialize};
 
@@ -92,6 +93,10 @@ pub enum AgentInterfaceIntent {
     },
     /// Closes the open list without choosing.
     CloseModels {},
+    /// Leaves the conversation and starts a new one.
+    NewConversation {},
+    /// Leaves the conversation and goes on with the Agent's conversation `conversation_id`.
+    Resume { conversation_id: String },
 }
 
 pub(super) fn text(value: &str) -> bool {
@@ -122,7 +127,9 @@ impl AgentInterfaceIntent {
             | Self::Compact {}
             | Self::Mode { .. }
             | Self::OpenModels {}
-            | Self::CloseModels {} => true,
+            | Self::CloseModels {}
+            | Self::NewConversation {} => true,
+            Self::Resume { conversation_id } => valid_id(conversation_id),
             Self::ChooseModel { label, effort } => {
                 field(label) && effort.as_deref().is_none_or(field)
             }

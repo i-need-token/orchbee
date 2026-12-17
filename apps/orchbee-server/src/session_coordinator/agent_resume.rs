@@ -22,7 +22,7 @@ mod tests;
 pub(crate) use conversation_ids::resume_arguments;
 pub(crate) use process_sources::read as read_process_sources;
 pub(crate) use process_sources::{
-    AntigravityRun, RecordMemory, antigravity_run, antigravity_starting,
+    AntigravityRun, RecordMemory, antigravity_open, antigravity_run, antigravity_starting,
     locate as locate_conversation,
 };
 

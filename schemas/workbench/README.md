@@ -1306,13 +1306,14 @@ person, which carries what the person saw when they decided: `send` and `send-no
 and `compact` nothing, `answer` a `question`, an `option` from 1 to 9 and its `label`, `write-in` a
 `question` and a `text`, `skip` a `question`, `choose` a `dialog` of `command` or `file-write`, its
 `subject` as 1 to 8 rows, an `option` and its `label`, `approve` and `deny` a sub-agent's `name` and
-its `call`, `mode` the `mode` to work in, `default`, `accept-edits`, `auto` or `plan`, `open-models`
-and `close-models` nothing, and `choose-model` the `label` of a model in the open list and an
-`effort` it offers, or null for the one the list puts it at. A text is 1 to 6,144 UTF-8 bytes, not
-blank, with no control character but a tab or a line break; every other string is 1 to 512 UTF-8
-bytes, not blank, with no control character but the line breaks of a `call`. The Server types the
-intent's keys into the Agent one at a time, each only while the screen still shows what it was
-decided on, and the `interface-acted` outcome carries the Presentation ID, its binding and a
+its `call`, `mode` the `mode` to work in, `default`, `accept-edits`, `auto` or `plan`,
+`open-models`, `close-models` and `new-conversation` nothing, `choose-model` the `label` of a model
+in the open list and an `effort` it offers, or null for the one the list puts it at, and `resume`
+the `conversationId` of an earlier conversation, as `conversation` names one. A text is 1 to 6,144
+UTF-8 bytes, not blank, with no control character but a tab or a line break; every other string is 1
+to 512 UTF-8 bytes, not blank, with no control character but the line breaks of a `call`. The Server
+types the intent's keys into the Agent one at a time, each only while the screen still shows what it
+was decided on, and the `interface-acted` outcome carries the Presentation ID, its binding and a
 `result`: a `status` of `confirmed`, `refused` (the key that settles the intent was not typed) or
 `unknown` (it may have been typed and its effect did not show), the `step` it ended at and the
 `steps` the intent takes, both from 1 to 255, `typed`, the keys that went in, and a closed `reason`
