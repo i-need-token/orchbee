@@ -18,6 +18,7 @@ import { WorkbenchPanelFile } from './components/workbench-panel-file/WorkbenchP
 import { WorkbenchPanelFocusScrim } from './components/workbench-panel-focus-scrim/WorkbenchPanelFocusScrim';
 import { WorkbenchPanelHeader } from './components/workbench-panel-header/WorkbenchPanelHeader';
 import { WorkbenchPanelPage } from './components/workbench-panel-page/WorkbenchPanelPage';
+import { WorkbenchPanelPageCard } from './components/workbench-panel-page-card/WorkbenchPanelPageCard';
 import { WorkbenchPanelVisualSelectionTarget } from './components/workbench-panel-visual-selection-target/WorkbenchPanelVisualSelectionTarget';
 import { WorkbenchTerminalViewport } from './components/workbench-terminal-viewport/WorkbenchTerminalViewport';
 import { useWarmChildTerminals } from './hooks/useWarmChildTerminals';
@@ -237,7 +238,29 @@ export function WorkbenchPanel({
 						view={view}
 					/>
 				) : null}
-				{shown.kind === 'web' ? <WorkbenchPanelPage content={shown} view={view} /> : null}
+				{shown.kind === 'web' && view.webPages === null ? (
+					<WorkbenchPanelPageCard content={shown} view={view} />
+				) : null}
+				{shown.kind === 'web' && view.webPages !== null ? (
+					<WorkbenchPanelPage
+						autoFocus={
+							terminalAutoFocusAllowed &&
+							layoutSettled &&
+							layer.mode === 'active' &&
+							view.activeTab?.focusedPanelId === panel.id
+						}
+						content={shown}
+						covered={
+							contentDrop !== null ||
+							movedContentId !== null ||
+							(view.panelVisualSelection !== null && visualSelectionTarget !== undefined)
+						}
+						host={view.webPages}
+						panelId={panel.id}
+						shown={layer.mode === 'active'}
+						view={view}
+					/>
+				) : null}
 				{content === null ? null : (
 					<React.Fragment key={content.primaryPresentation.presentationId}>
 						{/* The conversation takes the main terminal's place, which leaves this window's

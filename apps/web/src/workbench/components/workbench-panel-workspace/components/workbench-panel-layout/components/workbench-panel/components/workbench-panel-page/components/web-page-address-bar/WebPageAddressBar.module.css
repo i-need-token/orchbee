@@ -1,0 +1,39 @@
+/* A browser's toolbar at the top of the page: its buttons, the address field between them, and the
+   loading line along its bottom edge. */
+.root {
+	position: relative;
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+	padding: var(--ob-ref-space-1);
+	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.command {
+	flex: none;
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.root .field {
+	height: var(--ob-ref-size-control-sm);
+	min-width: var(--ob-ref-space-0);
+	flex: 1;
+	margin-inline: var(--ob-ref-space-1);
+	font: var(--ob-sys-typography-label-md);
+}
+
+.hint {
+	overflow: hidden;
+	color: var(--ob-sys-color-status-danger-text);
+	font: var(--ob-sys-typography-label-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.progress {
+	position: absolute;
+	inset-inline: 0;
+	inset-block-end: 0;
+	block-size: var(--ob-ref-space-0-5);
+}

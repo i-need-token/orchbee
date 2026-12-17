@@ -1,8 +1,27 @@
-/* A page fills the Panel's body, as a terminal does. */
+/* A page fills the Panel's body, as a terminal does: its bars at the top, then its place. */
 .root {
 	position: absolute;
 	display: flex;
 	flex-direction: column;
 	inset: 0;
 	background: var(--ob-sys-color-surface-canvas);
+}
+
+/* Where Desktop lays the page over the window, which shows what the window draws here only where
+   the page does not show itself. A press here reaches the window only then. */
+.slot {
+	position: relative;
+	display: flex;
+	min-height: var(--ob-ref-space-0);
+	flex: 1;
+	flex-direction: column;
+	overflow: hidden;
+	pointer-events: auto;
+}
+
+/* Below a popup's header, where the popup shows; the whole place without one. */
+.stage {
+	position: relative;
+	min-height: var(--ob-ref-space-0);
+	flex: 1;
 }

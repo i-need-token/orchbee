@@ -1,0 +1,44 @@
+/* The still covers the place at the page's own size, as the page did. */
+.still {
+	position: absolute;
+	display: block;
+	width: 100%;
+	height: 100%;
+	inset: 0;
+	object-fit: cover;
+	object-position: left top;
+	user-select: none;
+}
+
+/* Until a still arrives: the page's title and address, quiet, at the middle of its place. */
+.placeholder {
+	position: absolute;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+	padding: var(--ob-ref-space-4);
+	inset: 0;
+	overflow: hidden;
+	background: var(--ob-sys-color-surface-canvas);
+	text-align: center;
+}
+
+.title {
+	max-width: 100%;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-md);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.address {
+	max-width: 100%;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-code-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

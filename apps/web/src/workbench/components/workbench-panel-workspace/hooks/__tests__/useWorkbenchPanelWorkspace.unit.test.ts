@@ -64,6 +64,7 @@ function HookProjection({
 		terminalContextId: 'terminal-context-1',
 		terminalMenuEntries: () => [],
 		webPageMenu: () => [],
+		webPages: null,
 	});
 	return createElement(
 		'div',
@@ -105,6 +106,7 @@ function InteractiveHarness({
 		terminalContextId: 'terminal-context-1',
 		terminalMenuEntries: () => [],
 		webPageMenu: () => [],
+		webPages: null,
 	});
 	capture(view);
 	return null;

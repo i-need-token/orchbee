@@ -58,6 +58,7 @@ export type {
 } from './desktop-notification-claim-contract';
 
 export {
+	DesktopWebPagesMainMessageSchema,
 	DesktopWebPagesRendererMessageSchema,
 	type DesktopWebPagesMainMessage,
 	type DesktopWebPagesRendererMessage,

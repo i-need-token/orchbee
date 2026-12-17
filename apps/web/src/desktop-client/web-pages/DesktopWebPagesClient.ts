@@ -1,0 +1,314 @@
+import {
+	DesktopWebPagesMainMessageSchema,
+	type DesktopWebPagesMainMessage,
+	type DesktopWebPagesRendererMessage,
+} from '@orchbee/desktop-client-protocol';
+
+import type {
+	WorkbenchWebPageEvent,
+	WorkbenchWebPageKey,
+	WorkbenchWebPageNavigation,
+	WorkbenchWebPageSlot,
+	WorkbenchWebPageStill,
+	WorkbenchWebPages,
+	WorkbenchWebPagesSnapshot,
+} from '../../workbench';
+
+type CatalogMessage = Extract<
+	DesktopWebPagesRendererMessage,
+	{ readonly type: 'desktop-web-pages-catalog-changed' }
+>;
+
+/** One web content of the Session, as Main runs it: its machine, its profile and its address. */
+export type DesktopWebPageCatalogEntry = CatalogMessage['pages'][number];
+
+type StillMessage = Extract<
+	DesktopWebPagesMainMessage,
+	{ readonly type: 'desktop-web-page-still' }
+>;
+
+const EMPTY: WorkbenchWebPagesSnapshot = {
+	found: new Map(),
+	pages: new Map(),
+	sandboxed: null,
+	stills: new Map(),
+};
+
+/** A PNG as an address the window's policy lets an image show, which allows `data:` but not `blob:`. */
+function stillSource(image: Uint8Array): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.addEventListener('load', () => {
+			if (typeof reader.result === 'string') resolve(reader.result);
+			else reject(new Error('A still did not read as an address.'));
+		});
+		reader.addEventListener('error', () => reject(new Error('A still did not read.')));
+		reader.readAsDataURL(new Blob([image.slice()], { type: 'image/png' }));
+	});
+}
+
+/**
+ * This document's web-pages port. Main runs the Session's web pages beside the window and lays each
+ * over the place the window shows it in; the window sends the catalog of pages, where it shows them
+ * and the keys it keeps, and Main reports each page's state, stills, keys and focus. The catalog,
+ * layout and keys go only when they change.
+ */
+export class DesktopWebPagesClient implements WorkbenchWebPages {
+	#disposed = false;
+	readonly #events = new Set<(event: WorkbenchWebPageEvent) => void>();
+	readonly #listeners = new Set<() => void>();
+	readonly #port: MessagePort;
+	readonly #sent = new Map<string, string>();
+	#snapshot = EMPTY;
+	/** The newest still Main sent for each page, which an earlier one still reading never replaces. */
+	readonly #stillIds = new Map<string, number>();
+
+	constructor(port: MessagePort) {
+		this.#port = port;
+		port.addEventListener('message', ({ data }) => this.#receive(data));
+		port.start();
+	}
+
+	/**
+	 * Sends every web content of the Session, whenever one is added, removed or changes; what the
+	 * window knew of a page that left goes with it.
+	 */
+	catalog(pages: readonly DesktopWebPageCatalogEntry[]): void {
+		this.#sendChanged({ pages: [...pages], type: 'desktop-web-pages-catalog-changed' });
+		const kept = new Set(pages.map(({ contentId }) => contentId));
+		for (const contentId of this.#stillIds.keys()) {
+			if (!kept.has(contentId)) this.#stillIds.delete(contentId);
+		}
+		const keep = <Value>(entries: ReadonlyMap<string, Value>): ReadonlyMap<string, Value> =>
+			[...entries.keys()].every((contentId) => kept.has(contentId))
+				? entries
+				: new Map([...entries].filter(([contentId]) => kept.has(contentId)));
+		const { found, pages: states, stills } = this.#snapshot;
+		const next = {
+			...this.#snapshot,
+			found: keep(found),
+			pages: keep(states),
+			stills: keep(stills),
+		};
+		if (next.found !== found || next.pages !== states || next.stills !== stills)
+			this.#publish(next);
+	}
+
+	dispose(): void {
+		if (this.#disposed) return;
+		this.#disposed = true;
+		this.#events.clear();
+		this.#listeners.clear();
+		this.#port.close();
+	}
+
+	readonly acceptCertificate = (contentId: string, promptId: number): void => {
+		this.#send({ contentId, promptId, type: 'desktop-web-page-certificate-accepted' });
+	};
+
+	readonly answerAuthentication = (
+		contentId: string,
+		promptId: number,
+		credentials: { readonly password: string; readonly username: string } | null,
+	): void => {
+		this.#send({
+			contentId,
+			credentials:
+				credentials === null
+					? null
+					: { password: credentials.password, username: credentials.username },
+			promptId,
+			type: 'desktop-web-page-authentication-answered',
+		});
+	};
+
+	readonly answerPermission = (contentId: string, promptId: number, allow: boolean): void => {
+		this.#send({ allow, contentId, promptId, type: 'desktop-web-page-permission-answered' });
+	};
+
+	readonly cancelDownload = (downloadId: number): void => {
+		this.#send({ downloadId, type: 'desktop-web-page-download-cancel-requested' });
+	};
+
+	readonly closePopup = (contentId: string, popupId: number): void => {
+		this.#send({ contentId, popupId, type: 'desktop-web-page-popup-close-requested' });
+	};
+
+	/** Ends a page's find, whose last result goes with it. */
+	readonly endFind = (contentId: string): void => {
+		this.#send({ contentId, type: 'desktop-web-page-find-ended' });
+		if (!this.#snapshot.found.has(contentId)) return;
+		const found = new Map(this.#snapshot.found);
+		found.delete(contentId);
+		this.#publish({ ...this.#snapshot, found });
+	};
+
+	readonly find = (
+		contentId: string,
+		find: {
+			readonly forward: boolean;
+			readonly matchCase: boolean;
+			readonly next: boolean;
+			readonly text: string;
+		},
+	): void => {
+		this.#send({ contentId, ...find, type: 'desktop-web-page-find-requested' });
+	};
+
+	readonly focus = (contentId: string): void => {
+		this.#send({ contentId, type: 'desktop-web-page-focus-requested' });
+	};
+
+	readonly focusWindow = (): void => {
+		this.#send({ type: 'desktop-web-pages-window-focus-requested' });
+	};
+
+	readonly getSnapshot = (): WorkbenchWebPagesSnapshot => this.#snapshot;
+
+	readonly keys = (keys: readonly WorkbenchWebPageKey[]): void => {
+		this.#sendChanged({
+			keys: keys.map((key) => ({ ...key })),
+			type: 'desktop-web-pages-keys-changed',
+		});
+	};
+
+	readonly layout = (slots: readonly WorkbenchWebPageSlot[]): void => {
+		this.#sendChanged({
+			slots: slots.map((slot) => ({ ...slot, bounds: { ...slot.bounds } })),
+			type: 'desktop-web-pages-layout-changed',
+		});
+	};
+
+	readonly listen = (listener: (event: WorkbenchWebPageEvent) => void): (() => void) => {
+		this.#events.add(listener);
+		return () => this.#events.delete(listener);
+	};
+
+	readonly navigate = (contentId: string, navigation: WorkbenchWebPageNavigation): void => {
+		this.#send({
+			contentId,
+			navigation:
+				navigation.kind === 'open'
+					? { kind: 'open', url: navigation.url }
+					: { kind: navigation.kind },
+			type: 'desktop-web-page-navigation-requested',
+		});
+	};
+
+	readonly revealDownload = (downloadId: number): void => {
+		this.#send({ downloadId, type: 'desktop-web-page-download-reveal-requested' });
+	};
+
+	readonly stillShown = (contentId: string, stillId: number): void => {
+		this.#send({ contentId, stillId, type: 'desktop-web-page-still-shown' });
+	};
+
+	readonly subscribe = (listener: () => void): (() => void) => {
+		this.#listeners.add(listener);
+		return () => this.#listeners.delete(listener);
+	};
+
+	readonly toggleDevTools = (contentId: string): void => {
+		this.#send({ contentId, type: 'desktop-web-page-devtools-requested' });
+	};
+
+	readonly zoom = (contentId: string, zoom: 'in' | 'out' | 'reset'): void => {
+		this.#send({ contentId, type: 'desktop-web-page-zoom-requested', zoom });
+	};
+
+	#send(message: DesktopWebPagesRendererMessage): void {
+		if (!this.#disposed) this.#port.postMessage(message);
+	}
+
+	/** Sends a whole list only when it differs from the one last sent of its kind. */
+	#sendChanged(message: DesktopWebPagesRendererMessage): void {
+		const written = JSON.stringify(message);
+		if (this.#sent.get(message.type) === written) return;
+		this.#sent.set(message.type, written);
+		this.#send(message);
+	}
+
+	#publish(next: WorkbenchWebPagesSnapshot): void {
+		this.#snapshot = next;
+		for (const listener of this.#listeners) listener();
+	}
+
+	#emit(event: WorkbenchWebPageEvent): void {
+		for (const listener of this.#events) listener(event);
+	}
+
+	#receive(data: unknown): void {
+		const parsed = DesktopWebPagesMainMessageSchema.safeParse(data);
+		if (this.#disposed || !parsed.success) return;
+		const message = parsed.data;
+		switch (message.type) {
+			case 'desktop-web-pages-ready':
+				this.#publish({ ...this.#snapshot, sandboxed: message.sandboxed });
+				return;
+			case 'desktop-web-page-state': {
+				const pages = new Map(this.#snapshot.pages);
+				pages.set(message.contentId, {
+					canGoBack: message.canGoBack,
+					canGoForward: message.canGoForward,
+					card: message.card,
+					downloads: message.downloads,
+					loading: message.loading,
+					permissionPrompts: message.permissionPrompts,
+					popup: message.popup,
+					title: message.title,
+					url: message.url,
+					zoomPercent: message.zoomPercent,
+				});
+				this.#publish({ ...this.#snapshot, pages });
+				return;
+			}
+			case 'desktop-web-page-focused':
+				this.#emit({ contentId: message.contentId, kind: 'focused' });
+				return;
+			case 'desktop-web-page-key-pressed':
+				this.#emit({ contentId: message.contentId, keyId: message.keyId, kind: 'key-pressed' });
+				return;
+			case 'desktop-web-page-still':
+				this.#receiveStill(message);
+				return;
+			case 'desktop-web-page-found': {
+				const found = new Map(this.#snapshot.found);
+				found.set(message.contentId, {
+					activeMatch: message.activeMatch,
+					matches: message.matches,
+				});
+				this.#publish({ ...this.#snapshot, found });
+				return;
+			}
+			case 'desktop-web-page-open-requested':
+				this.#emit({
+					background: message.background,
+					contentId: message.contentId,
+					kind: 'open-requested',
+					url: message.url,
+				});
+				return;
+		}
+	}
+
+	#receiveStill({ contentId, image, popupId, stillId }: StillMessage): void {
+		this.#stillIds.set(contentId, stillId);
+		if (image === null) {
+			if (!this.#snapshot.stills.has(contentId)) return;
+			const stills = new Map(this.#snapshot.stills);
+			stills.delete(contentId);
+			this.#publish({ ...this.#snapshot, stills });
+			return;
+		}
+		void stillSource(image).then(
+			(source) => {
+				if (this.#disposed || this.#stillIds.get(contentId) !== stillId) return;
+				const still: WorkbenchWebPageStill = { popupId, source, stillId };
+				const stills = new Map(this.#snapshot.stills);
+				stills.set(contentId, still);
+				this.#publish({ ...this.#snapshot, stills });
+			},
+			() => undefined,
+		);
+	}
+}

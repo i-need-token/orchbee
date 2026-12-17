@@ -46,6 +46,7 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly attachFileContent?: WorkbenchPanelWorkspaceView['attachFileContent'];
 	readonly focusFileContent?: WorkbenchPanelWorkspaceView['focusFileContent'];
 	readonly webPageMenu: WorkbenchPanelWorkspaceView['webPageMenu'];
+	readonly webPages: WorkbenchPanelWorkspaceView['webPages'];
 	/** The window's content moves; absent where nothing offers them. */
 	readonly contentMoves?: WorkbenchContentMoves | undefined;
 	/** Whether this Area of Tabs is a floating window. */
@@ -89,6 +90,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	attachFileContent,
 	focusFileContent,
 	webPageMenu,
+	webPages,
 	contentMoves,
 	floating,
 	machineMarks,
@@ -122,6 +124,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		attachFileContent,
 		focusFileContent,
 		webPageMenu,
+		webPages,
 		contentMoves,
 		floating,
 		machineMarks,

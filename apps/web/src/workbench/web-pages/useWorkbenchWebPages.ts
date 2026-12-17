@@ -1,0 +1,170 @@
+import type { KeyboardShortcutChord } from '@orchbee/keyboard-shortcuts';
+import * as React from 'react';
+
+import type { WorkbenchConfiguredCommandKeys } from '../model/workbench-configured-command-keys';
+import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
+import type {
+	WorkbenchWebPageCommands,
+	WorkbenchWebPageHost,
+	WorkbenchWebPageKey,
+	WorkbenchWebPages,
+} from '../types/workbench-web-pages';
+import type {
+	WorkbenchScopedShortcutBinding,
+	WorkbenchShortcutBindings,
+} from '../utils/workbench-shortcuts';
+import { findWorkbenchWebPage } from './findWorkbenchWebPage';
+import { readWebPageKey, webPageKeys } from './web-page-shortcuts';
+import { WebPageSlots } from './WebPageSlots';
+
+interface UseWorkbenchWebPagesOptions {
+	readonly commands: WorkbenchWebPageCommands;
+	readonly configuredCommandKeys: WorkbenchConfiguredCommandKeys;
+	readonly platform: WorkbenchShortcutPlatform;
+	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
+	readonly scopedShortcutBindings: readonly WorkbenchScopedShortcutBinding[] | undefined;
+	readonly shortcutBindings: WorkbenchShortcutBindings;
+	readonly system: string;
+	readonly webPages: WorkbenchWebPages | undefined;
+}
+
+function unsubscribed(): () => void {
+	return () => undefined;
+}
+
+/** The character a key types, as far as a key handler reads it from a pressed chord. */
+const TYPED: Readonly<Record<string, string>> = {
+	Backquote: '`',
+	Backslash: '\\',
+	BracketLeft: '[',
+	BracketRight: ']',
+	Comma: ',',
+	Equal: '=',
+	Minus: '-',
+	Period: '.',
+	Quote: "'",
+	Semicolon: ';',
+	Slash: '/',
+	Space: ' ',
+};
+
+function typedKey(code: string, shift: boolean): string {
+	const letter = /^Key([A-Z])$/u.exec(code)?.[1];
+	if (letter !== undefined) return shift ? letter : letter.toLowerCase();
+	return /^Digit(\d)$/u.exec(code)?.[1] ?? TYPED[code] ?? code;
+}
+
+/**
+ * Presses a window key a page gave back in the document, as if pressed there: Desktop gave the
+ * keyboard back to the window first, so the window's one key listener decides what it does, a
+ * sequence's first key included, whose second key then arrives in the document itself.
+ */
+function pressInWindow(ownerDocument: Document, key: WorkbenchWebPageKey): void {
+	const view = ownerDocument.defaultView;
+	if (view === null) return;
+	(ownerDocument.activeElement ?? ownerDocument.body).dispatchEvent(
+		new view.KeyboardEvent('keydown', {
+			altKey: key.alt,
+			bubbles: true,
+			cancelable: true,
+			code: key.code,
+			ctrlKey: key.control,
+			key: typedKey(key.code, key.shift),
+			metaKey: key.meta,
+			shiftKey: key.shift,
+		}),
+	);
+}
+
+/**
+ * The window's side of Desktop's pages, where Desktop runs them: where each page shows, which keys
+ * the window keeps while a page has the keyboard and what each does, and the page that took the
+ * keyboard becoming the focused Panel of the Area that has the window's keys. Null where the window
+ * has no Desktop pages, as the website's demo does, and until Desktop says it shows them: a
+ * Session that does not carry pages closes the port without a word.
+ */
+export function useWorkbenchWebPages({
+	commands,
+	configuredCommandKeys,
+	platform,
+	projectWorkspaceRuntime,
+	scopedShortcutBindings,
+	shortcutBindings,
+	system,
+	webPages,
+}: UseWorkbenchWebPagesOptions): WorkbenchWebPageHost | null {
+	const slots = React.useMemo(
+		() => (webPages === undefined ? null : new WebPageSlots(webPages, document)),
+		[webPages],
+	);
+	const ready = React.useSyncExternalStore(
+		webPages?.subscribe ?? unsubscribed,
+		() => webPages !== undefined && webPages.getSnapshot().sandboxed !== null,
+	);
+	const keys = React.useMemo(() => {
+		const chords: KeyboardShortcutChord[] = [];
+		for (const bound of Object.values(shortcutBindings)) if (bound !== null) chords.push(bound);
+		for (const { definition, sequence } of scopedShortcutBindings ?? []) {
+			if (definition.scope === 'shell') chords.push(sequence[0]);
+		}
+		for (const held of configuredCommandKeys.chords.values()) chords.push(...held);
+		return webPageKeys(platform, chords);
+	}, [configuredCommandKeys, platform, scopedShortcutBindings, shortcutBindings]);
+	React.useEffect(() => {
+		if (ready) webPages?.keys(keys);
+	}, [keys, ready, webPages]);
+	React.useEffect(() => {
+		if (webPages === undefined || slots === null) return undefined;
+		return webPages.listen((event) => {
+			switch (event.kind) {
+				case 'focused': {
+					// A press in a page reaches no element of the document, so the page's Area takes the
+					// keys here as a press inside it would, and its Panel becomes the focused one.
+					const place = findWorkbenchWebPage(projectWorkspaceRuntime, event.contentId);
+					if (place !== null) {
+						projectWorkspaceRuntime.showArea(place.terminalContextId);
+						projectWorkspaceRuntime.focusArea(place.terminalContextId);
+					}
+					slots.focused(event.contentId);
+					// The page has the keyboard; nothing of the document keeps the look of having it.
+					const focused = document.activeElement;
+					if (focused instanceof HTMLElement) focused.blur();
+					return;
+				}
+				case 'key-pressed': {
+					const pressed = readWebPageKey(event.keyId, keys);
+					if (pressed === null) return;
+					if (pressed.kind === 'window') {
+						pressInWindow(document, pressed.key);
+						return;
+					}
+					if (pressed.command === 'find' || pressed.command === 'focus-address') {
+						slots.command(event.contentId, pressed.command);
+						return;
+					}
+					commands.run(pressed.command, event.contentId, 'keyboard');
+					return;
+				}
+				case 'open-requested':
+					return;
+			}
+		});
+	}, [commands, keys, projectWorkspaceRuntime, slots, webPages]);
+	return React.useMemo(
+		() =>
+			webPages === undefined || slots === null || !ready
+				? null
+				: {
+						commands,
+						focus: slots.focus,
+						isCovered: slots.isCovered,
+						pages: webPages,
+						platform,
+						register: slots.register,
+						subscribeCovered: slots.subscribeCovered,
+						system,
+					},
+		[commands, platform, ready, slots, system, webPages],
+	);
+}

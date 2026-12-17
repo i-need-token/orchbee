@@ -1,6 +1,7 @@
 import type { ActionInvocationSource } from '@orchbee/actions';
 
 import type { WorkbenchActionMenuCommand } from './workbench-action-menu';
+import type { WorkbenchShortcutPlatform } from './workbench-shortcut-platform';
 
 /**
  * A page's own rows of a menu, by its content: Open in System Browser and Copy URL, where they
@@ -10,3 +11,252 @@ export type WorkbenchWebPageMenu = (
 	contentId: string,
 	source: ActionInvocationSource,
 ) => readonly WorkbenchActionMenuCommand[];
+
+/** What a running page does from its address bar, its `⋯` menu or its keys. */
+export type WorkbenchWebPageCommand =
+	| 'actual-size'
+	| 'back'
+	| 'devtools'
+	| 'forward'
+	| 'reload'
+	| 'stop'
+	| 'zoom-in'
+	| 'zoom-out';
+
+/** A page's commands, the same from every surface that offers them. */
+export interface WorkbenchWebPageCommands {
+	/** Open in System Browser and Copy URL, where they apply. */
+	readonly addressRows: WorkbenchWebPageMenu;
+	/** One command's row, which runs it from `source`; null while it is hidden. */
+	readonly row: (
+		command: WorkbenchWebPageCommand,
+		contentId: string,
+		source: ActionInvocationSource,
+	) => WorkbenchActionMenuCommand | null;
+	/** Runs a command, as a key or a button does; whether the page could do it. */
+	readonly run: (
+		command: WorkbenchWebPageCommand,
+		contentId: string,
+		source: ActionInvocationSource,
+	) => boolean;
+}
+
+/**
+ * What a page or its popup shows instead of itself, which the window draws where it would be: a load
+ * that failed, a certificate the person may accept for this site, a site that asks the person to sign
+ * in, a page process that ended or stopped answering, a page that closed itself, or a machine the page
+ * cannot reach.
+ */
+export type WorkbenchWebPageCard =
+	| { readonly error: string; readonly kind: 'load-failed' }
+	| {
+			readonly error: string;
+			readonly kind: 'certificate';
+			readonly origin: string;
+			readonly promptId: number;
+	  }
+	| { readonly kind: 'authentication'; readonly origin: string; readonly promptId: number }
+	| { readonly kind: 'closed' | 'crashed' | 'machine-unreachable' | 'unresponsive' };
+
+/** A permission a page asks the person for, while it shows. */
+export type WorkbenchWebPagePermission =
+	| 'camera'
+	| 'camera-microphone'
+	| 'clipboard-read'
+	| 'geolocation'
+	| 'microphone'
+	| 'notifications';
+
+/** One download of a page into this computer's Downloads folder, under the name it took there. */
+export interface WorkbenchWebPageDownload {
+	readonly downloadId: number;
+	readonly fileName: string;
+	readonly receivedBytes: number;
+	readonly state: 'cancelled' | 'completed' | 'failed' | 'progressing';
+	readonly totalBytes: number | null;
+}
+
+/** The window a page opened at a size of its own, as a sign-in does, which shows over the page. */
+export interface WorkbenchWebPagePopup {
+	readonly card: WorkbenchWebPageCard | null;
+	readonly loading: boolean;
+	readonly origin: string | null;
+	readonly popupId: number;
+	readonly title: string;
+}
+
+/** What a running page shows, as Desktop reports it. */
+export interface WorkbenchWebPageState {
+	readonly canGoBack: boolean;
+	readonly canGoForward: boolean;
+	readonly card: WorkbenchWebPageCard | null;
+	readonly downloads: readonly WorkbenchWebPageDownload[];
+	readonly loading: boolean;
+	readonly permissionPrompts: readonly {
+		readonly origin: string;
+		readonly permission: WorkbenchWebPagePermission;
+		readonly promptId: number;
+	}[];
+	readonly popup: WorkbenchWebPagePopup | null;
+	readonly title: string;
+	/** The address it shows; null before its first one. */
+	readonly url: string | null;
+	readonly zoomPercent: number;
+}
+
+/** A still of a covered page, which the window shows where the page was until it shows again. */
+export interface WorkbenchWebPageStill {
+	/** Where the still is drawn: below the page's popup header for a still of its popup. */
+	readonly popupId: number | null;
+	readonly source: string;
+	readonly stillId: number;
+}
+
+/** What a find in a page found: how many matches, and which one is current, from 1. */
+interface WorkbenchWebPageFound {
+	readonly activeMatch: number;
+	readonly matches: number;
+}
+
+export interface WorkbenchWebPagesSnapshot {
+	/** Each running page's state, by its content. */
+	readonly pages: ReadonlyMap<string, WorkbenchWebPageState>;
+	readonly found: ReadonlyMap<string, WorkbenchWebPageFound>;
+	/** Whether Chromium's sandbox contains the pages; null until Desktop says. */
+	readonly sandboxed: boolean | null;
+	readonly stills: ReadonlyMap<string, WorkbenchWebPageStill>;
+}
+
+/** Where the window shows a page, bottom to top among the pages it shows. */
+export interface WorkbenchWebPageSlot {
+	/** In the document's CSS pixels from the top left of its viewport. */
+	readonly bounds: {
+		readonly height: number;
+		readonly width: number;
+		readonly x: number;
+		readonly y: number;
+	};
+	readonly contentId: string;
+	/** Whether anything of the window covers some of it, which the page itself would hide. */
+	readonly covered: boolean;
+	/** How tall the header is that the window draws over the page's popup, at the top of its place. */
+	readonly popupHeaderHeight: number;
+}
+
+/** A key the window keeps while a page has the keyboard. */
+export interface WorkbenchWebPageKey {
+	readonly alt: boolean;
+	/** The physical key, as `KeyboardEvent.code` names it. */
+	readonly code: string;
+	readonly control: boolean;
+	readonly keyId: string;
+	readonly meta: boolean;
+	readonly shift: boolean;
+	/** Whether the keyboard comes back to the window before the key arrives. */
+	readonly takesKeyboard: boolean;
+}
+
+/**
+ * What Desktop tells the window about a page, besides its state: the page took the keyboard, a key
+ * the window keeps was pressed in it, or it asked to open an address as a new page, as a link to a
+ * new window does.
+ */
+export type WorkbenchWebPageEvent =
+	| { readonly contentId: string; readonly kind: 'focused' }
+	| { readonly contentId: string; readonly keyId: string; readonly kind: 'key-pressed' }
+	| {
+			readonly background: boolean;
+			readonly contentId: string;
+			readonly kind: 'open-requested';
+			readonly url: string;
+	  };
+
+export type WorkbenchWebPageNavigation =
+	| { readonly kind: 'back' | 'forward' | 'reload' | 'stop' }
+	| { readonly kind: 'open'; readonly url: string };
+
+/** What a page in a Panel hears from the window. */
+export interface WorkbenchWebPageSlotHandlers {
+	/** A page key that takes the person into the page's own find or address field. */
+	readonly onCommand: (command: 'find' | 'focus-address') => void;
+	/** The page took the keyboard, as a press in it does. */
+	readonly onFocused: () => void;
+}
+
+/** Where a Panel shows its page. */
+export interface WorkbenchWebPageSlotPlacement {
+	/** Whether the Panel draws over the page itself, as its drop zone does. */
+	readonly covered: boolean;
+	readonly element: HTMLElement;
+	/** The header the Panel draws at the top of `element` over the page's popup; null without one. */
+	readonly popupHeader: HTMLElement | null;
+}
+
+export interface WorkbenchWebPageSlotRegistration {
+	readonly dispose: () => void;
+	/** Where the page shows, or null while its Panel shows it nowhere, as a Tab being replaced. */
+	readonly place: (placement: WorkbenchWebPageSlotPlacement | null) => void;
+}
+
+/** The window's pages for its Panels: Desktop's pages, where each shows, and their commands. */
+export interface WorkbenchWebPageHost {
+	readonly commands: WorkbenchWebPageCommands;
+	/**
+	 * Gives a page the keyboard once it shows uncovered, unless the window's focus is by then in
+	 * `keepIn`, its Panel's own controls, or in a dialog or a menu.
+	 */
+	readonly focus: (contentId: string, keepIn: Element) => void;
+	readonly isCovered: (contentId: string) => boolean;
+	readonly pages: WorkbenchWebPages;
+	/** The platform whose page keys the pages use. */
+	readonly platform: WorkbenchShortcutPlatform;
+	readonly register: (
+		contentId: string,
+		handlers: WorkbenchWebPageSlotHandlers,
+	) => WorkbenchWebPageSlotRegistration;
+	readonly subscribeCovered: (listener: () => void) => () => void;
+	/** The system whose file manager shows a download, as the command to show it names it. */
+	readonly system: string;
+}
+
+/**
+ * Desktop's web pages, which it runs beside the window and lays over the places the window shows
+ * them in. The window says where each page shows and which keys it keeps; Desktop reports each page's
+ * state and stills, and the person's requests reach the page through it.
+ */
+export interface WorkbenchWebPages {
+	readonly acceptCertificate: (contentId: string, promptId: number) => void;
+	readonly answerAuthentication: (
+		contentId: string,
+		promptId: number,
+		credentials: { readonly password: string; readonly username: string } | null,
+	) => void;
+	readonly answerPermission: (contentId: string, promptId: number, allow: boolean) => void;
+	readonly cancelDownload: (downloadId: number) => void;
+	readonly closePopup: (contentId: string, popupId: number) => void;
+	readonly endFind: (contentId: string) => void;
+	readonly find: (
+		contentId: string,
+		find: {
+			readonly forward: boolean;
+			readonly matchCase: boolean;
+			readonly next: boolean;
+			readonly text: string;
+		},
+	) => void;
+	/** Gives a page the keyboard. */
+	readonly focus: (contentId: string) => void;
+	/** Gives the keyboard back to the window from whichever page has it. */
+	readonly focusWindow: () => void;
+	readonly getSnapshot: () => WorkbenchWebPagesSnapshot;
+	readonly keys: (keys: readonly WorkbenchWebPageKey[]) => void;
+	readonly layout: (slots: readonly WorkbenchWebPageSlot[]) => void;
+	readonly listen: (listener: (event: WorkbenchWebPageEvent) => void) => () => void;
+	readonly navigate: (contentId: string, navigation: WorkbenchWebPageNavigation) => void;
+	readonly revealDownload: (downloadId: number) => void;
+	/** Says the window shows a still Desktop sent, so Desktop can hide the page. */
+	readonly stillShown: (contentId: string, stillId: number) => void;
+	readonly subscribe: (listener: () => void) => () => void;
+	readonly toggleDevTools: (contentId: string) => void;
+	readonly zoom: (contentId: string, zoom: 'in' | 'out' | 'reset') => void;
+}

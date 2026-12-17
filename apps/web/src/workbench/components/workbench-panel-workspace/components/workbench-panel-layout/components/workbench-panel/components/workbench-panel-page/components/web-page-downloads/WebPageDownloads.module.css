@@ -1,0 +1,42 @@
+/* Between the address bar and the page, so that nothing covers the page while it downloads. */
+.root {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.download {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-1) var(--ob-ref-space-0-5)
+		var(--ob-ref-space-2);
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.download[data-failed] {
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+.text {
+	min-width: var(--ob-ref-space-0);
+	flex: 1;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.progress {
+	flex: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.action {
+	flex: none;
+	color: var(--ob-sys-color-icon-muted);
+}

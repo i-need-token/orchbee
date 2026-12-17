@@ -47,6 +47,15 @@ export type {
 	WorkbenchWorkspaceMachineMark,
 } from './types/workbench-other-machines';
 export type {
+	WorkbenchWebPageEvent,
+	WorkbenchWebPageKey,
+	WorkbenchWebPageNavigation,
+	WorkbenchWebPageSlot,
+	WorkbenchWebPageStill,
+	WorkbenchWebPages,
+	WorkbenchWebPagesSnapshot,
+} from './types/workbench-web-pages';
+export type {
 	WorkbenchSessionChange,
 	WorkbenchSessionChangeAnswer,
 	WorkbenchSessions,

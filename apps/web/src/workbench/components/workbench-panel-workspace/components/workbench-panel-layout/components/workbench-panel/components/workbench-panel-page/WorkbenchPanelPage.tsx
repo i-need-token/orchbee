@@ -1,58 +1,225 @@
-import { useOrchbeeIntl, webPageMessages } from '@orchbee/i18n';
-import type * as React from 'react';
+import { useMemoizedFn } from '@orchbee/foundation/react';
+import { useOrchbeeIntl } from '@orchbee/i18n';
+import * as React from 'react';
 
 import {
 	webPageAddress,
 	type PanelWebContent,
 } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
-import { WorkbenchMachineMarkText } from '../../../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
-import { webPageProfileName } from '../../../../../../../../web-pages/webPageProfileName';
-import { WebPageCard } from './components/web-page-card/WebPageCard';
+import type {
+	WorkbenchWebPageHost,
+	WorkbenchWebPageSlotRegistration,
+} from '../../../../../../../../types/workbench-web-pages';
+import { matchWebPageKey } from '../../../../../../../../web-pages/web-page-shortcuts';
+import { WebPageAddressBar } from './components/web-page-address-bar/WebPageAddressBar';
+import { WebPageDownloads } from './components/web-page-downloads/WebPageDownloads';
+import { WebPageFindBar } from './components/web-page-find-bar/WebPageFindBar';
+import { WebPagePermissionBar } from './components/web-page-permission-bar/WebPagePermissionBar';
+import { WebPagePopupHeader } from './components/web-page-popup-header/WebPagePopupHeader';
+import { WebPageStateCard } from './components/web-page-state-card/WebPageStateCard';
+import { WebPageStill } from './components/web-page-still/WebPageStill';
+import { describeWebPageSite } from './describeWebPageSite';
 import styles from './WorkbenchPanelPage.module.css';
 
 interface WorkbenchPanelPageProps {
+	/** Whether the page takes the keyboard, as the focused Panel's content of the shown Tab does. */
+	readonly autoFocus: boolean;
 	readonly content: PanelWebContent;
+	/** Whether the Panel draws over its body, as its drop zone and Move to menu do. */
+	readonly covered: boolean;
+	readonly host: WorkbenchWebPageHost;
+	readonly panelId: string;
+	/** Whether the Panel shows its Tab, which a Tab being replaced does not. */
+	readonly shown: boolean;
 	readonly view: WorkbenchPanelWorkspaceView;
 }
 
+interface FindState {
+	readonly matchCase: boolean;
+	readonly open: boolean;
+	/** Counts the requests that take the person into the find field. */
+	readonly request: number;
+	readonly text: string;
+}
+
+const CLOSED_FIND: FindState = { matchCase: false, open: false, request: 0, text: '' };
+
 /**
- * The body of a Panel that shows a web page. Where the window runs without Desktop's pages, as the
- * website's demo does, the page shows as its card, as the TUI shows it: its address without query
- * and fragment and its machine, its title and its profile unless that is the Default one, and its
- * commands on its address.
+ * The body of a Panel that shows a web page Desktop runs: its address bar, its find bar while open,
+ * what it asks the person and what it downloads, over the place Desktop lays the page in. Where the
+ * page does not show itself, the place shows what it shows instead: its card, the header of its
+ * popup, its still while something of the window covers it, or its title and address until the
+ * still arrives.
  */
-export function WorkbenchPanelPage({ content, view }: WorkbenchPanelPageProps): React.ReactNode {
+export function WorkbenchPanelPage({
+	autoFocus,
+	content,
+	covered,
+	host,
+	panelId,
+	shown,
+	view,
+}: WorkbenchPanelPageProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
-	const mark = view.machineMarks?.pages[content.contentId];
-	const profile = webPageProfileName(content.profile, intl);
-	const about = [
-		content.title.trim(),
-		profile === null ? '' : intl.formatMessage(webPageMessages.profile, { name: profile }),
-	]
-		.filter((part) => part !== '')
-		.join(' · ');
-	const commands = view.webPageMenu(content.contentId, 'button');
-	const note = commands.find((command) => command.disabled === true)?.detail;
-	return (
-		<div className={styles['root']} data-slot='workbench-panel-page'>
-			<WebPageCard
-				buttons={commands.map((command) => ({
-					disabled: command.disabled,
-					icon: command.icon,
-					id: command.id,
-					label: command.label,
-					onPress: command.onSelect,
-				}))}
-				details={about === '' ? [] : [{ id: 'about', text: about }]}
-				heading={
-					<>
-						{webPageAddress(content.url)}
-						{mark === undefined ? null : <WorkbenchMachineMarkText mark={mark} />}
-					</>
-				}
-				note={note}
+	const { contentId } = content;
+	const { pages } = host;
+	const state = React.useSyncExternalStore(
+		pages.subscribe,
+		() => pages.getSnapshot().pages.get(contentId) ?? null,
+	);
+	const still = React.useSyncExternalStore(
+		pages.subscribe,
+		() => pages.getSnapshot().stills.get(contentId) ?? null,
+	);
+	const isCovered = React.useSyncExternalStore(host.subscribeCovered, () =>
+		host.isCovered(contentId),
+	);
+	const [root, setRoot] = React.useState<HTMLDivElement | null>(null);
+	const [slot, setSlot] = React.useState<HTMLDivElement | null>(null);
+	const [popupHeader, setPopupHeader] = React.useState<HTMLDivElement | null>(null);
+	const [find, setFind] = React.useState(CLOSED_FIND);
+	const [addressRequest, setAddressRequest] = React.useState(0);
+	const registration = React.useRef<WorkbenchWebPageSlotRegistration | null>(null);
+	const url = state?.url ?? content.url;
+	// The machine names a site only for a page whose `localhost` is not this computer's.
+	const machine =
+		content.machine === 'local' ? undefined : view.machineMarks?.pages[contentId]?.name;
+
+	const onCommand = useMemoizedFn((command: 'find' | 'focus-address') => {
+		if (command === 'focus-address') {
+			setAddressRequest((request) => request + 1);
+			return;
+		}
+		// Find opens with what it last looked for, which it looks for again.
+		if (!find.open && find.text !== '') {
+			pages.find(contentId, {
+				forward: true,
+				matchCase: find.matchCase,
+				next: false,
+				text: find.text,
+			});
+		}
+		setFind((before) => ({ ...before, open: true, request: before.request + 1 }));
+	});
+	// A press in the page reaches no element of the window, so its Panel takes focus here.
+	const onFocused = useMemoizedFn(() => view.focusPanel(panelId, 'pointer'));
+	React.useEffect(() => {
+		const next = host.register(contentId, { onCommand, onFocused });
+		registration.current = next;
+		return () => {
+			next.dispose();
+			if (registration.current === next) registration.current = null;
+		};
+	}, [contentId, host, onCommand, onFocused]);
+	React.useEffect(() => {
+		registration.current?.place(
+			shown && slot !== null ? { covered, element: slot, popupHeader } : null,
+		);
+	}, [contentId, covered, host, popupHeader, shown, slot]);
+	// A blank page leaves the keyboard to its address field.
+	const blank = url === null;
+	React.useEffect(() => {
+		if (!autoFocus || blank || root === null) return;
+		if (root.contains(root.ownerDocument.activeElement)) return;
+		host.focus(contentId, root);
+	}, [autoFocus, blank, contentId, host, root]);
+
+	// The page's keys work from its bars too, as a browser's do from its toolbar, and win there as in
+	// the page: the window's own keys are read in the document's capture phase, after the window's.
+	const pressPageKey = useMemoizedFn((event: KeyboardEvent): void => {
+		if (event.defaultPrevented || event.isComposing) return;
+		if (!(event.target instanceof Node) || root?.contains(event.target) !== true) return;
+		const command = matchWebPageKey(event, host.platform);
+		if (command === null) return;
+		if (command === 'find' || command === 'focus-address') onCommand(command);
+		else if (!host.commands.run(command, contentId, 'keyboard')) return;
+		event.preventDefault();
+		event.stopPropagation();
+	});
+	React.useEffect(() => {
+		const ownerWindow = root?.ownerDocument.defaultView ?? null;
+		if (ownerWindow === null) return undefined;
+		ownerWindow.addEventListener('keydown', pressPageKey, true);
+		return () => ownerWindow.removeEventListener('keydown', pressPageKey, true);
+	}, [pressPageKey, root]);
+
+	const popup = state?.popup ?? null;
+	// A popup shows its own card below its header; the page's card shows over its whole place.
+	const card = popup === null ? (state?.card ?? null) : popup.card;
+	const shownStill = card === null ? still : null;
+	const placeholder = isCovered && card === null && still === null;
+	const stillView =
+		shownStill === null && !placeholder ? null : (
+			<WebPageStill
+				address={url === null ? '' : webPageAddress(url)}
+				contentId={contentId}
+				pages={pages}
+				still={shownStill}
+				title={(state?.title ?? content.title).trim()}
 			/>
+		);
+	const stillBelowHeader = shownStill === null || shownStill.popupId !== null;
+	return (
+		<div className={styles['root']} data-slot='workbench-panel-page' ref={setRoot}>
+			<WebPageAddressBar
+				autoFocus={autoFocus && blank}
+				contentId={contentId}
+				contentUrl={content.url}
+				focusRequest={addressRequest}
+				host={host}
+				mark={view.machineMarks?.pages[contentId]}
+				state={state}
+				onFind={() => onCommand('find')}
+			/>
+			{find.open ? (
+				<WebPageFindBar
+					contentId={contentId}
+					focusRequest={find.request}
+					matchCase={find.matchCase}
+					pages={pages}
+					text={find.text}
+					onClose={() => setFind((before) => ({ ...before, open: false }))}
+					onMatchCaseChange={(matchCase) => setFind((before) => ({ ...before, matchCase }))}
+					onTextChange={(text) => setFind((before) => ({ ...before, text }))}
+				/>
+			) : null}
+			{state === null || state.permissionPrompts.length === 0 ? null : (
+				<WebPagePermissionBar
+					contentId={contentId}
+					machine={machine}
+					pages={pages}
+					prompts={state.permissionPrompts}
+				/>
+			)}
+			{state === null || state.downloads.length === 0 ? null : (
+				<WebPageDownloads downloads={state.downloads} pages={pages} system={host.system} />
+			)}
+			<div className={styles['slot']} data-slot='workbench-panel-page-slot' ref={setSlot}>
+				{popup === null ? null : (
+					<WebPagePopupHeader
+						headerRef={setPopupHeader}
+						popup={popup}
+						site={popup.origin === null ? '' : describeWebPageSite(intl, popup.origin, machine)}
+						onClose={() => pages.closePopup(contentId, popup.popupId)}
+					/>
+				)}
+				<div className={styles['stage']}>
+					{card === null ? null : (
+						<WebPageStateCard
+							card={card}
+							contentId={contentId}
+							host={host}
+							machine={machine}
+							popup={popup !== null}
+							url={url}
+							onClosePage={() => view.requestClose(panelId, 'button')}
+						/>
+					)}
+					{stillBelowHeader ? stillView : null}
+				</div>
+				{stillBelowHeader ? null : stillView}
+			</div>
 		</div>
 	);
 }

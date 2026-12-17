@@ -91,6 +91,7 @@ import { DesktopSessionsClient, sessionsAskingToLeave } from '../sessions';
 import { WorkbenchFailure } from '../workbench-failure';
 import { followDesktopWindowCaption } from '../window-caption';
 import { forwardDesktopWindowFaults } from '../window-fault';
+import { desktopWebPageCatalog, DesktopWebPagesClient } from '../web-pages';
 import { DesktopBackgroundStatusSource } from './DesktopBackgroundStatusSource';
 import { DesktopWorkbenchSurfaces } from './DesktopWorkbenchSurfaces';
 import { MessagePortServerCarrier } from './MessagePortServerCarrier';
@@ -114,6 +115,7 @@ interface DesktopServerConnectionAnnouncement {
 	readonly notificationClaimsPort: MessagePort;
 	readonly projectFolderPort: MessagePort;
 	readonly sessionsPort: MessagePort;
+	readonly webPagesPort: MessagePort;
 	readonly windowUpdatePort: MessagePort;
 }
 
@@ -132,6 +134,7 @@ function receiveConnection(targetWindow: Window): Promise<DesktopServerConnectio
 			const sessionsPort = portFor('sessions');
 			const fileHostPort = portFor('file-host');
 			const notificationClaimsPort = portFor('notification-claims');
+			const webPagesPort = portFor('web-pages');
 			const message = DesktopServerConnectionWindowMessageSchema.safeParse(event.data);
 			if (
 				message.success &&
@@ -143,7 +146,8 @@ function receiveConnection(targetWindow: Window): Promise<DesktopServerConnectio
 				machinesPort !== undefined &&
 				sessionsPort !== undefined &&
 				fileHostPort !== undefined &&
-				notificationClaimsPort !== undefined
+				notificationClaimsPort !== undefined &&
+				webPagesPort !== undefined
 			) {
 				resolve({
 					backgroundStatusPort,
@@ -154,6 +158,7 @@ function receiveConnection(targetWindow: Window): Promise<DesktopServerConnectio
 					notificationClaimsPort,
 					projectFolderPort,
 					sessionsPort,
+					webPagesPort,
 					windowUpdatePort,
 				});
 				return;
@@ -275,10 +280,13 @@ async function run(
 		notificationClaimsPort,
 		projectFolderPort,
 		sessionsPort,
+		webPagesPort,
 		windowUpdatePort,
 	} = await receiveConnection(targetWindow);
 	const notificationClaims = new DesktopNotificationClaimClient(notificationClaimsPort);
 	targetWindow.addEventListener('unload', () => notificationClaims.dispose(), { once: true });
+	const webPages = new DesktopWebPagesClient(webPagesPort);
+	targetWindow.addEventListener('unload', () => webPages.dispose(), { once: true });
 	const backgroundStatus = new DesktopBackgroundStatusClient(backgroundStatusPort);
 	targetWindow.addEventListener('unload', () => backgroundStatus.dispose(), { once: true });
 	const takeFileDrop = receiveDesktopFileDrops(targetWindow);
@@ -341,6 +349,10 @@ async function run(
 	// The list is read every few seconds; a connection that ends reads it at once, so a window whose
 	// Session stopped says so without waiting.
 	session.onEnded(() => sessions.refresh());
+	// Main runs the Session's pages beside the window and learns them from its snapshot; the first
+	// catalog decides which pages an earlier window of this Session left running keep running.
+	webPages.catalog(desktopWebPageCatalog(session.snapshot));
+	session.subscribe((snapshot) => webPages.catalog(desktopWebPageCatalog(snapshot)));
 	// Main stops the Session through this connection for a Session update, and for Quit All where it
 	// cannot reach this computer's Sessions.
 	backgroundStatus.serveSessionStop((stopId) => stopServerSession(session, stopId));
@@ -621,6 +633,7 @@ async function run(
 			openExternalBrowserUrl(targetWindow, target);
 		},
 		sessions,
+		webPages,
 		shortcutPlatform,
 		terminalDefaultSettingsControl: terminalDefaultSettingsClient,
 		terminalFeedbackSettingsController,

@@ -1,0 +1,20 @@
+/* A sign-in's fields under the card's sentence, each named above it, with the card's buttons. */
+.form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+	margin-top: var(--ob-ref-space-2);
+}
+
+.field {
+	margin-top: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ob-ref-space-2);
+	margin-top: var(--ob-ref-space-3);
+}

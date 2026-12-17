@@ -298,7 +298,7 @@ const DesktopWebPageDownloadSchema = z.strictObject({
  *   link or a window without a size of its own; a window with one is the page's popup.
  * - The result of a find.
  */
-const DesktopWebPagesMainMessageSchema = z.discriminatedUnion('type', [
+export const DesktopWebPagesMainMessageSchema = z.discriminatedUnion('type', [
 	z.strictObject({ sandboxed: z.boolean(), type: z.literal('desktop-web-pages-ready') }),
 	z.strictObject({
 		canGoBack: z.boolean(),

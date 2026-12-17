@@ -13,6 +13,7 @@ export type ProductIconName =
 	| 'archive'
 	| 'arrow-down'
 	| 'arrow-left'
+	| 'arrow-right'
 	| 'arrow-swap'
 	| 'arrow-up'
 	| 'bell'
@@ -130,7 +131,9 @@ export type ProductIconName =
 	| 'whitespace'
 	| 'whole-word'
 	| 'word-wrap'
-	| 'worktree';
+	| 'worktree'
+	| 'zoom-in'
+	| 'zoom-out';
 
 interface ProductIconProps {
 	readonly name: ProductIconName;
@@ -151,6 +154,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'archive' && styles['archive'],
 				name === 'arrow-down' && styles['arrowDown'],
 				name === 'arrow-left' && styles['arrowLeft'],
+				name === 'arrow-right' && styles['arrowRight'],
 				name === 'arrow-swap' && styles['arrowSwap'],
 				name === 'arrow-up' && styles['arrowUp'],
 				name === 'bell' && styles['bell'],
@@ -269,6 +273,8 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'whole-word' && styles['wholeWord'],
 				name === 'word-wrap' && styles['wordWrap'],
 				name === 'worktree' && styles['worktree'],
+				name === 'zoom-in' && styles['zoomIn'],
+				name === 'zoom-out' && styles['zoomOut'],
 			)}
 			data-icon={name}
 			data-icon-size={size}

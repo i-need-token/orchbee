@@ -380,6 +380,8 @@ describe('useWorkbenchActions', () => {
 						actionId !== WORKBENCH_ACTION_IDS.startAgent &&
 						// Worktree Actions exist only where an authority reaches Git.
 						!actionId.startsWith('workbench.worktree.') &&
+						// A page's Actions register with the commands of the pages the Workbench shows.
+						!actionId.startsWith('workbench.web-page.') &&
 						// Only an authority whose Server changes the machine each level runs on offers these.
 						actionId !== WORKBENCH_ACTION_IDS.setWorkspaceMachine &&
 						actionId !== WORKBENCH_ACTION_IDS.setTabMachine &&

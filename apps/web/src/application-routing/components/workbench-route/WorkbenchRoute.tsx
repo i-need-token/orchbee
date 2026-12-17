@@ -42,6 +42,7 @@ export function WorkbenchRoute(): ReactNode {
 		terminalSettingsController,
 		terminalIsland,
 		terminalSurface,
+		webPages,
 		workspaceLocationSource,
 		...unforwarded
 	} = application;
@@ -81,6 +82,7 @@ export function WorkbenchRoute(): ReactNode {
 			terminalSettingsController={terminalSettingsController}
 			terminalIsland={terminalIsland}
 			terminalSurface={terminalSurface}
+			webPages={webPages}
 			workspaceLocationSource={workspaceLocationSource}
 		/>
 	);
