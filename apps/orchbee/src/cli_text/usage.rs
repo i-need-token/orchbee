@@ -562,7 +562,9 @@ impl super::CliText {
             } => (
                 match self.locale {
                     Locale::EnUs => format!("'{}' requires {requirement}.", context(*ctx)),
-                    Locale::ZhCn => format!("'{}' 需要 {requirement}。", context(*ctx)),
+                    Locale::ZhCn => {
+                        format!("'{}' 需要 {}。", context(*ctx), requirement_zh(requirement))
+                    }
                 },
                 hint(*ctx),
             ),
@@ -746,5 +748,19 @@ impl super::CliText {
             }
         }
         diagnostic
+    }
+}
+
+/// What a command still needs, as a Chinese sentence names it: the English words that join its
+/// alternatives in Chinese.
+fn requirement_zh(requirement: &str) -> String {
+    let text = requirement
+        .replace("', or '", "' 或 '")
+        .replace("', '", "'、'")
+        .replace(" or ", " 或 ")
+        .replace(" with ", " 加 ");
+    match text.strip_prefix("one of ") {
+        Some(options) => format!("{options} 之一"),
+        None => text,
     }
 }
