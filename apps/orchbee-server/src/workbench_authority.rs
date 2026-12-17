@@ -15,6 +15,7 @@ mod floating_area;
 mod layout_create;
 mod layout_replace;
 mod new_tab;
+mod page_address;
 mod panel_contents;
 mod peek_pages;
 mod unsaved_contents;

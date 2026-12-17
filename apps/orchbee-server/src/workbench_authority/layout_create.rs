@@ -1,6 +1,6 @@
 //! Build an entirely unbound tree inside the existing atomic navigation transaction: its terminals
 //! unstarted, its files as the template names them, and its pages in the Default profile.
-use super::{PlanFailure, allocate, identity, web_content::names_host};
+use super::{PlanFailure, allocate, identity, page_address::names_host};
 use orchbee_workbench_protocol::{
     FileContent, MAXIMUM_PANEL_NODES_PER_CONTEXT, MAXIMUM_REGISTERED_PAGES,
     MAXIMUM_TABS_PER_CONTEXT, Panel, PanelContent, PanelNode, PanelSlot, Presentation, Tab,
