@@ -36,11 +36,12 @@ function sameZone(
  * Lets a dragged whole Panel drop on `panel`, a Panel of the active Tab, while the authority moves
  * Panels between Tabs and Areas. Over a quarter of its body at an edge it stands on that side; over
  * its title bar or the rest of its body it becomes a new Tab of this Area right after the Tab shown
- * here. While its own Tab's layout carries the drag, that layout shows the splits among that Tab's
- * Panels, which then take only the new Tab, and `element` is the place the Panel stands as. A Panel
- * over itself, where the layout would leave it as it is, refuses with the no-drop pointer, and any
- * drop in a Tab whose Panel is maximized does not land. With Alt held a release floats the Panel
- * instead, which lights the place to float it. Returns where a release would go now.
+ * here. The middle of the card the drag shows tells which, as `aimPanelDrag` says, and the pointer
+ * once it shows none. While its own Tab's layout carries the drag, that layout shows the splits
+ * among that Tab's Panels, which then take only the new Tab, and `element` is the place the Panel
+ * stands as. A Panel over itself, where the layout would leave it as it is, refuses with the no-drop
+ * pointer, and any drop in a Tab whose Panel is maximized does not land. With Alt held a release
+ * floats the Panel instead, which lights the place to float it. Returns where a release would go now.
  */
 export function useWorkbenchPanelContentDrop(
 	element: HTMLElement | null,
@@ -149,6 +150,7 @@ export function useWorkbenchPanelContentDrop(
 	React.useEffect(() => {
 		if (element === null || !enabled) return undefined;
 		return registerPointerDropTarget(element, {
+			byImage: true,
 			drop,
 			leave,
 			over,

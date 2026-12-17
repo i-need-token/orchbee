@@ -10,9 +10,10 @@ the targets that take them. The API and its contracts are the TSDoc of `startPoi
 `carryPointerDrag`, `followReorderPress`, `PointerDragKind`, `registerPointerDropTarget`,
 `registerSystemFileDropTarget`, `PointerDragCarrier`, `runningPointerDrags` and
 `pointer-drag-types.ts`. A drag that moves by its own pointer and draws its own image, as a whole
-Panel's does, lets the targets hear it through a `PointerDragCarrier` without a label; once it stops
-drawing that image, it shows the carrier's label and hands the drag to `carryPointerDrag`, which
-runs it to its end as `startPointerDrag` runs one. A Tab Strip drag that leaves its strip is handed
+Panel's does, lets the targets hear it through a `PointerDragCarrier` without a label, and gives it
+the `aim` by which the image finds the targets marked `byImage`; once it stops drawing that image, it
+shows the carrier's label and hands the drag to `carryPointerDrag`, which runs it to its end as
+`startPointerDrag` runs one, by the pointer alone. A Tab Strip drag that leaves its strip is handed
 over the same way, through the strip's `onDragDetach`.
 
 ## Dragging from a surface and dropping on one
@@ -57,7 +58,11 @@ over the same way, through the strip's `onDragDetach`.
 - **The target under the pointer hears the drag on every frame**, not only on pointer moves, so a
   list that scrolls or a folder that expands beneath a still pointer updates its feedback, as the
   browser repeats `dragover`.
-- **A drag whose place leaves the window ends.** When the registered element the pointer is over
+- **A large image aims by its middle.** A Panel is dragged by its title bar, so the card it shows as
+  hangs below the pointer, and a side chosen by the pointer lands above where the card seems to lie.
+  The Panels therefore take the card's middle, and every place as small as a Tab or a row takes the
+  pointer, which wins where both are over something.
+- **A drag whose place leaves the window ends.** When the registered element the drag is over
   leaves the document, as an Area another window closes does, the drag cancels as Escape cancels it,
   and a release at that moment drops nothing: what the person aimed at is gone, and whatever took its
   place was never chosen. A drag that draws its own image within its own layout, as a whole Panel's

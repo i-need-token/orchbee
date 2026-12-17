@@ -14,11 +14,11 @@ export interface PointerDrag {
 	readonly modifiers: PointerDragModifiers;
 }
 
-/** Where the pointer is during a drag. */
+/** Where a drag is: the pointer, or where the drag's own image aims for a target that goes by it. */
 export interface PointerDragPoint {
 	readonly clientX: number;
 	readonly clientY: number;
-	/** The topmost element under the pointer, inside the target. */
+	/** The topmost element there, inside the target. */
 	readonly element: Element;
 }
 
@@ -28,6 +28,11 @@ export interface PointerDragPoint {
  * change. Exactly one of `leave` and `drop` ends each stay; either clears what `over` showed.
  */
 export interface PointerDropTarget {
+	/**
+	 * Whether a drag that shows its own image finds the target by where that image aims rather than by
+	 * the pointer, as a Panel takes a dragged Panel on the side its card lies over.
+	 */
+	readonly byImage?: boolean;
 	/**
 	 * Whether the target takes what `drag` carries at all. One that does not lets the drag through to
 	 * the registered element around it, as a terminal that takes only paths lets a dragged Panel
