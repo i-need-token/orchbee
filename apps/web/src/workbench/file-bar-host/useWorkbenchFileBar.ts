@@ -986,9 +986,16 @@ export function useWorkbenchFileBar({
 			setOverlaySpan((last) => (last.start === start && last.end === end ? last : { end, start }));
 		};
 		measure();
+		// It may open while a resize is being delivered. The browser cannot deliver an observation that
+		// starts then above the elements it delivers to, as the root is, and reports an error instead.
 		const observer = new ResizeObserver(measure);
-		for (const observed of new Set([beside, root, terminalArea])) observer.observe(observed);
-		return () => observer.disconnect();
+		const frame = requestAnimationFrame(() => {
+			for (const observed of new Set([beside, root, terminalArea])) observer.observe(observed);
+		});
+		return () => {
+			cancelAnimationFrame(frame);
+			observer.disconnect();
+		};
 	}, [area, mobile, overlayShown, position, rootReference]);
 	// Filling the window, it covers the terminal, which never takes the keys beneath it, so the
 	// terminal taking them closes it, as it closes the lists that fill the window.
