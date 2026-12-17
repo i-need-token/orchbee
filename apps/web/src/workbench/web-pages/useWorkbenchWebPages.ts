@@ -107,9 +107,11 @@ export function useWorkbenchWebPages({
 		() => (webPages === undefined ? null : new WebPageSlots(webPages, document)),
 		[webPages],
 	);
+	const readSandboxed = (): boolean | null => webPages?.getSnapshot().sandboxed ?? null;
 	const sandboxed = React.useSyncExternalStore(
 		webPages?.subscribe ?? unsubscribed,
-		() => webPages?.getSnapshot().sandboxed ?? null,
+		readSandboxed,
+		readSandboxed,
 	);
 	const ready = sandboxed !== null;
 	const [sandboxWarningDismissed, setSandboxWarningDismissed] = React.useState(() =>
