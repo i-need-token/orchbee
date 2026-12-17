@@ -22,6 +22,7 @@ export const TERMINAL_ACTION_IDS = {
 	scrollToBottom: 'terminal.history.scroll-bottom',
 	scrollToTop: 'terminal.history.scroll-top',
 	selectAll: 'terminal.selection.select-all',
+	insertText: 'terminal.text.insert',
 } as const;
 
 export type WorkbenchTerminalActionId =
@@ -71,6 +72,11 @@ export interface WorkbenchTerminalPathsInput {
 	readonly platform: DroppedPathPlatform;
 }
 
+/** Text to type into a terminal's input as a paste of it, which presses no key of its own. */
+export interface WorkbenchTerminalTextInput {
+	readonly text: string;
+}
+
 /** Minimal terminal intent catalog owned by the containing Workbench. */
 export interface WorkbenchTerminalActionCatalog {
 	readonly 'terminal.clear': ActionSignature<void>;
@@ -96,4 +102,6 @@ export interface WorkbenchTerminalActionCatalog {
 	readonly 'terminal.search.previous': ActionSignature<void>;
 	readonly 'terminal.selection.copy': ActionSignature<void>;
 	readonly 'terminal.selection.select-all': ActionSignature<void>;
+	/** Types text into the terminal as a paste of it does, once it takes focus. */
+	readonly 'terminal.text.insert': ActionSignature<WorkbenchTerminalTextInput>;
 }
