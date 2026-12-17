@@ -15,7 +15,9 @@ mod control;
 mod endpoint;
 mod holders;
 mod owner;
+mod page_proxy;
 mod sessions;
+mod tcp;
 
 pub use answer::{DeliveryFailure, deliver};
 pub use carry::carry;
@@ -28,7 +30,9 @@ pub use owner::{
     ChannelDelivery, ChannelFailure, ChannelHandle, HubClient, Notice, OpenCancel, Opening,
     RequestFailure,
 };
+pub use page_proxy::PageProxy;
 pub use sessions::{Holding, read_holding_sessions, runtime_base};
+pub use tcp::{TcpChannel, TcpRefusal};
 
 use orchbee_local_runtime::{DataRoot, SessionName};
 use orchbee_machine_protocol::hub::HubState;
