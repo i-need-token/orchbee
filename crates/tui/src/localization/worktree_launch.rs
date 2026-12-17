@@ -34,6 +34,8 @@ pub enum WorktreeNotice {
     SourceChanged,
     /// This Client process stands in the removal target, which Windows keeps in use.
     ClientInCheckout,
+    /// A page of the Workspace a removal closes asks before it is left.
+    PageUnsaved,
 }
 
 /// Why a Branch or Base value cannot be submitted.
@@ -215,6 +217,12 @@ impl Locale {
             }
             (Self::ZhCn, N::ClientInCheckout) => {
                 "Orchbee 是在这个工作树里启动的，Windows 会一直占用它。请退出 Orchbee，并在那个 shell 里离开该目录。然后从其他位置移除工作树。"
+            }
+            (Self::EnUs, N::PageUnsaved) => {
+                "Couldn't remove the worktree: a page in its Workspace asks before you leave it. Close the page in Desktop, then try again."
+            }
+            (Self::ZhCn, N::PageUnsaved) => {
+                "没能移除工作树：它的工作区里有网页要求离开前确认。请在桌面端关闭该网页，然后重试。"
             }
         }
     }

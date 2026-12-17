@@ -728,7 +728,16 @@ impl Launcher {
                     }) {
                         self.notice = WorktreeNotice::Unknown;
                     } else {
-                        self.notice = WorktreeNotice::Failed;
+                        self.notice = if matches!(
+                            outcome,
+                            WorkbenchWorktreeOutcome::Unavailable {
+                                reason: orchbee_workbench_protocol::WorktreeAdmissionFailure::PageUnsaved
+                            }
+                        ) {
+                            WorktreeNotice::PageUnsaved
+                        } else {
+                            WorktreeNotice::Failed
+                        };
                         op.outcome = Some(outcome);
                     }
                 }

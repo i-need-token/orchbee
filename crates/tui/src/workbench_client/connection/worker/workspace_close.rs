@@ -126,22 +126,24 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     reason: orchbee_workbench_protocol::WorkbenchRejectionReason::RevisionMismatch,
                     ..
                 });
-                let unsaved = matches!(
-                    reason,
-                    WorkbenchWorkspaceClosePrecommit::Rejected {
-                        reason:
-                            orchbee_workbench_protocol::WorkbenchRejectionReason::ContentUnsaved,
-                        ..
-                    }
-                );
+                let rejected_for = |expected| {
+                    matches!(reason, WorkbenchWorkspaceClosePrecommit::Rejected { reason, .. }
+                        if reason == expected)
+                };
                 self.retain_workspace_close(
                     operation,
                     if review {
                         WorkspaceCloseResult::ConfirmationRequired
                     } else if raced {
                         WorkspaceCloseResult::Stale
-                    } else if unsaved {
+                    } else if rejected_for(
+                        orchbee_workbench_protocol::WorkbenchRejectionReason::ContentUnsaved,
+                    ) {
                         WorkspaceCloseResult::Unsaved
+                    } else if rejected_for(
+                        orchbee_workbench_protocol::WorkbenchRejectionReason::PageUnsaved,
+                    ) {
+                        WorkspaceCloseResult::PageUnsaved
                     } else {
                         WorkspaceCloseResult::Refused
                     },
@@ -188,7 +190,20 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             }
         };
         if !matches!(first.outcome, WorkspaceGroupCloseOutcome::Available { .. }) {
-            self.retain_workspace_close(operation, WorkspaceCloseResult::Refused)?;
+            let page_unsaved = matches!(
+                first.outcome,
+                WorkspaceGroupCloseOutcome::Unavailable {
+                    reason: orchbee_workbench_protocol::WorkspaceGroupCloseUnavailable::PageUnsaved
+                }
+            );
+            self.retain_workspace_close(
+                operation,
+                if page_unsaved {
+                    WorkspaceCloseResult::PageUnsaved
+                } else {
+                    WorkspaceCloseResult::Refused
+                },
+            )?;
             return Ok(false);
         }
         // The group receipt is admission; settlement reads follow in their own leases.
