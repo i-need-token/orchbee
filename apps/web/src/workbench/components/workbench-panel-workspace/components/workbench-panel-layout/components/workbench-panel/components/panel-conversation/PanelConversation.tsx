@@ -3,7 +3,10 @@ import { useOrchbeeIntl, workbenchMessages, type IntlShape } from '@orchbee/i18n
 import { Button } from '@orchbee/ui/components';
 import * as React from 'react';
 
-import type { LiveConversationActivity } from '../../../../../../../../../agent-conversation-live';
+import type {
+	LiveAskedIn,
+	LiveConversationActivity,
+} from '../../../../../../../../../agent-conversation-live';
 import {
 	IslandCard,
 	type ConversationIsland,
@@ -59,6 +62,7 @@ const ACTIVITIES: Readonly<Record<WorkbenchAgentState, LiveConversationActivity>
 
 const LOCATING: WorkbenchConversationShown = { kind: 'locating' };
 const locating = (): WorkbenchConversationShown => LOCATING;
+const noReading = (): LiveAskedIn => null;
 
 /** What the Panel says in the conversation's place while it has none to show, and why. */
 function statusText(
@@ -126,15 +130,19 @@ export function PanelConversation({
 	const { presentationId } = presentation;
 	const { sessions } = conversations;
 	const activity = ACTIVITIES[agent.state];
-	const opening = useMemoizedFn(() => ({ activity, workspace: presentation.currentCwd }));
+	const opening = useMemoizedFn(() => ({
+		activity,
+		provider: agent.provider,
+		workspace: presentation.currentCwd,
+	}));
 	const [hold, setHold] = React.useState<WorkbenchConversationHold | null>(null);
 	React.useEffect(() => {
-		const start = opening();
-		const held = sessions.hold(presentationId, start.workspace, start.activity);
+		const held = sessions.hold(presentationId, opening());
 		setHold(held);
 		return () => held.release();
 	}, [opening, presentationId, sessions]);
 	React.useEffect(() => hold?.setActivity(activity), [activity, hold]);
+	React.useEffect(() => hold?.setProvider(agent.provider), [agent.provider, hold]);
 	const shownNow = hold?.getSnapshot ?? locating;
 	const shown = React.useSyncExternalStore(
 		hold?.subscribe ?? subscribeToNothing,
@@ -170,11 +178,19 @@ export function PanelConversation({
 
 	const ports = useConversationMessagePorts(conversations, panelId, presentationId, view);
 	const agentStatus = view.presentationAgentStatuses.get(presentationId);
+	const feed = shown.kind === 'shown' ? shown.feed : null;
+	const askedIn = React.useSyncExternalStore(
+		feed?.subscribe ?? subscribeToNothing,
+		feed?.askedIn ?? noReading,
+		feed?.askedIn ?? noReading,
+	);
 	// The Agent's terminal shows in the conversation for a screen it waits on, which the
-	// conversation cannot show, and for the person to type in; the first leaves by itself. A screen
-	// Orchbee could not read when it acted for the person shows as the first does, until they put it
-	// away or the Agent no longer waits.
-	const waiting = agent.state === 'blocked';
+	// conversation cannot show as a card, and for the person to type in; the first leaves by itself.
+	// What it waits on is what its screen reads as asking, else what its state says.
+	// A screen Orchbee could not read when it acted for the person shows as the first does, until they
+	// put it away or the Agent no longer waits.
+	const blocked = agent.state === 'blocked';
+	const waiting = askedIn === 'terminal' || (blocked && askedIn === null);
 	const [typing, setTyping] = React.useState(false);
 	const [unread, setUnread] = React.useState(false);
 	const [waited, setWaited] = React.useState(waiting);
@@ -216,13 +232,14 @@ export function PanelConversation({
 					},
 		[byItself, collapseLabel, islandTitle, renderIsland, showsIsland, waiting],
 	);
-	// What the Agent waited on and no longer does was dealt with in its terminal, which the
-	// conversation then says where it stands.
+	// What the Agent waited on in its terminal and no longer does was dealt with there, which the
+	// conversation then says where it stands; one that a card took over from the terminal was not.
 	const wasWaiting = React.useRef(false);
+	const asksNothing = askedIn === 'nowhere' || (askedIn === null && !blocked);
 	React.useEffect(() => {
-		if (wasWaiting.current && !waiting && hasIsland) hold?.noteHandledInTerminal();
+		if (wasWaiting.current && !waiting && asksNothing && hasIsland) hold?.noteHandledInTerminal();
 		wasWaiting.current = waiting;
-	}, [hasIsland, hold, waiting]);
+	}, [asksNothing, hasIsland, hold, waiting]);
 	const switchToTerminal = useMemoizedFn(onSwitchToTerminal);
 	const typeHere = useMemoizedFn(() => setTyping(true));
 	const showScreen = useMemoizedFn(() => setUnread(true));

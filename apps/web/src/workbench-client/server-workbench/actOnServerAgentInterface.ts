@@ -43,7 +43,8 @@ export async function actOnServerAgentInterface(
 	presentationId: TerminalPresentationId,
 	intent: LiveInterfaceIntent,
 ): Promise<LiveInterfaceOutcome> {
-	if (intent.kind !== 'stop') {
+	// The rest name only what the Session read of the screen, which it takes back as it gave it.
+	if (intent.kind === 'send' || intent.kind === 'send-now' || intent.kind === 'write-in') {
 		const reason = untypable(intent.text);
 		if (reason !== null) return refused(reason);
 	}

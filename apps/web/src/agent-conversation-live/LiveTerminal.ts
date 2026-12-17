@@ -134,7 +134,7 @@ function shownTurn(sent: Outgoing): ConversationTurn {
  * them. A message shows where it goes at once, and the record's own copy takes its place once the
  * Agent writes it, matched by its text, or else by order once the Agent's screen showed it taken.
  */
-export class LiveTerminal implements LiveTerminalActions {
+export class LiveTerminal implements Pick<LiveTerminalActions, 'send' | 'sendQueuedNow' | 'stop'> {
 	readonly #act: LiveInterfaceAct;
 	#activity: LiveConversationActivity;
 	readonly #changed: () => void;

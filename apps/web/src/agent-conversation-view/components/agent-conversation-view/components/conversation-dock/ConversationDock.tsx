@@ -32,7 +32,16 @@ function composerWait(
 	if (snapshot.pending.some((request) => request.kind === 'question' && request.blocking)) {
 		return 'question';
 	}
-	if (island?.kind === 'waiting') return 'step-above';
+	// The Agent's screen takes nothing else while it waits on a confirmation of its own.
+	if (
+		island?.kind === 'waiting' ||
+		snapshot.pending.some(
+			(request) =>
+				request.kind === 'approval' && request.blocking && request.origin.kind === 'main',
+		)
+	) {
+		return 'step-above';
+	}
 	// Waiting with nothing to show here, the Agent waits on what only its terminal shows.
 	if (snapshot.activity?.state === 'waiting' && snapshot.pending.length === 0) return 'terminal';
 	return null;
