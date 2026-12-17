@@ -4804,6 +4804,46 @@
 					"additionalProperties": false
 				},
 				{
+					"$comment": "A Panel holding a file, sent only to a Server that lists workbench-areas. Without editor, the File Bar's editors show the file as opening it from the File Bar does.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "file"
+						},
+						"path": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/directoryPath"
+						},
+						"machine": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+						},
+						"label": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/label"
+						},
+						"editor": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/fileContentEditor"
+						}
+					},
+					"required": ["kind", "path", "machine", "label"],
+					"additionalProperties": false
+				},
+				{
+					"$comment": "A Panel holding a page in the Default profile, blank without url, sent only to a Server that lists workbench-web-pages.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "web"
+						},
+						"url": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentUrl"
+						},
+						"machine": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+						}
+					},
+					"required": ["kind", "machine"],
+					"additionalProperties": false
+				},
+				{
 					"type": "object",
 					"properties": {
 						"kind": {

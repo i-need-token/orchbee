@@ -24,7 +24,7 @@ fn with_file() -> (
     let file = WorkbenchContentId::parse(&identity(106)).unwrap();
     left.content = PanelContent::File(FileContent {
         content_id: file.clone(),
-        editor: FileContentEditor::parse("{}").unwrap(),
+        editor: Some(FileContentEditor::parse("{}").unwrap()),
         label: "notes.md".to_owned(),
         machine: WorkbenchPlacement::of(None),
         path: None,

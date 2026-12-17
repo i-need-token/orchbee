@@ -122,7 +122,7 @@ impl WorkbenchAuthority {
         let root = PanelNode::Panel(Panel {
             content: PanelContent::File(FileContent {
                 content_id: content_id.clone(),
-                editor: open.editor.clone(),
+                editor: Some(open.editor.clone()),
                 label: open.label.as_str().to_owned(),
                 machine: open.machine.clone(),
                 path: open.path.clone(),
@@ -234,9 +234,9 @@ pub(super) fn update(
         changed = true;
     }
     if let Some(editor) = editor
-        && &file.editor != editor
+        && file.editor.as_ref() != Some(editor)
     {
-        file.editor = editor.clone();
+        file.editor = Some(editor.clone());
         changed = true;
     }
     Ok(changed)
@@ -264,7 +264,9 @@ fn same_view(
                     panel
                         .content
                         .file()
-                        .filter(|file| &file.machine == machine && &file.editor == editor)
+                        .filter(|file| {
+                            &file.machine == machine && file.editor.as_ref() == Some(editor)
+                        })
                         .map(|file| ContentPlace {
                             content_id: file.content_id.clone(),
                             terminal_context_id: context.terminal_context_id.clone(),

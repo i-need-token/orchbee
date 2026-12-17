@@ -2,7 +2,8 @@
 export interface WorkbenchPanelFile {
 	readonly content: {
 		readonly contentId: string;
-		readonly editor: string;
+		/** Null until a window names the view of a file a layout placed by its path. */
+		readonly editor: string | null;
 		readonly label: string;
 		readonly machine: string;
 	};

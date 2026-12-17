@@ -806,6 +806,79 @@
 					"reason": "last-docked-area"
 				}
 			}
+		},
+		{
+			"name": "layout-files",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create-layout",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "Layout",
+					"automaticLabel": false,
+					"layout": {
+						"kind": "split",
+						"orientation": "horizontal",
+						"children": [
+							{
+								"kind": "panel",
+								"primary": {
+									"label": "Shell",
+									"customLabel": null
+								},
+								"children": []
+							},
+							{
+								"kind": "split",
+								"orientation": "vertical",
+								"children": [
+									{
+										"kind": "file",
+										"path": "/src/main.rs",
+										"machine": "local",
+										"label": "main.rs"
+									},
+									{
+										"kind": "file",
+										"path": "/src/lib.rs",
+										"machine": "11111111111111111111111111111111",
+										"label": "lib.rs",
+										"editor": "{\"kind\":\"file\",\"uri\":\"file:///src/lib.rs\"}"
+									}
+								]
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"name": "layout-file-alone",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create-layout",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "main.rs",
+					"automaticLabel": false,
+					"layout": {
+						"kind": "file",
+						"path": "/src/main.rs",
+						"machine": "local",
+						"label": "main.rs"
+					}
+				}
+			}
 		}
 	],
 	"invalid": [
@@ -1818,6 +1891,558 @@
 					"terminalContextId": "0000000000000000000000000000000c"
 				}
 			}
+		},
+		{
+			"name": "layout-file-relative-path",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create-layout",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "Layout",
+					"automaticLabel": false,
+					"layout": {
+						"kind": "split",
+						"orientation": "horizontal",
+						"children": [
+							{
+								"kind": "panel",
+								"primary": {
+									"label": "Shell",
+									"customLabel": null
+								},
+								"children": []
+							},
+							{
+								"kind": "file",
+								"path": "src/main.rs",
+								"machine": "local",
+								"label": "main.rs"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "layout-file-without-path",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create-layout",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "Layout",
+					"automaticLabel": false,
+					"layout": {
+						"kind": "split",
+						"orientation": "horizontal",
+						"children": [
+							{
+								"kind": "panel",
+								"primary": {
+									"label": "Shell",
+									"customLabel": null
+								},
+								"children": []
+							},
+							{
+								"kind": "file",
+								"machine": "local",
+								"label": "main.rs"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "layout-file-null-editor",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create-layout",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "Layout",
+					"automaticLabel": false,
+					"layout": {
+						"kind": "split",
+						"orientation": "horizontal",
+						"children": [
+							{
+								"kind": "panel",
+								"primary": {
+									"label": "Shell",
+									"customLabel": null
+								},
+								"children": []
+							},
+							{
+								"kind": "file",
+								"path": "/src/main.rs",
+								"machine": "local",
+								"label": "main.rs",
+								"editor": null
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "layout-file-empty-editor",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create-layout",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "Layout",
+					"automaticLabel": false,
+					"layout": {
+						"kind": "split",
+						"orientation": "horizontal",
+						"children": [
+							{
+								"kind": "panel",
+								"primary": {
+									"label": "Shell",
+									"customLabel": null
+								},
+								"children": []
+							},
+							{
+								"kind": "file",
+								"path": "/src/main.rs",
+								"machine": "local",
+								"label": "main.rs",
+								"editor": ""
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "layout-file-with-content-id",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create-layout",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "Layout",
+					"automaticLabel": false,
+					"layout": {
+						"kind": "split",
+						"orientation": "horizontal",
+						"children": [
+							{
+								"kind": "panel",
+								"primary": {
+									"label": "Shell",
+									"customLabel": null
+								},
+								"children": []
+							},
+							{
+								"kind": "file",
+								"path": "/src/main.rs",
+								"machine": "local",
+								"label": "main.rs",
+								"contentId": "0000000000000000000000000000000a"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "layout-file-panels-25",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create-layout",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "Layout",
+					"automaticLabel": false,
+					"layout": {
+						"kind": "split",
+						"orientation": "horizontal",
+						"children": [
+							{
+								"kind": "split",
+								"orientation": "horizontal",
+								"children": [
+									{
+										"kind": "split",
+										"orientation": "horizontal",
+										"children": [
+											{
+												"kind": "split",
+												"orientation": "horizontal",
+												"children": [
+													{
+														"kind": "panel",
+														"primary": {
+															"label": "Shell",
+															"customLabel": null
+														},
+														"children": []
+													},
+													{
+														"kind": "split",
+														"orientation": "horizontal",
+														"children": [
+															{
+																"kind": "panel",
+																"primary": {
+																	"label": "Shell",
+																	"customLabel": null
+																},
+																"children": []
+															},
+															{
+																"kind": "panel",
+																"primary": {
+																	"label": "Shell",
+																	"customLabel": null
+																},
+																"children": []
+															}
+														]
+													}
+												]
+											},
+											{
+												"kind": "split",
+												"orientation": "horizontal",
+												"children": [
+													{
+														"kind": "panel",
+														"primary": {
+															"label": "Shell",
+															"customLabel": null
+														},
+														"children": []
+													},
+													{
+														"kind": "split",
+														"orientation": "horizontal",
+														"children": [
+															{
+																"kind": "panel",
+																"primary": {
+																	"label": "Shell",
+																	"customLabel": null
+																},
+																"children": []
+															},
+															{
+																"kind": "panel",
+																"primary": {
+																	"label": "Shell",
+																	"customLabel": null
+																},
+																"children": []
+															}
+														]
+													}
+												]
+											}
+										]
+									},
+									{
+										"kind": "split",
+										"orientation": "horizontal",
+										"children": [
+											{
+												"kind": "split",
+												"orientation": "horizontal",
+												"children": [
+													{
+														"kind": "panel",
+														"primary": {
+															"label": "Shell",
+															"customLabel": null
+														},
+														"children": []
+													},
+													{
+														"kind": "split",
+														"orientation": "horizontal",
+														"children": [
+															{
+																"kind": "panel",
+																"primary": {
+																	"label": "Shell",
+																	"customLabel": null
+																},
+																"children": []
+															},
+															{
+																"kind": "panel",
+																"primary": {
+																	"label": "Shell",
+																	"customLabel": null
+																},
+																"children": []
+															}
+														]
+													}
+												]
+											},
+											{
+												"kind": "split",
+												"orientation": "horizontal",
+												"children": [
+													{
+														"kind": "panel",
+														"primary": {
+															"label": "Shell",
+															"customLabel": null
+														},
+														"children": []
+													},
+													{
+														"kind": "split",
+														"orientation": "horizontal",
+														"children": [
+															{
+																"kind": "panel",
+																"primary": {
+																	"label": "Shell",
+																	"customLabel": null
+																},
+																"children": []
+															},
+															{
+																"kind": "panel",
+																"primary": {
+																	"label": "Shell",
+																	"customLabel": null
+																},
+																"children": []
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"kind": "split",
+								"orientation": "horizontal",
+								"children": [
+									{
+										"kind": "split",
+										"orientation": "horizontal",
+										"children": [
+											{
+												"kind": "split",
+												"orientation": "horizontal",
+												"children": [
+													{
+														"kind": "panel",
+														"primary": {
+															"label": "Shell",
+															"customLabel": null
+														},
+														"children": []
+													},
+													{
+														"kind": "split",
+														"orientation": "horizontal",
+														"children": [
+															{
+																"kind": "panel",
+																"primary": {
+																	"label": "Shell",
+																	"customLabel": null
+																},
+																"children": []
+															},
+															{
+																"kind": "panel",
+																"primary": {
+																	"label": "Shell",
+																	"customLabel": null
+																},
+																"children": []
+															}
+														]
+													}
+												]
+											},
+											{
+												"kind": "split",
+												"orientation": "horizontal",
+												"children": [
+													{
+														"kind": "panel",
+														"primary": {
+															"label": "Shell",
+															"customLabel": null
+														},
+														"children": []
+													},
+													{
+														"kind": "split",
+														"orientation": "horizontal",
+														"children": [
+															{
+																"kind": "panel",
+																"primary": {
+																	"label": "Shell",
+																	"customLabel": null
+																},
+																"children": []
+															},
+															{
+																"kind": "panel",
+																"primary": {
+																	"label": "Shell",
+																	"customLabel": null
+																},
+																"children": []
+															}
+														]
+													}
+												]
+											}
+										]
+									},
+									{
+										"kind": "split",
+										"orientation": "horizontal",
+										"children": [
+											{
+												"kind": "split",
+												"orientation": "horizontal",
+												"children": [
+													{
+														"kind": "panel",
+														"primary": {
+															"label": "Shell",
+															"customLabel": null
+														},
+														"children": []
+													},
+													{
+														"kind": "split",
+														"orientation": "horizontal",
+														"children": [
+															{
+																"kind": "panel",
+																"primary": {
+																	"label": "Shell",
+																	"customLabel": null
+																},
+																"children": []
+															},
+															{
+																"kind": "panel",
+																"primary": {
+																	"label": "Shell",
+																	"customLabel": null
+																},
+																"children": []
+															}
+														]
+													}
+												]
+											},
+											{
+												"kind": "split",
+												"orientation": "horizontal",
+												"children": [
+													{
+														"kind": "split",
+														"orientation": "horizontal",
+														"children": [
+															{
+																"kind": "panel",
+																"primary": {
+																	"label": "Shell",
+																	"customLabel": null
+																},
+																"children": []
+															},
+															{
+																"kind": "panel",
+																"primary": {
+																	"label": "Shell",
+																	"customLabel": null
+																},
+																"children": []
+															}
+														]
+													},
+													{
+														"kind": "split",
+														"orientation": "horizontal",
+														"children": [
+															{
+																"kind": "panel",
+																"primary": {
+																	"label": "Shell",
+																	"customLabel": null
+																},
+																"children": []
+															},
+															{
+																"kind": "file",
+																"path": "/src/main.rs",
+																"machine": "local",
+																"label": "main.rs"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				}
+			},
+			"boundary": "semantic"
 		}
 	],
 	"validJson": [],

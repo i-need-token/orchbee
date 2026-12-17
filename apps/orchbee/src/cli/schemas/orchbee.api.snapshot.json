@@ -69,7 +69,7 @@
 		"fileContent": {
 			"description": "A file a Panel places on one machine, not its text.",
 			"type": "object",
-			"required": ["kind", "contentId", "editor", "label", "machine"],
+			"required": ["kind", "contentId", "label", "machine"],
 			"additionalProperties": false,
 			"properties": {
 				"kind": {

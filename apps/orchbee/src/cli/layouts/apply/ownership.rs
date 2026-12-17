@@ -187,6 +187,24 @@ pub(super) fn materialized(
                                 .all(|(e, a)| presentation(e, a))
                     })
             }
+            // A window names the view of a file placed by its path as soon as it shows it.
+            WorkbenchLayoutNode::File {
+                path,
+                machine,
+                label,
+                editor,
+            } => matches!(actual, PanelNode::Panel(panel) if panel.content.file().is_some_and(|file| {
+                file.path.as_ref() == Some(path)
+                    && &file.machine == machine
+                    && file.label == label.as_str()
+                    && (editor.is_none() || &file.editor == editor)
+            })),
+            // A page reports the address it lands on and its title as it loads.
+            WorkbenchLayoutNode::Web { machine, .. } => matches!(actual, PanelNode::Panel(panel) if panel.content.web().is_some_and(|web| {
+                &web.machine == machine
+                    && web.profile == orchbee_workbench_protocol::WebContentProfile::Default {}
+                    && web.opener.is_none()
+            })),
             WorkbenchLayoutNode::Split {
                 orientation,
                 children,

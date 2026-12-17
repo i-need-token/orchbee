@@ -100,7 +100,9 @@ enum StoredContent {
     },
     File {
         content_id: WorkbenchContentId,
-        editor: FileContentEditor,
+        /// Null for a file a layout placed by its path that no window has named a view for yet.
+        #[serde(deserialize_with = "Option::deserialize")]
+        editor: Option<FileContentEditor>,
         label: String,
         machine: WorkbenchPlacement,
         #[serde(deserialize_with = "Option::deserialize")]

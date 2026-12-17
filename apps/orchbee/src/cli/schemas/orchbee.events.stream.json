@@ -2361,10 +2361,24 @@
 			]
 		},
 		"publicPanel_d79": {
-			"$comment": "A file, or another view the File Bar's editors open. Only those editors read editor, which the independent bindings bound to 8192 UTF-8 bytes; equal editor text on one machine names the same view.",
+			"$comment": "A file, or another view the File Bar's editors open. Only those editors read editor, which the independent bindings bound to 8192 UTF-8 bytes; equal editor text on one machine names the same view. A content a layout placed by its path holds no editor until a window names the view it shows that file in. It holds an editor, a path or both.",
 			"type": "object",
 			"additionalProperties": false,
-			"required": ["contentId", "editor", "kind", "label", "machine"],
+			"required": ["contentId", "kind", "label", "machine"],
+			"anyOf": [
+				{
+					"required": ["editor"],
+					"properties": {
+						"editor": {}
+					}
+				},
+				{
+					"required": ["path"],
+					"properties": {
+						"path": {}
+					}
+				}
+			],
 			"properties": {
 				"contentId": {
 					"$ref": "#/$defs/publicPanel_d81"

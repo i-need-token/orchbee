@@ -118,9 +118,12 @@ impl WorkbenchCommand {
                     | Rejection::PageUnsaved
                     | Rejection::ProfileUnavailable
                     | Rejection::ProfileInUse
-                    | Rejection::ProfileNameTaken
-                    | Rejection::UrlInvalid
-                    | Rejection::AgentPagesDisabled => false,
+                    | Rejection::ProfileNameTaken => false,
+                    // Only a template that holds a page opens one.
+                    Rejection::UrlInvalid | Rejection::AgentPagesDisabled => matches!(
+                        &self.action,
+                        WorkbenchAction::TabCreateLayout { layout, .. } if layout.root().holds_page()
+                    ),
                 };
             }
             Outcome::Unavailable { reason } => {

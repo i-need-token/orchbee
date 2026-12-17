@@ -102,7 +102,7 @@ fn fixture() -> Fixture {
         "notes.md",
         PanelContent::File(FileContent {
             content_id: file.content_id.clone(),
-            editor: FileContentEditor::parse("{}").unwrap(),
+            editor: Some(FileContentEditor::parse("{}").unwrap()),
             label: "notes.md".to_owned(),
             machine: WorkbenchPlacement::of(None),
             path: None,

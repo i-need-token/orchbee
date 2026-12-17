@@ -32,7 +32,7 @@ use crate::identity::{
 };
 
 /// Reads a field of a content that may be absent but is never null.
-fn present<'de, D, Value>(deserializer: D) -> Result<Option<Value>, D::Error>
+pub(crate) fn present<'de, D, Value>(deserializer: D) -> Result<Option<Value>, D::Error>
 where
     D: Deserializer<'de>,
     Value: Deserialize<'de>,

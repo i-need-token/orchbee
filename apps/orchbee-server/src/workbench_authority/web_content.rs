@@ -549,7 +549,7 @@ fn right_area<'a>(
 /// address whose authority follows at once; after any user information, its host must be a name of
 /// letters, digits, hyphens, dots and underscores or a bracketed IPv6 address, and a port, when it
 /// names one, at most 65535. Browsers end the authority at a backslash as at a slash.
-fn names_host(url: &WebContentUrl) -> bool {
+pub(super) fn names_host(url: &WebContentUrl) -> bool {
     let rest = url.as_str().split_once("://").map_or("", |(_, rest)| rest);
     let authority = rest.split(['/', '\\', '?', '#']).next().unwrap_or_default();
     let place = authority
