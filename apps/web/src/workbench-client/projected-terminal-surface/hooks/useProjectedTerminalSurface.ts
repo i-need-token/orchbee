@@ -367,6 +367,7 @@ export function useProjectedTerminalSurface(
 					readPasteRoute === undefined
 						? undefined
 						: () => readPasteRoute(presentation.presentationId),
+					capability.hiddenCursorCrop,
 				);
 			},
 		});

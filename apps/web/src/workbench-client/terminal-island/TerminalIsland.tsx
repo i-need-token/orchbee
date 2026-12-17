@@ -25,7 +25,8 @@ interface TerminalIslandProps {
  * Shows the terminal surfaces inside it as a terminal shown inside another view, as an Agent
  * conversation shows its Agent's terminal: live, at the size the terminal's controller gave it.
  * Where the terminal is larger than the island, the island shows the cells around the cursor, as any
- * surface that does not size the terminal does. It never sizes the terminal, and it takes the
+ * surface that does not size the terminal does, or, while the cursor is hidden, the rows up to the
+ * last one with content, since an Agent's prompt can sit above blank rows. It never sizes the terminal, and it takes the
  * terminal's input only at the person's request.
  */
 export function TerminalIsland({
@@ -53,6 +54,7 @@ function islandCapabilityOf(
 	const { projectionClient } = capability;
 	return {
 		...capability,
+		hiddenCursorCrop: 'content',
 		inputRequest: takesInput ? inputRequest : 0,
 		// The bar types into the terminal, so it shows only where the island takes the input.
 		mobileInputBar: takesInput && capability.mobileInputBar !== false,

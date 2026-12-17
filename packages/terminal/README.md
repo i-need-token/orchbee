@@ -354,7 +354,10 @@ does not require reopening the attachment.
 A surface smaller than the drawn grid crops it as the native Client's live view does, by the rule
 [Server takeover](../../apps/orchbee-server/docs/terminal-controller-takeover.md#sizing-across-clients)
 states for every Client: it shows the cells around the visible cursor, or the bottom-left corner
-while the cursor is hidden, and a larger surface keeps drawing from the top-left corner.
+while the cursor is hidden, and a larger surface keeps drawing from the top-left corner. A terminal
+shown inside another view, such as an Agent conversation's island, opts into `hiddenCursorCrop:
+'content'`: while the cursor is hidden it ends the crop at the last row that shows anything, judged
+as trailing-row trimming judges a row, since an Agent's prompt can sit above blank rows.
 `cropLiveGrid` chooses those cells after each drawn frame and each surface, device-pixel-ratio, or
 configuration change. The canvas keeps the whole grid and only moves and clips, so pointer,
 selection, mouse-report, link, and IME geometry, which read the canvas bounds, keep addressing the

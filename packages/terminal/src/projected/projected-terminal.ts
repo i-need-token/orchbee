@@ -168,7 +168,7 @@ import {
 	type ProjectedPromptNavigationDirection,
 } from './projected-prompt-navigation';
 import { cropLiveGrid, type LiveCrop } from './cropLiveGrid';
-import { trailingBlankRowsToTrim } from './trailingBlankRowsToTrim';
+import { lastRowWithVisibleContent, trailingBlankRowsToTrim } from './trailingBlankRowsToTrim';
 
 const terminalKeyCodes: ReadonlyMap<string, TerminalKeyCodeValue> = new Map(
 	TerminalKeyCode.map((code) => [code, code]),
@@ -518,6 +518,12 @@ export interface ProjectedTerminalOptions {
 	readonly imagePasteEvent?: (images: readonly File[]) => Promise<boolean>;
 	readonly inputConfiguration?: TerminalInputConfiguration;
 	readonly inputEnabled?: boolean;
+	/**
+	 * What a surface smaller than the grid shows while the cursor is hidden: the bottom rows, as every
+	 * Client's shared rule says, or `content`, the rows up to the last one that shows anything, for a
+	 * terminal shown inside another view, whose prompt may sit above blank rows.
+	 */
+	readonly hiddenCursorCrop?: 'bottom' | 'content';
 	readonly labels: ProjectedTerminalLabels;
 	/** Explicit Desktop-local authority to open and preview local filesystem targets. */
 	readonly localFileEffects?: boolean;
@@ -8611,7 +8617,16 @@ export class ProjectedTerminal {
 		const crop =
 			metadata === undefined || surface === undefined
 				? undefined
-				: cropLiveGrid(metadata, surface.columns, surface.rows);
+				: cropLiveGrid(metadata, surface.columns, surface.rows, {
+						hiddenCursorEndRow:
+							this.#options.hiddenCursorCrop === 'content' && !metadata.cursor.visible
+								? lastRowWithVisibleContent({
+										metadata,
+										placements: this.#store.graphics.placements,
+										rows: this.#store.rows,
+									})
+								: undefined,
+					});
 		let transform = '';
 		let clipPath = '';
 		if (metadata !== undefined && crop?.clipped === true) {

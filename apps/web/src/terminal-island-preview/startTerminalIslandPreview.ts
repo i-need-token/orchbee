@@ -29,7 +29,9 @@ export function startTerminalIslandPreview(view: Window): void {
 	if (container === null) return;
 	registerTerminalProductFonts(document);
 	document.documentElement.dataset['theme'] = 'dark';
-	const terminal = new PreviewTerminal();
+	const terminal = new PreviewTerminal({
+		promptAtTop: new URLSearchParams(view.location.search).has('prompt-at-top'),
+	});
 	const actionRuntime = new ActionRuntime();
 	const capability: ProjectedTerminalSurfaceCapability = {
 		documentElement: document.documentElement,
