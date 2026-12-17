@@ -41,7 +41,7 @@ pub fn prepare(
     const gate: screen_gate.Gate = .{
         .generation = request.generation,
         .revision = request.revision,
-        .first_revision = request.first_revision,
+        .since = .{ .first_seen = request.first_revision },
         .requires_bracketed_paste = types_prompt,
     };
     {

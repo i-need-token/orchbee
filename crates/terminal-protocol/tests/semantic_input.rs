@@ -163,7 +163,7 @@ fn canonical_payloads_retain_complete_semantic_input_facts() -> Result<(), Box<d
         ),
         (4242, 133_769_000_000_000_000, 3)
     );
-    assert_eq!((request.revision, request.first_revision), (41, 40));
+    assert_eq!((request.revision, request.age_milliseconds), (41, 250));
     let geometry = request.region;
     assert_eq!(
         (
@@ -821,9 +821,6 @@ fn region_gated_input_checks_each_admitted_shape() -> Result<(), Box<dyn Error>>
         write_bytes(&mut zero, offset, &vec![0; width])?;
         assert_payload_code(88, &zero, ProtocolErrorCode::InvalidField);
     }
-    let mut first_after = REGION_GATED_KEY_FIXTURE.to_vec();
-    write_u64(&mut first_after, 48, 42)?;
-    assert_payload_code(88, &first_after, ProtocolErrorCode::InvalidField);
     let mut below = REGION_GATED_KEY_FIXTURE.to_vec();
     write_bytes(&mut below, 68, &39_u16.to_le_bytes())?;
     assert_payload_code(88, &below, ProtocolErrorCode::InvalidField);

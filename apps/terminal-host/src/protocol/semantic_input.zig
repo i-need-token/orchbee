@@ -243,16 +243,16 @@ pub const ScreenRegion = struct {
 };
 
 /// What a region-gated input is decided on: the process it answers, the frame
-/// the sender read, the revision of the frame on which its person asked for the
-/// input, and the rows the decision rests on.
+/// the sender read, how long ago its person asked for the input, and the rows
+/// the decision rests on.
 pub const RegionGatedRequest = struct {
     process: ProcessIdentity,
     /// Generation and content revision of the frame the sender decided on.
     generation: u64,
     revision: u64,
-    /// Content revision of the first frame the sender read for its person's
-    /// request; never after `revision`.
-    first_revision: u64,
+    /// Time since the person's request began, by the sender's clock when it
+    /// sent this.
+    age_milliseconds: u64,
     region: ScreenRegion,
 };
 

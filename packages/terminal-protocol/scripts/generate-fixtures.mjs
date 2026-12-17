@@ -122,8 +122,8 @@ function screenGatedKeyInputFixture(record) {
 /**
  * RegionGatedKeyInput has no TypeScript codec: only the Worker sends it. This writes the reference
  * layout of a key request directly: attachment ID, capability revision, key, flags, two reserved
- * zero bytes, process ID, generation, revision, first-read revision, process creation time, the
- * region's columns, rows, first row and row count, then the SHA-256 of its rows.
+ * zero bytes, process ID, generation, revision, request age in milliseconds, process creation time,
+ * the region's columns, rows, first row and row count, then the SHA-256 of its rows.
  */
 function regionGatedKeyInputFixture(record) {
 	const keys = { digit2: 2 };
@@ -135,7 +135,7 @@ function regionGatedKeyInputFixture(record) {
 	view.setUint32(28, record.processId, true);
 	view.setBigUint64(32, BigInt(record.generation), true);
 	view.setBigUint64(40, BigInt(record.revision), true);
-	view.setBigUint64(48, BigInt(record.firstRevision), true);
+	view.setBigUint64(48, BigInt(record.ageMilliseconds), true);
 	view.setBigUint64(56, BigInt(record.processCreationTime), true);
 	view.setUint16(64, record.columns, true);
 	view.setUint16(66, record.rows, true);

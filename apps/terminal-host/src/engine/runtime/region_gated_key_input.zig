@@ -1,10 +1,11 @@
 //! Region-gated input types one key of the fixed table, or one bracketed paste,
 //! that a person asked for. It is typed only while the rows the sender decided
 //! on still show what it read, the process it answers still runs here, and no
-//! person has acted since the request began, nor shortly before the key.
+//! person has acted since the request began, nor shortly before it.
 const std = @import("std");
 const terminal_input = @import("terminal-input");
 const terminal_input_encoding = @import("../input_encoding.zig");
+const clock = @import("clock.zig");
 const state = @import("state.zig");
 const failure_ops = @import("failure.zig");
 const input_admission_ops = @import("input_admission.zig");
@@ -34,10 +35,10 @@ pub fn prepare(
     defer self.terminal_mutex.unlock();
     try failure_ops.ensureRuntimeWorkAvailableLocked(self);
     if (self.child_exited.load(.acquire)) return error.TerminalExited;
-    const gate: screen_gate.Gate = .{
+    var gate: screen_gate.Gate = .{
         .generation = request.generation,
         .revision = request.revision,
-        .first_revision = request.first_revision,
+        .since = .{ .asked_nanoseconds = null },
         // A paste is typed only where the program can tell it from typing.
         .requires_bracketed_paste = input.action == .paste,
         .region = .{
@@ -51,6 +52,10 @@ pub fn prepare(
     {
         self.input_mutex.lock();
         defer self.input_mutex.unlock();
+        // Publication checks this same moment, however long the key waits for it.
+        if (clock.monotonicTimeNanoseconds(self)) |now| {
+            gate.since.asked_nanoseconds = now -| request.age_milliseconds *| std.time.ns_per_ms;
+        }
         try input_commit_ops.checkScreenGateLocked(self, gate, 0);
     }
     const encoded = switch (input.action) {

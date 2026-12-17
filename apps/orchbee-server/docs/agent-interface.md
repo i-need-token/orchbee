@@ -37,10 +37,12 @@ whole screen, confirms the Agent process is the one the intent began with, reads
 a surface, and decides the step's key from that surface. The key goes to the Host with a region
 gate: the Host types it only while the rows the step was decided on still hash to what the runner
 read, in the same geometry and frame generation, for the same process, with no key typed by a
-person since the intent began and none in the last moments. The rows are the surface's block; a
-key decided on the prompt box or a sub-agent's request leaves out the rows that change on their
-own, such as the spinner and tips, and no key is gated on such rows at the foot of a block, such
-as a usage row, so the Agent's own animation does not refuse it.
+person since the intent began and none in the last moments before it. An older key never stops an
+intent, however still the screen has been since: a person may type in the terminal and answer from
+a conversation view a few seconds later. The rows are the surface's block; a key decided on the
+prompt box or a sub-agent's request leaves out the rows that change on their own, such as the
+spinner and tips, and no key is gated on such rows at the foot of a block, such as a usage row, so
+the Agent's own animation does not refuse it.
 
 - A step whose key went in waits for its effect: the next screen must show it, such as the draft
   holding the pasted text or the dialog gone. A screen that shows another state ends the intent

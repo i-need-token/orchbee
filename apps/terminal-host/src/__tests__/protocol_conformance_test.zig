@@ -2322,7 +2322,7 @@ test "canonical TypeScript semantic-input fixtures conform in Zig" {
         .process = .{ .pid = 4242, .creation_time = 133_769_000_000_000_000 },
         .generation = 3,
         .revision = 41,
-        .first_revision = 40,
+        .age_milliseconds = 250,
         .region = .{ .columns = 120, .rows = 40, .first_row = 30, .row_count = 2, .digest = region_digest },
     }, region_gated.gate);
 

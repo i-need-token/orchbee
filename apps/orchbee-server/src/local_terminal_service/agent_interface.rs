@@ -101,6 +101,8 @@ struct HostTerminal<'a> {
     service: &'a LocalTerminalService,
     target: ProcessObservationTarget,
     handle: WorkerRequestHandle,
+    /// When the intent began: the Host types no key once a person has typed since.
+    began: Instant,
     /// The Agent run the first read showed, which every later read must show too.
     agent: Option<HostAgentRun>,
     /// When the current step has had its time.
@@ -127,16 +129,10 @@ impl Terminal for HostTerminal<'_> {
         }
     }
 
-    fn press(
-        &mut self,
-        key: &StepKey,
-        capture: &Capture,
-        rows: Range<usize>,
-        first_revision: u64,
-    ) -> Typed {
+    fn press(&mut self, key: &StepKey, capture: &Capture, rows: Range<usize>) -> Typed {
         let Some((gate, records)) = self
             .agent
-            .and_then(|agent| gate(agent, capture, rows, first_revision))
+            .and_then(|agent| gate(agent, capture, rows, self.began.elapsed()))
             .zip(records(key))
         else {
             return Typed::NotSent;
@@ -167,12 +163,13 @@ impl Terminal for HostTerminal<'_> {
     }
 }
 
-/// The region gate for typing at `rows` of `capture`, the rows hashed as the Host hashes them.
+/// The region gate for typing at `rows` of `capture` for an intent of `age`, the rows hashed as
+/// the Host hashes them.
 fn gate(
     agent: HostAgentRun,
     capture: &Capture,
     rows: Range<usize>,
-    first_revision: u64,
+    age: Duration,
 ) -> Option<SendRegionGate> {
     let mut digest = Sha256::new();
     for row in capture.rows.get(rows.clone())? {
@@ -184,7 +181,7 @@ fn gate(
         creation_time: NonZeroU64::new(agent.created())?,
         generation: NonZeroU64::new(capture.generation)?,
         revision: capture.revision,
-        first_revision,
+        age_milliseconds: u64::try_from(age.as_millis()).ok()?,
         columns: NonZeroU16::new(capture.columns)?,
         rows: NonZeroU16::new(u16::try_from(capture.rows.len()).ok()?)?,
         first_row: u16::try_from(rows.start).ok()?,
@@ -396,6 +393,7 @@ impl LocalTerminalService {
         expected: &PresentationBinding,
         requested: &AgentInterfaceIntent,
     ) -> Result<PanelAgentOutcome, Failure> {
+        let began = Instant::now();
         match self.workbench_session_matches(session) {
             None => return Err(Failure::Unavailable),
             Some(false) => return Err(Failure::SessionMismatch),
@@ -417,6 +415,7 @@ impl LocalTerminalService {
                     service: self,
                     target,
                     handle,
+                    began,
                     agent: None,
                     deadline: Instant::now() + STEP_TIME,
                 };

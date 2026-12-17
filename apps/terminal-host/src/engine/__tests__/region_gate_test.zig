@@ -2,8 +2,8 @@
 //! bracketed paste, is typed only while the decided rows hash to the sender's
 //! digest in its geometry, on a frame drawn after the last gated key, for a
 //! process still in the terminal, and with no person acting since the request
-//! began or within the quiet time. Output elsewhere on the screen does not
-//! refuse it. A refusal queues nothing.
+//! began or within the quiet time before it. Output elsewhere on the screen does
+//! not refuse it. A refusal queues nothing.
 const harness = @import("runtime_harness.zig");
 const std = harness.std;
 const TerminalRuntime = harness.TerminalRuntime;
@@ -16,7 +16,8 @@ const protocol = harness.protocol;
 const Sha256 = std.crypto.hash.sha2.Sha256;
 
 const second = std.time.ns_per_s;
-const quiet = protocol.Limits.screen_gate_quiet_milliseconds * std.time.ns_per_ms;
+const quiet_milliseconds = protocol.Limits.screen_gate_quiet_milliseconds;
+const quiet = quiet_milliseconds * std.time.ns_per_ms;
 const agent: protocol.ProcessIdentity = .{ .pid = 4242, .creation_time = 77 };
 
 /// The dialog's two rows as a text row window carries them, each ended by a
@@ -82,22 +83,29 @@ const Fixture = struct {
         return runtimeState(self.runtime).revision.load(.monotonic);
     }
 
-    /// A request decided on the current frame about rows 0 and 1, which read
-    /// `rows`, for a person's request first read at `first`.
-    fn request(self: *Fixture, first: u64, rows: []const u8) protocol.RegionGatedRequest {
+    /// A key a person asks for now, decided on the current frame about rows 0
+    /// and 1, which read `rows`.
+    fn request(self: *Fixture, rows: []const u8) protocol.RegionGatedRequest {
         var digest: [32]u8 = undefined;
         Sha256.hash(rows, &digest, .{});
         return .{
             .process = agent,
             .generation = runtimeState(self.runtime).generation,
             .revision = self.revision(),
-            .first_revision = first,
+            .age_milliseconds = 0,
             .region = .{ .columns = 80, .rows = 24, .first_row = 0, .row_count = 2, .digest = digest },
         };
     }
 
     fn key(self: *Fixture, value: protocol.RegionGatedKey) protocol.RegionGatedKeyInput {
-        return .{ .gate = self.request(self.revision(), dialog_rows), .action = .{ .key = value } };
+        return .{ .gate = self.request(dialog_rows), .action = .{ .key = value } };
+    }
+
+    /// The same key for a request that began `age` milliseconds ago.
+    fn aged(self: *Fixture, value: protocol.RegionGatedKey, age: u64) protocol.RegionGatedKeyInput {
+        var input = self.key(value);
+        input.gate.age_milliseconds = age;
+        return input;
     }
 
     fn submit(self: *Fixture, input: protocol.RegionGatedKeyInput) ![]const u8 {
@@ -155,7 +163,7 @@ test "screen gate: region keys are typed while the decided rows hold, whatever t
     try fixture.expectRefused(error.ScreenChanged, stale);
     // A digest of other text, or rows read in another geometry, never holds.
     var other_text = fixture.key(.digit_1);
-    other_text.gate = fixture.request(fixture.revision(), "Run this command?\n> 2. No, cancel\n");
+    other_text.gate = fixture.request("Run this command?\n> 2. No, cancel\n");
     try fixture.expectRefused(error.ScreenChanged, other_text);
     var other_width = fixture.key(.digit_1);
     other_width.gate.region.columns = 81;
@@ -165,34 +173,36 @@ test "screen gate: region keys are typed while the decided rows hold, whatever t
     try fixture.expectRefused(error.ScreenChanged, other_generation);
     var future = fixture.key(.digit_1);
     future.gate.revision += 1;
-    future.gate.first_revision += 1;
     try fixture.expectRefused(error.ScreenChanged, future);
 
     fixture.probe.probe.gone = true;
     try fixture.expectRefused(error.ScreenAgentGone, fixture.key(.digit_1));
 }
 
-test "screen gate: region keys stop for a person who acted since the request began, and wait out the quiet time" {
+test "screen gate: region keys stop for a person who acted since the request began or just before it, and for no older input" {
     var fixture: Fixture = .{};
     try fixture.init();
     defer fixture.deinit();
 
-    const first = fixture.revision();
+    // The program draws nothing for this input, so its frame stays the screen.
+    const still = fixture.revision();
     try fixture.personTypes("a");
-    fixture.after(quiet);
-    const since_start: protocol.RegionGatedKeyInput = .{
-        .gate = fixture.request(first, dialog_rows),
-        .action = .{ .key = .escape },
-    };
-    try fixture.expectRefused(error.ScreenPersonInput, since_start);
-
-    // A person's input before the request began does not stop it once it is old.
-    try fixture.output("\x1b[12;1Hx");
-    try fixture.personTypes("b");
-    try fixture.output("\x1b[13;1Hy");
+    fixture.after(std.time.ns_per_ms);
     try fixture.expectRefused(error.ScreenPersonRecent, fixture.key(.escape));
     fixture.after(quiet);
+    // A request that began before the input stays refused however old the input
+    // grows, and one that began just after it stays refused as well.
+    try fixture.expectRefused(error.ScreenPersonInput, fixture.aged(.escape, quiet_milliseconds + 1));
+    try fixture.expectRefused(error.ScreenPersonInput, fixture.aged(.escape, std.math.maxInt(u64)));
+    try fixture.expectRefused(error.ScreenPersonRecent, fixture.aged(.escape, quiet_milliseconds));
+    // One that begins now is typed, although the screen never changed.
+    try std.testing.expectEqual(still, fixture.revision());
     try fixture.expectTyped("\x1b", fixture.key(.escape));
+
+    // A request's later steps are dated from its beginning too.
+    try fixture.output("\x1b[12;1Hx");
+    fixture.after(5 * second);
+    try fixture.expectTyped("\x1b", fixture.aged(.escape, 5 * std.time.ms_per_s));
 }
 
 test "screen gate: a region paste needs bracketed paste and types the person's text as one" {
@@ -202,12 +212,12 @@ test "screen gate: a region paste needs bracketed paste and types the person's t
 
     const text = "第一行\n\tsecond line";
     try fixture.expectRefused(error.ScreenChanged, .{
-        .gate = fixture.request(fixture.revision(), dialog_rows),
+        .gate = fixture.request(dialog_rows),
         .action = .{ .paste = text },
     });
     try fixture.output("\x1b[?2004h");
     try fixture.expectTyped("\x1b[200~第一行\n\tsecond line\x1b[201~", .{
-        .gate = fixture.request(fixture.revision(), dialog_rows),
+        .gate = fixture.request(dialog_rows),
         .action = .{ .paste = text },
     });
 }
@@ -244,6 +254,18 @@ test "screen gate: region publication repeats the rules against output after pre
     try fixture.output("\x1b[2;1H> 2. No, cancel     ");
     try std.testing.expectError(error.ScreenChanged, prepared.commit());
     try std.testing.expectEqual(@as(usize, 0), inputQueueSnapshot(fixture.runtime).client_charge.entries);
+
+    // A person's input that reaches the terminal meanwhile refuses the key,
+    // even one published long after it.
+    try fixture.output("\x1b[2;1H> 1. Yes, run command");
+    var overtaken = try fixture.runtime.prepareSemanticInput(.{ .region_gated_key = fixture.key(.digit_1) }, std.math.maxInt(usize));
+    defer overtaken.deinit();
+    fixture.after(std.time.ns_per_ms);
+    var click = try fixture.runtime.prepareSemanticInput(.{ .screen_gated_key = .hold }, std.math.maxInt(usize));
+    defer click.deinit();
+    _ = try click.commit();
+    fixture.after(quiet);
+    try std.testing.expectError(error.ScreenPersonInput, overtaken.commit());
 }
 
 fn waitForEmptyQueue(runtime: *TerminalRuntime) !void {

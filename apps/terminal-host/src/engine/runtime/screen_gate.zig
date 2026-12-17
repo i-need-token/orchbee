@@ -4,7 +4,9 @@
 //! screen and no person has acted on this terminal since the sender first saw
 //! what it answers, nor shortly before the key. A region gate holds while the
 //! rows the decision rests on still show what the sender read, whatever the
-//! rest of the screen does, and only on a frame drawn after the last gated key.
+//! rest of the screen does, only on a frame drawn after the last gated key, and
+//! only while no person has acted since the request the key belongs to began,
+//! nor shortly before it.
 const std = @import("std");
 const protocol = @import("terminal-protocol");
 
@@ -19,15 +21,24 @@ pub const Error = error{
     ScreenPersonRecent,
 };
 
-/// The frame the sender decided on and the revision at which it first saw
-/// what it answers.
+/// The frame the sender decided on and what a person's input is dated against.
 pub const Gate = struct {
     generation: u64,
     revision: u64,
-    first_revision: u64,
+    since: Since,
     requires_bracketed_paste: bool = false,
     /// The rows a region gate compares; a screen gate compares the whole frame.
     region: ?Region = null,
+};
+
+/// From when on a person's input refuses the key.
+pub const Since = union(enum) {
+    /// The revision at which the sender first saw the prompt it answers.
+    first_seen: u64,
+    /// When the person asked for the key, on the runtime's clock; null when it
+    /// has none. A revision cannot say it: a screen that stays still keeps the
+    /// revision an older input landed on, so that input would never grow old.
+    asked_nanoseconds: ?u64,
 };
 
 /// Visible rows of the active screen and the digest the sender read them with,
@@ -121,21 +132,32 @@ pub fn check(gate: Gate, screen: Screen, record: InputRecord, own_entries: usize
     }
     if (screen.pending_entries != own_entries) return error.ScreenInputPending;
     if (record.person) |person| {
-        if (person.revision >= gate.first_revision) return error.ScreenPersonInput;
-        if (!quietSince(person.at_nanoseconds, screen.now_nanoseconds)) return error.ScreenPersonRecent;
+        const until = switch (gate.since) {
+            .first_seen => |revision| until: {
+                if (person.revision >= revision) return error.ScreenPersonInput;
+                break :until screen.now_nanoseconds;
+            },
+            .asked_nanoseconds => |asked| until: {
+                if (person.at_nanoseconds) |at| {
+                    if (at >= asked orelse at) return error.ScreenPersonInput;
+                }
+                break :until asked;
+            },
+        };
+        if (!quietBetween(person.at_nanoseconds, until)) return error.ScreenPersonRecent;
     }
     // Pointer motion delivered at or after the decided frame could have moved a
     // highlight that frame does not show yet, and motion is not numbered by the
     // frame it reached. Within the quiet time the program has drawn what the
     // motion changed, and the sender reads that later frame and decides again.
     if (record.pointer) |pointer| {
-        if (!quietSince(pointer.at_nanoseconds, screen.now_nanoseconds)) return error.ScreenPersonRecent;
+        if (!quietBetween(pointer.at_nanoseconds, screen.now_nanoseconds)) return error.ScreenPersonRecent;
     }
 }
 
-/// Whether the quiet time has passed since `at`; never without both times.
-fn quietSince(at_nanoseconds: ?u64, now_nanoseconds: ?u64) bool {
+/// Whether the quiet time lies between `at` and `until`; never without both.
+fn quietBetween(at_nanoseconds: ?u64, until_nanoseconds: ?u64) bool {
     const at = at_nanoseconds orelse return false;
-    const now = now_nanoseconds orelse return false;
-    return now -| at >= quiet_nanoseconds;
+    const until = until_nanoseconds orelse return false;
+    return until -| at >= quiet_nanoseconds;
 }
