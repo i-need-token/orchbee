@@ -388,7 +388,15 @@ export interface WorkbenchTabPositionInput {
 /** One or more distinct Tabs of one terminal context, named exactly. */
 export type WorkbenchTabSetTargetInput =
 	| undefined
-	| { readonly tabIds: readonly string[]; readonly terminalContextId: string };
+	| {
+			readonly tabIds: readonly string[];
+			readonly terminalContextId: string;
+			/**
+			 * The whole that closes with every Tab of its context, a docked Area or a floating window,
+			 * whose name the close question takes while the set still holds every Tab there.
+			 */
+			readonly whole?: 'area' | 'floating-window';
+	  };
 
 export type WorkbenchTabTitleInput =
 	| undefined
@@ -1099,14 +1107,22 @@ export const workbenchTabSetTargetInput: ActionInputValidation<WorkbenchTabSetTa
 		if (input === undefined) return { data: undefined, success: true };
 		if (!isRecord(input))
 			return { code: 'expected-workbench-tab-set-target-input', success: false };
-		const { tabIds, terminalContextId } = input;
+		const { tabIds, terminalContextId, whole } = input;
 		return Array.isArray(tabIds) &&
 			tabIds.length > 0 &&
 			tabIds.every((tabId): tabId is string => typeof tabId === 'string' && tabId.length > 0) &&
 			new Set(tabIds).size === tabIds.length &&
 			typeof terminalContextId === 'string' &&
-			terminalContextId.length > 0
-			? { data: { tabIds: [...tabIds], terminalContextId }, success: true }
+			terminalContextId.length > 0 &&
+			(whole === undefined || whole === 'area' || whole === 'floating-window')
+			? {
+					data: {
+						tabIds: [...tabIds],
+						terminalContextId,
+						...(whole === undefined ? {} : { whole }),
+					},
+					success: true,
+				}
 			: { code: 'expected-workbench-tab-set-target-input', success: false };
 	},
 };
