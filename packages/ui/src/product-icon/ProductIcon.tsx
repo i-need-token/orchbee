@@ -66,6 +66,7 @@ export type ProductIconName =
 	| 'history'
 	| 'info'
 	| 'inspect'
+	| 'json'
 	| 'keyboard'
 	| 'layout'
 	| 'link'
@@ -209,6 +210,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'history' && styles['history'],
 				name === 'info' && styles['info'],
 				name === 'inspect' && styles['inspect'],
+				name === 'json' && styles['json'],
 				name === 'keyboard' && styles['keyboard'],
 				name === 'layout' && styles['layout'],
 				name === 'link' && styles['link'],

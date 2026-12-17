@@ -16,9 +16,11 @@ import { followCodeEditorFontZoom } from './followCodeEditorFontZoom';
 import { followCodeEditorTheme } from './followCodeEditorTheme';
 import { followCodeEditorTokenizers } from './followCodeEditorTokenizers';
 import { editor, languages, Uri } from './monaco-entry';
+import { registerJsonFormatting } from './registerJsonFormatting';
 
 // Monaco reads what is declared once its services start, and takes the page's storage only then.
 registerCodeEditorLanguages({ editor, languages });
+registerJsonFormatting(languages);
 followCodeEditorFindHistory(codeEditorFindHistory, { editor });
 followCodeEditorTheme(window, { editor }, codeEditorTokenization);
 followCodeEditorTokenizers(codeEditorTokenization, { editor, languages });

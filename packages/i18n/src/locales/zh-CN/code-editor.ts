@@ -9,6 +9,7 @@ export const zhCNCodeEditorMessages = {
 	'codeEditor.actions.fontZoomIn': '增大编辑器字号',
 	'codeEditor.actions.fontZoomOut': '减小编辑器字号',
 	'codeEditor.actions.fontZoomReset': '重置编辑器字号',
+	'codeEditor.actions.formatDocument': '格式化文档',
 	'codeEditor.actions.minimap': '切换缩略图',
 	'codeEditor.actions.multiCursorModifier': '切换多光标修改键',
 	'codeEditor.actions.renderWhitespace': '切换空白字符显示',

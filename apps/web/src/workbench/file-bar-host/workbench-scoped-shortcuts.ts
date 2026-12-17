@@ -947,6 +947,19 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'code-editor',
 		shortcutId: WORKBENCH_ACTION_IDS.undoSearchReplace,
 	},
+	// VS Code's Format Document keys: its Windows keys on the standard platform, where Linux takes
+	// Ctrl+Shift+I, which the editor binds there too.
+	codeEditorFormatDocument: {
+		actionId: CODE_EDITOR_ACTION_IDS.formatDocument,
+		defaults: {
+			apple: [chord('KeyF', ['alt', 'shift'])],
+			standard: [chord('KeyF', ['alt', 'shift'])],
+		},
+		editorTextFocus: true,
+		name: { message: codeEditorMessages.formatDocument },
+		scope: 'code-editor',
+		shortcutId: CODE_EDITOR_ACTION_IDS.formatDocument,
+	},
 	// VS Code's Git keys for the changes the selections touch, in a diff's right side and, for a
 	// file's text, in its own editor.
 	codeEditorStageSelectedRanges: {

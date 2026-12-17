@@ -482,6 +482,8 @@ Beyond those:
 
 - There is one row of tabs and no second editor group, so Open to the Side opens a pinned tab and
   takes the keys, and a file dropped on the frame never splits it.
+- Format Document shows as a button in a JSON file's title, and the folding arrows beside the line
+  numbers always show, where VS Code's show under the pointer.
 - Escape in the Explorer ends at the open overlay, or at the terminal without one, after it closed
   find, cancelled a cut and cleared the selection.
 - Files dropped on a terminal are typed in the format of the machine that holds them; on the scrim
@@ -532,7 +534,8 @@ under [Keyboard scopes](keyboard-shortcuts.md#keyboard-scopes).
 ## Out of scope
 
 - Language services: completion, definitions, references, symbol rename, outline, `@` and `#` search,
-  problems and formatters; also language detection from content and word-based completion.
+  problems and formatters other than JSON's; also language detection from content and word-based
+  completion.
 - Debugging, tasks, extensions, the marketplace, and the command palette with the commands reachable
   only from it. Action search lists Orchbee's Actions and the focused editor's.
 - Several editor groups, an editor area, and a tab bar shared by terminals and files.

@@ -100,6 +100,7 @@ const MAC = [
 	'alt+Backspace',
 	'alt+Delete',
 	'alt+shift+KeyA',
+	'alt+shift+KeyF',
 	'control+Backspace',
 	'control+Delete',
 	'control+KeyA',
@@ -172,6 +173,7 @@ const STANDARD = [
 
 const WINDOWS = [
 	'alt+shift+KeyA',
+	'alt+shift+KeyF',
 	'mod+alt+ArrowDown',
 	'mod+alt+ArrowUp',
 	'mod+alt+shift+ArrowLeft',
@@ -180,7 +182,7 @@ const WINDOWS = [
 	'mod+alt+shift+PageUp',
 ] as const;
 
-const LINUX = ['mod+shift+KeyA'] as const;
+const LINUX = ['mod+shift+KeyA', 'mod+shift+KeyI'] as const;
 
 type CodeEditorOperatingSystem = 'linux' | 'mac' | 'windows';
 

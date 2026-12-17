@@ -82,6 +82,10 @@ export const codeEditorMessages = defineMessages({
 		'codeEditor.actions.fontZoomReset',
 		'Action that returns the text in every editor to its normal size.',
 	),
+	formatDocument: message(
+		'codeEditor.actions.formatDocument',
+		'Action, title button and menu item that lay out the whole text of a JSON file.',
+	),
 	imageCategory: message(
 		'codeEditor.imagePreview.category',
 		'Group in Action search that lists the image preview’s commands.',

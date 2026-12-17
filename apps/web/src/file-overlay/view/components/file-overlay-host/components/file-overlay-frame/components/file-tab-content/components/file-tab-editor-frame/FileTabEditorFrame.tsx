@@ -13,6 +13,7 @@ import {
 	useFileOverlayHostOfferContentFocus,
 	useFileOverlayHostPublishTextEditor,
 } from '../../../../../../contexts/file-overlay-host-store';
+import { FORMAT_DOCUMENT_COMMAND } from '../../constants/editor-commands';
 import type { FileTabGitVersion } from '../../hooks/useFileTabGitActions';
 import { useFileTabTitleButtons, type FileTabTitleItem } from '../../hooks/useFileTabTitleButtons';
 import { FileTabEditorSurface } from '../file-tab-editor-surface/FileTabEditorSurface';
@@ -56,6 +57,17 @@ interface FileTabEditorFrameProps {
 const subscribeToNothing = (): (() => void) => () => undefined;
 
 const NO_ITEMS: readonly FileTabTitleItem[] = [];
+
+/** The title button of a text that has a formatter. */
+const FORMAT_ITEMS: readonly FileTabTitleItem[] = [
+	{
+		actionId: CODE_EDITOR_ACTION_IDS.formatDocument,
+		icon: 'json',
+		id: FORMAT_DOCUMENT_COMMAND,
+		input: undefined,
+		label: codeEditorMessages.formatDocument,
+	},
+];
 
 /** VS Code's title button over a text whose lines are mostly very long. */
 const LONG_LINES_ITEMS: Readonly<Record<'unwrapped' | 'wrapped', readonly FileTabTitleItem[]>> = {
@@ -129,6 +141,11 @@ export function FileTabEditorFrame({
 		longLines === null || original !== undefined ? NO_ITEMS : LONG_LINES_ITEMS[longLines],
 		1,
 	);
+	const formats = useSyncExternalStore(
+		handle?.subscribeStatus ?? subscribeToNothing,
+		() => handle?.supports(FORMAT_DOCUMENT_COMMAND) === true,
+	);
+	useFileTabTitleButtons(formats && original === undefined ? FORMAT_ITEMS : NO_ITEMS, 2);
 	return (
 		<FileTabEditorSurface
 			commands={handle}
