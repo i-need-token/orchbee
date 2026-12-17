@@ -301,6 +301,33 @@ impl WorkbenchAuthority {
                 self.retain_rejection(command, WorkbenchRejectionReason::PanelUnavailable),
             );
         }
+        // A Panel that floats joins the floating window the Workspace has, as a Tab at its end.
+        let window = match destination {
+            WorkbenchPanelRelocateDestination::Float {} => snapshot
+                .navigation
+                .context_workspace(&terminal_context_id)
+                .and_then(super::floating_area::held)
+                .cloned(),
+            WorkbenchPanelRelocateDestination::Tab { .. }
+            | WorkbenchPanelRelocateDestination::NewTab { .. }
+            | WorkbenchPanelRelocateDestination::NewWorkspace { .. } => None,
+        };
+        // The only Panel of a Tab there would stand where it stands.
+        if window.as_ref() == Some(&terminal_context_id)
+            && matches!(source_tab.root, PanelNode::Panel(_))
+        {
+            return WorkbenchPanelRelocateBegin::Ready(
+                self.retain_rejection(command, WorkbenchRejectionReason::AreaUnavailable),
+            );
+        }
+        let destination = match window {
+            Some(window) => WorkbenchPanelRelocateDestination::NewTab {
+                terminal_context_id: Some(window),
+                index: None,
+                label: None,
+            },
+            None => destination,
+        };
         // Tree membership includes every child Presentation; group/pin ordering
         // retains its separate structural admission policy.
         let _membership = match super::terminal_membership::tree_terminal_membership(

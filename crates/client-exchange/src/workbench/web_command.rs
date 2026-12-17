@@ -302,6 +302,10 @@ pub fn classify_web_outcome(
                     WorkbenchWebOpenDestination::NewTab {
                         terminal_context_id: target,
                         ..
+                    }
+                    | WorkbenchWebOpenDestination::Split {
+                        terminal_context_id: target,
+                        ..
                     } => target == &terminal_context_id,
                     WorkbenchWebOpenDestination::Beside { .. } => true,
                     WorkbenchWebOpenDestination::Float { .. } => false,
@@ -366,6 +370,18 @@ fn shown_where(
             placed == WebContentPlacement::NewTab
                 && fallback.is_none()
                 && terminal_context_id == context
+        }
+        WorkbenchWebOpenDestination::Split {
+            terminal_context_id,
+            tab_id,
+            panel_id,
+            ..
+        } => {
+            placed == WebContentPlacement::Split
+                && fallback.is_none()
+                && terminal_context_id == context
+                && tab_id == tab
+                && panel_id != panel
         }
         WorkbenchWebOpenDestination::Float { .. } => {
             placed == WebContentPlacement::Float && fallback.is_none()

@@ -178,17 +178,20 @@ Presentation and content identity of the snapshot, and a terminal content is nam
 Presentation's identity.
 
 A Workspace's optional `layout` holds its Areas: a `root` split tree of Areas of Tabs (`tabs`, which
-name a Terminal Context), the Workspace's File Bar (`file-bar`, with its `areaId`) and `split` nodes,
-at most 16 nodes deep, and the `floating` Areas, oldest first. Every Terminal Context the layout
-names belongs to that Workspace alone, the File Bar appears exactly once, the split tree holds at
-least one Area of Tabs, and the first of them is the Workspace's `terminalContextId`. A Workspace has
-at most 256 Areas of Tabs. A floating File Bar may carry the `side`, `left` or `right`, of the
-layout edge it goes back to; absent means the right. A floating Area of Tabs may carry `raised`, as
-one a command opens for every window to show does: each window it appears in while that window runs
-shows it as a window, where any other starts as picture in picture. Without a layout, a Workspace
-shows its one Area of Tabs with its File Bar on its right. A Workspace the Server creates takes the
-File Bar side that `appearance.file_bar.position` sets in the Session's settings: on the left it
-comes with a layout, on the right without one.
+name a Terminal Context), the Workspace's File Bar (`file-bar`, with its `areaId`) and `split`
+nodes, at most 16 nodes deep, and the `floating` Areas, oldest first. Every Terminal Context the
+layout names belongs to that Workspace alone, the File Bar appears exactly once, the split tree
+holds at least one Area of Tabs, and the first of them is the Workspace's `terminalContextId`. A
+Workspace has at most 256 Areas of Tabs. The Server keeps at most one floating Area, the Workspace's
+[floating window](../../apps/orchbee-server/docs/workbench-authority.md#floating-window), which
+holds Tabs; the shape still admits more, and a floating File Bar with the `side`, `left` or `right`,
+it docks at, absent for the right, and the Server gathers such a layout as it reads one. A floating
+Area of Tabs may carry `raised`, as one a command opens for every window to show does: the TUI shows
+it as a window as it appears, where the GUI shows every floating window its person did not open as
+picture in picture. Without a layout, a Workspace shows its one Area of Tabs with its File Bar on
+its right. A Workspace the Server creates takes the File Bar side that
+`appearance.file_bar.position` sets in the Session's settings: on the left it comes with a layout,
+on the right without one.
 
 A Server sends `content` and `layout` only to a Client whose `client-server` handshake answer lists
 `workbench-areas`. The [areas corpus](v1/workbench-areas-conformance-v1.json) holds their cases for
@@ -719,10 +722,10 @@ witnesses read.
 A `workspace-view` intent asks one window how it shows one Workspace, and the window answers
 `workspace-view-read` with its view of it: whether it shows the Workspace, its size, where its keys
 are, each Area of Tabs it draws in layout order with the Tab it shows, how much of the Area a person
-sees (`visible`, `covered` by an expanded floating window or the Peek, or `hidden`; `folded` is a
+sees (`visible`, `covered` by the large floating window or the Peek, or `hidden`; `folded` is a
 File Bar the window has no room for), whether it maximizes the Area, the Area's focused and maximized Panel, the
-terminal each terminal Panel of the shown Tab shows with whether the window holds its input, and a
-floating Area's mode, place and stacking; then the File Bar's visibility, view and the terminal it
+terminal each terminal Panel of the shown Tab shows with whether the window holds its input, and the
+floating window's mode, place and stacking; then the File Bar's visibility, view and the terminal it
 follows, and the Peek: `none`, `shown` with the content the page host registered for its page, as
 `peek-opened` names it, or `unknown` before that. Whatever the window has not worked out reads
 `unknown` or null. A window that does not show the Workspace names no Area and shows no Peek over it; an answer must name the intent's Workspace at or
@@ -810,7 +813,7 @@ defines the Server/Client join and paint gates.
 optional `terminalContextId` and `targetPanelId`; absent context means the source context, and
 absent Panel retains root grafting. `new-tab` accepts optional `terminalContextId` and `label`;
 absent label creates an automatically numbered Tab. `float`, one of the [Area commands](#area-commands),
-makes a new floating Area. `new-workspace` requires nullable `projectId` and
+adds a new Tab to the Workspace's floating window. `new-workspace` requires nullable `projectId` and
 `label`, with optional `primaryDirectoryId`, `primaryDirectoryPath` and `tabLabel`. The directory ID and path are mutually exclusive; a path requires Worker validation and creates the Directory atomically with relocation, returned as optional `transfer.createdDirectoryId`. Optional fields are omitted; explicit
 null is invalid for these optional fields. Directory IDs resolve in the global Directory pool,
 independently of Project membership. The nullable Project ID selects optional organization.
@@ -834,18 +837,20 @@ explicit null is invalid.
 
 - `content.move` moves a Panel's content. Its `destination` is `split`, a new Panel beside the
   optional `targetPanelId`, else beside the whole Tab; `new-tab`, with an optional `label` and
-  `index`; or `float`, a new floating Area of the source Workspace with one Tab of one Panel, which
-  an optional `raised` marks so. An omitted `terminalContextId` is the source's. No destination puts
-  a content into an existing Panel. `content-moved` names the Panel the content now sits in. A
-  `split` beside the content's own Panel, or beside the whole Tab that Panel alone fills, leaves the
-  content where it stands and answers `unchanged`.
+  `index`; or `float`, a new Tab of one Panel at the end of the source Workspace's floating window,
+  which an optional `raised` marks so as the window opens. An omitted `terminalContextId` is the
+  source's. No destination puts a content into an existing Panel. `content-moved` names the Panel
+  the content now sits in. A `split` beside the content's own Panel, or beside the whole Tab that
+  Panel alone fills, leaves the content where it stands and answers `unchanged`.
 - `content.close` closes a Panel's content, and so the Panel. A file content closes at once,
   answered `content-closed`; a terminal content closes with its child terminals as a closed Panel's
   terminals do, answered `content-close-accepted` under its `closeRequestId`.
   `content.close-if-idle` closes only when the authority's own evidence shows idle shells, else it
   is rejected `confirmation-required`.
-- After a move or a close, the emptied Panel closes, then its emptied Tab, then its emptied floating
-  Area.
+- After a move or a close, the emptied Panel closes, then its emptied Tab, then the emptied floating
+  window.
+- What a command floats joins the floating window the Workspace has, as Tabs at its end, and opens
+  one only where it has none. The File Bar never floats.
 - `area.merge` joins the Tabs of the Area of Tabs `terminalContextId`, docked or floating, in their
   order and with their groups, to the end of another Area of Tabs of its Workspace,
   `targetTerminalContextId`, pinned Tabs joining the end of its pinned ones; the source Area goes.
@@ -858,7 +863,7 @@ explicit null is invalid.
   `area`, another Area of Tabs `terminalContextId` of any Workspace, at the optional `index`, a
   boundary among that Area's Tabs, else at its end; `new-area`, a new Area of Tabs of the source's
   Workspace on the `direction` side of the docked Area `target`, taking half its space, or along
-  the layout's edge without one; or `float`, a new floating Area of the source's Workspace. A single
+  the layout's edge without one; or `float`, the floating window of the source's Workspace. A single
   Tab leaves its group, and a group keeps its name and color; a group the Area lacks, or one
   without a Tab, is `tab-group-unavailable`. Pinned Tabs join the target's pinned ones; an `index`
   that would break the pinned prefix or a group is `tab-move-order-conflict`, and one past the
@@ -867,21 +872,21 @@ explicit null is invalid.
   and the Tab, for a group its first Tab, where it now is.
 - `area.relocate` moves the Area `area` of `workspaceId`. Its `destination` is `edge`, docked on the
   `direction` side of the docked Area `target`, taking half its space, or along the layout's edge
-  without one, a docked Area leaving its place first; `float`; or `layout`, which puts a floating
-  Area back: an Area of Tabs as the rightmost docked one, at about a third of the layout's width and
-  left of a File Bar at the right edge, and the File Bar at the edge of the side it remembers. The
-  File Bar moves to the other side as `edge` along the layout's edge on that side. An Area onto its
-  own edge, a move that leaves the split tree arranged as it was, `float` of a floating Area and
-  `layout` of a docked one are `area-unavailable`. `area-relocated` carries the new revision; an
-  Area of Tabs keeps its Terminal Context.
+  without one, a docked Area leaving its place first; `float`, for an Area of Tabs alone; or
+  `layout`, which docks the floating window as the rightmost Area of Tabs, at about a third of the
+  layout's width and left of a File Bar at the right edge. The File Bar moves to the other side as
+  `edge` along the layout's edge on that side. An Area onto its own edge, a move that leaves the
+  split tree arranged as it was, `float` of the floating window or the File Bar and `layout` of a
+  docked Area are `area-unavailable`. `area-relocated` carries the new revision; an Area of Tabs
+  keeps its Terminal Context.
 - `area.set-split-ratio` sets the `ratio` of the split `splitId` of the layout of `workspaceId`,
   the first of its two Areas' share, when it still is `previousRatio`, else it is rejected
   `revision-mismatch`; a split the layout does not hold is `split-unavailable`. It answers
   `split-ratio-configured`, or `unchanged` when the ratio already is `ratio`.
 - After any command, an emptied Area of Tabs leaves the layout, docked or floating, and in the split
   tree the other side of its split takes the split's place; a Workspace's last docked Area of Tabs
-  stays, empty. `last-docked-area` rejects a command that would float that Area or join it to a
-  floating Area.
+  stays, empty. `last-docked-area` rejects a command that would float that Area or join it to the
+  floating window.
 - `content.file.open` opens a file content of `workspaceId` on `machine`, with its `label`, `editor`
   text and optional `path`, in a Tab of its own: `new-tab`, a new Tab of that Workspace's Area of
   Tabs `terminalContextId`, or `float`. A file content of that Workspace on the same machine with
@@ -889,7 +894,7 @@ explicit null is invalid.
   `file-content-opened` with `existing: true`.
 - `content.file.update` changes at least one of a file content's `label`, `path` and `editor`.
 - `panel.relocate` also takes a `float` destination. Its `panel-relocated-to-new-tab` result
-  carries a `transfer` naming the new floating Area's Terminal Context.
+  carries a `transfer` naming the floating window's Terminal Context.
 - The `new-tab` destination of `content.move`, `panel.relocate` and `content.file.open` takes an
   optional `index` in 0..256: the new Tab's place, a boundary among the Area's Tabs before the move
   that counts a source Tab the move closes, as `tab.move-index` counts its own Tab; without one the
@@ -916,20 +921,21 @@ invalid. A command gives a page a profile as `{"kind":"default"}`, `{"kind":"nam
 live instance whose logins the page shares.
 
 - `content.web.open` opens a page of `workspaceId` on `machine` with `profile`: at `url`, else
-  blank, with an optional `opener`. With `adopt`, the `contentId` of the page a Desktop window
-  shows as its Peek, that page enters the layout under its identity, on the machine it runs on and
-  with the profile it uses, its Temporary instance included, whatever `machine` and `profile` name.
-  Its `destination` is `beside`, the caller's
-  `terminalContextId`, `tabId` and `panelId`; `new-tab`, a new Tab of the Area of Tabs
-  `terminalContextId`, docked or floating, at the optional `index` as `content.file.open` places
-  one; or `float`, with the optional `raised`. The Server resolves `beside` by the layout's split
-  structure alone. For a docked caller it walks up to the nearest left-right split with the caller's
-  Area on its left, past the splits that hold it on their right, above or below, and opens a new Tab
-  in the first Area of Tabs of that split's right side in reading order, never the File Bar; in
-  `[[A | B] | C]` a page beside B opens in C. When that side holds only the File Bar, or no split holds the caller's Area on its
-  left, it opens a new Area right of the caller's. For a floating caller it splits the caller's
-  Panel to the right while nothing is there, else opens a new Tab after the caller's Tab in that
-  float.
+  blank, with an optional `opener`. With `adopt`, the `contentId` of the page a Desktop window shows
+  as its Peek, that page enters the layout under its identity, on the machine it runs on and with
+  the profile it uses, its Temporary instance included, whatever `machine` and `profile` name. Its
+  `destination` is `beside`, the caller's `terminalContextId`, `tabId` and `panelId`; `new-tab`, a
+  new Tab of the Area of Tabs `terminalContextId`, docked or floating, at the optional `index` as
+  `content.file.open` places one; `split`, a new Panel on the `direction` side of the Panel
+  `panelId` of the Tab `tabId`, which a split past a bound refuses as `resource-limit`; or `float`,
+  with the optional `raised`. The Server resolves `beside` by the layout's split structure alone.
+  For a docked caller it walks up to the nearest left-right split with the caller's Area on its
+  left, past the splits that hold it on their right, above or below, and opens a new Tab in the
+  first Area of Tabs of that split's right side in reading order, never the File Bar; in
+  `[[A | B] | C]` a page beside B opens in C. When that side holds only the File Bar, or no split
+  holds the caller's Area on its left, it opens a new Area right of the caller's. For a floating
+  caller it splits the caller's Panel to the right while nothing is there, else opens a new Tab
+  after the caller's Tab in that float.
 - `web-content-opened` names the page's Panel and how it was shown: `placed` is `new-tab`,
   `new-area`, `split` or `float`. When the Server refuses the new Area or split, the page opens in
   a new Tab after the caller's, and `fallback`, `area-limit` or `split-limit`, says why; only
@@ -1120,18 +1126,19 @@ command frame can carry the larger template. The Server owns atomic allocation a
 physical member creation remains a separate retained command. This private contract alone does
 not establish the public CLI export/apply roundtrip.
 
-`workspace.replace-layout {workspaceId, layout, leaveConfirmed?}` replaces a Workspace's Areas
-with a template's: `root`, a tree of `tabs` Areas, the one `file-bar` and binary `split` nodes,
-each with its `orientation` and an optional `ratio` for its first child, absent for half; and the
-optional `floating` Areas, oldest first, where a floating `file-bar` takes an optional `side`,
-absent for the right. Each Tab of a `tabs` Area carries a `label`, `automaticLabel` and a `layout`
-that `tab.create-layout` admits, and the template carries no identity. Rust and TypeScript enforce
-what a Workspace's layout holds beyond the closed JSON structure: exactly one File Bar, a `tabs`
-Area in the tree, a Tab in each floating `tabs` Area and in each `tabs` Area of a tree holding more
-than one, and at most 256 Areas, 256 Tabs per Area and 16 levels. A Client sends it only to a
-Server that lists `workbench-areas`, one holding a page only to a Server that also lists
-`workbench-web-pages`, within the same 1 MiB. It is answered `workspace-close-accepted` and read
-as a Workspace Close until it commits; `leaveConfirmed` is as for `workspace.close`. The
+`workspace.replace-layout {workspaceId, layout, leaveConfirmed?}` replaces a Workspace's Areas with
+a template's: `root`, a tree of `tabs` Areas, the one `file-bar` and binary `split` nodes, each with
+its `orientation` and an optional `ratio` for its first child, absent for half; and the optional
+`floating` Areas, oldest first, where a floating `file-bar` takes an optional `side`, absent for the
+right; what several hold joins one floating window, and that File Bar docks, as the Server installs
+the template. Each Tab of a `tabs` Area carries a `label`, `automaticLabel` and a `layout` that
+`tab.create-layout` admits, and the template carries no identity. Rust and TypeScript enforce what a
+Workspace's layout holds beyond the closed JSON structure: exactly one File Bar, a `tabs` Area in
+the tree, a Tab in each floating `tabs` Area and in each `tabs` Area of a tree holding more than
+one, and at most 256 Areas, 256 Tabs per Area and 16 levels. A Client sends it only to a Server that
+lists `workbench-areas`, one holding a page only to a Server that also lists `workbench-web-pages`,
+within the same 1 MiB. It is answered `workspace-close-accepted` and read as a Workspace Close until
+it commits; `leaveConfirmed` is as for `workspace.close`. The
 [Server Close owner](../../apps/orchbee-server/docs/terminal-tab-close.md#workspace-layout-replacement)
 owns its admission, refusals and the one commit that installs the template.
 

@@ -601,7 +601,7 @@ pub(crate) enum MutationCommand {
         destination: PanelMoveDestination,
     },
     /// `content move <content> …`: one Panel content to a new Panel of an existing Tab, a new Tab
-    /// or a new floating Area.
+    /// or a Tab of the floating window.
     ContentMove {
         target: Target,
         destination: ContentMoveDestination,
@@ -659,7 +659,7 @@ pub(crate) enum PanelMoveDestination {
 }
 
 /// Where `content move` puts a content: a new Panel beside a Panel of an existing Tab, or beside
-/// the whole Tab; a new Tab; or a new floating Area of its Workspace.
+/// the whole Tab; a new Tab; or a Tab of its Workspace's floating window.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum ContentMoveDestination {
     Tab {
@@ -1147,7 +1147,7 @@ struct Options {
     new_tab: bool,
     /// `content move --new-tab --area <area>`: the Area of Tabs the new Tab opens in.
     area: Option<String>,
-    /// `content move --float`: a new floating Area as the destination.
+    /// `content move --float`: the Workspace's floating window as the destination.
     float: bool,
     /// `browser open --temporary` and `browser set-profile --temporary`: a new blank Temporary
     /// profile instead of a named one.

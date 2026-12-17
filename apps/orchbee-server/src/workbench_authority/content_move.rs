@@ -1,5 +1,5 @@
-//! Moves a Panel's content into a new Panel beside one, into a new Tab, or into a new floating Area
-//! of its Workspace. Its source Panel closes in the same commit, with the containers that leaves
+//! Moves a Panel's content into a new Panel beside one, into a new Tab, or into its Workspace's
+//! floating window. Its source Panel closes in the same commit, with the containers that leaves
 //! empty, and its terminals keep their bindings, running where they run.
 
 use orchbee_workbench_protocol::{
@@ -68,6 +68,24 @@ impl WorkbenchAuthority {
         }
         // The source Panel closes, and its Tab with it when the Panel was the whole Tab.
         let empties_tab = matches!(source_tab.root, PanelNode::Panel(_));
+        // A content that floats joins the floating window the Workspace has, as a Tab at its end.
+        let window = match destination {
+            WorkbenchContentMoveDestination::Float { .. } => snapshot
+                .navigation
+                .context_workspace(&source.terminal_context_id)
+                .and_then(floating_area::held),
+            WorkbenchContentMoveDestination::Split { .. }
+            | WorkbenchContentMoveDestination::NewTab { .. } => None,
+        };
+        if empties_tab && window == Some(&source.terminal_context_id) {
+            return Ok(ContentMovePlan::Unchanged);
+        }
+        let joined = window.map(|window| WorkbenchContentMoveDestination::NewTab {
+            terminal_context_id: Some(window.clone()),
+            index: None,
+            label: None,
+        });
+        let destination = joined.as_ref().unwrap_or(destination);
         let target_context_id = match destination {
             WorkbenchContentMoveDestination::Split {
                 terminal_context_id,
@@ -159,7 +177,7 @@ impl WorkbenchAuthority {
                 }
                 target_context_id.clone()
             }
-            // The new floating Area mints its Terminal Context and Tab below the Panel's identity.
+            // The floating window opens with its Terminal Context and Tab below the Panel's identity.
             None => floating_area::open(
                 candidate,
                 &source.terminal_context_id,

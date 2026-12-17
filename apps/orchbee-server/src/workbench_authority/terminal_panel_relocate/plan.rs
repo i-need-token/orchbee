@@ -211,7 +211,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
             take_leaf_panel(&mut source.tabs[source_index].root, &self.panel_id)
                 .ok_or(PlanFailure::Internal)?
         };
-        // A floating destination is a new Area of the source's own Workspace, which it keeps.
+        // The floating window opens in the source's own Workspace, which it keeps.
         let closed_source_workspace_id = if source.tabs.is_empty()
             && !matches!(
                 self.destination,

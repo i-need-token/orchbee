@@ -74,8 +74,9 @@ fn merge(
 }
 
 /// Floating a Workspace's only Panel keeps the Workspace, its first Area left empty, and makes its
-/// implicit layout explicit; floating that Panel again replaces the emptied floating Area; merging
-/// the floating Area back returns the Tab and, with nothing floating, the implicit layout.
+/// implicit layout explicit; that Panel has nowhere else to float, and the next one to float joins
+/// its window; merging the window back returns the Tabs and, with nothing floating, the implicit
+/// layout.
 #[test]
 fn a_floated_panel_keeps_its_workspace_and_merges_back() {
     let (mut authority, grant) = authority();
@@ -116,26 +117,30 @@ fn a_floated_panel_keeps_its_workspace_and_merges_back() {
     assert!(floated.automatic_label);
     assert_eq!(floated.root, source_tab.root);
 
-    let floated_tab = floated.tab_id.clone();
-    let second = float(&mut authority, &grant, 11, &first, &floated_tab).target_terminal_context_id;
-    assert_eq!(authority.last_identity, cursor + 8);
+    let again = WorkbenchAction::PanelRelocate {
+        terminal_context_id: first.clone(),
+        tab_id: floated.tab_id.clone(),
+        panel_id: leaf_panel_id(&floated.root),
+        destination: WorkbenchPanelRelocateDestination::Float {},
+    };
+    let request = command(&authority, 11, again);
+    assert!(matches!(
+        submit(&mut authority, &grant, request).outcome,
+        WorkbenchCommandOutcome::Rejected {
+            reason: WorkbenchRejectionReason::AreaUnavailable,
+            ..
+        }
+    ));
+    assert_eq!(authority.last_identity, cursor + 6);
+
+    let next_tab = create_tab(&mut authority, &grant, 12, "next", 701);
+    let joined = float(&mut authority, &grant, 13, &docked, &next_tab);
+    assert_eq!(joined.target_terminal_context_id, first);
     let snapshot = authority.projection.snapshot();
-    assert!(
-        snapshot
-            .terminal_contexts
-            .iter()
-            .all(|context| context.terminal_context_id != first)
-    );
-    assert!(
-        snapshot
-            .navigation
-            .workspace(&workspace_id)
-            .unwrap()
-            .floats(&second)
-    );
+    assert_eq!(context(snapshot, &first).tabs.len(), 2);
 
     assert!(matches!(
-        navigate(&mut authority, &grant, 13, merge(&second, &docked)),
+        navigate(&mut authority, &grant, 14, merge(&first, &docked)),
         WorkbenchCommandOutcome::AreaMerged { ref target_terminal_context_id, .. }
             if *target_terminal_context_id == docked
     ));
@@ -149,7 +154,7 @@ fn a_floated_panel_keeps_its_workspace_and_merges_back() {
         snapshot
             .terminal_contexts
             .iter()
-            .all(|context| context.terminal_context_id != second)
+            .all(|context| context.terminal_context_id != first)
     );
     assert!(!authority.retired);
 }

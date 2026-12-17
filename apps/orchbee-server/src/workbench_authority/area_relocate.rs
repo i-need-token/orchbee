@@ -1,15 +1,16 @@
 //! Moves a whole Area of a Workspace: docked beside another docked Area or along the layout's
-//! edge, out of the split tree to float, or from floating back into the layout.
+//! edge, or an Area of Tabs out of the split tree into the floating window, and that window back
+//! into the layout. The File Bar stays docked.
 
 use orchbee_workbench_protocol::{
-    AreaNode, FileBarSide, FloatingArea, MAXIMUM_AREA_NODE_DEPTH, PanelOrientation, Snapshot,
+    AreaNode, FloatingArea, MAXIMUM_AREA_NODE_DEPTH, PanelOrientation, Snapshot,
     WorkbenchAreaReference, WorkbenchAreaRelocateDestination, WorkbenchAreaSlotId,
     WorkbenchAreaSplitId, WorkbenchRejectionReason as Reason, WorkbenchSplitRatio,
     WorkbenchWorkspaceId, Workspace, WorkspaceLayout,
 };
 
 use super::docked_area::{self, Beside, parse};
-use super::{PlanFailure, WorkbenchAuthority, allocate};
+use super::{PlanFailure, WorkbenchAuthority, allocate, area_merge, floating_area};
 
 /// What `area.relocate` decided.
 pub(super) enum AreaRelocatePlan {
@@ -55,11 +56,33 @@ impl WorkbenchAuthority {
             WorkbenchAreaRelocateDestination::Layout {} => 3,
         };
         let top = allocate(*last_identity, count)?;
-        let moved = relocated(candidate, workspace, area, destination, top)?;
-        if workspace
+        // An Area of Tabs that floats joins the floating window the Workspace has.
+        let joined = match (destination, area, floating_area::held(workspace)) {
+            (
+                WorkbenchAreaRelocateDestination::Float {},
+                WorkbenchAreaReference::Tabs {
+                    terminal_context_id,
+                },
+                Some(window),
+            ) => Some((terminal_context_id, window.clone())),
+            _ => None,
+        };
+        let moved = match &joined {
+            Some(_) => workspace.clone(),
+            None => relocated(candidate, workspace, area, destination, top)?,
+        };
+        let fenced = workspace
             .terminal_contexts()
             .into_iter()
-            .any(|context| self.open_close_fences_context(context))
+            .any(|context| self.open_close_fences_context(context));
+        if let Some((source, window)) = &joined {
+            area_merge::merge(candidate, source, window)?;
+        }
+        if fenced
+            || joined.as_ref().is_some_and(|(source, _)| {
+                self.open_close_covers_context(source)
+                    || self.pending_terminal_covers_context(source)
+            })
         {
             return Ok(AreaRelocatePlan::Busy);
         }
@@ -105,26 +128,21 @@ fn relocated(
             }
         }
         WorkbenchAreaRelocateDestination::Float {} => {
+            let WorkbenchAreaReference::Tabs {
+                terminal_context_id,
+            } = area
+            else {
+                return Err(PlanFailure::Rejected(Reason::AreaUnavailable));
+            };
             let layout = docked_area::explicit(&mut moved, top)?;
             let leaf = leaf(layout, area)?;
-            if floating_index(layout, &leaf).is_some() {
-                return Err(PlanFailure::Rejected(Reason::AreaUnavailable));
-            }
-            if matches!(leaf, AreaNode::Tabs { .. }) && layout.docked_terminal_contexts().len() == 1
-            {
+            if layout.docked_terminal_contexts().len() == 1 {
                 return Err(PlanFailure::Rejected(Reason::LastDockedArea));
             }
-            let side = layout.root.side(&leaf).ok_or(PlanFailure::Internal)?;
             layout.root.take(&leaf).ok_or(PlanFailure::Internal)?;
-            layout.floating.push(match leaf {
-                AreaNode::Tabs {
-                    terminal_context_id,
-                } => FloatingArea::Tabs {
-                    terminal_context_id,
-                    raised: false,
-                },
-                AreaNode::FileBar { area_id } => FloatingArea::FileBar { area_id, side },
-                AreaNode::Split { .. } => return Err(PlanFailure::Internal),
+            layout.floating.push(FloatingArea::Tabs {
+                terminal_context_id: terminal_context_id.clone(),
+                raised: false,
             });
         }
         WorkbenchAreaRelocateDestination::Layout {} => {
@@ -135,74 +153,55 @@ fn relocated(
             let leaf = leaf(layout, area)?;
             let index = floating_index(layout, &leaf)
                 .ok_or(PlanFailure::Rejected(Reason::AreaUnavailable))?;
-            let floating = layout.floating.remove(index);
-            put_back(layout, floating, leaf, top)?;
+            layout.floating.remove(index);
+            put_back(layout, leaf, top)?;
         }
     }
     Ok(moved)
 }
 
-/// Docks the floating Area `floating`, the leaf `leaf`, back in `layout` from the three identities
-/// that end at `top`: the File Bar along the edge of its side at even shares, an Area of Tabs as
-/// the rightmost docked Area at a third of the width, left of a File Bar at the right edge.
-fn put_back(
-    layout: &mut WorkspaceLayout,
-    floating: FloatingArea,
-    leaf: AreaNode,
-    top: u128,
-) -> Result<(), PlanFailure> {
+/// Docks the floating window, the leaf `leaf`, in `layout` from the three identities that end at
+/// `top`: as the rightmost docked Area at a third of the width, left of a File Bar at the right
+/// edge.
+fn put_back(layout: &mut WorkspaceLayout, leaf: AreaNode, top: u128) -> Result<(), PlanFailure> {
     let split_id = parse(WorkbenchAreaSplitId::parse, top - 2)?;
     let slot_ids = [
         parse(WorkbenchAreaSlotId::parse, top - 1)?,
         parse(WorkbenchAreaSlotId::parse, top)?,
     ];
-    match floating {
-        FloatingArea::FileBar { side, .. } => {
-            layout.root.dock(
-                None,
-                leaf,
-                PanelOrientation::Horizontal,
-                side == FileBarSide::Left,
-                split_id,
-                slot_ids,
-            );
-        }
-        FloatingArea::Tabs { .. } => {
-            let docked = match &mut layout.root {
-                AreaNode::Split {
-                    children,
-                    orientation: PanelOrientation::Horizontal,
-                    ..
-                } if matches!(children[1].node, AreaNode::FileBar { .. }) => &mut children[0].node,
-                AreaNode::Split {
-                    children,
-                    orientation: PanelOrientation::Horizontal,
-                    ..
-                } if matches!(children[0].node, AreaNode::FileBar { .. }) => &mut children[1].node,
-                root => root,
-            };
-            docked.dock(
-                None,
-                leaf,
-                PanelOrientation::Horizontal,
-                false,
-                split_id.clone(),
-                slot_ids,
-            );
-            *layout
-                .root
-                .split_ratio_mut(&split_id)
-                .ok_or(PlanFailure::Internal)? =
-                WorkbenchSplitRatio::new(2.0 / 3.0).map_err(|_| PlanFailure::Internal)?;
-        }
-    }
+    let docked = match &mut layout.root {
+        AreaNode::Split {
+            children,
+            orientation: PanelOrientation::Horizontal,
+            ..
+        } if matches!(children[1].node, AreaNode::FileBar { .. }) => &mut children[0].node,
+        AreaNode::Split {
+            children,
+            orientation: PanelOrientation::Horizontal,
+            ..
+        } if matches!(children[0].node, AreaNode::FileBar { .. }) => &mut children[1].node,
+        root => root,
+    };
+    docked.dock(
+        None,
+        leaf,
+        PanelOrientation::Horizontal,
+        false,
+        split_id.clone(),
+        slot_ids,
+    );
+    *layout
+        .root
+        .split_ratio_mut(&split_id)
+        .ok_or(PlanFailure::Internal)? =
+        WorkbenchSplitRatio::new(2.0 / 3.0).map_err(|_| PlanFailure::Internal)?;
     if layout.root.depth() > MAXIMUM_AREA_NODE_DEPTH {
         return Err(PlanFailure::Rejected(Reason::ResourceLimit));
     }
     Ok(())
 }
 
-/// The leaf `area` names in `layout`, docked or floating.
+/// The leaf `area` names in `layout`, docked or the floating window.
 fn leaf(layout: &WorkspaceLayout, area: &WorkbenchAreaReference) -> Result<AreaNode, PlanFailure> {
     Ok(match area {
         WorkbenchAreaReference::Tabs {
@@ -213,36 +212,22 @@ fn leaf(layout: &WorkspaceLayout, area: &WorkbenchAreaReference) -> Result<AreaN
         WorkbenchAreaReference::FileBar {} => AreaNode::FileBar {
             area_id: layout
                 .docked_file_bar()
-                .or_else(|| {
-                    layout.floating.iter().find_map(|floating| match floating {
-                        FloatingArea::FileBar { area_id, .. } => Some(area_id),
-                        FloatingArea::Tabs { .. } => None,
-                    })
-                })
                 .ok_or(PlanFailure::Internal)?
                 .clone(),
         },
     })
 }
 
-/// Where `leaf` stands among the floating Areas of `layout`; none while it is docked.
+/// Where `leaf` stands among what floats over `layout`; none while it is docked.
 fn floating_index(layout: &WorkspaceLayout, leaf: &AreaNode) -> Option<usize> {
+    let AreaNode::Tabs {
+        terminal_context_id,
+    } = leaf
+    else {
+        return None;
+    };
     layout
         .floating
         .iter()
-        .position(|floating| match (floating, leaf) {
-            (
-                FloatingArea::Tabs {
-                    terminal_context_id,
-                    ..
-                },
-                AreaNode::Tabs {
-                    terminal_context_id: docked,
-                },
-            ) => terminal_context_id == docked,
-            (FloatingArea::FileBar { area_id, .. }, AreaNode::FileBar { area_id: docked }) => {
-                area_id == docked
-            }
-            _ => false,
-        })
+        .position(|floating| floating.terminal_context_id() == Some(terminal_context_id))
 }

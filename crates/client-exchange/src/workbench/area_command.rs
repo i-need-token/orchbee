@@ -291,10 +291,13 @@ pub fn classify_area_outcome(
             }
         }
         // A split beside the content's own Panel, or beside the whole Tab that Panel alone fills,
-        // leaves the content where it stands.
+        // leaves the content where it stands, as floating one that fills a Tab of the floating
+        // window does.
         (
             WorkbenchAction::ContentMove {
-                destination: WorkbenchContentMoveDestination::Split { .. },
+                destination:
+                    WorkbenchContentMoveDestination::Split { .. }
+                    | WorkbenchContentMoveDestination::Float { .. },
                 ..
             },
             WorkbenchCommandOutcome::Unchanged { revision },

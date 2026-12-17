@@ -34,6 +34,16 @@ pub(super) fn merge(
     {
         return Err(PlanFailure::Rejected(Reason::LastDockedArea));
     }
+    join_tabs(candidate, source, target)
+}
+
+/// Moves every Tab of the Area of Tabs `source` to `target`, as [`merge`] does, leaving it empty; an
+/// Area that would hold more than it can is `resource-limit`.
+pub(super) fn join_tabs(
+    candidate: &mut Snapshot,
+    source: &WorkbenchTerminalContextId,
+    target: &WorkbenchTerminalContextId,
+) -> Result<(), PlanFailure> {
     let source_context = candidate
         .terminal_contexts
         .iter_mut()

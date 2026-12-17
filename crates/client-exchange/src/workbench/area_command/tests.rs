@@ -209,12 +209,12 @@ fn an_area_outcome_commits_only_the_command_whose_identities_it_names() {
     let mut late = command("content-move-new-tab-bare");
     late.expected_revision = WorkbenchRevision::new(6);
     assert_eq!(classify(&late, outcome("content-moved")), "incompatible");
-    // A split that would leave the content where it stands changes nothing, at the revision the
-    // command expected; a new Tab or a floating window always moves it.
+    // A split, or the floating window, that would leave the content where it stands changes nothing,
+    // at the revision the command expected; a new Tab always moves it.
     for (name, expected) in [
         ("content-move-split", "unchanged"),
+        ("content-move-float", "unchanged"),
         ("content-move-new-tab-bare", "incompatible"),
-        ("content-move-float", "incompatible"),
     ] {
         let command = command(name);
         let revision = command.expected_revision;

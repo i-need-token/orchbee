@@ -1,5 +1,5 @@
 //! Where `tab.relocate` and `area.relocate` put Tabs and Areas: another Area of Tabs, a new Area
-//! docked beside an Area or at the layout's edge, a new floating Area, or back into the layout.
+//! docked beside an Area or at the layout's edge, the floating window, or back into the layout.
 
 use serde::{Deserialize, Serialize};
 
@@ -53,7 +53,8 @@ pub enum WorkbenchTabRelocateDestination {
         target: Option<WorkbenchAreaReference>,
         direction: WorkbenchPanelSplitDirection,
     },
-    /// A new floating Area of the source's Workspace.
+    /// The floating window of the source's Workspace, at the end of its Tabs, which opens for them
+    /// when there is none.
     Float {},
 }
 
@@ -77,10 +78,10 @@ pub enum WorkbenchAreaRelocateDestination {
         target: Option<WorkbenchAreaReference>,
         direction: WorkbenchPanelSplitDirection,
     },
-    /// Floating; a File Bar remembers the side it came from.
+    /// An Area of Tabs as the Workspace's floating window, or its Tabs at the end of the one there
+    /// is. The File Bar never floats.
     Float {},
-    /// Back into the layout from floating: an Area of Tabs as the rightmost docked one, at about a
-    /// third of the layout's width and left of a File Bar at the right edge; the File Bar at the
-    /// edge of the side it remembers.
+    /// The floating window back into the layout, as the rightmost docked Area of Tabs, at about a
+    /// third of the layout's width and left of a File Bar at the right edge.
     Layout {},
 }

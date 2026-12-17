@@ -380,6 +380,40 @@ fn beside_a_floating_caller_splits_its_panel_then_opens_tabs_after_its_tab() {
 }
 
 #[test]
+fn a_split_page_stands_on_the_side_it_names() {
+    let (mut authority, grant) = fixture();
+    let caller = terminal(&authority);
+    let split = |direction| WorkbenchWebOpenDestination::Split {
+        terminal_context_id: caller.terminal_context_id.clone(),
+        tab_id: caller.tab_id.clone(),
+        panel_id: caller.panel_id.clone(),
+        direction,
+    };
+    let mut open_at = |request, direction| {
+        let action = open(
+            &authority,
+            WorkbenchPlacement::Local,
+            WebContentProfileChoice::Default {},
+            None,
+            split(direction),
+        );
+        let page = shown(execute(&mut authority, &grant, request, action));
+        assert_eq!(page.placed, Some(WebContentPlacement::Split));
+        assert_eq!(page.tab_id, caller.tab_id);
+        page.panel_id
+    };
+    let left = open_at(10, WorkbenchPanelSplitDirection::Left);
+    let below = open_at(11, WorkbenchPanelSplitDirection::Below);
+    let root = &authority.projection.snapshot().terminal_contexts[0].tabs[0].root;
+    let order = root
+        .panels()
+        .iter()
+        .map(|panel| panel.panel_id.clone())
+        .collect::<Vec<_>>();
+    assert_eq!(order, [left, caller.panel_id.clone(), below]);
+}
+
+#[test]
 fn a_beside_page_falls_back_to_a_new_tab_after_the_callers_when_no_area_fits() {
     let (mut authority, grant) = fixture();
     let mut caller = terminal(&authority);

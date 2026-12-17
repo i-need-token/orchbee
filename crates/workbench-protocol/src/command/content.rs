@@ -1,6 +1,6 @@
 //! Where `content.move` and `content.file.open` put a content: a new Panel beside another, a new
-//! Tab of an Area, or a new floating Area of the Workspace. No Panel stacks contents, so none goes
-//! into an existing Panel.
+//! Tab of an Area, or the Workspace's floating window. No Panel stacks contents, so none goes into
+//! an existing Panel.
 
 use serde::{Deserialize, Serialize};
 
@@ -59,10 +59,11 @@ pub enum WorkbenchContentMoveDestination {
         )]
         index: Option<WorkbenchTabInsertIndex>,
     },
-    /// A new floating Area of the source Workspace, holding one Tab with one Panel.
+    /// A new Tab at the end of the source Workspace's floating window, which opens for it when there
+    /// is none.
     Float {
-        /// Whether every window shows it as a window from the start, as a command asks, instead of
-        /// as picture in picture.
+        /// Whether a window that opens is one a command asked for, which every window may show large
+        /// from the start.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         raised: bool,
     },
@@ -88,6 +89,7 @@ pub enum WorkbenchFileOpenDestination {
         )]
         index: Option<WorkbenchTabInsertIndex>,
     },
-    /// A new floating Area of the Workspace, holding one Tab with one Panel.
+    /// A new Tab at the end of the Workspace's floating window, which opens for it when there is
+    /// none.
     Float {},
 }

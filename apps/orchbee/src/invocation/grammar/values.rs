@@ -103,7 +103,7 @@ mapped_values!(NOTIFICATION_POSITIONS, notification_position, NotificationPositi
 mapped_values!(NOTIFICATION_SOUNDS, notification_sound, NotificationSound, {
     "none" => NotificationSound::None, "done" => NotificationSound::Done, "request" => NotificationSound::Request,
 });
-/// `browser open --placement`: beside the Panel, in a new Tab, in a floating Area, or in a Peek.
+/// `browser open --placement`: beside the Panel, in a new Tab, in the floating window, or in a Peek.
 pub(crate) const BROWSER_PLACEMENTS: &[&str] = &["beside", "tab", "float", "peek"];
 /// `browser read --source`: the elements with their references, the visible text, or the console.
 pub(crate) const BROWSER_READ_SOURCES: &[&str] = &["snapshot", "text", "console"];

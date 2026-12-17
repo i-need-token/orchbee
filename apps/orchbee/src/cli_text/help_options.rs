@@ -256,8 +256,8 @@ impl super::CliText {
             ),
             (CommandPath::BrowserOpen, "--workspace") => (
                 "<target>",
-                "Workspace whose first Area takes the page's new Tab, or which takes its floating Area.",
-                "由其第一个区域接收网页新标签页、或接收其浮窗的工作区。",
+                "Workspace whose first Area, or whose floating window, takes the page's new Tab.",
+                "由其第一个区域或浮窗接收网页新标签页的工作区。",
             ),
             (CommandPath::BrowserOpen | CommandPath::BrowserSetProfile, "--profile") => (
                 "<name>",
@@ -394,13 +394,13 @@ impl super::CliText {
             ),
             (CommandPath::LayoutExport, "--workspace") => (
                 "<target>",
-                "Export this whole Workspace: its Areas of Tabs, floating Areas and File Bar.",
-                "导出整个工作区：其标签页区域、浮动区域和文件栏。",
+                "Export this whole Workspace: its Areas of Tabs, floating window and File Bar.",
+                "导出整个工作区：其标签页区域、浮窗和文件栏。",
             ),
             (CommandPath::ContentMove, "--float") => (
                 "",
-                "Open the content in a new floating window of its Workspace.",
-                "将内容放进所在工作区的一个新浮窗。",
+                "Open the content in its Workspace's floating window.",
+                "将内容放进所在工作区的浮窗。",
             ),
             (CommandPath::ContentClose, "--confirm") => (
                 "",
