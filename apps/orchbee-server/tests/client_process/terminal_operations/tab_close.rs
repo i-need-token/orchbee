@@ -287,6 +287,7 @@ fn tab_close(snapshot: &Snapshot, tab: &Tab) -> WorkbenchAction {
             .terminal_context_id
             .clone(),
         tab_id: tab.tab_id.clone(),
+        leave_confirmed: false,
     }
 }
 
@@ -647,6 +648,7 @@ fn real_workbench_panel_split_and_aggregate_close_releases_both_terminals() -> T
             WorkbenchAction::TabClose {
                 terminal_context_id: context_id.clone(),
                 tab_id: tab_id.clone(),
+                leave_confirmed: false,
             },
         )
     );
@@ -843,6 +845,7 @@ fn real_workbench_aggregate_close_fences_same_tab_split_and_move() -> TestResult
             WorkbenchAction::TabClose {
                 terminal_context_id: context_id.clone(),
                 tab_id: tab_id.clone(),
+                leave_confirmed: false,
             },
         )
     );
