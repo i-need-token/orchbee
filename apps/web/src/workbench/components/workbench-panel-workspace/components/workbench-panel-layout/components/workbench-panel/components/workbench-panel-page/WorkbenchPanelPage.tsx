@@ -13,6 +13,7 @@ import type {
 } from '../../../../../../../../types/workbench-web-pages';
 import { matchWebPageKey } from '../../../../../../../../web-pages/web-page-shortcuts';
 import { WebPageAddressBar } from './components/web-page-address-bar/WebPageAddressBar';
+import { WebPageDialog } from './components/web-page-dialog/WebPageDialog';
 import { WebPageDownloads } from './components/web-page-downloads/WebPageDownloads';
 import { WebPageFindBar } from './components/web-page-find-bar/WebPageFindBar';
 import { WebPagePermissionBar } from './components/web-page-permission-bar/WebPagePermissionBar';
@@ -51,7 +52,7 @@ const CLOSED_FIND: FindState = { matchCase: false, open: false, request: 0, text
  * what it asks the person and what it downloads, over the place Desktop lays the page in. Where the
  * page does not show itself, the place shows what it shows instead: its card, the header of its
  * popup, its still while something of the window covers it, or its title and address until the
- * still arrives.
+ * still arrives. A JavaScript dialog of the page shows over its still, which Desktop shows meanwhile.
  */
 export function WorkbenchPanelPage({
 	autoFocus,
@@ -154,6 +155,17 @@ export function WorkbenchPanelPage({
 			/>
 		);
 	const stillBelowHeader = shownStill === null || shownStill.popupId !== null;
+	const dialog = state?.dialog ?? null;
+	// Over the still, wherever it is drawn; a new dialog starts afresh.
+	const dialogView =
+		dialog === null ? null : (
+			<WebPageDialog
+				dialog={dialog}
+				key={dialog.dialogId}
+				site={dialog.origin === null ? null : describeWebPageSite(intl, dialog.origin, machine)}
+				onAnswer={(accept) => pages.answerDialog(contentId, dialog.dialogId, accept)}
+			/>
+		);
 	return (
 		<div
 			className={styles['root']}
@@ -220,8 +232,10 @@ export function WorkbenchPanelPage({
 						/>
 					)}
 					{stillBelowHeader ? stillView : null}
+					{stillBelowHeader ? dialogView : null}
 				</div>
 				{stillBelowHeader ? null : stillView}
+				{stillBelowHeader ? null : dialogView}
 			</div>
 		</div>
 	);

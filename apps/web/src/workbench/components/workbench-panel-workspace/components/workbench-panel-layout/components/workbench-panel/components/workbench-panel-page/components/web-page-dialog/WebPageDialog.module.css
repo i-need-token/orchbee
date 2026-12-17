@@ -1,0 +1,49 @@
+/* Over the page's still, which the scrim dims while the page waits; the dialog stands at the top
+   of the place, as a browser's stands over its tab. */
+.root {
+	position: absolute;
+	display: flex;
+	align-items: flex-start;
+	justify-content: center;
+	padding: var(--ob-ref-space-4);
+	inset: 0;
+	background: var(--ob-sys-color-surface-scrim-subtle);
+}
+
+.dialog {
+	display: flex;
+	box-sizing: border-box;
+	width: 100%;
+	max-width: var(--ob-ref-size-dialog);
+	max-height: 100%;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-4);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-lg);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-overlay);
+}
+
+.title {
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-heading-xs);
+	overflow-wrap: anywhere;
+}
+
+/* The message as the page wrote it, its line breaks kept; a long one scrolls, so the buttons stay. */
+.message {
+	min-height: var(--ob-ref-space-0);
+	overflow-y: auto;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--ob-ref-space-2);
+	margin-top: var(--ob-ref-space-2);
+}
