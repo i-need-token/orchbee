@@ -149,6 +149,11 @@ Measured on agy 1.5.32 under Windows:
   with `↑ N more lines`, counts with it the rows above those shown, and Enter still sends the whole
   text. `send` presses Enter once the rows shown are the end of its message and there are as many
   rows as the message takes.
+- A paste of 16 lines or more, or with a line of more than 1,000 characters, shows in the prompt
+  box as one mark with its size, `[Pasted text #N +M lines]` or `[Pasted text #N M chars]`, which
+  leaves out line breaks at its end. Enter sends the whole text. `send` takes a mark for its
+  message when the size is that of the message. The `Your answer:` field shows every paste as it
+  is.
 - Enter while a turn works queues the message as `▸ text (alt+m to send immediately)`; Alt+M
   sends a queued message into the running turn as `⎿  Sending to agent...`.
 - A sub-agent's request for approval names its approve key; Ctrl+K approves it. No key there

@@ -252,6 +252,10 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             composer: draft("a short draft about the harbor", capture.columns),
             ..idle()
         }),
+        "draft-folded" => main(Main {
+            composer: draft("[Pasted text #1 +20 lines]", capture.columns),
+            ..idle()
+        }),
         // The box shows the message's last rows, as many as half the window holds.
         "draft-long" | "draft-long-low" | "draft-long-words" => {
             let (above, shown) = match surface {
