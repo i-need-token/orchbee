@@ -1,10 +1,11 @@
 //! Each recording reads as the one surface it shows, with what it shows; a screen missing one
 //! of a surface's marks, or drawn for another width or agy version, reads as nothing.
 use super::super::{
-    Anchor, Choice, Composer, DialogKind, Main, Meaning, Mode, Notice, OptionMeaning, PageRequest,
-    Queued, Reading, Recognizers, Screen, SubagentPage, SubagentRequest, Surface, interface,
+    Anchor, Choice, Composer, DialogKind, Draft, Main, Meaning, Mode, Notice, OptionMeaning,
+    PageRequest, Queued, Reading, Recognizers, Screen, SubagentPage, SubagentRequest, Surface,
+    interface,
 };
-use super::{Capture, RECORDED, STOP_LINE, capture, recording};
+use super::{Capture, RECORDED, STOP_LINE, capture, recording, tall_message};
 use crate::agent_screen::Version;
 use orchbee_workbench_protocol::AgentInterface;
 
@@ -57,8 +58,13 @@ fn meanings(options: &[Option<(Meaning, bool)>]) -> Vec<Option<OptionMeaning>> {
         .collect()
 }
 
-fn draft(text: &str) -> Composer {
-    Composer::Draft(vec![text.to_owned()])
+/// A draft of one row on a screen `columns` wide.
+fn draft(text: &str, columns: u16) -> Composer {
+    Composer::Draft(Draft {
+        above: 0,
+        rows: vec![text.to_owned()],
+        width: usize::from(columns) - 2,
+    })
 }
 
 /// The row of `capture` that starts with `prefix`, searching from the bottom.
@@ -162,11 +168,37 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             assert!(gated(Anchor::ComposerFooter).contains(&footer), "{name}");
         }
         "draft" => main(Main {
-            composer: draft("a short draft about the harbor"),
+            composer: draft("a short draft about the harbor", capture.columns),
             ..idle()
         }),
+        // The box shows the message's last rows, as many as half the window holds.
+        "draft-long" | "draft-long-low" | "draft-long-words" => {
+            let (above, shown) = match surface {
+                "draft-long-words" => (2, 20),
+                "draft-long-low" => (38, 8),
+                // The message's first line takes two rows here.
+                _ if narrow => (27, 20),
+                _ => (26, 20),
+            };
+            let message = tall_message(surface == "draft-long-words");
+            let Surface::Main(Main {
+                composer: Composer::Draft(draft),
+                ..
+            }) = &reading.surface
+            else {
+                panic!("{name} reads {:?}", reading.surface)
+            };
+            assert_eq!((draft.above, draft.rows.len()), (above, shown), "{name}");
+            let plain = |text: &str| text.split_whitespace().collect::<String>();
+            let rows = plain(&draft.rows.join("\n"));
+            assert!(plain(&message).ends_with(&rows), "{name}");
+            main(Main {
+                composer: Composer::Draft(draft.clone()),
+                ..idle()
+            });
+        }
         "plan-draft" => main(Main {
-            composer: draft("a short draft"),
+            composer: draft("a short draft", capture.columns),
             ..idle()
         }),
         "accept-edits-effort" => main(Main {
@@ -229,7 +261,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
         // box; the log line agy's runtime printed into it is no part of it.
         "interrupted" | "stop-line" => main(Main {
             composer: if full {
-                draft("then say the word done")
+                draft("then say the word done", capture.columns)
             } else {
                 Composer::Empty
             },
@@ -349,7 +381,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             let marked = read.menu.as_ref().and_then(|menu| menu.marked_command());
             assert_eq!(marked, Some("/compact"), "{name}");
             main(Main {
-                composer: draft("/compact"),
+                composer: draft("/compact", capture.columns),
                 menu: read.menu.clone(),
                 ..idle()
             });
@@ -738,11 +770,15 @@ fn a_log_line_agy_printed_into_the_prompt_box_reads_as_no_part_of_it() {
         let printed_after = format!("> {message}{STOP_LINE}");
         assert_eq!(
             boxed(printed_after.clone(), after),
-            draft(message),
+            draft(message, recorded.columns),
             "{name}"
         );
         let drawn_over = format!("> {message}{}", &STOP_LINE[message.len()..]);
-        assert_eq!(boxed(drawn_over, after), draft(message), "{name}");
+        assert_eq!(
+            boxed(drawn_over, after),
+            draft(message, recorded.columns),
+            "{name}"
+        );
         // The message deleted again: agy clears only the cells its own text took.
         let cleared = format!(
             ">{}{}",
@@ -759,12 +795,16 @@ fn a_log_line_agy_printed_into_the_prompt_box_reads_as_no_part_of_it() {
         // A person who typed the same text leaves the cursor after it, and without the cursor
         // on the row an empty box is never read.
         for cursor in [Some((column(STOP_LINE), y)), None] {
-            assert_eq!(boxed(alone.clone(), cursor), draft(STOP_LINE), "{name}");
+            assert_eq!(
+                boxed(alone.clone(), cursor),
+                draft(STOP_LINE, recorded.columns),
+                "{name}"
+            );
         }
         // A cursor inside the line refutes taking it out.
         assert_eq!(
             boxed(printed_after, Some((40, y))),
-            draft(&format!("{message}{STOP_LINE}")),
+            draft(&format!("{message}{STOP_LINE}"), recorded.columns),
             "{name}"
         );
         // After a longer message the line goes on over the start of the rule below the box.
@@ -781,7 +821,7 @@ fn a_log_line_agy_printed_into_the_prompt_box_reads_as_no_part_of_it() {
             ];
             assert_eq!(
                 composer(&rows, Some((column(long), y))),
-                draft(long),
+                draft(long, recorded.columns),
                 "{name}"
             );
         }

@@ -1,0 +1,17 @@
+size=80x16 cursor=18,13
+> list the files in this folder
+
+  The folder holds two files: notes.txt and todo.txt.
+
+────────────────────────────────────────────────────────────────────────────────
+> ↑ 38 more lines
+  38 two grey herons
+  39 one small owl
+  40 a pair of swans
+  41 the old crow
+  42 seven sparrows
+  43 a quiet parrot
+  44 two grey herons
+  45 one small owl
+────────────────────────────────────────────────────────────────────────────────
+                                                          example/model-flash-01

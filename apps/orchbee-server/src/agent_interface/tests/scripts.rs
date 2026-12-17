@@ -15,7 +15,7 @@ use super::super::{
     Capture, DialogKind, Intent, Main, Mode, Next, Outcome, Recognizers, Screen, Script, StepKey,
     Stop, Surface, Terminal, Typed, drive, interface,
 };
-use super::{RECORDED, STOP_LINE, recording};
+use super::{RECORDED, STOP_LINE, recording, tall_message};
 
 /// A small deterministic generator, so a failing run replays from its seed.
 struct Rng(u64);
@@ -281,6 +281,21 @@ fn with_stop_line(capture: &Capture, text: &str) -> Capture {
     capture
 }
 
+/// `capture`'s scrolled prompt box with `above` rows counted above those shown, the last of which
+/// goes on with `more`.
+fn with_scrolled(capture: &Capture, above: usize, more: &str) -> Capture {
+    let mut capture = capture.clone();
+    let at = |capture: &Capture, start: &str| {
+        (capture.rows.iter())
+            .rposition(|row| row.starts_with(start))
+            .expect("scrolled prompt box")
+    };
+    let (first, rule) = (at(&capture, "> ↑ "), at(&capture, "─"));
+    capture.rows[first] = format!("> ↑ {above} more lines");
+    capture.rows[rule - 1].push_str(more);
+    capture
+}
+
 /// A question form's answer field holding `text`.
 fn with_answer(capture: &Capture, text: &str) -> Capture {
     let mut capture = capture.clone();
@@ -526,6 +541,33 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         Intent::Send { text: DRAFT.into() },
         vec![paste(DRAFT), key(SendRegionKey::Enter)],
     );
+
+    // Send a message taller than the prompt box grows, which shows its last rows and counts those
+    // above them: with fewer rows than the message has, the paste is not all there yet.
+    for (tall, paragraph) in [("draft-long", false), ("draft-long-words", true)] {
+        if !has(tall, columns, mode, usage) {
+            continue;
+        }
+        let message = tall_message(paragraph);
+        let shown = at(tall).1;
+        let mut world = World::new(at("idle"));
+        let half = world.screen("half a paste", with_scrolled(&shown, 1, ""));
+        let whole = world.screen("pasted", shown.clone());
+        let working = world.screen("working", at("working").1);
+        world.key(0, paste(&message), if paragraph { whole } else { half });
+        world.redraws.push((half, whole));
+        world.key(whole, key(SendRegionKey::Enter), working);
+        world.intruder("a longer draft", with_scrolled(&shown, 30, " and more"));
+        world.intruder("question", at("question").1);
+        add(
+            &format!("send {tall}"),
+            world,
+            Intent::Send {
+                text: message.clone(),
+            },
+            vec![paste(&message), key(SendRegionKey::Enter)],
+        );
+    }
 
     // Send while a turn runs, which queues the message.
     let mut world = World::new(at("working"));

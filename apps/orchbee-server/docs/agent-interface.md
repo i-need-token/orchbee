@@ -141,6 +141,10 @@ Measured on agy 1.5.32 under Windows:
   compaction leaves the same line. While the notice of either stands above the box, the box reads
   without that line, and a box holding nothing else reads empty only with the cursor where text
   would start.
+- The prompt box grows to about half the window. A taller draft scrolls in it: the box then starts
+  with `↑ N more lines`, counts with it the rows above those shown, and Enter still sends the whole
+  text. `send` presses Enter once the rows shown are the end of its message and there are as many
+  rows as the message takes.
 - Enter while a turn works queues the message as `▸ text (alt+m to send immediately)`; Alt+M
   sends a queued message into the running turn as `⎿  Sending to agent...`.
 - A sub-agent's request for approval names its approve key; Ctrl+K approves it. No key there

@@ -13,8 +13,8 @@ use regex::{Regex, RegexBuilder};
 use serde::Deserialize;
 
 use super::{
-    Choice, Composer, Dialog, DialogKind, Main, Menu, Mode, Notice, OptionMeaning, PageRequest,
-    Question, Queued, Reading, Screen, SubagentPage, SubagentRequest, Surface,
+    Choice, Composer, Dialog, DialogKind, Draft, Main, Menu, Mode, Notice, OptionMeaning,
+    PageRequest, Question, Queued, Reading, Screen, SubagentPage, SubagentRequest, Surface,
 };
 use crate::agent_screen::Version;
 
@@ -654,13 +654,29 @@ impl Recognizers {
             let mode = hinted.next().is_none().then_some(mode);
             return Some((Composer::Placeholder, mode));
         }
-        let mut draft = vec![first.to_owned()];
-        draft.extend(
-            rest.iter()
-                .map(|row| row.strip_prefix("  ").unwrap_or(row).to_owned()),
-        );
+        let rest = rest
+            .iter()
+            .map(|row| row.strip_prefix("  ").unwrap_or(row).to_owned());
+        let (above, rows) = match above(first).filter(|_| rest.len() > 0) {
+            Some(above) => (above, rest.collect()),
+            None => (0, std::iter::once(first.to_owned()).chain(rest).collect()),
+        };
+        let draft = Draft {
+            above,
+            rows,
+            width: usize::from(screen.columns).saturating_sub(2),
+        };
         Some((Composer::Draft(draft), None))
     }
+}
+
+/// How many rows of the draft the prompt box has scrolled past, as its first row counts them.
+fn above(row: &str) -> Option<usize> {
+    row.strip_prefix("↑ ")?
+        .strip_suffix(" more lines")?
+        .parse()
+        .ok()
+        .filter(|above| *above > 0)
 }
 
 /// The first row of `surface`'s block: with a `top`, the one row of that kind from which the

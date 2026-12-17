@@ -1,0 +1,41 @@
+size=80x40 cursor=18,37
+
+─────────────────────────────────────────────────────────────────────────────
+> what is the first errand
+
+  The first errand is to return two library books.
+
+─────────────────────────────────────────────────────────────────────────────
+> add a fourth errand to buy bread
+
+  Added "buy bread" as the fourth errand in notes.txt.
+
+─────────────────────────────────────────────────────────────────────────────
+> list the files in this folder
+
+  The folder holds two files: notes.txt and todo.txt.
+
+────────────────────────────────────────────────────────────────────────────────
+> ↑ 26 more lines
+  26 two grey herons
+  27 one small owl
+  28 a pair of swans
+  29 the old crow
+  30 seven sparrows
+  31 a quiet parrot
+  32 two grey herons
+  33 one small owl
+  34 a pair of swans
+  35 the old crow
+  36 seven sparrows
+  37 a quiet parrot
+  38 two grey herons
+  39 one small owl
+  40 a pair of swans
+  41 the old crow
+  42 seven sparrows
+  43 a quiet parrot
+  44 two grey herons
+  45 one small owl
+────────────────────────────────────────────────────────────────────────────────
+                                                          example/model-flash-01

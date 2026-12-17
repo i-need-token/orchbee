@@ -203,11 +203,51 @@ fn compact(text: &str) -> String {
     text.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
-fn draft(main: &Main) -> Option<String> {
-    match &main.composer {
-        Composer::Draft(rows) => Some(compact(&rows.join("\n"))),
-        Composer::Empty | Composer::Placeholder => None,
+/// How much of a text the prompt box holds.
+enum Held {
+    Nothing,
+    Whole,
+    /// As much of it as agy has drawn so far.
+    Part,
+    Other,
+}
+
+/// How much of `text` the prompt box of `main` holds. A box that scrolled shows only the text's
+/// last rows, and holds all of it once there are as many rows as the text takes.
+fn held(main: &Main, text: &str) -> Held {
+    let Composer::Draft(draft) = &main.composer else {
+        return Held::Nothing;
+    };
+    let (whole, shown) = (compact(text), compact(&draft.rows.join("\n")));
+    let (all, part) = if draft.above == 0 {
+        (whole == shown, whole.starts_with(&shown))
+    } else {
+        let rows = draft.above + draft.rows.len();
+        (
+            whole.ends_with(&shown) && rows >= least_rows(text, draft.width),
+            whole.contains(&shown),
+        )
+    };
+    if all {
+        Held::Whole
+    } else if part {
+        Held::Part
+    } else {
+        Held::Other
     }
+}
+
+/// The fewest rows `text` can take where a row holds `width` cells, from the characters sure to
+/// take a cell each: a line break can take the place of a space, and others may join into one.
+fn least_rows(text: &str, width: usize) -> usize {
+    let sure = |c: &char| {
+        c.is_ascii_graphic() || matches!(c, '\u{3041}'..='\u{9fff}' | '\u{ac00}'..='\u{d7a3}')
+    };
+    text.trim()
+        .split('\n')
+        .map(|line| line.chars().filter(sure).count())
+        .map(|cells| cells.div_ceil(width.max(1)).max(1))
+        .sum()
 }
 
 /// A key as agy names it in a hint, as a key of the fixed table.
@@ -404,7 +444,7 @@ impl Script {
                 }
             }
             (Intent::Send { text }, 1, Surface::Main(main))
-                if main.menu.is_none() && draft(main) == Some(compact(text)) =>
+                if main.menu.is_none() && matches!(held(main, text), Held::Whole) =>
             {
                 Go(StepKey::Key(SendRegionKey::Enter), Anchor::Composer)
             }
@@ -527,7 +567,7 @@ impl Script {
             (Intent::Compact, 1, Surface::Main(main))
                 if !main.busy()
                     && main.subagent.is_none()
-                    && draft(main).as_deref() == Some(COMPACT)
+                    && matches!(held(main, COMPACT), Held::Whole)
                     && main
                         .menu
                         .as_ref()
@@ -604,12 +644,11 @@ impl Script {
             |question: &str| matches!(surface, Surface::Question(asked) if asked.text == question);
         match (&self.intent, self.step) {
             (Intent::Send { text }, 0) => match surface {
-                Surface::Main(main) if main.menu.is_none() => match draft(main) {
-                    Some(shown) if shown == compact(text) => Effect::Met,
+                Surface::Main(main) if main.menu.is_none() => match held(main, text) {
+                    Held::Whole => Effect::Met,
                     // agy may draw a long paste in more than one frame.
-                    Some(shown) if compact(text).starts_with(&shown) => Effect::Pending,
-                    None => Effect::Pending,
-                    Some(_) => Effect::Broken,
+                    Held::Part | Held::Nothing => Effect::Pending,
+                    Held::Other => Effect::Broken,
                 },
                 Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => {
                     Effect::Broken
@@ -617,31 +656,30 @@ impl Script {
             },
             (Intent::Send { text }, _) => match surface {
                 Surface::Main(main) if main.menu.is_some() => Effect::Broken,
-                Surface::Main(main) => match draft(main) {
-                    Some(shown) if shown == compact(text) => Effect::Pending,
+                Surface::Main(main) => match held(main, text) {
+                    Held::Whole => Effect::Pending,
                     // The box let the message go: agy runs it, queues it, or is sending it.
-                    None => Effect::Met,
-                    Some(_) => Effect::Broken,
+                    Held::Nothing => Effect::Met,
+                    Held::Part | Held::Other => Effect::Broken,
                 },
                 // The message went, and agy already asks about its first step.
                 Surface::Dialog(_) | Surface::Question(_) => Effect::Met,
                 Surface::Page(_) => Effect::Broken,
             },
             (Intent::Compact, 0) => match surface {
-                Surface::Main(main) => match draft(main) {
-                    Some(shown) if shown == COMPACT => Effect::Met,
-                    Some(shown) if COMPACT.starts_with(&shown) => Effect::Pending,
-                    None => Effect::Pending,
-                    Some(_) => Effect::Broken,
+                Surface::Main(main) => match held(main, COMPACT) {
+                    Held::Whole => Effect::Met,
+                    Held::Part | Held::Nothing => Effect::Pending,
+                    Held::Other => Effect::Broken,
                 },
                 Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => Effect::Broken,
             },
             // The box let the command go: agy compacts, or says why it cannot.
             (Intent::Compact, _) => match surface {
-                Surface::Main(main) => match draft(main) {
-                    Some(shown) if shown == COMPACT => Effect::Pending,
-                    None => Effect::Met,
-                    Some(_) => Effect::Broken,
+                Surface::Main(main) => match held(main, COMPACT) {
+                    Held::Whole => Effect::Pending,
+                    Held::Nothing => Effect::Met,
+                    Held::Part | Held::Other => Effect::Broken,
                 },
                 Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => Effect::Broken,
             },

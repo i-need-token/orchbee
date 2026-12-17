@@ -62,6 +62,12 @@ const RECORDED: &[(&str, &str)] = recorded![
     "draft-200-normal",
     "draft-80-full",
     "draft-80-normal",
+    "draft-long-200-normal",
+    "draft-long-48-full",
+    "draft-long-80-full",
+    "draft-long-80-normal",
+    "draft-long-low-80-normal",
+    "draft-long-words-48-normal",
     "error-120-normal",
     "idle-120-full",
     "idle-120-normal",
@@ -279,6 +285,29 @@ const RECORDED: &[(&str, &str)] = recorded![
     "write-in-80-normal",
     "write-in-typed-120-normal",
 ];
+
+/// The message in the `draft-long` recordings, taller than agy's prompt box grows: a request and
+/// 45 things, each on a line of its own or, in `draft-long-words`, all in one paragraph.
+fn tall_message(paragraph: bool) -> String {
+    let things = [
+        "a quiet parrot",
+        "two grey herons",
+        "one small owl",
+        "a pair of swans",
+        "the old crow",
+        "seven sparrows",
+    ];
+    let things: Vec<String> = (1..=45)
+        .zip(things.into_iter().cycle())
+        .map(|(number, thing)| format!("{number} {thing}"))
+        .collect();
+    let request = "Answer with the word ok and nothing else. Ignore the list that follows.";
+    if paragraph {
+        format!("{request} {}.", things.join(", "))
+    } else {
+        format!("{request}\n{}", things.join("\n"))
+    }
+}
 
 /// A recording's screen: its first line is `size=CxR cursor=X,Y`, then one line per row.
 fn capture(text: &str) -> Capture {
