@@ -30,8 +30,12 @@ impl WorkbenchClientUi {
     pub(in crate::workbench_client) fn popup_captured(&self) -> bool {
         self.popup_capture_claim()
     }
-    pub fn popup_surface(&mut self, area: Rect, pixels: (u16, u16)) {
-        self.popup.observe_surface(area, pixels);
+    pub fn popup_surface(
+        &mut self,
+        surface: crate::independent_popup::PopupSurface,
+        pixels: (u16, u16),
+    ) {
+        self.popup.observe_surface(surface, pixels);
     }
     pub(in crate::workbench_client) fn popup_input(
         &mut self,

@@ -123,6 +123,12 @@ pub fn observe_surface_geometry(
         Some(native) => {
             let panes = native.pane_geometries(*dimensions, view)?;
             let companions = native.companion_geometries(*dimensions, view);
+            // A popup opens over the Panel this window focuses, which is the one it admits.
+            let focused = crate::tui_layout::focused_pane(
+                to_area(*dimensions),
+                view.sidebar_surface(),
+                &native,
+            );
             let presentable = crate::tui_layout::project_shell_areas(
                 to_area(*dimensions),
                 native.sidebar_surface(view.sidebar_surface()),
@@ -144,6 +150,7 @@ pub fn observe_surface_geometry(
             }
             {
                 let area = popup_surface_area(*dimensions, view, panel_count, zoomed);
+                let over = focused.map_or(area, |(_, pane)| pane);
                 let pixels = (
                     dimensions
                         .pixel_width
@@ -159,7 +166,10 @@ pub fn observe_surface_geometry(
                 } else {
                     pixels
                 };
-                terminal_input.popup_surface(area, pixels);
+                terminal_input.popup_surface(
+                    crate::independent_popup::PopupSurface { area, over },
+                    pixels,
+                );
             }
         }
         _ => {

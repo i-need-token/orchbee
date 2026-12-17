@@ -19,8 +19,14 @@ pub trait ShellSurface: TerminalInputPort {
     }
     /// The viewport the next frame fills, with the Client view around it.
     fn observe_client_viewport(&mut self, _view: &ClientView, _viewport: Rect) {}
-    /// The area a popup may cover and its cell size in pixels; zero when the host reports none.
-    fn popup_surface(&mut self, _area: Rect, _pixels: (u16, u16)) {}
+    /// The cells a popup may cover with the Panel it opens over, and its cell size in pixels; zero
+    /// when the host reports none.
+    fn popup_surface(
+        &mut self,
+        _surface: crate::independent_popup::PopupSurface,
+        _pixels: (u16, u16),
+    ) {
+    }
     /// Advances the Client's control work against the shell's view; true when the frame changed.
     fn client_control_tick(
         &mut self,

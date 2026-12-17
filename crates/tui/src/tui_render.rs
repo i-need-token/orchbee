@@ -1322,20 +1322,24 @@ pub fn render_terminal_shell_with_resize<'a>(
         && let Some(native) = workbench_client.as_ref()
         && let Some(popup) = native.popup()
     {
+        let area = native_terminal_area(
+            areas.panel,
+            PaneFrame::of(
+                areas.tier.shows_panel_frame(),
+                native
+                    .active_position()
+                    .and_then(|p| p.checked_sub(1))
+                    .and_then(|i| native.tab(i))
+                    .map_or(0, |tab| tab.panel_count()),
+                native.zoom_active(),
+            ),
+        );
+        // It opens over the Panel this window focuses, which is the one it admits.
+        let over = crate::tui_layout::focused_pane(frame.area(), view.sidebar_surface(), native)
+            .map_or(area, |(_, pane)| pane);
         render_popup(
             frame,
-            native_terminal_area(
-                areas.panel,
-                PaneFrame::of(
-                    areas.tier.shows_panel_frame(),
-                    native
-                        .active_position()
-                        .and_then(|p| p.checked_sub(1))
-                        .and_then(|i| native.tab(i))
-                        .map_or(0, |tab| tab.panel_count()),
-                    native.zoom_active(),
-                ),
-            ),
+            crate::independent_popup::PopupSurface { area, over },
             &popup,
             locale,
             theme,
@@ -1626,14 +1630,14 @@ pub fn render_terminal_shell_with_resize<'a>(
 
 fn render_popup(
     frame: &mut Frame<'_>,
-    area: Rect,
+    surface: crate::independent_popup::PopupSurface,
     popup: &crate::independent_popup::PopupView<'_>,
     locale: Locale,
     theme: &Theme,
     hits: &mut HitMapBuilder,
 ) {
     let Some((outer, inner)) =
-        crate::workbench_client::popup_geometry(popup.width, popup.height, area)
+        crate::workbench_client::popup_geometry(popup.width, popup.height, surface)
     else {
         return;
     };
