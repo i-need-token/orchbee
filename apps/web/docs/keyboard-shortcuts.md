@@ -208,6 +208,11 @@ reopen opens no terminal. A focused terminal is inside no registered scope, so n
 nor `Mod+K` sequences reach it. Without the offer no scope registers and no scoped binding exists, so
 the walk is the configured-command and Workbench dispatch it always was.
 
+A web page's own keys, its zoom, find, reload, back, forward and address keys, come before the walk
+while focus is in the page's bars or cards, its address and find fields among them: the listener
+leaves such a key to the page, which takes it there as it does inside, so `Ctrl+=` in the address
+field zooms the page instead of growing the font.
+
 A key that both VS Code and Orchbee use means VS Code's command while focus is inside the File Bar or
 the overlay and Orchbee's anywhere else; only Apple's `Cmd+Shift+F` is Find in Files everywhere. A
 default joins the window's scope only where no terminal would miss it, so on Windows and Linux
