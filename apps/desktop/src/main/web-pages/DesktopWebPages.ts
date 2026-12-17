@@ -276,6 +276,16 @@ export class DesktopWebPages {
 	}
 
 	/**
+	 * Loads content `contentId` again where a window shows it, after its unload for a close or a move
+	 * that did not happen after all.
+	 */
+	reload(contentId: string): void {
+		if (!this.#unloaded.has(contentId)) return;
+		this.#holdUnloaded(contentId, null);
+		this.#layout();
+	}
+
+	/**
 	 * Sends `listener` what the page host reports of every content of the catalog now, then each
 	 * change of it; null stops the reports.
 	 */

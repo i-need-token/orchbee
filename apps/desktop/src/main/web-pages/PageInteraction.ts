@@ -181,7 +181,7 @@ export class PageInteraction {
 
 	async key(run: OperationRun, node: number | undefined, key: string): Promise<void> {
 		const stroke = keyStroke(key);
-		if (stroke === null) throw new OperationFailure('unavailable');
+		if (stroke === null) throw new OperationFailure('input-invalid');
 		if (node !== undefined) await this.#prepare(run, node, FOCUS_FUNCTION, [false]);
 		run.reached = true;
 		this.#press(stroke);
@@ -237,10 +237,14 @@ export class PageInteraction {
 			);
 			if (point.reason === 'stale') throw new OperationFailure('element-stale');
 			if (point.reason === null && point.x !== undefined && point.y !== undefined) {
+				run.blocked = null;
 				// Input events count the page's zoom, which CSS pixels leave out.
 				const zoom = this.#contents.getZoomFactor();
 				return { x: Math.round(point.x * zoom), y: Math.round(point.y * zoom) };
 			}
+			// One out of view after it was scrolled to shows nowhere a pointer reaches.
+			run.blocked =
+				point.reason === 'covered' || point.reason === 'disabled' ? point.reason : 'hidden';
 			await run.within(delay(RETRY_MILLISECONDS));
 		}
 	}
@@ -255,10 +259,14 @@ export class PageInteraction {
 		for (;;) {
 			const objectId = await this.#element(run, node);
 			const reason = ReasonSchema.parse(await run.within(this.#debug.call(objectId, script, args)));
-			if (reason === null) return;
+			if (reason === null) {
+				run.blocked = null;
+				return;
+			}
 			if (reason === 'stale') throw new OperationFailure('element-stale');
 			// An element that is no control of the kind, or no option of the values, never will be.
-			if (reason !== 'hidden' && reason !== 'disabled') throw new OperationFailure('unavailable');
+			if (reason !== 'hidden' && reason !== 'disabled') throw new OperationFailure('input-invalid');
+			run.blocked = reason;
 			await run.within(delay(RETRY_MILLISECONDS));
 		}
 	}
