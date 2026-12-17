@@ -99,6 +99,36 @@ describe('Claude Code transcripts', () => {
 		expect(kept?.kind === 'turn' ? kept.ending : null).toBe('completed');
 	});
 
+	it('never takes a recap it wrote by itself for a turn that was cut short', async () => {
+		const system = (uuid: string, parentUuid: string, subtype: string): object => ({
+			...base,
+			content: 'What was done.',
+			parentUuid,
+			subtype,
+			type: 'system',
+			uuid,
+		});
+		const conversation = await read(
+			new ClaudeCodeTranscript(CONTEXT),
+			transcript([
+				user('u1', null, 'first'),
+				assistant('a1', 'u1', 'm1', [{ text: 'one', type: 'text' }]),
+				system('d1', 'a1', 'turn_duration'),
+				system('r1', 'd1', 'away_summary'),
+				user('u2', 'r1', 'second'),
+				assistant('a2', 'u2', 'm2', [{ text: 'two', type: 'text' }]),
+				system('d2', 'a2', 'turn_duration'),
+			]),
+		);
+		expect(
+			turnsOf(conversation.entries).map(({ ending, prompt }) => [text(prompt?.text), ending]),
+		).toEqual([
+			['first', 'completed'],
+			[null, 'completed'],
+			['second', 'completed'],
+		]);
+	});
+
 	it('pairs a result with its call by id and keeps one copy of a record written twice', async () => {
 		const call = assistant('a1', 'u1', 'm1', [
 			{ id: 'call-1', input: { command: 'make test' }, name: 'Bash', type: 'tool_use' },
@@ -316,6 +346,114 @@ describe('Codex rollouts', () => {
 		expect(text(step?.output)).toBe('no such file');
 		expect(turn?.items.at(-1)?.kind).toBe('assistant-message');
 	});
+
+	it('keeps a subagent’s conversation apart from its parent’s, and what they tell each other', async () => {
+		const start = Date.parse('2026-01-01T00:00:00Z') / 1_000;
+		const encrypted = `gAAAAA${'b'.repeat(40)}`;
+		const at = (second: number, type: string, payload: object): object => ({
+			payload,
+			timestamp: new Date((start + second) * 1_000 + 500).toISOString(),
+			type,
+		});
+		const turn = (second: number, type: string, id: string, startedAt: number): object =>
+			at(second, 'event_msg', { started_at: start + startedAt, turn_id: id, type });
+		const told = (second: number, type: string, to: string, block: object): object => {
+			const from = to === '/root' ? '/root/reviewer' : '/root';
+			const header = `Message Type: ${type}\nTask name: ${to}\nSender: ${from}\nPayload:\n`;
+			const content =
+				'text' in block ? [{ text: `${header}${String(block.text)}` }] : [{ text: header }, block];
+			return at(second, 'response_item', {
+				author: from,
+				content: content.map((part) => ({ type: 'input_text', ...part })),
+				recipient: to,
+				type: 'agent_message',
+			});
+		};
+		const activity = (second: number, kind: string): object =>
+			at(second, 'event_msg', {
+				completed_at_ms: (start + second) * 1_000,
+				item: {
+					agent_path: '/root/reviewer',
+					agent_thread_id: 'child',
+					id: kind === 'started' ? 'c1' : `done-${String(second)}`,
+					kind,
+					type: 'SubAgentActivity',
+				},
+				started_at_ms: (start + second) * 1_000,
+				turn_id: 'turn-1',
+				type: 'item_completed',
+			});
+
+		const main = await read(
+			new CodexTranscript(CONTEXT),
+			transcript([
+				at(0, 'session_meta', { id: 'main' }),
+				turn(2, 'task_started', 'turn-1', 2),
+				at(9, 'response_item', {
+					arguments: JSON.stringify({ message: encrypted, task_name: 'reviewer' }),
+					call_id: 'c1',
+					name: 'spawn_agent',
+					type: 'function_call',
+				}),
+				activity(10, 'started'),
+				at(10, 'response_item', {
+					call_id: 'c1',
+					output: JSON.stringify({ task_name: '/root/reviewer' }),
+					type: 'function_call_output',
+				}),
+				activity(30, 'completed'),
+				told(30, 'FINAL_ANSWER', '/root', { text: 'It is fine.' }),
+			]),
+		);
+		const [card] = stepsOf(turnsOf(main.entries)[0]);
+		expect(card?.subagent?.state).toBe('idle');
+		// How long it worked, which is not how long it took to start.
+		expect(card?.durationMs).toBe(20_000);
+		expect(text(card?.subagent?.task)).toBe('');
+		expect(text(card?.subagent?.result)).toBe('It is fine.');
+		const notice = turnsOf(main.entries)[0]?.items.find((item) => item.kind === 'notice');
+		expect(text(notice?.text)).toBe('It is fine.');
+		expect(notice?.task?.target).toEqual({ id: 'child', kind: 'subagent', name: 'reviewer' });
+
+		const own = await read(
+			new CodexTranscript(CONTEXT),
+			transcript([
+				at(10, 'session_meta', {
+					id: 'child',
+					parent_thread_id: 'main',
+					timestamp: new Date(start * 1_000 + 10_500).toISOString(),
+				}),
+				at(10, 'session_meta', { id: 'main' }),
+				turn(10, 'task_started', 'turn-1', 2),
+				at(10, 'response_item', {
+					content: [{ text: 'have it reviewed', type: 'input_text' }],
+					role: 'user',
+					type: 'message',
+				}),
+				turn(10, 'turn_aborted', 'turn-1', 2),
+				turn(10, 'task_started', 'turn-2', 10),
+				told(11, 'NEW_TASK', '/root/reviewer', { text: 'Review a.ts.' }),
+				turn(12, 'task_complete', 'turn-2', 10),
+				turn(40, 'task_started', 'turn-3', 40),
+				told(41, 'NEW_TASK', '/root/reviewer', {
+					encrypted_content: encrypted,
+					type: 'encrypted_content',
+				}),
+			]),
+		);
+		const turns = turnsOf(own.entries);
+		expect(own.parent).toEqual({ id: 'main' });
+		expect(turns.map(({ ending, prompt }) => [ending, text(prompt?.text)])).toEqual([
+			['completed', 'Review a.ts.'],
+			['unfinished', null],
+		]);
+		const [more] = turns[1]?.items ?? [];
+		expect(more?.kind === 'notice' ? more.task : null).toMatchObject({
+			result: null,
+			target: { kind: 'main' },
+		});
+		expect(JSON.stringify([main, own])).not.toContain('Message Type');
+	});
 });
 
 describe('Antigravity transcripts', () => {
@@ -369,6 +507,44 @@ describe('Antigravity transcripts', () => {
 		expect(cut?.ending).toBe('interrupted');
 		expect(stepsOf(cut)[0]?.status).toBe('interrupted');
 		expect(text(next?.prompt?.text)).toBe('stop');
+	});
+
+	it('reads a turn the person stopped, and a compaction that went through or not, by what ended it', async () => {
+		const conversation = await read(
+			new AntigravityTranscript(CONTEXT),
+			transcript([
+				record(0, 'USER_INPUT', { content: '<USER_REQUEST>write a poem</USER_REQUEST>' }),
+				record(1, 'PLANNER_RESPONSE', {
+					content: 'The first line',
+					error: 'context canceled by user',
+					status: 'ERROR',
+				}),
+				record(2, 'USER_INPUT', { content: '<USER_REQUEST>\n/compact\n</USER_REQUEST>' }),
+				record(3, 'CHECKPOINT', { content: 'What came before.' }),
+				record(4, 'USER_INPUT', { content: '<USER_REQUEST>\n/compact\n</USER_REQUEST>' }),
+				record(5, 'USER_INPUT', { content: '<USER_REQUEST>go on</USER_REQUEST>' }),
+				// agy records a response with nothing in it as an error, and asks its model again.
+				record(6, 'PLANNER_RESPONSE'),
+				record(7, 'ERROR_MESSAGE', { content: 'model output error', source: 'SYSTEM' }),
+				record(8, 'PLANNER_RESPONSE', { content: 'Done.' }),
+				record(9, 'USER_INPUT', { content: '<USER_REQUEST>and on</USER_REQUEST>' }),
+				record(10, 'PLANNER_RESPONSE'),
+				record(11, 'ERROR_MESSAGE', { content: 'model output error', source: 'SYSTEM' }),
+				// What reached agy later is no part of the turn the error ended, nor one cut short.
+				record(12, 'SYSTEM_MESSAGE', { content: 'A note.', source: 'SYSTEM' }),
+				record(13, 'USER_INPUT', { content: '<USER_REQUEST>last</USER_REQUEST>' }),
+				record(14, 'PLANNER_RESPONSE', { content: 'Done.' }),
+			]),
+		);
+		expect(turnsOf(conversation.entries).map(({ ending }) => ending)).toEqual([
+			'interrupted',
+			'completed',
+			'interrupted',
+			'completed',
+			'failed',
+			'completed',
+			'completed',
+		]);
 	});
 
 	it('shows a message handed on by who sent it, never as the person’s or with its header', async () => {
@@ -497,6 +673,41 @@ describe('Antigravity transcripts', () => {
 			{ id: null, kind: 'subagent', name: null },
 			{ id: busy, kind: 'subagent', name: 'two' },
 		]);
+	});
+
+	it('leaves a subagent at work on its next task when it hears only then that the last one ended', async () => {
+		const child = '11111111-2222-4333-8444-555555555555';
+		const at = (second: number): string => `2026-01-01T00:00:${String(second)}Z`;
+		const idle = (step: number, heard: number, sent: number): object =>
+			record(step, 'SYSTEM_MESSAGE', {
+				content: `<SYSTEM_MESSAGE>\n[Message] timestamp=${at(sent)} sender=system priority=HIGH content=Subagent ${child} has gone idle.\n</SYSTEM_MESSAGE>`,
+				created_at: at(heard),
+				source: 'SYSTEM',
+			});
+		const told = [
+			record(0, 'USER_INPUT', { content: '<USER_REQUEST>go</USER_REQUEST>' }),
+			record(1, 'PLANNER_RESPONSE', {
+				tool_calls: [{ args: { Prompt: 'look', Role: 'one' }, name: 'invoke_subagent' }],
+			}),
+			record(2, 'GENERIC', {
+				content: `Created:\n{\n  "conversationId": "${child}",\n}`,
+				created_at: at(10),
+			}),
+			record(3, 'PLANNER_RESPONSE', {
+				created_at: at(20),
+				tool_calls: [{ args: { Message: 'More.', Recipient: child }, name: 'send_message' }],
+			}),
+			record(4, 'GENERIC', { content: 'Message sent.', created_at: at(30) }),
+			idle(5, 31, 25),
+		];
+		const cardOf = async (records: readonly object[]): Promise<unknown> => {
+			const conversation = await read(new AntigravityTranscript(CONTEXT), transcript(records));
+			const card = stepsOf(turnsOf(conversation.entries)[0])[0];
+			return [card?.subagent?.state, card?.durationMs];
+		};
+
+		expect(await cardOf(told)).toEqual(['running', null]);
+		expect(await cardOf([...told, idle(6, 49, 42)])).toEqual(['idle', 12_000]);
 	});
 
 	it('keeps in the background only what no record says ended', async () => {

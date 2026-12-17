@@ -269,6 +269,10 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.duration.seconds',
 		'How long something took, under a minute; {seconds} is the seconds.',
 	),
+	encrypted: message(
+		'agentConversation.details.encrypted',
+		'In place of what a Codex Agent told another Agent, such as a subagent’s task, which Codex stores encrypted.',
+	),
 	errorAccount: message(
 		'agentConversation.error.account',
 		'Title of an error card: the account cannot be used, as for billing.',
@@ -954,6 +958,10 @@ export const agentConversationMessages = defineMessages({
 	subagentStepsUnreadable: message(
 		'agentConversation.subagent.stepsUnreadable',
 		'On an opened subagent card whose conversation could not be read for its last steps.',
+	),
+	subagentStepsUnreadableCodex: message(
+		'agentConversation.subagent.stepsUnreadableCodex',
+		'On an opened subagent card of Codex whose conversation could not be read: Codex keeps old records in compressed files, which Orchbee does not read.',
 	),
 	subagentStopped: message(
 		'agentConversation.trigger.subagentStopped',

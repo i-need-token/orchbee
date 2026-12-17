@@ -38,6 +38,7 @@ export const zhCNAgentConversationMessages = {
 	'agentConversation.details.copyMessage': '复制消息',
 	'agentConversation.details.copyOutput': '复制输出',
 	'agentConversation.details.copyRaw': '复制原始数据',
+	'agentConversation.details.encrypted': 'Codex 把这段内容加密了，这里看不到',
 	'agentConversation.details.exitNote': '退出码 {code} · Agent 的说明：{note}',
 	'agentConversation.details.failure': 'Agent 的说法',
 	'agentConversation.details.fetched': '看抓到的内容',
@@ -244,6 +245,8 @@ export const zhCNAgentConversationMessages = {
 	'agentConversation.subagent.running': '运行中',
 	'agentConversation.subagent.starting': '启动中',
 	'agentConversation.subagent.stepsUnreadable': '读不了它的对话',
+	'agentConversation.subagent.stepsUnreadableCodex':
+		'读不了它的对话，可能是 Codex 已经把这份旧记录存成了压缩文件',
 	'agentConversation.subagent.stopped': '被停止了',
 	'agentConversation.subagent.task': '任务说明',
 	'agentConversation.subagent.unknown': '状态未知',

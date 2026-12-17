@@ -38,6 +38,7 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.details.copyMessage': 'Copy message',
 	'agentConversation.details.copyOutput': 'Copy output',
 	'agentConversation.details.copyRaw': 'Copy raw data',
+	'agentConversation.details.encrypted': 'Codex encrypts this, so it can’t be shown here',
 	'agentConversation.details.exitNote': 'Exit code {code} · the agent’s note: {note}',
 	'agentConversation.details.failure': 'What the agent said',
 	'agentConversation.details.fetched': 'Show the fetched content',
@@ -261,6 +262,8 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.subagent.running': 'Running',
 	'agentConversation.subagent.starting': 'Starting',
 	'agentConversation.subagent.stepsUnreadable': 'Couldn’t read its conversation',
+	'agentConversation.subagent.stepsUnreadableCodex':
+		'Couldn’t read its conversation; Codex may have compressed this older record',
 	'agentConversation.subagent.stopped': 'Stopped',
 	'agentConversation.subagent.task': 'Task',
 	'agentConversation.subagent.unknown': 'Status unknown',
