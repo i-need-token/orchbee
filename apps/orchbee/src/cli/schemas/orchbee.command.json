@@ -322,6 +322,9 @@
 						},
 						"direction": {
 							"enum": ["left", "right", "up", "down"]
+						},
+						"acrossAreas": {
+							"type": "boolean"
 						}
 					},
 					"required": ["kind", "terminalContextId", "tabId", "panelId", "direction"],
@@ -1286,6 +1289,69 @@
 			"required": ["left", "right", "up", "down"],
 			"additionalProperties": false
 		},
+		"areaBeyond": {
+			"type": "object",
+			"properties": {
+				"terminalContextId": {
+					"$ref": "#/$defs/terminalContextId"
+				},
+				"tabId": {
+					"$ref": "#/$defs/tabId"
+				},
+				"panelId": {
+					"$ref": "#/$defs/panelId"
+				}
+			},
+			"required": ["terminalContextId", "tabId", "panelId"],
+			"additionalProperties": false
+		},
+		"areasBeyond": {
+			"type": "object",
+			"properties": {
+				"left": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/areaBeyond"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"right": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/areaBeyond"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"up": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/areaBeyond"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"down": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/areaBeyond"
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			},
+			"required": ["left", "right", "up", "down"],
+			"additionalProperties": false
+		},
 		"layout": {
 			"type": "object",
 			"properties": {
@@ -1343,6 +1409,9 @@
 					"items": {
 						"$ref": "#/$defs/splitArea"
 					}
+				},
+				"areasBeyond": {
+					"$ref": "#/$defs/areasBeyond"
 				}
 			},
 			"required": [
@@ -4663,6 +4732,9 @@
 								},
 								"direction": {
 									"enum": ["left", "right", "up", "down"]
+								},
+								"acrossAreas": {
+									"type": "boolean"
 								}
 							},
 							"required": ["kind", "terminalContextId", "tabId", "panelId", "direction"],
@@ -5582,6 +5654,69 @@
 					"required": ["left", "right", "up", "down"],
 					"additionalProperties": false
 				},
+				"areaBeyond": {
+					"type": "object",
+					"properties": {
+						"terminalContextId": {
+							"$ref": "#/$defs/nativeControlReceipt/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "#/$defs/nativeControlReceipt/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "#/$defs/nativeControlReceipt/$defs/panelId"
+						}
+					},
+					"required": ["terminalContextId", "tabId", "panelId"],
+					"additionalProperties": false
+				},
+				"areasBeyond": {
+					"type": "object",
+					"properties": {
+						"left": {
+							"anyOf": [
+								{
+									"$ref": "#/$defs/nativeControlReceipt/$defs/areaBeyond"
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
+						"right": {
+							"anyOf": [
+								{
+									"$ref": "#/$defs/nativeControlReceipt/$defs/areaBeyond"
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
+						"up": {
+							"anyOf": [
+								{
+									"$ref": "#/$defs/nativeControlReceipt/$defs/areaBeyond"
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
+						"down": {
+							"anyOf": [
+								{
+									"$ref": "#/$defs/nativeControlReceipt/$defs/areaBeyond"
+								},
+								{
+									"type": "null"
+								}
+							]
+						}
+					},
+					"required": ["left", "right", "up", "down"],
+					"additionalProperties": false
+				},
 				"layout": {
 					"type": "object",
 					"properties": {
@@ -5639,6 +5774,9 @@
 							"items": {
 								"$ref": "#/$defs/nativeControlReceipt/$defs/splitArea"
 							}
+						},
+						"areasBeyond": {
+							"$ref": "#/$defs/nativeControlReceipt/$defs/areasBeyond"
 						}
 					},
 					"required": [

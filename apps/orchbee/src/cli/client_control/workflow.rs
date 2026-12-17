@@ -393,7 +393,13 @@ fn resolve(
         }
         result?
     } else {
-        selection::intent(navigation.target, selected, caller.as_ref(), snapshot)?
+        let mut intent = selection::intent(navigation.target, selected, caller.as_ref(), snapshot)?;
+        // At its Area's edge a move goes on into the Area beyond, as the window's keys do, on a
+        // Session that lists `workbench-areas`; any other keeps it in its Tab.
+        if let ClientViewIntent::FocusDirection { across_areas, .. } = &mut intent {
+            *across_areas = client.server_serves(orchbee_connection_handshake::WORKBENCH_AREAS);
+        }
+        intent
     };
     Ok(Some((
         selected.client_id.clone(),

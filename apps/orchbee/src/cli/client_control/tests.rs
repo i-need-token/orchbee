@@ -726,6 +726,76 @@ fn layout_grammar_accepts_current_targets_and_rejects_direction_or_target_ambigu
     }
 }
 
+/// The CLI documents duplicate the protocol's members by hand: a layout that names the Areas
+/// beyond its source and a directional move into one must still fit them, and the projections
+/// name the Area beyond exactly when the layout does.
+#[test]
+fn areas_beyond_and_a_move_across_areas_fit_the_closed_cli_documents() {
+    use crate::invocation::LayoutQuery;
+    use orchbee_workbench_protocol::ClientPanelDirection;
+    let corpus: Value = serde_json::from_str(include_str!(
+        "../../../../../schemas/workbench/v1/workbench-client-view-area-crossing-conformance-v1.json"
+    ))
+    .unwrap();
+    let reply = |name: &str| {
+        let document = corpus["valid"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["name"] == name)
+            .unwrap()["document"]
+            .clone();
+        let WorkbenchResponse::ClientView(reply) = serde_json::from_value(document).unwrap() else {
+            panic!("Client view")
+        };
+        reply
+    };
+    let layout_schema: Value =
+        serde_json::from_str(include_str!("../schemas/orchbee.panel.layout.json")).unwrap();
+    let layout_validator = jsonschema::draft202012::new(&layout_schema).unwrap();
+    let mut answer = answer_without_reply(None);
+    let read = reply("layout-read-areas-beyond");
+    answer.session_id = Some(read.session_id.clone());
+    answer.reply = Some(read);
+    for (query, member, beyond) in [
+        (
+            LayoutQuery::Neighbor(ClientPanelDirection::Left),
+            "areaBeyond",
+            true,
+        ),
+        (
+            LayoutQuery::Neighbor(ClientPanelDirection::Right),
+            "areaBeyond",
+            false,
+        ),
+        (LayoutQuery::Edges, "areasBeyond", true),
+    ] {
+        let output = layout::emit(&answer, query, OutputFormat::Json, Locale::EnUs);
+        let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+        layout_validator.validate(&document).unwrap();
+        assert_eq!(!document["result"]["projection"][member].is_null(), beyond);
+    }
+    let control_schema: Value =
+        serde_json::from_str(include_str!("../schemas/orchbee.client.control.json")).unwrap();
+    let control_validator = jsonschema::validator_for(&control_schema).unwrap();
+    let moved = reply("direction-focused-across-areas");
+    let ClientViewOutcome::Operation { operation } = &moved.outcome else {
+        panic!("operation")
+    };
+    let answer = Answer {
+        status_only: false,
+        operation_id: Some(operation.command.operation_id.clone()),
+        session_id: Some(moved.session_id.clone()),
+        reply: Some(moved),
+        unknown: false,
+        wait: None,
+    };
+    assert_eq!(answer.exit_code(), 0);
+    control_validator
+        .validate(&crate::cli::output::public(&answer.document()))
+        .unwrap();
+}
+
 #[test]
 fn layout_queries_keep_exact_routing_and_emit_closed_locale_independent_documents() {
     use crate::invocation::LayoutQuery;
