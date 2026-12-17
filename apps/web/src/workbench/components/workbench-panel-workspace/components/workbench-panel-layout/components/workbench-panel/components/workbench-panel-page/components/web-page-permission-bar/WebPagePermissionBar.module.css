@@ -1,0 +1,26 @@
+/* Between the address bar and the page, so that nothing covers the page while it asks. */
+.root {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	background: var(--ob-sys-color-surface-subtle);
+}
+
+.prompt {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.question {
+	min-width: var(--ob-ref-space-0);
+	flex: 1;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

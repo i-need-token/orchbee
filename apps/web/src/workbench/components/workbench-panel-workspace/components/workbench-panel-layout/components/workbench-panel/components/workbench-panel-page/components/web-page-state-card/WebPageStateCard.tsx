@@ -1,0 +1,217 @@
+import { useOrchbeeIntl, webPageMessages, type MessageDescriptor } from '@orchbee/i18n';
+import { Button, Input } from '@orchbee/ui/components';
+import * as React from 'react';
+
+import type {
+	WorkbenchWebPageCard,
+	WorkbenchWebPageHost,
+} from '../../../../../../../../../../types/workbench-web-pages';
+import { WebPageCard } from '../../../web-page-card/WebPageCard';
+import { describeWebPageSite } from '../../describeWebPageSite';
+import styles from './WebPageStateCard.module.css';
+
+interface WebPageStateCardProps {
+	readonly card: WorkbenchWebPageCard;
+	readonly contentId: string;
+	readonly host: WorkbenchWebPageHost;
+	/** The machine a page on another one reaches the network through. */
+	readonly machine: string | undefined;
+	readonly onClosePage: () => void;
+	/** Whether it is the card of the page's popup, which has no navigation of its own. */
+	readonly popup: boolean;
+	/** The address the page shows or was going to. */
+	readonly url: string | null;
+}
+
+/** Each failure a load names, as a browser words the common ones; the rest say it did not load. */
+const LOAD_FAILURES: Readonly<Record<string, MessageDescriptor>> = {
+	ERR_ADDRESS_UNREACHABLE: webPageMessages.cardUnreachable,
+	ERR_BLOCKED_BY_ADMINISTRATOR: webPageMessages.cardBlocked,
+	ERR_BLOCKED_BY_CLIENT: webPageMessages.cardBlocked,
+	ERR_BLOCKED_BY_RESPONSE: webPageMessages.cardBlocked,
+	ERR_CONNECTION_CLOSED: webPageMessages.cardUnreachable,
+	ERR_CONNECTION_FAILED: webPageMessages.cardUnreachable,
+	ERR_CONNECTION_REFUSED: webPageMessages.cardUnreachable,
+	ERR_CONNECTION_RESET: webPageMessages.cardUnreachable,
+	ERR_CONNECTION_TIMED_OUT: webPageMessages.cardTimedOut,
+	ERR_EMPTY_RESPONSE: webPageMessages.cardNotResponding,
+	ERR_INTERNET_DISCONNECTED: webPageMessages.cardOffline,
+	ERR_NAME_NOT_RESOLVED: webPageMessages.cardNotFound,
+	ERR_TIMED_OUT: webPageMessages.cardTimedOut,
+	ERR_TOO_MANY_REDIRECTS: webPageMessages.cardRedirects,
+	ERR_UNSAFE_PORT: webPageMessages.cardBlocked,
+};
+
+function hostOf(url: string | null): string {
+	if (url === null) return '';
+	try {
+		return new URL(url).hostname;
+	} catch {
+		return url;
+	}
+}
+
+/**
+ * What a page or its popup shows instead of itself, with the way on from it: a failed load with its
+ * failure's name and Retry, a certificate the person may accept for the site, a site's sign-in, a
+ * page process that ended or stopped answering, a page that closed itself, or a machine the page
+ * cannot reach. A popup's card keeps only what answers its site, since only its header closes it.
+ */
+export function WebPageStateCard({
+	card,
+	contentId,
+	host,
+	machine,
+	onClosePage,
+	popup,
+	url,
+}: WebPageStateCardProps): React.ReactNode {
+	const intl = useOrchbeeIntl();
+	const { commands, pages } = host;
+	const site = describeWebPageSite(intl, url, machine);
+	const reload = (label: MessageDescriptor, primary: boolean) => ({
+		icon: 'refresh' as const,
+		id: 'reload',
+		label: intl.formatMessage(label),
+		onPress: () => {
+			commands.run('reload', contentId, 'button');
+		},
+		primary,
+	});
+	const closePage = {
+		id: 'close-page',
+		label: intl.formatMessage(webPageMessages.cardClosePage),
+		onPress: onClosePage,
+	};
+	switch (card.kind) {
+		case 'load-failed':
+			return (
+				<WebPageCard
+					buttons={popup ? [] : [reload(webPageMessages.cardRetry, true)]}
+					details={[{ code: true, id: 'error', text: card.error }]}
+					heading={intl.formatMessage(LOAD_FAILURES[card.error] ?? webPageMessages.cardFailed, {
+						host: hostOf(url),
+						site,
+					})}
+				/>
+			);
+		case 'certificate':
+			return (
+				<WebPageCard
+					buttons={[
+						{
+							id: 'continue',
+							label: intl.formatMessage(webPageMessages.cardContinueAnyway),
+							onPress: () => pages.acceptCertificate(contentId, card.promptId),
+						},
+					]}
+					details={[
+						{ id: 'detail', text: intl.formatMessage(webPageMessages.cardCertificateDetail) },
+						{ code: true, id: 'error', text: card.error },
+					]}
+					heading={intl.formatMessage(webPageMessages.cardCertificate, {
+						site: describeWebPageSite(intl, card.origin, machine),
+					})}
+				/>
+			);
+		case 'authentication':
+			return (
+				<WebPageCard
+					buttons={[]}
+					heading={intl.formatMessage(webPageMessages.signIn, {
+						site: describeWebPageSite(intl, card.origin, machine),
+					})}
+				>
+					<SignInForm
+						key={card.promptId}
+						onAnswer={(credentials) =>
+							pages.answerAuthentication(contentId, card.promptId, credentials)
+						}
+					/>
+				</WebPageCard>
+			);
+		case 'crashed':
+			return (
+				<WebPageCard
+					buttons={popup ? [] : [reload(webPageMessages.reload, true)]}
+					heading={intl.formatMessage(webPageMessages.cardCrashed)}
+				/>
+			);
+		case 'unresponsive':
+			return (
+				<WebPageCard
+					buttons={popup ? [] : [reload(webPageMessages.reload, true), closePage]}
+					heading={intl.formatMessage(webPageMessages.cardUnresponsive)}
+				/>
+			);
+		case 'closed':
+			return (
+				<WebPageCard
+					buttons={popup ? [] : [reload(webPageMessages.cardReopen, true), closePage]}
+					heading={intl.formatMessage(webPageMessages.cardClosed)}
+				/>
+			);
+		case 'machine-unreachable':
+			return (
+				<WebPageCard
+					buttons={[]}
+					heading={intl.formatMessage(webPageMessages.cardMachineUnreachable, {
+						machine: machine ?? '',
+					})}
+				/>
+			);
+	}
+}
+
+interface SignInFormProps {
+	readonly onAnswer: (
+		credentials: { readonly password: string; readonly username: string } | null,
+	) => void;
+}
+
+/** A site's sign-in, as a browser asks for one: a name and a password, which go only to the site. */
+function SignInForm({ onAnswer }: SignInFormProps): React.ReactNode {
+	const intl = useOrchbeeIntl();
+	const usernameId = React.useId();
+	const passwordId = React.useId();
+	const [username, setUsername] = React.useState('');
+	const [password, setPassword] = React.useState('');
+	return (
+		<form
+			className={styles['form']}
+			onSubmit={(event) => {
+				event.preventDefault();
+				onAnswer({ password, username });
+			}}
+		>
+			<label className={styles['field']} htmlFor={usernameId}>
+				{intl.formatMessage(webPageMessages.signInUsername)}
+			</label>
+			<Input
+				autoComplete='username'
+				id={usernameId}
+				spellCheck={false}
+				value={username}
+				onChange={(event) => setUsername(event.currentTarget.value)}
+			/>
+			<label className={styles['field']} htmlFor={passwordId}>
+				{intl.formatMessage(webPageMessages.signInPassword)}
+			</label>
+			<Input
+				autoComplete='current-password'
+				id={passwordId}
+				type='password'
+				value={password}
+				onChange={(event) => setPassword(event.currentTarget.value)}
+			/>
+			<div className={styles['buttons']}>
+				<Button size='sm' type='submit' variant='default'>
+					{intl.formatMessage(webPageMessages.signInSubmit)}
+				</Button>
+				<Button size='sm' type='button' variant='outline' onClick={() => onAnswer(null)}>
+					{intl.formatMessage(webPageMessages.signInCancel)}
+				</Button>
+			</div>
+		</form>
+	);
+}

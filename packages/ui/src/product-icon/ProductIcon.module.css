@@ -35,6 +35,10 @@
 	composes: codicon-arrow-left from global;
 }
 
+.arrowRight {
+	composes: codicon-arrow-right from global;
+}
+
 .arrowSwap {
 	composes: codicon-arrow-swap from global;
 }
@@ -505,4 +509,12 @@
 
 .worktree {
 	composes: codicon-worktree from global;
+}
+
+.zoomIn {
+	composes: codicon-zoom-in from global;
+}
+
+.zoomOut {
+	composes: codicon-zoom-out from global;
 }

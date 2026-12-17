@@ -22,6 +22,7 @@ import {
 	type WorkbenchTerminalIsland,
 	type WorkbenchTerminalSurface,
 	type WorkbenchTerminalLastLines,
+	type WorkbenchWebPages,
 	type WorkbenchWorkspaceLocationSource,
 	useWorkbenchConfiguredCommandKeys,
 } from '../workbench';
@@ -127,6 +128,8 @@ export interface WebApplicationProps {
 	readonly terminalLastLines?: WorkbenchTerminalLastLines | undefined;
 	readonly terminalIsland?: WorkbenchTerminalIsland | undefined;
 	readonly terminalSurface?: WorkbenchTerminalSurface | undefined;
+	/** Desktop's web pages, which show in their Panels; without them a page shows as its card. */
+	readonly webPages?: WorkbenchWebPages | undefined;
 	readonly workspaceLocationSource?: WorkbenchWorkspaceLocationSource | undefined;
 }
 
@@ -170,6 +173,7 @@ export const WebApplication = React.memo(function WebApplication({
 	terminalLastLines,
 	terminalIsland,
 	terminalSurface,
+	webPages,
 	workspaceLocationSource,
 }: WebApplicationProps): React.ReactNode {
 	const view = useWebApplication({
@@ -318,6 +322,7 @@ export const WebApplication = React.memo(function WebApplication({
 					terminalSurface={terminalSurface}
 					terminalsLeft={terminalsLeft}
 					userSettings={terminalSettingsController.userSettings}
+					webPages={webPages}
 					workspaceLocationSource={workspaceLocationSource}
 					otherMachines={otherMachines}
 					onManageMachines={machines === undefined ? undefined : view.openMachineSettings}

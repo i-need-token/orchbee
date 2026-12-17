@@ -12,7 +12,10 @@ import type {
 import type { WorkbenchMachineMarks } from '../../../types/workbench-other-machines';
 import type { WorkbenchPanelAgentConversations } from '../../../types/workbench-panel-agent-conversations';
 import type { WorkbenchPanelFileAttach } from '../../../types/workbench-panel-file';
-import type { WorkbenchWebPageMenu } from '../../../types/workbench-web-pages';
+import type {
+	WorkbenchWebPageHost,
+	WorkbenchWebPageMenu,
+} from '../../../types/workbench-web-pages';
 import type {
 	WorkbenchActionMenuChoice,
 	WorkbenchActionMenuEntry,
@@ -276,6 +279,8 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly focusFileContent?: ((contentId: string) => void) | undefined;
 	/** A web page's own rows of a menu, as its card's buttons and its address bar's menu offer them. */
 	readonly webPageMenu: WorkbenchWebPageMenu;
+	/** Desktop's pages, which show in their Panels; null where a page shows as its card. */
+	readonly webPages: WorkbenchWebPageHost | null;
 	readonly maximizedPanelId: string | null;
 	readonly messages: PanelWorkspaceMessages;
 	readonly panelCount: number;

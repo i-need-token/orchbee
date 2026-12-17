@@ -115,6 +115,7 @@ import type {
 } from './types/workbench-agent-observation';
 import type { WorkbenchTerminalLastLines } from './types/workbench-terminal-last-lines';
 import type { WorkbenchWorkspaceLocationSource } from './types/workbench-workspace-location';
+import type { WorkbenchWebPages } from './types/workbench-web-pages';
 import type { WorkbenchProjectFolderAcquisition } from './types/workbench-project-folder-acquisition';
 import type {
 	WorkbenchProjectWorkspaceRuntime,
@@ -146,6 +147,7 @@ import {
 import { buildWorkbenchAgentRowMenu } from './utils/workbench-agent-row-menu';
 import { subscribeToNothing } from './utils/subscribeToNothing';
 import { useWebPageCommands } from './web-pages/useWebPageCommands';
+import { useWorkbenchWebPages } from './web-pages/useWorkbenchWebPages';
 import type { WorkbenchTerminalMenuTarget } from './components/workbench-panel-workspace/types/panel-workspace-view';
 import styles from './Workbench.module.css';
 
@@ -246,6 +248,8 @@ interface WorkbenchProps {
 	readonly terminalsLeft?: WorkbenchTerminalsLeftChannel | undefined;
 	/** The user's settings, which the File Bar's views read and answer into; without them they keep defaults. */
 	readonly userSettings?: UserSettingsControl | undefined;
+	/** Desktop's web pages, which show in their Panels; without them a page shows as its card. */
+	readonly webPages?: WorkbenchWebPages | undefined;
 	/** Where each Workspace stands; without it the sidebar names Workspaces alone. */
 	readonly workspaceLocationSource?: WorkbenchWorkspaceLocationSource | undefined;
 	/**
@@ -295,6 +299,7 @@ export function Workbench({
 	terminalSurface,
 	terminalsLeft: terminalsLeftChannel,
 	userSettings,
+	webPages,
 	workspaceLocationSource,
 	otherMachines,
 	onManageMachines,
@@ -776,13 +781,26 @@ export function Workbench({
 					),
 		[machineMarks],
 	);
-	const webPageMenu = useWebPageCommands({
+	const webPageCommands = useWebPageCommands({
 		actionRuntime,
 		machineMarks: machineMarks ?? undefined,
 		openExternal,
+		platform: shortcutPlatform,
 		projectWorkspaceRuntime,
 		reportActionOutcome: view.reportActionOutcome,
 		scope: view.actionScope,
+		webPages,
+	});
+	const webPageMenu = webPageCommands.addressRows;
+	const webPageHost = useWorkbenchWebPages({
+		commands: webPageCommands,
+		configuredCommandKeys: configuredCommandKeys.keys,
+		platform: shortcutPlatform,
+		projectWorkspaceRuntime,
+		scopedShortcutBindings: effectiveScopedShortcutBindings,
+		shortcutBindings: effectiveShortcutBindings,
+		system: desktopFileHost?.local.system ?? 'other',
+		webPages,
 	});
 	// The Workbench's own rows of a Tab's menu, in the row of any Area, docked or floating: Move to,
 	// which lists where the whole Tab can go, then Change machine, or for a Tab that is one web page,
@@ -1183,6 +1201,7 @@ export function Workbench({
 			attachFileContent={fileBarView?.fileOverlay.attachPanelFile}
 			focusFileContent={view.focusFileContent}
 			webPageMenu={webPageMenu}
+			webPages={webPageHost}
 			contentMoves={view.contentMoves}
 			floating={floating}
 			machineMarks={machineMarks}

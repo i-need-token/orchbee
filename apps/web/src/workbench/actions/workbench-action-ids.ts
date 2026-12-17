@@ -67,7 +67,15 @@ export const WORKBENCH_ACTION_IDS = {
 	resizeAreaSplit: 'workbench.area.split.resize',
 	toggleMaximizeArea: 'workbench.area.maximize.toggle',
 	copyWebPageUrl: 'workbench.web-page.copy-url',
+	goBackWebPage: 'workbench.web-page.go-back',
+	goForwardWebPage: 'workbench.web-page.go-forward',
 	openWebPageInSystemBrowser: 'workbench.web-page.open-in-system-browser',
+	reloadWebPage: 'workbench.web-page.reload',
+	resetWebPageZoom: 'workbench.web-page.zoom.reset',
+	stopWebPage: 'workbench.web-page.stop',
+	toggleWebPageDevTools: 'workbench.web-page.devtools.toggle',
+	zoomInWebPage: 'workbench.web-page.zoom.in',
+	zoomOutWebPage: 'workbench.web-page.zoom.out',
 	closePanelTarget: 'workbench.panel.target.close',
 	closePanelTargetConfirmed: 'workbench.panel.target.close-confirmed',
 	closeChildTerminalTarget: 'workbench.panel.child-terminal.target.close',
@@ -630,7 +638,15 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.resizeAreaSplit]: ActionSignature<WorkbenchAreaSplitRatioInput>;
 	readonly [WORKBENCH_ACTION_IDS.toggleMaximizeArea]: ActionSignature<WorkbenchDockedAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.copyWebPageUrl]: ActionSignature<WorkbenchWebPageInput>;
+	readonly [WORKBENCH_ACTION_IDS.goBackWebPage]: ActionSignature<WorkbenchWebPageInput>;
+	readonly [WORKBENCH_ACTION_IDS.goForwardWebPage]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.openWebPageInSystemBrowser]: ActionSignature<WorkbenchWebPageInput>;
+	readonly [WORKBENCH_ACTION_IDS.reloadWebPage]: ActionSignature<WorkbenchWebPageInput>;
+	readonly [WORKBENCH_ACTION_IDS.resetWebPageZoom]: ActionSignature<WorkbenchWebPageInput>;
+	readonly [WORKBENCH_ACTION_IDS.stopWebPage]: ActionSignature<WorkbenchWebPageInput>;
+	readonly [WORKBENCH_ACTION_IDS.toggleWebPageDevTools]: ActionSignature<WorkbenchWebPageInput>;
+	readonly [WORKBENCH_ACTION_IDS.zoomInWebPage]: ActionSignature<WorkbenchWebPageInput>;
+	readonly [WORKBENCH_ACTION_IDS.zoomOutWebPage]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.createTerminal]: ActionSignature<WorkbenchTerminalCreateInput>;
 	readonly [WORKBENCH_ACTION_IDS.createTerminalInCurrentDirectory]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.decreaseTerminalFontSize]: ActionSignature<void>;

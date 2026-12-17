@@ -1,0 +1,50 @@
+/* One row over the popup, set apart from it as a window's title bar is. */
+.root {
+	position: relative;
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-1) var(--ob-ref-space-1) var(--ob-ref-space-2);
+	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	background: var(--ob-sys-color-surface-subtle);
+}
+
+.text {
+	display: flex;
+	min-width: var(--ob-ref-space-0);
+	flex: 1;
+	align-items: baseline;
+	gap: var(--ob-ref-space-2);
+}
+
+.site {
+	flex: none;
+	max-width: 50%;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.title {
+	min-width: var(--ob-ref-space-0);
+	overflow: hidden;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-md);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.close {
+	flex: none;
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.progress {
+	position: absolute;
+	inset-inline: 0;
+	inset-block-end: 0;
+	block-size: var(--ob-ref-space-0-5);
+}
