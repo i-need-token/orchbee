@@ -17,7 +17,7 @@ import {
 	type WorkbenchWebPageInput,
 } from '../actions/workbench-action-ids';
 import type { WorkbenchWebPageState, WorkbenchWebPages } from '../types/workbench-web-pages';
-import { webPageOnlyReachableOnItsMachine } from './web-page-addresses';
+import { webPageOnlyReachableOnItsMachine } from './webPageOnlyReachableOnItsMachine';
 
 interface RegisterWebPageActionsOptions {
 	readonly clipboard: Pick<Clipboard, 'writeText'>;
