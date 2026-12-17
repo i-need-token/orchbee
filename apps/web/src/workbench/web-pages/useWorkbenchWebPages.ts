@@ -5,6 +5,7 @@ import * as React from 'react';
 import type { WorkbenchLayoutStorage } from '../../workbench-layout-storage';
 import type { WorkbenchConfiguredCommandKeys } from '../model/workbench-configured-command-keys';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchMachineConnections } from '../types/workbench-other-machines';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import type {
 	WorkbenchWebPageCommands,
@@ -29,6 +30,8 @@ import { WebPageSlots } from './WebPageSlots';
 interface UseWorkbenchWebPagesOptions {
 	readonly commands: WorkbenchWebPageCommands;
 	readonly configuredCommandKeys: WorkbenchConfiguredCommandKeys;
+	/** The saved machines' connections, where the window reads them. */
+	readonly machines: WorkbenchMachineConnections | undefined;
 	readonly platform: WorkbenchShortcutPlatform;
 	/** The Session's browser profiles, where it serves them. */
 	readonly profiles: WorkbenchWebPageProfiles | undefined;
@@ -98,6 +101,7 @@ function pressInWindow(ownerDocument: Document, key: WorkbenchWebPageKey): void 
 export function useWorkbenchWebPages({
 	commands,
 	configuredCommandKeys,
+	machines,
 	platform,
 	profiles,
 	projectWorkspaceRuntime,
@@ -188,6 +192,7 @@ export function useWorkbenchWebPages({
 						dismissSandboxWarning,
 						focus: slots.focus,
 						isCovered: slots.isCovered,
+						machines,
 						pages: webPages,
 						platform,
 						profiles,
@@ -200,6 +205,7 @@ export function useWorkbenchWebPages({
 		[
 			commands,
 			dismissSandboxWarning,
+			machines,
 			platform,
 			profiles,
 			ready,

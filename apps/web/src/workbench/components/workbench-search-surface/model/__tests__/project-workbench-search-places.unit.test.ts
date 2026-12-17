@@ -265,6 +265,7 @@ describe('Workbench search places', () => {
 				},
 				levels: {
 					counts: {},
+					pages: {},
 					tabs: {},
 					terminals: {},
 					workspaces: { api: 'local', scratch: 'build-box', web: 'local' },

@@ -272,6 +272,8 @@ export function WorkbenchPanelPage({
 							contentId={contentId}
 							host={host}
 							machine={machine}
+							machineId={content.machine}
+							machineMenu={machineMenu}
 							popup={popup !== null}
 							url={url}
 							onClosePage={onClose}

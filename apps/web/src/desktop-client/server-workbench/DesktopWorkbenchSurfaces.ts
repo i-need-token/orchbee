@@ -8,6 +8,7 @@ import type {
 import type {
 	WorkbenchAgentNavigationInput,
 	WorkbenchAgentNavigationSubscription,
+	WorkbenchMachineConnections,
 	WorkbenchMachineLevels,
 	WorkbenchMachinePlacementRow,
 	WorkbenchMachineRowEnd,
@@ -20,6 +21,7 @@ import {
 	type ServerWorkbenchRuntime,
 	type ServerWorkbenchSession,
 } from '../../workbench-client';
+import { machineConnections } from '../machines';
 import { LOCAL_MACHINE } from './local-machine';
 
 /** The Session on screen: its runtime and the routing drawn from it. */
@@ -57,10 +59,12 @@ const UNREAD: WorkbenchOtherMachinesSnapshot = {
 
 /**
  * This computer's Session on screen, and the saved machines its levels run on: the mark each level
- * writes after its title, every level's Change machine, and the Workspaces whose machine was
- * deleted. A saved machine runs terminals of this Session and has no Session of its own to show.
+ * writes after its title, every level's Change machine, the machines' connections, and the
+ * Workspaces whose machine was deleted. A saved machine runs terminals of this Session and has no
+ * Session of its own to show.
  */
 export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
+	readonly connections: WorkbenchMachineConnections;
 	readonly #listeners = new Set<() => void>();
 	readonly #options: DesktopWorkbenchSurfacesOptions;
 	readonly #stops: (() => void)[] = [];
@@ -72,6 +76,7 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 
 	constructor(options: DesktopWorkbenchSurfacesOptions) {
 		this.#options = options;
+		this.connections = machineConnections(options.machines);
 	}
 
 	/** Shows this computer's Session and starts following the saved machines. */
@@ -238,12 +243,12 @@ function placementOf(
 	};
 }
 
-/** Whether a Workspace, a Tab or a terminal runs on a machine `machine` admits. */
+/** Whether a Workspace, a Tab, a terminal or a web page is on a machine `machine` admits. */
 function anyLevelOn(
 	levels: WorkbenchMachineLevels,
 	machine: (machine: string) => boolean,
 ): boolean {
-	return [levels.workspaces, levels.tabs, levels.terminals].some((level) =>
+	return [levels.workspaces, levels.tabs, levels.terminals, levels.pages].some((level) =>
 		Object.values(level).some(machine),
 	);
 }

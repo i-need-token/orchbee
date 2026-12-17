@@ -501,7 +501,7 @@ a stopped front left included. Each change of proxy closes the connections the p
 WebRTC sends nothing outside the proxy, and no page of Desktop prefetches names, which Chromium
 would resolve on this computer past any proxy and Electron cannot stop for one session alone. A page
 loads only while the page host says its machine is online, and shows the machine's card otherwise:
-that Desktop can't reach the machine, or that the machine's Orchbee is too old to open web pages,
+that the machine isn't connected, or that the machine's Orchbee is too old to open web pages,
 which the page host learns from the machine, since Chromium reports every refused connection alike.
 When the machine stops carrying it, a page's popups and debug connection close, and operations on it
 fail and are not sent again; once the machine is online again, the page opens anew the address it

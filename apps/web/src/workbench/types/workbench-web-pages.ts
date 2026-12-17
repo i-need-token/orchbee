@@ -2,6 +2,7 @@ import type { ActionInvocationSource } from '@orchbee/actions';
 
 import type { WorkbenchAgentStatusView } from '../utils/formatWorkbenchAgentStatus';
 import type { WorkbenchActionMenuCommand } from './workbench-action-menu';
+import type { WorkbenchMachineConnections } from './workbench-other-machines';
 import type { WorkbenchShortcutPlatform } from './workbench-shortcut-platform';
 import type {
 	WorkbenchBrowserProfiles,
@@ -52,7 +53,7 @@ export interface WorkbenchWebPageCommands {
  * What a page or its popup shows instead of itself, which the window draws where it would be: a load
  * that failed, a certificate the person may accept for this site, a site that asks the person to sign
  * in, a page process that ended or stopped answering, a page that closed itself, a machine the page
- * cannot reach, or one whose Orchbee is too old to open pages.
+ * cannot reach the network through, or one whose Orchbee is too old to open pages.
  */
 export type WorkbenchWebPageCard =
 	| { readonly error: string; readonly kind: 'load-failed' }
@@ -395,6 +396,8 @@ export interface WorkbenchWebPageHost {
 	 */
 	readonly focus: (contentId: string, keepIn: Element) => void;
 	readonly isCovered: (contentId: string) => boolean;
+	/** The saved machines' connections, which the pages of a machine that is not connected wait for. */
+	readonly machines: WorkbenchMachineConnections | undefined;
 	readonly pages: WorkbenchWebPages;
 	/** The platform whose page keys the pages use. */
 	readonly platform: WorkbenchShortcutPlatform;

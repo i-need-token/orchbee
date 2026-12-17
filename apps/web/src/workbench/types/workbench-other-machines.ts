@@ -67,6 +67,8 @@ export interface WorkbenchMachineMarks {
 export interface WorkbenchMachineLevels {
 	/** How many of the Session's terminals run on each machine, by machine. */
 	readonly counts: Readonly<Record<string, number>>;
+	/** A web page's machine, by its content ID. */
+	readonly pages: Readonly<Record<string, string>>;
 	/** By Tab ID. */
 	readonly tabs: Readonly<Record<string, string>>;
 	/** By Presentation ID; a Panel runs where its main terminal does. */
@@ -142,10 +144,38 @@ export interface WorkbenchOtherMachinesSnapshot {
 }
 
 /**
+ * How a machine stands for what needs its connection, as its page in Settings › Machines says it:
+ * `away` while it is neither connected nor being connected, and `deleted` once it is no longer saved.
+ */
+export type WorkbenchMachineConnection =
+	| {
+			/** Whether a connection is all it needs, as it is not where Orchbee must be installed there. */
+			readonly connects: boolean;
+			readonly kind: 'away';
+			/** Why, in the window's language; null where there is no more to say. */
+			readonly reason: string | null;
+	  }
+	| { readonly kind: 'connected' | 'connecting' | 'deleted' };
+
+/** The saved machines' connections, as Settings › Machines shows and makes them. */
+export interface WorkbenchMachineConnections {
+	/**
+	 * Connects a machine as its button in Settings › Machines does now, which may ask the person to
+	 * log in; nothing where that button does anything else.
+	 */
+	connect(machine: string): void;
+	/** How a machine stands; null until the saved machines are read, and while they cannot be. */
+	read(machine: string): WorkbenchMachineConnection | null;
+	subscribe(listener: () => void): () => void;
+}
+
+/**
  * The saved machines the Session on screen runs terminals on, where remote nodes run: the mark each
- * level writes after its title, and every level's Change machine.
+ * level writes after its title, every level's Change machine, and the machines' connections.
  */
 export interface WorkbenchOtherMachines {
+	/** The machines' connections, which change more often than what the snapshot holds. */
+	readonly connections: WorkbenchMachineConnections;
 	getSnapshot(): WorkbenchOtherMachinesSnapshot;
 	subscribe(listener: () => void): () => void;
 	/** Whether a Change machine list is open, which alone reads what the machines have free. */

@@ -1,4 +1,5 @@
 import {
+	panelContent,
 	panelPresentations,
 	type WorkbenchPanelNode,
 	type WorkbenchSnapshot,
@@ -11,8 +12,8 @@ const LOCAL = 'local';
 /**
  * The machine each level of `snapshot` runs on, as the TUI reads the same Snapshot: a Workspace its
  * primary Directory's, this computer without one; a Tab and a terminal their own, else their
- * Workspace's. Beside them, how many of the Session's terminals run on each machine: every terminal
- * a Presentation shows.
+ * Workspace's; a web page its own. Beside them, how many of the Session's terminals run on each
+ * machine: every terminal a Presentation shows.
  */
 export function serverMachineLevels(snapshot: WorkbenchSnapshot): WorkbenchMachineLevels {
 	const { navigation } = snapshot;
@@ -23,6 +24,7 @@ export function serverMachineLevels(snapshot: WorkbenchSnapshot): WorkbenchMachi
 	const workspaces: Record<string, string> = {};
 	const tabs: Record<string, string> = {};
 	const terminals: Record<string, string> = {};
+	const pages: Record<string, string> = {};
 	const counts: Record<string, number> = {};
 	for (const workspace of navigation.workspaces) {
 		const directory =
@@ -38,6 +40,8 @@ export function serverMachineLevels(snapshot: WorkbenchSnapshot): WorkbenchMachi
 			for (const slot of node.children) terminalsIn(slot.node, workspace);
 			return;
 		}
+		const content = panelContent(node);
+		if (content.kind === 'web') pages[content.contentId] = content.machine;
 		for (const presentation of panelPresentations(node)) {
 			const machine = presentation.machine ?? workspace;
 			terminals[presentation.presentationId] = machine;
@@ -51,5 +55,5 @@ export function serverMachineLevels(snapshot: WorkbenchSnapshot): WorkbenchMachi
 			terminalsIn(tab.root, workspace);
 		}
 	}
-	return { counts, tabs, terminals, workspaces };
+	return { counts, pages, tabs, terminals, workspaces };
 }
