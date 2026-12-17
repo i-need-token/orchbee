@@ -263,6 +263,7 @@ export function PanelConversation({
 			>
 				<AgentConversationLive
 					conversation={shown.conversation}
+					draft={shown.draft}
 					feed={shown.feed}
 					focusRequest={listFocus}
 					hoverless={conversations.touch}

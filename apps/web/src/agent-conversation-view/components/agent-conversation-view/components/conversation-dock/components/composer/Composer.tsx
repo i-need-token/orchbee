@@ -304,9 +304,9 @@ export const Composer = memo(function Composer({
 		if (mode === 'after-turn') setQueueOpen(true);
 		else host.followEnd();
 		// The box that shows when the answer comes takes the message back, though the person may have
-		// switched away and back since.
+		// switched away and back since; once the box has gone, the draft it shows again takes it.
 		const failed = (reason: string | null): void => {
-			host.outbox.putBack(message.localId, message.text);
+			if (!host.outbox.putBack(message.localId, message.text)) draft.keep(message.text);
 			note(failure(intl, intl.formatMessage(messages.notSent), reason));
 		};
 		deliver(message)

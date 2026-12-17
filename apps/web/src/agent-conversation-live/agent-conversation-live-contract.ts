@@ -234,6 +234,16 @@ export interface LiveConversationFeed extends ConversationFeed {
 	readonly askedIn: () => LiveAskedIn;
 }
 
+/**
+ * What the person typed in a conversation's input box and has not sent, which the window keeps in its
+ * memory while the conversation does not show, as while its Panel shows the terminal; nothing stores it.
+ */
+export interface LiveConversationDraft {
+	read(): string;
+	/** Keeps `text` as the draft; empty text leaves none. */
+	write(text: string): void;
+}
+
 /** What the window does with a message's files, links and code, whichever conversation shows. */
 export type LiveConversationPorts = Pick<
 	AgentConversationViewPorts,
@@ -242,6 +252,8 @@ export type LiveConversationPorts = Pick<
 
 export interface AgentConversationLiveProps {
 	readonly conversation: LiveConversation;
+	/** The input box's draft, which only a conversation that sends through its terminal keeps. */
+	readonly draft: LiveConversationDraft;
 	readonly feed: LiveConversationFeed;
 	/** Gives the conversation the keys: each number larger than the last asks again. */
 	readonly focusRequest: number;
