@@ -58,7 +58,7 @@ impl WorkbenchClientUi {
                 follows_presentation_id: None,
                 floating: None,
             },
-            peek: ClientPeekView::Unknown {},
+            peek: ClientPeekView::None {},
         };
         if shown {
             let areas = tui_layout::project_shell_areas(viewport, sidebar);
