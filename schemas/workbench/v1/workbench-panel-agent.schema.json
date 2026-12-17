@@ -1989,6 +1989,16 @@
 					"additionalProperties": false,
 					"properties": {
 						"kind": {
+							"const": "compact"
+						}
+					},
+					"required": ["kind"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
 							"const": "answer"
 						},
 						"question": {

@@ -13,8 +13,8 @@ use regex::{Regex, RegexBuilder};
 use serde::Deserialize;
 
 use super::{
-    Choice, Composer, Dialog, DialogKind, Main, Notice, OptionMeaning, Question, Queued, Reading,
-    Screen, SubagentRequest, Surface,
+    Choice, Composer, Dialog, DialogKind, Main, Menu, Notice, OptionMeaning, Question, Queued,
+    Reading, Screen, SubagentRequest, Surface,
 };
 use crate::agent_screen::Version;
 
@@ -432,7 +432,10 @@ impl Recognizers {
                         approve_key: text("approve_key").unwrap_or_default().to_owned(),
                     }),
                     menu: match surface.kind {
-                        Kind::SlashMenu => Some(options(&lines("menu"), screen.columns)?.0),
+                        Kind::SlashMenu => {
+                            let (commands, marked) = options(&lines("menu"), screen.columns)?;
+                            Some(Menu { commands, marked })
+                        }
                         _ => None,
                     },
                 })

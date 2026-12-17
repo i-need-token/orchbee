@@ -362,6 +362,18 @@ fn requested(capture: &Capture) -> String {
         .to_owned()
 }
 
+/// The `/` menu with another command marked than the one typed.
+fn other_command_marked(capture: &Capture) -> Capture {
+    let mut capture = capture.clone();
+    let at = capture
+        .rows
+        .iter()
+        .rposition(|row| row.starts_with("> /compact  "))
+        .expect("marked command");
+    capture.rows[at] = "> /context  Show what fills the context window.".into();
+    capture
+}
+
 /// A picker no recognizer knows, drawn where the prompt box was.
 fn picker(capture: &Capture) -> Capture {
     let mut capture = capture.clone();
@@ -776,6 +788,30 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         },
         vec![key(SendRegionKey::ControlK)],
     );
+
+    // Compact: the pasted command opens agy's `/` menu with it marked, and Enter runs it.
+    let after = if has("compacting", columns, mode, usage) {
+        "compacting"
+    } else {
+        "idle"
+    };
+    let mut world = World::new(at("idle"));
+    let menu = world.screen("menu", at("slash-menu").1);
+    let compacting = world.screen(after, at(after).1);
+    world.key(0, paste("/compact"), menu);
+    world.key(menu, key(SendRegionKey::Enter), compacting);
+    world.intruder(
+        "another command marked",
+        other_command_marked(&at("slash-menu").1),
+    );
+    world.intruder("working", at("working").1);
+    world.intruder("question", at("question").1);
+    add(
+        "compact",
+        world,
+        Intent::Compact,
+        vec![paste("/compact"), key(SendRegionKey::Enter)],
+    );
     cases
 }
 
@@ -1012,6 +1048,16 @@ fn an_intent_the_screen_does_not_match_takes_no_key() {
             text: "/compact".into(),
         },
         Stop::Unsupported,
+    );
+    refused(
+        recording("working-80-normal"),
+        Intent::Compact,
+        Stop::StateChanged,
+    );
+    refused(
+        recording("usage-draft-120-full"),
+        Intent::Compact,
+        Stop::DraftPresent,
     );
     refused(
         recording("usage-stop-line-120-full"),

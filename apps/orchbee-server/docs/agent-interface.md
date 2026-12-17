@@ -1,10 +1,11 @@
 # Agent interface actions
 
 The conversation view lets a person act on an Agent through the Agent's own interface: send a
-message, stop a turn, answer a question, choose an option of a confirmation, approve a sub-agent.
-The Server carries out each such intent by typing the Agent's own keys into its terminal, and
-reads what the Agent shows into surfaces the view draws as cards. This reference owns the rules of
-that typing and reading: when a key may go in, how a screen is read, and what an answer means. The rules are the module `agent_interface`, which is pure;
+message, stop a turn, answer a question, choose an option of a confirmation, approve a sub-agent,
+compact the conversation. The Server carries out each such intent by typing the Agent's own keys
+into its terminal, and reads what the Agent shows into surfaces the view draws as cards. This
+reference owns the rules of that typing and reading: when a key may go in, how a screen is read,
+and what an answer means. The rules are the module `agent_interface`, which is pure;
 `local_terminal_service/agent_interface.rs` reads screens through the screen sampler and types
 through the Worker. The [Workbench contract](../../../schemas/workbench/README.md) owns the
 `interface-act` request, the `interface` stream and their answers, and the Terminal Host's
@@ -137,3 +138,7 @@ Measured on agy 1.5.32 under Windows:
   numbers move on their own.
 - A message that starts with `/` opens the command menu instead of sending text, so `send`
   refuses one as `unsupported`.
+- `compact` pastes `/compact` into an idle, empty prompt box, which opens the command menu with
+  `/compact` marked, and presses Enter only while the menu still marks it. agy then shows
+  `Compacting conversation…` with the cancel key in its footer, and `stop` cancels the compaction
+  as it cancels a turn.

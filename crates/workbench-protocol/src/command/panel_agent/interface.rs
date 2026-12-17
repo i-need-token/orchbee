@@ -59,6 +59,8 @@ pub enum AgentInterfaceIntent {
     },
     /// Approves the request of sub-agent `name` to make the call `call`.
     Approve { name: String, call: String },
+    /// Compacts the idle conversation: the Agent summarizes it to free its context.
+    Compact {},
 }
 
 pub(super) fn text(value: &str) -> bool {
@@ -80,7 +82,7 @@ impl AgentInterfaceIntent {
     pub(super) fn valid(&self) -> bool {
         match self {
             Self::Send { text: value } | Self::SendNow { text: value } => text(value),
-            Self::Stop {} => true,
+            Self::Stop {} | Self::Compact {} => true,
             Self::Answer {
                 question,
                 option,

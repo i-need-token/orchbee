@@ -229,11 +229,17 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             let Surface::Main(read) = &reading.surface else {
                 panic!("{name} reads {:?}", reading.surface)
             };
-            let menu = read.menu.as_deref().unwrap_or_default();
+            let menu = read
+                .menu
+                .as_ref()
+                .map(|menu| menu.commands.as_slice())
+                .unwrap_or_default();
             assert!(
                 matches!(menu, [only] if only.label.starts_with("/compact  Compact the conversation")),
                 "{name}"
             );
+            let marked = read.menu.as_ref().and_then(|menu| menu.marked_command());
+            assert_eq!(marked, Some("/compact"), "{name}");
             main(Main {
                 composer: draft("/compact"),
                 menu: read.menu.clone(),

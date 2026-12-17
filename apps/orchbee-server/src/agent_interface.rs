@@ -78,8 +78,24 @@ pub(crate) struct Main {
     pub(crate) queued: Vec<Queued>,
     pub(crate) notice: Option<Notice>,
     pub(crate) subagent: Option<SubagentRequest>,
-    /// The options of the open `/` menu.
-    pub(crate) menu: Option<Vec<Choice>>,
+    /// The open `/` menu.
+    pub(crate) menu: Option<Menu>,
+}
+
+/// The prompt box's `/` menu: the commands it offers, and the one Enter runs.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Menu {
+    pub(crate) commands: Vec<Choice>,
+    pub(crate) marked: usize,
+}
+
+impl Menu {
+    /// The command Enter runs, without the description drawn after it.
+    pub(crate) fn marked_command(&self) -> Option<&str> {
+        self.commands
+            .get(self.marked)
+            .and_then(|choice| choice.label.split_whitespace().next())
+    }
 }
 
 impl Main {
