@@ -1,14 +1,16 @@
-//! `content.web.open`, `content.web.set-machine` and `content.web.set-profile`: `beside` follows
-//! the layout's split structure around the caller and falls back to a new Tab after the caller's
-//! when the layout takes no further Area, the same page of the Area a page would join opens
-//! nothing, and a Temporary instance lives only while a page uses it.
+//! `content.web.open`, `content.web.set-machine` and `content.web.set-profile`: a page's address
+//! names a host, `beside` follows the layout's split structure around the caller and falls back to
+//! a new Tab after the caller's when the layout takes no further Area, the same page of the Area a
+//! page would join opens nothing, and a Temporary instance lives only while a page uses it.
 
 use super::*;
 use crate::test_support::WorkbenchFixture;
 use crate::workbench_authority::{WorkbenchGrant, WorkbenchReadOrNavigationRequest};
 use orchbee_workbench_protocol::{
-    PresentationBinding, ProtocolVersion, SessionId, TerminalId, WorkbenchAction, WorkbenchCommand,
-    WorkbenchMachineId, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse, WorkerId,
+    AreaSlot, PresentationBinding, ProtocolVersion, SessionId, TerminalId, WorkbenchAction,
+    WorkbenchAreaId, WorkbenchAreaSlotId, WorkbenchAreaSplitId, WorkbenchCommand,
+    WorkbenchMachineId, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
+    WorkbenchSplitRatio, WorkerId,
 };
 
 fn execute(
@@ -234,6 +236,88 @@ fn beside_a_docked_caller_joins_the_area_on_its_right_or_opens_one() {
         shown(execute(&mut authority, &grant, 15, action)).placed,
         Some(WebContentPlacement::NewArea)
     );
+}
+
+#[test]
+fn beside_a_docked_area_walks_up_to_the_split_that_holds_it_on_its_left() {
+    let context = |id| WorkbenchTerminalContextId::parse(&identity(id)).unwrap();
+    let area = |id| AreaNode::Tabs {
+        terminal_context_id: context(id),
+    };
+    let file_bar = || AreaNode::FileBar {
+        area_id: WorkbenchAreaId::parse(&identity(90)).unwrap(),
+    };
+    let slot = |node| AreaSlot {
+        node,
+        slot_id: WorkbenchAreaSlotId::parse(&identity(91)).unwrap(),
+    };
+    let split = |orientation, first, second| AreaNode::Split {
+        children: Box::new([slot(first), slot(second)]),
+        orientation,
+        split_id: WorkbenchAreaSplitId::parse(&identity(92)).unwrap(),
+        ratio: WorkbenchSplitRatio::default(),
+    };
+    let beside = |root: &AreaNode, caller| right_area(root, &context(caller)).cloned();
+    let (across, stacked) = (PanelOrientation::Horizontal, PanelOrientation::Vertical);
+
+    // [[A | B] | C]: the split of A and B holds B on its right, so the one above decides.
+    let layout = split(across, split(across, area(1), area(2)), area(3));
+    assert_eq!(beside(&layout, 2), Some(context(3)));
+    assert_eq!(beside(&layout, 1), Some(context(2)));
+    assert_eq!(beside(&layout, 3), None);
+    // A split above or below passes the question up, and the right side's first Area of Tabs in
+    // reading order answers it.
+    let layout = split(
+        across,
+        split(stacked, area(1), area(2)),
+        split(stacked, file_bar(), area(3)),
+    );
+    assert_eq!(beside(&layout, 2), Some(context(3)));
+    // The nearest split that holds the caller on its left decides, even with only the File Bar on
+    // its right.
+    let layout = split(across, split(across, area(1), file_bar()), area(3));
+    assert_eq!(beside(&layout, 1), None);
+}
+
+#[test]
+fn a_page_address_must_name_a_host_a_page_can_load() {
+    let (mut authority, grant) = fixture();
+    let context = terminal(&authority).terminal_context_id;
+    for (id, url, loads) in [
+        (10, "http://localhost:5173/", true),
+        (11, "https://user:secret@example.com:8443/a?b#c", true),
+        (12, "http://[::1]:5173/", true),
+        (13, "http://127.0.0.1:/", true),
+        (14, "http://:5173/", false),
+        (15, "http://user@/", false),
+        (16, "http://local<host>/", false),
+        (17, "http://localhost:65536/", false),
+        (18, "http://localhost:51:73/", false),
+        (19, "http://[::1/", false),
+    ] {
+        let action = open(
+            &authority,
+            WorkbenchPlacement::Local,
+            WebContentProfileChoice::Default {},
+            Some(url),
+            WorkbenchWebOpenDestination::NewTab {
+                terminal_context_id: context.clone(),
+                index: None,
+            },
+        );
+        let outcome = execute(&mut authority, &grant, id, action);
+        assert_eq!(
+            matches!(
+                outcome,
+                WorkbenchCommandOutcome::Rejected {
+                    reason: WorkbenchRejectionReason::UrlInvalid,
+                    ..
+                }
+            ),
+            !loads,
+            "{url}: {outcome:?}"
+        );
+    }
 }
 
 #[test]
