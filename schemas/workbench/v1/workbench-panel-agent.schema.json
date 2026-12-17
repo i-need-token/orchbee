@@ -2182,7 +2182,8 @@
 								"agent-gone",
 								"not-delivered",
 								"no-effect",
-								"busy"
+								"busy",
+								"turn-running"
 							]
 						},
 						{

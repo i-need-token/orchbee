@@ -131,6 +131,7 @@ const RECORDED: &[(&str, &str)] = recorded![
     "subagent-file-80-normal",
     "subagent-lines-80-full",
     "subagent-unnamed-120-full",
+    "subagent-working-120-full",
     "subagent-wrapped-120-normal",
     "subagent-wrapped-48-normal",
     "subagent-wrapped-80-normal",

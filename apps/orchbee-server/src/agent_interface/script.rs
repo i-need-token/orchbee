@@ -74,6 +74,8 @@ pub(crate) enum Stop {
     NoEffect,
     /// Another script runs in this terminal.
     Busy,
+    /// The agent or a sub-agent works: the intent has to wait until it is done.
+    TurnRunning,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -245,6 +247,38 @@ const SHELL: &str = "Bash";
 
 /// agy's command that compacts the conversation.
 const COMPACT: &str = "/compact";
+
+/// agy's modes in the order its mode key goes round them. agy leaves out `Auto` where it has no
+/// sandbox, which no screen tells.
+const MODES: [Mode; 4] = [Mode::Default, Mode::AcceptEdits, Mode::Auto, Mode::Plan];
+
+/// How much agy does in `mode` without asking, from least to most.
+const fn freedom(mode: Mode) -> u8 {
+    match mode {
+        Mode::Plan => 0,
+        Mode::Default => 1,
+        Mode::AcceptEdits => 2,
+        Mode::Auto => 3,
+    }
+}
+
+/// Whether the mode key, pressed in the mode `from` until `to` shows, passes a mode in which agy
+/// does more without asking than in both of them; with `from` unknown, whether it may.
+fn passes_a_freer(from: Option<Mode>, to: Mode) -> bool {
+    MODES
+        .into_iter()
+        .enumerate()
+        .filter(|(_, mode)| from.is_none_or(|from| from == *mode))
+        .any(|(at, from)| {
+            let allowed = freedom(from).max(freedom(to));
+            MODES
+                .into_iter()
+                .cycle()
+                .skip(at + 1)
+                .take_while(|passed| *passed != to)
+                .any(|passed| freedom(passed) > allowed)
+        })
+}
 
 impl Script {
     pub(crate) fn new(intent: Intent) -> Self {
@@ -469,14 +503,20 @@ impl Script {
                     Refuse(Stop::StateChanged)
                 }
             }
+            // A sub-agent waits for an answer above the prompt box.
+            (Intent::Compact | Intent::Mode { .. }, 0, Surface::Main(main))
+                if main.subagent.is_some() =>
+            {
+                Refuse(Stop::TurnRunning)
+            }
+            (Intent::Compact, 0, Surface::Main(main))
+                if main.menu.is_none() && (main.busy() || !main.queued.is_empty()) =>
+            {
+                Refuse(Stop::TurnRunning)
+            }
             // A command runs on an idle prompt box: pasted, it opens the `/` menu with the
             // command marked, and Enter runs the marked one.
-            (Intent::Compact, 0, Surface::Main(main))
-                if !main.busy()
-                    && main.menu.is_none()
-                    && main.subagent.is_none()
-                    && main.queued.is_empty() =>
-            {
+            (Intent::Compact, 0, Surface::Main(main)) if main.menu.is_none() => {
                 match main.composer {
                     Composer::Empty | Composer::Placeholder => {
                         Go(StepKey::Paste(COMPACT.into()), Anchor::Composer)
@@ -495,13 +535,17 @@ impl Script {
             {
                 Go(StepKey::Key(SendRegionKey::Enter), Anchor::Composer)
             }
-            // The key works while a turn runs too, and changes nothing else.
-            (Intent::Mode { mode }, _, Surface::Main(main))
+            // The key works while a turn runs too. agy may apply each mode it passes to the work
+            // under way, so no switch begins there whose way leads through a freer mode. One
+            // that has begun goes on, which is the shortest way out of such a mode.
+            (Intent::Mode { mode }, step, Surface::Main(main))
                 if main.menu.is_none() && main.subagent.is_none() =>
             {
-                let been = |shown| self.modes.iter().take(self.step).any(|mode| *mode == shown);
+                let been = |shown| self.modes.iter().take(step).any(|mode| *mode == shown);
                 if main.mode == Some(*mode) {
                     Refuse(Stop::StateChanged)
+                } else if step == 0 && main.working() && passes_a_freer(main.mode, *mode) {
+                    Refuse(Stop::TurnRunning)
                 } else if matches!(main.composer, Composer::Draft(_)) {
                     Refuse(Stop::DraftPresent)
                 } else if main.mode.is_some() && been(main.mode) {

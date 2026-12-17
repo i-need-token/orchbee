@@ -109,6 +109,7 @@ export const zhCNAgentConversationComposerMessages = {
 	'agentConversationComposer.refused.stopQueued': '有排队的消息，要在终端里停止',
 	'agentConversationComposer.refused.terminalChanged': '这里的终端已经换了',
 	'agentConversationComposer.refused.tooLong': '太长了，没法输入到终端里',
+	'agentConversationComposer.refused.turnRunning': 'Agent 还在忙，等它做完再试',
 	'agentConversationComposer.refused.unknownScreen': 'Orchbee 认不出终端现在的画面',
 	'agentConversationComposer.refused.unreachable': 'Orchbee 连不上这个终端',
 	'agentConversationComposer.refused.unsendable': '里面有终端收不了的字符',

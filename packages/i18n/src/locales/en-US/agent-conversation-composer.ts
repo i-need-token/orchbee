@@ -120,6 +120,8 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.refused.stopQueued': 'a message is queued, so stop it in the terminal',
 	'agentConversationComposer.refused.terminalChanged': 'the terminal here has changed',
 	'agentConversationComposer.refused.tooLong': 'it’s too long to type into the terminal',
+	'agentConversationComposer.refused.turnRunning':
+		'the agent is still working, so try again once it’s done',
 	'agentConversationComposer.refused.unknownScreen': 'Orchbee couldn’t read the terminal’s screen',
 	'agentConversationComposer.refused.unreachable': 'Orchbee couldn’t reach the terminal',
 	'agentConversationComposer.refused.unsendable': 'it has characters the terminal can’t take',

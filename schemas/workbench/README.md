@@ -1316,7 +1316,7 @@ key that settles the intent was not typed) or `unknown` (it may have been typed 
 not show), the `step` it ended at and the `steps` the intent takes, both from 1 to 255, `typed`,
 the keys that went in, and a closed `reason` that is null exactly when the intent was confirmed:
 `unknown-screen`, `state-changed`, `draft-present`, `unsupported`, `person-typed`, `agent-gone`,
-`not-delivered`, `no-effect` or `busy`. A confirmed intent typed every key; a refused one typed
+`not-delivered`, `no-effect`, `busy` or `turn-running`. A confirmed intent typed every key; a refused one typed
 `step` or one fewer keys; an unknown one ended at its last step with every key typed. The result
 never carries screen content. A Presentation without a terminal fails `unbound`, and another
 terminal than the expected one `binding-changed`. A Client sends it only after the Server's

@@ -171,6 +171,8 @@ pub enum AgentInterfaceStop {
     NoEffect,
     /// Another intent is under way in the same terminal.
     Busy,
+    /// The Agent or one of its sub-agents works: the intent has to wait until it is done.
+    TurnRunning,
 }
 
 /// What came of an intent: how far it got, never what the screen showed.

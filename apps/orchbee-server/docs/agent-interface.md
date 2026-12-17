@@ -167,7 +167,11 @@ Measured on agy 1.5.32 under Windows:
   names the mode until something is typed. `mode` presses the key until the wanted mode shows, and
   reads the mode after every press. When the modes come round without it, agy is back in the mode
   it began in and the intent ends as `unsupported`; one stopped on the way leaves agy in the mode
-  it then shows.
+  it then shows, which its surface tells.
+- agy may apply each mode the key passes to work already under way. While the agent or a sub-agent
+  works, a switch whose way passes a mode in which agy asks less than in both the present and the
+  wanted one, such as from the default mode to `plan`, ends as `turn-running` before any key. A
+  switch under way goes on to the wanted mode even when a turn begins.
 - agy's text for that key is fixed, so it does not prove a person's binding. `mode` presses the
   key only for a run whose log this machine holds, and only while
   `~/.gemini/antigravity-cli/keybindings.json` is absent, or gives Shift+Tab to `cli.cycle_mode`
@@ -176,4 +180,4 @@ Measured on agy 1.5.32 under Windows:
 - `compact` pastes `/compact` into an idle, empty prompt box, which opens the command menu with
   `/compact` marked, and presses Enter only while the menu still marks it. agy then shows
   `Compacting conversation…` with the cancel key in its footer, and `stop` cancels the compaction
-  as it cancels a turn.
+  as it cancels a turn. While a turn runs, `compact` ends as `turn-running`.

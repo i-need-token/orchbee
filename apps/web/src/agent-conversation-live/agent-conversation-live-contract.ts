@@ -157,6 +157,7 @@ export type LiveInterfaceRefusal =
 	| 'state-changed'
 	| 'terminal-changed'
 	| 'too-long'
+	| 'turn-running'
 	| 'unavailable'
 	| 'unknown-screen'
 	| 'unsendable'

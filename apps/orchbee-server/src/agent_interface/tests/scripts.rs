@@ -9,10 +9,11 @@
 use std::ops::Range;
 
 use orchbee_capability_node_protocol::SendRegionKey;
+use orchbee_workbench_protocol::{AgentInterface, AgentInterfaceMode, AgentInterfaceSurface};
 
 use super::super::{
-    Capture, DialogKind, Intent, Main, Mode, Outcome, Recognizers, Screen, Script, StepKey, Stop,
-    Surface, Terminal, Typed, drive,
+    Capture, DialogKind, Intent, Main, Mode, Next, Outcome, Recognizers, Screen, Script, StepKey,
+    Stop, Surface, Terminal, Typed, drive, interface,
 };
 use super::{RECORDED, STOP_LINE, recording};
 
@@ -352,24 +353,30 @@ fn waiting(capture: &Capture) -> String {
     row.split(" (").next().unwrap_or_default().to_owned()
 }
 
-/// The call a sub-agent asks to make, as a conversation view is given it.
-fn requested(capture: &Capture) -> String {
-    let recognizers = Recognizers::bundled().expect("bundled recognizers");
-    let screen = Screen {
+fn screen(capture: &Capture) -> Screen<'_> {
+    Screen {
         rows: &capture.rows,
         columns: capture.columns,
         cursor: capture.cursor,
-    };
+    }
+}
+
+/// agy's main screen as `capture` shows it.
+fn main_screen(recognizers: &Recognizers, capture: &Capture) -> Main {
     match recognizers
-        .read(&screen, None)
+        .read(&screen(capture), None)
         .map(|reading| reading.surface)
     {
-        Some(Surface::Main(Main {
-            subagent: Some(request),
-            ..
-        })) => request.call,
+        Some(Surface::Main(main)) => main,
         other => panic!("reads {other:?}"),
     }
+}
+
+/// The call a sub-agent asks to make, as a conversation view is given it.
+fn requested(capture: &Capture) -> String {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let main = main_screen(&recognizers, capture);
+    main.subagent.expect("a sub-agent's request").call
 }
 
 /// A sub-agent's page whose request is to run `command`.
@@ -930,19 +937,26 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         );
     }
     if has("accept-edits-queued", columns, mode, usage) {
-        add(
+        // 48 columns show no mode beside a waiting message, and no switch begins from an unknown
+        // one while agy works.
+        let waiting = (
             "accept edits with a message waiting",
-            ring(
-                ["queued", "accept-edits-queued", "plan"],
-                columns,
-                mode,
-                usage,
-            ),
-            Intent::Mode {
-                mode: Mode::AcceptEdits,
-            },
-            vec![key(SendRegionKey::ShiftTab)],
+            "queued",
+            Mode::AcceptEdits,
+            1,
         );
+        // Once under way, a switch does not stay in a mode it only passes.
+        let begun = ("plan, with a turn begun on the way", "idle", Mode::Plan, 2);
+        for (name, start, target, presses) in
+            (columns > 48).then_some(waiting).into_iter().chain([begun])
+        {
+            add(
+                name,
+                ring([start, "accept-edits-queued", "plan"], columns, mode, usage),
+                Intent::Mode { mode: target },
+                vec![key(SendRegionKey::ShiftTab); presses],
+            );
+        }
     }
     cases
 }
@@ -1159,6 +1173,96 @@ fn a_mode_agy_does_not_offer_ends_where_it_began() {
     }
 }
 
+/// agy may apply each mode its key passes to the work under way.
+#[test]
+fn no_switch_begins_through_a_freer_mode_while_agy_works() {
+    use Mode::{AcceptEdits, Auto, Default, Plan};
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let freer = [
+        (Some(Default), Plan),
+        (Some(AcceptEdits), Default),
+        (Some(AcceptEdits), Plan),
+        // From a mode the screen does not tell, the way may lead through any other.
+        (None, Default),
+        (None, AcceptEdits),
+        (None, Plan),
+    ];
+    for (name, works) in [
+        ("idle-80-full", false),
+        ("working-80-full", true),
+        ("subagent-working-120-full", true),
+    ] {
+        let main = main_screen(&recognizers, &recording(name));
+        for from in [
+            None,
+            Some(Default),
+            Some(AcceptEdits),
+            Some(Auto),
+            Some(Plan),
+        ] {
+            for to in [Default, AcceptEdits, Auto, Plan] {
+                if from == Some(to) {
+                    continue;
+                }
+                let surface = Surface::Main(Main {
+                    mode: from,
+                    ..main.clone()
+                });
+                let next = Script::new(Intent::Mode { mode: to }).next(Some(&surface));
+                let waits = Next::Done(Outcome::Refused {
+                    step: 1,
+                    typed: 0,
+                    reason: Stop::TurnRunning,
+                });
+                assert_eq!(
+                    next == waits,
+                    works && freer.contains(&(from, to)),
+                    "{name}: {from:?} to {to:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_switch_stopped_in_a_freer_mode_shows_a_view_that_mode() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    for (columns, mode, usage) in screens() {
+        let world = ring(["idle", "accept-edits", "plan"], columns, mode, usage);
+        // A person types once the first key on the way to the plan mode went in.
+        let mut agy = Agy::new(&world, 3, 0, Some(2));
+        let outcome = drive(
+            &mut Script::new(Intent::Mode { mode: Mode::Plan }),
+            &recognizers,
+            None,
+            &mut agy,
+        );
+        assert_eq!(
+            outcome,
+            Outcome::Refused {
+                step: 2,
+                typed: 1,
+                reason: Stop::PersonTyped
+            },
+            "{columns} {mode}"
+        );
+        let left = agy.shown();
+        let told = |capture: &Capture| match interface(&recognizers, &screen(capture), None) {
+            AgentInterface::Read {
+                surface: AgentInterfaceSurface::Main { mode, .. },
+            } => mode,
+            other => panic!("{columns} {mode}: {other:?}"),
+        };
+        assert_eq!(told(&left), Some(AgentInterfaceMode::AcceptEdits));
+        // A narrow footer has no room for the mode, which then only the empty box tells.
+        assert_eq!(
+            told(&with_draft(&left, "wait")),
+            (columns >= 80).then_some(AgentInterfaceMode::AcceptEdits),
+            "{columns} {mode}"
+        );
+    }
+}
+
 #[test]
 fn a_request_below_the_screen_is_left_to_the_terminal() {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
@@ -1255,7 +1359,14 @@ fn an_intent_the_screen_does_not_match_takes_no_key() {
     refused(
         recording("working-80-normal"),
         Intent::Compact,
-        Stop::StateChanged,
+        Stop::TurnRunning,
+    );
+    refused(
+        recording("subagent-80-full"),
+        Intent::Mode {
+            mode: Mode::AcceptEdits,
+        },
+        Stop::TurnRunning,
     );
     refused(
         recording("usage-draft-120-full"),

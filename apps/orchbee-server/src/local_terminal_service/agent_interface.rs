@@ -329,6 +329,7 @@ fn stop(reason: Stop) -> AgentInterfaceStop {
         Stop::NotDelivered => AgentInterfaceStop::NotDelivered,
         Stop::NoEffect => AgentInterfaceStop::NoEffect,
         Stop::Busy => AgentInterfaceStop::Busy,
+        Stop::TurnRunning => AgentInterfaceStop::TurnRunning,
     }
 }
 
