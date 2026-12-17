@@ -121,6 +121,8 @@ pub(crate) struct Main {
     /// The model agy answers with, and its effort where it has one, as drawn; none where the
     /// screen does not tell it.
     pub(crate) model: Option<String>,
+    /// A sub-agent works on its own, whether or not the agent itself runs a turn.
+    pub(crate) background: bool,
 }
 
 /// The prompt box's `/` menu: the commands it offers, and the one Enter runs.
@@ -143,6 +145,11 @@ impl Main {
     /// A turn runs: the spinner turns, or the footer offers to cancel.
     pub(crate) fn busy(&self) -> bool {
         self.activity.is_some() || self.cancel_key.is_some()
+    }
+
+    /// The agent or one of its sub-agents works.
+    pub(crate) fn working(&self) -> bool {
+        self.busy() || self.background
     }
 }
 

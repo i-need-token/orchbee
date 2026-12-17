@@ -230,6 +230,7 @@ const AgentInterfaceResultSchema = z
 				'not-delivered',
 				'no-effect',
 				'busy',
+				'turn-running',
 			])
 			.nullable(),
 	})

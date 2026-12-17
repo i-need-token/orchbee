@@ -31,6 +31,7 @@ fn idle() -> Main {
         menu: None,
         mode: None,
         model: None,
+        background: false,
     }
 }
 
@@ -239,6 +240,10 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             notice: Some(Notice::Error),
             ..idle()
         }),
+        "subagent-working" => main(Main {
+            background: true,
+            ..idle()
+        }),
         "subagent" | "subagent-wrapped" | "subagent-lines" | "subagent-file"
         | "subagent-unnamed" => {
             let (tool, what) = match surface {
@@ -261,6 +266,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                     approve_key: "ctrl+k".into(),
                     manage_key: Some("alt+j".into()),
                 }),
+                background: true,
                 ..idle()
             });
             // The timers below the box tick on their own and stay out of the gated rows.

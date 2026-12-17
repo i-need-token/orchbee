@@ -27,6 +27,8 @@ const COMPILED_BYTES: usize = 1 << 21;
 const CACHED_WIDTHS: usize = 4;
 /// The row above a request on a sub-agent's page.
 const REQUEST: &str = "  ⚠ Approval Required";
+/// How the status row of a sub-agent that works starts.
+const SUBAGENT: &str = "  ● Agent(";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -473,6 +475,7 @@ impl Recognizers {
                         .or(hinted)
                         .filter(|mode| hinted.is_none_or(|hinted| hinted == *mode)),
                     model,
+                    background: lines("status").iter().any(|row| row.starts_with(SUBAGENT)),
                 })
             }
             Kind::Command | Kind::FileWrite | Kind::Trust => {

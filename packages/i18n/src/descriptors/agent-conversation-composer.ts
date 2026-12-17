@@ -449,6 +449,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.refused.tooLong',
 		"Why a message was not sent through the Agent's terminal: it is longer than Orchbee types there.",
 	),
+	refusedTurnRunning: message(
+		'agentConversationComposer.refused.turnRunning',
+		"Why Orchbee did not do what the person asked in the Agent's terminal: the Agent, or a subagent it started, is still working.",
+	),
 	refusedUnknownScreen: message(
 		'agentConversationComposer.refused.unknownScreen',
 		"Why Orchbee did not do what the person asked in the Agent's terminal: it cannot read what the terminal shows, which then shows in the conversation.",

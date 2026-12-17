@@ -41,6 +41,7 @@ const REFUSALS: Readonly<Record<LiveInterfaceRefusal, MessageDescriptor>> = {
 	'state-changed': messages.refusedStateChanged,
 	'terminal-changed': messages.refusedTerminalChanged,
 	'too-long': messages.refusedTooLong,
+	'turn-running': messages.refusedTurnRunning,
 	unavailable: messages.refusedUnreachable,
 	'unknown-screen': messages.refusedUnknownScreen,
 	unsendable: messages.refusedUnsendable,
