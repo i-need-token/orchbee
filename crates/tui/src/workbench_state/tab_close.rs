@@ -31,7 +31,7 @@ pub(crate) use reconciliation::{
 };
 pub(crate) use set::CloseSetCapture;
 pub(crate) use set::CloseSetStatus;
-pub(crate) use set::{CloseSetKind, close_set_targets};
+pub(crate) use set::{CloseSetKind, CloseSetScope, close_set_targets};
 
 pub(crate) const MAXIMUM_CLOSE_RECORDS: usize = 256;
 const DISPOSED_AUTO_ADMISSIONS: u8 = 32;

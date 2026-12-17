@@ -15,7 +15,8 @@ local marks and focused selection. Focus includes the logical `PaneKey`, physica
 incarnation, selected Presentation and binding; a same-key reattach is a change. Background targets
 are planned by exact ID without selecting them or impersonating the selected-only Close planner.
 The dialog uses the same terminology as its menu: **Tab** in English and **标签页** in Chinese,
-with **group** / **分组** kept distinct. It shows the count, location, first three
+with **group** / **分组** kept distinct. Closing an Area or a floating window closes all its Tabs
+under the name of that choice: `Close Area?` (`关闭区域？`) or `Close Floating Window?` (`关闭浮窗？`). It shows the count, location, first three
 names/positions and an explicit remainder count. Single/selected/group menu scope comes from the
 [typed menu projection](native-action-menus.md#tab-scope-and-current-values), not translated counts.
 Names and location use sanitized, grapheme-safe previews capped at 64 cells (less on narrow

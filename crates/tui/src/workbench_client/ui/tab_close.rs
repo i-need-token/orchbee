@@ -217,6 +217,10 @@ impl<'a> CloseConfirmationView<'a> {
     pub(crate) fn set_count(&self) -> Option<usize> {
         self.inner.set().map(|set| set.count())
     }
+    /// What the person chose to close, which the confirmation names; `None` for one Tab or Panel.
+    pub(crate) fn set_scope(&self) -> Option<crate::workbench_state::CloseSetScope> {
+        self.inner.set().map(|set| set.scope())
+    }
     /// The batch's Tab names, each as the Tab strip names its live Tab.
     pub(crate) fn set_labels(
         &self,
@@ -380,11 +384,20 @@ impl WorkbenchClientUi {
         &mut self,
         ids: &[orchbee_workbench_protocol::WorkbenchTabId],
     ) -> Option<()> {
+        self.request_close_set_in(ids, crate::workbench_state::CloseSetScope::Tabs)
+    }
+
+    /// Asks to close the Tabs `ids` as `scope`, the choice the confirmation names.
+    fn request_close_set_in(
+        &mut self,
+        ids: &[orchbee_workbench_protocol::WorkbenchTabId],
+        scope: crate::workbench_state::CloseSetScope,
+    ) -> Option<()> {
         let (Some(mailbox), Some(state)) = (self.mailbox.as_ref(), self.state.as_mut()) else {
             return None;
         };
         mailbox
-            .apply_local_for(state, |state| state.open_close_set(ids))
+            .apply_local_for(state, |state| state.open_close_set_in(ids, scope))
             .ok()?;
         // A Tab closed by its [x] or a menu follows the same rule as the key, and so does a set:
         // the Server closes it unasked when nothing runs in any member.
@@ -789,9 +802,20 @@ impl WorkbenchClientUi {
             (CloseRequestIntent::DrawnTabClose { tab, .. }, None) => {
                 self.request_close_set(std::slice::from_ref(tab)).is_some()
             }
-            (CloseRequestIntent::TabMenuClose { .. }, None) => menu_ids
-                .as_deref()
-                .is_some_and(|ids| self.request_close_set(ids).is_some()),
+            (CloseRequestIntent::TabMenuClose { action, .. }, None) => {
+                let scope = match action {
+                    crate::action_menu::MenuAction::CloseArea => {
+                        crate::workbench_state::CloseSetScope::Area
+                    }
+                    crate::action_menu::MenuAction::CloseFloatingArea => {
+                        crate::workbench_state::CloseSetScope::FloatingWindow
+                    }
+                    _ => crate::workbench_state::CloseSetScope::Tabs,
+                };
+                menu_ids
+                    .as_deref()
+                    .is_some_and(|ids| self.request_close_set_in(ids, scope).is_some())
+            }
             (CloseRequestIntent::CloseSelectedTab, None) => {
                 self.open_current_close_confirmation(false, None, None)
             }

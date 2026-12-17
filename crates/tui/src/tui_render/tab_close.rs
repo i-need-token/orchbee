@@ -13,7 +13,7 @@ use crate::tui_hit_map::{HitMapBuilder, HitTarget};
 use crate::tui_presentation::ModalPresentation;
 use crate::tui_theme::{Role, Theme};
 use crate::workbench_client::CloseConfirmationView;
-use crate::workbench_state::CloseConfirmationToken;
+use crate::workbench_state::{CloseConfirmationToken, CloseSetScope};
 use ratatui::{Frame, layout::Rect};
 
 pub(super) struct ModalDraw {
@@ -28,10 +28,13 @@ pub(super) fn render(
     theme: &Theme,
     hits: &mut HitMapBuilder,
 ) -> ModalDraw {
-    let title = confirmation.set_count().map_or_else(
-        || locale.close_title().to_owned(),
-        |count| locale.close_set_title(count),
-    );
+    // An Area or a floating window closes with all its Tabs, and its confirmation names it.
+    let title = match (confirmation.set_scope(), confirmation.set_count()) {
+        (Some(CloseSetScope::Area), _) => locale.close_area_title().to_owned(),
+        (Some(CloseSetScope::FloatingWindow), _) => locale.close_floating_window_title().to_owned(),
+        (_, Some(count)) => locale.close_set_title(count),
+        (_, None) => locale.close_title().to_owned(),
+    };
     let mut rows = Vec::new();
     if let Some(count) = confirmation.set_count() {
         // Names are previews, not target identities; each truncates to the dialog width.
