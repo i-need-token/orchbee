@@ -8,11 +8,9 @@ import { useMemo, type ReactNode } from 'react';
 
 import {
 	AgentConversationView,
-	type AgentConversationViewPorts,
 	type ConversationActionResult,
 	type ConversationActions,
 	type ConversationFeed,
-	type ConversationTrail,
 } from '../../../agent-conversation-view';
 import type {
 	AgentConversationLiveProps,
@@ -22,7 +20,8 @@ import type {
 	LiveInterfaceRefusal,
 	LiveTerminalActions,
 } from '../../agent-conversation-live-contract';
-import { readSubagent } from '../../readSubagent';
+import { SubagentConversation } from './components/subagent-conversation/SubagentConversation';
+import { useConversationPorts } from './hooks/useConversationPorts';
 import { useOpenedSubagent } from './hooks/useOpenedSubagent';
 
 const messages = agentConversationComposerMessages;
@@ -126,9 +125,8 @@ function terminalActions(
  * acts through the Agent's terminal, the input box sends there; otherwise the conversation is only
  * read, so `input` takes the input box's place and the view offers nothing the Agent would take.
  *
- * Where the Session names a subagent's record, the subagent's card shows its last steps and opens its
- * conversation in the main one's place, with the way back to the main conversation, which then shows
- * the card again; it is only read, since the subagent takes its messages from the main Agent alone.
+ * A subagent's card shows the last steps of its own conversation and opens it in the main one's place,
+ * with the way back to the main conversation, which then shows the card again.
  */
 export function AgentConversationLive({
 	conversation,
@@ -146,53 +144,8 @@ export function AgentConversationLive({
 }: AgentConversationLiveProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { close, open, opened, returned } = useOpenedSubagent(feed, subagents);
-	// The view takes the same ports while the conversation shows.
-	const viewPorts = useMemo<AgentConversationViewPorts>(
-		() => ({
-			...ports,
-			canOpenConversation: (link) => subagents.names(link),
-			followConversation: (link, read) =>
-				readSubagent(feed, subagents, link, {
-					shown: (_conversation, shown) => {
-						const tell = (): void => read(shown.current().conversation);
-						shown.subscribe(tell);
-						tell();
-					},
-					unreadable: () => read(null),
-				}),
-			openConversation: open,
-			readContent: conversation.readContent,
-		}),
-		[conversation, feed, open, ports, subagents],
-	);
-	const openedConversation = opened?.conversation ?? null;
-	const subagentPorts = useMemo<AgentConversationViewPorts | null>(
-		() =>
-			openedConversation === null
-				? null
-				: {
-						...ports,
-						// The Session names the records only of the subagents the main conversation started.
-						canOpenConversation: () => false,
-						followConversation: () => () => undefined,
-						openConversation: () => undefined,
-						readContent: openedConversation.readContent,
-					},
-		[openedConversation, ports],
-	);
-	const trail = useMemo<ConversationTrail | null>(() => {
-		if (opened === null) return null;
-		const { origin } = opened;
-		return {
-			ancestors: [{ back: close, name: null }],
-			name: origin.name,
-			siblings: origin.siblings,
-			stepId: origin.itemId,
-			switchTo: ({ link, name, stepId }) => {
-				if (link !== null) open(link, { ...origin, itemId: stepId, name });
-			},
-		};
-	}, [close, open, opened]);
+	const viewPorts = useConversationPorts({ conversation, feed, open, ports, subagents });
+	const ancestors = useMemo(() => [{ back: close, name: null }], [close]);
 	const { terminal } = feed;
 	const viewFeed = useMemo<ConversationFeed>(
 		() =>
@@ -210,19 +163,18 @@ export function AgentConversationLive({
 					},
 		[draft, feed, intl, showTerminal, switchToTerminal, terminal, typeInTerminal],
 	);
-	// Each switch shows another view, whose first request for the keys takes them from the one before.
-	if (opened !== null && subagentPorts !== null) {
+	if (opened !== null) {
 		return (
-			<AgentConversationView
-				key={`subagent:${opened.link.id}`}
-				feed={opened.feed}
-				focusRequest={focusRequest + 1}
+			<SubagentConversation
+				key={opened.link.id}
+				ancestors={ancestors}
+				focusRequest={focusRequest}
 				hoverless={hoverless}
 				island={island}
-				ports={subagentPorts}
-				revealRequest={null}
-				showInternalSteps={false}
-				trail={trail}
+				open={open}
+				opened={opened}
+				ports={ports}
+				subagents={subagents}
 			/>
 		);
 	}

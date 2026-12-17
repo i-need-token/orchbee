@@ -188,6 +188,11 @@ export interface LiveConversationOptions {
 	 * the conversation is only read. Only Antigravity CLI's conversation takes it.
 	 */
 	readonly act: LiveInterfaceAct | null;
+	/**
+	 * The records of the subagents the conversation started, of which it reads those whose states its
+	 * own record leaves open; null leaves them open, as where only its last steps show.
+	 */
+	readonly subagents: LiveSubagentRecords | null;
 }
 
 /** What became of what the person asked through the Agent's terminal: done, or refused and why. */
@@ -248,14 +253,12 @@ export interface LiveRecordFollow {
 }
 
 /**
- * The records of the conversations of the subagents of the conversation that shows, by the link on
- * each subagent's card, which the window follows only while that card is open or the subagent's
- * conversation shows.
+ * The records of the conversations of the subagents that work for the conversation that shows, its
+ * own and theirs, by the link on each one's card. The window follows one only while that card is open,
+ * the subagent's conversation shows, or nothing else says whether the subagent still works.
  */
 export interface LiveSubagentRecords {
-	/** Whether the Session can name the record of the conversation `link` names. */
-	names(link: ConversationLink): boolean;
-	/** Follows that record, which reads as unreadable where the Session names none. */
+	/** Follows the record, which reads as unreadable where the Session finds none. */
 	follow(link: ConversationLink): LiveRecordFollow;
 }
 

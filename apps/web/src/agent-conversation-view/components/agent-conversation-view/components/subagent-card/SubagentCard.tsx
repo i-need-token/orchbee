@@ -13,6 +13,7 @@ import {
 	withoutDirectionControls,
 } from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
+import type { LinkedConversationState } from '../../../../ConversationLinks';
 import { useConversationWaits } from '../../contexts/conversation-waits-context';
 import { useLinkedConversation } from '../../hooks/useLinkedConversation';
 import { firstMarkdownLine, formatDuration } from '../../utils/conversation-format';
@@ -57,6 +58,13 @@ function SubagentTags({
 	));
 }
 
+interface SubagentLatestProps {
+	/** What is read of the subagent's own conversation. */
+	readonly linked: LinkedConversationState;
+	/** How many subagents it is known to have started itself, until its conversation says. */
+	readonly spawned: number;
+}
+
 interface SubagentRequestProps {
 	readonly request: PendingRequest;
 }
@@ -85,11 +93,10 @@ function SubagentRequest({ request }: SubagentRequestProps): ReactNode {
 }
 
 /** What an opened card shows of the subagent's own conversation: its last steps, and its own subagents. */
-function SubagentLatest({ row }: SubagentCardProps): ReactNode {
+function SubagentLatest({ linked, spawned }: SubagentLatestProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const linked = useLinkedConversation(row.subagent.conversation);
 	let body: ReactNode;
-	let started = row.subagent.spawned ?? 0;
+	let started = spawned;
 	if (linked.kind === 'read') {
 		// One that only answered has no steps to show.
 		if (linked.summary.latest.length === 0) return null;
@@ -151,6 +158,7 @@ export function SubagentCard({ row }: SubagentCardProps): ReactNode {
 		request === undefined ? presentation.now : <SubagentRequest request={request} />;
 	const link = subagent.conversation;
 	const openable = link !== null && ports.canOpenConversation(link);
+	const linked = useLinkedConversation(row.open && openable ? link : null);
 	const name = presentation.name ?? intl.formatMessage(agentConversationMessages.subagentUntitled);
 	if (row.member && !row.open) {
 		return (
@@ -210,7 +218,7 @@ export function SubagentCard({ row }: SubagentCardProps): ReactNode {
 							) : null}
 						</section>
 					)}
-					{openable ? <SubagentLatest row={row} /> : null}
+					{openable ? <SubagentLatest linked={linked} spawned={subagent.spawned ?? 0} /> : null}
 					{subagent.result === null ? null : (
 						<section className={styles['section']}>
 							<h4 className={styles['heading']}>
@@ -224,7 +232,7 @@ export function SubagentCard({ row }: SubagentCardProps): ReactNode {
 							/>
 						</section>
 					)}
-					{openable ? (
+					{openable && linked.kind !== 'unreadable' ? (
 						<button
 							className={styles['open']}
 							type='button'

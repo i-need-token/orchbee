@@ -11,6 +11,7 @@ import type {
 	LiveInterfaceReading,
 } from './agent-conversation-live-contract';
 import { LiveRecordFeed } from './LiveRecordFeed';
+import { SubagentStates } from './SubagentStates';
 
 const OPENING: LiveConversationReading = { kind: 'opening' };
 const FAILED: LiveConversationReading = { kind: 'failed' };
@@ -33,9 +34,21 @@ export class RecordConversation implements LiveConversation {
 	readonly #listeners = new Set<() => void>();
 	readonly #live: LiveTranscript;
 	#reading: LiveConversationReading = OPENING;
+	/** How the subagents stand whose states this record leaves open; null where nothing shows them. */
+	readonly #subagents: SubagentStates | null;
 
-	constructor({ act, activity, context, source }: LiveConversationOptions) {
+	constructor({ act, activity, context, source, subagents }: LiveConversationOptions) {
 		this.#activity = activity;
+		this.#subagents =
+			subagents === null
+				? null
+				: new SubagentStates({
+						client: this.#client,
+						records: subagents,
+						source,
+						told: (states) => this.#feed?.setSubagentStates(states),
+						workspace: context.workspace,
+					});
 		// Antigravity CLI is the one Agent whose screen the Session acts on.
 		const acts = source === 'antigravity' ? act : null;
 		this.#live = new LiveTranscript(
@@ -45,11 +58,10 @@ export class RecordConversation implements LiveConversation {
 			{
 				conversation: (conversation, unread) => {
 					if (this.#disposed || this.#reading.kind === 'failed') return;
-					if (this.#feed !== null) {
-						this.#feed.show(conversation, unread);
-						return;
-					}
-					this.#open(new LiveRecordFeed(conversation, unread, this.#activity, acts));
+					if (this.#feed === null) {
+						this.#open(new LiveRecordFeed(conversation, unread, this.#activity, acts));
+					} else this.#feed.show(conversation, unread);
+					this.#subagents?.watch(conversation.background);
 				},
 				failed: () => {
 					if (!this.#disposed) this.#set(FAILED);
@@ -60,6 +72,7 @@ export class RecordConversation implements LiveConversation {
 			this.#open(
 				new LiveRecordFeed(
 					{
+						background: [],
 						entries: [],
 						id: source,
 						parent: null,
@@ -111,6 +124,7 @@ export class RecordConversation implements LiveConversation {
 	dispose(): void {
 		if (this.#disposed) return;
 		this.#disposed = true;
+		this.#subagents?.dispose();
 		this.#live.dispose();
 		this.#client.dispose();
 		this.#feed?.dispose();

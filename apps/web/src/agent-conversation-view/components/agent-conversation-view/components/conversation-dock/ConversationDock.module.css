@@ -4,3 +4,12 @@
 	flex: none;
 	flex-direction: column;
 }
+
+/* The background tasks above what takes the input box's place, in the column the box would use. */
+.background {
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: calc(var(--ob-ref-container-3xl) + 2 * var(--ob-ref-space-4));
+	margin-inline: auto;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-4) 0;
+}

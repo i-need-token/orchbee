@@ -27,6 +27,7 @@ import type {
 	ConversationUnrecognized,
 	ConversationUserMessage,
 } from '../agent-conversation-model';
+import { BackgroundTasks } from './BackgroundTasks';
 import {
 	ConversationAssembler,
 	type DraftSeparator,
@@ -66,6 +67,7 @@ import {
 	settleUnresolvedSteps,
 	startedSubagent,
 	stepCommand,
+	subagentOnItsWay,
 	taggedText,
 	TEXT_LIMITS,
 	toolStep,
@@ -84,6 +86,8 @@ const BOOKKEEPING: ReadonlyMap<string, RecordLanding> = new Map([
 	['api-request-route', 'internal'],
 	['api-request-shape', 'internal'],
 	['atis-latch', 'internal'],
+	// A call that starts while its answer is still being written, whose own record follows.
+	['call-started', 'duplicate'],
 	['cost-state', 'later'],
 	['data-flow-incomplete', 'internal'],
 	['data-flow-records', 'internal'],
@@ -208,6 +212,11 @@ const TASK_STATES: ReadonlyMap<string, NonNullable<ConversationTaskReport['state
 	['stopped', 'stopped'],
 ]);
 
+/** A subagent that says it is done while what it started itself goes on, after which it reports again. */
+const WAITS_FOR_ITS_OWN = /^Agent ".*" is waiting on its own background work/su;
+/** What Claude Code says of what an earlier run of it left going, all of which ended with that run. */
+const LEFT_BY_EARLIER_RUN = /before the previous session ended/u;
+
 const PLAN_STATUSES: ReadonlyMap<string, ConversationPlanEntry['status']> = new Map([
 	['completed', 'completed'],
 	['in_progress', 'in-progress'],
@@ -266,6 +275,7 @@ const claudeRecord = z.object({
 	sessionId: optionalString,
 	subtype: optionalString,
 	summary: optionalString,
+	taskId: optionalString,
 	thinkingDurationMs: optionalNumber,
 	timestamp: optionalString,
 	toolUseResult: z.unknown().optional(),
@@ -331,6 +341,7 @@ const toolInput = z.object({
 	effort: optionalString,
 	file_path: optionalString,
 	glob: optionalString,
+	id: optionalString,
 	message: optionalString,
 	model: optionalString,
 	new_string: optionalString,
@@ -404,8 +415,32 @@ const stopResult = z.object({
 	task_id: optionalString,
 	task_type: optionalString,
 });
-const cronResult = z.object({ humanSchedule: optionalString });
-const monitorResult = z.object({ taskId: optionalString });
+/** A schedule, as the call that sets it, a list of them, or a run that takes them over states it. */
+const cronJob = z.object({
+	createdAt: optionalNumber,
+	humanSchedule: optionalString,
+	id: z.string(),
+	maxAgeMs: optionalNumber,
+	nextFireAt: optionalNumber,
+	prompt: optionalString,
+	recurring: optionalBoolean,
+});
+const cronList = z.object({ jobs: z.array(cronJob) });
+const cronCarry = z.object({
+	ended: z.array(z.string()).catch([]),
+	tasks: z.array(cronJob).catch([]),
+});
+const monitorResult = z.object({
+	persistent: optionalBoolean,
+	taskId: optionalString,
+	timeoutMs: optionalNumber,
+});
+const taskStatus = z.object({
+	description: optionalString,
+	status: z.string(),
+	taskId: z.string(),
+	taskType: optionalString,
+});
 const fetchResult = z.object({ code: optionalNumber, url: optionalString });
 const webSearchResult = z.object({ results: z.array(z.unknown()).catch([]) });
 const webSearchHits = z.object({
@@ -732,11 +767,6 @@ const ENDED_SUBAGENTS: ReadonlyMap<
 	['stopped', 'stopped'],
 ]);
 
-/** Whether a subagent's state is still one that a later report may end. */
-function subagentOnItsWay(subagent: ConversationSubagent): boolean {
-	return subagent.state === 'running' || subagent.state === 'starting';
-}
-
 /**
  * A person's message split at the blocks they pasted, with its text as the line holds it at `path`;
  * empty where they pasted none.
@@ -804,6 +834,10 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 	readonly #tasks = new Map<string, DraftToolStep>();
 	/** Subagents by their conversation's id, which a message that wakes one names. */
 	readonly #subagents = new Map<string, DraftToolStep>();
+	/** What goes on in the background, by the same ids, and schedules by theirs. */
+	readonly #background = new BackgroundTasks();
+	/** The schedules that fire again and again, by their ids. */
+	readonly #recurring = new Set<string>();
 	/** The person's messages by the records a file they attached may follow: theirs and each file's. */
 	readonly #attaching = new Map<string, DraftUserMessage>();
 	/** The shell command a person ran, until its output arrives. */
@@ -936,7 +970,10 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				turn.ending = 'failed';
 			}
 			placeRequests(turn, this.#questions, this.#approvals);
-			settleUnresolvedSteps(turn, this.#resolved);
+			// One in the background goes on after the turn, and Claude Code reports each that ends.
+			settleUnresolvedSteps(turn, this.#resolved, ({ conversation }) =>
+				conversation === null ? false : this.#background.get(conversation.id) !== undefined,
+			);
 		};
 		for (const { assembler, separator } of rewindSeparators) {
 			separator.turns = assembler
@@ -945,6 +982,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		}
 		const entries = main.finish(settle);
 		return {
+			background: this.#background.list(),
 			entries,
 			id: this.#id ?? this.#context.id ?? 'claude-code',
 			parent: this.#parent,
@@ -1303,7 +1341,11 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 	): ConversationTaskReport {
 		const callId = taggedText(text, 'tool-use-id');
 		const taskId = taggedText(text, 'task-id');
-		const state = TASK_STATES.get(taggedText(text, 'status') ?? '') ?? null;
+		const summary = taggedText(text, 'summary') ?? '';
+		const state = WAITS_FOR_ITS_OWN.test(summary)
+			? null
+			: (TASK_STATES.get(taggedText(text, 'status') ?? '') ?? null);
+		if (LEFT_BY_EARLIER_RUN.test(summary)) this.#endRun();
 		const resultText = taggedText(text, 'result');
 		const result =
 			resultText === null || resultText === ''
@@ -1321,7 +1363,11 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		if (step !== undefined && step.subagent !== null && ended !== undefined) {
 			step.subagent = { ...step.subagent, result: result ?? step.subagent.result, state: ended };
 		}
-		const exit = /exit code (\d+)/iu.exec(taggedText(text, 'summary') ?? '')?.[1];
+		const reported = taskId ?? step?.backgroundId ?? step?.subagent?.conversation?.id;
+		if (state !== null && reported !== undefined && reported !== null) {
+			this.#background.end(reported);
+		}
+		const exit = /exit code (\d+)/iu.exec(summary)?.[1];
 		return {
 			exitCode: exit === undefined ? null : Number(exit),
 			result,
@@ -1329,6 +1375,63 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			stepId: step?.id ?? null,
 			target: step === undefined ? null : targetOf(step),
 		};
+	}
+
+	/** Ends all that a run of Claude Code had going but its schedules, as the next run says of it. */
+	#endRun(): void {
+		this.#background.endWhere(({ kind }) => kind !== 'schedule' && kind !== 'subagent');
+		this.#endSubagents();
+	}
+
+	/** Ends every subagent in the background, as when the person stops them all. */
+	#endSubagents(): void {
+		for (const { id, kind } of this.#background.list()) {
+			if (kind !== 'subagent') continue;
+			this.#background.end(id);
+			const card = this.#subagents.get(id);
+			if (card !== undefined && card.subagent !== null && subagentOnItsWay(card.subagent)) {
+				card.subagent = { ...card.subagent, state: 'stopped' };
+			}
+		}
+	}
+
+	/** A schedule as a record states it: among the background tasks from now on, or brought up to date. */
+	#scheduled(job: z.infer<typeof cronJob>, step: DraftToolStep | null): void {
+		const { id } = job;
+		const known = this.#background.get(id);
+		if (step !== null) this.#tasks.set(id, step);
+		if (job.recurring === true) this.#recurring.add(id);
+		const startedAt = known?.startedAt ?? job.createdAt ?? step?.time ?? null;
+		this.#background.start(id, {
+			endsAt:
+				job.maxAgeMs === undefined || startedAt === null
+					? (known?.endsAt ?? null)
+					: startedAt + job.maxAgeMs,
+			kind: 'schedule',
+			nextFireAt: job.nextFireAt ?? known?.nextFireAt ?? null,
+			startedAt,
+			stepId: step?.id ?? known?.stepId ?? null,
+			title: known?.title ?? step?.subject ?? firstLine(job.prompt ?? ''),
+		});
+	}
+
+	/** Takes note that a schedule fired: one that fires again says only then when it does next. */
+	#fired(id: string): void {
+		const set = this.#background.get(id);
+		if (set === undefined) return;
+		if (this.#recurring.has(id)) this.#background.start(id, { ...set, nextFireAt: null });
+		else this.#background.end(id);
+	}
+
+	/** Puts a subagent in the background, at work from `time`. */
+	#subagentAtWork(id: string, name: string | null, stepId: string, time: number | null): void {
+		this.#background.start(id, {
+			conversation: { id },
+			kind: 'subagent',
+			startedAt: time,
+			stepId,
+			title: name ?? '',
+		});
 	}
 
 	/**
@@ -1475,10 +1578,12 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				step.command = stepCommand(input.command ?? '', null);
 				break;
 			case 'schedule':
-				step.schedule =
-					name === 'CronDelete'
-						? { afterMs: null, change: 'cancelled', description: null }
-						: { afterMs: null, change: 'set', description: input.cron ?? null };
+				if (name === 'CronDelete') {
+					step.schedule = { afterMs: null, change: 'cancelled', description: null };
+					step.target = { id: input.id ?? null, kind: 'task', name: null };
+				} else {
+					step.schedule = { afterMs: null, change: 'set', description: input.cron ?? null };
+				}
 				break;
 			case 'search':
 				step.scope = input.path ?? input.glob ?? null;
@@ -1605,8 +1710,18 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			case 'monitor': {
 				const monitor = monitorResult.safeParse(result);
 				if (monitor.success && monitor.data.taskId !== undefined) {
-					step.backgroundId = monitor.data.taskId;
-					this.#tasks.set(monitor.data.taskId, step);
+					const { persistent, taskId, timeoutMs } = monitor.data;
+					step.backgroundId = taskId;
+					this.#tasks.set(taskId, step);
+					// Claude Code stops one at its limit, and often leaves the stop out of the record.
+					const limited = persistent !== true && timeoutMs !== undefined && step.time !== null;
+					this.#background.start(taskId, {
+						endsAt: limited ? (step.time ?? 0) + timeoutMs : null,
+						kind: 'monitor',
+						startedAt: step.time,
+						stepId: step.id,
+						title: step.subject ?? '',
+					});
 				}
 				break;
 			}
@@ -1614,11 +1729,18 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				this.#readResult(step, result);
 				break;
 			case 'schedule': {
-				const cron = cronResult.safeParse(result);
-				const description = cron.success ? cron.data.humanSchedule : undefined;
-				if (step.schedule?.change === 'set' && description !== undefined) {
+				if (step.schedule?.change === 'cancelled') {
+					const cancelled = step.target?.id ?? null;
+					if (status === 'succeeded' && cancelled !== null) this.#background.end(cancelled);
+					break;
+				}
+				const cron = cronJob.safeParse(result);
+				if (!cron.success) break;
+				const description = cron.data.humanSchedule;
+				if (description !== undefined) {
 					step.schedule = { afterMs: null, change: 'set', description };
 				}
+				this.#scheduled(cron.data, step);
 				break;
 			}
 			case 'search': {
@@ -1636,6 +1758,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				status = this.#webResult(step, result, status);
 				break;
 			default:
+				if (step.toolName === 'CronList') this.#listedSchedules(result);
 				break;
 		}
 		if (step.subagent !== null) status = this.#agentResult(step, result, status, line);
@@ -1694,6 +1817,12 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			settled = 'background';
 			step.backgroundId = backgroundId;
 			this.#tasks.set(backgroundId, step);
+			this.#background.start(backgroundId, {
+				kind: 'command',
+				startedAt: step.time,
+				stepId: step.id,
+				title: firstLine(command.commandLine),
+			});
 		}
 		const saved = data?.persistedOutputPath;
 		if (saved !== undefined) step.outputCut = { kind: 'file', path: saved };
@@ -1732,6 +1861,17 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		if (card?.subagent !== null && card?.subagent !== undefined) {
 			card.subagent = { ...card.subagent, state: 'running' };
 		}
+		this.#subagentAtWork(woken, step.target.name, card?.id ?? step.id, step.time);
+	}
+
+	/** The schedules Claude Code lists, which leaves out every one that ended. */
+	#listedSchedules(result: unknown): void {
+		const listed = cronList.safeParse(result);
+		if (!listed.success) return;
+		const { jobs } = listed.data;
+		const ids = new Set(jobs.map(({ id }) => id));
+		this.#background.endWhere(({ id, kind }) => kind === 'schedule' && !ids.has(id));
+		for (const job of jobs) this.#scheduled(job, null);
 	}
 
 	/** Which background task or subagent a stop step stopped. */
@@ -1740,6 +1880,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		if (!stopped.success) return;
 		const { command: commandLine, task_id: taskId, task_type: taskType } = stopped.data;
 		const id = taskId ?? step.target?.id ?? null;
+		if (id !== null) this.#background.end(id);
 		const stoppedStep = id === null ? undefined : (this.#subagents.get(id) ?? this.#tasks.get(id));
 		const subagent = stoppedStep?.subagent ?? null;
 		if (taskType === 'local_agent' || subagent !== null) {
@@ -1796,6 +1937,9 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			if (agentStatus === 'async_launched' || agentStatus === 'forked') {
 				settled = 'background';
 				subagent = { ...subagent, background: true };
+				if (agentId !== undefined) {
+					this.#subagentAtWork(agentId, subagent.name, step.id, step.time);
+				}
 			} else if (agentStatus === 'completed' && subagentOnItsWay(subagent)) {
 				const text = plainText(content);
 				const path = ['toolUseResult', 'content'];
@@ -1869,7 +2013,8 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		const time = recordTime(record.timestamp);
 		const id = String(line.start);
 		const content = plainText(record.content);
-		const notice = (topic: ConversationNoticeTopic): void => {
+		/** A notice in Claude Code's words, with the step that set what it is about, where one did. */
+		const notice = (topic: ConversationNoticeTopic, step?: DraftToolStep): void => {
 			const text = lineText(
 				line,
 				content === '' ? (record.subtype ?? '') : content,
@@ -1877,7 +2022,11 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				'text',
 				TEXT_LIMITS.notice,
 			);
-			events.push({ item: noticeItem(id, time, topic, text), kind: 'item' });
+			const task: ConversationTaskReport | null =
+				step === undefined
+					? null
+					: { exitCode: null, result: null, state: null, stepId: step.id, target: targetOf(step) };
+			events.push({ item: noticeItem(id, time, topic, text, { task }), kind: 'item' });
 		};
 		const type = `system/${record.subtype ?? ''}`;
 		switch (record.subtype) {
@@ -1937,19 +2086,53 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			}
 			case 'agents_killed':
 				this.#census.count(type, 'notice');
+				this.#endSubagents();
 				notice('subagents-stopped');
 				return;
 			case 'informational':
 				this.#census.count(type, 'notice');
 				notice('system');
 				return;
-			case 'scheduled_task_fire':
+			case 'scheduled_task_fire': {
 				this.#census.count(type, 'trigger');
-				notice('schedule');
+				const { taskId } = record;
+				const step = taskId === undefined ? undefined : this.#tasks.get(taskId);
+				if (taskId !== undefined) this.#fired(taskId);
+				notice('schedule', step);
 				return;
+			}
 			default:
 				events.push(this.#unrecognized(line, type, 'record'));
 		}
+	}
+
+	/** The schedules a run took over from the one before, and those that ended in between. */
+	#carriedSchedules(attachment: unknown): void {
+		const carried = cronCarry.safeParse(attachment);
+		if (!carried.success) return;
+		for (const id of carried.data.ended) this.#background.end(id);
+		for (const job of carried.data.tasks) this.#scheduled(job, null);
+	}
+
+	/** How a background task stands, as Claude Code reminds the model of it. */
+	#taskStatus(attachment: unknown): void {
+		const stated = taskStatus.safeParse(attachment);
+		if (!stated.success) return;
+		const { description = '', status, taskId: id, taskType } = stated.data;
+		if (status !== 'running') {
+			this.#background.end(id);
+			return;
+		}
+		if (this.#background.get(id) !== undefined) return;
+		const stepId = this.#tasks.get(id)?.id ?? null;
+		const agent = taskType === 'local_agent';
+		this.#background.start(id, {
+			conversation: agent ? { id } : null,
+			kind: agent ? 'subagent' : 'command',
+			startedAt: null,
+			stepId,
+			title: firstLine(description),
+		});
 	}
 
 	#attachment(record: ClaudeRecordValue, line: JsonlLine, events: ClaudeEvent[]): void {
@@ -1960,6 +2143,8 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		}
 		const attachment = parsed.data;
 		const type = `attachment/${attachment.type}`;
+		if (attachment.type === 'session_cron_carry') this.#carriedSchedules(record.attachment);
+		else if (attachment.type === 'task_status') this.#taskStatus(record.attachment);
 		const hidden = HIDDEN_ATTACHMENTS.get(attachment.type);
 		if (hidden !== undefined) {
 			this.#census.count(type, hidden);

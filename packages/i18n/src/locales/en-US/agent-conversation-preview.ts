@@ -79,6 +79,7 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.form.noticeHook': 'Hook',
 	'agentConversationPreview.form.noticeMessage': 'Message from another Agent',
 	'agentConversationPreview.form.noticeRecap': 'Recap',
+	'agentConversationPreview.form.noticeRestarted': 'Restarted',
 	'agentConversationPreview.form.noticeSchedule': 'Schedule',
 	'agentConversationPreview.form.noticeSubagentsStopped': 'Subagents stopped',
 	'agentConversationPreview.form.noticeSystem': 'System notice',

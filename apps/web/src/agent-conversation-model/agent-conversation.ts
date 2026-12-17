@@ -26,6 +26,12 @@ export interface AgentConversation {
 	readonly parent: ConversationLink | null;
 	/** The pull request the Agent opened, the last where it opened several; null for none. */
 	readonly pullRequest: ConversationPullRequest | null;
+	/**
+	 * What the Agent started and went on without waiting for, and has not reported ended, in the order
+	 * it started. A subagent whose state is `unknown` here may have ended without the conversation
+	 * being told, which its own conversation knows.
+	 */
+	readonly background: readonly BackgroundTask[];
 }
 
 /** A pull request an Agent opened, as it recorded it. */
@@ -442,6 +448,26 @@ export interface ConversationLink {
 	readonly id: string;
 }
 
+/** Something the Agent started and went on without waiting for: a command, a subagent, a watch or a schedule. */
+export interface BackgroundTask {
+	readonly id: string;
+	readonly kind: 'command' | 'monitor' | 'schedule' | 'subagent';
+	/** The command, the subagent's name, or what the schedule does. */
+	readonly title: string;
+	/** As the Agent last reported it; `unknown` where its reports no longer tell. */
+	readonly state: 'running' | 'unknown' | 'waiting';
+	readonly startedAt: number | null;
+	/** When a schedule fires next. */
+	readonly nextFireAt: number | null;
+	/** When it is over by itself at the latest, reported or not; null where it goes on until it ends. */
+	readonly endsAt: number | null;
+	/** The step that started the task; null where the source does not tie it to one. */
+	readonly stepId: string | null;
+	/** A subagent's own conversation. */
+	readonly conversation: ConversationLink | null;
+	readonly canStop: boolean;
+}
+
 /**
  * Something the Agent was told or showed that neither person nor model wrote: a background task
  * finishing, a message from another Agent, a command's output, a recap.
@@ -464,8 +490,9 @@ export interface ConversationNotice extends ConversationItemBase {
 /**
  * What a notice is about: Orchbee stopped allowing the Agent's routine confirmations, a command's
  * output, a goal, a hook's message, a message from another Agent, a recap of what happened while the
- * person was away, a schedule that fired, all subagents stopped, a background task or subagent that
- * finished, or anything else the Agent showed.
+ * person was away, the Agent started again, which ended all it had running in the background, a
+ * schedule that fired, all subagents stopped, a background task or subagent that finished, or
+ * anything else the Agent showed.
  */
 export type ConversationNoticeTopic =
 	| 'auto-allow-stopped'
@@ -474,6 +501,7 @@ export type ConversationNoticeTopic =
 	| 'hook'
 	| 'message'
 	| 'recap'
+	| 'restarted'
 	| 'schedule'
 	| 'subagents-stopped'
 	| 'system'

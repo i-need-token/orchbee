@@ -59,19 +59,25 @@ export interface WorkbenchAgentConversationFollow {
 	close(): void;
 }
 
+/** A subagent that works for a conversation, its own or one of theirs, by the ID its card links. */
+export interface WorkbenchConversationSubagent {
+	readonly id: string;
+	/** The Agent whose conversation it works for, which says where its record lies. */
+	readonly provider: WorkbenchConversationProvider;
+}
+
 /**
  * The conversations of the Agents in the Session's terminals, read from the Agents' own records on
  * the terminals' machines only while a view shows them; nothing keeps a copy.
  */
 export interface WorkbenchAgentConversations {
 	/**
-	 * Follows the conversation the Agent in a Presentation's terminal holds now, or with `subagentId`
-	 * that of a subagent this conversation started, by the ID its card links, which the Session names
-	 * only for Antigravity CLI and only while the Agent's own files show the conversation started it.
+	 * Follows the conversation the Agent in a Presentation's terminal holds now, or that of a
+	 * `subagent` that works for it, whose record is found only among the files of that conversation.
 	 */
 	follow(
 		presentationId: TerminalPresentationId,
-		subagentId: string | null,
+		subagent: WorkbenchConversationSubagent | null,
 	): WorkbenchAgentConversationFollow;
 }
 

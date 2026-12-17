@@ -36,6 +36,7 @@ const ICONS: Readonly<Record<ConversationNoticeTopic, ProductIconName>> = {
 	hook: 'tools',
 	message: 'output',
 	recap: 'history',
+	restarted: 'stop',
 	schedule: 'bell',
 	'subagents-stopped': 'stop',
 	system: 'info',
@@ -127,6 +128,8 @@ function noticeText(
 					});
 		case 'hook':
 			return intl.formatMessage(messages.noticeHook);
+		case 'restarted':
+			return intl.formatMessage(messages.noticeRestarted);
 		case 'subagents-stopped':
 			return intl.formatMessage(messages.noticeSubagentsStopped);
 		case 'goal':
@@ -154,6 +157,7 @@ function opens(notice: ConversationNotice, task: TaskNotice | null): boolean {
 			return true;
 		case 'auto-allow-stopped':
 		case 'goal':
+		case 'restarted':
 		case 'subagents-stopped':
 			return false;
 		case 'schedule':
@@ -185,7 +189,7 @@ export function NoticeLine({ row }: NoticeLineProps): ReactNode {
 	else if (task.kind === 'message') text = messageText(intl, task);
 	else text = subagentText(intl, task);
 	const expandable = opens(notice, task);
-	const source = task?.stepId ?? null;
+	const source = task?.stepId ?? notice.task?.stepId ?? null;
 	const result = notice.task?.result ?? null;
 	const line = (
 		<>

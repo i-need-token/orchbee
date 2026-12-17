@@ -189,6 +189,11 @@ export function startedSubagent(
 	};
 }
 
+/** Whether a subagent's state is still one that a later report may end. */
+export function subagentOnItsWay({ state }: ConversationSubagent): boolean {
+	return state === 'running' || state === 'starting';
+}
+
 /** A person's message as its record first says it; any files, parts or output follow. */
 export function userMessageItem(
 	id: string,
@@ -276,11 +281,13 @@ export function quietTurn(turn: DraftTurn): boolean {
 /**
  * Settles the steps of a turn whose record ends before their result: on their way while the turn is,
  * cut short where the person stopped it, and otherwise not known. A subagent that no report says
- * ended is on its way while the turn is, and otherwise in a state the records no longer tell.
+ * ended is on its way while the turn is, or while the record `tells` that it works all the same, and
+ * otherwise in a state the records no longer tell.
  */
 export function settleUnresolvedSteps(
 	turn: DraftTurn,
 	resolved: ReadonlySet<ConversationItem>,
+	tells: (subagent: ConversationSubagent) => boolean = () => false,
 ): void {
 	let status: ConversationToolStatus = 'unknown';
 	if (turn.ending === 'unfinished') status = 'running';
@@ -289,15 +296,16 @@ export function settleUnresolvedSteps(
 	// record grows settles each step afresh.
 	turn.items = turn.items.map((item) => {
 		if (item.kind !== 'tool') return item;
-		const state = item.subagent?.state;
-		const ended =
-			item.subagent !== null &&
+		const { subagent } = item;
+		const untold =
+			subagent !== null &&
+			subagentOnItsWay(subagent) &&
 			turn.ending !== 'unfinished' &&
-			(state === 'running' || state === 'starting');
+			!tells(subagent);
 		const unresolved = !resolved.has(item) && item.status === 'unknown';
-		if (!ended && !unresolved) return item;
+		if (!untold && !unresolved) return item;
 		const step: DraftToolStep = { ...item };
-		if (ended && step.subagent !== null) step.subagent = { ...step.subagent, state: 'unknown' };
+		if (untold) step.subagent = { ...subagent, state: 'unknown' };
 		if (unresolved) step.status = status;
 		return step;
 	});

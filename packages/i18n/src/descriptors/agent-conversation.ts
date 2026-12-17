@@ -497,6 +497,10 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.notice.recap',
 		'Line that opens the recap the Agent wrote of what happened while the person was away.',
 	),
+	noticeRestarted: message(
+		'agentConversation.notice.restarted',
+		'Line: the Agent started again, which ended every subagent and task it had running in the background.',
+	),
 	noticeSubagentsStopped: message(
 		'agentConversation.notice.subagentsStopped',
 		'Line: every subagent was stopped.',

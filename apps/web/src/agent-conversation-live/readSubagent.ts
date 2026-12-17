@@ -4,7 +4,17 @@ import type {
 	LiveConversationFeed,
 	LiveSubagentRecords,
 } from './agent-conversation-live-contract';
+import { readRecord } from './readRecord';
 import { RecordConversation } from './RecordConversation';
+
+interface SubagentReading {
+	readonly link: ConversationLink;
+	/** The conversation that started it. */
+	readonly main: LiveConversationFeed;
+	/** Whether it shows as a conversation of its own, its own subagents' cards included. */
+	readonly opened: boolean;
+	readonly subagents: LiveSubagentRecords;
+}
 
 interface SubagentReadingListener {
 	/** The record's first part is read; the feed goes on with the rest and with what is written later. */
@@ -18,35 +28,30 @@ interface SubagentReadingListener {
  * window follows until what this returns is called. One that has written no record yet is waited for.
  */
 export function readSubagent(
-	main: LiveConversationFeed,
-	subagents: LiveSubagentRecords,
-	link: ConversationLink,
+	{ link, main, opened, subagents }: SubagentReading,
 	listener: SubagentReadingListener,
 ): () => void {
 	const { source, workspace } = main.current().conversation;
-	const follow = subagents.follow(link);
 	const conversation = new RecordConversation({
 		act: null,
 		activity: 'unknown',
 		context: { id: link.id, workspace },
 		source,
+		subagents: opened ? subagents : null,
 	});
 	const stopReading = conversation.subscribe(() => {
 		const reading = conversation.getSnapshot();
 		if (reading.kind === 'shown') listener.shown(conversation, reading.feed);
 		else if (reading.kind === 'failed') listener.unreadable();
 	});
-	const take = (): void => {
-		const record = follow.getSnapshot();
-		if (record.kind === 'file') conversation.update(record.file, record.size);
-		else if (record.kind === 'unreadable') listener.unreadable();
-	};
-	const stopFollowing = follow.subscribe(take);
-	take();
+	const stopFollowing = readRecord(
+		subagents.follow(link),
+		(file, size) => conversation.update(file, size),
+		() => listener.unreadable(),
+	);
 	return () => {
 		stopFollowing();
 		stopReading();
-		follow.close();
 		conversation.dispose();
 	};
 }

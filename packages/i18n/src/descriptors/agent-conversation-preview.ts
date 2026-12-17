@@ -336,6 +336,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.form.noticeRecap',
 		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a recap the Agent was shown.',
 	),
+	formNoticeRestarted: message(
+		'agentConversationPreview.form.noticeRestarted',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a notice that the Agent started again.',
+	),
 	formNoticeSchedule: message(
 		'agentConversationPreview.form.noticeSchedule',
 		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: a notice from a schedule.',
