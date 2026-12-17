@@ -7,10 +7,12 @@ mod agent_interfaces;
 mod agent_view;
 mod configured_commands;
 mod events;
+mod leave_checks;
 mod pages;
 mod pane_graphics;
 use crate::local_terminal_service::LocalTerminalService;
 pub(crate) use agent_conversations::AgentConversations;
+pub(crate) use leave_checks::leave_checked;
 use orchbee_server::WorkbenchReadOrNavigationRequest;
 use orchbee_workbench_protocol::{
     LaunchProfileCatalogOutcome, ProtocolVersion, WorkbenchAction, WorkbenchCommandOutcome,
@@ -135,6 +137,7 @@ impl WorkbenchService {
             conversations: Arc::default(),
             interfaces: agent_interfaces::AgentInterfaces::default(),
             page_operations: pages::PageOperations::default(),
+            leave_checks: leave_checks::LeaveChecks::default(),
         }
     }
 
@@ -154,7 +157,22 @@ impl WorkbenchService {
         reader: orchbee_server::PublicationReader,
         agent_pages_refused: bool,
     ) -> WorkbenchExecution {
-        let permitted = match &request {
+        match self.refusal(&request, reader, agent_pages_refused) {
+            Some(refused) => WorkbenchExecution::Response(refused),
+            None => self.dispatch(request, reader, None),
+        }
+    }
+
+    /// The answer that refuses `request` before it runs: the service's policy does not permit
+    /// it, it is withheld, it is a page request refused while Agents may not use web pages, or it
+    /// closes something its Client cannot read.
+    fn refusal(
+        &self,
+        request: &WorkbenchRequest,
+        reader: orchbee_server::PublicationReader,
+        agent_pages_refused: bool,
+    ) -> Option<WorkbenchResponse> {
+        let permitted = match request {
             WorkbenchRequest::PaneGraphics(_) | WorkbenchRequest::ConfiguredCommand(_) | WorkbenchRequest::Events(_) => false,
             // Only the Client connection's lifecycle owner records a Session stop.
             WorkbenchRequest::SessionStop(_) => false,
@@ -321,17 +339,28 @@ impl WorkbenchService {
             WorkbenchRequest::Command(_) => self.policy.manage_navigation,
         };
         if !permitted {
-            return WorkbenchExecution::Response(unavailable_or_denied(request, true));
+            return Some(unavailable_or_denied(request.clone(), true));
         }
-        if withheld_agent_integration_enable(&request) {
-            return WorkbenchExecution::Response(unavailable_or_denied(request, false));
+        if withheld_agent_integration_enable(request) {
+            return Some(unavailable_or_denied(request.clone(), false));
         }
-        if agent_pages_refused && let Some(response) = self.agent_pages_refusal(&request) {
-            return WorkbenchExecution::Response(response);
+        if agent_pages_refused && let Some(response) = self.agent_pages_refusal(request) {
+            return Some(response);
         }
-        if self.terminals.workbench_closes_unread(&request, reader) {
-            return WorkbenchExecution::Response(busy_over_unread(request));
+        if self.terminals.workbench_closes_unread(request, reader) {
+            return Some(busy_over_unread(request.clone()));
         }
+        None
+    }
+
+    /// Runs `request`, which no policy refuses, at its owner. With `leave`, a request that unloads
+    /// pages first meets the leave gate of those pages, under the Session gate of its admission.
+    fn dispatch(
+        &self,
+        request: WorkbenchRequest,
+        reader: orchbee_server::PublicationReader,
+        leave: Option<&mut crate::page_registry::LeaveGate>,
+    ) -> WorkbenchExecution {
         match &request {
             WorkbenchRequest::PaneGraphics(_) | WorkbenchRequest::ConfiguredCommand(_) | WorkbenchRequest::Events(_) | WorkbenchRequest::SessionStop(_) | WorkbenchRequest::UpdateCheck(_) | WorkbenchRequest::MachineRelease(_) | WorkbenchRequest::WorkspaceGit(_) | WorkbenchRequest::PageHost(_) | WorkbenchRequest::PageOperation(_) => return WorkbenchExecution::Response(unavailable_or_denied(request, true)),
             WorkbenchRequest::Pages(request) => {
@@ -404,12 +433,12 @@ impl WorkbenchService {
             WorkbenchRequest::WorkspaceGroupClose(request) => {
                 return WorkbenchExecution::Response(WorkbenchResponse::WorkspaceGroupClose(
                     self.terminals
-                        .execute_workspace_group_close(request.clone()),
+                        .execute_workspace_group_close(request.clone(), leave),
                 ));
             }
             WorkbenchRequest::TabSetClose(request) => {
                 return WorkbenchExecution::Response(WorkbenchResponse::TabSetClose(
-                    self.terminals.execute_tab_set_close(request.clone()),
+                    self.terminals.execute_tab_set_close(request.clone(), leave),
                 ));
             }
             WorkbenchRequest::TabDuplicate(request) => {
@@ -424,7 +453,7 @@ impl WorkbenchService {
             }
             WorkbenchRequest::WorktreeOperation(operation) => {
                 return WorkbenchExecution::Response(WorkbenchResponse::WorktreeOperation(
-                    self.terminals.execute_worktree_operation(operation.clone()),
+                    self.terminals.execute_worktree_operation(operation.clone(), leave),
                 ));
             }
             WorkbenchRequest::Command(command)
@@ -437,6 +466,27 @@ impl WorkbenchService {
                 return WorkbenchExecution::Response(WorkbenchResponse::Command(
                     self.terminals.execute_workspace_directory(command.clone()),
                 ));
+            }
+            // A page that meets its leave gate moves under the same Session gate; otherwise it
+            // moves as the Workbench's other commands do, below.
+            WorkbenchRequest::Command(command)
+                if matches!(
+                    &command.action,
+                    WorkbenchAction::WebContentSetMachine { .. }
+                        | WorkbenchAction::WebContentSetProfile { .. }
+                ) =>
+            {
+                if let Some(leave) = leave {
+                    return WorkbenchExecution::Response(
+                        self.terminals
+                            .execute_web_content_move(
+                                command.clone(),
+                                leave,
+                                self.policy.manage_navigation,
+                            )
+                            .unwrap_or_else(|| unavailable_or_denied(request, false)),
+                    );
+                }
             }
             WorkbenchRequest::Command(command)
                 if matches!(&command.action, WorkbenchAction::WorkspaceSetMachine { .. }) =>
@@ -512,7 +562,7 @@ impl WorkbenchService {
             {
                 let response = self
                     .terminals
-                    .execute_workspace_close(command.clone())
+                    .execute_workspace_close(command.clone(), leave)
                     .map(WorkbenchResponse::Command);
                 return WorkbenchExecution::Response(
                     response.unwrap_or_else(|| unavailable_or_denied(request, false)),
@@ -542,7 +592,7 @@ impl WorkbenchService {
             {
                 let response = self
                     .terminals
-                    .execute_terminal_tab_close(command.clone())
+                    .execute_terminal_tab_close(command.clone(), leave)
                     .map(WorkbenchResponse::Command);
                 return WorkbenchExecution::Response(
                     response.unwrap_or_else(|| unavailable_or_denied(request, false)),
@@ -1336,6 +1386,8 @@ pub(crate) struct WorkbenchClientConnection<'a> {
     >,
     /// The page operations this connection waits for.
     page_operations: pages::PageOperations,
+    /// The leave checks this connection's commands wait for.
+    leave_checks: leave_checks::LeaveChecks,
 }
 impl WorkbenchClientConnection<'_> {
     /// Records whether the Client's handshake answer lists `configured-command-source-exited`.
@@ -1494,7 +1546,11 @@ impl WorkbenchClientConnection<'_> {
             WorkbenchRequest::PageOperation(request) => {
                 self.abandon_page_operation(&request.request_id);
             }
-            _ => {}
+            request => {
+                if let Some(request_id) = leave_checked(request) {
+                    self.abandon_leave_check(request_id);
+                }
+            }
         }
     }
     pub(crate) fn watch_changes(&self, signal: &Arc<orchbee_server::SessionChangeSignal>) {
@@ -1895,8 +1951,15 @@ impl WorkbenchClientConnection<'_> {
             ));
         }
         let agent_pages_refused = self.refuses_agent_pages();
+        let reader = self.named.reader();
+        // A Client that reads every page waits for the leave checks of the pages its command
+        // unloads; any other is refused the closes that hold pages and cannot name a page it
+        // would move.
+        if reader == orchbee_server::PublicationReader::Full && leave_checked(&request).is_some() {
+            return self.execute_leaving(request, agent_pages_refused);
+        }
         self.service
-            .execute_for(request, self.named.reader(), agent_pages_refused)
+            .execute_for(request, reader, agent_pages_refused)
     }
 
     /// Whether the Session refuses page requests from this Connection: the setting that lets

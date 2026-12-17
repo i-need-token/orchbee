@@ -161,7 +161,7 @@ fn exact_disposed_viewer_reuses_either_attach_form_without_old_host_cleanup() {
         service.start_close_maintenance().unwrap();
         assert!(matches!(
             service
-                .execute_terminal_tab_close(close.clone())
+                .execute_terminal_tab_close(close.clone(), None)
                 .unwrap()
                 .outcome,
             WorkbenchCommandOutcome::TabCloseAccepted { .. }

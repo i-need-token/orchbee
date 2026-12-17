@@ -544,16 +544,19 @@ fn unprovable_residue_is_not_resumable_and_keeps_the_held_workspace_for_explicit
     let current = snapshot(&fixture.service);
     let accepted = fixture
         .service
-        .execute_workspace_close(WorkbenchCommand {
-            protocol_version: ProtocolVersion,
-            request_id: id(70),
-            session_id: current.session_id,
-            expected_revision: current.revision,
-            action: WorkbenchAction::WorkspaceClose {
-                workspace_id: fixture.workspace.clone(),
-                leave_confirmed: false,
+        .execute_workspace_close(
+            WorkbenchCommand {
+                protocol_version: ProtocolVersion,
+                request_id: id(70),
+                session_id: current.session_id,
+                expected_revision: current.revision,
+                action: WorkbenchAction::WorkspaceClose {
+                    workspace_id: fixture.workspace.clone(),
+                    leave_confirmed: false,
+                },
             },
-        })
+            None,
+        )
         .unwrap();
     assert!(
         matches!(

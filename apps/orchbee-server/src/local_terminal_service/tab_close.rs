@@ -15,7 +15,8 @@ use orchbee_workbench_protocol::{
 
 use super::{LocalTerminalService, lease_expiry, placement, serving_placements, target_handle};
 use crate::{
-    session_coordinator::PostcommitCoordinationError,
+    page_registry::LeaveGate,
+    session_coordinator::{PostcommitCoordinationError, command_page_unsaved},
     terminal_coordinator::WorkerPlacement,
     worker_obcn_carrier::{WorkerOperationRequest, WorkerRequestError, WorkerResponseFailure},
     worker_registry::WorkerRegistry,
@@ -46,9 +47,12 @@ impl LocalTerminalService {
             .execute_project_dissolve_if_idle(command, &serving)
     }
 
+    /// Runs a Tab, Panel or content Close. With `leave`, it first meets the leave gate of the
+    /// pages it unloads, under the same Session gate as its admission.
     pub(crate) fn execute_terminal_tab_close(
         &self,
-        command: WorkbenchCommand,
+        mut command: WorkbenchCommand,
+        leave: Option<&mut LeaveGate>,
     ) -> Option<WorkbenchCommandResult> {
         if matches!(
             command.action,
@@ -56,7 +60,7 @@ impl LocalTerminalService {
                 | orchbee_workbench_protocol::WorkbenchAction::PanelCloseIfIdle { .. }
                 | orchbee_workbench_protocol::WorkbenchAction::ContentCloseIfIdle { .. }
         ) {
-            return self.execute_close_if_idle(command);
+            return self.execute_close_if_idle(command, leave);
         }
         let result = {
             let workers = self.workers.lock().ok();
@@ -65,6 +69,15 @@ impl LocalTerminalService {
                 .map(serving_placements)
                 .unwrap_or_default();
             let mut coordinator = self.coordinator.lock().ok()?;
+            if let Some(leave) = leave {
+                coordinator.continue_command(&mut command, leave);
+                if !coordinator.command_leaves(&command, leave) {
+                    return Some(command_page_unsaved(
+                        &command,
+                        coordinator.workbench_revision()?,
+                    ));
+                }
+            }
             coordinator.execute_terminal_tab_close(
                 command,
                 &serving,
@@ -112,15 +125,18 @@ impl LocalTerminalService {
         }
     }
 
+    /// Runs a Workspace Close. With `leave`, it first meets the leave gate of the pages it
+    /// unloads, under the same Session gate as its admission.
     pub(crate) fn execute_workspace_close(
         &self,
-        command: WorkbenchCommand,
+        mut command: WorkbenchCommand,
+        leave: Option<&mut LeaveGate>,
     ) -> Option<WorkbenchCommandResult> {
         if matches!(
             command.action,
             orchbee_workbench_protocol::WorkbenchAction::WorkspaceCloseIfIdle { .. }
         ) {
-            return self.execute_close_if_idle(command);
+            return self.execute_close_if_idle(command, leave);
         }
         let result = {
             let workers = self.workers.lock().ok();
@@ -129,6 +145,15 @@ impl LocalTerminalService {
                 .map(serving_placements)
                 .unwrap_or_default();
             let mut coordinator = self.coordinator.lock().ok()?;
+            if let Some(leave) = leave {
+                coordinator.continue_command(&mut command, leave);
+                if !coordinator.command_leaves(&command, leave) {
+                    return Some(command_page_unsaved(
+                        &command,
+                        coordinator.workbench_revision()?,
+                    ));
+                }
+            }
             coordinator.execute_workspace_close(
                 command,
                 &serving,

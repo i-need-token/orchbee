@@ -47,7 +47,9 @@ fn actual_full_carrier_backpressure_does_not_charge_the_close_step() {
         .map(|ordinal| handle.submit_lifecycle(foreign_query(ordinal)).unwrap())
         .collect();
     service.start_close_maintenance().unwrap();
-    let _accepted = service.execute_terminal_tab_close(close.clone()).unwrap();
+    let _accepted = service
+        .execute_terminal_tab_close(close.clone(), None)
+        .unwrap();
     let deadline = Instant::now() + Duration::from_secs(2);
     loop {
         let next = service
@@ -180,7 +182,9 @@ fn old_dispose_result_settles_after_actual_worker_replacement_without_adoption()
         close,
     } = fixture();
     service.start_close_maintenance().unwrap();
-    let _accepted = service.execute_terminal_tab_close(close.clone()).unwrap();
+    let _accepted = service
+        .execute_terminal_tab_close(close.clone(), None)
+        .unwrap();
     let query = lifecycle(&mut peer);
     reply(&mut peer, query, settled_page());
     let dispose = lifecycle(&mut peer);

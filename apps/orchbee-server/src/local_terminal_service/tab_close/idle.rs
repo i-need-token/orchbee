@@ -5,7 +5,8 @@
 //! inspection claims Worker Close ownership.
 use super::super::{LocalTerminalService, lease_expiry, serving_placements, target_handle};
 use super::evidence::CloseFacts;
-use crate::session_coordinator::{IdleCloseMember, ProcessObservationTarget};
+use crate::page_registry::LeaveGate;
+use crate::session_coordinator::{IdleCloseMember, ProcessObservationTarget, command_page_unsaved};
 use crate::terminal_coordinator::WorkerPlacement;
 use crate::worker_obcn_carrier::WorkerRequestHandle;
 use crate::worker_registry::WorkerRegistry;
@@ -32,19 +33,25 @@ impl LocalTerminalService {
     pub(super) fn execute_close_if_idle(
         &self,
         command: WorkbenchCommand,
+        leave: Option<&mut LeaveGate>,
     ) -> Option<WorkbenchCommandResult> {
-        self.execute_close_if_idle_with(command, |targets, deadline| {
+        self.execute_close_if_idle_with(command, leave, |targets, deadline| {
             self.request_close_facts(targets, deadline)
         })
     }
 
     /// `read` returns one entry per live target, in order, holding what was read by `deadline`.
+    /// With `leave`, the pages the Close unloads meet their leave gate once its terminals are
+    /// proven quiet, under the Session gate of its final admission; a content Close, which closes
+    /// its file or page as it is admitted, meets it first.
     pub(super) fn execute_close_if_idle_with(
         &self,
-        command: WorkbenchCommand,
+        mut command: WorkbenchCommand,
+        mut leave: Option<&mut LeaveGate>,
         read: impl FnOnce(Vec<ProcessObservationTarget>, Instant) -> Vec<CloseFacts>,
     ) -> Option<WorkbenchCommandResult> {
         let workspace = matches!(command.action, WorkbenchAction::WorkspaceCloseIfIdle { .. });
+        let content = matches!(command.action, WorkbenchAction::ContentCloseIfIdle { .. });
         let budget = if workspace {
             WORKSPACE_EVIDENCE_BUDGET
         } else {
@@ -59,6 +66,15 @@ impl LocalTerminalService {
                 .unwrap_or_default();
             let serving: Vec<_> = handles.iter().filter_map(WorkerPlacement::of).collect();
             let mut coordinator = self.coordinator.lock().ok()?;
+            if let Some(leave) = leave.as_deref_mut() {
+                coordinator.continue_command(&mut command, leave);
+                if content && !coordinator.command_leaves(&command, leave) {
+                    return Some(command_page_unsaved(
+                        &command,
+                        coordinator.workbench_revision()?,
+                    ));
+                }
+            }
             let prepared = if workspace {
                 coordinator.prepare_workspace_idle_close(command.clone(), &serving)
             } else {
@@ -77,6 +93,16 @@ impl LocalTerminalService {
                 .map(serving_placements)
                 .unwrap_or_default();
             let mut coordinator = self.coordinator.lock().ok()?;
+            if let Some(leave) = leave {
+                coordinator.continue_command(&mut command, leave);
+                if !content && proven_quiet(&proof) && !coordinator.command_leaves(&command, leave)
+                {
+                    return Some(command_page_unsaved(
+                        &command,
+                        coordinator.workbench_revision()?,
+                    ));
+                }
+            }
             let available = self.close_maintenance.available();
             if workspace {
                 coordinator.execute_workspace_close_with_idle_proof(
@@ -211,4 +237,20 @@ impl LocalTerminalService {
             }
         }
     }
+}
+
+/// Whether `proof` lets a conditional Close run unasked: each member never started, its machine
+/// stopped it for good, or its own evidence shows nothing beyond an idle shell. Final admission
+/// still compares each with the exact runtime it was read from.
+pub(in crate::local_terminal_service) fn proven_quiet(
+    proof: &[WorkbenchTabCloseMemberRuntime],
+) -> bool {
+    proof.iter().all(|member| {
+        matches!(
+            member,
+            WorkbenchTabCloseMemberRuntime::Uncreated { .. }
+                | WorkbenchTabCloseMemberRuntime::MachineStopped { .. }
+                | WorkbenchTabCloseMemberRuntime::QuietRuntime { .. }
+        )
+    })
 }

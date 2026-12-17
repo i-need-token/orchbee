@@ -49,6 +49,13 @@ pub(super) struct WorktreeOperations {
     pub(super) associations: Vec<super::worktree_membership::Association>,
 }
 
+impl WorktreeOperations {
+    /// Whether the Server already took the operation `operation_id`, which a Start then replays.
+    pub(super) fn holds(&self, operation_id: &WorkbenchRequestId) -> bool {
+        self.records.contains_key(operation_id)
+    }
+}
+
 impl WorkbenchAuthority {
     pub(super) fn worktrees_pending(&self) -> bool {
         self.worktrees

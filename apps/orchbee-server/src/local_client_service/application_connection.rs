@@ -47,8 +47,8 @@ fn admitted<Permit>(
 pub(super) struct ApplicationRequest {
     kind: ApplicationRequestKind,
     encoded_length: usize,
-    /// Asked again for an answer that waits on another party: it settles what the Server already
-    /// took, so a drain admits it as a read.
+    /// Asked again for an answer that waits on another party, as a page operation's or that of a
+    /// command waiting for its pages' leave checks does.
     awaited: bool,
 }
 #[derive(Clone)]
@@ -65,12 +65,14 @@ impl ApplicationRequest {
             ApplicationRequestKind::Agent(request) => effect::agent(request),
         }
     }
-    /// The effect the Server's course admits: a read for a request asked again for its answer.
+    /// The effect the Server's course admits, for a request asked again for its answer as the
+    /// answer it waits for settles.
     fn admission(&self) -> Effect {
-        if self.awaited {
-            Effect::Read
-        } else {
-            self.effect()
+        match &self.kind {
+            ApplicationRequestKind::Workbench(request) if self.awaited => {
+                effect::awaited_workbench(request)
+            }
+            _ => self.effect(),
         }
     }
     /// The same request, asked again for the answer it waits for.
@@ -98,11 +100,18 @@ impl ApplicationRequest {
             )
         )
     }
-    /// Whether both are the same page operation, which one stream at a time awaits.
-    pub(super) fn same_page_operation(&self, other: &Self) -> bool {
-        matches!((self.workbench(), other.workbench()),
-            (Some(WorkbenchRequest::PageOperation(left)), Some(WorkbenchRequest::PageOperation(right)))
-                if left.request_id == right.request_id)
+    /// Whether both are the same page operation, or the same command waiting for its pages'
+    /// leave checks, which one stream at a time awaits.
+    pub(super) fn same_awaited(&self, other: &Self) -> bool {
+        match (self.workbench(), other.workbench()) {
+            (
+                Some(WorkbenchRequest::PageOperation(left)),
+                Some(WorkbenchRequest::PageOperation(right)),
+            ) => left.request_id == right.request_id,
+            (Some(left), Some(right)) => crate::workbench_service::leave_checked(left)
+                .is_some_and(|left| crate::workbench_service::leave_checked(right) == Some(left)),
+            _ => false,
+        }
     }
     pub(super) fn shares_event_cursor(&self, other: &Self) -> bool {
         matches!((self.workbench(), other.workbench()),
@@ -607,16 +616,18 @@ where
                 let request = read_workbench_request(&mut Cursor::new(prefix).chain(&mut *stream))
                     .map_err(ApplicationConnectionError::Workbench)?;
                 let mut permit = admitted(admit(effect::workbench(&request)))?;
-                // Only a page operation's answer waits on another party.
-                let asked =
-                    matches!(request, WorkbenchRequest::PageOperation(_)).then(|| request.clone());
+                // A page operation's answer waits on the page host, as does that of a command
+                // waiting for its pages' leave checks.
+                let asked = (matches!(request, WorkbenchRequest::PageOperation(_))
+                    || crate::workbench_service::leave_checked(&request).is_some())
+                .then(|| request.clone());
                 let mut execution = execute_workbench(request);
-                // While it waits it holds no lease, and each later ask settles, as a read, what
-                // the Server already took.
+                // While it waits it holds no lease, and each later ask is admitted as what it
+                // does then.
                 while let (WorkbenchExecution::Pending, Some(request)) = (&execution, &asked) {
                     drop(permit);
                     await_answer()?;
-                    permit = admitted(admit(Effect::Read))?;
+                    permit = admitted(admit(effect::awaited_workbench(request)))?;
                     execution = execute_workbench(request.clone());
                 }
                 let WorkbenchExecution::Response(result) = execution else {

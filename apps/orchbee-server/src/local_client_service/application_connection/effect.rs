@@ -83,6 +83,16 @@ pub(super) fn agent(request: &AgentRequest) -> Effect {
     }
 }
 
+/// The effect of a Workbench request asked again for the answer it waits for. A page operation
+/// only settles what the Server already took, so a drain admits it as a read; a command that waited
+/// for its pages' leave checks then runs, as the intent it is.
+pub(super) fn awaited_workbench(request: &WorkbenchRequest) -> Effect {
+    match request {
+        WorkbenchRequest::PageOperation(_) => Read,
+        request => workbench(request),
+    }
+}
+
 pub(super) fn workbench(request: &WorkbenchRequest) -> Effect {
     match request {
         WorkbenchRequest::CloseOperationRead(_)

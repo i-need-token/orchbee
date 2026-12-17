@@ -73,6 +73,13 @@ pub(super) struct TabSetCloses {
     admitted: u64,
 }
 
+impl TabSetCloses {
+    /// Whether the Server already took the operation `operation_id`, which a Start then replays.
+    pub(super) fn holds(&self, operation_id: &WorkbenchRequestId) -> bool {
+        self.records.contains_key(operation_id)
+    }
+}
+
 impl TabSetCloseAdmission<'_> {
     #[must_use]
     pub fn condition(&self) -> Condition {

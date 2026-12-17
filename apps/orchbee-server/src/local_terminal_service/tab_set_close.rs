@@ -2,13 +2,20 @@
 //! terminals once, outside the gates; reads never start the submitter.
 use super::{
     LocalTerminalService, serving_placements,
-    tab_close::{evidence::CloseFacts, idle::WORKSPACE_EVIDENCE_BUDGET},
+    tab_close::{
+        evidence::CloseFacts,
+        idle::{WORKSPACE_EVIDENCE_BUDGET, proven_quiet},
+    },
     worker_identity,
 };
-use crate::session_coordinator::{ProcessObservationTarget, TabSetCloseStart};
+use crate::page_registry::LeaveGate;
+use crate::session_coordinator::{
+    ProcessObservationTarget, TabSetCloseStart, tab_set_page_unsaved,
+};
 use orchbee_workbench_protocol::{
-    ProtocolVersion, TabSetCloseAction as Action, TabSetCloseOutcome as Outcome,
-    TabSetCloseUnavailable as Unavailable, WorkbenchTabSetCloseRequest, WorkbenchTabSetCloseResult,
+    ProtocolVersion, TabSetCloseAction as Action, TabSetCloseCondition,
+    TabSetCloseOutcome as Outcome, TabSetCloseUnavailable as Unavailable, WorkbenchRequest,
+    WorkbenchTabSetCloseRequest, WorkbenchTabSetCloseResult,
 };
 use std::io;
 use std::{
@@ -25,9 +32,12 @@ pub(super) type CloseFactsRead<'a> =
     dyn Fn(Vec<ProcessObservationTarget>, Instant) -> Vec<CloseFacts> + 'a;
 
 impl LocalTerminalService {
+    /// Answers a set request. With `leave`, a Start first meets the leave gate of its members'
+    /// pages, under the same Session gate as its admission.
     pub(crate) fn execute_tab_set_close(
         self: &Arc<Self>,
         request: WorkbenchTabSetCloseRequest,
+        leave: Option<&mut LeaveGate>,
     ) -> WorkbenchTabSetCloseResult {
         let start = matches!(request.action, Action::Start { .. });
         if start && self.tab_set_maintenance.ensure(self).is_err() {
@@ -37,6 +47,7 @@ impl LocalTerminalService {
             request,
             self.tab_set_maintenance.available(),
             &|targets, deadline| self.request_close_facts(targets, deadline),
+            leave,
         );
         if start {
             self.tab_set_maintenance.notify();
@@ -46,12 +57,22 @@ impl LocalTerminalService {
 
     /// Answers a set request. An if-idle Start reads every member's terminals within one budget and
     /// is admitted only when final admission finds each exact runtime proven quiet or never created.
+    /// With `leave`, the members' pages meet their leave gate as a confirmed Start is admitted, and
+    /// for an if-idle one once its terminals are proven quiet.
     pub(super) fn start_tab_set_close(
         &self,
-        request: WorkbenchTabSetCloseRequest,
+        mut request: WorkbenchTabSetCloseRequest,
         owner_available: bool,
         read: &CloseFactsRead<'_>,
+        mut leave: Option<&mut LeaveGate>,
     ) -> WorkbenchTabSetCloseResult {
+        let confirmed = matches!(
+            request.action,
+            Action::Start {
+                condition: TabSetCloseCondition::Confirmed,
+                ..
+            }
+        );
         let Some(deadline) = Instant::now().checked_add(WORKSPACE_EVIDENCE_BUDGET) else {
             return unavailable(&request);
         };
@@ -71,6 +92,15 @@ impl LocalTerminalService {
             let Ok(mut coordinator) = self.coordinator.lock() else {
                 return unavailable(&request);
             };
+            if let Some(leave) = leave.as_deref_mut() {
+                coordinator.continue_tab_set(&mut request, leave);
+                if confirmed
+                    && !coordinator.leaves(&WorkbenchRequest::TabSetClose(request.clone()), leave)
+                    && let Some(revision) = coordinator.workbench_revision()
+                {
+                    return tab_set_page_unsaved(&request, revision);
+                }
+            }
             match coordinator.start_tab_set_close(
                 request.clone(),
                 &serving,
@@ -100,6 +130,15 @@ impl LocalTerminalService {
         let Ok(mut coordinator) = self.coordinator.lock() else {
             return unavailable(&request);
         };
+        if let Some(leave) = leave {
+            coordinator.continue_tab_set(&mut request, leave);
+            if proven_quiet(&proof)
+                && !coordinator.leaves(&WorkbenchRequest::TabSetClose(request.clone()), leave)
+                && let Some(revision) = coordinator.workbench_revision()
+            {
+                return tab_set_page_unsaved(&request, revision);
+            }
+        }
         coordinator
             .finish_tab_set_close_if_idle(
                 request.clone(),

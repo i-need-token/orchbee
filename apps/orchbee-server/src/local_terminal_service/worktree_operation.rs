@@ -1,18 +1,23 @@
 //! Local transport and retained continuation for canonical Worktree operations.
 use super::LocalTerminalService;
+use crate::page_registry::LeaveGate;
+use crate::session_coordinator::worktree_page_unsaved;
 use orchbee_server::WorkbenchGrant;
 use orchbee_workbench_protocol::{
-    ProtocolVersion, WorkbenchWorktreeAction, WorkbenchWorktreeOutcome, WorkbenchWorktreeRequest,
-    WorkbenchWorktreeResult, WorktreeAdmissionFailure,
+    ProtocolVersion, WorkbenchRequest, WorkbenchWorktreeAction, WorkbenchWorktreeOutcome,
+    WorkbenchWorktreeRequest, WorkbenchWorktreeResult, WorktreeAdmissionFailure,
 };
 use std::sync::Arc;
 use std::{io, time::Instant};
 mod driver;
 
 impl LocalTerminalService {
+    /// Answers a Worktree request. With `leave`, a removal first meets the leave gate of its
+    /// Workspace's pages, under the same Session gate as its admission.
     pub(crate) fn execute_worktree_operation(
         self: &Arc<Self>,
         request: WorkbenchWorktreeRequest,
+        leave: Option<&mut LeaveGate>,
     ) -> WorkbenchWorktreeResult {
         let unavailable = |reason| WorkbenchWorktreeResult {
             protocol_version: ProtocolVersion,
@@ -43,6 +48,11 @@ impl LocalTerminalService {
             let Ok(mut coordinator) = self.coordinator.lock() else {
                 return unavailable(WorktreeAdmissionFailure::ServiceUnavailable);
             };
+            if let Some(leave) = leave
+                && !coordinator.leaves(&WorkbenchRequest::WorktreeOperation(request.clone()), leave)
+            {
+                return worktree_page_unsaved(&request);
+            }
             let Some(authority) = coordinator.worktree_authority() else {
                 return unavailable(WorktreeAdmissionFailure::ServiceUnavailable);
             };

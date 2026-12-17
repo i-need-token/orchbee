@@ -6,6 +6,7 @@
 mod area_merge;
 mod area_relocate;
 mod browser_profiles;
+mod closing_scope;
 mod content_move;
 mod docked_area;
 mod earlier_clients;

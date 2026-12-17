@@ -97,7 +97,7 @@ fn start(
         leave_confirmed: false,
     };
     service
-        .start_tab_set_close(request(service, operation + 1, action), true, read)
+        .start_tab_set_close(request(service, operation + 1, action), true, read, None)
         .outcome
 }
 
@@ -106,7 +106,7 @@ fn set(service: &LocalTerminalService, operation: u128) -> TabSetCloseOutcome {
         operation_id: id(operation),
     };
     service
-        .start_tab_set_close(request(service, operation + 2, action), true, &unread)
+        .start_tab_set_close(request(service, operation + 2, action), true, &unread, None)
         .outcome
 }
 
@@ -283,7 +283,7 @@ fn a_set_closes_one_member_at_a_time_and_counts_a_gone_tab_done() {
     };
     assert!(matches!(
         service
-            .execute_terminal_tab_close(own.clone())
+            .execute_terminal_tab_close(own.clone(), None)
             .unwrap()
             .outcome,
         WorkbenchCommandOutcome::TabCloseAccepted { .. }

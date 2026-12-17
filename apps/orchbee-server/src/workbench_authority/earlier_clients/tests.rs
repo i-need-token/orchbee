@@ -6,6 +6,7 @@
 use super::*;
 use crate::test_support::WorkbenchFixture;
 use crate::workbench_authority::{WorkbenchGrant, WorkbenchReadOrNavigationRequest, identity};
+use orchbee_workbench_protocol::WorkbenchAction;
 use orchbee_workbench_protocol::{
     FileContentEditor, PresentationBinding, ProtocolVersion, PublicationReadIntent,
     SemanticEventFilter, SemanticEventKind, SemanticEventMatch, SemanticEventScope, SessionId,

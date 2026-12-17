@@ -111,7 +111,7 @@ fn a_workspace_closes_unasked_only_on_the_evidence_a_tab_close_reads() {
         });
         let mut read = None;
         let result = service
-            .execute_close_if_idle_with(close, |targets, _| {
+            .execute_close_if_idle_with(close, None, |targets, _| {
                 read = Some(targets.len());
                 targets
                     .iter()
