@@ -35,10 +35,14 @@ export const DesktopNewProjectFolderNameSchema = z
 
 export const DesktopProjectFolderAcquisitionRendererCommandSchema = z.discriminatedUnion('type', [
 	z.strictObject({
+		/** The folder on this computer the dialog opens beside; the home folder opens without one. */
+		besideFolder: DesktopProjectFolderPathSchema.optional(),
 		requestId: DesktopProjectFolderAcquisitionRequestIdSchema,
 		type: z.literal('desktop-project-folder-selection-requested'),
 	}),
 	z.strictObject({
+		/** As for a selection. */
+		besideFolder: DesktopProjectFolderPathSchema.optional(),
 		requestId: DesktopProjectFolderAcquisitionRequestIdSchema,
 		type: z.literal('desktop-project-folder-parent-requested'),
 	}),

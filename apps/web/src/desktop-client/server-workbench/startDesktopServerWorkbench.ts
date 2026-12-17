@@ -81,7 +81,10 @@ import { DesktopWorkbench } from '../desktop-workbench';
 import { receiveDesktopFileDrops } from '../file-drop';
 import { DesktopFileHostClient } from '../file-host';
 import { DesktopNotificationClaimClient } from '../notification-claims';
-import { DesktopProjectFolderAcquisitionClient } from '../project-folder-acquisition';
+import {
+	DesktopProjectFolderAcquisitionClient,
+	findLocalWorkspaceFolder,
+} from '../project-folder-acquisition';
 import {
 	SessionUnavailable,
 	type DesktopSystem,
@@ -480,6 +483,12 @@ async function run(
 				runtime !== undefined &&
 					matchesWorkbenchProjectCreation(runtime.projectWorkspaceRuntime, receipt),
 			),
+		() => {
+			const location = runtime?.projectWorkspaceRuntime.getSnapshot().activeLocation;
+			return location?.kind === 'workspace'
+				? findLocalWorkspaceFolder(session.snapshot, location.workspaceId)
+				: undefined;
+		},
 	);
 	targetWindow.addEventListener(
 		'unload',
