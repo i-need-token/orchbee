@@ -4,10 +4,18 @@
  * through unchanged, and the run that bounds one operation in time.
  */
 
-/** Who operates a page: an Agent in a terminal of the Session, or a program outside its terminals. */
+/**
+ * Who operates a page: an Agent in a terminal of the Session, on the remote machine `machine` or
+ * else on this computer, or a program outside its terminals.
+ */
 export type PageOperator =
 	| { readonly kind: 'external' }
-	| { readonly kind: 'terminal'; readonly name: string; readonly presentationId: string };
+	| {
+			readonly kind: 'terminal';
+			readonly machine?: string | undefined;
+			readonly name: string;
+			readonly presentationId: string;
+	  };
 
 /** A number of an element reference `@eN`, which holds for the operator and the load it was read in. */
 type PageElement = number;

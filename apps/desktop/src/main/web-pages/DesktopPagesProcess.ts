@@ -1,11 +1,12 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { DesktopDiagnosticRecorder } from '../diagnostics';
 import { readLines } from '../process-lines';
-import type { DesktopWebPageRoute } from './DesktopWebPage';
+import type { DesktopWebPageHost, DesktopWebPageRoute } from './DesktopWebPage';
 import type { DesktopWebPages, PageReports, PeekRegistrar } from './DesktopWebPages';
 import { PageHostLineSchema, type PageHostLine } from './page-host-lines';
 import { answerOf, type PageOperationAnswer } from './page-operations';
 import type { DesktopWebPageProfile } from './page-partitions';
+import type { MachinePort } from './PageRelay';
 
 /** The longest line the process writes, an operation with the longest request. */
 const PROCESS_LINE_BYTES = 1024 * 1024;
@@ -22,6 +23,12 @@ type Departure = 'quitting' | 'session-switched';
 
 type Named = { readonly contentId: string; readonly profile: DesktopWebPageProfile } | null;
 
+/** A port asked of a remote machine: who waits for it until it opened, and who hears of its end. */
+interface AskedPort {
+	readonly ended: () => void;
+	opened: ((port: MachinePort | null) => void) | null;
+}
+
 export interface DesktopPagesProcessOptions {
 	readonly clientEnvironment: NodeJS.ProcessEnv;
 	readonly clientExecutable: string;
@@ -33,8 +40,9 @@ export interface DesktopPagesProcessOptions {
  * Peek and for a while after the last: it carries the window's page reports, operation answers and
  * Peek pages to the process, and runs on the window's pages the operations, unloads and reloads the
  * process hands over. It names the remote machines of the window's pages, and routes their pages
- * through the front the process runs for each, which goes with the process. One that ends on its own
- * starts again while the window still holds pages.
+ * through the front the process runs for each; the process also holds the ports on those machines at
+ * which their programs reach a page's debug connection. Both go with the process. One that ends on
+ * its own starts again while the window still holds pages.
  */
 export class DesktopPagesProcess {
 	#child: ChildProcessWithoutNullStreams | undefined;
@@ -56,6 +64,8 @@ export class DesktopPagesProcess {
 	readonly #clearing = new Set<string>();
 	#requests = 0;
 	readonly #registrations = new Map<number, (named: Named) => void>();
+	/** The ports asked of remote machines, by their requests, until they end. */
+	readonly #ports = new Map<number, AskedPort>();
 	/** The remote machines of the window's pages, which the process runs a front for. */
 	#machines: readonly string[] = [];
 	/** How each remote machine's pages reach the network, as the process said last. */
@@ -77,6 +87,18 @@ export class DesktopPagesProcess {
 		},
 	};
 
+	readonly #openPort: DesktopWebPageHost['machinePort'] = (machine, near, ended) => {
+		const child = this.#child;
+		if (child === undefined) return Promise.resolve(null);
+		this.#requests += 1;
+		const request = this.#requests;
+		const opening = new Promise<MachinePort | null>((opened) => {
+			this.#ports.set(request, { ended, opened });
+		});
+		this.#write(child, { kind: 'listen', machine, port: near, request });
+		return opening;
+	};
+
 	constructor(options: DesktopPagesProcessOptions) {
 		this.#environment = options.clientEnvironment;
 		this.#options = options;
@@ -88,6 +110,7 @@ export class DesktopPagesProcess {
 		previous?.followDemand(null);
 		previous?.followMachines(null);
 		previous?.followPeeks(null);
+		previous?.followPorts(null);
 		previous?.followReports(null);
 		this.#pages = pages;
 		if (pages === null) {
@@ -95,6 +118,7 @@ export class DesktopPagesProcess {
 			return;
 		}
 		pages.followPeeks(this.#registrar);
+		pages.followPorts(this.#openPort);
 		pages.allowAgentPages(this.#agentPages);
 		for (const [machine, route] of this.#routes) pages.routeMachine(machine, route);
 		if (this.#child !== undefined) pages.followReports(this.#reports);
@@ -160,7 +184,7 @@ export class DesktopPagesProcess {
 			if (this.#child !== child) return;
 			this.#child = undefined;
 			this.#left();
-			this.#unroute();
+			this.#loseMachines();
 			this.#exits += 1;
 			if (this.#exits === 1) options.recordEvent('warning', 'desktop-pages-ended');
 			if (!this.#demanded) return;
@@ -192,7 +216,7 @@ export class DesktopPagesProcess {
 		if (departure !== null) this.#write(child, { kind: 'detach', reason: departure });
 		this.#child = undefined;
 		this.#left();
-		this.#unroute();
+		this.#loseMachines();
 		this.#exits = 0;
 		if (child.exitCode !== null || child.signalCode !== null) return;
 		const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
@@ -217,11 +241,40 @@ export class DesktopPagesProcess {
 		if (hosting) this.#pages?.endPeek();
 	}
 
-	/** The process's fronts went with it: no page of a remote machine reaches the network now. */
-	#unroute(): void {
+	/**
+	 * The process's fronts and ports went with it: no page of a remote machine reaches the network
+	 * now, and no program on one a debug connection.
+	 */
+	#loseMachines(): void {
 		const machines = [...this.#routes.keys()];
 		this.#routes.clear();
 		for (const machine of machines) this.#pages?.routeMachine(machine, null);
+		for (const request of this.#ports.keys()) this.#portEnded(request);
+	}
+
+	/** The port of request `request` is gone, or its machine opened none. */
+	#portEnded(request: number): void {
+		const asked = this.#ports.get(request);
+		if (asked === undefined) return;
+		this.#ports.delete(request);
+		if (asked.opened === null) asked.ended();
+		else asked.opened(null);
+	}
+
+	/** The machine opened the port of request `request`, unless nobody waits for it any more. */
+	#portOpened(request: number, port: number): void {
+		const asked = this.#ports.get(request);
+		const opened = asked?.opened ?? null;
+		if (asked === undefined || opened === null) return;
+		asked.opened = null;
+		opened({
+			close: () => {
+				if (this.#ports.delete(request)) {
+					this.#write(this.#child, { kind: 'end-listen', request });
+				}
+			},
+			port,
+		});
 	}
 
 	#receive(child: ChildProcessWithoutNullStreams, text: string): void {
@@ -305,6 +358,12 @@ export class DesktopPagesProcess {
 				pages?.routeMachine(line.machine, route);
 				return;
 			}
+			case 'listening':
+				this.#portOpened(line.request, line.port);
+				return;
+			case 'listen-ended':
+				this.#portEnded(line.request);
+				return;
 		}
 	}
 

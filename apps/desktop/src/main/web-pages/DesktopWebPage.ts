@@ -31,6 +31,7 @@ import {
 } from './page-partitions';
 import { routePartition } from './routePartition';
 import { PageOperations } from './PageOperations';
+import type { MachinePort } from './PageRelay';
 import { PageSurface, type PageDialog, type PageSurfaceOwner } from './PageSurface';
 
 type PageState = Extract<DesktopWebPagesMainMessage, { type: 'desktop-web-page-state' }>;
@@ -85,6 +86,11 @@ export interface DesktopWebPageHost {
 	viewsChanged(page: DesktopWebPage, keyboardLeft: boolean): void;
 	/** Names a download of the page, which the document's requests about it name. */
 	downloadStarted(item: DownloadItem, path: string): number;
+	/**
+	 * Opens a port on remote machine `machine` whose connections reach port `near` here, and calls
+	 * `ended` once it is gone; null when the machine opens none.
+	 */
+	machinePort(machine: string, near: number, ended: () => void): Promise<MachinePort | null>;
 	/** The page took the keyboard by itself, which goes back where the person had it. */
 	keyboardRefused(page: DesktopWebPage): void;
 	/** Whether the person was in the page last, which keeps their keyboard while they are elsewhere. */
@@ -291,6 +297,7 @@ export class DesktopWebPage {
 					if (this.#dropDialogs(this.#surface)) this.#changed();
 				},
 				heldDialog: () => this.#heldDialog(),
+				machinePort: (machine, near, ended) => host.machinePort(machine, near, ended),
 				picked: (picked) => {
 					this.#host.send({
 						contentId: this.contentId,

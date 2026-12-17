@@ -2,10 +2,16 @@
 //! states, and a loopback front of each, the proxy every page of that Machine names. Main names the
 //! Machines; the process tells Main each one's front and whether its pages reach the network now.
 //! Nothing falls back to this computer: a Machine without its front, or one that is not `online`,
-//! leaves its pages no way out, and its pages show its card.
+//! leaves its pages no way out, and its pages show its card. Over the same attachment it holds the
+//! ports Main asks for on a Machine, at which the Machine's programs reach a debug connection here.
 
+mod ports;
+
+use self::ports::Ports;
+use crate::workbench_client::UiWakeup;
 use orchbee_machine_hub_client::{
-    AttachFailure, Attached, Attachment, HubClient, Notice, OpenCancel, Opening, PageProxy,
+    AttachFailure, Attached, Attachment, HubClient, MachinePort, Notice, OpenCancel, Opening,
+    PageProxy,
 };
 use orchbee_machine_protocol::{
     MachineId,
@@ -17,6 +23,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     mem,
     net::SocketAddr,
+    num::NonZeroU16,
     sync::{Arc, mpsc},
     thread,
     time::{Duration, Instant},
@@ -114,10 +121,12 @@ pub(super) struct Machines {
     /// When a front that could not start is tried again.
     restart_fronts: Option<Instant>,
     told: BTreeMap<MachineId, Told>,
+    ports: Ports,
 }
 
 impl Machines {
-    pub(super) fn new() -> Self {
+    /// `wakeup` wakes the process when a port it holds changes.
+    pub(super) fn new(wakeup: UiWakeup) -> Self {
         Self {
             wanted: BTreeSet::new(),
             hub: Hub::Detached { at: Instant::now() },
@@ -126,11 +135,11 @@ impl Machines {
             fronts: BTreeMap::new(),
             restart_fronts: None,
             told: BTreeMap::new(),
+            ports: Ports::new(wakeup),
         }
     }
 
-    /// Main's Machines: a front stops once its Machine has no page, and the attachment once no
-    /// Machine has one.
+    /// Main's Machines: a front stops once its Machine has no page.
     pub(super) fn want(&mut self, machines: Vec<MachineId>) {
         self.wanted = machines.into_iter().collect();
         self.told.retain(|machine, _| self.wanted.contains(machine));
@@ -138,27 +147,66 @@ impl Machines {
             .into_iter()
             .partition(|(machine, _)| self.wanted.contains(machine));
         self.fronts = kept;
-        let mut client = None;
-        if self.wanted.is_empty()
-            && let Hub::Attached(attached) =
-                mem::replace(&mut self.hub, Hub::Detached { at: Instant::now() })
-        {
-            client = Some(attached);
-            self.conditions.clear();
-            self.reattach = REATTACH;
-        }
-        retire(gone.into_values().collect(), client);
+        retire(Vec::new(), gone.into_values().collect(), None);
+        self.let_go();
     }
 
-    /// Follows the hub and the fronts, and returns Main's lines for each wanted Machine whose
-    /// front or reach changed.
+    /// Main's request `request` for a port of `machine` whose connections reach the port `near` of
+    /// this computer's loopback.
+    pub(super) fn listen(
+        &mut self,
+        request: u64,
+        machine: MachineId,
+        near: NonZeroU16,
+        now: Instant,
+    ) {
+        self.ports.ask(request, machine, near, now);
+    }
+
+    /// Main no longer needs the port of its request `request`.
+    pub(super) fn end_listen(&mut self, request: u64) {
+        if let Some(port) = self.ports.release(request) {
+            retire(vec![port], Vec::new(), None);
+        }
+        self.let_go();
+    }
+
+    /// Whether the process needs the hub: a Machine has pages, or Main asked for a port of one.
+    fn needed(&self) -> bool {
+        !self.wanted.is_empty() || !self.ports.is_empty()
+    }
+
+    /// Ends the attachment once nothing needs it.
+    fn let_go(&mut self) {
+        if self.needed() || !matches!(self.hub, Hub::Attached(_)) {
+            return;
+        }
+        if let Hub::Attached(client) =
+            mem::replace(&mut self.hub, Hub::Detached { at: Instant::now() })
+        {
+            self.conditions.clear();
+            self.reattach = REATTACH;
+            retire(Vec::new(), Vec::new(), Some(client));
+        }
+    }
+
+    /// Follows the hub, the fronts and the ports, and returns Main's lines for each port that came
+    /// or went and for each wanted Machine whose front or reach changed.
     pub(super) fn poll(&mut self, now: Instant) -> Vec<Value> {
         self.follow_hub(now);
-        if let Hub::Attached(client) = &self.hub {
-            let client = client.clone();
-            self.start_fronts(&client, now);
+        let mut client = None;
+        if let Hub::Attached(attached) = &self.hub {
+            client = Some(attached.clone());
         }
-        let mut lines = Vec::new();
+        if let Some(client) = &client {
+            self.start_fronts(client, now);
+        }
+        let (mut lines, ended) = self.ports.poll(client.as_ref(), now);
+        if !ended.is_empty() {
+            retire(ended, Vec::new(), None);
+        }
+        drop(client);
+        self.let_go();
         for machine in &self.wanted {
             let told = self.reach(machine);
             if self.told.get(machine) != Some(&told) {
@@ -175,20 +223,26 @@ impl Machines {
         lines
     }
 
-    /// When the process should next look, for an attachment or a front that waits.
+    /// When the process should next look, for an attachment, a front or a port that waits.
     pub(super) fn due(&self) -> Option<Instant> {
-        if self.wanted.is_empty() {
+        if !self.needed() {
             return None;
         }
         let attach = match self.hub {
             Hub::Detached { at } => Some(at),
             Hub::Attaching(_) | Hub::Attached(_) => None,
         };
-        attach.into_iter().chain(self.restart_fronts).min()
+        [attach, self.restart_fronts, self.ports.due()]
+            .into_iter()
+            .flatten()
+            .min()
     }
 
-    /// Ends every front and the attachment as the process ends.
+    /// Ends every port, every front and the attachment as the process ends.
     pub(super) fn end(mut self) {
+        for port in self.ports.take() {
+            port.stop();
+        }
         let fronts = mem::take(&mut self.fronts);
         for front in fronts.into_values() {
             front.stop();
@@ -201,11 +255,11 @@ impl Machines {
         }
     }
 
-    /// Attaches while a Machine has pages, takes the hub's notices, and detaches once the
+    /// Attaches while the process needs the hub, takes the hub's notices, and detaches once the
     /// attachment ended, until the next attempt.
     fn follow_hub(&mut self, now: Instant) {
         match &self.hub {
-            Hub::Detached { at } if !self.wanted.is_empty() && now >= *at => {
+            Hub::Detached { at } if self.needed() && now >= *at => {
                 self.hub = attach().map_or(
                     Hub::Detached {
                         at: now + self.reattach,
@@ -214,13 +268,13 @@ impl Machines {
                 );
             }
             Hub::Attaching(opened) => match opened.try_recv() {
-                Ok(Ok((client, _))) if !self.wanted.is_empty() => {
+                Ok(Ok((client, _))) if self.needed() => {
                     self.reattach = REATTACH;
                     self.hub = Hub::Attached(Arc::new(client));
                 }
-                // No Machine has pages any more.
+                // Nothing needs the hub any more.
                 Ok(Ok((client, _))) => {
-                    retire(Vec::new(), Some(Arc::new(client)));
+                    retire(Vec::new(), Vec::new(), Some(Arc::new(client)));
                     self.hub = Hub::Detached { at: now };
                 }
                 Ok(Err(_)) | Err(mpsc::TryRecvError::Disconnected) => self.detach(now),
@@ -252,7 +306,7 @@ impl Machines {
                             .is_some_and(PageProxy::unsupported)
                         && let Some(front) = self.fronts.remove(&event.machine)
                     {
-                        retire(vec![front], None);
+                        retire(Vec::new(), vec![front], None);
                     }
                 }
                 Notice::Event(_) => {}
@@ -279,7 +333,8 @@ impl Machines {
         };
         self.reattach = (self.reattach * 2).min(LONGEST_REATTACH);
         self.conditions.clear();
-        retire(mem::take(&mut self.fronts).into_values().collect(), client);
+        let fronts = mem::take(&mut self.fronts).into_values().collect();
+        retire(Vec::new(), fronts, client);
     }
 
     /// Starts the front of each wanted Machine that has none.
@@ -342,15 +397,18 @@ fn attach() -> Option<mpsc::Receiver<Opened>> {
     Some(opened)
 }
 
-/// Stops `fronts`, then lets go of `client`, on a thread of their own, since each waits for its
-/// connections to end; here when no thread starts.
-fn retire(fronts: Vec<PageProxy>, client: Option<Arc<HubClient>>) {
-    if fronts.is_empty() && client.is_none() {
+/// Stops `ports` and `fronts`, then lets go of `client`, on a thread of their own, since each waits
+/// for its connections to end; here when no thread starts.
+fn retire(ports: Vec<MachinePort>, fronts: Vec<PageProxy>, client: Option<Arc<HubClient>>) {
+    if ports.is_empty() && fronts.is_empty() && client.is_none() {
         return;
     }
     let _started = thread::Builder::new()
         .name("desktop-pages-retire".to_owned())
         .spawn(move || {
+            for port in ports {
+                port.stop();
+            }
             for front in fronts {
                 front.stop();
             }

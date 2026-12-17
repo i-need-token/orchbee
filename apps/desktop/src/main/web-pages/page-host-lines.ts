@@ -4,15 +4,22 @@ import { z } from 'zod';
  * The lines `orchbee --desktop-pages` writes, as `apps/orchbee/docs/desktop-pages.md` gives them:
  * the operations, unloads and reloads of the page host's inbox, in the shapes `workbench.page-host`
  * (OBWP 91/92) hands them over, whether the process is the page host, what became of a Peek page,
- * and how each remote machine's pages reach the network.
+ * how each remote machine's pages reach the network, and what became of a port on a machine.
  */
 
 const ElementSchema = z.number().int().positive();
 const TextSchema = z.string();
 
+const IdSchema = z.string().regex(/^[0-9a-f]{32}$/u);
+
 const PageOperatorSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ kind: z.literal('external') }),
-	z.strictObject({ kind: z.literal('terminal'), name: z.string(), presentationId: z.string() }),
+	z.strictObject({
+		kind: z.literal('terminal'),
+		machine: IdSchema.optional(),
+		name: z.string(),
+		presentationId: z.string(),
+	}),
 ]);
 
 const PageInputSchema = z.discriminatedUnion('kind', [
@@ -57,8 +64,6 @@ const PageOperationSchema = z.discriminatedUnion('kind', [
 		]),
 	}),
 ]);
-
-const IdSchema = z.string().regex(/^[0-9a-f]{32}$/u);
 
 /** The profile the Server settled for a Peek page: a new Temporary instance gets its own. */
 const PageProfileSchema = z.discriminatedUnion('kind', [
@@ -120,6 +125,19 @@ export const PageHostLineSchema = z.discriminatedUnion('kind', [
 			.regex(/^127\.0\.0\.1:[1-9]\d{0,4}$/u)
 			.nullable(),
 		state: z.enum(['online', 'too-old', 'unreachable']),
+		version: z.literal(1),
+	}),
+	/** A remote machine opened the port request `request` asked for, on its own loopback. */
+	z.strictObject({
+		kind: z.literal('listening'),
+		port: z.number().int().min(1).max(65_535),
+		request: z.number().int().positive(),
+		version: z.literal(1),
+	}),
+	/** The machine opened no port for request `request`, or the port is gone. */
+	z.strictObject({
+		kind: z.literal('listen-ended'),
+		request: z.number().int().positive(),
 		version: z.literal(1),
 	}),
 ]);
