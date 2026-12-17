@@ -199,6 +199,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.disabled.replay',
 		'Why nothing can be sent: the conversation shows a record or a replay of one, not a running Agent.',
 	),
+	disabledSubagent: message(
+		'agentConversationComposer.disabled.subagent',
+		"Why nothing can be sent in a subagent's conversation: the subagent takes messages only from the main Agent that started it.",
+	),
 	dismiss: message(
 		'agentConversationComposer.dismiss',
 		'Accessible name of the button that closes a note above the input box.',

@@ -182,7 +182,7 @@ export function AgentConversationView({
 			contents: new ConversationContents((reference) => ports.readContent(reference)),
 			disclosure,
 			feed: new ShownFeed(feed),
-			links: new ConversationLinks((link) => ports.readConversation(link)),
+			links: new ConversationLinks((link, read) => ports.followConversation(link, read)),
 			outbox: new ConversationOutbox(),
 			search: new ConversationSearch(),
 			timeline: new ConversationTimeline(disclosure),

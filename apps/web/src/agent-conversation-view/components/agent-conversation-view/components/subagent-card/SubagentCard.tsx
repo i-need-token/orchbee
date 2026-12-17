@@ -91,6 +91,8 @@ function SubagentLatest({ row }: SubagentCardProps): ReactNode {
 	let body: ReactNode;
 	let started = row.subagent.spawned ?? 0;
 	if (linked.kind === 'read') {
+		// One that only answered has no steps to show.
+		if (linked.summary.latest.length === 0) return null;
 		started = linked.summary.started;
 		body = (
 			<ul className={styles['steps']}>

@@ -53,6 +53,8 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.disabled.disconnected': 'Disconnected from the agent',
 	'agentConversationComposer.disabled.ended': 'The agent has exited',
 	'agentConversationComposer.disabled.replay': 'Can’t send messages in a replay',
+	'agentConversationComposer.disabled.subagent':
+		'This subagent only takes messages from the main agent',
 	'agentConversationComposer.dismiss': 'Dismiss',
 	'agentConversationComposer.divider.effort': 'Effort changed to {value}',
 	'agentConversationComposer.divider.join': '{before} · {after}',

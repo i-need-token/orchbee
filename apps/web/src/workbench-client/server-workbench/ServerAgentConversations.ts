@@ -64,9 +64,9 @@ interface FollowedRecord {
 }
 
 /**
- * One Panel's follow of its Agent's conversation: the Session's answer to which record the Agent
- * writes now, which it streams only while the follow lasts, and the record's file as the files
- * process follows it. Nothing here keeps any of the record.
+ * One Panel's follow of its Agent's conversation, or of a subagent's that conversation started: the
+ * Session's answer to which record it is now, which it streams only while the follow lasts, and the
+ * record's file as the files process follows it. Nothing here keeps any of the record.
  */
 class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 	#closed = false;
@@ -81,6 +81,8 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 	#retry: ReturnType<typeof setTimeout> | null = null;
 	readonly #session: Pick<ServerWorkbenchSession, 'snapshot'>;
 	#state = LOCATING;
+	/** The subagent whose conversation this follows instead of the Agent's own; null for none. */
+	readonly #subagentId: string | null;
 	#subscription: ServerSubscription | null = null;
 
 	constructor(
@@ -89,6 +91,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 		followRecord: FollowServerAgentRecord,
 		remote: boolean,
 		presentationId: TerminalPresentationId,
+		subagentId: string | null,
 		onClose: () => void,
 	) {
 		this.#connection = connection;
@@ -97,6 +100,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 		this.#presentationId = presentationId;
 		this.#remote = remote;
 		this.#session = session;
+		this.#subagentId = subagentId;
 		this.#open();
 	}
 
@@ -129,11 +133,16 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 	#open(): void {
 		const requestId = createWorkbenchRequestId();
 		this.#requestId = requestId;
+		const subagentId = this.#subagentId;
 		try {
 			this.#subscription = this.#connection.subscribe(
 				'state',
 				encodeWorkbenchRequest({
-					action: { kind: 'conversation', presentationId: this.#presentationId },
+					action: {
+						kind: 'conversation',
+						presentationId: this.#presentationId,
+						...(subagentId === null ? {} : { subagentId }),
+					},
 					kind: 'workbench.panel-agent',
 					protocolVersion: WORKBENCH_PROTOCOL_VERSION,
 					requestId,
@@ -279,13 +288,17 @@ export class ServerAgentConversations implements WorkbenchAgentConversations {
 		this.#session = session;
 	}
 
-	follow(presentationId: TerminalPresentationId): WorkbenchAgentConversationFollow {
+	follow(
+		presentationId: TerminalPresentationId,
+		subagentId: string | null,
+	): WorkbenchAgentConversationFollow {
 		const follow: ServerConversationFollow = new ServerConversationFollow(
 			this.#connection,
 			this.#session,
 			this.#followRecord,
 			this.#remote,
 			presentationId,
+			subagentId,
 			() => this.#follows.delete(follow),
 		);
 		this.#follows.add(follow);

@@ -12,5 +12,8 @@ export type {
 	LiveInterfaceReading,
 	LiveInterfaceRefusal,
 	LiveInterfaceSurface,
+	LiveRecordFollow,
+	LiveRecordState,
+	LiveSubagentRecords,
 } from './agent-conversation-live-contract';
 export { loadAgentConversationLive } from './loadAgentConversationLive';

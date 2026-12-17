@@ -980,6 +980,22 @@ function processEntries(items: readonly ConversationItem[]): ProcessEntry[] {
 	return entries;
 }
 
+/**
+ * The subagents a turn's items started together with the one `stepId` started, itself among them, as
+ * the turn's rows group them; none for one started alone.
+ */
+export function subagentSiblings(
+	items: readonly ConversationItem[],
+	stepId: string,
+): readonly SubagentSibling[] {
+	for (const entry of processEntries(items)) {
+		if (entry.kind === 'subagents' && entry.steps.some(({ id }) => id === stepId)) {
+			return siblingsOf(entry.steps);
+		}
+	}
+	return [];
+}
+
 /** Rows open only by the policy's default: none. */
 const NOT_AUTO_OPEN: readonly string[] = [];
 

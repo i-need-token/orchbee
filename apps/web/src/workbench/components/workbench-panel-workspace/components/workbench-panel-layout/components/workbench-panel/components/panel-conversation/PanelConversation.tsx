@@ -271,6 +271,7 @@ export function PanelConversation({
 					island={island}
 					ports={ports}
 					showTerminal={hasIsland ? showScreen : null}
+					subagents={shown.subagents}
 					switchToTerminal={switchToTerminal}
 					typeInTerminal={hasIsland ? typeHere : null}
 				/>

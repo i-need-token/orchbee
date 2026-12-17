@@ -47,9 +47,9 @@ export class PreviewScenarios {
 			...messagePorts,
 			// A scenario's conversation holds its text in full and links to no other.
 			canOpenConversation: () => false,
+			followConversation: () => () => undefined,
 			openConversation: () => undefined,
 			readContent: () => Promise.resolve({ kind: 'unreadable' }),
-			readConversation: () => Promise.resolve(null),
 		};
 	}
 

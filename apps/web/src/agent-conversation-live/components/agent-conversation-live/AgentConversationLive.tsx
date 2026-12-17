@@ -12,6 +12,7 @@ import {
 	type ConversationActionResult,
 	type ConversationActions,
 	type ConversationFeed,
+	type ConversationTrail,
 } from '../../../agent-conversation-view';
 import type {
 	AgentConversationLiveProps,
@@ -21,6 +22,8 @@ import type {
 	LiveInterfaceRefusal,
 	LiveTerminalActions,
 } from '../../agent-conversation-live-contract';
+import { readSubagent } from '../../readSubagent';
+import { useOpenedSubagent } from './hooks/useOpenedSubagent';
 
 const messages = agentConversationComposerMessages;
 /** What became of an answer to a request, as the view takes it. */
@@ -122,6 +125,10 @@ function terminalActions(
  * A conversation read from its Agent's record as it grows, in the conversation view. Where the feed
  * acts through the Agent's terminal, the input box sends there; otherwise the conversation is only
  * read, so `input` takes the input box's place and the view offers nothing the Agent would take.
+ *
+ * Where the Session names a subagent's record, the subagent's card shows its last steps and opens its
+ * conversation in the main one's place, with the way back to the main conversation, which then shows
+ * the card again; it is only read, since the subagent takes its messages from the main Agent alone.
  */
 export function AgentConversationLive({
 	conversation,
@@ -133,22 +140,59 @@ export function AgentConversationLive({
 	island,
 	ports,
 	showTerminal,
+	subagents,
 	switchToTerminal,
 	typeInTerminal,
 }: AgentConversationLiveProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	const { close, open, opened, returned } = useOpenedSubagent(feed, subagents);
 	// The view takes the same ports while the conversation shows.
 	const viewPorts = useMemo<AgentConversationViewPorts>(
 		() => ({
 			...ports,
-			// A subagent's conversation is in a record of its own, which this view does not read.
-			canOpenConversation: () => false,
-			openConversation: () => undefined,
+			canOpenConversation: (link) => subagents.names(link),
+			followConversation: (link, read) =>
+				readSubagent(feed, subagents, link, {
+					shown: (_conversation, shown) => {
+						const tell = (): void => read(shown.current().conversation);
+						shown.subscribe(tell);
+						tell();
+					},
+					unreadable: () => read(null),
+				}),
+			openConversation: open,
 			readContent: conversation.readContent,
-			readConversation: () => Promise.resolve(null),
 		}),
-		[conversation, ports],
+		[conversation, feed, open, ports, subagents],
 	);
+	const openedConversation = opened?.conversation ?? null;
+	const subagentPorts = useMemo<AgentConversationViewPorts | null>(
+		() =>
+			openedConversation === null
+				? null
+				: {
+						...ports,
+						// The Session names the records only of the subagents the main conversation started.
+						canOpenConversation: () => false,
+						followConversation: () => () => undefined,
+						openConversation: () => undefined,
+						readContent: openedConversation.readContent,
+					},
+		[openedConversation, ports],
+	);
+	const trail = useMemo<ConversationTrail | null>(() => {
+		if (opened === null) return null;
+		const { origin } = opened;
+		return {
+			ancestors: [{ back: close, name: null }],
+			name: origin.name,
+			siblings: origin.siblings,
+			stepId: origin.itemId,
+			switchTo: ({ link, name, stepId }) => {
+				if (link !== null) open(link, { ...origin, itemId: stepId, name });
+			},
+		};
+	}, [close, open, opened]);
 	const { terminal } = feed;
 	const viewFeed = useMemo<ConversationFeed>(
 		() =>
@@ -166,15 +210,32 @@ export function AgentConversationLive({
 					},
 		[draft, feed, intl, showTerminal, switchToTerminal, terminal, typeInTerminal],
 	);
+	// Each switch shows another view, whose first request for the keys takes them from the one before.
+	if (opened !== null && subagentPorts !== null) {
+		return (
+			<AgentConversationView
+				key={`subagent:${opened.link.id}`}
+				feed={opened.feed}
+				focusRequest={focusRequest + 1}
+				hoverless={hoverless}
+				island={island}
+				ports={subagentPorts}
+				revealRequest={null}
+				showInternalSteps={false}
+				trail={trail}
+			/>
+		);
+	}
 	return (
 		<AgentConversationView
+			key='main'
 			feed={viewFeed}
-			focusRequest={focusRequest}
+			focusRequest={focusRequest + (returned?.serial ?? 0)}
 			hoverless={hoverless}
 			input={terminal === null ? input : undefined}
 			island={island}
 			ports={viewPorts}
-			revealRequest={null}
+			revealRequest={returned}
 			showInternalSteps={false}
 			trail={null}
 		/>
