@@ -74,6 +74,7 @@ import {
 } from '../components/workbench-project-creation/hooks/useWorkbenchProjectCreation';
 import type { WorkbenchProjectCreationMessages } from '../components/workbench-project-creation/types/workbench-project-creation-messages';
 import { createFocusedPanelWorktreePicker } from '../model/createFocusedPanelWorktreePicker';
+import { createWorkbenchAreaMergePicker } from '../model/createWorkbenchAreaMergePicker';
 import type { WorkbenchSidebarPresentation } from '../model/workbench-sidebar-presentation';
 import { matchesWorkbenchProjectCreation } from '../model/matchesWorkbenchProjectCreation';
 import {
@@ -1517,6 +1518,9 @@ export function useWorkbench({
 					return worktreePicker;
 				case WORKBENCH_ACTION_IDS.newProject:
 					return newProjectPicker;
+				// Read as Search lists the Action, for the Area the keys act on then.
+				case WORKBENCH_ACTION_IDS.mergeArea:
+					return createWorkbenchAreaMergePicker({ intl, projectWorkspaceRuntime });
 				default:
 					return undefined;
 			}
