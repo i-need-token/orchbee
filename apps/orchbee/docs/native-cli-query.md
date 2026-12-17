@@ -96,10 +96,12 @@ On Windows, canonical provider `codex` uses one ordered paste, Right, Enter sequ
   sources under [Send input sources](#send-input-sources), materialized once before any runtime
   effect.
 - Environment: `ORCHBEE_RUNTIME_BASE` (optional; defaults to `/tmp`) selects the runtime base;
-  `LC_ALL`/`LC_MESSAGES`/`LANG` select the diagnostic locale. `doctor` additionally reads the home folder and
+  `LC_ALL`/`LC_MESSAGES`/`LANG` select the diagnostic locale while the settings file's
+  `general.language` is `system`. `doctor` additionally reads the home folder and
   `PATH`. `panel current` in caller mode and `terminal list` additionally read
   `ORCHBEE_TERMINAL_ID` and `ORCHBEE_WORKER_ID` as described below. Nothing else is consulted.
-- Filesystem: the resolved runtime base, the Session scope directory (the Session name, `default`
+- Filesystem: the settings file, for its `general.language`; the resolved runtime base, the
+  Session scope directory (the Session name, `default`
   unless a managed terminal routes another), its Client and Worker sockets in the socket folder,
   the activation marker, and the
   current executable's sibling `cohort.json` plus four artifacts are observed but never written.
