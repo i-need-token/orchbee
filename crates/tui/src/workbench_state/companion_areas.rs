@@ -276,6 +276,16 @@ impl WorkbenchClientState {
         })
     }
 
+    /// The Panel of `tab`, a Tab of the Area of Tabs at `location`, that names it: the one this
+    /// window focused there last, as the focused Area's Tabs name themselves.
+    pub(crate) fn companion_naming_panel<'p>(
+        &self,
+        location: &ClientContextLocation,
+        tab: &'p ClientTab,
+    ) -> Option<&'p ClientPanel> {
+        tab.panel(self.navigation_memory.panel_index(location, tab))
+    }
+
     /// What `panel` of the Area of Tabs at `location` shows in this window.
     pub(crate) fn companion_content<'p>(
         &self,

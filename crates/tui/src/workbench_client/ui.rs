@@ -859,6 +859,26 @@ impl<'a> WorkbenchClientView<'a> {
         self.content_automatic_name(panel, self.shown_content(panel)?)
     }
 
+    /// The name `tab`, at `position` among the Tabs of the Area of Tabs at `location` this
+    /// window does not focus, goes by: the rule the focused Area's Tabs and every menu name a Tab
+    /// by.
+    pub(crate) fn companion_tab_label(
+        &self,
+        location: &crate::client_context::ClientContextLocation,
+        tab: &'a crate::workbench_projection::ClientTab,
+        position: usize,
+        locale: crate::localization::Locale,
+    ) -> std::borrow::Cow<'a, str> {
+        if !tab.automatic_label() {
+            return tab.tab_label().as_str().into();
+        }
+        let name = self.state.as_ref().and_then(|state| {
+            let panel = state.companion_naming_panel(location, tab)?;
+            self.content_automatic_name(panel, state.companion_content(location, panel)?)
+        });
+        automatic_label(name, position, locale)
+    }
+
     /// The name the content `shown`, which `panel` shows, gives a Tab that names itself by it.
     fn content_automatic_name(
         &self,
