@@ -7,7 +7,7 @@ import type {
 	PointerDragPoint,
 	PointerDropTarget,
 } from './pointer-drag-types';
-import { dropTargetAt } from './pointer-drop-targets';
+import { dropTargetOver } from './pointer-drop-targets';
 import styles from './PointerDragLabel.module.css';
 import { pointerDragModifiers } from './pointerDragModifiers';
 import { runningPointerDrags } from './runningPointerDrags';
@@ -29,7 +29,14 @@ class ActivePointerDrag implements PointerDrag {
 	}
 }
 
+/** Where a drag that shows its own image aims while the pointer is at a place; null for nowhere. */
+type PointerDragAim = (
+	pointer: Pick<PointerDragPoint, 'clientX' | 'clientY'>,
+) => PointerDragPoint | null;
+
 interface PointerDragCarrierOptions {
+	/** Present for a drag whose own image finds the targets that go by one. */
+	readonly aim?: PointerDragAim;
 	readonly cargo: PointerDragCargo;
 	/**
 	 * Where the label shows: beside the pointer wherever it is, only where a drop would land, or
@@ -43,12 +50,16 @@ interface PointerDragCarrierOptions {
 
 /**
  * What a drag carries, under a pointer its source follows: the label beside the pointer, and the drop
- * target there, found through `elementFromPoint`, which hears the drag whenever `follow` runs. Either
- * `drop` or `cancel` ends it; until then the drag counts among `runningPointerDrags`.
+ * target there, found through `elementFromPoint`, which hears the drag whenever `follow` runs. Where
+ * the drag's own image aims finds it instead while nothing under the pointer takes the drag, or what
+ * does goes by the image. Either `drop` or `cancel` ends it; until then the drag counts among
+ * `runningPointerDrags`.
  */
 export class PointerDragCarrier {
-	/** Where the target under the pointer last accepted the drag; null while it refuses. */
+	/** Where the target the drag is over last accepted it; null while it refuses. */
 	private accepted: PointerDragPoint | null = null;
+	/** Where the drag's own image aims, while it shows one. */
+	private aim: PointerDragAim | null;
 	private clientX = 0;
 	private clientY = 0;
 	private readonly drag: ActivePointerDrag;
@@ -58,13 +69,16 @@ export class PointerDragCarrier {
 	/** Where the label shows, as the options start it. */
 	private labelPlacement: PointerDragCarrierOptions['label'];
 	private readonly options: PointerDragCarrierOptions;
-	/** The place the pointer was over as the drag last followed it. */
+	/** The place the drag was over as it last followed the pointer. */
 	private place: Element | null = null;
+	/** Where the drag was as it last followed the pointer. */
+	private point: PointerDragPoint | null = null;
 	private target: PointerDropTarget | null = null;
 
 	public constructor(options: PointerDragCarrierOptions) {
 		const { cargo, ownerDocument, pointer } = options;
 		this.options = options;
+		this.aim = options.aim ?? null;
 		this.labelPlacement = options.label;
 		this.drag = new ActivePointerDrag(cargo.label, pointerDragModifiers(pointer));
 		attachCargo(cargo, this.drag);
@@ -78,9 +92,17 @@ export class PointerDragCarrier {
 		this.follow();
 	}
 
-	/** Whether a drop where the pointer is would land. */
+	/** Whether a drop where the drag is would land. */
 	public get accepts(): boolean {
 		return this.accepted !== null;
+	}
+
+	/**
+	 * Where the drag was as it last followed the pointer: there, or where its own image aims; null off
+	 * the window.
+	 */
+	public get spot(): PointerDragPoint | null {
+		return this.point;
 	}
 
 	/** Takes the pointer's place and the keys held, which the target hears as `follow` next runs. */
@@ -100,39 +122,36 @@ export class PointerDragCarrier {
 
 	/**
 	 * Shows the label beside the pointer from now on, for a drag whose source drew its own image until
-	 * now and no longer does.
+	 * now and no longer does, so every target goes by the pointer.
 	 */
 	public showLabel(): void {
+		this.aim = null;
 		this.labelPlacement = 'always';
 		if (!this.label.isConnected) this.options.ownerDocument.body.append(this.label);
 		this.label.hidden = false;
 	}
 
-	/**
-	 * Takes the keys held, which the target under the pointer hears at once. Returns what `follow`
-	 * returns.
-	 */
+	/** Takes the keys held, which the target there hears at once. Returns what `follow` returns. */
 	public hold(keys: KeyboardEvent): boolean {
 		this.drag.modifiers = pointerDragModifiers(keys);
 		return this.follow();
 	}
 
 	/**
-	 * Finds the target under the pointer and lets it hear the drag. Returns whether the place the
-	 * pointer was over as the drag last followed it left the window since, as an Area another window
-	 * closed does: what the drag aimed at is gone, so a source that runs the drag to its end cancels it
-	 * then, as Escape does, rather than dropping it on whatever took that place.
+	 * Finds the target where the drag is and lets it hear the drag. Returns whether the place the drag
+	 * was over as it last followed the pointer left the window since, as an Area another window closed
+	 * does: what the drag aimed at is gone, so a source that runs the drag to its end cancels it then,
+	 * as Escape does, rather than dropping it on whatever took that place.
 	 */
 	public follow(): boolean {
 		const left = this.place !== null && !this.place.isConnected;
-		const hit = dropTargetAt(this.options.ownerDocument, this.clientX, this.clientY, this.drag);
-		this.place = hit?.place ?? null;
-		const target = hit?.target ?? null;
+		const { place, point, target } = this.find();
+		this.place = place;
+		this.point = point;
 		if (this.target !== null && this.target !== target) this.leave();
 		let answer: boolean | 'copy' | 'forbidden' = false;
-		if (hit !== null && target !== null) {
+		if (point !== null && target !== null) {
 			this.target = target;
-			const point = { clientX: this.clientX, clientY: this.clientY, element: hit.element };
 			answer = target.over(this.drag, point);
 			this.accepted = answer === false || answer === 'forbidden' ? null : point;
 		}
@@ -144,7 +163,7 @@ export class PointerDragCarrier {
 		return left;
 	}
 
-	/** Ends the drag with a drop on the target under the pointer, where it last accepted one. */
+	/** Ends the drag with a drop on the target it is over, where that last accepted it. */
 	public drop(): void {
 		const { accepted, target } = this;
 		this.label.remove();
@@ -163,6 +182,25 @@ export class PointerDragCarrier {
 		this.label.remove();
 		this.endRun();
 		this.leave();
+	}
+
+	/**
+	 * Where the drag is, with the place and the target there: under the pointer, or where its own image
+	 * aims while nothing under the pointer takes it or what does goes by the image.
+	 */
+	private find(): {
+		readonly place: Element | null;
+		readonly point: PointerDragPoint | null;
+		readonly target: PointerDropTarget | null;
+	} {
+		const { clientX, clientY } = this;
+		const element = this.options.ownerDocument.elementFromPoint(clientX, clientY);
+		const under = element === null ? null : dropTargetOver(element, this.drag);
+		const byPointer = under !== null && under.target !== null && under.target.byImage !== true;
+		const aimed = byPointer ? null : (this.aim?.({ clientX, clientY }) ?? null);
+		if (aimed !== null) return { ...dropTargetOver(aimed.element, this.drag), point: aimed };
+		if (element === null || under === null) return { place: null, point: null, target: null };
+		return { ...under, point: { clientX, clientY, element } };
 	}
 
 	private leave(): void {

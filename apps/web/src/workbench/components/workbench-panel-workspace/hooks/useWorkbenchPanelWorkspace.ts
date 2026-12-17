@@ -9,7 +9,11 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
-import { carryPointerDrag, PointerDragCarrier } from '../../../../pointer-drag';
+import {
+	carryPointerDrag,
+	PointerDragCarrier,
+	type PointerDragPoint,
+} from '../../../../pointer-drag';
 import type { WorkbenchSharedPanelTerminalCreate } from '../../../actions/createSharedPanelTerminal';
 import { WORKBENCH_ACTION_IDS } from '../../../actions/workbench-action-ids';
 import type { WorkbenchAuthorityNoticeView } from '../../../hooks/useWorkbenchAuthorityNotice';
@@ -86,6 +90,7 @@ import {
 	WORKBENCH_PANEL_DRAG,
 	type WorkbenchPanelDragPayload,
 } from '../../../model/workbench-content-drag';
+import { aimPanelDrag } from '../utils/aimPanelDrag';
 import { getPanelBodyDropDirection } from '../utils/getPanelBodyDropDirection';
 import { getPanelDropDirection, type PanelDropEdges } from '../utils/getPanelDropDirection';
 import { useWorkbenchPanelActions } from './useWorkbenchPanelActions';
@@ -883,6 +888,15 @@ export function useWorkbenchPanelWorkspace({
 		let frame: number | null = null;
 		let attached = true;
 		const { float } = panelDragSession;
+		// The middle of the card the drag shows, which the pointer holds by the title bar, chooses the
+		// Panel and its side, here and in the Panels of other Tabs.
+		const aimAt = (pointer: Pick<PointerDragPoint, 'clientX' | 'clientY'>) =>
+			aimPanelDrag(ownerDocument, pointer, {
+				height: panelDragSession.previewHeight,
+				left: pointer.clientX - panelDragSession.grabOffsetX,
+				top: pointer.clientY - panelDragSession.grabOffsetY,
+				width: panelDragSession.previewWidth,
+			});
 		const updateFloat = () => {
 			floats = endFloat !== null && (altHeld || overFloat);
 			float?.light(floats);
@@ -905,6 +919,7 @@ export function useWorkbenchPanelWorkspace({
 			if (payload === null) return;
 			if (elsewhere === null) {
 				elsewhere = new PointerDragCarrier({
+					aim: aimAt,
 					cargo: WORKBENCH_PANEL_DRAG.carry(
 						{ ...payload, heldByItsTab: () => !free },
 						panelDragSession.label,
@@ -1105,7 +1120,9 @@ export function useWorkbenchPanelWorkspace({
 			if (releaseHidden()) {
 				return;
 			}
-			const panelElement = floats ? null : hitElement?.closest('[data-slot="workbench-panel"]');
+			// Over a place that takes the Panel by the pointer, such as a Tab row, the drag is there.
+			const spot = elsewhere === null ? aimAt(event) : elsewhere.spot;
+			const panelElement = floats ? null : spot?.element.closest('[data-slot="workbench-panel"]');
 			const panelId =
 				panelElement instanceof HTMLElement ? panelElement.dataset['panelId'] : undefined;
 			const isWorkspaceTarget =
@@ -1119,12 +1136,13 @@ export function useWorkbenchPanelWorkspace({
 			if (!isCurrentPlaceholder) {
 				let direction: PanelSplitDirection | null = null;
 				if (
+					spot !== null &&
 					panelElement instanceof HTMLElement &&
 					isWorkspaceTarget &&
 					panelId !== undefined &&
 					panelId !== panelDragSession.panelId
 				) {
-					const point = { x: event.clientX, y: event.clientY };
+					const point = { x: spot.clientX, y: spot.clientY };
 					// The Panel's own drop target joins the Panel over its title bar and middle.
 					direction =
 						panelDragSession.edges === 'quarters'
