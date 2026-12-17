@@ -89,4 +89,4 @@ Browse every checked-in component through the repository Storybook:
 pnpm storybook
 ```
 
-UI Stories live in [`stories`](stories) and are consumed by `apps/storybook`. Every component module in `src/components/ui` has one matching Story file; the Storybook application test enforces that inventory contract. Storybook is development infrastructure and is not part of this package's public exports.
+UI Stories live in [`stories`](stories) and are consumed by `apps/storybook`. Storybook is development infrastructure and is not part of this package's public exports.

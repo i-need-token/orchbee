@@ -53,7 +53,7 @@ pnpm storybook
 pnpm storybook:build
 ```
 
-`pnpm storybook` starts one process; Rsbuild includes declared public source entries in native HMR without parallel package watchers. Run `pnpm storybook:build` when validating the static bundle; `pnpm build:full` also includes that workspace build. Ordinary verification runs the workspace test requiring a Story for every public `@orchbee/ui` component module without building the static bundle.
+`pnpm storybook` starts one process; Rsbuild includes declared public source entries in native HMR without parallel package watchers. Run `pnpm storybook:build` when validating the static bundle; `pnpm build:full` also includes that workspace build. Ordinary verification formats and lints Storybook and its Stories; it does not type-check, test or build them.
 
 `pnpm storybook:build` and `pnpm build:full` finish shared package builds before starting the static host. Discovered application Stories can import packages absent from the host's direct dependency list; a clean static build needs those package exports before Storybook starts.
 

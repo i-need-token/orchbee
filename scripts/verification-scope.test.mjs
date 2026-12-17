@@ -146,7 +146,7 @@ test('internal Cargo source selects its exact owner and dependent siblings befor
 	);
 });
 
-test('real workspace selection retains foreign fixture, resource, process and discovery consumers', () => {
+test('real workspace selection retains foreign fixture, resource and process consumers', () => {
 	const actual = readVerificationGraph(path.resolve(import.meta.dirname, '..'));
 	const host = selectVerificationScope(actual, ['apps/terminal-host/src/main.zig']);
 	assert.equal(host.all, false, host.reasons.join('\n'));
@@ -156,7 +156,7 @@ test('real workspace selection retains foreign fixture, resource, process and di
 		['apps/terminal-host', ['apps/orchbee', 'apps/orchbee-server', 'apps/orchbee-worker']],
 		['apps/orchbee-worker', ['apps/orchbee', 'apps/orchbee-server']],
 		['apps/orchbee-server', ['apps/orchbee']],
-		['apps/web', ['apps/desktop', 'apps/storybook']],
+		['apps/web', ['apps/desktop']],
 	]) {
 		const selected = selectVerificationScope(actual, [provider + '/src/changed']);
 		assert.equal(selected.all, false);
@@ -242,9 +242,7 @@ test('real workspace selection retains foreign fixture, resource, process and di
 	);
 	assert.equal(selectVerificationScope(actual, ['apps/desktop/src/window.ts']).cargo.length, 0);
 	assert.ok(
-		selectVerificationScope(actual, ['packages/ui/src/component.ts']).pnpm.includes(
-			'@orchbee/storybook',
-		),
+		selectVerificationScope(actual, ['packages/ui/src/component.ts']).pnpm.includes('@orchbee/web'),
 	);
 });
 
