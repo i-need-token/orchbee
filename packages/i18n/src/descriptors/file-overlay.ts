@@ -207,6 +207,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.goToPreviousDifference',
 		'Action that opens the accessible diff viewer, or moves to its previous change.',
 	),
+	htmlCategory: message(
+		'fileOverlay.actions.htmlCategory',
+		'Group in Action search that lists the commands of an HTML file and its preview.',
+	),
 	infoRowAutoDetect: message(
 		'fileOverlay.infoRow.autoDetect',
 		'Language pick item that takes the language from the file name.',
@@ -403,6 +407,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.openWith.default',
 		'Description of the editor in the Open With pick that the file opens in by default, as VS Code words it.',
 	),
+	openWithHtmlPreview: message(
+		'fileOverlay.openWith.htmlPreview',
+		'Item of the Open With pick that shows an HTML file as the page it makes.',
+	),
 	openWithImagePreview: message(
 		'fileOverlay.openWith.imagePreview',
 		'Item of the Open With pick that shows an image file as its picture, as VS Code names that editor.',
@@ -410,6 +418,10 @@ export const fileOverlayMessages = defineMessages({
 	openWithMarkdownPreview: message(
 		'fileOverlay.openWith.markdownPreview',
 		'Item of the Open With pick that shows a Markdown file as its preview, as VS Code names that editor.',
+	),
+	openWithPdfPreview: message(
+		'fileOverlay.openWith.pdfPreview',
+		'Item of the Open With pick that shows a PDF file as its pages.',
 	),
 	openWithPlaceholder: message(
 		'fileOverlay.openWith.placeholder',
@@ -422,6 +434,10 @@ export const fileOverlayMessages = defineMessages({
 	openWithTextEditor: message(
 		'fileOverlay.openWith.textEditor',
 		'Item of the Open With pick that shows a file as its text, as VS Code names that editor.',
+	),
+	openWithVideoPreview: message(
+		'fileOverlay.openWith.videoPreview',
+		'Item of the Open With pick that plays a video file, as VS Code names that editor.',
 	),
 	panelOpenFailed: message(
 		'fileOverlay.panel.openFailed',
@@ -826,5 +842,21 @@ export const fileOverlayMessages = defineMessages({
 	unsavedMoreFiles: message(
 		'fileOverlay.unsaved.moreFiles',
 		'Last entry of the list of files a card about unsaved edits names, when it names only the first few. {count} is how many files it leaves out.',
+	),
+	viewCode: message(
+		'fileOverlay.views.code',
+		'Choice beside Preview in the file overlay that shows a Markdown, HTML or SVG file as its text, which can be edited there.',
+	),
+	viewPreview: message(
+		'fileOverlay.views.preview',
+		'Choice beside Code in the file overlay that shows a Markdown, HTML or SVG file as the document, page or image it makes.',
+	),
+	viewPreviewOf: message(
+		'fileOverlay.views.previewOf',
+		'Accessible name of an HTML file’s page, a PDF file’s pages or a video in the file overlay; {name} is the file’s name.',
+	),
+	viewSwitch: message(
+		'fileOverlay.views.label',
+		'Accessible name of the choice between Preview and Code in the file overlay.',
 	),
 });

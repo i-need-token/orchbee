@@ -43,7 +43,7 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly childTerminalDrawerStart: WorkbenchPanelWorkspaceView['childTerminalDrawerStart'];
 	readonly closeChildTerminal: WorkbenchChildTerminalClose;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
-	readonly attachFileContent?: WorkbenchPanelWorkspaceView['attachFileContent'];
+	readonly fileViews?: WorkbenchPanelWorkspaceView['fileViews'];
 	readonly focusFileContent?: WorkbenchPanelWorkspaceView['focusFileContent'];
 	readonly rowContentActions?: WorkbenchPanelWorkspaceView['rowContentActions'];
 	readonly webPageMenu: WorkbenchPanelWorkspaceView['webPageMenu'];
@@ -93,7 +93,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	childTerminalDrawerStart,
 	closeChildTerminal,
 	createPanelTerminal,
-	attachFileContent,
+	fileViews,
 	focusFileContent,
 	rowContentActions,
 	webPageMenu,
@@ -129,7 +129,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		childTerminalDrawerStart,
 		closeChildTerminal,
 		createPanelTerminal,
-		attachFileContent,
+		fileViews,
 		focusFileContent,
 		rowContentActions,
 		webPageMenu,

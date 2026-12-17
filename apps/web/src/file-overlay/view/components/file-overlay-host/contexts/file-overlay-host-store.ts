@@ -29,6 +29,7 @@ import type {
 	FileOverlayCommands,
 	FileOverlayEditorHost,
 	FileOverlayGitDecorations,
+	FileOverlayListFolderImages,
 	FileOverlayRenderBlame,
 	FileOverlayReplacePreviews,
 	FileOverlayShortcutLabels,
@@ -37,6 +38,7 @@ import type {
 	FileOverlayBreadcrumbsRequest,
 	FileOverlayFocusRequest,
 } from '../hooks/useFileOverlayFocusRequest';
+import { FileTabPageStands } from '../model/FileTabPageStands';
 
 interface FileOverlayHostValue {
 	readonly breadcrumbs: FileOverlayBreadcrumbs;
@@ -53,6 +55,8 @@ interface FileOverlayHostValue {
 	readonly focusTerminal: () => void;
 	readonly gitDecorations: FileOverlayGitDecorations | null;
 	readonly image: FileOverlayImageSlot;
+	readonly listFolderImages: FileOverlayListFolderImages;
+	readonly pageStands: FileTabPageStands;
 	readonly platform: KeyboardShortcutPlatform;
 	readonly renderBlame: FileOverlayRenderBlame | null;
 	readonly replacePreviews: FileOverlayReplacePreviews | null;
@@ -397,7 +401,7 @@ const NO_FOCUS_REQUEST: FileOverlayFocusRequest = {
 
 interface FileOverlayHostStoreProviderProps extends Omit<
 	FileOverlayHostValue,
-	'contentFocus' | 'image'
+	'contentFocus' | 'image' | 'pageStands'
 > {
 	readonly children: ReactNode;
 }
@@ -420,6 +424,7 @@ export function FileOverlayHostStoreProvider({
 	focusRequest,
 	focusTerminal,
 	gitDecorations,
+	listFolderImages,
 	platform,
 	renderBlame,
 	replacePreviews,
@@ -431,6 +436,7 @@ export function FileOverlayHostStoreProvider({
 }: FileOverlayHostStoreProviderProps): ReactNode {
 	const [contentFocus] = useState(createFileTabContentFocus);
 	const [image] = useState(createFileOverlayImageSlot);
+	const [pageStands] = useState(() => new FileTabPageStands());
 	useEffect(() => contentFocus.watch(document), [contentFocus]);
 	const value = useMemo(
 		() => ({
@@ -448,6 +454,8 @@ export function FileOverlayHostStoreProvider({
 			focusTerminal,
 			gitDecorations,
 			image,
+			listFolderImages,
+			pageStands,
 			platform,
 			renderBlame,
 			replacePreviews,
@@ -472,6 +480,8 @@ export function FileOverlayHostStoreProvider({
 			focusTerminal,
 			gitDecorations,
 			image,
+			listFolderImages,
+			pageStands,
 			platform,
 			renderBlame,
 			replacePreviews,
@@ -524,6 +534,16 @@ export function useFileOverlayHostDispatch(): (event: FileOverlayEvent) => void 
 /** What breadcrumbs need of the Workbench, and whether they show. */
 export function useFileOverlayHostBreadcrumbs(): FileOverlayBreadcrumbs {
 	return useFileOverlayHostValue().breadcrumbs;
+}
+
+/** Reads the images beside the one the active tab shows. */
+export function useFileOverlayHostListFolderImages(): FileOverlayListFolderImages {
+	return useFileOverlayHostValue().listFolderImages;
+}
+
+/** Where the pages of HTML files, PDF files and videos stand as their tabs show. */
+export function useFileOverlayHostPageStands(): FileTabPageStands {
+	return useFileOverlayHostValue().pageStands;
 }
 
 /** The Workbench's asks to give the active tab's breadcrumbs the keys. */

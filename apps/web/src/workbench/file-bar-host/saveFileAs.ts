@@ -39,7 +39,7 @@ export interface FileSaveAsRequest {
 	readonly contents: FileTabContents;
 	/** The file chosen, as the Workspace's machine spells it. */
 	readonly path: string;
-	/** The file whose text is saved, or the image that is copied. */
+	/** The file whose text is saved, or that is copied. */
 	readonly source: WorkbenchSaveAsSource;
 	/** The tab that asked, the file's own or a diff of it, or a new file's. */
 	readonly tabId: string;
@@ -59,8 +59,11 @@ const UNNAMEABLE: ReadonlySet<FileError['code']> = new Set([
 	'outside-scope',
 ]);
 
-/** What an image's bytes are written in: each is the one character that Latin-1 writes as it. */
-const IMAGE_ENCODING = 'iso88591';
+/** What a copied file's bytes are written in: each is the one character that Latin-1 writes as it. */
+const COPY_ENCODING = 'iso88591';
+
+/** The most a copy reads, which is written as one text. */
+const COPY_LIMIT = 256 * 1024 * 1024;
 
 /** The bytes as Latin-1 text, a name that the browser's own decoder takes for Windows-1252. */
 function latin1Text(bytes: Uint8Array): string {
@@ -87,18 +90,18 @@ async function savedContent(
 		return { kind: 'ok', value: { bom, encoding, text } };
 	}
 	const { path } = source.resource;
-	const read = await content.read({ limit: Number.MAX_SAFE_INTEGER, mode: 'bytes', path }, signal);
+	const read = await content.read({ limit: COPY_LIMIT, mode: 'bytes', path }, signal);
 	if (read.kind === 'error') return read;
 	if (read.value.kind !== 'bytes') return { error: { code: 'failed' }, kind: 'error' };
 	const text = latin1Text(read.value.bytes);
-	return { kind: 'ok', value: { bom: false, encoding: IMAGE_ENCODING, recorded: false, text } };
+	return { kind: 'ok', value: { bom: false, encoding: COPY_ENCODING, recorded: false, text } };
 }
 
 /**
  * VS Code's Save As once the person chose a file: the file itself saves in place, even without
  * unsaved edits, renamed first where the person spelled it in another case, since the machine cannot
  * hold both; any other file, anywhere on the Workspace's machine, takes the text in the encoding,
- * byte order mark and line ending it was read with, or the bytes of the image on disk, replacing what
+ * byte order mark and line ending it was read with, or the bytes of the previewed file, replacing what
  * is there, since the dialog that chose it asked before replacing a file. The tab then shows the new
  * file in its place, and the saved file goes back to its contents on disk where another tab shows it,
  * or a new file to none before its tab closes, as VS Code replaces the editor and reverts the source.

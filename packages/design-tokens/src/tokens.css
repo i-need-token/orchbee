@@ -1206,6 +1206,9 @@
 	--ob-comp-file-tab-reorder-offset: 0px;
 	/* How far a file tab still is from the tab dragged with it as it slides beside that one. */
 	--ob-comp-file-tab-reorder-gather: 0px;
+	/* How large the last place of an element had it, which it stays while it rests out of sight. */
+	--ob-comp-lasting-element-block-size: 0px;
+	--ob-comp-lasting-element-inline-size: 0px;
 	/* The height a Markdown document gives an image. */
 	--ob-comp-markdown-preview-image-height: 0px;
 

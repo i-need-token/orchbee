@@ -8,6 +8,7 @@ import {
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 
+import { LastingElements, LastingElementsRest } from '../../../lasting-elements';
 import type { WorkbenchDockedArea } from '../../../project-workspace';
 import {
 	fileBarEdge,
@@ -19,7 +20,6 @@ import {
 	type WorkbenchDockedAreaPlace,
 } from '../../model/workbench-docked-layout';
 import { WORKBENCH_RESIZE_TARGET_SIZE_PX } from '../../model/workbench-resize-target';
-import { WorkbenchDockedAreaSurfaces } from './model/WorkbenchDockedAreaSurfaces';
 import styles from './WorkbenchDockedLayout.module.css';
 
 type WorkbenchDockedSplit = Extract<WorkbenchDockedArea, { readonly kind: 'split' }>;
@@ -109,7 +109,8 @@ export function WorkbenchDockedLayout({
 	const fileBarSplit = findFileBarSplit(layout, hiddenAreas);
 	const shows: ShowsNode = (node) => showsDockedArea(node, hiddenAreas, fileBarShown);
 	const areas = listDockedAreaPlaces(layout, hiddenAreas, fileBarShown);
-	const [surfaces] = React.useState(() => new WorkbenchDockedAreaSurfaces());
+	// Each docked Area stands in an element of its own, which moves to the place the layout has for it.
+	const [surfaces] = React.useState(() => new LastingElements<string>());
 	React.useLayoutEffect(() => {
 		surfaces.retain(new Set(areas.map(({ terminalContextId }) => terminalContextId)));
 	});
@@ -158,7 +159,7 @@ export function WorkbenchDockedLayout({
 	return (
 		<>
 			{fileBarEdge(layout) === null ? wrapRegion(tree) : tree}
-			<div hidden ref={surfaces.attachRest} />
+			<LastingElementsRest elements={surfaces} />
 			{/* After every place, so what an Area shows starts in the document. */}
 			{areas.map(({ place, terminalContextId }) =>
 				createPortal(

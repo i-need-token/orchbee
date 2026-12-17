@@ -15,3 +15,4 @@ export { registerPointerDropTarget } from './pointer-drop-targets';
 export { runningPointerDrags } from './runningPointerDrags';
 export { startPointerDrag } from './startPointerDrag';
 export { registerSystemFileDropTarget, SYSTEM_FILE_DRAG } from './system-file-drag';
+export { useSystemFileDragged } from './useSystemFileDragged';

@@ -487,6 +487,20 @@ export interface FileOverlayBreadcrumbs {
 	readonly openFolders: (signal: AbortSignal) => Promise<FileResult<FileOverlayFolders>>;
 }
 
+/** The images of a folder, of which the active tab shows one. */
+export interface FileOverlayFolderImages {
+	/** In the Explorer's order, with the shown one among them. */
+	readonly files: readonly FileResource[];
+	/** Shows one of them in the image preview, in the preview tab, and leaves the keys where they are. */
+	readonly show: (file: FileResource) => void;
+}
+
+/** Reads the images beside a file of the active tab; null where the folder cannot be read. */
+export type FileOverlayListFolderImages = (
+	path: string,
+	signal: AbortSignal,
+) => Promise<FileOverlayFolderImages | null>;
+
 /** The keys bound to the overlay's Actions, each absent while nothing binds it. */
 export interface FileOverlayShortcutLabels {
 	readonly closeOverlay: string | undefined;
@@ -621,6 +635,8 @@ export interface FileOverlayHostProps {
 	readonly layout: FileOverlayFrameLayout | FileOverlayWindowLayout;
 	/** The platform whose pointer and key conventions the overlay follows. */
 	readonly platform: KeyboardShortcutPlatform;
+	/** Reads the images beside the one the active tab shows, which the image preview steps through. */
+	readonly listFolderImages: FileOverlayListFolderImages;
 	/** Receives how the Workbench gives the keys to the overlay. */
 	readonly ref?: Ref<FileOverlayHandle> | undefined;
 	/** Git's blame, which the info row starts with; null until the File Bar serves a session. */

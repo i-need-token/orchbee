@@ -1,0 +1,5 @@
+/* The page fills the view's content area. */
+.root {
+	position: absolute;
+	inset: 0;
+}

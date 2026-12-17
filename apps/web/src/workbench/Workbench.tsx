@@ -39,6 +39,7 @@ import {
 	MINIMUM_LEFT_PANEL_WIDTH,
 	type WorkbenchLayoutStorage,
 } from '../workbench-layout-storage';
+import { LastingElementsRest } from '../lasting-elements';
 import { WorkbenchKeyboardScopeContext } from '../workbench-keyboard-scopes';
 import { WorkbenchAgentConfirmationOffer } from './components/workbench-agent-confirmation-offer/WorkbenchAgentConfirmationOffer';
 import { WorkbenchStatusOffer } from './components/workbench-status-offer/WorkbenchStatusOffer';
@@ -516,7 +517,7 @@ export function Workbench({
 		closeContent: view.authority.close,
 		openFileContent: authority.openFileContent,
 		updateFileContent: authority.updateFileContent,
-		configuredCommandHeldLabels: configuredCommandKeys.keys.heldLabels,
+		configuredCommandKeys: configuredCommandKeys.keys,
 		desktopFileHost,
 		fileSessionPort,
 		layoutPlace: fileBarLayoutPlace,
@@ -1375,7 +1376,7 @@ export function Workbench({
 			childTerminalDrawerStart={view.childTerminalDrawerStart}
 			closeChildTerminal={view.closeAgentPanel}
 			createPanelTerminal={view.createPanelTerminal}
-			attachFileContent={fileBarView?.fileOverlay.attachPanelFile}
+			fileViews={fileBarView?.fileOverlay.panelFiles}
 			focusFileContent={view.focusFileContent}
 			rowContentActions={rowActions}
 			webPageMenu={webPageMenu}
@@ -1867,6 +1868,7 @@ export function Workbench({
 				frameDrop={fileOverlayHost.frameDrop}
 				gitDecorations={fileBarGitSession?.decorations ?? null}
 				layout={layout}
+				listFolderImages={fileBarView.listFolderImages}
 				platform={fileOverlayHost.platform}
 				ref={fileOverlayHost.reference}
 				renderBlame={fileBarView.renderBlame}
@@ -2137,6 +2139,9 @@ export function Workbench({
 			<div className={styles['fileOverlayRegion']} data-workbench-focus-region='file-overlay'>
 				{floatingWindow}
 			</div>
+			{fileBarView === null ? null : (
+				<LastingElementsRest elements={fileBarView.fileOverlay.panelFiles} />
+			)}
 			{webPageHost === null ? null : (
 				<WorkbenchWebPeek
 					closeShortcut={shortcutLabelForAction(WORKBENCH_ACTION_IDS.closeActiveTerminal)}

@@ -1,0 +1,23 @@
+/* A page that names no background shows the overlay's own where it goes by the theme's scheme, light or
+   dark, and else the browser's for the other. */
+.root {
+	position: relative;
+	height: 100%;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+	background: var(--ob-sys-color-surface-canvas);
+}
+
+.root > iframe {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	border: none;
+}
+
+/* A page that replaces another lays out at its size out of sight. */
+.root > iframe[data-loading] {
+	visibility: hidden;
+}

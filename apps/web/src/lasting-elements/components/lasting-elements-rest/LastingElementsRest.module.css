@@ -1,0 +1,17 @@
+/* What rests neither draws nor animates. */
+.root {
+	position: absolute;
+	overflow: hidden;
+	content-visibility: hidden;
+	inline-size: var(--ob-ref-space-0);
+	block-size: var(--ob-ref-space-0);
+	visibility: hidden;
+}
+
+/* It stays as large as its last place had it, since a page or a text laid out anew loses the person's
+   place in it. */
+.root > * {
+	position: absolute;
+	inline-size: var(--ob-comp-lasting-element-inline-size);
+	block-size: var(--ob-comp-lasting-element-block-size);
+}

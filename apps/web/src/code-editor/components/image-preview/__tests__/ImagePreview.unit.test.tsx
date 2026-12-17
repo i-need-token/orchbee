@@ -13,7 +13,14 @@ import { ImagePreview } from '../ImagePreview';
 
 const decode = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'decode');
 
+class ResizeObserverStub {
+	public disconnect(): void {}
+	public observe(): void {}
+	public unobserve(): void {}
+}
+
 beforeAll(() => {
+	vi.stubGlobal('ResizeObserver', ResizeObserverStub);
 	Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
 		configurable: true,
 		value: true,
@@ -26,6 +33,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
+	vi.unstubAllGlobals();
 	Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
 		configurable: true,
 		value: false,
@@ -81,6 +89,7 @@ describe('ImagePreview', () => {
 						document,
 						name: 'logo.png',
 						onOpenAsText: openAsText,
+						onStep: () => undefined,
 						platform: 'standard',
 						viewStateKey: 'logo',
 						viewStates: new CodeEditorViewStates<ImageViewerViewState>(),

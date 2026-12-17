@@ -55,6 +55,7 @@ import {
 	DesktopWindowFaultLog,
 	type DesktopDiagnosticRecorder,
 } from '../diagnostics';
+import { followPageFrames } from '../page-frames';
 import {
 	DesktopProjectFolderAcquisitionBroker,
 	DesktopProjectFolderAcquisitionRuntime,
@@ -523,6 +524,11 @@ export class DesktopServerClientApplication {
 		});
 		window.webContents.on('will-navigate', (event, navigationUrl) => {
 			if (!isSameDesktopRendererOrigin(navigationUrl, options.rendererUrl)) event.preventDefault();
+		});
+		followPageFrames(window.webContents, {
+			keepsKey: (input) => this.#document?.fileHost.keepsFrameKey(input) ?? false,
+			openLink: openExternalLink,
+			pressKey: (input) => this.#document?.fileHost.pressFrameKey(input),
 		});
 		withholdPageCredentials(window.webContents);
 		const webPages = new DesktopWebPages(

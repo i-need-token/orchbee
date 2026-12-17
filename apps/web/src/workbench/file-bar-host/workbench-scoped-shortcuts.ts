@@ -17,6 +17,7 @@ import {
 	FILE_OVERLAY_BREADCRUMBS_ACTION_IDS,
 	FILE_OVERLAY_DIFF_ACTION_IDS,
 	FILE_OVERLAY_GIT_ACTION_IDS,
+	FILE_OVERLAY_IMAGE_ACTION_IDS,
 	FILE_OVERLAY_MARKDOWN_ACTION_IDS,
 	FILE_OVERLAY_QUICK_DIFF_ACTION_IDS,
 } from '../../file-overlay';
@@ -153,6 +154,27 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		name: { message: codeEditorMessages.fontZoomOut },
 		scope: 'file-bar',
 		shortcutId: 'code-editor.font-zoom-out',
+	},
+	// Over an image the same keys zoom it.
+	imageZoomIn: {
+		actionId: FILE_OVERLAY_IMAGE_ACTION_IDS.zoomIn,
+		defaults: {
+			apple: [chord('Equal', ['mod'])],
+			standard: [chord('Equal', ['mod'])],
+		},
+		name: { message: codeEditorMessages.imageZoomInShortcut },
+		scope: 'file-overlay',
+		shortcutId: FILE_OVERLAY_IMAGE_ACTION_IDS.zoomIn,
+	},
+	imageZoomOut: {
+		actionId: FILE_OVERLAY_IMAGE_ACTION_IDS.zoomOut,
+		defaults: {
+			apple: [chord('Minus', ['mod'])],
+			standard: [chord('Minus', ['mod'])],
+		},
+		name: { message: codeEditorMessages.imageZoomOutShortcut },
+		scope: 'file-overlay',
+		shortcutId: FILE_OVERLAY_IMAGE_ACTION_IDS.zoomOut,
 	},
 	// VS Code's Find and Replace keys, which open the active editor's find from outside it; in an editor
 	// they are Monaco's own.

@@ -4,6 +4,7 @@ export {
 	FILE_OVERLAY_DIFF_ACTION_IDS,
 	FILE_OVERLAY_GIT_ACTION_IDS,
 	FILE_OVERLAY_LOCAL_HISTORY_ACTION_IDS,
+	FILE_OVERLAY_IMAGE_ACTION_IDS,
 	FILE_OVERLAY_MARKDOWN_ACTION_IDS,
 	FILE_OVERLAY_QUICK_DIFF_ACTION_IDS,
 	fileOverlayLocalHistoryInput,
@@ -58,6 +59,7 @@ export type {
 } from './file-tab-inputs';
 export { fileTabName } from './fileTabName';
 export { fileTabNotes } from './fileTabNotes';
+export { filePreviewOf, isFileTextPreview } from './file-previews';
 export type {
 	FileOverlayDiffView,
 	FileOverlayEvent,
@@ -87,6 +89,7 @@ export type {
 	FileOverlayFrameLayout,
 	FileOverlayGitDecorations,
 	FileOverlayHandle,
+	FileOverlayListFolderImages,
 	FileOverlayMarkdownLinks,
 	FileOverlayMarkdownTarget,
 	FileOverlayMenuCommand,

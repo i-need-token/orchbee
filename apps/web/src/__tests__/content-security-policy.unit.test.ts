@@ -28,9 +28,11 @@ describe("the page's content security policy", () => {
 			const directives = policy(command);
 			// What the page connects to is no part of what it loads.
 			const loaded = [...directives].filter(([name]) => name !== 'connect-src');
+			// The page makes every address of these kinds itself.
+			const own = new Set(['blob:', 'data:']);
 			const outside = loaded.flatMap(([name, sources]) =>
 				sources
-					.filter((source) => !source.startsWith("'") && source !== 'data:')
+					.filter((source) => !source.startsWith("'") && !own.has(source))
 					.map((source) => [name, source]),
 			);
 			expect(outside).toEqual([['img-src', 'https:']]);

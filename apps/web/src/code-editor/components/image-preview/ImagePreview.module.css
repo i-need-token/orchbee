@@ -29,16 +29,16 @@
 	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }
 
-.viewer[data-ready] {
-	cursor: zoom-in;
-}
-
-.viewer[data-ready][data-zoom-out] {
-	cursor: zoom-out;
-}
-
 .viewer[data-zoomed] {
 	overflow: auto;
+}
+
+.viewer[data-movable] {
+	cursor: grab;
+}
+
+.viewer[data-moving] {
+	cursor: grabbing;
 }
 
 /* A checkerboard behind transparent pixels, from the canvas and its neighboring surface. */

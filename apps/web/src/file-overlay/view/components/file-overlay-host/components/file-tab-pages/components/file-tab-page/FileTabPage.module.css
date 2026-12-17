@@ -1,0 +1,10 @@
+/* A page fills the place a view gives it, and out of sight as much. */
+.root {
+	position: absolute;
+	inset: 0;
+}
+
+/* Files dragged in drop on the overlay, which a frame would keep them from. */
+.root[data-dragged] {
+	pointer-events: none;
+}

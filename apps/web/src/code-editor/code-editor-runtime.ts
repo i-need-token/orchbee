@@ -38,6 +38,7 @@ export { CodeEditorMultiDiffView } from './components/code-editor-multi-diff-vie
 export { CodeEditorOutputView } from './components/code-editor-output-view/CodeEditorOutputView';
 export { CodeEditorTextView } from './components/code-editor-text-view/CodeEditorTextView';
 export { ImagePreview } from './components/image-preview/ImagePreview';
+export { MediaPreviewPlaceholder } from './components/media-preview-placeholder/MediaPreviewPlaceholder';
 export { imagePreviewMimeType } from './imagePreviewMimeType';
 export { tokenizeCode } from './tokenizeCode';
 export { topLineOfViewState, viewStateAtLine } from './view-state-lines';

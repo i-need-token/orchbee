@@ -50,8 +50,9 @@ interface FileOverlayInfoRowProps {
  * changed the line, the modes it is in, the cursor's position, the indentation, the encoding, the
  * line ending and the language. A mode's item ends the mode, and each other of the editor's items
  * runs the Action VS Code's runs, which asks in the window's quick input. An image preview's are
- * the image's scale and size and the file's. The row stays while neither shows, empty, so the
- * content keeps its height from tab to tab. Where it is too narrow for all of an editor's items, the
+ * the image's scale and size and the file's. A file rendered as a page, a document or a video has
+ * nothing to say there and shows no row; any other keeps it, empty until its editor has loaded, so
+ * the content keeps its height meanwhile. Where it is too narrow for all of an editor's items, the
  * cursor's position and the language stay.
  */
 export function FileOverlayInfoRow({ shown }: FileOverlayInfoRowProps): ReactNode {
@@ -111,8 +112,9 @@ export function FileOverlayInfoRow({ shown }: FileOverlayInfoRowProps): ReactNod
 		handle?.run('editor.action.toggleTabFocusMode');
 		handle?.focus();
 	});
+	const rendered = active !== null && (active.hold.kind === 'media' || active.preview !== null);
 	return (
-		<div className={styles['root']} data-slot='file-overlay-info-row' hidden={!shown}>
+		<div className={styles['root']} data-slot='file-overlay-info-row' hidden={!shown || rendered}>
 			{status === null ? null : (
 				<>
 					{/* Picture-in-picture shows no row, whose blame Git then need not read. */}

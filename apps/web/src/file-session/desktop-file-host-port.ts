@@ -105,6 +105,15 @@ export interface DesktopFileDownloads {
 	}): Promise<DesktopFileDownload | null>;
 }
 
+/** A key and the modifiers held with it, by its place on the keyboard as `KeyboardEvent.code` names it. */
+export interface DesktopFrameKey {
+	readonly alt: boolean;
+	readonly code: string;
+	readonly control: boolean;
+	readonly meta: boolean;
+	readonly shift: boolean;
+}
+
 /** What only Desktop does for the File Bar, as VS Code's native host service does for its window. */
 export interface DesktopFileHostPort {
 	/**
@@ -118,6 +127,11 @@ export interface DesktopFileHostPort {
 	readonly edits: DesktopHeldEdits;
 	/** Brings the window to the front, as VS Code does once files drop on it from another window. */
 	readonly focusWindow: () => void;
+	/**
+	 * Names the keys the page keeps while a frame of its own has the keyboard, which the page does not
+	 * hear: Desktop takes them from the frame, and they come back as pressed on its element.
+	 */
+	readonly keepFrameKeys: (keys: readonly DesktopFrameKey[]) => void;
 	/** Desktop's quit, which asks about unsaved work whichever machine's files it is in. */
 	readonly quit: DesktopQuitGuard;
 }

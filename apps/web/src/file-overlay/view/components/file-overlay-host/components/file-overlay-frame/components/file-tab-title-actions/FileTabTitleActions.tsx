@@ -1,8 +1,10 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { fileOverlayMessages, useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
 import { useEffect, useLayoutEffect, useReducer, useState, type ReactNode } from 'react';
 
 import { TitleActionButton, type FrameKeysArea } from '../../../../../../../../floating-frame';
+import { FILE_OVERLAY_MARKDOWN_ACTION_IDS } from '../../../../../../../file-overlay-actions';
+import type { FileView } from '../../../../../../../file-previews';
 import type {
 	FileOverlayMenuCommand,
 	FileOverlayTitleButton,
@@ -16,6 +18,15 @@ import {
 import { useFileOverlayFrameStore } from '../../contexts/file-overlay-frame-store';
 import { FileOverlayTitleMenu } from '../file-overlay-title-menu/FileOverlayTitleMenu';
 import { FileOverlayTitleMenuRows } from '../file-overlay-title-menu-rows/FileOverlayTitleMenuRows';
+import { FileOverlayViewSwitch } from './components/file-overlay-view-switch/FileOverlayViewSwitch';
+
+/** How many buttons' room the choice between a file's preview and its code takes in words. */
+const WORDED_VIEWS = 5;
+
+const VIEWS: readonly { readonly message: MessageDescriptor; readonly view: FileView }[] = [
+	{ message: fileOverlayMessages.viewPreview, view: 'preview' },
+	{ message: fileOverlayMessages.viewCode, view: 'code' },
+];
 
 interface FileTabTitleActionsProps {
 	/**
@@ -49,8 +60,10 @@ interface FileTabTitleActionsProps {
  * A tab's title actions, as VS Code's editor title has them: those VS Code shows as buttons, the
  * ones its content adds first, then More Actions with the rest, while there are any, as the Actions
  * say each time they change. What the content adds comes from the frame store of the view that
- * shows it. Buttons past what their place has room for are the first rows of More Actions instead.
- * Where the place they stand in has a menu of its own, More Actions' rows join it.
+ * shows it. Between the two stands the choice of a file's preview or its code, which the buttons that
+ * come and go with either leave in its place. What finds no room there is in More Actions' first rows:
+ * the buttons from the last one on, then that choice, which gives up its words before. Where the place
+ * they stand in has a menu of its own, More Actions' rows join it.
  */
 export function FileTabTitleActions({
 	hostMenu,
@@ -62,7 +75,7 @@ export function FileTabTitleActions({
 }: FileTabTitleActionsProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const commands = useFileOverlayHostCommands();
-	const { actionRuntime } = useFileOverlayHostEditor();
+	const { actionRuntime, shortcutLabelForAction } = useFileOverlayHostEditor();
 	const [, actionsChanged] = useReducer((count: number) => count + 1, 0);
 	useEffect(() => {
 		const subscription = actionRuntime.subscribe(actionsChanged);
@@ -80,10 +93,14 @@ export function FileTabTitleActions({
 		...contentButtons.flatMap((added) => added.buttons),
 		...(actions?.buttons ?? []),
 	];
+	const views = useFileOverlayFrameStore((state) => state.contentViews);
+	const viewsShortcut = shortcutLabelForAction(FILE_OVERLAY_MARKDOWN_ACTION_IDS.togglePreview);
+	const room = most ?? Number.POSITIVE_INFINITY;
+	const buttonRoom = views === null ? room : Math.max(0, room - WORDED_VIEWS);
 	// A button that takes another's place, as Expand All Diffs takes Collapse All Diffs', is the same
 	// element, so it keeps the keys, as VS Code's toolbar gives them back to the same place.
 	const places: ReactNode[] = [];
-	for (const [place, button] of buttons.slice(0, most).entries()) {
+	for (const [place, button] of buttons.slice(0, buttonRoom).entries()) {
 		places.push(
 			<TitleActionButton
 				disabled={button.disabled}
@@ -114,7 +131,20 @@ export function FileTabTitleActions({
 	}
 	const moreActions = useMemoizedFn((): readonly FileOverlayTitleMenuEntry[] =>
 		titleMenuGroups([
-			most === undefined ? [] : buttons.slice(most).flatMap(titleButtonRows),
+			views === null || room > 0
+				? []
+				: VIEWS.map(({ message, view }) => ({
+						checked: views.shown === view,
+						disabled: false,
+						id: `file-view-${view}`,
+						kind: 'command' as const,
+						label: intl.formatMessage(message),
+						run: () => {
+							if (views.shown !== view) views.toggle();
+						},
+						shortcut: views.shown === view ? undefined : viewsShortcut,
+					})),
+			buttons.slice(buttonRoom).flatMap(titleButtonRows),
 			...contentMenus.map(({ items }) => items()),
 			shownId === null || !rowGroups ? [] : commands.titleActions(shownId).more,
 		]),
@@ -135,6 +165,16 @@ export function FileTabTitleActions({
 	return (
 		<>
 			{places}
+			{views === null || room === 0 ? null : (
+				<FileOverlayViewSwitch
+					keysArea={keysArea}
+					shortcut={viewsShortcut}
+					shown={views.shown}
+					size={size}
+					worded={room >= WORDED_VIEWS}
+					onToggle={views.toggle}
+				/>
+			)}
 			{offersMore && offer === undefined ? (
 				<FileOverlayTitleMenu
 					entries={moreActions}

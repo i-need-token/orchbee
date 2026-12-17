@@ -13,7 +13,7 @@ import type {
 import type { WorkbenchMachineMarks } from '../../../types/workbench-other-machines';
 import type { WorkbenchPanelAgentConversations } from '../../../types/workbench-panel-agent-conversations';
 import type {
-	WorkbenchPanelFileAttach,
+	WorkbenchPanelFileViews,
 	WorkbenchRowContentPlace,
 } from '../../../types/workbench-panel-file';
 import type {
@@ -276,8 +276,8 @@ export interface WorkbenchPanelWorkspaceView {
 	 * saved a machine; null otherwise.
 	 */
 	readonly machineMarks: WorkbenchMachineMarks | null;
-	/** Gives the file views the body of a Panel that shows a file content; absent until they load. */
-	readonly attachFileContent?: WorkbenchPanelFileAttach | undefined;
+	/** The views that Panels show of file contents; absent until they load. */
+	readonly fileViews?: WorkbenchPanelFileViews | undefined;
 	/**
 	 * Gives the view of a file content the keys, where the focused Panel of the Area the keys act on
 	 * shows it; absent where Panels show no files.

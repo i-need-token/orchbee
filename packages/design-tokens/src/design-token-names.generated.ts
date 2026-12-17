@@ -77,6 +77,8 @@ export const designTokenNames = [
 	'--ob-comp-floating-frame-open-inline-size',
 	'--ob-comp-floating-frame-pip-shadow',
 	'--ob-comp-floating-frame-shadow',
+	'--ob-comp-lasting-element-block-size',
+	'--ob-comp-lasting-element-inline-size',
 	'--ob-comp-machine-color',
 	'--ob-comp-markdown-message-code-header-offset',
 	'--ob-comp-markdown-preview-image-height',

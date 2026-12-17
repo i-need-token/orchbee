@@ -331,7 +331,8 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   its content, each view shows the frame's info row of its own editor, whether or not its tab is the
   active one, so the row's items, their keys and Search run Go to Line, Change Language Mode and the
   row's other Actions on that editor, docked or floating. A narrow Panel's row keeps only the cursor's
-  position and the language, and picture in picture shows none.
+  position and the language, and picture in picture shows none, as a file rendered as a page, a
+  document or a video does, of which the row has nothing to say.
 - A file alone in its Tab has no title bar of its own: its title actions stand at the end of its
   Area's Tab row, docked or floating, as VS Code's editor title shows them. In a Tab of several
   Panels its view draws them in its Panel's title bar, before the Panel menu. They are what the
@@ -445,6 +446,7 @@ Each key is declared, validated and bounded in its module's `*-storage.ts`, unde
 | `orchbee:file-overlay:{tabs,tab-positions}:v1`                       | `file-overlay/`            | Each Workspace                                                      |
 | `orchbee:file-overlay:{pip-position,pip-size}:v1`                    | `floating-frame/`          | The device                                                          |
 | `orchbee:file-overlay:{diff-view,preview-tabs,breadcrumbs}:v1`       | `file-overlay/`            | The device                                                          |
+| `orchbee:file-overlay:file-views:v1`                                 | `file-overlay/`            | The device, for each kind of file                                   |
 | `orchbee:code-editor:find-history:v1`                                | `code-editor/`             | Each Workspace                                                      |
 | `orchbee:code-editor:display:v1`                                     | `code-editor/`             | The device                                                          |
 | `orchbee:file-search:{search-view,quick-open-history}:v1`            | `file-search/`             | Each Workspace                                                      |
@@ -482,6 +484,23 @@ Beyond those:
 
 - There is one row of tabs and no second editor group, so Open to the Side opens a pinned tab and
   takes the keys, and a file dropped on the frame never splits it.
+- Markdown, HTML and SVG files open in their preview rather than as text, because files are mostly
+  read here. Preview | Code before More Actions switches such a tab in place, as `Ctrl+Shift+V` and
+  the Actions behind it do, and the next file of that kind opens in the view last chosen. What else
+  names an editor keeps to it and changes no choice: Open With…, a place in the text, such as a
+  search result or a terminal link with a line, and a new file. VS Code shows no HTML file as a page.
+  Where a row or a Panel's title bar has no room for the two words, one button names the other view,
+  and where it has none for that either, both are rows of the ⋯ there.
+- MP4, M4V, MOV, MKV and WebM videos and PDF files show in a preview, where VS Code has one for fewer
+  kinds of video and none for PDF files.
+- A PDF file, a video and a page stay as they are while another tab shows, for the six that showed
+  last, and as they move between Panels and the floating window, since each would otherwise start
+  over. A video that no Panel shows any more waits where it was.
+- An image has buttons for its zoom, its actual size and its fit. The wheel zooms it, except on a Mac
+  without Option, where it scrolls; a drag moves it, and a double-click goes between its actual size
+  and its fit, where VS Code zooms on a click. The arrow keys and buttons go to the folder's previous
+  and next image in the Explorer's order, in the same tab, and stop at the ends; each image keeps its
+  own zoom.
 - Format Document shows as a button in a JSON file's title, and the folding arrows beside the line
   numbers always show, where VS Code's show under the pointer.
 - Escape in the Explorer ends at the open overlay, or at the terminal without one, after it closed
@@ -555,6 +574,8 @@ under [Keyboard scopes](keyboard-shortcuts.md#keyboard-scopes).
   kind that returns in the next run also needs its shape in `model/file-tab-input-schemas.ts`, which
   the stored tabs and a file content's `editor` text share: a kind that the strict schema lacks is
   neither saved nor opened in a Panel.
+- **A file type with a preview:** add it to `filePreviewOf` in `file-overlay/file-previews.ts`, and to
+  `FILE_VIEW_KINDS` where a person may also read it as text, which gives it the switch and its memory.
 - **An Action and its key:** declare the ID with its module's others and register the handler in the
   module's Action scope. The key is a row of `WORKBENCH_SCOPED_SHORTCUTS` with its scope, its
   platforms' defaults and its own `name`; choose the TUI's with it, under the

@@ -6,6 +6,7 @@ export type { FileOverlayPanelTabChange, FileOverlayStore } from './FileOverlayR
 export { FileTabContentRegistry } from './FileTabContentRegistry';
 export type { FileTabContents, FileTabShown } from './FileTabContents';
 export type { FileTabOpenings } from './FileTabOpenings';
+export type { FileTabPage } from './keepFileTabPages';
 export type {
 	FileTabSearchEditor,
 	FileTabSearchEditorFactory,

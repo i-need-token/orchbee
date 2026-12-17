@@ -240,11 +240,16 @@ through undocumented modules.
 - Monaco asks about unusual line terminators with the browser's own `confirm`, so that feature is left
   out.
 
-## Image preview
+## Image, video and PDF previews
 
 Images show from `data:` URLs, because the production policy's `img-src` admits `data:` but not
-`blob:`. As in VS Code, the preview reads the whole file whatever its size, and a reload that fails
-keeps the image it shows.
+`blob:`. Videos and PDF files are too large for that, so they show from `blob:` URLs, which its
+`media-src` and `frame-src` admit. As in VS Code, a preview reads the whole file whatever its size,
+and a reload that fails keeps what it shows.
+
+A PDF file shows in Chromium's own viewer, which knows a file by its address alone: the address ends
+in the file's name, and Desktop Main gives the viewer that name for its title and for Download, and
+opens its links outside. The viewer needs a press before it takes the keys.
 
 ## Monaco beside the product's styles
 

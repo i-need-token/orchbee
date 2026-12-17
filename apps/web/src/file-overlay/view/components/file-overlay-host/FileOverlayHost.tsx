@@ -6,6 +6,7 @@ import { FileOverlayCloseDialog } from './components/file-overlay-close-dialog/F
 import { FileOverlayFrame } from './components/file-overlay-frame/FileOverlayFrame';
 import { FileOverlayPanelViews } from './components/file-overlay-panel-views/FileOverlayPanelViews';
 import { FileOverlayWindowViews } from './components/file-overlay-window-views/FileOverlayWindowViews';
+import { FileTabPages } from './components/file-tab-pages/FileTabPages';
 import {
 	createFileOverlayTextEditorSlot,
 	FileOverlayHostRow,
@@ -34,6 +35,7 @@ export function FileOverlayHost({
 	frameDrop,
 	gitDecorations,
 	layout,
+	listFolderImages,
 	platform,
 	ref,
 	renderBlame,
@@ -66,6 +68,7 @@ export function FileOverlayHost({
 			focusRequest={requests.focus}
 			focusTerminal={focusTerminal}
 			gitDecorations={gitDecorations}
+			listFolderImages={listFolderImages}
 			platform={platform}
 			renderBlame={renderBlame}
 			replacePreviews={replacePreviews}
@@ -88,6 +91,7 @@ export function FileOverlayHost({
 					<FileOverlayPanelViews rowTabId={rowTabId} views={layout.panelViews} />
 				</>
 			)}
+			{contents === null ? null : <FileTabPages contents={contents} key={workspaceId} />}
 			<FileOverlayCloseDialog />
 		</FileOverlayHostStoreProvider>
 	);

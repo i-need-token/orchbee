@@ -98,7 +98,7 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	/** Gives the keyboard back to the focused Panel's shown terminal. */
 	readonly requestTerminalFocus: () => void;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
-	readonly attachFileContent?: WorkbenchPanelWorkspaceView['attachFileContent'];
+	readonly fileViews?: WorkbenchPanelWorkspaceView['fileViews'];
 	readonly focusFileContent?: WorkbenchPanelWorkspaceView['focusFileContent'];
 	readonly rowContentActions?: WorkbenchPanelWorkspaceView['rowContentActions'];
 	readonly webPageMenu: WorkbenchPanelWorkspaceView['webPageMenu'];
@@ -211,7 +211,7 @@ export function useWorkbenchPanelWorkspace({
 	closeChildTerminal,
 	requestTerminalFocus,
 	createPanelTerminal,
-	attachFileContent,
+	fileViews,
 	focusFileContent,
 	rowContentActions,
 	webPageMenu,
@@ -1315,7 +1315,7 @@ export function useWorkbenchPanelWorkspace({
 				workbenchActionNotAppliedDescriptor(WORKBENCH_ACTION_IDS.createTerminal),
 			);
 		},
-		attachFileContent,
+		fileViews,
 		focusFileContent,
 		rowContentActions,
 		webPageMenu,

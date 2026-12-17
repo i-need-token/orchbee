@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import type { PanelFileContent } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
+import { usePanelTitleRoom } from './hooks/usePanelTitleRoom';
 import styles from './WorkbenchPanelFile.module.css';
 
 interface WorkbenchPanelFileProps {
@@ -16,14 +17,19 @@ interface WorkbenchPanelFileProps {
 	readonly panelId: string;
 	/** The place for the file's own title actions; null while there is none. */
 	readonly titleActions: HTMLElement | null;
-	/** How many buttons that place has room for; absent, it has room for them all. */
+	/** How many buttons that place has room for; absent where it is the Panel's own title bar. */
 	readonly titleActionsMost: number | undefined;
 	/** The size of the controls there. */
 	readonly titleActionsSize: 'icon-sm' | 'icon-xs';
 	readonly view: WorkbenchPanelWorkspaceView;
+	/** Whether the Panel is not in sight yet, so that another one that shows the file keeps its view. */
+	readonly waits: boolean;
 }
 
-/** The body of a Panel that shows a file content, which the file views fill once they have loaded. */
+/**
+ * The body of a Panel that shows a file content, which the content's view fills once the file views
+ * have loaded.
+ */
 export function WorkbenchPanelFile({
 	autoFocus,
 	content,
@@ -33,39 +39,38 @@ export function WorkbenchPanelFile({
 	titleActionsMost,
 	titleActionsSize,
 	view,
+	waits,
 }: WorkbenchPanelFileProps): ReactNode {
-	const attach = view.attachFileContent;
+	const { fileViews } = view;
 	const focusContent = view.focusFileContent;
-	const [element, setElement] = useState<HTMLDivElement | null>(null);
-	// The body is the views' while it shows this content, which a rename or Save As changes in place.
-	useLayoutEffect(
-		() =>
-			element === null || attach === undefined
-				? undefined
-				: attach({
-						content,
-						element,
-						offerTitleMenu,
-						panelId,
-						titleActions,
-						titleActionsMost,
-						titleActionsSize,
-					}),
-		[
-			attach,
+	const { contentId } = content;
+	const bodyReference = useRef<HTMLDivElement>(null);
+	const panelTitleRoom = usePanelTitleRoom(bodyReference);
+	const most = titleActionsMost ?? panelTitleRoom;
+	// A rename or Save As changes the content in place, and the row's room for buttons changes as it
+	// narrows: neither moves the view.
+	useLayoutEffect(() => {
+		const body = bodyReference.current;
+		return body === null ? undefined : fileViews?.stand(contentId, body, waits);
+	}, [contentId, fileViews, waits]);
+	useLayoutEffect(() => {
+		const body = bodyReference.current;
+		if (body === null) return undefined;
+		return fileViews?.attach({
+			body,
 			content,
-			element,
 			offerTitleMenu,
 			panelId,
 			titleActions,
-			titleActionsMost,
+			titleActionsMost: most,
 			titleActionsSize,
-		],
-	);
+		});
+	}, [content, fileViews, most, offerTitleMenu, panelId, titleActions, titleActionsSize]);
 	useEffect(() => {
-		if (!autoFocus || element === null || focusContent === undefined) return;
-		if (element.contains(element.ownerDocument.activeElement)) return;
-		focusContent(content.contentId);
-	}, [autoFocus, content.contentId, element, focusContent]);
-	return <div className={styles['root']} data-slot='workbench-panel-file' ref={setElement} />;
+		const body = bodyReference.current;
+		if (!autoFocus || body === null || focusContent === undefined) return;
+		if (body.contains(body.ownerDocument.activeElement)) return;
+		focusContent(contentId);
+	}, [autoFocus, contentId, focusContent]);
+	return <div className={styles['root']} data-slot='workbench-panel-file' ref={bodyReference} />;
 }

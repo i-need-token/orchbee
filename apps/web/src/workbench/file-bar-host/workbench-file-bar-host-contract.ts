@@ -4,6 +4,7 @@ import type { FileBarFileEditors, FileBarFileOperations, FileBarTerminals } from
 import type {
 	FileOverlayBreadcrumbs,
 	FileOverlayEditorHost,
+	FileOverlayListFolderImages,
 	FileOverlayRenderBlame,
 	FileOverlayReplacePreviews,
 	FileSaveQuestionProps,
@@ -37,6 +38,7 @@ import type { WorkbenchQuickInputSessions } from '../components/workbench-search
 import type { WorkbenchFileBarMachineDeleted } from '../components/workbench-file-bar-machine-deleted/WorkbenchFileBarMachineDeleted';
 import type { WorkspaceFileBarMenu } from '../components/workbench-sidebar/types/workbench-sidebar-types';
 import type { WorkbenchView } from '../hooks/useWorkbench';
+import type { WorkbenchConfiguredCommandKeys } from '../model/workbench-configured-command-keys';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
@@ -70,7 +72,7 @@ export interface WorkbenchFileBarHostOptions {
 	/** Changes a file content to show the file its tab moved to, where the authority serves Areas. */
 	readonly updateFileContent: WorkbenchAuthority['updateFileContent'];
 	/** The keys configured commands hold, which run those commands in place of the editor's. */
-	readonly configuredCommandHeldLabels: ReadonlySet<string>;
+	readonly configuredCommandKeys: WorkbenchConfiguredCommandKeys;
 	/** What only Desktop does for the File Bar; absent outside Desktop. */
 	readonly desktopFileHost: DesktopFileHostPort | undefined;
 	/** Where the File Bar's file sessions come from; without it the File Bar opens none. */
@@ -138,6 +140,8 @@ export interface WorkbenchFileBarHostView {
 	readonly gitSessions: SourceControlGitSessions;
 	/** Asks about the Workspaces' running file operations and unsaved files before they close. */
 	readonly leaveWorkspaces: WorkbenchLeaveWorkspaces;
+	/** Reads the images that the overlay's image preview steps through. */
+	readonly listFolderImages: FileOverlayListFolderImages;
 	/**
 	 * Downloads to this computer, for the active Workspace's files on another machine; null where they
 	 * are on this computer, or no Desktop reaches it.

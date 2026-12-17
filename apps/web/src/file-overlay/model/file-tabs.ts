@@ -68,6 +68,8 @@ interface ClosedFileTab {
 
 /** A file content of the Workspace, as its tab reads it. */
 export interface FileTabContentSync {
+	/** The editor a new tab shows its file in; absent for the one the file's name opens in. */
+	readonly editor?: FileTabChosenEditor | undefined;
 	readonly input: FileTabInput;
 	/** The machine of its files where that is not the Workspace's. */
 	readonly machine: string | undefined;
@@ -170,6 +172,8 @@ export type FileTabsEvent =
 	 */
 	| {
 			readonly before?: string | null | undefined;
+			/** The editor a new tab shows its file in; absent for the one the file's name opens in. */
+			readonly editor?: FileTabChosenEditor | undefined;
 			readonly input: FileTabInput;
 			/** The machine of the file where that is not the Workspace's, which is part of its tab's id. */
 			readonly machine?: string | undefined;
@@ -791,7 +795,7 @@ function open(draft: FileTabsDraft, input: FileTabInput, options: OpenOptions): 
 /** Makes the row hold exactly the tabs of `contents`, as `tabs-synced` describes. */
 function sync(draft: FileTabsDraft, contents: readonly FileTabContentSync[]): void {
 	const named = new Set<string>();
-	for (const { input, machine, terminal } of contents) {
+	for (const { editor, input, machine, terminal } of contents) {
 		const id = fileTabId(input, machine);
 		if (named.has(id)) continue;
 		named.add(id);
@@ -810,6 +814,7 @@ function sync(draft: FileTabsDraft, contents: readonly FileTabContentSync[]): vo
 		forget(draft, id);
 		const tab: FileTab = {
 			deleted: false,
+			editor,
 			id,
 			input,
 			machine,
@@ -1168,6 +1173,7 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 	switch (event.type) {
 		case 'file-opened':
 			open(draft, event.input, {
+				editor: event.editor,
 				index: indexBefore(draft, event.before, fileTabId(event.input, event.machine)),
 				machine: event.machine,
 				pinned: !event.preview,

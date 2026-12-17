@@ -1,7 +1,11 @@
 import { fileOverlayMessages, type IntlShape, type MessageDescriptor } from '@orchbee/i18n';
 
-import { imagePreviewMimeType } from '../../code-editor';
-import { isSearchEditorPath, splitFileTabPath, type FileTabContents } from '../../file-overlay';
+import {
+	filePreviewOf,
+	isSearchEditorPath,
+	splitFileTabPath,
+	type FileTabContents,
+} from '../../file-overlay';
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 
 type FileEditor = NonNullable<ReturnType<FileTabContents['editorOf']>>;
@@ -10,6 +14,8 @@ interface PickFileEditorOptions {
 	/** The editor the file is open in; null while it is not. */
 	readonly activeEditor: FileEditor | null;
 	readonly intl: IntlShape;
+	/** Whether the person last switched a file of its kind from its preview to its code. */
+	readonly opensAsCode: boolean;
 	/** The file's path, as the Workspace's file session names it. */
 	readonly path: string;
 	readonly quickInput: Pick<WorkbenchQuickInputSessions, 'pick'>;
@@ -17,26 +23,29 @@ interface PickFileEditorOptions {
 }
 
 const LABELS: Readonly<Record<FileEditor, MessageDescriptor>> = {
+	'html-preview': fileOverlayMessages.openWithHtmlPreview,
 	'image-preview': fileOverlayMessages.openWithImagePreview,
 	'markdown-preview': fileOverlayMessages.openWithMarkdownPreview,
+	'pdf-preview': fileOverlayMessages.openWithPdfPreview,
 	'search-editor': fileOverlayMessages.openWithSearchEditor,
 	'text-editor': fileOverlayMessages.openWithTextEditor,
+	'video-preview': fileOverlayMessages.openWithVideoPreview,
 };
 
-/** The editors VS Code registers for a file's name, the text editor first. */
+/** The editors that can show a file of this name, the text editor first. */
 function editorsOf(path: string): readonly FileEditor[] {
+	const preview = filePreviewOf(path);
 	return [
 		'text-editor',
-		...(path.toLowerCase().endsWith('.md') ? (['markdown-preview'] as const) : []),
-		...(imagePreviewMimeType(path) === undefined ? [] : (['image-preview'] as const)),
+		...(preview === null ? [] : [preview]),
 		...(isSearchEditorPath(path) ? (['search-editor'] as const) : []),
 	];
 }
 
-/** The editor a file opens in by its name. */
-function defaultEditorOf(path: string): FileEditor {
+/** The editor a file opens in. */
+function defaultEditorOf(path: string, opensAsCode: boolean): FileEditor {
 	if (isSearchEditorPath(path)) return 'search-editor';
-	return imagePreviewMimeType(path) === undefined ? 'text-editor' : 'image-preview';
+	return (opensAsCode ? null : filePreviewOf(path)) ?? 'text-editor';
 }
 
 /** What the list says of an editor beside its name. */
@@ -48,12 +57,13 @@ function descriptionOf(active: boolean, standard: boolean): MessageDescriptor | 
 
 /**
  * VS Code's Open With: lists the editors that can show a file, with the one it is open in and the one
- * it opens in by its name, and answers the one picked, and whether the keys stay where they were, as
- * after a pick in the background; null once the pick is cancelled.
+ * it opens in, and answers the one picked, and whether the keys stay where they were, as after a pick
+ * in the background; null once the pick is cancelled.
  */
 export async function pickFileEditor({
 	activeEditor,
 	intl,
+	opensAsCode,
 	path,
 	quickInput,
 	signal,
@@ -61,7 +71,7 @@ export async function pickFileEditor({
 	readonly editor: FileEditor;
 	readonly inBackground: boolean;
 } | null> {
-	const standard = defaultEditorOf(path);
+	const standard = defaultEditorOf(path, opensAsCode);
 	const background = new AbortController();
 	let inBackground: FileEditor | null = null;
 	const outcome = await quickInput.pick<FileEditor>({

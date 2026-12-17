@@ -34,8 +34,8 @@ import {
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
-import type { WorkbenchPanelFile, WorkbenchPanelFileAttach } from '../types/workbench-panel-file';
 import { panelFileActionScopeId } from '../utils/panelFileActionScopeId';
+import { WorkbenchPanelFiles } from './WorkbenchPanelFiles';
 import {
 	fileContentLabel,
 	fileContentPath,
@@ -162,8 +162,6 @@ function withPendingContents(
 }
 
 interface WorkbenchFileContents {
-	/** Gives the file views the body of a Panel that shows a file content. */
-	readonly attach: WorkbenchPanelFileAttach;
 	/**
 	 * Opens a file the File Bar opened as a content of the Workspace and shows it: where it is open
 	 * already, else in the Area of Tabs of the Workspace that last showed a file in this window, else
@@ -172,38 +170,12 @@ interface WorkbenchFileContents {
 	 * active Workspace.
 	 */
 	readonly open: (workspaceId: string, event: FileOpened) => Promise<boolean>;
+	/** The Panels that show file contents, as they tell of themselves. */
+	readonly panelFiles: WorkbenchPanelFiles;
 	/** The active Workspace's preview; null while it has none. */
 	readonly preview: WorkbenchFilePreview | null;
 	/** The views of the Panels that show a file content, which the overlay draws; absent without Areas. */
 	readonly panelViews: readonly FileOverlayPanelView[] | undefined;
-}
-
-/** The Panels that show a file content now, with the bodies their views fill. */
-class WorkbenchPanelFiles {
-	private files: readonly WorkbenchPanelFile[] = [];
-	private readonly listeners = new Set<() => void>();
-
-	public readonly attach: WorkbenchPanelFileAttach = (file) => {
-		this.files = [...this.files, file];
-		this.notify();
-		return () => {
-			this.files = this.files.filter((each) => each !== file);
-			this.notify();
-		};
-	};
-
-	public readonly getFiles = (): readonly WorkbenchPanelFile[] => this.files;
-
-	public readonly subscribe = (listener: () => void): (() => void) => {
-		this.listeners.add(listener);
-		return () => {
-			this.listeners.delete(listener);
-		};
-	};
-
-	private notify(): void {
-		for (const listener of this.listeners) listener();
-	}
 }
 
 /**
@@ -1010,6 +982,8 @@ export function useWorkbenchFileContents({
 		panelFiles.getFiles,
 		panelFiles.getFiles,
 	);
+	// The views of the contents that no longer show are gone by then.
+	React.useEffect(() => panelFiles.dropUnshown(), [files, panelFiles]);
 	const workspaceMachine = workspaceId === null ? null : machineOf(workspaceId);
 	// A file another window holds unsaved only shows here, unless this window holds it unsaved too.
 	const heldElsewhere = React.useSyncExternalStore(
@@ -1028,7 +1002,7 @@ export function useWorkbenchFileContents({
 			!areas || workspaceMachine === null
 				? undefined
 				: files.flatMap((file) => {
-						const { content, element, offerTitleMenu } = file;
+						const { content, offerTitleMenu } = file;
 						// A content this window renamed shows the new file before the Session publishes it.
 						const update = pendingUpdate(content, pendingShown);
 						const shown =
@@ -1042,7 +1016,7 @@ export function useWorkbenchFileContents({
 							{
 								actionScopeId: panelFileActionScopeId(content.contentId),
 								contentId: content.contentId,
-								element,
+								element: panelFiles.elementOf(content.contentId),
 								heldElsewhere:
 									heldElsewhere.has(content.contentId) && !ownUnsaved.includes(content.contentId),
 								label: shown.label,
@@ -1054,7 +1028,7 @@ export function useWorkbenchFileContents({
 							},
 						];
 					}),
-		[areas, files, heldElsewhere, ownUnsaved, pendingShown, workspaceMachine],
+		[areas, files, heldElsewhere, ownUnsaved, panelFiles, pendingShown, workspaceMachine],
 	);
-	return { attach: panelFiles.attach, open, panelViews, preview };
+	return { open, panelFiles, panelViews, preview };
 }

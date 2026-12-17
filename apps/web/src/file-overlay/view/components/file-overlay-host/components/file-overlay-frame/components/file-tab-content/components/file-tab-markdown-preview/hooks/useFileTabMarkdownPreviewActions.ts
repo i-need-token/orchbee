@@ -1,5 +1,5 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { markdownPreviewMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { markdownPreviewMessages } from '@orchbee/i18n';
 
 import type { MarkdownPreviewHandle } from '../../../../../../../../../../../markdown-preview';
 import {
@@ -11,21 +11,20 @@ import type {
 	FileTabInput,
 	FileTabMarkdownPreviewInput,
 } from '../../../../../../../../../../file-tab-inputs';
-import { fileTabId } from '../../../../../../../../../../model';
 import type { FileTabContents } from '../../../../../../../../../../workspace-stores';
-import type { FileOverlayMenuCommand } from '../../../../../../../../../file-overlay-contract';
 import {
 	useFileOverlayHostDispatch,
 	useFileOverlayHostEditor,
 	useFileOverlayHostFocusRequest,
 	useFileOverlayHostWorkspaceId,
 } from '../../../../../../../contexts/file-overlay-host-store';
-import { useFileOverlayFrameContentMenu } from '../../../../../contexts/file-overlay-frame-store';
 import { useFileTabMarkdownActions } from '../../../hooks/useFileTabMarkdownActions';
+import { useFileTabMarkdownMenu } from '../../../hooks/useFileTabMarkdownMenu';
 import {
 	useFileTabTitleButtons,
 	type FileTabTitleItem,
 } from '../../../hooks/useFileTabTitleButtons';
+import { useFileTabViews } from '../../../hooks/useFileTabViews';
 
 interface FileTabMarkdownPreviewActionsOptions {
 	readonly contents: FileTabContents;
@@ -34,6 +33,8 @@ interface FileTabMarkdownPreviewActionsOptions {
 	readonly input: FileTabInput;
 	readonly tabId: string;
 }
+
+const NO_ITEMS: readonly FileTabTitleItem[] = [];
 
 const OPEN_SOURCE: readonly FileTabTitleItem[] = [
 	{
@@ -44,29 +45,6 @@ const OPEN_SOURCE: readonly FileTabTitleItem[] = [
 		label: markdownPreviewMessages.openSourceFile,
 	},
 ];
-
-const REOPEN_AS_SOURCE: readonly FileTabTitleItem[] = [
-	{
-		actionId: FILE_OVERLAY_MARKDOWN_ACTION_IDS.reopenAsSource,
-		icon: 'file-code',
-		id: 'markdown.reopenAsSource',
-		input: undefined,
-		label: markdownPreviewMessages.reopenAsSource,
-	},
-];
-
-const MENU = [
-	{
-		command: 'refresh',
-		id: 'markdown.preview.refresh',
-		title: markdownPreviewMessages.refreshPreview,
-	},
-	{
-		command: 'toggleLock',
-		id: 'markdown.preview.toggleLock',
-		title: markdownPreviewMessages.togglePreviewLocking,
-	},
-] as const;
 
 /**
  * VS Code's Markdown commands on a preview: the way back to its text, which a preview in a tab of its
@@ -79,32 +57,42 @@ export function useFileTabMarkdownPreviewActions({
 	input,
 	tabId,
 }: FileTabMarkdownPreviewActionsOptions): (line: number) => void {
-	const intl = useOrchbeeIntl();
-	const { actionRuntime, actionScope, reportActionOutcome, shortcutLabelForAction } =
-		useFileOverlayHostEditor();
+	const { actionRuntime, actionScope, reportActionOutcome } = useFileOverlayHostEditor();
 	const dispatch = useFileOverlayHostDispatch();
 	const focusRequest = useFileOverlayHostFocusRequest();
 	const workspaceId = useFileOverlayHostWorkspaceId();
 	const preview = input.kind === 'markdown-preview' ? input : null;
 	const openSource = (selection?: FileTextRange): void => {
-		const machine = contents.machineOf(tabId);
 		if (preview === null) {
-			if (selection !== undefined) contents.store.openings.note(input, machine, { selection });
-			contents.showMarkdownPreview(tabId, false);
+			if (selection !== undefined) {
+				contents.store.openings.note(input, contents.machineOf(tabId), { selection });
+			}
+			contents.showView(tabId, 'code');
 			focusRequest.ask();
 			return;
 		}
 		const { resource } = preview;
-		// The file's own tab may show its preview, which the person asks the text of.
-		contents.showMarkdownPreview(fileTabId({ kind: 'file', resource }, machine), false);
 		const invocation = { scope: actionScope, source: 'programmatic' } as const;
 		reportActionOutcome(invocation.source, () =>
 			actionRuntime.execute(
 				FILE_OVERLAY_ACTION_IDS.openFile,
-				{ focus: true, from: tabId, preview: true, resource, selection, workspaceId },
+				{
+					// The file's name, and its own open tab, may show its preview.
+					editor: 'text-editor',
+					focus: true,
+					from: tabId,
+					preview: true,
+					resource,
+					selection,
+					workspaceId,
+				},
 				invocation,
 			),
 		);
+	};
+	const reopen = (): void => {
+		contents.switchView(tabId, 'code');
+		focusRequest.ask();
 	};
 	const toggleLock = (shown: FileTabMarkdownPreviewInput): void =>
 		dispatch({
@@ -115,33 +103,13 @@ export function useFileTabMarkdownPreviewActions({
 	useFileTabMarkdownActions({
 		openSource: () => openSource(),
 		refresh: handle === null ? undefined : () => handle.refresh(),
-		reopenAsSource: preview === null ? () => openSource() : undefined,
+		reopenAsSource: preview === null ? reopen : undefined,
 		toggleLock: preview === null ? undefined : () => toggleLock(preview),
-		togglePreview: preview === null ? () => openSource() : undefined,
 	});
+	useFileTabViews('markdown', preview === null ? 'preview' : null, reopen);
 	// VS Code's navigation@3.
-	useFileTabTitleButtons(preview === null ? REOPEN_AS_SOURCE : OPEN_SOURCE, 3);
-	const menu = useMemoizedFn((): readonly FileOverlayMenuCommand[] => {
-		const invocation = { scope: actionScope, source: 'menu' } as const;
-		return MENU.flatMap(({ command, id, title }): FileOverlayMenuCommand[] => {
-			const actionId = FILE_OVERLAY_MARKDOWN_ACTION_IDS[command];
-			const resolved = actionRuntime.resolveAction(actionId, undefined, invocation);
-			if (resolved === null || resolved.availability.kind === 'hidden') return [];
-			return [
-				{
-					disabled: resolved.availability.kind === 'disabled',
-					id,
-					kind: 'command',
-					label: intl.formatMessage(title),
-					run: () => {
-						actionRuntime.execute(actionId, undefined, invocation);
-					},
-					shortcut: shortcutLabelForAction(actionId),
-				},
-			];
-		});
-	});
-	useFileOverlayFrameContentMenu(menu, '1_markdown');
+	useFileTabTitleButtons(preview === null ? NO_ITEMS : OPEN_SOURCE, 3);
+	useFileTabMarkdownMenu();
 	return useMemoizedFn((line: number) => {
 		const startLineNumber = line + 1;
 		openSource({ endColumn: 1, endLineNumber: startLineNumber, startColumn: 1, startLineNumber });

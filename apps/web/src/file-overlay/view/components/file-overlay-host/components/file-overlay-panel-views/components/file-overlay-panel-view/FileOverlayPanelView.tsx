@@ -1,6 +1,13 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import {
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useSyncExternalStore,
+	type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 
 import { codeEditorCompactness } from '../../../../../../../../code-editor';
@@ -87,6 +94,17 @@ export function FileOverlayPanelView({ active, view }: FileOverlayPanelViewProps
 		if (!active || tabId === null || root === null || focusRequest.count === 0) return;
 		if (focusRequest.take()) handContentFocus(tabId, root, focusRequest.stands);
 	}, [active, focusRequest, handContentFocus, tabId]);
+	const takeAction = useMemoizedFn(({ target }: FocusEvent) => {
+		if (target instanceof HTMLElement) keysReference.current = target;
+		if (tabId !== null && !active) dispatch({ id: tabId, type: 'tab-activated' });
+	});
+	// The page of an HTML or a PDF file stands in the view without being drawn below it, so React
+	// would not tell of its focus here.
+	useEffect(() => {
+		const root = rootReference.current;
+		root?.addEventListener('focusin', takeAction);
+		return () => root?.removeEventListener('focusin', takeAction);
+	}, [takeAction]);
 	return (
 		<div
 			className={styles['root']}
@@ -94,10 +112,6 @@ export function FileOverlayPanelView({ active, view }: FileOverlayPanelViewProps
 			ref={rootReference}
 			// A press where nothing takes focus keeps the keys in the view, as in the overlay's frame.
 			tabIndex={-1}
-			onFocus={({ target }) => {
-				if (target instanceof HTMLElement) keysReference.current = target;
-				if (tabId !== null && !active) dispatch({ id: tabId, type: 'tab-activated' });
-			}}
 		>
 			{tabId === null ? (
 				<p className={styles['unreadable']}>

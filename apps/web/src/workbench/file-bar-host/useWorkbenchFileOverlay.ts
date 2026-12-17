@@ -76,7 +76,6 @@ import type {
 	WorkbenchTerminalContext,
 } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
-import type { WorkbenchPanelFileAttach } from '../types/workbench-panel-file';
 import { useWorkbenchFileContents } from './useWorkbenchFileContents';
 import { useWorkbenchFileOverlayMigration } from './useWorkbenchFileOverlayMigration';
 import { useWorkbenchFloatingOwnViews } from './useWorkbenchFloatingOwnViews';
@@ -90,6 +89,7 @@ import type { WorkbenchScopedShortcutBinding } from '../utils/workbench-shortcut
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
 import { useWorkbenchFileOverlayDrop } from './useWorkbenchFileOverlayDrop';
 import { useWorkbenchFileOverlayReturnFocus } from './useWorkbenchFileOverlayReturnFocus';
+import type { WorkbenchPanelFiles } from './WorkbenchPanelFiles';
 import { workbenchQuickNavigateKeys } from './workbenchQuickNavigateKeys';
 
 type FileOverlayLoad =
@@ -228,8 +228,6 @@ export interface WorkbenchWorkspaceTabs {
 }
 
 export interface WorkbenchFileOverlayView {
-	/** Gives the file views the body of a Panel that shows a file content. */
-	readonly attachPanelFile: WorkbenchPanelFileAttach;
 	/** The file the shown overlay's active tab shows, as VS Code's active editor; null without tabs. */
 	readonly activeFile: FileResource | null;
 	/** What the shown overlay's active tab shows, whichever version of its file that is; null without one. */
@@ -290,6 +288,8 @@ export interface WorkbenchFileOverlayView {
 	readonly newUntitledFile: (source: FileOverlayCommandSource) => void;
 	/** Opens a file in the shown Workspace's overlay, for the File Bar's views and terminal links. */
 	readonly openFile: FileOverlayOpenFile;
+	/** The Panels that show file contents, as they tell of themselves, with where their views rest. */
+	readonly panelFiles: WorkbenchPanelFiles;
 	/** A Workspace's overlay once anything asked for it, even of one that is gone; null without one. */
 	readonly peekWorkspace: FileOverlayRegistry['peek'];
 	/**
@@ -466,6 +466,19 @@ export function useWorkbenchFileOverlay({
 		store?.state.subscribe ?? subscribeToNothing,
 		isShown,
 		isShown,
+	);
+	// Where files show in Panels, the pages of the Workspace's files stay while none of them shows.
+	const isHoldingFiles = React.useMemo(
+		() =>
+			store === null || !areas
+				? neverShown
+				: () => store.state.getState().tabs.tabs.some((tab) => tab.panel === true),
+		[areas, store],
+	);
+	const holdsFiles = React.useSyncExternalStore(
+		store?.state.subscribe ?? subscribeToNothing,
+		isHoldingFiles,
+		isHoldingFiles,
 	);
 	// Where files show in Panels, the overlay opens over the terminal area for its own row alone.
 	const isOpen = React.useMemo(
@@ -985,7 +998,7 @@ export function useWorkbenchFileOverlay({
 		[closeOverlayShortcutLabel, toggleFullShortcutLabel],
 	);
 	const host =
-		store === null || workspaceId === null || !drawn || load.kind !== 'ready'
+		store === null || workspaceId === null || !(drawn || holdsFiles) || load.kind !== 'ready'
 			? null
 			: {
 					changeDiffView,
@@ -1006,7 +1019,6 @@ export function useWorkbenchFileOverlay({
 	return {
 		activeFile,
 		activeSide,
-		attachPanelFile: fileContents.attach,
 		closeFrame: invokeCloseOverlay,
 		dropWorkspace: registry.drop,
 		focusBreadcrumbs,
@@ -1019,6 +1031,7 @@ export function useWorkbenchFileOverlay({
 		newUntitledFile: invokeNewUntitledFile,
 		openEditor,
 		openFile,
+		panelFiles: fileContents.panelFiles,
 		peekWorkspace: registry.peek,
 		previewTab,
 		SaveQuestion: load.kind === 'ready' ? load.module.FileSaveQuestion : null,

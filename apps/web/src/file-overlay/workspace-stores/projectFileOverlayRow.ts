@@ -31,6 +31,7 @@ export function projectFileOverlayRow(store: FileOverlayStore): FileOverlayStore
 			subscribe: (listener) =>
 				store.state.subscribe((state, previous) => listener(project(state), rowOf(previous))),
 		},
+		views: store.views,
 	};
 	ROWS.set(store, row);
 	return row;

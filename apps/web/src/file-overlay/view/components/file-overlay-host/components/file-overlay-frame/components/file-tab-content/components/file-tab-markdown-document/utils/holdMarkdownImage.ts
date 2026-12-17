@@ -38,8 +38,8 @@ export function holdMarkdownImage(
 			return;
 		}
 		hold = documents.open(resource, { source: 'tree', text: false });
-		if (hold.kind === 'text') {
-			// A name that is no image's opens as text, which the preview has no use for.
+		if (hold.kind !== 'image') {
+			// The preview has no use for what a name that is no image's opens as.
 			hold.release();
 			update(MISSING);
 			return;

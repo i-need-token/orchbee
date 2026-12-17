@@ -64,12 +64,14 @@ export default defineConfig(({ command }) => ({
 	html: {
 		meta: {
 			charset: { charset: 'utf-8' },
-			// The page loads images from the web for the Markdown preview alone, and only over https.
+			// The page loads images from the web for the Markdown preview alone, and only over https. It
+			// plays videos and frames PDF files from addresses it makes itself, and frames the HTML
+			// preview's own page, whose policy says what a previewed page may load.
 			'content-security-policy': {
 				content:
 					command === 'dev'
-						? "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' ws: http:"
-						: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' ws:",
+						? "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; media-src blob:; frame-src 'self' blob:; connect-src 'self' ws: http:"
+						: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; media-src blob:; frame-src 'self' blob:; connect-src 'self' ws:",
 				'http-equiv': 'Content-Security-Policy',
 			},
 			viewport:

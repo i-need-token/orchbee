@@ -139,6 +139,7 @@ function renderOverlay(paths: readonly string[]) {
 				focusRequest={requests.focus}
 				focusTerminal={() => undefined}
 				gitDecorations={null}
+				listFolderImages={() => Promise.resolve(null)}
 				platform='standard'
 				renderBlame={null}
 				replacePreviews={null}
@@ -225,6 +226,7 @@ describe('the file overlay focus request', () => {
 							titleActionsMost: 0,
 						},
 					}}
+					listFolderImages={async () => null}
 					platform='standard'
 					ref={reference}
 					renderBlame={null}

@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 
-/** A Panel that shows a file content, with the element of its body that the content's view fills. */
+/** A Panel that shows a file content, with its body, which the content's view fills. */
 export interface WorkbenchPanelFile {
+	readonly body: HTMLElement;
 	readonly content: {
 		readonly contentId: string;
 		/** Null until a window names the view of a file a layout placed by its path. */
@@ -9,7 +10,6 @@ export interface WorkbenchPanelFile {
 		readonly label: string;
 		readonly machine: string;
 	};
-	readonly element: HTMLElement;
 	readonly panelId: string;
 	/**
 	 * The place for the file's own title actions, in the Panel's title bar or, for a file alone in its
@@ -27,11 +27,16 @@ export interface WorkbenchPanelFile {
 	readonly offerTitleMenu?: ((rows: ReactNode) => void) | undefined;
 }
 
-/**
- * Gives the file views a Panel's body that shows a file content, until the returned function takes it
- * back as the Panel stops showing it.
- */
-export type WorkbenchPanelFileAttach = (file: WorkbenchPanelFile) => () => void;
+/** The views of file contents, as the Panels that show them reach them. */
+export interface WorkbenchPanelFileViews {
+	/** Tells the views of a Panel that shows a file content, until the returned function runs. */
+	readonly attach: (file: WorkbenchPanelFile) => () => void;
+	/**
+	 * Shows a content's view in a Panel's body as it was in the Panel before, until the returned function
+	 * runs. A Panel that `waits`, as its Tab is not in sight yet, has the view only while no other does.
+	 */
+	readonly stand: (contentId: string, body: HTMLElement, waits: boolean) => () => void;
+}
 
 /** Where a file alone in its Tab puts its title actions: the end of the Tab's row. */
 export interface WorkbenchRowContentPlace {

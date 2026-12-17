@@ -361,6 +361,7 @@ export function WorkbenchPanel({
 						titleActionsMost={showHeader ? undefined : rowPlace?.most}
 						titleActionsSize={showHeader ? 'icon-xs' : 'icon-sm'}
 						view={view}
+						waits={layer.mode === 'incoming'}
 					/>
 				) : null}
 				{shown.kind === 'web' && webPages === null ? (
