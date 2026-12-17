@@ -262,6 +262,7 @@ export const zhCNAgentConversationMessages = {
 	'agentConversation.trigger.backgroundStopped': '后台任务被停止了：{command}',
 	'agentConversation.trigger.backgroundStoppedUnnamed': '后台任务被停止了',
 	'agentConversation.trigger.message': '别的 Agent 发来了消息',
+	'agentConversation.trigger.messageNamed': '“{name}”发来了消息',
 	'agentConversation.trigger.schedule': '定时任务触发了：{task}',
 	'agentConversation.trigger.source': '看来源',
 	'agentConversation.trigger.subagentFailed': '子 Agent“{name}”失败了',

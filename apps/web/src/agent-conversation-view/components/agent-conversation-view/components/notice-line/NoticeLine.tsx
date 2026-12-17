@@ -86,6 +86,13 @@ function subagentText(intl: IntlShape, task: Extract<TaskNotice, { kind: 'subage
 	}
 }
 
+function messageText(intl: IntlShape, task: Extract<TaskNotice, { kind: 'message' }>): string {
+	const name = task.name === null || task.name === '' ? null : task.name;
+	return name === null
+		? intl.formatMessage(messages.triggerMessage)
+		: intl.formatMessage(messages.triggerMessageNamed, { name });
+}
+
 function goalText(intl: IntlShape, notice: ConversationNotice): string {
 	const goal = withoutDirectionControls(firstLine(textAtHand(notice.text)));
 	switch (notice.goal) {
@@ -157,9 +164,9 @@ function opens(notice: ConversationNotice, task: TaskNotice | null): boolean {
 
 /**
  * A line of gray small text for what neither the person nor the Agent said: what started a turn the
- * person did not start, or a notice among the steps. A background task or subagent ending, and the
- * topics we know, say so in our words, with a link to the step that started the task; anything else
- * shows in the Agent's own words, its first line until opened.
+ * person did not start, or a notice among the steps. A background task or subagent ending, a
+ * subagent's message, and the topics we know, say so in our words, with a link to the step that
+ * started the task; anything else shows in the Agent's own words, its first line until opened.
  */
 export function NoticeLine({ row }: NoticeLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -174,6 +181,7 @@ export function NoticeLine({ row }: NoticeLineProps): ReactNode {
 	let text: ReactNode;
 	if (task === null) text = noticeText(intl, notice, code);
 	else if (task.kind === 'background') text = backgroundText(intl, task, code);
+	else if (task.kind === 'message') text = messageText(intl, task);
 	else text = subagentText(intl, task);
 	const expandable = opens(notice, task);
 	const source = task?.stepId ?? null;

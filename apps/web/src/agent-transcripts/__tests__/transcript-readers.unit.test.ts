@@ -293,4 +293,63 @@ describe('Antigravity transcripts', () => {
 		expect(stepsOf(cut)[0]?.status).toBe('interrupted');
 		expect(text(next?.prompt?.text)).toBe('stop');
 	});
+
+	it('shows a message handed on by who sent it, never as the person’s or with its header', async () => {
+		const child = '11111111-2222-4333-8444-555555555555';
+		const task = '99999999-8888-4777-8666-555555555555/task-1';
+		const timer = '99999999-8888-4777-8666-555555555555/task-2';
+		const handedOn = (step: number, sender: string, content: string): object =>
+			record(step, 'SYSTEM_MESSAGE', {
+				content: `A message arrived.\n<SYSTEM_MESSAGE>\n[Message] timestamp=2026-01-01T00:00:05Z sender=${sender} priority=MESSAGE_PRIORITY_HIGH content=${content}\n</SYSTEM_MESSAGE>`,
+			});
+		const conversation = await read(
+			new AntigravityTranscript(CONTEXT),
+			transcript([
+				record(0, 'USER_INPUT', { content: '<USER_REQUEST>review it</USER_REQUEST>' }),
+				record(1, 'PLANNER_RESPONSE', {
+					tool_calls: [
+						{ args: { Prompt: 'review a.ts', Role: 'reviewer' }, name: 'invoke_subagent' },
+						{ args: { CommandLine: 'npm test' }, name: 'run_command' },
+						{ args: { DurationSeconds: 60, Prompt: 'Look again.' }, name: 'schedule' },
+					],
+				}),
+				record(2, 'GENERIC', {
+					content: `Created the following subagent:\n{\n  "conversationId":  "${child}",\n}`,
+				}),
+				record(3, 'GENERIC', { content: `Running as ${task}.`, status: 'RUNNING' }),
+				record(4, 'GENERIC', { content: `Set as ${timer}.`, status: 'RUNNING' }),
+				record(5, 'PLANNER_RESPONSE', { content: 'Waiting.' }),
+				handedOn(6, child, 'Looks good.\nNo issues.'),
+				record(7, 'PLANNER_RESPONSE', { content: 'Reviewed.' }),
+				handedOn(
+					8,
+					'system',
+					`Subagent ${child} has gone idle. This was the subagent's most recent response: Done.`,
+				),
+				record(9, 'PLANNER_RESPONSE', { content: 'Noted.' }),
+				handedOn(10, task, `Task id "${task}" finished with result:\nCommand exited with code 1.`),
+				record(11, 'PLANNER_RESPONSE', { content: 'Tests fail.' }),
+				handedOn(12, timer, 'Look again.'),
+				record(13, 'PLANNER_RESPONSE', { content: 'Looked.' }),
+				handedOn(14, 'somebody', 'hello'),
+			]),
+		);
+		const turns = turnsOf(conversation.entries);
+		const [card, run] = stepsOf(turns[0]);
+		const notices = turns.flatMap(({ items }) => items.filter((item) => item.kind === 'notice'));
+		expect(notices.map(({ task: report, topic }) => [topic, report?.stepId ?? null])).toEqual([
+			['message', card?.id],
+			['message', card?.id],
+			['task', run?.id],
+			['schedule', null],
+		]);
+		expect(text(notices[0]?.task?.result)).toBe('Looks good.\nNo issues.');
+		expect(text(card?.subagent?.result)).toBe('Done.');
+		expect(card?.subagent?.state).toBe('idle');
+		expect(notices[2]?.task?.state).toBe('failed');
+		expect(text(notices[3]?.text)).toBe('Look again.');
+		expect(turns.slice(1).map(({ prompt }) => prompt)).toEqual([null, null, null, null, null]);
+		expect(turns.at(-1)?.unrecognized.map(({ typeName }) => typeName)).toEqual(['SYSTEM_MESSAGE']);
+		expect(JSON.stringify(conversation)).not.toContain('[Message]');
+	});
 });
