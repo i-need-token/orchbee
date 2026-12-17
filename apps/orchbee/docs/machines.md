@@ -633,7 +633,8 @@ The status line already says the machine is disconnected, so the Clients answer 
 
 A level of a Workspace names the machine it runs on with a mark one space after its title: `@` and the machine's name, the name in the machine's color at the title's regular weight, this computer as `@local`. A machine no longer saved is named by the first eight characters of its ID. A Workspace row names the machine its primary Directory is on at the end of its first line, only where that is another machine than this computer, so this computer's Workspaces carry no mark; a Workspace on a machine no longer saved names it even while no machine is saved. A lower level names its machine only where it differs from the level shown above it:
 
-- a Tab, against its Workspace;
+- a Tab, against its Workspace, except that a Tab that is one web page names the page's machine
+  unless both the page and its Workspace are this computer, as the page's address bar does;
 - a Panel's main terminal, in the Panel's title, against its Tab;
 - a child terminal, in its Panel's terminal selector and on its drawer, against its main terminal;
 - an Agent row in the sidebar: a main terminal's against its Workspace, a sub-Agent's against its main terminal.

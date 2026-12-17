@@ -706,19 +706,17 @@ impl WorkbenchClientState {
         if tab_set_ambiguous {
             self.notice = Some(WorkbenchClientNotice::ChangeOutcomeUnknown);
         } else if refused_start {
-            self.notice = Some(
-                if matches!(
-                    result,
-                    CloseResult::Precommit(WorkbenchTabClosePrecommit::Rejected {
-                        reason: WorkbenchRejectionReason::ContentUnsaved,
-                        ..
-                    })
-                ) {
-                    WorkbenchClientNotice::ContentUnsaved
-                } else {
-                    WorkbenchClientNotice::CloseRequestNotApplied
-                },
-            );
+            self.notice = Some(match result {
+                CloseResult::Precommit(WorkbenchTabClosePrecommit::Rejected {
+                    reason: WorkbenchRejectionReason::ContentUnsaved,
+                    ..
+                }) => WorkbenchClientNotice::ContentUnsaved,
+                CloseResult::Precommit(WorkbenchTabClosePrecommit::Rejected {
+                    reason: WorkbenchRejectionReason::PageUnsaved,
+                    ..
+                }) => WorkbenchClientNotice::PageUnsaved,
+                _ => WorkbenchClientNotice::CloseRequestNotApplied,
+            });
         }
         if matches!(
             result,

@@ -1,7 +1,7 @@
 //! Where remote nodes run, which machine each level of a Workspace runs on, and which levels name
-//! theirs after their title: a Tab where its machine differs from its Workspace's, a Panel or a main
-//! terminal where theirs differs from their Tab's, and a child terminal where its machine differs
-//! from its main terminal's. It also counts the Session's terminals on each machine, as Change
+//! theirs after their title: a Tab where its machine differs from its Workspace's, a Tab that is one
+//! web page by the page's rule, a Panel or a main terminal where theirs differs from their Tab's,
+//! and a child terminal where its machine differs from its main terminal's. It also counts the Session's terminals on each machine, as Change
 //! machine lists them, and tells whether any level runs on another machine than this computer.
 //! Drawing-free: each renderer paints the mark it is handed.
 //! `apps/orchbee/docs/machines.md#machine-marks` owns the rules.
@@ -11,7 +11,7 @@
 use crate::machine_color::MachineColor;
 use crate::terminal_text::display_width;
 use orchbee_workbench_protocol::{
-    PanelNode, Snapshot, TerminalPresentationId, WorkbenchPlacement, WorkbenchTabId,
+    PanelContent, PanelNode, Snapshot, TerminalPresentationId, WorkbenchPlacement, WorkbenchTabId,
     WorkbenchTerminalContextId,
 };
 use std::collections::{HashMap, HashSet};
@@ -75,6 +75,8 @@ impl Mark {
 pub(crate) struct Placements {
     workspace: WorkbenchPlacement,
     tabs: HashMap<WorkbenchTabId, WorkbenchPlacement>,
+    /// The machine of the page each Tab that is one web page shows.
+    pages: HashMap<WorkbenchTabId, WorkbenchPlacement>,
     terminals: HashMap<TerminalPresentationId, Terminal>,
 }
 
@@ -95,6 +97,7 @@ impl Placements {
         let mut placements = Self {
             workspace,
             tabs: HashMap::new(),
+            pages: HashMap::new(),
             terminals: HashMap::new(),
         };
         let Some(context) = snapshot
@@ -108,6 +111,13 @@ impl Placements {
             let machine = tab.placement(&placements.workspace);
             placements.terminals_in(&tab.root, &machine);
             placements.tabs.insert(tab.tab_id.clone(), machine);
+            if let PanelNode::Panel(panel) = &tab.root
+                && let PanelContent::Web(page) = &panel.content
+            {
+                placements
+                    .pages
+                    .insert(tab.tab_id.clone(), page.machine.clone());
+            }
         }
         placements
     }
@@ -178,8 +188,14 @@ impl Placements {
         })
     }
 
-    /// The mark after a Tab's title: its machine where it differs from its Workspace's.
+    /// The mark after a Tab's title: its machine where it differs from its Workspace's, or for a
+    /// Tab that is one web page, the page's machine unless both it and the Workspace are this
+    /// computer, as the page's card names it.
     pub(crate) fn tab_mark(&self, tab: &WorkbenchTabId) -> Option<&WorkbenchPlacement> {
+        if let Some(page) = self.pages.get(tab) {
+            let local = WorkbenchPlacement::Local;
+            return (*page != local || self.workspace != local).then_some(page);
+        }
         self.tab(tab).filter(|machine| **machine != self.workspace)
     }
 

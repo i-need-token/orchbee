@@ -87,6 +87,9 @@ pub(crate) enum WorkbenchClientNotice {
     LastDockedArea,
     /// A close did not run because another window holds unsaved changes to a file it would close.
     ContentUnsaved,
+    /// A close did not run because the web page it would close asks before it is left, which only
+    /// a person in a Desktop window answers.
+    PageUnsaved,
     /// The terminal this window typed into moved elsewhere, so typing stopped until the person
     /// clicks or acts in this window.
     TypingStopped,

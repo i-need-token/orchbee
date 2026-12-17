@@ -881,8 +881,9 @@ fn separator_before(source: &MenuTarget, actions: &[MenuAction], index: usize) -
         action if agent_row(action) => !agent_row(previous),
         // The pane's copy row is its own group above the split and close commands.
         MenuAction::SplitPanel(_) => matches!(previous, MenuAction::CopySelection),
-        // A Tab menu's close section starts before its first close row, as an Area menu's does.
-        MenuAction::CloseSelectedTabs | MenuAction::CloseArea => true,
+        // A Tab menu's close section starts before its first close row, as an Area menu's does,
+        // and a page's own rows stand apart, as in Desktop.
+        MenuAction::CloseSelectedTabs | MenuAction::CloseArea | MenuAction::CopyPageUrl => true,
         MenuAction::CreateWorkspaceProject
         | MenuAction::RenameWorkspace
         | MenuAction::DeleteWorkspace

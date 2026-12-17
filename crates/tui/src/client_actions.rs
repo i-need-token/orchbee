@@ -352,6 +352,8 @@ pub enum MenuAction {
     WorkspaceCreation,
     /// Worktrees ▸: a Workspace's, a Project's or a `+` menu's submenu of its Worktree rows.
     WorkspaceWorktrees,
+    /// Copies the whole address of the page a Tab that is one web page shows.
+    CopyPageUrl,
     /// A Workspace's Change machine submenu: the machines it can run on.
     ChangeMachine,
     /// A row of that submenu, by its place in the list the submenu took when it opened.
@@ -606,7 +608,8 @@ impl MenuAction {
             | Self::GroupColor(_)
             | Self::JoinGroup(_)
             | Self::RemoveFromGroup
-            | Self::Ungroup => ClientAction::TabMenu {
+            | Self::Ungroup
+            | Self::CopyPageUrl => ClientAction::TabMenu {
                 action: self.clone(),
                 tab_id: None,
             },

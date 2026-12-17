@@ -160,7 +160,8 @@ successful context frames expose only their actual content, controls and surface
 A Tab menu holds Move Tab To… ▸ where the Session serves the Area commands, Rename and Pin or
 Unpin, then Add to group ▸ and, while a target Tab is grouped,
 Remove from group, then, where remote nodes run, Change machine ▸ for the Tab the menu opened on,
-then the red close rows: Close and, when it would close something, Close N other
+or for a Tab that is one web page and the menu's only target, that page's rows, which in the TUI
+are Copy URL, then the red close rows: Close and, when it would close something, Close N other
 Tabs…. While the target belongs to a
 selected set, these rows name its count instead, as in Pin selected 2 Tabs.
 **Move Tab To… ▸** (`workbench.tab.relocate`, the GUI's) lists where the Tab goes with all its

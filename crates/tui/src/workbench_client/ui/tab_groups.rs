@@ -19,6 +19,16 @@ pub(super) enum MenuPage {
     Choices,
 }
 
+/// The whole address of the page `tab` is, while it is one web page that has one.
+pub(super) fn page_url(tab: &ClientTab) -> Option<&str> {
+    match tab.panel(0).map(|panel| panel.contents()) {
+        Some([crate::workbench_projection::ClientContent::Web(page)]) if tab.panel_count() == 1 => {
+            page.url().map(|url| url.as_str())
+        }
+        _ => None,
+    }
+}
+
 pub(super) fn menu_actions(
     state: &WorkbenchClientState,
     tab: &ClientTab,
@@ -38,6 +48,9 @@ pub(super) fn menu_actions(
             }
         })
         .collect();
+    // A Tab that is one web page, menued alone, offers the page's own rows in place of Change
+    // machine, as Desktop's does.
+    let page = matches!(targets.as_slice(), [only] if page_url(only).is_some());
     match submenu {
         None => {
             let mut actions = Vec::new();
@@ -46,6 +59,10 @@ pub(super) fn menu_actions(
                     && close_tab_ids(state, tab.tab_id(), action.clone())
                         .is_some_and(|ids| ids.is_empty())
                 {
+                    continue;
+                }
+                if *action == ChangeMachine && page {
+                    actions.push(CopyPageUrl);
                     continue;
                 }
                 actions.push(
@@ -442,6 +459,29 @@ impl WorkbenchClientUi {
             )));
         }
     }
+    /// Copies the whole address of the page the Tab `target` is through the outer terminal's
+    /// clipboard, as its card's Copy URL does.
+    fn copy_page_url(&mut self, target: Option<&orchbee_workbench_protocol::WorkbenchTabId>) {
+        let url = self.state.as_ref().and_then(|state| {
+            let index = match target {
+                Some(id) => state.cache().tab_index(id)?,
+                None => state.active()?.index(),
+            };
+            page_url(state.cache().tabs().get(index)?).map(str::to_owned)
+        });
+        let notice = match url {
+            // The Tab stopped being a page with an address since its menu opened.
+            None => Some(super::WorkbenchClientNotice::MenuUnavailable),
+            Some(url) => (!self.effects.enqueue_chrome(url))
+                .then_some(super::WorkbenchClientNotice::CopyFailed),
+        };
+        if let Some(notice) = notice
+            && let Some(state) = self.state.as_mut()
+        {
+            state.set_notice(notice);
+        }
+    }
+
     pub(super) fn toggle_tab_group(
         &mut self,
         group: &WorkbenchTabGroupId,
@@ -460,6 +500,10 @@ impl WorkbenchClientUi {
         use orchbee_workbench_protocol::TabCreationPlacement;
         if let MenuAction::NewTabWithProfile(profile) = &action {
             return self.create_tab_with_profile(profile);
+        }
+        if action == MenuAction::CopyPageUrl {
+            self.copy_page_url(target);
+            return ClientActionDisposition::KeepNavigator;
         }
         if action == MenuAction::DuplicateTab {
             let target = target.cloned().or_else(|| {

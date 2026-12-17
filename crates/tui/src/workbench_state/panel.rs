@@ -781,6 +781,8 @@ enum PreparedPanelResult {
     ConfirmationRequired,
     /// Another window holds unsaved changes to a file the close would remove.
     ContentUnsaved,
+    /// The page the close would remove asks before it is left.
+    PageUnsaved,
     /// The move would take the Workspace's last Area of Tabs out of its layout.
     LastDockedArea,
     Unchanged,
@@ -1072,6 +1074,10 @@ impl WorkbenchClientState {
                 reason: WorkbenchRejectionReason::ContentUnsaved,
                 ..
             }) => PreparedPanelResult::ContentUnsaved,
+            PanelResult::Precommit(PanelPrecommit::Rejected {
+                reason: WorkbenchRejectionReason::PageUnsaved,
+                ..
+            }) => PreparedPanelResult::PageUnsaved,
             PanelResult::Precommit(PanelPrecommit::Unavailable {
                 reason: WorkbenchCommandUnavailableReason::TerminalLimitReached,
             }) => PreparedPanelResult::TerminalLimitReached,
@@ -1265,6 +1271,9 @@ impl WorkbenchClientState {
             }
             PreparedPanelResult::ContentUnsaved => {
                 self.notice = Some(WorkbenchClientNotice::ContentUnsaved)
+            }
+            PreparedPanelResult::PageUnsaved => {
+                self.notice = Some(WorkbenchClientNotice::PageUnsaved)
             }
             PreparedPanelResult::TerminalLimitReached => {
                 self.notice = Some(WorkbenchClientNotice::TerminalLimitReached)
