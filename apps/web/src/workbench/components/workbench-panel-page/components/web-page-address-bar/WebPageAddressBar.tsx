@@ -27,14 +27,8 @@ import { resolveWebPageAddressInput } from '../../../../web-pages/resolveWebPage
 import { webPageKeyLabel } from '../../../../web-pages/web-page-shortcuts';
 import { WorkbenchActionDropdownMenuContent } from '../../../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
 import { WorkbenchMachineMarkText } from '../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
+import { webPageMachineMenu } from '../../webPageMachineMenu';
 import styles from './WebPageAddressBar.module.css';
-
-/** A Change machine entry as the whole of a menu, as the page's machine mark opens it. */
-interface WebPageMachineMenu {
-	readonly entries: readonly WorkbenchActionMenuEntry[];
-	readonly label: string;
-	readonly onOpenChange: ((open: boolean) => void) | undefined;
-}
 
 /** The commands the bar's own buttons run, by the name each button has. */
 const BUTTON_LABELS = {
@@ -179,7 +173,7 @@ export function WebPageAddressBar({
 		}
 	};
 
-	const machineMenu = machineMenuOf(machineEntry);
+	const machineMenu = webPageMachineMenu(machineEntry);
 	const menuEntries = (): readonly WorkbenchActionMenuEntry[] => {
 		const zoom = (['zoom-in', 'zoom-out', 'actual-size'] as const)
 			.map((command) => commands.row(command, contentId, 'menu'))
@@ -413,35 +407,4 @@ export function WebPageAddressBar({
 			) : null}
 		</div>
 	);
-}
-
-/** The page's Change machine as a menu of its own; null without one, or for an entry that is no list. */
-function machineMenuOf(entry: WorkbenchActionMenuEntry | undefined): WebPageMachineMenu | null {
-	switch (entry?.kind) {
-		case 'submenu':
-			return {
-				entries: entry.groups.flatMap((group, index): WorkbenchActionMenuEntry[] => [
-					...(index === 0 ? [] : [{ id: `${group.id}-separator`, kind: 'separator' } as const]),
-					{ ...group, kind: 'group' },
-				]),
-				label: entry.label,
-				onOpenChange: entry.onOpenChange,
-			};
-		case 'search-submenu':
-			return {
-				entries: [
-					{
-						emptyLabel: entry.emptyLabel,
-						groups: entry.groups,
-						id: entry.id,
-						kind: 'catalog',
-						searchLabel: entry.searchLabel,
-					},
-				],
-				label: entry.label,
-				onOpenChange: entry.onOpenChange,
-			};
-		default:
-			return null;
-	}
 }

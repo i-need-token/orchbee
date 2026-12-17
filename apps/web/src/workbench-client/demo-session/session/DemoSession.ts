@@ -269,6 +269,12 @@ export class DemoSession {
 	};
 
 	public readonly otherMachines: WorkbenchOtherMachines = {
+		// No page runs in the tour, and nothing else there waits for a machine.
+		connections: {
+			connect: () => undefined,
+			read: () => null,
+			subscribe: () => () => undefined,
+		},
 		getSnapshot: () => this.#machines,
 		subscribe: (listener) => this.subscribePublications(listener),
 		// Only machine marks are shown. The tour never opens a capacity picker.

@@ -1,18 +1,33 @@
-import { Button, ProductIcon, type ProductIconName } from '@orchbee/ui/components';
+import {
+	Button,
+	DropdownMenu,
+	DropdownMenuTrigger,
+	ProductIcon,
+	type ProductIconName,
+} from '@orchbee/ui/components';
 import type * as React from 'react';
 
+import type { WorkbenchActionMenuEntry } from '../../types/workbench-action-menu';
+import { WorkbenchActionDropdownMenuContent } from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
 import styles from './WebPageCard.module.css';
 
-/** A button of the card, in the order the card shows them. */
-interface WebPageCardButton {
+/** A button of the card, in the order the card shows them, which acts or opens a menu. */
+type WebPageCardButton = {
 	readonly disabled?: boolean | undefined;
 	readonly icon?: ProductIconName | undefined;
 	readonly id: string;
 	readonly label: string;
-	readonly onPress: (event: React.MouseEvent<HTMLElement>) => void;
 	/** The card's one way forward, which stands out from the others. */
 	readonly primary?: boolean | undefined;
-}
+} & (
+	| { readonly onPress: (event: React.MouseEvent<HTMLElement>) => void }
+	| {
+			readonly menu: {
+				readonly entries: readonly WorkbenchActionMenuEntry[];
+				readonly onOpenChange: ((open: boolean) => void) | undefined;
+			};
+	  }
+);
 
 /** A line under the heading; `code` sets it as an identifier, as an error's code is. */
 interface WebPageCardDetail {
@@ -27,6 +42,8 @@ interface WebPageCardProps {
 	readonly children?: React.ReactNode;
 	readonly details?: readonly WebPageCardDetail[] | undefined;
 	readonly heading: React.ReactNode;
+	/** Whether what the card says changes while it shows, so that assistive technology reads it. */
+	readonly live?: boolean | undefined;
 	/** A quiet line after the buttons, as why one of them is unavailable. */
 	readonly note?: string | undefined;
 }
@@ -40,11 +57,12 @@ export function WebPageCard({
 	children,
 	details = [],
 	heading,
+	live = false,
 	note,
 }: WebPageCardProps): React.ReactNode {
 	return (
 		<div className={styles['root']} data-slot='web-page-card'>
-			<div className={styles['card']}>
+			<div aria-live={live ? 'polite' : undefined} className={styles['card']}>
 				<p className={styles['heading']}>{heading}</p>
 				{details.map((detail) => (
 					<p className={detail.code === true ? styles['code'] : styles['detail']} key={detail.id}>
@@ -54,18 +72,39 @@ export function WebPageCard({
 				{children}
 				{buttons.length === 0 ? null : (
 					<div className={styles['buttons']}>
-						{buttons.map((button) => (
-							<Button
-								disabled={button.disabled}
-								key={button.id}
-								size='sm'
-								variant={button.primary === true ? 'default' : 'outline'}
-								onClick={button.onPress}
-							>
-								{button.icon === undefined ? null : <ProductIcon name={button.icon} />}
-								{button.label}
-							</Button>
-						))}
+						{buttons.map((button) => {
+							const variant = button.primary === true ? 'default' : 'outline';
+							const content = (
+								<>
+									{button.icon === undefined ? null : <ProductIcon name={button.icon} />}
+									{button.label}
+								</>
+							);
+							return 'menu' in button ? (
+								<DropdownMenu
+									key={button.id}
+									onOpenChange={(open) => button.menu.onOpenChange?.(open)}
+								>
+									<DropdownMenuTrigger
+										disabled={button.disabled}
+										render={<Button size='sm' variant={variant} />}
+									>
+										{content}
+									</DropdownMenuTrigger>
+									<WorkbenchActionDropdownMenuContent align='start' entries={button.menu.entries} />
+								</DropdownMenu>
+							) : (
+								<Button
+									disabled={button.disabled}
+									key={button.id}
+									size='sm'
+									variant={variant}
+									onClick={button.onPress}
+								>
+									{content}
+								</Button>
+							);
+						})}
 					</div>
 				)}
 				{note === undefined ? null : <p className={styles['note']}>{note}</p>}

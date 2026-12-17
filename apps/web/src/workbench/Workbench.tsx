@@ -867,6 +867,7 @@ export function Workbench({
 	const webPageHost = useWorkbenchWebPages({
 		commands: webPageCommands,
 		configuredCommandKeys: configuredCommandKeys.keys,
+		machines: otherMachines?.connections,
 		platform: shortcutPlatform,
 		profiles: webPageProfiles,
 		projectWorkspaceRuntime,

@@ -2,20 +2,27 @@ import { useOrchbeeIntl, webPageMessages, type MessageDescriptor } from '@orchbe
 import { Button, Input } from '@orchbee/ui/components';
 import * as React from 'react';
 
+import type { WorkbenchActionMenuEntry } from '../../../../types/workbench-action-menu';
 import type {
 	WorkbenchWebPageCard,
 	WorkbenchWebPageHost,
 } from '../../../../types/workbench-web-pages';
 import { WebPageCard } from '../../../web-page-card/WebPageCard';
 import { describeWebPageSite } from '../../describeWebPageSite';
+import { webPageMachineMenu } from '../../webPageMachineMenu';
+import { WebPageMachineCard } from './components/web-page-machine-card/WebPageMachineCard';
 import styles from './WebPageStateCard.module.css';
 
 interface WebPageStateCardProps {
 	readonly card: WorkbenchWebPageCard;
 	readonly contentId: string;
 	readonly host: WorkbenchWebPageHost;
-	/** The machine a page on another one reaches the network through. */
+	/** What the window calls the machine a page on another one reaches the network through. */
 	readonly machine: string | undefined;
+	/** That machine's identity; `local` for this computer. */
+	readonly machineId: string;
+	/** The page's Change machine, where the Session changes its machine. */
+	readonly machineMenu: WorkbenchActionMenuEntry | undefined;
 	readonly onClosePage: () => void;
 	/** Whether it is the card of the page's popup, which has no navigation of its own. */
 	readonly popup: boolean;
@@ -37,10 +44,20 @@ const LOAD_FAILURES: Readonly<Record<string, MessageDescriptor>> = {
 	ERR_EMPTY_RESPONSE: webPageMessages.cardNotResponding,
 	ERR_INTERNET_DISCONNECTED: webPageMessages.cardOffline,
 	ERR_NAME_NOT_RESOLVED: webPageMessages.cardNotFound,
+	// What Chromium reports of every address a page's machine could not connect to.
+	ERR_SOCKS_CONNECTION_FAILED: webPageMessages.cardUnreachable,
 	ERR_TIMED_OUT: webPageMessages.cardTimedOut,
 	ERR_TOO_MANY_REDIRECTS: webPageMessages.cardRedirects,
 	ERR_UNSAFE_PORT: webPageMessages.cardBlocked,
 };
+
+/** The failures where nothing answered at the address, which another machine may reach. */
+const UNANSWERED: ReadonlySet<MessageDescriptor | undefined> = new Set([
+	webPageMessages.cardNotFound,
+	webPageMessages.cardNotResponding,
+	webPageMessages.cardTimedOut,
+	webPageMessages.cardUnreachable,
+]);
 
 function hostOf(url: string | null): string {
 	if (url === null) return '';
@@ -53,16 +70,19 @@ function hostOf(url: string | null): string {
 
 /**
  * What a page or its popup shows instead of itself, with the way on from it: a failed load with its
- * failure's name and Retry, a certificate the person may accept for the site, a site's sign-in, a
- * page process that ended or stopped answering, a page that closed itself, a machine the page cannot
- * reach, or one whose Orchbee must be updated before it opens pages. A popup's card keeps only what
- * answers its site, since only its header closes it.
+ * failure's name and Retry, and Change machine where nothing answered; a certificate the person may
+ * accept for the site; a site's sign-in; a page process that ended or stopped answering; a page that
+ * closed itself; a machine that is not connected, with Connect; or one whose Orchbee must be updated
+ * before it opens pages. A popup's card keeps only what answers its site, since only its header
+ * closes it.
  */
 export function WebPageStateCard({
 	card,
 	contentId,
 	host,
 	machine,
+	machineId,
+	machineMenu,
 	onClosePage,
 	popup,
 	url,
@@ -79,23 +99,37 @@ export function WebPageStateCard({
 		},
 		primary,
 	});
+	const menu = webPageMachineMenu(machineMenu);
+	const changeMachine =
+		menu === null
+			? []
+			: [{ icon: 'machine' as const, id: 'change-machine', label: menu.label, menu }];
 	const closePage = {
 		id: 'close-page',
 		label: intl.formatMessage(webPageMessages.cardClosePage),
 		onPress: onClosePage,
 	};
 	switch (card.kind) {
-		case 'load-failed':
+		case 'load-failed': {
+			const failure = LOAD_FAILURES[card.error];
 			return (
 				<WebPageCard
-					buttons={popup ? [] : [reload(webPageMessages.cardRetry, true)]}
+					buttons={
+						popup
+							? []
+							: [
+									reload(webPageMessages.cardRetry, true),
+									...(UNANSWERED.has(failure) ? changeMachine : []),
+								]
+					}
 					details={[{ code: true, id: 'error', text: card.error }]}
-					heading={intl.formatMessage(LOAD_FAILURES[card.error] ?? webPageMessages.cardFailed, {
+					heading={intl.formatMessage(failure ?? webPageMessages.cardFailed, {
 						host: hostOf(url),
 						site,
 					})}
 				/>
 			);
+		}
 		case 'certificate':
 			return (
 				<WebPageCard
@@ -154,11 +188,11 @@ export function WebPageStateCard({
 			);
 		case 'machine-unreachable':
 			return (
-				<WebPageCard
-					buttons={[]}
-					heading={intl.formatMessage(webPageMessages.cardMachineUnreachable, {
-						machine: machine ?? '',
-					})}
+				<WebPageMachineCard
+					changeMachine={changeMachine}
+					connections={host.machines}
+					machine={machineId}
+					name={machine}
 				/>
 			);
 		case 'machine-too-old':
