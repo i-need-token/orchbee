@@ -80,6 +80,7 @@ import {
 	windowVersionResources,
 } from '../window-update';
 import { DesktopMachinesProcess, machineEnvironment } from '../remote-machines';
+import { DesktopPagesProcess } from '../web-pages';
 import { DesktopSessionsProcess, FileDesktopSessionRecord } from '../session-switcher';
 import { createDesktopFolder } from './createDesktopFolder';
 import {
@@ -777,6 +778,8 @@ let windowUpdate: DesktopWindowUpdate | undefined;
 let machines: DesktopMachinesProcess | undefined;
 /** This computer's Sessions' process, which the Session switcher reads; started once Desktop runs. */
 let sessions: DesktopSessionsProcess | undefined;
+/** The window's Session's page host, which runs while the window holds web pages. */
+let pagesProcess: DesktopPagesProcess | undefined;
 /**
  * The Session the window shows, by the name Main gives every process it runs for the window:
  * Desktop's own until the person switches with the Session switcher; undefined while Desktop names
@@ -893,6 +896,7 @@ function switchSession(name: string, place: DesktopRelaunchPlace | null): void {
 	windowSession = name;
 	if (!windowHidden) void sessionRecord.write(name);
 	machines?.restart(helperEnvironment());
+	pagesProcess?.switchSession(helperEnvironment());
 	sessions?.currentChanged();
 	application?.reloadWindow(place);
 	recordEvent('info', 'session-switched');
@@ -975,6 +979,11 @@ async function start(): Promise<void> {
 		recordEvent,
 	});
 	machines.start();
+	pagesProcess = new DesktopPagesProcess({
+		clientEnvironment: helperEnvironment(),
+		clientExecutable: resolveClientExecutable(),
+		recordEvent,
+	});
 	const started = new DesktopServerClientApplication({
 		applicationVersion: ownVersion,
 		background,
@@ -1002,6 +1011,7 @@ async function start(): Promise<void> {
 		homeFolder,
 		machines,
 		notificationClaims: new DesktopNotificationClaims(dataRoot.notifiedDirectory),
+		pagesProcess,
 		platform: process.platform,
 		preloadPath: path.join(__dirname, '..', 'preload', 'preload.cjs'),
 		quitVeto,
@@ -1107,6 +1117,8 @@ app.once('will-quit', () => {
 	windowUpdate?.dispose();
 	// The process leaves the hub once its standard input closes, whether or not Main is still there.
 	void machines?.stop();
+	// The Server learns that the window quits, unless Main exits before the line leaves.
+	void pagesProcess?.stop();
 	sessions?.stop();
 	recordEvent('info', 'exited');
 	// The quit would end with exit code 0, since Electron's quit ignores `process.exitCode`.

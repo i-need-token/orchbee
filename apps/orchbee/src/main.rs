@@ -113,6 +113,7 @@ fn answers_another_program(request: &invocation::Request) -> bool {
             | invocation::Request::MachineLink
             | invocation::Request::DesktopMachines
             | invocation::Request::DesktopSessions
+            | invocation::Request::DesktopPages
             | invocation::Request::CreateWindowFolder
             | invocation::Request::AutomaticUpdate
             | invocation::Request::InstallerUninstall { .. }
@@ -191,6 +192,7 @@ fn main() -> ExitCode {
             Ok(invocation::Request::MachineLink) => cli::machines::link::serve(locale),
             Ok(invocation::Request::DesktopMachines) => cli::machines::desktop::serve(locale),
             Ok(invocation::Request::DesktopSessions) => cli::named_sessions::desktop::serve(),
+            Ok(invocation::Request::DesktopPages) => cli::browser::desktop::serve(),
             Ok(invocation::Request::AgentInterface { target, intent }) => {
                 cli::agent_interface::run(&target, &intent, locale)
             }

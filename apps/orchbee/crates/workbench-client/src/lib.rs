@@ -165,6 +165,8 @@ pub mod application {
             AgentExchangeError, AgentExchangeFailure, AgentReadOperation,
         };
         pub use crate::local_client::cancellation::{Cancellation, OwnedCancellation};
+        /// A stream a promoted connection holds open, such as the page host's inbox.
+        pub use crate::local_client::multiplex::{StreamEvent, Subscription};
         pub use crate::local_client::workbench::area_command::{
             WorkbenchAreaCommandCommit, WorkbenchAreaCommandNotSubmitted,
             WorkbenchAreaCommandOutcomeUnknownReason, WorkbenchAreaCommandPrecommit,

@@ -131,7 +131,8 @@ A switch the Session switcher asks for is Main's. From then on Main names the ch
 every process it starts for the window, with `--session` to the Client's commands and
 `ORCHBEE_SESSION` to the machines process; it starts the
 [machines process](../orchbee/docs/machines.md#desktop-machines-process) again for that Session's
-saved machines, and it loads the window again. The next document connects to that Session, which
+saved machines, ends the [page process](../orchbee/docs/desktop-pages.md), whose Server records
+that the window switched away, and it loads the window again. The next document connects to that Session, which
 starts when it is stopped, as `--session` starts one, and the Session the window showed keeps
 running. A switch that a notification about one of that Session's Agents asks for names that
 Agent's terminal, which the next document receives as `relaunchPlace` and opens at, as a window
@@ -482,6 +483,14 @@ certificate or a sign-in, when its process ended or stopped answering, when it c
 network through their machine, for a page whose machine is not this computer, which never falls
 back to this computer's network. The port's first message says whether Chromium's sandbox contains
 the pages: Linux starts without it, with `--no-sandbox`, where the system refuses it, so that the document can warn on each page.
+
+The Session's page host is `orchbee --desktop-pages`
+([contract](../orchbee/docs/desktop-pages.md)), which Main starts while the window holds a page or a
+Peek and ends ten seconds after the last, so operations outlive a document reload. Through it Main
+reports what each page is and the address and title it shows, which the Workbench keeps, runs the
+operations the Server hands over and stops one the Server withdraws, and has the Server name each
+Peek's page. When the process stops being the page host or ends, the Server ends the window's Peek
+and what it handed over, and Main stops those operations; one that ends on its own starts again.
 
 Main runs the page host's operations on the page itself, never on its popups, over its
 `webContents.debugger` and Electron's input, one after another for each page and each within its

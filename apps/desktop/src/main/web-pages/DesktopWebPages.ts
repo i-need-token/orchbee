@@ -64,6 +64,13 @@ interface PeekRegistration {
 	readonly url: string;
 }
 
+/** Where the page host's reports go: each change of a content's report, and the content's end. */
+export interface PageReports {
+	report(report: PageHostReport): void;
+	/** Content `contentId` left the window's pages, which report nothing more of it. */
+	forget(contentId: string): void;
+}
+
 /** The page host's side of the window's Peek pages, which the Server names and lists. */
 export interface PeekRegistrar {
 	/** Asks the Server to name a Peek's page and settle its profile; null when it names none. */
@@ -173,7 +180,10 @@ export class DesktopWebPages {
 	readonly #unloaded = new Map<string, UnloadedPage>();
 	/** What the page host reported last of each content, and where its reports go. */
 	readonly #reported = new Map<string, string>();
-	#reportListener: ((report: PageHostReport) => void) | null = null;
+	#reportListener: PageReports | null = null;
+	/** Whether the window holds a page or a Peek, and who learns when that changes. */
+	#demanded = false;
+	#demandListener: ((demanded: boolean) => void) | null = null;
 	/** The window's Peek, while one is open, and what names Peek pages. */
 	#peek: Peek | null = null;
 	#registrar: PeekRegistrar | null = null;
@@ -298,18 +308,21 @@ export class DesktopWebPages {
 	}
 
 	/**
-	 * Runs `operation` on the page of content `contentId` for `operator`, within `timeoutMs`; a page
-	 * no window showed yet loads for it where nobody sees it.
+	 * Runs `operation` on the page of content `contentId` for `operator`, within `timeoutMs`, until
+	 * `withdrawal` aborts it; a page no window showed yet loads for it where nobody sees it.
 	 */
 	operate(
 		contentId: string,
 		operator: PageOperator,
 		operation: PageOperation,
 		timeoutMs: number,
+		withdrawal: AbortSignal,
 	): Promise<PageOperationAnswer> {
 		const deadline = Date.now() + timeoutMs;
 		const peekPage = this.#peek?.page;
-		if (peekPage?.contentId === contentId) return peekPage.operate(operator, operation, deadline);
+		if (peekPage?.contentId === contentId) {
+			return peekPage.operate(operator, operation, deadline, withdrawal);
+		}
 		const entry = this.#catalog.get(contentId);
 		if (entry === undefined) {
 			return Promise.resolve(answerOf({ kind: 'failed', reason: 'content-unavailable' }));
@@ -317,7 +330,7 @@ export class DesktopWebPages {
 		this.#holdUnloaded(contentId, null);
 		const page = this.#pages.get(contentId) ?? this.#open(entry);
 		if (page === null) return Promise.resolve(answerOf({ kind: 'failed', reason: 'unavailable' }));
-		return page.operate(operator, operation, deadline);
+		return page.operate(operator, operation, deadline, withdrawal);
 	}
 
 	/**
@@ -379,10 +392,24 @@ export class DesktopWebPages {
 	}
 
 	/**
+	 * Tells `listener` whether the window holds a page or a Peek now, then each change of that, which
+	 * the page host runs for; null stops telling.
+	 */
+	followDemand(listener: ((demanded: boolean) => void) | null): void {
+		this.#demandListener = listener;
+		listener?.(this.#demanded);
+	}
+
+	/** The Server ended the Peek's page, as it does when the page host leaves. */
+	endPeek(): void {
+		if (this.#peek !== null) this.#endPeek(this.#peek, 'closed');
+	}
+
+	/**
 	 * Sends `listener` what the page host reports of every content of the catalog now, then each
 	 * change of it; null stops the reports.
 	 */
-	followReports(listener: ((report: PageHostReport) => void) | null): void {
+	followReports(listener: PageReports | null): void {
 		this.#reportListener = listener;
 		this.#reported.clear();
 		for (const contentId of this.#catalog.keys()) this.#report(contentId);
@@ -497,11 +524,14 @@ export class DesktopWebPages {
 			if (!this.#catalog.has(contentId)) this.#reopenAt.delete(contentId);
 		}
 		for (const contentId of this.#reported.keys()) {
-			if (!this.#reportable(contentId)) this.#reported.delete(contentId);
+			if (this.#reportable(contentId)) continue;
+			this.#reported.delete(contentId);
+			this.#reportListener?.forget(contentId);
 		}
 		this.#clearTemporaryPartitions();
 		this.#layout();
 		for (const contentId of this.#catalog.keys()) this.#report(contentId);
+		this.#demandChanged();
 	}
 
 	/** Places every page the layout shows, opening it first, hides the rest, and stacks them in order. */
@@ -603,12 +633,14 @@ export class DesktopWebPages {
 		if (this.#peek !== null) this.#endPeek(this.#peek, 'closed');
 		// The pages leave with the catalog, so none of them reports as not loaded.
 		this.#catalog = new Map();
+		for (const contentId of this.#reported.keys()) this.#reportListener?.forget(contentId);
 		this.#reported.clear();
 		// A map deleted from while it is iterated still visits every remaining entry.
 		for (const page of this.#pages.values()) this.#close(page);
 		for (const contentId of this.#unloaded.keys()) this.#holdUnloaded(contentId, null);
 		this.#reopenAt.clear();
 		this.#clearTemporaryPartitions();
+		this.#demandChanged();
 	}
 
 	/**
@@ -643,6 +675,8 @@ export class DesktopWebPages {
 		}
 		const peek: Peek = { leaving: false, page: null, peekId: request.peekId, registrar, request };
 		this.#peek = peek;
+		// The page host starts for the Peek before it is asked to register it.
+		this.#demandChanged();
 		const { clientId, machine, opener, profile, url } = request;
 		registrar.register({ clientId, machine, opener, profile, url }).then(
 			(named) => this.#peekNamed(peek, named),
@@ -735,6 +769,14 @@ export class DesktopWebPages {
 			this.#clearTemporaryPartitions();
 		}
 		this.#send({ peekId: peek.peekId, reason, type: 'desktop-web-peek-ended' });
+		this.#demandChanged();
+	}
+
+	#demandChanged(): void {
+		const demanded = this.#catalog.size > 0 || this.#peek !== null;
+		if (demanded === this.#demanded) return;
+		this.#demanded = demanded;
+		this.#demandListener?.(demanded);
 	}
 
 	/** Whether the page host reports content `contentId`: a content of the catalog, or the Peek's. */
@@ -835,7 +877,7 @@ export class DesktopWebPages {
 		const text = JSON.stringify(report);
 		if (this.#reported.get(contentId) === text) return;
 		this.#reported.set(contentId, text);
-		listener(report);
+		listener.report(report);
 	}
 
 	/** A Temporary instance keeps nothing once no content of the catalog and no page uses it. */

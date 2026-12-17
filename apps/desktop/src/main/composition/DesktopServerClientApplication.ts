@@ -67,7 +67,7 @@ import {
 import type { DesktopMachinesAttachment, DesktopMachinesProcess } from '../remote-machines';
 import type { DesktopSessionsAttachment, DesktopSessionsProcess } from '../session-switcher';
 import type { DesktopWindowStateAttachment, DesktopWindowStateOwner } from '../window-state';
-import { DesktopWebPages } from '../web-pages';
+import { type DesktopPagesProcess, DesktopWebPages } from '../web-pages';
 import type { DesktopWindowUpdateFocus, DesktopWindowUpdatePort } from '../window-update';
 import { followRendererCrashes } from './followRendererCrashes';
 import { withholdPageCredentials } from './withholdPageCredentials';
@@ -103,6 +103,8 @@ export interface DesktopServerClientApplicationOptions {
 	 * computer's other Clients share, so one of them raises each Agent state.
 	 */
 	readonly notificationClaims: DesktopNotificationClaims;
+	/** The Session's page host, which runs operations on the window's pages and names its Peek pages. */
+	readonly pagesProcess: Pick<DesktopPagesProcess, 'follow'>;
 	/** Appends one record to the daily diagnostic log; text values must be tokens. */
 	readonly recordEvent: DesktopDiagnosticRecorder;
 	readonly platform: NodeJS.Platform;
@@ -497,6 +499,7 @@ export class DesktopServerClientApplication {
 		const webPages = new DesktopWebPages(window, options.recordEvent);
 		const endDocumentConnection = this.#serveDocuments(window, webPages);
 		options.machines?.setWindow(true);
+		options.pagesProcess.follow(webPages);
 		followRendererCrashes(window, options.recordEvent, endDocumentConnection);
 		const { background, quitVeto } = options;
 		if (background !== undefined) window.on('show', () => background.windowShown());
@@ -528,6 +531,7 @@ export class DesktopServerClientApplication {
 			background?.windowClosed();
 			endDocumentConnection();
 			webPages.dispose();
+			options.pagesProcess.follow(null);
 			this.#editsLeft = null;
 			quitVeto?.closeSettled();
 			quitVeto?.stay();

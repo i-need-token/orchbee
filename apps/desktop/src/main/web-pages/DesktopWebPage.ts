@@ -457,14 +457,15 @@ export class DesktopWebPage {
 	}
 
 	/**
-	 * Runs `operation` for `operator` within `deadline`, after the page's operations before it. The
-	 * page runs as one that shows while operations use it, wherever it is, and keeps the keyboard
-	 * where the person has it.
+	 * Runs `operation` for `operator` within `deadline`, after the page's operations before it, until
+	 * `withdrawal` aborts it. The page runs as one that shows while operations use it, wherever it
+	 * is, and keeps the keyboard where the person has it.
 	 */
 	async operate(
 		operator: PageOperator,
 		operation: PageOperation,
 		deadline: number,
+		withdrawal: AbortSignal,
 	): Promise<PageOperationAnswer> {
 		if (this.#closed) return answerOf({ kind: 'failed', reason: 'content-unavailable' });
 		this.#operating += 1;
@@ -475,7 +476,7 @@ export class DesktopWebPage {
 		// A capture of a page no window showed takes the size of its view, which only a place gives.
 		if (this.#place === null) this.#surface.setBounds({ ...size, x: 0, y: 0 });
 		try {
-			return await this.#operations.operate(operator, operation, deadline, size);
+			return await this.#operations.operate(operator, operation, deadline, size, withdrawal);
 		} finally {
 			this.#refusesKeyboard = false;
 			this.#operating -= 1;
