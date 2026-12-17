@@ -1,13 +1,14 @@
 //! The records of `machine-hub` generation 1, the connection from a TUI, a CLI command, or
 //! Desktop's bundled Client to the hub: the requests and their replies, the state events, the
 //! login episode and its questions, the channel kinds `session` and `route`, the `node` and `relay`
-//! channels of capability `node`, the `capacity` request of capability `capacity`, the parts of
+//! channels of capability `node`, the `tcp` channel of capability `tcp`, the `capacity` request of
+//! capability `capacity`, the parts of
 //! capability
 //! `install`: the `connect` and `connect-result` member `install`, the `connect-result` member
 //! `tried`, the `machine` members `offer` and `transfer`, and the state `installing`, and the parts
 //! of capability `follow`: the `follow` request, its `follow-result`, and the `machine` member
 //! `follow`. Without a capability its members are unknown members, its states an unknown state,
-//! and its request an unknown request.
+//! its request an unknown request, and its channel an unknown kind.
 //!
 //! A member whose presence depends on a growable value — a state, outcome, or question kind — is
 //! checked against a known value and admitted, then dropped, with a value this build does not
@@ -24,6 +25,7 @@ use crate::{
         capacity::{Capacity, WireCapacity},
         closed, members_of,
         node::{WireNode, WireRelay},
+        tcp::{TcpDestination, WireTcpDestination},
     },
     value::{SHARED_RESET_REASONS, True, name_enum},
 };
@@ -51,6 +53,8 @@ name_enum!(
         Relay = "relay",
         /// Relayed to a link `files` channel; capability `node`.
         Files = "files",
+        /// Relayed to a link `tcp` channel; capability `tcp`.
+        Tcp = "tcp",
     }
 );
 
@@ -89,6 +93,13 @@ pub enum Channel {
         /// The node.
         relay: Relay,
     },
+    /// One TCP connection the Machine's helper makes, through the link.
+    Tcp {
+        /// The Machine.
+        machine: MachineId,
+        /// The destination, as the Machine resolves it.
+        destination: TcpDestination,
+    },
 }
 
 impl Channel {
@@ -101,6 +112,7 @@ impl Channel {
             Self::Node { .. } => ChannelKind::Node,
             Self::Relay { .. } => ChannelKind::Relay,
             Self::Files { .. } => ChannelKind::Files,
+            Self::Tcp { .. } => ChannelKind::Tcp,
         }
     }
 
@@ -112,14 +124,16 @@ impl Channel {
             | Self::Route { machine }
             | Self::Node { machine, .. }
             | Self::Relay { machine, .. }
-            | Self::Files { machine, .. } => machine,
+            | Self::Files { machine, .. }
+            | Self::Tcp { machine, .. } => machine,
         }
     }
 }
 
 name_enum!(
-    /// A hub channel's `close` outcome; it grows with fallback `unknown`. `session`, `node` and
-    /// `relay` list `ended`, `failed`, and `lost`; `route` lists `replied` and `lost`.
+    /// A hub channel's `close` outcome; it grows with fallback `unknown`. `session`, `node`,
+    /// `relay`, `files` and `tcp` list `ended`, `failed`, and `lost`; `route` lists `replied` and
+    /// `lost`.
     pub enum Outcome {
         /// The link channel ended.
         Ended = "ended",
@@ -1278,9 +1292,23 @@ const RELAY_REASONS: [ResetReason; 8] = [
     ResetReason::LinkLost,
 ];
 const FILES_REASONS: [ResetReason; 8] = RELAY_REASONS;
+const TCP_REASONS: [ResetReason; 12] = [
+    SHARED_RESET_REASONS[0],
+    SHARED_RESET_REASONS[1],
+    SHARED_RESET_REASONS[2],
+    SHARED_RESET_REASONS[3],
+    SHARED_RESET_REASONS[4],
+    ResetReason::NotFound,
+    ResetReason::NotOnline,
+    ResetReason::LinkLost,
+    ResetReason::Unresolved,
+    ResetReason::Refused,
+    ResetReason::Unreachable,
+    ResetReason::Timeout,
+];
 /// The reasons of every hub channel kind, which a `reset` is read against before its channel's
 /// kind narrows them.
-const ALL_REASONS: [ResetReason; 13] = [
+const ALL_REASONS: [ResetReason; 17] = [
     SHARED_RESET_REASONS[0],
     SHARED_RESET_REASONS[1],
     SHARED_RESET_REASONS[2],
@@ -1294,6 +1322,10 @@ const ALL_REASONS: [ResetReason; 13] = [
     ResetReason::TooLarge,
     ResetReason::VersionMismatch,
     ResetReason::Reclaimed,
+    ResetReason::Unresolved,
+    ResetReason::Refused,
+    ResetReason::Unreachable,
+    ResetReason::Timeout,
 ];
 
 /// The member that names a channel's Machine.
@@ -2143,11 +2175,7 @@ impl Codec for Hub {
     type Reply = Reply;
     type Event = Event;
 
-    fn decode_open(
-        kind: &str,
-        members: Members,
-        _gates: Gates,
-    ) -> Result<Option<Channel>, Refused> {
+    fn decode_open(kind: &str, members: Members, gates: Gates) -> Result<Option<Channel>, Refused> {
         Ok(Some(match ChannelKind::from_name(kind) {
             None => return Ok(None),
             Some(ChannelKind::Session) => Channel::Session {
@@ -2181,6 +2209,15 @@ impl Codec for Hub {
                     relay: closed::<WireRelay>(members)?.into(),
                 }
             }
+            Some(ChannelKind::Tcp) if !gates.tcp => return Ok(None),
+            Some(ChannelKind::Tcp) => {
+                let mut members = members;
+                let machine = members.remove(MACHINE_MEMBER).ok_or(Refused)?;
+                Channel::Tcp {
+                    machine: serde_json::from_value(machine).map_err(|_| Refused)?,
+                    destination: closed::<WireTcpDestination>(members)?.into(),
+                }
+            }
         }))
     }
 
@@ -2191,6 +2228,7 @@ impl Codec for Hub {
             Channel::Relay { relay, .. } | Channel::Files { relay, .. } => {
                 members_of(&WireRelay::from(relay))
             }
+            Channel::Tcp { destination, .. } => members_of(&WireTcpDestination::from(destination)),
         };
         members.extend(members_of(&WireMachineMember {
             machine: channel.machine().clone(),
@@ -2204,9 +2242,11 @@ impl Codec for Hub {
 
     fn rules(kind: ChannelKind) -> KindRules {
         match kind {
-            ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay | ChannelKind::Files => {
-                KindRules::STREAM
-            }
+            ChannelKind::Session
+            | ChannelKind::Node
+            | ChannelKind::Relay
+            | ChannelKind::Files
+            | ChannelKind::Tcp => KindRules::STREAM,
             ChannelKind::Route => KindRules::ROUTE,
         }
     }
@@ -2218,6 +2258,7 @@ impl Codec for Hub {
             ChannelKind::Node => &NODE_REASONS,
             ChannelKind::Relay => &RELAY_REASONS,
             ChannelKind::Files => &FILES_REASONS,
+            ChannelKind::Tcp => &TCP_REASONS,
         }
     }
 
@@ -2244,7 +2285,11 @@ impl Codec for Hub {
         matches!(
             (kind, outcome),
             (
-                ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay | ChannelKind::Files,
+                ChannelKind::Session
+                    | ChannelKind::Node
+                    | ChannelKind::Relay
+                    | ChannelKind::Files
+                    | ChannelKind::Tcp,
                 Outcome::Ended | Outcome::Failed | Outcome::Lost
             ) | (ChannelKind::Route, Outcome::Replied | Outcome::Lost)
         )

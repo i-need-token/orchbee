@@ -2,9 +2,9 @@
 //! the helper's `facts` event, the channel kinds `session`, `route`, and `ensure-session` with
 //! their outcomes and reasons, the `node` and `relay` channels of capability `node`, the `capacity`
 //! request of
-//! capability `capacity`, and the `install` channel and `facts` member `install` of capability
-//! `install`. Without that capability an `install` open is an unknown kind and the gated member an
-//! unknown member.
+//! capability `capacity`, the `install` channel and `facts` member `install` of capability
+//! `install`, and the `tcp` channel of capability `tcp`. Without its capability an `install` or
+//! `tcp` open is an unknown kind and the gated member an unknown member.
 
 use orchbee_connection_handshake::ProductVersion;
 use serde::{Deserialize, Serialize};
@@ -17,6 +17,7 @@ use crate::{
         capacity::Capacity,
         closed, members_of,
         node::{WireNode, WireRelay},
+        tcp::{TcpDestination, WireTcpDestination},
     },
     value::{SHARED_RESET_REASONS, name_enum},
 };
@@ -68,6 +69,9 @@ name_enum!(
         Files = "files",
         /// Installs the release its data carries into the helper's store; capability `install`.
         Install = "install",
+        /// Bytes relayed unread to and from one TCP connection the helper makes to a host it
+        /// resolves itself; capability `tcp`.
+        Tcp = "tcp",
     }
 );
 
@@ -94,6 +98,9 @@ pub enum Channel {
     Files(Relay),
     /// Install the release the data carries; capability `install`.
     Install(InstallOpen),
+    /// Connect to the destination as the helper's user and relay that connection; capability
+    /// `tcp`.
+    Tcp(TcpDestination),
 }
 
 impl Channel {
@@ -108,6 +115,7 @@ impl Channel {
             Self::Relay(_) => ChannelKind::Relay,
             Self::Files(_) => ChannelKind::Files,
             Self::Install(_) => ChannelKind::Install,
+            Self::Tcp(_) => ChannelKind::Tcp,
         }
     }
 }
@@ -140,10 +148,11 @@ const MAXIMUM_PLATFORM_BYTES: usize = 32;
 /// A link channel's `close` outcome. Each kind lists its own and reads any other as `Unknown`.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum Outcome {
-    /// `session`, `node` and `relay`: the endpoint closed and every byte it sent was relayed.
+    /// `session`, `node`, `relay`, `files` and `tcp`: the endpoint closed and every byte it sent
+    /// was relayed.
     Ended,
-    /// `session`, `node` and `relay`: an endpoint I/O error; `ensure-session`: the Server did not
-    /// start;
+    /// `session`, `node`, `relay`, `files` and `tcp`: an endpoint I/O error; `ensure-session`: the
+    /// Server did not start;
     /// `install`: the install failed for a reason no other outcome names.
     Failed,
     /// `route`: the reply packet was sent.
@@ -300,7 +309,18 @@ const NODE_REASONS: [ResetReason; 7] = [
 ];
 const RELAY_REASONS: [ResetReason; 5] = SHARED_RESET_REASONS;
 const FILES_REASONS: [ResetReason; 5] = SHARED_RESET_REASONS;
-const ALL_REASONS: [ResetReason; 10] = [
+const TCP_REASONS: [ResetReason; 9] = [
+    SHARED_RESET_REASONS[0],
+    SHARED_RESET_REASONS[1],
+    SHARED_RESET_REASONS[2],
+    SHARED_RESET_REASONS[3],
+    SHARED_RESET_REASONS[4],
+    ResetReason::Unresolved,
+    ResetReason::Refused,
+    ResetReason::Unreachable,
+    ResetReason::Timeout,
+];
+const ALL_REASONS: [ResetReason; 14] = [
     SHARED_RESET_REASONS[0],
     SHARED_RESET_REASONS[1],
     SHARED_RESET_REASONS[2],
@@ -311,6 +331,10 @@ const ALL_REASONS: [ResetReason; 10] = [
     ResetReason::TooLarge,
     ResetReason::VersionMismatch,
     ResetReason::Reclaimed,
+    ResetReason::Unresolved,
+    ResetReason::Refused,
+    ResetReason::Unreachable,
+    ResetReason::Timeout,
 ];
 
 #[derive(Deserialize, Serialize)]
@@ -425,6 +449,8 @@ impl Codec for Link {
             Some(ChannelKind::Node) => Channel::Node(closed::<WireNode>(members)?.into()),
             Some(ChannelKind::Relay) => Channel::Relay(closed::<WireRelay>(members)?.into()),
             Some(ChannelKind::Files) => Channel::Files(closed::<WireRelay>(members)?.into()),
+            Some(ChannelKind::Tcp) if !gates.tcp => return Ok(None),
+            Some(ChannelKind::Tcp) => Channel::Tcp(closed::<WireTcpDestination>(members)?.into()),
         }))
     }
 
@@ -444,6 +470,7 @@ impl Codec for Link {
                 files: open.files,
                 bytes: open.bytes,
             }),
+            Channel::Tcp(destination) => members_of(&WireTcpDestination::from(destination)),
         };
         (channel.kind().as_str(), members)
     }
@@ -454,9 +481,11 @@ impl Codec for Link {
 
     fn rules(kind: ChannelKind) -> KindRules {
         match kind {
-            ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay | ChannelKind::Files => {
-                KindRules::STREAM
-            }
+            ChannelKind::Session
+            | ChannelKind::Node
+            | ChannelKind::Relay
+            | ChannelKind::Files
+            | ChannelKind::Tcp => KindRules::STREAM,
             ChannelKind::Route => KindRules::ROUTE,
             ChannelKind::EnsureSession => KindRules::NONE,
             ChannelKind::Install => KindRules {
@@ -475,6 +504,7 @@ impl Codec for Link {
             ChannelKind::Relay => &RELAY_REASONS,
             ChannelKind::Files => &FILES_REASONS,
             ChannelKind::Install => &INSTALL_REASONS,
+            ChannelKind::Tcp => &TCP_REASONS,
         }
     }
 
@@ -541,7 +571,11 @@ impl Codec for Link {
         matches!(
             (kind, outcome),
             (
-                ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay | ChannelKind::Files,
+                ChannelKind::Session
+                    | ChannelKind::Node
+                    | ChannelKind::Relay
+                    | ChannelKind::Files
+                    | ChannelKind::Tcp,
                 Outcome::Ended | Outcome::Failed
             ) | (ChannelKind::Route, Outcome::Replied)
                 | (

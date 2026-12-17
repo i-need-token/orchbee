@@ -3,7 +3,7 @@
 use std::error::Error;
 
 use orchbee_machine_protocol::{
-    Frame, FrameDecoder, FrameError, FrameKind, Gates, Protocol, Record, RecordError, Role,
+    Frame, FrameDecoder, FrameError, FrameKind, Gates, Open, Protocol, Record, RecordError, Role,
     decode_frame, hub::Hub, link::Link,
 };
 use serde::Deserialize;
@@ -30,17 +30,26 @@ const INSTALL_INVALID: &str =
 const FOLLOW: &str = include_str!("../../../schemas/machine/v1/fixtures/follow.json");
 const FOLLOW_INVALID: &str =
     include_str!("../../../schemas/machine/v1/fixtures/follow-invalid.json");
+const TCP: &str = include_str!("../../../schemas/machine/v1/fixtures/tcp.json");
+const TCP_INVALID: &str = include_str!("../../../schemas/machine/v1/fixtures/tcp-invalid.json");
 
 /// The gates a fixture file's cases are decoded with: those of capability `install` for its own
-/// files, those of `install` and `follow` for the follow files, and none for every other, whose
-/// cases hold without them.
+/// files, those of `install` and `follow` for the follow files, that of `tcp` for its own files,
+/// and none for every other, whose cases hold without them.
 const INSTALL_GATES: Gates = Gates {
     install: true,
     follow: false,
+    tcp: false,
 };
 const FOLLOW_GATES: Gates = Gates {
     install: true,
     follow: true,
+    tcp: false,
+};
+const TCP_GATES: Gates = Gates {
+    install: false,
+    follow: false,
+    tcp: true,
 };
 
 #[derive(Deserialize)]
@@ -123,6 +132,7 @@ fn valid_and_boundary_cases_decode_and_re_encode_to_an_equal_value() -> TestResu
         (SESSIONS, Gates::NONE),
         (INSTALL, INSTALL_GATES),
         (FOLLOW, FOLLOW_GATES),
+        (TCP, TCP_GATES),
     ] {
         let fixtures: Cases = serde_json::from_str(source)?;
         assert!(!fixtures.cases.is_empty());
@@ -189,6 +199,7 @@ fn every_invalid_case_is_refused_by_its_first_layer() -> TestResult {
         (SESSIONS_INVALID, Gates::NONE),
         (INSTALL_INVALID, INSTALL_GATES),
         (FOLLOW_INVALID, FOLLOW_GATES),
+        (TCP_INVALID, TCP_GATES),
     ] {
         let fixtures: Cases = serde_json::from_str(source)?;
         assert!(!fixtures.cases.is_empty());
@@ -203,6 +214,37 @@ fn every_invalid_case_is_refused_by_its_first_layer() -> TestResult {
                 other => return Err(format!("{}: unknown connection {other}", case.name).into()),
             }
         }
+    }
+    Ok(())
+}
+
+/// Whether `case` decodes, without the gates, as an `open` of a kind this build does not know.
+fn unknown_kind<P: Protocol>(case: &Case) -> Result<bool, Box<dyn Error>> {
+    let frame = decode_frame(&case.bytes()?)?;
+    Ok(matches!(
+        Record::<P>::decode_gated(case.sender()?, &frame, Gates::NONE),
+        Ok(Record::Open(Open::Unknown { .. }))
+    ))
+}
+
+#[test]
+fn a_tcp_open_without_its_capability_is_an_unknown_kind() -> TestResult {
+    let fixtures: Cases = serde_json::from_str(TCP)?;
+    for case in fixtures
+        .cases
+        .iter()
+        .filter(|case| case.kind.as_deref() == Some("open"))
+    {
+        let unknown = match case.connection.as_str() {
+            "machine-hub" => unknown_kind::<Hub>(case)?,
+            "machine-link" => unknown_kind::<Link>(case)?,
+            other => return Err(format!("{}: unknown connection {other}", case.name).into()),
+        };
+        assert!(
+            unknown,
+            "{} must be an unknown kind without `tcp`",
+            case.name
+        );
     }
     Ok(())
 }

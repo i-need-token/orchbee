@@ -751,6 +751,17 @@ node's runtime folder names, for this user alone, accepts the channel with the e
 relays the first connection made there as a `session` channel's connection is, and closes the
 endpoint. A channel that no connection reaches within 30 seconds closes `failed`.
 
+A `tcp` channel, which the helper serves only when the hub negotiated capability `tcp`, carries
+one connection of a web page of the Session from this machine, as the
+[tcp channel](../../../schemas/machine/README.md#tcp-channel) states. A worker of its own resolves
+the destination with the system's resolver, which reports no reason it could tell apart, so any
+failure there reads `unresolved`, and connects within the contract's 20 seconds. Once connected it
+starts the channel's writer, sends `accept`, and relays as a `session` channel relays, except that
+each direction ends on its own: the opener's `end` shuts the connection's sending side, and the
+connection's end of input sends `end` and waits for the writer before `close` with `ended`. The
+helper keeps at most 128 of them and resets one beyond with `capacity`. Neither the helper nor the
+hub writes a destination, a port or a byte of one to any log.
+
 An `install` channel, which the helper serves only when the hub negotiated capability `install`
 and its `facts` offered installs, installs the release its records carry into this environment's
 store, as the [install channel](../../../schemas/machine/README.md#install-channel) states; while
@@ -773,7 +784,7 @@ pseudoconsole files for as long as each of its terminals runs.
 
 A channel is begun once an effect may have started on it: a `session`, a `node` or a `relay`
 from its `accept`, once its pipe writer runs; a `files` once its process connected and its pipe
-writer runs; a `route` from the opener's `end`, once its command worker
+writer runs; a `tcp` from its `accept`, once its connection's writer runs; a `route` from the opener's `end`, once its command worker
 runs; an `install` from the opener's `end`, once publication may change the store; an
 `ensure-session` from its `accept`, since its start runs at once. The contract lets a responder's
 `reset` say only that nothing happened, so the helper never resets a begun channel: it ends with
@@ -791,6 +802,7 @@ received frame; each of the three ends every channel alike:
 | `relay`          | Reset `stopping` | The command's connection closes; no further frame                                      |
 | `files`          | Reset `stopping` | The process's connection closes and the process exits; no further frame                |
 | `install`        | Reset `stopping` | The install stops at its next check, which may come after activation; no further frame |
+| `tcp`            | Reset `stopping` | The connection closes; no further frame                                                |
 
 Frames committed before the end, a begun channel's data and a `close` included, are written ahead
 of `bye` within the writer's 2 seconds.
@@ -1350,6 +1362,12 @@ link, and the bytes each direction holds.
   client whose answer listed `node` and over a link whose helper's answer listed it, and resets it
   `unsupported` otherwise. It relays it as a `session`, without reading its bytes, and passes on the helper's
   `version-mismatch` as it came.
+- **A page's connection needs both answers too.** A `tcp` channel decodes only on a client
+  connection whose answer listed `tcp`, and the hub relays it only over a link whose helper's
+  answer listed it, resetting it `unsupported` otherwise. Before it opens the link channel, it
+  counts the `tcp` pairs on that carrier, every client's, and resets a 129th `capacity`. A build
+  lists `tcp` only while `web_pages_live` says pages are live, so a release build neither offers
+  nor serves it until pages ship.
 
 ### Environment
 

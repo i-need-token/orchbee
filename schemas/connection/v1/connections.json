@@ -94,7 +94,8 @@
 				{ "name": "follow", "addedIn": "0.1.0-beta.31" },
 				{ "name": "install", "addedIn": "0.1.0-beta.27" },
 				{ "name": "node", "addedIn": "0.1.0-beta.27" },
-				{ "name": "sessions", "addedIn": "0.1.0-beta.27" }
+				{ "name": "sessions", "addedIn": "0.1.0-beta.27" },
+				{ "name": "tcp", "addedIn": "0.1.0-beta.34" }
 			],
 			"fingerprintInputs": [
 				"crates/connection-handshake/src",
@@ -109,7 +110,8 @@
 			"capabilities": [
 				{ "name": "capacity", "addedIn": "0.1.0-beta.23" },
 				{ "name": "install", "addedIn": "0.1.0-beta.27" },
-				{ "name": "node", "addedIn": "0.1.0-beta.27" }
+				{ "name": "node", "addedIn": "0.1.0-beta.27" },
+				{ "name": "tcp", "addedIn": "0.1.0-beta.34" }
 			],
 			"fingerprintInputs": [
 				"crates/connection-handshake/src",

@@ -31,11 +31,12 @@ pub use protocol::{Gates, MAXIMUM_ROUTE_REPLY_BYTES, MAXIMUM_ROUTE_REQUEST_BYTES
 pub use record::{
     ByeReason, Close, EncodeError, MAXIMUM_CREDIT, Message, Open, Record, RecordError, Role,
     node::{Node, Relay},
+    tcp::{MAXIMUM_TCP_CHANNELS, TcpDestination},
 };
 pub use value::{
     AnswerToken, Count, DisplayName, HostKey, Id, InstallationId, InvalidValue, KeyFingerprint,
     MAXIMUM_COUNT, MachineId, Name, PathText, Prompt, ResetReason, SessionId, SessionName, Target,
-    Time, Token, WorkerId,
+    TcpHost, Time, Token, WorkerId,
 };
 
 /// A machine's free capacity, shared by both connections' `capacity` replies.

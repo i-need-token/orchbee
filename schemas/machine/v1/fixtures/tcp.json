@@ -1,0 +1,130 @@
+{
+	"cases": [
+		{
+			"name": "link-open-tcp-name",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"localhost\",\"port\":5173}"
+		},
+		{
+			"name": "link-open-tcp-ipv4",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"127.0.0.1\",\"port\":8080}"
+		},
+		{
+			"name": "link-open-tcp-ipv6",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"::1\",\"port\":3000}"
+		},
+		{
+			"name": "link-open-tcp-ipv4-mapped-ipv6",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"::ffff:192.168.1.20\",\"port\":443}"
+		},
+		{
+			"name": "link-open-tcp-fully-qualified-name",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"build-01.internal.\",\"port\":443}"
+		},
+		{
+			"name": "link-open-tcp-underscore-and-uppercase",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"Dev_Box.lan\",\"port\":80}"
+		},
+		{
+			"name": "link-open-tcp-host-and-label-at-their-bounds",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"port\":65535}"
+		},
+		{
+			"name": "link-open-tcp-lowest-port",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"host\":\"10.0.0.7\",\"port\":1}"
+		},
+		{
+			"name": "link-reset-unresolved",
+			"connection": "machine-link",
+			"direction": "acceptor",
+			"kind": "reset",
+			"payload": "{\"reason\":\"unresolved\"}"
+		},
+		{
+			"name": "link-reset-refused",
+			"connection": "machine-link",
+			"direction": "acceptor",
+			"kind": "reset",
+			"payload": "{\"reason\":\"refused\"}"
+		},
+		{
+			"name": "link-reset-unreachable",
+			"connection": "machine-link",
+			"direction": "acceptor",
+			"kind": "reset",
+			"payload": "{\"reason\":\"unreachable\"}"
+		},
+		{
+			"name": "link-reset-timeout",
+			"connection": "machine-link",
+			"direction": "acceptor",
+			"kind": "reset",
+			"payload": "{\"reason\":\"timeout\"}"
+		},
+		{
+			"name": "hub-open-tcp",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"host\":\"localhost\",\"port\":5173}"
+		},
+		{
+			"name": "hub-open-tcp-ipv6",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"tcp\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"host\":\"fe80::1\",\"port\":22}"
+		},
+		{
+			"name": "hub-reset-unresolved",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "reset",
+			"payload": "{\"reason\":\"unresolved\"}"
+		},
+		{
+			"name": "hub-reset-refused",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "reset",
+			"payload": "{\"reason\":\"refused\"}"
+		},
+		{
+			"name": "hub-reset-unreachable",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "reset",
+			"payload": "{\"reason\":\"unreachable\"}"
+		},
+		{
+			"name": "hub-reset-timeout",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "reset",
+			"payload": "{\"reason\":\"timeout\"}"
+		}
+	]
+}

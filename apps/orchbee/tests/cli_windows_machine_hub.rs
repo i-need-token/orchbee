@@ -13,8 +13,10 @@
 //! killed and ends with `machine disconnect` and with the hub; a child receives no `ORCHBEE_*` or
 //! terminal variable but the askpass settings; and a far end that closes at once is the Machine's
 //! state. A Session stream through the hub carries bytes both ways, and its client leaving keeps
-//! the hub and the Machine; a `node` channel through the hub reaches the node's Worker, which ends
-//! once its client leaves; a Workspace created with the prefix runs in this
+//! the hub and the Machine; a `tcp` channel reaches a listener on the Machine by its name there,
+//! each side ending on its own, and a port nobody listens on is refused by its reason; a `node`
+//! channel through the hub reaches the node's Worker, which ends once its client leaves; a
+//! Workspace created with the prefix runs in this
 //! computer's Session on the machine's node, whose Host outlives its Worker's end, after which the
 //! node's next Worker reattaches the terminal with its screen; a Server that ends without the
 //! Session's stop leaves that terminal running, and the next Server binds it again from the binding
@@ -34,16 +36,17 @@ mod questions;
 mod session;
 
 use orchbee_connection_handshake::{
-    AcceptorMessage, AcceptorProfile, Build, ConnectionKind, ControlRequest, Extensions,
-    InitiatorMessage, Offer, ProductVersion, RejectionReason, RequestKind, SourceCommit,
-    encode_acceptor_frame, encode_initiator_frame, read_acceptor_message, read_initiator_message,
+    AcceptorMessage, AcceptorProfile, Build, CapabilityName, ConnectionKind, ControlRequest,
+    Extensions, InitiatorMessage, Offer, ProductVersion, RejectionReason, RequestKind,
+    SourceCommit, TCP, encode_acceptor_frame, encode_initiator_frame, read_acceptor_message,
+    read_initiator_message,
 };
 use orchbee_local_ipc::{LocalListener, LocalStream};
 use orchbee_local_runtime::{CohortArtifact, DataRoot, PrivateCache, machine_hub_endpoint};
 use orchbee_local_worker_protocol::{LocalWorkerMessage, read_message, write_message};
 use orchbee_machine_protocol::{
     ByeReason, Connection, Delivery, FrameDecoder, Gates, Id, InstallationId, MachineId, Message,
-    Node, Relay, ResetReason, SessionId, SessionName, Target, WorkerId,
+    Node, Relay, ResetReason, SessionId, SessionName, Target, TcpDestination, TcpHost, WorkerId,
     hub::{
         self, Attach, AttachOutcome, Channel, ClaimOutcome, Connect, ConnectFailure,
         ConnectOutcome, Draft, Event, HubState, MachineState, MachineStateName, Origin,
@@ -56,6 +59,8 @@ use std::{
     ffi::OsString,
     fs,
     io::{self, BufRead, BufReader, Read, Write},
+    net::{Ipv4Addr, Shutdown, TcpListener},
+    num::NonZeroU16,
     path::{Path, PathBuf},
     process::{ChildStdout, Command, Output, Stdio},
     sync::{
@@ -1094,6 +1099,108 @@ fn a_session_stream_through_the_hub_carries_both_ways_and_its_client_leaving_kee
     );
     assert_eq!(one_child(&hub, None).pid, child.pid);
     assert_eq!(query_pid(&endpoint), hub.pid);
+}
+
+/// A `tcp` channel through the hub and the link reaches a listener on the Machine, which in this
+/// test is this computer, by the name `localhost` as the Machine resolves it. Each side ends on
+/// its own: the listener's end of output arrives as the channel's `end` while the client still
+/// sends, the client's `end` reaches the listener as its end of input, and only then does the
+/// channel close `ended`. A port nobody listens on is reset `refused` before anything connects.
+#[test]
+fn a_tcp_channel_through_the_hub_reaches_a_listener_on_the_machine_and_each_side_ends_on_its_own() {
+    let carried = Carried::new("tc1-tcp-", false);
+    let connected = carried.run(&["machine", "connect", FIRST]);
+    assert_eq!(connected.code, Some(0), "{connected}");
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let destination = |port: u16| TcpDestination {
+        host: TcpHost::new("localhost").unwrap(),
+        port: NonZeroU16::new(port).unwrap(),
+    };
+    let mut client = Client::connect(&carried.endpoint());
+    client.attach(false, false);
+
+    let channel = client.open(Channel::Tcp {
+        machine: machine(FIRST),
+        destination: destination(listener.local_addr().unwrap().port()),
+    });
+    client.until(WAIT, "the channel's accept", |client| {
+        if let Some(reason) = reset_of(client, channel) {
+            panic!("the hub reset the channel: {reason:?}");
+        }
+        client.take(|delivery| match delivery {
+            Delivery::Accept { channel: on, .. } if *on == channel => Some(()),
+            _ => None,
+        })
+    });
+    let (mut far, _) = listener.accept().unwrap();
+    far.set_read_timeout(Some(WAIT)).unwrap();
+    far.write_all(b"hello").unwrap();
+    far.shutdown(Shutdown::Write).unwrap();
+    let mut received = Vec::new();
+    client.until(WAIT, "the listener's bytes and end", |client| {
+        while let Some(data) = client.take(|delivery| match delivery {
+            Delivery::Data { channel: on, bytes } if *on == channel => Some(bytes.clone()),
+            _ => None,
+        }) {
+            client.connection.take(channel, data.len()).unwrap();
+            received.extend_from_slice(&data);
+        }
+        client.take(|delivery| match delivery {
+            Delivery::End { channel: on } if *on == channel => Some(()),
+            _ => None,
+        })
+    });
+    assert_eq!(received, b"hello");
+    assert!(
+        !client.deliveries.iter().any(
+            |delivery| matches!(delivery, Delivery::Close { channel: on, .. } if *on == channel)
+        ),
+        "the channel stays open while the client may still send"
+    );
+
+    assert_eq!(client.connection.write(channel, b"ping").unwrap(), 4);
+    client.connection.end(channel).unwrap();
+    client.flush();
+    let mut sent = Vec::new();
+    far.read_to_end(&mut sent).unwrap();
+    assert_eq!(sent, b"ping");
+    let outcome = client.until(WAIT, "the channel's close", |client| {
+        client.take(|delivery| match delivery {
+            Delivery::Close {
+                channel: on,
+                outcome,
+                ..
+            } if *on == channel => Some(*outcome),
+            _ => None,
+        })
+    });
+    assert_eq!(outcome, hub::Outcome::Ended);
+
+    let closed = {
+        let nobody = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        nobody.local_addr().unwrap().port()
+    };
+    let refused = client.open(Channel::Tcp {
+        machine: machine(FIRST),
+        destination: TcpDestination {
+            host: TcpHost::new("127.0.0.1").unwrap(),
+            port: NonZeroU16::new(closed).unwrap(),
+        },
+    });
+    let reason = client.until(WAIT, "the refusal", |client| reset_of(client, refused));
+    assert_eq!(reason, ResetReason::Refused);
+}
+
+/// The reason the hub reset `channel` with, once it did.
+fn reset_of(client: &mut Client, channel: u32) -> Option<ResetReason> {
+    client.take(|delivery| match delivery {
+        Delivery::Reset {
+            channel: on,
+            reason,
+            ..
+        } if *on == channel => Some(*reason),
+        _ => None,
+    })
 }
 
 /// A `node` channel through the hub and the link reaches the node's Worker on the Machine: its
@@ -3184,12 +3291,17 @@ impl Client {
     fn admitted(endpoint: &Path) -> Option<Self> {
         let mut stream = LocalStream::connect_before(endpoint, Instant::now() + WAIT).unwrap();
         stream.set_read_timeout(Some(WAIT)).unwrap();
-        let offer = Offer::local(
+        let mut offer = Offer::local(
             ConnectionKind::MachineHub,
             ProductVersion::new(env!("CARGO_PKG_VERSION")).unwrap(),
             Build::default(),
             orchbee_local_runtime::environment_name(),
         );
+        // A test build's hub client offers `tcp`, as pages are live there.
+        offer.capabilities = offer
+            .capabilities
+            .with(CapabilityName::new(TCP).unwrap())
+            .unwrap();
         stream
             .write_all(&encode_initiator_frame(&InitiatorMessage::Offer(offer)).unwrap())
             .unwrap();

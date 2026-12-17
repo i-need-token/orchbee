@@ -1,12 +1,12 @@
 //! What the machine connection carriers share: one lock over their state with one signal, the
-//! local `OBHS` acceptor profile, the source commit it names and the rule that finds another
-//! build's source different, the single-process `query` answer, the `OBHS` answer write, and the
-//! frame loop over each read.
+//! local `OBHS` acceptor profile and the capabilities it and the hub's link offer list, the source
+//! commit it names and the rule that finds another build's source different, the single-process
+//! `query` answer, the `OBHS` answer write, and the frame loop over each read.
 
 use orchbee_connection_handshake::{
-    AcceptorMessage, AcceptorProfile, Build, ConnectionEntry, ConnectionKind, Extensions,
-    ProcessEntry, ProcessRole, ProcessState, ProductVersion, QueryResult, SourceCommit,
-    encode_acceptor_frame,
+    AcceptorMessage, AcceptorProfile, Build, CapabilityName, CapabilitySet, ConnectionEntry,
+    ConnectionKind, Extensions, ProcessEntry, ProcessRole, ProcessState, ProductVersion,
+    QueryResult, SourceCommit, TCP, encode_acceptor_frame,
 };
 use orchbee_machine_protocol::{Frame, FrameDecoder, FrameError};
 use std::{
@@ -62,7 +62,7 @@ impl<S> Shared<S> {
 /// This build's acceptor of `connection`, in this environment, naming the commit it was built
 /// from when packaging supplied one.
 pub(super) fn acceptor_profile(connection: ConnectionKind) -> AcceptorProfile {
-    AcceptorProfile::local(
+    let mut profile = AcceptorProfile::local(
         connection,
         ProductVersion::new(env!("CARGO_PKG_VERSION"))
             .expect("the package version is printable ASCII"),
@@ -71,7 +71,20 @@ pub(super) fn acceptor_profile(connection: ConnectionKind) -> AcceptorProfile {
             cohort: None,
         },
         orchbee_local_runtime::environment_name(),
-    )
+    );
+    profile.capabilities = with_pages(profile.capabilities);
+    profile
+}
+
+/// `capabilities` of `machine-hub` or `machine-link`, with `tcp` while web pages are live: a
+/// release build carries no page's connections until pages ship.
+pub(super) fn with_pages(capabilities: CapabilitySet) -> CapabilitySet {
+    if !orchbee_local_runtime::web_pages_live() {
+        return capabilities;
+    }
+    capabilities
+        .with(CapabilityName::new(TCP).expect("a registered name"))
+        .expect("one more name stays within the capability bound")
 }
 
 /// The commit `ORCHBEE_SOURCE_COMMIT` named at compile time; a development build names none.

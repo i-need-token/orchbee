@@ -4,7 +4,9 @@ use crate::{EnvironmentKind, environment_kind};
 
 /// Whether release builds offer web pages, true once every part of them ships. While it is false,
 /// a release build's Clients and Server leave `workbench-web-pages` out of their `client-server`
-/// handshakes, so its Clients read Sessions as builds without web pages do. The conformance corpora
+/// handshakes, so its Clients read Sessions as builds without web pages do, and its machine hub,
+/// the hub's clients and its remote helpers leave `tcp` out of their `machine-hub` and
+/// `machine-link` handshakes, so no page's connection crosses a Machine. The conformance corpora
 /// that only the capability serves join the frozen fixtures with the change that sets it.
 const IN_RELEASE_BUILDS: bool = false;
 

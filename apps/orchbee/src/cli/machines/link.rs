@@ -1,8 +1,8 @@
 //! The remote helper `orchbee --machine-link`: the acceptor of one `machine-link` connection on
 //! standard input and output, carrying several Sessions' byte streams, routed commands, Session
-//! starts, remote nodes and their terminals' commands, and installs. `docs/machines.md#link-helper`
-//! owns the ownership, bounds, and ends kept here; the contract in `schemas/machine` owns every
-//! byte.
+//! starts, remote nodes and their terminals' commands, installs, and pages' connections.
+//! `docs/machines.md#link-helper` owns the ownership, bounds, and ends kept here; the contract in
+//! `schemas/machine` owns every byte.
 mod carrier;
 mod channels;
 mod commands;
@@ -11,6 +11,7 @@ mod files;
 mod install;
 mod node;
 mod state;
+mod tcp;
 
 use crate::{
     cli::Output,
