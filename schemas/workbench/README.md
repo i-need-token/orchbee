@@ -915,9 +915,11 @@ live instance whose logins the page shares.
   `terminalContextId`, `tabId` and `panelId`; `new-tab`, a new Tab of the Area of Tabs
   `terminalContextId`, docked or floating, at the optional `index` as `content.file.open` places
   one; or `float`. The Server resolves `beside` by the layout's split structure alone. For a docked
-  caller it takes the nearest left-right split with the caller's Area on its left and opens a new
-  Tab in the first Area of Tabs of its right side in reading order, never the File Bar; without such
-  a split it opens a new Area right of the caller's. For a floating caller it splits the caller's
+  caller it walks up to the nearest left-right split with the caller's Area on its left, past the
+  splits that hold it on their right, above or below, and opens a new Tab in the first Area of Tabs
+  of that split's right side in reading order, never the File Bar; in `[[A | B] | C]` a page beside
+  B opens in C. When that side holds only the File Bar, or no split holds the caller's Area on its
+  left, it opens a new Area right of the caller's. For a floating caller it splits the caller's
   Panel to the right while nothing is there, else opens a new Tab after the caller's Tab in that
   float.
 - `web-content-opened` names the page's Panel and how it was shown: `placed` is `new-tab`,
@@ -942,8 +944,10 @@ live instance whose logins the page shares.
   any other connection that is `denied`. Asking again while it is deleting asks the page host to
   clear them again, answered `browser-profile-deleting` at the current revision.
 - `profile-unavailable` rejects a profile a page cannot take: no named profile of the catalog, one
-  being deleted, or no live Temporary instance. `url-invalid` rejects an address the Server does not
-  open. `agent-pages-disabled` rejects `content.web.open`, `content.web.set-machine` and
+  being deleted, or no live Temporary instance. `url-invalid` rejects an address whose host a page cannot
+  load: an empty host, one holding anything but letters, digits, hyphens, dots and underscores
+  outside an IPv6 address's brackets, or a port past 65535; an address of any other scheme than
+  `http` or `https` is not one at all. `agent-pages-disabled` rejects `content.web.open`, `content.web.set-machine` and
   `content.web.set-profile` that come through the Session API, from a connection on which no
   window publishes its view, while the Session setting `agents.web_pages` is off; a person's own
   commands from the Desktop or the TUI, closing and moving pages and the profile catalog are never

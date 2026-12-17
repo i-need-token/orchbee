@@ -1,8 +1,9 @@
 //! Opens a web page as a Panel content of its Workspace and moves one to another machine or
-//! browser profile. `beside` places a page by the layout's split structure around the caller's
-//! Panel and falls back to a new Tab after the caller's when the Server refuses the new Area or
-//! split. A page of the Area a new one would join with the same address, machine and profile is
-//! the same page, so opening it again names it and opens nothing.
+//! browser profile. A page's address must name a host a page can load. `beside` places a page by
+//! the layout's split structure around the caller's Panel and falls back to a new Tab after the
+//! caller's when the Server refuses the new Area or split. A page of the Area a new one would join
+//! with the same address, machine and profile is the same page, so opening it again names it and
+//! opens nothing.
 
 use orchbee_workbench_protocol::{
     AreaNode, MAXIMUM_AREAS_PER_WORKSPACE, Panel, PanelContent, PanelNode, PanelOrientation,
@@ -132,6 +133,9 @@ impl WorkbenchAuthority {
         last_identity: &mut u128,
         open: &WebOpen,
     ) -> Result<WebOpenPlan, PlanFailure> {
+        if open.url.as_ref().is_some_and(|url| !names_host(url)) {
+            return Err(PlanFailure::Rejected(WorkbenchRejectionReason::UrlInvalid));
+        }
         let snapshot = self.projection.snapshot();
         let workspace = snapshot
             .navigation
@@ -476,8 +480,9 @@ fn area_of<'a>(
 }
 
 /// The first Area of Tabs, in reading order, of the right side of the nearest left-right split
-/// that holds the docked Area of Tabs `terminal_context_id` on its left; none when that side holds
-/// only the File Bar or no such split holds it. Nothing further up counts.
+/// that holds the docked Area of Tabs `terminal_context_id` on its left, past the splits above it
+/// that hold it on their right, above or below; none when that side holds only the File Bar or no
+/// split holds it on its left. Nothing above that split counts.
 fn right_area<'a>(
     root: &'a AreaNode,
     terminal_context_id: &WorkbenchTerminalContextId,
@@ -513,6 +518,53 @@ fn right_area<'a>(
         Found::Right(right) => right,
         Found::Elsewhere | Found::Here => None,
     }
+}
+
+/// Whether `url` names a host a page can load. The protocol admits only an `http` or `https`
+/// address whose authority follows at once; after any user information, its host must be a name of
+/// letters, digits, hyphens, dots and underscores or a bracketed IPv6 address, and a port, when it
+/// names one, at most 65535. Browsers end the authority at a backslash as at a slash.
+fn names_host(url: &WebContentUrl) -> bool {
+    let rest = url.as_str().split_once("://").map_or("", |(_, rest)| rest);
+    let authority = rest.split(['/', '\\', '?', '#']).next().unwrap_or_default();
+    let place = authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, place)| place);
+    let (host, port) = if let Some(literal) = place.strip_prefix('[') {
+        let Some((address, after)) = literal.split_once(']') else {
+            return false;
+        };
+        let port = match after.strip_prefix(':') {
+            Some(port) => Some(port),
+            None if after.is_empty() => None,
+            None => return false,
+        };
+        if !address
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit() || matches!(byte, b':' | b'.'))
+        {
+            return false;
+        }
+        (address, port)
+    } else {
+        let (host, port) = place
+            .split_once(':')
+            .map_or((place, None), |(host, port)| (host, Some(port)));
+        if !host
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_'))
+        {
+            return false;
+        }
+        (host, port)
+    };
+    !host.is_empty()
+        && port.is_none_or(|port| {
+            port.is_empty()
+                || (port.len() <= 5
+                    && port.bytes().all(|byte| byte.is_ascii_digit())
+                    && port.parse::<u32>().is_ok_and(|port| port <= 65_535))
+        })
 }
 
 /// Whether a left-right split of `root` holds the Panel `panel_id` on its left, so that something

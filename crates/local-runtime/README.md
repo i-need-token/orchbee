@@ -1623,7 +1623,7 @@ every key's purpose, allowed values and default.
 | `appearance.file_bar.position`                                                              | `"right"`                        | File Bar / Placement (Desktop)       |
 | `terminal.new_cwd`                                                                          | unset (no override)              | file only                            |
 | `terminal.copy_on_select`                                                                   | `false`                          | Terminal / Input                     |
-| `terminal.open_links`                                                                       | `"orchbee"`                      | file only                            |
+| `terminal.open_links`                                                                       | `"orchbee"`                      | Terminal / Input (web pages)         |
 | `terminal.macos_option_as_alt`                                                              | `"off"`                          | Terminal / Input (Desktop)           |
 | `terminal.scrollback_bytes`                                                                 | `10000000`                       | Terminal / Output                    |
 | `terminal.restore_after_restart`                                                            | `true`                           | Terminal / Restore                   |
@@ -1651,7 +1651,7 @@ every key's purpose, allowed values and default.
 | `agents.auto_allow.offer`                                                                   | `true`                           | file only                            |
 | `agents.quota_resume.enabled`                                                               | `false`                          | Agents / Resume after quota reset    |
 | `agents.quota_resume.prompt`                                                                | `"continue"`                     | Agents / Resume after quota reset    |
-| `agents.web_pages`                                                                          | `true`                           | file only                            |
+| `agents.web_pages`                                                                          | `true`                           | Agents / Web pages (web pages)       |
 | `explorer.confirm_delete`, `confirm_drag_and_drop`, `confirm_paste_native`                  | `true`                           | File Bar / Explorer (Desktop)        |
 | `explorer.auto_open_dropped_file`, `enable_undo`                                            | `true`                           | File Bar / Explorer (Desktop)        |
 | `explorer.confirm_undo`                                                                     | `"default"`                      | File Bar / Explorer (Desktop)        |
@@ -1666,6 +1666,10 @@ every key's purpose, allowed values and default.
 `update.automatic` appears on the settings page and in the reference from
 [automatic updates](../../proposals/platform/automatic-updates.md#phases) slice 1, the release
 whose builds run automatic updates.
+
+A row marked (web pages) shows only where the Session serves `workbench-web-pages`, which a release
+build offers once `web_pages_live` says so; elsewhere links open as they did and no request uses web
+pages, so neither key has a row.
 
 None of the File Bar's keys reaches the page before the behavior it governs
 ([File Bar settings](../../apps/web/docs/file-bar.md#settings)). Only a window that offers the File

@@ -197,7 +197,7 @@ export const SETTING_KEY_TABLE = {
 			effect: 'immediate',
 			category: 'terminal',
 			group: 'input',
-			page: false,
+			page: true,
 		},
 		{
 			path: 'terminal.macos_option_as_alt',
@@ -871,7 +871,7 @@ export const SETTING_KEY_TABLE = {
 			effect: 'immediate',
 			category: 'agents',
 			group: 'web-pages',
-			page: false,
+			page: true,
 		},
 		{
 			path: 'explorer.confirm_delete',
