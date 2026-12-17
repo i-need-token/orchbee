@@ -23,6 +23,8 @@ import { DONE, scenarioAnswer, scenarioUserMessage } from './scenario-builders';
 const CONFIRM_MS = 600;
 /** How long it takes to answer a message once it took it. */
 const ANSWER_MS = 2_500;
+/** How long it takes to compact what came before. */
+const COMPACT_MS = 12_000;
 /** How long it takes to change a setting. */
 const SWITCH_MS = 900;
 /** How long each quarter of a file takes to read. */
@@ -109,7 +111,13 @@ function idle(snapshot: ConversationSnapshot): ConversationSnapshot {
 		activity:
 			activity === null
 				? null
-				: { ...activity, state: 'idle', stopping: false, turnStartedAt: null },
+				: {
+						...activity,
+						compactingSince: null,
+						state: 'idle',
+						stopping: false,
+						turnStartedAt: null,
+					},
 	};
 }
 
@@ -290,6 +298,62 @@ export function scenarioStop(stage: ScenarioStage, answers: boolean): Conversati
 	};
 }
 
+/** Compacts what came before in a turn of its own, as the command that asks for it does. */
+export function scenarioCompact(stage: ScenarioStage): ConversationActions['compact'] {
+	let serial = 0;
+	return () => {
+		serial += 1;
+		const id = `compact-${String(serial)}`;
+		const startedAt = stage.now();
+		const turn: ConversationTurn = {
+			continued: false,
+			durationMs: null,
+			ending: null,
+			id,
+			items: [],
+			kind: 'turn',
+			prompt: { ...scenarioUserMessage(`${id}:prompt`, startedAt, '/compact'), via: 'command' },
+			startedAt,
+			unrecognized: [],
+		};
+		stage.update((snapshot) => {
+			const next = working(
+				withEntries(snapshot, [...snapshot.conversation.entries, turn]),
+				startedAt,
+			);
+			return next.activity === null
+				? next
+				: { ...next, activity: { ...next.activity, compactingSince: startedAt } };
+		});
+		stage.after(COMPACT_MS, () =>
+			stage.update((snapshot) => {
+				const last = lastTurn(snapshot);
+				if (last?.id !== id || last.ending !== null) return snapshot;
+				const compacted = withLastTurn(snapshot, (one) => ended(one, 'completed', stage.now()));
+				const separator: ConversationEntry = {
+					compaction: {
+						summary: {
+							kind: 'inline',
+							text: 'The cart rounds once, after tax, and a test covers it.',
+						},
+						tokensAfter: null,
+						tokensBefore: null,
+						trigger: 'manual',
+					},
+					id: `${id}:done`,
+					kind: 'separator',
+					separator: 'compaction',
+					settings: [],
+					time: stage.now(),
+					turns: [],
+				};
+				return idle(withEntries(compacted, [...compacted.conversation.entries, separator]));
+			}),
+		);
+		return stage.reply(CONFIRM_MS, DONE);
+	};
+}
+
 /** The Agent's draft, which it keeps while the scenario shows. */
 export function scenarioDraft(
 	initial: string,
@@ -308,6 +372,38 @@ function optionOf(control: ConversationControl, optionId: string) {
 	return control.options?.find(({ id }) => id === optionId);
 }
 
+/** Puts a setting in a state, and at another value where one is given. */
+function changeControl(
+	stage: ScenarioStage,
+	controlId: string,
+	state: ConversationControl['state'],
+	value: ConversationControl['current'] | null,
+): void {
+	stage.update((snapshot) => ({
+		...snapshot,
+		controls: snapshot.controls.map((control) =>
+			control.id === controlId ? { ...control, current: value ?? control.current, state } : control,
+		),
+	}));
+}
+
+/** Leaves a setting partway, at an option that asks the person less than before, and says why. */
+export function scenarioControlStops(
+	stage: ScenarioStage,
+	optionId: string,
+	reason: string,
+): ConversationActions['setControl'] {
+	return (controlId) => {
+		changeControl(stage, controlId, 'switching', null);
+		return stage
+			.reply(SWITCH_MS, { freer: true, kind: 'stopped' as const, optionId, reason })
+			.then((answer) => {
+				changeControl(stage, controlId, 'ready', { kind: 'option', optionId });
+				return answer;
+			});
+	};
+}
+
 /**
  * Changes a setting once a moment has passed and marks the change between turns; or, where `failure`
  * gives a reason, keeps the value and says why.
@@ -317,27 +413,15 @@ export function scenarioSetControl(
 	failure: string | null,
 ): ConversationActions['setControl'] {
 	return (controlId, optionId) => {
-		const change = (
-			state: ConversationControl['state'],
-			value: ConversationControl['current'] | null,
-		): void =>
-			stage.update((snapshot) => ({
-				...snapshot,
-				controls: snapshot.controls.map((control) =>
-					control.id === controlId
-						? { ...control, current: value ?? control.current, state }
-						: control,
-				),
-			}));
-		change('switching', null);
+		changeControl(stage, controlId, 'switching', null);
 		const result: ConversationActionResult =
 			failure === null ? DONE : { kind: 'failed', reason: failure };
 		return stage.reply(SWITCH_MS, result).then((answer) => {
 			if (answer.kind === 'failed') {
-				change('ready', null);
+				changeControl(stage, controlId, 'ready', null);
 				return answer;
 			}
-			change('ready', { kind: 'option', optionId });
+			changeControl(stage, controlId, 'ready', { kind: 'option', optionId });
 			stage.update((snapshot) => {
 				const control = snapshot.controls.find(({ id }) => id === controlId);
 				const option = control === undefined ? undefined : optionOf(control, optionId);

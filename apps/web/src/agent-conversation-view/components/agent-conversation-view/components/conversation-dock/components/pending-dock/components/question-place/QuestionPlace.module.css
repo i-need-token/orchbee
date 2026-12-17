@@ -1,0 +1,7 @@
+/* The place in the small muted text of the card's other facts. */
+.root {
+	margin: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}

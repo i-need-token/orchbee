@@ -278,6 +278,10 @@ export const agentConversationRequestsMessages = defineMessages({
 		'agentConversationRequests.progress.todo',
 		'State of a step of the plan not started yet.',
 	),
+	questionPlace: message(
+		'agentConversationRequests.question.place',
+		'At the top of a card with one of several questions that the Agent asks one at a time: which one this is.',
+	),
 	questionPosition: message(
 		'agentConversationRequests.question.position',
 		'Tab of a question that has no short label: its place among the questions.',

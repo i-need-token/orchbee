@@ -73,6 +73,7 @@ export const enUSAgentConversationRequestsMessages = {
 	'agentConversationRequests.question.next': 'Next question',
 	'agentConversationRequests.question.notePlaceholder': 'A note for the agent',
 	'agentConversationRequests.question.other': 'Other…',
+	'agentConversationRequests.question.place': 'Question {index} of {count}',
 	'agentConversationRequests.question.position': '{index}/{count}',
 	'agentConversationRequests.question.previewOf': 'Preview of “{option}”',
 	'agentConversationRequests.question.submit': 'Submit',

@@ -37,7 +37,15 @@ function option(
 	original: string,
 	extra: Partial<Omit<ConversationControlOption, 'id' | 'original'>> = {},
 ): ConversationControlOption {
-	return { danger: false, description: null, id, original, unavailable: null, ...extra };
+	return {
+		danger: false,
+		description: null,
+		fromNextMessage: false,
+		id,
+		original,
+		unavailable: null,
+		...extra,
+	};
 }
 
 function control(
@@ -130,6 +138,24 @@ export function codexControls(): readonly ConversationControl[] {
 			option('default', 'Default'),
 			option('plan', 'Plan'),
 		]),
+	];
+}
+
+/** Antigravity CLI's model, which only its terminal changes, and its modes, `held` as given. */
+export function antigravityControls(
+	current: string,
+	held: Readonly<Record<string, Partial<ConversationControlOption>>>,
+): readonly ConversationControl[] {
+	const modes = ['default', 'accept-edits', 'auto', 'plan'];
+	return [
+		control('model', 'model', null, { kind: 'other', name: 'Gemini 3.5 Pro · High' }, null),
+		control(
+			'mode',
+			'mode',
+			null,
+			current,
+			modes.map((mode) => option(mode, mode, held[mode])),
+		),
 	];
 }
 

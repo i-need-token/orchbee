@@ -2,13 +2,14 @@ import type {
 	ConversationContent,
 	ConversationContentReference,
 } from '../agent-conversation-model';
-import { LiveTranscript, TranscriptWorkerClient, type LiveRecordFile } from '../agent-transcripts';
+import { LiveTranscript, TranscriptWorkerClient } from '../agent-transcripts';
 import type {
 	LiveConversation,
 	LiveConversationActivity,
 	LiveConversationOptions,
 	LiveConversationReading,
 	LiveInterfaceReading,
+	LiveRecord,
 } from './agent-conversation-live-contract';
 import { LiveRecordFeed } from './LiveRecordFeed';
 import { SubagentStates } from './SubagentStates';
@@ -25,6 +26,8 @@ const UNREADABLE: ConversationContent = { kind: 'unreadable' };
  */
 export class RecordConversation implements LiveConversation {
 	#activity: LiveConversationActivity;
+	/** When the Agent's present run started, which the feed takes once there is one. */
+	#agentStartedAt: number | null = null;
 	readonly #client = new TranscriptWorkerClient();
 	#disposed = false;
 	/** The view's feed, once the record's first part is read or the conversation starts empty. */
@@ -61,7 +64,7 @@ export class RecordConversation implements LiveConversation {
 					if (this.#feed === null) {
 						this.#open(new LiveRecordFeed(conversation, unread, this.#activity, acts));
 					} else this.#feed.show(conversation, unread);
-					this.#subagents?.watch(conversation.background);
+					this.#subagents?.watch(conversation.background, this.#agentStartedAt);
 				},
 				failed: () => {
 					if (!this.#disposed) this.#set(FAILED);
@@ -99,8 +102,16 @@ export class RecordConversation implements LiveConversation {
 		};
 	};
 
-	update(file: LiveRecordFile, size: number): void {
+	update({ agentStartedAt, file, size }: LiveRecord): void {
 		if (this.#disposed || this.#reading.kind === 'failed') return;
+		if (agentStartedAt !== this.#agentStartedAt) {
+			this.#agentStartedAt = agentStartedAt;
+			const feed = this.#feed;
+			if (feed !== null) {
+				feed.setAgentStart(agentStartedAt);
+				this.#subagents?.watch(feed.recorded().background, agentStartedAt);
+			}
+		}
 		this.#live.update(file, size);
 	}
 
@@ -133,6 +144,7 @@ export class RecordConversation implements LiveConversation {
 
 	#open(feed: LiveRecordFeed): void {
 		this.#feed = feed;
+		feed.setAgentStart(this.#agentStartedAt);
 		feed.setInterface(this.#interface);
 		this.#set({ feed, kind: 'shown' });
 	}

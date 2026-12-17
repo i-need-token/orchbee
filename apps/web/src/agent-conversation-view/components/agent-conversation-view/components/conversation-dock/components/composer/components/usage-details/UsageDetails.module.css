@@ -13,6 +13,11 @@
 	margin: 0;
 }
 
+.compact {
+	align-self: flex-start;
+	margin-block: var(--ob-ref-space-1);
+}
+
 .line[data-warning] {
 	color: var(--ob-sys-color-status-warning-text);
 }

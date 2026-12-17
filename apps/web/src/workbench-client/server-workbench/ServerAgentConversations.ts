@@ -62,6 +62,8 @@ const UNAVAILABLE: WorkbenchAgentConversationState = { kind: 'unavailable' };
 
 /** The record a follow reads, and the follow of it. */
 interface FollowedRecord {
+	/** When the Agent that writes it started, which changes once it starts again on the same record. */
+	agentStartedAt: number | null;
 	readonly conversationId: string;
 	readonly follow: { close(): void };
 	readonly path: string;
@@ -219,7 +221,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 			this.#publish({ kind: 'absent', reason: conversation.reason });
 			return;
 		}
-		const { conversationId, directory, provider, record: own } = conversation;
+		const { agentStartedAt, conversationId, directory, provider, record: own } = conversation;
 		const subagent = this.#subagent;
 		const path =
 			subagent?.provider === 'claude-code' ? claudeCodeRecord(directory, subagent.id) : own;
@@ -229,18 +231,31 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 			return;
 		}
 		const current = this.#record;
-		if (current?.path === path && current.conversationId === conversationId) return;
+		if (current?.path === path && current.conversationId === conversationId) {
+			if (current.agentStartedAt === agentStartedAt) return;
+			current.agentStartedAt = agentStartedAt;
+			const state = this.#state;
+			if (state.kind === 'located' && state.record !== null) {
+				this.#publish({ ...state, record: { ...state.record, agentStartedAt } });
+			}
+			return;
+		}
 		this.#endRecord();
 		const followed: { record: FollowedRecord | null } = { record: null };
 		const base = { conversationId, kind: 'located', provider } as const;
 		this.#publish({ ...base, record: null, unreadable: false });
 		const follow = this.#followRecord({
 			changed: (state: ServerAgentRecordState) => {
-				if (this.#closed || this.#record !== followed.record) return;
+				const { record } = followed;
+				if (this.#closed || record === null || this.#record !== record) return;
 				if (state.kind === 'file') {
 					this.#publish({
 						...base,
-						record: { file: state.file, size: state.size },
+						record: {
+							agentStartedAt: record.agentStartedAt,
+							file: state.file,
+							size: state.size,
+						},
 						unreadable: false,
 					});
 				} else {
@@ -252,7 +267,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 			presentationId: this.#presentationId,
 			remote: this.#remote,
 		});
-		followed.record = { conversationId, follow, path };
+		followed.record = { agentStartedAt, conversationId, follow, path };
 		this.#record = followed.record;
 	}
 

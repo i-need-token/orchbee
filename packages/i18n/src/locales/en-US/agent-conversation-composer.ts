@@ -36,6 +36,9 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.collaboration.planDescription':
 		'Makes a plan first and starts once you agree',
 	'agentConversationComposer.commandInTerminal': 'Type {command} in the terminal',
+	'agentConversationComposer.compact.failed': 'Earlier messages weren’t compacted',
+	'agentConversationComposer.compact.nothing': 'there may be nothing to compact yet',
+	'agentConversationComposer.compact.whenIdle': 'Compacting has to wait until this turn ends',
 	'agentConversationComposer.control.collaboration': 'Collaboration',
 	'agentConversationComposer.control.custom': 'Custom',
 	'agentConversationComposer.control.effort': 'Effort',
@@ -48,6 +51,9 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.control.more': 'More',
 	'agentConversationComposer.control.original': '({original})',
 	'agentConversationComposer.control.permissions': 'Permissions',
+	'agentConversationComposer.control.stopped': 'Didn’t change to {value}; stopped at {stopped}',
+	'agentConversationComposer.control.stoppedFreer':
+		'Didn’t change to {value}; stopped at {stopped}, which asks you less than before',
 	'agentConversationComposer.control.switching': 'Switching…',
 	'agentConversationComposer.dealWithAbove': 'Deal with the step above first',
 	'agentConversationComposer.disabled.disconnected': 'Disconnected from the agent',
@@ -69,6 +75,8 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.mode.acceptEdits': 'Accept edits',
 	'agentConversationComposer.mode.acceptEditsDescription':
 		'Edits files without asking; still asks before running commands',
+	'agentConversationComposer.mode.acceptEditsRestDescription':
+		'Edits files without asking; {agent}’s permission setting decides the rest',
 	'agentConversationComposer.mode.asksNothing': 'Nothing asks you first',
 	'agentConversationComposer.mode.auto': 'Auto',
 	'agentConversationComposer.mode.autoDescription':
@@ -77,9 +85,12 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.mode.default': 'Default',
 	'agentConversationComposer.mode.defaultDescription':
 		'Asks before editing files or running commands',
+	'agentConversationComposer.mode.defaultOwnDescription':
+		'{agent}’s permission setting decides when it asks',
 	'agentConversationComposer.mode.fullAccess': 'Full access',
 	'agentConversationComposer.mode.fullAccessDescription':
 		'Nothing asks you first, and there’s no sandbox',
+	'agentConversationComposer.mode.notOffered': '{agent} doesn’t offer this mode here',
 	'agentConversationComposer.mode.plan': 'Plan',
 	'agentConversationComposer.mode.planDescription':
 		'Only investigates and writes a plan; changes nothing',
@@ -90,6 +101,9 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.mode.workspaceAutoDescription':
 		'Works in the workspace without asking; asks before going outside it or online',
 	'agentConversationComposer.notSent': 'Not sent; your message is back in the box',
+	'agentConversationComposer.option.afterTurn': 'After this turn',
+	'agentConversationComposer.option.fromNextMessage':
+		'Starts with your next message; this turn carries on as before',
 	'agentConversationComposer.placeholder.afterTurn': 'Enter: send after this turn',
 	'agentConversationComposer.placeholder.idle': 'Message {agent}',
 	'agentConversationComposer.placeholder.intoTurn': 'Enter: send into this turn now',

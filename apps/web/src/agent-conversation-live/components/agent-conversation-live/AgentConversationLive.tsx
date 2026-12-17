@@ -80,6 +80,17 @@ function terminalActions(
 	};
 	return {
 		answer: async (answer) => answered(await terminal.answer(answer)),
+		compact: async () => {
+			const result = await terminal.compact();
+			switch (result.kind) {
+				case 'done':
+					return DONE;
+				case 'not-started':
+					return { kind: 'failed', reason: intl.formatMessage(messages.compactNothing) };
+				case 'refused':
+					return { kind: 'failed', reason: refusal(result.reason) };
+			}
+		},
 		dismiss: async (requestId) => answered(await terminal.dismiss(requestId)),
 		readDraft: () => Promise.resolve(draft.read()),
 		send: async (message) => {
@@ -98,6 +109,18 @@ function terminalActions(
 		sendQueuedNow: async (messageId) => {
 			const result = await terminal.sendQueuedNow(messageId);
 			return result.kind === 'done' ? DONE : { kind: 'failed', reason: refusal(result.reason) };
+		},
+		setControl: async (controlId, optionId) => {
+			const result = await terminal.setControl(controlId, optionId);
+			switch (result.kind) {
+				case 'done':
+				case 'not-offered':
+					return result;
+				case 'refused':
+					return { kind: 'failed', reason: refusal(result.reason) };
+				case 'stopped':
+					return { ...result, reason: refusal(result.reason) };
+			}
 		},
 		stop: async () => {
 			const result = await terminal.stop();

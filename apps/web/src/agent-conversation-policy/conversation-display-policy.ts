@@ -3,6 +3,7 @@ import type {
 	ConversationActivity,
 	ConversationAskedQuestions,
 	ConversationAssistantMessage,
+	ConversationError,
 	ConversationFileChange,
 	ConversationItem,
 	ConversationNotice,
@@ -39,6 +40,9 @@ import type {
 	TurnTrigger,
 } from './conversation-rows';
 import { staysOutsideFold, withoutReplacedPlanUpdates } from './conversation-request-policy';
+
+/** The command that has an Agent compact what came before in its conversation, as a person types it. */
+export const COMPACT_COMMAND = '/compact';
 
 /**
  * Every limit the view shows content up to, in one place: what a row shows before "show all", and
@@ -148,6 +152,8 @@ export interface TurnRowsInput {
 	readonly handoff: boolean;
 	/** What the Agent is doing, for a turn under way; null for any other turn, or where it says nothing. */
 	readonly activity: ConversationActivity | null;
+	/** Whether the conversation ends with the error the turn ended on. */
+	readonly lastError: boolean;
 }
 
 /** Removes the characters that change the direction of text, for a name or a command on a row. */
@@ -1010,6 +1016,8 @@ class TurnRowWriter {
 	readonly #showThinking: boolean;
 	/** Whether the turn goes on, whose steps without a result are on their way. */
 	readonly #live: boolean;
+	/** The error the conversation ends with, where this turn ended on it. */
+	readonly #lastError: ConversationItem | undefined;
 	/** The rows open only by default that the rows written now show in. */
 	#autoOpen: readonly string[] = NOT_AUTO_OPEN;
 
@@ -1020,6 +1028,7 @@ class TurnRowWriter {
 		workspace: string | null,
 		showThinking: boolean,
 		live: boolean,
+		lastError: ConversationItem | undefined,
 	) {
 		this.#turn = turn;
 		this.#disclosure = disclosure;
@@ -1027,6 +1036,7 @@ class TurnRowWriter {
 		this.#workspace = workspace;
 		this.#showThinking = showThinking;
 		this.#live = live;
+		this.#lastError = lastError;
 	}
 
 	/** The fields every row has, with its open state as the person left it or as `fallback` says. */
@@ -1105,6 +1115,15 @@ class TurnRowWriter {
 			message,
 			midTurn,
 			task,
+		});
+	}
+
+	error(error: ConversationError, fold: string | null, depth: 0 | 1): void {
+		this.rows.push({
+			...this.base(`e:${error.id}`, fold, depth),
+			error,
+			kind: 'error',
+			last: error === this.#lastError,
 		});
 	}
 
@@ -1246,7 +1265,7 @@ class TurnRowWriter {
 				this.notice(item, fold, depth);
 				break;
 			case 'error':
-				this.rows.push({ ...this.base(`e:${item.id}`, fold, depth), error: item, kind: 'error' });
+				this.error(item, fold, depth);
 				break;
 			case 'user-message':
 				this.message(item, true, false, fold);
@@ -1382,6 +1401,7 @@ export function turnRows({
 	activity,
 	disclosure,
 	handoff,
+	lastError,
 	showInternalSteps,
 	showThinking,
 	task,
@@ -1413,6 +1433,7 @@ export function turnRows({
 		workspace,
 		showThinking,
 		turn.ending === null && !outOfTouch(activity),
+		lastError ? turn.items.at(-1) : undefined,
 	);
 	if (turn.prompt !== null) writer.message(turn.prompt, false, task, null);
 	else if (trigger !== null) {
@@ -1593,7 +1614,7 @@ export function turnRows({
 				writer.text(item, 'answer', null, 0);
 				break;
 			case 'error':
-				writer.rows.push({ ...writer.base(`e:${item.id}`, null, 0), error: item, kind: 'error' });
+				writer.error(item, null, 0);
 				break;
 			case 'tool': {
 				if (stepKind(item) === 'subagent') {
@@ -1649,9 +1670,8 @@ export function turnRows({
  */
 function writeLoose(writer: TurnRowWriter, item: ConversationItem): void {
 	if (item.kind === 'notice') writer.notice(item, null, 0);
-	else if (item.kind === 'error') {
-		writer.rows.push({ ...writer.base(`e:${item.id}`, null, 0), error: item, kind: 'error' });
-	} else if (item.kind === 'request' || item.kind === 'plan' || item.kind === 'asked') {
+	else if (item.kind === 'error') writer.error(item, null, 0);
+	else if (item.kind === 'request' || item.kind === 'plan' || item.kind === 'asked') {
 		writer.request(item, null, 0);
 	}
 }
@@ -1723,11 +1743,16 @@ export function placeOf(
 
 /** Where an item of a turn shows; null where no row shows it. */
 export function itemLocation(
-	input: Omit<TurnRowsInput, 'disclosure' | 'showThinking'>,
+	input: Omit<TurnRowsInput, 'disclosure' | 'lastError' | 'showThinking'>,
 	itemId: string,
 	offset: number | null = null,
 ): ConversationPlace | null {
-	const rows = turnRows({ ...input, disclosure: EVERYTHING_OPEN, showThinking: true });
+	const rows = turnRows({
+		...input,
+		disclosure: EVERYTHING_OPEN,
+		lastError: false,
+		showThinking: true,
+	});
 	const index = rows.findIndex((row) => rowItemId(row) === itemId);
 	if (index < 0) return null;
 	// A long text shows in pieces of their own: the place at `offset` is in the piece that holds it.

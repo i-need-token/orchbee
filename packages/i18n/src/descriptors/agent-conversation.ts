@@ -151,6 +151,10 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.step.commandLines',
 		'After a command’s first line on a step row, how many lines the whole command has.',
 	),
+	compact: message(
+		'agentConversation.compact',
+		'Button that has the Agent compact the earlier messages of the conversation, which makes room in its context.',
+	),
 	compaction: message(
 		'agentConversation.divider.compaction',
 		'Line across the conversation where the Agent compacted it; opens the summary.',

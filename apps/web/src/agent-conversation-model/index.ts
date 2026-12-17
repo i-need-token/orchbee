@@ -49,6 +49,7 @@ export type {
 	ConversationCapabilities,
 	ConversationControl,
 	ConversationControlOption,
+	ConversationOptionUnavailable,
 	ConversationSendMode,
 	ConversationSuggestion,
 	ConversationSuggestionBatch,

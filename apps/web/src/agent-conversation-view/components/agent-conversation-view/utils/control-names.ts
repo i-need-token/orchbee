@@ -9,6 +9,7 @@ import type {
 	ConversationControl,
 	ConversationSettingChange,
 } from '../../../../agent-conversation-model';
+import { agentName } from './agentName';
 
 /** How the view writes one of the Agent's setting values. */
 export interface ControlValueName {
@@ -22,6 +23,7 @@ export interface ControlValueName {
 
 interface KnownValue {
 	readonly name: MessageDescriptor;
+	/** What the value does, which may name the Agent. */
 	readonly description: MessageDescriptor | null;
 }
 
@@ -56,10 +58,14 @@ const MODES: Readonly<
 > = {
 	antigravity: {
 		collaboration: {},
+		// Its own permission setting decides what it asks, so its default mode promises nothing.
 		permissions: {
-			acceptedits: ACCEPT_EDITS,
+			acceptedits: {
+				description: messages.modeAcceptEditsRestDescription,
+				name: messages.modeAcceptEdits,
+			},
 			auto: { description: messages.modeSandboxAutoDescription, name: messages.modeAuto },
-			default: ASKS_FIRST,
+			default: { description: messages.modeDefaultOwnDescription, name: messages.modeDefault },
 			plan: PLAN,
 		},
 	},
@@ -140,7 +146,10 @@ export function controlValueName(
 	if (known === null) return { description: null, name: original, original: null };
 	const name = intl.formatMessage(known.name);
 	return {
-		description: known.description === null ? null : intl.formatMessage(known.description),
+		description:
+			known.description === null
+				? null
+				: intl.formatMessage(known.description, { agent: agentName(intl, source) }),
 		name,
 		original: nameKey(name) === nameKey(original) ? null : original,
 	};

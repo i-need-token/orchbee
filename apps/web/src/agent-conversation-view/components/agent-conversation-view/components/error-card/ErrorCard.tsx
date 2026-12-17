@@ -1,11 +1,13 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import {
+	agentConversationComposerMessages,
 	agentConversationMessages,
 	useOrchbeeIntl,
 	type IntlShape,
 	type MessageDescriptor,
 } from '@orchbee/i18n';
-import { ProductIcon } from '@orchbee/ui/components';
-import type { ReactNode } from 'react';
+import { Button, ProductIcon } from '@orchbee/ui/components';
+import { useState, type ReactNode } from 'react';
 
 import type {
 	ConversationError,
@@ -65,13 +67,33 @@ function nextStep(intl: IntlShape, error: ConversationError): string | null {
 
 /**
  * An error that stopped the Agent, in a card that says what happened, whether it rights itself and
- * what the person can do. The Agent's own words fold under it; where they are all that tells what
- * happened, they show.
+ * what the person can do. A conversation too long for the model offers, while it ends there, to have
+ * the Agent compact what came before. The Agent's own words fold under it; where they are all that
+ * tells what happened, they show.
  */
 export function ErrorCard({ row }: ErrorCardProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { toggle } = useConversationView();
+	const { actions, toggle } = useConversationView();
 	const { error } = row;
+	const [notCompacted, setNotCompacted] = useState<string | null>(null);
+	const ask = error.cause === 'too-long' && row.last ? actions.compact : undefined;
+	const compact = useMemoizedFn(() => {
+		if (ask === undefined) return;
+		setNotCompacted(null);
+		const failed = (reason: string | null): void => {
+			const text = intl.formatMessage(agentConversationComposerMessages.compactFailed);
+			setNotCompacted(
+				reason === null
+					? text
+					: intl.formatMessage(agentConversationComposerMessages.withReason, { reason, text }),
+			);
+		};
+		ask()
+			.then((result) => {
+				if (result.kind === 'failed') failed(result.reason);
+			})
+			.catch(() => failed(null));
+	});
 	const next = nextStep(intl, error);
 	// An error of no kind we know, or of an account, says what happened only in the Agent's words.
 	const wordsShown = error.cause === 'other' || error.cause === 'account';
@@ -85,6 +107,24 @@ export function ErrorCard({ row }: ErrorCardProps): ReactNode {
 				{intl.formatMessage(TITLES[error.cause])}
 			</p>
 			{next === null ? null : <p className={styles['next']}>{next}</p>}
+			{ask === undefined ? null : (
+				<>
+					<Button
+						className={styles['action']}
+						size='xs'
+						type='button'
+						variant='secondary'
+						onClick={compact}
+					>
+						{intl.formatMessage(agentConversationMessages.compact)}
+					</Button>
+					{notCompacted === null ? null : (
+						<p className={styles['next']} role='alert'>
+							{notCompacted}
+						</p>
+					)}
+				</>
+			)}
 			{wordsShown ? (
 				<div className={styles['text']}>{words}</div>
 			) : (

@@ -28,11 +28,16 @@ const NONE: LiveInterfaceReading = { kind: 'none' };
 const UNKNOWN: LiveInterfaceReading = { kind: 'unknown' };
 const TRUST: LiveInterfaceSurface = { kind: 'trust' };
 
-/** What a conversation takes of a surface: what the person can answer there, and nothing else. */
+/** What a conversation takes of a surface: what the person can answer or change there, and nothing else. */
 function surfaceOf(surface: AgentSurface): LiveInterfaceSurface {
 	switch (surface.kind) {
 		case 'main':
-			return { kind: 'main', subagent: surface.subagent };
+			return {
+				kind: 'main',
+				mode: surface.mode,
+				model: surface.model,
+				subagent: surface.subagent,
+			};
 		case 'dialog':
 			return {
 				dialog: surface.dialog,

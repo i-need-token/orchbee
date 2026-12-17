@@ -188,7 +188,7 @@ export function questionsRequest(
 		...requestBase(state),
 		id,
 		kind: 'question',
-		questions: { allowsPartial: false, dismiss: null, ...questions },
+		questions: { allowsPartial: false, dismiss: null, position: null, ...questions },
 	};
 }
 

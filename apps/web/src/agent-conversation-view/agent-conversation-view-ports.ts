@@ -95,15 +95,33 @@ type ConversationSendResult =
 	| ConversationActionResult
 	| { readonly kind: 'queued'; readonly reason: string | null };
 
+/**
+ * What became of a change of one of the Agent's settings: as for any action; an option the Agent does
+ * not have where it runs; or stopped on the way at another option, which the Agent keeps.
+ */
+export type ConversationControlResult =
+	| ConversationActionResult
+	| { readonly kind: 'not-offered' }
+	| {
+			readonly kind: 'stopped';
+			/** The option the Agent is at now. */
+			readonly optionId: string;
+			/** Whether the Agent asks the person less there than before the change. */
+			readonly freer: boolean;
+			readonly reason: string | null;
+	  };
+
 /** What the person does through the view, each answered once the Agent took it or did not. */
 export interface ConversationActions {
 	readonly send: (message: ConversationOutgoingMessage) => Promise<ConversationSendResult>;
 	readonly stop: () => Promise<ConversationActionResult>;
+	/** Has an idle Agent compact what came before, as its command does; done once it starts to. */
+	readonly compact: () => Promise<ConversationActionResult>;
 	/** Answers the request with this id; an id that is no longer asked makes the answer void. */
 	readonly answer: (answer: PendingAnswer) => Promise<ConversationAnswerResult>;
 	/** Takes the way out of a question that the Agent offers instead of an answer. */
 	readonly dismiss: (requestId: string) => Promise<ConversationAnswerResult>;
-	readonly setControl: (controlId: string, optionId: string) => Promise<ConversationActionResult>;
+	readonly setControl: (controlId: string, optionId: string) => Promise<ConversationControlResult>;
 	/** Takes a queued message back to edit it, which then waits in the input box. */
 	readonly editQueued: (messageId: string) => Promise<ConversationActionResult>;
 	readonly removeQueued: (messageId: string) => Promise<ConversationActionResult>;

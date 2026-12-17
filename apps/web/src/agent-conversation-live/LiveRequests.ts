@@ -52,6 +52,8 @@ interface Asked {
 	readonly answer: (answer: PendingAnswer) => LiveInterfaceIntent | null;
 	/** The intent that takes the way out instead of an answer; null where the screen offers none. */
 	readonly dismiss: LiveInterfaceIntent | null;
+	/** Whether an answer or the way out brings the next of several questions to the screen. */
+	readonly leadsOn: boolean;
 }
 
 function approvalOption(option: LiveInterfaceOption, index: number): ApprovalOption {
@@ -119,6 +121,7 @@ function dialogAsked(surface: Extract<LiveInterfaceSurface, { kind: 'dialog' }>)
 		},
 		dismiss: null,
 		key: JSON.stringify(['dialog', dialog, subject, surface.options]),
+		leadsOn: false,
 		request: (id, createdAt, submitting) =>
 			approvalRequest(
 				{ input: null, options, origin: { kind: 'main' }, subject: shown },
@@ -130,12 +133,13 @@ function dialogAsked(surface: Extract<LiveInterfaceSurface, { kind: 'dialog' }>)
 }
 
 /**
- * A question asked alone, whose options are the Agent's own words and whose last option, where it
- * writes an answer, is the person's own. A question of several, or one whose box for an answer is
- * open, only the terminal answers.
+ * A question, alone or one of several the Agent asks one at a time, whose options are the Agent's own
+ * words and whose last option, where it writes an answer, is the person's own. One whose box for an
+ * answer is open only the terminal answers.
  */
 function questionAsked(surface: Extract<LiveInterfaceSurface, { kind: 'question' }>): Asked | null {
-	if (surface.index !== 1 || surface.total !== 1 || surface.writing) return null;
+	if (surface.writing) return null;
+	const { index, total } = surface;
 	const own = surface.options.at(-1)?.meaning === 'write-in';
 	const choices = own ? surface.options.slice(0, -1) : surface.options;
 	if (choices.some((option) => option.number === null || option.meaning === 'write-in')) {
@@ -167,7 +171,8 @@ function questionAsked(surface: Extract<LiveInterfaceSurface, { kind: 'question'
 			return { kind: 'answer', label: option.label, option: option.number, question: asked };
 		},
 		dismiss: surface.skippable ? { kind: 'skip', question: asked } : null,
-		key: JSON.stringify(['question', asked, surface.options, surface.skippable]),
+		key: JSON.stringify(['question', index, total, asked, surface.options, surface.skippable]),
+		leadsOn: index < total,
 		request: (id, createdAt, submitting): PendingQuestions => ({
 			blocking: true,
 			createdAt,
@@ -179,6 +184,7 @@ function questionAsked(surface: Extract<LiveInterfaceSurface, { kind: 'question'
 			questions: {
 				allowsPartial: false,
 				dismiss: surface.skippable ? SKIP : null,
+				position: total === 1 ? null : { count: total, index },
 				questions: [question],
 			},
 			state: submitting ? 'submitting' : 'open',
@@ -186,26 +192,34 @@ function questionAsked(surface: Extract<LiveInterfaceSurface, { kind: 'question'
 	};
 }
 
-/** What a subagent waits for the person to approve, which the Agent's approve key allows. */
-function subagentAsked(subagent: LiveInterfaceSubagentRequest): Asked {
+function subagentOption(id: 'approve' | 'deny', kind: ApprovalOption['kind']): ApprovalOption {
+	return { danger: false, id, kind, original: '', scope: null, writesAgentConfig: false };
+}
+
+/** What the person can do with what a subagent waits for. */
+const SUBAGENT_OPTIONS = [
+	subagentOption('approve', 'allow-once'),
+	subagentOption('deny', 'reject'),
+];
+
+/**
+ * What a subagent waits for the person to approve or refuse. Antigravity CLI sometimes draws a call
+ * without what it would do, which no one can decide on from a card, so only its terminal answers it.
+ */
+function subagentAsked(subagent: LiveInterfaceSubagentRequest): Asked | null {
 	const { call, name, tool } = subagent;
-	const approve: ApprovalOption = {
-		danger: false,
-		id: 'approve',
-		kind: 'allow-once',
-		original: '',
-		scope: null,
-		writesAgentConfig: false,
-	};
+	if (call.endsWith('()')) return null;
 	return {
-		answer: ({ optionId }) => (optionId === approve.id ? { call, kind: 'approve', name } : null),
+		answer: ({ optionId }) =>
+			optionId === 'approve' || optionId === 'deny' ? { call, kind: optionId, name } : null,
 		dismiss: null,
 		key: JSON.stringify(['subagent', name, tool, call]),
+		leadsOn: false,
 		request: (id, createdAt, submitting) =>
 			approvalRequest(
 				{
 					input: call,
-					options: [approve],
+					options: SUBAGENT_OPTIONS,
 					origin: { kind: 'subagent', name, stepId: null },
 					subject: { kind: 'tool', name: tool, server: null },
 				},
@@ -232,7 +246,8 @@ function askedBy(surface: LiveInterfaceSurface): Asked | null {
 
 /** Whether a surface asks something of the person that only the terminal answers. */
 function asksInTerminal(surface: LiveInterfaceSurface): boolean {
-	return surface.kind === 'trust' || (surface.kind !== 'main' && askedBy(surface) === null);
+	const asks = surface.kind !== 'main' || surface.subagent !== null;
+	return asks && askedBy(surface) === null;
 }
 
 /** A request the Agent's screen shows, as its card shows it. */
@@ -302,7 +317,8 @@ export class LiveRequests {
 	pending(): readonly PendingRequest[] {
 		const current = this.#shownNow();
 		if (current === null) return NONE;
-		return [current.asked.request(current.id, current.createdAt, current.submitting)];
+		const submitting = current.submitting || current.answeredWith !== null;
+		return [current.asked.request(current.id, current.createdAt, submitting)];
 	}
 
 	/**
@@ -338,23 +354,32 @@ export class LiveRequests {
 		this.#disposed = true;
 	}
 
-	/** The request whose card shows now, if one does. */
+	/**
+	 * The request whose card shows now, if one does. An answered one goes at once, but for a question
+	 * with another after it, whose card stays until the next one takes its place.
+	 */
 	#shownNow(): Shown | null {
 		const current = this.#current;
-		if (current === null || current.answeredWith !== null) return null;
+		if (current === null || (current.answeredWith !== null && !current.asked.leadsOn)) return null;
 		return this.#unknown && !current.submitting ? null : current;
 	}
 
 	/**
 	 * The request as the last reading has it. The screens an answer on its way passes through change
-	 * nothing until its outcome settles it, nor does the last of them, read before the screen showed
-	 * the answer taken, until a fresh reading follows it.
+	 * nothing until its outcome settles it. Nor does the last of them, read before the screen showed
+	 * the answer taken, until a fresh reading follows it, unless it has moved on already: to another
+	 * request, as the next of several questions, or to the input box.
 	 */
 	#take(): void {
 		const current = this.#current;
-		if (current?.submitting === true || current?.answeredWith === this.#reading) return;
+		if (current?.submitting === true) return;
 		const reading = this.#reading;
 		const asked = reading.kind === 'read' ? askedBy(reading.surface) : null;
+		if (current?.answeredWith === reading && reading.kind === 'read') {
+			const passing =
+				asked === null ? reading.surface.kind !== 'main' : asked.key === current.asked.key;
+			if (passing) return;
+		}
 		if (current !== null && current.answeredWith === null && current.asked.key === asked?.key) {
 			return;
 		}
@@ -378,7 +403,7 @@ export class LiveRequests {
 		intent: LiveInterfaceIntent,
 		optionId: string | null,
 	): Promise<LiveAnswerResult> {
-		if (current.submitting) return BUSY;
+		if (current.submitting || current.answeredWith !== null) return BUSY;
 		current.submitting = true;
 		this.#changed();
 		const outcome = await this.#act(intent);

@@ -241,6 +241,8 @@ export const zhCNAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.composer.mentions': '@ 的候选分两批回来',
 	'agentConversationPreview.scenario.composer.modelChanged': '换模型成功',
 	'agentConversationPreview.scenario.composer.modelFailed': '换模型失败，写出原因',
+	'agentConversationPreview.scenario.composer.modeInTurn': '忙的时候能换的模式',
+	'agentConversationPreview.scenario.composer.modeStopped': '换模式停在半路',
 	'agentConversationPreview.scenario.composer.noModelList': '拿不到模型清单',
 	'agentConversationPreview.scenario.composer.planMode': '计划模式',
 	'agentConversationPreview.scenario.composer.queued': '忙的时候排队 3 条',

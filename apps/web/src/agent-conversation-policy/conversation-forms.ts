@@ -475,6 +475,7 @@ export function conversationForms(conversation: AgentConversation): Conversation
 			activity: null,
 			disclosure: EVERYTHING_OPEN,
 			handoff: subagent && entry === turns.at(-1),
+			lastError: false,
 			showInternalSteps: false,
 			showThinking: true,
 			task: subagent && entry === turns[0],

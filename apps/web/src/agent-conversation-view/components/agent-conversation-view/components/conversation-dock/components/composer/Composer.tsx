@@ -34,9 +34,11 @@ import type {
 	ConversationUsage,
 	QueuedMessage,
 } from '../../../../../../../agent-conversation-model';
+import { COMPACT_COMMAND } from '../../../../../../../agent-conversation-policy';
 import type {
 	ConversationActionResult,
 	ConversationActions,
+	ConversationControlResult,
 	ConversationOutgoingMessage,
 } from '../../../../../../agent-conversation-view-ports';
 import { conversationShortcutKeys } from '../../../../../../agent-conversation-shortcuts';
@@ -181,14 +183,17 @@ export const Composer = memo(function Composer({
 	const canType =
 		!ended && !disconnected && (actions.send !== undefined || actions.writeDraft !== undefined);
 	const modes = busy ? capabilities.busySendModes : [];
-	// The Agent takes its commands only where the person types them, in its terminal.
+	// The Agent takes its commands only where the person types them, in its terminal, but for the one
+	// that compacts, where the view can ask for that.
 	const command = capabilities.sendsCommands ? null : commandOf(text);
+	const compacts =
+		command === text.trim() && command === COMPACT_COMMAND && actions.compact !== undefined;
+	const canCompact = canType && actions.compact !== undefined && waitsOn === null && !busy;
 	const canSend =
 		canType &&
 		actions.send !== undefined &&
 		waitsOn === null &&
-		command === null &&
-		(!busy || modes.length > 0);
+		(compacts ? canCompact : command === null && (!busy || modes.length > 0));
 	// A step that only the Agent's terminal shows is dealt with there, stopping included.
 	const canStop =
 		busy && actions.stop !== undefined && waitsOn !== 'step-above' && waitsOn !== 'terminal';
@@ -272,9 +277,40 @@ export const Composer = memo(function Composer({
 		stopRequest.request();
 	});
 
+	/** Puts a command that did not run back in the box, unless the person has typed on. */
+	const restoreCommand = useMemoizedFn((typed: string) => {
+		if (text === '') change(typed, typed.length);
+	});
+	const compact = useMemoizedFn((typed: boolean) => {
+		const ask = actions.compact;
+		if (ask === undefined || !canCompact) return;
+		if (typed) {
+			draft.drop();
+			setText('');
+			setCaret(0);
+			setRecall(null);
+		}
+		setNotes([]);
+		setUsageOpen(false);
+		host.followEnd();
+		const failed = (reason: string | null): void => {
+			if (typed) restoreCommand(COMPACT_COMMAND);
+			note(failure(intl, intl.formatMessage(messages.compactFailed), reason));
+		};
+		ask()
+			.then((result) => {
+				if (result.kind === 'failed') failed(result.reason);
+			})
+			.catch(() => failed(null));
+	});
+
 	const send = useMemoizedFn((chosen: ConversationSendMode | null): void => {
 		const deliver = actions.send;
 		if (deliver === undefined || !canSend || !filled) return;
+		if (compacts) {
+			compact(true);
+			return;
+		}
 		const taken = attachments.taken();
 		if (taken.kind === 'failed') {
 			note(intl.formatMessage(messages.attachmentBlocks));
@@ -419,21 +455,34 @@ export const Composer = memo(function Composer({
 		const { setControl } = actions;
 		if (setControl === undefined) return;
 		setSwitching((current) => new Map(current).set(control.id, optionId));
-		const settle = (failed: boolean, reason: string | null): void => {
+		const nameOf = (chosen: string): string => {
+			const option = control.options?.find(({ id }) => id === chosen);
+			return option === undefined
+				? chosen
+				: controlValueName(intl, source, control, option.original).name;
+		};
+		const settle = (result: ConversationControlResult): void => {
 			setSwitching((current) => without(current, control.id, optionId));
-			if (!failed) return;
-			const option = control.options?.find(({ id }) => id === optionId);
-			const value =
-				option === undefined
-					? optionId
-					: controlValueName(intl, source, control, option.original).name;
-			note(failure(intl, intl.formatMessage(messages.controlFailed, { value }), reason));
+			if (result.kind === 'done') return;
+			const value = nameOf(optionId);
+			let said = intl.formatMessage(messages.controlFailed, { value });
+			let reason: string | null;
+			if (result.kind === 'not-offered') {
+				reason = intl.formatMessage(messages.modeNotOffered, { agent: agentName(intl, source) });
+			} else {
+				reason = result.reason;
+			}
+			if (result.kind === 'stopped') {
+				said = intl.formatMessage(
+					result.freer ? messages.controlStoppedFreer : messages.controlStopped,
+					{ stopped: nameOf(result.optionId), value },
+				);
+			}
+			note(failure(intl, said, reason));
 		};
 		setControl(control.id, optionId)
-			.then((result) =>
-				settle(result.kind === 'failed', result.kind === 'failed' ? result.reason : null),
-			)
-			.catch(() => settle(true, null));
+			.then(settle)
+			.catch(() => settle({ kind: 'failed', reason: null }));
 	});
 	const chooseAutoAllow = useMemoizedFn((choice: ConversationAutoAllow) => {
 		const { setAutoAllow } = actions;
@@ -550,6 +599,8 @@ export const Composer = memo(function Composer({
 	else if (waitsOn === 'terminal') {
 		reason = intl.formatMessage(messages.waitingInTerminal);
 		terminalWay = true;
+	} else if (compacts) {
+		if (busy) reason = intl.formatMessage(messages.compactWhenIdle);
 	} else if (command !== null) {
 		reason = intl.formatMessage(messages.commandInTerminal, { command });
 		terminalWay = true;
@@ -688,7 +739,13 @@ export const Composer = memo(function Composer({
 					</div>
 				</div>
 				{usageOpen && usage !== null ? (
-					<UsageDetails id={usageId} now={host.now} usage={usage} />
+					<UsageDetails
+						canCompact={canCompact}
+						id={usageId}
+						now={host.now}
+						usage={usage}
+						onCompact={actions.compact === undefined ? null : () => compact(false)}
+					/>
 				) : null}
 			</div>
 		</div>

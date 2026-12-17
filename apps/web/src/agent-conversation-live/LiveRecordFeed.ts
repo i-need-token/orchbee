@@ -7,6 +7,7 @@ import type {
 	ConversationSubagentState,
 	ConversationTurn,
 } from '../agent-conversation-model';
+import { COMPACT_COMMAND } from '../agent-conversation-policy';
 import {
 	recordedSnapshot,
 	type ConversationActions,
@@ -20,7 +21,10 @@ import type {
 	LiveInterfaceReading,
 	LiveTerminalActions,
 } from './agent-conversation-live-contract';
+import { endedWithEarlierRun } from './endedWithEarlierRun';
+import { LiveControls } from './LiveControls';
 import { LiveRequests } from './LiveRequests';
+import { LiveSettingsLines } from './LiveSettingsLines';
 import { LiveTerminal } from './LiveTerminal';
 
 const MEGABYTE = 1024 * 1024;
@@ -51,9 +55,29 @@ type SubagentStatesByStep = ReadonlyMap<string, ConversationSubagentState>;
 
 const NO_STATES: SubagentStatesByStep = new Map();
 
-function activityOf(state: LiveConversationActivity): ConversationActivity {
+/** Whether the turn is the person's command to compact what came before, with nothing recorded of it yet. */
+function compacts({ items, prompt }: ConversationTurn): boolean {
+	return (
+		items.length === 0 &&
+		prompt?.via === 'command' &&
+		prompt.text.kind === 'inline' &&
+		prompt.text.text === COMPACT_COMMAND
+	);
+}
+
+/** When the Agent started the compaction the conversation ends with; null where it does not compact. */
+function compactingSince({ entries }: AgentConversation): number | null {
+	const last = entries.at(-1);
+	if (last?.kind !== 'turn' || last.ending !== null || !compacts(last)) return null;
+	return last.startedAt;
+}
+
+function activityOf(
+	state: LiveConversationActivity,
+	conversation: AgentConversation,
+): ConversationActivity {
 	return {
-		compactingSince: null,
+		compactingSince: compactingSince(conversation),
 		label: null,
 		retry: null,
 		state,
@@ -86,15 +110,21 @@ function withLeftLines(turn: ConversationTurn, lines: readonly LeftLine[]): Conv
 	return items === turn.items ? turn : { ...turn, items };
 }
 
-/** The turn with the states known of the subagents whose states the record leaves open. */
+/**
+ * The turn with the states known of the subagents whose states the record leaves open, and those the
+ * record leaves at work stopped where they worked for an earlier run of the Agent.
+ */
 function withSubagentStates(
 	turn: ConversationTurn,
 	states: SubagentStatesByStep,
+	earlier: ReadonlySet<string>,
 ): ConversationTurn {
 	let known = false;
 	const items = turn.items.map((item) => {
-		if (item.kind !== 'tool' || item.subagent?.state !== 'unknown') return item;
-		const state = states.get(item.id);
+		if (item.kind !== 'tool' || item.subagent === null) return item;
+		let state: ConversationSubagentState | undefined;
+		if (item.subagent.state === 'unknown') state = states.get(item.id);
+		else if (earlier.has(item.id)) state = 'stopped';
 		if (state === undefined) return item;
 		known = true;
 		return { ...item, subagent: { ...item.subagent, state } };
@@ -102,10 +132,16 @@ function withSubagentStates(
 	return known ? { ...turn, items } : turn;
 }
 
+function sameSteps(one: ReadonlySet<string>, other: ReadonlySet<string>): boolean {
+	return one.size === other.size && [...one].every((step) => other.has(step));
+}
+
 /**
- * The conversation as the view takes it. A record ends with a turn it does not say has ended while
- * the Agent still works on it, so that turn shows as going on while the Agent works or waits for the
- * person, and as the record left it otherwise.
+ * The conversation as the view takes it. A record ends with a turn it does not say has ended, or with
+ * an error the Agent tries again after, while the Agent still works on it, so that turn shows as going
+ * on while the Agent works or waits for the person, and as the record left it otherwise. A compaction
+ * is recorded only once it is done, so one that an idle Agent has not recorded is one the person
+ * stopped.
  */
 function shownConversation(
 	recorded: AgentConversation,
@@ -121,32 +157,46 @@ function shownConversation(
 						entry.kind === 'turn' ? shownTurn(entry) : entry,
 					),
 				};
-	if (activity !== 'working' && activity !== 'waiting') return conversation;
 	const last = conversation.entries.at(-1);
-	if (last?.kind !== 'turn' || last.ending !== 'unfinished') return conversation;
+	if (last?.kind !== 'turn') return conversation;
+	const unfinished = last.ending === 'unfinished';
+	let ending: ConversationTurn['ending'];
+	if (activity === 'working' || activity === 'waiting') {
+		if (!unfinished && last.ending !== 'failed') return conversation;
+		ending = null;
+	} else if (activity === 'idle' && unfinished && compacts(last)) {
+		ending = 'interrupted';
+	} else {
+		return conversation;
+	}
 	return {
 		...conversation,
-		entries: [...conversation.entries.slice(0, -1), { ...last, durationMs: null, ending: null }],
+		entries: [...conversation.entries.slice(0, -1), { ...last, durationMs: null, ending }],
 	};
 }
 
 /**
  * A conversation read from its Agent's record as the record grows, with what the Agent does now. The
  * record takes nothing from the person, so the feed's actions are none; where Orchbee can act on the
- * Agent's screen, `terminal` takes what the person does through the Agent's terminal instead, and
- * what the screen asks of the person shows as requests to answer.
+ * Agent's screen, `terminal` takes what the person does through the Agent's terminal instead, what
+ * the screen asks of the person shows as requests to answer, and the settings it names as controls.
  */
 export class LiveRecordFeed implements LiveConversationFeed {
 	#activity: LiveConversationActivity;
+	#agentStartedAt: number | null = null;
+	readonly #controls: LiveControls | null;
 	#conversation: AgentConversation;
+	/** The steps of the subagents the record leaves at work for an earlier run of the Agent. */
+	#earlier: ReadonlySet<string> = new Set();
 	/** When the next background task is over by itself, and the timer that takes it off the list then. */
 	#ending: { readonly at: number; readonly timer: ReturnType<typeof setTimeout> } | null = null;
 	#lines: readonly LeftLine[] = [];
 	readonly #listeners = new Set<() => void>();
 	readonly #requests: LiveRequests | null;
+	readonly #settingsLines = new LiveSettingsLines();
 	#snapshot: ConversationSnapshot;
 	#subagentStates = NO_STATES;
-	/** The turns that show `#subagentStates`, so that one the record leaves as it was stays the same. */
+	/** The turns with what is known of their subagents, so that one that stays as it was is the same. */
 	#statedTurns = new WeakMap<ConversationTurn, ConversationTurn>();
 	readonly #terminal: LiveTerminal | null;
 	#unread: number;
@@ -162,19 +212,26 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#unread = unread;
 		const changed = (): void => this.#changed();
 		if (act === null) {
+			this.#controls = null;
 			this.#terminal = null;
 			this.#requests = null;
 			this.terminal = null;
 		} else {
+			const controls = new LiveControls(act, changed, (setting, before, value) => {
+				this.#settingsLines.changed(this.#conversation, setting, before, value);
+			});
 			const terminal = new LiveTerminal(act, conversation, activity, changed);
 			const requests = new LiveRequests(act, changed, (record) => this.#leave(record));
+			this.#controls = controls;
 			this.#terminal = terminal;
 			this.#requests = requests;
 			this.terminal = {
 				answer: (answer) => requests.answer(answer),
+				compact: () => terminal.compact(),
 				dismiss: (requestId) => requests.dismiss(requestId),
 				send: (message) => terminal.send(message),
 				sendQueuedNow: (messageId) => terminal.sendQueuedNow(messageId),
+				setControl: (controlId, optionId) => controls.choose(controlId, optionId),
 				stop: () => terminal.stop(),
 			};
 		}
@@ -198,11 +255,25 @@ export class LiveRecordFeed implements LiveConversationFeed {
 
 	readonly now = (): number => Date.now();
 
+	/** The conversation as its record has it. */
+	recorded(): AgentConversation {
+		return this.#conversation;
+	}
+
 	/** More of the record is read; `unread` bytes at its start are still to read. */
 	show(conversation: AgentConversation, unread: number): void {
 		this.#conversation = conversation;
 		this.#unread = unread;
 		this.#terminal?.recorded(conversation);
+		this.#readEarlier();
+		this.#changed();
+	}
+
+	/** When the Agent's present run started, with which all that earlier ones left going on is over. */
+	setAgentStart(at: number | null): void {
+		if (at === this.#agentStartedAt) return;
+		this.#agentStartedAt = at;
+		this.#readEarlier();
 		this.#changed();
 	}
 
@@ -219,8 +290,9 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		});
 	}
 
-	/** What the Session reads of the Agent's screen now, whose requests show for the person to answer. */
+	/** What the Session reads of the Agent's screen now: its settings, and the requests to answer. */
 	setInterface(reading: LiveInterfaceReading): void {
+		this.#controls?.read(reading);
 		this.#requests?.read(reading);
 	}
 
@@ -241,6 +313,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	dispose(): void {
 		if (this.#ending !== null) clearTimeout(this.#ending.timer);
 		this.#ending = null;
+		this.#controls?.dispose();
 		this.#terminal?.dispose();
 		this.#requests?.dispose();
 		this.#listeners.clear();
@@ -257,15 +330,32 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#changed();
 	}
 
+	#endedEarlier(task: BackgroundTask): boolean {
+		return endedWithEarlierRun(task, this.#conversation.source, this.#agentStartedAt);
+	}
+
+	#readEarlier(): void {
+		const earlier = new Set<string>();
+		for (const task of this.#conversation.background) {
+			if (task.kind === 'subagent' && task.stepId !== null && this.#endedEarlier(task)) {
+				earlier.add(task.stepId);
+			}
+		}
+		if (sameSteps(this.#earlier, earlier)) return;
+		this.#earlier = earlier;
+		this.#statedTurns = new WeakMap();
+	}
+
 	/** The turn with what the record leaves out of it, or null where it leaves nothing out of any. */
 	#shownTurn(): ((turn: ConversationTurn) => ConversationTurn) | null {
+		const earlier = this.#earlier;
 		const lines = this.#lines;
 		const states = this.#subagentStates;
-		if (lines.length === 0 && states.size === 0) return null;
+		if (lines.length === 0 && states.size === 0 && earlier.size === 0) return null;
 		return (turn) => {
 			let stated = this.#statedTurns.get(turn);
 			if (stated === undefined) {
-				stated = withSubagentStates(turn, states);
+				stated = withSubagentStates(turn, states, earlier);
 				this.#statedTurns.set(turn, stated);
 			}
 			return withLeftLines(stated, lines);
@@ -273,14 +363,16 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	}
 
 	/**
-	 * What goes on in the background now: nothing that is over by its own time, and a subagent whose
-	 * state the record leaves open only where its own record says it works.
+	 * What goes on in the background now: nothing that ended with an earlier run of the Agent or is
+	 * over by its own time, and a subagent whose state the record leaves open only where its own
+	 * record says it works.
 	 */
 	#background(): readonly BackgroundTask[] {
 		const now = this.now();
 		const tasks: BackgroundTask[] = [];
 		let next: number | null = null;
 		for (const task of this.#conversation.background) {
+			if (this.#endedEarlier(task)) continue;
 			if (task.endsAt !== null) {
 				if (task.endsAt <= now) continue;
 				next = Math.min(next ?? task.endsAt, task.endsAt);
@@ -311,25 +403,30 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		// A turn a message sent here started is under way before the Agent is seen working on it.
 		const activity =
 			terminal?.startedTurn(this.#conversation) === true ? 'working' : this.#activity;
-		const conversation = shownConversation(this.#conversation, activity, this.#shownTurn());
+		const recorded = shownConversation(this.#conversation, activity, this.#shownTurn());
+		const conversation = terminal === null ? recorded : terminal.placed(recorded);
 		const snapshot: ConversationSnapshot = {
 			...recordedSnapshot(
-				terminal === null ? conversation : terminal.placed(conversation),
-				activityOf(activity),
+				conversation,
+				activityOf(activity, conversation),
 				this.#unread === 0
 					? null
 					: Math.round((this.#unread / MEGABYTE) * PLACEHOLDER_PIXELS_PER_MEGABYTE),
 			),
 			background: this.#background(),
 		};
-		return terminal === null
-			? snapshot
-			: {
-					...snapshot,
-					capabilities: TERMINAL_CAPABILITIES,
-					pending: this.#requests?.pending() ?? snapshot.pending,
-					queue: terminal.queued(),
-				};
+		if (terminal === null) return snapshot;
+		const last = conversation.entries.at(-1);
+		return {
+			...snapshot,
+			capabilities: TERMINAL_CAPABILITIES,
+			controls:
+				this.#controls?.controls(last?.kind === 'turn' && last.ending === null) ??
+				snapshot.controls,
+			conversation: this.#settingsLines.placed(conversation),
+			pending: this.#requests?.pending() ?? snapshot.pending,
+			queue: terminal.queued(),
+		};
 	}
 
 	#changed(): void {

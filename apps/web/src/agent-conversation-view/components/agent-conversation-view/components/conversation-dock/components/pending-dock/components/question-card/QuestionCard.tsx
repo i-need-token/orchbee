@@ -33,6 +33,7 @@ import { requestContentKey } from '../../utils/requestContentKey';
 import { CardMarkdown } from '../card-markdown/CardMarkdown';
 import { Countdown } from '../countdown/Countdown';
 import { QuestionChoices } from '../question-choices/QuestionChoices';
+import { QuestionPlace } from '../question-place/QuestionPlace';
 import { QuestionTabs } from '../question-tabs/QuestionTabs';
 import { RequestCard } from '../request-card/RequestCard';
 
@@ -51,8 +52,9 @@ interface QuestionCardProps {
  * Questions the Agent asks, one at a time with a tab for each where there are several: choosing an
  * answer only chooses it, and "Submit" sends every answer at once, after "Next question" through the
  * rest. Questions left unanswered keep the answer back, or ask once more where the Agent takes it
- * that way. The way out the Agent offers, and its countdown, show where it has them; a question it
- * asked without stopping can always go unanswered.
+ * that way. Where the Agent asks several one at a time, the card says which of them this one is, and
+ * its answer or the way out brings the next. The way out the Agent offers, and its countdown, show
+ * where it has them; a question it asked without stopping can always go unanswered.
  */
 export function QuestionCard({
 	answering,
@@ -83,6 +85,9 @@ export function QuestionCard({
 		unanswered.find((index) => index > page) ??
 		(set.allowsPartial ? undefined : unanswered.find((index) => index < page));
 	const last = ahead === undefined;
+	const { position } = set;
+	/** Whether the Agent asks another question once this one is answered or passed over. */
+	const leadsOn = position !== null && position.index < position.count;
 	const change = useMemoizedFn((update: (current: RequestDraft) => RequestDraft) =>
 		answering.change(request.id, update),
 	);
@@ -165,7 +170,7 @@ export function QuestionCard({
 		dismiss = intl.formatMessage(messages.dismissSkip);
 	} else if (set.dismiss !== null) dismiss = set.dismiss;
 	let label = intl.formatMessage(messages.submit);
-	if (!last) label = intl.formatMessage(messages.nextQuestion);
+	if (!last || leadsOn) label = intl.formatMessage(messages.nextQuestion);
 	else if (confirming) label = intl.formatMessage(messages.submitAnyway);
 	else if (question.multiple) {
 		label = intl.formatMessage(messages.submitCount, { count: chosenCount(question, own) });
@@ -190,7 +195,7 @@ export function QuestionCard({
 							onClick={() => {
 								if (!armed()) return;
 								answering.dismiss(request.id);
-								if (request.blocking) onLeave();
+								if (request.blocking && !leadsOn) onLeave();
 							}}
 						>
 							{dismiss}
@@ -212,8 +217,9 @@ export function QuestionCard({
 			note={note}
 			title={null}
 			top={
-				count > 1 || request.expiresAt !== null ? (
+				count > 1 || position !== null || request.expiresAt !== null ? (
 					<>
+						{position === null ? null : <QuestionPlace position={position} />}
 						{count > 1 ? (
 							<QuestionTabs
 								answered={(index) => {

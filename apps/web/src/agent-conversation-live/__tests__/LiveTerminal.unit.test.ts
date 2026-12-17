@@ -246,6 +246,21 @@ describe('LiveTerminal', () => {
 		expect(terminal.startedTurn(started)).toBe(false);
 	});
 
+	it('takes a compaction out again, and says so, where the Agent takes the command and does nothing', async () => {
+		vi.useFakeTimers();
+		const { act, answer } = session();
+		const terminal = open(act, record(['earlier']));
+		const compacting = terminal.compact();
+		expect(shownMessages(terminal.placed(record(['earlier'])))).toEqual([
+			'earlier',
+			'/compact (sending)',
+		]);
+		await answer(CONFIRMED);
+		await vi.advanceTimersByTimeAsync(60_000);
+		await expect(compacting).resolves.toEqual({ kind: 'not-started' });
+		expect(shownMessages(terminal.placed(record(['earlier'])))).toEqual(['earlier']);
+	});
+
 	it('answers a stop whose effect did not show once the Agent no longer works', async () => {
 		const { act, answer } = session();
 		const terminal = open(act, record(['earlier']), 'working');

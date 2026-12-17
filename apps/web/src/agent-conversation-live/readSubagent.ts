@@ -46,7 +46,7 @@ export function readSubagent(
 	});
 	const stopFollowing = readRecord(
 		subagents.follow(link),
-		(file, size) => conversation.update(file, size),
+		(record) => conversation.update(record),
 		() => listener.unreadable(),
 	);
 	return () => {
