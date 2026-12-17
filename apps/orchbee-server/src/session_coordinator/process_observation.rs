@@ -362,6 +362,12 @@ impl Sample {
         self.identity.published().map(Selected::from)
     }
 
+    /// The published run with the arguments after its program, if read.
+    fn published_command_line(&self) -> Option<(Selected, &[String])> {
+        let (run, arguments) = self.command_line.as_ref()?;
+        (self.published() == Some(*run)).then_some((*run, arguments.as_slice()))
+    }
+
     fn settled(&self) -> Option<SettledRun> {
         let run = Selected::from(self.identity.run()?);
         Some(SettledRun {
@@ -682,8 +688,9 @@ impl SessionCoordinator {
             .and_then(Sample::published)
     }
 
-    /// The published run of every tracked generation, with that generation's identity result and
-    /// the run's processes as its latest sample gave them, if read.
+    /// The published run of every tracked generation, with that generation's identity result, the
+    /// run's processes as its latest sample gave them, if read, and the arguments after its program
+    /// as [`Self::published_command_line`] gives them.
     pub(crate) fn published_run_processes(
         &self,
     ) -> impl Iterator<
@@ -691,6 +698,7 @@ impl SessionCoordinator {
             Selected,
             orchbee_agent_observation_protocol::AgentProcessIdentity,
             Option<&RunProcesses>,
+            Option<&[String]>,
         ),
     > + '_ {
         self.process_samples.values().filter_map(|sample| {
@@ -698,6 +706,9 @@ impl SessionCoordinator {
                 sample.published()?,
                 sample.identity.result(),
                 sample.run_processes.as_ref(),
+                sample
+                    .published_command_line()
+                    .map(|(_, arguments)| arguments),
             ))
         })
     }
@@ -708,12 +719,10 @@ impl SessionCoordinator {
         &self,
         physical: &TerminalAgentBinding,
     ) -> Option<(Selected, &[String])> {
-        let sample = self
-            .process_samples
+        self.process_samples
             .get(&key(&physical.binding))
-            .filter(|sample| sample.target == *physical)?;
-        let (run, arguments) = sample.command_line.as_ref()?;
-        (sample.published() == Some(*run)).then_some((*run, arguments.as_slice()))
+            .filter(|sample| sample.target == *physical)?
+            .published_command_line()
     }
 
     /// The anchor of the run Panel reports attribute to the exact physical generation, if any.

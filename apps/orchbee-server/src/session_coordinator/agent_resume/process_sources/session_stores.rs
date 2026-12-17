@@ -2,11 +2,12 @@
 //! holds for the run's directory that was written since the run started. Several such sessions, or
 //! none, give nothing; so does a directory another published run of the same provider shares, which
 //! the caller withholds. Only sessions a run adds or rewrites count: a store layout that files new
-//! sessions under dated or per-directory folders is read through the folders written since the run
-//! started, so a session reopened from an older folder inside the Agent is not seen.
+//! sessions under per-directory folders is read through the folders written since the run started,
+//! so a session reopened from an older folder inside the Agent is not seen.
 //!
 //! - Codex: `~/.codex/sessions/<year>/<month>/<day>/rollout-*.jsonl`, whose first line is the
-//!   `session_meta` of a user thread with its `id` and `cwd`.
+//!   `session_meta` of a user thread with its `id` and `cwd`. A thread Codex holds open since counts
+//!   too, also one reopened from an older folder, and then only those still open count.
 //! - Pi: `~/.pi/agent/sessions/<folder>/*.jsonl`, and Oh My Pi: `~/.omp/agent/sessions/<folder>/`,
 //!   whose `session` line carries `id` and `cwd`.
 //! - Droid: `~/.factory/sessions/<folder>/*.jsonl`, whose first line carries `id` and `cwd`.
@@ -53,7 +54,7 @@ pub(super) fn read(
 ) -> Option<RetainedAgentSession> {
     use AgentResumeProvider as P;
     let found = match provider {
-        P::Codex => codex(home, directory, started),
+        P::Codex => super::codex::stored_sessions(home, directory, started),
         P::Pi => headed(
             &home.join(".pi").join("agent").join("sessions"),
             provider,
@@ -107,25 +108,6 @@ fn headed(
             same_directory(text(&header, "cwd")?, directory)
                 .then(|| session(provider, text(&header, "id")?))
                 .flatten()
-        })
-        .collect()
-}
-
-fn codex(home: &Path, directory: &str, started: u64) -> Vec<RetainedAgentSession> {
-    super::codex_days(home)
-        .filter(|(_, metadata)| {
-            super::modified(metadata).is_some_and(|written| super::since(written, started))
-        })
-        .flat_map(|(day, _)| files_since(&day, ".jsonl", started))
-        .filter_map(|path| {
-            let line = leading_lines(&path, 1).into_iter().next()?;
-            let payload = line.get("payload")?;
-            let user = text(payload, "thread_source").is_none_or(|source| source == "user");
-            (text(&line, "type")? == "session_meta"
-                && user
-                && same_directory(text(payload, "cwd")?, directory))
-            .then(|| session(AgentResumeProvider::Codex, text(payload, "id")?))
-            .flatten()
         })
         .collect()
 }
