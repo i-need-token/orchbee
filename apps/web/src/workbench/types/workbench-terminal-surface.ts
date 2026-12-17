@@ -113,7 +113,7 @@ export interface WorkbenchTerminalLinkOtherWay {
 }
 
 /** How the web addresses a terminal shows open in the window: in its Peek or in the system browser. */
-export interface WorkbenchTerminalWebLinks {
+interface WorkbenchTerminalWebLinks {
 	/** Opens a followed web address; it settles cancelled once the signal aborts. */
 	readonly open: (
 		url: string,
