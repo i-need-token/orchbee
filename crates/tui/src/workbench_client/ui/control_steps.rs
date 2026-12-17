@@ -821,16 +821,24 @@ fn prepare_control(
             reason: Reason::ProjectionUnavailable,
         }));
     }
-    let Some(destination) = layout.neighbors.get(*direction) else {
-        return Err(Box::new(ClientViewCompletionOutcome::DirectionUnchanged {
-            layout_revision: layout.workbench_revision,
-        }));
-    };
-    let intent = command.intent.directional_target(destination).ok_or(
-        ClientViewCompletionOutcome::Rejected {
-            reason: Reason::ProjectionUnavailable,
-        },
-    )?;
+    let crossing = layout
+        .areas_beyond
+        .as_ref()
+        .and_then(|areas| areas.get(*direction))
+        .and_then(|beyond| command.intent.crossing_target(beyond));
+    let intent = match (layout.neighbors.get(*direction), crossing) {
+        (Some(destination), _) => command.intent.directional_target(destination),
+        // At its Area's edge a move that asks for it goes on into the Area beyond, as the keys do.
+        (None, Some(crossing)) => Some(crossing),
+        (None, None) => {
+            return Err(Box::new(ClientViewCompletionOutcome::DirectionUnchanged {
+                layout_revision: layout.workbench_revision,
+            }));
+        }
+    }
+    .ok_or(ClientViewCompletionOutcome::Rejected {
+        reason: Reason::ProjectionUnavailable,
+    })?;
     Ok(ClientViewControl {
         intent,
         ..command.clone()
