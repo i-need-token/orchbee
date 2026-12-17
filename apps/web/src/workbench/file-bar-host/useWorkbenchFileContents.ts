@@ -16,6 +16,12 @@ import {
 	type FileTabInput,
 } from '../../file-overlay';
 import {
+	filePathKey,
+	readFilePathRules,
+	type FilePathRules,
+	type FileSessionRegistry,
+} from '../../file-session';
+import {
 	findWorkbenchWorkspace,
 	workspaceHoldsArea,
 	type WorkbenchWorkspace,
@@ -71,6 +77,11 @@ interface UseWorkbenchFileContentsOptions {
 		machine: string | undefined,
 	) => void;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
+	/**
+	 * The Client's file sessions, which give each machine's path rules for the view of a file a
+	 * layout placed by its path; null without a file backend.
+	 */
+	readonly sessions: FileSessionRegistry | null;
 	/** Changes a file content to show the file its tab moved to, as this window renamed or saved it. */
 	readonly updateFileContent: WorkbenchAuthority['updateFileContent'];
 	/** The active Workspace; null outside a Workspace. */
@@ -179,16 +190,15 @@ class WorkbenchPanelFiles {
 }
 
 /**
- * A Workspace's file contents as its tabs read them. A content on another machine than the
- * Workspace's reads its files through a terminal of the Workspace on that machine, where one runs.
+ * A terminal of the Workspace on each machine one runs on, by its primary Presentation, through
+ * which a content on another machine than the Workspace's reads its files.
  */
-function workspaceFileContents(
+function machineTerminals(
 	panels: readonly PlacedPanel[],
-	workspaceMachine: string,
 	machineOf: (id: string) => string,
-): FileTabContentSync[] {
+): (machine: string) => string | undefined {
 	let terminals: Map<string, string> | null = null;
-	const terminalOn = (machine: string): string | undefined => {
+	return (machine) => {
 		if (terminals === null) {
 			terminals = new Map();
 			for (const { panel } of panels) {
@@ -200,6 +210,18 @@ function workspaceFileContents(
 		}
 		return terminals.get(machine);
 	};
+}
+
+/**
+ * A Workspace's file contents as its tabs read them. A content on another machine than the
+ * Workspace's reads its files through a terminal of the Workspace on that machine, where one runs.
+ */
+function workspaceFileContents(
+	panels: readonly PlacedPanel[],
+	workspaceMachine: string,
+	machineOf: (id: string) => string,
+): FileTabContentSync[] {
+	const terminalOn = machineTerminals(panels, machineOf);
 	return panels.flatMap(({ panel: { content } }) => {
 		if (content.kind !== 'file') return [];
 		const tab = fileContentTab(content, workspaceMachine);
@@ -230,6 +252,7 @@ export function useWorkbenchFileContents({
 	registry,
 	retargetTabs,
 	runtime,
+	sessions,
 	updateFileContent,
 	workspaceId,
 	workspaces,
@@ -323,6 +346,119 @@ export function useWorkbenchFileContents({
 		}
 		if (settled) pendingChanged();
 	});
+	// By file content a layout placed by its path, which session's path rules this window reads to
+	// name its view, and for which path: kept while it names it and after the Session refused that, so
+	// that it asks once, and dropped once the content names a view.
+	const naming = React.useRef(new Map<string, string>());
+	/** A file content of a Workspace as the Session holds it now; null once it has none of that id. */
+	const publishedContent = (id: string, contentId: string): PanelFileContent | null => {
+		const workspace = findWorkbenchWorkspace(runtime.getSnapshot(), id);
+		if (workspace === undefined) return null;
+		for (const {
+			panel: { content },
+		} of workspacePanels(runtime, workspace)) {
+			if (content.kind === 'file' && content.contentId === contentId) return content;
+		}
+		return null;
+	};
+	/**
+	 * Names the view of a file content a layout placed by its path: the view a File Bar open shows that
+	 * file in, which keys it by the path rules of the content's machine. Windows that name one at once
+	 * ask the same and meet as `unchanged`.
+	 */
+	const nameView = useMemoizedFn(
+		async (
+			id: string,
+			content: PanelFileContent,
+			path: string,
+			terminal: string | null,
+			attempt: string,
+		): Promise<void> => {
+			if (sessions === null || updateFileContent === undefined) return;
+			const hold = sessions.hold(id, terminal);
+			let rules: FilePathRules | null;
+			try {
+				rules = await readFilePathRules(hold.session, UNCANCELLED.signal);
+			} finally {
+				hold.release();
+			}
+			const { contentId, label } = content;
+			if (naming.current.get(contentId) !== attempt) return;
+			// The machine's files did not answer in time; a later sync asks again.
+			if (rules === null) {
+				naming.current.delete(contentId);
+				return;
+			}
+			// Another window may have named or moved it meanwhile.
+			const now = publishedContent(id, contentId);
+			if (now === null || now.editor !== null || now.path !== path) return;
+			const editor = encodeFileContentEditor({
+				kind: 'file',
+				resource: { key: filePathKey(path, rules), path },
+			});
+			if (editor === null) {
+				void notifications.notify({
+					message: intl.formatMessage(fileOverlayMessages.panelOpenRefused, { name: label }),
+					severity: 'info',
+				});
+				return;
+			}
+			// Its Panel shows the file before the Session publishes the view.
+			pending.current.set(contentId, { editor, kind: 'updating', label, path, waiting: [null] });
+			pendingChanged();
+			sync();
+			const result = await updateFileContent(UNCANCELLED, { contentId, editor });
+			if (result.kind === 'completed' || result.kind === 'unchanged') return;
+			const request = pending.current.get(contentId);
+			if (request?.kind === 'updating' && request.editor === editor) {
+				pending.current.delete(contentId);
+				pendingChanged();
+				sync();
+			}
+			if (result.kind === 'cancelled') return;
+			if (result.kind === 'blocked' && result.code === 'content-unavailable') return;
+			void notifications.notify({
+				message: intl.formatMessage(fileOverlayMessages.panelOpenFailed, { name: label }),
+				severity: 'error',
+			});
+		},
+	);
+	/**
+	 * Names the view of each file content of a Workspace a layout placed by its path that no window
+	 * named yet, as the Session holds them, once this window can read its machine's files: on the
+	 * Workspace's machine through the Workspace's files, elsewhere through a terminal there.
+	 */
+	const nameViews = (
+		id: string,
+		panels: readonly PlacedPanel[],
+		workspaceMachine: string,
+		unnamed: Set<string>,
+	): void => {
+		if (sessions === null || updateFileContent === undefined) return;
+		const terminalOn = machineTerminals(panels, machineOf);
+		for (const {
+			panel: { content },
+		} of panels) {
+			if (content.kind !== 'file' || content.editor !== null || content.path === null) continue;
+			unnamed.add(content.contentId);
+			let terminal: string | null = null;
+			if (content.machine !== workspaceMachine) {
+				const there = terminalOn(content.machine);
+				if (
+					there === undefined ||
+					!sessions.capabilities.has('files-terminal') ||
+					!sessions.has(there)
+				) {
+					continue;
+				}
+				terminal = there;
+			}
+			const attempt = `${terminal ?? ''}\n${content.path}`;
+			if (naming.current.get(content.contentId) === attempt) continue;
+			naming.current.set(content.contentId, attempt);
+			void nameView(id, content, content.path, terminal, attempt);
+		}
+	};
 	/**
 	 * Makes the overlay's tabs follow the Workspaces' file contents, and its active tab the file the
 	 * focused Panel shows, unless the keys are in the overlay's frame, whose own row then acts; with
@@ -337,9 +473,12 @@ export function useWorkbenchFileContents({
 		const current = workspaces.map(
 			(workspace) => findWorkbenchWorkspace(snapshot, workspace.id) ?? workspace,
 		);
+		const unnamed = new Set<string>();
 		for (const workspace of current) {
-			const panels = panelsOf(workspace);
+			const published = workspacePanels(runtime, workspace);
 			const workspaceMachine = machineOf(workspace.id);
+			nameViews(workspace.id, published, workspaceMachine, unnamed);
+			const panels = withPendingContents(published, pending.current);
 			followMovedElsewhere(workspace.id, panels, workspaceMachine);
 			const contents = workspaceFileContents(panels, workspaceMachine, machineOf);
 			const key = contentsKey(contents);
@@ -371,6 +510,9 @@ export function useWorkbenchFileContents({
 			if (store.state.getState().tabs.activeId !== active.id) {
 				store.dispatch({ id: active.id, type: 'tab-activated' });
 			}
+		}
+		for (const contentId of naming.current.keys()) {
+			if (!unnamed.has(contentId)) naming.current.delete(contentId);
 		}
 		const listed = new Set(workspaces.map((workspace) => workspace.id));
 		for (const id of keys.keys()) if (!listed.has(id)) keys.delete(id);
@@ -706,23 +848,28 @@ export function useWorkbenchFileContents({
 		() =>
 			!areas || workspaceMachine === null
 				? undefined
-				: files.map(({ content, element, titleActions }) => {
+				: files.flatMap(({ content, element, titleActions }) => {
 						// A content this window renamed shows the new file before the Session publishes it.
 						const update = pendingUpdate(content, pendingShown);
 						const shown =
 							update === null
 								? content
 								: { ...content, editor: update.editor, label: update.label };
-						return {
-							actionScopeId: panelFileActionScopeId(content.contentId),
-							contentId: content.contentId,
-							element,
-							heldElsewhere:
-								heldElsewhere.has(content.contentId) && !ownUnsaved.includes(content.contentId),
-							label: shown.label,
-							tabId: fileContentTab(shown, workspaceMachine)?.id ?? null,
-							titleActions,
-						};
+						// A file a layout placed by its path shows once a window names its view, as a file
+						// shows once it loads.
+						if (shown.editor === null) return [];
+						return [
+							{
+								actionScopeId: panelFileActionScopeId(content.contentId),
+								contentId: content.contentId,
+								element,
+								heldElsewhere:
+									heldElsewhere.has(content.contentId) && !ownUnsaved.includes(content.contentId),
+								label: shown.label,
+								tabId: fileContentTab(shown, workspaceMachine)?.id ?? null,
+								titleActions,
+							},
+						];
 					}),
 		[areas, files, heldElsewhere, ownUnsaved, pendingShown, workspaceMachine],
 	);
