@@ -120,6 +120,7 @@ export const enUSAgentConversationRequestsMessages = {
 	'agentConversationRequests.submit.failedPlain': 'Couldn’t submit. Try again.',
 	'agentConversationRequests.submit.scrollToEnd': 'Scroll down to read it all',
 	'agentConversationRequests.submit.submitting': 'Submitting…',
+	'agentConversationRequests.submit.unconfirmed': 'Not sure it took effect',
 	'agentConversationRequests.title.create': 'Create {name}?',
 	'agentConversationRequests.title.delete': 'Delete {name}?',
 	'agentConversationRequests.title.edit': 'Edit {name}?',

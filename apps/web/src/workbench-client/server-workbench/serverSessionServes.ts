@@ -17,6 +17,7 @@ type ServerSessionAction =
 	| 'place-worktrees-by-rule'
 	| 'follow-agent-confirmations'
 	| 'follow-agent-conversations'
+	| 'follow-agent-interfaces'
 	| 'follow-terminal-runtime'
 	| 'follow-update-phases'
 	| 'open-file-sessions'
@@ -38,6 +39,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// A conversation's input box sends through the Agent's terminal only where it is listed;
 	// elsewhere the conversation is only read.
 	['agent-interface-actions', ['act-on-agent-interfaces']],
+	// A conversation shows what its Agent's screen asks of the person, and answers it there, only
+	// where it is listed; elsewhere it shows in the terminal inside the conversation.
+	['agent-interface-surface', ['follow-agent-interfaces']],
 	['child-terminal-actions', ['manage-child-terminals']],
 	// The window tells the Session it is a Desktop window, which the CLI then names, only where it is
 	// listed.

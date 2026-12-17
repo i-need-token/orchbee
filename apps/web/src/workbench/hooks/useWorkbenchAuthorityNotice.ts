@@ -458,6 +458,7 @@ export function useWorkbenchAuthorityNotice(
 			agentCatalog: authority.agentCatalog,
 			agentConfirmations: authority.agentConfirmations,
 			agentConversations: authority.agentConversations,
+			agentInterfaces: authority.agentInterfaces,
 			// This hook shows their notices itself, so no one below subscribes to them again.
 			agentResumeNotices: undefined,
 			agentStartNotices: undefined,

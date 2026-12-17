@@ -450,6 +450,10 @@ export const agentConversationRequestsMessages = defineMessages({
 		'agentConversationRequests.submit.submitting',
 		'Where the buttons were while an answer is on its way to the Agent.',
 	),
+	submitUnconfirmed: message(
+		'agentConversationRequests.submit.unconfirmed',
+		'Under a request whose answer went to the Agent without its effect showing, so it may or may not have taken effect.',
+	),
 	titleCreate: message(
 		'agentConversationRequests.title.create',
 		'Title of a request to create a file; {name} is the file.',

@@ -37,7 +37,8 @@ function moveFocus(event: KeyboardEvent<HTMLOListElement>): void {
 /**
  * The answers the Agent offers, as many and in the order its terminal lists them, each a button
  * that answers with it and holds its number for the keys: in Orchbee's words with the Agent's own
- * small below where Orchbee can tell what it does, otherwise in the Agent's words alone. An option
+ * small below where Orchbee can tell what it does and the Agent words it, otherwise in the Agent's
+ * words alone. An option
  * that writes to the Agent's settings says so, and one the Agent marks dangerous is red. While the
  * answer is on its way, the chosen option stays lit and the rest gray.
  */
@@ -76,7 +77,7 @@ export function OptionList({
 										? option.original
 										: intl.formatMessage(worded.message, worded.values)}
 								</span>
-								{worded === null ? null : (
+								{worded === null || option.original === '' ? null : (
 									<span className={styles['original']}>{option.original}</span>
 								)}
 								{option.writesAgentConfig ? (

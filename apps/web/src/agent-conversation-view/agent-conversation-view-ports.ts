@@ -82,6 +82,12 @@ export type ConversationActionResult =
 	| { readonly kind: 'failed'; readonly reason: string | null };
 
 /**
+ * What became of an answer to a request: as for any action, or unconfirmed, where it went to the
+ * Agent and its effect never showed, so it may or may not have taken effect.
+ */
+type ConversationAnswerResult = ConversationActionResult | { readonly kind: 'unconfirmed' };
+
+/**
  * What became of a message: as for any action, or, for one sent into the turn under way, queued until
  * the turn ends instead, with the reason where there is one.
  */
@@ -94,9 +100,9 @@ export interface ConversationActions {
 	readonly send: (message: ConversationOutgoingMessage) => Promise<ConversationSendResult>;
 	readonly stop: () => Promise<ConversationActionResult>;
 	/** Answers the request with this id; an id that is no longer asked makes the answer void. */
-	readonly answer: (answer: PendingAnswer) => Promise<ConversationActionResult>;
+	readonly answer: (answer: PendingAnswer) => Promise<ConversationAnswerResult>;
 	/** Takes the way out of a question that the Agent offers instead of an answer. */
-	readonly dismiss: (requestId: string) => Promise<ConversationActionResult>;
+	readonly dismiss: (requestId: string) => Promise<ConversationAnswerResult>;
 	readonly setControl: (controlId: string, optionId: string) => Promise<ConversationActionResult>;
 	/** Takes a queued message back to edit it, which then waits in the input box. */
 	readonly editQueued: (messageId: string) => Promise<ConversationActionResult>;

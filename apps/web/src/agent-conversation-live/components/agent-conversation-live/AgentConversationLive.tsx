@@ -15,13 +15,18 @@ import {
 } from '../../../agent-conversation-view';
 import type {
 	AgentConversationLiveProps,
+	LiveAnswerResult,
 	LiveConversationFeed,
 	LiveInterfaceRefusal,
 	LiveTerminalActions,
 } from '../../agent-conversation-live-contract';
 
 const messages = agentConversationComposerMessages;
+/** What became of an answer to a request, as the view takes it. */
+type AnswerResult = Awaited<ReturnType<ConversationActions['answer']>>;
+
 const DONE: ConversationActionResult = { kind: 'done' };
+const UNCONFIRMED: AnswerResult = { kind: 'unconfirmed' };
 
 const REFUSALS: Readonly<Record<LiveInterfaceRefusal, MessageDescriptor>> = {
 	'agent-gone': messages.refusedAgentGone,
@@ -49,7 +54,7 @@ interface TerminalWays {
 /**
  * The view's actions for a conversation whose Agent takes them through its terminal, each refusal in
  * plain words. A screen Orchbee cannot read shows the terminal inside the conversation, where the
- * person deals with it.
+ * person deals with it; an answer whose effect never showed stays unconfirmed, never tried again.
  */
 function terminalActions(
 	intl: IntlShape,
@@ -61,7 +66,15 @@ function terminalActions(
 		if (reason === 'unknown-screen') showTerminal?.();
 		return intl.formatMessage(REFUSALS[reason]);
 	};
+	const answered = (result: LiveAnswerResult): AnswerResult => {
+		if (result.kind === 'done') return DONE;
+		return result.kind === 'unconfirmed'
+			? UNCONFIRMED
+			: { kind: 'failed', reason: refusal(result.reason) };
+	};
 	return {
+		answer: async (answer) => answered(await terminal.answer(answer)),
+		dismiss: async (requestId) => answered(await terminal.dismiss(requestId)),
 		send: async (message) => {
 			const result = await terminal.send(message);
 			switch (result.kind) {

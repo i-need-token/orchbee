@@ -709,13 +709,18 @@ export function Workbench({
 	const conversationAgents = agentPresentation.presentationConversationAgents;
 	const agentConversationPort = view.authority.agentConversations;
 	const actOnAgentInterface = view.authority.actOnAgentInterface;
+	const agentInterfaces = view.authority.agentInterfaces;
 	const agentPanelViews = view.agentPanelViews;
 	const conversationSessions = React.useMemo(
 		() =>
 			agentConversationPort === undefined
 				? undefined
-				: new WorkbenchConversationSessions(agentConversationPort, actOnAgentInterface),
-		[actOnAgentInterface, agentConversationPort],
+				: new WorkbenchConversationSessions(
+						agentConversationPort,
+						actOnAgentInterface,
+						agentInterfaces,
+					),
+		[actOnAgentInterface, agentConversationPort, agentInterfaces],
 	);
 	React.useEffect(() => () => conversationSessions?.dispose(), [conversationSessions]);
 	const touchSizes = view.touchSizes;

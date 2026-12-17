@@ -1,5 +1,6 @@
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
+import type { LiveInterfaceReading } from '../../agent-conversation-live';
 import type { LiveRecordFile } from '../../agent-transcripts';
 import type { WorkbenchAgentState } from './workbench-agent-observation';
 
@@ -64,4 +65,20 @@ export interface WorkbenchAgentConversationFollow {
  */
 export interface WorkbenchAgentConversations {
 	follow(presentationId: TerminalPresentationId): WorkbenchAgentConversationFollow;
+}
+
+/** One Panel's watch of what the Session reads of its Agent's screen, which lasts while its view shows. */
+export interface WorkbenchAgentInterfaceWatch {
+	readonly getSnapshot: () => LiveInterfaceReading;
+	readonly subscribe: (listener: () => void) => () => void;
+	/** Ends the watch, and with it the Session's reading of the Agent's screen for it. */
+	close(): void;
+}
+
+/**
+ * What the Session reads of the screens of the Agents in its terminals, only while a conversation
+ * view shows them, for what they ask of the person to show there; nothing keeps a copy.
+ */
+export interface WorkbenchAgentInterfaces {
+	watch(presentationId: TerminalPresentationId): WorkbenchAgentInterfaceWatch;
 }

@@ -73,6 +73,7 @@ import {
 	actOnServerAgentInterface,
 	ServerAgentConfirmations,
 	ServerAgentConversations,
+	ServerAgentInterfaces,
 	ServerAgentNameSource,
 	ServerAgentCatalog,
 	ServerLeaving,
@@ -242,6 +243,11 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 */
 	readonly agentInterfaceActions?: boolean | undefined;
 	/**
+	 * Whether the Session's Server reads its Agents' screens for a conversation view, as its handshake
+	 * answer lists `agent-interface-surface`. Without it, what an Agent asks shows in its terminal.
+	 */
+	readonly agentInterfaceSurface?: boolean | undefined;
+	/**
 	 * Whether the Session's Server publishes `workbench.terminal-runtime`, as its handshake answer
 	 * lists `terminal-runtime`. Without it, every terminal keeps its own recovery.
 	 */
@@ -302,6 +308,7 @@ export function createServerWorkbenchRuntime({
 	agentConfirmations = false,
 	agentConversations,
 	agentInterfaceActions = false,
+	agentInterfaceSurface = false,
 	applicationLocaleSource,
 	connection,
 	defaultDirectory,
@@ -482,6 +489,9 @@ export function createServerWorkbenchRuntime({
 					agentConversations.followRecord,
 					agentConversations.remote,
 				);
+	const interfaces = agentInterfaceSurface
+		? new ServerAgentInterfaces(connection, session)
+		: undefined;
 	const terminalRuntimeSource = terminalRuntime
 		? new ServerTerminalRuntime({ connection, sessionId: session.snapshot.sessionId })
 		: undefined;
@@ -502,6 +512,7 @@ export function createServerWorkbenchRuntime({
 		agentCatalog,
 		agentConfirmations: confirmations,
 		agentConversations: conversations,
+		agentInterfaces: interfaces,
 		configuredCommands: configuredCommands.commands,
 		defaultDirectory,
 		defaultWorkspaceLabel: () =>
@@ -605,6 +616,7 @@ export function createServerWorkbenchRuntime({
 		agentObservationSource.reopenClosed();
 		confirmations?.reopenClosed();
 		conversations?.reopenClosed();
+		interfaces?.reopenClosed();
 		titleSource.reopenClosed();
 	});
 	const windowTitle =
@@ -810,6 +822,7 @@ export function createServerWorkbenchRuntime({
 					() => agentObservationSource.dispose(),
 					() => confirmations?.dispose(),
 					() => conversations?.dispose(),
+					() => interfaces?.dispose(),
 					() => titleSource.dispose(),
 					() => workspaceLocationSource.dispose(),
 					() => terminalLastLines.dispose(),

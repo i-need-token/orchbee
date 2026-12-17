@@ -28,6 +28,7 @@ export { actOnServerAgentInterface } from './actOnServerAgentInterface';
 export { ServerAgentConfirmations } from './ServerAgentConfirmations';
 export { ServerAgentConversations } from './ServerAgentConversations';
 export type { FollowServerAgentRecord } from './ServerAgentConversations';
+export { ServerAgentInterfaces } from './ServerAgentInterfaces';
 export { ServerAgentNameSource } from './ServerAgentNameSource';
 export { ServerTerminalAgentSource } from './ServerTerminalAgentSource';
 export { ServerTerminalDefaultSettingsClient } from './ServerTerminalDefaultSettingsClient';

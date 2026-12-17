@@ -537,6 +537,10 @@ async function run(
 			bootstrap.negotiatedCapabilities,
 			'act-on-agent-interfaces',
 		),
+		agentInterfaceSurface: serverSessionServes(
+			bootstrap.negotiatedCapabilities,
+			'follow-agent-interfaces',
+		),
 		machineHome: serverSessionServes(bootstrap.negotiatedCapabilities, 'name-machine-home'),
 		machinePlacement: serverSessionServes(bootstrap.negotiatedCapabilities, 'change-machine'),
 		worktreesPath: serverSessionServes(bootstrap.negotiatedCapabilities, 'place-worktrees-by-rule'),

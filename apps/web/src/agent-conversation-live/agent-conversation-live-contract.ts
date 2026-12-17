@@ -6,6 +6,7 @@ import type {
 	AgentConversationViewPorts,
 	ConversationFeed,
 	ConversationOutgoingMessage,
+	PendingAnswer,
 } from '../agent-conversation-view';
 import type { LiveRecordFile } from '../agent-transcripts';
 
@@ -36,18 +37,110 @@ export interface LiveConversation {
 	 * with in the Agent's terminal; the line lasts as long as the conversation shows.
 	 */
 	noteHandledInTerminal(): void;
+	/** What the Session reads of the Agent's screen now, which the conversation shows as cards where it can. */
+	setInterface(reading: LiveInterfaceReading): void;
 	readContent: AgentConversationViewPorts['readContent'];
 	dispose(): void;
 }
 
-/** What the person asks Orchbee to do on the Agent's screen in its terminal, as they decided it. */
+/**
+ * What the person asks Orchbee to do on the Agent's screen in its terminal, as they decided it: each
+ * carries what they saw, which the Agent's screen must still show for a key to go in.
+ */
 export type LiveInterfaceIntent =
 	/** Types the message into the Agent's input box and presses Enter. */
 	| { readonly kind: 'send'; readonly text: string }
 	/** Sends the message the Agent queued with this text into the turn under way. */
 	| { readonly kind: 'send-now'; readonly text: string }
 	/** Stops the turn under way. */
-	| { readonly kind: 'stop' };
+	| { readonly kind: 'stop' }
+	/** Chooses an option of the question the Agent asks alone, which answers it. */
+	| {
+			readonly kind: 'answer';
+			readonly question: string;
+			readonly option: number;
+			readonly label: string;
+	  }
+	/** Answers the question the Agent asks alone in the person's own words. */
+	| { readonly kind: 'write-in'; readonly question: string; readonly text: string }
+	/** Passes over the question the Agent asks alone. */
+	| { readonly kind: 'skip'; readonly question: string }
+	/** Chooses an option of the confirmation the Agent shows for a command or a file write. */
+	| {
+			readonly kind: 'choose';
+			readonly dialog: LiveInterfaceDialog;
+			readonly subject: readonly string[];
+			readonly option: number;
+			readonly label: string;
+	  }
+	/** Approves what a subagent waits for. */
+	| { readonly kind: 'approve'; readonly name: string; readonly call: string };
+
+/** What a confirmation on the Agent's screen asks to allow. */
+type LiveInterfaceDialog = 'command' | 'file-write';
+
+/** What an option on the Agent's screen does, where the Session's reading of the screen knows. */
+type LiveInterfaceMeaning =
+	| 'allow'
+	| 'allow-always'
+	| 'allow-in-conversation'
+	| 'deny'
+	| 'exit'
+	| 'trust'
+	| 'write-in';
+
+/** One option as the Agent draws it, in its order. */
+export interface LiveInterfaceOption {
+	/** The digit that chooses it; null where the Agent draws none. */
+	readonly number: number | null;
+	readonly label: string;
+	/** What it does where the Session knows; null for one worded only by its label. */
+	readonly meaning: LiveInterfaceMeaning | null;
+	readonly writesSettings: boolean;
+}
+
+/** What a subagent waits for the person to approve: its name, the tool, and the call. */
+export interface LiveInterfaceSubagentRequest {
+	readonly name: string;
+	readonly tool: string;
+	readonly call: string;
+}
+
+/** What the Agent's screen shows, read whole. */
+export type LiveInterfaceSurface =
+	/** The input box, with what a subagent waits for the person to approve, where one does. */
+	| { readonly kind: 'main'; readonly subagent: LiveInterfaceSubagentRequest | null }
+	| {
+			readonly kind: 'dialog';
+			readonly dialog: LiveInterfaceDialog;
+			/** The command or the file's path, a row each as the Agent draws them. */
+			readonly subject: readonly string[];
+			readonly options: readonly LiveInterfaceOption[];
+	  }
+	| {
+			readonly kind: 'question';
+			/** Which question of how many this is, both from 1. */
+			readonly index: number;
+			readonly total: number;
+			readonly question: string;
+			readonly options: readonly LiveInterfaceOption[];
+			readonly skippable: boolean;
+			/** Whether its box for an answer of the person's own is open. */
+			readonly writing: boolean;
+	  }
+	/** The Agent asks whether to trust its folder, which only its terminal answers. */
+	| { readonly kind: 'trust' };
+
+/**
+ * What the Session reads of the Agent's screen now: a surface; a screen it cannot read, which only
+ * the terminal shows; no reading yet; or none at all, where it reads none of this Agent's screens or
+ * cannot say.
+ */
+export type LiveInterfaceReading =
+	| { readonly kind: 'read'; readonly surface: LiveInterfaceSurface }
+	| { readonly kind: 'none' }
+	| { readonly kind: 'pending' }
+	| { readonly kind: 'unknown' };
 
 /**
  * Why Orchbee did not do it, or stopped partway: the Session's reasons, the terminal no longer the
@@ -83,8 +176,12 @@ export type LiveInterfaceAct = (intent: LiveInterfaceIntent) => Promise<LiveInte
 
 export interface LiveConversationOptions {
 	readonly activity: LiveConversationActivity;
-	/** The conversation's ID, and the folder its Agent works in, from which it names files. */
-	readonly context: { readonly id: string; readonly workspace: string | null };
+	/**
+	 * The conversation's ID, and the folder its Agent works in, from which it names files. A null ID
+	 * opens the conversation of an Agent before its first message, which shows at once with nothing
+	 * in it; its record, once the Agent writes one, reads into it.
+	 */
+	readonly context: { readonly id: string | null; readonly workspace: string | null };
 	readonly source: AgentConversationSource;
 	/**
 	 * Acts on the Agent's screen for the person where the Session reads it; null where nothing can, so
@@ -106,17 +203,35 @@ export type LiveSendResult =
 	| LiveActResult
 	| { readonly kind: 'queued'; readonly reason: LiveInterfaceRefusal | null };
 
+/**
+ * What became of an answer to what the Agent's screen asks: as for any act, or the keys went and
+ * their effect never showed, so it may or may not have taken effect.
+ */
+export type LiveAnswerResult = LiveActResult | { readonly kind: 'unconfirmed' };
+
 /** What the person does in a live conversation through the Agent's terminal, answered in reasons. */
 export interface LiveTerminalActions {
 	send(message: ConversationOutgoingMessage): Promise<LiveSendResult>;
 	stop(): Promise<LiveActResult>;
 	sendQueuedNow(messageId: string): Promise<LiveActResult>;
+	/** Answers the request with this id while the Agent's screen still shows it. */
+	answer(answer: PendingAnswer): Promise<LiveAnswerResult>;
+	/** Takes the way out the Agent's screen offers instead of an answer. */
+	dismiss(requestId: string): Promise<LiveAnswerResult>;
 }
+
+/**
+ * Where what the Agent's screen asks of the person is dealt with: a card in the conversation, only
+ * the terminal, nowhere for a screen that reads as asking nothing, or null where no reading says.
+ */
+export type LiveAskedIn = 'conversation' | 'terminal' | 'nowhere' | null;
 
 /** The feed of a live conversation, with what the person can do through the Agent's terminal. */
 export interface LiveConversationFeed extends ConversationFeed {
 	/** Null where the conversation is only read. */
 	readonly terminal: LiveTerminalActions | null;
+	/** Where what the Agent's screen asks now is dealt with, which changes as `subscribe` says. */
+	readonly askedIn: () => LiveAskedIn;
 }
 
 /** What the window does with a message's files, links and code, whichever conversation shows. */

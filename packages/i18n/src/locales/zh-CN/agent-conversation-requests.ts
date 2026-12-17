@@ -116,6 +116,7 @@ export const zhCNAgentConversationRequestsMessages = {
 	'agentConversationRequests.submit.failedPlain': '没交上去，再试一次。',
 	'agentConversationRequests.submit.scrollToEnd': '往下滚动看完',
 	'agentConversationRequests.submit.submitting': '正在提交……',
+	'agentConversationRequests.submit.unconfirmed': '不确定有没有生效',
 	'agentConversationRequests.title.create': '要新建 {name} 吗？',
 	'agentConversationRequests.title.delete': '要删除 {name} 吗？',
 	'agentConversationRequests.title.edit': '要修改 {name} 吗？',

@@ -17,7 +17,6 @@ import type {
 	PlanProgress,
 } from '../../../../../../../agent-conversation-model';
 import type {
-	ConversationActionResult,
 	ConversationActions,
 	PendingAnswer,
 } from '../../../../../../agent-conversation-view-ports';
@@ -32,7 +31,7 @@ import { RequestPager } from './components/request-pager/RequestPager';
 import { useArrivalAnnouncement } from './hooks/useArrivalAnnouncement';
 import { useFocusKept } from './hooks/useFocusKept';
 import { useRequestDrafts } from './hooks/useRequestDrafts';
-import type { RequestAnswering } from './types/request-draft';
+import type { RequestAnswering, RequestFailure } from './types/request-draft';
 import { draftOf, typedText } from './utils/request-drafts';
 import styles from './PendingDock.module.css';
 
@@ -48,6 +47,10 @@ interface PendingDockProps {
 	/** Brings an item of the conversation into sight, as the plan a review is about. */
 	readonly revealItem: (itemId: string) => void;
 }
+
+type Answer = ConversationActions['answer'];
+
+const UNCONFIRMED: RequestFailure = { kind: 'unconfirmed' };
 
 /** Moves focus into the dock: to the card that shows, where its first option lands, or its line. */
 function focusIn(root: HTMLElement | null): boolean {
@@ -124,16 +127,16 @@ export const PendingDock = memo(function PendingDock({
 	if (open && questions.length === 0) setOpen(false);
 	const shown = shownOf(waiting, picked);
 	const shownQuestion = shownOf(questions, pickedQuestion);
+	// An answer whose effect never showed may still have been taken, so what was typed for it stays
+	// where it is rather than in the input box, from which it would go again.
 	const settle = useMemoizedFn(
-		(requestId: string, typed: string | null, result: ConversationActionResult) => {
+		(requestId: string, typed: string | null, result: Awaited<ReturnType<Answer>>) => {
 			if (result.kind === 'done') return;
 			if (isAsked(requestId)) {
-				change(requestId, (current) => ({
-					...current,
-					failure: { reason: result.reason },
-					sent: null,
-				}));
-			} else if (typed !== null) links.appendToDraft(typed);
+				const failure: RequestFailure =
+					result.kind === 'unconfirmed' ? UNCONFIRMED : { kind: 'failed', reason: result.reason };
+				change(requestId, (current) => ({ ...current, failure, sent: null }));
+			} else if (typed !== null && result.kind === 'failed') links.appendToDraft(typed);
 		},
 	);
 	const answer = useMemoizedFn((value: PendingAnswer) => {

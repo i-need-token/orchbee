@@ -3,6 +3,7 @@ import type {
 	WorkbenchAgentCatalogSource,
 	WorkbenchAgentConfirmations,
 	WorkbenchAgentConversations,
+	WorkbenchAgentInterfaces,
 	WorkbenchAuthority,
 	WorkbenchAuthorityChange,
 	WorkbenchAuthorityContext,
@@ -106,6 +107,8 @@ interface ServerWorkbenchAuthorityOptions {
 	readonly agentConfirmations?: WorkbenchAgentConfirmations | undefined;
 	/** Absent where the Session does not read the conversations of its Agents. */
 	readonly agentConversations?: WorkbenchAgentConversations | undefined;
+	/** Absent where the Session does not read its Agents' screens for a conversation view. */
+	readonly agentInterfaces?: WorkbenchAgentInterfaces | undefined;
 	/** Absent where this window publishes no view for a command to start from. */
 	readonly configuredCommands?: WorkbenchConfiguredCommands | undefined;
 	/** Where this Client works when nothing it shows names a directory. */
@@ -396,6 +399,7 @@ export function createServerWorkbenchAuthority({
 	agentCatalog,
 	agentConfirmations,
 	agentConversations,
+	agentInterfaces,
 	configuredCommands,
 	defaultDirectory,
 	defaultWorkspaceLabel,
@@ -487,6 +491,7 @@ export function createServerWorkbenchAuthority({
 		...(agentCatalog === undefined ? {} : { agentCatalog }),
 		...(agentConfirmations === undefined ? {} : { agentConfirmations }),
 		...(agentConversations === undefined ? {} : { agentConversations }),
+		...(agentInterfaces === undefined ? {} : { agentInterfaces }),
 		...(configuredCommands === undefined ? {} : { configuredCommands }),
 		...(terminalStopped === undefined ? {} : { terminalStopped }),
 		...(launchProfiles === undefined

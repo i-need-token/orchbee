@@ -11,7 +11,10 @@ import {
 import type {
 	WorkbenchAgentConversationFollow,
 	WorkbenchAgentConversations,
+	WorkbenchAgentInterfaces,
+	WorkbenchAgentInterfaceWatch,
 	WorkbenchConversationAbsence,
+	WorkbenchConversationProvider,
 } from '../types/workbench-agent-conversations';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 
@@ -44,6 +47,8 @@ export interface WorkbenchConversationHold {
 	readonly getSnapshot: () => WorkbenchConversationShown;
 	readonly subscribe: (listener: () => void) => () => void;
 	setActivity(activity: LiveConversationActivity): void;
+	/** The Agent that runs in the terminal now, as the Panel observes it. */
+	setProvider(provider: WorkbenchConversationProvider): void;
 	/** Leaves a line in the conversation that a screen it does not show was dealt with in the terminal. */
 	noteHandledInTerminal(): void;
 	/** Reads or loads again after a failure. */
@@ -109,10 +114,26 @@ class ConversationChunk {
 	}
 }
 
+/** The conversation read now: its ID, null for one before the Agent's first message. */
+interface OpenConversation {
+	id: string | null;
+	readonly live: LiveConversation;
+	readonly stop: () => void;
+}
+
+/** The Ports a Panel's conversation takes from the window, each absent where its Session lacks it. */
+interface ConversationPorts {
+	readonly act: AgentInterfaceAct | undefined;
+	readonly conversations: WorkbenchAgentConversations;
+	readonly interfaces: WorkbenchAgentInterfaces | undefined;
+}
+
 /**
  * The conversation of the Agent in one terminal, shared by the Panels that show it at once, as the
  * old and new layout of a Tab do while the new one takes over: the Session's follow of the record,
- * and the conversation read from it, which ends with the last hold.
+ * the conversation read from it, and, where the Session acts on Antigravity CLI's screen, its
+ * reading of that screen, all of which end with the last hold. Such an Agent's conversation shows
+ * before its first message, which the person can send from it.
  */
 class WorkbenchConversationSession {
 	/** Acts on the screen of the Agent in this terminal; null where nothing can. */
@@ -120,36 +141,43 @@ class WorkbenchConversationSession {
 	#activity: LiveConversationActivity;
 	readonly #chunk: ConversationChunk;
 	#closed = false;
-	#conversation: {
-		readonly id: string;
-		readonly live: LiveConversation;
-		readonly stop: () => void;
-	} | null = null;
+	#conversation: OpenConversation | null = null;
 	readonly #follow: WorkbenchAgentConversationFollow;
 	#holds = 0;
+	readonly #interfaces: WorkbenchAgentInterfaces | undefined;
 	readonly #listeners = new Set<() => void>();
+	readonly #presentationId: TerminalPresentationId;
+	#provider: WorkbenchConversationProvider;
 	#readAgain = true;
 	#refreshing = false;
 	#shown: WorkbenchConversationShown = LOCATING;
 	readonly #stopChunk: () => void;
 	readonly #stopFollow: () => void;
+	#watch: { readonly watch: WorkbenchAgentInterfaceWatch; readonly stop: () => void } | null = null;
 	readonly #workspace: string | null;
 
 	constructor(
-		port: WorkbenchAgentConversations,
-		act: AgentInterfaceAct | undefined,
+		ports: ConversationPorts,
 		chunk: ConversationChunk,
 		presentationId: TerminalPresentationId,
-		workspace: string | null,
-		activity: LiveConversationActivity,
+		start: {
+			readonly activity: LiveConversationActivity;
+			readonly provider: WorkbenchConversationProvider;
+			readonly workspace: string | null;
+		},
 	) {
+		const { act } = ports;
 		this.#act = act === undefined ? null : (intent) => act(presentationId, intent);
-		this.#activity = activity;
+		this.#activity = start.activity;
 		this.#chunk = chunk;
-		this.#workspace = workspace;
-		this.#follow = port.follow(presentationId);
+		this.#interfaces = ports.interfaces;
+		this.#presentationId = presentationId;
+		this.#provider = start.provider;
+		this.#workspace = start.workspace;
+		this.#follow = ports.conversations.follow(presentationId);
 		this.#stopFollow = this.#follow.subscribe(() => this.#refresh());
 		this.#stopChunk = chunk.subscribe(() => this.#refresh());
+		this.#watchScreen();
 		this.#refresh();
 	}
 
@@ -179,6 +207,13 @@ class WorkbenchConversationSession {
 		this.#conversation?.live.setActivity(activity);
 	}
 
+	setProvider(provider: WorkbenchConversationProvider): void {
+		if (provider === this.#provider) return;
+		this.#provider = provider;
+		this.#watchScreen();
+		this.#refresh();
+	}
+
 	noteHandledInTerminal(): void {
 		this.#conversation?.live.noteHandledInTerminal();
 	}
@@ -199,8 +234,38 @@ class WorkbenchConversationSession {
 		this.#stopFollow();
 		this.#stopChunk();
 		this.#follow.close();
+		this.#endWatch();
 		this.#endConversation();
 		this.#listeners.clear();
+	}
+
+	/** Whether Orchbee acts on the screen of the Agent in this terminal for the person. */
+	#acts(): boolean {
+		return this.#act !== null && this.#provider === 'antigravity';
+	}
+
+	/** Reads the Agent's screen while Orchbee acts on it, and not otherwise. */
+	#watchScreen(): void {
+		if (this.#closed) return;
+		const interfaces = this.#interfaces;
+		if (!this.#acts() || interfaces === undefined) {
+			this.#endWatch();
+			return;
+		}
+		if (this.#watch !== null) return;
+		const watch = interfaces.watch(this.#presentationId);
+		const stop = watch.subscribe(() => this.#conversation?.live.setInterface(watch.getSnapshot()));
+		this.#watch = { stop, watch };
+		this.#conversation?.live.setInterface(watch.getSnapshot());
+	}
+
+	#endWatch(): void {
+		const watched = this.#watch;
+		this.#watch = null;
+		if (watched === null) return;
+		watched.stop();
+		watched.watch.close();
+		this.#conversation?.live.setInterface({ kind: 'none' });
 	}
 
 	#refresh(): void {
@@ -216,18 +281,22 @@ class WorkbenchConversationSession {
 
 	#take(): WorkbenchConversationShown {
 		const followed = this.#follow.getSnapshot();
-		if (followed.kind !== 'located') {
+		// The Agent has no conversation yet, and takes its first message from this one.
+		const fresh = followed.kind === 'absent' && followed.reason === 'not-started' && this.#acts();
+		if (followed.kind !== 'located' && !fresh) {
 			this.#endConversation();
 			if (followed.kind === 'absent') return followed;
 			return followed.kind === 'locating' ? LOCATING : UNAVAILABLE;
 		}
-		if (followed.unreadable) {
+		if (followed.kind === 'located' && followed.unreadable) {
 			this.#endConversation();
 			return UNREADABLE;
 		}
-		if (this.#conversation !== null && this.#conversation.id !== followed.conversationId) {
-			this.#endConversation();
-		}
+		const id = followed.kind === 'located' ? followed.conversationId : null;
+		const current = this.#conversation;
+		// The conversation shown before the first message goes on in the record that message starts.
+		if (current?.id === null && id !== null && this.#acts()) current.id = id;
+		if (current !== null && current.id !== id) this.#endConversation();
 		const module = this.#chunk.module();
 		if (module === null) return this.#chunk.failed ? LOAD_FAILED : OPENING;
 		let conversation = this.#conversation;
@@ -235,18 +304,16 @@ class WorkbenchConversationSession {
 			const live = module.openLiveConversation({
 				act: this.#act,
 				activity: this.#activity,
-				context: { id: followed.conversationId, workspace: this.#workspace },
-				source: followed.provider,
+				context: { id, workspace: this.#workspace },
+				source: followed.kind === 'located' ? followed.provider : 'antigravity',
 			});
-			conversation = {
-				id: followed.conversationId,
-				live,
-				stop: live.subscribe(() => this.#refresh()),
-			};
+			conversation = { id, live, stop: live.subscribe(() => this.#refresh()) };
 			this.#conversation = conversation;
+			const watched = this.#watch;
+			if (watched !== null) live.setInterface(watched.watch.getSnapshot());
 		}
 		// While the Session finds the file again, the conversation read so far stays.
-		if (followed.record !== null) {
+		if (followed.kind === 'located' && followed.record !== null) {
 			conversation.live.update(followed.record.file, followed.record.size);
 		}
 		const reading = conversation.live.getSnapshot();
@@ -289,36 +356,37 @@ class WorkbenchConversationSession {
  * a Panel holds it.
  */
 export class WorkbenchConversationSessions {
-	readonly #act: AgentInterfaceAct | undefined;
 	readonly #chunk = new ConversationChunk();
-	readonly #port: WorkbenchAgentConversations;
+	readonly #ports: ConversationPorts;
 	readonly #sessions = new Map<string, WorkbenchConversationSession>();
 
-	/** `act` carries out what the person does in a conversation on its Agent's screen, where it can. */
-	constructor(port: WorkbenchAgentConversations, act: AgentInterfaceAct | undefined) {
-		this.#act = act;
-		this.#port = port;
+	/**
+	 * `act` carries out what the person does in a conversation on its Agent's screen, and
+	 * `interfaces` reads what that screen asks of them, where the Session serves each.
+	 */
+	constructor(
+		conversations: WorkbenchAgentConversations,
+		act: AgentInterfaceAct | undefined,
+		interfaces: WorkbenchAgentInterfaces | undefined,
+	) {
+		this.#ports = { act, conversations, interfaces };
 	}
 
 	/**
-	 * Holds the conversation of the Agent in a Panel's main terminal; `workspace` is the folder its
-	 * files are named from, and `activity` what the Agent does now.
+	 * Holds the conversation of the Agent in a Panel's main terminal: `provider` is the Agent that
+	 * runs there, `workspace` the folder its files are named from, and `activity` what it does now.
 	 */
 	hold(
 		presentationId: TerminalPresentationId,
-		workspace: string | null,
-		activity: LiveConversationActivity,
+		start: {
+			readonly activity: LiveConversationActivity;
+			readonly provider: WorkbenchConversationProvider;
+			readonly workspace: string | null;
+		},
 	): WorkbenchConversationHold {
 		let session = this.#sessions.get(presentationId);
 		if (session === undefined) {
-			session = new WorkbenchConversationSession(
-				this.#port,
-				this.#act,
-				this.#chunk,
-				presentationId,
-				workspace,
-				activity,
-			);
+			session = new WorkbenchConversationSession(this.#ports, this.#chunk, presentationId, start);
 			this.#sessions.set(presentationId, session);
 		}
 		const held = session;
@@ -336,6 +404,7 @@ export class WorkbenchConversationSessions {
 			noteHandledInTerminal: () => held.noteHandledInTerminal(),
 			retry: () => held.retry(),
 			setActivity: (next) => held.setActivity(next),
+			setProvider: (next) => held.setProvider(next),
 			subscribe: held.subscribe,
 		};
 	}

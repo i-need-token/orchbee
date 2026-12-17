@@ -1,5 +1,10 @@
 import type { PendingAnswer } from '../../../../../../../agent-conversation-view-ports';
 
+/** Why an answer did not show taken: turned back, or gone without its effect showing. */
+export type RequestFailure =
+	| { readonly kind: 'failed'; readonly reason: string | null }
+	| { readonly kind: 'unconfirmed' };
+
 /** What the person did with one question so far. */
 export interface QuestionDraft {
 	/** The options chosen, by id. */
@@ -29,8 +34,11 @@ export interface RequestDraft {
 	readonly command: string | null;
 	/** The answer on its way to the Agent: the option chosen, where there is one. */
 	readonly sent: { readonly optionId: string | null } | null;
-	/** Why the last answer did not reach the Agent, where it did not; null where it did or none was sent. */
-	readonly failure: { readonly reason: string | null } | null;
+	/**
+	 * What kept the last answer from showing taken: it did not reach the Agent, with the reason where
+	 * there is one, or its effect never showed; null where it was taken or none was sent.
+	 */
+	readonly failure: RequestFailure | null;
 }
 
 /** Answers the dock's request cards give, on their way through the dock's actions. */
