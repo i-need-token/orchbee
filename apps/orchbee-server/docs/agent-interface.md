@@ -124,8 +124,12 @@ Measured on agy 1.5.32 under Windows:
   started, reads the first 4 KiB of each, and keeps nothing but the version: that of the one log
   that names the run's process. With no such log, or several, the version is unknown. So it is for
   a run started with another home or `--log-file`, or on another machine.
-- A digit in a confirmation or a question chooses that option and submits it. Choosing the
-  option that writes an answer opens a `Your answer:` field in the question.
+- A digit in a confirmation or a question chooses that option and submits it, whichever is
+  marked. Choosing the option that writes an answer opens a `Your answer:` field in the question.
+- That field shows three rows and scrolls without a sign of it, so of a longer answer it shows
+  the end: `write-in` presses Enter once the field shows the end of its text. In a window too low
+  for the question with its field open, agy draws only part of the two, so there `write-in` ends
+  as `unsupported` before its first key.
 - Questions asked together are one form, shown one at a time. An answer goes on to the next
   question, and the last one submits the form; Esc skips only the question shown. An option chosen
   before carries `✓ ` when a person goes back to its question.
@@ -160,6 +164,10 @@ Measured on agy 1.5.32 under Windows:
 - Under `toolPermission: strict`, file writes ask too, and a command dialog has two options;
   otherwise a command dialog has four, and the third writes the setting that allows the command
   from then on.
+- A turn is over while a command it started still runs in the background. agy then draws no
+  spinner, gives the command a row under the prompt box, counts it in the footer as `1 task(s)`,
+  and takes every key and command as on any idle prompt box, so the surface is not `busy` and no
+  intent waits. A sub-agent at work has a row there too, which a mode switch heeds.
 - agy draws every key hint from the person's keybindings.
 - In some sessions agy draws a usage row, `Ctx: …`, under the footer of every surface, and its
   numbers move on their own.

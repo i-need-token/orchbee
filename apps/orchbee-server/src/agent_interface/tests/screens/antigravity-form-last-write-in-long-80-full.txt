@@ -1,0 +1,25 @@
+size=80x24 cursor=71,20
+
+  Added "buy bread" as the fourth errand in notes.txt.
+
+─────────────────────────────────────────────────────────────────────────────
+> list the files in this folder
+
+  The folder holds two files: notes.txt and todo.txt.
+
+Question
+────────────────────────────────────────────────────────────────────────────────
+
+Question 3/3: Which pet do you prefer?
+
+  1. Cat
+  2. Dog
+> 3. Write-in...
+
+  Your answer:
+  seat, a quiet parrot that likes the window seat, a quiet parrot that likes
+  the window seat, a quiet parrot that likes the window seat, a quiet parrot
+  that likes the window seat, a quiet parrot that likes the window seat
+
+  enter Submit All · esc Back
+esc to cancel                                             example/model-flash-01

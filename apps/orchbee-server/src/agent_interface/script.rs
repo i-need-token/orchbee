@@ -7,7 +7,9 @@ mod walk;
 
 use orchbee_capability_node_protocol::SendRegionKey;
 
-use super::{Anchor, Composer, DialogKind, Main, Mode, PageRequest, SubagentRequest, Surface};
+use super::{
+    Anchor, Answer, Composer, DialogKind, Main, Mode, PageRequest, SubagentRequest, Surface,
+};
 use walk::Walk;
 
 /// What a person asked for, with what they saw when they decided.
@@ -256,6 +258,21 @@ fn held(main: &Main, text: &str) -> Held {
     if all {
         Held::Whole
     } else if part {
+        Held::Part
+    } else {
+        Held::Other
+    }
+}
+
+/// How much of `text` a question's answer field holds. A field with every row taken may have
+/// scrolled, and then shows the end of what it holds.
+fn answered(answer: &Answer, text: &str) -> Held {
+    let (whole, shown) = (compact(text), compact(&answer.text));
+    if shown.is_empty() {
+        Held::Nothing
+    } else if whole == shown || (answer.full && whole.ends_with(&shown)) {
+        Held::Whole
+    } else if whole.starts_with(&shown) || (answer.full && whole.contains(&shown)) {
         Held::Part
     } else {
         Held::Other
@@ -527,7 +544,7 @@ impl Script {
             (Intent::WriteIn { question, text }, 0, Surface::Question(asked))
                 if asked.text == *question && asked.answer.is_none() =>
             {
-                if compact(text).is_empty() {
+                if compact(text).is_empty() || !asked.roomy {
                     return Refuse(Stop::Unsupported);
                 }
                 match asked.options.last() {
@@ -538,13 +555,16 @@ impl Script {
                 }
             }
             (Intent::WriteIn { question, text }, 1, Surface::Question(asked))
-                if asked.text == *question && asked.answer.as_deref() == Some("") =>
+                if asked.text == *question
+                    && (asked.answer.as_ref()).is_some_and(|answer| answer.text.is_empty()) =>
             {
-                Go(StepKey::Paste(text.clone()), Anchor::Block)
+                // The field shows a last line without text as a row of its own.
+                Go(StepKey::Paste(text.trim_end().to_owned()), Anchor::Block)
             }
             (Intent::WriteIn { question, text }, 2, Surface::Question(asked))
                 if asked.text == *question
-                    && asked.answer.as_deref().map(compact) == Some(compact(text)) =>
+                    && (asked.answer.as_ref())
+                        .is_some_and(|answer| matches!(answered(answer, text), Held::Whole)) =>
             {
                 Go(StepKey::Key(SendRegionKey::Enter), Anchor::Block)
             }
@@ -783,7 +803,7 @@ impl Script {
             }
             (Intent::WriteIn { question, .. }, 0) => match surface {
                 Surface::Question(shown) if shown.text == *question => match &shown.answer {
-                    Some(answer) if answer.is_empty() => Effect::Met,
+                    Some(answer) if answer.text.is_empty() => Effect::Met,
                     None => Effect::Pending,
                     Some(_) => Effect::Broken,
                 },
@@ -791,10 +811,11 @@ impl Script {
             },
             (Intent::WriteIn { question, text }, _) => match surface {
                 Surface::Question(shown) if shown.text == *question => {
-                    match shown.answer.as_deref().map(compact) {
-                        Some(answer) if answer == compact(text) => Effect::Met,
-                        Some(answer) if compact(text).starts_with(&answer) => Effect::Pending,
-                        _ => Effect::Broken,
+                    match shown.answer.as_ref().map(|answer| answered(answer, text)) {
+                        Some(Held::Whole) => Effect::Met,
+                        // agy may draw a long paste in more than one frame.
+                        Some(Held::Part | Held::Nothing) => Effect::Pending,
+                        Some(Held::Other) | None => Effect::Broken,
                     }
                 }
                 _ => Effect::Broken,

@@ -226,7 +226,7 @@ options = [{ meaning = "allow" }, { meaning = "deny" }]
 
 # A question from the agent, alone or one of a form that moves on with each answer and is submitted
 # with its last one; an option chosen before carries a check mark. Its last option opens a field for
-# an answer of one's own.
+# an answer of one's own, and while it is marked the hint words Enter for it.
 [[surface]]
 name = "question"
 versions = { from = "1.5.32" }
@@ -234,13 +234,14 @@ top = 'Question'
 volatile = ["usage"]
 rows = [
 	'{question}',
-	'  ↑/↓ Navigate · (?:(?:← Back · )?(?:→ Next · )?enter Select|← Back · enter Submit All) · (?P<skip_key>\S+) Skip\n',
+	'  ↑/↓ Navigate · (?:(?:← Back · )?(?:→ Next · )?enter (?:Select|Write-in)|← Back · enter Submit All) · (?P<skip_key>\S+) Skip\n',
 	'{dialog_footer}',
 	'{usage}',
 ]
 last_option = { meaning = "write-in" }
 
-# The same question with that field open.
+# The same question with that field open. The field shows three rows and scrolls, so of a longer
+# answer it shows the end.
 [[surface]]
 name = "question-write-in"
 versions = { from = "1.5.32" }

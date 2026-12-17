@@ -1,0 +1,19 @@
+size=80x18 cursor=2,12
+  The folder holds two files: notes.txt and todo.txt.
+
+Question
+────────────────────────────────────────────────────────────────────────────────
+
+Question 1/1: Which color do you prefer?
+
+  1. Red
+  2. Blue
+> 3. Write-in...
+
+  Your answer:
+
+
+
+
+  enter Submit · esc Back
+esc to cancel                                             example/model-flash-01

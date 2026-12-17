@@ -35,6 +35,8 @@ const RECORDED: &[(&str, &str)] = recorded![
     "accept-edits-effort-80-full",
     "accept-edits-queued-48-full",
     "accept-edits-queued-80-full",
+    "background-48-normal",
+    "background-80-full",
     "command-120-full",
     "command-120-normal",
     "command-200-full",
@@ -70,6 +72,11 @@ const RECORDED: &[(&str, &str)] = recorded![
     "draft-long-low-80-normal",
     "draft-long-words-48-normal",
     "error-120-normal",
+    "form-first-marked-80-full",
+    "form-last-marked-80-full",
+    "form-last-write-in-long-48-full",
+    "form-last-write-in-long-80-full",
+    "form-middle-marked-120-full",
     "idle-120-full",
     "idle-120-normal",
     "idle-200-full",
@@ -127,6 +134,9 @@ const RECORDED: &[(&str, &str)] = recorded![
     "question-200-normal",
     "question-80-full",
     "question-80-normal",
+    "question-low-80-full",
+    "question-marked-48-full",
+    "question-marked-80-normal",
     "queued-120-full",
     "queued-120-normal",
     "queued-200-full",
@@ -298,6 +308,7 @@ const RECORDED: &[(&str, &str)] = recorded![
     "write-in-120-normal",
     "write-in-200-normal",
     "write-in-80-normal",
+    "write-in-low-80-full",
     "write-in-typed-120-normal",
 ];
 
@@ -322,6 +333,11 @@ fn tall_message(paragraph: bool) -> String {
     } else {
         format!("{request}\n{}", things.join("\n"))
     }
+}
+
+/// The answer in the `form-last-write-in-long` recordings, longer than the field that holds it.
+fn long_answer() -> String {
+    ["a quiet parrot that likes the window seat"; 12].join(", ")
 }
 
 /// A recording's screen: its first line is `size=CxR cursor=X,Y`, then one line per row.

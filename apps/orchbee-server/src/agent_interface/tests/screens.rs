@@ -5,7 +5,7 @@ use super::super::{
     OptionMeaning, PageRequest, Queued, Reading, Recognizers, Screen, SubagentPage,
     SubagentRequest, Surface, interface,
 };
-use super::{Capture, RECORDED, STOP_LINE, capture, recording, tall_message};
+use super::{Capture, RECORDED, STOP_LINE, capture, long_answer, recording, tall_message};
 use crate::agent_screen::Version;
 use orchbee_workbench_protocol::{
     AgentInterface, AgentInterfaceModel, AgentInterfaceModels, AgentInterfaceSurface,
@@ -467,9 +467,34 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 ..idle()
             });
         }
-        "question" | "question-long" | "question-wide" | "question-path" | "write-in"
-        | "write-in-typed" | "form-first" | "form-answered" | "form-middle" | "form-last"
-        | "form-last-write-in" => {
+        // agy counts a command left running in the background and draws a row for it, and no turn
+        // is at work.
+        "background" => {
+            assert!(capture.rows[footer - 2].ends_with(" running"), "{name}");
+            main(idle());
+            let Surface::Main(read) = &reading.surface else {
+                unreachable!()
+            };
+            assert!(!read.busy() && !read.working(), "{name}");
+        }
+        "question"
+        | "question-long"
+        | "question-wide"
+        | "question-path"
+        | "question-marked"
+        | "question-low"
+        | "write-in"
+        | "write-in-typed"
+        | "write-in-low"
+        | "form-first"
+        | "form-first-marked"
+        | "form-answered"
+        | "form-middle"
+        | "form-middle-marked"
+        | "form-last"
+        | "form-last-marked"
+        | "form-last-write-in"
+        | "form-last-write-in-long" => {
             let Surface::Question(asked) = &reading.surface else {
                 panic!("{name} reads {:?}", reading.surface)
             };
@@ -485,33 +510,56 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                     "Which folder should hold the report?",
                     [PATH_OPTION, "Keep it here"],
                 ),
-                "form-first" => ((1, 3), "Which season do you prefer?", ["Spring", "Autumn"]),
+                "form-first" | "form-first-marked" => {
+                    ((1, 3), "Which season do you prefer?", ["Spring", "Autumn"])
+                }
                 // agy marks the option chosen before.
                 "form-answered" => (
                     (1, 3),
                     "Which season do you prefer?",
                     ["Spring", "✓ Autumn"],
                 ),
-                "form-middle" => ((2, 3), "Which meal do you prefer?", ["Breakfast", "Dinner"]),
-                "form-last" | "form-last-write-in" => {
-                    ((3, 3), "Which pet do you prefer?", ["Cat", "Dog"])
+                "form-middle" | "form-middle-marked" => {
+                    ((2, 3), "Which meal do you prefer?", ["Breakfast", "Dinner"])
                 }
-                _ if full => ((1, 1), "Which color do you prefer?", ["Red", "Blue"]),
+                "form-last"
+                | "form-last-marked"
+                | "form-last-write-in"
+                | "form-last-write-in-long" => ((3, 3), "Which pet do you prefer?", ["Cat", "Dog"]),
+                _ if full || surface == "question-marked" => {
+                    ((1, 1), "Which color do you prefer?", ["Red", "Blue"])
+                }
                 _ => ((1, 1), "Which drink do you prefer?", ["Tea", "Coffee"]),
             };
             assert_eq!((asked.index, asked.total), place, "{name}");
             assert_eq!(asked.text, question, "{name}");
             let labels = [labels[0], labels[1], "Write-in..."];
             assert_eq!(asked.options, choices(&labels), "{name}");
+            let answered = asked.answer.as_ref();
             let (marked, skip, answer) = match surface {
-                "write-in" | "form-last-write-in" => (2, None, Some("")),
+                "write-in" | "write-in-low" | "form-last-write-in" => (2, None, Some("")),
                 "write-in-typed" => (2, None, Some("green tea please")),
+                // The field shows the end of an answer longer than its three rows.
+                "form-last-write-in-long" => {
+                    let shown = answered.map_or("", |answer| answer.text.as_str());
+                    assert_eq!(shown.split('\n').count(), 3, "{name}");
+                    assert!(long_answer().ends_with(&shown.replace('\n', " ")), "{name}");
+                    (2, None, Some(shown))
+                }
+                // A person has the option marked that opens the field.
+                _ if surface.ends_with("-marked") => (2, Some("esc"), None),
                 "form-answered" => (1, Some("esc"), None),
                 _ => (0, Some("esc"), None),
             };
             assert_eq!(asked.marked, marked, "{name}");
             assert_eq!(asked.skip_key.as_deref(), skip, "{name}");
-            assert_eq!(asked.answer.as_deref(), answer, "{name}");
+            assert_eq!(answered.map(|shown| shown.text.as_str()), answer, "{name}");
+            assert_eq!(
+                answered.is_some_and(|shown| shown.full),
+                surface == "form-last-write-in-long",
+                "{name}"
+            );
+            assert!(asked.roomy, "{name}");
             assert_eq!(
                 reading.meanings(),
                 meanings(&[None, None, Some((Meaning::WriteIn, false))]),
@@ -704,6 +752,12 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
             "a page whose prompt spells a request too",
             edited("page-request-120-full", &|rows| {
                 rows[6] = "  ⚠ Approval Required".into();
+            }),
+        ),
+        (
+            "a question with its answer field in a window one row too low",
+            edited("write-in-low-80-full", &|rows| {
+                rows.pop();
             }),
         ),
         (
