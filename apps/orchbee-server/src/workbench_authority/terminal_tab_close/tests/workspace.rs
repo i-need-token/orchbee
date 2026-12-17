@@ -548,6 +548,7 @@ pub(super) fn float_one_tab(
     );
     layout.floating.push(FloatingArea::Tabs {
         terminal_context_id: floating.clone(),
+        raised: false,
     });
     workspace.layout = Some(layout);
     load(authority, snapshot);

@@ -101,7 +101,8 @@ fn a_floated_panel_keeps_its_workspace_and_merges_back() {
     assert_eq!(
         layout.floating,
         vec![FloatingArea::Tabs {
-            terminal_context_id: first.clone()
+            terminal_context_id: first.clone(),
+            raised: false,
         }]
     );
     assert!(matches!(

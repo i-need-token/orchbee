@@ -246,10 +246,11 @@ brings its Area back.
 A Workspace's floating Areas of Tabs are boxes that draw live, or a picture-in-picture, as the
 [shell layout](tui-shell-layout.md#floating-windows) draws them. How each floating Area shows,
 where its box stands and their order are this window's alone and never reach the Server: a floating
-Area another window creates starts here as picture-in-picture, a reconnect to the same Session keeps
-them as they were, and a restart shows the layout. An expanded floating Area returns to its box when
-the focus leaves it. A picture-in-picture attaches at most a read-only viewer, for the last line it
-shows, so its terminal keeps its size and takes no input.
+Area another window creates starts here as picture-in-picture, one a command opens while this window
+runs starts as a box, without the focus, a reconnect to the same Session keeps them as they were, and
+a restart shows the layout. An expanded floating Area returns to its box when the focus leaves it. A
+picture-in-picture attaches at most a read-only viewer, for the last line it shows, so its terminal
+keeps its size and takes no input.
 
 Shrinking a floating Area shows the layout again, at the Area of Tabs this window focused last in
 its place there, and merging one joins its Tabs to the end of that Area. A floating window this

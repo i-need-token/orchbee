@@ -188,6 +188,7 @@ impl Built<'_> {
         Ok(match area {
             WorkbenchFloatingAreaTemplate::Tabs { tabs } => FloatingArea::Tabs {
                 terminal_context_id: self.tabs(tabs)?,
+                raised: false,
             },
             WorkbenchFloatingAreaTemplate::FileBar { side } => FloatingArea::FileBar {
                 area_id: self.file_bar.clone(),

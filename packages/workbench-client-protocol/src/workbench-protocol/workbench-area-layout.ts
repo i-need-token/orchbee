@@ -16,6 +16,15 @@ interface WorkbenchTabsArea {
 	readonly terminalContextId: WorkbenchTerminalContextId;
 }
 
+/**
+ * A floating Area of Tabs, with whether a command opened it for every window to show: a window it
+ * appears in while that window runs shows it as a window, where one a person floated elsewhere starts
+ * as picture in picture.
+ */
+interface WorkbenchFloatingTabsArea extends WorkbenchTabsArea {
+	readonly raised?: boolean | undefined;
+}
+
 /** A Workspace's one File Bar. */
 interface WorkbenchFileBarArea {
 	readonly areaId: WorkbenchAreaId;
@@ -48,7 +57,9 @@ export type WorkbenchAreaNode = WorkbenchAreaSplit | WorkbenchFileBarArea | Work
  * the Workspace and its File Bar appear once, and the tree holds an Area of Tabs.
  */
 export interface WorkbenchWorkspaceLayout {
-	readonly floating?: readonly (WorkbenchFloatingFileBarArea | WorkbenchTabsArea)[] | undefined;
+	readonly floating?:
+		| readonly (WorkbenchFloatingFileBarArea | WorkbenchFloatingTabsArea)[]
+		| undefined;
 	readonly root: WorkbenchAreaNode;
 }
 

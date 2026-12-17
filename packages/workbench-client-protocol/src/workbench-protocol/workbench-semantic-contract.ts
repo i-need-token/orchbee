@@ -642,6 +642,18 @@ export const WorkbenchPanelNodeSchema: z.ZodType<WorkbenchPanelNode> = z.lazy(()
 const WorkbenchTabsAreaSchema = z
 	.strictObject({ kind: z.literal('tabs'), terminalContextId: WorkbenchTerminalContextIdSchema })
 	.readonly();
+/**
+ * A floating Area of Tabs, with whether a command opened it for every window to show: a window it
+ * appears in while that window runs shows it as a window, where one a person floated elsewhere starts
+ * as picture in picture.
+ */
+const WorkbenchFloatingTabsAreaSchema = z
+	.strictObject({
+		kind: z.literal('tabs'),
+		raised: z.boolean().optional(),
+		terminalContextId: WorkbenchTerminalContextIdSchema,
+	})
+	.readonly();
 const WorkbenchFileBarAreaSchema = z
 	.strictObject({ areaId: WorkbenchAreaIdSchema, kind: z.literal('file-bar') })
 	.readonly();
@@ -687,7 +699,10 @@ const WorkbenchWorkspaceLayoutSchema: z.ZodType<WorkbenchWorkspaceLayout> = z
 	.strictObject({
 		floating: z
 			.array(
-				z.discriminatedUnion('kind', [WorkbenchTabsAreaSchema, WorkbenchFloatingFileBarAreaSchema]),
+				z.discriminatedUnion('kind', [
+					WorkbenchFloatingTabsAreaSchema,
+					WorkbenchFloatingFileBarAreaSchema,
+				]),
 			)
 			.max(WORKBENCH_MAXIMUM_AREAS_PER_WORKSPACE)
 			.readonly()

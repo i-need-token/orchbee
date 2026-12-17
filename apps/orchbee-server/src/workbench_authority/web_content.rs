@@ -90,8 +90,8 @@ enum Landing {
         tab_id: WorkbenchTabId,
         panel_id: WorkbenchPanelId,
     },
-    /// A new floating Area.
-    Float,
+    /// A new floating Area, `raised` in every window when a command asks for that.
+    Float { raised: bool },
 }
 
 impl Landing {
@@ -106,7 +106,7 @@ impl Landing {
                 terminal_context_id,
                 ..
             } => Some(terminal_context_id),
-            Self::Area { .. } | Self::Float => None,
+            Self::Area { .. } | Self::Float { .. } => None,
         }
     }
 
@@ -115,7 +115,7 @@ impl Landing {
             Self::Tab { .. } => WebContentPlacement::NewTab,
             Self::Area { .. } => WebContentPlacement::NewArea,
             Self::Split { .. } => WebContentPlacement::Split,
-            Self::Float => WebContentPlacement::Float,
+            Self::Float { .. } => WebContentPlacement::Float,
         }
     }
 }
@@ -248,7 +248,7 @@ impl WorkbenchAuthority {
                 }
                 docked_area::explicit_identity_count(workspace) + 7
             }
-            Landing::Float => floating_area::identity_count(workspace)? + 2,
+            Landing::Float { .. } => floating_area::identity_count(workspace)? + 2,
         };
         let count = shape + u128::from(page.profile.is_none());
         let top = allocate(*last_identity, count)?;
@@ -338,10 +338,14 @@ impl WorkbenchAuthority {
                 });
                 (terminal_context_id, tab_id)
             }
-            Landing::Float => {
+            Landing::Float { raised } => {
                 let tab_id = parse(WorkbenchTabId::parse, top - 2)?;
-                let terminal_context_id =
-                    floating_area::open(candidate, &workspace.terminal_context_id, top - 2)?;
+                let terminal_context_id = floating_area::open(
+                    candidate,
+                    &workspace.terminal_context_id,
+                    top - 2,
+                    *raised,
+                )?;
                 context_mut(candidate, &terminal_context_id)?
                     .tabs
                     .push(first_tab(tab_id.clone(), root));
@@ -384,7 +388,7 @@ impl WorkbenchAuthority {
                 self.open_close_fences_context(&workspace.terminal_context_id)
                     || self.open_close_fences_context(beside)
             }
-            Landing::Float => self.open_close_fences_context(&workspace.terminal_context_id),
+            Landing::Float { .. } => self.open_close_fences_context(&workspace.terminal_context_id),
         }
     }
 }
@@ -417,9 +421,9 @@ fn route(
                 fallback: None,
             });
         }
-        WorkbenchWebOpenDestination::Float {} => {
+        WorkbenchWebOpenDestination::Float { raised } => {
             return Ok(Route {
-                landing: Landing::Float,
+                landing: Landing::Float { raised: *raised },
                 fallback: None,
             });
         }

@@ -124,6 +124,9 @@ export function projectServerSnapshot(
 				workspace.layout === undefined
 					? undefined
 					: shownDockedLayout(projectDockedArea(workspace.layout.root), emptiedAreas);
+			const raised = (workspace.layout?.floating ?? []).flatMap((area) =>
+				area.kind === 'tabs' && area.raised === true ? [area.terminalContextId] : [],
+			);
 			return {
 				directory: projectWorkspaceDirectory(workspace, directories),
 				floatingTerminalContextIds: (workspace.layout?.floating ?? []).flatMap((area) =>
@@ -136,6 +139,7 @@ export function projectServerSnapshot(
 				...(layout === undefined ? {} : { layout }),
 				name: workspace.label,
 				projectId: workspace.projectId,
+				...(raised.length === 0 ? {} : { raisedTerminalContextIds: raised }),
 				// The first docked Area of Tabs the window shows.
 				terminalContextId:
 					(layout === undefined ? undefined : listDockedAreaContexts(layout)[0]) ??

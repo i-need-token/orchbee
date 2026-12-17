@@ -190,7 +190,9 @@ impl WorkbenchClientState {
                             direction: WorkbenchPanelSplitDirection::Right,
                         }
                     }
-                    ContentDestination::Float => WorkbenchContentMoveDestination::Float {},
+                    ContentDestination::Float => {
+                        WorkbenchContentMoveDestination::Float { raised: false }
+                    }
                     ContentDestination::Area(context) => {
                         (Some(context) != self.cache.terminal_context_id()).then_some(())?;
                         WorkbenchContentMoveDestination::NewTab {

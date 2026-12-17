@@ -31,6 +31,7 @@ pub(super) fn float_area(snapshot: &mut Snapshot, context: WorkbenchTerminalCont
         .floating
         .push(FloatingArea::Tabs {
             terminal_context_id: context,
+            raised: false,
         });
 }
 

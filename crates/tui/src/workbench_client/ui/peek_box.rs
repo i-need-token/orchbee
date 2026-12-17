@@ -248,7 +248,7 @@ impl WorkbenchClientUi {
                 tab_id: member.tab.clone(),
                 panel_id: member.panel.clone(),
             },
-            Place::Float => WorkbenchWebOpenDestination::Float {},
+            Place::Float => WorkbenchWebOpenDestination::Float { raised: false },
             Place::NewTab => {
                 // The new Tab goes right after the terminal's.
                 let index = snapshot

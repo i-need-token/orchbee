@@ -121,6 +121,7 @@ fn relocated(
                     terminal_context_id,
                 } => FloatingArea::Tabs {
                     terminal_context_id,
+                    raised: false,
                 },
                 AreaNode::FileBar { area_id } => FloatingArea::FileBar { area_id, side },
                 AreaNode::Split { .. } => return Err(PlanFailure::Internal),
@@ -233,6 +234,7 @@ fn floating_index(layout: &WorkspaceLayout, leaf: &AreaNode) -> Option<usize> {
             (
                 FloatingArea::Tabs {
                     terminal_context_id,
+                    ..
                 },
                 AreaNode::Tabs {
                     terminal_context_id: docked,

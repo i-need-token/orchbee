@@ -60,7 +60,12 @@ pub enum WorkbenchContentMoveDestination {
         index: Option<WorkbenchTabInsertIndex>,
     },
     /// A new floating Area of the source Workspace, holding one Tab with one Panel.
-    Float {},
+    Float {
+        /// Whether every window shows it as a window from the start, as a command asks, instead of
+        /// as picture in picture.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        raised: bool,
+    },
 }
 
 /// Where `content.file.open` puts a new file content.

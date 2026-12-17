@@ -269,6 +269,7 @@ pub(super) fn placed<'a>(
                     WorkbenchFloatingAreaTemplate::Tabs { tabs },
                     FloatingArea::Tabs {
                         terminal_context_id,
+                        ..
                     },
                 ) => self.area(tabs, terminal_context_id),
                 (

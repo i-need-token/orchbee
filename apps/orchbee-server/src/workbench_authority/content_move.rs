@@ -81,7 +81,7 @@ impl WorkbenchAuthority {
                     .as_ref()
                     .unwrap_or(&source.terminal_context_id),
             ),
-            WorkbenchContentMoveDestination::Float {} => None,
+            WorkbenchContentMoveDestination::Float { .. } => None,
         };
         let target = target_context_id
             .map(|identity| context(snapshot, identity))
@@ -98,7 +98,7 @@ impl WorkbenchAuthority {
                     .then_some(source_position),
             )?,
             WorkbenchContentMoveDestination::Split { .. }
-            | WorkbenchContentMoveDestination::Float {} => NewTabPlace::default(),
+            | WorkbenchContentMoveDestination::Float { .. } => NewTabPlace::default(),
         };
         let count = match destination {
             WorkbenchContentMoveDestination::Split {
@@ -125,7 +125,7 @@ impl WorkbenchAuthority {
                 4
             }
             WorkbenchContentMoveDestination::NewTab { .. } => 2,
-            WorkbenchContentMoveDestination::Float {} => {
+            WorkbenchContentMoveDestination::Float { .. } => {
                 floating_area::identity_count(
                     snapshot
                         .navigation
@@ -160,7 +160,15 @@ impl WorkbenchAuthority {
                 target_context_id.clone()
             }
             // The new floating Area mints its Terminal Context and Tab below the Panel's identity.
-            None => floating_area::open(candidate, &source.terminal_context_id, top - 1)?,
+            None => floating_area::open(
+                candidate,
+                &source.terminal_context_id,
+                top - 1,
+                matches!(
+                    destination,
+                    WorkbenchContentMoveDestination::Float { raised: true }
+                ),
+            )?,
         };
         if let PanelContent::Terminal(terminal) = &mut content {
             // A moved terminal keeps running where it runs, naming its machine wherever that
@@ -212,7 +220,7 @@ impl WorkbenchAuthority {
                 )?;
                 (tab_id, new_panel_id)
             }
-            WorkbenchContentMoveDestination::Float {} => {
+            WorkbenchContentMoveDestination::Float { .. } => {
                 let new_panel_id = parse(WorkbenchPanelId::parse, top)?;
                 let tab_id = parse(WorkbenchTabId::parse, top - 1)?;
                 target.tabs.push(Tab {
@@ -265,7 +273,7 @@ impl WorkbenchAuthority {
                                 || self.pending_terminal_covers_tab(context_id, tab_id)
                         }
                         WorkbenchContentMoveDestination::NewTab { .. }
-                        | WorkbenchContentMoveDestination::Float {} => false,
+                        | WorkbenchContentMoveDestination::Float { .. } => false,
                     }
             })
     }

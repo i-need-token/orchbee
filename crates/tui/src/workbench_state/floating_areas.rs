@@ -2,16 +2,16 @@
 //! expanded over all of it, or shrunk to picture-in-picture. How each shows, where its box stands,
 //! their stacking order and which Area holds the focus are this window's alone, kept per Workspace
 //! while this window runs, so a switch away and back, or a reconnect to the same Session, finds
-//! them as they were. A floating Area another window creates starts here as picture-in-picture and
-//! a restart starts over; a Panel or content this window floats shows here once the layout it reads
-//! holds it.
+//! them as they were. A floating Area another window creates starts here as picture-in-picture, and
+//! one a command opens for every window to show starts as a window; a restart starts over. A Panel or
+//! content this window floats shows here once the layout it reads holds it.
 
 use super::WorkbenchClientState;
 use crate::read_only_view::target::ReadOnlyTarget;
 use crate::workbench_projection::{ClientContextLocation, ClientPanel, ClientTab, ShownContent};
 use orchbee_workbench_protocol::{
     Snapshot, WorkbenchPanelId, WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
-    WorkspaceLayout,
+    Workspace, WorkspaceLayout,
 };
 
 /// An Area of Tabs of the current Workspace as this window would show it: a floating Area it shows
@@ -139,6 +139,9 @@ impl WorkspaceWindows {
 #[derive(Clone, Debug, Default)]
 pub(super) struct FloatingWindows {
     workspaces: Vec<WorkspaceWindows>,
+    /// The floating Areas commands had opened for every window to show when this window first read
+    /// the layout, which it finds as any other.
+    found: Option<Vec<WorkbenchTerminalContextId>>,
 }
 
 /// How this window showed its floating windows, which the Client replacing this one for the same
@@ -149,12 +152,47 @@ pub(crate) struct FloatingMemory {
     floated: Option<WorkbenchTerminalContextId>,
 }
 
+/// The floating Areas of `workspace` that commands opened for every window to show.
+fn raised_areas(workspace: &Workspace) -> impl Iterator<Item = &WorkbenchTerminalContextId> {
+    workspace
+        .layout
+        .iter()
+        .flat_map(WorkspaceLayout::raised_terminal_contexts)
+}
+
+/// How the floating Area `terminal_context_id` of `workspace` first shows in a window that did not
+/// float it: as a window when a command opened it for every window to show while this one runs, as
+/// picture-in-picture otherwise.
+fn first_mode(
+    workspace: &Workspace,
+    found: &[WorkbenchTerminalContextId],
+    terminal_context_id: &WorkbenchTerminalContextId,
+) -> FloatingMode {
+    if raised_areas(workspace).any(|area| area == terminal_context_id)
+        && !found.contains(terminal_context_id)
+    {
+        FloatingMode::Window
+    } else {
+        FloatingMode::Picture
+    }
+}
+
 impl FloatingWindows {
     /// Follows the Session's layouts: a floating Area that left its Workspace leaves here too, and
-    /// one this window has not seen joins on top as picture-in-picture, or as a window when it is
-    /// the one this window floated.
+    /// one this window has not seen joins on top as it first shows, or as a window when it is the
+    /// one this window floated.
     fn reconcile(&mut self, snapshot: &Snapshot, floated: Option<&WorkbenchTerminalContextId>) {
-        self.workspaces.retain_mut(|entry| {
+        let Self { workspaces, found } = self;
+        let found = found.get_or_insert_with(|| {
+            snapshot
+                .navigation
+                .workspaces
+                .iter()
+                .flat_map(raised_areas)
+                .cloned()
+                .collect()
+        });
+        workspaces.retain_mut(|entry| {
             let Some(workspace) = snapshot.navigation.workspace(&entry.workspace_id) else {
                 return false;
             };
@@ -191,7 +229,7 @@ impl FloatingWindows {
                         if floated == Some(terminal_context_id) {
                             FloatingMode::Window
                         } else {
-                            FloatingMode::Picture
+                            first_mode(workspace, found, terminal_context_id)
                         },
                     );
                 }
@@ -215,6 +253,7 @@ impl FloatingWindows {
         let Some(workspace) = snapshot.navigation.workspace(workspace_id) else {
             return;
         };
+        let found = self.found.as_deref().unwrap_or_default();
         let index = self
             .workspaces
             .iter()
@@ -233,7 +272,10 @@ impl FloatingWindows {
                     .iter()
                     .flat_map(WorkspaceLayout::floating_terminal_contexts)
                 {
-                    entry.join(terminal_context_id, FloatingMode::Picture);
+                    entry.join(
+                        terminal_context_id,
+                        first_mode(workspace, found, terminal_context_id),
+                    );
                 }
                 self.workspaces.push(entry);
                 self.workspaces.len() - 1

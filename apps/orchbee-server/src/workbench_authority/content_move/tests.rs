@@ -276,7 +276,7 @@ fn a_content_moves_to_every_destination_and_emptied_containers_close() {
         13,
         (&terminal.tab_id, &beside),
         &second.content_id,
-        WorkbenchContentMoveDestination::Float {},
+        WorkbenchContentMoveDestination::Float { raised: false },
     ));
     let snapshot = fixture.authority.projection.snapshot();
     let workspace = &snapshot.navigation.workspaces[0];

@@ -76,6 +76,14 @@ impl WorkspaceLayout {
             .filter_map(FloatingArea::terminal_context_id)
     }
 
+    /// The floating Areas of Tabs a command opened for every window to show, oldest first.
+    pub fn raised_terminal_contexts(&self) -> impl Iterator<Item = &WorkbenchTerminalContextId> {
+        self.floating
+            .iter()
+            .filter(|area| matches!(area, FloatingArea::Tabs { raised: true, .. }))
+            .filter_map(FloatingArea::terminal_context_id)
+    }
+
     /// Every Area of Tabs: the split tree's, then the floating ones.
     #[must_use]
     pub fn terminal_contexts(&self) -> Vec<&WorkbenchTerminalContextId> {
@@ -414,6 +422,11 @@ pub struct AreaSlot {
 pub enum FloatingArea {
     Tabs {
         terminal_context_id: WorkbenchTerminalContextId,
+        /// Whether a command opened it for every window to show: a window it appears in while that
+        /// window runs shows it as a window, where one a person floated elsewhere starts as picture
+        /// in picture.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        raised: bool,
     },
     FileBar {
         area_id: WorkbenchAreaId,
@@ -429,6 +442,7 @@ impl FloatingArea {
         match self {
             Self::Tabs {
                 terminal_context_id,
+                ..
             } => Some(terminal_context_id),
             Self::FileBar { .. } => None,
         }

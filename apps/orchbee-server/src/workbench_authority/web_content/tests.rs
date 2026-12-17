@@ -329,7 +329,7 @@ fn beside_a_floating_caller_splits_its_panel_then_opens_tabs_after_its_tab() {
         WorkbenchPlacement::Local,
         default(),
         DOCS,
-        WorkbenchWebOpenDestination::Float {},
+        WorkbenchWebOpenDestination::Float { raised: false },
     );
     let float = shown(execute(&mut authority, &grant, 10, action));
     assert_eq!(float.placed, Some(WebContentPlacement::Float));

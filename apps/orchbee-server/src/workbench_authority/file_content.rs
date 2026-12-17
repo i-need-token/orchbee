@@ -144,7 +144,7 @@ impl WorkbenchAuthority {
             }
             WorkbenchFileOpenDestination::Float {} => {
                 let terminal_context_id =
-                    floating_area::open(candidate, &workspace.terminal_context_id, top - 2)?;
+                    floating_area::open(candidate, &workspace.terminal_context_id, top - 2, false)?;
                 let context = candidate
                     .terminal_contexts
                     .iter_mut()

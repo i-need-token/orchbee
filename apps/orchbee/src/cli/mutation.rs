@@ -1868,7 +1868,9 @@ mod workflow {
                 label: None,
                 index: None,
             },
-            ContentMoveDestination::Float => WorkbenchContentMoveDestination::Float {},
+            ContentMoveDestination::Float => {
+                WorkbenchContentMoveDestination::Float { raised: true }
+            }
         };
         Ok(WorkbenchAction::ContentMove {
             terminal_context_id: located.context.terminal_context_id.clone(),

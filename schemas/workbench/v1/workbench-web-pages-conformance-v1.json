@@ -953,6 +953,166 @@
 					"terminalContextId": "33333333333333333333333333333333"
 				}
 			]
+		},
+		"snapshot-raised-float-r1": {
+			"kind": "workbench.snapshot",
+			"navigation": {
+				"directories": [],
+				"projects": [],
+				"workspaces": [
+					{
+						"label": "Workspace",
+						"primaryDirectoryId": null,
+						"projectId": null,
+						"terminalContextId": "33333333333333333333333333333333",
+						"workspaceId": "22222222222222222222222222222222",
+						"layout": {
+							"floating": [
+								{
+									"areaId": "66666666666666666666666666666666",
+									"kind": "file-bar"
+								},
+								{
+									"kind": "tabs",
+									"raised": true,
+									"terminalContextId": "44444444444444444444444444444444"
+								}
+							],
+							"root": {
+								"children": [
+									{
+										"node": {
+											"kind": "tabs",
+											"terminalContextId": "33333333333333333333333333333333"
+										},
+										"slotId": "b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3"
+									},
+									{
+										"node": {
+											"kind": "tabs",
+											"terminalContextId": "55555555555555555555555555555555"
+										},
+										"slotId": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4"
+									}
+								],
+								"kind": "split",
+								"orientation": "vertical",
+								"splitId": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+								"ratio": 0.6
+							}
+						}
+					}
+				]
+			},
+			"protocolVersion": 1,
+			"revision": "1",
+			"sessionId": "11111111111111111111111111111111",
+			"terminalContexts": [
+				{
+					"groups": [],
+					"tabs": [
+						{
+							"groupId": null,
+							"label": "Shell",
+							"pinned": false,
+							"root": {
+								"childPresentations": [],
+								"kind": "panel",
+								"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+								"primaryPresentation": {
+									"binding": null,
+									"customLabel": null,
+									"label": "Shell",
+									"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+								}
+							},
+							"tabId": "88888888888888888888888888888888"
+						}
+					],
+					"terminalContextId": "33333333333333333333333333333333"
+				},
+				{
+					"groups": [],
+					"tabs": [
+						{
+							"groupId": null,
+							"label": "readme.md",
+							"pinned": false,
+							"root": {
+								"content": {
+									"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+									"editor": "{\"kind\":\"file\",\"resource\":{\"key\":\"/home/user/project/readme.md\",\"path\":\"/home/user/project/readme.md\"}}",
+									"kind": "file",
+									"label": "readme.md",
+									"machine": "local",
+									"path": "/home/user/project/readme.md"
+								},
+								"kind": "panel",
+								"panelId": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
+							},
+							"tabId": "99999999999999999999999999999999"
+						},
+						{
+							"groupId": null,
+							"label": "Changes",
+							"pinned": false,
+							"root": {
+								"content": {
+									"contentId": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
+									"editor": "{\"kind\":\"file\",\"resource\":{\"key\":null,\"path\":null}}",
+									"kind": "file",
+									"label": "Changes",
+									"machine": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
+								},
+								"kind": "panel",
+								"panelId": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3"
+							},
+							"tabId": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4"
+						}
+					],
+					"terminalContextId": "44444444444444444444444444444444"
+				},
+				{
+					"groups": [],
+					"tabs": [
+						{
+							"groupId": null,
+							"label": "Shell",
+							"pinned": false,
+							"root": {
+								"childPresentations": [],
+								"kind": "panel",
+								"panelId": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+								"primaryPresentation": {
+									"binding": null,
+									"customLabel": null,
+									"label": "Shell",
+									"presentationId": "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3"
+								}
+							},
+							"tabId": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+						},
+						{
+							"groupId": null,
+							"label": "Shell",
+							"pinned": false,
+							"root": {
+								"childPresentations": [],
+								"kind": "panel",
+								"panelId": "f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5",
+								"primaryPresentation": {
+									"binding": null,
+									"customLabel": null,
+									"label": "Shell",
+									"presentationId": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+								}
+							},
+							"tabId": "f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6"
+						}
+					],
+					"terminalContextId": "55555555555555555555555555555555"
+				}
+			]
 		}
 	},
 	"validDocuments": [
@@ -960,7 +1120,8 @@
 		"delta-web-pages-r1-r2",
 		"snapshot-web-pages-r2",
 		"delta-web-pages-drop-used-profile-r1-r2",
-		"snapshot-web-pages-bounds-r1"
+		"snapshot-web-pages-bounds-r1",
+		"snapshot-raised-float-r1"
 	],
 	"invalidDocuments": [
 		{

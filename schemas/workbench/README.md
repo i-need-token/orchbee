@@ -183,10 +183,12 @@ at most 16 nodes deep, and the `floating` Areas, oldest first. Every Terminal Co
 names belongs to that Workspace alone, the File Bar appears exactly once, the split tree holds at
 least one Area of Tabs, and the first of them is the Workspace's `terminalContextId`. A Workspace has
 at most 256 Areas of Tabs. A floating File Bar may carry the `side`, `left` or `right`, of the
-layout edge it goes back to; absent means the right. Without a layout, a Workspace shows its one
-Area of Tabs with its File Bar on its right. A Workspace the Server creates takes the File Bar side
-that `appearance.file_bar.position` sets in the Session's settings: on the left it comes with a
-layout, on the right without one.
+layout edge it goes back to; absent means the right. A floating Area of Tabs may carry `raised`, as
+one a command opens for every window to show does: each window it appears in while that window runs
+shows it as a window, where any other starts as picture in picture. Without a layout, a Workspace
+shows its one Area of Tabs with its File Bar on its right. A Workspace the Server creates takes the
+File Bar side that `appearance.file_bar.position` sets in the Session's settings: on the left it
+comes with a layout, on the right without one.
 
 A Server sends `content` and `layout` only to a Client whose `client-server` handshake answer lists
 `workbench-areas`. The [areas corpus](v1/workbench-areas-conformance-v1.json) holds their cases for
@@ -832,11 +834,11 @@ explicit null is invalid.
 
 - `content.move` moves a Panel's content. Its `destination` is `split`, a new Panel beside the
   optional `targetPanelId`, else beside the whole Tab; `new-tab`, with an optional `label` and
-  `index`; or `float`, a new floating Area of the source Workspace with one Tab of one Panel. An
-  omitted `terminalContextId` is the source's. No destination puts a content into an existing
-  Panel. `content-moved` names the Panel the content now sits in. A `split` beside the content's own
-  Panel, or beside the whole Tab that Panel alone fills, leaves the content where it stands and
-  answers `unchanged`.
+  `index`; or `float`, a new floating Area of the source Workspace with one Tab of one Panel, which
+  an optional `raised` marks so. An omitted `terminalContextId` is the source's. No destination puts
+  a content into an existing Panel. `content-moved` names the Panel the content now sits in. A
+  `split` beside the content's own Panel, or beside the whole Tab that Panel alone fills, leaves the
+  content where it stands and answers `unchanged`.
 - `content.close` closes a Panel's content, and so the Panel. A file content closes at once,
   answered `content-closed`; a terminal content closes with its child terminals as a closed Panel's
   terminals do, answered `content-close-accepted` under its `closeRequestId`.
@@ -920,11 +922,11 @@ live instance whose logins the page shares.
   Its `destination` is `beside`, the caller's
   `terminalContextId`, `tabId` and `panelId`; `new-tab`, a new Tab of the Area of Tabs
   `terminalContextId`, docked or floating, at the optional `index` as `content.file.open` places
-  one; or `float`. The Server resolves `beside` by the layout's split structure alone. For a docked
-  caller it walks up to the nearest left-right split with the caller's Area on its left, past the
-  splits that hold it on their right, above or below, and opens a new Tab in the first Area of Tabs
-  of that split's right side in reading order, never the File Bar; in `[[A | B] | C]` a page beside
-  B opens in C. When that side holds only the File Bar, or no split holds the caller's Area on its
+  one; or `float`, with the optional `raised`. The Server resolves `beside` by the layout's split
+  structure alone. For a docked caller it walks up to the nearest left-right split with the caller's
+  Area on its left, past the splits that hold it on their right, above or below, and opens a new Tab
+  in the first Area of Tabs of that split's right side in reading order, never the File Bar; in
+  `[[A | B] | C]` a page beside B opens in C. When that side holds only the File Bar, or no split holds the caller's Area on its
   left, it opens a new Area right of the caller's. For a floating caller it splits the caller's
   Panel to the right while nothing is there, else opens a new Tab after the caller's Tab in that
   float.
@@ -984,7 +986,7 @@ longest address fits. The [web page command corpus](v1/workbench-command-web-pag
 holds their cases for every binding, and the
 [page leave corpus](v1/workbench-page-leave-conformance-v1.json) those of `leaveConfirmed` and
 `page-unsaved` in the Tab set Close, Workspace group Close and Worktree contracts, whose own
-corpora are sealed.
+corpora are sealed. So are the Areas corpora, so the web page ones hold the cases of `raised` too.
 
 ## Workspace metadata
 

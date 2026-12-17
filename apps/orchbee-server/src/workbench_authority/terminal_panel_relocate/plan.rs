@@ -283,7 +283,12 @@ impl WorkbenchPanelRelocateAdmission<'_> {
             self.destination,
             WorkbenchPanelRelocateDestination::Float {}
         ) {
-            floating_area::open(&mut candidate, &self.terminal_context_id, last_identity)?;
+            floating_area::open(
+                &mut candidate,
+                &self.terminal_context_id,
+                last_identity,
+                false,
+            )?;
         }
         let transfer =
             (closed_source_tab || target_context_id != self.terminal_context_id).then(|| {
