@@ -405,27 +405,28 @@ ever read. A capture admits a conversation id from them only when all of these h
 - exactly one id is bound;
 - the id is valid in the provider's grammar.
 
-| Provider id                | Binds the id                                     | Binds nothing                        |
-| -------------------------- | ------------------------------------------------ | ------------------------------------ |
-| `claude-code`              | `--resume`, `-r`, `--session-id`                 | `-c`, `--continue`, `--fork-session` |
-| `codex`                    | the positional after a first positional `resume` | `--last`                             |
-| `grok`                     | `--resume`, `-r`, `--session-id`, `-s`           | `-c`, `--continue`, `--fork-session` |
-| `opencode`, `kilo`, `mimo` | `--session`, `-s`                                | `-c`, `--continue`                   |
-| `cursor`, `droid`          | `--resume`                                       |                                      |
-| `qodercli`                 | `--resume`, `-r`                                 | `-c`, `--continue`                   |
-| `antigravity`              | `--conversation`                                 | `-c`, `--continue`                   |
-| `kimi`                     | `--session`, `-S`                                |                                      |
-| `letta`                    | `--conversation`, `--conv`, `-C`                 |                                      |
-| `devin`, `hermes`          | `--resume`, `-r`                                 |                                      |
-| `pi`                       | `--session`, `--session-id`                      | `-c`, `--continue`, `-r`, `--resume` |
-| `omp`                      | `--resume`                                       | `-c`, `--continue`                   |
-| `gemini`                   | `--resume`, `-r`, `--session-id`                 |                                      |
-| `github-copilot`           | `--resume`, `-r`, `--session-id`                 | `--continue`                         |
-| `qwen-code`                | `--resume`, `-r`, `--session-id`                 | `-c`, `--continue`                   |
-| `cline`                    | `--id`                                           |                                      |
+| Provider id                | Binds the id                                     | Binds nothing                                                         |
+| -------------------------- | ------------------------------------------------ | --------------------------------------------------------------------- |
+| `claude-code`              | `--resume`, `-r`, `--session-id`                 | `-c`, `--continue`, `--fork-session`                                  |
+| `codex`                    | the positional after a first positional `resume` | `--last`, `--all`, `--include-non-interactive`, `--worktree`, `--env` |
+| `grok`                     | `--resume`, `-r`, `--session-id`, `-s`           | `-c`, `--continue`, `--fork-session`                                  |
+| `opencode`, `kilo`, `mimo` | `--session`, `-s`                                | `-c`, `--continue`                                                    |
+| `cursor`, `droid`          | `--resume`                                       |                                                                       |
+| `qodercli`                 | `--resume`, `-r`                                 | `-c`, `--continue`                                                    |
+| `antigravity`              | `--conversation`                                 | `-c`, `--continue`                                                    |
+| `kimi`                     | `--session`, `-S`                                |                                                                       |
+| `letta`                    | `--conversation`, `--conv`, `-C`                 |                                                                       |
+| `devin`, `hermes`          | `--resume`, `-r`                                 |                                                                       |
+| `pi`                       | `--session`, `--session-id`                      | `-c`, `--continue`, `-r`, `--resume`                                  |
+| `omp`                      | `--resume`                                       | `-c`, `--continue`                                                    |
+| `gemini`                   | `--resume`, `-r`, `--session-id`                 |                                                                       |
+| `github-copilot`           | `--resume`, `-r`, `--session-id`                 | `--continue`                                                          |
+| `qwen-code`                | `--resume`, `-r`, `--session-id`                 | `-c`, `--continue`                                                    |
+| `cline`                    | `--id`                                           |                                                                       |
 
-"Binds nothing" lists flags that continue the latest conversation, fork a new one or open a picker;
-any of them gives none, since the process may hold another conversation than any bound id.
+"Binds nothing" lists options that continue the latest conversation, fork a new one, open a picker
+or start a conversation in a place of its own; any of them gives none, since the process may hold
+another conversation than any bound id.
 
 - **Forms.** A long option binds as `--name <id>` or `--name=<id>`, a short one as `-n <id>` only;
   `-n=<id>` gives none. A value that begins with `-` is no id. Every other option skips the value
