@@ -286,6 +286,36 @@ impl super::CliText {
                 "Reclaim the terminals one Session of another computer runs on this computer.",
                 "收回其他电脑的一个会话在这台电脑上运行的终端。",
             ),
+            HelpTopic::Family(Family::Browser) => (
+                "Open, list and move the web pages Agents use.",
+                "打开、列出和调整 Agent 使用的网页。",
+            ),
+            HelpTopic::Family(Family::BrowserProfile) => (
+                "See the browser profiles whose logins pages use.",
+                "查看网页使用其登录的浏览器身份。",
+            ),
+            HelpTopic::Command(CommandPath::BrowserOpen) => (
+                "Open a web page beside the terminal, in a Tab, a floating Area or a Peek.",
+                "在终端旁边、标签页、浮窗或弹出预览里打开网页。",
+            ),
+            HelpTopic::Command(CommandPath::BrowserList) => {
+                ("List the Session's web pages.", "列出会话的网页。")
+            }
+            HelpTopic::Command(CommandPath::BrowserGet) => (
+                "Show one web page with its whole address.",
+                "显示一个网页及其完整地址。",
+            ),
+            HelpTopic::Command(CommandPath::BrowserSetMachine) => (
+                "Run a web page on another machine.",
+                "让网页换到另一台机器上运行。",
+            ),
+            HelpTopic::Command(CommandPath::BrowserSetProfile) => {
+                ("Give a web page another profile.", "给网页换一个身份。")
+            }
+            HelpTopic::Command(CommandPath::BrowserProfileList) => (
+                "List the browser profiles a page can use.",
+                "列出网页可用的身份。",
+            ),
             HelpTopic::Command(CommandPath::ChannelShow) => {
                 ("Show the configured release channel.", "显示当前更新频道。")
             }
@@ -762,8 +792,8 @@ impl super::CliText {
                 "--session <name> 选择本地会话，默认 default。名称为 1..64 个 ASCII 字母、数字、点、下划线或连字符，不以点开头或结尾，也不能是 con、nul 等 Windows 设备名。只差大小写的名称指同一会话。显式 --session 覆盖继承的路由和 ORCHBEE_SESSION。",
             ),
             HelpText::MachinePlacementRules => (
-                "Use orchbee --machine <name-or-id> <command> to run what workspace create, tab create, panel split or panel create-terminal --child makes on a saved remote machine, in this computer's session; --machine local runs it on this computer. With workspace list, tab list, panel list or terminal list it lists only what runs on that machine, connected or not. Other commands take only --machine local. --cwd names a path on that machine: an absolute path there, or home, and ~ for workspace create, for its home folder; current and relative paths name this computer's folders and are refused. Duplicate names, and for a creation disabled machines and connection kinds this version does not support, are refused.",
-                "使用 orchbee --machine <name-or-id> <command>，让 workspace create、tab create、panel split 或 panel create-terminal --child 新建的终端在已保存的远程机器上运行，仍属于这台电脑的会话；--machine local 表示在这台电脑上运行。用于 workspace list、tab list、panel list 或 terminal list 时，只列出运行在那台机器上的内容，无论它是否已连接。其他命令只接受 --machine local。--cwd 指那台机器上的路径：那台机器上的绝对路径，或表示它主目录的 home（workspace create 也可用 ~）；current 和相对路径指这台电脑上的文件夹，会被拒绝。拒绝重名；新建时还拒绝已停用的机器和此版本不支持的连接方式。",
+                "Use orchbee --machine <name-or-id> <command> to run what workspace create, tab create, panel split or panel create-terminal --child makes on a saved remote machine, in this computer's session; --machine local runs it on this computer. With workspace list, tab list, panel list or terminal list it lists only what runs on that machine, connected or not. With browser open the page runs there and loads that machine's localhost. Other commands take only --machine local. --cwd names a path on that machine: an absolute path there, or home, and ~ for workspace create, for its home folder; current and relative paths name this computer's folders and are refused. Duplicate names, and for a creation disabled machines and connection kinds this version does not support, are refused.",
+                "使用 orchbee --machine <name-or-id> <command>，让 workspace create、tab create、panel split 或 panel create-terminal --child 新建的终端在已保存的远程机器上运行，仍属于这台电脑的会话；--machine local 表示在这台电脑上运行。用于 workspace list、tab list、panel list 或 terminal list 时，只列出运行在那台机器上的内容，无论它是否已连接。用于 browser open 时，网页在那台机器上运行，加载那台机器的 localhost。其他命令只接受 --machine local。--cwd 指那台机器上的路径：那台机器上的绝对路径，或表示它主目录的 home（workspace create 也可用 ~）；current 和相对路径指这台电脑上的文件夹，会被拒绝。拒绝重名；新建时还拒绝已停用的机器和此版本不支持的连接方式。",
             ),
             HelpText::Usage => ("Usage", "用法"),
             HelpText::QuickStart => ("Quick start", "快速开始"),

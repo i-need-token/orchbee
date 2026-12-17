@@ -52,6 +52,12 @@ pub(super) struct Receipt {
     /// Text-only: the machine a `set-machine` command named, as the person typed it; the machine
     /// document names it by its `machine` token.
     machine_name: Option<String>,
+    /// How a new web page was shown, and why `beside` became a new Tab; `browser open` reports
+    /// it in a document of its own.
+    web_placement: Option<(
+        orchbee_workbench_protocol::WebContentPlacement,
+        Option<orchbee_workbench_protocol::WebContentPlacementFallback>,
+    )>,
 }
 
 /// What a close ends: the member's display label and its bound terminals,
@@ -98,6 +104,22 @@ impl Receipt {
 
     pub(super) fn transfer(&self) -> Option<&orchbee_workbench_protocol::WorkbenchPanelTransfer> {
         self.panel_transfer.as_ref()
+    }
+
+    /// Whether the command committed a change, or found everything already as it asked.
+    pub(super) fn outcome(&self) -> &'static str {
+        self.outcome
+    }
+
+    /// How a new web page was shown, and why `beside` became a new Tab; `None` when the Area
+    /// already showed the page.
+    pub(super) fn web_placement(
+        &self,
+    ) -> Option<(
+        orchbee_workbench_protocol::WebContentPlacement,
+        Option<orchbee_workbench_protocol::WebContentPlacementFallback>,
+    )> {
+        self.web_placement
     }
 
     fn source(&self) -> Value {
@@ -446,6 +468,11 @@ mod workflow {
         WorkbenchWorkspaceCloseNotSubmitted, WorkbenchWorkspaceClosePrecommit,
         WorkbenchWorkspaceCloseRequest, WorkbenchWorkspaceCloseSubmission,
     };
+    use crate::local_client::{
+        WorkbenchWebCommandCommit, WorkbenchWebCommandNotSubmitted,
+        WorkbenchWebCommandOutcomeUnknownReason, WorkbenchWebCommandPrecommit,
+        WorkbenchWebCommandRequest, WorkbenchWebCommandSubmission,
+    };
     use crate::localization::Locale;
 
     /// The resolved command base: session and expected revision come from the
@@ -620,6 +647,46 @@ mod workflow {
                 WorkbenchAreaCommandPrecommit::Unavailable { reason } => {
                     Self::Unavailable { reason }
                 }
+            }
+        }
+    }
+
+    impl From<WorkbenchWebCommandNotSubmitted> for NotSubmitted {
+        fn from(reason: WorkbenchWebCommandNotSubmitted) -> Self {
+            match reason {
+                WorkbenchWebCommandNotSubmitted::ConnectionUnavailable => {
+                    Self::ConnectionUnavailable
+                }
+                WorkbenchWebCommandNotSubmitted::RequestEncoding(_) => Self::RequestEncoding,
+                WorkbenchWebCommandNotSubmitted::RequestNotSubmitted(_) => Self::Request,
+            }
+        }
+    }
+
+    impl From<WorkbenchWebCommandPrecommit> for Precommit {
+        fn from(precommit: WorkbenchWebCommandPrecommit) -> Self {
+            match precommit {
+                WorkbenchWebCommandPrecommit::Rejected { revision, reason } => {
+                    Self::Rejected { revision, reason }
+                }
+                WorkbenchWebCommandPrecommit::Denied => Self::Denied,
+                WorkbenchWebCommandPrecommit::Unavailable { reason } => {
+                    Self::Unavailable { reason }
+                }
+            }
+        }
+    }
+
+    impl UnknownReason for WorkbenchWebCommandOutcomeUnknownReason {
+        fn reason(&self) -> &'static str {
+            match self {
+                Self::Write(_) => "write-failure",
+                Self::Response(WorkbenchWireError::Io(_)) | Self::ResponseDeadline(_) => {
+                    "response-loss"
+                }
+                Self::Response(_) | Self::UnexpectedResponse => "response-invalid",
+                Self::CorrelationMismatch { .. } => "correlation-mismatch",
+                Self::ActionIncompatible => "action-incompatible",
             }
         }
     }
@@ -1958,6 +2025,17 @@ mod workflow {
             return Err(Failure::new(FailureKind::Incompatible)
                 .details(stage_reason_details("capability", "workbench-areas")));
         }
+        // A Session that did not list the capability shows no web page.
+        if matches!(
+            &resolved.action,
+            WorkbenchAction::WebContentOpen { .. }
+                | WorkbenchAction::WebContentSetMachine { .. }
+                | WorkbenchAction::WebContentSetProfile { .. }
+        ) && !client.server_serves(orchbee_connection_handshake::WORKBENCH_WEB_PAGES)
+        {
+            return Err(Failure::new(FailureKind::Incompatible)
+                .details(stage_reason_details("capability", "workbench-web-pages")));
+        }
         let command = WorkbenchCommand {
             protocol_version: ProtocolVersion,
             request_id: resolved.request_id.clone(),
@@ -2824,6 +2902,70 @@ mod workflow {
                     }
                 }
             }
+            WorkbenchAction::WebContentOpen { .. }
+            | WorkbenchAction::WebContentSetMachine { .. }
+            | WorkbenchAction::WebContentSetProfile { .. } => {
+                let action = match &resolved.action {
+                    WorkbenchAction::WebContentOpen { .. } => "browser.open",
+                    WorkbenchAction::WebContentSetMachine { .. } => "browser.set-machine",
+                    _ => "browser.set-profile",
+                };
+                let request =
+                    WorkbenchWebCommandRequest::try_from(command).map_err(|_| internal())?;
+                match client.submit_workbench_web_command_with_wake(request, deadline, wake) {
+                    WorkbenchWebCommandSubmission::Committed(commit) => match commit {
+                        WorkbenchWebCommandCommit::WebContentOpened {
+                            revision,
+                            content_id,
+                            terminal_context_id,
+                            tab_id,
+                            panel_id,
+                            placed,
+                            fallback,
+                        } => Ok(Receipt {
+                            web_placement: Some((placed, fallback)),
+                            ..receipt(&resolved, action, "committed")
+                                .revision(revision)
+                                .id("contentId", content_id.as_str())
+                                .id("terminalContextId", terminal_context_id.as_str())
+                                .id("tabId", tab_id.as_str())
+                                .id("panelId", panel_id.as_str())
+                        }),
+                        WorkbenchWebCommandCommit::WebContentExisting {
+                            revision,
+                            content_id,
+                            terminal_context_id,
+                            tab_id,
+                            panel_id,
+                        } => Ok(receipt(&resolved, action, "existing")
+                            .revision(revision)
+                            .id("contentId", content_id.as_str())
+                            .id("terminalContextId", terminal_context_id.as_str())
+                            .id("tabId", tab_id.as_str())
+                            .id("panelId", panel_id.as_str())),
+                        WorkbenchWebCommandCommit::WebContentUpdated { revision } => {
+                            Ok(receipt(&resolved, action, "committed").revision(revision))
+                        }
+                        WorkbenchWebCommandCommit::Unchanged { revision } => {
+                            Ok(receipt(&resolved, action, "unchanged").revision(revision))
+                        }
+                        // The exchange admits only an outcome that answers the command.
+                        WorkbenchWebCommandCommit::BrowserProfileCreated { .. }
+                        | WorkbenchWebCommandCommit::BrowserProfileDeleting { .. } => {
+                            Err(internal())
+                        }
+                    },
+                    WorkbenchWebCommandSubmission::DefinitePrecommit(precommit) => {
+                        Err(precommit_failure(precommit.into(), &resolved.action))
+                    }
+                    WorkbenchWebCommandSubmission::DefinitelyNotSubmitted(reason) => {
+                        Err(not_submitted_failure(reason.into()))
+                    }
+                    WorkbenchWebCommandSubmission::OutcomeUnknown { request_id, reason } => {
+                        Err(unknown_failure(request_id, reason.reason()))
+                    }
+                }
+            }
             // Swap is a declared canonical-plus-focus workflow, never an ordinary mutation.
             WorkbenchAction::PanelSwap { .. }
             | WorkbenchAction::TabsConfigure { .. }
@@ -2846,11 +2988,8 @@ mod workflow {
             | WorkbenchAction::AreaSplitRatioSet { .. }
             | WorkbenchAction::FileContentOpen { .. }
             | WorkbenchAction::FileContentUpdate { .. }
-            // Nor to a web page or browser profile command.
-            | WorkbenchAction::WebContentOpen { .. }
+            // Nor to a page's own update or a browser profile command.
             | WorkbenchAction::WebContentUpdate { .. }
-            | WorkbenchAction::WebContentSetMachine { .. }
-            | WorkbenchAction::WebContentSetProfile { .. }
             | WorkbenchAction::BrowserProfileCreate { .. }
             | WorkbenchAction::BrowserProfileDelete { .. }
             | WorkbenchAction::BrowserProfileDeleteComplete { .. } => {
@@ -3009,6 +3148,7 @@ mod workflow {
             name: None,
             closing: None,
             machine_name: None,
+            web_placement: None,
         }
     }
 

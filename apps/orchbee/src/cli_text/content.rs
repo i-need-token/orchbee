@@ -27,11 +27,11 @@ pub(super) const HELP_CONTENT_FOCUS_ZH: crate::cli_text::HelpDetails =
 pub(super) const HELP_CONTENT_CLOSE_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee content close <content> --confirm [--format text|json]",
-        "Close one Panel content, and so its Panel, selected by complete typed ID or @content:0x<hex>. '--confirm' is required.\nA file or page closes at once, answered committed. A terminal content's close is accepted, answered with the accepted revision and close request id, and its terminals end as a closed Panel's do. A file some window holds unsaved changes to is refused content-unsaved and stays open: save or discard them there first.",
+        "Close one Panel content, and so its Panel, selected by complete typed ID or @content:0x<hex>. '--confirm' is required.\nA file or page closes at once, answered committed. A terminal content's close is accepted, answered with the accepted revision and close request id, and its terminals end as a closed Panel's do. A file some window holds unsaved changes to is refused content-unsaved and stays open: save or discard them there first. A page that asks before it is left is refused page-unsaved: only a person can close it, in Desktop.",
     );
 
 pub(super) const HELP_CONTENT_CLOSE_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee content close <content> --confirm [--format text|json]",
-        "关闭一个由完整类型化 ID 或 @content:0x<hex> 选择的面板内容，其面板随之关闭。'--confirm' 为必填。\n文件或网页立即关闭，结果为 committed。终端内容的关闭被接受后，结果携带已接受修订与关闭请求 ID，其终端像关闭面板时一样结束。某个窗口中有未保存修改的文件会被拒绝（content-unsaved）并保持打开：请先在那里保存或放弃修改。",
+        "关闭一个由完整类型化 ID 或 @content:0x<hex> 选择的面板内容，其面板随之关闭。'--confirm' 为必填。\n文件或网页立即关闭，结果为 committed。终端内容的关闭被接受后，结果携带已接受修订与关闭请求 ID，其终端像关闭面板时一样结束。某个窗口中有未保存修改的文件会被拒绝（content-unsaved）并保持打开：请先在那里保存或放弃修改。要求离开前确认的网页会被拒绝（page-unsaved）：只有人能在桌面端关闭它。",
     );

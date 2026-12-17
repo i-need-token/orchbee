@@ -106,6 +106,9 @@ impl super::CliText {
                 .and_then(|value| value.as_str());
             return self.cli_workbench_query_failure(reason).to_owned();
         }
+        if failure.failure_schema == Some("orchbee.cli.failure.browser") {
+            return self.cli_browser_failure(failure);
+        }
         if failure.failure_schema == Some("orchbee.cli.failure.client-query") {
             return self.cli_client_query_failure(failure.kind).to_owned();
         }
@@ -425,6 +428,14 @@ impl super::CliText {
                     }
                     (Locale::ZhCn, Some("content-unsaved")) => {
                         "有窗口中存在该文件未保存的修改：请先在那里保存或放弃修改。未关闭任何内容。\n"
+                            .to_owned()
+                    }
+                    (Locale::EnUs, Some("page-unsaved")) => {
+                        "The page asks before it is left, as a page with unsent input does: only a person can close it, in Desktop. Nothing was closed.\n"
+                            .to_owned()
+                    }
+                    (Locale::ZhCn, Some("page-unsaved")) => {
+                        "这个网页要求离开前确认，例如有没提交的输入：只有人能在桌面端关闭它。未关闭任何内容。\n"
                             .to_owned()
                     }
                     (Locale::EnUs, Some("area-unavailable")) => {

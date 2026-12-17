@@ -9,6 +9,31 @@ struct Conflict {
 
 const CONFLICTS: &[Conflict] = &[
     Conflict {
+        commands: &[CommandPath::BrowserOpen, CommandPath::BrowserSetProfile],
+        flags: &["--profile"],
+        incompatible: &["--temporary"],
+    },
+    Conflict {
+        commands: &[CommandPath::BrowserOpen, CommandPath::BrowserSetProfile],
+        flags: &["--temporary"],
+        incompatible: &["--profile"],
+    },
+    Conflict {
+        commands: &[CommandPath::BrowserOpen],
+        flags: &["--panel"],
+        incompatible: &["--area", "--workspace"],
+    },
+    Conflict {
+        commands: &[CommandPath::BrowserOpen],
+        flags: &["--area"],
+        incompatible: &["--panel", "--workspace"],
+    },
+    Conflict {
+        commands: &[CommandPath::BrowserOpen],
+        flags: &["--workspace"],
+        incompatible: &["--panel", "--area"],
+    },
+    Conflict {
         commands: &[CommandPath::MachineAdd],
         flags: &["--install"],
         incompatible: &["--no-install"],
@@ -883,6 +908,11 @@ const REQUIREMENTS: &[Requirement] = &[
         commands: &[CommandPath::AgentStart],
         flag: "--client",
         any: &["--focus"],
+    },
+    Requirement {
+        commands: &[CommandPath::BrowserOpen],
+        flag: "--focus",
+        any: &["--client"],
     },
     Requirement {
         commands: &[CommandPath::ContentMove],

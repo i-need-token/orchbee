@@ -1,0 +1,75 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "orchbee.browser.profile.list",
+	"title": "orchbee browser profile list envelope",
+	"$defs": {
+		"id": {
+			"type": "string",
+			"pattern": "^[0-9a-f]{32}$"
+		},
+		"revision": {
+			"type": "string",
+			"pattern": "^(0|[1-9][0-9]*)$"
+		},
+		"snapshotSource": {
+			"type": "object",
+			"required": ["kind", "sessionId", "revision"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "workbench-snapshot"
+				},
+				"sessionId": {
+					"$ref": "#/$defs/id"
+				},
+				"revision": {
+					"$ref": "#/$defs/revision"
+				}
+			}
+		}
+	},
+	"type": "object",
+	"required": ["schema", "version", "source", "result"],
+	"additionalProperties": false,
+	"properties": {
+		"schema": {
+			"const": "orchbee.browser.profile.list"
+		},
+		"version": {
+			"const": 1
+		},
+		"source": {
+			"$ref": "#/$defs/snapshotSource"
+		},
+		"result": {
+			"type": "object",
+			"required": ["profiles"],
+			"additionalProperties": false,
+			"properties": {
+				"profiles": {
+					"description": "The Session's named profiles in identity order. Default and Temporary are every Session's and never listed.",
+					"type": "array",
+					"maxItems": 64,
+					"items": {
+						"type": "object",
+						"required": ["profileId", "name", "deleting"],
+						"additionalProperties": false,
+						"properties": {
+							"profileId": {
+								"$ref": "#/$defs/id"
+							},
+							"name": {
+								"type": "string",
+								"minLength": 1
+							},
+							"deleting": {
+								"description": "Being deleted: no new page takes it while its logins are cleared on every machine.",
+								"type": "boolean"
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

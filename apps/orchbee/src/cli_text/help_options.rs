@@ -239,6 +239,46 @@ impl super::CliText {
                 "Side of the target Panel, or of the whole Tab, where the new Panel opens; default: right.",
                 "新面板位于目标面板或整个标签页的哪一侧；默认 right。",
             ),
+            (CommandPath::BrowserOpen, "--placement") => (
+                "<beside|tab|float|peek>",
+                "Where the page opens; default: beside the caller's Panel or --panel, else a new Tab.",
+                "网页打开的位置；默认放在调用方面板或 --panel 的旁边，否则新建标签页。",
+            ),
+            (CommandPath::BrowserOpen, "--panel") => (
+                "<panel>",
+                "Panel the page opens beside, or whose Tab it follows; default: the caller's own Panel.",
+                "网页放在其旁边、或新标签页跟在其标签页后面的面板；默认是调用方自己的面板。",
+            ),
+            (CommandPath::BrowserOpen, "--area") => (
+                "<area>",
+                "Area of Tabs whose end takes the page's new Tab: Area ID or @area:0x<hex>; only with tab.",
+                "在其末尾放网页新标签页的标签页区域：区域 ID 或 @area:0x<hex>；只能与 tab 一起用。",
+            ),
+            (CommandPath::BrowserOpen, "--workspace") => (
+                "<target>",
+                "Workspace whose first Area takes the page's new Tab, or which takes its floating Area.",
+                "由其第一个区域接收网页新标签页、或接收其浮窗的工作区。",
+            ),
+            (CommandPath::BrowserOpen | CommandPath::BrowserSetProfile, "--profile") => (
+                "<name>",
+                "Browser profile whose logins the page uses, by name; Default is the default.",
+                "网页使用其登录的浏览器身份名称；默认为「默认」。",
+            ),
+            (CommandPath::BrowserOpen, "--focus") => (
+                "",
+                "Move the keyboard to the page in the window --client names; by default it stays.",
+                "把键盘移到 --client 所指窗口里的这个网页；默认不动。",
+            ),
+            (CommandPath::BrowserOpen, "--client") => (
+                "<id>",
+                "Desktop window for a Peek or for --focus, as orchbee client list prints it.",
+                "弹出预览或 --focus 所用的桌面端窗口，取 orchbee client list 输出的 ID。",
+            ),
+            (CommandPath::BrowserSetMachine, "--to") => (
+                "<machine>",
+                "Where the page runs and loads its address again: a saved machine's ID or exact name, or local for this computer.",
+                "网页要换到的运行机器，在那里重新加载地址：已保存机器的 ID 或完整名称，或用 local 表示这台电脑。",
+            ),
             (CommandPath::ContentMove, "--new-tab") => (
                 "",
                 "Open the content as a new Tab; default: at the end of its own Area.",
@@ -744,6 +784,11 @@ impl super::CliText {
                     "<target>",
                     "Existing panel at the destination.",
                     "目标位置的已有面板。",
+                ),
+                "--temporary" => (
+                    "",
+                    "Use a new blank Temporary browser profile, erased once its pages close.",
+                    "使用新的空白临时浏览器身份，它的网页都关闭后清除。",
                 ),
                 "--text" => ("<text>", "Text to submit.", "要提交的文本。"),
                 "--timeout" => (

@@ -23,6 +23,8 @@ families! {
     Tab => ["tab"],
     Panel => ["panel"],
     Content => ["content"],
+    Browser => ["browser"],
+    BrowserProfile => ["browser", "profile"],
     Terminal => ["terminal"],
     WorkbenchClient => ["terminal", "session"],
     Api => ["api"],

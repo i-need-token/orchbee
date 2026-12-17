@@ -391,6 +391,7 @@
 				"identity-exhausted",
 				"launch-request-too-large",
 				"main-terminal",
+				"page-unsaved",
 				"panel-unavailable",
 				"project-unavailable",
 				"request-identity-conflict",
@@ -546,7 +547,7 @@
 					"const": "withheld-in-release"
 				},
 				"feature": {
-					"enum": ["plugin", "popup", "update", "channel"]
+					"enum": ["plugin", "popup", "update", "channel", "browser"]
 				}
 			}
 		},
@@ -587,6 +588,7 @@
 						"session-too-old",
 						"terminal-focus",
 						"workbench-areas",
+						"workbench-web-pages",
 						"worktree-branch-removal"
 					]
 				}

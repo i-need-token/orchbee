@@ -1,0 +1,67 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "orchbee.cli.failure.browser",
+	"title": "Browser command failure",
+	"type": "object",
+	"required": ["schema", "version", "failure"],
+	"additionalProperties": false,
+	"properties": {
+		"schema": {
+			"const": "orchbee.cli.failure.browser"
+		},
+		"version": {
+			"const": 1
+		},
+		"failure": {
+			"type": "object",
+			"required": ["kind", "details"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"enum": ["rejected", "not-found"]
+				},
+				"details": {
+					"type": "object",
+					"required": ["stage", "reason"],
+					"additionalProperties": false,
+					"properties": {
+						"stage": {
+							"const": "browser"
+						},
+						"reason": {
+							"description": "url-invalid: no address a page can open; agent-pages-disabled: the Session lets no Agent use web pages; page-unsaved: the page asks before it is left; profile-unavailable: the profile is being deleted or gone; profile-not-found: no profile has the name given; no-client: no ready Desktop window for a Peek; peek-busy: a person is using that window's Peek; not-a-page: the content is no web page.",
+							"enum": [
+								"url-invalid",
+								"agent-pages-disabled",
+								"page-unsaved",
+								"profile-unavailable",
+								"profile-not-found",
+								"no-client",
+								"peek-busy",
+								"not-a-page"
+							]
+						},
+						"revision": {
+							"description": "The Workbench revision the Session refused at, when the Session refused.",
+							"type": "string",
+							"pattern": "^(0|[1-9][0-9]*)$"
+						},
+						"profiles": {
+							"description": "With profile-not-found: the named profiles a page may take, beside Default and Temporary.",
+							"type": "array",
+							"maxItems": 64,
+							"items": {
+								"type": "string",
+								"minLength": 1
+							}
+						}
+					}
+				}
+			}
+		},
+		"source": {
+			"description": "The Workbench snapshot or command the Session refused, when it did.",
+			"type": "object"
+		}
+	}
+}

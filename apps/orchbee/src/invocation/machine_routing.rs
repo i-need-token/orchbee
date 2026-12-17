@@ -170,6 +170,14 @@ fn placed_on(
             command.machine = Some(selector);
             Ok(selected)
         }
+        // A page opens on that machine: its `localhost` is that machine's.
+        Request::Browser {
+            command: super::BrowserCommand::Open(open),
+            ..
+        } => {
+            open.machine = Some(selector);
+            Ok(selected)
+        }
         Request::Help(_) | Request::RootHelp | Request::Withheld(_) => Ok(selected),
         _ if crate::machines::names_this_computer(&selector) => Ok(selected),
         _ => Err(usage_with(

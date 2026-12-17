@@ -324,6 +324,15 @@ impl super::CliText {
             (_, CommandPath::LentList | CommandPath::LentClose) => self.cli_lent_help(path),
             (
                 _,
+                CommandPath::BrowserOpen
+                | CommandPath::BrowserList
+                | CommandPath::BrowserGet
+                | CommandPath::BrowserSetMachine
+                | CommandPath::BrowserSetProfile
+                | CommandPath::BrowserProfileList,
+            ) => self.cli_browser_help(path),
+            (
+                _,
                 CommandPath::WorkspaceSetMachine
                 | CommandPath::TabSetMachine
                 | CommandPath::PanelSetMachine

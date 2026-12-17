@@ -103,6 +103,8 @@ mapped_values!(NOTIFICATION_POSITIONS, notification_position, NotificationPositi
 mapped_values!(NOTIFICATION_SOUNDS, notification_sound, NotificationSound, {
     "none" => NotificationSound::None, "done" => NotificationSound::Done, "request" => NotificationSound::Request,
 });
+/// `browser open --placement`: beside the Panel, in a new Tab, in a floating Area, or in a Peek.
+pub(crate) const BROWSER_PLACEMENTS: &[&str] = &["beside", "tab", "float", "peek"];
 /// The presets, offered first; `--color` also takes `#rrggbb`.
 pub(crate) const MACHINE_COLORS: &[&str] = &crate::machines::Preset::NAMES;
 /// `machine set-updates --to`: kept on this computer's version, or asked before installing.

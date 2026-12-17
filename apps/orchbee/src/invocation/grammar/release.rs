@@ -8,6 +8,8 @@ pub(crate) enum Withheld {
     Plugin,
     Popup,
     Channel,
+    /// The `browser` family, while a release build offers no web pages.
+    Browser,
 }
 
 impl Withheld {
@@ -17,6 +19,7 @@ impl Withheld {
             Self::Plugin => "plugin",
             Self::Popup => "popup",
             Self::Channel => "channel",
+            Self::Browser => "browser",
         }
     }
 }
@@ -45,6 +48,7 @@ fn reached(words: &[&str]) -> Option<Withheld> {
         ["plugin", ..] => Some(Withheld::Plugin),
         ["popup", ..] => Some(Withheld::Popup),
         ["channel", ..] => Some(Withheld::Channel),
+        ["browser", ..] if !orchbee_local_runtime::web_pages_live() => Some(Withheld::Browser),
         _ => None,
     }
 }

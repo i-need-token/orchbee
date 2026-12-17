@@ -1,0 +1,372 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "orchbee.browser.open",
+	"title": "orchbee browser open receipt",
+	"$defs": {
+		"id": {
+			"type": "string",
+			"pattern": "^[0-9a-f]{32}$"
+		},
+		"revision": {
+			"type": "string",
+			"pattern": "^(0|[1-9][0-9]*)$"
+		},
+		"handle": {
+			"type": "string",
+			"pattern": "^@content:0x[0-9a-f]+$"
+		},
+		"machine": {
+			"description": "Where the page runs, whose localhost it loads and whose network its requests leave from: local for this computer, else the machine's ID.",
+			"anyOf": [
+				{
+					"const": "local"
+				},
+				{
+					"$ref": "#/$defs/id"
+				}
+			]
+		},
+		"machineLabel": {
+			"description": "The name this computer saved for that machine; null for this computer or a machine it saved none for.",
+			"type": ["string", "null"]
+		},
+		"profile": {
+			"description": "The browser profile whose logins the page uses.",
+			"oneOf": [
+				{
+					"type": "object",
+					"required": ["kind"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "default"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"required": ["kind"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "temporary"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"required": ["kind", "profileId", "name"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "named"
+						},
+						"profileId": {
+							"$ref": "#/$defs/id"
+						},
+						"name": {
+							"description": "Its name, while the catalog lists it.",
+							"type": ["string", "null"]
+						}
+					}
+				}
+			]
+		},
+		"clientId": {
+			"type": "string",
+			"pattern": "^[0-9a-f]{32}$",
+			"not": {
+				"const": "00000000000000000000000000000000"
+			}
+		},
+		"loadId": {
+			"type": "string",
+			"pattern": "^[1-9][0-9]*$"
+		},
+		"state": {
+			"description": "Where the page stands, as the Session's page registry reports it; null while the Session keeps no registry.",
+			"oneOf": [
+				{
+					"type": "null"
+				},
+				{
+					"type": "object",
+					"required": ["kind"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"description": "closed: the page closed itself; it loads again once a person or an operation loads it.",
+							"enum": ["placed", "waiting-for-desktop", "closed"]
+						}
+					}
+				},
+				{
+					"type": "object",
+					"required": ["kind", "loadId"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"enum": ["loading", "ready"]
+						},
+						"loadId": {
+							"$ref": "#/$defs/loadId"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"required": ["kind", "reason"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "failed"
+						},
+						"reason": {
+							"enum": [
+								"unreachable",
+								"machine-disconnected",
+								"certificate",
+								"crashed",
+								"unresponsive"
+							]
+						},
+						"loadId": {
+							"$ref": "#/$defs/loadId"
+						}
+					}
+				}
+			]
+		},
+		"commandSource": {
+			"type": "object",
+			"required": ["kind", "sessionId", "requestId", "expectedRevision"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "workbench-command"
+				},
+				"sessionId": {
+					"$ref": "#/$defs/id"
+				},
+				"requestId": {
+					"$ref": "#/$defs/id"
+				},
+				"expectedRevision": {
+					"$ref": "#/$defs/revision"
+				}
+			}
+		},
+		"controlSource": {
+			"type": "object",
+			"required": ["kind", "sessionId", "operationId"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "client-control"
+				},
+				"sessionId": {
+					"$ref": "#/$defs/id"
+				},
+				"operationId": {
+					"$ref": "#/$defs/id"
+				}
+			}
+		}
+	},
+	"type": "object",
+	"required": ["schema", "version", "source", "result"],
+	"additionalProperties": false,
+	"properties": {
+		"schema": {
+			"const": "orchbee.browser.open"
+		},
+		"version": {
+			"const": 1
+		},
+		"source": {
+			"description": "The Workbench command that placed the page in a layout, or the window control that opened it in a Peek.",
+			"oneOf": [
+				{
+					"$ref": "#/$defs/commandSource"
+				},
+				{
+					"$ref": "#/$defs/controlSource"
+				}
+			]
+		},
+		"result": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": [
+				"outcome",
+				"url",
+				"contentId",
+				"handle",
+				"placed",
+				"fallback",
+				"revision",
+				"workspaceId",
+				"terminalContextId",
+				"tabId",
+				"panelId",
+				"clientId",
+				"machine",
+				"machineLabel",
+				"profile",
+				"desktop",
+				"state",
+				"windows",
+				"focus"
+			],
+			"properties": {
+				"outcome": {
+					"description": "opened: a new page; existing: the Area already showed that address on that machine and profile, and shows that page instead.",
+					"enum": ["opened", "existing"]
+				},
+				"url": {
+					"description": "The address the command opened, completed as a page's address field completes it.",
+					"type": "string",
+					"minLength": 1
+				},
+				"contentId": {
+					"$ref": "#/$defs/id"
+				},
+				"handle": {
+					"$ref": "#/$defs/handle"
+				},
+				"placed": {
+					"description": "How the page was shown; null for an existing page. A new Tab is one no window switches to.",
+					"enum": ["new-tab", "new-area", "split", "float", "peek", null]
+				},
+				"fallback": {
+					"description": "Why beside became a new Tab after the caller's: no room for another Area, or a Panel too narrow to split.",
+					"enum": ["area-limit", "split-limit", null]
+				},
+				"revision": {
+					"description": "The Workbench revision of the commit; null for a Peek, which no Workspace holds.",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/revision"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"workspaceId": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/id"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"terminalContextId": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/id"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"tabId": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/id"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"panelId": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/id"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"clientId": {
+					"description": "The Desktop window whose Peek shows the page.",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/clientId"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"machine": {
+					"$ref": "#/$defs/machine"
+				},
+				"machineLabel": {
+					"$ref": "#/$defs/machineLabel"
+				},
+				"profile": {
+					"$ref": "#/$defs/profile"
+				},
+				"desktop": {
+					"description": "Whether Desktop shows the Session, which pages need to load; null when the command could not tell.",
+					"enum": ["running", "not-running", "elsewhere", null]
+				},
+				"state": {
+					"$ref": "#/$defs/state"
+				},
+				"windows": {
+					"description": "The windows that show the page's Workspace once they drew the commit, or as they stood when the receipt stopped waiting; null when they could not be read.",
+					"anyOf": [
+						{
+							"type": "null"
+						},
+						{
+							"type": "array",
+							"items": {
+								"type": "object",
+								"required": ["clientId", "kind", "shows"],
+								"additionalProperties": false,
+								"properties": {
+									"clientId": {
+										"$ref": "#/$defs/clientId"
+									},
+									"kind": {
+										"enum": ["desktop", "tui", null]
+									},
+									"shows": {
+										"description": "shown: among the Tabs it shows; background: in its Workspace behind another Tab; unknown: it had not drawn the commit yet.",
+										"enum": ["shown", "background", "unknown"]
+									}
+								}
+							}
+						}
+					]
+				},
+				"focus": {
+					"type": "object",
+					"required": ["requested", "moved", "reason"],
+					"additionalProperties": false,
+					"properties": {
+						"requested": {
+							"type": "boolean"
+						},
+						"moved": {
+							"description": "Whether the keyboard moved to the page in the window --client named.",
+							"type": "boolean"
+						},
+						"reason": {
+							"description": "Why a requested move did not happen: the window's own reason or how the wait ended.",
+							"type": ["string", "null"]
+						}
+					}
+				}
+			}
+		}
+	}
+}

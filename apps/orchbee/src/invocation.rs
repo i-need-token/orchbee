@@ -34,6 +34,10 @@ mod machines;
 pub(crate) use machines::MachineCommand;
 mod lent;
 pub(crate) use lent::LentCommand;
+mod browser;
+pub(crate) use browser::{
+    BrowserCommand, BrowserOpen, BrowserPlace, BrowserPlacement, BrowserProfileChoice,
+};
 mod creation;
 pub(crate) mod program;
 pub(crate) mod workspace_creation;
@@ -805,6 +809,11 @@ pub(crate) enum Request {
         command: LentCommand,
         format: OutputFormat,
     },
+    /// The web pages Agents open and the Session's browser profiles.
+    Browser {
+        command: BrowserCommand,
+        format: OutputFormat,
+    },
     PanelAgent {
         command: PanelAgentCommand,
         format: OutputFormat,
@@ -1062,7 +1071,8 @@ struct Options {
     plugin_id: Option<String>,
     plugin_context: Option<String>,
     plugin_entrypoint: Option<String>,
-    plugin_placement: Option<String>,
+    /// `plugin panel open --placement` and `browser open --placement`.
+    placement: Option<String>,
     plugin_width: Option<String>,
     plugin_height: Option<String>,
     plugin_yes: bool,
@@ -1131,6 +1141,9 @@ struct Options {
     area: Option<String>,
     /// `content move --float`: a new floating Area as the destination.
     float: bool,
+    /// `browser open --temporary` and `browser set-profile --temporary`: a new blank Temporary
+    /// profile instead of a named one.
+    temporary: bool,
     /// `agent start --here`: type at the reference Panel's own prompt.
     here: bool,
     /// `agent start --wait-ready`: return once the Agent is idle.

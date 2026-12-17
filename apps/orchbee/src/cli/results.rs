@@ -28,7 +28,7 @@ mod shape;
 pub(crate) use content_target::{LocatedContent, locate_content, locate_tab_area};
 pub(super) use narrowing::narrow;
 pub(crate) use panel_terminal::{
-    holds_terminal, locate as locate_panel, panel_terminal, sole as sole_terminal,
+    LocatedPanel, holds_terminal, locate as locate_panel, panel_terminal, sole as sole_terminal,
 };
 pub(super) use shape::complete;
 pub(in crate::cli) mod local_report;

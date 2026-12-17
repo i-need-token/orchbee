@@ -262,14 +262,14 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         values: &[],
         closed_values: false,
         string_rule: None,
-        commands: &[CommandPath::PluginPaneOpen],
+        commands: &[CommandPath::PluginPaneOpen, CommandPath::BrowserOpen],
         role: OptionRole::Business,
         value: Some("filter"),
         repeatable: false,
         joined: true,
         help: None,
         apply: |options, value, _| {
-            options.plugin_placement = Some(value);
+            options.placement = Some(value);
             Ok(())
         },
     },
@@ -739,6 +739,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::WorktreeCreate,
             CommandPath::WorktreeOpen,
             CommandPath::AgentStart,
+            CommandPath::BrowserOpen,
         ],
         role: OptionRole::Business,
         value: None,
@@ -879,6 +880,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::WorktreeCreate,
             CommandPath::WorktreeOpen,
             CommandPath::ContentFocus,
+            CommandPath::BrowserOpen,
         ],
         role: OptionRole::Business,
         value: Some("filter"),
@@ -1154,6 +1156,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::WorktreeOpen,
             CommandPath::WorktreeRemove,
             CommandPath::ContentMove,
+            CommandPath::BrowserOpen,
         ],
         role: OptionRole::Business,
         value: Some("filter"),
@@ -1251,6 +1254,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::PanelSetMachine,
             CommandPath::TerminalSetMachine,
             CommandPath::MachineSetUpdates,
+            CommandPath::BrowserSetMachine,
         ],
         role: OptionRole::Business,
         value: Some("filter"),
@@ -1517,6 +1521,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::TerminalSend,
             CommandPath::TerminalRun,
             CommandPath::TerminalWaitOutput,
+            CommandPath::BrowserOpen,
         ],
         role: OptionRole::Business,
         value: Some("filter"),
@@ -1636,7 +1641,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         values: &[],
         closed_values: false,
         string_rule: None,
-        commands: &[CommandPath::ContentMove],
+        commands: &[CommandPath::ContentMove, CommandPath::BrowserOpen],
         role: OptionRole::Business,
         value: Some("filter"),
         repeatable: false,
@@ -2324,6 +2329,8 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::TabCreate,
             CommandPath::PanelCreateTerminal,
             CommandPath::PanelSplit,
+            CommandPath::BrowserOpen,
+            CommandPath::BrowserSetProfile,
         ],
         role: OptionRole::Business,
         value: Some("filter"),
@@ -2332,6 +2339,22 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         help: None,
         apply: |options, value, _| {
             options.profile = Some(value);
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--temporary",
+        values: &[],
+        closed_values: false,
+        string_rule: None,
+        commands: &[CommandPath::BrowserOpen, CommandPath::BrowserSetProfile],
+        role: OptionRole::Business,
+        value: None,
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, _, _| {
+            options.temporary = true;
             Ok(())
         },
     },
