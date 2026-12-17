@@ -91,11 +91,15 @@ function createView(actionRuntime: ActionRuntime): WorkbenchPanelWorkspaceView {
 		actionRuntime,
 		actionScope: actionRuntime.createScope('test.workbench'),
 		admitTerminalBellEffect: () => true,
-		activeTab: { focusedPanelId: 'panel-1' },
+		activeTab: {
+			focusedPanelId: 'panel-1',
+			root: { content: { kind: 'terminal' }, id: 'panel-1', kind: 'panel' },
+		},
 		childTerminalCreation: () => undefined,
 		panelMachineMenu: () => undefined,
 		createTerminalTab: () => undefined,
 		maximizedPanelId: null,
+		newWebPage: () => null,
 		messages: {
 			close: 'Close',
 			maximize: 'Maximize',
