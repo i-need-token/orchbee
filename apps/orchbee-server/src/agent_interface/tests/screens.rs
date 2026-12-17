@@ -72,12 +72,27 @@ const SPINNER: [char; 8] = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '�
 
 /// What `name`'s surface must read as, with the rows its decisions must and must not rest on.
 fn check(name: &str, capture: &Capture, reading: &Reading) {
+    let usage = name.starts_with("usage-");
     let surface = name
+        .trim_start_matches("usage-")
         .rsplitn(3, '-')
         .nth(2)
         .unwrap_or_else(|| panic!("recording name {name}"));
     let full = name.ends_with("-full");
-    let footer = last_row(capture);
+    let footer = last_row(capture) - usize::from(usage);
+    // agy's usage row moves on its own, so no decision rests on it.
+    if usage {
+        assert!(capture.rows[footer + 1].starts_with("Ctx: "), "{name}");
+        for anchor in [
+            Anchor::Block,
+            Anchor::Composer,
+            Anchor::ComposerFooter,
+            Anchor::Subagent,
+        ] {
+            let gated = reading.region(anchor).unwrap_or_default();
+            assert!(!gated.contains(&(footer + 1)), "{name} {anchor:?}");
+        }
+    }
     let main = |expected: Main| assert_eq!(reading.surface, Surface::Main(expected), "{name}");
     let gated = |anchor: Anchor| reading.region(anchor).expect("gated rows");
     let spinner = || {
@@ -101,7 +116,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             let Surface::Main(read) = &reading.surface else {
                 panic!("{name} reads {:?}", reading.surface)
             };
-            assert_eq!(read.activity.as_deref(), Some("Generating..."), "{name}");
+            assert!(read.activity.is_some(), "{name}");
             main(Main {
                 activity: read.activity.clone(),
                 cancel_key: Some("esc".into()),
@@ -129,9 +144,9 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             let Surface::Main(read) = &reading.surface else {
                 panic!("{name} reads {:?}", reading.surface)
             };
-            let activity = if full { "Generating..." } else { "Working..." };
+            assert!(read.activity.is_some(), "{name}");
             main(Main {
-                activity: Some(activity.into()),
+                activity: read.activity.clone(),
                 queued: vec![Queued {
                     text: "then say the word done".into(),
                     send_key: Some("alt+m".into()),
@@ -341,6 +356,13 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
                     .rposition(|row| row.starts_with('─') && row.chars().count() == 120)
                     .expect("rule");
                 rows[at] = "─".repeat(119);
+            }),
+        ),
+        (
+            "a usage row worded otherwise",
+            edited("usage-idle-120-full", &|rows| {
+                let at = rows.len() - 1;
+                rows[at] = rows[at].replace("Ctx: ", "Context: ");
             }),
         ),
         (

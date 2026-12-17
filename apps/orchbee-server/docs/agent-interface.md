@@ -8,7 +8,8 @@ answer means. The rules are the module `agent_interface`, which is pure;
 `local_terminal_service/agent_interface.rs` reads screens through the screen sampler and types
 through the Worker. The [Workbench contract](../../../schemas/workbench/README.md) owns the
 `interface-act` request and its answer, and the Terminal Host's
-[runtime model](../../terminal-host/docs/runtime-model.md) owns the region gate each key passes.
+[runtime model](../../terminal-host/docs/runtime-model.md#screen-gated-input) owns the region gate
+each key passes.
 
 ## What it never does
 
@@ -37,7 +38,8 @@ gate: the Host types it only while the rows the step was decided on still hash t
 read, in the same geometry and frame generation, for the same process, with no key typed by a
 person since the intent began and none in the last moments. The rows are the surface's block; a
 key decided on the prompt box or a sub-agent's request leaves out the rows that change on their
-own, such as the spinner and tips, so the Agent's own animation does not refuse it.
+own, such as the spinner and tips, and no key is gated on such rows at the foot of a block, such
+as a usage row, so the Agent's own animation does not refuse it.
 
 - A step whose key went in waits for its effect: the next screen must show it, such as the draft
   holding the pasted text or the dialog gone. A screen that shows another state ends the intent
@@ -89,5 +91,7 @@ Measured on agy 1.5.32 under Windows:
   otherwise a command dialog has four, and the third writes the setting that allows the command
   from then on.
 - agy draws every key hint from the person's keybindings.
+- In some sessions agy draws a usage row, `Ctx: …`, under the footer of every surface, and its
+  numbers move on their own.
 - A message that starts with `/` opens the command menu instead of sending text, so `send`
   refuses one as `unsupported`.

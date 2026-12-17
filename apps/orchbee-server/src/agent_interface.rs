@@ -152,14 +152,19 @@ pub(crate) enum Anchor {
 
 impl Reading {
     /// The rows a key decided on `anchor` is gated on: the anchor's rows and every row of the
-    /// block joined to them without a row that changes on its own.
+    /// block joined to them without a row that changes on its own. Rows that change on their own
+    /// at the block's foot, such as agy's usage row, are never gated.
     pub(crate) fn region(&self, anchor: Anchor) -> Option<std::ops::Range<usize>> {
+        let still = |row: usize| !self.volatile.iter().any(|range| range.contains(&row));
+        let mut foot = self.block.end;
+        while foot > self.block.start && !still(foot - 1) {
+            foot -= 1;
+        }
         let core = match anchor {
-            Anchor::Block => return Some(self.block.clone()),
+            Anchor::Block => return Some(self.block.start..foot),
             Anchor::Composer | Anchor::ComposerFooter => self.composer.clone()?,
             Anchor::Subagent => self.subagent.clone()?,
         };
-        let still = |row: usize| !self.volatile.iter().any(|range| range.contains(&row));
         let mut start = core.start;
         while start > self.block.start && still(start - 1) {
             start -= 1;
@@ -169,7 +174,7 @@ impl Reading {
             end += 1;
         }
         if anchor == Anchor::ComposerFooter {
-            end = self.block.end;
+            end = end.max(foot);
         }
         Some(start..end)
     }
