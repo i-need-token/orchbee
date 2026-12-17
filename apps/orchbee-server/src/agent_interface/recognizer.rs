@@ -262,11 +262,53 @@ fn parse(source: &str) -> Result<Parsed, String> {
     })
 }
 
+/// `pattern` at one screen width, matching whole: `{rule}` becomes a rule that wide, `{cut:text}`
+/// that text as the Agent draws it in one row there, and `{wrap:text}` that text with any of its
+/// spaces drawn as a line break.
 fn anchored(pattern: &str, columns: u16) -> String {
-    format!(
-        "\\A(?:{})\\z",
-        pattern.replace("{rule}", &format!("─{{{columns}}}"))
-    )
+    let mut out = String::from("\\A(?:");
+    let mut rest = pattern;
+    while let Some(open) = rest.find('{') {
+        let (before, found) = rest.split_at(open);
+        out.push_str(before);
+        let literal = |name: &str| found.strip_prefix(name)?.split_once('}');
+        if let Some((text, after)) = literal("{cut:") {
+            let drawn = cut(text, columns).map(|drawn| regex::escape(drawn.trim_end()));
+            out.push_str(&format!("(?:{})", drawn.join("|")));
+            rest = after;
+        } else if let Some((text, after)) = literal("{wrap:") {
+            out.push_str(&regex::escape(text).replace(' ', "[ \\n]"));
+            rest = after;
+        } else if let Some(after) = found.strip_prefix("{rule}") {
+            out.push_str(&format!("─{{{columns}}}"));
+            rest = after;
+        } else {
+            out.push('{');
+            rest = &found[1..];
+        }
+    }
+    out.push_str(rest);
+    out.push_str(")\\z");
+    out
+}
+
+/// `text` as far as it fits `columns` cells. The Agent measures characters such as `·` and `↑` as
+/// one cell or as two, by what it makes of its terminal, so the text is cut once for each.
+fn cut(text: &str, columns: u16) -> [&str; 2] {
+    [1, 2].map(|ambiguous| {
+        let mut left = usize::from(columns);
+        let end = text.char_indices().find_map(|(at, character)| {
+            let cells = if character.is_ascii() { 1 } else { ambiguous };
+            match left.checked_sub(cells) {
+                Some(rest) => {
+                    left = rest;
+                    None
+                }
+                None => Some(at),
+            }
+        });
+        end.map_or(text, |end| &text[..end])
+    })
 }
 
 impl Recognizers {
@@ -390,13 +432,13 @@ impl Recognizers {
                         approve_key: text("approve_key").unwrap_or_default().to_owned(),
                     }),
                     menu: match surface.kind {
-                        Kind::SlashMenu => Some(options(&lines("menu"))?.0),
+                        Kind::SlashMenu => Some(options(&lines("menu"), screen.columns)?.0),
                         _ => None,
                     },
                 })
             }
             Kind::Command | Kind::FileWrite | Kind::Trust => {
-                let (options, marked) = options(&lines("options"))?;
+                let (options, marked) = options(&lines("options"), screen.columns)?;
                 let subject = match surface.kind {
                     Kind::Command => lines("subject")
                         .iter()
@@ -425,7 +467,7 @@ impl Recognizers {
                 })
             }
             Kind::Question | Kind::WriteIn => {
-                let (options, marked) = options(&lines("options"))?;
+                let (options, marked) = options(&lines("options"), screen.columns)?;
                 let answer = match surface.kind {
                     Kind::WriteIn => {
                         let rows = lines("answer");
@@ -440,7 +482,7 @@ impl Recognizers {
                 Surface::Question(Question {
                     index: text("index")?.parse().ok()?,
                     total: text("total")?.parse().ok()?,
-                    text: text("question")?.to_owned(),
+                    text: unwrapped(&lines("question"), usize::from(screen.columns))?,
                     options,
                     marked,
                     skip_key: text("skip_key").map(str::to_owned),
@@ -577,30 +619,66 @@ fn split_rows(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// A text agy wrapped over `rows` in `width` cells, as it was: none when the rows hold no text.
+fn unwrapped(rows: &[String], width: usize) -> Option<String> {
+    let (first, rest) = rows.split_first()?;
+    let mut text = first.trim_start().to_owned();
+    let mut above = first;
+    for row in rest {
+        if !text.is_empty() && broke_at_space(above, row, width) {
+            text.push(' ');
+        }
+        text.push_str(row);
+        above = row;
+    }
+    (!text.is_empty()).then_some(text)
+}
+
+/// Whether agy wrapped a text in `width` cells between the rows `above` and `below` at a space,
+/// which the break drops. The breaks that drop nothing are the one after a hyphen that ends a
+/// word and the one inside a word too long for a row, which fills a row of its own.
+fn broke_at_space(above: &str, below: &str, width: usize) -> bool {
+    let after_hyphen = above
+        .strip_suffix('-')
+        .and_then(|word| word.chars().last())
+        .is_some_and(|before| !before.is_whitespace());
+    let next = below.chars().next().map_or(0, strays::char_width);
+    let inside_word = !above.contains(' ') && strays::width(above) + next > width;
+    !after_hyphen && !inside_word
+}
+
 /// The options of a list, each starting at a row marked `> ` or indented two spaces, with its
-/// number when it has one; a row in the first column continues the option above it. Exactly one
-/// option is marked, and numbers, where drawn, count up from one.
-fn options(rows: &[String]) -> Option<(Vec<Choice>, usize)> {
+/// number when it has one; a row in the first column continues the option above it, in two cells
+/// less than the screen's `columns`. Exactly one option is marked, and numbers, where drawn,
+/// count up from one.
+fn options(rows: &[String], columns: u16) -> Option<(Vec<Choice>, usize)> {
+    let width = usize::from(columns).saturating_sub(2);
     let mut options: Vec<Choice> = Vec::new();
     let mut marked = None;
+    let mut above = "";
     for row in rows {
+        let over = std::mem::replace(&mut above, row);
         let (mark, rest) = if let Some(rest) = row.strip_prefix("> ") {
             (true, rest)
         } else if let Some(rest) = row.strip_prefix("  ") {
             (false, rest)
         } else {
             let last = options.last_mut()?;
-            last.label.push(' ');
+            if !last.label.is_empty() && broke_at_space(over, row, width) {
+                last.label.push(' ');
+            }
             last.label.push_str(row);
             continue;
         };
+        let digits = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
         let (number, label) = match rest.split_once(". ") {
-            Some((digits, label))
-                if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) =>
-            {
-                (Some(digits.parse::<u8>().ok()?), label)
-            }
-            _ => (None, rest),
+            Some((number, label)) if digits(number) => (Some(number.parse::<u8>().ok()?), label),
+            // The label starts on the next row.
+            None => match rest.strip_suffix('.').filter(|number| digits(number)) {
+                Some(number) => (Some(number.parse::<u8>().ok()?), ""),
+                None => (None, rest),
+            },
+            Some(_) => (None, rest),
         };
         if mark && marked.replace(options.len()).is_some() {
             return None;

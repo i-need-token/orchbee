@@ -1,18 +1,21 @@
-# Antigravity CLI (`agy`) screens the conversation view acts on, as agy 1.5.32 draws them at 80,
-# 120 and 200 columns, in both render modes.
+# Antigravity CLI (`agy`) screens the conversation view acts on, as agy 1.5.32 draws them at 48,
+# 80, 120 and 200 columns, in both render modes.
 #
 # A surface describes one block of agy's screen exactly as agy draws it, from its first row to
 # the last row that is not blank: the rows are joined, each ending in its line break, and must
 # match that block whole. Rows are compared without trailing spaces. `{rule}` stands for a rule
-# of `─` exactly as wide as the screen, and `{name}` for a fragment below. A surface with a `top`
-# starts at a row that pattern matches, and only one such row may lead to a whole match; one
+# of `─` exactly as wide as the screen, and `{name}` for a fragment below. `{cut:text}` stands for
+# that text as agy draws it in one row: whole where it fits, else cut at the screen's right edge.
+# `{wrap:text}` stands for that text with any of its spaces drawn as a line break. A surface with a
+# `top` starts at a row that pattern matches, and only one such row may lead to a whole match; one
 # without starts at the highest row from which the rest of the screen matches, so every live row
 # agy draws above its prompt box belongs to the block.
 #
 # agy draws every key hint from its keybindings, so a capture ending in `_key` reads the key a
-# person has bound to that action. The option a key chooses is read from its `> ` marker, never
-# from style. A surface is used only for agy versions in `versions`; a range with no `before`
-# also covers a version Orchbee cannot read, since a changed screen no longer matches whole.
+# person has bound to that action; a row naming such a key is never read cut. The option a key
+# chooses is read from its `> ` marker, never from style. A surface is used only for agy versions
+# in `versions`; a range with no `before` also covers a version Orchbee cannot read, since a
+# changed screen no longer matches whole.
 #
 # `volatile` names captures that change on their own, such as the spinner, rotating tips and
 # timers. A key decided on the prompt box or on a sub-agent's request is gated on those rows and
@@ -31,15 +34,15 @@ placeholders = [
 
 # A `stray` line is one agy's runtime prints where the cursor stands, over agy's own screen, and
 # agy never erases: it draws a row again only as far as its own text reached. `#` in `line` stands
-# for a digit. While the row above the prompt box starts with `above`, a box row that ends in the
-# whole line after its text, or, on the box's first row, in the rest of the line in the columns it
-# was printed in, after text agy drew over its start, reads without it, and so does the start of
-# the rule below that a longer line covers. A box whose only text is the line reads empty only
-# with the cursor where its text would start.
+# for a digit. While the row above the prompt box starts with one of `above`, a box row that ends
+# in the whole line after its text, or, on the box's first row, in the rest of the line in the
+# columns it was printed in, after text agy drew over its start, reads without it, and so does the
+# start of the rule below that a longer line covers. A box whose only text is the line reads empty
+# only with the cursor where its text would start.
 [[stray]]
-# Go's log line when a stopped turn's request ends.
+# Go's log line when the request of a stopped turn, or of a cancelled compaction, ends.
 line = '####/##/## ##:##:## Error context canceled by user'
-above = '  ⎿  Interrupted · '
+above = ['  ⎿  Interrupted · ', '  ⎿  Compaction cancelled. ']
 
 [fragments]
 # The last row of history when it is agy's own interruption notice or an error it printed.
@@ -51,13 +54,16 @@ tips = '(?P<tips>(?:└ [^\n]*\n)*)'
 # Messages waiting for the turn to end, and one agy is sending into it.
 queued = '(?P<queued>(?:▸ [^\n]* \(\S+ to send immediately\)\n|▸ [^\n]*\n  ⎿  Sending to agent\.\.\.\n)*)'
 composer = '{rule}\n(?P<composer>>(?: [^\n]*)?\n(?:(?:  [^\n]*)?\n)*){rule}\n'
-footer = '(?:(?P<shortcuts_key>\S+) for shortcuts|(?P<cancel_key>\S+) to cancel|  Press up to edit queued messages)? +(?P<footer_right>\S[^\n]*)\n'
-dialog_footer = '(?P<cancel_key>\S+) to cancel +(?P<footer_right>\S[^\n]*)\n'
+# The right part is left out where the screen has no room for it.
+footer = '(?:(?:(?P<shortcuts_key>\S+) for shortcuts|(?P<cancel_key>\S+) to cancel|  Press up to edit queued messages)(?: +\S[^\n]*)?| +\S[^\n]*)\n'
+dialog_footer = '(?P<cancel_key>\S+) to cancel(?: +\S[^\n]*)?\n'
 # The usage row agy draws under the footer in some sessions: the context used and the quota
 # windows, which move on their own.
 usage = '(?:(?P<usage>Ctx: [^\n]*)\n)?'
-# A question and its options, the last of which opens a field for an answer of one's own.
-question = 'Question\n{rule}\n\nQuestion (?P<index>[1-9][0-9]?)/(?P<total>[1-9][0-9]?): (?P<question>[^\n]+)\n\n(?P<options>(?:[> ] [1-9]\. [^\n]+\n)*[> ] [1-9]\. Write-in\.\.\.\n)\n'
+# A question and its options, the last of which opens a field for an answer of one's own. Long
+# texts wrap with their continuation in the first column, and one that starts with a word longer
+# than its row leaves the first row empty after the number.
+question = 'Question\n{rule}\n\nQuestion (?P<index>[1-9][0-9]?)/(?P<total>[1-9][0-9]?):(?P<question>(?: [^\n]+)?(?:\n[^\n]+)*)\n\n(?P<options>(?:[> ] [1-9]\.(?: [^\n]+)?\n(?:[^ >\n][^\n]*\n)*)*[> ] [1-9]\. Write-in\.\.\.\n)\n'
 
 # The prompt box with what agy draws around it: idle, working, with queued messages, after an
 # interruption, or with a sub-agent waiting for approval.
@@ -92,14 +98,14 @@ rows = [
 	'{composer}',
 	'(?P<menu>(?:[> ] /[^\n]*\n)+)',
 	'\n',
-	'  ↑/↓ Navigate · enter Select · tab Complete\n',
+	'{cut:  ↑/↓ Navigate · enter Select · tab Complete}\n',
 	# Here the footer's key closes the menu rather than cancelling a turn.
-	'(?:\S+ to cancel)? +(?P<footer_right>\S[^\n]*)\n',
+	'(?:\S+ to cancel(?: +\S[^\n]*)?| +\S[^\n]*)\n',
 	'{usage}',
 ]
 
-# A command to run, with agy's default permissions. Options 2 and 3 wrap at a narrow width with
-# their continuation in the first column; option 3 writes agy's `settings.json`.
+# A command to run, with agy's default permissions. Options 2 and 3 wrap where the width asks for
+# it, with their continuation in the first column; option 3 writes agy's `settings.json`.
 [[surface]]
 name = "command"
 versions = { from = "1.5.32" }
@@ -114,11 +120,11 @@ rows = [
 	'\n',
 	'Run this command\?\n',
 	'(?P<options>[> ] 1\. Yes, run command\n',
-	'[> ] 2\. Yes, and always allow in this conversation for commands that start with(?: [^\n]*)?\n(?:[^ >\n][^\n]*\n)*',
-	'[> ] 3\. Yes, and always allow for commands that start with(?: [^\n]*)?\n(?:[^ >\n][^\n]*\n)*',
+	'[> ] 2\. {wrap:Yes, and always allow in this conversation for commands that start with}(?: [^\n]*)?\n(?:[^ >\n][^\n]*\n)*',
+	'[> ] 3\. {wrap:Yes, and always allow for commands that start with}(?: [^\n]*)?\n(?:[^ >\n][^\n]*\n)*',
 	'[> ] 4\. No, cancel\n)',
 	'\n',
-	'  ↑/↓ Navigate · tab Amend · ctrl\+g edit/expand command\n',
+	'{cut:  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command}\n',
 	'{dialog_footer}',
 	'{usage}',
 ]
@@ -145,7 +151,7 @@ rows = [
 	'Run this command\?\n',
 	'(?P<options>[> ] 1\. Yes, run command\n[> ] 2\. No, cancel\n)',
 	'\n',
-	'  ↑/↓ Navigate · tab Amend · ctrl\+g edit/expand command\n',
+	'{cut:  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command}\n',
 	'{dialog_footer}',
 	'{usage}',
 ]
@@ -173,7 +179,9 @@ rows = [
 ]
 options = [{ meaning = "allow" }, { meaning = "deny" }]
 
-# A question from the agent; its last option opens a field for an answer of one's own.
+# A question from the agent, alone or one of a form that moves on with each answer and is submitted
+# with its last one; an option chosen before carries a check mark. Its last option opens a field for
+# an answer of one's own.
 [[surface]]
 name = "question"
 versions = { from = "1.5.32" }
@@ -181,7 +189,7 @@ top = 'Question'
 volatile = ["usage"]
 rows = [
 	'{question}',
-	'  ↑/↓ Navigate · enter Select · (?P<skip_key>\S+) Skip\n',
+	'  ↑/↓ Navigate · (?:(?:← Back · )?(?:→ Next · )?enter Select|← Back · enter Submit All) · (?P<skip_key>\S+) Skip\n',
 	'{dialog_footer}',
 	'{usage}',
 ]
@@ -197,7 +205,7 @@ rows = [
 	'{question}',
 	'  Your answer:\n',
 	'(?P<answer>(?:(?:  [^\n]*)?\n)*?)',
-	'  enter Submit · (?P<back_key>\S+) Back\n',
+	'  enter Submit(?: All)? · (?P<back_key>\S+) Back\n',
 	'{dialog_footer}',
 	'{usage}',
 ]
@@ -208,19 +216,21 @@ last_option = { meaning = "write-in" }
 name = "trust"
 versions = { from = "1.5.32" }
 top = 'Accessing workspace:'
+volatile = ["usage"]
 rows = [
 	'Accessing workspace:\n',
 	'\n',
 	'(?P<subject>(?:[^\n]+\n)+)',
 	'\n',
-	'Do you trust the contents of this project\?\n',
+	'{wrap:Do you trust the contents of this project?}\n',
 	'\n',
-	'Antigravity CLI requires permission to read, edit, and execute files here\.\n',
+	'{wrap:Antigravity CLI requires permission to read, edit, and execute files here.}\n',
 	'\n',
 	'(?P<options>[> ] Yes, I trust this folder\n[> ] No, exit\n)',
 	'\n',
 	'  ↑/↓ Navigate · enter Confirm\n',
-	' +(?P<footer_right>\S[^\n]*)\n',
+	' +\S[^\n]*\n',
+	'{usage}',
 ]
 # Trusting the folder adds it to agy's trusted workspaces in its settings.
 options = [{ meaning = "trust", settings = true }, { meaning = "exit" }]

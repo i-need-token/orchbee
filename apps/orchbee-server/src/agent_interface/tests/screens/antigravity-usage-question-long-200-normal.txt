@@ -1,0 +1,41 @@
+size=200x40 cursor=0,39
+
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+> what is the first errand
+
+  The first errand is to return two library books.
+
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+> add a fourth errand to buy bread
+
+  Added "buy bread" as the fourth errand in notes.txt.
+
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+> list the files in this folder
+
+  The folder holds two files: notes.txt and todo.txt.
+
+Question
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Question 1/1: Which of these plans should we follow for the long weekend trip along the northern coast with the two children, given that the ferry only leaves in the morning and that the weather
+report promises rain for the second day of the journey?
+
+> 1. Take the early train to the harbor, walk the last part along the beach and have lunch in the small village near the old lighthouse before the ferry leaves in the late afternoon for the islands
+  2. Drive there after lunch and stay for two nights near the harbor
+  3. Write-in...
+
+  ↑/↓ Navigate · enter Select · esc Skip
+esc to cancel                                                                                                                                                                     example/model-flash-01
+Ctx: 2.81% │ Gemini 5h: - Wk: - │ 3P 5h: - Wk: -
+
+
+
+
+
+
+
+
+
+
+

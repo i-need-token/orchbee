@@ -1,9 +1,10 @@
 //! Every script carried out against a simulated agy that moves between the recorded screens, at
-//! 80, 120 and 200 columns in both render modes, with and without agy's usage row. On many seeded
-//! runs agy redraws late, its spinners, timers and usage row turn, other screens replace the expected one between a read and a key,
-//! and a person types; the Host's gate is simulated as it compares rows. No key may reach a
-//! screen it was not decided for, so the settling key is typed at most once, and a run left alone
-//! ends confirmed with exactly the planned keys.
+//! 48, 80, 120 and 200 columns in both render modes, with agy's usage row and, where recorded,
+//! without it. On many seeded runs agy redraws late, its spinners, timers and usage row turn, other
+//! screens replace the expected one between a read and a key, and a person types; the Host's gate
+//! is simulated as it compares rows. No key may reach a screen it was not decided for, so the
+//! settling key is typed at most once, and a run left alone ends confirmed with exactly the planned
+//! keys.
 use std::ops::Range;
 
 use orchbee_capability_node_protocol::SendRegionKey;
@@ -340,6 +341,27 @@ fn with_usage(capture: &Capture) -> Capture {
     capture
 }
 
+/// What the one waiting message reads as: agy shortens it on a narrow screen.
+fn waiting(capture: &Capture) -> String {
+    let row = capture
+        .rows
+        .iter()
+        .rev()
+        .find_map(|row| row.strip_prefix("▸ "))
+        .expect("waiting message");
+    row.split(" (").next().unwrap_or_default().to_owned()
+}
+
+/// The call a sub-agent asks to make.
+fn requested(capture: &Capture) -> String {
+    capture
+        .rows
+        .iter()
+        .find_map(|row| row.strip_prefix(" ┃ ● "))
+        .expect("requested call")
+        .to_owned()
+}
+
 /// A picker no recognizer knows, drawn where the prompt box was.
 fn picker(capture: &Capture) -> Capture {
     let mut capture = capture.clone();
@@ -470,7 +492,7 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         "send now",
         world,
         Intent::SendNow {
-            text: WAITING.into(),
+            text: waiting(&at("queued").1),
         },
         vec![key(SendRegionKey::AltM)],
     );
@@ -587,6 +609,95 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         );
     }
 
+    // Questions asked together: a digit goes on to the next one and submits the form on the last,
+    // and Esc skips only the one shown.
+    if has("form-first", columns, mode, usage) {
+        let season = "Which season do you prefer?";
+        let pet = "Which pet do you prefer?";
+        let answer = |question: &str, number: u8, label: &str| Intent::Answer {
+            question: question.into(),
+            number,
+            label: label.into(),
+        };
+        let moves = [
+            (
+                "form-first",
+                answer(season, 2, "Autumn"),
+                SendRegionKey::Digit2,
+                "form-middle",
+            ),
+            (
+                "form-answered",
+                answer(season, 1, "Spring"),
+                SendRegionKey::Digit1,
+                "form-middle",
+            ),
+            (
+                "form-last",
+                answer(pet, 1, "Cat"),
+                SendRegionKey::Digit1,
+                "working",
+            ),
+            (
+                "form-middle",
+                Intent::Skip {
+                    question: "Which meal do you prefer?".into(),
+                },
+                SendRegionKey::Escape,
+                "form-last",
+            ),
+            (
+                "form-last",
+                Intent::Skip {
+                    question: pet.into(),
+                },
+                SendRegionKey::Escape,
+                "working",
+            ),
+        ];
+        for (shown, intent, typed, after) in moves {
+            let mut world = World::new(at(shown));
+            let next = world.screen(after, at(after).1);
+            world.key(0, key(typed), next);
+            world.intruder("another question of the form", at(after).1);
+            world.intruder("a question alone", at("question").1);
+            world.intruder("command", at("command").1);
+            add(
+                &format!("{typed:?} in {shown}"),
+                world,
+                intent,
+                vec![key(typed)],
+            );
+        }
+        if has("form-last-write-in", columns, mode, usage) {
+            let mut world = World::new(at("form-last"));
+            let field = world.screen("answer field", at("form-last-write-in").1);
+            let typed = world.screen(
+                "answer typed",
+                with_answer(&at("form-last-write-in").1, ANSWER),
+            );
+            let working = world.screen("working", at("working").1);
+            world.key(0, key(SendRegionKey::Digit3), field);
+            world.key(field, paste(ANSWER), typed);
+            world.key(typed, key(SendRegionKey::Enter), working);
+            world.intruder("another question of the form", at("form-middle").1);
+            world.intruder("command", at("command").1);
+            add(
+                "write in the form's last question",
+                world,
+                Intent::WriteIn {
+                    question: pet.into(),
+                    text: ANSWER.into(),
+                },
+                vec![
+                    key(SendRegionKey::Digit3),
+                    paste(ANSWER),
+                    key(SendRegionKey::Enter),
+                ],
+            );
+        }
+    }
+
     // Choose in a dialog: run or cancel a command, or allow a file.
     // The recordings in each mode asked about their own command and file.
     let (strict, file) = if full {
@@ -594,6 +705,8 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
     } else {
         ("echo cedar", format!(r"{FOLDER}\list.txt"))
     };
+    // agy cuts the path at the screen's width.
+    let file: String = file.chars().take(columns.into()).collect();
     let dialogs: [(&str, DialogKind, &str, u8, &str, &str); 4] = [
         (
             "command",
@@ -659,26 +772,34 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         world,
         Intent::Approve {
             name: "self".into(),
-            call: "Bash(dir)".into(),
+            call: requested(&at("subagent").1),
         },
         vec![key(SendRegionKey::ControlK)],
     );
     cases
 }
 
-const WIDTHS: [u16; 3] = [80, 120, 200];
+const WIDTHS: [u16; 4] = [48, 80, 120, 200];
 const MODES: [&str; 2] = ["full", "normal"];
 const SEEDS: u64 = 24;
 
+/// Every width and mode with agy's usage row, and without it where the screens were recorded so.
+fn screens() -> impl Iterator<Item = (u16, &'static str, bool)> {
+    WIDTHS.into_iter().flat_map(|columns| {
+        MODES.into_iter().flat_map(move |mode| {
+            [false, true]
+                .into_iter()
+                .filter(move |usage| has("idle", columns, mode, *usage))
+                .map(move |usage| (columns, mode, usage))
+        })
+    })
+}
+
 fn every_case(run: impl Fn(&Recognizers, &Case)) {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
-    for columns in WIDTHS {
-        for mode in MODES {
-            for usage in [false, true] {
-                for case in cases(columns, mode, usage) {
-                    run(&recognizers, &case);
-                }
-            }
+    for (columns, mode, usage) in screens() {
+        for case in cases(columns, mode, usage) {
+            run(&recognizers, &case);
         }
     }
 }
@@ -810,31 +931,27 @@ fn an_unknown_screen_takes_no_key() {
 #[test]
 fn a_settling_key_without_its_effect_is_never_typed_again() {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
-    for columns in WIDTHS {
-        for mode in MODES {
-            for usage in [false, true] {
-                // agy ignores Enter: the box keeps the text.
-                let mut world = World::new(named("idle", columns, mode, usage));
-                let pasted = world.screen("pasted", named("draft", columns, mode, usage).1);
-                world.key(0, paste(DRAFT), pasted);
-                world.key(pasted, key(SendRegionKey::Enter), pasted);
-                let mut agy = Agy::new(&world, 7, 0, None);
-                let outcome = drive(
-                    Script::new(Intent::Send { text: DRAFT.into() }),
-                    &recognizers,
-                    None,
-                    &mut agy,
-                );
-                assert_eq!(
-                    outcome,
-                    Outcome::Unknown {
-                        step: 2,
-                        reason: Stop::NoEffect
-                    }
-                );
-                assert_eq!(agy.typed, [paste(DRAFT), key(SendRegionKey::Enter)]);
+    for (columns, mode, usage) in screens() {
+        // agy ignores Enter: the box keeps the text.
+        let mut world = World::new(named("idle", columns, mode, usage));
+        let pasted = world.screen("pasted", named("draft", columns, mode, usage).1);
+        world.key(0, paste(DRAFT), pasted);
+        world.key(pasted, key(SendRegionKey::Enter), pasted);
+        let mut agy = Agy::new(&world, 7, 0, None);
+        let outcome = drive(
+            Script::new(Intent::Send { text: DRAFT.into() }),
+            &recognizers,
+            None,
+            &mut agy,
+        );
+        assert_eq!(
+            outcome,
+            Outcome::Unknown {
+                step: 2,
+                reason: Stop::NoEffect
             }
-        }
+        );
+        assert_eq!(agy.typed, [paste(DRAFT), key(SendRegionKey::Enter)]);
     }
 }
 
@@ -853,20 +970,15 @@ fn an_intent_the_screen_does_not_match_takes_no_key() {
         assert_eq!(outcome, expected, "{intent:?}");
         assert!(agy.typed.is_empty(), "{intent:?}");
     };
-    let mut two = recording("question-120-full");
-    for row in &mut two.rows {
-        if let Some(rest) = row.strip_prefix("Question 1/1:") {
-            *row = format!("Question 1/2:{rest}");
-        }
-    }
+    // The form went on to its next question.
     refused(
-        two,
+        recording("usage-form-middle-120-full"),
         Intent::Answer {
-            question: "Which color do you prefer?".into(),
-            number: 1,
-            label: "Red".into(),
+            question: "Which season do you prefer?".into(),
+            number: 2,
+            label: "Autumn".into(),
         },
-        Stop::Unsupported,
+        Stop::StateChanged,
     );
     refused(
         recording("command-80-normal"),
