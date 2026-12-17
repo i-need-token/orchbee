@@ -353,11 +353,11 @@ interface ConversationStepMessage {
 }
 
 /**
- * Another Agent, every subagent at once, or a background task, by its name and, where the record has
- * one, its id.
+ * Another Agent, the main Agent in a subagent's conversation, every subagent at once, or a background
+ * task, by its name and, where the record has one, its id.
  */
 export interface ConversationTarget {
-	readonly kind: 'subagent' | 'subagents' | 'task';
+	readonly kind: 'main' | 'subagent' | 'subagents' | 'task';
 	/** A subagent's name, or a task's command. */
 	readonly name: string | null;
 	/** A subagent's conversation id, or a task's id. */

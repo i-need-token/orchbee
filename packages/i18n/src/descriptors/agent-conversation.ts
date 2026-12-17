@@ -691,6 +691,10 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.step.message',
 		"Step row: the Agent sent a message to another Agent; {name} is that Agent's name.",
 	),
+	stepMessageMain: message(
+		'agentConversation.step.messageMain',
+		"Step row in a subagent's conversation: the subagent sent a message to the main Agent, which started it.",
+	),
 	stepMessageUnnamed: message(
 		'agentConversation.step.messageUnnamed',
 		'Step row: the Agent sent a message to another Agent whose name the record does not give.',
@@ -1018,6 +1022,10 @@ export const agentConversationMessages = defineMessages({
 	triggerMessage: message(
 		'agentConversation.trigger.message',
 		'Line that starts a turn a message from another Agent started.',
+	),
+	triggerMessageMain: message(
+		'agentConversation.trigger.messageMain',
+		"Line in a subagent's conversation for a message the main Agent, which started it, sent it later.",
 	),
 	triggerMessageNamed: message(
 		'agentConversation.trigger.messageNamed',

@@ -40,6 +40,7 @@ import {
 	errorCause,
 	errorItem,
 	firstLine,
+	jsonOf,
 	lineCount,
 	lineText,
 	noticeItem,
@@ -409,16 +410,6 @@ function localPath(folder: string | undefined): string | null {
 function agentName(path: string | undefined | null): string | null {
 	if (path === undefined || path === null || path === '') return null;
 	return path.slice(path.lastIndexOf('/') + 1) || path;
-}
-
-/** A text's value as JSON, or null where it is none. */
-function jsonOf(text: string): unknown {
-	try {
-		const value: unknown = JSON.parse(text);
-		return value;
-	} catch {
-		return null;
-	}
 }
 
 /** A call's arguments, which Codex records as JSON text. */

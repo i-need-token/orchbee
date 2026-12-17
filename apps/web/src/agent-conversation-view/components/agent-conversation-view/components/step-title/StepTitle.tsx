@@ -159,6 +159,7 @@ function changeTitle(intl: IntlShape, presentation: StepPresentation, subject: s
 }
 
 function messageTitle(intl: IntlShape, { followUp, target }: StepPresentation): ReactNode {
+	if (target?.kind === 'main') return intl.formatMessage(messages.stepMessageMain);
 	const name = target?.name ?? null;
 	if (followUp) {
 		return name === null
@@ -174,6 +175,7 @@ function messageTitle(intl: IntlShape, { followUp, target }: StepPresentation): 
 function stopTitle(intl: IntlShape, { target }: StepPresentation): ReactNode {
 	switch (target?.kind) {
 		case undefined:
+		case 'main':
 			return null;
 		case 'subagents':
 			return intl.formatMessage(messages.stepStopSubagents);

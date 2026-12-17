@@ -355,6 +355,73 @@ describe('Antigravity transcripts', () => {
 		expect(JSON.stringify(conversation)).not.toContain('[Message]');
 	});
 
+	it('takes what a subagent does from the Agent’s list of them and from what it is sent', async () => {
+		const [idle, busy, broken] = ['1', '2', '3'].map(
+			(digit) => `${digit.repeat(8)}-2222-4333-8444-555555555555`,
+		);
+		const list = JSON.stringify([
+			{ conversationId: idle, state: 'idle' },
+			{ conversationId: busy, state: 'running', stateDetail: 'run_command: "state":"idle"' },
+			{ conversationId: broken, state: 'errored', stateDetail: 'Out of quota.' },
+		]);
+		const started = [idle, busy, broken].map((id, index) =>
+			record(2 + index, 'GENERIC', { content: `Created:\n{\n  "conversationId": "${id}",\n}` }),
+		);
+		const listed = [
+			record(0, 'USER_INPUT', { content: '<USER_REQUEST>check</USER_REQUEST>' }),
+			record(1, 'PLANNER_RESPONSE', {
+				tool_calls: ['one', 'two', 'three'].map((Role) => ({
+					args: { Prompt: 'look', Role },
+					name: 'invoke_subagent',
+				})),
+			}),
+			...started,
+			record(5, 'PLANNER_RESPONSE', {
+				tool_calls: [{ args: { Action: '"list"' }, name: 'manage_subagents' }],
+			}),
+			record(6, 'GENERIC', { content: `You have 3 active subagent(s):\n${list}` }),
+			record(7, 'PLANNER_RESPONSE', { content: 'Checked.' }),
+		];
+		const statesOf = ({ entries }: AgentConversation): unknown[] =>
+			stepsOf(turnsOf(entries)[0]).map(({ subagent }) => subagent?.state);
+		const after = await read(new AntigravityTranscript(CONTEXT), transcript(listed));
+		// The turn is over, and nothing says what became of the one last seen running.
+		expect(statesOf(after)).toEqual(['idle', 'unknown', 'failed']);
+		expect(stepsOf(turnsOf(after.entries)[0])[2]?.failure?.text).toBe('Out of quota.');
+
+		const other = '99999999-2222-4333-8444-555555555555';
+		const acted = await read(
+			new AntigravityTranscript(CONTEXT),
+			transcript([
+				...listed.slice(0, -1),
+				record(7, 'PLANNER_RESPONSE', {
+					tool_calls: [
+						{ args: { Message: 'More.', Recipient: idle }, name: 'send_message' },
+						{ args: { Message: 'Hello.', Recipient: other }, name: 'send_message' },
+						{
+							args: { Action: 'kill', ConversationIds: JSON.stringify([busy]) },
+							name: 'manage_subagents',
+						},
+					],
+				}),
+				record(8, 'GENERIC', { content: 'Message sent.' }),
+				record(9, 'GENERIC', { content: 'Message sent.' }),
+				record(10, 'GENERIC', { content: 'Successfully killed 1 subagent(s).' }),
+			]),
+		);
+		expect(statesOf(acted).slice(0, 3)).toEqual(['running', 'stopped', 'failed']);
+		// An Agent the person has no card for is not named by its conversation's id.
+		expect(
+			stepsOf(turnsOf(acted.entries)[0])
+				.slice(3)
+				.map(({ target }) => target),
+		).toEqual([
+			{ id: idle, kind: 'subagent', name: 'one' },
+			{ id: null, kind: 'subagent', name: null },
+			{ id: busy, kind: 'subagent', name: 'two' },
+		]);
+	});
+
 	it('opens a subagent’s conversation with the task the main agent handed it', async () => {
 		const main = '99999999-8888-4777-8666-555555555555';
 		const fromMain = (step: number, content: string): object =>
@@ -374,6 +441,8 @@ describe('Antigravity transcripts', () => {
 		expect(conversation.parent).toEqual({ id: main });
 		expect(turns.map(({ prompt }) => text(prompt?.text))).toEqual(['Review a.ts.', null]);
 		const notices = turns.flatMap(({ items }) => items.filter((item) => item.kind === 'notice'));
-		expect(notices.map(({ topic }) => topic)).toEqual(['message']);
+		expect(notices.map(({ task, topic }) => [topic, task?.target?.kind])).toEqual([
+			['message', 'main'],
+		]);
 	});
 });
