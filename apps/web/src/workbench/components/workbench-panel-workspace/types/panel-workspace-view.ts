@@ -210,7 +210,10 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly childTerminalDrawerStart: number | null;
 	/** Keeps where a moved drawer's top edge settled, as a share of its terminal area. */
 	readonly resizeChildTerminalDrawer: (start: number) => void;
-	/** A Panel's Change machine entry, where the Session offers one, as its main terminal's. */
+	/**
+	 * A Panel's Change machine entry, where the Session offers one, as its main terminal's or its web
+	 * page's.
+	 */
 	readonly panelMachineMenu: (panelId: string) => WorkbenchActionMenuEntry | undefined;
 	/**
 	 * New Web Page from a Panel's menu, which opens a page right after the Panel's Tab: what runs it,

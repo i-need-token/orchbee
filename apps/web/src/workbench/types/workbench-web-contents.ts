@@ -49,4 +49,9 @@ export interface WorkbenchWebContents {
 		context: WebContentsContext,
 		request: WorkbenchWebContentOpen,
 	) => Promise<ActionResult<WorkbenchWebContentOpened>>;
+	/** Opens a page's address again on another machine, `local` or a saved one, in a new instance. */
+	readonly setMachine: (
+		context: WebContentsContext,
+		change: { readonly contentId: string; readonly machine: string },
+	) => Promise<ActionResult<void>>;
 }

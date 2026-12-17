@@ -43,5 +43,19 @@ export function createServerWebContents(
 							}
 						: { failure: { code: 'unexpected-outcome' }, kind: 'failed' },
 			),
+		setMachine: async (context, { contentId, machine }) =>
+			serverWorkbenchResult<void>(
+				context,
+				await session.submit(() =>
+					handOverServerWorkbenchAction(
+						context,
+						readServerWorkbenchAction({ contentId, kind: 'content.web.set-machine', machine }),
+					),
+				),
+				(outcome) =>
+					outcome.kind === 'web-content-updated'
+						? { kind: 'completed' }
+						: { failure: { code: 'unexpected-outcome' }, kind: 'failed' },
+			),
 	};
 }

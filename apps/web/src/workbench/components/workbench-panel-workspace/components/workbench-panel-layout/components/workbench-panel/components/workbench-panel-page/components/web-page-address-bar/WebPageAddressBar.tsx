@@ -29,6 +29,13 @@ import { WorkbenchActionDropdownMenuContent } from '../../../../../../../../../w
 import { WorkbenchMachineMarkText } from '../../../../../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import styles from './WebPageAddressBar.module.css';
 
+/** A Change machine entry as the whole of a menu, as the page's machine mark opens it. */
+interface WebPageMachineMenu {
+	readonly entries: readonly WorkbenchActionMenuEntry[];
+	readonly label: string;
+	readonly onOpenChange: ((open: boolean) => void) | undefined;
+}
+
 /** The commands the bar's own buttons run, by the name each button has. */
 const BUTTON_LABELS = {
 	back: webPageMessages.goBack,
@@ -46,6 +53,8 @@ interface WebPageAddressBarProps {
 	/** Counts the requests that take the person into the address field, as a page key's. */
 	readonly focusRequest: number;
 	readonly host: WorkbenchWebPageHost;
+	/** The page's Change machine, where the Session changes its machine. */
+	readonly machineMenu: WorkbenchActionMenuEntry | undefined;
 	readonly mark: WorkbenchMachineMark | undefined;
 	readonly onFind: () => void;
 	readonly state: WorkbenchWebPageState | null;
@@ -54,7 +63,9 @@ interface WebPageAddressBarProps {
 /**
  * A page's address bar, as a browser's toolbar: back, forward, and reload or stop while it loads,
  * the address it shows, which the person edits and opens with Enter, its machine and zoom, and the
- * page's other commands under `⋯`. A line runs along its bottom while the page loads.
+ * page's other commands under `⋯`. A line runs along its bottom while the page loads. Where the
+ * Session changes the page's machine, the machine's mark opens the page's Change machine list, as
+ * `⋯` offers it after the address's own rows.
  */
 export function WebPageAddressBar({
 	autoFocus,
@@ -62,6 +73,7 @@ export function WebPageAddressBar({
 	contentUrl,
 	focusRequest,
 	host,
+	machineMenu: machineEntry,
 	mark,
 	onFind,
 	state,
@@ -149,6 +161,7 @@ export function WebPageAddressBar({
 		}
 	};
 
+	const machineMenu = machineMenuOf(machineEntry);
 	const menuEntries = (): readonly WorkbenchActionMenuEntry[] => {
 		const zoom = (['zoom-in', 'zoom-out', 'actual-size'] as const)
 			.map((command) => commands.row(command, contentId, 'menu'))
@@ -157,6 +170,7 @@ export function WebPageAddressBar({
 		const findShortcut = webPageKeyLabel('find', platform);
 		return [
 			...commands.addressRows(contentId, 'menu'),
+			...(machineEntry === undefined ? [] : [machineEntry]),
 			{ id: 'address-separator', kind: 'separator' },
 			{
 				disabled: state === null,
@@ -177,6 +191,23 @@ export function WebPageAddressBar({
 		];
 	};
 
+	// The machine's mark, which opens the page's Change machine where the Session changes it.
+	let markItem: React.ReactNode = null;
+	if (mark !== undefined && machineMenu === null) {
+		markItem = <WorkbenchMachineMarkText lineEnd mark={mark} />;
+	} else if (mark !== undefined && machineMenu !== null) {
+		markItem = (
+			<DropdownMenu onOpenChange={(shown) => machineMenu.onOpenChange?.(shown)}>
+				<Tooltip>
+					<DropdownMenuTrigger render={<TooltipTrigger render={<InputGroupButton size='xs' />} />}>
+						<WorkbenchMachineMarkText lineEnd mark={mark} />
+					</DropdownMenuTrigger>
+					<TooltipContent side='top'>{machineMenu.label}</TooltipContent>
+				</Tooltip>
+				<WorkbenchActionDropdownMenuContent align='end' entries={machineMenu.entries} />
+			</DropdownMenu>
+		);
+	}
 	const actualSize = intl.formatMessage(webPageMessages.actualSize);
 	const actualSizeShortcut = webPageKeyLabel('actual-size', platform);
 	const moreActions = intl.formatMessage(webPageMessages.moreActions);
@@ -227,7 +258,7 @@ export function WebPageAddressBar({
 								{addressHint}
 							</span>
 						) : null}
-						{mark === undefined ? null : <WorkbenchMachineMarkText lineEnd mark={mark} />}
+						{markItem}
 						{zoomPercent === 100 ? null : (
 							<Tooltip>
 								<TooltipTrigger
@@ -288,4 +319,35 @@ export function WebPageAddressBar({
 			) : null}
 		</div>
 	);
+}
+
+/** The page's Change machine as a menu of its own; null without one, or for an entry that is no list. */
+function machineMenuOf(entry: WorkbenchActionMenuEntry | undefined): WebPageMachineMenu | null {
+	switch (entry?.kind) {
+		case 'submenu':
+			return {
+				entries: entry.groups.flatMap((group, index): WorkbenchActionMenuEntry[] => [
+					...(index === 0 ? [] : [{ id: `${group.id}-separator`, kind: 'separator' } as const]),
+					{ ...group, kind: 'group' },
+				]),
+				label: entry.label,
+				onOpenChange: entry.onOpenChange,
+			};
+		case 'search-submenu':
+			return {
+				entries: [
+					{
+						emptyLabel: entry.emptyLabel,
+						groups: entry.groups,
+						id: entry.id,
+						kind: 'catalog',
+						searchLabel: entry.searchLabel,
+					},
+				],
+				label: entry.label,
+				onOpenChange: entry.onOpenChange,
+			};
+		default:
+			return null;
+	}
 }

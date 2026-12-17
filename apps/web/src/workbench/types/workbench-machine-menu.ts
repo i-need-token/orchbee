@@ -17,6 +17,12 @@ export type WorkbenchMachineLevel =
 			readonly presentationId: string;
 			readonly tabId: string;
 			readonly terminalContextId: string;
+	  }
+	| {
+			readonly contentId: string;
+			readonly kind: 'page';
+			/** Where the page runs now, which the Session's machine levels do not hold. */
+			readonly machine: string;
 	  };
 
 /** A machine chosen for a level: `local` for this computer, else a saved machine, by the name its row shows. */
