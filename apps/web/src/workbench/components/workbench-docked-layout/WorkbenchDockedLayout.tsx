@@ -56,18 +56,37 @@ export interface WorkbenchDockedFileBar {
 /** The group the File Bar and its neighbor share has no layout of its own to follow without it. */
 const ignoreLayout: GroupLayoutChanged = () => undefined;
 
-/** The width the File Bar keeps beside its neighbor, whatever the room. */
-function fileBarWidth(
-	column: WorkbenchDockedFileBarColumn,
-): Partial<React.ComponentProps<typeof ResizablePanel>> {
-	return {
-		defaultSize: column.defaultSize,
-		groupResizeBehavior: 'preserve-pixel-size',
-		maxSize: column.maxSize,
-		minSize: column.minSize,
-		onResize: column.onResize,
-		panelRef: column.panelReference,
-	};
+/**
+ * A part of a split, which takes its share of the room, or where `column` is given, the width this
+ * window keeps for the File Bar, whatever the room.
+ */
+function SplitPanel({
+	children,
+	column,
+	hidden,
+	id,
+	minSize,
+}: {
+	readonly children: React.ReactNode;
+	readonly column: WorkbenchDockedFileBarColumn | null;
+	readonly hidden?: boolean;
+	readonly id: string;
+	readonly minSize?: number | string | undefined;
+}): React.ReactNode {
+	return (
+		<ResizablePanel
+			defaultSize={column?.defaultSize}
+			groupResizeBehavior={column === null ? undefined : 'preserve-pixel-size'}
+			hidden={hidden}
+			id={id}
+			maxSize={column?.maxSize}
+			minSize={column?.minSize ?? minSize}
+			onResize={column?.onResize}
+			panelRef={column?.panelReference}
+		>
+			{children}
+		</ResizablePanel>
+	);
 }
 
 /**
@@ -222,9 +241,9 @@ function FileBarSplit({
 	const neighbor = renderNode(fileBarFirst ? split.second : split.first, neighborPlace);
 	const fileBarPanel =
 		column === null ? null : (
-			<ResizablePanel {...(alone ? undefined : fileBarWidth(column))} id={column.id}>
+			<SplitPanel column={alone ? null : column} id={column.id}>
 				{column.renderContent(fileBarPlace)}
-			</ResizablePanel>
+			</SplitPanel>
 		);
 	return (
 		<ResizablePanelGroup
@@ -357,10 +376,6 @@ function AreaSplit({
 		secondId,
 		secondMinimum,
 	]);
-	const sizes = (part: 'left' | 'right', minimum: number | undefined) => {
-		if (column === null) return { minSize: minimum };
-		return part === fileBarSide ? fileBarWidth(column) : { minSize: column.terminalAreaMinSize };
-	};
 	const onLayoutChanged: GroupLayoutChanged = (layout, meta) => {
 		const share = layout[firstId];
 		if (share === undefined) return;
@@ -390,9 +405,14 @@ function AreaSplit({
 			orientation={split.orientation}
 			resizeTargetMinimumSize={WORKBENCH_RESIZE_TARGET_SIZE_PX}
 		>
-			<ResizablePanel {...sizes('left', firstMinimum)} hidden={hidden === 'first'} id={firstId}>
+			<SplitPanel
+				column={fileBarSide === 'left' ? column : null}
+				hidden={hidden === 'first'}
+				id={firstId}
+				minSize={column?.terminalAreaMinSize ?? firstMinimum}
+			>
 				{renderNode(split.first, hidden === 'second' ? place : firstPlace)}
-			</ResizablePanel>
+			</SplitPanel>
 			{column?.handle ?? (
 				<ResizableHandle
 					className={styles['divider']}
@@ -402,9 +422,14 @@ function AreaSplit({
 					hidden={hidden !== null}
 				/>
 			)}
-			<ResizablePanel {...sizes('right', secondMinimum)} hidden={hidden === 'second'} id={secondId}>
+			<SplitPanel
+				column={fileBarSide === 'right' ? column : null}
+				hidden={hidden === 'second'}
+				id={secondId}
+				minSize={column?.terminalAreaMinSize ?? secondMinimum}
+			>
 				{renderNode(split.second, hidden === 'first' ? place : secondPlace)}
-			</ResizablePanel>
+			</SplitPanel>
 		</ResizablePanelGroup>
 	);
 }
