@@ -4,7 +4,8 @@
 //! host, hands Main the operations, unloads and reloads the Server gives it, and carries Main's page
 //! reports, operation answers and Peek pages to the Server. For each remote Machine Main names, it
 //! runs the loopback front the pages of that Machine reach the network through, and tells Main the
-//! front and whether the Machine is connected. It ends when its standard input ends.
+//! front and whether the Machine is connected. It holds the ports Main asks for on a Machine, whose
+//! connections reach this computer. It ends when its standard input ends.
 //! `apps/orchbee/docs/desktop-pages.md` owns the contract.
 
 mod host;
@@ -28,7 +29,7 @@ use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
     io::{self, BufRead, Write},
-    num::NonZeroU32,
+    num::{NonZeroU16, NonZeroU32},
     sync::mpsc,
     thread,
     time::{Duration, Instant},
@@ -66,6 +67,16 @@ enum Line {
     /// The remote Machines whose pages the window holds, each of which needs its front.
     Machines {
         machines: Vec<MachineId>,
+    },
+    /// Main wants a port of the Machine's loopback whose connections reach its own port here.
+    Listen {
+        request: u64,
+        machine: MachineId,
+        port: NonZeroU16,
+    },
+    /// Main no longer needs the port it asked for with that request.
+    EndListen {
+        request: u64,
     },
     /// What a page of the window is now.
     Report {
@@ -269,7 +280,7 @@ pub(crate) fn serve() -> Output {
     let mut connect_at = Instant::now();
     let mut reconnect = RECONNECT;
     let mut pages = Pages::default();
-    let mut machines = Machines::new();
+    let mut machines = Machines::new(wakeup.clone());
     let mut ending: Option<Instant> = None;
     'serve: loop {
         let now = Instant::now();
@@ -277,6 +288,12 @@ pub(crate) fn serve() -> Output {
             match lines.try_recv() {
                 Ok(Line::Desktop { process_id }) => desktop = Some(process_id),
                 Ok(Line::Machines { machines: wanted }) => machines.want(wanted),
+                Ok(Line::Listen {
+                    request,
+                    machine,
+                    port,
+                }) => machines.listen(request, machine, port, now),
+                Ok(Line::EndListen { request }) => machines.end_listen(request),
                 Ok(Line::Detach { reason }) => {
                     if let Some(host) = &mut host {
                         host.detach(reason);
@@ -471,7 +488,11 @@ fn receive(line: Line, host: Option<&mut Host>, pages: &mut Pages, now: Instant)
                 host.complete(profile_id);
             }
         }
-        Line::Desktop { .. } | Line::Machines { .. } | Line::Detach { .. } => {}
+        Line::Desktop { .. }
+        | Line::Machines { .. }
+        | Line::Listen { .. }
+        | Line::EndListen { .. }
+        | Line::Detach { .. } => {}
     }
 }
 

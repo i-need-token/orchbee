@@ -51,14 +51,29 @@ type Answer =
 	| { readonly result: unknown }
 	| { readonly error: { readonly code: number; readonly message: string } };
 
+/** A port on a remote machine's loopback whose connections reach one of this computer's. */
+export interface MachinePort {
+	readonly port: number;
+	/** Closes the port and the connections through it. */
+	close(): void;
+}
+
 /** What a debug connection needs of its page, and tells it. */
 export interface PageRelayHost {
 	readonly contents: WebContents;
 	readonly debug: PageDebugger;
 	/** Whether a program is connected now: the page's file choosers are cancelled while one is. */
 	driven(driven: boolean): void;
-	/** The page's session went, which ended the relay. */
+	/** The page's session, or the port on the program's machine, went, which ended the relay. */
 	ended(): void;
+	/**
+	 * Opens a port on the remote machine the relay's programs run on, whose connections reach port
+	 * `near` here, and calls `ended` once it is gone; null when the machine opens none. Absent for
+	 * programs on this computer.
+	 */
+	readonly machinePort?:
+		| ((near: number, ended: () => void) => Promise<MachinePort | null>)
+		| undefined;
 }
 
 /** One program's WebSocket connection, and the sessions of the page it holds. */
@@ -104,8 +119,9 @@ function json(response: ServerResponse, body: unknown): void {
 }
 
 /**
- * A page's debug connection: a WebSocket endpoint on this computer's loopback, behind a random
- * token, that shows programs such as Playwright and agent-browser a browser holding this page alone.
+ * A page's debug connection: a WebSocket endpoint on the loopback of the computer its programs run
+ * on, this one or a remote machine whose port reaches it, behind a random token, that shows programs
+ * such as Playwright and agent-browser a browser holding this page alone.
  * Each connection gets a DevTools protocol session of its own on the page, attached through the
  * page's own, so what it enables, changes or disables stays its own. The relay answers the browser's
  * commands itself, sends keyboard input through Electron, which delivers it to the page and not to
@@ -123,7 +139,9 @@ export class PageRelay {
 	/** Which program each session of the page belongs to. */
 	readonly #sessions = new Map<string, RelayClient>();
 	readonly #gone = (): void => this.#ended();
+	/** The port programs reach the relay at, on this computer or on their machine. */
 	#port = 0;
+	#machinePort: MachinePort | null = null;
 	#closed = false;
 	#suspended = false;
 
@@ -147,17 +165,30 @@ export class PageRelay {
 		host.contents.on('destroyed', this.#gone);
 	}
 
-	/** Opens a debug connection to the page of `host` on a free port of this computer's loopback. */
-	static async open(host: PageRelayHost): Promise<PageRelay> {
+	/**
+	 * Opens a debug connection to the page of `host` on a free port of the loopback its programs
+	 * reach; null when their machine opens none, or the page's session went meanwhile.
+	 */
+	static async open(host: PageRelayHost): Promise<PageRelay | null> {
 		const info = TargetInfoSchema.parse(await host.debug.send('Target.getTargetInfo'));
 		const relay = new PageRelay(host, info.targetInfo.targetId);
 		try {
 			await relay.#listen();
+			if (host.machinePort !== undefined) {
+				const port = await host.machinePort(relay.#port, relay.#gone);
+				if (port === null || relay.#closed) {
+					port?.close();
+					relay.close();
+				} else {
+					relay.#machinePort = port;
+					relay.#port = port.port;
+				}
+			}
 		} catch (error) {
 			relay.close();
 			throw error;
 		}
-		return relay;
+		return relay.#closed ? null : relay;
 	}
 
 	/** The WebSocket address of the browser the relay shows, its token in the first path segment. */
@@ -182,6 +213,7 @@ export class PageRelay {
 		this.#host.contents.debugger.removeListener('detach', this.#gone);
 		this.#host.contents.removeListener('destroyed', this.#gone);
 		for (const client of this.#clients) this.#drop(client, CLOSE_GOING_AWAY);
+		this.#machinePort?.close();
 		this.#server.close();
 		for (const connection of this.#connections) connection.destroy();
 	}
@@ -209,8 +241,8 @@ export class PageRelay {
 	}
 
 	/**
-	 * The path past the token of a request from a program on this computer, or null for one the
-	 * relay refuses: a page in a browser always sends its origin, which no such program does.
+	 * The path past the token of a request from a program the relay serves, or null for one it
+	 * refuses: a page in a browser always sends its origin, which no such program does.
 	 */
 	#authorized(request: IncomingMessage): { path: string; tokenInPath: boolean } | null {
 		if (request.headers.origin !== undefined || this.#closed) return null;

@@ -167,7 +167,7 @@ Popup 放置要求当前已就绪客户端和焦点。请移除 `--no-focus`，�
 
 `send` 或 `navigate` 以 `outcome-unknown` 结束时，输入可能已经生效：重做之前先读取网页。`raised` 列出操作遇到的对话框：提示框已被确认，确认框和输入框已被取消，选择文件的窗口也已被取消，因为 Agent 不上传文件。结果为 `dialog-open`（有对话框在等人回应）、`auth-required`（需要只有人能输入的登录）或 `page-unsaved`（只有人能离开这个网页）时，请人处理。`element-not-actionable` 在 `cause` 中给出原因：`hidden`、`disabled` 或 `covered`。
 
-给使用 Chrome DevTools Protocol 的工具用时，`browser cdp start <page> --format json` 在 `result.connection` 中返回 `endpoint`，即 `ws://127.0.0.1:<port>/<token>/devtools/browser/<id>` 地址，以及 `httpEndpoint` 和 `headers`（`Authorization: Bearer <token>`）。原样交给工具：Playwright 用 `chromium.connectOverCDP(endpoint)`，或 `httpEndpoint` 加 `{ headers }`；agent-browser 用 `--cdp <endpoint>`，或 `--cdp <httpEndpoint>` 加以 JSON 写出 `headers` 的 `--cdp-headers`。口令只能连到这一个网页：不要把它写进日志或文件，用完后用 `browser cdp close <page>` 关闭连接。
+给使用 Chrome DevTools Protocol 的工具用时，`browser cdp start <page> --format json` 在 `result.connection` 中返回 `endpoint`，即 `ws://127.0.0.1:<port>/<token>/devtools/browser/<id>` 地址，以及 `httpEndpoint` 和 `headers`（`Authorization: Bearer <token>`）。原样交给工具：Playwright 用 `chromium.connectOverCDP(endpoint)`，或 `httpEndpoint` 加 `{ headers }`；agent-browser 用 `--cdp <endpoint>`，或 `--cdp <httpEndpoint>` 加以 JSON 写出 `headers` 的 `--cdp-headers`。在远程机器的终端里执行时，地址在那台机器上，工具也要在那里运行；那台机器断开后连接随之结束，需要时重新执行 `browser cdp start`。口令只能连到这一个网页：不要把它写进日志或文件，用完后用 `browser cdp close <page>` 关闭连接。
 
 能在这个会话里运行 `orchbee` 的程序，都能列出、读取、截图、操作会话里的每个网页，为它们打开调试连接，也能用任何身份打开网页。因此：一个工作区里的 Agent 能读取和操作另一个工作区里人已登录的网页，例如管理后台；远端机器终端里运行的 `orchbee` 经 relay 通道回到这个会话，和本机命令一样被接纳，也就能读到这台电脑上已登录的网页；用一个身份打开的网页带着这个身份的全部登录。人关闭 设置 › Agent › 允许 Agent 使用网页 期间，每条 `browser` 命令都以 `agent-pages-disabled` 结束：请告诉人，只有人能把它打开。
 

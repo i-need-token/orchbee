@@ -193,6 +193,8 @@ export class DesktopWebPages {
 	/** The window's Peek, while one is open, and what names Peek pages. */
 	#peek: Peek | null = null;
 	#registrar: PeekRegistrar | null = null;
+	/** What opens a port on a remote machine, while the page host's process serves the window. */
+	#openPort: DesktopWebPageHost['machinePort'] | null = null;
 	/** The profiles whose logins are being cleared, whose pages open again only once they are. */
 	readonly #clearing = new Set<string>();
 	/** How the pages of each remote machine reach the network, as the page host said last. */
@@ -244,6 +246,8 @@ export class DesktopWebPages {
 				if (holder !== null && holder.takesInput) holder.focus();
 				else this.#returnKeyboard();
 			},
+			machinePort: (machine, near, ended) =>
+				this.#openPort?.(machine, near, ended) ?? Promise.resolve(null),
 			recordEvent,
 			reportChanged: (page) => {
 				if (this.#page(page.contentId) === page) this.#report(page.contentId);
@@ -425,6 +429,14 @@ export class DesktopWebPages {
 	 */
 	followPeeks(registrar: PeekRegistrar | null): void {
 		this.#registrar = registrar;
+	}
+
+	/**
+	 * Opens the ports on remote machines that the pages' debug connections need through `open` from
+	 * now on, or none for null.
+	 */
+	followPorts(open: DesktopWebPageHost['machinePort'] | null): void {
+		this.#openPort = open;
 	}
 
 	/**

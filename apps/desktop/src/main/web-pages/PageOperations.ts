@@ -26,7 +26,7 @@ import { PageInteraction } from './PageInteraction';
 import { PageLeaveForecast } from './PageLeaveForecast';
 import { PagePicker, type PickedElement } from './PagePicker';
 import { PageReferences } from './PageReferences';
-import { PageRelay } from './PageRelay';
+import { PageRelay, type MachinePort } from './PageRelay';
 import type { PageDialog, PageSurface } from './PageSurface';
 
 const MAXIMUM_CONSOLE_ENTRIES = 500;
@@ -130,6 +130,11 @@ export interface PageOperationsOwner {
 	dialogClosed(): void;
 	/** The JavaScript dialog of the page that waits for the person, if one does. */
 	heldDialog(): PageDialogNote | null;
+	/**
+	 * Opens a port on remote machine `machine` whose connections reach port `near` here, and calls
+	 * `ended` once it is gone; null when the machine opens none.
+	 */
+	machinePort(machine: string, near: number, ended: () => void): Promise<MachinePort | null>;
 	/** The person's selection of an element of the page ended: with the element picked, or none. */
 	picked(pick: PagePick | null): void;
 }
@@ -383,7 +388,7 @@ export class PageOperations {
 				// The page waits on the person's answer to its dialog, which no operation gives for them.
 				if (this.#owner.heldDialog() !== null) throw new OperationFailure('dialog-open');
 				await this.#size(run, unshownSize);
-				return await this.#perform(run, operatorKey(operator), operation);
+				return await this.#perform(run, operator, operation);
 			} catch (error) {
 				if (run.passedDeadline(error)) this.#checkAnswers();
 				return run.failed(error);
@@ -693,25 +698,28 @@ export class PageOperations {
 
 	async #perform(
 		run: OperationRun,
-		operator: string,
+		operator: PageOperator,
 		operation: PageOperation,
 	): Promise<PageOperationOutcome> {
 		switch (operation.kind) {
 			case 'read':
 				return operation.source === 'console'
 					? this.#readConsole(run)
-					: this.#read(run, operator, operation.source);
+					: this.#read(run, operatorKey(operator), operation.source);
 			case 'screenshot':
 				return this.#screenshot(run);
 			case 'send':
-				await this.#send(run, operator, operation.input);
+				await this.#send(run, operatorKey(operator), operation.input);
 				return DONE;
 			case 'navigate':
 				return this.#navigate(run, operation.to);
 			case 'wait':
 				return this.#wait(run, operation.until);
 			case 'cdp-start':
-				return this.#openDebugConnection(run);
+				return this.#openDebugConnection(
+					run,
+					operator.kind === 'terminal' ? operator.machine : undefined,
+				);
 			case 'cdp-close':
 				run.reached = true;
 				this.closeDebugConnection();
@@ -827,10 +835,14 @@ export class PageOperations {
 	}
 
 	/**
-	 * Opens a debug connection to the page with a token of its own. One open before closes first,
-	 * its programs' connections and token with it, as each start gives a new token.
+	 * Opens a debug connection to the page with a token of its own, for programs on remote machine
+	 * `machine` or else on this computer. One open before closes first, its programs' connections and
+	 * token with it, as each start gives a new token.
 	 */
-	async #openDebugConnection(run: OperationRun): Promise<PageOperationOutcome> {
+	async #openDebugConnection(
+		run: OperationRun,
+		machine: string | undefined,
+	): Promise<PageOperationOutcome> {
 		// A page that crashed or does not answer takes no program until it loads again.
 		if (this.#card === 'crashed' || this.#card === 'unresponsive') {
 			throw new OperationFailure('page-failed');
@@ -854,20 +866,25 @@ export class PageOperations {
 				this.#relayDriven = false;
 				this.#owner.debugConnectionChanged();
 			},
+			machinePort:
+				machine === undefined
+					? undefined
+					: (near, ended) => this.#owner.machinePort(machine, near, ended),
 		});
 		try {
 			relay = await run.within(opening);
 		} catch (error) {
 			opening.then(
-				(late) => late.close(),
+				(late) => late?.close(),
 				() => undefined,
 			);
 			throw error;
 		}
 		if (this.#disposed || this.#surface !== surface) {
-			relay.close();
+			relay?.close();
 			throw new OperationFailure('content-unavailable');
 		}
+		if (relay === null) throw new OperationFailure('unavailable');
 		this.#relay = relay;
 		this.#owner.debugConnectionChanged();
 		return { endpoint: relay.endpoint, kind: 'debug-connection', token: relay.token };
