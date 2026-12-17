@@ -345,19 +345,18 @@ function placeDockedAreas(
 }
 
 /**
- * The least width a part of the layout takes for each Area of Tabs this window shows in it to keep
- * its least width at the layout's shares, the File Bar and the Areas it leaves out left out; null
- * where nothing in it is left.
+ * The least width a part of the layout takes for each Area of Tabs in it, folded or not, to keep its
+ * least width at the layout's shares, the File Bar left out; null where nothing in it is left.
  */
-function leastDockedWidth(node: WorkbenchDockedArea, hidden: ReadonlySet<string>): number | null {
+function leastDockedWidth(node: WorkbenchDockedArea): number | null {
 	switch (node.kind) {
 		case 'tabs':
-			return hidden.has(node.terminalContextId) ? null : WORKBENCH_AREA_MINIMUM.width;
+			return WORKBENCH_AREA_MINIMUM.width;
 		case 'file-bar':
 			return null;
 		case 'split': {
-			const first = leastDockedWidth(node.first, hidden);
-			const second = leastDockedWidth(node.second, hidden);
+			const first = leastDockedWidth(node.first);
+			const second = leastDockedWidth(node.second);
 			if (first === null || second === null) return first ?? second;
 			if (node.orientation === 'vertical') return Math.max(first, second);
 			return Math.ceil(Math.max(first / node.ratio, second / (1 - node.ratio)) + AREA_DIVIDER_SIZE);
@@ -374,16 +373,14 @@ function fileBarSplit(node: WorkbenchDockedArea): WorkbenchDockedSplit | null {
 
 /**
  * The least width of the part of the layout beside the File Bar, which it docks only beside: wide
- * enough for each Area of Tabs this window shows there to keep its least width at the layout's
- * shares. Null where the File Bar has no neighbor side by side or nothing shows there.
+ * enough for each Area of Tabs there to keep its least width at the layout's shares. Folded Areas
+ * count too, so the File Bar steps aside before any Area folds and docks again only once none would.
+ * Null where the File Bar has no neighbor side by side.
  */
-export function leastWidthBesideFileBar(
-	layout: WorkbenchDockedArea,
-	hidden: ReadonlySet<string>,
-): number | null {
+export function leastWidthBesideFileBar(layout: WorkbenchDockedArea): number | null {
 	const split = fileBarSplit(layout);
 	if (split === null) return null;
-	return leastDockedWidth(split.first.kind === 'file-bar' ? split.second : split.first, hidden);
+	return leastDockedWidth(split.first.kind === 'file-bar' ? split.second : split.first);
 }
 
 /**
