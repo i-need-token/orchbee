@@ -118,8 +118,14 @@ export function WorkbenchPanel({
 			element.removeEventListener('pointerdown', onPointerDown);
 		};
 	}, [element, focusFromFileViews]);
-	const contentDrop = useWorkbenchPanelContentDrop(element, panel, view);
+	// While its own Tab's layout carries its drag, the Panel stands as the place it would go.
 	const isDropPlaceholder = view.panelDrag.draggingPanelId === panel.id;
+	const [placeholder, setPlaceholder] = React.useState<HTMLElement | null>(null);
+	const contentDrop = useWorkbenchPanelContentDrop(
+		isDropPlaceholder ? placeholder : element,
+		panel,
+		view,
+	);
 	const isInactive =
 		view.panelCount > 1 && view.activeTab !== null && view.activeTab.focusedPanelId !== panel.id;
 	const visualSelectionTarget = view.panelVisualSelection?.targets.find(
@@ -183,6 +189,7 @@ export function WorkbenchPanel({
 				data-drop-placeholder='true'
 				data-panel-id={panel.id}
 				data-slot='workbench-panel'
+				ref={setPlaceholder}
 			>
 				<WorkbenchPanelDropPlaceholder
 					direction={
