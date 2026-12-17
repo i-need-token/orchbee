@@ -533,8 +533,9 @@ and their results, and checks the byte budgets of their text, registry order and
 as the Rust binding does. A command or Peek carrying a page address and a page operation take the
 32 KiB page request bound. The bindings consume the
 [command](../../schemas/workbench/v1/workbench-command-web-pages-conformance-v1.json),
-[Peek](../../schemas/workbench/v1/workbench-client-view-peek-conformance-v1.json) and
-[page request](../../schemas/workbench/v1/workbench-pages-conformance-v1.json) corpora with the
+[Peek](../../schemas/workbench/v1/workbench-client-view-peek-conformance-v1.json),
+[page request](../../schemas/workbench/v1/workbench-pages-conformance-v1.json) and
+[page leave](../../schemas/workbench/v1/workbench-page-leave-conformance-v1.json) corpora with the
 independent Rust binding.
 
 ## Agent integration jobs

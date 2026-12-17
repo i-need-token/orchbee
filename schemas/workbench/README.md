@@ -981,7 +981,10 @@ live instance whose logins the page shares.
 
 `content.web.open` and `content.web.update` take the 32 KiB bound of a page request, so the
 longest address fits. The [web page command corpus](v1/workbench-command-web-pages-conformance-v1.json)
-holds their cases for every binding.
+holds their cases for every binding, and the
+[page leave corpus](v1/workbench-page-leave-conformance-v1.json) those of `leaveConfirmed` and
+`page-unsaved` in the Tab set Close, Workspace group Close and Worktree contracts, whose own
+corpora are sealed.
 
 ## Workspace metadata
 

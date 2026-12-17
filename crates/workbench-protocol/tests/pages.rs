@@ -1,13 +1,23 @@
 use orchbee_workbench_protocol::*;
 
-/// Every valid case decodes, keeps its bytes' meaning through a round trip and travels in its own
-/// frame kind; every invalid case is refused.
 #[test]
 fn pages_shared_corpus_and_carrier_kinds() {
-    let corpus: serde_json::Value = serde_json::from_str(include_str!(
+    check(include_str!(
         "../../../schemas/workbench/v1/workbench-pages-conformance-v1.json"
-    ))
-    .unwrap();
+    ));
+}
+
+#[test]
+fn page_leave_shared_corpus_and_carrier_kinds() {
+    check(include_str!(
+        "../../../schemas/workbench/v1/workbench-page-leave-conformance-v1.json"
+    ));
+}
+
+/// Every valid case decodes, keeps its bytes' meaning through a round trip and travels in its own
+/// frame kind; every invalid case is refused.
+fn check(corpus: &str) {
+    let corpus: serde_json::Value = serde_json::from_str(corpus).unwrap();
     for (key, expected) in [("valid", true), ("invalid", false)] {
         for case in corpus[key].as_array().unwrap() {
             let bytes = serde_json::to_vec(&case["document"]).unwrap();
@@ -47,6 +57,12 @@ fn pages_shared_corpus_and_carrier_kinds() {
             case["name"]
         );
         let expected: u16 = match kind {
+            "workbench.worktree.operation" => 19,
+            "workbench.worktree.operation.result" => 20,
+            "workbench.workspace-group-close" => 23,
+            "workbench.workspace-group-close.result" => 24,
+            "workbench.tab-set-close" => 67,
+            "workbench.tab-set-close.result" => 68,
             "workbench.pages" => 87,
             "workbench.pages.result" => 88,
             "workbench.page-operation" => 89,

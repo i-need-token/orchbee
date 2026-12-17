@@ -27,32 +27,53 @@ const json = async (name: string) =>
 			),
 		);
 
+const schemas = (names: readonly string[]) =>
+	Promise.all(names.map((name) => json(`${name}.schema.json`)));
+
+/** What the request contracts refer to. */
+const SHARED = [
+	'workbench',
+	'workbench-client-view',
+	'workbench-panel-graphics',
+	'workbench-command',
+];
+
 const binds = (test: z.infer<typeof caseSchema>) =>
 	(test.direction === 'request' ? WorkbenchRequestSchema : WorkbenchResponseSchema).safeParse(
 		test.document,
 	).success;
 
 describe('Web pages', () => {
-	it('shares strict documents and bounds with the independent Rust binding', async () => {
-		const corpus = corpusSchema.parse(await json('workbench-pages-conformance-v1.json'));
-		const ajv = new Ajv2020({ allErrors: true, strict: false });
-		ajv.addFormat(
-			'orchbee-uint64',
-			(value: string) =>
-				/^(?:0|[1-9][0-9]{0,19})$/u.test(value) && BigInt(value) <= 18_446_744_073_709_551_615n,
-		);
-		ajv.addSchema(await json('workbench.schema.json'));
-		const validate = ajv.compile(await json('workbench-pages.schema.json'));
-		const mismatches: string[] = [];
-		for (const test of corpus.valid) {
-			if (!binds(test)) mismatches.push(`${test.name}: binding refuses`);
-			if (!validate(test.document)) mismatches.push(`${test.name}: schema refuses`);
-		}
-		for (const test of corpus.invalid) {
-			if (binds(test)) mismatches.push(`${test.name}: binding admits`);
-			if ((test.boundary === 'schema') === Boolean(validate(test.document)))
-				mismatches.push(`${test.name}: schema disagrees with its boundary`);
-		}
-		expect(mismatches).toEqual([]);
-	});
+	it.each([
+		['workbench-pages', ['workbench-pages']],
+		[
+			'workbench-page-leave',
+			['workbench-tab-set-close', 'workbench-workspace-group-close', 'workbench-worktree'],
+		],
+	])(
+		'shares the strict documents of %s with the independent Rust binding',
+		async (name, owners) => {
+			const corpus = corpusSchema.parse(await json(`${name}-conformance-v1.json`));
+			const ajv = new Ajv2020({ allErrors: true, strict: false });
+			ajv.addFormat(
+				'orchbee-uint64',
+				(value: string) =>
+					/^(?:0|[1-9][0-9]{0,19})$/u.test(value) && BigInt(value) <= 18_446_744_073_709_551_615n,
+			);
+			for (const schema of await schemas(SHARED)) ajv.addSchema(schema);
+			const contracts = (await schemas(owners)).map((schema) => ajv.compile(schema));
+			const validate = (document: unknown) => contracts.some((contract) => contract(document));
+			const mismatches: string[] = [];
+			for (const test of corpus.valid) {
+				if (!binds(test)) mismatches.push(`${test.name}: binding refuses`);
+				if (!validate(test.document)) mismatches.push(`${test.name}: schema refuses`);
+			}
+			for (const test of corpus.invalid) {
+				if (binds(test)) mismatches.push(`${test.name}: binding admits`);
+				if ((test.boundary === 'schema') === validate(test.document))
+					mismatches.push(`${test.name}: schema disagrees with its boundary`);
+			}
+			expect(mismatches).toEqual([]);
+		},
+	);
 });
