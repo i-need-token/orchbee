@@ -104,7 +104,10 @@ import type { WorkbenchShortcutPlatform } from './types/workbench-shortcut-platf
 import type { WorkbenchSearchProvider } from './types/workbench-search-provider';
 import type { WorkbenchSearchSetting } from './types/workbench-search-settings';
 import type { WorkbenchSessions } from './types/workbench-sessions';
-import type { WorkbenchTerminalSurface } from './types/workbench-terminal-surface';
+import type {
+	WorkbenchTerminalIsland,
+	WorkbenchTerminalSurface,
+} from './types/workbench-terminal-surface';
 import type { WorkbenchAgentNotificationObserver } from './types/workbench-agent-notification';
 import type {
 	WorkbenchAgentNameSource,
@@ -232,6 +235,8 @@ interface WorkbenchProps {
 	readonly terminalActionShortcutLabels?: WorkbenchTerminalActionShortcutLabels | undefined;
 	/** The last line of each terminal a picture in picture shows; without it the card shows none. */
 	readonly terminalLastLines?: WorkbenchTerminalLastLines | undefined;
+	/** Shows an Agent's terminal inside its conversation; absent where no terminal shows there. */
+	readonly terminalIsland?: WorkbenchTerminalIsland | undefined;
 	readonly terminalSurface?: WorkbenchTerminalSurface | undefined;
 	/**
 	 * The surfaces beside the Workbench, as About is, that say its notice of the terminals left on
@@ -285,6 +290,7 @@ export function Workbench({
 	suppressClientUpdateFailureNotice = false,
 	terminalActionShortcutLabels,
 	terminalLastLines,
+	terminalIsland,
 	terminalSurface,
 	terminalsLeft: terminalsLeftChannel,
 	userSettings,
@@ -674,6 +680,7 @@ export function Workbench({
 				: {
 						agents: conversationAgents,
 						openExternal,
+						island: terminalIsland,
 						sessions: conversationSessions,
 						shortcutPlatform,
 						touch: touchSizes,
@@ -685,6 +692,7 @@ export function Workbench({
 			conversationSessions,
 			openExternal,
 			shortcutPlatform,
+			terminalIsland,
 			touchSizes,
 		],
 	);

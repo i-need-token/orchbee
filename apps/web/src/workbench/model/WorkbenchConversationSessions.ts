@@ -39,6 +39,8 @@ export interface WorkbenchConversationHold {
 	readonly getSnapshot: () => WorkbenchConversationShown;
 	readonly subscribe: (listener: () => void) => () => void;
 	setActivity(activity: LiveConversationActivity): void;
+	/** Leaves a line in the conversation that a screen it does not show was dealt with in the terminal. */
+	noteHandledInTerminal(): void;
 	/** Reads or loads again after a failure. */
 	retry(): void;
 	release(): void;
@@ -119,6 +121,7 @@ class WorkbenchConversationSession {
 	readonly #follow: WorkbenchAgentConversationFollow;
 	#holds = 0;
 	readonly #listeners = new Set<() => void>();
+	#readAgain = true;
 	#refreshing = false;
 	#shown: WorkbenchConversationShown = LOCATING;
 	readonly #stopChunk: () => void;
@@ -165,6 +168,10 @@ class WorkbenchConversationSession {
 	setActivity(activity: LiveConversationActivity): void {
 		this.#activity = activity;
 		this.#conversation?.live.setActivity(activity);
+	}
+
+	noteHandledInTerminal(): void {
+		this.#conversation?.live.noteHandledInTerminal();
 	}
 
 	retry(): void {
@@ -233,8 +240,16 @@ class WorkbenchConversationSession {
 			conversation.live.update(followed.record.file, followed.record.size);
 		}
 		const reading = conversation.live.getSnapshot();
-		if (reading.kind === 'failed') return READ_FAILED;
+		if (reading.kind === 'failed') {
+			// A record that fails to read is read once more by itself before the failure shows, as
+			// one caught mid-write reads whole a moment later.
+			if (!this.#readAgain) return READ_FAILED;
+			this.#readAgain = false;
+			this.#endConversation();
+			return this.#take();
+		}
 		if (reading.kind === 'opening') return OPENING;
+		this.#readAgain = true;
 		const shown = this.#shown;
 		return shown.kind === 'shown' &&
 			shown.conversation === conversation.live &&
@@ -304,6 +319,7 @@ export class WorkbenchConversationSessions {
 					this.#sessions.delete(presentationId);
 				}
 			},
+			noteHandledInTerminal: () => held.noteHandledInTerminal(),
 			retry: () => held.retry(),
 			setActivity: (next) => held.setActivity(next),
 			subscribe: held.subscribe,

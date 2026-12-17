@@ -12,6 +12,7 @@ import {
 	type ReactNode,
 } from 'react';
 
+import type { ConversationIsland } from '../../../agent-conversation-island';
 import type { AgentConversation, ConversationEntry } from '../../../agent-conversation-model';
 import type { MarkdownMessagePorts } from '../../../markdown-preview';
 import type {
@@ -101,6 +102,8 @@ export interface AgentConversationViewProps {
 	 * again. Absent where only the person's own presses move focus into it.
 	 */
 	readonly focusRequest?: number | undefined;
+	/** The Agent's terminal shown in the dock, for what the view cannot show or to type in; null for none. */
+	readonly island?: ConversationIsland | null | undefined;
 }
 
 /** How many code blocks' highlighting the view keeps, for blocks scrolled back into sight. */
@@ -163,6 +166,7 @@ export function AgentConversationView({
 	focusRequest = 0,
 	hoverless,
 	input,
+	island = null,
 	ports,
 	revealRequest,
 	showInternalSteps,
@@ -494,6 +498,7 @@ export function AgentConversationView({
 					actions={feed.actions}
 					host={host}
 					input={input}
+					island={island}
 					revealItem={revealItem}
 					snapshot={snapshot}
 				/>

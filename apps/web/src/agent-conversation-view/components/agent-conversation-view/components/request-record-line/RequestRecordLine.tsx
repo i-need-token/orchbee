@@ -219,6 +219,8 @@ function RecordText({ record }: RecordTextProps): ReactNode {
 		}
 		case 'plan-review':
 			return planText(intl, record.outcome, request.option);
+		case 'terminal':
+			return intl.formatMessage(messages.recordTerminal);
 		case 'questions': {
 			const outcome = questionsOutcome(intl, record);
 			return (
@@ -239,6 +241,8 @@ function recordIcon(record: ConversationRequestRecord): ProductIconName {
 			return 'checklist';
 		case 'questions':
 			return 'question';
+		case 'terminal':
+			return 'terminal';
 	}
 }
 

@@ -785,6 +785,11 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.conversation.loadFailed': "Couldn't load the conversation view.",
 	'workbench.panels.conversation.retry': 'Try again',
 	'workbench.panels.conversation.typeInTerminal': 'Type in the terminal',
+	'workbench.panels.conversation.typeHere': 'Type here',
+	'workbench.panels.conversation.island.title': 'The Agent’s terminal',
+	'workbench.panels.conversation.island.waitingTitle': 'Handle this step right here',
+	'workbench.panels.conversation.island.collapse': 'Collapse',
+	'workbench.panels.conversation.dealWithAbove': 'Deal with the step above first',
 	'workbench.panels.conversation.waitingInTerminal': 'The Agent is waiting for you in the terminal',
 } as const;
 

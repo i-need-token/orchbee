@@ -732,5 +732,10 @@ export const zhCNWorkbenchMessages = {
 	'workbench.panels.conversation.loadFailed': '无法加载对话视图。',
 	'workbench.panels.conversation.retry': '重试',
 	'workbench.panels.conversation.typeInTerminal': '在终端里输入',
+	'workbench.panels.conversation.typeHere': '在这里输入',
+	'workbench.panels.conversation.island.title': 'Agent 的终端',
+	'workbench.panels.conversation.island.waitingTitle': '这一步请直接在这里操作',
+	'workbench.panels.conversation.island.collapse': '收起',
+	'workbench.panels.conversation.dealWithAbove': '先处理上面的事',
 	'workbench.panels.conversation.waitingInTerminal': 'Agent 在终端里等你处理',
 } as const satisfies Readonly<Record<WorkbenchMessageId, string>>;

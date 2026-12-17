@@ -4,6 +4,10 @@ import { Button } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import type { LiveConversationActivity } from '../../../../../../../../../agent-conversation-live';
+import {
+	IslandCard,
+	type ConversationIsland,
+} from '../../../../../../../../../agent-conversation-island';
 import type {
 	WorkbenchConversationHold,
 	WorkbenchConversationShown,
@@ -34,6 +38,11 @@ interface PanelConversationProps {
 	/** The main terminal, whose Agent's conversation shows in its place. */
 	readonly presentation: TerminalPresentation;
 	readonly view: WorkbenchPanelWorkspaceView;
+	/**
+	 * The main terminal shown inside the conversation, which `inputRequest` asks to take the keys; absent
+	 * where no terminal shows there.
+	 */
+	readonly renderIsland: ((inputRequest: number) => React.ReactNode) | undefined;
 	readonly onSwitchToTerminal: () => void;
 }
 
@@ -109,6 +118,7 @@ export function PanelConversation({
 	onSwitchToTerminal,
 	panelId,
 	presentation,
+	renderIsland,
 	view,
 }: PanelConversationProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
@@ -165,10 +175,44 @@ export function PanelConversation({
 
 	const ports = useConversationMessagePorts(conversations, panelId, presentationId, view);
 	const agentStatus = view.presentationAgentStatuses.get(presentationId);
+	// The Agent's terminal shows in the conversation for a screen it waits on, which the
+	// conversation cannot show, and for the person to type in; the first leaves by itself.
+	const waiting = agent.state === 'blocked';
+	const [typing, setTyping] = React.useState(false);
+	const hasIsland = renderIsland !== undefined;
+	const showsIsland = hasIsland && (waiting || typing);
+	const islandTitle = intl.formatMessage(
+		waiting
+			? workbenchMessages.panelConversationIslandWaitingTitle
+			: workbenchMessages.panelConversationIslandTitle,
+	);
+	const collapseLabel = intl.formatMessage(workbenchMessages.panelConversationIslandCollapse);
+	const island = React.useMemo<ConversationIsland | null>(
+		() =>
+			!showsIsland || renderIsland === undefined
+				? null
+				: {
+						collapseLabel,
+						kind: waiting ? 'waiting' : 'typing',
+						onCollapse: waiting ? null : () => setTyping(false),
+						screen: renderIsland,
+						title: islandTitle,
+					},
+		[collapseLabel, islandTitle, renderIsland, showsIsland, waiting],
+	);
+	// What the Agent waited on and no longer does was dealt with in its terminal, which the
+	// conversation then says where it stands.
+	const wasWaiting = React.useRef(false);
+	React.useEffect(() => {
+		if (wasWaiting.current && !waiting && hasIsland) hold?.noteHandledInTerminal();
+		wasWaiting.current = waiting;
+	}, [hasIsland, hold, waiting]);
 	const line = (
 		<TerminalLine
-			waiting={agent.state === 'blocked' && agentStatus !== undefined ? agentStatus : null}
+			dealtWithAbove={waiting && hasIsland}
+			waiting={waiting && agentStatus !== undefined ? agentStatus : null}
 			onSwitch={onSwitchToTerminal}
+			onTypeHere={hasIsland && !showsIsland ? () => setTyping(true) : null}
 		/>
 	);
 	if (shown.kind === 'shown') {
@@ -187,6 +231,7 @@ export function PanelConversation({
 					focusRequest={listFocus}
 					hoverless={conversations.touch}
 					input={line}
+					island={island}
 					ports={ports}
 				/>
 			</div>
@@ -198,6 +243,7 @@ export function PanelConversation({
 			className={styles['root']}
 			data-conversation-presentation-id={presentationId}
 			data-slot='workbench-panel-conversation'
+			data-status=''
 			ref={root}
 		>
 			<div className={styles['status']} ref={status} tabIndex={-1}>
@@ -210,6 +256,7 @@ export function PanelConversation({
 					</Button>
 				)}
 			</div>
+			{island === null ? null : <IslandCard island={island} />}
 			{line}
 		</div>
 	);

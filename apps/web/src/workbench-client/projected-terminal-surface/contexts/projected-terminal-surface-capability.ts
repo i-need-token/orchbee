@@ -165,6 +165,11 @@ export interface ProjectedTerminalSurfaceCapability {
 	 * Workbench would focus.
 	 */
 	readonly focusPresentation?: 'document' | 'workbench' | undefined;
+	/**
+	 * Set by a terminal shown inside another view: each number larger than the last asks the surface to
+	 * take the terminal's input and the keys, as the person's own request for them.
+	 */
+	readonly inputRequest?: number | undefined;
 	/** The updates a terminal's status row offers; a window without it offers none. */
 	readonly machineUpdates?: ProjectedTerminalMachineUpdates | undefined;
 	/** The Session switcher a terminal's status row offers; a window without one offers no switch. */

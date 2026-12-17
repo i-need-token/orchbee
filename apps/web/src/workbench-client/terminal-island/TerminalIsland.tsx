@@ -14,6 +14,11 @@ interface TerminalIslandProps {
 	 * island never takes the terminal's size either way.
 	 */
 	readonly takesInput: boolean;
+	/**
+	 * Asks the island to take the terminal's input now and give it the keys, as the person's own
+	 * request: each number larger than the last asks again. Without input to take, it asks nothing.
+	 */
+	readonly inputRequest?: number | undefined;
 }
 
 /**
@@ -23,11 +28,15 @@ interface TerminalIslandProps {
  * surface that does not size the terminal does. It never sizes the terminal, and it takes the
  * terminal's input only at the person's request.
  */
-export function TerminalIsland({ children, takesInput }: TerminalIslandProps): ReactNode {
+export function TerminalIsland({
+	children,
+	inputRequest = 0,
+	takesInput,
+}: TerminalIslandProps): ReactNode {
 	const capability = useContext(ProjectedTerminalSurfaceCapabilityContext);
 	const islandCapability = useMemo(
-		() => (capability === null ? null : islandCapabilityOf(capability, takesInput)),
-		[capability, takesInput],
+		() => (capability === null ? null : islandCapabilityOf(capability, takesInput, inputRequest)),
+		[capability, inputRequest, takesInput],
 	);
 	return (
 		<ProjectedTerminalSurfaceCapabilityContext.Provider value={islandCapability}>
@@ -39,10 +48,12 @@ export function TerminalIsland({ children, takesInput }: TerminalIslandProps): R
 function islandCapabilityOf(
 	capability: ProjectedTerminalSurfaceCapability,
 	takesInput: boolean,
+	inputRequest: number,
 ): ProjectedTerminalSurfaceCapability {
 	const { projectionClient } = capability;
 	return {
 		...capability,
+		inputRequest: takesInput ? inputRequest : 0,
 		// The bar types into the terminal, so it shows only where the island takes the input.
 		mobileInputBar: takesInput && capability.mobileInputBar !== false,
 		// The island shows the terminal at another surface's size, so it keeps no picture of it for

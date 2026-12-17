@@ -40,6 +40,7 @@ export function WorkbenchRoute(): ReactNode {
 		terminalLaunchProfileClient,
 		terminalLastLines,
 		terminalSettingsController,
+		terminalIsland,
 		terminalSurface,
 		workspaceLocationSource,
 		...unforwarded
@@ -78,6 +79,7 @@ export function WorkbenchRoute(): ReactNode {
 			terminalLaunchProfileClient={terminalLaunchProfileClient}
 			terminalLastLines={terminalLastLines}
 			terminalSettingsController={terminalSettingsController}
+			terminalIsland={terminalIsland}
 			terminalSurface={terminalSurface}
 			workspaceLocationSource={workspaceLocationSource}
 		/>

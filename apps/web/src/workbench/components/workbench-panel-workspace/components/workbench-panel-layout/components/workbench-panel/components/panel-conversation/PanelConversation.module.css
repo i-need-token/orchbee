@@ -8,6 +8,12 @@
 	background: var(--ob-sys-color-surface-canvas);
 }
 
+/* Without a conversation the room above the line is the view the terminal's card measures its
+   height against, as the dock of a conversation does. */
+.root[data-status] {
+	container-type: size;
+}
+
 .status {
 	display: flex;
 	min-height: 0;

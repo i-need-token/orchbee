@@ -89,6 +89,7 @@ export const enUSAgentConversationRequestsMessages = {
 	'agentConversationRequests.record.chose': '{subject}: you chose “{option}”',
 	'agentConversationRequests.record.declined': 'You declined: {subject}',
 	'agentConversationRequests.record.elsewhere': 'Handled in the terminal: {subject}',
+	'agentConversationRequests.record.terminal': 'Handled in the terminal',
 	'agentConversationRequests.record.noAnswer': 'Not answered',
 	'agentConversationRequests.record.note': 'Your note: {note}',
 	'agentConversationRequests.record.planApproved': 'You approved the plan',

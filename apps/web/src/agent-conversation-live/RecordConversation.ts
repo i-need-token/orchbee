@@ -71,6 +71,10 @@ export class RecordConversation implements LiveConversation {
 		this.#feed?.setActivity(activity);
 	}
 
+	noteHandledInTerminal(): void {
+		this.#feed?.noteHandledInTerminal();
+	}
+
 	readonly readContent = (reference: ConversationContentReference): Promise<ConversationContent> =>
 		this.#disposed ? Promise.resolve(UNREADABLE) : this.#live.readContent(reference.token);
 

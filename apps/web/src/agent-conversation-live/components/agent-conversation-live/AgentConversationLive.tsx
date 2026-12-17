@@ -16,6 +16,7 @@ export function AgentConversationLive({
 	focusRequest,
 	hoverless,
 	input,
+	island,
 	ports,
 }: AgentConversationLiveProps): ReactNode {
 	// The view takes the same ports while the conversation shows.
@@ -36,6 +37,7 @@ export function AgentConversationLive({
 			focusRequest={focusRequest}
 			hoverless={hoverless}
 			input={input}
+			island={island}
 			ports={viewPorts}
 			revealRequest={null}
 			showInternalSteps={false}

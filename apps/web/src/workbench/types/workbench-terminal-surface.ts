@@ -7,7 +7,7 @@ import type {
 	ActionTarget,
 	PreparedActionInvocation,
 } from '@orchbee/actions';
-import type { ComponentType, RefObject } from 'react';
+import type { ComponentType, ReactNode, RefObject } from 'react';
 
 import type { TerminalPresentation } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchTerminalBellEffect } from '../model/WorkbenchTerminalBellEffectCoordinator';
@@ -162,3 +162,18 @@ export interface WorkbenchTerminalSurfaceProps {
 }
 
 export type WorkbenchTerminalSurface = ComponentType<WorkbenchTerminalSurfaceProps>;
+
+interface WorkbenchTerminalIslandProps {
+	/** The terminal surfaces the island shows, as a Panel renders its own. */
+	readonly children: ReactNode;
+	/** Asks the island to take the terminal's input and the keys: each larger number asks again. */
+	readonly inputRequest: number;
+	/** Whether the person can take the terminal's input in the island; it never sizes the terminal. */
+	readonly takesInput: boolean;
+}
+
+/**
+ * Shows the terminal surfaces inside it as a terminal shown inside another view, which the Agent
+ * conversation does: live at the size the terminal's controller gave it, never sizing it.
+ */
+export type WorkbenchTerminalIsland = ComponentType<WorkbenchTerminalIslandProps>;

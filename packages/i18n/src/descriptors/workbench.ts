@@ -3073,6 +3073,36 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.panels.conversation.typeInTerminal',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.typeInTerminal'],
 	},
+	panelConversationTypeHere: {
+		description:
+			"Button on the line below a Panel's conversation: opens the Agent's terminal inside the conversation, where the person types to the Agent.",
+		id: 'workbench.panels.conversation.typeHere',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.typeHere'],
+	},
+	panelConversationIslandTitle: {
+		description:
+			"Title of the Agent's terminal shown inside a Panel's conversation, which the person opened to type to the Agent.",
+		id: 'workbench.panels.conversation.island.title',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.island.title'],
+	},
+	panelConversationIslandWaitingTitle: {
+		description:
+			"Title of the Agent's terminal shown inside a Panel's conversation while the Agent waits for the person at a screen the conversation does not show.",
+		id: 'workbench.panels.conversation.island.waitingTitle',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.island.waitingTitle'],
+	},
+	panelConversationIslandCollapse: {
+		description:
+			"Button on the Agent's terminal shown inside a Panel's conversation: hides it again.",
+		id: 'workbench.panels.conversation.island.collapse',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.island.collapse'],
+	},
+	panelConversationDealWithAbove: {
+		description:
+			"The line below a Panel's conversation while the Agent's terminal shown above it waits for the person: nothing is typed here until that is dealt with.",
+		id: 'workbench.panels.conversation.dealWithAbove',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.dealWithAbove'],
+	},
 	panelConversationWaitingInTerminal: {
 		description:
 			"The line below a Panel's conversation while the Agent waits for the person, which they answer in its terminal.",

@@ -314,6 +314,10 @@ export const agentConversationRequestsMessages = defineMessages({
 		'agentConversationRequests.record.elsewhere',
 		'Record of an approval someone handled in the Agent’s terminal first; {subject} says what.',
 	),
+	recordTerminal: message(
+		'agentConversationRequests.record.terminal',
+		'Record of a step the conversation does not show, which someone handled in the Agent’s terminal.',
+	),
 	recordNoAnswer: message(
 		'agentConversationRequests.record.noAnswer',
 		'Under a question in an opened record that the person left unanswered.',

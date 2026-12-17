@@ -86,6 +86,7 @@ export const zhCNAgentConversationRequestsMessages = {
 	'agentConversationRequests.record.chose': '{subject}：你选了“{option}”',
 	'agentConversationRequests.record.declined': '你拒绝了：{subject}',
 	'agentConversationRequests.record.elsewhere': '已在终端里处理：{subject}',
+	'agentConversationRequests.record.terminal': '已在终端中处理',
 	'agentConversationRequests.record.noAnswer': '没有回答',
 	'agentConversationRequests.record.note': '你的说明：{note}',
 	'agentConversationRequests.record.planApproved': '你批准了计划',

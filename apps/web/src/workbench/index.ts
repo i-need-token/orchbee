@@ -191,6 +191,7 @@ export type {
 } from './file-bar-host/workbench-scoped-shortcuts';
 export type {
 	WorkbenchTerminalActionContextProvider,
+	WorkbenchTerminalIsland,
 	WorkbenchTerminalPresentation,
 	WorkbenchTerminalSurface,
 	WorkbenchTerminalSurfaceProps,

@@ -151,6 +151,29 @@ export function WorkbenchPanel({
 		/>
 	);
 
+	// The conversation shows its Agent's main terminal inside it where the window can: at the size
+	// its controller gave it, taking its input only at the person's request.
+	const Island = conversations?.island;
+	const renderIsland =
+		content === null || Island === undefined
+			? undefined
+			: (inputRequest: number) => (
+					<Island inputRequest={inputRequest} takesInput>
+						<WorkbenchTerminalViewport
+							displayed={false}
+							layer={layer}
+							layoutSettled={layoutSettled}
+							panelId={panel.id}
+							terminal={content.primaryPresentation}
+							terminalAutoFocusAllowed={false}
+							terminalFocusRequest={null}
+							terminalRole='primary'
+							terminalSurface={terminalSurface}
+							view={view}
+						/>
+					</Island>
+				);
+
 	if (isDropPlaceholder) {
 		return (
 			<section
@@ -240,6 +263,7 @@ export function WorkbenchPanel({
 								layoutSettled={layoutSettled}
 								panelId={panel.id}
 								presentation={content.primaryPresentation}
+								renderIsland={renderIsland}
 								view={view}
 								onSwitchToTerminal={() => showAgentView('terminal')}
 							/>

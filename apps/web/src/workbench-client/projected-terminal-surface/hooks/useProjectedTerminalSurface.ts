@@ -475,6 +475,18 @@ export function useProjectedTerminalSurface(
 		presentation.presentationId,
 		presentationMode,
 	]);
+	// A terminal shown inside another view takes the input and the keys when the person asks for them.
+	const inputRequest = capability?.inputRequest ?? 0;
+	const appliedInputRequest = React.useRef(0);
+	React.useEffect(() => {
+		if (inputRequest <= appliedInputRequest.current || currentRecovery?.kind !== 'ready') return;
+		const recovery = recoveryController.current;
+		if (recovery?.presentationId !== presentation.presentationId) return;
+		appliedInputRequest.current = inputRequest;
+		void recovery.controller.takeControl().then((taken) => {
+			if (taken && recoveryController.current === recovery) recovery.controller.focusTerminal();
+		});
+	}, [currentRecovery?.kind, inputRequest, presentation.presentationId]);
 	// A host whose window shows as focused without the page's focus shows the terminal the Workbench
 	// would focus as focused, and every other one as not.
 	const workbenchFocus = capability?.focusPresentation === 'workbench';
