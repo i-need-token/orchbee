@@ -21,7 +21,7 @@ mod tests;
 
 pub(crate) use conversation_ids::resume_arguments;
 pub(crate) use process_sources::read as read_process_sources;
-pub(crate) use process_sources::{ConversationRun, RecordMemory, locate as locate_conversation};
+pub(crate) use process_sources::{RecordMemory, locate as locate_conversation};
 
 /// The shell command evidence of one exact Terminal generation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -401,7 +401,7 @@ impl super::SessionCoordinator {
     pub(crate) fn conversation_probe(
         &self,
         presentation: &orchbee_workbench_protocol::TerminalPresentationId,
-    ) -> Result<ConversationRun, orchbee_workbench_protocol::AgentConversationAbsence> {
+    ) -> Result<RunProbe, orchbee_workbench_protocol::AgentConversationAbsence> {
         use orchbee_workbench_protocol::AgentConversationAbsence as Absence;
         match self.presentation_elsewhere(presentation.as_str()) {
             None => return Err(Absence::NoAgent),
@@ -434,14 +434,9 @@ impl super::SessionCoordinator {
             pid: run.pid(),
             created: run.created(),
         };
-        let (runs, others): (Vec<_>, Vec<_>) = self
-            .process_source_probes()
+        self.process_source_probes()
             .into_iter()
-            .filter(|probe| probe.provider == provider)
-            .partition(|probe| probe.anchor == anchor);
-        runs.into_iter()
-            .next()
-            .map(|probe| ConversationRun { probe, others })
+            .find(|probe| probe.provider == provider && probe.anchor == anchor)
             .ok_or(Absence::NotFound)
     }
 

@@ -19,8 +19,10 @@
 //!   started.
 //! - Kimi: `~/.kimi-code/sessions/<folder>/<session>/presence/<pid>-<id>.json`, the one session the
 //!   process marks open, matched on the start it records.
-//! - Antigravity, on macOS and Linux: `~/.gemini/antigravity-cli/presence/<conversation>.lock`, the
-//!   one conversation lock the process holds open.
+//! - Antigravity: `~/.gemini/antigravity-cli/presence/<conversation>.lock`, the one conversation
+//!   lock the process holds open: on macOS and Linux among the process's open files, on Windows
+//!   among the locks another handle holds locked, of the 256 that started last, whose holders the
+//!   Restart Manager names.
 //! - Oh My Pi, on macOS and Linux: `~/.omp/agent/sessions/<folder>/<file>.jsonl`, the one session
 //!   transcript the process holds open.
 
@@ -33,12 +35,26 @@ use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use serde::Deserialize;
 use std::path::Path;
 
+#[cfg(all(test, windows))]
+mod tests;
+
+/// The Antigravity conversations, those that started last, whose presence locks are read on
+/// Windows: a person returns with `/resume` to one of the latest.
+#[cfg(windows)]
+const MAXIMUM_RESUMABLE: usize = 256;
+
 pub(super) fn reads(provider: AgentResumeProvider) -> bool {
     use AgentResumeProvider as P;
     matches!(
         provider,
-        P::ClaudeCode | P::Grok | P::QwenCode | P::GitHubCopilot | P::Cline | P::Kimi
-    ) || (cfg!(unix) && matches!(provider, P::Antigravity | P::Omp))
+        P::ClaudeCode
+            | P::Grok
+            | P::QwenCode
+            | P::GitHubCopilot
+            | P::Cline
+            | P::Kimi
+            | P::Antigravity
+    ) || (cfg!(unix) && provider == P::Omp)
 }
 
 pub(super) fn read(home: &Path, probe: &RunProbe) -> Option<RetainedAgentSession> {
@@ -51,7 +67,6 @@ pub(super) fn read(home: &Path, probe: &RunProbe) -> Option<RetainedAgentSession
         P::GitHubCopilot => copilot(home, processes),
         P::Cline => cline(home, processes),
         P::Kimi => kimi(home, processes),
-        #[cfg(unix)]
         P::Antigravity => antigravity(home, processes),
         #[cfg(unix)]
         P::Omp => omp(home, processes),
@@ -209,8 +224,7 @@ fn kimi_marks(name: &str, path: &Path, processes: &[RunAnchor]) -> bool {
 
 /// Antigravity holds the presence lock of the conversation it runs, `presence/<id>.lock`, open for
 /// as long as it runs it, and the lock is empty; so the run's conversation is the one whose lock its
-/// processes hold. Windows has no read of another process's open files here.
-#[cfg(unix)]
+/// processes hold.
 fn antigravity(home: &Path, processes: &[RunAnchor]) -> Option<RetainedAgentSession> {
     let presence = home
         .join(".gemini")
@@ -242,6 +256,63 @@ pub(super) fn antigravity_held(presence: &Path, processes: &[RunAnchor]) -> Opti
         }));
     }
     read.then_some(held)
+}
+
+/// The conversations whose presence lock in `presence` one of `processes` holds open: none when
+/// Windows cannot name the holders. Windows names a file's holders rather than a process's files,
+/// so only the locks that another handle holds locked now, among the [`MAXIMUM_RESUMABLE`] that
+/// started last, are asked about.
+#[cfg(windows)]
+pub(super) fn antigravity_held(presence: &Path, processes: &[RunAnchor]) -> Option<Vec<String>> {
+    let mut locks: Vec<_> = super::listed(presence)
+        .into_iter()
+        .filter_map(|(name, path, metadata)| {
+            let id = name.strip_suffix(".lock")?;
+            let id = session(AgentResumeProvider::Antigravity, id)?;
+            metadata.is_file().then_some(())?;
+            Some((super::created(&metadata)?, id, path))
+        })
+        .collect();
+    locks.sort_unstable_by_key(|(made, _, _)| std::cmp::Reverse(*made));
+    let (ids, files): (Vec<_>, Vec<_>) = locks
+        .into_iter()
+        .take(MAXIMUM_RESUMABLE)
+        .filter(|(_, _, path)| locked(path))
+        .map(|(_, id, path)| (id, path))
+        .unzip();
+    let processes: Vec<_> = processes
+        .iter()
+        .map(|process| (process.pid, process.created))
+        .collect();
+    let held = orchbee_local_runtime::files_held_by(&files, &processes)?;
+    Some(
+        ids.into_iter()
+            .zip(files)
+            .filter(|(_, file)| held.contains(file))
+            .map(|(id, _)| id.session_id().to_owned())
+            .collect(),
+    )
+}
+
+/// Whether another handle holds `file` locked, so its first byte cannot be read. The file is opened
+/// for reading only, sharing every access, so the holder's own opens and writes go on.
+#[cfg(windows)]
+fn locked(file: &Path) -> bool {
+    use std::io::Read;
+    use std::os::windows::fs::OpenOptionsExt;
+    /// `FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE`.
+    const SHARE_ALL: u32 = 0x7;
+    /// `ERROR_LOCK_VIOLATION`.
+    const LOCK_VIOLATION: i32 = 33;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(SHARE_ALL)
+        .open(file)
+        .is_ok_and(|mut opened| {
+            opened
+                .read(&mut [0; 1])
+                .is_err_and(|error| error.raw_os_error() == Some(LOCK_VIOLATION))
+        })
 }
 
 /// Oh My Pi holds the transcript of the session it writes open from the session's first write until

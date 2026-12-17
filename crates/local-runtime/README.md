@@ -460,6 +460,42 @@ Linux the `/proc` tests find a child's start unchanged on a second read, list it
 this process's children, read it gone once killed, before and after it is reaped, read process 1's
 program as unreadable, and keep the fields after a command name that holds `)` and spaces.
 
+## Windows file holders
+
+Windows names the processes that hold a file open but, unlike macOS and Linux, not the files a
+process holds open. So `files_held_by` asks from the file's side: of at most 32 files, it names those
+that one of the given processes holds open. A holder counts only by its process ID and its exact
+creation time, so a later process that reuses the ID never does.
+
+The reads come from the private `src/restart_manager_native.rs` adapter, this crate's fifth authored
+unsafe boundary: `RmStartSession`, `RmRegisterResources`, `RmGetList` and `RmEndSession` of
+Windows' Restart Manager. It never calls `RmShutdown` or `RmRestart`, so it stops and restarts
+nothing. Callers get a file's holders or `None`, and no failure panics.
+
+- **Session.** Each read starts one session for one file. `RmStartSession` gets a writable handle
+  and an owned buffer of `CCH_RM_SESSION_KEY` and one more UTF-16 units, the session key's length
+  with its NUL, which it writes; the reserved flags are zero. Only a handle from a successful start
+  is used, and its owner ends it exactly once, when it is dropped, so every way out of a read,
+  including a refused registration or list, ends the session.
+- **Registration.** `RmRegisterResources` gets the file's full path as an owned, NUL-terminated
+  UTF-16 string that outlives the call, in a slice whose length is the count it is passed, and no
+  application or service. A path that holds a NUL is refused before a session starts, because
+  Windows would register the shorter path that ends there.
+- **List.** `RmGetList` gets an owned buffer of `RM_PROCESS_INFO` entries, which hold only integers
+  and fixed UTF-16 arrays, so every bit pattern is valid, with the buffer's length as the in/out
+  count. Only the entries it reports writing are read, never more than the buffer holds, and of each
+  only the process ID and start time. After `ERROR_MORE_DATA` the list is read again with the count
+  Windows asks for, at most three times and for at most 64 holders; any other status, or a count
+  no larger than the buffer, is a failure.
+- **Bounds.** Windows can neither bound nor cancel these reads, so `files_held_by` makes them on a
+  helper thread, at most two at once in a process, waits at most two seconds for the answer and
+  drops one that comes later. A read past these bounds names no file rather than guessing.
+
+The adjacent safe tests find this process among the holders of a file it holds open by its exact
+creation time, and no longer once it closes the file, find no holder of a missing file, refuse a
+path with a NUL, and read 80 times in a row, more than the 64 sessions Windows keeps open at once
+for one sign-in, so each read must have ended its own.
+
 ## Loopback peers
 
 `loopback_peer`, on Linux only, names the owner of the other end of a loopback TCP connection this

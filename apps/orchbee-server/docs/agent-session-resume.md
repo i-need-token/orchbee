@@ -266,7 +266,7 @@ that run's provider. The order is decided in one place, `select` in the Session 
 
 | Source        | Provider ids                                                                                                   |
 | ------------- | -------------------------------------------------------------------------------------------------------------- |
-| Run table     | `claude-code`, `grok`, `qwen-code`, `github-copilot`, `cline`, `kimi`; on macOS and Linux `antigravity`, `omp` |
+| Run table     | `claude-code`, `grok`, `qwen-code`, `github-copilot`, `cline`, `kimi`, `antigravity`; on macOS and Linux `omp` |
 | Session store | `codex`, `pi`, `omp`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`                         |
 | Command line  | every provider in the [table](#rows)                                                                           |
 
@@ -305,8 +305,11 @@ session it writes open from that session's first write until it leaves the sessi
 transcripts a level deeper. On macOS and Linux the Server reads the open files of those same
 processes through `open_files_in` and `open_files_beneath` in `orchbee-local-runtime`, each only
 while its process id still names the process the Host sampled, compared before and after the read,
-so a later process that reuses the id gives nothing. Windows has no such read, so there both keep
-only their [session store](#session-store) entries.
+so a later process that reuses the id gives nothing. Windows names the processes that hold a file
+open, not the files a process holds open, so there the Server asks which of Antigravity's locks
+those processes hold through `files_held_by`, among the locks another handle holds locked now, of
+the 256 that started last and at most 32, each holder compared by process id and creation time.
+Oh My Pi writes no lock, so on Windows it keeps only its [session store](#session-store) entries.
 
 | Provider id      | Record                                           | Admitted                                                                                                      |
 | ---------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
@@ -316,7 +319,7 @@ only their [session store](#session-store) entries.
 | `github-copilot` | `~/.copilot/session-state/<id>/inuse.<pid>.lock` | a lock holding the pid, created at or after the process, beside `events.jsonl`; one only                      |
 | `cline`          | `~/.cline/data/sessions/<id>/<id>.json`          | the newest session the process started, named for a time since the run started                                |
 | `kimi`           | `~/.kimi-code/sessions/<folder>/<id>/presence/`  | the one session holding a `<pid>-<uuid>.json` marker of version 1 whose `startedAt` is at or after creation   |
-| `antigravity`    | `~/.gemini/antigravity-cli/presence/<id>.lock`   | the one conversation lock the process holds open, on macOS and Linux                                          |
+| `antigravity`    | `~/.gemini/antigravity-cli/presence/<id>.lock`   | the one conversation lock the process holds open                                                              |
 | `omp`            | `~/.omp/agent/sessions/<folder>/<file>.jsonl`    | the one transcript the process holds open, named by its `session` line, on macOS and Linux                    |
 
 Claude Code and Copilot write no conversation before its first message and cannot resume a session
@@ -768,7 +771,9 @@ filed under another pid and a missing directory giving none; an empty, truncated
 array entry, a numeric, zero-padded, signed or .NET-ticks `procStart`, a textual pid, a missing
 field, an invalid, option-like, repeated or non-string `sessionId`, trailing text, an entry past
 64 KiB and a directory in its place each giving none; a conversation without a transcript giving
-none, and a directory past the folder name bound found by its cut), the carried options (what each
+none, and a directory past the folder name bound found by its cut), Antigravity's on Windows (the
+lock its process holds locked, admitted at that process's exact creation time, while another
+creation time and a released lock give none), the carried options (what each
 provider's grammar keeps and drops), the carry-forward decision table (its own run binds; another
 provider, a manual start, unreadable arguments and a run not yet an `Agent` drop; a candidate, a
 gone anchor, a reused process id with a new creation time and a run that is no longer `Agent` of
@@ -783,7 +788,7 @@ and the Retry handover (a reference handed over while the driver runs is taken b
 it ends, one handed over after it ended starts a new run, and a stopping Server refuses it and
 leaves it pending). Candidate joining, lock order, the gate, ordering, spacing, the observer lane, saver
 wiring, the process source reads outside the locks, the run tables of Grok, Qwen Code, Copilot,
-Cline, Kimi, Antigravity and Oh My Pi, every session store reader, carry-forward's record, bind and prune wiring, the refusal retry
+Cline, Kimi and Oh My Pi, and Antigravity's outside Windows, every session store reader, carry-forward's record, bind and prune wiring, the refusal retry
 and the give-up's commit are not claimed by unit tests.
 
 `apps/orchbee/tests/cli_windows_agent_resume.rs` witnesses them across real stops and restarts in
