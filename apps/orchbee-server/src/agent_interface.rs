@@ -38,8 +38,18 @@ pub(crate) enum Composer {
     Empty,
     /// One of agy's hints, drawn where the text would be while the box is empty.
     Placeholder,
-    /// The rows of a person's draft, without the prompt marker and indentation.
-    Draft(Vec<String>),
+    Draft(Draft),
+}
+
+/// The draft in the prompt box. The box grows to about half the window; a taller draft scrolls in
+/// it, under a row that counts the rows above those shown.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Draft {
+    pub(crate) above: usize,
+    /// The rows shown, without the prompt marker and indentation.
+    pub(crate) rows: Vec<String>,
+    /// The cells a row of the box holds.
+    pub(crate) width: usize,
 }
 
 /// What agy does without asking, which its mode key cycles through.
