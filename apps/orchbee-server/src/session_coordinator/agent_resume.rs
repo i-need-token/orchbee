@@ -434,14 +434,14 @@ impl super::SessionCoordinator {
             pid: run.pid(),
             created: run.created(),
         };
-        let probes = self.process_source_probes();
-        let alone = !probes
-            .iter()
-            .any(|probe| probe.provider == provider && probe.anchor != anchor);
-        probes
+        let (runs, others): (Vec<_>, Vec<_>) = self
+            .process_source_probes()
             .into_iter()
-            .find(|probe| probe.anchor == anchor && probe.provider == provider)
-            .map(|probe| ConversationRun { probe, alone })
+            .filter(|probe| probe.provider == provider)
+            .partition(|probe| probe.anchor == anchor);
+        runs.into_iter()
+            .next()
+            .map(|probe| ConversationRun { probe, others })
             .ok_or(Absence::NotFound)
     }
 

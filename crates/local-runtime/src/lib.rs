@@ -192,6 +192,8 @@ pub use standard_rights::{
 };
 mod process_observation;
 pub use process_observation::HostPresence;
+#[cfg(windows)]
+pub use process_observation::processes_running;
 pub use process_observation::{live_process, running_program};
 #[cfg(unix)]
 pub use process_observation::{
