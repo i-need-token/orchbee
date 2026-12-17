@@ -196,11 +196,14 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	}
 
 	#take(): ConversationSnapshot {
-		const conversation = shownConversation(this.#conversation, this.#activity, this.#handled);
 		const terminal = this.#terminal;
+		// A turn a message sent here started is under way before the Agent is seen working on it.
+		const activity =
+			terminal?.startedTurn(this.#conversation) === true ? 'working' : this.#activity;
+		const conversation = shownConversation(this.#conversation, activity, this.#handled);
 		const snapshot = recordedSnapshot(
 			terminal === null ? conversation : terminal.placed(conversation),
-			activityOf(this.#activity),
+			activityOf(activity),
 			this.#unread === 0
 				? null
 				: Math.round((this.#unread / MEGABYTE) * PLACEHOLDER_PIXELS_PER_MEGABYTE),

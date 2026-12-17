@@ -56,6 +56,16 @@ function record(texts: readonly string[], truncatedStart = false): AgentConversa
 	};
 }
 
+/** `conversation` with its last turn still open, as a record shows a turn the Agent works on. */
+function stillOpen(conversation: AgentConversation): AgentConversation {
+	const last = conversation.entries.at(-1);
+	if (last?.kind !== 'turn') return conversation;
+	return {
+		...conversation,
+		entries: [...conversation.entries.slice(0, -1), { ...last, ending: 'unfinished' }],
+	};
+}
+
 /** The person's messages the conversation shows, in order, those not confirmed yet marked. */
 function shownMessages(conversation: AgentConversation): string[] {
 	const shown: string[] = [];
@@ -216,6 +226,23 @@ describe('LiveTerminal', () => {
 		terminal.setActivity('idle');
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(terminal.queued()).toHaveLength(0);
+	});
+
+	it('reads the open turn a message sent here started as under way until the Agent is seen working', async () => {
+		const { act, answer } = session();
+		const terminal = open(act, record(['earlier']));
+		const typedInTerminal = stillOpen(record(['earlier', 'typed there']));
+		terminal.recorded(typedInTerminal);
+		expect(terminal.startedTurn(typedInTerminal)).toBe(false);
+		const sending = terminal.send(outgoing('next'));
+		const started = stillOpen(record(['earlier', 'typed there', 'next']));
+		terminal.recorded(started);
+		await answer(CONFIRMED);
+		await sending;
+		expect(terminal.startedTurn(started)).toBe(true);
+		expect(terminal.startedTurn(record(['earlier', 'typed there', 'next']))).toBe(false);
+		terminal.setActivity('working');
+		expect(terminal.startedTurn(started)).toBe(false);
 	});
 
 	it('answers a stop whose effect did not show once the Agent no longer works', async () => {

@@ -146,13 +146,18 @@ export class LiveTerminal implements LiveTerminalActions {
 	#messages: readonly Outgoing[] = [];
 	/** How many of the record's messages from the person came since the conversation opened. */
 	#recordedCount = 0;
+	/**
+	 * The record's copy of a message sent here that started a turn before the Agent was seen working;
+	 * null otherwise. Until the Agent's state next changes, that turn is under way, not cut short.
+	 */
+	#startedBy: string | null = null;
 	/** Stops whose outcome was not seen, each answered once the Agent no longer works. */
 	readonly #stops = new Set<() => void>();
 	#sweep: ReturnType<typeof setTimeout> | null = null;
 	/** Whether the record's start is still being read, before which earlier messages may appear. */
 	#truncated: boolean;
-	/** The record's new messages from the person that matched none sent, by their count. */
-	#unmatched: readonly number[] = [];
+	/** The record's new messages from the person that matched none sent, with their count. */
+	#unmatched: readonly { readonly count: number; readonly id: string }[] = [];
 
 	constructor(
 		act: LiveInterfaceAct,
@@ -255,18 +260,31 @@ export class LiveTerminal implements LiveTerminalActions {
 				earlier.find((sent) => sent.key === key) ??
 				earlier.find((sent) => sent.deliveredAt !== null);
 			if (copied === undefined) {
-				this.#unmatched = [...this.#unmatched, count].slice(-UNMATCHED_KEPT);
+				this.#unmatched = [...this.#unmatched, { count, id: message.id }].slice(-UNMATCHED_KEPT);
 			} else {
-				this.#record(copied);
+				this.#record(copied, message.id);
 			}
 		}
 	}
 
 	setActivity(activity: LiveConversationActivity): void {
 		this.#activity = activity;
+		this.#startedBy = null;
 		this.#idleSince = activity === 'idle' ? (this.#idleSince ?? Date.now()) : null;
 		if (!busy(activity)) this.#answerStops();
 		this.#schedule();
+	}
+
+	/**
+	 * Whether the record's last turn is open because a message sent here started it, while the Agent
+	 * is not yet seen working on it: a turn under way, which reads otherwise as one cut short.
+	 */
+	startedTurn(conversation: AgentConversation): boolean {
+		if (this.#startedBy === null) return false;
+		const last = conversation.entries.at(-1);
+		return (
+			last?.kind === 'turn' && last.ending === 'unfinished' && last.prompt?.id === this.#startedBy
+		);
 	}
 
 	/** `conversation` with the messages sent that are not queued, each where it goes. */
@@ -314,18 +332,20 @@ export class LiveTerminal implements LiveTerminalActions {
 		sent.deliveredAt = Date.now();
 		if (sent.place !== 'item') sent.sending = false;
 		// A copy the record showed before the Agent's screen did, which no text matched, is this one's.
-		const copy = this.#unmatched.find((count) => count > sent.after);
+		const copy = this.#unmatched.find(({ count }) => count > sent.after);
 		if (copy !== undefined && !sent.recorded) {
-			this.#unmatched = this.#unmatched.filter((count) => count !== copy);
-			this.#record(sent);
+			this.#unmatched = this.#unmatched.filter((unmatched) => unmatched !== copy);
+			this.#record(sent, copy.id);
 		}
 		this.#changed();
 		this.#schedule();
 	}
 
-	#record(sent: Outgoing): void {
+	/** Takes `sent` as copied by the record's message `copy`. */
+	#record(sent: Outgoing, copy: string): void {
 		sent.recorded = true;
 		this.#messages = this.#messages.filter((one) => one !== sent);
+		if (sent.place === 'turn' && !busy(this.#activity)) this.#startedBy = copy;
 	}
 
 	#remove(sent: Outgoing): void {
