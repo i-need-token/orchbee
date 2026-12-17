@@ -19,6 +19,7 @@ import { WebPageDialog } from './components/web-page-dialog/WebPageDialog';
 import { WebPageDownloads } from './components/web-page-downloads/WebPageDownloads';
 import { WebPageFindBar } from './components/web-page-find-bar/WebPageFindBar';
 import { WebPagePermissionBar } from './components/web-page-permission-bar/WebPagePermissionBar';
+import { WebPagePick } from './components/web-page-pick/WebPagePick';
 import { WebPagePopupHeader } from './components/web-page-popup-header/WebPagePopupHeader';
 import { WebPageProfileMenu } from './components/web-page-profile-menu/WebPageProfileMenu';
 import { WebPageSandboxWarning } from './components/web-page-sandbox-warning/WebPageSandboxWarning';
@@ -30,7 +31,7 @@ import styles from './WorkbenchPanelPage.module.css';
 interface WorkbenchPanelPageProps {
 	/** Whether the page takes the keyboard, as the focused Panel's content of the shown Tab does. */
 	readonly autoFocus: boolean;
-	/** What the address bar shows between its field and `⋯`, as the Peek's buttons. */
+	/** What the address bar shows between Pick Element and `⋯`, as the Peek's buttons. */
 	readonly buttons?: React.ReactNode;
 	readonly content: Pick<PanelWebContent, 'contentId' | 'machine' | 'title' | 'url'>;
 	/** Whether the Panel draws over its body, as its drop zone and Move to menu do. */
@@ -205,7 +206,18 @@ export function WorkbenchPanelPage({
 		>
 			<WebPageAddressBar
 				autoFocus={autoFocus && blank}
-				buttons={buttons}
+				buttons={
+					<>
+						<WebPagePick
+							contentId={contentId}
+							enabled={state !== null && card === null && popup === null}
+							host={host}
+							picking={state?.picking === true}
+							shown={shown}
+						/>
+						{buttons}
+					</>
+				}
 				contentId={contentId}
 				contentUrl={content.url}
 				end={end}

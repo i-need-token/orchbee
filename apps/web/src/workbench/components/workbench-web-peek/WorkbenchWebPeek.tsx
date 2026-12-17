@@ -120,7 +120,8 @@ export function WorkbenchWebPeek({
 		peek?.use();
 	});
 	// A press anywhere else in the application closes the Peek and still does what it pressed; a
-	// menu, a dialog or a tooltip beside the application is not outside it.
+	// menu, a dialog or a tooltip beside the application is not outside it, nor is an offer about its
+	// page on the status line.
 	React.useEffect(() => {
 		if (!visible || root === null) return undefined;
 		const document = root.ownerDocument;
@@ -130,14 +131,17 @@ export function WorkbenchWebPeek({
 		}
 		const onPointerDown = (event: PointerEvent): void => {
 			const { target } = event;
-			if (!(target instanceof Node) || root.contains(target) || !application.contains(target)) {
+			if (!(target instanceof Element) || root.contains(target) || !application.contains(target)) {
 				return;
 			}
+			const offer = target.closest<HTMLElement>('[data-slot="workbench-status-offer"]');
+			const about = offer?.dataset['contentId'];
+			if (about !== undefined && about === peek?.getSnapshot()?.contentId) return;
 			dismiss();
 		};
 		document.addEventListener('pointerdown', onPointerDown, true);
 		return () => document.removeEventListener('pointerdown', onPointerDown, true);
-	}, [dismiss, root, visible]);
+	}, [dismiss, peek, root, visible]);
 
 	if (shown === null || !visible) return null;
 	const { contentId } = shown;

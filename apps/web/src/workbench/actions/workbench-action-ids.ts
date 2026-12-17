@@ -30,7 +30,7 @@ import type {
 	WorkbenchTabDestination,
 } from '../types/workbench-authority';
 import type { WorkbenchWebContentProfileChoice } from '../types/workbench-web-contents';
-import type { WorkbenchWebPageLogins } from '../types/workbench-web-pages';
+import type { WorkbenchWebPageLogins, WorkbenchWebPagePicked } from '../types/workbench-web-pages';
 
 export const WORKBENCH_ACTION_IDS = {
 	chooseAgentConfirmation: 'workbench.agent.confirmation.choose',
@@ -72,6 +72,7 @@ export const WORKBENCH_ACTION_IDS = {
 	clearBrowserProfileSignInsConfirmed: 'workbench.browser-profile.sign-ins.clear-confirmed',
 	closeWebPageDebugConnection: 'workbench.web-page.debug-connection.close',
 	closeWebPeek: 'workbench.web-peek.close',
+	copyWebPageReference: 'workbench.web-page.reference.copy',
 	copyWebPageUrl: 'workbench.web-page.copy-url',
 	createBrowserProfile: 'workbench.browser-profile.create',
 	createWebPage: 'workbench.web-page.create',
@@ -82,6 +83,7 @@ export const WORKBENCH_ACTION_IDS = {
 	openWebPageInSystemBrowser: 'workbench.web-page.open-in-system-browser',
 	reloadWebPage: 'workbench.web-page.reload',
 	resetWebPageZoom: 'workbench.web-page.zoom.reset',
+	sendWebPageReference: 'workbench.web-page.reference.send',
 	setWebPageMachine: 'workbench.web-page.set-machine',
 	setWebPageProfile: 'workbench.web-page.set-profile',
 	stopWebPage: 'workbench.web-page.stop',
@@ -501,6 +503,17 @@ export interface WorkbenchWebPageInput {
 	readonly contentId: string;
 }
 
+/** A reference made to an element the person picked in a web page, on one line. */
+export interface WorkbenchWebPageReferenceCopyInput {
+	readonly reference: string;
+}
+
+/** An element the person picked in a web page, for the Agent of the terminal `presentationId`. */
+export interface WorkbenchWebPageReferenceSendInput extends WorkbenchWebPageInput {
+	readonly picked: WorkbenchWebPagePicked;
+	readonly presentationId: string;
+}
+
 /**
  * Where a new page opens. Absent, a blank page in a new Tab at the end of the Area the window's keys
  * act on, on its Workspace's machine; after a Panel, a blank page in a new Tab right after the
@@ -524,11 +537,12 @@ export type WorkbenchWebPageCreateInput =
 
 /**
  * Where the window's Peek moves its page into the shown Workspace: beside the Panel of the terminal
- * that opened it, into a new Tab after that terminal's, or into a new floating window over its own
- * place, given as shares of the terminal area, which shrinks to picture in picture for `pip`.
+ * that opened it, or of the terminal `terminal` names, into a new Tab after that terminal's, or into
+ * a new floating window over its own place, given as shares of the terminal area, which shrinks to
+ * picture in picture for `pip`.
  */
 export type WorkbenchWebPeekMoveInput =
-	| { readonly to: 'beside' | 'new-tab' }
+	| { readonly terminal?: string | undefined; readonly to: 'beside' | 'new-tab' }
 	| {
 			readonly place: {
 				readonly height: number;
@@ -730,6 +744,8 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.closeWebPageDebugConnection]: ActionSignature<WorkbenchWebPageInput>;
 	/** Closes the window's Peek, once its page agrees to be left. */
 	readonly [WORKBENCH_ACTION_IDS.closeWebPeek]: ActionSignature<void>;
+	/** Copies a reference made to an element picked in a page, which may be gone since. */
+	readonly [WORKBENCH_ACTION_IDS.copyWebPageReference]: ActionSignature<WorkbenchWebPageReferenceCopyInput>;
 	readonly [WORKBENCH_ACTION_IDS.copyWebPageUrl]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.createBrowserProfile]: ActionSignature<
 		WorkbenchBrowserProfileCreateInput,
@@ -739,11 +755,16 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.deleteBrowserProfile]: ActionSignature<WorkbenchBrowserProfileInput>;
 	readonly [WORKBENCH_ACTION_IDS.goBackWebPage]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.goForwardWebPage]: ActionSignature<WorkbenchWebPageInput>;
-	/** Leaves the page of the window's Peek that asks before it is left, after asking the person. */
+	/** Moves the page of the window's Peek into the shown Workspace, as the Peek's buttons do. */
 	readonly [WORKBENCH_ACTION_IDS.moveWebPeek]: ActionSignature<WorkbenchWebPeekMoveInput>;
 	readonly [WORKBENCH_ACTION_IDS.openWebPageInSystemBrowser]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.reloadWebPage]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.resetWebPageZoom]: ActionSignature<WorkbenchWebPageInput>;
+	/**
+	 * Types a reference to an element picked in a page into an Agent's input, with no Enter, once the
+	 * Agent waits there; the keyboard goes with it.
+	 */
+	readonly [WORKBENCH_ACTION_IDS.sendWebPageReference]: ActionSignature<WorkbenchWebPageReferenceSendInput>;
 	readonly [WORKBENCH_ACTION_IDS.setWebPageMachine]: ActionSignature<WorkbenchWebPageMachineInput>;
 	readonly [WORKBENCH_ACTION_IDS.setWebPageProfile]: ActionSignature<WorkbenchWebPageProfileInput>;
 	readonly [WORKBENCH_ACTION_IDS.stopWebPage]: ActionSignature<WorkbenchWebPageInput>;
@@ -1499,12 +1520,73 @@ function isShare(value: unknown): value is number {
 	return typeof value === 'number' && value >= 0 && value <= 1;
 }
 
+/** Text on one line that would press no key of its own where it is typed. */
+const ONE_LINE = /^[^\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]*$/u;
+
+/**
+ * An element picked in a page as Desktop names it: an `http` or `https` address of printable ASCII,
+ * an identifier for its role, a path of tags, and a name on one line.
+ */
+function webPagePicked(input: unknown): WorkbenchWebPagePicked | null {
+	if (!isRecord(input)) return null;
+	const { address, name, path, pickId, role } = input;
+	return typeof address === 'string' &&
+		/^https?:\/\/[!-~]+$/u.test(address) &&
+		typeof name === 'string' &&
+		ONE_LINE.test(name) &&
+		typeof path === 'string' &&
+		/^[a-z][a-z0-9-]*(?: > [a-z][a-z0-9-]*)*$/u.test(path) &&
+		typeof pickId === 'number' &&
+		Number.isSafeInteger(pickId) &&
+		pickId > 0 &&
+		typeof role === 'string' &&
+		/^[A-Za-z][A-Za-z0-9-]*$/u.test(role)
+		? { address, name, path, pickId, role }
+		: null;
+}
+
+export const workbenchWebPageReferenceCopyInput: ActionInputValidation<WorkbenchWebPageReferenceCopyInput> =
+	{
+		name: 'WorkbenchWebPageReferenceCopyInput',
+		parse: (input) =>
+			isRecord(input) && isId(input['reference']) && ONE_LINE.test(input['reference'])
+				? { success: true, data: { reference: input['reference'] } }
+				: { success: false, code: 'expected-web-page-reference-input' },
+	};
+
+export const workbenchWebPageReferenceSendInput: ActionInputValidation<WorkbenchWebPageReferenceSendInput> =
+	{
+		name: 'WorkbenchWebPageReferenceSendInput',
+		parse: (input) => {
+			const picked = isRecord(input) ? webPagePicked(input['picked']) : null;
+			return isRecord(input) &&
+				isId(input['contentId']) &&
+				isId(input['presentationId']) &&
+				picked !== null
+				? {
+						success: true,
+						data: {
+							contentId: input['contentId'],
+							picked,
+							presentationId: input['presentationId'],
+						},
+					}
+				: { success: false, code: 'expected-web-page-reference-input' };
+		},
+	};
+
 export const workbenchWebPeekMoveInput: ActionInputValidation<WorkbenchWebPeekMoveInput> = {
 	name: 'WorkbenchWebPeekMoveInput',
 	parse: (input) => {
 		if (!isRecord(input)) return { success: false, code: 'expected-web-peek-move-input' };
 		const to = input['to'];
-		if (to === 'beside' || to === 'new-tab') return { success: true, data: { to } };
+		if (to === 'beside' || to === 'new-tab') {
+			const terminal = input['terminal'];
+			if (terminal === undefined) return { success: true, data: { to } };
+			return isId(terminal)
+				? { success: true, data: { terminal, to } }
+				: { success: false, code: 'expected-web-peek-move-input' };
+		}
 		const place = input['place'];
 		if ((to !== 'float' && to !== 'pip') || !isRecord(place)) {
 			return { success: false, code: 'expected-web-peek-move-input' };

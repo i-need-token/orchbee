@@ -316,13 +316,26 @@ export function useWorkbenchWebPeek({
 				? null
 				: { kind: 'beside', panelId, tabId, terminalContextId };
 		};
+		/** The Panel of the terminal a move names, while the shown Workspace holds it. */
+		const named = (
+			presentationId: string,
+			workspaceId: string,
+		): Extract<WorkbenchWebContentDestination, { readonly kind: 'beside' }> | null => {
+			const place = findWorkbenchAgentDestination(runtime, presentationId);
+			if (place === null || place.workspaceId !== workspaceId) return null;
+			const { panelId, tabId, terminalContextId } = place;
+			return { kind: 'beside', panelId, tabId, terminalContextId };
+		};
 		const destination = (
 			input: WorkbenchWebPeekMoveInput,
 			opener: WorkbenchWebContentOpener | undefined,
 			workspaceId: string,
 		): WorkbenchWebContentDestination | null => {
-			if (input.to === 'float' || input.to === 'pip') return { kind: 'float' };
-			const beside = origin(opener, workspaceId);
+			if (input.to !== 'beside' && input.to !== 'new-tab') return { kind: 'float' };
+			const beside =
+				input.terminal === undefined
+					? origin(opener, workspaceId)
+					: named(input.terminal, workspaceId);
 			if (beside === null || input.to === 'beside') return beside;
 			const index = after(beside.terminalContextId, beside.tabId);
 			return {

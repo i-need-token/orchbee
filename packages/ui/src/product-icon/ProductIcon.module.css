@@ -239,6 +239,10 @@
 	composes: codicon-info from global;
 }
 
+.inspect {
+	composes: codicon-inspect from global;
+}
+
 .keyboard {
 	composes: codicon-keyboard from global;
 }

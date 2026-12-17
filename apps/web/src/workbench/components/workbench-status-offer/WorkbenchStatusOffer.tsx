@@ -6,6 +6,8 @@ import styles from './WorkbenchStatusOffer.module.css';
 interface WorkbenchStatusOfferProps<Answer extends string> {
 	/** Each answer and its button label, in order. */
 	readonly answers: readonly (readonly [answer: Answer, label: string])[];
+	/** The web page the offer is about, which a press on the offer does not leave, as its Peek. */
+	readonly contentId?: string | undefined;
 	readonly message: string;
 	readonly onAnswer: (answer: Answer) => void;
 }
@@ -22,11 +24,17 @@ function keepFocus(event: MouseEvent<HTMLElement>): void {
  */
 export function WorkbenchStatusOffer<Answer extends string>({
 	answers,
+	contentId,
 	message,
 	onAnswer,
 }: WorkbenchStatusOfferProps<Answer>): ReactNode {
 	return (
-		<div className={styles['root']} data-slot='workbench-status-offer' onMouseDown={keepFocus}>
+		<div
+			className={styles['root']}
+			data-content-id={contentId}
+			data-slot='workbench-status-offer'
+			onMouseDown={keepFocus}
+		>
 			<span className={styles['message']}>{message}</span>
 			{answers.map(([answer, label]) => (
 				<Button

@@ -1,0 +1,19 @@
+/* Pick Element, as the bar's other buttons, filled while the person picks. */
+.pick {
+	flex: none;
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.pick[aria-pressed='true'] {
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-icon-primary);
+}
+
+/* An Agent's state glyph in the box of a menu row's icon, so every name starts at one offset. */
+.glyph {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--ob-ref-size-icon-md);
+}
