@@ -281,6 +281,7 @@ fn a_tab_over_a_landing_across_says_what_the_release_does() {
             divide: None,
             marker: None,
             hint: ContentDropHint::Lands(ContentDropLabel::IntoArea("hotel".into())),
+            row: None,
         }),
     };
     infallible(terminal.draw(|frame| {

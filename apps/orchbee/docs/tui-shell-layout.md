@@ -464,6 +464,25 @@ divider drawn; and the status line reads `Release: Split Panel right · Esc canc
 moves nothing. Escape, a modifier, focus loss, an overlay, or a repaint that moves a place cancels
 the drag, and its release then does nothing.
 
+### Dragging onto another Workspace
+
+A drag of a Panel's title, or of a Tab or a group's header that may leave its row, also reaches the
+sidebar's Workspace rows, as the GUI's does. A rest of 0.6 s on another Workspace's row shows that
+Workspace's first Area, and the drag goes on there; a rest on the Workspace this window shows
+changes nothing. A release on another Workspace's row moves a Tab to the end of that
+Workspace's first Area, the row taking the bold focus color while it would and the status line
+reading `Release: Move to this Workspace · Esc cancel` (`松开：移到这个工作区 · Esc 取消`); a
+Panel's title lands on no row.
+
+Once a rest has shown another Workspace, what the drag carries lands only in the Workspace shown
+last, with its machine and directory unchanged. A Tab lands on the Area this window focuses and on
+the other Areas of that Workspace's layout as it lands on another Area, never on the Area it came
+from, and makes no new Area or floating window there. A Panel lands on the focused Area's Tab row
+and on the Panels of the Tab it shows as it lands on its own Tab's, a lone Panel taking it as a
+framed Panel's body does, but floats nowhere. What lands shows where it landed, as after any move.
+Escape, a release where nothing lands, and whatever else cancels the drag show again the Area it
+started in.
+
 ### Areas side by side
 
 At Full, the current Workspace's layout splits its [Areas of Tabs](native-context-selection.md#areas-of-tabs)

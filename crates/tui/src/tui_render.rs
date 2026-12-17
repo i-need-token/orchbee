@@ -622,6 +622,7 @@ pub fn render_terminal_shell_with_resize<'a>(
                     hits.record_area_drops(crate::tui_hit_map::AreaDrops {
                         areas,
                         own: shown_area.clone().filter(|_| !native.shows_floating_area()),
+                        shown: None,
                         stratum: 0,
                     });
                 }
@@ -2126,6 +2127,21 @@ fn render_native_workbench(
     let strip_panel = active_tab
         .filter(|_| pane_frame == PaneFrame::Bare)
         .and_then(|tab| tab.active_panel().and_then(|index| tab.panel(index)));
+    if native.content_drags()
+        && let Some(target) = native.tab_create_target()
+    {
+        // A drag carried in from another Workspace lands on this Area as painted here.
+        hits.record_shown_area(crate::tui_hit_map::ShownAreaDrop {
+            location: target.location,
+            strip: Some(areas.tabs).filter(|strip| strip.height > 0 && strip.width > 0),
+            body: panel_area,
+            shown_end: shown_tab_end(native),
+            after_shown: after_shown_tab(native),
+            stratum: 0,
+            bare: strip_panel
+                .map(|panel| content_drag::panel_drop(panel, (None, panel_area, panel_area))),
+        });
+    }
     let strip_selector = strip_panel.and_then(|panel| {
         presentation_selector::PresentationSelector::new(tabs_area, panel, native)
     });
@@ -2860,6 +2876,29 @@ fn file_mark(
 
 /// The boundary among the shown Area's Tabs right after the Tab this window shows there, past the
 /// pinned Tabs, where a Panel dropped on another Panel's middle opens its new Tab.
+/// The boundary right after the Tab this window shows, past the rest of that Tab's group.
+fn shown_tab_end(native: &WorkbenchClientView<'_>) -> Option<usize> {
+    let shown = native.active_position()?.checked_sub(1)?;
+    let group = native
+        .tab(shown)?
+        .group()
+        .map(|group| group.group_id.clone());
+    Some(match group {
+        Some(group) => {
+            shown
+                + (shown..native.tab_count())
+                    .take_while(|index| {
+                        native
+                            .tab(*index)
+                            .and_then(|tab| tab.group())
+                            .is_some_and(|member| member.group_id == group)
+                    })
+                    .count()
+        }
+        None => shown + 1,
+    })
+}
+
 fn after_shown_tab(
     native: &WorkbenchClientView<'_>,
 ) -> Option<orchbee_workbench_protocol::WorkbenchTabInsertIndex> {

@@ -1,6 +1,6 @@
 //! Copy for a drag of a Panel's title or a Tab: what a release does where the pointer is,
-//! inside the place it outlines, on the place that floats what the drag carries, and on the status
-//! line with the way to cancel. The words follow the GUI's.
+//! inside the place it outlines, on the place that floats what the drag carries, on a sidebar
+//! Workspace row, and on the status line with the way to cancel. The words follow the GUI's.
 
 use super::{Locale, PanelDirection};
 use crate::terminal_text::sanitize_terminal_text;
@@ -20,6 +20,9 @@ pub enum ContentDropLabel {
     NewArea(PanelDirection),
     /// A dragged Tab moves into the Area beneath, named by the Tab it shows.
     IntoArea(String),
+    /// A dragged Tab moves to the end of the first Area of the Workspace whose sidebar row is
+    /// beneath.
+    IntoWorkspace,
 }
 
 /// What the status line says while such a drag runs.
@@ -76,6 +79,8 @@ impl Locale {
             (Self::ZhCn, ContentDropLabel::IntoArea(name)) => {
                 return format!("移到“{}”区域", sanitize_terminal_text(name));
             }
+            (Self::EnUs, ContentDropLabel::IntoWorkspace) => "Move to this Workspace",
+            (Self::ZhCn, ContentDropLabel::IntoWorkspace) => "移到这个工作区",
         };
         text.to_owned()
     }

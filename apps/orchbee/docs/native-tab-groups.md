@@ -149,7 +149,9 @@ moves is all that Area holds; and the `Make a floating window` place at the layo
 floats it, except out of a floating window it is all of. The Area or the half a new Area would take
 is outlined in the bold focus color with what a release does written inside, and the status line
 says so with `Esc cancel`; the release sends `tab.relocate`. A box over the layout takes the pointer
-from the Areas beneath it, and a selection of several Tabs drags only within its row.
+from the Areas beneath it, and a selection of several Tabs drags only within its row. Such a drag
+also moves the Tab to another Workspace over the sidebar, as
+[dragging onto another Workspace](tui-shell-layout.md#dragging-onto-another-workspace) describes.
 
 Escape, outside release, modified pointer input, focus loss, capture release, competing overlays, resize, changed
 source or changed painted rectangles cancels without a write. Cancelled gestures consume their

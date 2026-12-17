@@ -6,6 +6,7 @@
 //! on showing what they showed.
 
 use super::{ContentChoice, WorkbenchClientState};
+use crate::client_actions::MovedTabs;
 use crate::workbench_projection::ClientContextLocation;
 use orchbee_workbench_protocol::{
     WorkbenchPanelId, WorkbenchRequestId, WorkbenchRevision, WorkbenchTabId,
@@ -46,6 +47,61 @@ impl WorkbenchClientState {
     /// The person acted since: what this window moved stays where it is, out of view if it is.
     pub(crate) fn forget_moved(&mut self) {
         self.moved = None;
+    }
+
+    /// Notes the move `request_id` this window sent outside its own requests, which it goes on to
+    /// show where it lands; a resend of `previous` goes on only while that one was followed.
+    pub(crate) fn note_move_sent(
+        &mut self,
+        request_id: WorkbenchRequestId,
+        previous: Option<&WorkbenchRequestId>,
+    ) {
+        if previous.is_none_or(|previous| self.follows_move(previous)) {
+            self.moved = Some(Moved::Sent(request_id));
+        }
+    }
+
+    /// Notes where such a move, `request_id`, landed: `target` in the Area `terminal_context_id`,
+    /// by the commit's `revision`, sent while this window showed `origin`.
+    pub(crate) fn note_move_landed(
+        &mut self,
+        request_id: &WorkbenchRequestId,
+        origin: ClientContextLocation,
+        terminal_context_id: WorkbenchTerminalContextId,
+        target: MovedTarget,
+        revision: WorkbenchRevision,
+    ) {
+        if self.follows_move(request_id) {
+            self.moved = Some(Moved::Landed {
+                origin,
+                terminal_context_id,
+                target,
+                revision,
+            });
+        }
+    }
+
+    /// The Panel the Tab `moved`, or a moved group's first Tab, shows where it lands: the one this
+    /// window last focused in it in the Area `from`, else its first.
+    pub(crate) fn remembered_panel(
+        &self,
+        from: &WorkbenchTerminalContextId,
+        moved: &MovedTabs,
+    ) -> Option<WorkbenchPanelId> {
+        let tabs = self.cache.context_tabs(from)?;
+        let tab = tabs.iter().find(|tab| match moved {
+            MovedTabs::Tab(id) => tab.tab_id() == id,
+            MovedTabs::Group(group) => tab.group().is_some_and(|member| &member.group_id == group),
+        })?;
+        let index = self
+            .navigation_memory
+            .panel_index(&self.cache.location_of(from)?, tab);
+        Some(
+            tab.panel(index)
+                .or_else(|| tab.panel(0))?
+                .panel_id()
+                .clone(),
+        )
     }
 
     /// Whether this window shows `target` as its layout stands: its Panel focused in the selected
