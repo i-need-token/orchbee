@@ -490,6 +490,16 @@ hands the keyboard back where the person had it. A page no window showed loads f
 hidden, laid out through the protocol's device metrics at its place's size or else the window's, and
 a page runs unthrottled while operations use it and for 30 seconds after.
 
+A page's JavaScript dialogs show in its place instead of as the system's message boxes: Main takes
+them from Electron's own handler, covers the page with its still, and the document shows the alert
+or confirm over it, taking the keyboard only when the person was in the page, which gets it back once
+they answer; a navigation or the page's end dismisses one. Electron's pages have no `prompt`, and one
+a frame still reaches is dismissed, as Electron dismisses it. A dialog that opens while an operation
+runs on the page is answered at once, an alert accepted and a confirm or prompt dismissed, and the
+operation's answer names it; an operation on a page whose dialog waits for the person fails at once,
+naming that dialog. A file chooser an operation's input opens is cancelled through the protocol, and
+the answer says so; the person's own input still opens this computer's.
+
 A page that asks before it is left, as `will-prevent-unload` shows, reports that it confirms leaving,
 and a navigation an operation starts there fails as unsaved. To unload a page for the Server, Main
 closes it with its leave check, `close({ waitForBeforeUnload: true })`: one that asks stays as it

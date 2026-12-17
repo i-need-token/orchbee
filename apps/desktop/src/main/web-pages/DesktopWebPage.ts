@@ -14,11 +14,13 @@ import type {
 } from 'electron';
 
 import type { DesktopDiagnosticRecorder } from '../diagnostics';
-import type {
-	PageHostReport,
-	PageOperation,
-	PageOperationOutcome,
-	PageOperator,
+import {
+	answerOf,
+	type PageDialogNote,
+	type PageHostReport,
+	type PageOperation,
+	type PageOperationAnswer,
+	type PageOperator,
 } from './page-operations';
 import {
 	pagePartition,
@@ -28,7 +30,7 @@ import {
 	type DesktopWebPageProfile,
 } from './page-partitions';
 import { PageOperations } from './PageOperations';
-import { PageSurface, type PageSurfaceOwner } from './PageSurface';
+import { PageSurface, type PageDialog, type PageSurfaceOwner } from './PageSurface';
 
 type PageState = Extract<DesktopWebPagesMainMessage, { type: 'desktop-web-page-state' }>;
 type PageDownload = PageState['downloads'][number];
@@ -74,6 +76,10 @@ export interface DesktopWebPageHost {
 	downloadStarted(item: DownloadItem, path: string): number;
 	/** The page took the keyboard by itself, which goes back where the person had it. */
 	keyboardRefused(page: DesktopWebPage): void;
+	/** Whether the person was in the page last, which keeps their keyboard while they are elsewhere. */
+	hasKeyboard(page: DesktopWebPage): boolean;
+	/** A dialog of the page that took the person's keyboard closed, which goes back into the page. */
+	keyboardReturned(page: DesktopWebPage): void;
 	/** What the page host reports of the page may have changed. */
 	reportChanged(page: DesktopWebPage): void;
 }
@@ -90,11 +96,24 @@ const OPEN_BURST = 5;
 const OPEN_REFILL_MILLISECONDS = 2_000;
 /** How many popups a page holds at once, each over the one before. */
 const POPUPS = 4;
+/** How many JavaScript dialogs of a page and its popups wait for the person at once. */
+const DIALOGS = 8;
 /** How long a page an operation used keeps running as a page that shows, for the operations after it. */
 const OPERATED_MILLISECONDS = 30_000;
 /** The size of a page no window showed yet, when the window has none to give. */
 const UNSHOWN_WIDTH = 1280;
 const UNSHOWN_HEIGHT = 800;
+
+/** A JavaScript dialog of the page or a popup that waits for the person's answer. */
+interface HeldDialog {
+	readonly answer: (accept: boolean) => void;
+	readonly kind: 'alert' | 'confirm';
+	readonly message: string;
+	readonly origin: string | null;
+	readonly surface: PageSurface;
+	/** Whether it took the keyboard, as the person was in the page when it opened. */
+	readonly takesKeyboard: boolean;
+}
 
 function sameProfile(left: DesktopWebPageProfile, right: DesktopWebPageProfile): boolean {
 	switch (left.kind) {
@@ -214,6 +233,10 @@ export class DesktopWebPage {
 	#leaving = false;
 	/** An operation starts the page's process again, which Chromium then gives the keyboard. */
 	#refusesKeyboard = false;
+	/** Whether the layout covers the page, which its dialogs also do while they wait. */
+	#layoutCovered = false;
+	#dialogIds = 0;
+	readonly #dialogs = new Map<number, HeldDialog>();
 
 	constructor(
 		window: BrowserWindow,
@@ -233,6 +256,7 @@ export class DesktopWebPage {
 		this.#operations = new PageOperations(
 			{
 				changed: () => this.#changed(),
+				heldDialog: () => this.#heldDialog(),
 				navigate: (target) => {
 					const card = this.#surface.card?.kind;
 					// Chromium hands the keyboard to a page whose process starts again after it ended.
@@ -284,6 +308,7 @@ export class DesktopWebPage {
 	/** Shows the page at `place`, or hides it for null; a covered page swaps itself for a still. */
 	place(place: DesktopWebPagePlace | null, covered: boolean): void {
 		if (this.#closed) return;
+		this.#layoutCovered = covered;
 		if (place === null || place.bounds.width <= 0 || place.bounds.height <= 0) {
 			this.#placed = false;
 			this.#uncover();
@@ -292,8 +317,7 @@ export class DesktopWebPage {
 			this.#surface.setBounds(place.bounds);
 			for (const popup of this.#popups) popup.surface.setBounds(place.popupBounds);
 			this.#placed = true;
-			if (covered && !this.#covered) this.#cover();
-			else if (!covered && this.#covered) this.#uncover();
+			this.#updateCover();
 		}
 		this.#update();
 	}
@@ -367,6 +391,18 @@ export class DesktopWebPage {
 	}
 
 	/** The person closes popup `popupId`, and with it every popup it opened. */
+	/** The person answered dialog `dialogId`; one that took their keyboard gives it back to the page. */
+	answerDialog(dialogId: number, accept: boolean): void {
+		const held = this.#dialogs.get(dialogId);
+		if (held === undefined) return;
+		this.#dialogs.delete(dialogId);
+		held.answer(accept);
+		this.#updateCover();
+		this.#update();
+		this.#changed();
+		if (held.takesKeyboard) this.#host.keyboardReturned(this);
+	}
+
 	closePopup(popupId: number): void {
 		const popup = this.#popups.find((candidate) => candidate.popupId === popupId);
 		if (popup !== undefined) this.#closePopups(popup.surface, false);
@@ -400,8 +436,8 @@ export class DesktopWebPage {
 		operator: PageOperator,
 		operation: PageOperation,
 		deadline: number,
-	): Promise<PageOperationOutcome> {
-		if (this.#closed) return { kind: 'failed', reason: 'content-unavailable' };
+	): Promise<PageOperationAnswer> {
+		if (this.#closed) return answerOf({ kind: 'failed', reason: 'content-unavailable' });
 		this.#operating += 1;
 		clearTimeout(this.#operatedTimer);
 		this.#operatedTimer = undefined;
@@ -445,6 +481,8 @@ export class DesktopWebPage {
 		clearTimeout(this.#still?.timer);
 		for (const prompt of this.#prompts.values()) prompt.answer(false);
 		this.#prompts.clear();
+		// Chromium withdraws the dialogs of contents it ends.
+		this.#dialogs.clear();
 		const surfaces = this.#surfaces();
 		this.#popups = [];
 		for (const surface of surfaces) surface.close();
@@ -459,6 +497,10 @@ export class DesktopWebPage {
 				this.#update();
 				this.#changed();
 				this.#operations.changed();
+			},
+			dialogOpened: (surface, dialog, answer) => this.#dialogOpened(surface, dialog, answer),
+			dialogsWithdrawn: (surface) => {
+				if (this.#dropDialogs(surface)) this.#changed();
 			},
 			downloadStarted: (item, path) => this.#downloadStarted(item, path),
 			ended: (surface, hadKeyboard) => this.#surfaceEnded(surface, hadKeyboard),
@@ -594,6 +636,85 @@ export class DesktopWebPage {
 		this.#changed();
 	}
 
+	/**
+	 * Holds a dialog of `surface` for the person, who answers it in the page's place over its still,
+	 * unless an Agent's operation runs on the page: nobody waits on the dialog then, so it is answered
+	 * at once, an alert accepted and a confirm or prompt dismissed, as Playwright answers them, and
+	 * the operation's answer names it. A prompt, which only a frame Electron left its own `prompt`
+	 * opens, is dismissed, as Electron dismisses it.
+	 */
+	#dialogOpened(surface: PageSurface, dialog: PageDialog, answer: (accept: boolean) => void): void {
+		if (surface === this.#surface && this.#operations.running) {
+			const accepted = dialog.kind === 'alert';
+			answer(accepted);
+			this.#operations.dialogAnswered(dialog, accepted);
+			return;
+		}
+		if (dialog.kind === 'prompt' || this.#closed || this.#dialogs.size >= DIALOGS) {
+			answer(false);
+			return;
+		}
+		this.#dialogIds += 1;
+		this.#dialogs.set(this.#dialogIds, {
+			answer,
+			kind: dialog.kind,
+			message: dialog.message,
+			origin: dialog.origin,
+			surface,
+			takesKeyboard: this.#host.hasKeyboard(this),
+		});
+		this.#updateCover();
+		this.#update();
+		this.#changed();
+	}
+
+	/**
+	 * Dismisses the dialogs of `surface`, which Chromium withdrew or which leave with its document;
+	 * its page goes on, and its navigation proceeds, only once each is answered.
+	 */
+	#dropDialogs(surface: PageSurface): boolean {
+		let dropped = false;
+		for (const [dialogId, held] of this.#dialogs) {
+			if (held.surface !== surface) continue;
+			this.#dialogs.delete(dialogId);
+			held.answer(false);
+			dropped = true;
+		}
+		if (dropped) {
+			this.#updateCover();
+			this.#update();
+		}
+		return dropped;
+	}
+
+	#heldDialog(): PageDialogNote | null {
+		for (const held of this.#dialogs.values()) return { kind: held.kind, message: held.message };
+		return null;
+	}
+
+	/** The dialog the document shows: the first one of the topmost surface that has one. */
+	#shownDialog(): PageState['dialog'] {
+		for (const surface of [...this.#surfaces()].reverse()) {
+			for (const [dialogId, held] of this.#dialogs) {
+				if (held.surface !== surface) continue;
+				const { kind, message, origin, takesKeyboard } = held;
+				return { dialogId, kind, message, origin, takesKeyboard };
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Covers the page while the layout covers it or one of its dialogs waits, as the document then
+	 * shows its still with the dialog over it.
+	 */
+	#updateCover(): void {
+		if (!this.#placed) return;
+		const covered = this.#layoutCovered || this.#dialogs.size > 0;
+		if (covered && !this.#covered) this.#cover();
+		else if (!covered && this.#covered) this.#uncover();
+	}
+
 	#cover(): void {
 		this.#covered = true;
 		const surface = this.#top();
@@ -699,7 +820,7 @@ export class DesktopWebPage {
 
 	/** Refuses what `surface` still asks, as its document left or it ended. */
 	#dropPrompts(surface: PageSurface): void {
-		let dropped = false;
+		let dropped = this.#dropDialogs(surface);
 		for (const [promptId, prompt] of this.#prompts) {
 			if (prompt.surface !== surface) continue;
 			this.#prompts.delete(promptId);
@@ -758,6 +879,7 @@ export class DesktopWebPage {
 			canGoForward: surface.canGoForward,
 			card: surface.card,
 			contentId: this.contentId,
+			dialog: this.#shownDialog(),
 			downloads: this.#downloads.map((download) => {
 				const total = download.item.getTotalBytes();
 				return {
