@@ -1854,6 +1854,8 @@ impl PointerState {
             }
             interaction::Event::Ignored => {}
         }
+        // The event may come before the tick that lets a drag back where it started go on.
+        self.go_on_as_begun(port);
         let outcome = match self.gesture {
             Gesture::Tab(_) | Gesture::TabCancelled => self.tab_event(view, port, now, event),
             Gesture::AreaTab(_) => self.area_tab_event(port, event),

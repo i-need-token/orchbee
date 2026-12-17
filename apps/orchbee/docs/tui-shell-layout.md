@@ -521,9 +521,9 @@ from, and makes no new Area or floating window there. A Panel lands on the focus
 and on the Panels of the Tab it shows as it lands on its own Tab's, a lone Panel taking it as a
 framed Panel's body does, but floats nowhere. What lands shows where it landed, as after any move.
 A rest on the row of the Workspace the drag started in shows again the Area it started in, where the
-drag goes on as it began, new Areas and the floating window included, once a frame paints that Area
-as the press found it. Escape, a release where nothing lands, and whatever else cancels the drag
-show again the Area it started in.
+drag goes on as it began, new Areas and the floating window included, once the switch has settled
+and a frame paints that Area as the press found it. Escape, a release where nothing lands, and
+whatever else cancels the drag show again the Area it started in.
 
 ### Areas side by side
 
