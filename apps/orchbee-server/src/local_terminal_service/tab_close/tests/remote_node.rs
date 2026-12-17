@@ -160,6 +160,7 @@ fn create_tab(service: &Arc<LocalTerminalService>, peer: &mut UnixStream) -> Wor
         action: WorkbenchAction::TabClose {
             terminal_context_id,
             tab_id,
+            leave_confirmed: false,
         },
     }
 }
@@ -552,6 +553,7 @@ fn a_terminal_its_machine_stopped_never_starts_there_again_and_its_tab_closes_un
     let WorkbenchAction::TabClose {
         terminal_context_id,
         tab_id,
+        ..
     } = close.action.clone()
     else {
         panic!("a Tab close")
@@ -561,6 +563,7 @@ fn a_terminal_its_machine_stopped_never_starts_there_again_and_its_tab_closes_un
         action: WorkbenchAction::TabCloseIfIdle {
             terminal_context_id,
             tab_id,
+            leave_confirmed: false,
         },
         ..close.clone()
     };

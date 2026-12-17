@@ -382,6 +382,7 @@ fn add_terminal(service: &LocalTerminalService, index: u8, plugin: bool) -> Work
                 .terminal_context_id
                 .clone(),
             tab_id,
+            leave_confirmed: false,
         },
     }
 }

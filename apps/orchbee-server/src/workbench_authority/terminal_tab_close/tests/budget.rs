@@ -42,6 +42,7 @@ fn workspace_close_command(
                 .unwrap()
                 .workspace_id
                 .clone(),
+            leave_confirmed: false,
         },
     )
 }
@@ -87,7 +88,7 @@ fn workspace_resume_request(
     id: u128,
     generation: u64,
 ) -> WorkbenchWorkspaceCloseResume {
-    let WorkbenchAction::WorkspaceClose { workspace_id } = &close.action else {
+    let WorkbenchAction::WorkspaceClose { workspace_id, .. } = &close.action else {
         panic!()
     };
     WorkbenchWorkspaceCloseResume {
@@ -123,6 +124,7 @@ fn leaf_resume_request(
     let WorkbenchAction::TabClose {
         terminal_context_id,
         tab_id,
+        ..
     } = &close.action
     else {
         panic!()

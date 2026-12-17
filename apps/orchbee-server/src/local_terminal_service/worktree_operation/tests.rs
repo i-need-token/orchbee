@@ -424,6 +424,7 @@ fn dirty_remove_is_rejected_before_workspace_close() {
         force: false,
         trust_repository: false,
         delete_branch: None,
+        leave_confirmed: false,
     });
     let start = fixture.finish_job(checkout(true));
     assert!(
@@ -444,6 +445,7 @@ fn failed_git_remove_keeps_workspace_structure_and_resume_uses_repository_root()
         force: true,
         trust_repository: false,
         delete_branch: None,
+        leave_confirmed: false,
     });
     fixture.finish_job(checkout(true));
     let failed = Completion::Failed(
@@ -509,6 +511,7 @@ fn a_removal_hands_its_branch_tip_to_the_worker_and_keeps_the_outcome_out_of_eve
             branch: WorktreeReference::parse("topic").unwrap(),
             tip: WorktreeCommit::parse(&tip).unwrap(),
         }),
+        leave_confirmed: false,
     });
     fixture.finish_job(checkout(false));
     let remove = fixture.finish_job(Completion::Removed {
@@ -554,6 +557,7 @@ fn failed_remove_can_close_explicitly_without_repeating_git_and_pending_close_is
         force: true,
         trust_repository: false,
         delete_branch: None,
+        leave_confirmed: false,
     });
     fixture.finish_job(checkout(false));
     let remove = fixture.receive();
@@ -569,6 +573,7 @@ fn failed_remove_can_close_explicitly_without_repeating_git_and_pending_close_is
                 expected_revision: state.revision,
                 action: WorkbenchAction::WorkspaceClose {
                     workspace_id: fixture.workspace.clone(),
+                    leave_confirmed: false,
                 },
             })
             .unwrap()
@@ -610,7 +615,8 @@ fn failed_remove_can_close_explicitly_without_repeating_git_and_pending_close_is
                 session_id: state.session_id,
                 expected_revision: state.revision,
                 action: WorkbenchAction::WorkspaceClose {
-                    workspace_id: fixture.workspace.clone()
+                    workspace_id: fixture.workspace.clone(),
+                    leave_confirmed: false
                 }
             })
             .unwrap()
@@ -646,6 +652,7 @@ fn mismatched_removed_path_is_unknown_and_keeps_the_workspace() {
         force: true,
         trust_repository: false,
         delete_branch: None,
+        leave_confirmed: false,
     });
     fixture.finish_job(checkout(false));
     fixture.finish_job(Completion::Removed {
@@ -811,6 +818,7 @@ fn observed_source_open_then_group_close_retains_tombstones_without_git_deletion
         action: GroupAction::Start {
             operation_id: id(80),
             project_id: fixture.project.clone(),
+            leave_confirmed: false,
         },
     };
     assert!(matches!(
@@ -932,6 +940,7 @@ fn group_owner_resumes_admission_failure_but_refuses_stop_or_removed_source() {
                 GroupAction::Start {
                     operation_id: id(90),
                     project_id: fixture.project.clone(),
+                    leave_confirmed: false,
                 }
             ),
             GroupOutcome::Available { .. }
@@ -947,6 +956,7 @@ fn group_owner_resumes_admission_failure_but_refuses_stop_or_removed_source() {
                     expected_revision: head.revision,
                     action: WorkbenchAction::WorkspaceClose {
                         workspace_id: fixture.workspace.clone(),
+                        leave_confirmed: false,
                     },
                 })
                 .unwrap();

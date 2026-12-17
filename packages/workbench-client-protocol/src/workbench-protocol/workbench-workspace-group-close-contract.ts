@@ -22,6 +22,8 @@ const WorkspaceGroupCloseActionSchema = z.discriminatedUnion('kind', [
 			kind: z.literal('start'),
 			operationId: WorkbenchRequestIdSchema,
 			projectId: WorkbenchProjectIdSchema,
+			// A person confirmed leaving the members' pages that are known to ask before they are left.
+			leaveConfirmed: z.boolean().optional(),
 		})
 		.readonly(),
 	z.strictObject({ kind: z.literal('read'), operationId: WorkbenchRequestIdSchema }).readonly(),
@@ -93,6 +95,7 @@ const WorkspaceGroupCloseUnavailableSchema = z.enum([
 	'not-resumable',
 	'stale-attempt',
 	'attempt-exhausted',
+	'page-unsaved',
 ]);
 const WorkspaceGroupCloseOutcomeSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ kind: z.enum(['not-found', 'conflict', 'denied']) }).readonly(),

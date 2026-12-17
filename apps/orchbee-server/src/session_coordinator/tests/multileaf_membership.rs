@@ -208,6 +208,7 @@ fn tab_close_command(
         action: WorkbenchAction::TabClose {
             terminal_context_id: context,
             tab_id: tab,
+            leave_confirmed: false,
         },
     }
 }
@@ -619,10 +620,12 @@ fn a_pending_member_cannot_be_removed_by_close() {
             tab_id: tab_a.clone(),
             panel_id: panel_a.clone(),
             presentation_id: None,
+            leave_confirmed: false,
         },
         WorkbenchAction::TabClose {
             terminal_context_id: ctx.clone(),
             tab_id: tab_a.clone(),
+            leave_confirmed: false,
         },
     ] {
         let close = WorkbenchCommand {

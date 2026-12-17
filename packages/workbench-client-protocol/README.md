@@ -524,7 +524,9 @@ owns the read.
 
 The command binding takes the
 [web page commands](../../schemas/workbench/README.md#web-page-commands), their outcomes and
-rejection reasons, and `leaveConfirmed` on `content.close`; the Client view binding takes the
+rejection reasons, and `leaveConfirmed` on the closes that carry it; the Tab set Close, Workspace
+group Close and Worktree bindings take their `leaveConfirmed` and `page-unsaved`; the Client view
+binding takes the
 `peek` intent and its `peek-opened` receipt. `workbench-pages-contract.ts` joins the main
 request/response unions with `workbench.pages`, `workbench.page-operation` and `workbench.page-host`
 and their results, and checks the byte budgets of their text, registry order and inbox identities

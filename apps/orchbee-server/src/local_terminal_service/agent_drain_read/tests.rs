@@ -617,6 +617,7 @@ fn accepted_terminate_removes_the_closing_agent_from_list_and_get() {
         action: WorkbenchAction::TabClose {
             terminal_context_id,
             tab_id,
+            leave_confirmed: false,
         },
     };
     let accepted = coordinator

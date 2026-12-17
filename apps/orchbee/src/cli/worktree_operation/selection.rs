@@ -64,6 +64,7 @@ pub(super) fn intent_from_source(
             force: *force,
             trust_repository: command.trust_repository,
             delete_branch: None,
+            leave_confirmed: false,
         },
     };
     Ok((project, intent))

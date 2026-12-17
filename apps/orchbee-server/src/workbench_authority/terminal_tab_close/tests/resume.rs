@@ -5,6 +5,7 @@ fn resume_request(close: &WorkbenchCommand, id: u128, generation: u64) -> Workbe
     let WorkbenchAction::TabClose {
         terminal_context_id,
         tab_id,
+        ..
     } = &close.action
     else {
         panic!()
@@ -347,6 +348,7 @@ fn fresh_ordinary_join_renews_a_parked_close_once_but_replay_and_conditional_req
     let WorkbenchAction::TabClose {
         terminal_context_id,
         tab_id,
+        ..
     } = conditional.action.clone()
     else {
         panic!()
@@ -354,6 +356,7 @@ fn fresh_ordinary_join_renews_a_parked_close_once_but_replay_and_conditional_req
     conditional.action = WorkbenchAction::TabCloseIfIdle {
         terminal_context_id,
         tab_id,
+        leave_confirmed: false,
     };
     let WorkbenchTabCloseBegin::Admitted(admission) =
         authority.begin_terminal_tab_close(Some(&grant), conditional)

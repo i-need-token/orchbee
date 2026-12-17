@@ -117,6 +117,28 @@
 			}
 		},
 		{
+			"name": "remove-leave-confirmed",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "remove",
+						"workspaceId": "00000000000000000000000000000005",
+						"force": true,
+						"trustRepository": false,
+						"leaveConfirmed": true
+					}
+				}
+			}
+		},
+		{
 			"name": "git-failure-after-workspace-closed",
 			"direction": "response",
 			"document": {
@@ -631,6 +653,20 @@
 						"branch": "agent/codex",
 						"agentStart": "codex"
 					}
+				}
+			}
+		},
+		{
+			"name": "unavailable-page-unsaved",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "unavailable",
+					"reason": "page-unsaved"
 				}
 			}
 		}
@@ -1832,6 +1868,29 @@
 						"workspaceId": "00000000000000000000000000000005",
 						"force": true,
 						"trustRepository": false
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "remove-null-leave-confirmed",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "remove",
+						"workspaceId": "00000000000000000000000000000005",
+						"force": true,
+						"trustRepository": false,
+						"leaveConfirmed": null
 					}
 				}
 			},

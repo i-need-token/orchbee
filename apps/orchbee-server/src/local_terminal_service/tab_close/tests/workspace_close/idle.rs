@@ -44,6 +44,7 @@ fn a_workspace_closes_unasked_only_on_the_evidence_a_tab_close_reads() {
         let (_, workspace_id) = scope(&service, &context);
         close.action = WorkbenchAction::WorkspaceCloseIfIdle {
             workspace_id: workspace_id.clone(),
+            leave_confirmed: false,
         };
         service.start_close_maintenance().unwrap();
         let client = Arc::clone(&service);

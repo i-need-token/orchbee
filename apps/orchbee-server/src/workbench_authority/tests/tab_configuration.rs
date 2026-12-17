@@ -219,6 +219,7 @@ fn tab_configuration_stale_missing_and_close_fences_have_no_partial_writes() {
         WorkbenchAction::TabClose {
             terminal_context_id,
             tab_id,
+            leave_confirmed: false,
         },
     );
     let WorkbenchTabCloseBegin::Admitted(admission) =

@@ -24,6 +24,7 @@ fn panel_close_command(
             tab_id: member.tab_id().clone(),
             panel_id: member.panel_id().clone(),
             presentation_id: None,
+            leave_confirmed: false,
         },
     )
 }
@@ -199,6 +200,7 @@ fn panel_close_rejects_unknown_panels_and_tabs() {
             panel_id: orchbee_workbench_protocol::WorkbenchPanelId::parse(&identity(424242))
                 .unwrap(),
             presentation_id: None,
+            leave_confirmed: false,
         },
     );
     assert!(matches!(
@@ -216,6 +218,7 @@ fn panel_close_rejects_unknown_panels_and_tabs() {
             tab_id: orchbee_workbench_protocol::WorkbenchTabId::parse(&identity(434343)).unwrap(),
             panel_id: created.panel_id().clone(),
             presentation_id: None,
+            leave_confirmed: false,
         },
     );
     assert!(matches!(
@@ -247,6 +250,7 @@ fn close_coverage_governs_join_busy_and_disjoint_panel_requests() {
         WorkbenchAction::TabClose {
             terminal_context_id: membership.terminal_context_id().clone(),
             tab_id: source.tab_id().clone(),
+            leave_confirmed: false,
         },
     );
     let busy = resolve(&mut authority, &grant, whole);
@@ -326,6 +330,7 @@ fn completed_leaf_close_tombstone_does_not_fence_the_same_tab_close() {
         WorkbenchAction::TabClose {
             terminal_context_id: membership.terminal_context_id().clone(),
             tab_id: source.tab_id().clone(),
+            leave_confirmed: false,
         },
     );
     let accepted = accept(&mut authority, &grant, whole.clone(), now);
@@ -382,6 +387,7 @@ fn completed_close_still_covering_a_projected_member_retires_the_authority() {
         WorkbenchAction::TabClose {
             terminal_context_id: membership.terminal_context_id().clone(),
             tab_id: source.tab_id().clone(),
+            leave_confirmed: false,
         },
     );
     let refused = resolve(&mut authority, &grant, whole);

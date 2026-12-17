@@ -228,6 +228,7 @@ fn split_tab_close_routes_each_frozen_leaf_then_publishes_one_tab_removal() {
         WorkbenchAction::TabClose {
             terminal_context_id: context_id.clone(),
             tab_id: tab_id.clone(),
+            leave_confirmed: false,
         },
     );
     let now = Instant::now();
@@ -311,6 +312,7 @@ fn split_tab_close_quarantines_siblings_after_unknown_but_keeps_known_cleanup() 
         WorkbenchAction::TabClose {
             terminal_context_id: context_id,
             tab_id,
+            leave_confirmed: false,
         },
     );
     let now = Instant::now();
@@ -408,6 +410,7 @@ fn aggregate_close_fences_same_tab_split_and_move_until_publication() {
         WorkbenchAction::TabClose {
             terminal_context_id: context_id.clone(),
             tab_id: closing_tab_id.clone(),
+            leave_confirmed: false,
         },
     );
     let accepted = accept_close_members(&mut authority, &grant, close.clone(), now);
@@ -598,6 +601,7 @@ fn leaf_close_leaves_same_tab_split_and_move_admissible() {
             tab_id: tab_id.clone(),
             panel_id: members[0].panel_id().clone(),
             presentation_id: None,
+            leave_confirmed: false,
         },
     );
     let accepted = accept(&mut authority, &grant, close.clone(), now);

@@ -31,13 +31,17 @@ pub enum TabSetCloseCondition {
     deny_unknown_fields
 )]
 pub enum TabSetCloseAction {
-    /// `tab_ids` lists distinct Tabs in the context's current order.
+    /// `tab_ids` lists distinct Tabs in the context's current order. With `leave_confirmed`, a
+    /// person in a window confirmed leaving those of their pages known to ask before they are
+    /// left; sent with it only to a Server that lists `workbench-web-pages`.
     Start {
         operation_id: WorkbenchRequestId,
         terminal_context_id: WorkbenchTerminalContextId,
         tab_ids: Vec<WorkbenchTabId>,
         expected_revision: WorkbenchRevision,
         condition: TabSetCloseCondition,
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        leave_confirmed: bool,
     },
     Read {
         operation_id: WorkbenchRequestId,
@@ -193,6 +197,8 @@ pub enum TabSetCloseRejection {
     TabUnavailable,
     /// The members are not listed in the context's current Tab order.
     TabOrderMismatch,
+    /// A page of the members asks before it is left: a person decides in a Desktop window.
+    PageUnsaved,
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(

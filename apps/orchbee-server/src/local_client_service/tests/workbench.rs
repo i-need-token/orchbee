@@ -102,6 +102,7 @@ fn an_oblc_admitted_connection_with_read_only_policy_cannot_mutate_or_discover_l
         action: WorkbenchAction::TabClose {
             terminal_context_id: close_read.terminal_context_id.clone(),
             tab_id: close_read.tab_id.clone(),
+            leave_confirmed: false,
         },
     });
     write_workbench_request(&mut client, &close).unwrap();

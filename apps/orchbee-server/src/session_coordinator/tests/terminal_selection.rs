@@ -162,6 +162,7 @@ fn accept_target_close(
         action: WorkbenchAction::TabClose {
             terminal_context_id: membership.terminal_context_id().clone(),
             tab_id: member.tab_id().clone(),
+            leave_confirmed: false,
         },
     };
     let grant = WorkbenchGrant::read_only(authority.session_id().clone()).with_terminal_lifecycle();

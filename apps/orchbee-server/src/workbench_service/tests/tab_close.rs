@@ -75,6 +75,7 @@ fn close_uses_independent_grants_and_authority_preconditions_without_host_work()
                 action: WorkbenchAction::TabClose {
                     terminal_context_id: read.terminal_context_id.clone(),
                     tab_id: read.tab_id.clone(),
+                    leave_confirmed: false,
                 },
             });
             assert_eq!(
@@ -189,6 +190,7 @@ fn navigation_wrapper_rejects_close_controls_without_losing_any_fields() {
             action: WorkbenchAction::TabClose {
                 terminal_context_id: read.terminal_context_id,
                 tab_id: read.tab_id,
+                leave_confirmed: false,
             },
         }),
     ] {

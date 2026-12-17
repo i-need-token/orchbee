@@ -17,6 +17,7 @@ fn start() -> R {
     request(A::Start {
         operation_id: WorkbenchRequestId::parse(SECOND_REQUEST_ID).unwrap(),
         project_id: WorkbenchProjectId::parse(&id(21)).unwrap(),
+        leave_confirmed: false,
     })
 }
 fn pending(request: &R) -> Reply {

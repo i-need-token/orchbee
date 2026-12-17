@@ -837,7 +837,8 @@
 								"worker-unavailable",
 								"source-unavailable",
 								"service-unavailable",
-								"unsupported"
+								"unsupported",
+								"page-unsaved"
 							]
 						}
 					},

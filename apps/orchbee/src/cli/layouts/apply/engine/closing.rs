@@ -22,6 +22,7 @@ impl Engine<'_> {
             WorkbenchAction::TabClose {
                 terminal_context_id: self.destination.context.clone(),
                 tab_id: old.tab_id.clone(),
+                leave_confirmed: false,
             },
         )?;
         let close = receipt
@@ -103,6 +104,7 @@ impl Engine<'_> {
             WorkbenchAction::TabClose {
                 terminal_context_id: self.destination.context.clone(),
                 tab_id: expected.tab_id.clone(),
+                leave_confirmed: false,
             },
             self.total_deadline,
             None,

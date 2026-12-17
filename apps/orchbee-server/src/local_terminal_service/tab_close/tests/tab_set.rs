@@ -94,6 +94,7 @@ fn start(
         tab_ids: members.iter().map(|close| tab(close)).collect(),
         expected_revision: snapshot.revision,
         condition,
+        leave_confirmed: false,
     };
     service
         .start_tab_set_close(request(service, operation + 1, action), true, read)

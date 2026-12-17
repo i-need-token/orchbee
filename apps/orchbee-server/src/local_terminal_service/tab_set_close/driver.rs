@@ -183,10 +183,12 @@ impl Driver<'_> {
                     Condition::Confirmed => WorkbenchAction::TabClose {
                         terminal_context_id,
                         tab_id,
+                        leave_confirmed: false,
                     },
                     Condition::IfIdle => WorkbenchAction::TabCloseIfIdle {
                         terminal_context_id,
                         tab_id,
+                        leave_confirmed: false,
                     },
                 },
             };

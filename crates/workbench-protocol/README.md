@@ -528,8 +528,11 @@ The web page commands, `content.web.*` and `browser-profile.*`, add `WorkbenchAc
 profile is a `WebContentProfileChoice` and whose `content.web.open` destination is a
 `WorkbenchWebOpenDestination`; `WebContentOpened` names a new page's `WebContentPlacement` and any
 `WebContentPlacementFallback`, or that the page was `existing`, which `validate_response` keeps
-exclusive. `ContentClose` and the machine and profile changes carry `leave_confirmed`, omitted while
-false. `ClientViewIntent::Peek` opens a page in a window's Peek, acknowledged only by
+exclusive. `ContentClose`, the machine and profile changes, the Panel, Tab and Workspace closes
+with their if-idle forms, the Start of a Tab set or Workspace group close and a Worktree `Remove`
+carry `leave_confirmed`, omitted while false; `TabSetCloseRejection`,
+`WorkspaceGroupCloseUnavailable` and `WorktreeAdmissionFailure` carry `PageUnsaved`.
+`ClientViewIntent::Peek` opens a page in a window's Peek, acknowledged only by
 `PeekOpened`. `PagesRequest`/`PagesResult` read the `PageRegistry` on OBWP kinds 87/88,
 `PageOperationRequest`/`PageOperationResult` run one `PageOperation` on kinds 89/90, and
 `PageHostRequest`/`PageHostResult` carry the page host's `PageHostAction`s and `PageHostInbox` on

@@ -14,9 +14,15 @@ fn confirmation_required_is_definite_only_for_conditional_action_at_its_admitted
                 session_id: SessionId::parse("00000000000000000000000000000001").unwrap(),
                 expected_revision: WorkbenchRevision::new(7),
                 action: if conditional {
-                    WorkbenchAction::WorkspaceCloseIfIdle { workspace_id }
+                    WorkbenchAction::WorkspaceCloseIfIdle {
+                        workspace_id,
+                        leave_confirmed: false,
+                    }
                 } else {
-                    WorkbenchAction::WorkspaceClose { workspace_id }
+                    WorkbenchAction::WorkspaceClose {
+                        workspace_id,
+                        leave_confirmed: false,
+                    }
                 },
             };
             assert!(WorkbenchWorkspaceCloseRequest::try_from(command.clone()).is_ok());

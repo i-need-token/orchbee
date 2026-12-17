@@ -114,6 +114,8 @@ const WorktreeIntentSchema = z.discriminatedUnion('kind', [
 			force: z.boolean(),
 			trustRepository: z.boolean(),
 			deleteBranch: WorktreeBranchDeletionSchema.optional(),
+			// A person confirmed leaving the Workspace's pages that are known to ask before they are left.
+			leaveConfirmed: z.boolean().optional(),
 		})
 		.readonly(),
 ]);
@@ -337,6 +339,7 @@ export const WorkbenchWorktreeOutcomeSchema = z.discriminatedUnion('kind', [
 				'source-unavailable',
 				'service-unavailable',
 				'unsupported',
+				'page-unsaved',
 			]),
 		})
 		.readonly(),

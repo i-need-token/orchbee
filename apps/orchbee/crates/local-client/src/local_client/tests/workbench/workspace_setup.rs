@@ -70,6 +70,7 @@ fn setup_wrapper_accepts_setup_and_location_label_actions() {
         WorkbenchAction::TabClose {
             terminal_context_id: context_id(30),
             tab_id: WorkbenchTabId::parse(&id(31)).unwrap(),
+            leave_confirmed: false,
         },
     ] {
         let command = workbench_command(FIRST_REQUEST_ID, 7, action);

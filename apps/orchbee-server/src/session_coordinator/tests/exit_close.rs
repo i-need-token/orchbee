@@ -112,6 +112,7 @@ fn admitted_close(
         action: WorkbenchAction::TabClose {
             terminal_context_id: context.terminal_context_id.clone(),
             tab_id: context.tabs[0].tab_id.clone(),
+            leave_confirmed: false,
         },
     }
 }

@@ -659,6 +659,7 @@ fn delayed_worktree_result_cannot_resurrect_a_closed_or_closing_source() {
                 expected_revision: owner.snapshot().revision,
                 action: WorkbenchAction::WorkspaceClose {
                     workspace_id: source.clone(),
+                    leave_confirmed: false,
                 },
             };
             let now = Instant::now();

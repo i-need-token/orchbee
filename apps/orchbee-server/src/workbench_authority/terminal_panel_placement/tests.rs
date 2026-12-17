@@ -691,6 +691,7 @@ fn publish_panel_close(
                 tab_id: tab_id.clone(),
                 panel_id: panel_id.clone(),
                 presentation_id: None,
+                leave_confirmed: false,
             },
         ),
     ) else {

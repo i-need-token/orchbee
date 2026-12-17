@@ -79,13 +79,16 @@ fn a_client_without_areas_reads_first_areas_and_terminals_and_closes_nothing_it_
             tab_id: tab_id.clone(),
             panel_id: panel_id.clone(),
             presentation_id: None,
+            leave_confirmed: false,
         },
         WorkbenchAction::TabCloseIfIdle {
             terminal_context_id: context_id.clone(),
             tab_id: tab_id.clone(),
+            leave_confirmed: false,
         },
         WorkbenchAction::WorkspaceClose {
             workspace_id: workspace_id.clone(),
+            leave_confirmed: false,
         },
     ];
     for action in &closes {
@@ -139,13 +142,16 @@ fn a_client_without_areas_reads_first_areas_and_terminals_and_closes_nothing_it_
             tab_id: file_tab.clone(),
             panel_id: file_panel,
             presentation_id: None,
+            leave_confirmed: false,
         },
         WorkbenchAction::TabCloseIfIdle {
             terminal_context_id: context_id.clone(),
             tab_id: file_tab,
+            leave_confirmed: false,
         },
         WorkbenchAction::WorkspaceClose {
             workspace_id: workspace_id.clone(),
+            leave_confirmed: false,
         },
     ] {
         assert!(authority.closes_unread(
@@ -186,6 +192,7 @@ fn a_client_without_areas_reads_first_areas_and_terminals_and_closes_nothing_it_
     let floating_tab = WorkbenchAction::TabClose {
         terminal_context_id: floating_context,
         tab_id: tab_id.clone(),
+        leave_confirmed: false,
     };
     assert!(authority.closes_unread(
         &command(&authority, 13, floating_tab),

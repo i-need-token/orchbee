@@ -563,6 +563,7 @@ fn plugin_pane_focus_close_require_exact_membership_and_never_repeat_effects() {
                     tab_id,
                     panel_id,
                     presentation_id: None,
+                    ..
                 } = command.action
                 else {
                     panic!()

@@ -210,7 +210,10 @@ fn unbound_workspace_materialization_needs_no_directory_and_respects_context_clo
     let close = command(
         1003,
         owner.snapshot().revision.value(),
-        WorkbenchAction::WorkspaceClose { workspace_id },
+        WorkbenchAction::WorkspaceClose {
+            workspace_id,
+            leave_confirmed: false,
+        },
     );
     let WorkbenchWorkspaceCloseBegin::Admitted(admission) =
         owner.begin_workspace_close(Some(&grant), close)

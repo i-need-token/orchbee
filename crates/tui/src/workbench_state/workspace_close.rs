@@ -273,10 +273,12 @@ impl WorkspaceCloseOperation {
             action: if self.conditional {
                 WorkbenchAction::WorkspaceCloseIfIdle {
                     workspace_id: workspace_id.clone(),
+                    leave_confirmed: false,
                 }
             } else {
                 WorkbenchAction::WorkspaceClose {
                     workspace_id: workspace_id.clone(),
+                    leave_confirmed: false,
                 }
             },
         })
@@ -292,6 +294,7 @@ impl WorkspaceCloseOperation {
             action: WorkspaceGroupCloseAction::Start {
                 operation_id: self.request_id.clone(),
                 project_id: project_id.clone(),
+                leave_confirmed: false,
             },
         })
     }

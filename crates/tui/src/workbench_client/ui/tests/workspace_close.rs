@@ -45,7 +45,8 @@ pub(in crate::workbench_client) fn ready_after_guard_refusal()
     assert_eq!(
         operation.workspace_command().unwrap().action,
         WorkbenchAction::WorkspaceCloseIfIdle {
-            workspace_id: workspace.clone()
+            workspace_id: workspace.clone(),
+            leave_confirmed: false
         }
     );
     assert_eq!(
@@ -321,7 +322,8 @@ fn keyboard_and_addressed_workspace_close_share_conditional_admission_without_a_
         assert_eq!(
             evidence.operation.workspace_command().unwrap().action,
             WorkbenchAction::WorkspaceCloseIfIdle {
-                workspace_id: workspace
+                workspace_id: workspace,
+                leave_confirmed: false
             }
         );
         assert!(mailbox.try_recv().unwrap().is_some());
@@ -740,7 +742,8 @@ fn workspace_close_dispatcher_requires_draw_and_consumes_the_whole_confirmation_
                     .unwrap()
                     .action,
                 WorkbenchAction::WorkspaceClose {
-                    workspace_id: workspace
+                    workspace_id: workspace,
+                    leave_confirmed: false
                 }
             );
         }
@@ -1115,7 +1118,8 @@ fn conditional_workspace_close_confirms_through_unrelated_snapshot_drift() {
     assert_eq!(
         operation.workspace_command().unwrap().action,
         WorkbenchAction::WorkspaceClose {
-            workspace_id: target.workspace_id
+            workspace_id: target.workspace_id,
+            leave_confirmed: false
         }
     );
     assert_eq!(operation.baseline.revision(), WorkbenchRevision::new(2));
@@ -1278,7 +1282,8 @@ fn conditional_workspace_close_waits_for_a_background_read_instead_of_refusing()
     assert_eq!(
         operation.workspace_command().unwrap().action,
         WorkbenchAction::WorkspaceCloseIfIdle {
-            workspace_id: target
+            workspace_id: target,
+            leave_confirmed: false
         }
     );
     assert_eq!(

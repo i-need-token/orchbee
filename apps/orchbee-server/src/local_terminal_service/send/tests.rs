@@ -173,6 +173,7 @@ impl Fixture {
                     .terminal_context_id
                     .clone(),
                 tab_id,
+                leave_confirmed: false,
             },
         })
     }

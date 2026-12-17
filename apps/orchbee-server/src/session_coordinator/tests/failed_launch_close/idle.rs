@@ -32,6 +32,7 @@ fn conditional_delete_distinguishes_never_created_from_live_unknown_pending_and_
             } else {
                 WorkbenchAction::WorkspaceCloseIfIdle {
                     workspace_id: before.navigation.workspaces[0].workspace_id.clone(),
+                    leave_confirmed: false,
                 }
             };
             let command = close_command(&mut coordinator, 102, action);
@@ -157,6 +158,7 @@ fn busy_project_keeps_preflight_classification_even_when_runtime_authority_becom
             102,
             WorkbenchAction::WorkspaceClose {
                 workspace_id: before.navigation.workspaces[0].workspace_id.clone(),
+                leave_confirmed: false,
             },
         );
         assert!(matches!(

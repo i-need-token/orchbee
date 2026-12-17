@@ -160,6 +160,7 @@ fn failed_remove_restores_original_slots_with_fresh_default_shells_and_keeps_par
             force: true,
             trust_repository: false,
             delete_branch: None,
+            leave_confirmed: false,
         });
         fixture.finish_job(checkout(false));
         let remove = disposed_before_remove(&mut fixture, 2);
@@ -313,6 +314,7 @@ fn failed_checkout_verification_preserves_original_git_failure_and_starts_no_she
         force: true,
         trust_repository: false,
         delete_branch: None,
+        leave_confirmed: false,
     });
     fixture.finish_job(checkout(false));
     let remove = disposed_before_remove(&mut fixture, 1);
@@ -379,6 +381,7 @@ fn half_removed(fixture: &mut Fixture) {
         force: false,
         trust_repository: false,
         delete_branch: None,
+        leave_confirmed: false,
     });
     fixture.finish_job(checkout(false));
     let remove = disposed_before_remove(fixture, 1);
@@ -548,6 +551,7 @@ fn unprovable_residue_is_not_resumable_and_keeps_the_held_workspace_for_explicit
             expected_revision: current.revision,
             action: WorkbenchAction::WorkspaceClose {
                 workspace_id: fixture.workspace.clone(),
+                leave_confirmed: false,
             },
         })
         .unwrap();

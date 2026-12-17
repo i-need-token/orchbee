@@ -970,7 +970,7 @@ mod workflow {
                     finished: false,
                 })
             }
-            WorkbenchAction::WorkspaceClose { workspace_id } => {
+            WorkbenchAction::WorkspaceClose { workspace_id, .. } => {
                 let workspace = snapshot
                     .navigation
                     .workspaces
@@ -1234,6 +1234,7 @@ mod workflow {
                 let (_, workspace) = resolve_workspace(snapshot, target)?;
                 Ok(WorkbenchAction::WorkspaceClose {
                     workspace_id: workspace.workspace_id.clone(),
+                    leave_confirmed: false,
                 })
             }
             MutationCommand::SetMachine {
@@ -1312,6 +1313,7 @@ mod workflow {
                 Ok(WorkbenchAction::TabClose {
                     terminal_context_id: context.terminal_context_id.clone(),
                     tab_id: tab.tab_id.clone(),
+                    leave_confirmed: false,
                 })
             }
             MutationCommand::PanelSplit {
@@ -1345,6 +1347,7 @@ mod workflow {
                     tab_id: tab.tab_id.clone(),
                     panel_id,
                     presentation_id: None,
+                    leave_confirmed: false,
                 })
             }
             MutationCommand::TerminalClose { target } => child_close(snapshot, target),
@@ -1579,6 +1582,7 @@ mod workflow {
             presentation_id: Some(
                 TerminalPresentationId::parse(&row.presentation_id).map_err(|_| invalid())?,
             ),
+            leave_confirmed: false,
         })
     }
 

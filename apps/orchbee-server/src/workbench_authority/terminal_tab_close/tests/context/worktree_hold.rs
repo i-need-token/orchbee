@@ -43,7 +43,8 @@ fn held_publication_preserves_zero_and_multi_terminal_layout_and_fences_stale_at
                             workspace_id: workspace.clone(),
                             force: true,
                             trust_repository: false,
-                            delete_branch: None
+                            delete_branch: None,
+                            leave_confirmed: false
                         }
                     }
                 ),
@@ -232,7 +233,8 @@ fn recovery_rebind_preserves_slots_and_cancels_only_the_owned_quiescent_close() 
                         workspace_id: workspace.workspace_id.clone(),
                         force: true,
                         trust_repository: false,
-                        delete_branch: None
+                        delete_branch: None,
+                        leave_confirmed: false
                     }
                 }
             ),

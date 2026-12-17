@@ -188,7 +188,8 @@ fn deleting_noncurrent_workspace_submits_only_conditional_admission_without_navi
     assert_eq!(
         evidence.operation.workspace_command().unwrap().action,
         WorkbenchAction::WorkspaceCloseIfIdle {
-            workspace_id: expected
+            workspace_id: expected,
+            leave_confirmed: false
         }
     );
     assert_eq!(ui.state.as_ref().unwrap().cache().location(), &original);
@@ -356,7 +357,8 @@ fn workspace_delete_menu_reviews_only_a_known_resumable_guard_refusal() {
                     .unwrap()
                     .action,
                 WorkbenchAction::WorkspaceClose {
-                    workspace_id: workspace
+                    workspace_id: workspace,
+                    leave_confirmed: false
                 }
             );
         }

@@ -20,6 +20,25 @@
 			}
 		},
 		{
+			"name": "start-if-idle-leave-confirmed",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.tab-set-close",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabIds": ["00000000000000000000000000000011", "00000000000000000000000000000012"],
+					"expectedRevision": "7",
+					"condition": "if-idle",
+					"leaveConfirmed": true
+				}
+			}
+		},
+		{
 			"name": "start-confirmed-one-tab",
 			"direction": "request",
 			"document": {
@@ -655,6 +674,21 @@
 			}
 		},
 		{
+			"name": "rejected-page-unsaved",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.tab-set-close.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "rejected",
+					"revision": "8",
+					"reason": "page-unsaved"
+				}
+			}
+		},
+		{
 			"name": "not-found",
 			"direction": "response",
 			"document": {
@@ -1103,6 +1137,26 @@
 					"terminalContextId": "00000000000000000000000000000004",
 					"tabIds": ["00000000000000000000000000000011"],
 					"condition": "if-idle"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "start-null-leave-confirmed",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.tab-set-close",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabIds": ["00000000000000000000000000000011"],
+					"expectedRevision": "7",
+					"condition": "confirmed",
+					"leaveConfirmed": null
 				}
 			},
 			"boundary": "schema"
