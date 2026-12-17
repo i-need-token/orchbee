@@ -454,6 +454,7 @@ export function useWorkbenchFileOverlay({
 		registry,
 		retargetTabs,
 		runtime,
+		sessions,
 		updateFileContent,
 		workspaceId,
 		workspaces,
