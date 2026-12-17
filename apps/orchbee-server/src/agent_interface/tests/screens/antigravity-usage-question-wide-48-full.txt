@@ -1,0 +1,41 @@
+size=48x40 cursor=0,39
+
+  notes.txt lists three errands for the
+  weekend.
+
+─────────────────────────────────────────────
+> what is the first errand
+
+  The first errand is to return two library
+  books.
+
+─────────────────────────────────────────────
+> add a fourth errand to buy bread
+
+  Added "buy bread" as the fourth errand in
+  notes.txt.
+
+─────────────────────────────────────────────
+> list the files in this folder
+
+  The folder holds two files: notes.txt and
+  todo.txt.
+
+Question
+────────────────────────────────────────────────
+
+Question 1/1:
+这次周末去北方海岸旅行要带两个孩子而且渡轮只在早
+上开船还预报第二天下雨那么我们应该选下面哪一个安
+排才好呢？
+
+> 1.
+坐早班火车到港口然后沿着海滩走完最后一段路在旧
+灯塔旁边的小村子里吃午饭再赶傍晚之前的那班渡轮
+去岛上
+  2. 午饭后开车去，在港口旁边住两晚
+  3. Write-in...
+
+  ↑/↓ Navigate · enter Select · esc Skip
+esc to cancel             example/model-flash-01
+Ctx: 2.80% │ Gemini 5h: - Wk: - │ 3P 5h: - Wk: -

@@ -80,14 +80,20 @@ and never read from a local override or a download. Each surface describes one b
 screen exactly as the Agent draws it; the file's header says how a surface is matched. A surface
 names the Agent versions it is used for.
 
+A narrow screen is read by the same whole match. Where the Agent cuts a row at the screen's right
+edge, the row must hold its known text cut at that width, and where it wraps a text, the known text
+with line breaks in place of spaces. A row that names the key of an intent is never read cut: when
+the edge takes the key, the surface reads `unknown`. The words a person sees are joined again by
+the Agent's own wrapping, so a label reads the same at every width.
+
 The Server does not yet learn the version of the Agent it reads, because the Agent draws none on
 its screen. An unknown version is read only by surfaces whose range has no upper bound, and the
 whole-match rule keeps a changed screen from matching an old surface. A new Agent version gets its
 scripts only after a compatibility check:
 
-1. Record each surface at 80, 120 and 200 columns in both render modes, replace every personal
-   detail and conversation text with made-up text, and add the screens as fixtures beside the
-   module's tests.
+1. Record each surface at 48, 80, 120 and 200 columns in both render modes, replace every
+   personal detail and conversation text with made-up text, and add the screens as fixtures beside
+   the module's tests.
 2. If a surface still matches, nothing changes. If it changed, close the old surface's range
    with `before` and add the new drawing with `from`; while the version is unknown, only the
    newest drawing of a surface is read.
@@ -103,17 +109,23 @@ scripts only after a compatibility check:
 
 Measured on agy 1.5.32 under Windows:
 
-- A digit in a confirmation, or in a question asked alone, chooses that option and submits it.
-  Choosing the option that writes an answer opens a `Your answer:` field in the question.
+- A digit in a confirmation or a question chooses that option and submits it. Choosing the
+  option that writes an answer opens a `Your answer:` field in the question.
+- Questions asked together are one form, shown one at a time. An answer goes on to the next
+  question, and the last one submits the form; Esc skips only the question shown. An option chosen
+  before carries `✓ ` when a person goes back to its question.
+- agy wraps a text at a space, which the break drops, or after a hyphen, which stays. A word longer
+  than the row starts a row of its own and breaks where that row ends.
 - Esc while a turn works interrupts it and prints `⎿  Interrupted · …`. Esc on an idle prompt box
   starts a rewind instead, so a stop waits for a working turn whose hint names the cancel key and
   no dialog on the screen.
 - When a stopped turn's request ends, agy's runtime may print a log line,
   `<date> <time> Error context canceled by user`, where the cursor stands, often into the prompt
   box, and agy never erases it: it draws a row again only as far as its own text reached, so the
-  line can stand after the box's text, or partly under text agy drew later. While the
-  `Interrupted` notice stands above the box, the box reads without that line, and a box holding
-  nothing else reads empty only with the cursor where text would start.
+  line can stand after the box's text, or partly under text agy drew later. A cancelled
+  compaction leaves the same line. While the notice of either stands above the box, the box reads
+  without that line, and a box holding nothing else reads empty only with the cursor where text
+  would start.
 - Enter while a turn works queues the message as `▸ text (alt+m to send immediately)`; Alt+M
   sends a queued message into the running turn as `⎿  Sending to agent...`.
 - A sub-agent's request for approval names its approve key; Ctrl+K approves it.

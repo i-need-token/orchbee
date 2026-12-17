@@ -54,8 +54,8 @@ pub(crate) enum Stop {
     StateChanged,
     /// The prompt box holds a draft the step would have to change.
     DraftPresent,
-    /// The intent needs what this version does not do, such as a key outside the fixed table or
-    /// a question form with several questions: the terminal itself takes over.
+    /// The intent needs what this version does not do, such as a key outside the fixed table: the
+    /// terminal itself takes over.
     Unsupported,
     /// A person typed or moved the pointer into the terminal.
     PersonTyped,
@@ -287,10 +287,8 @@ impl Script {
                 0,
                 Surface::Question(asked),
             ) if asked.text == *question && asked.answer.is_none() => {
-                if (asked.index, asked.total) != (1, 1) {
-                    return Refuse(Stop::Unsupported);
-                }
-                // In a form of one question the digit chooses and submits at once.
+                // The digit chooses at once: it goes on to the form's next question, and submits
+                // the form on its last one.
                 if asked.options.iter().any(|option| {
                     option.number == Some(*number) && option.label == *label && *label != WRITE_IN
                 }) {
@@ -302,7 +300,7 @@ impl Script {
             (Intent::WriteIn { question, text }, 0, Surface::Question(asked))
                 if asked.text == *question && asked.answer.is_none() =>
             {
-                if (asked.index, asked.total) != (1, 1) || compact(text).is_empty() {
+                if compact(text).is_empty() {
                     return Refuse(Stop::Unsupported);
                 }
                 match asked.options.last() {
@@ -326,9 +324,6 @@ impl Script {
             (Intent::Skip { question }, 0, Surface::Question(asked))
                 if asked.text == *question && asked.answer.is_none() =>
             {
-                if (asked.index, asked.total) != (1, 1) {
-                    return Refuse(Stop::Unsupported);
-                }
                 hint(asked.skip_key.as_deref(), Anchor::Block)
             }
             // The trust prompt changes agy's own settings and has no numbers to choose by.

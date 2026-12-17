@@ -18,20 +18,24 @@ use serde::Deserialize;
 pub(super) struct Stray {
     /// The line, with `#` standing for any digit.
     line: String,
-    /// How the row above the prompt box starts while the line can stand in the box.
-    above: String,
+    /// How the row above the prompt box may start while the line can stand in the box.
+    above: Vec<String>,
 }
 
 impl Stray {
     /// Why the declared line cannot be read, if it cannot: it is ASCII, so each character is one
-    /// column, and neither it nor `above` is empty.
+    /// column, and neither it nor a start in `above` is empty.
     pub(super) fn invalid(&self) -> Option<&'static str> {
         if self.line.is_empty() || !self.line.is_ascii() || self.line.contains('─') {
             return Some("a stray line must be ASCII text");
         }
-        self.above
-            .is_empty()
+        (self.above.is_empty() || self.above.iter().any(String::is_empty))
             .then_some("a stray line needs the row above the box")
+    }
+
+    /// Whether the line can stand in a prompt box under `row`.
+    fn allowed_under(&self, row: &str) -> bool {
+        self.above.iter().any(|start| row.starts_with(start))
     }
 
     fn len(&self) -> usize {
@@ -89,7 +93,7 @@ fn without_one(
     // The box's top rule, under the row that allows the line.
     let top = (1..rows.len())
         .rev()
-        .find(|&top| rows[top] == rule && rows[top - 1].starts_with(stray.above.as_str()))?;
+        .find(|&top| rows[top] == rule && stray.allowed_under(rows[top - 1]))?;
     let first = top + 1;
     if !rows.get(first)?.starts_with('>') {
         return None;
@@ -171,13 +175,14 @@ fn own_text<'a>(
 }
 
 /// The columns `text` covers on a terminal.
-fn width(text: &str) -> usize {
+pub(super) fn width(text: &str) -> usize {
     text.chars().map(char_width).sum()
 }
 
 /// One character's columns: two for East Asian wide and full-width characters and wide emoji,
-/// else one. A character counted wrongly only keeps a line from being taken out.
-fn char_width(character: char) -> usize {
+/// else one. A character counted wrongly only keeps a line from being taken out, or puts a space
+/// into a word agy broke over two rows.
+pub(super) fn char_width(character: char) -> usize {
     match u32::from(character) {
         0x1100..=0x115F
         | 0x2E80..=0x303E

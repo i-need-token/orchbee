@@ -77,6 +77,20 @@ const PLAN: &str =
 const LIST: &str =
     r"C:\work\demo-workspace\sample-application\documentation\drafts\weekend\list.txt";
 
+/// Texts agy wraps over several rows, the last two inside a word too long for one.
+const LONG_QUESTION: &str = "Which of these plans should we follow for the long weekend trip \
+    along the northern coast with the two children, given that the ferry only leaves in the \
+    morning and that the weather report promises rain for the second day of the journey?";
+const LONG_OPTION: &str = "Take the early train to the harbor, walk the last part along the \
+    beach and have lunch in the small village near the old lighthouse before the ferry leaves in \
+    the late afternoon for the islands";
+const SHORT_OPTION: &str = "Drive there after lunch and stay for two nights near the harbor";
+const WIDE_QUESTION: &str = "这次周末去北方海岸旅行要带两个孩子而且渡轮只在早上开船还预报第二天下雨\
+    那么我们应该选下面哪一个安排才好呢？";
+const WIDE_OPTION: &str = "坐早班火车到港口然后沿着海滩走完最后一段路在旧灯塔旁边的小村子里吃午饭\
+    再赶傍晚之前的那班渡轮去岛上";
+const PATH_OPTION: &str = r"C:\work\demo-workspace\sample-application\documentation\drafts\weekend\reports\harbor\summary-of-the-long-weekend";
+
 const SPINNER: [char; 8] = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷'];
 
 /// What `name`'s surface must read as, with the rows its decisions must and must not rest on.
@@ -88,6 +102,8 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
         .nth(2)
         .unwrap_or_else(|| panic!("recording name {name}"));
     let full = name.ends_with("-full");
+    // agy shortens a waiting message and cuts a path at this width.
+    let narrow = capture.columns < 80;
     let footer = last_row(capture) - usize::from(usage);
     // agy's usage row moves on its own, so no decision rests on it.
     if usage {
@@ -112,7 +128,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             .expect("spinner row")
     };
     match surface {
-        "idle" | "rewind-armed" => {
+        "idle" | "rewind-armed" | "compact-stop-line" => {
             main(idle());
             // An idle screen's footer names no key for cancelling: a stop rests on it.
             assert!(gated(Anchor::ComposerFooter).contains(&footer), "{name}");
@@ -157,7 +173,11 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             main(Main {
                 activity: read.activity.clone(),
                 queued: vec![Queued {
-                    text: "then say the word done".into(),
+                    text: if narrow {
+                        "then say the wo...".into()
+                    } else {
+                        "then say the word done".into()
+                    },
                     send_key: Some("alt+m".into()),
                 }],
                 ..idle()
@@ -185,12 +205,17 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             ..idle()
         }),
         "subagent" => {
+            let call = if narrow {
+                "Bash(echo lantern)"
+            } else {
+                "Bash(dir)"
+            };
             main(Main {
                 cancel_key: Some("esc".into()),
                 subagent: Some(SubagentRequest {
                     name: "self".into(),
                     tool: "Bash".into(),
-                    call: "Bash(dir)".into(),
+                    call: call.into(),
                     approve_key: "ctrl+k".into(),
                 }),
                 ..idle()
@@ -215,25 +240,47 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 ..idle()
             });
         }
-        "question" | "write-in" | "write-in-typed" => {
+        "question" | "question-long" | "question-wide" | "question-path" | "write-in"
+        | "write-in-typed" | "form-first" | "form-answered" | "form-middle" | "form-last"
+        | "form-last-write-in" => {
             let Surface::Question(asked) = &reading.surface else {
                 panic!("{name} reads {:?}", reading.surface)
             };
-            let (question, labels) = if full {
-                ("Which color do you prefer?", ["Red", "Blue", "Write-in..."])
-            } else {
-                (
-                    "Which drink do you prefer?",
-                    ["Tea", "Coffee", "Write-in..."],
-                )
+            let (place, question, labels) = match surface {
+                "question-long" => ((1, 1), LONG_QUESTION, [LONG_OPTION, SHORT_OPTION]),
+                "question-wide" => (
+                    (1, 1),
+                    WIDE_QUESTION,
+                    [WIDE_OPTION, "午饭后开车去，在港口旁边住两晚"],
+                ),
+                "question-path" => (
+                    (1, 1),
+                    "Which folder should hold the report?",
+                    [PATH_OPTION, "Keep it here"],
+                ),
+                "form-first" => ((1, 3), "Which season do you prefer?", ["Spring", "Autumn"]),
+                // agy marks the option chosen before.
+                "form-answered" => (
+                    (1, 3),
+                    "Which season do you prefer?",
+                    ["Spring", "✓ Autumn"],
+                ),
+                "form-middle" => ((2, 3), "Which meal do you prefer?", ["Breakfast", "Dinner"]),
+                "form-last" | "form-last-write-in" => {
+                    ((3, 3), "Which pet do you prefer?", ["Cat", "Dog"])
+                }
+                _ if full => ((1, 1), "Which color do you prefer?", ["Red", "Blue"]),
+                _ => ((1, 1), "Which drink do you prefer?", ["Tea", "Coffee"]),
             };
-            assert_eq!((asked.index, asked.total), (1, 1), "{name}");
+            assert_eq!((asked.index, asked.total), place, "{name}");
             assert_eq!(asked.text, question, "{name}");
+            let labels = [labels[0], labels[1], "Write-in..."];
             assert_eq!(asked.options, choices(&labels), "{name}");
             let (marked, skip, answer) = match surface {
-                "question" => (0, Some("esc"), None),
-                "write-in" => (2, None, Some("")),
-                _ => (2, None, Some("green tea please")),
+                "write-in" | "form-last-write-in" => (2, None, Some("")),
+                "write-in-typed" => (2, None, Some("green tea please")),
+                "form-answered" => (1, Some("esc"), None),
+                _ => (0, Some("esc"), None),
             };
             assert_eq!(asked.marked, marked, "{name}");
             assert_eq!(asked.skip_key.as_deref(), skip, "{name}");
@@ -282,8 +329,12 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 ),
             };
             assert_eq!(dialog.kind, kind, "{name}");
-            // A path wraps at the screen's width.
-            assert_eq!(dialog.subject.concat(), subject, "{name}");
+            // The trust prompt wraps its path at the screen's width; a file dialog cuts it there.
+            let drawn: String = match surface {
+                "create-file" => subject.chars().take(capture.columns.into()).collect(),
+                _ => subject.to_owned(),
+            };
+            assert_eq!(dialog.subject.concat(), drawn, "{name}");
             assert_eq!(dialog.options, options, "{name}");
             assert_eq!(dialog.marked, 0, "{name}");
             // Every option that writes agy's settings says so.
@@ -385,6 +436,26 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
             ),
         ),
         (
+            "a hint cut short of the screen's edge",
+            edited(
+                "usage-command-strict-48-full",
+                &replace(
+                    "  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand",
+                    "  ↑/↓ Navigate · tab Amend · ctrl+g edit/ex",
+                ),
+            ),
+        ),
+        (
+            "a form whose skip key the edge cut off",
+            edited(
+                "usage-form-middle-80-full",
+                &replace(
+                    "  ↑/↓ Navigate · ← Back · → Next · enter Select · esc Skip",
+                    "  ↑/↓ Navigate · ← Back · → Next · enter Select",
+                ),
+            ),
+        ),
+        (
             "a prompt box whose rule is short",
             edited("idle-120-normal", &|rows| {
                 let at = rows
@@ -414,11 +485,9 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
     for (case, capture) in &cases {
         assert_eq!(read(&recognizers, capture, None), None, "{case}");
     }
-    // A screen read at another width no longer has rules as wide as the screen.
-    for (name, text) in RECORDED
-        .iter()
-        .filter(|(name, _)| !name.starts_with("trust"))
-    {
+    // A screen read at another width no longer has rules as wide as the screen; the trust prompt
+    // draws none.
+    for (name, text) in RECORDED.iter().filter(|(name, _)| !name.contains("trust")) {
         let mut capture = capture(text);
         capture.columns += 1;
         assert_eq!(
@@ -431,6 +500,18 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
     let idle = recording("idle-120-full");
     assert_eq!(read(&recognizers, &idle, Some("1.5.31")), None);
     assert!(read(&recognizers, &idle, Some("1.6.0")).is_some());
+}
+
+#[test]
+fn a_hint_cut_at_the_edge_reads_as_agy_measures_it() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let mut capture = recording("usage-command-strict-48-full");
+    let whole = read(&recognizers, &capture, None);
+    assert!(whole.is_some());
+    // Where agy takes `·`, `↑` and `↓` as two cells each, the same hint ends four cells earlier.
+    let hint = row(&capture, "  ↑/↓ Navigate");
+    capture.rows[hint] = "  ↑/↓ Navigate · tab Amend · ctrl+g edit/exp".into();
+    assert_eq!(read(&recognizers, &capture, None), whole);
 }
 
 #[test]
