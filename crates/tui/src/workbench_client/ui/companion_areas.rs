@@ -7,7 +7,9 @@
 use std::sync::Arc;
 
 use orchbee_terminal_protocol::TerminalTextFrame;
-use orchbee_workbench_protocol::{WorkbenchPanelId, WorkbenchTabId, WorkbenchTerminalContextId};
+use orchbee_workbench_protocol::{
+    ClientPanelDirection, WorkbenchPanelId, WorkbenchTabId, WorkbenchTerminalContextId,
+};
 
 use super::super::mailbox::{AdmissionError, CommandMailbox, QueuedCommand, Tagged};
 use super::{ClientProjectionStatus, WorkbenchClientUi, WorkbenchClientView};
@@ -61,38 +63,19 @@ impl WorkbenchClientUi {
         direction: crate::client_view::PanelDirection,
     ) -> super::ClientActionDisposition {
         use crate::client_view::PanelDirection;
+        let direction = match direction {
+            PanelDirection::Left => ClientPanelDirection::Left,
+            PanelDirection::Right => ClientPanelDirection::Right,
+            PanelDirection::Up => ClientPanelDirection::Up,
+            PanelDirection::Down => ClientPanelDirection::Down,
+        };
         // A maximized Area covers the others but still has them beside it: reaching one
         // restores the layout.
         let target = self.layout_areas.and_then(|areas| {
             let view = self.view();
             let layout = view.restored_layout(&areas)?;
             let from = layout.place(view.shown_area_id()?)?;
-            layout
-                .places
-                .iter()
-                .filter_map(|(area, place)| {
-                    let (gap, overlap) = match direction {
-                        PanelDirection::Left => (
-                            from.x.checked_sub(place.right())?,
-                            span_overlap((from.y, from.bottom()), (place.y, place.bottom())),
-                        ),
-                        PanelDirection::Right => (
-                            place.x.checked_sub(from.right())?,
-                            span_overlap((from.y, from.bottom()), (place.y, place.bottom())),
-                        ),
-                        PanelDirection::Up => (
-                            from.y.checked_sub(place.bottom())?,
-                            span_overlap((from.x, from.right()), (place.x, place.right())),
-                        ),
-                        PanelDirection::Down => (
-                            place.y.checked_sub(from.bottom())?,
-                            span_overlap((from.x, from.right()), (place.x, place.right())),
-                        ),
-                    };
-                    (overlap > 0).then_some((gap, std::cmp::Reverse(overlap), area))
-                })
-                .min_by_key(|(gap, overlap, _)| (*gap, *overlap))
-                .map(|(_, _, area)| area.clone())
+            area_beyond(&layout, from, direction).cloned()
         });
         let location = target.and_then(|area| {
             let state = self.state.as_ref()?;
@@ -106,6 +89,41 @@ impl WorkbenchClientUi {
         }
         super::ClientActionDisposition::KeepNavigator
     }
+}
+
+/// The Area of Tabs of `layout` that a move of the focus past the `direction` edge of the place
+/// `from` reaches: the nearest beyond that edge, then the one that shares the most of it.
+pub(super) fn area_beyond(
+    layout: &crate::tui_layout::DockedLayout,
+    from: ratatui::layout::Rect,
+    direction: ClientPanelDirection,
+) -> Option<&WorkbenchTerminalContextId> {
+    layout
+        .places
+        .iter()
+        .filter_map(|(area, place)| {
+            let (gap, overlap) = match direction {
+                ClientPanelDirection::Left => (
+                    from.x.checked_sub(place.right())?,
+                    span_overlap((from.y, from.bottom()), (place.y, place.bottom())),
+                ),
+                ClientPanelDirection::Right => (
+                    place.x.checked_sub(from.right())?,
+                    span_overlap((from.y, from.bottom()), (place.y, place.bottom())),
+                ),
+                ClientPanelDirection::Up => (
+                    from.y.checked_sub(place.bottom())?,
+                    span_overlap((from.x, from.right()), (place.x, place.right())),
+                ),
+                ClientPanelDirection::Down => (
+                    place.y.checked_sub(from.bottom())?,
+                    span_overlap((from.x, from.right()), (place.x, place.right())),
+                ),
+            };
+            (overlap > 0).then_some((gap, std::cmp::Reverse(overlap), area))
+        })
+        .min_by_key(|(gap, overlap, _)| (*gap, *overlap))
+        .map(|(_, _, area)| area)
 }
 
 /// How many cells the spans `a` and `b`, each a start and an end, share.

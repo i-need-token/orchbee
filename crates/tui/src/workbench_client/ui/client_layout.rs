@@ -1,5 +1,6 @@
 //! Read-only target projection using canonical membership and the observing Client's geometry.
 mod adjustment;
+mod areas_beyond;
 mod divider;
 mod workspace_view;
 use super::WorkbenchClientUi;
@@ -134,12 +135,12 @@ impl WorkbenchClientUi {
         let active_panel = focused.as_ref().and_then(|id| tab.panel_index(id));
         let zoomed = state.layout_zoomed(tab);
         let tree = state.display_panel_tree(tab);
-        let areas = tui_layout::project_shell_areas(viewport, sidebar);
+        let shell = tui_layout::project_shell_areas(viewport, sidebar);
         // The floating Area this window shows in a box lays its Panels out in the box.
         let areas = if &location == state.cache().location() {
-            self.view().located(areas)
+            self.view().located(shell)
         } else {
-            areas
+            shell
         };
         let (area, panels, splits) = project_geometry(
             &areas,
@@ -153,7 +154,7 @@ impl WorkbenchClientUi {
         let source_available = panels
             .iter()
             .any(|panel| &panel.panel_id == panel_id && panel.unzoomed.is_some());
-        let result = ClientPanelLayout {
+        let mut result = ClientPanelLayout {
             terminal_context_id: terminal_context_id.clone(),
             tab_id: tab_id.clone(),
             source_panel_id: panel_id.clone(),
@@ -169,6 +170,7 @@ impl WorkbenchClientUi {
             splits,
             areas_beyond: None,
         };
+        result.areas_beyond = self.areas_beyond(snapshot, &navigation, &location, &shell, &result);
         result
             .validate()
             .map_err(|_| Reason::ProjectionUnavailable)?;
