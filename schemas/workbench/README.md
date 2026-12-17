@@ -914,7 +914,9 @@ live instance whose logins the page shares.
 
 - `content.web.open` opens a page of `workspaceId` on `machine` with `profile`: at `url`, else
   blank, with an optional `opener`. With `adopt`, the `contentId` of the page a Desktop window
-  shows as its Peek, that page enters the layout under its identity. Its `destination` is `beside`, the caller's
+  shows as its Peek, that page enters the layout under its identity, on the machine it runs on and
+  with the profile it uses, its Temporary instance included, whatever `machine` and `profile` name.
+  Its `destination` is `beside`, the caller's
   `terminalContextId`, `tabId` and `panelId`; `new-tab`, a new Tab of the Area of Tabs
   `terminalContextId`, docked or floating, at the optional `index` as `content.file.open` places
   one; or `float`. The Server resolves `beside` by the layout's split structure alone. For a docked

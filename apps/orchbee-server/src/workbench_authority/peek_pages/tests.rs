@@ -1,6 +1,7 @@
 //! Peek pages beside the layout in their harmful orders: a profile a Peek page uses is never
 //! deleted, a deleting profile takes no Peek page, a Temporary instance stays live while a Peek
-//! page uses it, adopting an ended Peek page opens nothing, and no identity is given out twice.
+//! page uses it, adopting an ended Peek page opens nothing, an adopted one keeps its machine and
+//! profile, and no identity is given out twice.
 
 use super::*;
 use crate::test_support::WorkbenchFixture;
@@ -270,4 +271,32 @@ fn a_peek_page_enters_the_layout_once_under_its_identity() {
     for earlier in [&content_id, &ended] {
         assert!(*earlier < later && later < latest);
     }
+}
+
+#[test]
+fn an_adopted_peek_page_keeps_its_machine_and_profile() {
+    let (mut authority, grant) = fixture();
+    let temporary = WebContentProfileChoice::Temporary { temporary_id: None };
+    let (content_id, profile) = peek(&mut authority, &temporary).unwrap();
+    let machine = WorkbenchPlacement::Machine(WorkbenchMachineId::parse(&identity(4242)).unwrap());
+    execute(
+        &mut authority,
+        &grant,
+        10,
+        WorkbenchAction::WebContentSetMachine {
+            content_id: content_id.clone(),
+            machine: machine.clone(),
+            leave_confirmed: false,
+        },
+    );
+    // The request names the local machine and a new Temporary instance, as a window that cannot
+    // name the Peek page's instance does; adopting moves that same instance.
+    let action = open(&authority, temporary, Some(content_id.clone()));
+    let outcome = execute(&mut authority, &grant, 11, action);
+    assert_eq!(opened(&outcome), Some(&content_id));
+    let page = authority
+        .web_pages()
+        .find(|page| page.content_id == content_id)
+        .unwrap();
+    assert_eq!((&page.machine, &page.profile), (&machine, &profile));
 }

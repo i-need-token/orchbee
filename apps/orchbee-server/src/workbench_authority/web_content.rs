@@ -4,7 +4,8 @@
 //! caller's Panel and falls back to a new Tab after the caller's when the Server refuses the new
 //! Area or split. A page of the Area a new one would join with the same address, machine and
 //! profile is the same page, so opening it again names it and opens nothing. A window's Peek page
-//! enters the layout under its own identity, with the title it showed.
+//! enters the layout under its own identity, with the title it showed, on its machine and with its
+//! profile.
 
 use orchbee_workbench_protocol::{
     AreaNode, MAXIMUM_AREAS_PER_WORKSPACE, MAXIMUM_REGISTERED_PAGES, Panel, PanelContent,
@@ -146,14 +147,16 @@ impl WorkbenchAuthority {
             .ok_or(PlanFailure::Rejected(
                 WorkbenchRejectionReason::WorkspaceUnavailable,
             ))?;
-        match &open.adopt {
-            // Only a window's Peek page enters the layout under its identity.
-            Some(adopted) if !self.peeks.contains(adopted) => {
-                return Err(PlanFailure::Rejected(
+        let (machine, profile) = match &open.adopt {
+            // Only a window's Peek page enters the layout under its identity. It moves there as
+            // the same instance, so it keeps the machine it runs on and the profile it uses, its
+            // Temporary instance included, whatever the request names.
+            Some(adopted) => {
+                let peek = self.peeks.get(adopted).ok_or(PlanFailure::Rejected(
                     WorkbenchRejectionReason::ContentUnavailable,
-                ));
+                ))?;
+                (&peek.machine, Some(peek.profile.clone()))
             }
-            Some(_) => {}
             // The Session holds no more pages than its registry lists, its Peek pages included.
             None if self.web_pages().count() + self.peek_pages().count()
                 >= MAXIMUM_REGISTERED_PAGES =>
@@ -162,13 +165,15 @@ impl WorkbenchAuthority {
                     WorkbenchRejectionReason::ResourceLimit,
                 ));
             }
-            None => {}
-        }
-        let profile =
-            browser_profiles::page_profile(snapshot, self.peeks.profiles(), &open.profile)?;
+            None => (
+                &open.machine,
+                browser_profiles::page_profile(snapshot, self.peeks.profiles(), &open.profile)?,
+            ),
+        };
         let route = route(snapshot, workspace, &open.destination)?;
         let page = Page {
             open,
+            machine,
             profile: profile.as_ref(),
         };
         let Some((fallback, reason)) = route.fallback else {
@@ -266,7 +271,7 @@ impl WorkbenchAuthority {
         let root = PanelNode::Panel(Panel {
             content: PanelContent::Web(WebContent {
                 content_id: content_id.clone(),
-                machine: page.open.machine.clone(),
+                machine: page.machine.clone(),
                 opener: page.open.opener.clone(),
                 profile,
                 title,
@@ -383,10 +388,11 @@ impl WorkbenchAuthority {
     }
 }
 
-/// What a new page shows: the request's address, machine and opener, with the profile it takes,
-/// none for a new Temporary instance.
+/// What a new page shows: the request's address and opener, on the machine it runs on, with the
+/// profile it takes, none for a new Temporary instance.
 struct Page<'a> {
     open: &'a WebOpen,
+    machine: &'a WorkbenchPlacement,
     profile: Option<&'a WebContentProfile>,
 }
 
@@ -633,7 +639,7 @@ fn same_page(
                 .web()
                 .filter(|web| {
                     web.url.as_ref() == Some(url)
-                        && web.machine == page.open.machine
+                        && &web.machine == page.machine
                         && &web.profile == profile
                 })
                 .map(|web| PagePlace {
