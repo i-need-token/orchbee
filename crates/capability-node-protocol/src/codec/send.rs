@@ -164,7 +164,7 @@ fn encode_region_gate(bytes: &mut Vec<u8>, gate: SendRegionGate) {
     bytes.extend_from_slice(&gate.creation_time.get().to_be_bytes());
     bytes.extend_from_slice(&gate.generation.get().to_be_bytes());
     bytes.extend_from_slice(&gate.revision.to_be_bytes());
-    bytes.extend_from_slice(&gate.first_revision.to_be_bytes());
+    bytes.extend_from_slice(&gate.age_milliseconds.to_be_bytes());
     for value in [
         gate.columns.get(),
         gate.rows.get(),
@@ -182,7 +182,7 @@ fn decode_region_gate(reader: &mut PayloadReader<'_>) -> Result<SendRegionGate, 
     let creation_time = NonZeroU64::new(reader.read_u64()?).ok_or(invalid)?;
     let generation = NonZeroU64::new(reader.read_u64()?).ok_or(invalid)?;
     let revision = reader.read_u64()?;
-    let first_revision = reader.read_u64()?;
+    let age_milliseconds = reader.read_u64()?;
     let columns = NonZeroU16::new(reader.read_u16()?).ok_or(invalid)?;
     let rows = NonZeroU16::new(reader.read_u16()?).ok_or(invalid)?;
     let first_row = reader.read_u16()?;
@@ -192,7 +192,7 @@ fn decode_region_gate(reader: &mut PayloadReader<'_>) -> Result<SendRegionGate, 
         creation_time,
         generation,
         revision,
-        first_revision,
+        age_milliseconds,
         columns,
         rows,
         first_row,

@@ -13,7 +13,7 @@ const copyIdentifier = wire.copyIdentifier;
 
 /// The fixed 104-byte region gate header: the authority, a key of the fixed
 /// table or zero for a paste, zero flags and reserved bytes, the process ID,
-/// generation, revision, first revision and process creation time, then the
+/// generation, revision, request age and process creation time, then the
 /// region's geometry and its SHA-256. A paste's UTF-8 follows; a key has none.
 pub const header_bytes = 104;
 
@@ -32,7 +32,7 @@ pub fn validate(bytes: []const u8) ProtocolError!DecodedSemanticInput {
     const pid = try reader.readInt(u32);
     const generation = try reader.readInt(u64);
     const revision = try reader.readInt(u64);
-    const first_revision = try reader.readInt(u64);
+    const age_milliseconds = try reader.readInt(u64);
     const creation_time = try reader.readInt(u64);
     const columns = try reader.readInt(u16);
     const rows = try reader.readInt(u16);
@@ -40,9 +40,7 @@ pub fn validate(bytes: []const u8) ProtocolError!DecodedSemanticInput {
     const row_count = try reader.readInt(u16);
     const digest = try reader.readBytes(terminal_input.region_digest_bytes);
     if (flags != 0 or reserved != 0) return error.UnknownRequiredFlag;
-    if (pid == 0 or creation_time == 0 or generation == 0 or first_revision > revision) {
-        return error.InvalidField;
-    }
+    if (pid == 0 or creation_time == 0 or generation == 0) return error.InvalidField;
     if (columns == 0 or rows == 0 or row_count == 0 or
         @as(u32, first_row) + row_count > rows) return error.InvalidField;
     const content = bytes[header_bytes..];
@@ -50,7 +48,7 @@ pub fn validate(bytes: []const u8) ProtocolError!DecodedSemanticInput {
         .process = .{ .pid = pid, .creation_time = creation_time },
         .generation = generation,
         .revision = revision,
-        .first_revision = first_revision,
+        .age_milliseconds = age_milliseconds,
         .region = .{
             .columns = columns,
             .rows = rows,

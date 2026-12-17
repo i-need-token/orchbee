@@ -112,9 +112,8 @@ pub struct RegionGatedRequest {
     /// Generation and content revision of the frame the sender decided on.
     pub generation: NonZeroU64,
     pub revision: u64,
-    /// Content revision of the first frame the sender read for its person's request; never after
-    /// `revision`.
-    pub first_revision: u64,
+    /// Time since the person's request began, by the sender's clock when it sent this.
+    pub age_milliseconds: u64,
     pub region: ScreenRegion,
 }
 
@@ -161,14 +160,14 @@ pub(crate) fn decode_region_gated_key_input(
         ));
     };
     let revision = read_u64(payload, 40)?;
-    let first_revision = read_u64(payload, 48)?;
+    let age_milliseconds = read_u64(payload, 48)?;
     let region = decode_region(payload)?;
     let request = RegionGatedRequest {
         pid,
         creation_time,
         generation,
         revision,
-        first_revision,
+        age_milliseconds,
         region,
     };
     validate_request(&request)?;
@@ -235,7 +234,7 @@ pub(crate) fn encode_region_gated_key_input(
     append_u32(&mut payload, request.pid.get());
     append_u64(&mut payload, request.generation.get());
     append_u64(&mut payload, request.revision);
-    append_u64(&mut payload, request.first_revision);
+    append_u64(&mut payload, request.age_milliseconds);
     append_u64(&mut payload, request.creation_time.get());
     append_u16(&mut payload, request.region.columns.get());
     append_u16(&mut payload, request.region.rows.get());
@@ -247,11 +246,6 @@ pub(crate) fn encode_region_gated_key_input(
 }
 
 fn validate_request(request: &RegionGatedRequest) -> Result<(), ProtocolError> {
-    if request.first_revision > request.revision {
-        return Err(invalid_field(
-            "RegionGatedKeyInput first revision is after its revision",
-        ));
-    }
     let region = request.region;
     if u32::from(region.first_row) + u32::from(region.row_count.get())
         > u32::from(region.rows.get())

@@ -426,7 +426,7 @@ fn region_send_types_one_region_key_and_needs_the_host_gate() -> TestResult {
         creation_time: NonZeroU64::new(77).ok_or("zero creation time")?,
         generation: NonZeroU64::MIN,
         revision: 12,
-        first_revision: 11,
+        age_milliseconds: 250,
         columns: nonzero(80)?,
         rows: nonzero(24)?,
         first_row: 20,
@@ -471,7 +471,7 @@ fn region_send_types_one_region_key_and_needs_the_host_gate() -> TestResult {
     assert_eq!(key.action, RegionGatedAction::Key(RegionGatedKey::AltM));
     let sent = key.request;
     assert_eq!((sent.pid.get(), sent.creation_time.get()), (4242, 77));
-    assert_eq!((sent.revision, sent.first_revision), (12, 11));
+    assert_eq!((sent.revision, sent.age_milliseconds), (12, 250));
     assert_eq!(
         (
             sent.region.columns.get(),

@@ -40,14 +40,8 @@ pub(crate) trait Terminal {
     /// A fresh read of the screen, or why there is none.
     fn read(&mut self) -> Result<Capture, Stop>;
     /// Types `key` only while `rows` of `capture` still hold, the process is the one `capture`
-    /// was read from, and no person has typed since `first_revision`.
-    fn press(
-        &mut self,
-        key: &StepKey,
-        capture: &Capture,
-        rows: Range<usize>,
-        first_revision: u64,
-    ) -> Typed;
+    /// was read from, and no person has typed since the intent began or shortly before it.
+    fn press(&mut self, key: &StepKey, capture: &Capture, rows: Range<usize>) -> Typed;
     /// Waits before the next read: false once the current step has had its time.
     fn pause(&mut self) -> bool;
 }
@@ -67,7 +61,6 @@ pub(crate) fn drive(
         Ok(capture) => capture,
         Err(reason) => return script.stopped(reason),
     };
-    let first_revision = capture.revision;
     let mut retries = 0;
     loop {
         let screen = Screen {
@@ -90,7 +83,7 @@ pub(crate) fn drive(
                 let Some(rows) = reading.as_ref().and_then(|reading| reading.region(anchor)) else {
                     return script.stopped(Stop::StateChanged);
                 };
-                match terminal.press(&key, &capture, rows, first_revision) {
+                match terminal.press(&key, &capture, rows) {
                     Typed::Written | Typed::Uncertain => {
                         script.typed();
                         retries = 0;

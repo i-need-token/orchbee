@@ -1674,7 +1674,7 @@ fn region_send_carries_its_flag_gate_and_one_table_input() -> Result<(), Box<dyn
         creation_time: NonZeroU64::new(77).expect("nonzero"),
         generation: NonZeroU64::new(3).expect("nonzero"),
         revision: 12,
-        first_revision: 11,
+        age_milliseconds: 250,
         columns: nonzero(120),
         rows: nonzero(40),
         first_row: 30,
@@ -1689,8 +1689,8 @@ fn region_send_carries_its_flag_gate_and_one_table_input() -> Result<(), Box<dyn
         Ok(CapabilityNodeMessage::TerminalSendRequest(request))
     };
     // Every table key and an admissible paste round-trip under flag 8, and the gate closes the
-    // body: pid, creation time, generation, revision, first revision, columns, rows, first row,
-    // row count, digest.
+    // body: pid, creation time, generation, revision, age, columns, rows, first row, row count,
+    // digest.
     for key in SendRegionKey::ALL {
         let records = SendRecords::new(vec![key.record()])?;
         assert_eq!(records.region_input(), Some(SendRegionInput::Key(key)));
@@ -1704,7 +1704,7 @@ fn region_send_carries_its_flag_gate_and_one_table_input() -> Result<(), Box<dyn
     let end = pasted.len();
     let mut gate_bytes = Vec::new();
     gate_bytes.extend_from_slice(&4242_u32.to_be_bytes());
-    for value in [77_u64, 3, 12, 11] {
+    for value in [77_u64, 3, 12, 250] {
         gate_bytes.extend_from_slice(&value.to_be_bytes());
     }
     for value in [120_u16, 40, 30, 2] {
@@ -1743,16 +1743,12 @@ fn region_send_carries_its_flag_gate_and_one_table_input() -> Result<(), Box<dyn
             Err(ProtocolError::InvalidPayload)
         );
     }
-    let mut late_first = gate;
-    late_first.first_revision = 13;
     let mut below = gate;
     below.first_row = 39;
-    for gate in [late_first, below] {
-        assert_eq!(
-            encode_message(&request(vec![SendRegionKey::Enter.record()], gate)?),
-            Err(ProtocolError::InvalidPayload)
-        );
-    }
+    assert_eq!(
+        encode_message(&request(vec![SendRegionKey::Enter.record()], below)?),
+        Err(ProtocolError::InvalidPayload)
+    );
     // A zero process ID, creation time, generation, column, row or row count fails to decode, as
     // does a body that stops before the digest ends.
     for (offset, width) in [(76, 4), (72, 8), (64, 8), (40, 2), (38, 2), (34, 2)] {

@@ -10,15 +10,15 @@ use crate::{SendKey, SendKeyStroke, SendRecord, SendStrokeKey};
 pub const SEND_REGION_DIGEST_BYTES: usize = 32;
 
 /// The authority of one region-gated input: the process it is for, the frame the Server decided
-/// on (its generation and revision), the revision of the first frame the Server read for the
-/// person's request (never after `revision`), and the rows of that frame the decision rests on.
+/// on (its generation and revision), how long ago the person's request began, by the Server's
+/// clock when it sent this, and the rows of that frame the decision rests on.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SendRegionGate {
     pub pid: NonZeroU32,
     pub creation_time: NonZeroU64,
     pub generation: NonZeroU64,
     pub revision: u64,
-    pub first_revision: u64,
+    pub age_milliseconds: u64,
     pub columns: NonZeroU16,
     pub rows: NonZeroU16,
     /// The region's first row, counted from the top of the visible screen.
@@ -28,12 +28,10 @@ pub struct SendRegionGate {
 }
 
 impl SendRegionGate {
-    /// Whether the revisions are in order and the region ends inside the frame's rows.
+    /// Whether the region ends inside the frame's rows.
     #[must_use]
     pub fn is_consistent(&self) -> bool {
-        self.first_revision <= self.revision
-            && u32::from(self.first_row) + u32::from(self.row_count.get())
-                <= u32::from(self.rows.get())
+        u32::from(self.first_row) + u32::from(self.row_count.get()) <= u32::from(self.rows.get())
     }
 }
 

@@ -204,13 +204,7 @@ impl Terminal for Agy<'_> {
         Ok(self.shown())
     }
 
-    fn press(
-        &mut self,
-        key: &StepKey,
-        capture: &Capture,
-        rows: Range<usize>,
-        first_revision: u64,
-    ) -> Typed {
+    fn press(&mut self, key: &StepKey, capture: &Capture, rows: Range<usize>) -> Typed {
         // Between the read and the Host's check agy may redraw, or show something else.
         self.animate(30, 5);
         self.intrude();
@@ -218,7 +212,6 @@ impl Terminal for Agy<'_> {
             return Typed::Person;
         }
         let now = self.shown();
-        assert!(first_revision <= capture.revision);
         if now.columns != capture.columns
             || capture.revision > now.revision
             || now.rows.get(rows.clone()) != capture.rows.get(rows.clone())

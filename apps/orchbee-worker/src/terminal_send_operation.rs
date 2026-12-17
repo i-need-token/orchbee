@@ -823,7 +823,7 @@ fn step_command(
                         creation_time: gate.creation_time,
                         generation: gate.generation,
                         revision: gate.revision,
-                        first_revision: gate.first_revision,
+                        age_milliseconds: gate.age_milliseconds,
                         region: ScreenRegion {
                             columns: gate.columns,
                             rows: gate.rows,

@@ -392,11 +392,11 @@
 		"rightArrow": true
 	},
 	"regionGatedKeyInput": {
+		"ageMilliseconds": "250",
 		"attachmentId": "22222222222222222222222222222222",
 		"capabilityRevision": "7",
 		"columns": 120,
 		"digest": "9f03ed07d186dc6f4fc80184c6b825e146591e2f8eb69dd0bfed82c020dc1d75",
-		"firstRevision": "40",
 		"firstRow": 30,
 		"generation": "3",
 		"key": "digit2",

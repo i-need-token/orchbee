@@ -542,19 +542,19 @@ authority.
 | `28-31`  | Process ID of the program the key is for.                                                                                                                                                                     |
 | `32-39`  | Generation of the frame the sender decided on.                                                                                                                                                                |
 | `40-47`  | Content revision of that frame.                                                                                                                                                                               |
-| `48-55`  | First revision: content revision of the first frame the sender read for the person's request. Never after the revision.                                                                                       |
+| `48-55`  | Age: whole milliseconds between the beginning of the person's request and this message, on the sender's clock.                                                                                                |
 | `56-63`  | Creation time of that process, as the Host's process sample reports it.                                                                                                                                       |
 | `64-67`  | Columns, then rows, of the frame the sender read.                                                                                                                                                             |
 | `68-71`  | First row of the region, counted from the top of the visible screen, then its row count. The region ends inside the frame's rows.                                                                             |
 | `72-103` | SHA-256 of the region's text.                                                                                                                                                                                 |
 | `104+`   | For key `0`, one nonempty UTF-8 text without DEL or C0 controls other than tab and line feed, within the `PasteAutoInput` content bound. A key carries nothing.                                               |
 
-Nonzero flags or reserved bytes, an undefined key, a zero process ID, creation time, generation,
-column count, row count or region row count, and a first revision after the revision are rejected.
-The region's text is each of its rows as a text [row window](#current-packed-terminal-row-window) carries the active screen's
-text, the cells up to the last that holds text with a blank cell as one space and wide-character
-spacers skipped, each row followed by one line feed. The sender hashes the rows it read; the Host
-hashes its screen when it checks.
+Nonzero flags or reserved bytes, an undefined key, and a zero process ID, creation time, generation,
+column count, row count or region row count are rejected. The region's text is each of its rows as
+a text [row window](#current-packed-terminal-row-window) carries the active screen's text, the
+cells up to the last that holds text with a blank cell as one space and wide-character spacers
+skipped, each row followed by one line feed. The sender hashes the rows it read; the Host hashes
+its screen when it checks.
 
 The Host types the input only when all of these hold:
 
@@ -567,9 +567,16 @@ The Host types the input only when all of these hold:
 4. No gated input was typed while the screen showed the named revision or a later one, so each
    input is decided on a frame drawn after the one before it.
 5. No other client queue entry is pending. Host terminal replies do not count.
-6. No person's input was recorded at or after the first revision.
-7. The latest person's input, and the latest pointer motion that reached the program, are each at
-   least the quiet time old, as for `ScreenGatedKeyInput`.
+6. No person's input was recorded at or after the beginning of the request, which the Host places
+   on its own clock, the named age before it prepares the input.
+7. The latest person's input is at least the quiet time older than that beginning, and the latest
+   pointer motion that reached the program is at least the quiet time old, as for
+   `ScreenGatedKeyInput`.
+
+The age dates the request because no revision can: an input is recorded on the revision the screen
+shows, and a screen that stays still keeps that revision, so an input from long before the request
+would refuse every later one. A key's release is an input like any other, and grows old the same
+way.
 
 A paste also requires bracketed-paste mode, and fails rule 3 without it. Rules 3 to 7 and the mode
 are checked at preparation and again at publication under the same locks as a screen-gated key,

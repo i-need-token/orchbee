@@ -2969,10 +2969,13 @@ a process that still takes the terminal's input, and active bracketed-paste mode
 `RegionGatedKeyInput`, under the `region-gated-input` capability, types one key of a fixed table
 or one bracketed paste through the same check with a region in place of the whole frame: the
 frame's geometry must still match and the named rows must still hash to the sender's digest, and
-the revision may have moved on. `engine/row_encoding.zig` hashes the rows with the same row text
-function a text row window uses, so the sender's and the Host's text cannot drift apart.
-`engine/runtime/region_gated_key_input.zig` encodes the key through `key_tap.zig` as the press
-and release a person's keyboard sends in the terminal's current keyboard mode.
+the revision may have moved on. It names the age of the person's request instead of a first-seen
+revision: preparation places the request's beginning on the runtime's clock, and both checks refuse
+a person's input recorded since then or within the quiet time before. An input's revision could not
+tell the two apart on a screen that stays still. `engine/row_encoding.zig` hashes the rows with
+the same row text function a text row window uses, so the sender's and the Host's text cannot
+drift apart. `engine/runtime/region_gated_key_input.zig` encodes the key through `key_tap.zig` as
+the press and release a person's keyboard sends in the terminal's current keyboard mode.
 
 The input mutex owns the input record: the revision and monotonic time of the latest person's
 input, the monotonic time of the latest pointer motion that reached the program, and the revision
@@ -2991,11 +2994,11 @@ report it may carry never does. A runtime that this Host launched starts with no
 person's input. A runtime restored from a handover record starts with one on its arrival
 revision, read on the runtime's clock when the restore starts the terminal, before any worker
 runs. The move keeps the generation and the revision, so a key decided before the move names a
-first-seen revision at or before the arrival screen, and rule 6 refuses it however late it
-arrives; a prompt first seen after the arrival is answered once the quiet time since the arrival
-has passed. The old Host's record does not travel: every person's input there came before its
-quiesce and at or before the arrival revision, so the arrival record refuses at least every key
-the old record refused, its pointer motion included.
+first-seen revision at or before the arrival screen, or a request that began before the restore,
+and rule 6 refuses it however late it arrives; a prompt first seen after the arrival is answered
+once the quiet time since the arrival has passed. The old Host's record does not travel: every
+person's input there came before its quiesce and at or before the arrival revision, so the arrival
+record refuses at least every key the old record refused, its pointer motion included.
 
 Preparation samples the terminal's processes before it takes a lock, because a sample is too
 slow to hold the terminal mutex for; a failed sample refuses like a missing process. It then
@@ -3010,7 +3013,7 @@ refusal is final for that key.
 
 A hold is a client input of no bytes. Its commit writes the input record like any other person's
 input and queues nothing, which makes rule 6 refuse every key whose first-seen revision is at or
-before the screen the hold arrived on.
+before the screen the hold arrived on, and every region key whose request began before it.
 
 `zig build test-screen-gate` runs the decision table for every rule at preparation and at
 publication through the real queue, the wire refusals with the platform's real process sample,
