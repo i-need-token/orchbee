@@ -60,6 +60,11 @@ const COMMAND_ROWS: Readonly<
 		icon: 'arrow-left',
 		label: webPageMessages.goBack,
 	},
+	'close-debug-connection': {
+		actionId: WORKBENCH_ACTION_IDS.closeWebPageDebugConnection,
+		icon: 'debug-disconnect',
+		label: webPageMessages.debugConnectionClose,
+	},
 	devtools: {
 		actionId: WORKBENCH_ACTION_IDS.toggleWebPageDevTools,
 		icon: 'tools',

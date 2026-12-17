@@ -70,6 +70,8 @@ interface WebPageAddressBarProps {
  * and the page's other commands under `⋯`. A line runs along its bottom while the page loads. Where
  * the Session changes the page's machine, the machine's mark opens the page's Change machine list, as
  * `⋯` offers it after the address's own rows, and its Profile row opens the Profile button's menu.
+ * While the page's debug connection is open, a mark before its machine says so and opens a menu that
+ * closes it, as `⋯` offers after Developer Tools.
  */
 export function WebPageAddressBar({
 	autoFocus,
@@ -92,6 +94,8 @@ export function WebPageAddressBar({
 	const findChosen = React.useRef(false);
 	/** Profile's row opens the Profile menu once this one has closed, which then has the keyboard. */
 	const profileChosen = React.useRef(false);
+	/** Closing the debug connection from its mark leaves the keyboard on `⋯`, as the mark then goes. */
+	const debugConnectionClosed = React.useRef(false);
 	/** A press that focuses the field selects the whole address once released, as a browser's does. */
 	const selectsOnRelease = React.useRef(false);
 	/** What the person typed and has not opened or dropped; null shows the page's address. */
@@ -174,7 +178,10 @@ export function WebPageAddressBar({
 		const zoom = (['zoom-in', 'zoom-out', 'actual-size'] as const)
 			.map((command) => commands.row(command, contentId, 'menu'))
 			.filter((row) => row !== null);
-		const devTools = commands.row('devtools', contentId, 'menu');
+		const tools = [
+			commands.row('devtools', contentId, 'menu'),
+			commands.row('close-debug-connection', contentId, 'menu'),
+		].filter((row) => row !== null);
 		const findShortcut = webPageKeyLabel('find', platform);
 		return [
 			...commands.addressRows(contentId, 'menu'),
@@ -206,11 +213,54 @@ export function WebPageAddressBar({
 				shortcut: findShortcut ?? undefined,
 			},
 			...zoom,
-			...(devTools === null
+			...(tools.length === 0
 				? []
-				: [{ id: 'tools-separator', kind: 'separator' } as const, devTools]),
+				: [{ id: 'tools-separator', kind: 'separator' } as const, ...tools]),
 		];
 	};
+
+	// The debug connection's mark, while it is open, which opens a menu that closes it.
+	const closeDebugConnection =
+		state?.debugConnection === true
+			? commands.row('close-debug-connection', contentId, 'menu')
+			: null;
+	let debugConnectionItem: React.ReactNode = null;
+	if (closeDebugConnection !== null) {
+		const debugConnection = intl.formatMessage(webPageMessages.debugConnection);
+		debugConnectionItem = (
+			<DropdownMenu
+				onOpenChange={(shown) => {
+					if (shown) debugConnectionClosed.current = false;
+				}}
+			>
+				<Tooltip>
+					<DropdownMenuTrigger
+						render={
+							<TooltipTrigger
+								render={<InputGroupButton aria-label={debugConnection} size='icon-xs' />}
+							/>
+						}
+					>
+						<ProductIcon name='plug' />
+					</DropdownMenuTrigger>
+					<TooltipContent side='top'>{debugConnection}</TooltipContent>
+				</Tooltip>
+				<WorkbenchActionDropdownMenuContent
+					align='end'
+					entries={[
+						{
+							...closeDebugConnection,
+							onSelect: (event) => {
+								debugConnectionClosed.current = true;
+								closeDebugConnection.onSelect(event);
+							},
+						},
+					]}
+					finalFocus={() => (debugConnectionClosed.current ? (menuTrigger.current ?? true) : true)}
+				/>
+			</DropdownMenu>
+		);
+	}
 
 	// The machine's mark, which opens the page's Change machine where the Session changes it.
 	let markItem: React.ReactNode = null;
@@ -272,13 +322,18 @@ export function WebPageAddressBar({
 							event.currentTarget.ownerDocument.activeElement !== event.currentTarget;
 					}}
 				/>
-				{!invalid && mark === undefined && profileMenu === null && zoomPercent === 100 ? null : (
+				{!invalid &&
+				debugConnectionItem === null &&
+				mark === undefined &&
+				profileMenu === null &&
+				zoomPercent === 100 ? null : (
 					<InputGroupAddon align='inline-end' className={styles['end']}>
 						{invalid ? (
 							<span className={styles['hint']} id={hintId}>
 								{addressHint}
 							</span>
 						) : null}
+						{debugConnectionItem}
 						{markItem}
 						{profileMenu}
 						{zoomPercent === 100 ? null : (

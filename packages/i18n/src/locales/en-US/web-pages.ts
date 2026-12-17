@@ -23,6 +23,8 @@ export const enUSWebPagesMessages = {
 	'webPages.card.unresponsive': "This page isn't responding",
 	'webPages.category': 'Web Page',
 	'webPages.copyUrl': 'Copy URL',
+	'webPages.debugConnection': 'Debug connection open',
+	'webPages.debugConnection.close': 'Close Debug Connection',
 	'webPages.developerTools': 'Developer Tools',
 	'webPages.dialog.cancel': 'Cancel',
 	'webPages.dialog.ok': 'OK',

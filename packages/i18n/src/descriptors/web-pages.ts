@@ -30,6 +30,8 @@ export const webPageMessages = defineMessages({
 	cardUnresponsive: message('webPages.card.unresponsive'),
 	category: message('webPages.category'),
 	copyUrl: message('webPages.copyUrl'),
+	debugConnection: message('webPages.debugConnection'),
+	debugConnectionClose: message('webPages.debugConnection.close'),
 	developerTools: message('webPages.developerTools'),
 	dialogCancel: message('webPages.dialog.cancel'),
 	dialogOk: message('webPages.dialog.ok'),

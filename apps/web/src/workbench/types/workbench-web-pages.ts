@@ -20,6 +20,7 @@ export type WorkbenchWebPageMenu = (
 export type WorkbenchWebPageCommand =
 	| 'actual-size'
 	| 'back'
+	| 'close-debug-connection'
 	| 'devtools'
 	| 'forward'
 	| 'reload'
@@ -107,6 +108,8 @@ export interface WorkbenchWebPageState {
 	readonly canGoBack: boolean;
 	readonly canGoForward: boolean;
 	readonly card: WorkbenchWebPageCard | null;
+	/** Whether the page's debug connection is open, through which programs may control it. */
+	readonly debugConnection: boolean;
 	/** The dialog of the topmost of the page and its popup that shows one. */
 	readonly dialog: WorkbenchWebPageDialog | null;
 	readonly downloads: readonly WorkbenchWebPageDownload[];
@@ -295,6 +298,8 @@ export interface WorkbenchWebPages {
 	readonly answerDialog: (contentId: string, dialogId: number, accept: boolean) => void;
 	readonly answerPermission: (contentId: string, promptId: number, allow: boolean) => void;
 	readonly cancelDownload: (downloadId: number) => void;
+	/** Closes the page's debug connection, which ends its programs' connections and voids its token. */
+	readonly closeDebugConnection: (contentId: string) => void;
 	readonly closePopup: (contentId: string, popupId: number) => void;
 	readonly endFind: (contentId: string) => void;
 	readonly find: (

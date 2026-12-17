@@ -24,6 +24,8 @@ export const zhCNWebPagesMessages = {
 	'webPages.card.unresponsive': '网页没有响应',
 	'webPages.category': '网页',
 	'webPages.copyUrl': '复制网址',
+	'webPages.debugConnection': '调试连接已打开',
+	'webPages.debugConnection.close': '关闭调试连接',
 	'webPages.developerTools': '开发者工具',
 	'webPages.dialog.cancel': '取消',
 	'webPages.dialog.ok': '确定',
