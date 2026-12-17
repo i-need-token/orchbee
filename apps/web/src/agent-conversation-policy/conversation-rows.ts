@@ -204,8 +204,9 @@ export interface ChangedFile {
 }
 
 /**
- * What a notice about a background task says, where its words follow the Agent's usual pattern;
- * any other notice shows in the Agent's own words.
+ * What a notice about a background task or a subagent says, where its words follow the Agent's usual
+ * pattern or its report says: how one ended, or that a subagent sent a message; any other notice
+ * shows in the Agent's own words.
  */
 export type TaskNotice =
 	| {
@@ -219,6 +220,12 @@ export type TaskNotice =
 	| {
 			readonly kind: 'subagent';
 			readonly state: 'failed' | 'finished' | 'stopped';
+			readonly name: string | null;
+			readonly stepId: string | null;
+	  }
+	| {
+			readonly kind: 'message';
+			/** The subagent that sent it. */
 			readonly name: string | null;
 			readonly stepId: string | null;
 	  };

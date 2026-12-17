@@ -361,7 +361,7 @@ function rowForms(row: ConversationRow, add: (form: ConversationForm) => void): 
 		}
 		case 'trigger': {
 			const { notice, task } = row.trigger;
-			if (task !== null)
+			if (task !== null && task.kind !== 'message')
 				add(task.kind === 'background' ? 'trigger-background' : 'trigger-subagent');
 			else if (notice.topic === 'schedule') add('trigger-schedule');
 			else if (notice.topic === 'message') add('trigger-message');

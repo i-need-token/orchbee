@@ -280,6 +280,7 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.trigger.backgroundStopped': 'Background task was stopped: {command}',
 	'agentConversation.trigger.backgroundStoppedUnnamed': 'A background task was stopped',
 	'agentConversation.trigger.message': 'Another agent sent a message',
+	'agentConversation.trigger.messageNamed': '{name} sent a message',
 	'agentConversation.trigger.schedule': 'Scheduled task fired: {task}',
 	'agentConversation.trigger.source': 'See where it came from',
 	'agentConversation.trigger.subagentFailed': 'Subagent {name} failed',

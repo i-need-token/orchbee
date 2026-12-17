@@ -5,8 +5,11 @@ import type {
 	AgentConversation,
 	ConversationImage,
 	ConversationItem,
+	ConversationNotice,
 	ConversationQuestion,
 	ConversationQuestionAnswer,
+	ConversationTaskReport,
+	ConversationText,
 	ConversationToolAction,
 	ConversationToolStatus,
 } from '../agent-conversation-model';
@@ -25,11 +28,14 @@ import {
 	type QuestionsSettled,
 } from './recorded-requests';
 import {
+	antigravityHandedOn,
 	antigravityMessageText,
 	antigravityOutputText,
 	createdText,
 	encodeContentToken,
 	replacementText,
+	type AntigravityHandedOn,
+	type TextLimits,
 } from './transcript-content';
 import {
 	errorCause,
@@ -156,6 +162,18 @@ const COMPLETED_AT = /^Completed At: (.+)$/mu;
 const ANSWER_LINE = /^A(\d+): (.*)$/gmu;
 /** What Antigravity writes for a question the person passed over. */
 const SKIPPED = 'User Skipped';
+const CONVERSATION_ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+/** Another Agent, as a message it sends names it: by its conversation's id. */
+const AGENT_SENDER = new RegExp(`^${CONVERSATION_ID}$`, 'u');
+/** A subagent's conversation, as the result of the call that started it names it. */
+const STARTED_ID = new RegExp(`"conversationId":\\s*"(${CONVERSATION_ID})"`, 'gu');
+/** A background task of a conversation's, as `<conversation>/task-3`. */
+const TASK_ID = new RegExp(`${CONVERSATION_ID}/task-\\d+`, 'gu');
+const TASK_SENDER = new RegExp(`^${CONVERSATION_ID}/task-\\d+$`, 'u');
+/** How a background task's report begins, which says whether it ran to its end. */
+const TASK_REPORT = /^Task id "([^"]+)" (finished|was canceled) with result:/u;
+/** The line of a background command's report that says how it exited. */
+const TASK_EXIT = /^Command exited with code (\d+)/mu;
 
 /** Antigravity's arguments, some of whose strings it writes as JSON again, as `"\"list\""`. */
 function unquoted(value: unknown): unknown {
@@ -276,6 +294,10 @@ export class AntigravityTranscript implements TranscriptReader {
 	readonly #questions = new Map<ConversationItem, QuestionCall>();
 	/** Turns whose last response made no call, which the Agent ended itself. */
 	readonly #answered = new Set<DraftTurn>();
+	/** The cards of the subagents this conversation started, by their conversations' ids. */
+	readonly #subagents = new Map<string, DraftToolStep>();
+	/** The steps of the commands that went on in the background, by their tasks' ids. */
+	readonly #tasks = new Map<string, DraftToolStep>();
 	/** Each step read, in order, with where reading stood before it, for a rewind back to it. */
 	readonly #steps: { readonly mark: AssemblerMark; readonly step: number }[] = [];
 	#firstPrompt: string | null = null;
@@ -314,8 +336,13 @@ export class AntigravityTranscript implements TranscriptReader {
 				else this.#unrecognized(line, 'GENERIC', time, 'record');
 				return;
 			case 'SYSTEM_MESSAGE': {
-				this.#census.count(record.type, 'notice');
 				const content = record.content ?? '';
+				const handedOn = antigravityHandedOn(content);
+				if (handedOn !== null) {
+					this.#handedOn(handedOn, line, id, time);
+					return;
+				}
+				this.#census.count(record.type, 'notice');
 				const text = lineText(
 					line,
 					antigravityMessageText(content),
@@ -429,6 +456,82 @@ export class AntigravityTranscript implements TranscriptReader {
 			},
 			time,
 		);
+	}
+
+	/**
+	 * A message Antigravity hands on to the conversation, which never shows as the person's: a
+	 * subagent's, or what it last said as it stopped for now, goes on the card of the call that started
+	 * it, with a line where the Agent took it; a background task's report says how the task ended, and
+	 * a timer's says it fired; one from another Agent, as the one that started this subagent, is a
+	 * message; the system's is a notice. A sender of no such form is unrecognized.
+	 */
+	#handedOn(handedOn: AntigravityHandedOn, line: JsonlLine, id: string, time: number | null): void {
+		const { content, idle, sender } = handedOn;
+		const text = (limits: TextLimits): ConversationText =>
+			lineText(line, content, ['content'], 'agy-message', limits);
+		const from = idle ?? sender;
+		const card = this.#subagents.get(from);
+		const subagent = card?.subagent ?? null;
+		if (card !== undefined && subagent !== null) {
+			this.#census.count('SYSTEM_MESSAGE/subagent', 'subagent');
+			const result = content === '' ? null : text(TEXT_LIMITS.reply);
+			card.subagent = {
+				...subagent,
+				result: result ?? subagent.result,
+				state: idle === null ? subagent.state : 'idle',
+			};
+			const task: ConversationTaskReport = {
+				exitCode: null,
+				result,
+				state: null,
+				stepId: card.id,
+				target: { id: from, kind: 'subagent', name: subagent.name },
+			};
+			this.#assembler.add(noticeItem(id, time, 'message', text(TEXT_LIMITS.notice), { task }));
+		} else if (TASK_SENDER.test(sender)) {
+			this.#census.count('SYSTEM_MESSAGE/task', 'trigger');
+			this.#assembler.add(this.#taskReport(sender, content, text, id, time));
+		} else if (idle !== null || AGENT_SENDER.test(sender)) {
+			this.#census.count('SYSTEM_MESSAGE/agent', 'trigger');
+			this.#assembler.add(noticeItem(id, time, 'message', text(TEXT_LIMITS.notice)));
+		} else if (sender === 'system') {
+			this.#census.count('SYSTEM_MESSAGE/system', 'notice');
+			this.#assembler.add(noticeItem(id, time, 'system', text(TEXT_LIMITS.notice)));
+		} else {
+			this.#unrecognized(line, 'SYSTEM_MESSAGE', time, 'record');
+		}
+	}
+
+	/**
+	 * What a background task hands on: a timer's firing, in the words the Agent set it with, or the
+	 * task's report, which says how it ended where it says so and links the step that started it.
+	 */
+	#taskReport(
+		sender: string,
+		content: string,
+		text: (limits: TextLimits) => ConversationText,
+		id: string,
+		time: number | null,
+	): ConversationNotice {
+		const report = TASK_REPORT.exec(content);
+		const step = this.#tasks.get(report?.[1] ?? sender);
+		if (report === null && step?.action === 'schedule') {
+			return noticeItem(id, time, 'schedule', text(TEXT_LIMITS.notice));
+		}
+		const result = text(TEXT_LIMITS.reply);
+		const exit = TASK_EXIT.exec(content)?.[1];
+		const exitCode = exit === undefined ? null : Number(exit);
+		let state: ConversationTaskReport['state'] = null;
+		if (report?.[2] === 'was canceled') state = 'stopped';
+		else if (report !== null) state = exitCode === null || exitCode === 0 ? 'finished' : 'failed';
+		const task: ConversationTaskReport = {
+			exitCode,
+			result,
+			state,
+			stepId: step?.id ?? null,
+			target: { id: sender, kind: 'task', name: step?.subject ?? null },
+		};
+		return noticeItem(id, time, 'task', result, { task });
 	}
 
 	#userInput(record: AntigravityRecord, line: JsonlLine, id: string, time: number | null): void {
@@ -658,6 +761,12 @@ export class AntigravityTranscript implements TranscriptReader {
 			}
 		}
 		step.status = status;
+		if (step.subagent !== null) {
+			for (const [, started = ''] of shown.matchAll(STARTED_ID)) this.#subagents.set(started, step);
+		}
+		if (status === 'background') {
+			for (const [task] of shown.matchAll(TASK_ID)) this.#tasks.set(task, step);
+		}
 		const asked = this.#questions.get(step);
 		if (asked !== undefined) asked.settled = settledQuestions(asked.questions, shown, status);
 		return true;

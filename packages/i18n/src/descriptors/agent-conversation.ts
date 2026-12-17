@@ -1019,6 +1019,10 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.trigger.message',
 		'Line that starts a turn a message from another Agent started.',
 	),
+	triggerMessageNamed: message(
+		'agentConversation.trigger.messageNamed',
+		"Line for a message a subagent sent to the Agent that started it; {name} is the subagent's name.",
+	),
 	triggerSchedule: message(
 		'agentConversation.trigger.schedule',
 		"Line that starts a turn a scheduled task started; {task} is the task, in the Agent's words.",

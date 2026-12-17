@@ -285,13 +285,47 @@ function lastElementText(text: string, tag: string): string | null {
 /** Blocks Antigravity adds to a person's message for the model. */
 const ANTIGRAVITY_METADATA = /<(ADDITIONAL_METADATA|USER_SETTINGS_CHANGE)>[\s\S]*?<\/\1>/gu;
 
+/** The header Antigravity puts before a message it hands on to a conversation. */
+const HANDED_ON = /^\[Message\]\s+timestamp=\S+\s+sender=(\S+)\s+priority=\S+\s+content=/u;
+/** What the system says as a subagent stops for now, before what the subagent last said. */
+const SUBAGENT_IDLE =
+	/^Subagent ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}) has gone idle\.(?:[^:\n]*:)?\s*/u;
+
+/**
+ * A message Antigravity hands on to a conversation in a system message: from another Agent, which a
+ * conversation id names; from the conversation's own background task, as `<conversation>/task-3`; or
+ * from `system`, which says so when a subagent stops for now and passes on what it last said.
+ */
+export interface AntigravityHandedOn {
+	readonly sender: string;
+	/** The conversation of the subagent that stopped for now, where the system says one did. */
+	readonly idle: string | null;
+	/** What the sender said, or what the subagent that stopped last said. */
+	readonly content: string;
+}
+
+/** The message a system message hands on, if it is one. */
+export function antigravityHandedOn(content: string): AntigravityHandedOn | null {
+	const text = lastElementText(content, 'SYSTEM_MESSAGE');
+	const head = text === null ? null : HANDED_ON.exec(text);
+	if (text === null || head === null) return null;
+	const sender = head[1] ?? '';
+	const said = text.slice(head[0].length).trim();
+	const idle = sender === 'system' ? SUBAGENT_IDLE.exec(said) : null;
+	return idle === null
+		? { content: said, idle: null, sender }
+		: { content: said.slice(idle[0].length), idle: idle[1] ?? null, sender };
+}
+
 /**
  * What a person or the system said in an Antigravity message: the request a person's message wraps,
- * or the system's message after the lines that introduce it.
+ * or the system's message after the lines that introduce it, which for a message handed on is what
+ * its sender said.
  */
 export function antigravityMessageText(content: string): string {
 	return (
 		lastElementText(content, 'USER_REQUEST') ??
+		antigravityHandedOn(content)?.content ??
 		lastElementText(content, 'SYSTEM_MESSAGE') ??
 		content.replace(ANTIGRAVITY_METADATA, '').trim()
 	);
