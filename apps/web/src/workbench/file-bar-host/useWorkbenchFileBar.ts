@@ -60,6 +60,10 @@ import {
 	useWorkbenchFileBarMoveDrag,
 	type WorkbenchFileBarMoveCatcher,
 } from './useWorkbenchFileBarMoveDrag';
+import {
+	useWorkbenchFileBarSurface,
+	type WorkbenchFileBarSurface,
+} from './useWorkbenchFileBarSurface';
 import { useWorkbenchFileBarVisibility } from './useWorkbenchFileBarVisibility';
 import { FileBarWarmSessions } from './FileBarWarmSessions';
 
@@ -94,6 +98,10 @@ interface ResizablePanelSize {
  * the layout, or nowhere.
  */
 type FileBarPlacement = FileBarPosition | 'floating' | 'hidden' | 'overlay';
+
+function isDockedPlacement(placement: FileBarPlacement): boolean {
+	return placement === 'left' || placement === 'right';
+}
 
 /** What the File Bar shows wherever it shows: its views, their toggles and the row's menu. */
 interface WorkbenchFileBarContent {
@@ -175,7 +183,7 @@ interface WorkbenchFileBarOverlay extends WorkbenchFileBarContent {
 	 */
 	readonly inlineStart: number;
 	/** Esc that nothing inside has taken closes it and gives the terminal the keys. */
-	readonly onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void;
+	readonly onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
 	/** A press outside it closes it and gives the terminal the keys. */
 	readonly onScrimPointerDown: (event: React.PointerEvent<HTMLDivElement>) => void;
 	/**
@@ -268,6 +276,8 @@ export interface WorkbenchFileBarView {
 	readonly search: WorkbenchFileBarSearch | null;
 	/** Shows Source Control with the keys, as a card's Show Changes does. */
 	readonly showSourceControl: () => void;
+	/** Holds the landmark of the `column` or the `overlay`, which each takes into its own place. */
+	readonly surface: Pick<WorkbenchFileBarSurface, 'element' | 'standIn'>;
 	readonly toggle: WorkbenchFileBarToggle;
 }
 
@@ -392,10 +402,6 @@ interface UseWorkbenchFileBarOptions {
 	readonly workspaceStorage: FileRecordStorage | undefined;
 }
 
-function containsFocus(element: HTMLElement | null): boolean {
-	return element !== null && element.contains(element.ownerDocument.activeElement);
-}
-
 function sameLayout(left: FileBarLayout, right: FileBarLayout): boolean {
 	return (
 		left.activeView === right.activeView &&
@@ -477,20 +483,10 @@ export function useWorkbenchFileBar({
 		areaReference.current = element;
 		setArea(element);
 	});
-	const elementReference = React.useRef<HTMLElement>(null);
-	// Whether the keys were inside the File Bar when it last left the document, as it leaves its place.
-	const focusLeftWithColumn = React.useRef(false);
+	const { attachElement, element, elementReference, holdsKeys, standIn, takeKeysLeft } =
+		useWorkbenchFileBarSurface();
 	// Set as a file opens with the keys in the File Bar over the terminal area: the file's tab takes them.
 	const keysWentToFile = React.useRef(false);
-	const attachElement = useMemoizedFn((element: HTMLElement | null) => {
-		elementReference.current = element;
-		if (element === null) return undefined;
-		// A landmark detaches before it leaves the document, while the keys are still where they were.
-		return () => {
-			focusLeftWithColumn.current = containsFocus(element);
-			elementReference.current = null;
-		};
-	});
 	const [viewFocusRequest, setViewFocusRequest] = React.useState(0);
 	const [load, setLoad] = React.useState<FileBarLoad>(IDLE_LOAD);
 	const typedRuntime = React.useMemo(
@@ -569,8 +565,7 @@ export function useWorkbenchFileBar({
 	// keeps it open in the other form, as it keeps the Sidebar; a surface opening over the content in
 	// its place closes it too. Open over the terminal area or the window as the room comes back, as a
 	// wider window, a fold or an Area another window closed gives it, it stays shown where it now fits,
-	// so the keys it held stay in it; docked with the keys as the room goes, it opens over the layout
-	// with them.
+	// so the keys it held stay in it.
 	const [stepsAsideSeen, setStepsAsideSeen] = React.useState(stepsAside);
 	const [keptFromOverlay, setKeptFromOverlay] = React.useState(false);
 	if (stepsAsideSeen !== stepsAside) {
@@ -612,7 +607,7 @@ export function useWorkbenchFileBar({
 		focusTerminal();
 		setOverlayOpen(false);
 	});
-	const onOverlayKeyDown = useMemoizedFn((event: React.KeyboardEvent<HTMLDivElement>) => {
+	const onOverlayKeyDown = useMemoizedFn((event: React.KeyboardEvent<HTMLElement>) => {
 		if (!isUnclaimedEscape(event)) return;
 		event.preventDefault();
 		returnFromOverlay();
@@ -632,7 +627,7 @@ export function useWorkbenchFileBar({
 	});
 	const fileOpened = useMemoizedFn((): boolean => {
 		if (!overlayShown) return false;
-		const keys = containsFocus(elementReference.current);
+		const keys = holdsKeys();
 		keysWentToFile.current = keys;
 		setOverlayOpen(false);
 		return keys;
@@ -645,7 +640,7 @@ export function useWorkbenchFileBar({
 				openOverlay();
 				return;
 			}
-			if (containsFocus(elementReference.current)) focusTerminal();
+			if (holdsKeys()) focusTerminal();
 			setOverlayOpen(false);
 			return;
 		}
@@ -655,7 +650,7 @@ export function useWorkbenchFileBar({
 			return;
 		}
 		// Focus inside the File Bar would leave with it, so it returns first.
-		if (containsFocus(elementReference.current)) returnFocus();
+		if (holdsKeys()) returnFocus();
 		commitVisible(false);
 	});
 	/** Shows a view, or the active one, and focuses it. */
@@ -676,10 +671,7 @@ export function useWorkbenchFileBar({
 	// VS Code's Show Explorer, Show Search and Show Source Control: they show the view and focus it,
 	// and from the focused view they return focus, as VS Code's return to the editor.
 	const showView = useMemoizedFn((view: FileBarViewId) => {
-		const focused =
-			shown &&
-			layoutReference.current.activeView === view &&
-			containsFocus(elementReference.current);
+		const focused = shown && layoutReference.current.activeView === view && holdsKeys();
 		if (!focused) {
 			focusView(view);
 			return;
@@ -750,10 +742,7 @@ export function useWorkbenchFileBar({
 	});
 	// VS Code's seed comes from outside its Search view: from inside, the boxes stay as they are.
 	const findOrReplaceInFiles = (replace: boolean): void => {
-		const inSearch =
-			shown &&
-			layoutReference.current.activeView === 'search' &&
-			containsFocus(elementReference.current);
+		const inSearch = shown && layoutReference.current.activeView === 'search' && holdsKeys();
 		find({ kind: 'files', replace, seed: inSearch ? null : searchSeed() });
 	};
 	const findInFiles = useMemoizedFn(() => findOrReplaceInFiles(false));
@@ -978,30 +967,27 @@ export function useWorkbenchFileBar({
 	// Over the terminal area the File Bar opens at its own place in the layout, the part of the layout
 	// that holds it beside its neighbor: on the left from that part's start, towards the root's end,
 	// and on the right from its end, back towards the terminal area's start. A measure that finds the
-	// same span renders nothing.
-	const [overlaySpan, setOverlaySpan] = React.useState<{
-		readonly end: number;
-		readonly start: number;
-	} | null>(null);
+	// same span renders nothing. Above or below the Areas it shares no group with them, and opens at
+	// the terminal area's own edge.
+	const [overlaySpan, setOverlaySpan] = React.useState({ end: 0, start: 0 });
 	React.useLayoutEffect(() => {
 		const root = rootReference.current;
-		if (!overlayShown || mobile || area === null || root === null) return undefined;
-		const terminalArea = area.closest<HTMLElement>(TERMINAL_AREA) ?? area;
+		const terminalArea = root?.querySelector<HTMLElement>(TERMINAL_AREA) ?? null;
+		if (!overlayShown || mobile || root === null || terminalArea === null) return undefined;
+		const beside = area ?? terminalArea;
 		const measure = (): void => {
 			const rootBox = root.getBoundingClientRect();
-			const place = area.getBoundingClientRect();
+			const place = beside.getBoundingClientRect();
 			const left = position === 'left';
 			const start = Math.round(
 				(left ? place.left : terminalArea.getBoundingClientRect().left) - rootBox.left,
 			);
 			const end = left ? 0 : Math.round(rootBox.right - place.right);
-			setOverlaySpan((last) => (last?.start === start && last.end === end ? last : { end, start }));
+			setOverlaySpan((last) => (last.start === start && last.end === end ? last : { end, start }));
 		};
 		measure();
 		const observer = new ResizeObserver(measure);
-		observer.observe(area);
-		observer.observe(root);
-		if (terminalArea !== area) observer.observe(terminalArea);
+		for (const observed of new Set([beside, root, terminalArea])) observer.observe(observed);
 		return () => observer.disconnect();
 	}, [area, mobile, overlayShown, position, rootReference]);
 	// Filling the window, it covers the terminal, which never takes the keys beneath it, so the
@@ -1015,40 +1001,37 @@ export function useWorkbenchFileBar({
 		root.addEventListener('focusin', onFocusIn);
 		return () => root.removeEventListener('focusin', onFocusIn);
 	}, [mobile, overlayShown, rootReference]);
-	// The File Bar mounts afresh wherever it shows next, docked on either side or over the terminal
-	// area, so leaving a place drops its focus request, which would otherwise take focus there; only a
-	// request made as it shows from hiding survives.
+	// The File Bar mounts afresh in a floating window and back from one, so leaving a place drops its
+	// focus request, which would otherwise take focus there; only a request made as it shows from
+	// hiding survives. Docked as only its room goes, it opens over the layout at once, its views still
+	// mounted, and stays there if it has the keys.
 	let placement: FileBarPlacement = 'hidden';
 	if (docked) placement = position;
 	else if (floatingShown) placement = 'floating';
 	else if (overlayShown) placement = 'overlay';
 	const [placementForFocus, setPlacementForFocus] = React.useState(placement);
 	if (placementForFocus !== placement) {
+		const roomWent =
+			isDockedPlacement(placementForFocus) && visible && !floats && !mobile && !covered && !fits;
+		if (placement === 'hidden' && roomWent) setOverlayOpen(true);
 		if (placementForFocus !== 'hidden') setViewFocusRequest(0);
 		setPlacementForFocus(placement);
 	}
-	// Keys the File Bar held as it left its place go to its active view where it shows next, or to what
-	// shows in front while it shows nowhere, unless a file's tab or a surface over the content took them.
-	// Where it docked and only its room went, it opens over the layout to keep them.
-	const roomWent = visible && !floats && !mobile && !covered && !fits;
+	// The keys the File Bar held come along where its views do, and go to the active view of the one
+	// that mounts afresh. While it shows nowhere they go to what shows in front, unless a file's tab or
+	// a surface over the content took them.
 	const placed = React.useRef(placement);
 	React.useLayoutEffect(() => {
 		if (placed.current === placement) return;
-		const wasDocked = placed.current === 'left' || placed.current === 'right';
+		const wasDocked = isDockedPlacement(placed.current);
 		placed.current = placement;
-		const focusLeft = focusLeftWithColumn.current && !keysWentToFile.current;
-		focusLeftWithColumn.current = false;
+		const keysLeft = takeKeysLeft() && !keysWentToFile.current;
 		keysWentToFile.current = false;
-		if (!focusLeft) return;
-		if (placement !== 'hidden') {
-			setViewFocusRequest((request) => request + 1);
-		} else if (wasDocked && roomWent) {
-			setOverlayOpen(true);
-			setViewFocusRequest((request) => request + 1);
-		} else if (!surfacesOverContent) {
-			returnFocus();
-		}
-	}, [placement, returnFocus, roomWent, surfacesOverContent]);
+		if (wasDocked && placement === 'overlay' && !holdsKeys()) setOverlayOpen(false);
+		if (!keysLeft) return;
+		if (placement !== 'hidden') setViewFocusRequest((request) => request + 1);
+		else if (!surfacesOverContent) returnFocus();
+	}, [holdsKeys, placement, returnFocus, surfacesOverContent, takeKeysLeft]);
 	// The shown File Bar takes its place in the region cycle, where its active view takes the keys.
 	// A docked one behind a maximized Area keeps its place there, which restores the layout first.
 	const behindMaximized = !floats && !mobile && visible && layoutPlace.uncover !== undefined;
@@ -1169,6 +1152,7 @@ export function useWorkbenchFileBar({
 		revealInExplorer,
 		search: loaded === null ? null : { createViews: loaded.createSearchViews, session },
 		showSourceControl,
+		surface: { element, standIn },
 		toggle: toggleView,
 	};
 	const content = (): WorkbenchFileBarContent => ({
@@ -1237,7 +1221,6 @@ export function useWorkbenchFileBar({
 			overlay: { ...overlayContent, fill: true, inlineEnd: 0, inlineStart: 0 },
 		};
 	}
-	if (overlaySpan === null) return { ...base, column: null, floating: null, overlay: null };
 	return {
 		...base,
 		column: null,

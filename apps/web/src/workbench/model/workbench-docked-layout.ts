@@ -422,6 +422,31 @@ export function findFileBarSplit(
 	};
 }
 
+/**
+ * The edges of the layout the docked File Bar reaches in a window: its own part's, and those beyond a
+ * part beside it while the window leaves out every Area there. Null where `node` does not hold it.
+ */
+export function findFileBarPlace(
+	node: WorkbenchDockedArea,
+	hidden: ReadonlySet<string>,
+	place: WorkbenchDockedAreaPlace = WORKBENCH_LAYOUT_PLACE,
+): WorkbenchDockedAreaPlace | null {
+	switch (node.kind) {
+		case 'tabs':
+			return null;
+		case 'file-bar':
+			return place;
+		case 'split': {
+			const [first, second] = splitPlaces(place, node.orientation);
+			const alone = (other: WorkbenchDockedArea) => shownPart(other, hidden) === 'nothing';
+			return (
+				findFileBarPlace(node.first, hidden, alone(node.second) ? place : first) ??
+				findFileBarPlace(node.second, hidden, alone(node.first) ? place : second)
+			);
+		}
+	}
+}
+
 /** A part of the layout without the File Bar and the Areas of Tabs left out; null where none is left. */
 function shownDockedLayout(
 	node: WorkbenchDockedArea,

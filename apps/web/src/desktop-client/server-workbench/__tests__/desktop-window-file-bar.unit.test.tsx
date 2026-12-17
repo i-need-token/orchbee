@@ -27,6 +27,8 @@ import {
 } from '../../../__tests__/server-workbench-snapshot';
 
 const FILE_BAR_ACTION_PREFIX = 'workbench.file-bar.';
+/** The room of the docked layout, whose width decides whether the File Bar docks. */
+const LAYOUT_ROOM = '[data-slot="workbench-right-panel"]';
 
 /**
  * How long the File Bar's views may take to show once it is first shown. The first test to show it
@@ -40,12 +42,32 @@ const FILE_BAR_LOAD_TIMEOUT = 20_000;
  * sessions it makes observable. Workspace 1 of two is active.
  */
 async function composeWindow() {
+	const observers = new Map<() => void, Set<Element>>();
 	class TestResizeObserver {
-		public disconnect(): void {}
-		public observe(_target: Element): void {}
-		public unobserve(_target: Element): void {}
+		readonly #notify: () => void;
+		readonly #targets = new Set<Element>();
+		public constructor(callback: (entries: readonly []) => void) {
+			this.#notify = () => callback([]);
+			observers.set(this.#notify, this.#targets);
+		}
+		public disconnect(): void {
+			observers.delete(this.#notify);
+		}
+		public observe(target: Element): void {
+			this.#targets.add(target);
+		}
+		public unobserve(target: Element): void {
+			this.#targets.delete(target);
+		}
 	}
 	vi.stubGlobal('ResizeObserver', TestResizeObserver);
+	// Nothing has a size until a test gives the docked layout one.
+	let room = new DOMRect();
+	const measure = vi
+		.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+		.mockImplementation(function (this: HTMLElement) {
+			return this.matches(LAYOUT_ROOM) ? room : new DOMRect();
+		});
 	Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
 		configurable: true,
 		value: true,
@@ -94,6 +116,7 @@ async function composeWindow() {
 		terminalSettingsController.dispose();
 		keyboardShortcutSettingsController.dispose();
 		applicationLocaleController.dispose();
+		measure.mockRestore();
 		vi.unstubAllGlobals();
 		Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
 			configurable: true,
@@ -140,6 +163,15 @@ async function composeWindow() {
 			await actionRuntime.executePrepared(toggle.invocation).completion;
 		});
 	};
+	/** Gives the docked layout a room of a width, as the window's own width does. */
+	const widenLayout = async (width: number): Promise<void> => {
+		await React.act(async () => {
+			room = new DOMRect(0, 0, width, 800);
+			for (const [notify, targets] of observers) {
+				if ([...targets].some((target) => target.matches(LAYOUT_ROOM))) notify();
+			}
+		});
+	};
 	/** Opens Settings and returns the categories its navigation lists. */
 	const openSettings = async (): Promise<string[]> => {
 		await React.act(async () => {
@@ -156,6 +188,7 @@ async function composeWindow() {
 		openSettings,
 		projectWorkspaceRuntime,
 		toggleFileBar,
+		widenLayout,
 	};
 }
 
@@ -180,6 +213,36 @@ describe('the Desktop window composition', { timeout: FILE_BAR_LOAD_TIMEOUT + 10
 			{ timeout: FILE_BAR_LOAD_TIMEOUT },
 		);
 		expect(await composed.openSettings()).toContain('file-bar');
+	});
+
+	it('keeps its views and the keys as the room to dock it comes and goes', async () => {
+		const composed = await composeWindow();
+		const overlay = () =>
+			composed.container.querySelector('[data-slot="workbench-file-bar-overlay"]');
+		await composed.widenLayout(700);
+		await composed.toggleFileBar();
+		await vi.waitFor(
+			() => expect(overlay()?.querySelector('[data-slot="file-bar-view"]') ?? null).not.toBeNull(),
+			{ timeout: FILE_BAR_LOAD_TIMEOUT },
+		);
+		const view = overlay()?.querySelector('[data-slot="file-bar-view"]') ?? null;
+		const tab = overlay()?.querySelector<HTMLElement>('[role="tab"]') ?? null;
+		await React.act(async () => tab?.focus());
+
+		await composed.widenLayout(1400);
+		expect(overlay()).toBeNull();
+		expect(composed.container.querySelector('[data-slot="file-bar-view"]')).toBe(view);
+		expect(document.activeElement).toBe(tab);
+
+		await composed.widenLayout(700);
+		expect(overlay()?.contains(view)).toBe(true);
+		expect(document.activeElement).toBe(tab);
+
+		// Without the keys it only steps aside.
+		await composed.widenLayout(1400);
+		await React.act(async () => tab?.blur());
+		await composed.widenLayout(700);
+		expect(composed.container.querySelector('[data-slot="file-bar"]')).toBeNull();
 	});
 
 	it('holds the file session of the active Workspace once the File Bar has shown it, hidden or not', async () => {

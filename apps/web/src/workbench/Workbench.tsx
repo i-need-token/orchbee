@@ -17,7 +17,7 @@ import {
 import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import type { TabStripDragDetach, TabTitleMark } from '@orchbee/tab-strip';
 import * as React from 'react';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 
 import type { WorkbenchAgentNavigationSubscription } from './model/project-workbench-agent-overview';
 import type { CSSProperties } from 'react';
@@ -131,6 +131,7 @@ import { workbenchEnvironmentMarkerView } from './model/workbenchEnvironmentMark
 import { WorkbenchConversationSessions } from './model/WorkbenchConversationSessions';
 import { WORKBENCH_RESIZE_TARGET_SIZE_PX } from './model/workbench-resize-target';
 import {
+	findFileBarPlace,
 	findFileBarSplit,
 	implicitWorkbenchDockedLayout,
 	placeWorkbenchFileBar,
@@ -1509,23 +1510,34 @@ export function Workbench({
 					fileBarRowDrag?.(event);
 				};
 
-	// The File Bar's landmark, docked in the layout, opened over the terminal area or filling the window.
-	// At the window's top, docked or filling the window, its own top row is its part of the title bar
-	// and holds the places of the buttons floating over it; over the terminal area it starts below the
-	// Tab row.
-	const renderFileBarLandmark = (
-		topRow: {
-			readonly leadingPlace: React.ReactElement | null;
-			readonly trailingPlaces: boolean;
-		} | null,
-		docked = false,
-	): React.ReactNode =>
+	// At the window's top, docked or filling the window, the File Bar's own top row is its part of the
+	// title bar and holds the places of the buttons floating over it; over the terminal area it starts
+	// below the Tab row, and floating below its window's title bar.
+	const dockedFileBarPlace =
+		fileBarColumn === null ? null : findFileBarPlace(dockedLayout, hiddenAreas);
+	let fileBarTopRow: {
+		readonly leadingPlace: React.ReactElement | null;
+		readonly trailingPlaces: boolean;
+	} | null = null;
+	if (fileBarOverlay?.fill === true) {
+		fileBarTopRow = { leadingPlace: sidebarTogglePlace, trailingPlaces: true };
+	} else if (dockedFileBarPlace?.top === true) {
+		fileBarTopRow = {
+			leadingPlace:
+				dockedFileBarPlace.start && view.sidebarPresentation !== 'docked'
+					? sidebarTogglePlace
+					: null,
+			trailingPlaces: dockedFileBarPlace.end,
+		};
+	}
+	const fileBarLandmark =
 		fileBarView === null || fileBarContent === null ? null : (
 			<aside
 				aria-label={fileBarContent.label}
 				className={styles['fileBarPanel']}
 				data-slot='file-bar'
 				data-workbench-focus-region='file-bar'
+				onKeyDown={fileBarOverlay?.onKeyDown}
 				ref={fileBarContent.attachElement}
 			>
 				{FileBarColumn === null || fileBarView.searchViews === null ? null : (
@@ -1575,7 +1587,7 @@ export function Workbench({
 							textFiles={fileBarView.textFiles}
 							timelineFollowing={fileBarView.timelineFollowing}
 							toggles={fileBarContent.toggles}
-							topRow={topRow}
+							topRow={fileBarTopRow}
 							unsavedFiles={fileBarView.unsavedFiles}
 							viewFocusRequest={fileBarContent.viewFocusRequest}
 							worktrees={fileBarView.worktrees}
@@ -1591,8 +1603,14 @@ export function Workbench({
 						focusRequest={fileBarContent.viewFocusRequest}
 					/>
 				</div>
-				{docked && placedByLayout ? renderAreaDrop({ kind: 'file-bar' }) : null}
+				{fileBarColumn !== null && placedByLayout ? renderAreaDrop({ kind: 'file-bar' }) : null}
 			</aside>
+		);
+	// Docked in the layout, over the terminal area and filling the window, the landmark moves between
+	// the places as it is, so its views keep what they show.
+	const fileBarPlace =
+		fileBar === undefined ? null : (
+			<div className={styles['fileBarPlace']} ref={fileBar.surface.standIn} />
 		);
 	const fileBarHandle =
 		fileBarColumn === null ? null : (
@@ -1613,6 +1631,7 @@ export function Workbench({
 						fileBarColumn === null
 							? null
 							: {
+									content: fileBarPlace,
 									defaultSize: fileBarColumn.defaultSize,
 									handle: fileBarHandle,
 									id: fileBarColumn.id,
@@ -1620,19 +1639,6 @@ export function Workbench({
 									minSize: fileBarColumn.minSize,
 									onResize: fileBarColumn.onResize,
 									panelReference: fileBarColumn.panelReference,
-									renderContent: (place) =>
-										renderFileBarLandmark(
-											place.top
-												? {
-														leadingPlace:
-															place.start && view.sidebarPresentation !== 'docked'
-																? sidebarTogglePlace
-																: null,
-														trailingPlaces: place.end,
-													}
-												: null,
-											true,
-										),
 									terminalAreaMinSize: fileBarColumn.terminalAreaMinSize,
 								},
 					onLayoutChanged: fileBar.onLayoutChanged,
@@ -1643,12 +1649,8 @@ export function Workbench({
 	let fileBarSurface: React.ReactNode = null;
 	if (fileBarOverlay?.fill === true) {
 		fileBarSurface = (
-			<div
-				className={styles['fileBarFill']}
-				data-slot='workbench-file-bar-fill'
-				onKeyDown={fileBarOverlay.onKeyDown}
-			>
-				{renderFileBarLandmark({ leadingPlace: sidebarTogglePlace, trailingPlaces: true })}
+			<div className={styles['fileBarFill']} data-slot='workbench-file-bar-fill'>
+				{fileBarPlace}
 			</div>
 		);
 	} else if (fileBarOverlay !== null) {
@@ -1667,7 +1669,6 @@ export function Workbench({
 					data-away={fileBarAway || undefined}
 					data-side={fileBar?.position}
 					data-slot='workbench-file-bar-overlay'
-					onKeyDown={fileBarOverlay.onKeyDown}
 					style={
 						{
 							'--ob-comp-workbench-file-bar-overlay-inline-end': `${fileBarOverlay.inlineEnd}px`,
@@ -1676,7 +1677,7 @@ export function Workbench({
 						} satisfies CSSProperties
 					}
 				>
-					{renderFileBarLandmark(null)}
+					{fileBarPlace}
 				</div>
 			</>
 		);
@@ -1826,7 +1827,7 @@ export function Workbench({
 		floatingFileBar === null || fileBarFloating === null || fileBar === undefined
 			? null
 			: {
-					body: renderFileBarLandmark(null),
+					body: fileBarLandmark,
 					detail: fileBarFloating.viewName,
 					hide: fileBar.toggle.onToggle,
 					id: floatingFileBar.areaId,
@@ -2043,6 +2044,10 @@ export function Workbench({
 					</ResizablePanel>
 				</ResizablePanelGroup>
 			</div>
+			{/* After every place that shows it, so its views start in the document. */}
+			{fileBar === undefined || (fileBarColumn === null && fileBarOverlay === null)
+				? null
+				: createPortal(fileBarLandmark, fileBar.surface.element)}
 			{/* The File Bar button floats over the top end of whichever chrome lies beneath it: the Tab
 			    bar, which spans the docked File Bar, the mobile bar, the no-Workspace row, or the File
 			    Bar's top row while it fills the window. It follows the layout and the File Bar over it,
