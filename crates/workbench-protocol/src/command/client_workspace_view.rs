@@ -70,8 +70,8 @@ pub enum ClientWorkspaceFocus {
 }
 
 /// How much of an Area the window lets a person see: drawn in full; drawn under an expanded
-/// floating window, the Peek or an opened folded Area; folded to its name for want of room; not
-/// drawn at all, as behind another Area the window maximizes.
+/// floating window or the Peek; left out for want of room, as a narrow window does with the File
+/// Bar alone; not drawn at all, as behind another Area the window maximizes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ClientAreaVisibility {

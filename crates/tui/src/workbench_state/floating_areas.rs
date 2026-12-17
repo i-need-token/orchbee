@@ -658,7 +658,7 @@ impl WorkbenchClientState {
     }
 
     /// The Area of Tabs the current Workspace's layout splits that this window focused last in its
-    /// place: the one the layout keeps when the window is too small for every Area.
+    /// place, which it comes back to from a floating one.
     pub(crate) fn layout_focus(&self) -> Option<&WorkbenchTerminalContextId> {
         let ClientContextLocation::Workspace { workspace_id, .. } = self.cache.location() else {
             return None;
@@ -736,8 +736,8 @@ impl WorkbenchClientState {
             )
     }
 
-    /// The Area of Tabs this window focuses is the one its layout keeps from now on: it shows in
-    /// its place there.
+    /// The Area of Tabs this window focuses shows in its place in the layout: it is the one the
+    /// window comes back to from now on.
     pub(crate) fn note_layout_focus(&mut self) {
         let ClientContextLocation::Workspace {
             workspace_id,

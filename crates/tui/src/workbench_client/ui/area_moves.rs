@@ -434,8 +434,8 @@ fn neighbours(
     tree: &DockedNode,
     area: &WorkbenchTerminalContextId,
 ) -> Vec<WorkbenchTerminalContextId> {
-    // Laid out large enough that no Area folds, neighbours stand one separator cell apart.
-    let layout = crate::tui_layout::dock_areas(tree, Rect::new(0, 0, 4096, 4096), area, false);
+    // Laid out large enough that each Area has cells, neighbours stand one separator cell apart.
+    let layout = crate::tui_layout::dock_areas(tree, Rect::new(0, 0, 4096, 4096));
     let Some(here) = layout.place(area) else {
         return Vec::new();
     };

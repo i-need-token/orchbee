@@ -20,7 +20,7 @@
 - Agents read the layout people see, place pages beside their terminal, operate them through
   `orchbee browser` commands, and move or close single contents.
 - Which contents exist and where they sit is shared by every Client; how a window arranges them on
-  its screen stays with that window, which folds the Areas it has no room for.
+  its screen stays with that window.
 
 ## Model
 
@@ -87,7 +87,7 @@ each Panel's contents and order, and each content's machine, URL, title and prof
 Each window keeps: the Workspace it shows, the Tab each Area shows, the focused Area and Panel,
 maximization (a Panel over its Area, an Area over the layout), the content each Panel shows,
 each floating window's position, size, expansion, picture-in-picture and stacking, the File Bar's
-visibility, view and followed terminal, the Areas it folded, and its preview.
+visibility, view and followed terminal, and its preview.
 
 - **A person moves a content or Tab:** the window that moved it shows it; other windows keep showing
   what they showed, unless that very item left, which shows its neighbor.
@@ -120,18 +120,16 @@ visibility, view and followed terminal, the Areas it folded, and its preview.
 
 ### Narrow windows
 
-The layout is shared and screens differ, so a window too small for the layout folds Areas without
-changing it.
+The layout is shared and screens differ, yet every window shows the layout as it is: the Areas of
+Tabs always stand side by side and shrink by their shares, and none folds away.
 
-- Every Area of Tabs keeps today's minimum: 481 px wide and 240 px tall in Desktop, 60 columns and
-  12 rows in the TUI. The File Bar keeps its own minimum width, and its width stays each window's.
-- Areas shrink in proportion first. When one would fall below its minimum, the File Bar steps aside
-  first, as today; then Areas fold, farthest from the focused Area first, until the rest fit. The
-  focused Area never folds, and the neighbors take the room. The Sidebar keeps today's rule.
-- Folded Areas become a row of names at the start of the top-left Area's Tab row, each named by the
-  Tab it shows with its Agent state. A press shows that Area over the whole layout until pressed
-  again or focus moves; the region cycle stops on folded Areas too. Attention marks still appear.
-  A wider window unfolds them, with nothing to remember.
+- A divider leaves an Area 220 by 70 px in Desktop, as in VS Code, and 24 columns by 4 rows in the
+  TUI. A window with too little room for that divides it by those sizes until it widens.
+- The File Bar keeps its own minimum width, and its width stays each window's. It steps aside, as
+  today, only where the window is too narrow for it, never because of how the Areas split. The
+  Sidebar keeps today's rule.
+- The smallest windows, Desktop's mobile layout and the TUI's Mobile and Minimal sizes, show one
+  Area at a time.
 
 ## Panels and contents
 
@@ -155,8 +153,8 @@ changing it.
   `Ctrl+B T` in the TUI. Child terminals keep their keys. Tab keys, `+` and the TUI's `Ctrl+B c n p
 < >` and digits act on the focused Area. A press anywhere in an Area focuses it; Focus Next
   Region (`Ctrl+F6`) visits the Sidebar, the layout's Areas left to right and top to bottom (the
-  File Bar included), then floating windows, restoring picture-in-picture and unfolding folded Areas
-  on the way; the TUI's `Ctrl+B F` does the same without a File Bar. Directional Panel focus
+  File Bar included), then floating windows, restoring picture-in-picture on the way; the TUI's
+  `Ctrl+B F` does the same without a File Bar. Directional Panel focus
   crosses into the neighboring Area at an Area's edge. `Ctrl+B Z` maximizes the focused Area in the
   TUI; `Ctrl+B z` stays the Panel's.
 
@@ -377,7 +375,7 @@ until the grammar table holds them.
 - **`orchbee workspace layout [<workspace>] [--client c]`** shows the whole Workspace: the Area
   split tree, floating windows, the File Bar, each Area's Tabs with groups, each Tab's splits and each
   Panel's contents, the caller's own content, and the ready windows. `--client` adds that window's
-  view: shown Tabs and contents, focus, maximization, folded Areas, File Bar state, floating window
+  view: shown Tabs and contents, focus, maximization, File Bar state, floating window
   geometry and modes, its preview, what is selected versus actually visible, which window types into
   each terminal, sizes, ratios and the layout revision. JSON schema `orchbee.workspace.layout`.
 - **`orchbee content move <c> (--into-panel p [--index n] | --into-tab t [--target-panel p
@@ -412,8 +410,7 @@ profile list`. Element references bind to a page, a load and a read, and report 
 The TUI ships with each slice: terminals take the full layout, and files and pages show as cards.
 
 - Each Area of Tabs has its own Tab row; the focused one uses the focus color; dividers separate
-  Areas. No File Bar is drawn, as if each window hid it. Narrow screens fold Areas as above, with
-  the names first on the top line.
+  Areas. No File Bar is drawn, as if each window hid it.
 - Several Panels embed their content tabs in the Panel's top border where its name is today, the
   shown one in bold on the gray surface (the focus color in the focused Panel), the others in the
   secondary color, overflow as `…`. A single Panel with two or more contents gains a tab line on top
@@ -496,8 +493,8 @@ Each slice is usable on its own, with the GUI and the TUI together.
    contents with terminals and files as peers, floating windows that hold any content in place of
    the file overlay, picture-in-picture, the CLI's `--panel` rule, the checkpoint migration and the
    compatibility projection. Screens keep one Area of Tabs beside the File Bar.
-2. **Areas.** Several Areas, the Tab and Area moves and menus, the File Bar moving and floating,
-   and folding in narrow windows. The owner chose this before web pages.
+2. **Areas.** Several Areas, the Tab and Area moves and menus, and the File Bar moving and floating.
+   The owner chose this before web pages.
 3. **Web pages.** The embedding measurement, the preview, page contents, the address bar, machines
    and profiles, then the Agent commands and the debug connection.
 
@@ -511,7 +508,7 @@ Each replaced an alternative the owner considered; keep them.
    page.
 3. `--panel` reports ambiguity or no terminal; `tab` commands act on the caller's Area; `content` is
    a new resource.
-4. Areas and Panels have no count limit; windows fold Areas that do not fit.
+4. Areas and Panels have no count limit; they shrink as more share a window.
 5. A URL typed into a new blank page uses its Tab's machine (else its Workspace's); an open page
    keeps its own.
 6. Drops follow VS Code (middle merges, edges split) plus a visible Make Floating Window target,
@@ -530,8 +527,8 @@ Each replaced an alternative the owner considered; keep them.
 14. An Agent adding a page to an existing Panel only adds a background tab with its mark.
 15. The first CLI covers what Agents need: `workspace layout`, the four placements, `content move`,
     `content close` and the basic page commands.
-16. Narrow windows fold only the Areas that do not fit, farthest from focus first, after the File
-    Bar steps aside.
+16. Areas stay side by side in narrow windows. Folding those that did not fit was tried first and
+    dropped: a drop on an edge promised half the room, and the Area then left the layout.
 17. A Tab drag always moves the Tab; merging a single-Panel Tab into another Tab goes through Move
     to.
 18. `appearance.file_bar.position` places new Workspaces' File Bars; earlier Workspaces read it on

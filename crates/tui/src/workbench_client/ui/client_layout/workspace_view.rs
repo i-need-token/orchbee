@@ -93,10 +93,6 @@ impl WorkbenchClientUi {
             .into_iter()
             .map(|(area, ..)| area)
             .collect::<Vec<_>>();
-        let folded = view
-            .docked_layout(areas)
-            .map(|layout| layout.folded)
-            .unwrap_or_default();
         let boxes = if floats {
             state.floating_boxes()
         } else {
@@ -107,15 +103,10 @@ impl WorkbenchClientUi {
         } else {
             Vec::new()
         };
-        // A floating Area expanded over the layout, or a folded Area shown over it, covers the
-        // rest. Only the floating window with the focus expands.
-        let over = focused.is_some_and(|focused| {
-            if cache.floats(focused) {
-                view.shown_box_area(areas).is_none()
-            } else {
-                !docked.contains(focused)
-            }
-        });
+        // A floating Area expanded over the layout covers the rest. Only the floating window with
+        // the focus expands.
+        let over = focused.is_some_and(|focused| cache.floats(focused))
+            && view.shown_box_area(areas).is_none();
         cache
             .area_locations()
             .into_iter()
@@ -135,8 +126,6 @@ impl WorkbenchClientUi {
                     ClientAreaVisibility::Visible
                 } else if drawn {
                     ClientAreaVisibility::Covered
-                } else if folded.contains(&area) {
-                    ClientAreaVisibility::Folded
                 } else {
                     ClientAreaVisibility::Hidden
                 };

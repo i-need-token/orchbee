@@ -369,8 +369,6 @@ pub fn render_terminal_shell_with_resize<'a>(
         }
         None => Vec::new(),
     };
-    // The Areas the layout folds lead its top row by name, and the Tab row that starts there makes
-    // room for them.
     let docked_layout = workbench_client
         .as_ref()
         .and_then(|native| native.docked_layout(&areas));
@@ -386,45 +384,6 @@ pub fn render_terminal_shell_with_resize<'a>(
         && docked_layout
             .as_ref()
             .is_some_and(|layout| layout.places.len() > 1);
-    let names = match (workbench_client.as_ref(), &docked_layout) {
-        (Some(native), Some(layout)) if live_box.is_some() || !native.shows_floating_area() => {
-            folded_names(native, view, layout)
-        }
-        _ => Vec::new(),
-    };
-    let names_row = Rect::new(
-        areas.tabs.x,
-        areas.tabs.y,
-        areas.tabs.width,
-        areas.tabs.height.min(1),
-    );
-    let (name_cells, names_width) = docked_areas::place_folded_names(names_row, &names, theme);
-    let make_room = |strip: Rect| {
-        if names_width > 0 && strip.x == names_row.x && strip.y == names_row.y {
-            Rect::new(
-                strip.x.saturating_add(names_width),
-                strip.y,
-                strip.width.saturating_sub(names_width),
-                strip.height,
-            )
-        } else {
-            strip
-        }
-    };
-    let companions: Vec<(CompanionArea, CompanionPlace, bool)> = companions
-        .into_iter()
-        .map(|(area, place, above)| match place {
-            CompanionPlace::Layout { strip, panel } => (
-                area,
-                CompanionPlace::Layout {
-                    strip: make_room(strip),
-                    panel,
-                },
-                above,
-            ),
-            CompanionPlace::Box(_) => (area, place, above),
-        })
-        .collect();
     let floating_marked =
         pictures.len() - placed_pictures.len() + if floats_shown { 0 } else { unshown_boxes };
     let mut picture_views = Vec::new();
@@ -668,11 +627,9 @@ pub fn render_terminal_shell_with_resize<'a>(
                         hits.record_floating_box_grip(drawn, crate::tui_layout::BoxGrip::Corner);
                     }
                 }
-                let mut located = native.located(areas);
-                located.tabs = make_room(located.tabs);
                 render_native_workbench(
                     frame,
-                    &located,
+                    &native.located(areas),
                     view,
                     locale,
                     native,
@@ -710,13 +667,6 @@ pub fn render_terminal_shell_with_resize<'a>(
                     );
                     hits.record_floating_box_grip(drawn, crate::tui_layout::BoxGrip::Title);
                 }
-                docked_areas::paint_folded_names(
-                    frame,
-                    names_row,
-                    (&names, &name_cells),
-                    (theme, view.machines.working_frame()),
-                    hits,
-                );
                 companion_views.extend(paint_companions(
                     frame,
                     (&companions, areas.panel),
@@ -1839,41 +1789,6 @@ fn render_unavailable_workbench(
 /// Paints the boxes of floating windows this window does not focus, those above the focused Area
 /// while `above` and those below it otherwise, bottom first, each as it last drew; returns each
 /// one's pane terminals in that order.
-/// The names of the Areas of Tabs `layout` folds, each its shown Tab's with the state of the Agent
-/// among its Tabs that most needs a person: a press on one shows that Area over the layout, and on
-/// the one shown there folds it again.
-fn folded_names(
-    native: &WorkbenchClientView<'_>,
-    view: &ClientView,
-    layout: &crate::tui_layout::DockedLayout,
-) -> Vec<docked_areas::FoldedName> {
-    let shown = native.shown_area_id();
-    let kept = native
-        .layout_focus()
-        .filter(|area| layout.place(area).is_some())
-        .or_else(|| layout.places.first().map(|(area, _)| area));
-    layout
-        .folded
-        .iter()
-        .filter_map(|area| {
-            let (label, tabs) = native.area_title(area)?;
-            let showing = Some(area) == shown;
-            let agent = crate::machine_picker::most_urgent(
-                tabs.iter()
-                    .filter_map(|tab| view.machines.tab_agent(tab))
-                    .map(|agent| agent.state),
-            )
-            .map(|state| crate::machine_picker::TabAgent { state });
-            Some(docked_areas::FoldedName {
-                label,
-                agent,
-                shown: showing,
-                target: if showing { kept?.clone() } else { area.clone() },
-            })
-        })
-        .collect()
-}
-
 /// Paints the visible Areas of Tabs this window draws without the focus that stand `above` the
 /// focused box, or the rest, and returns the terminals their read-only views follow.
 /// Paints the Areas of Tabs this window shows without the focus that stand `above` the one it

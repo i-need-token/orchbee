@@ -527,7 +527,7 @@ whatever else cancels the drag show again the Area it started in.
 
 ### Areas side by side
 
-At Full, the current Workspace's layout splits its [Areas of Tabs](native-context-selection.md#areas-of-tabs)
+At Full and Compact, the current Workspace's layout splits its [Areas of Tabs](native-context-selection.md#areas-of-tabs)
 side by side or one above another by the split ratios the Session holds, with a one-cell line in
 `frame-divider` between them, joined where lines meet; the File Bar takes no room, its place going
 to its neighbor. Each Area has its own Tab strip on its top row, drawn as the top strip, and its
@@ -542,28 +542,21 @@ secondary button on one, or on the strip's blank cells, opens its menu or the Ar
 way, and a press that waits for it only focuses the Area. A press elsewhere on one focuses it. A
 folded group stays folded in every Area this window draws.
 
-Each Area keeps at least 60 columns by 12 rows. Where the layout has no room for every Area, those
-farthest from the Area this window keeps fold, by the splits between them and then by the distance
-between their centers, until the rest fit; the Area kept never folds. Compact folds every Area but
-the kept one, and Mobile and Minimal draw the focused Area alone with no names. The folded Areas'
-names lead the layout's top row, after the hidden sidebar's controls where those lead it, in the
-layout's order, within half the row: each `‹name glyph›` (`<name glyph>` in ASCII) in
-`text-secondary`, the label of the Tab the Area shows, cut with an ellipsis past 16 cells, and the
-state glyph of the Agent among its Tabs that most needs a person, attention pulsing as on a Tab; the
-strip that starts there begins after them. A press on a name shows that Area over the whole layout,
-as an expanded floating window shows, its name in the current Tab's bold `text-primary` on
-`surface-current`; a press on that name again, or focusing an Area in its place, folds it back.
+The Areas always stand side by side there, however many the layout splits, so a drop on an Area's
+edge shows what it previewed and a layout looks the same in every window. Each keeps at least 24
+columns by 4 rows, and where the window has too few cells for that, the Areas divide them by those
+sizes. Mobile and Minimal draw the focused Area alone.
 
 While the Session serves the Area commands, a drag of a line between Areas moves it: the line
 where it would stand follows the pointer in the bold focus color, short of where an Area on either
-side would fall below 60 columns or 12 rows, or past a tenth of the split, and the release sends
+side would fall below those 24 columns or 4 rows, or past a tenth of the split, and the release sends
 `area.set-split-ratio` with the split's share before and after, which every window then lays out. Shift, an
 overlay, or a repaint without the line cancels the drag; a release where it started changes nothing,
 and one the Server refuses leaves the sizes as they were and says `Couldn't resize the Areas.`
 (`没能调整区域大小。`).
 
 An Area this window [maximized](native-context-selection.md#areas-of-tabs) takes the whole layout
-alone, with no names, and the status line names it as context, `Area maximized` (`区域已最大化`),
+alone, and the status line names it as context, `Area maximized` (`区域已最大化`),
 with `Ctrl+b Z` to restore, before a maximized Panel's own `Maximized`.
 
 ### Floating windows

@@ -209,24 +209,21 @@ place there, or one of its floating Areas, in its box or expanded over the layou
 it, live; focusing one moves the keyboard there, and the Area it leaves goes on drawing live while
 this window still shows it, or else keeps its terminals' size, as a Tab it leaves does. The panes of
 an Area shown without the focus attach as the focused Area's do, so this window sizes their
-terminals, while keys go only to the focused Area. Which Areas fold where the window has no room
-for all of them follows the Area this window focused last in its place: focusing a folded Area
-shows it over the whole layout without folding another, and focusing an Area in its place, or
-pressing the shown Area's name again, folds it back; Escape does not. None of this reaches the
-Server, and a larger window shows the folded Areas again.
+terminals, while keys go only to the focused Area. A window too small to draw several Areas shows
+the focused one alone, and a larger one draws the others again; neither reaches the Server.
 
-`Ctrl+b F` (Focus next Area) walks the current Workspace's Areas in the layout's order, folded ones
-included, then each floating Area, oldest first, and back, passing one it may not show; reaching a
+`Ctrl+b F` (Focus next Area) walks the current Workspace's Areas in the layout's order, then each
+floating Area, oldest first, and back, passing one it may not show; reaching a
 picture-in-picture shows it, so one is a key away even while an Area holds no Tab. `Ctrl+b` with an
 arrow or `h j k l` at the focused Panel's edge crosses into the Area in its place beside the focused
 one on that side, the one sharing the most of that edge. The Tab keys act on the focused Area.
 
 `Ctrl+b Z` maximizes the focused Area over the layout's others until pressed again or until this
-window focuses another Area of the layout; nothing folds while it covers them, and a floating window
-still shows over it. `Ctrl+b F` and the `Ctrl+b` arrows still reach the Areas it covers, an arrow
+window focuses another Area of the layout, and a floating window still shows over it. `Ctrl+b F` and
+the `Ctrl+b` arrows still reach the Areas it covers, an arrow
 finding the one beside it in the layout as it stands restored, and reaching one restores the
 layout. On a floating window `Ctrl+b Z` expands it over the layout or returns it to its box.
-`Ctrl+b z` stays the focused Panel's maximize. Like the folds, it never reaches the Server.
+`Ctrl+b z` stays the focused Panel's maximize. Neither reaches the Server.
 
 The sidebar and navigator list each Workspace once, at its first Area. Selecting a Workspace there,
 or with the Workspace keys, shows it again on the Area of Tabs this window showed there last, while

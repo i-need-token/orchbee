@@ -817,7 +817,7 @@
 			}
 		},
 		"areaVisibility": {
-			"description": "How much of the Area the window lets a person see: drawn in full, drawn under an expanded floating window, the Peek or an opened folded Area, folded to its name, not drawn, or unknown.",
+			"description": "How much of the Area the window lets a person see: drawn in full, drawn under an expanded floating window or the Peek, left out for want of room as only a File Bar is, not drawn, or unknown.",
 			"enum": ["visible", "covered", "folded", "hidden", "unknown"]
 		},
 		"floatingView": {
