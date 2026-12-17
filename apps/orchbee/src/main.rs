@@ -138,7 +138,10 @@ fn main() -> ExitCode {
         // environment read, including locale selection.
         return emit(output, Locale::EnUs);
     }
-    let locale = select_locale(|name| env::var_os(name));
+    let locale = select_locale(
+        |name| env::var_os(name),
+        orchbee_local_runtime::read_windows_display_language,
+    );
     if let Ok(selected) = &selected
         && let Err(failure) = cli::invocation_route::admit(selected)
     {
@@ -394,7 +397,7 @@ fn main() -> ExitCode {
 }
 
 /// The language the settings file's `general.language` names. `system`, like settings that cannot
-/// be read, keeps the locale the environment selected.
+/// be read, keeps the locale `select_locale` chose.
 fn configured_locale(system: Locale) -> Locale {
     use orchbee_workbench_protocol::SettingsLocale;
     match orchbee_local_runtime::read_user_settings(|name| env::var_os(name))

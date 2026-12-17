@@ -542,9 +542,9 @@ Authored help and diagnostics ship in `en-US` and `zh-CN`. A command that reads 
 speaks the language the settings file's `general.language` names; the TUI applies that setting
 itself, over the locale its System choice stands for. Under `system`, and for usage failures and
 offline commands, which read no settings, locale selection checks nonempty `LC_ALL`,
-`LC_MESSAGES`, then `LANG`; a `zh` language prefix selects `zh-CN`, and every other value falls
-back to canonical `en-US`. Locale data affects presentation only and is never persisted or used as
-authority.
+`LC_MESSAGES`, then `LANG`, and on Windows, when none is set, the Windows display language; a `zh`
+language prefix selects `zh-CN`, and every other value falls back to canonical `en-US`. Locale
+data affects presentation only and is never persisted or used as authority.
 
 `orchbee-tui`'s `src/localization.rs` owns locale selection and shared text over plain presentation parameters;
 feature copy lives in its `src/localization/<feature>.rs`. Features select status, menu, shortcut and
@@ -743,7 +743,7 @@ replaced. On macOS and Linux the bundle is created private to the user (mode `06
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `manifest.json`                        | `orchbee.diagnostics.bundle` v1, creation time, each section's `included`, `absent` or `unavailable` state, omitted log lines, omitted Host record lines, and Host record files that exist but could not be read                                         |
 | `versions.json`                        | Product version, environment stem, release flag, cohort identity and artifact digests, and whether each Session runs this Server                                                                                                                         |
-| `system.json`                          | Operating system, architecture, Windows product and build or macOS version, locale and its variable, and a closed terminal token                                                                                                                         |
+| `system.json`                          | Operating system, architecture, Windows product and build or macOS version, locale and what selected it, and a closed terminal token                                                                                                                     |
 | `config-check.json`                    | The `config check` document                                                                                                                                                                                                                              |
 | `sessions.json`                        | The `session list` document with states, each display name replaced by `<label>`                                                                                                                                                                         |
 | `config.toml`                          | The settings file, redacted                                                                                                                                                                                                                              |

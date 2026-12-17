@@ -24,7 +24,10 @@ fn main() {
     let code = match windows::launch() {
         Ok(code) => code,
         Err(failure) => {
-            let locale = localization::locale(|name| std::env::var_os(name));
+            let locale = localization::locale(
+                |name| std::env::var_os(name),
+                orchbee_local_runtime::read_windows_display_language,
+            );
             eprintln!("{}", localization::failure(locale, &failure));
             LOCAL_FAILURE
         }
@@ -35,7 +38,7 @@ fn main() {
 /// Exit code `4`: this platform cannot serve the request.
 #[cfg(not(windows))]
 fn main() {
-    let locale = localization::locale(|name| std::env::var_os(name));
+    let locale = localization::locale(|name| std::env::var_os(name), || None);
     eprintln!("{}", localization::unsupported_platform(locale));
     std::process::exit(4);
 }

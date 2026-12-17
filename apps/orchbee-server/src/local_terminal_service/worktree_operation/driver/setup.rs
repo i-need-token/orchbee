@@ -32,7 +32,11 @@ pub(super) fn repository(
     Some(Repository {
         defaults,
         common: source.common_directory.clone(),
-        locale: Locale::configured(preference, |key| std::env::var_os(key)),
+        locale: Locale::configured(
+            preference,
+            |key| std::env::var_os(key),
+            orchbee_local_runtime::read_windows_display_language,
+        ),
     })
 }
 

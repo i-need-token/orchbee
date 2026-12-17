@@ -240,8 +240,14 @@ fn locale_check_reports_the_selected_locale() {
         report.details["locale"]
     );
     assert!(
-        ["LC_ALL", "LC_MESSAGES", "LANG", "default"]
-            .contains(&report.details["source"].as_str().unwrap()),
+        [
+            "LC_ALL",
+            "LC_MESSAGES",
+            "LANG",
+            "windows-display-language",
+            "default"
+        ]
+        .contains(&report.details["source"].as_str().unwrap()),
         "source: {}",
         report.details["source"]
     );

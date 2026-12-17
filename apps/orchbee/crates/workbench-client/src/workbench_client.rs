@@ -461,7 +461,10 @@ impl mailbox::UiWake for UiWakeup {
 /// process runs.
 fn host_facts() -> host_facts::HostFacts {
     host_facts::HostFacts {
-        locale: crate::localization::select_locale(|name| std::env::var_os(name)),
+        locale: crate::localization::select_locale(
+            |name| std::env::var_os(name),
+            orchbee_local_runtime::read_windows_display_language,
+        ),
         home_environment: ["USERPROFILE", "HOMEDRIVE", "HOMEPATH", "HOME"]
             .into_iter()
             .filter_map(|name| std::env::var_os(name).map(|value| (name.to_owned(), value)))

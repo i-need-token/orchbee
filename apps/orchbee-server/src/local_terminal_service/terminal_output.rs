@@ -30,7 +30,11 @@ impl LocalTerminalService {
             .configuration
             .with_preferences(|values| values.locale)
             .unwrap_or_default();
-        Locale::configured(preference, |name| std::env::var_os(name))
+        Locale::configured(
+            preference,
+            |name| std::env::var_os(name),
+            orchbee_local_runtime::read_windows_display_language,
+        )
     }
 
     /// The seed a restored `presentation` shows before its program starts: its kept output and
