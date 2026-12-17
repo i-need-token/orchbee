@@ -2,9 +2,10 @@
 use super::error;
 use crate::cli::{Failure, FailureKind};
 use orchbee_workbench_protocol::{
-    ClientLayoutAdjustment, ClientLayoutChange, ClientSplitIdentity, PanelNode, Presentation,
-    Snapshot, Tab, TerminalPresentationId, WorkbenchLayoutNode, WorkbenchLayoutPresentation,
-    WorkbenchPanelId, WorkbenchPanelSplitDirection, WorkbenchTabId, WorkbenchTerminalContextId,
+    ClientLayoutAdjustment, ClientLayoutChange, ClientSplitIdentity, PanelContent, PanelNode,
+    Presentation, Snapshot, Tab, TerminalPresentationId, WorkbenchLayoutNode,
+    WorkbenchLayoutPresentation, WorkbenchPanelId, WorkbenchPanelSplitDirection, WorkbenchTabId,
+    WorkbenchTerminalContextId,
 };
 
 pub(super) fn tab<'a>(
@@ -19,13 +20,17 @@ pub(super) fn tab<'a>(
         .and_then(|entry| entry.tabs.iter().find(|tab| &tab.tab_id == id))
         .ok_or_else(changed)
 }
+/// The Tab `expected` names as `snapshot` holds it, when it differs from `expected` only by what its
+/// files and pages reported since; that Tab is returned as the new copy.
 pub(super) fn unchanged(
     snapshot: &Snapshot,
     context: &WorkbenchTerminalContextId,
     expected: &Tab,
-) -> Result<(), Failure> {
-    if tab(snapshot, context, &expected.tab_id)? == expected {
-        Ok(())
+) -> Result<Tab, Failure> {
+    let fresh = tab(snapshot, context, &expected.tab_id)?;
+    let candidate = with_content_reports(expected, fresh);
+    if &candidate == fresh {
+        Ok(candidate)
     } else {
         Err(changed())
     }
@@ -40,12 +45,51 @@ pub(super) fn unchanged_owned(
     expected: &Tab,
 ) -> Result<Tab, Failure> {
     let fresh = tab(snapshot, context, &expected.tab_id)?;
-    let candidate = with_launch_failures(expected, fresh);
+    let candidate = with_content_reports(&with_launch_failures(expected, fresh), fresh);
     if &candidate == fresh {
         Ok(candidate)
     } else {
         Err(changed())
     }
+}
+
+/// `expected` with what each of its files and pages reported in `fresh` since, which the Session
+/// records without anyone editing the layout: the view a window names for a file placed by its
+/// path, and the address and title a page shows as it loads. Nothing else is taken.
+pub(super) fn with_content_reports(expected: &Tab, fresh: &Tab) -> Tab {
+    fn fold(node: &mut PanelNode, fresh: &PanelNode) {
+        match node {
+            PanelNode::Panel(panel) => {
+                let Some(PanelNode::Panel(after)) = leaf(fresh, &panel.panel_id) else {
+                    return;
+                };
+                match (&mut panel.content, &after.content) {
+                    (PanelContent::File(file), PanelContent::File(after))
+                        if file.content_id == after.content_id && file.editor.is_none() =>
+                    {
+                        file.editor.clone_from(&after.editor);
+                    }
+                    (PanelContent::Web(page), PanelContent::Web(after))
+                        if page.content_id == after.content_id =>
+                    {
+                        if after.url.is_some() {
+                            page.url.clone_from(&after.url);
+                        }
+                        page.title.clone_from(&after.title);
+                    }
+                    _ => {}
+                }
+            }
+            PanelNode::Split { children, .. } => {
+                for slot in children.iter_mut() {
+                    fold(&mut slot.node, fresh);
+                }
+            }
+        }
+    }
+    let mut candidate = expected.clone();
+    fold(&mut candidate.root, &fresh.root);
+    candidate
 }
 
 /// `expected` with each launch failure `fresh` holds on a still-bound Presentation that `expected`
@@ -193,18 +237,22 @@ pub(super) fn materialized(
                 machine,
                 label,
                 editor,
-            } => matches!(actual, PanelNode::Panel(panel) if panel.content.file().is_some_and(|file| {
-                file.path.as_ref() == Some(path)
-                    && &file.machine == machine
-                    && file.label == label.as_str()
-                    && (editor.is_none() || &file.editor == editor)
-            })),
+            } => {
+                matches!(actual, PanelNode::Panel(panel) if panel.content.file().is_some_and(|file| {
+                    file.path.as_ref() == Some(path)
+                        && &file.machine == machine
+                        && file.label == label.as_str()
+                        && (editor.is_none() || &file.editor == editor)
+                }))
+            }
             // A page reports the address it lands on and its title as it loads.
-            WorkbenchLayoutNode::Web { machine, .. } => matches!(actual, PanelNode::Panel(panel) if panel.content.web().is_some_and(|web| {
-                &web.machine == machine
-                    && web.profile == orchbee_workbench_protocol::WebContentProfile::Default {}
-                    && web.opener.is_none()
-            })),
+            WorkbenchLayoutNode::Web { machine, .. } => {
+                matches!(actual, PanelNode::Panel(panel) if panel.content.web().is_some_and(|web| {
+                    &web.machine == machine
+                        && web.profile == orchbee_workbench_protocol::WebContentProfile::Default {}
+                        && web.opener.is_none()
+                }))
+            }
             WorkbenchLayoutNode::Split {
                 orientation,
                 children,
@@ -307,12 +355,37 @@ pub(super) fn bind(
             PanelNode::Panel(_) => Err(changed()),
         }
     }
-    let mut candidate = expected.clone();
+    let mut candidate = with_content_reports(expected, fresh);
     update(&mut candidate.root, &fresh.root, panel, presentation)?;
     if &candidate != fresh {
         return Err(changed());
     }
     Ok(candidate)
+}
+
+/// Whether a file or page that `plan` placed, at the Panels `panels` name in `root`, has reported
+/// anything since it was created: a window named the file's view, or the page reported where it
+/// landed or a title.
+pub(super) fn reported(
+    plan: &super::super::template::Plan,
+    panels: &[WorkbenchPanelId],
+    root: &PanelNode,
+) -> bool {
+    use super::super::template::{Content, Leaf};
+    panels.iter().zip(&plan.leaves).any(|(id, expected)| {
+        let Some(PanelNode::Panel(panel)) = leaf(root, id) else {
+            return false;
+        };
+        match (expected, &panel.content) {
+            (Leaf::Content(Content::File { .. }), PanelContent::File(file)) => {
+                file.editor.is_some()
+            }
+            (Leaf::Content(Content::Web { url, .. }), PanelContent::Web(page)) => {
+                &page.url != url || !page.title.as_str().is_empty()
+            }
+            _ => false,
+        }
+    })
 }
 
 pub(super) fn matches_template(
@@ -352,6 +425,26 @@ pub(super) fn matches_template(
             && actual["start"].as_bool() == Some(expected.start)
             && actual["label"].as_str() == expected.label.custom_label().map(|label| label.as_str())
     }
+    /// A file keeps what the layout named; a page keeps its machine, while its address is where
+    /// it landed.
+    fn content(expected: &super::super::template::Content, actual: &serde_json::Value) -> bool {
+        use super::super::template::Content;
+        match expected {
+            Content::File {
+                path,
+                machine,
+                label,
+            } => {
+                actual["kind"] == "file"
+                    && actual["path"] == serde_json::json!(path)
+                    && actual["machine"] == serde_json::json!(machine)
+                    && actual["label"].as_str() == Some(label.as_str())
+            }
+            Content::Web { machine, .. } => {
+                actual["kind"] == "web" && actual["machine"] == serde_json::json!(machine)
+            }
+        }
+    }
     let mut observed = Vec::new();
     leaves(root, &mut observed);
     observed.len() == panels.len()
@@ -364,14 +457,18 @@ pub(super) fn matches_template(
             let [actual] = nodes.as_slice() else {
                 return false;
             };
-            member(&expected.primary, &actual["primary"])
-                && actual["children"].as_array().is_some_and(|children| {
-                    children.len() == expected.children.len()
-                        && children
-                            .iter()
-                            .zip(&expected.children)
-                            .all(|(a, e)| member(e, a))
-                })
+            match expected {
+                super::super::template::Leaf::Terminal { primary, children } => {
+                    member(primary, &actual["primary"])
+                        && actual["children"].as_array().is_some_and(|actual| {
+                            actual.len() == children.len()
+                                && actual.iter().zip(children).all(|(a, e)| member(e, a))
+                        })
+                }
+                super::super::template::Leaf::Content(expected) => {
+                    content(expected, &actual["content"])
+                }
+            }
         })
 }
 #[cfg(test)]

@@ -4,22 +4,47 @@ mod object;
 pub(super) use member::Member;
 use object::Object;
 use orchbee_workbench_protocol::{
-    ClientSplitPath, ClientSplitRatio, PanelOrientation, WorkbenchLayoutNode,
-    WorkbenchLayoutTemplate, WorkbenchPanelSplitDirection,
+    ClientSplitPath, ClientSplitRatio, PanelOrientation, WebContentUrl, WorkbenchDirectoryPath,
+    WorkbenchLabel, WorkbenchLayoutNode, WorkbenchLayoutTemplate, WorkbenchPanelSplitDirection,
+    WorkbenchPlacement,
 };
 use serde_json::value::RawValue;
 
 pub(super) const MAX_BYTES: usize = 1024 * 1024;
 
+/// What a Panel of the layout holds: terminals to create, or a file or page to open.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) struct Leaf {
-    pub(super) primary: Member,
-    pub(super) children: Vec<Member>,
+pub(super) enum Leaf {
+    Terminal {
+        primary: Member,
+        children: Vec<Member>,
+    },
+    Content(Content),
 }
 impl Leaf {
+    /// The terminals the Panel holds, its primary first; none for a file or page.
     pub(super) fn members(&self) -> impl Iterator<Item = &Member> {
-        std::iter::once(&self.primary).chain(&self.children)
+        let (primary, children) = match self {
+            Self::Terminal { primary, children } => (Some(primary), children.as_slice()),
+            Self::Content(_) => (None, [].as_slice()),
+        };
+        primary.into_iter().chain(children)
     }
+}
+
+/// A file or page a version 2 export names: a file by its path, machine and label; a page by its
+/// address without query and fragment, or none for a blank page, and its machine.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) enum Content {
+    File {
+        path: WorkbenchDirectoryPath,
+        machine: WorkbenchPlacement,
+        label: WorkbenchLabel,
+    },
+    Web {
+        url: Option<WebContentUrl>,
+        machine: WorkbenchPlacement,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -49,12 +74,44 @@ pub(super) struct Plan {
     pub(super) splits: Vec<Split>,
 }
 
+impl Plan {
+    /// Whether a Panel of the layout holds a file.
+    pub(super) fn holds_file(&self) -> bool {
+        self.leaves
+            .iter()
+            .any(|leaf| matches!(leaf, Leaf::Content(Content::File { .. })))
+    }
+
+    /// Whether a Panel of the layout holds a page.
+    pub(super) fn holds_page(&self) -> bool {
+        self.leaves
+            .iter()
+            .any(|leaf| matches!(leaf, Leaf::Content(Content::Web { .. })))
+    }
+}
+
 impl Node {
     fn structural(&self) -> WorkbenchLayoutNode {
         match self {
-            Self::Panel(leaf) => WorkbenchLayoutNode::Panel {
-                primary: leaf.primary.structural(),
-                children: leaf.children.iter().map(Member::structural).collect(),
+            Self::Panel(Leaf::Terminal { primary, children }) => WorkbenchLayoutNode::Panel {
+                primary: primary.structural(),
+                children: children.iter().map(Member::structural).collect(),
+            },
+            // A window names the view of a file placed by its path, as opening it from its File
+            // Bar would.
+            Self::Panel(Leaf::Content(Content::File {
+                path,
+                machine,
+                label,
+            })) => WorkbenchLayoutNode::File {
+                path: path.clone(),
+                machine: machine.clone(),
+                label: label.clone(),
+                editor: None,
+            },
+            Self::Panel(Leaf::Content(Content::Web { url, machine })) => WorkbenchLayoutNode::Web {
+                url: url.clone(),
+                machine: machine.clone(),
             },
             Self::Split {
                 direction,
@@ -111,10 +168,11 @@ impl Node {
             match node {
                 Node::Panel(leaf) => {
                     *next += 1;
-                    if leaf.primary.automatic_name {
-                        leaf.primary.name =
-                            orchbee_workbench_protocol::WorkbenchLabel::parse(&next.to_string())
-                                .expect("bounded numeric label");
+                    if let Leaf::Terminal { primary, .. } = leaf
+                        && primary.automatic_name
+                    {
+                        primary.name = WorkbenchLabel::parse(&next.to_string())
+                            .expect("bounded numeric label");
                     }
                 }
                 Node::Split { first, second, .. } => {
@@ -141,8 +199,6 @@ pub(super) enum InputError {
     InvalidLayout,
     TooLarge,
     UnsupportedVersion(u32),
-    /// A Panel holds a file or a page, which applying a layout does not open.
-    ContentUnsupported,
     /// The layout describes a whole Workspace, which apply does not take.
     WorkspaceTemplate,
 }
@@ -152,7 +208,6 @@ impl InputError {
             Self::InvalidLayout => "invalid-layout",
             Self::TooLarge => "layout-too-large",
             Self::UnsupportedVersion(_) => "layout-version-unsupported",
-            Self::ContentUnsupported => super::model::CONTENT_UNSUPPORTED,
             Self::WorkspaceTemplate => "workspace-template-unsupported",
         }
     }
@@ -160,7 +215,7 @@ impl InputError {
     /// A valid layout this build cannot apply is refused; anything else is invalid input.
     pub(super) const fn kind(self) -> crate::cli::FailureKind {
         match self {
-            Self::ContentUnsupported | Self::WorkspaceTemplate => crate::cli::FailureKind::Denied,
+            Self::WorkspaceTemplate => crate::cli::FailureKind::Denied,
             Self::InvalidLayout | Self::TooLarge | Self::UnsupportedVersion(_) => {
                 crate::cli::FailureKind::InvalidUsage
             }
@@ -171,7 +226,6 @@ impl From<&'static str> for InputError {
     fn from(reason: &'static str) -> Self {
         match reason {
             "layout-too-large" => Self::TooLarge,
-            super::model::CONTENT_UNSUPPORTED => Self::ContentUnsupported,
             _ => Self::InvalidLayout,
         }
     }
@@ -298,9 +352,9 @@ fn node(
                     return Err("layout-too-large");
                 }
                 fields.decode::<orchbee_workbench_protocol::WorkbenchPanelId>("panelId")?;
-                content(Object::parse(&fields.take("content")?)?)?;
+                let content = content(Object::parse(&fields.take("content")?)?)?;
                 fields.finish()?;
-                return Err(super::model::CONTENT_UNSUPPORTED);
+                return Ok(Node::Panel(Leaf::Content(content)));
             }
             if current_export {
                 fields.require(&["panelId", "primary", "children"])?;
@@ -340,10 +394,10 @@ fn node(
                     Vec::new()
                 };
                 fields.finish()?;
-                Ok(Node::Panel(Leaf { primary, children }))
+                Ok(Node::Panel(Leaf::Terminal { primary, children }))
             } else {
                 let primary = member::parse(fields, false, false)?;
-                Ok(Node::Panel(Leaf {
+                Ok(Node::Panel(Leaf::Terminal {
                     primary,
                     children: Vec::new(),
                 }))
@@ -364,41 +418,35 @@ fn node(
             let first = fields.take("first")?;
             let second = fields.take("second")?;
             fields.finish()?;
-            let first = node(Object::parse(&first)?, depth + 1, count, grammar);
-            let second = node(Object::parse(&second)?, depth + 1, count, grammar);
-            match (first, second) {
-                (Ok(first), Ok(second)) => Ok(Node::Split {
-                    direction,
-                    ratio,
-                    first: Box::new(first),
-                    second: Box::new(second),
-                }),
-                // A refused content waits for the rest of the tree, which may still be invalid.
-                (Err(super::model::CONTENT_UNSUPPORTED), Err(error)) => Err(error),
-                (Err(error), _) | (Ok(_), Err(error)) => Err(error),
-            }
+            let first = node(Object::parse(&first)?, depth + 1, count, grammar)?;
+            let second = node(Object::parse(&second)?, depth + 1, count, grammar)?;
+            Ok(Node::Split {
+                direction,
+                ratio,
+                first: Box::new(first),
+                second: Box::new(second),
+            })
         }
         _ => Err("invalid-layout"),
     }
 }
 
-/// A file or page content as an export writes it, read in full so that a malformed one is
-/// invalid rather than refused.
-fn content(mut fields: Object) -> Result<(), &'static str> {
-    use orchbee_workbench_protocol::{WebContentUrl, WorkbenchDirectoryPath, WorkbenchPlacement};
-    match fields.string("kind")?.as_str() {
-        "file" => {
-            fields.decode::<WorkbenchDirectoryPath>("path")?;
-            fields.decode::<WorkbenchPlacement>("machine")?;
-            fields.string("label")?;
-        }
-        "web" => {
-            fields.decode::<Option<WebContentUrl>>("url")?;
-            fields.decode::<WorkbenchPlacement>("machine")?;
-        }
+/// A file or page content as an export writes it.
+fn content(mut fields: Object) -> Result<Content, &'static str> {
+    let content = match fields.string("kind")?.as_str() {
+        "file" => Content::File {
+            path: fields.decode("path")?,
+            machine: fields.decode("machine")?,
+            label: WorkbenchLabel::parse(&fields.string("label")?).map_err(|_| "invalid-layout")?,
+        },
+        "web" => Content::Web {
+            url: fields.decode("url")?,
+            machine: fields.decode("machine")?,
+        },
         _ => return Err("invalid-layout"),
-    }
-    fields.finish()
+    };
+    fields.finish()?;
+    Ok(content)
 }
 
 #[cfg(test)]

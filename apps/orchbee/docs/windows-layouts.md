@@ -58,8 +58,12 @@ atomic process snapshot. A final canonical revision check rejects interleaved me
 `layout apply (--file <path> | --stdin) [--tab <target> --confirm | --workspace <target>] [--label <label>] [--client <id>] [--focus | --no-focus]
 [--timeout <milliseconds>] [--format text|json]` creates a new Tab or replaces the selected Tab.
 An omitted destination opens the new Tab in the caller's Area of Tabs, else in the selected
-Client's focused one. Apply opens only terminals: replacing a Tab with a Panel holding a file or a
-page is refused with `denied` and reason `content-unsupported` before any effect. Replacement requires confirmation; exported
+Client's focused one. Apply opens a Tab layout's terminals, files and pages: a file by its path,
+machine and label, whose view a window names as opening it from the File Bar would; a page at its
+exported address, or blank, on its machine in the Default profile. A Session that does not list
+`workbench-areas` for files or `workbench-web-pages` for pages is refused with `incompatible` and
+`content-unsupported` before any effect, and the Session refuses pages as `content.web.open` does,
+with `url-invalid`, `agent-pages-disabled` or `resource-limit`. Replacement requires confirmation; exported
 IDs never select a destination or reuse processes. Explicit destinations without `--client` or
 `--focus` run headlessly (v1), including confirmed replacement. Ratios use the shared Server CAS.
 An omitted destination, `--client` or `--focus` requires a Ready Client (v1). Default focus is false;
@@ -70,8 +74,7 @@ Acquire the entire file or inherited noninteractive stdin before effects, with o
 and the export bounds. Accept v1 and v2 native export envelopes, descriptions containing root or bare
 nodes. Native envelopes require all fields and exact shapes of their version; other versions return
 `layout-version-unsupported` and other shapes `invalid-layout`, both typed layout-input errors. No migration occurs.
-A v2 layout with a Panel holding a file or a page is refused with `denied` and `content-unsupported`,
-and a v2 Workspace layout with `denied` and `workspace-template-unsupported`, both before any effect. A Panel
+A v2 Workspace layout is refused with `denied` and `workspace-template-unsupported` before any effect. A Panel
 `rightClick` of `orchbee` or `panel`, written by earlier builds, is accepted and ignored. Flat `type:panel` templates describe one starting primary with numeric fallback names;
 layout identity fields use camelCase. Structured members preserve their fallback names, labels and start intent.
 Description IDs and focus and maximized state remain descriptive; new layouts start unmaximized. Mixing flat launch
@@ -101,10 +104,18 @@ pipe reader's start moves that deadline, and its recovery reserve, later by the 
 permits only that exact unbound-to-bound change in the owned tree, plus the launch failure the
 Server records on that binding in its next revision when the launch fails; that member reports
 `launch-failed`, and recovery still closes the owned Tab. No concurrent topology or label edit is
-adopted. The original replacement target is also fenced. Apply exact split identities and
-ratios, then verify readiness. Required focus is acknowledged before old-Tab Close. Close acceptance
+adopted. The original replacement target is also fenced. Both fences take what the Session records
+without anyone editing the layout: the view a window names for a file placed by its path, and the
+address and title a page reports as it loads. A step the Server refuses only because the Session
+moved on applied nothing and goes again at a fresh revision, as does an observation the Session
+outran: always while the fresh read took such a report, since windows and pages keep reporting
+while a layout loads, and otherwise at most three times. Apply exact split identities and
+ratios, then verify readiness. Required focus is acknowledged before old-Tab Close, which the Server
+refuses with `content-unsaved` while a window holds unsaved changes to a file of the old Tab and
+with `page-unsaved` while a page of it asks before it is left. Close acceptance
 is not completion: observe retained Closed status and, when a Client is selected, its publication before success. Final
-observation rechecks topology, labels, member order/start intent and ratios.
+observation rechecks topology, labels, member order/start intent, ratios, and each file's path,
+machine and label and each page's machine.
 
 Before readiness, definite failure may close only the exact unchanged owned Tab. Concurrent edits
 or unknown outcomes preserve resources and explicit incomplete receipts. Recovery uses a reserved
@@ -125,7 +136,8 @@ remain localized. Group/pin roundtrip and complete saved-focus restoration remai
 
 The pure template/projector owns shape, bounds, member intent and identity-free reconstruction.
 The Server owns canonical membership and launches; the Client owns view observations. The CLI
-adapter owns exact binding joins, send-once submission, ownership fences, cancellation and cleanup.
+adapter owns exact binding joins, submission that never replays a request, ownership fences,
+cancellation and cleanup.
 Shared ratios persist in the current version 1 checkpoint and catalog; no dependency is introduced. Mixed releases require a matched private cohort.
 
 Headless export, topology reads, ratio changes, pair swaps and apply reuse existing Server transitions; no virtual viewport, new canonical mutation or hidden

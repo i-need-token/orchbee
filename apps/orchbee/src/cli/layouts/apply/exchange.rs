@@ -6,6 +6,7 @@ use crate::{
 };
 use orchbee_workbench_protocol::{
     ProtocolVersion, Snapshot, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
+    WorkbenchRejectionReason,
 };
 use serde_json::{Value, json};
 use std::{io, time::Instant};
@@ -37,18 +38,40 @@ pub(super) fn submit(
             let outcome = *outcome;
             let result = json!(outcome);
             let failure = match &outcome {
-                WorkbenchCommandOutcome::Denied {} => Some(FailureKind::Denied),
-                WorkbenchCommandOutcome::Rejected { .. } => Some(FailureKind::Rejected),
+                WorkbenchCommandOutcome::Denied {} => {
+                    Some(error(FailureKind::Denied, "layout-changed"))
+                }
+                // Refused before anything applied only because the Session moved on.
+                WorkbenchCommandOutcome::Rejected {
+                    reason: WorkbenchRejectionReason::RevisionMismatch,
+                    ..
+                } => Some(error(FailureKind::Rejected, "layout-changed").mark_stale_view()),
+                // A page of the layout that no page can show, or that this Session does not let
+                // an Agent open.
+                WorkbenchCommandOutcome::Rejected {
+                    reason:
+                        reason @ (WorkbenchRejectionReason::UrlInvalid
+                        | WorkbenchRejectionReason::AgentPagesDisabled
+                        | WorkbenchRejectionReason::ResourceLimit),
+                    ..
+                } => Some(error(
+                    FailureKind::Rejected,
+                    match reason {
+                        WorkbenchRejectionReason::UrlInvalid => "url-invalid",
+                        WorkbenchRejectionReason::AgentPagesDisabled => "agent-pages-disabled",
+                        _ => "resource-limit",
+                    },
+                )),
+                WorkbenchCommandOutcome::Rejected { .. } => {
+                    Some(error(FailureKind::Rejected, "layout-changed"))
+                }
                 WorkbenchCommandOutcome::Unavailable { .. } => {
-                    Some(FailureKind::ServiceUnavailable)
+                    Some(error(FailureKind::ServiceUnavailable, "layout-changed"))
                 }
                 // This step consumes its specific mutation receipt; other command results cannot confirm the requested postcondition.
                 _ => None,
             };
-            (
-                result,
-                failure.map_or_else(|| Ok(outcome), |kind| Err(error(kind, "layout-changed"))),
-            )
+            (result, failure.map_or_else(|| Ok(outcome), Err))
         }
         CreationSubmission::NotSubmitted { kind, reason } => {
             let failure = match kind {

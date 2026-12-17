@@ -11,6 +11,12 @@ fn split(first: Value, second: Value) -> Value {
 fn parse_value(value: Value) -> Result<Node, InputError> {
     parse(&serde_json::to_vec(&value).expect("fixture"))
 }
+fn primary(leaf: &Leaf) -> &Member {
+    leaf.members().next().expect("terminal Panel")
+}
+fn children(leaf: &Leaf) -> Vec<&Member> {
+    leaf.members().skip(1).collect()
+}
 
 #[test]
 fn exports_and_templates_keep_literal_launch_values_without_reusing_ids() {
@@ -22,11 +28,11 @@ fn exports_and_templates_keep_literal_launch_values_without_reusing_ids() {
         panic!("leaf")
     };
     assert_eq!(
-        leaf.primary.label.custom_label().expect("manual").as_str(),
+        primary(leaf).label.custom_label().expect("manual").as_str(),
         "中文"
     );
-    assert_eq!(leaf.primary.command.as_ref().expect("argv")[3], "");
-    assert_eq!(leaf.primary.environment.entries()[1].1, "$(not executed)");
+    assert_eq!(primary(leaf).command.as_ref().expect("argv")[3], "");
+    assert_eq!(primary(leaf).environment.entries()[1].1, "$(not executed)");
     assert_eq!(
         parse_value(json!({"workspaceId":"7".repeat(32), "tabId":"4".repeat(32),
         "maximized":true,"focusedPanelId":"5".repeat(32),"root":root}))
@@ -44,8 +50,8 @@ fn exports_and_templates_keep_literal_launch_values_without_reusing_ids() {
     let plan = parse(&bytes)
         .expect("current native envelope and BOM")
         .plan();
-    assert_eq!(plan.leaves[0].primary.name.as_str(), "Retained");
-    assert!(!plan.leaves[0].primary.start);
+    assert_eq!(primary(&plan.leaves[0]).name.as_str(), "Retained");
+    assert!(!primary(&plan.leaves[0]).start);
     let mut earlier = export.clone();
     earlier["result"]["layout"]["root"]["rightClick"] = json!("orchbee");
     assert_eq!(parse_value(earlier), parse_value(export.clone()));
@@ -91,10 +97,10 @@ fn exports_and_templates_keep_literal_launch_values_without_reusing_ids() {
     assert_eq!(parse_value(invalid), Err(InputError::InvalidLayout));
 }
 
-/// Version 2 reads a terminal Tab exactly as version 1 does, and refuses, before any effect, what
-/// apply cannot open: a Panel holding a file or a page, and a whole Workspace.
+/// Version 2 reads a terminal Tab as version 1 does, and a Panel holding a file or a page as that
+/// content, which the layout creates by its path or its address; a whole Workspace is refused.
 #[test]
-fn version_two_applies_terminal_tabs_and_refuses_contents_and_workspaces() {
+fn version_two_reads_files_and_pages_and_refuses_workspaces() {
     let terminal = json!({"type":"panel","panelId":"5".repeat(32),"children":[],
         "primary":{"presentationId":"6".repeat(32),"name":"Shell","label":null,"cwd":null,
             "command":null,"env":{},"start":false}});
@@ -112,22 +118,28 @@ fn version_two_applies_terminal_tabs_and_refuses_contents_and_workspaces() {
     let file = json!({"type":"panel","panelId":"8".repeat(32),
         "content":{"kind":"file","path":"C:\\notes.md","machine":"local","label":"notes.md"}});
     let page = json!({"type":"panel","panelId":"9".repeat(32),
-        "content":{"kind":"web","url":null,"machine":"a".repeat(32)}});
-    for content in [file.clone(), page] {
-        assert_eq!(
-            parse_value(export(2, split(terminal.clone(), content.clone()))),
-            Err(InputError::ContentUnsupported)
-        );
-        // Version 1 never named a content, and a malformed one is invalid, not refused.
+        "content":{"kind":"web","url":"http://localhost:5173/docs","machine":"a".repeat(32)}});
+    let plan = parse_value(export(
+        2,
+        split(file.clone(), split(page.clone(), terminal.clone())),
+    ))
+    .expect("files and pages")
+    .plan();
+    let root = serde_json::to_value(plan.layout.root()).expect("layout");
+    assert_eq!(
+        root["children"][0],
+        json!({"kind":"file","path":"C:\\notes.md","machine":"local","label":"notes.md"})
+    );
+    assert_eq!(
+        root["children"][1]["children"][0],
+        json!({"kind":"web","url":"http://localhost:5173/docs","machine":"a".repeat(32)})
+    );
+    assert!(plan.holds_file() && plan.holds_page());
+    assert_eq!(plan.leaves[0].members().count(), 0);
+    for content in [file, page] {
+        // Version 1 never named a content, and a malformed one is invalid.
         assert_eq!(
             parse_value(export(1, split(terminal.clone(), content.clone()))),
-            Err(InputError::InvalidLayout)
-        );
-        // The rest of the tree is still read: an invalid sibling is invalid input.
-        let mut sibling = terminal.clone();
-        sibling["primary"]["extra"] = json!(true);
-        assert_eq!(
-            parse_value(export(2, split(content.clone(), sibling))),
             Err(InputError::InvalidLayout)
         );
         let mut malformed = content;
@@ -159,7 +171,7 @@ fn nested_plan_creates_each_leaf_once_and_preserves_order_paths_and_ratios() {
     assert_eq!(
         plan.leaves
             .iter()
-            .map(|leaf| leaf.primary.label.custom_label().expect("name").as_str())
+            .map(|leaf| primary(leaf).label.custom_label().expect("name").as_str())
             .collect::<Vec<_>>(),
         ["A", "C", "B", "D"]
     );
@@ -266,10 +278,10 @@ fn structured_members_preserve_unbound_intent_and_validate_all_children_before_e
     let input = json!({"type":"panel","primary":member,
         "children":[{"name":"Agent","start":true,"command":["pwsh","","literal"],"env":{"CHILD_VALUE":"secret"}}]});
     let plan = parse_value(input.clone()).unwrap().plan();
-    assert!(!plan.leaves[0].primary.start);
-    assert!(plan.leaves[0].children[0].start);
+    assert!(!primary(&plan.leaves[0]).start);
+    assert!(children(&plan.leaves[0])[0].start);
     assert_eq!(
-        plan.leaves[0].children[0].environment.entries()[0].1,
+        children(&plan.leaves[0])[0].environment.entries()[0].1,
         "secret"
     );
     for (path, value) in [
@@ -296,9 +308,7 @@ fn structured_members_preserve_unbound_intent_and_validate_all_children_before_e
     let mut max = input;
     max["children"] = json!(vec![json!({"name":"Empty","start":false}); 16]);
     assert_eq!(
-        parse_value(max.clone()).unwrap().plan().leaves[0]
-            .children
-            .len(),
+        children(&parse_value(max.clone()).unwrap().plan().leaves[0]).len(),
         16
     );
     max["children"]

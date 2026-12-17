@@ -1,7 +1,7 @@
 //! Await retained Close completion; recovery closes only an unchanged workflow-owned Tab.
 use super::{Engine, error, ownership};
 use crate::{
-    cli::{Failure, FailureKind, mutation, query},
+    cli::{Failure, FailureKind, mutation, query, stale_retry},
     local_client::LocalClient,
 };
 use orchbee_workbench_protocol::{
@@ -90,30 +90,54 @@ impl Engine<'_> {
         if Instant::now() >= self.total_deadline {
             return Err(error(FailureKind::Timeout, "recovery-expired"));
         }
-        // A latched user cancellation cannot interrupt the bounded compensating Close itself.
-        // A fresh admission avoids replaying on a retired or uncertain original connection.
-        let (mut client, snapshot) = query::stream_snapshot(self.total_deadline, None)?;
-        if snapshot.session_id != self.snapshot.session_id {
-            return Err(error(FailureKind::Denied, "ownership-unverified"));
-        }
-        // A launch that failed after the last owned read leaves its failure on the binding.
-        ownership::unchanged_owned(&snapshot, &self.destination.context, expected)?;
-        let result = mutation::submit_action(
-            &mut client,
-            &snapshot,
-            WorkbenchAction::TabClose {
-                terminal_context_id: self.destination.context.clone(),
-                tab_id: expected.tab_id.clone(),
-                leave_confirmed: false,
-            },
-            self.total_deadline,
-            None,
-        );
-        match &result {
-            Ok(receipt) => self.receipt.record("rollback", receipt.document()),
-            Err(failure) => self.receipt.record("rollback", failure.document()),
-        }
-        let receipt = result?;
+        let mut owned = expected.clone();
+        let mut retries = 0;
+        let mut refused = None;
+        let (mut client, snapshot, receipt) = loop {
+            if Instant::now() >= self.total_deadline {
+                return Err(error(FailureKind::Timeout, "recovery-expired"));
+            }
+            // A latched user cancellation cannot interrupt the bounded compensating Close itself.
+            // A fresh admission avoids replaying on a retired or uncertain original connection.
+            let (mut client, snapshot) = query::stream_snapshot(self.total_deadline, None)?;
+            if snapshot.session_id != self.snapshot.session_id {
+                return Err(error(FailureKind::Denied, "ownership-unverified"));
+            }
+            // A launch that failed after the last owned read leaves its failure on the binding,
+            // and its files and pages what they reported.
+            let fresh = ownership::unchanged_owned(&snapshot, &self.destination.context, &owned)?;
+            // A Close refused only because the Session moved on goes again, as the engine's
+            // steps do.
+            if let Some(failure) = refused.take()
+                && fresh == owned
+            {
+                retries += 1;
+                if retries > stale_retry::RETRIES {
+                    return Err(failure);
+                }
+            }
+            owned = fresh;
+            let result = mutation::submit_action(
+                &mut client,
+                &snapshot,
+                WorkbenchAction::TabClose {
+                    terminal_context_id: self.destination.context.clone(),
+                    tab_id: owned.tab_id.clone(),
+                    leave_confirmed: false,
+                },
+                self.total_deadline,
+                None,
+            );
+            match &result {
+                Ok(receipt) => self.receipt.record("rollback", receipt.document()),
+                Err(failure) => self.receipt.record("rollback", failure.document()),
+            }
+            match result {
+                Ok(receipt) => break (client, snapshot, receipt),
+                Err(failure) if stale_retry::stale(&failure) => refused = Some(failure),
+                Err(failure) => return Err(failure),
+            }
+        };
         let close = receipt
             .close_request_id()
             .and_then(|id| WorkbenchRequestId::parse(id).ok())
