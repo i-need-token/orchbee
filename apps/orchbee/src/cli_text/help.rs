@@ -191,6 +191,10 @@ impl super::CliText {
                 "Split, arrange and control terminal panels.",
                 "拆分、排列和操作终端面板。",
             ),
+            HelpTopic::Family(Family::Content) => (
+                "Move, show and close one Panel content: a terminal, a file or a page.",
+                "移动、显示和关闭一项面板内容：终端、文件或网页。",
+            ),
             HelpTopic::Family(Family::Terminal) => (
                 "Read terminal output and send input.",
                 "读取终端输出并发送输入。",
@@ -439,6 +443,18 @@ impl super::CliText {
             HelpTopic::Command(CommandPath::PanelMove) => (
                 "Move a panel to another location.",
                 "将面板移动到其他位置。",
+            ),
+            HelpTopic::Command(CommandPath::ContentMove) => (
+                "Move a Panel content into a Panel of its own elsewhere.",
+                "将面板内容移到别处它自己的面板中。",
+            ),
+            HelpTopic::Command(CommandPath::ContentFocus) => (
+                "Show one Panel content in a client and focus it.",
+                "在客户端中显示一项面板内容并聚焦它。",
+            ),
+            HelpTopic::Command(CommandPath::ContentClose) => (
+                "Close a Panel content and its Panel.",
+                "关闭一项面板内容及其面板。",
             ),
             HelpTopic::Command(CommandPath::TerminalList) => {
                 ("List available terminals.", "列出可用终端。")

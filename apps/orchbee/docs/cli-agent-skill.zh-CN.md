@@ -86,6 +86,8 @@ orchbee panel split <panel-id> --direction right
 
 `panel create-terminal --child` 创建子终端；`terminal focus <terminal>` 在客户端中显示面板的一个终端（主终端或子终端）并聚焦它；`terminal close <terminal> --confirm` 单独关闭一个子终端，面板的主终端只能通过 `panel close` 随面板一起关闭。使用 `workspace`/`tab` move、`panel move --into-tab <tab>`/`swap`、`layout`、`panel resize`、`panel maximize` 和 focus 命令安排布局。客户端 focus 控制 TUI 选择，不激活操作系统窗口。选择当前目标或布局路径前，先阅读命令帮助。
 
+`content move <content>` 把面板里的那一项内容（终端、文件或网页）移进它自己的面板：带 `--into-tab <tab>` 时，同时给 `--target-panel <panel>` 和 `--direction` 则放在该面板旁，只给 `--direction` 则放在整个标签页的那一侧，否则放在标签页最右侧；带 `--new-tab` 时作为新标签页，放在它所在的标签页区域、`--area <area>` 指定的区域，或 `--workspace <workspace>` 的第一个区域；带 `--float` 时放进一个新浮窗。`content focus <content>` 在客户端中显示一项内容并聚焦它。`content close <content> --confirm` 关闭一项内容及其面板；某个窗口中有未保存修改的文件会以 `content-unsaved` 拒绝并保持打开。内容和区域的 ID，或它们的 `@content:` 与 `@area:` 句柄，从 `workspace layout` 获取。
+
 ## 发送输入并读取输出
 
 `terminal run <terminal-id> "git status"` 提交一条字面命令并发送 Enter。配合 `--wait` 或 `--capture` 时，可用 `--file <path>` 或 `--stdin` 读取命令，命令里的引号和 `$` 无需为你自己的 Shell 转义。`terminal send` 接受 `--text`、`--file`、`--stdin` 之一，可添加 `--paste`/`--enter`，或使用声明的按键。按键有序，最多接受 64 个。文件与 stdin 在本地读取，路由到已保存机器时也一样。来源读取上限为 1 MiB；形成的 paste 与 argv 仍受其声明的更小边界约束。

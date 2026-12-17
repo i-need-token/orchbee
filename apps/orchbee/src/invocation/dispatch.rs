@@ -8,7 +8,7 @@ use super::{
     RuntimeStatusScope, Target, TerminalListFilter, UsageContext, UsageReason,
     agent_after_revision_option, agent_limit_option, agent_selector, agent_until_option,
     agent_wait_timeout_option, business_options, check_scope, client_control, close_wait,
-    configured_commands, confirm_option_required, creation, diagnostics, events, grammar,
+    configured_commands, confirm_option_required, content, creation, diagnostics, events, grammar,
     label_option, layouts, lent, machine_change, machines, missing_command, missing_required,
     mutation, named_sessions, operation, pane_graphics, panel_agent, panel_metadata,
     panel_move_destination, panel_relocation, panel_terminal_creation, parse_send_key, path_option,
@@ -47,13 +47,14 @@ pub(super) fn resolve_words(
         ["lent", ..] => lent::parse(words, options, envelope),
         ["client", ..]
         | ["layout", ..]
-        | ["agent" | "terminal", "focus", ..]
+        | ["agent" | "terminal" | "content", "focus", ..]
         | ["workspace" | "tab", "focus", ..]
         | [
             "panel",
             "focus" | "maximize" | "layout" | "neighbor" | "edges" | "resize" | "swap",
             ..,
         ] => client_control::parse(words, options, envelope),
+        ["content", ..] => content::parse(words, options, envelope),
 
         [] => {
             // Bare invocation keeps TUI; a selected format or any option

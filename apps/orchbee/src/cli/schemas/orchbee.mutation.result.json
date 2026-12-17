@@ -23,6 +23,8 @@
 			"properties": {
 				"action": {
 					"enum": [
+						"content.close",
+						"content.move",
 						"launch-profile.create",
 						"launch-profile.delete",
 						"panel.close",
@@ -80,6 +82,9 @@
 					"$ref": "#/$defs/id"
 				},
 				"panelId": {
+					"$ref": "#/$defs/id"
+				},
+				"contentId": {
 					"$ref": "#/$defs/id"
 				},
 				"newPanelId": {
@@ -252,6 +257,19 @@
 					},
 					"then": {
 						"required": ["terminalContextId", "tabId", "panelId", "presentationId"]
+					}
+				},
+				{
+					"if": {
+						"properties": {
+							"action": {
+								"enum": ["content.move", "content.close"]
+							}
+						},
+						"required": ["action"]
+					},
+					"then": {
+						"required": ["contentId", "terminalContextId", "tabId", "panelId"]
 					}
 				},
 				{

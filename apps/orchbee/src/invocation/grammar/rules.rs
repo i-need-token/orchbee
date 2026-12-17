@@ -201,6 +201,55 @@ const CONFLICTS: &[Conflict] = &[
         incompatible: &["--focus"],
     },
     Conflict {
+        commands: &[CommandPath::ContentMove],
+        flags: &["--into-tab"],
+        incompatible: &["--new-tab", "--float", "--area", "--workspace"],
+    },
+    Conflict {
+        commands: &[CommandPath::ContentMove],
+        flags: &["--new-tab"],
+        incompatible: &["--into-tab", "--float", "--target-panel", "--direction"],
+    },
+    Conflict {
+        commands: &[CommandPath::ContentMove],
+        flags: &["--float"],
+        incompatible: &[
+            "--into-tab",
+            "--new-tab",
+            "--target-panel",
+            "--direction",
+            "--area",
+            "--workspace",
+        ],
+    },
+    Conflict {
+        commands: &[CommandPath::ContentMove],
+        flags: &["--target-panel", "--direction"],
+        incompatible: &["--new-tab", "--float", "--area", "--workspace"],
+    },
+    Conflict {
+        commands: &[CommandPath::ContentMove],
+        flags: &["--area"],
+        incompatible: &[
+            "--workspace",
+            "--into-tab",
+            "--float",
+            "--target-panel",
+            "--direction",
+        ],
+    },
+    Conflict {
+        commands: &[CommandPath::ContentMove],
+        flags: &["--workspace"],
+        incompatible: &[
+            "--area",
+            "--into-tab",
+            "--float",
+            "--target-panel",
+            "--direction",
+        ],
+    },
+    Conflict {
         commands: &[CommandPath::WorktreeCreate, CommandPath::WorktreeOpen],
         flags: &["--focus"],
         incompatible: &["--no-focus", "--detach"],
@@ -824,6 +873,26 @@ const REQUIREMENTS: &[Requirement] = &[
         commands: &[CommandPath::AgentStart],
         flag: "--client",
         any: &["--focus"],
+    },
+    Requirement {
+        commands: &[CommandPath::ContentMove],
+        flag: "--target-panel",
+        any: &["--into-tab"],
+    },
+    Requirement {
+        commands: &[CommandPath::ContentMove],
+        flag: "--direction",
+        any: &["--into-tab"],
+    },
+    Requirement {
+        commands: &[CommandPath::ContentMove],
+        flag: "--area",
+        any: &["--new-tab"],
+    },
+    Requirement {
+        commands: &[CommandPath::ContentMove],
+        flag: "--workspace",
+        any: &["--new-tab"],
     },
 ];
 pub(super) fn requirements(command: &CommandSpec) -> impl Iterator<Item = &'static Requirement> {

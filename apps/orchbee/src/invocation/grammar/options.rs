@@ -878,6 +878,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::WorktreeList,
             CommandPath::WorktreeCreate,
             CommandPath::WorktreeOpen,
+            CommandPath::ContentFocus,
         ],
         role: OptionRole::Business,
         value: Some("filter"),
@@ -1151,6 +1152,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::WorktreeCreate,
             CommandPath::WorktreeOpen,
             CommandPath::WorktreeRemove,
+            CommandPath::ContentMove,
         ],
         role: OptionRole::Business,
         value: Some("filter"),
@@ -1288,6 +1290,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::PanelSwap,
             CommandPath::PanelSplit,
             CommandPath::PanelMove,
+            CommandPath::ContentMove,
         ],
         role: OptionRole::Business,
         value: Some("direction"),
@@ -1477,6 +1480,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::Uninstall,
             CommandPath::MachineRemove,
             CommandPath::LentClose,
+            CommandPath::ContentClose,
         ],
         role: OptionRole::Business,
         value: None,
@@ -1575,7 +1579,11 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         values: &[],
         closed_values: false,
         string_rule: None,
-        commands: &[CommandPath::PanelMove, CommandPath::PluginPaneOpen],
+        commands: &[
+            CommandPath::PanelMove,
+            CommandPath::PluginPaneOpen,
+            CommandPath::ContentMove,
+        ],
         role: OptionRole::Business,
         value: Some("filter"),
         repeatable: false,
@@ -1591,7 +1599,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         values: &[],
         closed_values: false,
         string_rule: None,
-        commands: &[CommandPath::PanelMove],
+        commands: &[CommandPath::PanelMove, CommandPath::ContentMove],
         role: OptionRole::Business,
         value: Some("filter"),
         repeatable: false,
@@ -1607,7 +1615,11 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         values: &[],
         closed_values: false,
         string_rule: None,
-        commands: &[CommandPath::PanelMove, CommandPath::AgentStart],
+        commands: &[
+            CommandPath::PanelMove,
+            CommandPath::AgentStart,
+            CommandPath::ContentMove,
+        ],
         role: OptionRole::Business,
         value: None,
         repeatable: false,
@@ -1615,6 +1627,38 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         help: None,
         apply: |options, _, _| {
             options.new_tab = true;
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--area",
+        values: &[],
+        closed_values: false,
+        string_rule: None,
+        commands: &[CommandPath::ContentMove],
+        role: OptionRole::Business,
+        value: Some("filter"),
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, value, _| {
+            options.area = Some(value);
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--float",
+        values: &[],
+        closed_values: false,
+        string_rule: None,
+        commands: &[CommandPath::ContentMove],
+        role: OptionRole::Business,
+        value: None,
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, _, _| {
+            options.float = true;
             Ok(())
         },
     },
@@ -1906,6 +1950,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::WorktreeCreate,
             CommandPath::WorktreeOpen,
             CommandPath::WorktreeRemove,
+            CommandPath::ContentFocus,
         ],
         role: OptionRole::Business,
         value: Some("filter"),

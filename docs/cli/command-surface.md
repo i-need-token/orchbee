@@ -106,8 +106,11 @@ Key modifiers use `ctrl+`, `alt+`,
 ## Targets and filters
 
 - A `<target>` accepts a complete typed identifier or a stable compact identity
-  `@<kind>:0x<hex>`. The kind is `project`, `workspace`, `tab`, `panel` or `terminal`;
-  hex contains every significant digit of that nonzero 128-bit ID, lowercase, without leading
+  `@<kind>:0x<hex>`. The kind is `project`, `workspace`, `tab`, `panel`, `terminal`, `area` or
+  `content`. An `area` is an Area of Tabs by its Terminal Context ID or the File Bar by its Area
+  ID, and a `content` is a terminal content by its main terminal's ID or a file or page by its
+  content ID; a Server allocates all of them from one counter, so they never meet. The hex
+  contains every significant digit of that nonzero 128-bit ID, lowercase, without leading
   zeros (1–32 digits). Resolution pads with leading zeros and compares the exact identity.
   Human lists and candidate diagnostics print this stable form; JSON retains canonical IDs.
 - Recognized selector kinds must match the operand's resource. Empty, uppercase, malformed,

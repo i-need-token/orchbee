@@ -24,6 +24,7 @@ use orchbee_client_exchange::{
         WorkbenchWorkspaceCloseResumeSubmission, WorkbenchWorkspaceCloseSubmission,
         WorkspaceGitError, WorkspaceIdleReadError, WorktreeExchangeError, WorktreeListReadError,
         WorktreeRemovalFactsReadError,
+        area_command::{WorkbenchAreaCommandRequest, WorkbenchAreaCommandSubmission},
         client_view::ClientViewExchangeError,
         creation::{CreationRequest, CreationSubmission},
         label_rename::WorkbenchLabelRenameSubmission,
@@ -475,6 +476,18 @@ impl LocalClient {
     ) -> WorkbenchPanelRelocateSubmission {
         self.exchanges(wake)
             .submit_workbench_panel_relocate(request, deadline)
+    }
+
+    /// Runs `Exchanges::submit_workbench_area_command` over this client, with `wake` joined to every
+    /// wait.
+    pub fn submit_workbench_area_command_with_wake(
+        &mut self,
+        request: WorkbenchAreaCommandRequest,
+        deadline: Instant,
+        wake: Option<LocalIo<'_>>,
+    ) -> WorkbenchAreaCommandSubmission {
+        self.exchanges(wake)
+            .submit_workbench_area_command(request, deadline)
     }
 
     /// Runs `Exchanges::submit_workbench_panel_split` over this client.

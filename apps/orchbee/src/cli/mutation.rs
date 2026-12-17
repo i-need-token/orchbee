@@ -371,12 +371,12 @@ mod workflow {
     use orchbee_workbench_protocol::{
         LaunchProfileId, PanelNode, Project, ProtocolVersion, SessionId, Snapshot, Tab,
         TerminalContext, TerminalPresentationId, WorkbenchAction, WorkbenchCommand,
-        WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason, WorkbenchPanelId,
-        WorkbenchPanelRelocateDestination, WorkbenchPanelSplitDirection, WorkbenchProjectId,
-        WorkbenchRejectionReason, WorkbenchRequestId, WorkbenchRevision, WorkbenchTabId,
-        WorkbenchTabMoveDirection, WorkbenchTerminalContextId, WorkbenchTerminalFailureReason,
-        WorkbenchTerminalOutcome, WorkbenchTerminalUnavailableReason, WorkbenchWireError,
-        Workspace,
+        WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason, WorkbenchContentId,
+        WorkbenchContentMoveDestination, WorkbenchPanelId, WorkbenchPanelRelocateDestination,
+        WorkbenchPanelSplitDirection, WorkbenchProjectId, WorkbenchRejectionReason,
+        WorkbenchRequestId, WorkbenchRevision, WorkbenchTabId, WorkbenchTabMoveDirection,
+        WorkbenchTerminalContextId, WorkbenchTerminalFailureReason, WorkbenchTerminalOutcome,
+        WorkbenchTerminalUnavailableReason, WorkbenchWireError, Workspace,
     };
     use serde_json::{Map, json};
 
@@ -392,8 +392,8 @@ mod workflow {
     };
     use super::{Closing, Receipt, TerminalFact, command_source};
     use crate::invocation::{
-        CloseWait, MachineLevel, MutationCommand, OutputFormat, PanelMoveDestination, Resource,
-        Target, TerminalListFilter,
+        CloseWait, ContentMoveDestination, ContentTabArea, MachineLevel, MutationCommand,
+        OutputFormat, PanelMoveDestination, Resource, Target, TerminalListFilter,
     };
     use crate::local_client::LocalClient;
     use crate::local_client::{CreationRequest, CreationSubmission, MachineChangeRequest};
@@ -401,6 +401,11 @@ mod workflow {
         LaunchProfileMutationNotSubmitted, LaunchProfileOutcomeUnknownReason,
         WorkbenchLaunchProfileCreateRequest, WorkbenchLaunchProfileDeleteRequest,
         WorkbenchLaunchProfileMutationPrecommit, WorkbenchLaunchProfileMutationSubmission,
+    };
+    use crate::local_client::{
+        WorkbenchAreaCommandCommit, WorkbenchAreaCommandNotSubmitted,
+        WorkbenchAreaCommandOutcomeUnknownReason, WorkbenchAreaCommandPrecommit,
+        WorkbenchAreaCommandRequest, WorkbenchAreaCommandSubmission,
     };
     use crate::local_client::{
         WorkbenchLabelRenameNotSubmitted, WorkbenchLabelRenameOutcomeUnknownReason,
@@ -589,6 +594,48 @@ mod workflow {
         (WorkbenchSetupNotSubmitted, WorkbenchSetupPrecommit, WorkbenchSetupOutcomeUnknownReason);
         (WorkbenchTabCreateNotSubmitted, WorkbenchTabCreatePrecommit, WorkbenchTabCreateOutcomeUnknownReason);
         (WorkbenchPanelSplitNotSubmitted, WorkbenchPanelSplitPrecommit, WorkbenchPanelSplitOutcomeUnknownReason);
+    }
+
+    // The Area family's reasons are exactly the recognized ones, so its outcome-unknown reason
+    // needs no `validation-failed` fallback.
+    impl From<WorkbenchAreaCommandNotSubmitted> for NotSubmitted {
+        fn from(reason: WorkbenchAreaCommandNotSubmitted) -> Self {
+            match reason {
+                WorkbenchAreaCommandNotSubmitted::ConnectionUnavailable => {
+                    Self::ConnectionUnavailable
+                }
+                WorkbenchAreaCommandNotSubmitted::RequestEncoding(_) => Self::RequestEncoding,
+                WorkbenchAreaCommandNotSubmitted::RequestNotSubmitted(_) => Self::Request,
+            }
+        }
+    }
+
+    impl From<WorkbenchAreaCommandPrecommit> for Precommit {
+        fn from(precommit: WorkbenchAreaCommandPrecommit) -> Self {
+            match precommit {
+                WorkbenchAreaCommandPrecommit::Rejected { revision, reason } => {
+                    Self::Rejected { revision, reason }
+                }
+                WorkbenchAreaCommandPrecommit::Denied => Self::Denied,
+                WorkbenchAreaCommandPrecommit::Unavailable { reason } => {
+                    Self::Unavailable { reason }
+                }
+            }
+        }
+    }
+
+    impl UnknownReason for WorkbenchAreaCommandOutcomeUnknownReason {
+        fn reason(&self) -> &'static str {
+            match self {
+                Self::Write(_) => "write-failure",
+                Self::Response(WorkbenchWireError::Io(_)) | Self::ResponseDeadline(_) => {
+                    "response-loss"
+                }
+                Self::Response(_) | Self::UnexpectedResponse => "response-invalid",
+                Self::CorrelationMismatch { .. } => "correlation-mismatch",
+                Self::ActionIncompatible => "action-incompatible",
+            }
+        }
     }
 
     pub(super) fn run(command: &MutationCommand, format: OutputFormat, locale: Locale) -> Output {
@@ -824,6 +871,7 @@ mod workflow {
             WorkbenchAction::TabClose { .. }
                 | WorkbenchAction::WorkspaceClose { .. }
                 | WorkbenchAction::PanelClose { .. }
+                | WorkbenchAction::ContentClose { .. }
         ) && failure.kind == FailureKind::ServiceUnavailable
             && failure
                 .details
@@ -1293,6 +1341,19 @@ mod workflow {
                     }),
                 }
             }
+            MutationCommand::ContentMove {
+                target,
+                destination,
+            } => content_move(snapshot, target, destination),
+            MutationCommand::ContentClose { target } => {
+                let located = results::locate_content(snapshot, target)?;
+                Ok(WorkbenchAction::ContentClose {
+                    terminal_context_id: located.context.terminal_context_id.clone(),
+                    tab_id: located.tab.tab_id.clone(),
+                    panel_id: located.panel.panel_id.clone(),
+                    content_id: content_id(&located)?,
+                })
+            }
             MutationCommand::LaunchProfileCreate { name, launch } => {
                 Ok(WorkbenchAction::LaunchProfileCreate {
                     name: name.clone(),
@@ -1684,6 +1745,67 @@ mod workflow {
     /// `--target-panel` resolves inside the moved panel's own tab — the local
     /// scope is the complete candidate set; there is no global fallback after
     /// a miss.
+    /// The wire identity of the content `located` names.
+    fn content_id(located: &results::LocatedContent<'_>) -> Result<WorkbenchContentId, Failure> {
+        WorkbenchContentId::parse(located.panel.content.identity())
+            .map_err(|_| Failure::new(FailureKind::InternalFailure))
+    }
+
+    /// `content move`: the content by its full path, and where it goes. Into a Tab, the content
+    /// takes a new Panel beside the target Panel, else beside the whole Tab; a new Tab goes in the
+    /// named Area of Tabs, the named Workspace's first one, or the content's own Area.
+    fn content_move(
+        snapshot: &Snapshot,
+        target: &Target,
+        destination: &ContentMoveDestination,
+    ) -> Result<WorkbenchAction, Failure> {
+        let located = results::locate_content(snapshot, target)?;
+        let destination = match destination {
+            ContentMoveDestination::Tab {
+                tab,
+                panel,
+                direction,
+            } => {
+                let (context, tab) = resolve_tab(snapshot, tab)?;
+                WorkbenchContentMoveDestination::Split {
+                    terminal_context_id: Some(context.terminal_context_id.clone()),
+                    tab_id: tab.tab_id.clone(),
+                    target_panel_id: panel
+                        .as_ref()
+                        .map(|panel| resolve_panel_in(tab, panel))
+                        .transpose()?,
+                    direction: *direction,
+                }
+            }
+            ContentMoveDestination::NewTab(area) => WorkbenchContentMoveDestination::NewTab {
+                terminal_context_id: match area {
+                    ContentTabArea::Own => None,
+                    ContentTabArea::Area(area) => Some(
+                        results::locate_tab_area(snapshot, area)?
+                            .1
+                            .terminal_context_id
+                            .clone(),
+                    ),
+                    ContentTabArea::Workspace(workspace) => Some(
+                        results::resolve_workspace(snapshot, workspace)?
+                            .terminal_context_id
+                            .clone(),
+                    ),
+                },
+                label: None,
+                index: None,
+            },
+            ContentMoveDestination::Float => WorkbenchContentMoveDestination::Float {},
+        };
+        Ok(WorkbenchAction::ContentMove {
+            terminal_context_id: located.context.terminal_context_id.clone(),
+            tab_id: located.tab.tab_id.clone(),
+            panel_id: located.panel.panel_id.clone(),
+            content_id: content_id(&located)?,
+            destination,
+        })
+    }
+
     fn resolve_panel_in(tab: &Tab, target: &Target) -> Result<WorkbenchPanelId, Failure> {
         // Same parser-impossible `Label` arm as `resolve_panel`.
         if let Target::Label(_) = target {
@@ -1824,6 +1946,15 @@ mod workflow {
         {
             return Err(Failure::new(FailureKind::Incompatible)
                 .details(stage_reason_details("capability", "machine-placement")));
+        }
+        // A Session that did not list the capability knows no content of its own to move or close.
+        if matches!(
+            &resolved.action,
+            WorkbenchAction::ContentMove { .. } | WorkbenchAction::ContentClose { .. }
+        ) && !client.server_serves(orchbee_connection_handshake::WORKBENCH_AREAS)
+        {
+            return Err(Failure::new(FailureKind::Incompatible)
+                .details(stage_reason_details("capability", "workbench-areas")));
         }
         let command = WorkbenchCommand {
             protocol_version: ProtocolVersion,
@@ -2606,6 +2737,90 @@ mod workflow {
                     }
                 }
             }
+            WorkbenchAction::ContentMove {
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                content_id,
+                ..
+            }
+            | WorkbenchAction::ContentClose {
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                content_id,
+            } => {
+                let action = if matches!(&resolved.action, WorkbenchAction::ContentMove { .. }) {
+                    "content.move"
+                } else {
+                    "content.close"
+                };
+                // Where the content sits after the command; a close or a move that changes nothing
+                // names where it sat.
+                let placed = |receipt: Receipt,
+                              context: &WorkbenchTerminalContextId,
+                              tab: &WorkbenchTabId,
+                              panel: &WorkbenchPanelId| {
+                    receipt
+                        .id("contentId", content_id.as_str())
+                        .id("terminalContextId", context.as_str())
+                        .id("tabId", tab.as_str())
+                        .id("panelId", panel.as_str())
+                };
+                let request =
+                    WorkbenchAreaCommandRequest::try_from(command).map_err(|_| internal())?;
+                match client.submit_workbench_area_command_with_wake(request, deadline, wake) {
+                    WorkbenchAreaCommandSubmission::Committed(commit) => match commit {
+                        WorkbenchAreaCommandCommit::ContentMoved {
+                            revision,
+                            terminal_context_id,
+                            tab_id,
+                            panel_id,
+                        } => Ok(placed(
+                            receipt(&resolved, action, "committed").revision(revision),
+                            &terminal_context_id,
+                            &tab_id,
+                            &panel_id,
+                        )),
+                        WorkbenchAreaCommandCommit::Unchanged { revision } => Ok(placed(
+                            receipt(&resolved, action, "unchanged").revision(revision),
+                            terminal_context_id,
+                            tab_id,
+                            panel_id,
+                        )),
+                        WorkbenchAreaCommandCommit::ContentCloseAccepted {
+                            close_request_id,
+                            accepted_revision,
+                        } => Ok(placed(
+                            receipt(&resolved, action, "accepted")
+                                .accepted(close_request_id.as_str(), accepted_revision),
+                            terminal_context_id,
+                            tab_id,
+                            panel_id,
+                        )),
+                        WorkbenchAreaCommandCommit::ContentClosed { revision } => Ok(placed(
+                            receipt(&resolved, action, "committed").revision(revision),
+                            terminal_context_id,
+                            tab_id,
+                            panel_id,
+                        )),
+                        // The exchange admits only an outcome that answers the command.
+                        WorkbenchAreaCommandCommit::AreaMerged { .. }
+                        | WorkbenchAreaCommandCommit::TabRelocated { .. }
+                        | WorkbenchAreaCommandCommit::AreaRelocated { .. }
+                        | WorkbenchAreaCommandCommit::SplitRatioConfigured { .. } => Err(internal()),
+                    },
+                    WorkbenchAreaCommandSubmission::DefinitePrecommit(precommit) => {
+                        Err(precommit_failure(precommit.into(), &resolved.action))
+                    }
+                    WorkbenchAreaCommandSubmission::DefinitelyNotSubmitted(reason) => {
+                        Err(not_submitted_failure(reason.into()))
+                    }
+                    WorkbenchAreaCommandSubmission::OutcomeUnknown { request_id, reason } => {
+                        Err(unknown_failure(request_id, reason.reason()))
+                    }
+                }
+            }
             // Swap is a declared canonical-plus-focus workflow, never an ordinary mutation.
             WorkbenchAction::PanelSwap { .. }
             | WorkbenchAction::TabsConfigure { .. }
@@ -2620,9 +2835,7 @@ mod workflow {
             | WorkbenchAction::WorkspaceSetMachine { .. }
             | WorkbenchAction::PanelSetMachine { .. }
             | WorkbenchAction::PanelSetMachineIfIdle { .. }
-            // No command of this binary resolves to an Area command.
-            | WorkbenchAction::ContentMove { .. }
-            | WorkbenchAction::ContentClose { .. }
+            // No other command of this binary resolves to an Area command.
             | WorkbenchAction::ContentCloseIfIdle { .. }
             | WorkbenchAction::AreaMerge { .. }
             | WorkbenchAction::TabRelocate { .. }

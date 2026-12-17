@@ -8,6 +8,7 @@ enum Argument {
     Workspace,
     Tab,
     Panel,
+    Content,
     Terminal,
     TerminalOrPanel,
     Agent,
@@ -130,6 +131,9 @@ impl super::CliText {
             CommandPath::PanelSplit => &[Argument::Panel],
             CommandPath::PanelClose => &[Argument::Panel],
             CommandPath::PanelMove => &[Argument::Panel],
+            CommandPath::ContentMove | CommandPath::ContentFocus | CommandPath::ContentClose => {
+                &[Argument::Content]
+            }
             CommandPath::TerminalList => &[],
             CommandPath::TerminalGet => &[Argument::Terminal],
             CommandPath::TerminalRead => &[Argument::TerminalOrPanel],
@@ -196,6 +200,7 @@ impl super::CliText {
                 Argument::Workspace => ("<target>", "Workspace ID, @workspace:0x<hex>, or exact label; ID/selector syntax takes priority. Use the real ID for labels with that syntax.", "工作区 ID、@workspace:0x<hex> 或精确名称；优先解析 ID 和选择器。名称形似 ID 或选择器时，请使用实际 ID。"),
                 Argument::Tab => ("<target>", "Tab ID, @tab:0x<hex>, or exact label; ID/selector syntax takes priority. Use the real ID for labels with that syntax.", "标签页 ID、@tab:0x<hex> 或精确名称；优先解析 ID 和选择器。名称形似 ID 或选择器时，请使用实际 ID。"),
                 Argument::Panel => ("<panel>", "Panel ID or @panel:0x<hex>; list panels with orchbee panel list.", "面板 ID 或 @panel:0x<hex>；使用 orchbee panel list 列出面板。"),
+                Argument::Content => ("<content>", "Content ID or @content:0x<hex>; list contents with orchbee workspace layout.", "内容 ID 或 @content:0x<hex>；使用 orchbee workspace layout 列出内容。"),
                 Argument::TerminalOrPanel => ("<target>", "Terminal or Panel ID; typed @terminal:0x<hex> and @panel:0x<hex> remove ambiguity. A Panel selects its primary Terminal.", "终端或面板 ID；使用 @terminal:0x<hex> 与 @panel:0x<hex> 消除歧义。面板选择其主终端。"),
                 Argument::Terminal => ("<terminal>", "Terminal ID or @terminal:0x<hex>; list terminals with orchbee terminal list.", "终端 ID 或 @terminal:0x<hex>；使用 orchbee terminal list 列出终端。"),
                 Argument::Agent => ("<target>", "Agent session ID, saved name, or panel target. Choose exactly one positional target or supported selector flag.", "Agent 会话 ID、保存的名称或面板目标。位置参数和受支持的选择器选项中只能选择一种。"),

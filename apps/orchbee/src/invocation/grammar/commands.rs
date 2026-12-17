@@ -110,6 +110,9 @@ commands! {
     PanelClose => ["panel", "close"], 1, Panel, Portable, true, true, false;
     PanelSetMachine => ["panel", "set-machine"], 1, Panel, Portable, true, false, false;
     PanelMove => ["panel", "move"], 1, Panel, Portable, true, true, false;
+    ContentMove => ["content", "move"], 1, Operand, Portable, true, true, false;
+    ContentFocus => ["content", "focus"], 1, Operand, Portable, true, true, false;
+    ContentClose => ["content", "close"], 1, Operand, Portable, true, true, false;
     TerminalList => ["terminal", "list"], 0, Operand, Portable, true, true, false;
     TerminalGet => ["terminal", "get"], 1, Operand, Portable, true, true, false;
     TerminalRead => ["terminal", "read"], 1, TerminalOrPanel, Portable, true, true, false;

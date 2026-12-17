@@ -72,7 +72,9 @@ pub(super) fn target(
         return Ok(Target::Id(value));
     }
     match resource {
-        Resource::Panel | Resource::Terminal => Err(identifier(value)),
+        Resource::Panel | Resource::Terminal | Resource::Area | Resource::Content => {
+            Err(identifier(value))
+        }
         _ if valid_label(&value) => Ok(Target::Label(value)),
         _ => Err(identifier(value)),
     }

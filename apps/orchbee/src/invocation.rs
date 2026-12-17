@@ -39,6 +39,7 @@ pub(crate) mod program;
 pub(crate) mod workspace_creation;
 pub(crate) use workspace_creation::ParsedWorkspaceCreationCommand;
 pub(crate) use workspace_creation::WorkspaceCreationCommand;
+mod content;
 mod panel_relocation;
 pub(crate) use creation::{CreationCommand, CreationDirectory, CreationKind};
 pub(crate) use panel_relocation::{PanelRelocationCommand, PanelRelocationDestination};
@@ -211,6 +212,12 @@ pub(crate) enum Resource {
     Panel,
     Terminal,
     Schema,
+    /// An Area of a Workspace: an Area of Tabs by its Terminal Context, or the File Bar by its own
+    /// identity; a Server allocates both from one counter.
+    Area,
+    /// A Panel's content: a terminal content by its main terminal's Presentation, or a file or page
+    /// by its own identity.
+    Content,
 }
 
 impl Resource {
@@ -222,6 +229,8 @@ impl Resource {
             Self::Panel => "panel",
             Self::Terminal => "terminal",
             Self::Schema => "schema",
+            Self::Area => "area",
+            Self::Content => "content",
         }
     }
 
@@ -234,6 +243,8 @@ impl Resource {
             "tab" => Self::Tab,
             "panel" => Self::Panel,
             "terminal" => Self::Terminal,
+            "area" => Self::Area,
+            "content" => Self::Content,
             _ => return None,
         })
     }
@@ -584,6 +595,16 @@ pub(crate) enum MutationCommand {
         target: Target,
         destination: PanelMoveDestination,
     },
+    /// `content move <content> …`: one Panel content to a new Panel of an existing Tab, a new Tab
+    /// or a new floating Area.
+    ContentMove {
+        target: Target,
+        destination: ContentMoveDestination,
+    },
+    /// `content close <content> --confirm`: one Panel content, and with it its Panel.
+    ContentClose {
+        target: Target,
+    },
     /// `launch-profile create --name <n> --exec <abs> [--arg <v>]...`: one
     /// new ephemeral catalog entry; the launch selection passes the same
     /// closed validation as the explicit `--exec`/`--arg` form.
@@ -630,6 +651,30 @@ pub(crate) enum PanelMoveDestination {
     NewTab {
         label: WorkbenchLabel,
     },
+}
+
+/// Where `content move` puts a content: a new Panel beside a Panel of an existing Tab, or beside
+/// the whole Tab; a new Tab; or a new floating Area of its Workspace.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum ContentMoveDestination {
+    Tab {
+        tab: Target,
+        panel: Option<Target>,
+        direction: WorkbenchPanelSplitDirection,
+    },
+    NewTab(ContentTabArea),
+    Float,
+}
+
+/// The Area of Tabs a content's new Tab opens in.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum ContentTabArea {
+    /// The Area of Tabs the content sits in.
+    Own,
+    /// An Area of Tabs the command line names.
+    Area(Target),
+    /// The first Area of Tabs of a Workspace the command line names.
+    Workspace(Target),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1079,8 +1124,13 @@ struct Options {
     swap_target: Option<String>,
     /// `panel move --into-tab <t>`: the existing-Tab placement target.
     into_tab: Option<String>,
-    /// `panel move --new-tab` and `agent start --new-tab`: the new-Tab destination flag.
+    /// `panel move --new-tab`, `content move --new-tab` and `agent start --new-tab`: the new-Tab
+    /// destination flag.
     new_tab: bool,
+    /// `content move --new-tab --area <area>`: the Area of Tabs the new Tab opens in.
+    area: Option<String>,
+    /// `content move --float`: a new floating Area as the destination.
+    float: bool,
     /// `agent start --here`: type at the reference Panel's own prompt.
     here: bool,
     /// `agent start --wait-ready`: return once the Agent is idle.

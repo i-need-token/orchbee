@@ -245,14 +245,6 @@ fn text(value: &Value) -> &str {
     value.as_str().unwrap_or_default()
 }
 
-fn area_handle(id: &str) -> String {
-    handles::stable("area", &[id]).remove(0)
-}
-
-fn content_handle(id: &str) -> String {
-    handles::stable("content", &[id]).remove(0)
-}
-
 /// A page's address as the tree names it, which the document already gives without its query and
 /// fragment: without its scheme, and a site's root without its lone `/`.
 fn address(url: &str) -> &str {
@@ -497,7 +489,7 @@ impl<'a> Tree<'a> {
             });
             if let Some(id) = node["areaId"].as_str() {
                 line.push(' ');
-                line.push_str(&area_handle(id));
+                line.push_str(&handles::area(id));
             }
             let marks = self.file_bar_marks();
             self.push(line, marks);
@@ -511,7 +503,7 @@ impl<'a> Tree<'a> {
             } else {
                 self.words.area
             },
-            area_handle(context)
+            handles::area(context)
         ));
         let area = self.view.and_then(|view| {
             view["areas"]
@@ -781,7 +773,7 @@ impl<'a> Tree<'a> {
                     line.push_str(&format!(" · {}", self.machine(text(&content["machine"]))));
                 }
                 line.push(' ');
-                line.push_str(&content_handle(text(&content["contentId"])));
+                line.push_str(&handles::content(text(&content["contentId"])));
                 self.push(line, Vec::new());
             }
             Some("web") => {
@@ -798,7 +790,7 @@ impl<'a> Tree<'a> {
                     line.push_str(&format!(" · {}", self.machine(text(&content["machine"]))));
                 }
                 line.push(' ');
-                line.push_str(&content_handle(text(&content["contentId"])));
+                line.push_str(&handles::content(text(&content["contentId"])));
                 self.push(line, Vec::new());
             }
             _ => {}
@@ -838,7 +830,7 @@ impl<'a> Tree<'a> {
                 line.push_str(&format!(" · {}", self.machine(text(&content["machine"]))));
             }
             line.push(' ');
-            line.push_str(&content_handle(id));
+            line.push_str(&handles::content(id));
         } else {
             line.push_str(&format!(
                 "  {} {}",

@@ -53,6 +53,14 @@ pub mod workbench {
         pub use crate::local_client::agent_integration_job::AgentIntegrationJobEnd;
     }
 
+    pub mod area_command {
+        pub use orchbee_client_exchange::workbench::area_command::{
+            WorkbenchAreaCommandCommit, WorkbenchAreaCommandNotSubmitted,
+            WorkbenchAreaCommandOutcomeUnknownReason, WorkbenchAreaCommandPrecommit,
+            WorkbenchAreaCommandRequest, WorkbenchAreaCommandSubmission,
+        };
+    }
+
     pub mod client_view {
         pub use orchbee_client_exchange::workbench::client_view::ClientViewExchangeError;
     }

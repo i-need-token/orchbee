@@ -338,7 +338,7 @@ Safety contract:
   (exit 8). The command may or may not have been applied; it is never resent. The localized diagnostic says so and directs the operator to
   inspect Workbench state (`status`, `tab list`, `panel list`, …) before deciding whether
   to repeat the command.
-- **Close confirmation.** `tab close`, `panel close`, and `workspace close` are
+- **Close confirmation.** `tab close`, `panel close`, `content close`, and `workspace close` are
   destructive; the parser requires the explicit `--confirm` flag so a noninteractive
   invocation can never close by default. `operation resume` owes the same flag:
   opening a fresh attempt window on a retained close is itself an effect.

@@ -22,6 +22,7 @@ families! {
     Workspace => ["workspace"],
     Tab => ["tab"],
     Panel => ["panel"],
+    Content => ["content"],
     Terminal => ["terminal"],
     WorkbenchClient => ["terminal", "session"],
     Api => ["api"],

@@ -153,6 +153,19 @@ fn observe(
             crate::cli_outcome::stage_reason_details("capability", "terminal-focus"),
         ));
     }
+    // A Session that did not list the capability knows no content of its own to show.
+    if matches!(
+        command,
+        ClientCommand::Navigate {
+            target: ClientNavigationTarget::Content(_),
+            ..
+        }
+    ) && !client.server_serves(orchbee_connection_handshake::WORKBENCH_AREAS)
+    {
+        return Err(Failure::new(FailureKind::Incompatible).details(
+            crate::cli_outcome::stage_reason_details("capability", "workbench-areas"),
+        ));
+    }
     if interrupted(answer, signals, deadline)? {
         return Ok(());
     }
