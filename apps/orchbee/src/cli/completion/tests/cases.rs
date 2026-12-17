@@ -234,6 +234,8 @@ pub(crate) const CASES: &[(&str, &str, bool)] = &[
     ("orchbee layout export --tab x --p", "--panel", false),
     ("orchbee layout export --panel x --c", "--current", false),
     ("orchbee layout export --current --t", "--tab", false),
+    ("orchbee layout export --w", "--workspace", true),
+    ("orchbee layout export --workspace x --c", "--client", false),
     ("orchbee sess", "session", true),
     ("orchbee session ", "list", true),
     ("orchbee session ", "attach", true),

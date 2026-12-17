@@ -26,7 +26,7 @@ mod named_sessions;
 pub(crate) mod pane_graphics;
 mod send_key;
 pub(crate) use layouts::LayoutDestination;
-pub(crate) use layouts::{LayoutApplyCommand, LayoutExportCommand};
+pub(crate) use layouts::{LayoutApplyCommand, LayoutExportCommand, LayoutExportScope};
 pub(crate) use named_sessions::NamedSessionCommand;
 mod machine_change;
 pub(crate) mod machine_routing;

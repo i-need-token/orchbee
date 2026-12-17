@@ -8,9 +8,20 @@ use orchbee_workbench_protocol::WorkbenchClientId;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct LayoutExportCommand {
-    pub(crate) target: ClientLayoutTarget,
+    pub(crate) scope: LayoutExportScope,
     pub(crate) client: Option<WorkbenchClientId>,
     pub(crate) timeout_ms: u32,
+}
+
+/// What one export writes.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum LayoutExportScope {
+    /// One Tab: the named one, the one holding the named Panel, or the caller's or the selected
+    /// Client's.
+    Tab(ClientLayoutTarget),
+    /// A whole Workspace, read from shared structure without a Client: its Areas of Tabs with
+    /// every Tab, its floating Areas and its File Bar.
+    Workspace(Target),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -115,6 +126,7 @@ pub(super) fn export(
         ("--tab", options.tab.is_some()),
         ("--panel", options.panel.is_some()),
         ("--current", options.current),
+        ("--workspace", options.workspace.is_some()),
     ]
     .into_iter()
     .filter_map(|(flag, present)| present.then_some(flag))
@@ -129,21 +141,39 @@ pub(super) fn export(
             envelope,
         ));
     }
-    let target = if let Some(tab) = &options.tab {
-        ClientLayoutTarget::Tab(target(tab.clone(), Resource::Tab, envelope)?)
+    let client = client_control::client_id(options, context, envelope)?;
+    let scope = if let Some(workspace) = &options.workspace {
+        // A Workspace layout holds no Client's view.
+        if client.is_some() {
+            return Err(usage_with(
+                UsageReason::ConflictingOptions {
+                    context,
+                    first: "--workspace",
+                    second: "--client",
+                },
+                envelope,
+            ));
+        }
+        LayoutExportScope::Workspace(target(workspace.clone(), Resource::Workspace, envelope)?)
+    } else if let Some(tab) = &options.tab {
+        LayoutExportScope::Tab(ClientLayoutTarget::Tab(target(
+            tab.clone(),
+            Resource::Tab,
+            envelope,
+        )?))
     } else {
-        ClientLayoutTarget::Panel(
+        LayoutExportScope::Tab(ClientLayoutTarget::Panel(
             options
                 .panel
                 .as_ref()
                 .map(|panel| target(panel.clone(), Resource::Panel, envelope))
                 .transpose()?,
-        )
+        ))
     };
     Ok(Request::LayoutExport {
         command: LayoutExportCommand {
-            target,
-            client: client_control::client_id(options, context, envelope)?,
+            scope,
+            client,
             timeout_ms: wait_timeout_option(options, context, envelope)?,
         },
         format: options.format.unwrap_or(OutputFormat::Text),

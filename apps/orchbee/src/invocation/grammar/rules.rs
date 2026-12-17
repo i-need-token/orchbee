@@ -121,17 +121,27 @@ const CONFLICTS: &[Conflict] = &[
     Conflict {
         commands: &[CommandPath::LayoutExport],
         flags: &["--tab"],
-        incompatible: &["--panel", "--current"],
+        incompatible: &["--panel", "--current", "--workspace"],
     },
     Conflict {
         commands: &[CommandPath::LayoutExport],
         flags: &["--panel"],
-        incompatible: &["--tab", "--current"],
+        incompatible: &["--tab", "--current", "--workspace"],
     },
     Conflict {
         commands: &[CommandPath::LayoutExport],
         flags: &["--current"],
-        incompatible: &["--tab", "--panel"],
+        incompatible: &["--tab", "--panel", "--workspace"],
+    },
+    Conflict {
+        commands: &[CommandPath::LayoutExport],
+        flags: &["--workspace"],
+        incompatible: &["--tab", "--panel", "--current", "--client"],
+    },
+    Conflict {
+        commands: &[CommandPath::LayoutExport],
+        flags: &["--client"],
+        incompatible: &["--workspace"],
     },
     Conflict {
         commands: &[CommandPath::PanelMove],

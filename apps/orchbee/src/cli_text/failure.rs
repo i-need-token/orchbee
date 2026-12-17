@@ -73,25 +73,30 @@ impl super::CliText {
                     .as_ref()
                     .and_then(|details| details.get("reason"))
                     .and_then(serde_json::Value::as_str),
-                Some("invalid-layout" | "layout-version-1-required")
+                Some("invalid-layout" | "layout-version-unsupported")
             )
         {
             return match self.locale {
-                Locale::EnUs => "Invalid layout input; expected the current orchbee.layout.export version 1 shape.\n".to_owned(),
-                Locale::ZhCn => "布局输入无效；需要当前 orchbee.layout.export 版本 1 的结构。\n".to_owned(),
+                Locale::EnUs => "Invalid layout input; expected an orchbee.layout.export version 1 or 2 shape.\n".to_owned(),
+                Locale::ZhCn => "布局输入无效；需要 orchbee.layout.export 版本 1 或 2 的结构。\n".to_owned(),
             };
         }
-        if matches!(
-            failure.failure_schema,
-            Some("orchbee.cli.failure.layout" | "orchbee.cli.failure.layout-apply")
-        ) && failure
+        let layout_reason = failure
             .details
             .as_ref()
             .and_then(|details| details.get("reason"))
-            .and_then(serde_json::Value::as_str)
-            == Some("content-unsupported")
-        {
-            return self.cli_layout_content_unsupported().to_owned();
+            .and_then(serde_json::Value::as_str);
+        match (failure.failure_schema, layout_reason) {
+            (Some("orchbee.cli.failure.layout"), Some("content-unsupported")) => {
+                return self.cli_layout_view_unsupported().to_owned();
+            }
+            (Some("orchbee.cli.failure.layout-apply"), Some("content-unsupported")) => {
+                return self.cli_layout_content_unsupported().to_owned();
+            }
+            (Some("orchbee.cli.failure.layout-apply"), Some("workspace-template-unsupported")) => {
+                return self.cli_layout_workspace_unsupported().to_owned();
+            }
+            _ => {}
         }
         if failure.failure_schema == Some("orchbee.cli.failure.workbench-query") {
             let reason = failure
@@ -612,15 +617,38 @@ impl super::CliText {
         self.cli_with_list_hint(&refusal, list)
     }
 
-    /// A layout export or replacement refused because a Panel of the Tab stacks a file or more
-    /// than one content, which a layout cannot hold.
+    /// A layout apply refused because a Panel of the layout, or of the Tab it would replace, holds
+    /// a file or a page, which applying a layout does not open.
     fn cli_layout_content_unsupported(self) -> &'static str {
         match self.locale {
             Locale::EnUs => {
-                "A Panel in this Tab holds a file or more than one content; a layout holds only Panels with one terminal.\n"
+                "A Panel of the layout, or of the Tab it would replace, holds a file or a page; applying a layout opens only terminals.\n"
+            }
+            Locale::ZhCn => "布局或要替换的标签页中有面板包含文件或网页；应用布局只能打开终端。\n",
+        }
+    }
+
+    /// A layout export refused because a Panel of the Tab shows a view without a file, which
+    /// lives only in editor state an export never writes.
+    fn cli_layout_view_unsupported(self) -> &'static str {
+        match self.locale {
+            Locale::EnUs => {
+                "A Panel in this Tab shows a view without a file, such as changes or a search editor; a layout holds only terminals, files and pages.\n"
             }
             Locale::ZhCn => {
-                "此标签页中有面板包含文件或多个内容；布局只能包含只有一个终端的面板。\n"
+                "此标签页中有面板显示的不是单个文件（例如更改或搜索编辑器）；布局只能包含终端、文件和网页。\n"
+            }
+        }
+    }
+
+    /// A layout apply refused because the layout describes a whole Workspace.
+    fn cli_layout_workspace_unsupported(self) -> &'static str {
+        match self.locale {
+            Locale::EnUs => {
+                "This layout describes a whole Workspace; layout apply takes a Tab layout. Export one with `orchbee layout export --tab <tab>`.\n"
+            }
+            Locale::ZhCn => {
+                "此布局描述整个工作区；layout apply 只接受标签页布局。可用 `orchbee layout export --tab <tab>` 导出。\n"
             }
         }
     }

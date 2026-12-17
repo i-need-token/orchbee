@@ -6452,6 +6452,7 @@ fn reusable_layout_export_has_closed_targets_options_and_total_deadline() {
         vec!["layout", "export"],
         vec!["layout", "export", "--current"],
         vec!["layout", "export", "--tab", "named", "--timeout", "3600000"],
+        vec!["layout", "export", "--workspace", "named"],
         vec![
             "--format=json",
             "layout",
@@ -6472,7 +6473,14 @@ fn reusable_layout_export_has_closed_targets_options_and_total_deadline() {
         vec!["--tab", "a", "--panel", "@panel:0xabcd"],
         vec!["--tab", "a", "--current"],
         vec!["--panel", "@panel:0xabcd", "--current"],
-        vec!["--workspace", "a"],
+        vec!["--workspace", "a", "--tab", "b"],
+        vec!["--workspace", "a", "--current"],
+        vec![
+            "--workspace",
+            "a",
+            "--client",
+            "11111111111111111111111111111111",
+        ],
         vec!["--file", "a"],
         vec!["--confirm"],
         vec!["--focus"],

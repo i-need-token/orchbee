@@ -207,8 +207,10 @@ Explicit targets let shared layout operations run without a TUI. Use `panel layo
 and `panel swap <panel> --with <other-panel>` without `--client`. The shared receipts retain
 canonical identities and outcomes; they make no viewport or focus claim. `layout apply --file
 layout.json --workspace <workspace>` also runs headlessly; explicit Workspace and confirmed Tab destinations
-are supported. A layout holds only Panels holding a terminal: `layout export`, and `layout apply`
-onto a Tab, refuse a Tab with a Panel holding a file (`content-unsupported`). Add `--client` for Client geometry/observations, or `--focus` when applying to a
+are supported. `layout export` also writes file and page Panels, and `--workspace <workspace>`
+exports a whole Workspace. `layout apply` reads version 1 and 2 but opens only terminals: it refuses
+a layout with a file or page Panel, or a Tab to replace that holds one (`content-unsupported`), and a
+Workspace layout (`workspace-template-unsupported`). Add `--client` for Client geometry/observations, or `--focus` when applying to a
 Client. Directional neighbors, resize, and `panel maximize` require Client geometry. Only stop, close,
 and worktree commands accept `--request-id` or `--detach`. Inspect unknown mutation receipts before another submission.
 

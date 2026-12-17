@@ -76,10 +76,10 @@ pub(super) fn resolve(
             (context, None)
         }
     };
-    // Replacing a Tab would close a Panel the layout cannot hold.
+    // Replacing a Tab would close a Panel that applying a layout cannot open again.
     if old
         .as_ref()
-        .is_some_and(|tab| !super::super::model::portable(&tab.root))
+        .is_some_and(|tab| !super::super::model::terminals_only(&tab.root))
     {
         return Err(error(
             FailureKind::Denied,

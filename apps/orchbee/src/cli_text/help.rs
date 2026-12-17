@@ -107,8 +107,8 @@ impl super::CliText {
                 ("Set the size ratio of a split.", "设置分屏比例。")
             }
             HelpTopic::Command(CommandPath::LayoutExport) => (
-                "Export a reusable terminal layout.",
-                "导出可复用的终端布局。",
+                "Export a reusable layout of a Tab or a Workspace.",
+                "导出标签页或工作区的可复用布局。",
             ),
             HelpTopic::Command(CommandPath::LayoutApply) => {
                 ("Apply a saved terminal layout.", "应用已保存的终端布局。")

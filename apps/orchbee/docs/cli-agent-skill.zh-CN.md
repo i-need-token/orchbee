@@ -206,7 +206,7 @@ channel 选择也可通过帮助发现。`channel set` 保存选择并发起更�
 `layout export --tab <tab>`、`layout set-split-ratio --tab <tab> --path root --ratio 0.6`
 以及 `panel swap <panel> --with <other-panel>`。共享回执保留规范身份及结果，不声明视口或焦点。
 `layout apply --file layout.json --workspace <workspace>` 也可无头运行；支持显式 Workspace 和已确认的 Tab 目的地。
-布局只能包含放着终端的 Panel：Tab 中有放着文件的 Panel 时，`layout export` 和应用到该 Tab 的 `layout apply` 会拒绝（`content-unsupported`）。
+`layout export` 也会写出放着文件和网页的 Panel，`--workspace <workspace>` 可导出整个 Workspace。`layout apply` 读取版本 1 和 2，但只能打开终端：布局中有放着文件或网页的 Panel、或要替换的 Tab 中有这类 Panel 时拒绝（`content-unsupported`），Workspace 布局也拒绝（`workspace-template-unsupported`）。
 添加 `--client` 可获取 Client 几何／观察，应用时添加 `--focus` 可请求 Client 聚焦。
 方向邻居、resize 和 `panel maximize` 需要 Client 几何。只有 stop、close 和 worktree 命令接受 `--request-id` 或 `--detach`。
 修改结果未知时，先检查回执再重新提交。
