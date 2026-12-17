@@ -390,10 +390,13 @@ fn server_build(pid: u32, cohort: Option<&Cohort>) -> &'static str {
     }
 }
 
-/// The operating system, architecture, the platform's release, the selected locale and its source
-/// variable, and the terminal as a closed token. No variable value is carried.
+/// The operating system, architecture, the platform's release, the selected locale and what
+/// selected it, and the terminal as a closed token. No variable value is carried.
 fn system() -> Value {
-    let (locale, source) = crate::localization::locale_source(|name| std::env::var_os(name));
+    let (locale, source) = crate::localization::locale_source(
+        |name| std::env::var_os(name),
+        orchbee_local_runtime::read_windows_display_language,
+    );
     let mut system = serde_json::Map::new();
     system.insert("os".to_owned(), json!(std::env::consts::OS));
     system.insert("architecture".to_owned(), json!(std::env::consts::ARCH));

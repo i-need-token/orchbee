@@ -21,11 +21,13 @@ pub use plugins::{
     plugin_git_reference, plugin_identifier,
 };
 mod host_appearance;
+mod host_language;
 mod host_system;
 #[cfg(target_os = "macos")]
 pub use host_appearance::read_macos_dark_appearance;
 #[cfg(windows)]
 pub use host_appearance::read_windows_apps_use_light_theme;
+pub use host_language::read_windows_display_language;
 pub use host_system::WindowsVersion;
 #[cfg(windows)]
 pub use host_system::read_windows_version;

@@ -66,7 +66,7 @@ fn uses_locale_precedence_and_skips_empty_values() {
         ("LC_ALL", OsString::from("")),
     ]);
     assert_eq!(
-        select_locale(|name| empty_override.get(name).cloned()),
+        select_locale(|name| empty_override.get(name).cloned(), || None),
         Locale::EnUs
     );
 
@@ -76,8 +76,23 @@ fn uses_locale_precedence_and_skips_empty_values() {
         ("LC_ALL", OsString::from("zh_CN.UTF-8")),
     ]);
     assert_eq!(
-        select_locale(|name| explicit_override.get(name).cloned()),
+        select_locale(|name| explicit_override.get(name).cloned(), || None),
         Locale::ZhCn
+    );
+
+    // The Windows display language decides only when every variable is unset or empty.
+    let chinese_display = || Some("zh-CN".to_owned());
+    let unset = HashMap::from([("LC_ALL", OsString::new()), ("LANG", OsString::new())]);
+    assert_eq!(
+        select_locale(|name| unset.get(name).cloned(), chinese_display),
+        Locale::ZhCn
+    );
+    assert_eq!(
+        select_locale(
+            |name| (name == "LANG").then(|| OsString::from("en_US.UTF-8")),
+            chinese_display
+        ),
+        Locale::EnUs
     );
 }
 
@@ -85,7 +100,10 @@ fn uses_locale_precedence_and_skips_empty_values() {
 fn recognizes_chinese_prefix_case_insensitively() {
     for value in ["zh", "zh-CN", "zh_CN.UTF-8", "ZH_TW"] {
         assert_eq!(
-            select_locale(|name| (name == "LANG").then(|| OsString::from(value))),
+            select_locale(
+                |name| (name == "LANG").then(|| OsString::from(value)),
+                || None
+            ),
             Locale::ZhCn
         );
     }
@@ -93,9 +111,12 @@ fn recognizes_chinese_prefix_case_insensitively() {
 
 #[test]
 fn falls_back_to_english_for_absent_other_and_non_unicode_values() {
-    assert_eq!(select_locale(|_name| None), Locale::EnUs);
+    assert_eq!(select_locale(|_name| None, || None), Locale::EnUs);
     assert_eq!(
-        select_locale(|name| (name == "LANG").then(|| OsString::from("fr_FR.UTF-8"))),
+        select_locale(
+            |name| (name == "LANG").then(|| OsString::from("fr_FR.UTF-8")),
+            || None
+        ),
         Locale::EnUs
     );
 
@@ -104,7 +125,10 @@ fn falls_back_to_english_for_absent_other_and_non_unicode_values() {
         use std::os::unix::ffi::OsStringExt;
 
         assert_eq!(
-            select_locale(|name| (name == "LANG").then(|| OsString::from_vec(vec![0xff]))),
+            select_locale(
+                |name| (name == "LANG").then(|| OsString::from_vec(vec![0xff])),
+                || None
+            ),
             Locale::EnUs
         );
     }

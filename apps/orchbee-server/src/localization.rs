@@ -19,10 +19,11 @@ impl Locale {
     }
 
     /// The configured language; System reads `LC_ALL`, `LC_MESSAGES` and `LANG` in that order,
-    /// ignoring empty values, and falls back to `en-US`.
+    /// ignoring empty values, then the Windows display language, and falls back to `en-US`.
     pub(crate) fn configured(
         preference: SettingsLocale,
         mut read_environment: impl FnMut(&str) -> Option<OsString>,
+        windows_display_language: impl FnOnce() -> Option<String>,
     ) -> Self {
         match preference {
             SettingsLocale::EnUs => Self::EnUs,
@@ -31,8 +32,9 @@ impl Locale {
                 .into_iter()
                 .filter_map(&mut read_environment)
                 .find(|value| !value.is_empty())
+                .map(|value| value.to_string_lossy().into_owned())
+                .or_else(windows_display_language)
                 .map_or(Self::EnUs, |value| {
-                    let value = value.to_string_lossy();
                     let bytes = value.as_bytes();
                     if bytes.len() >= 2 && bytes[..2].eq_ignore_ascii_case(b"zh") {
                         Self::ZhCn

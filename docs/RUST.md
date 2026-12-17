@@ -409,9 +409,10 @@ Native product copy — diagnostics, help, labels, and confirmations shown to a 
   every message is translated.
 - A process that reads the person's settings speaks the language their `general.language` names.
   Under `system`, and in a process or phase that reads no settings, locale selection reads
-  `LC_ALL`, `LC_MESSAGES`, and `LANG` in that order, ignores empty values, and falls back to
-  `en-US` for an absent, non-Unicode, or unsupported value. Traditional Chinese variants resolve to
-  `zh-CN`.
+  `LC_ALL`, `LC_MESSAGES`, and `LANG` in that order and ignores empty values; on Windows, when none
+  of them is set, the Windows display language selects, as it does for the Desktop window. An
+  absent, non-Unicode, or unsupported value falls back to `en-US`. Traditional Chinese variants
+  resolve to `zh-CN`.
 - Machine-readable output is never localized: wire fields, schema identifiers, enum values, exit
   codes, and identifiers stay identical under every locale. User-controlled text is carried as
   data, escaped for the surface, and never translated.

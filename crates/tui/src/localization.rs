@@ -72,7 +72,7 @@ mod status;
 mod terminal_feedback;
 mod words;
 pub(crate) use status::PersistentStatus;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 pub(crate) use terminal_feedback::{CompletionReminder, HeldRestoreAction, TerminalEnd};
 pub(crate) use words::{Words, words};
 
@@ -127,34 +127,41 @@ pub enum Locale {
     ZhCn,
 }
 
-pub fn select_locale(mut read_environment: impl FnMut(&str) -> Option<OsString>) -> Locale {
-    for name in ["LC_ALL", "LC_MESSAGES", "LANG"] {
-        let Some(value) = read_environment(name) else {
-            continue;
-        };
-        if value.is_empty() {
-            continue;
-        }
-        return locale_from_value(&value);
-    }
-    Locale::EnUs
+/// The locale a process speaks when it reads no settings or its settings choose `system`: the
+/// first non-empty `LC_ALL`, `LC_MESSAGES` or `LANG`, then the language tag
+/// `windows_display_language` reads, which is `None` off Windows, then `en-US`.
+pub fn select_locale(
+    read_environment: impl FnMut(&str) -> Option<OsString>,
+    windows_display_language: impl FnOnce() -> Option<String>,
+) -> Locale {
+    system_locale(read_environment, windows_display_language).0
 }
 
-/// Effective locale plus the variable that selected it (`default` when none),
-/// reading only LC_ALL/LC_MESSAGES/LANG through `read_environment`.
+/// Effective locale plus what selected it: the variable's name, `windows-display-language`, or
+/// `default` when nothing names a language.
 pub fn locale_source(
-    mut read_environment: impl FnMut(&str) -> Option<OsString>,
+    read_environment: impl FnMut(&str) -> Option<OsString>,
+    windows_display_language: impl FnOnce() -> Option<String>,
 ) -> (&'static str, &'static str) {
+    let (locale, source) = system_locale(read_environment, windows_display_language);
+    (locale_name(locale), source)
+}
+
+fn system_locale(
+    mut read_environment: impl FnMut(&str) -> Option<OsString>,
+    windows_display_language: impl FnOnce() -> Option<String>,
+) -> (Locale, &'static str) {
     for name in ["LC_ALL", "LC_MESSAGES", "LANG"] {
-        let Some(value) = read_environment(name) else {
-            continue;
-        };
-        if value.is_empty() {
-            continue;
+        if let Some(value) = read_environment(name).filter(|value| !value.is_empty()) {
+            return (locale_from_value(&value), name);
         }
-        return (locale_name(locale_from_value(&value)), name);
     }
-    ("en-US", "default")
+    windows_display_language().map_or((Locale::EnUs, "default"), |tag| {
+        (
+            locale_from_value(OsStr::new(&tag)),
+            "windows-display-language",
+        )
+    })
 }
 
 pub(crate) const fn locale_name(locale: Locale) -> &'static str {
@@ -164,7 +171,7 @@ pub(crate) const fn locale_name(locale: Locale) -> &'static str {
     }
 }
 
-fn locale_from_value(value: &OsString) -> Locale {
+fn locale_from_value(value: &OsStr) -> Locale {
     let Some(value) = value.to_str() else {
         return Locale::EnUs;
     };

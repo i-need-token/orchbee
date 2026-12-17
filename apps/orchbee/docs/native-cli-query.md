@@ -97,7 +97,8 @@ On Windows, canonical provider `codex` uses one ordered paste, Right, Enter sequ
   effect.
 - Environment: `ORCHBEE_RUNTIME_BASE` (optional; defaults to `/tmp`) selects the runtime base;
   `LC_ALL`/`LC_MESSAGES`/`LANG` select the diagnostic locale while the settings file's
-  `general.language` is `system`. `doctor` additionally reads the home folder and
+  `general.language` is `system`; on Windows, when none is set, the current user's display
+  language in the registry does. `doctor` additionally reads the home folder and
   `PATH`. `panel current` in caller mode and `terminal list` additionally read
   `ORCHBEE_TERMINAL_ID` and `ORCHBEE_WORKER_ID` as described below. Nothing else is consulted.
 - Filesystem: the settings file, for its `general.language`; the resolved runtime base, the

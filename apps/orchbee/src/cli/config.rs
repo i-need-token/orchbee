@@ -380,7 +380,10 @@ fn cohort_report(result: std::io::Result<Cohort>) -> CheckReport {
 }
 
 fn locale_check() -> CheckReport {
-    let (locale, source) = crate::localization::locale_source(|name| std::env::var_os(name));
+    let (locale, source) = crate::localization::locale_source(
+        |name| std::env::var_os(name),
+        orchbee_local_runtime::read_windows_display_language,
+    );
     pass(
         "locale",
         detail([

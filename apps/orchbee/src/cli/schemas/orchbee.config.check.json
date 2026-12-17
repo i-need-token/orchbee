@@ -934,7 +934,7 @@
 							"enum": ["en-US", "zh-CN"]
 						},
 						"source": {
-							"enum": ["LC_ALL", "LC_MESSAGES", "LANG", "default"]
+							"enum": ["LC_ALL", "LC_MESSAGES", "LANG", "windows-display-language", "default"]
 						}
 					}
 				}

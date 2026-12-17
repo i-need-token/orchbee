@@ -28,7 +28,8 @@ and the PATH step are described in
   exit code unchanged, including a status such as `0xC000013A`.
 - When the pointer is missing, unreadable, or names no valid version, or the active Client cannot
   start, it prints one line on standard error in the locale `LC_ALL`, `LC_MESSAGES` or `LANG`
-  selects and exits `1`. If the Client ran but its status cannot be read, it exits `8`.
+  selects, or the Windows display language when none is set, and exits `1`. If the Client ran but
+  its status cannot be read, it exits `8`.
 
 ## Relaunch protocol
 

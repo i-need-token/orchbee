@@ -18,6 +18,7 @@ This crate owns admitted shared capabilities and stable runtime lifecycle contra
 | `data_root`, `user_settings`, `plugins`                                   | Server configuration and the Client's minimal `config.toml` reads (activation, release channel and `config check`) share the bounded settings schema of [`orchbee-user-settings`](../user-settings/README.md); plugins and paths also serve Worker execution, and Windows path grammar stays explicit on every host.             |
 | `command`, `command_outcome`, `command_child`, `directory`                | Client commands/provisioning, Server restart and Worker commands/directory observations share encoding, outcomes and process settlement contracts.                                                                                                                                                                               |
 | `private_cache`, `private_filesystem`, `release_store`, `host_appearance` | Runtime storage, CLI release storage and Server frame reads share exact handle admission; the Client's release commands and Session start share one store reader; Client and Worker share read-only Windows theme observation.                                                                                                   |
+| `host_language`                                                           | The Client, the Server and the command launcher read the same Windows display language when no locale variable names a language.                                                                                                                                                                                                 |
 | `host_capacity`                                                           | The machine hub and the remote machine's link helper read the same free processor share, memory and disk; the sampling policy stays with them.                                                                                                                                                                                   |
 
 ## Shared types and platform effects
@@ -120,6 +121,15 @@ with the absent-pair message returns `Some(false)`; every other answer, a timeou
 start returns `None`. The Client invokes it once, at the same point as the Windows fallback. Each
 caller owns its precedence; this runtime helper changes no Windows setting and reads no other theme
 state.
+
+## Windows display language
+
+`read_windows_display_language` reads the first language of the current user's
+`HKCU\Control Panel\Desktop\PreferredUILanguages`, then of
+`HKCU\Control Panel\Desktop\MuiCached\MachinePreferredUILanguages`: the display language the
+person chose, then the one Windows installed. Missing, unreadable, and other values return `None`,
+and other systems always do. Callers read it only when no locale variable names a language, under
+the rule in [Rust](../../docs/RUST.md#localized-product-copy).
 
 ## Windows literal command encoding
 
