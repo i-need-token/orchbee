@@ -1110,10 +1110,10 @@
 			}
 		},
 		"inbox": {
-			"$comment": "What the Server hands the page host now, each operation, unload and reload once by its identity, which the independent bindings enforce. An operation's timeoutMs is what remained of the request's timeout when the Server handed it over, and bounds every wait for it.",
+			"$comment": "What the Server hands the page host now, each operation, unload and reload once by its identity, which the independent bindings enforce. An operation's timeoutMs is what remained of the request's timeout when the Server handed it over, and bounds every wait for it; one that leaves the inbox unanswered is withdrawn, and the page host stops it.",
 			"type": "object",
 			"additionalProperties": false,
-			"required": ["revision", "operations", "unloads", "reloads"],
+			"required": ["revision", "operations", "unloads", "reloads", "profileClears", "agentPages"],
 			"properties": {
 				"revision": {
 					"$ref": "#/$defs/nonzeroRevision"
@@ -1179,6 +1179,19 @@
 							}
 						}
 					}
+				},
+				"profileClears": {
+					"$comment": "The named profiles being deleted: the page host clears each one's logins on every machine, then sends browser-profile.delete-complete.",
+					"type": "array",
+					"maxItems": 64,
+					"uniqueItems": true,
+					"items": {
+						"$ref": "urn:orchbee:schema:workbench:v1#/$defs/browserProfileId"
+					}
+				},
+				"agentPages": {
+					"$comment": "Whether agents.web_pages lets Agents use pages; while it is false the page host closes every debug connection and opens none.",
+					"type": "boolean"
 				}
 			}
 		},

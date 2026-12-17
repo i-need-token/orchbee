@@ -941,10 +941,11 @@ live instance whose logins the page shares.
   `browser-profile-created` with its `profileId`; a name the catalog holds in any case is
   `profile-name-taken`. `browser-profile.delete` starts deleting a profile no page uses, in a
   Workspace or a Peek, else it is `profile-in-use`: answered `browser-profile-deleting`, the
-  profile stays in the catalog as `deleting` until the page host has cleared its logins on every
-  machine and sends `browser-profile.delete-complete`, answered `browser-profile-deleted`; from
-  any other connection that is `denied`. Asking again while it is deleting asks the page host to
-  clear them again, answered `browser-profile-deleting` at the current revision.
+  profile stays in the catalog as `deleting`, and in the page host's `profileClears`, until the
+  page host has cleared its logins on every machine and sends `browser-profile.delete-complete`,
+  answered `browser-profile-deleted`; from any other connection that is `denied`. Asking again
+  while it is deleting changes nothing and is answered `browser-profile-deleting` at the current
+  revision.
 - `profile-unavailable` rejects a profile a page cannot take: no named profile of the catalog, one
   being deleted, or no live Temporary instance. `url-invalid` rejects an address whose host a page cannot
   load: an empty host, one holding anything but letters, digits, hyphens, dots and underscores
@@ -1485,14 +1486,19 @@ more.
 `workbench.page-host`, OBWP kinds 91/92, is the channel of the Session's page host, the Desktop
 that runs its pages. `attach` makes the sender the page host and names the Desktop's main process
 in `desktopProcessId`, whose life tells the Server whether that Desktop still runs once it leaves.
-It answers `attached` with its `inbox`: a nonzero `revision`; at most 64 `operations`, each with
-its `operationId`, `contentId`, `operator`, `timeoutMs`, what remained of the request's timeout when
-the Server handed it over and which bounds every wait the page host runs for it, and `operation`; at
-most 64 `unloads`, each with its `unloadId` and `contentId`; and at most 64 `reloads`, each with its
+It answers `attached` with its `inbox`: a nonzero `revision`; at most 64 `operations`, each with its
+`operationId`, `contentId`, `operator`, `timeoutMs`, what remained of the request's timeout when the
+Server handed it over and which bounds every wait the page host runs for it, and `operation`; at
+most 64 `unloads`, each with its `unloadId` and `contentId`; at most 64 `reloads`, each with its
 `reloadId` and `contentId`, a page whose unload ran for a close or a move that did not happen, which
-the page host loads again; every identity once. It opens a State stream and is answered only
-there; the sender hosts the Session's pages until it detaches or that stream or its connection
-closes, and the Peek pages it registered end then. `report` sets a page's
+the page host loads again; at most 64 `profileClears`, the named profiles being deleted; and
+`agentPages`; every identity once. The page host clears the logins of each profile in
+`profileClears` on every machine, then sends `browser-profile.delete-complete`, and a page host that
+attaches meanwhile clears them too; while `agentPages`, whether the setting `agents.web_pages` lets
+Agents use web pages, is false, it closes every debug connection and opens none. An operation that
+leaves the inbox unanswered is withdrawn, and the page host stops it. It opens a State stream and is
+answered only there; the sender hosts the Session's pages until it detaches or that stream or its
+connection closes, and the Peek pages it registered end then. `report` sets a page's
 `state`, `confirmsLeaving` and `debugConnection`; `answer` gives an operation's `outcome` and what
 the page `raised` meanwhile; `unloaded` answers an unload: whether the page unloaded, or it asks
 before it is left; `reloaded` answers a reload; `register-peek` registers a window's Peek page,

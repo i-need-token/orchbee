@@ -1,8 +1,9 @@
 //! The page instance lifecycle and the page host's life in their harmful orders: an action handed
 //! over is never run twice and ends unknown when its page host or instance goes, a read runs again
 //! where the page now is, an operation waits only while a Desktop can run it, one runs per page at
-//! a time within its timeout, the Agent switch ends an Agent's operations, and a Desktop that left
-//! for another Session counts only while that same process runs.
+//! a time within its timeout, the Agent switch ends an Agent's operations, the inbox advances once
+//! for each change of the profiles being deleted or of the switch, and a Desktop that left for
+//! another Session counts only while that same process runs.
 
 use super::*;
 use orchbee_workbench_protocol::{
@@ -339,6 +340,37 @@ fn turning_the_agent_switch_off_ends_an_agents_operations_alone() {
     assert_eq!(registry.poll(persons, off), None);
     assert!(handed(&registry, 1).is_none());
     assert!(handed(&registry, 2).is_some());
+}
+
+#[test]
+fn the_inbox_advances_once_for_each_change_of_the_profiles_being_deleted_or_the_switch() {
+    let now = Instant::now();
+    let mut registry = Registry::new(9);
+    registry.attach(stream(10), None, at(now)).unwrap();
+    let first = registry.inbox();
+    assert!(first.agent_pages && first.profile_clears.is_empty());
+    let profile = WorkbenchBrowserProfileId::parse(&identity(30)).unwrap();
+    registry.profile_clears(vec![profile.clone()]);
+    let clearing = registry.inbox();
+    assert_eq!(clearing.profile_clears, std::slice::from_ref(&profile));
+    assert!(clearing.revision > first.revision);
+    let off = At {
+        now,
+        agent_pages: false,
+    };
+    registry.maintain(off);
+    let disabled = registry.inbox();
+    assert!(!disabled.agent_pages);
+    assert!(disabled.revision > clearing.revision);
+    // Every connection maintains the registry on each wake: the same facts change nothing.
+    let _ = registry.take_changed();
+    registry.profile_clears(vec![profile]);
+    registry.maintain(off);
+    assert_eq!(registry.inbox(), disabled);
+    assert!(!registry.take_changed());
+    registry.profile_clears(Vec::new());
+    assert!(registry.inbox().profile_clears.is_empty());
+    assert!(registry.take_changed());
 }
 
 #[test]
