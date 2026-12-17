@@ -25,6 +25,7 @@ const WORKTREE_FAILURE_DESCRIPTORS: Readonly<
 	'main-checkout': workbenchMessages.worktreeFailureMainCheckout,
 	'not-repository': workbenchMessages.worktreeNotRepository,
 	'not-submitted': workbenchMessages.worktreeFailureNotSubmitted,
+	'page-unsaved': workbenchMessages.contentLeaveUnanswered,
 	'session-stopping': workbenchMessages.worktreeFailureSessionStopping,
 	'source-changed': workbenchMessages.worktreeFailureSourceChanged,
 	unsupported: workbenchMessages.worktreeFailureUnsupported,

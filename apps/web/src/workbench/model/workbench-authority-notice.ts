@@ -297,6 +297,15 @@ function closeFailedNotice(label: string): WorkbenchAuthorityNotice {
 }
 
 /**
+ * A close, a move of a page or a removal that a page refused without answering whether it may be
+ * left, so nobody could be asked to leave it.
+ */
+export const WORKBENCH_PAGE_LEAVE_UNANSWERED_NOTICE: WorkbenchAuthorityNotice = {
+	descriptor: workbenchMessages.contentLeaveUnanswered,
+	lifetime: 'until-press',
+};
+
+/**
  * What a finished close says. A request for confirmation says nothing, because the question follows
  * it, and a finished close says nothing either: what closed has left the screen.
  */
@@ -309,7 +318,9 @@ export function workbenchCloseResultNotice(
 		result.kind === 'cancelled' ||
 		result.kind === 'unchanged' ||
 		result.kind === 'unsupported' ||
-		(result.kind === 'blocked' && result.code === 'confirmation-required')
+		(result.kind === 'blocked' && result.code === 'confirmation-required') ||
+		// The person is asked about the page that refused it, or told that it did not answer.
+		(result.kind === 'blocked' && result.code === 'page-unsaved')
 	) {
 		return null;
 	}
@@ -470,10 +481,14 @@ export function workbenchRefusedMachineNotice(
 		: { descriptor: named, lifetime: notice.lifetime, values: { machine } };
 }
 
-/** Refusals another surface already explains: a question asks first, and a repeated press or a newer navigation owns the outcome. */
+/**
+ * Refusals another surface already explains: a question asks first, the person kept a page the
+ * question about leaving it named, and a repeated press or a newer navigation owns the outcome.
+ */
 const ACTION_OUTCOMES_SAID_ELSEWHERE: ReadonlySet<string> = new Set([
 	'confirmation-required',
 	'duplicate-action-execution',
+	'page-kept',
 	'route-acceptance-replaced',
 ]);
 
@@ -500,6 +515,10 @@ export function workbenchActionOutcomeNotice(
 		return { descriptor: workbenchMessages.actionUnavailable, lifetime: 'until-press' };
 	}
 	if (result.kind === 'blocked' && ACTION_OUTCOMES_SAID_ELSEWHERE.has(result.code)) return null;
+	// A page refused it without answering whether it may be left, so nobody was asked.
+	if (result.kind === 'blocked' && result.code === 'page-unsaved') {
+		return WORKBENCH_PAGE_LEAVE_UNANSWERED_NOTICE;
+	}
 	return named === undefined
 		? workbenchFailureNotice(result)
 		: workbenchNamedFailureNotice(result, named);
@@ -714,6 +733,8 @@ export function workbenchWorktreeOutcomeNotice(
 			if (command.kind === 'remove' && command.force !== true && outcome.cause === 'dirty') {
 				return null;
 			}
+			// The person is asked about the page that refused it, or told that it did not answer.
+			if (outcome.cause === 'page-unsaved') return null;
 			return {
 				descriptor: workbenchWorktreeFailureDescriptor(command.kind, outcome.cause),
 				lifetime: 'until-press',

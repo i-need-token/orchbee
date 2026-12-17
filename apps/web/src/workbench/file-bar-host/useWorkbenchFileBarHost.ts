@@ -610,6 +610,12 @@ export function useWorkbenchFileBarHost({
 		unsavedFiles: listUnsaved,
 		unsavedTabs: fileOverlay.unsavedTabs,
 	});
+	// A close or a move of this window that a page refused asks here whether to leave it.
+	const { leavePages } = saveQuestion;
+	React.useLayoutEffect(
+		() => projectWorkspaceRuntime.bindPageLeaveQuestion(leavePages),
+		[leavePages, projectWorkspaceRuntime],
+	);
 	useWorkbenchHeldEdits({
 		contentsOf,
 		edits: heldEdits,

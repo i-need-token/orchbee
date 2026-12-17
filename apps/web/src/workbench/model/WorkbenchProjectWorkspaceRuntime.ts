@@ -58,6 +58,8 @@ type ClaimFileContentInputFocus = () => FileContentInputFocus | undefined;
 type CloseFileContents = (contentIds: readonly string[]) => Promise<boolean>;
 /** Settles once the Session holds none of the file contents for this window any longer. */
 type ReleaseUnsavedContents = (contentIds: readonly string[]) => Promise<void>;
+/** Asks the person whether to leave web pages that ask before they are left; whether they do. */
+type AskToLeavePages = (contentIds: readonly string[], signal: AbortSignal) => Promise<boolean>;
 /**
  * Brings an Area of Tabs of the active Workspace in front, a floating one by its context or null for
  * the docked one; whether that changed what the window draws.
@@ -114,6 +116,7 @@ export class WorkbenchProjectWorkspaceRuntime {
 	private claimInputFocus: ClaimTerminalInputFocus | undefined;
 	private claimFileInputFocus: ClaimFileContentInputFocus | undefined;
 	private closeFileViews: CloseFileContents | undefined;
+	private askLeavingPages: AskToLeavePages | undefined;
 	private showAreaInFront: ShowArea | undefined;
 	private readWindow: ReadWindowView | undefined;
 	private releaseUnsaved: ReleaseUnsavedContents | undefined;
@@ -253,6 +256,22 @@ export class WorkbenchProjectWorkspaceRuntime {
 	/** Whether the file contents may leave: true where no file view holds them. */
 	public closeFileContents(contentIds: readonly string[]): Promise<boolean> {
 		return this.closeFileViews?.(contentIds) ?? Promise.resolve(true);
+	}
+
+	/** The mounted Workbench asks whether to leave the pages a close or a move would unload. */
+	public bindPageLeaveQuestion(ask: AskToLeavePages): () => void {
+		this.askLeavingPages = ask;
+		return () => {
+			if (this.askLeavingPages === ask) this.askLeavingPages = undefined;
+		};
+	}
+
+	/** Whether the person leaves the web pages `contentIds`; null while no Workbench can ask. */
+	public askToLeavePages(
+		contentIds: readonly string[],
+		signal: AbortSignal,
+	): Promise<boolean | null> {
+		return this.askLeavingPages?.(contentIds, signal) ?? Promise.resolve(null);
 	}
 
 	/** The mounted Workbench decides how an Area of Tabs comes in front when a request names it. */

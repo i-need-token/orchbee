@@ -80,14 +80,33 @@ export interface WorkbenchWebContents {
 		request: WorkbenchWebContentOpen,
 	) => Promise<ActionResult<WorkbenchWebContentOpened>>;
 	readonly profiles: WorkbenchBrowserProfiles;
-	/** Opens a page's address again on another machine, `local` or a saved one, in a new instance. */
+	/**
+	 * Opens a page's address again on another machine, `local` or a saved one, in a new instance. A
+	 * page that asks before it is left refuses it `page-unsaved`, unless `leaveConfirmed` says the
+	 * person chose to leave it once the Session knew it asks.
+	 */
 	readonly setMachine: (
 		context: WebContentsContext,
-		change: { readonly contentId: string; readonly machine: string },
+		change: {
+			readonly contentId: string;
+			readonly leaveConfirmed?: boolean | undefined;
+			readonly machine: string;
+		},
 	) => Promise<ActionResult<void>>;
-	/** Opens a page's address again with another profile, in a new instance. */
+	/** Opens a page's address again with another profile, in a new instance, as `setMachine` does. */
 	readonly setProfile: (
 		context: WebContentsContext,
-		change: { readonly contentId: string; readonly profile: WorkbenchWebContentProfileChoice },
+		change: {
+			readonly contentId: string;
+			readonly leaveConfirmed?: boolean | undefined;
+			readonly profile: WorkbenchWebContentProfileChoice;
+		},
 	) => Promise<ActionResult<void>>;
+	/**
+	 * Calls `listener` with the pages the Session knows ask before they are left, once it has read
+	 * them and again as that changes, until the returned stop. A page is known once it asked.
+	 */
+	readonly watchPagesConfirmingLeave: (
+		listener: (contentIds: ReadonlySet<string>) => void,
+	) => () => void;
 }

@@ -109,6 +109,7 @@ export type WorkbenchWorktreeFailureCause =
 	| 'main-checkout'
 	| 'not-repository'
 	| 'not-submitted'
+	| 'page-unsaved'
 	| 'session-stopping'
 	| 'source-changed'
 	| 'unsupported'
@@ -158,13 +159,15 @@ export type WorkbenchWorktreeCommand =
 	/**
 	 * Closes the Workspace, then deletes its checkout. Git refuses a checkout with uncommitted changes
 	 * unless `force` says the person was shown them, and the branch stays unless `deleteBranch` names
-	 * it with the commit the person was shown.
+	 * it with the commit the person was shown. A page of the Workspace that asks before it is left
+	 * stops it as `page-unsaved` unless `leaveConfirmed` says the person chose to leave it.
 	 */
 	| {
 			readonly deleteBranch?: { readonly branch: string; readonly tip: string } | undefined;
 			readonly directory?: string | undefined;
 			readonly force?: boolean | undefined;
 			readonly kind: 'remove';
+			readonly leaveConfirmed?: boolean | undefined;
 			readonly path: string;
 			readonly workspaceId: string;
 	  }

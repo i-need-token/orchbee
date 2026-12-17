@@ -19,6 +19,7 @@ import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProject
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
 import { findWorkbenchWebPage } from '../web-pages/findWorkbenchWebPage';
+import { movePageConfirmingLeave } from '../web-pages/movePageConfirmingLeave';
 import {
 	WORKBENCH_ACTION_IDS,
 	type WorkbenchActionCatalog,
@@ -241,7 +242,14 @@ export function registerWorkbenchMachineActions({
 									const page = findWorkbenchWebPage(projectWorkspaceRuntime, contentId);
 									if (page === null) return { code: 'scope-changed', kind: 'blocked' };
 									if (page.content.machine === machine) return { kind: 'unchanged' };
-									return webContents.setMachine(context, { contentId, machine });
+									return movePageConfirmingLeave(
+										projectWorkspaceRuntime,
+										webContents,
+										contentId,
+										context.signal,
+										(leaveConfirmed) =>
+											webContents.setMachine(context, { contentId, leaveConfirmed, machine }),
+									);
 								},
 							},
 							id: WORKBENCH_ACTION_IDS.setWebPageMachine,

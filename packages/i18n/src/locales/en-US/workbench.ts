@@ -741,6 +741,8 @@ export const enUSWorkbenchMessages = {
 	'workbench.contents.move.layout': 'Layout',
 	'workbench.contents.close.unsavedElsewhere':
 		"Couldn't close: a file has unsaved changes in another window. Save or discard them there first.",
+	'workbench.contents.leave.unanswered':
+		"A web page isn't responding, so it couldn't be left. Nothing changed.",
 	'workbench.contents.drop.split-above': 'Split Panel up',
 	'workbench.contents.drop.split-below': 'Split Panel down',
 	'workbench.contents.drop.split-left': 'Split Panel left',

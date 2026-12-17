@@ -308,7 +308,9 @@ export function createServerWorktrees(
 			case 'unavailable':
 				// A read the Server could not serve now says nothing about the operation itself.
 				if (!decisive) return null;
-				if (outcome.reason === 'unsupported') return failed('unsupported');
+				if (outcome.reason === 'unsupported' || outcome.reason === 'page-unsaved') {
+					return failed(outcome.reason);
+				}
 				return failed(
 					outcome.reason === 'source-unavailable' ? 'source-changed' : 'worker-unavailable',
 				);
@@ -576,6 +578,7 @@ export function createServerWorktrees(
 							force: command.force === true,
 							trustRepository: false,
 							...(command.deleteBranch === undefined ? {} : { deleteBranch: command.deleteBranch }),
+							...(command.leaveConfirmed === true ? { leaveConfirmed: true } : {}),
 						},
 					},
 					{

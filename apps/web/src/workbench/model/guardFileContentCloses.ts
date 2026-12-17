@@ -1,10 +1,5 @@
-import { listWorkspaceAreaContexts } from '../../project-workspace';
-import {
-	collectPanelLeaves,
-	findPanel,
-	type PanelLeaf,
-} from '../components/workbench-panel-workspace/model/panel-workspace-state';
-import type { WorkbenchAuthority, WorkbenchAuthorityClosure } from '../types/workbench-authority';
+import type { WorkbenchAuthority } from '../types/workbench-authority';
+import { listClosedPanels } from './listClosedPanels';
 import type { WorkbenchProjectWorkspaceRuntime } from './WorkbenchProjectWorkspaceRuntime';
 
 /**
@@ -21,95 +16,22 @@ export function guardFileContentCloses(
 	return {
 		...authority,
 		close: async (context, closure) => {
-			const contentIds = closedFileContents(runtime, closure);
-			if (contentIds.length > 0 && !(await runtime.closeFileContents(contentIds))) {
+			const removed = listClosedPanels(runtime, closure).flatMap(({ content }) =>
+				content.kind === 'file' ? [content.contentId] : [],
+			);
+			const asked =
+				closure.type === 'workspace-close' ||
+				closure.type === 'workspace-close-if-idle' ||
+				closure.type === 'project-workspaces-close'
+					? []
+					: removed;
+			if (asked.length > 0 && !(await runtime.closeFileContents(asked))) {
 				return { kind: 'cancelled' };
 			}
-			const removed = removedFileContents(runtime, closure, contentIds);
 			if (removed.length === 0) return authority.close(context, closure);
 			return runtime.closeReleasingUnsavedContents(removed, async () =>
 				context.signal.aborted ? { kind: 'cancelled' } : authority.close(context, closure),
 			);
 		},
 	};
-}
-
-/**
- * Every file content a close removes: those it asks about, or every one of the Workspaces a
- * Workspace's or Project's close removes.
- */
-function removedFileContents(
-	runtime: WorkbenchProjectWorkspaceRuntime,
-	closure: WorkbenchAuthorityClosure,
-	asked: readonly string[],
-): readonly string[] {
-	let workspaces: readonly string[];
-	switch (closure.type) {
-		case 'workspace-close':
-		case 'workspace-close-if-idle':
-			workspaces = [closure.workspaceId];
-			break;
-		case 'project-workspaces-close':
-			workspaces = runtime
-				.getSnapshot()
-				.workspaces.filter((workspace) => workspace.projectId === closure.projectId)
-				.map((workspace) => workspace.id);
-			break;
-		default:
-			return asked;
-	}
-	const { workspaces: all } = runtime.getSnapshot();
-	return all
-		.filter((workspace) => workspaces.includes(workspace.id))
-		.flatMap((workspace) =>
-			listWorkspaceAreaContexts(workspace).flatMap((terminalContextId) =>
-				(
-					runtime.getTerminalContext(terminalContextId)?.panelWorkspaceStore.getSnapshot().tabs ??
-					[]
-				).flatMap(({ root }) =>
-					collectPanelLeaves(root).flatMap(({ content }) =>
-						content.kind === 'file' ? [content.contentId] : [],
-					),
-				),
-			),
-		);
-}
-
-/** The file contents a close removes: a content's, a whole Panel's, or every Panel's of its Tabs. */
-function closedFileContents(
-	runtime: WorkbenchProjectWorkspaceRuntime,
-	closure: WorkbenchAuthorityClosure,
-): readonly string[] {
-	const tabs = (terminalContextId: string) =>
-		runtime.getTerminalContext(terminalContextId)?.panelWorkspaceStore.getSnapshot().tabs ?? [];
-	const files = (panels: readonly PanelLeaf[], only?: string): readonly string[] =>
-		panels.flatMap(({ content }) =>
-			content.kind === 'file' && (only === undefined || content.contentId === only)
-				? [content.contentId]
-				: [],
-		);
-	switch (closure.type) {
-		case 'content-close':
-		case 'content-close-if-idle':
-		case 'panel-close':
-		case 'panel-close-if-idle': {
-			// A child terminal's close takes no file.
-			if ('presentationId' in closure && closure.presentationId !== undefined) return [];
-			const tab = tabs(closure.terminalContextId).find(({ tabId }) => tabId === closure.tabId);
-			const panel = tab === undefined ? null : findPanel(tab.root, closure.panelId);
-			if (panel === null) return [];
-			return files([panel], 'contentId' in closure ? closure.contentId : undefined);
-		}
-		case 'tabs-close':
-		case 'tabs-close-if-idle': {
-			const closed = new Set(closure.tabIds);
-			return files(
-				tabs(closure.terminalContextId)
-					.filter(({ tabId }) => closed.has(tabId))
-					.flatMap(({ root }) => collectPanelLeaves(root)),
-			);
-		}
-		default:
-			return [];
-	}
 }
