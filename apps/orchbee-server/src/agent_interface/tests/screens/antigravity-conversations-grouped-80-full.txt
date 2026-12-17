@@ -1,0 +1,41 @@
+size=80x40 cursor=0,39
+  notes.txt lists three errands for the weekend.
+
+─────────────────────────────────────────────────────────────────────────────
+> what is the first errand
+
+  The first errand is to return two library books.
+
+─────────────────────────────────────────────────────────────────────────────
+> add a fourth errand to buy bread
+
+  Added "buy bread" as the fourth errand in notes.txt.
+
+─────────────────────────────────────────────────────────────────────────────
+> list the files in this folder
+
+  The folder holds two files: notes.txt and todo.txt.
+
+────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────
+   CLI    Other   (tab to cycle)
+
+  Conversations
+  Type to search conversations...  (type title:<query> to filter by title)
+  ▾ rec-full-pickerback                                   [1 conv]      just now
+>   With your shell command tool run exactly this com…     4 steps      just now
+  ▸ rec-full-locks                                       [3 convs]       22m ago
+  ▸ rec-full-forks                                       [3 convs]       27m ago
+  ▸ rec-full-queuemodel                                   [1 conv]       50m ago
+  ▸ rec-full-backleave                                   [2 convs]       53m ago
+  ▸ rec-full-background                                   [1 conv]       58m ago
+  ▸ rec-full-modelpick                                    [1 conv]        1h ago
+  ▸ rec-full-busymodel                                    [1 conv]        1h ago
+  ▸ rec-full-modeout                                      [1 conv]        1h ago
+  [1-10 of 22 items]
+
+Keyboard: ↑/↓ Navigate  ←/→ Page  ctrl+f Conversation View  ctrl+e Collapse
+  enter Select  f2 Rename  f4 Delete  tab Switch Tab  esc Go back / Clear search
+
+                                                          example/model-flash-01

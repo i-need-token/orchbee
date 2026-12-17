@@ -1,0 +1,41 @@
+size=48x40 cursor=0,39
+> what is the first errand
+
+  The first errand is to return two library
+  books.
+
+─────────────────────────────────────────────
+> add a fourth errand to buy bread
+
+  Added "buy bread" as the fourth errand in
+  notes.txt.
+
+─────────────────────────────────────────────
+> list the files in this folder
+
+  The folder holds two files: notes.txt and
+  todo.txt.
+
+────────────────────────────────────────────────
+>
+────────────────────────────────────────────────
+   CLI    Other   (tab to cycle)
+
+  Conversations
+  Type to search conversations...
+> Say the word harbor.                   6 steps
+  Say the word harbor.                   6 steps
+  Say the word harbor.                   6 steps
+  Say the word harbor.                   4 steps
+  Say the word harbor.                   4 steps
+  Say the word harbor.                   4 steps
+  Write the numbers one to four hun…     4 steps
+  Say the word harbor.                   8 steps
+  Say the word harbor.                   8 steps
+  Say the word harbor.                  10 steps
+  [1-10 of 31 items]
+
+Keyboard: enter Select  f2 Rename  f4 Delete
+  tab Switch Tab  esc Go back / Clear search
+
+                          example/model-flash-01

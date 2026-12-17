@@ -1147,15 +1147,30 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         );
     }
 
-    // Leave the conversation for a new one or an earlier one, also while a command it started still
-    // runs. The files of agy's run name the other one some time after the box let the command go.
+    // Leave the conversation for a new one or an earlier one, or open agy's list of them, also while
+    // a command it started still runs. The files of agy's run name the other one some time after the
+    // box let the command go.
     let open = |id: &str| Open::Conversation(id.into());
-    for (intent, name, command, said) in [
+    let shown = if matches!(columns, 48 | 120) {
+        "full"
+    } else {
+        "normal"
+    };
+    let list = named("conversations", columns, shown, usage).1;
+    for (intent, name, command, said, to) in [
         (
             Intent::NewConversation,
             "new conversation",
             "/clear".to_owned(),
             Some("Clear conversation and start a new one"),
+            Some("another"),
+        ),
+        (
+            Intent::OpenConversations,
+            "open the conversations",
+            "/resume".to_owned(),
+            Some("Browse and resume past conversations"),
+            None,
         ),
         (
             Intent::Resume {
@@ -1164,6 +1179,7 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
             "resume",
             format!("/resume {EARLIER}"),
             None,
+            Some(EARLIER),
         ),
     ] {
         for (start, beside) in [("idle", ""), ("background", " beside a background command")] {
@@ -1176,12 +1192,16 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
                 None => with_command(&at("idle").1, &command),
             };
             let typed = world.screen("typed", typed);
-            let left = world.screen("left", at("idle").1);
+            let left = match to {
+                Some(_) => world.screen("left", at("idle").1),
+                None => world.screen("list", list.clone()),
+            };
             world.key(0, paste(&command), typed);
             world.key(typed, key(SendRegionKey::Enter), left);
             world.opens.push((0, open("the first")));
-            let to = if said.is_some() { "another" } else { EARLIER };
-            world.opens.push((left, open(to)));
+            if let Some(to) = to {
+                world.opens.push((left, open(to)));
+            }
             world.intruder(
                 "another command marked",
                 other_command_marked(&at("slash-menu").1),
@@ -1625,39 +1645,39 @@ fn a_conversation_is_left_only_at_rest_and_for_another() {
     let resume = Intent::Resume {
         conversation: EARLIER.into(),
     };
-    let first = Open::Conversation("the first".into());
-    let refusals = [
+    let mut refusals = vec![
         (
             "idle-80-full",
             &resume,
-            &Open::Conversation(EARLIER.into()),
+            Open::Conversation(EARLIER.into()),
             Stop::StateChanged,
         ),
         (
             "idle-80-full",
             &Intent::NewConversation,
-            &Open::Untold,
+            Open::Untold,
             Stop::Unsupported,
         ),
-        (
-            "working-80-full",
-            &Intent::NewConversation,
-            &first,
-            Stop::TurnRunning,
-        ),
-        ("queued-80-full", &resume, &first, Stop::TurnRunning),
-        // A sub-agent works in the background while the prompt box is idle.
-        (
-            "subagent-working-120-full",
-            &Intent::NewConversation,
-            &first,
-            Stop::TurnRunning,
-        ),
-        ("draft-80-full", &resume, &first, Stop::DraftPresent),
     ];
+    for intent in [
+        &resume,
+        &Intent::NewConversation,
+        &Intent::OpenConversations,
+    ] {
+        let first = Open::Conversation("the first".into());
+        refusals.push(("draft-80-full", intent, first.clone(), Stop::DraftPresent));
+        // In the last a sub-agent works in the background while the prompt box is idle.
+        for start in [
+            "working-80-full",
+            "queued-80-full",
+            "subagent-working-120-full",
+        ] {
+            refusals.push((start, intent, first.clone(), Stop::TurnRunning));
+        }
+    }
     for (start, intent, open, reason) in refusals {
         let mut world = World::new((start.into(), recording(start)));
-        world.opens.push((0, open.clone()));
+        world.opens.push((0, open));
         let mut agy = Agy::new(&world, 3, 0, None);
         let outcome = drive(
             &mut Script::new(intent.clone()),

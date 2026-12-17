@@ -2204,6 +2204,16 @@
 					"additionalProperties": false,
 					"properties": {
 						"kind": {
+							"const": "open-conversations"
+						}
+					},
+					"required": ["kind"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
 							"const": "resume"
 						},
 						"conversationId": {

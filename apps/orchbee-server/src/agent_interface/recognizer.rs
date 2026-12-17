@@ -96,6 +96,7 @@ enum Kind {
     Main,
     SlashMenu,
     Models,
+    Conversations,
     Command,
     FileWrite,
     Question,
@@ -207,6 +208,7 @@ fn parse(source: &str) -> Result<Parsed, String> {
             "main" => Kind::Main,
             "slash-menu" => Kind::SlashMenu,
             "models" => Kind::Models,
+            "conversations" => Kind::Conversations,
             "command" | "command-strict" => Kind::Command,
             "create-file" => Kind::FileWrite,
             "question" => Kind::Question,
@@ -510,6 +512,7 @@ impl Recognizers {
                     Surface::Main(main)
                 }
             }
+            Kind::Conversations => Surface::Conversations,
             Kind::Command | Kind::FileWrite | Kind::Trust => {
                 let (options, marked) = options(&lines("options"), screen.columns)?;
                 let subject = match surface.kind {
@@ -600,7 +603,7 @@ impl Recognizers {
             }
         };
         let drawn = match &surface_read {
-            Surface::Main(_) | Surface::Models(_) | Surface::Page(_) => 0,
+            Surface::Main(_) | Surface::Models(_) | Surface::Conversations | Surface::Page(_) => 0,
             Surface::Dialog(dialog) => dialog.options.len(),
             Surface::Question(question) => question.options.len(),
         };

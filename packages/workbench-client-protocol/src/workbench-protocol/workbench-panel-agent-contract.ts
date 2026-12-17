@@ -221,6 +221,7 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 		.readonly(),
 	z.strictObject({ kind: z.literal('close-models') }).readonly(),
 	z.strictObject({ kind: z.literal('new-conversation') }).readonly(),
+	z.strictObject({ kind: z.literal('open-conversations') }).readonly(),
 	z
 		.strictObject({ kind: z.literal('resume'), conversationId: AgentConversationIdSchema })
 		.readonly(),

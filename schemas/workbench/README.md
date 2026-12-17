@@ -1307,26 +1307,26 @@ and `compact` nothing, `answer` a `question`, an `option` from 1 to 9 and its `l
 `question` and a `text`, `skip` a `question`, `choose` a `dialog` of `command` or `file-write`, its
 `subject` as 1 to 8 rows, an `option` and its `label`, `approve` and `deny` a sub-agent's `name` and
 its `call`, `mode` the `mode` to work in, `default`, `accept-edits`, `auto` or `plan`,
-`open-models`, `close-models` and `new-conversation` nothing, `choose-model` the `label` of a model
-in the open list and an `effort` it offers, or null for the one the list puts it at, and `resume`
-the `conversationId` of an earlier conversation, as `conversation` names one. A text is 1 to 6,144
-UTF-8 bytes, not blank, with no control character but a tab or a line break; every other string is 1
-to 512 UTF-8 bytes, not blank, with no control character but the line breaks of a `call`. The Server
-types the intent's keys into the Agent one at a time, each only while the screen still shows what it
-was decided on, and the `interface-acted` outcome carries the Presentation ID, its binding and a
-`result`: a `status` of `confirmed`, `refused` (the key that settles the intent was not typed) or
-`unknown` (it may have been typed and its effect did not show), the `step` it ended at and the
-`steps` the intent takes, both from 1 to 255, `typed`, the keys that went in, and a closed `reason`
-that is null exactly when the intent was confirmed: `unknown-screen`, `state-changed`,
-`draft-present`, `unsupported`, `person-typed`, `agent-gone`, `not-delivered`, `no-effect`, `busy`
-or `turn-running`. A confirmed intent typed every key; a refused one typed `step` or one fewer keys;
-an unknown one ended at its last step with every key typed. The result never carries screen content.
-A Presentation without a terminal fails `unbound`, and another terminal than the expected one
-`binding-changed`. A Client sends it only after the Server's handshake answer lists the
-`client-server` capability `agent-interface-actions`. Rust and TypeScript enforce the byte bounds
-and the result's agreement with its status in addition to JSON Schema. Shared conformance cases in
-`workbench-panel-agent-interface-conformance-v1.json` cover each intent, each status, the bounds and
-the rejected shapes.
+`open-models`, `close-models`, `new-conversation` and `open-conversations` nothing, `choose-model`
+the `label` of a model in the open list and an `effort` it offers, or null for the one the list puts
+it at, and `resume` the `conversationId` of an earlier conversation, as `conversation` names one. A
+text is 1 to 6,144 UTF-8 bytes, not blank, with no control character but a tab or a line break;
+every other string is 1 to 512 UTF-8 bytes, not blank, with no control character but the line breaks
+of a `call`. The Server types the intent's keys into the Agent one at a time, each only while the
+screen still shows what it was decided on, and the `interface-acted` outcome carries the
+Presentation ID, its binding and a `result`: a `status` of `confirmed`, `refused` (the key that
+settles the intent was not typed) or `unknown` (it may have been typed and its effect did not show),
+the `step` it ended at and the `steps` the intent takes, both from 1 to 255, `typed`, the keys that
+went in, and a closed `reason` that is null exactly when the intent was confirmed: `unknown-screen`,
+`state-changed`, `draft-present`, `unsupported`, `person-typed`, `agent-gone`, `not-delivered`,
+`no-effect`, `busy` or `turn-running`. A confirmed intent typed every key; a refused one typed
+`step` or one fewer keys; an unknown one ended at its last step with every key typed. The result
+never carries screen content. A Presentation without a terminal fails `unbound`, and another
+terminal than the expected one `binding-changed`. A Client sends it only after the Server's
+handshake answer lists the `client-server` capability `agent-interface-actions`. Rust and TypeScript
+enforce the byte bounds and the result's agreement with its status in addition to JSON Schema.
+Shared conformance cases in `workbench-panel-agent-interface-conformance-v1.json` cover each intent,
+each status, the bounds and the rejected shapes.
 
 `interface` takes one Presentation ID and reads what the Agent in that terminal shows now, for a
 Client that draws it as cards while it shows that conversation. The `interface` outcome carries the

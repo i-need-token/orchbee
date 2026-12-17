@@ -63,6 +63,8 @@ pub(crate) enum Intent {
     NewConversation,
     /// Goes on with the conversation `conversation` through agy's own command.
     Resume { conversation: String },
+    /// Opens agy's list of earlier conversations through agy's own command.
+    OpenConversations,
 }
 
 /// Which conversation agy has open, as the files of its run tell. No screen shows it.
@@ -83,6 +85,7 @@ impl Intent {
             Self::OpenModels => "/model".into(),
             Self::NewConversation => "/clear".into(),
             Self::Resume { conversation } => format!("/resume {conversation}").into(),
+            Self::OpenConversations => "/resume".into(),
             _ => return None,
         })
     }
@@ -90,6 +93,11 @@ impl Intent {
     /// Whether the intent moves agy to another conversation.
     const fn moves(&self) -> bool {
         matches!(self, Self::NewConversation | Self::Resume { .. })
+    }
+
+    /// Whether the conversation is left by the intent, or by the person in the list it opens.
+    const fn leaves(&self) -> bool {
+        self.moves() || matches!(self, Self::OpenConversations)
     }
 }
 
@@ -432,7 +440,8 @@ impl Script {
             | Intent::Compact
             | Intent::OpenModels
             | Intent::NewConversation
-            | Intent::Resume { .. } => 2,
+            | Intent::Resume { .. }
+            | Intent::OpenConversations => 2,
             Intent::WriteIn { .. } => 3,
             Intent::SendNow { .. }
             | Intent::Stop
@@ -743,7 +752,7 @@ impl Script {
             return Refuse(Stop::Unsupported);
         };
         let beside = matches!(self.intent, Intent::OpenModels);
-        let at_work = if self.intent.moves() {
+        let at_work = if self.intent.leaves() {
             main.working()
         } else {
             main.busy()
@@ -793,18 +802,24 @@ impl Script {
                 },
                 // The message went, and agy already asks about its first step.
                 Surface::Dialog(_) | Surface::Question(_) => Effect::Met,
-                Surface::Models(_) | Surface::Page(_) => Effect::Broken,
+                Surface::Models(_) | Surface::Conversations | Surface::Page(_) => Effect::Broken,
             },
             (
                 Intent::Compact
                 | Intent::OpenModels
                 | Intent::NewConversation
-                | Intent::Resume { .. },
+                | Intent::Resume { .. }
+                | Intent::OpenConversations,
                 step,
             ) => {
                 let held = match surface {
                     Surface::Main(main) => held(main, &self.intent.command().unwrap_or_default()),
                     Surface::Models(_) if step > 0 && self.intent == Intent::OpenModels => {
+                        return Effect::Met;
+                    }
+                    Surface::Conversations
+                        if step > 0 && self.intent == Intent::OpenConversations =>
+                    {
                         return Effect::Met;
                     }
                     _ => return Effect::Broken,
@@ -814,7 +829,7 @@ impl Script {
                     Held::Whole => Effect::Pending,
                     Held::Nothing | Held::Part if step == 0 => Effect::Pending,
                     // The box let the command go: agy compacts, or says why it cannot, is in the
-                    // conversation asked for, or is about to draw its list.
+                    // conversation asked for, or is about to draw the list.
                     Held::Nothing if self.intent == Intent::Compact || self.moved() => Effect::Met,
                     Held::Nothing => Effect::Pending,
                     Held::Part | Held::Other => Effect::Broken,
@@ -833,7 +848,7 @@ impl Script {
             (Intent::CloseModels, _) => match surface {
                 Surface::Models(_) => Effect::Pending,
                 Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => Effect::Met,
-                Surface::Page(_) => Effect::Broken,
+                Surface::Conversations | Surface::Page(_) => Effect::Broken,
             },
             (Intent::Mode { .. }, step) => match surface {
                 Surface::Main(main)
@@ -859,7 +874,7 @@ impl Script {
                     Effect::Pending
                 }
                 Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => Effect::Met,
-                Surface::Models(_) | Surface::Page(_) => Effect::Broken,
+                Surface::Models(_) | Surface::Conversations | Surface::Page(_) => Effect::Broken,
             },
             (Intent::Stop, _) => match surface {
                 Surface::Main(main) if main.busy() => Effect::Pending,

@@ -149,6 +149,20 @@ rows = [
 	'{usage}',
 ]
 
+# agy's list of earlier conversations, which `/resume` opens under the prompt box, flat or grouped
+# by workspace. A person picks there, so only that it is open is read. A low window cuts the list's
+# end off, and in normal mode what stands above it, so the block starts at the title. No rule stands
+# in it: a text that spells the title above a live prompt box is no list.
+[[surface]]
+name = "conversations"
+versions = { from = "1.5.32" }
+top = '  Conversations'
+rows = [
+	'  Conversations\n',
+	'  (?:Type to search|Loading|No) conversations[^\n]*\n',
+	'(?:(?:[^─\n][^\n]*)?\n)*',
+]
+
 # A command to run, with agy's default permissions. Options 2 and 3 wrap where the width asks for
 # it, with their continuation in the first column; option 3 writes agy's `settings.json`.
 [[surface]]

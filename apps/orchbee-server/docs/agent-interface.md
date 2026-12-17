@@ -218,4 +218,8 @@ Measured on agy 1.5.32 under Windows:
   the run holds, and are confirmed once that is the conversation asked for, or another one than
   before. Where that cannot be told, as for a run on another machine, they end as `unsupported`
   before any key, and `resume` of the open conversation ends as `state-changed`.
+- `open-conversations` runs `/resume`, which opens agy's own list of earlier conversations, and
+  is confirmed once the list shows. It refuses beside work like `resume`, and need not know which
+  conversation is open. Nothing of the list is read but that it is open: the surface reads
+  `unknown`, and the person picks a conversation or leaves the list in the terminal.
 - A conversation `/clear` opened has no record until its first message.

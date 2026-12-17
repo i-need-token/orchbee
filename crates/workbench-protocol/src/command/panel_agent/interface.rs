@@ -95,6 +95,9 @@ pub enum AgentInterfaceIntent {
     CloseModels {},
     /// Leaves the conversation and starts a new one.
     NewConversation {},
+    /// Opens the Agent's own list of earlier conversations. The person picks one, or leaves the
+    /// list, in the terminal.
+    OpenConversations {},
     /// Leaves the conversation and goes on with the Agent's conversation `conversation_id`.
     Resume { conversation_id: String },
 }
@@ -128,7 +131,8 @@ impl AgentInterfaceIntent {
             | Self::Mode { .. }
             | Self::OpenModels {}
             | Self::CloseModels {}
-            | Self::NewConversation {} => true,
+            | Self::NewConversation {}
+            | Self::OpenConversations {} => true,
             Self::Resume { conversation_id } => valid_id(conversation_id),
             Self::ChooseModel { label, effort } => {
                 field(label) && effort.as_deref().is_none_or(field)

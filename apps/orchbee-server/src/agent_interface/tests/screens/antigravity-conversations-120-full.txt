@@ -1,0 +1,41 @@
+size=120x40 cursor=0,39
+  notes.txt lists three errands for the weekend.
+
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+> what is the first errand
+
+  The first errand is to return two library books.
+
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+> add a fourth errand to buy bread
+
+  Added "buy bread" as the fourth errand in notes.txt.
+
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+> list the files in this folder
+
+  The folder holds two files: notes.txt and todo.txt.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   CLI    Other   (tab to cycle)
+
+  Conversations
+  Type to search conversations...  (type title:<query> to filter by title)
+> Say the word harbor.                                                        rec-full-locks       6 steps       20m ago
+  Say the word harbor.                                                        rec-full-locks       6 steps       20m ago
+  Say the word harbor.                                                        rec-full-locks       6 steps       20m ago
+  Say the word harbor.                                                        rec-full-forks       4 steps       24m ago
+  Say the word harbor.                                                        rec-full-forks       4 steps       25m ago
+  Say the word harbor.                                                        rec-full-forks       4 steps       25m ago
+  Write the numbers one to four hundred as words, one per line, without any …rec-full-queue…       4 steps       47m ago
+  Say the word harbor.                                                       rec-full-backl…       8 steps       50m ago
+  Say the word harbor.                                                       rec-full-backl…       8 steps       50m ago
+  Say the word harbor.                                                       rec-full-backg…      10 steps       56m ago
+  [1-10 of 31 items]
+
+Keyboard: ↑/↓ Navigate  ←/→ Page  ctrl+f Grouped View  enter Select  f2 Rename  f4 Delete  tab Switch Tab
+  esc Go back / Clear search
+
+                                                                                                  example/model-flash-01

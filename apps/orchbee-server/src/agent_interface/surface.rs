@@ -95,7 +95,7 @@ fn models(list: &ModelList) -> AgentInterfaceModels {
     }
 }
 
-/// A recognized screen as the contract carries it; none for a screen only a script acts on.
+/// A recognized screen as the contract carries it; none for one that only a script reads.
 fn surface(reading: &Reading) -> Option<AgentInterfaceSurface> {
     let meanings = reading.meanings();
     Some(match &reading.surface {
@@ -126,7 +126,7 @@ fn surface(reading: &Reading) -> Option<AgentInterfaceSurface> {
             skippable: question.skip_key.is_some(),
             writing: question.answer.is_some(),
         },
-        Surface::Page(_) => return None,
+        Surface::Conversations | Surface::Page(_) => return None,
     })
 }
 

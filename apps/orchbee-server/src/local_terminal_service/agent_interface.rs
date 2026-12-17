@@ -332,6 +332,7 @@ fn intent(intent: &AgentInterfaceIntent) -> Intent {
         }
         AgentInterfaceIntent::CloseModels {} => Intent::CloseModels,
         AgentInterfaceIntent::NewConversation {} => Intent::NewConversation,
+        AgentInterfaceIntent::OpenConversations {} => Intent::OpenConversations,
         AgentInterfaceIntent::Resume { conversation_id } => Intent::Resume {
             conversation: conversation_id,
         },

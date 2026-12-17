@@ -1,0 +1,41 @@
+size=200x40 cursor=0,39
+  Added "buy bread" as the fourth errand in notes.txt.
+
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+> list the files in this folder
+
+  The folder holds two files: notes.txt and todo.txt.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   CLI    Other   (tab to cycle)
+
+  Conversations
+  Type to search conversations...  (type title:<query> to filter by title)
+> Write the numbers one to four hundred as words, one per line, without any tool.                                                                      rec-normal-queuemodel       4 steps       47m ago
+  Say the word harbor.                                                                                                                                       rec-normal-bac…       8 steps       50m ago
+  Say the word harbor.                                                                                                                                       rec-normal-bac…       8 steps       50m ago
+  Say the word harbor.                                                                                                                                       rec-normal-bac…      10 steps       56m ago
+  First read the file notes.txt with your file tool. Then write the numbers one to two hundred as words, one per line, and in the same message read notes.tx…rec-normal-mod…       5 steps        1h ago
+  Write the numbers one to four hundred as words, one per line. Nothing else.                                                                                rec-normal-bus…       2 steps        1h ago
+  Answer with the word ok and nothing else. Ignore the list that follows. 1 a quiet parrot, 2 two grey herons, 3 one small owl, 4 a pair of swans, 5 the old…rec-normal-lon…       4 steps        1h ago
+  Use your question tool once to ask me three questions together: 'Which season do you prefer?' with exactly the options 'Spring' and 'Autumn', then 'Which …rec-normal-for…      11 steps        1h ago
+  Use your question tool to ask me exactly one question, 'Which color do you prefer?', with exactly the options 'Red' and 'Blue'. Ask nothing else and say n…rec-normal-mar…       7 steps        2h ago
+  Write the numbers one to sixty as words, one per line.                                                                                                     rec-normal-reb…       4 steps        2h ago
+  [1-10 of 21 items]
+
+Keyboard: ↑/↓ Navigate  ←/→ Page  ctrl+f Grouped View  enter Select  f2 Rename  f4 Delete  tab Switch Tab  esc Go back / Clear search
+
+                                                                                                                                                                                  example/model-flash-01
+
+
+
+
+
+
+
+
+
+
+
