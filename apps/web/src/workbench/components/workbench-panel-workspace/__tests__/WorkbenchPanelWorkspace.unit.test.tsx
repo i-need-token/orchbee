@@ -123,6 +123,7 @@ function renderWorkspace(projectWorkspaceRuntime: WorkbenchProjectWorkspaceRunti
 					terminalAutoFocusAllowed
 					terminalFocusRequest={null}
 					terminalMenuEntries={() => []}
+					webPageMenu={() => []}
 					terminalSurface={TestTerminalSurface}
 				/>
 			</TooltipProvider>

@@ -45,6 +45,12 @@ export interface WorkbenchMachineMarks {
 	 * Workspace's, a child terminal's where it differs from its main terminal's.
 	 */
 	readonly agents: Readonly<Record<string, WorkbenchMachineMark>>;
+	/**
+	 * A web page's machine, by its content ID, unless both the page and its Workspace are on this
+	 * computer: elsewhere `localhost` would read as this computer, and among a remote Workspace's
+	 * contents as that machine.
+	 */
+	readonly pages: Readonly<Record<string, WorkbenchMachineMark>>;
 }
 
 /**

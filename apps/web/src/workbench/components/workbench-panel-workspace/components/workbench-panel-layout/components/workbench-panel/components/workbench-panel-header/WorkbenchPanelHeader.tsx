@@ -17,10 +17,7 @@ import { AgentStateGlyph } from '../../../../../../../../../agent-state-glyph';
 import { WorkbenchMachineMarkText } from '../../../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import type { WorkbenchMachineMark } from '../../../../../../../../types/workbench-other-machines';
 import { WORKBENCH_ACTION_IDS } from '../../../../../../../../actions/workbench-action-ids';
-import {
-	getTerminalDisplayTitle,
-	type PanelLeaf,
-} from '../../../../../../model/panel-workspace-state';
+import { panelContentTitle, type PanelLeaf } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
 import { buildWorkbenchPanelMenuEntries } from '../../utils/buildWorkbenchPanelMenuEntries';
 import { AgentViewSwitch } from './components/agent-view-switch/AgentViewSwitch';
@@ -62,10 +59,10 @@ export function WorkbenchPanelHeader({
 	// row, or out into a floating window, as a floating window's only Panel drags into the layout.
 	const canDrag = view.panelCount > 1 || view.contentDrags !== undefined;
 	// The header closes the whole Panel. The Close key closes what the Panel shows, which is the
-	// Panel only while it shows its main terminal or its file, so only then does the header name that
-	// key.
+	// Panel only while it shows its main terminal, its file or its page, so only then does the header
+	// name that key.
 	const closeShortcut =
-		shown.kind === 'file' || shown.activeChildPresentationId === null
+		shown.kind !== 'terminal' || shown.activeChildPresentationId === null
 			? view.shortcutLabelForAction(WORKBENCH_ACTION_IDS.closeActiveTerminal)
 			: undefined;
 	const headerRef = React.useRef<HTMLElement>(null);
@@ -127,9 +124,7 @@ export function WorkbenchPanelHeader({
 					</span>
 				)}
 				<div className={styles['title']} data-slot='workbench-panel-header-title'>
-					{shown.kind === 'terminal'
-						? getTerminalDisplayTitle(shown.primaryPresentation)
-						: shown.label}
+					{panelContentTitle(shown)}
 				</div>
 				{machine === undefined ? null : (
 					<WorkbenchMachineMarkText besideGlyph={agentStatus !== undefined} mark={machine} />

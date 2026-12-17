@@ -66,6 +66,8 @@ export const WORKBENCH_ACTION_IDS = {
 	relocateArea: 'workbench.area.relocate',
 	resizeAreaSplit: 'workbench.area.split.resize',
 	toggleMaximizeArea: 'workbench.area.maximize.toggle',
+	copyWebPageUrl: 'workbench.web-page.copy-url',
+	openWebPageInSystemBrowser: 'workbench.web-page.open-in-system-browser',
 	closePanelTarget: 'workbench.panel.target.close',
 	closePanelTargetConfirmed: 'workbench.panel.target.close-confirmed',
 	closeChildTerminalTarget: 'workbench.panel.child-terminal.target.close',
@@ -466,6 +468,11 @@ export interface WorkbenchAreaSplitRatioInput {
 /** A docked Area of Tabs by its Terminal Context; absent, the one the window's keys act on. */
 export type WorkbenchDockedAreaInput = void | { readonly terminalContextId: string };
 
+/** A web page, by its content, in whichever Area of the window it is. */
+export interface WorkbenchWebPageInput {
+	readonly contentId: string;
+}
+
 /** A floating Area of Tabs, by its Terminal Context. */
 export interface WorkbenchFloatingAreaInput {
 	readonly terminalContextId: string;
@@ -622,6 +629,8 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.relocateArea]: ActionSignature<WorkbenchAreaRelocateInput>;
 	readonly [WORKBENCH_ACTION_IDS.resizeAreaSplit]: ActionSignature<WorkbenchAreaSplitRatioInput>;
 	readonly [WORKBENCH_ACTION_IDS.toggleMaximizeArea]: ActionSignature<WorkbenchDockedAreaInput>;
+	readonly [WORKBENCH_ACTION_IDS.copyWebPageUrl]: ActionSignature<WorkbenchWebPageInput>;
+	readonly [WORKBENCH_ACTION_IDS.openWebPageInSystemBrowser]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.createTerminal]: ActionSignature<WorkbenchTerminalCreateInput>;
 	readonly [WORKBENCH_ACTION_IDS.createTerminalInCurrentDirectory]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.decreaseTerminalFontSize]: ActionSignature<void>;
@@ -1331,6 +1340,14 @@ export const workbenchDockedAreaInput: ActionInputValidation<WorkbenchDockedArea
 			? { success: true, data: { terminalContextId: input['terminalContextId'] } }
 			: { success: false, code: 'expected-docked-area-input' };
 	},
+};
+
+export const workbenchWebPageInput: ActionInputValidation<WorkbenchWebPageInput> = {
+	name: 'WorkbenchWebPageInput',
+	parse: (input) =>
+		isRecord(input) && isId(input['contentId'])
+			? { success: true, data: { contentId: input['contentId'] } }
+			: { success: false, code: 'expected-web-page-input' },
 };
 
 export const workbenchContentMoveInput: ActionInputValidation<WorkbenchContentMoveInput> = {

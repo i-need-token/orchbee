@@ -17,6 +17,7 @@ import { WorkbenchPanelDropPlaceholder } from './components/workbench-panel-drop
 import { WorkbenchPanelFile } from './components/workbench-panel-file/WorkbenchPanelFile';
 import { WorkbenchPanelFocusScrim } from './components/workbench-panel-focus-scrim/WorkbenchPanelFocusScrim';
 import { WorkbenchPanelHeader } from './components/workbench-panel-header/WorkbenchPanelHeader';
+import { WorkbenchPanelPage } from './components/workbench-panel-page/WorkbenchPanelPage';
 import { WorkbenchPanelVisualSelectionTarget } from './components/workbench-panel-visual-selection-target/WorkbenchPanelVisualSelectionTarget';
 import { WorkbenchTerminalViewport } from './components/workbench-terminal-viewport/WorkbenchTerminalViewport';
 import { useWarmChildTerminals } from './hooks/useWarmChildTerminals';
@@ -50,7 +51,7 @@ export function WorkbenchPanel({
 	view,
 }: WorkbenchPanelProps): React.ReactNode {
 	const shown = panel.content;
-	// The terminal content the Panel shows; a file the Panel shows draws no terminal.
+	// The terminal content the Panel shows; a file or a page the Panel shows draws no terminal.
 	const content = shown.kind === 'terminal' ? shown : null;
 	const machine =
 		content === null
@@ -236,6 +237,7 @@ export function WorkbenchPanel({
 						view={view}
 					/>
 				) : null}
+				{shown.kind === 'web' ? <WorkbenchPanelPage content={shown} view={view} /> : null}
 				{content === null ? null : (
 					<React.Fragment key={content.primaryPresentation.presentationId}>
 						{/* The conversation takes the main terminal's place, which leaves this window's

@@ -1,4 +1,5 @@
 import {
+	panelContent,
 	panelTerminals,
 	type WorkbenchPanelNode,
 	type WorkbenchSnapshot,
@@ -22,6 +23,31 @@ interface MarkedMachine {
 
 const LOCAL = 'local';
 
+type NavigationWorkspace = WorkbenchSnapshot['navigation']['workspaces'][number];
+type AreaNode = NonNullable<NavigationWorkspace['layout']>['root'];
+
+/** A Workspace's Areas of Tabs, docked and floating; one without a layout has its own alone. */
+function areaContexts(workspace: NavigationWorkspace): readonly string[] {
+	const { layout } = workspace;
+	if (layout === undefined) return [workspace.terminalContextId];
+	const docked = (node: AreaNode): readonly string[] => {
+		switch (node.kind) {
+			case 'tabs':
+				return [node.terminalContextId];
+			case 'file-bar':
+				return [];
+			case 'split':
+				return [...docked(node.children[0].node), ...docked(node.children[1].node)];
+		}
+	};
+	return [
+		...docked(layout.root),
+		...(layout.floating ?? []).flatMap((area) =>
+			area.kind === 'tabs' ? [area.terminalContextId] : [],
+		),
+	];
+}
+
 /** The states in which a saved machine counts as connected: online, or making its first connection. */
 const CONNECTED_STATES: ReadonlySet<string> = new Set(['online', 'connecting']);
 /**
@@ -37,9 +63,10 @@ const HUB_ELEVATED = 'hub-elevated';
  * administrator keeps it so, while this computer's Workspaces name none; a Tab names its machine
  * where it differs from its Workspace's, this computer as `here`; a main terminal where its machine
  * differs from its Tab's, and a child terminal where its machine differs from its main terminal's;
- * an Agent row measures a main terminal against its Workspace instead. A machine `machines` no
- * longer holds is named by the start of its identity, and counts as disconnected only once
- * `catalogRead` says the saved machines were read.
+ * an Agent row measures a main terminal against its Workspace instead; a web page, and a Tab that is
+ * one page, name the page's machine unless both it and its Workspace are this computer. A machine
+ * `machines` no longer holds is named by the start of its identity, and counts as disconnected only
+ * once `catalogRead` says the saved machines were read.
  */
 export function serverMachineMarks(
 	snapshot: WorkbenchSnapshot,
@@ -66,14 +93,15 @@ export function serverMachineMarks(
 			string,
 			WorkbenchMachineMark
 		>;
-	} = { agents: {}, shown: {}, tabs: {}, terminals: {} };
+	} = { agents: {}, pages: {}, shown: {}, tabs: {}, terminals: {} };
 	for (const workspace of navigation.workspaces) {
 		const directory =
 			workspace.primaryDirectoryId === null
 				? undefined
 				: directories.get(workspace.primaryDirectoryId);
 		const machine = directory?.machine ?? LOCAL;
-		contexts.set(workspace.terminalContextId, machine);
+		for (const terminalContextId of areaContexts(workspace))
+			contexts.set(terminalContextId, machine);
 		if (machine !== LOCAL) {
 			const state = saved.get(machine)?.state;
 			workspaces[workspace.workspaceId] = {
@@ -96,6 +124,10 @@ export function serverMachineMarks(
 			for (const slot of node.children) terminalsIn(slot.node, workspace, tab);
 			return;
 		}
+		const content = panelContent(node);
+		if (content.kind === 'web' && (content.machine !== LOCAL || workspace !== LOCAL)) {
+			marks.pages[content.contentId] = markOf(content.machine);
+		}
 		for (const terminal of panelTerminals(node)) {
 			const main = terminal.primaryPresentation.machine ?? workspace;
 			const mainId = terminal.primaryPresentation.presentationId;
@@ -114,8 +146,15 @@ export function serverMachineMarks(
 		const workspace = contexts.get(context.terminalContextId) ?? LOCAL;
 		for (const tab of context.tabs) {
 			const machine = tab.machine ?? workspace;
-			mark(marks.tabs, tab.tabId, machine, workspace);
 			terminalsIn(tab.root, workspace, machine);
+			// A Tab that is one page names the page's machine, by the page's rule.
+			const page = tab.root.kind === 'panel' ? panelContent(tab.root) : null;
+			if (page?.kind === 'web') {
+				const pageMark = marks.pages[page.contentId];
+				if (pageMark !== undefined) marks.tabs[tab.tabId] = pageMark;
+			} else {
+				mark(marks.tabs, tab.tabId, machine, workspace);
+			}
 		}
 	}
 	return { ...marks, workspaces };

@@ -1,0 +1,49 @@
+/* The card stands at the middle of the page's place, which keeps the canvas behind it. */
+.root {
+	position: absolute;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: var(--ob-ref-space-4);
+	inset: 0;
+	overflow: auto;
+	background: var(--ob-sys-color-surface-canvas);
+}
+
+.card {
+	display: flex;
+	max-width: var(--ob-ref-size-dialog);
+	min-width: 0;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+}
+
+.heading {
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-md);
+	overflow-wrap: anywhere;
+}
+
+.detail {
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	overflow-wrap: anywhere;
+}
+
+.code {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-code-sm);
+	overflow-wrap: anywhere;
+}
+
+.buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ob-ref-space-2);
+	margin-top: var(--ob-ref-space-3);
+}
+
+.note {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+}

@@ -63,6 +63,7 @@ function HookProjection({
 		shortcutLabelForAction: () => undefined,
 		terminalContextId: 'terminal-context-1',
 		terminalMenuEntries: () => [],
+		webPageMenu: () => [],
 	});
 	return createElement(
 		'div',
@@ -103,6 +104,7 @@ function InteractiveHarness({
 		shortcutLabelForAction: () => undefined,
 		terminalContextId: 'terminal-context-1',
 		terminalMenuEntries: () => [],
+		webPageMenu: () => [],
 	});
 	capture(view);
 	return null;

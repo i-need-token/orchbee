@@ -30,6 +30,7 @@ import { enUSSessionSwitcherMessages } from './session-switcher';
 import { enUSSourceControlMessages } from './source-control';
 
 import { enUSTerminalSettingsMessages } from './terminal-settings';
+import { enUSWebPagesMessages } from './web-pages';
 import { enUSWorkbenchMessages } from './workbench';
 
 export const enUSMessages = {
@@ -65,6 +66,7 @@ export const enUSMessages = {
 	...enUSSourceControlMessages,
 
 	...enUSTerminalSettingsMessages,
+	...enUSWebPagesMessages,
 	...enUSWorkbenchMessages,
 } as const;
 

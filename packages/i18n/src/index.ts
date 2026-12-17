@@ -28,6 +28,7 @@ export {
 	sourceControlMessages,
 	sessionPathRefusalMessages,
 	terminalSettingsMessages,
+	webPageMessages,
 	workbenchMessages,
 	workbenchTabMessages,
 } from './descriptors';

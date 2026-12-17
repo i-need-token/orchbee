@@ -36,6 +36,7 @@ type FloatingAreas = NonNullable<Workspace['layout']>['floating'];
 type Tab = WorkbenchTerminalContext['tabs'][number];
 type PanelNode = WorkbenchPublishedTab['root'];
 type WorkbenchPanelContent = Extract<PanelNode, { readonly kind: 'panel' }>['content'];
+type ServerPanelContent = ReturnType<typeof panelContent>;
 
 /** A Tab the window shows, with its Server Panel tree after the Panels a close leaves out. */
 interface ShownTab {
@@ -57,6 +58,8 @@ const NONE_LEAVING: ServerLeavingView = {
 interface PanelProjection {
 	readonly intl: IntlShape;
 	readonly observedEnds: ObservedServerTerminalEnds;
+	/** The name of each named browser profile of the Session, by its identity. */
+	readonly profileNames: ReadonlyMap<string, string>;
 	/** How a terminal of the Tab is named when it shows no title. */
 	readonly tabTitle: string;
 }
@@ -87,6 +90,9 @@ export function projectServerSnapshot(
 	const directories = new Map(
 		navigation.directories.map((directory) => [directory.directoryId, directory]),
 	);
+	const profileNames = new Map(
+		(navigation.browserProfiles ?? []).map(({ name, profileId }) => [profileId, name] as const),
+	);
 	const workspaces = inDisplayOrder(
 		navigation.workspaces.filter((workspace) => !isLeaving(workspace)),
 		navigation.workspaceOrder,
@@ -94,7 +100,9 @@ export function projectServerSnapshot(
 	);
 	const terminalContexts = snapshot.terminalContexts
 		.filter((context) => !leavingContextIds.has(context.terminalContextId))
-		.map((context) => projectTerminalContext(context, intl, observedEnds, leaving));
+		.map((context) =>
+			projectTerminalContext(context, { intl, observedEnds, profileNames }, leaving),
+		);
 	const emptiedAreas = new Set(
 		terminalContexts
 			.filter((context) => context.tabs.length === 0 && context.withheldTabIds.length > 0)
@@ -249,20 +257,15 @@ function projectWorkspaceDirectory(
 
 function projectTerminalContext(
 	context: WorkbenchTerminalContext,
-	intl: IntlShape,
-	observedEnds: ObservedServerTerminalEnds,
+	{ intl, observedEnds, profileNames }: Omit<PanelProjection, 'tabTitle'>,
 	leaving: ServerLeavingView,
 ): WorkbenchPublishedTerminalContext {
 	const { terminalContextId } = context;
 	// A Tab keeps its place among all the Server holds, so no other Tab is renumbered while it leaves.
 	const shownTabs = context.tabs.flatMap((tab, position): ShownTab[] => {
 		if (leaving.tab(terminalContextId, tab.tabId)) return [];
-		// This window shows no web page yet, so a Panel holding one stays out as a closing one does.
-		const root = withholdPanels(
-			tab.root,
-			(panel) =>
-				('content' in panel && panel.content.kind === 'web') ||
-				leaving.panel(terminalContextId, tab.tabId, panel.panelId),
+		const root = withholdPanels(tab.root, (panel) =>
+			leaving.panel(terminalContextId, tab.tabId, panel.panelId),
 		);
 		return root === null
 			? []
@@ -286,11 +289,13 @@ function projectTerminalContext(
 	const shownGroups = new Set(shownTabs.map(({ tab }) => tab.groupId));
 	const heldGroups = new Set(context.tabs.map((tab) => tab.groupId));
 	return {
-		// A projected context holds names in one language, the ends this window saw, and the Tabs and
-		// Panels it shows, so another language, another end, or a leaving member replaces it.
+		// A projected context holds names in one language, the ends this window saw, the names of the
+		// browser profiles its pages use, and the Tabs and Panels it shows, so another language,
+		// another end, a renamed profile or a leaving member replaces it.
 		fingerprint: JSON.stringify([
 			intl.locale,
 			context,
+			[...profileNames],
 			context.tabs.flatMap((tab) =>
 				presentationsOf(tab.root).map((presentation) =>
 					observedServerTerminalEnd(presentation, observedEnds),
@@ -312,7 +317,7 @@ function projectTerminalContext(
 				group: tab.groupId,
 				id: tab.tabId,
 				pinned: tab.pinned,
-				root: projectPanelNode(root, { intl, observedEnds, tabTitle }),
+				root: projectPanelNode(root, { intl, observedEnds, profileNames, tabTitle }),
 				title: tab.automaticLabel === true ? tabTitle : tab.label,
 			};
 		}),
@@ -418,29 +423,11 @@ function customTabTitle(tab: Tab): string | null {
 
 function projectPanelNode(node: WorkbenchPanelNode, projection: PanelProjection): PanelNode {
 	if (node.kind === 'panel') {
-		const content = panelContent(node);
-		if (content.kind === 'web') {
-			throw new Error(`Panel ${node.panelId} holds a web page, which this window withholds.`);
-		}
-		const projected: WorkbenchPanelContent =
-			content.kind === 'terminal'
-				? {
-						activeChildPresentationId: null,
-						childPresentations: content.childPresentations.map((presentation) =>
-							projectPresentation(presentation, projection),
-						),
-						kind: 'terminal',
-						primaryPresentation: projectPresentation(content.primaryPresentation, projection),
-					}
-				: {
-						contentId: content.contentId,
-						editor: content.editor,
-						kind: 'file',
-						label: content.label,
-						machine: content.machine,
-						path: content.path ?? null,
-					};
-		return { content: projected, id: node.panelId, kind: 'panel' };
+		return {
+			content: projectPanelContent(panelContent(node), projection),
+			id: node.panelId,
+			kind: 'panel',
+		};
 	}
 	const [first, second] = node.children;
 	const firstWeight = (node.ratio ?? EVEN_SPLIT_RATIO) * 100;
@@ -457,6 +444,51 @@ function projectPanelNode(node: WorkbenchPanelNode, projection: PanelProjection)
 		kind: 'split',
 		orientation: node.orientation,
 	};
+}
+
+function projectPanelContent(
+	content: ServerPanelContent,
+	projection: PanelProjection,
+): WorkbenchPanelContent {
+	switch (content.kind) {
+		case 'terminal':
+			return {
+				activeChildPresentationId: null,
+				childPresentations: content.childPresentations.map((presentation) =>
+					projectPresentation(presentation, projection),
+				),
+				kind: 'terminal',
+				primaryPresentation: projectPresentation(content.primaryPresentation, projection),
+			};
+		case 'file':
+			return {
+				contentId: content.contentId,
+				editor: content.editor,
+				kind: 'file',
+				label: content.label,
+				machine: content.machine,
+				path: content.path ?? null,
+			};
+		case 'web': {
+			const { profile } = content;
+			return {
+				contentId: content.contentId,
+				kind: 'web',
+				machine: content.machine,
+				profile:
+					profile.kind === 'named'
+						? {
+								kind: 'named',
+								// The Server's catalog holds every named profile a page uses.
+								name: projection.profileNames.get(profile.profileId) ?? '',
+								profileId: profile.profileId,
+							}
+						: profile,
+				title: content.title,
+				url: content.url ?? null,
+			};
+		}
+	}
 }
 
 /**

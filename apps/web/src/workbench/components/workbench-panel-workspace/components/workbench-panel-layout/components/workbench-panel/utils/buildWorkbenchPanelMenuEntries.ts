@@ -1,6 +1,7 @@
 import type { ActionInvocationSource } from '@orchbee/actions';
 
 import { WORKBENCH_ACTION_IDS } from '../../../../../../../actions/workbench-action-ids';
+import { findPanel } from '../../../../../model/panel-workspace-state';
 import type {
 	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuEntry,
@@ -141,13 +142,16 @@ export function buildWorkbenchPanelMenuEntries({
 /**
  * The New child terminal group, where the New Tab button offers choices: New child terminal starts
  * one with the default launch profile, and where there is more to choose, Start in new child
- * terminal opens every launch profile and Agent under a search field.
+ * terminal opens every launch profile and Agent under a search field. Only a terminal has child
+ * terminals, so a Panel that shows a file or a page has no such group.
  */
 function childTerminalEntries(
 	panelId: string,
 	source: WorkbenchPanelMenuOptions['source'],
 	view: WorkbenchPanelWorkspaceView,
 ): readonly WorkbenchActionMenuEntry[] {
+	const panel = view.activeTab === null ? null : findPanel(view.activeTab.root, panelId);
+	if (panel?.content.kind !== 'terminal') return [];
 	const creation = view.childTerminalCreation(panelId);
 	if (creation === undefined) return [];
 	const create: WorkbenchActionMenuCommand = {
