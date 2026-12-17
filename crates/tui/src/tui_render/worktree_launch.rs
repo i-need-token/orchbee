@@ -75,7 +75,8 @@ fn notice_role(notice: WorktreeNotice) -> Role {
         | WorktreeNotice::NotRepository
         | WorktreeNotice::NotSubmitted
         | WorktreeNotice::Failed
-        | WorktreeNotice::ClientInCheckout => Role::StatusError,
+        | WorktreeNotice::ClientInCheckout
+        | WorktreeNotice::PageUnsaved => Role::StatusError,
         WorktreeNotice::Unknown | WorktreeNotice::SourceChanged => Role::StatusWarning,
         WorktreeNotice::PresentationUnavailable
         | WorktreeNotice::EntryDeferred

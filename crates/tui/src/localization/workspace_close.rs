@@ -11,6 +11,8 @@ pub(crate) enum WorkspaceCloseStatus {
     Refused,
     /// Refused because another window holds unsaved changes to a file of the Workspace.
     Unsaved,
+    /// Refused because a page of the Workspace asks before it is left.
+    PageUnsaved,
     ConfirmationRequired,
 }
 
@@ -113,6 +115,20 @@ impl Locale {
             (Self::ZhCn, WorkspaceCloseStatus::Unsaved, _) => {
                 format!("没能关闭 {label}：有文件在另一个窗口里有未保存的修改。")
             }
+            (Self::EnUs, WorkspaceCloseStatus::PageUnsaved, true) => format!(
+                "Couldn't close the Workspaces in {label}: a page there asks before you leave it. Close them in Desktop."
+            ),
+            (Self::ZhCn, WorkspaceCloseStatus::PageUnsaved, true) => {
+                format!(
+                    "没能关闭 {label} 中的工作区：其中有网页要求离开前确认，请在桌面端关闭它们。"
+                )
+            }
+            (Self::EnUs, WorkspaceCloseStatus::PageUnsaved, false) => format!(
+                "Couldn't close {label}: a page there asks before you leave it. Close the Workspace in Desktop."
+            ),
+            (Self::ZhCn, WorkspaceCloseStatus::PageUnsaved, false) => {
+                format!("没能关闭 {label}：其中有网页要求离开前确认，请在桌面端关闭这个工作区。")
+            }
         })
     }
     /// The documented shorter form, for a status line too narrow for the complete status: the
@@ -141,6 +157,10 @@ impl Locale {
             (WorkspaceCloseStatus::Unsaved, _) => (
                 "Couldn't close: unsaved changes elsewhere.",
                 "没能关闭：别处有未保存的修改。",
+            ),
+            (WorkspaceCloseStatus::PageUnsaved, _) => (
+                "Couldn't close: a page asks first. Use Desktop.",
+                "没能关闭：有网页要先确认，请在桌面端关闭。",
             ),
         };
         vec![self.say(english, chinese)]
