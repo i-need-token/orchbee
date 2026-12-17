@@ -64,6 +64,18 @@ export const zhCNWebPagesMessages = {
 	'webPages.popup.close': '关闭弹出窗口',
 	'webPages.profile': '身份：{name}',
 	'webPages.profile.changeFailed': '无法更换网页的身份',
+	'webPages.profile.clear': '清除“{name}”的登录…',
+	'webPages.profile.clear.confirm': '清除登录',
+	'webPages.profile.clear.description':
+		'它在所有机器上的 Cookie、网站数据和缓存都会清除，网站会要求你重新登录。使用它的网页会重新加载。',
+	'webPages.profile.clear.failed': '无法清除登录',
+	'webPages.profile.clear.leave.confirm': '离开并清除',
+	'webPages.profile.clear.leave.description':
+		'{pages}要求离开前确认，在其中所做的更改可能不会保存；清除“{name}”的登录会重新加载{count, plural, =1 {这个网页} other {这些网页}}。',
+	'webPages.profile.clear.leave.pages': '{names}{more, plural, =0 {} other {……以及另外 # 个}}',
+	'webPages.profile.clear.leave.title': '{count, plural, =1 {离开网页？} other {离开 # 个网页？}}',
+	'webPages.profile.clear.leave.unnamed': '{count, plural, =1 {有个网页} other {# 个网页}}',
+	'webPages.profile.clear.title': '清除“{name}”的登录？',
 	'webPages.profile.createFailed': '无法新建身份。',
 	'webPages.profile.default': '默认',
 	'webPages.profile.delete': '删除',

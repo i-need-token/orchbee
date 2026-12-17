@@ -63,6 +63,18 @@ export const enUSWebPagesMessages = {
 	'webPages.popup.close': 'Close Popup',
 	'webPages.profile': 'Profile: {name}',
 	'webPages.profile.changeFailed': "Couldn't change the page's profile",
+	'webPages.profile.clear': 'Clear Sign-ins for {name}…',
+	'webPages.profile.clear.confirm': 'Clear Sign-ins',
+	'webPages.profile.clear.description':
+		'Its cookies, site data and cache are cleared on every machine, so sites will ask you to sign in again. Pages that use it load again.',
+	'webPages.profile.clear.failed': "Couldn't clear the sign-ins",
+	'webPages.profile.clear.leave.confirm': 'Leave and Clear',
+	'webPages.profile.clear.leave.description':
+		'{pages} {count, plural, one {asks} other {ask}} before you leave. Changes you made there may not be saved, and clearing the sign-ins for “{name}” loads {count, plural, one {it} other {them}} again.',
+	'webPages.profile.clear.leave.pages': '{names}{more, plural, =0 {} other { … and # more}}',
+	'webPages.profile.clear.leave.title': '{count, plural, one {Leave Page?} other {Leave # Pages?}}',
+	'webPages.profile.clear.leave.unnamed': '{count, plural, one {A page} other {# pages}}',
+	'webPages.profile.clear.title': 'Clear Sign-ins for “{name}”?',
 	'webPages.profile.createFailed': "Couldn't create the profile.",
 	'webPages.profile.default': 'Default',
 	'webPages.profile.delete': 'Delete',

@@ -30,6 +30,7 @@ import type {
 	WorkbenchTabDestination,
 } from '../types/workbench-authority';
 import type { WorkbenchWebContentProfileChoice } from '../types/workbench-web-contents';
+import type { WorkbenchWebPageLogins } from '../types/workbench-web-pages';
 
 export const WORKBENCH_ACTION_IDS = {
 	chooseAgentConfirmation: 'workbench.agent.confirmation.choose',
@@ -67,6 +68,8 @@ export const WORKBENCH_ACTION_IDS = {
 	relocateArea: 'workbench.area.relocate',
 	resizeAreaSplit: 'workbench.area.split.resize',
 	toggleMaximizeArea: 'workbench.area.maximize.toggle',
+	clearBrowserProfileSignIns: 'workbench.browser-profile.sign-ins.clear',
+	clearBrowserProfileSignInsConfirmed: 'workbench.browser-profile.sign-ins.clear-confirmed',
 	closeWebPageDebugConnection: 'workbench.web-page.debug-connection.close',
 	copyWebPageUrl: 'workbench.web-page.copy-url',
 	createBrowserProfile: 'workbench.browser-profile.create',
@@ -537,6 +540,16 @@ export interface WorkbenchBrowserProfileInput {
 	readonly profileId: string;
 }
 
+/** A browser profile whose sign-ins Desktop keeps on this computer. */
+export interface WorkbenchBrowserProfileSignInsInput {
+	readonly profile: WorkbenchWebPageLogins;
+}
+
+/** Such a profile, and the pages that use it which asked before they were left, as Desktop named them. */
+export interface WorkbenchBrowserProfileSignInsLeaveInput extends WorkbenchBrowserProfileSignInsInput {
+	readonly contentIds: readonly string[];
+}
+
 /** A floating Area of Tabs, by its Terminal Context. */
 export interface WorkbenchFloatingAreaInput {
 	readonly terminalContextId: string;
@@ -693,6 +706,8 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.relocateArea]: ActionSignature<WorkbenchAreaRelocateInput>;
 	readonly [WORKBENCH_ACTION_IDS.resizeAreaSplit]: ActionSignature<WorkbenchAreaSplitRatioInput>;
 	readonly [WORKBENCH_ACTION_IDS.toggleMaximizeArea]: ActionSignature<WorkbenchDockedAreaInput>;
+	readonly [WORKBENCH_ACTION_IDS.clearBrowserProfileSignIns]: ActionSignature<WorkbenchBrowserProfileSignInsInput>;
+	readonly [WORKBENCH_ACTION_IDS.clearBrowserProfileSignInsConfirmed]: ActionSignature<WorkbenchBrowserProfileSignInsLeaveInput>;
 	readonly [WORKBENCH_ACTION_IDS.closeWebPageDebugConnection]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.copyWebPageUrl]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.createBrowserProfile]: ActionSignature<
@@ -1490,6 +1505,41 @@ export const workbenchBrowserProfileInput: ActionInputValidation<WorkbenchBrowse
 			? { success: true, data: { profileId: input['profileId'] } }
 			: { success: false, code: 'expected-browser-profile-input' },
 };
+
+/** Default, or a named profile by its identity; null for anything else, Temporary included. */
+function webPageLogins(value: unknown): WorkbenchWebPageLogins | null {
+	if (!isRecord(value)) return null;
+	if (value['kind'] === 'default') return { kind: 'default' };
+	return value['kind'] === 'named' && isId(value['profileId'])
+		? { kind: 'named', profileId: value['profileId'] }
+		: null;
+}
+
+export const workbenchBrowserProfileSignInsInput: ActionInputValidation<WorkbenchBrowserProfileSignInsInput> =
+	{
+		name: 'WorkbenchBrowserProfileSignInsInput',
+		parse: (input) => {
+			const profile = isRecord(input) ? webPageLogins(input['profile']) : null;
+			return profile === null
+				? { success: false, code: 'expected-browser-profile-sign-ins-input' }
+				: { success: true, data: { profile } };
+		},
+	};
+
+export const workbenchBrowserProfileSignInsLeaveInput: ActionInputValidation<WorkbenchBrowserProfileSignInsLeaveInput> =
+	{
+		name: 'WorkbenchBrowserProfileSignInsLeaveInput',
+		parse: (input) => {
+			const profile = isRecord(input) ? webPageLogins(input['profile']) : null;
+			const contentIds = isRecord(input) ? input['contentIds'] : undefined;
+			return profile !== null &&
+				Array.isArray(contentIds) &&
+				contentIds.length > 0 &&
+				contentIds.every(isId)
+				? { success: true, data: { contentIds: [...contentIds], profile } }
+				: { success: false, code: 'expected-browser-profile-sign-ins-leave-input' };
+		},
+	};
 
 export const workbenchWebPageCreateInput: ActionInputValidation<WorkbenchWebPageCreateInput> = {
 	name: 'WorkbenchWebPageCreateInput',
