@@ -161,6 +161,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.tabs.move.notApplied': "Couldn't move the Tab.",
 	'workbench.tabs.move.menu': 'Move to',
 	'workbench.tabs.move.action': 'Move Tab To…',
+	'workbench.tabs.move.groupMenu': 'Move group to',
 	'workbench.tabs.move.newAreaRight': 'New Area right',
 	'workbench.tabs.move.newAreaBelow': 'New Area below',
 	'workbench.tabs.move.float': 'New floating window',
