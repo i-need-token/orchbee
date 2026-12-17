@@ -41,6 +41,11 @@ import styles from './WorkbenchWorktreeFormDialog.module.css';
 
 const MAXIMUM_REFERENCE_BYTES = 1024;
 const utf8 = new TextEncoder();
+/** The form's one link to its defaults opens Settings at the first of these the Session has. */
+const DEFAULT_SETTINGS: readonly WorkbenchWorktreeSettingId[] = [
+	'worktrees.path',
+	'worktrees.base',
+];
 
 type FieldName = 'base' | 'branch' | 'path';
 type Refusal = 'invalid' | 'too-long';
@@ -83,9 +88,10 @@ function defaultBase(intl: IntlShape, snapshot: SettingsSnapshot | null): string
 }
 
 /**
- * Defaults come from the Session at creation time. Only explicit overrides leave the form. The
- * location line shows where the checkout goes as the person types: the exact folder they gave, or
- * the one `worktrees.path` gives this repository and branch.
+ * Defaults come from the Session at creation time. Only explicit overrides leave the form. Closed,
+ * Base and location sums up where the checkout starts and goes as the person types: what they
+ * entered, or the default base and the folder `worktrees.path` gives this repository and branch.
+ * Open, the fields show the same defaults as placeholders.
  */
 export function WorkbenchWorktreeFormDialog({
 	branch: initialBranch,
@@ -125,15 +131,22 @@ export function WorkbenchWorktreeFormDialog({
 		branch: refusal(branch),
 		path: path === '' || WorkbenchDirectoryPathSchema.safeParse(path).success ? null : 'invalid',
 	};
-	let location: string | null = null;
-	if (path !== '' && errors.path === null) location = path;
-	else if (pattern !== null && repositoryRoot === null) location = pattern;
+	// The folder `worktrees.path` gives this repository and branch, or the rule until Git names the
+	// repository.
+	let ruleLocation: string | null = null;
+	if (pattern !== null && repositoryRoot === null) ruleLocation = pattern;
 	else if (pattern !== null && repositoryRoot !== null) {
 		const named = branch !== '' && errors.branch === null;
-		location = worktreePathExample(pattern, repositoryRoot, named ? branch : null);
+		ruleLocation = worktreePathExample(pattern, repositoryRoot, named ? branch : null);
 	}
+	const location = path !== '' && errors.path === null ? path : ruleLocation;
 	// The Session's rule gives this repository no folder, so creating without a path would fail.
 	const unplaceable = location === null && pattern !== null && repositoryRoot !== null;
+	const startsFrom = base !== '' && errors.base === null ? base : defaultBase(intl, snapshot);
+	const summary =
+		location === null
+			? startsFrom
+			: intl.formatMessage(workbenchMessages.worktreeFormSummary, { base: startsFrom, location });
 	const message = (field: FieldName, cause: Refusal): string => {
 		if (field === 'path') return intl.formatMessage(workbenchMessages.worktreeFormPathInvalid);
 		if (cause === 'too-long') return intl.formatMessage(workbenchMessages.worktreeFormTooLong);
@@ -147,7 +160,6 @@ export function WorkbenchWorktreeFormDialog({
 	const field = (
 		name: FieldName,
 		{
-			action,
 			help,
 			id,
 			input,
@@ -156,7 +168,6 @@ export function WorkbenchWorktreeFormDialog({
 			setValue,
 			value,
 		}: {
-			readonly action?: ReactNode;
 			readonly help?: string | undefined;
 			readonly id: string;
 			readonly input: RefObject<HTMLInputElement | null>;
@@ -197,18 +208,25 @@ export function WorkbenchWorktreeFormDialog({
 					onChange={(event) => setValue(event.currentTarget.value)}
 				/>
 				{description}
-				{action === undefined || action === null ? null : <div>{action}</div>}
 			</Field>
 		);
 	};
 
-	const settingLink = (settingId: WorkbenchWorktreeSettingId, label: string): ReactNode =>
-		onOpenSetting === undefined ||
-		snapshot === null ||
-		!Object.hasOwn(snapshot.values, settingId) ? null : (
-			<Button variant='link' size='xs' type='button' onClick={() => onOpenSetting(settingId)}>
-				{label}
-			</Button>
+	const defaultsSetting = DEFAULT_SETTINGS.find(
+		(settingId) => snapshot !== null && Object.hasOwn(snapshot.values, settingId),
+	);
+	const defaultsLink =
+		onOpenSetting === undefined || defaultsSetting === undefined ? null : (
+			<div>
+				<Button
+					variant='link'
+					size='xs'
+					type='button'
+					onClick={() => onOpenSetting(defaultsSetting)}
+				>
+					{intl.formatMessage(workbenchMessages.worktreeFormSettings)}
+				</Button>
+			</div>
 		);
 
 	// Leave the draft mounted while Settings owns focus.
@@ -257,23 +275,14 @@ export function WorkbenchWorktreeFormDialog({
 						setValue: setBranch,
 						value: branch,
 					})}
-					{location === null && !unplaceable ? null : (
+					{unplaceable ? (
 						<div className={styles['location']}>
-							{unplaceable ? (
-								<p className={styles['error']}>
-									{intl.formatMessage(workbenchMessages.worktreeFormLocationUnavailable)}
-								</p>
-							) : (
-								<FieldDescription>
-									{intl.formatMessage(workbenchMessages.worktreeFormLocation, { path: location })}
-								</FieldDescription>
-							)}
-							{settingLink(
-								'worktrees.path',
-								intl.formatMessage(workbenchMessages.worktreeFormLocationSettings),
-							)}
+							<p className={styles['error']}>
+								{intl.formatMessage(workbenchMessages.worktreeFormLocationUnavailable)}
+							</p>
+							{defaultsLink}
 						</div>
-					)}
+					) : null}
 					<details
 						className={styles['options']}
 						ref={options}
@@ -285,18 +294,10 @@ export function WorkbenchWorktreeFormDialog({
 								<ProductIcon name='chevron-right' size='disclosure' />
 							</span>
 							{intl.formatMessage(workbenchMessages.worktreeFormOptions)}
-							{base === '' && path === '' ? null : (
-								<span className={styles['mode']}>
-									{intl.formatMessage(workbenchMessages.worktreeFormCustom)}
-								</span>
-							)}
+							{expanded ? null : <span className={styles['preview']}>{summary}</span>}
 						</summary>
 						<div className={styles['fields']}>
 							{field('base', {
-								action: settingLink(
-									'worktrees.base',
-									intl.formatMessage(workbenchMessages.worktreeFormBaseSettings),
-								),
 								id: baseId,
 								input: baseInput,
 								label: intl.formatMessage(workbenchMessages.worktreeFormBase),
@@ -308,10 +309,12 @@ export function WorkbenchWorktreeFormDialog({
 								id: pathId,
 								input: pathInput,
 								label: intl.formatMessage(workbenchMessages.worktreeFormPath),
-								placeholder: intl.formatMessage(workbenchMessages.worktreeFormPathDefault),
+								placeholder:
+									ruleLocation ?? intl.formatMessage(workbenchMessages.worktreeFormPathDefault),
 								setValue: setPath,
 								value: path,
 							})}
+							{unplaceable ? null : defaultsLink}
 						</div>
 					</details>
 				</ResourceDialogForm>

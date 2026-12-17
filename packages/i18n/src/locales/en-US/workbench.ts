@@ -525,14 +525,12 @@ export const enUSWorkbenchMessages = {
 	'workbench.worktrees.form.base': 'Base',
 	'workbench.worktrees.form.baseDefault': 'Default base or HEAD',
 	'workbench.worktrees.form.baseNamed': '{base} or HEAD',
-	'workbench.worktrees.form.baseSettings': 'Change default base',
 	'workbench.worktrees.form.baseInvalid': 'Use a valid branch, tag or commit.',
 	'workbench.worktrees.form.options': 'Base and location',
-	'workbench.worktrees.form.locationSettings': 'Change default location',
-	'workbench.worktrees.form.custom': 'Custom',
+	'workbench.worktrees.form.summary': '{base} · {location}',
 	'workbench.worktrees.form.path': 'Location',
 	'workbench.worktrees.form.pathDefault': 'Absolute path for this worktree only',
-	'workbench.worktrees.form.location': 'Location: {path}',
+	'workbench.worktrees.form.settings': 'Change defaults',
 	'workbench.worktrees.form.locationUnavailable':
 		"This repository can't use the worktree location. Change it in Settings.",
 	'workbench.worktrees.form.pathInvalid':
