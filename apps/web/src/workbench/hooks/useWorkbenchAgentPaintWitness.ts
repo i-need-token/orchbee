@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
+import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAgentSnapshot } from '../types/workbench-agent-observation';
@@ -16,7 +16,7 @@ type WorkbenchAgentPaintWitness = (
  * Tells `painted` which terminals' exact Agent states the window painted where the person can see
  * them, so an Agent notification about a state already in front of them is withheld. Only the
  * active Workspace's terminals can be seen, so none are while no Workspace is open; of those, every
- * terminal its docked Area or a floating window shows, as `listShownTerminalPresentationIds` has
+ * terminal its docked Areas or its floating window shows, as `listShownTerminalPresentationIds` has
  * them, counts once its terminal layer is active and ready, a visible browser frame after the change.
  * A Panel that shows its Agent's conversation in the terminal's place shows the state there, so the
  * terminal counts once the conversation shows.
@@ -24,7 +24,7 @@ type WorkbenchAgentPaintWitness = (
 export function useWorkbenchAgentPaintWitness(
 	observation: WorkbenchAgentSnapshot,
 	projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime,
-	floatingAreaModes: WorkbenchFloatingAreaModes,
+	floatingWindows: WorkbenchFloatingWindows,
 	hiddenDockedAreas: WorkbenchHiddenDockedAreas,
 	root: React.RefObject<HTMLElement | null>,
 	painted: WorkbenchAgentPaintWitness,
@@ -42,7 +42,7 @@ export function useWorkbenchAgentPaintWitness(
 					const visiblePresentations = new Set<string>(
 						listShownTerminalPresentationIds(
 							projectWorkspaceRuntime,
-							floatingAreaModes,
+							floatingWindows,
 							hiddenDockedAreas,
 						),
 					);
@@ -73,17 +73,17 @@ export function useWorkbenchAgentPaintWitness(
 		});
 		// What shows can change without a terminal layer changing, as a Panel's zoom ending does.
 		const stopView = projectWorkspaceRuntime.subscribeClientView(schedule);
-		const stopModes = floatingAreaModes.subscribe(schedule);
+		const stopWindows = floatingWindows.subscribe(schedule);
 		const stopHidden = hiddenDockedAreas.subscribe(schedule);
 		schedule();
 		document.addEventListener('visibilitychange', schedule);
 		return () => {
 			observer.disconnect();
 			stopView();
-			stopModes();
+			stopWindows();
 			stopHidden();
 			cancelAnimationFrame(frame);
 			document.removeEventListener('visibilitychange', schedule);
 		};
-	}, [floatingAreaModes, hiddenDockedAreas, observation, painted, projectWorkspaceRuntime, root]);
+	}, [floatingWindows, hiddenDockedAreas, observation, painted, projectWorkspaceRuntime, root]);
 }

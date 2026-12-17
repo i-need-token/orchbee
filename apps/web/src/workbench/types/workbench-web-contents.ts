@@ -18,13 +18,20 @@ export type WorkbenchWebContentOpener =
 	| { readonly kind: 'terminal'; readonly presentationId: string };
 
 /**
- * Where a page opens: beside a Panel, by the Session's rule for the Panel to its right; a new Tab of
- * an Area of Tabs at `index`, a boundary among its Tabs, or at its end; or a new floating window of
- * its Workspace.
+ * Where a page opens: beside a Panel, by the Session's rule for the Panel to its right; a new Panel on
+ * that side of one; a new Tab of an Area of Tabs at `index`, a boundary among its Tabs, or at its end;
+ * or its Workspace's floating window, which opens with it where there is none.
  */
 export type WorkbenchWebContentDestination =
 	| {
 			readonly kind: 'beside';
+			readonly panelId: string;
+			readonly tabId: string;
+			readonly terminalContextId: string;
+	  }
+	| {
+			readonly direction: 'above' | 'below' | 'left' | 'right';
+			readonly kind: 'split';
 			readonly panelId: string;
 			readonly tabId: string;
 			readonly terminalContextId: string;

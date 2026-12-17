@@ -20,23 +20,14 @@ export type WorkbenchDockedArea =
 			readonly splitId: string;
 	  };
 
-/** A Workspace's File Bar while it floats, with the side of the layout it goes back to. */
-interface WorkbenchFloatingFileBar {
-	/** The File Bar's Area, which names its window among the floating ones. */
-	readonly areaId: string;
-	readonly side: 'left' | 'right';
-}
-
 export interface WorkbenchWorkspace {
 	/** Null while the Workspace records no folder, so no Tab can start in it. */
 	readonly directory: WorkbenchDirectory | null;
-	/** Its File Bar while it floats; absent while it docks in the layout. */
-	readonly floatingFileBar?: WorkbenchFloatingFileBar | undefined;
 	/**
-	 * Its floating Areas of Tabs, oldest first, by their terminal contexts; absent where the authority
-	 * lays Workspaces out in no Areas, which leaves each with the one `terminalContextId` names.
+	 * The Area of Tabs of its floating window, by its terminal context; absent while it has none, as
+	 * where the authority lays Workspaces out in no Areas.
 	 */
-	readonly floatingTerminalContextIds?: readonly string[] | undefined;
+	readonly floatingTerminalContextId?: string | undefined;
 	readonly id: string;
 	/**
 	 * Its docked Areas as the authority lays them out, whose first Area of Tabs is the one
@@ -45,11 +36,6 @@ export interface WorkbenchWorkspace {
 	readonly layout?: WorkbenchDockedArea | undefined;
 	readonly name: string;
 	readonly projectId: string | null;
-	/**
-	 * Its floating Areas a command opened for every window to show, by their terminal contexts; absent
-	 * for none.
-	 */
-	readonly raisedTerminalContextIds?: readonly string[] | undefined;
 	readonly terminalContextId: string;
 }
 
@@ -72,12 +58,10 @@ export function listWorkspaceDockedContexts(workspace: WorkbenchWorkspace): read
 		: listDockedAreaContexts(workspace.layout);
 }
 
-/** Every Area of Tabs of a Workspace: the docked ones in their layout order, then the floating ones. */
+/** Every Area of Tabs of a Workspace: the docked ones in their layout order, then the floating one. */
 export function listWorkspaceAreaContexts(workspace: WorkbenchWorkspace): readonly string[] {
-	return [
-		...listWorkspaceDockedContexts(workspace),
-		...(workspace.floatingTerminalContextIds ?? []),
-	];
+	const { floatingTerminalContextId: floating } = workspace;
+	return [...listWorkspaceDockedContexts(workspace), ...(floating === undefined ? [] : [floating])];
 }
 
 /** Whether `terminalContextId` is one of the Workspace's Areas of Tabs, docked or floating. */

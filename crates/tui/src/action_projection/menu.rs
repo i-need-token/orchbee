@@ -713,11 +713,11 @@ impl MenuAction {
                     &[alias::AREA],
                 ),
             ),
-            // Shares the GUI's shrink of a floating window to picture-in-picture.
+            // The GUI's floating window shrinks by itself, so it has no Action to share.
             Self::ShrinkFloatingArea => declared(
                 words("Shrink to Picture in Picture", "缩成画中画"),
                 built_in(
-                    "workbench.floating.shrink",
+                    "orchbee.native.floating.shrink",
                     C::Navigation,
                     &[alias::FLOATING],
                 ),
@@ -731,11 +731,11 @@ impl MenuAction {
                     &[alias::FLOATING, alias::AREA],
                 ),
             ),
-            // Shares the GUI's dock of a floating window's one Panel into the current Tab.
+            // Docks a floating window's one Panel into the current Tab, which the GUI does by a drag.
             Self::DockFloatingArea => declared(
                 words("Dock to current Tab", "停靠到当前标签页"),
                 built_in(
-                    "workbench.floating.dock",
+                    "orchbee.native.floating.dock",
                     C::Tab,
                     &[alias::FLOATING, alias::AREA],
                 ),

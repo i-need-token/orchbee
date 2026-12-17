@@ -1,5 +1,4 @@
 export const enUSFileBarMessages = {
-	'fileBar.actions.float': 'Float File Bar',
 	'fileBar.actions.focus': 'Focus into File Bar',
 	'fileBar.actions.focusOpenEditors': 'Focus on Open Editors View',
 	'fileBar.actions.hide': 'Hide File Bar',

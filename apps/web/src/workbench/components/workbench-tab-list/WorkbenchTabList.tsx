@@ -28,7 +28,7 @@ import {
 import { type KeyboardEvent, type ReactNode, useState, useSyncExternalStore } from 'react';
 
 import type { PanelWorkspaceStore } from '../workbench-panel-workspace/model/PanelWorkspaceStore';
-import { WorkbenchTabBar } from '../workbench-tab-bar/WorkbenchTabBar';
+import { WorkbenchTabBar, type WorkbenchPreviewTab } from '../workbench-tab-bar/WorkbenchTabBar';
 import { WorkbenchTabsButton } from '../workbench-tabs-button/WorkbenchTabsButton';
 import { useWorkbenchTabListChoice } from './hooks/useWorkbenchTabListChoice';
 import styles from './WorkbenchTabList.module.css';
@@ -61,6 +61,8 @@ interface WorkbenchTabListProps {
 	readonly tabModel: TabModel;
 	readonly tabStripMessages: TabStripMessages;
 	readonly touch: boolean;
+	/** The Tab whose file the next one opened for a look replaces, whose title is in italics. */
+	readonly preview?: WorkbenchPreviewTab | undefined;
 	/** The file contents with unsaved text, whose Tabs show the unsaved dot. */
 	readonly unsavedContents?: ReadonlySet<string> | undefined;
 	/** The current Workspace's name, which heads its Tabs. */
@@ -90,6 +92,7 @@ export function WorkbenchTabList({
 	onTabsChange,
 	open,
 	parentActionScope,
+	preview,
 	statusAdornments,
 	tabMenuItems,
 	groupMenuItems,
@@ -262,6 +265,7 @@ export function WorkbenchTabList({
 					tabModel={tabModel}
 					tabStripMessages={tabStripMessages}
 					touchUi={touch}
+					preview={preview}
 					unsavedContents={unsavedContents}
 				/>
 			</div>

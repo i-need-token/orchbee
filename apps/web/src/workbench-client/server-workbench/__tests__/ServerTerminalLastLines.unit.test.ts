@@ -93,8 +93,8 @@ describe('server terminal last lines', () => {
 
 		stops[1]?.();
 		expect(following()).toEqual([1, 3, 4, 5]);
-		viewers.find(({ terminal }) => terminal === 5)?.listener.line('$ make');
-		expect(lastLines.read(fixturePresentationId(5))).toBe('$ make');
+		viewers.find(({ terminal }) => terminal === 5)?.listener.line({ end: 1, text: '$ make' });
+		expect(lastLines.read(fixturePresentationId(5))?.text).toBe('$ make');
 		expect(heard).toBe(1);
 
 		for (const stop of stops) stop();
@@ -104,12 +104,12 @@ describe('server terminal last lines', () => {
 	it('keeps a refused viewer while watched, and reads a terminal shown instead again', () => {
 		const { following, lastLines, session, viewers } = setup();
 		lastLines.watch(fixturePresentationId(1), () => undefined);
-		viewers[0]?.listener.line('last');
+		viewers[0]?.listener.line({ end: 1, text: 'last' });
 		viewers[0]?.listener.ended();
 
 		session.publish(fiveTerminals(2));
 		expect(viewers.map(({ terminal }) => terminal)).toEqual([1]);
-		expect(lastLines.read(fixturePresentationId(1))).toBe('last');
+		expect(lastLines.read(fixturePresentationId(1))?.text).toBe('last');
 
 		session.publish(fiveTerminals(3, true));
 		expect(following()).toEqual([9]);

@@ -1,13 +1,22 @@
-/* The still covers the place at the page's own size, as the page did. */
+/* The still shows the page where it stood and as large: a page that gave picture in picture room fills
+   only part of its place, so the still is never enlarged to fill the rest. */
 .still {
 	position: absolute;
 	display: block;
 	width: 100%;
 	height: 100%;
 	inset: 0;
-	object-fit: cover;
+	object-fit: contain;
 	object-position: left top;
 	user-select: none;
+}
+
+.still[data-stand='bottom'] {
+	object-position: left bottom;
+}
+
+.still[data-stand='right'] {
+	object-position: right top;
 }
 
 /* Until a still arrives: the page's title and address, quiet, at the middle of its place. */

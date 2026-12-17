@@ -18,9 +18,9 @@
 	font: var(--ob-sys-typography-label-sm);
 }
 
-/* Above the File Overlay, which would cover it, and whose edits hold the reload back. */
+/* Above the pop-up, which would cover it, and whose edits hold the reload back. */
 .root[data-held-back],
-:global(:root:has([data-slot='file-overlay'])) .root {
+:global(:root:has([data-slot='floating-frame-layer'])) .root {
 	z-index: var(--ob-ref-layer-toast);
 }
 

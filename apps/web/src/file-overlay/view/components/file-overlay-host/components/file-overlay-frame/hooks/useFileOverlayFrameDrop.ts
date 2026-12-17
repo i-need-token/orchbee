@@ -1,9 +1,9 @@
 import * as React from 'react';
 
+import { useFloatingFrameDrop } from '../../../../../../../floating-frame';
 import type { PointerDragPoint, PointerDropTarget } from '../../../../../../../pointer-drag';
 import type { FileOverlayFrameDrop } from '../../../../../file-overlay-contract';
 import { useFileOverlayHostReadState } from '../../../contexts/file-overlay-host-store';
-import { useFileOverlayDrop } from '../../../hooks/useFileOverlayDrop';
 
 /** Where in the row of tabs a drop puts files. */
 interface FileTabDropPlace {
@@ -66,6 +66,6 @@ export function useFileOverlayFrameDrop(
 			},
 		};
 	}, [drop, readState]);
-	const accepted = useFileOverlayDrop(target, root);
+	const accepted = useFloatingFrameDrop(target, root);
 	return { edge, lit: accepted && edge === null };
 }

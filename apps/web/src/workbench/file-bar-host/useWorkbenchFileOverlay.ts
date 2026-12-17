@@ -21,12 +21,8 @@ import {
 	fileTabSide,
 	loadFileOverlay,
 	readFileOverlayDiffView,
-	readFileOverlayPipPosition,
-	readFileOverlayPipSize,
 	unsavedListedTabs,
 	writeFileOverlayDiffView,
-	writeFileOverlayPipPosition,
-	writeFileOverlayPipSize,
 	type FileChangeSide,
 	type FileOverlayChanges,
 	type FileOverlayCommandSource,
@@ -38,12 +34,7 @@ import {
 	type FileOverlayMenuEntry,
 	type FileOverlayModule,
 	type FileOverlayOpenFile,
-	type FileOverlayPipPosition,
-	type FileOverlayPipSize,
-	type FileOverlayPipStorage,
-	type FileOverlayRegionElements,
 	type FileOverlayShortcutLabels,
-	type FileOverlayState,
 	type FileOverlayPanelView,
 	type FileOverlayStore,
 	type FileOverlayTitleActions,
@@ -63,9 +54,8 @@ import type {
 	FileResource,
 	FileSessionRegistry,
 } from '../../file-session';
-import type { PointerDropTarget } from '../../pointer-drag';
+import type { FloatingFramePipStorage } from '../../floating-frame';
 import type { WorkbenchWorkspace } from '../../project-workspace';
-import type { WorkbenchFloatingAreaPlace } from '../../workbench-layout-storage';
 import {
 	registerWorkbenchFileOverlayActions,
 	type FileTabPickOptions,
@@ -76,7 +66,8 @@ import { registerWorkbenchFileHistoryActions } from './registerWorkbenchFileHist
 import { registerWorkbenchFileTabMoveActions } from './registerWorkbenchFileTabMoveActions';
 import { useWorkbenchFileHistoryButtons } from './useWorkbenchFileHistoryButtons';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/workbench-action-ids';
-import type { WorkbenchFocusRegion } from '../model/resolveWorkbenchFocusTarget';
+import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
+import type { WorkbenchFloatingFrame } from '../types/workbench-floating-frame';
 import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
@@ -87,9 +78,9 @@ import type {
 } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchPanelFileAttach } from '../types/workbench-panel-file';
-import type { WorkbenchTerminalPathDrops } from './WorkbenchTerminalPathDrops';
 import { useWorkbenchFileContents } from './useWorkbenchFileContents';
 import { useWorkbenchFileOverlayMigration } from './useWorkbenchFileOverlayMigration';
+import { useWorkbenchFloatingOwnViews } from './useWorkbenchFloatingOwnViews';
 import {
 	buildFileOverlayTitleActions,
 	buildFileTabMenuEntries,
@@ -114,7 +105,8 @@ interface UseWorkbenchFileOverlayOptions {
 	/**
 	 * Whether the Workspaces' files show as contents of their Panels, as an authority that serves the
 	 * Area commands lays them out: the overlay then draws no frame of its own, only each such Panel's
-	 * view and the save question.
+	 * view, the views this window alone holds, in the Workspace's floating window, and the save
+	 * question.
 	 */
 	readonly areas: boolean;
 	/** The Workbench's own scope, where the overlay's Actions resolve. */
@@ -123,14 +115,6 @@ interface UseWorkbenchFileOverlayOptions {
 	readonly changes: () => FileOverlayChanges | null;
 	/** Marks the terminal covered while the shown overlay is open over it. */
 	readonly coverTerminal: WorkbenchFocusRouting['coverTerminal'];
-	/** The terminal a press on the scrim gives the keys to, which the scrim covers. */
-	readonly currentTerminal: () => string | null;
-	/**
-	 * Whether the File Bar shows docked beside the terminal area, where only the full tier covers it;
-	 * opened over the terminal area, it takes the place every tier covers, so the keys entering it
-	 * shrink the overlay, whose picture-in-picture it then covers.
-	 */
-	readonly fileBarDocked: boolean;
 	/** Whether the File Bar shows, docked or over the content, from which a file is likely to open. */
 	readonly fileBarShown: boolean;
 	/**
@@ -138,6 +122,10 @@ interface UseWorkbenchFileOverlayOptions {
 	 * held the keys, which the file's tab then takes.
 	 */
 	readonly fileOpened: () => boolean;
+	/** The shown Workspace's floating window; null outside a Workspace and where there are no Areas. */
+	readonly floatingFrame: WorkbenchFloatingFrame | null;
+	/** The floating windows, which show the views this window alone holds where there are Areas. */
+	readonly floatingWindows: WorkbenchFloatingWindows;
 	/** Gives keyboard focus back to the current terminal. */
 	readonly focusTerminal: () => void;
 	/** Brings the window to the front. */
@@ -186,8 +174,8 @@ interface UseWorkbenchFileOverlayOptions {
 	 * terminal area, where left-expand would cover it, so left-expand is not offered.
 	 */
 	readonly fileBarPosition: FileBarPosition;
-	/** Where picture-in-picture's position and how diffs show persist, read once as the Workbench starts. */
-	readonly storage: FileOverlayPipStorage | undefined;
+	/** Where how diffs show persists, read once as the Workbench starts. */
+	readonly storage: FloatingFramePipStorage | undefined;
 	/** Adds the shown overlay to the region cycle. */
 	readonly supplyFocusRegion: WorkbenchFocusRouting['supplyRegion'];
 	/**
@@ -205,12 +193,8 @@ interface UseWorkbenchFileOverlayOptions {
 	) => string | undefined;
 	/** The window's Workspaces and their terminals, whose Panels show file contents where they are laid out in Areas. */
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
-	/** Gives a floating window that has no place on this device its first. */
-	readonly placeFloatingArea: (place: WorkbenchFloatingAreaPlace) => void;
 	/** The active Workspace's terminals, which the terminal area shows; null outside a Workspace. */
 	readonly terminalContext: WorkbenchTerminalContext | null;
-	/** Drops of files on terminals, which the scrim passes to the terminal it covers. */
-	readonly terminalPathDrops: WorkbenchTerminalPathDrops | undefined;
 	/** The active Workspace; null outside a Workspace. */
 	readonly workspaceId: string | null;
 	/** The window's Workspaces, whose overlays live while they exist. */
@@ -226,21 +210,22 @@ interface WorkbenchFileOverlayHost {
 	readonly dispatch: (event: FileOverlayEvent) => void;
 	readonly focusTerminal: () => void;
 	readonly frameDrop: FileOverlayFrameDrop | null;
-	readonly movePip: (position: FileOverlayPipPosition) => void;
 	/** The views of the Panels that show a file content; absent where Workspaces have no Areas. */
 	readonly panelViews: readonly FileOverlayPanelView[] | undefined;
-	readonly pipPosition: FileOverlayPipPosition | null;
-	readonly pipSize: FileOverlayPipSize | null;
 	readonly platform: WorkbenchShortcutPlatform;
 	/** Receives how the Workbench gives the overlay the keys. */
 	readonly reference: React.RefCallback<FileOverlayHandle>;
-	readonly regions: FileOverlayRegionElements;
-	readonly resizePip: (position: FileOverlayPipPosition, size: FileOverlayPipSize) => void;
 	readonly returnFocus: () => void;
-	readonly scrimDrop: PointerDropTarget | null;
 	readonly shortcutLabels: FileOverlayShortcutLabels;
 	readonly store: FileOverlayStore;
 	readonly workspaceId: string;
+}
+
+/** A Tab in preview; `ids` holds it alone. */
+interface WorkbenchFilePreviewTab {
+	readonly ids: ReadonlySet<string>;
+	/** Keeps it, as VS Code's Keep Open does, which a double-click on it asks for too. */
+	readonly keep: (source: 'context-menu' | 'pointer') => void;
 }
 
 /** A Workspace's overlay tabs, whatever Workspace shows. */
@@ -257,8 +242,11 @@ export interface WorkbenchFileOverlayView {
 	readonly activeFile: FileResource | null;
 	/** What the shown overlay's active tab shows, whichever version of its file that is; null without one. */
 	readonly activeSide: FileChangeSide | null;
-	/** Whether the open overlay lies over an element, which then cannot take the keys without it shrinking. */
-	readonly covers: (element: HTMLElement) => boolean;
+	/**
+	 * Closes what the frame over the layout holds: every tab of the overlay, or the floating window's
+	 * Tabs with the views this window alone holds in it.
+	 */
+	readonly closeFrame: () => void;
 	/** Drops the overlay a Workspace that is gone left in memory, with the tabs of it. */
 	readonly dropWorkspace: FileOverlayRegistry['drop'];
 	/**
@@ -271,6 +259,13 @@ export interface WorkbenchFileOverlayView {
 	 * Code gives them to its editor area.
 	 */
 	readonly focusFront: () => void;
+	/** Gives the overlay's own row of tabs the keys; nothing happens while it shows no tabs. */
+	readonly focusRow: () => void;
+	/**
+	 * The frame over the shown Workspace's layout: the overlay's own, or the floating window where
+	 * Workspaces are laid out in Areas; null outside a Workspace.
+	 */
+	readonly frame: WorkbenchFloatingFrame | null;
 	/** What the shown Workspace's overlay does with files dropped on it; null outside a Workspace. */
 	readonly frameDrop: FileOverlayFrameDrop | null;
 	/**
@@ -299,10 +294,17 @@ export interface WorkbenchFileOverlayView {
 		preview?: boolean,
 		place?: Pick<FileTab, 'machine' | 'terminal'>,
 	) => void;
+	/** Starts a new file in the shown Workspace, as a double click on a row's blank space does. */
+	readonly newUntitledFile: (source: FileOverlayCommandSource) => void;
 	/** Opens a file in the shown Workspace's overlay, for the File Bar's views and terminal links. */
 	readonly openFile: FileOverlayOpenFile;
 	/** A Workspace's overlay once anything asked for it, even of one that is gone; null without one. */
 	readonly peekWorkspace: FileOverlayRegistry['peek'];
+	/**
+	 * The Tab of the shown Workspace whose file the next one opened for a look replaces, where files
+	 * show in Panels; null without one.
+	 */
+	readonly previewTab: WorkbenchFilePreviewTab | null;
 	/**
 	 * VS Code's save question, which a quit and a Workspace's close ask; null until the overlay's chunk
 	 * has loaded.
@@ -313,20 +315,16 @@ export interface WorkbenchFileOverlayView {
 	 * from its active editor; null while the overlay is closed or shows no text editor.
 	 */
 	readonly searchSeed: () => CodeEditorSearchSeed | null;
-	/** The Sidebar's panel, whose box left-expand covers. */
-	readonly sidebarReference: React.RefObject<HTMLDivElement | null>;
 	/** Hears each change to any Workspace's tabs. */
 	readonly subscribeTabs: FileOverlayRegistry['subscribeTabs'];
-	/** The terminal area, whose box the default tier covers. */
-	readonly terminalAreaReference: React.RefObject<HTMLDivElement | null>;
 	/**
 	 * What the overlay's menus resolve and run Actions through, so an Action they offer that another
 	 * hook registers, as the save conflict's, registers through it.
 	 */
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
 	/**
-	 * Called as a File Bar control in the 36px row acts: the shown overlay leaves the full tier for the
-	 * tier it had before, so the File Bar it acts on shows.
+	 * Called as a File Bar control in the 36px row acts: the frame over the layout leaves the full tier
+	 * for the tier it had before, so the File Bar it acts on shows.
 	 */
 	readonly uncoverFileBar: () => void;
 	/** Every Workspace's tabs with unsaved edits, whatever Workspace shows. */
@@ -336,31 +334,6 @@ export interface WorkbenchFileOverlayView {
 	 * Workspace shows.
 	 */
 	readonly workspaceTabs: (workspaceId: string) => WorkbenchWorkspaceTabs;
-}
-
-/**
- * Whether the open overlay lies over a region at its tier. Every tier covers the terminal area and
- * none the 36px row the Tab Strip is in; left-expand adds the docked Sidebar, and full adds the docked
- * File Bar too. A Sidebar or File Bar that is not docked opens over the terminal area, which every
- * tier covers.
- */
-function coversFocusRegion(
-	tier: FileOverlayState['mode']['tier'],
-	region: WorkbenchFocusRegion,
-	sidebarDocked: boolean,
-	fileBarDocked: boolean,
-): boolean {
-	switch (region) {
-		case 'terminal':
-			return true;
-		case 'sidebar':
-			return !sidebarDocked || tier !== 'default';
-		case 'file-bar':
-			return !fileBarDocked || tier === 'full';
-		case 'file-overlay':
-		case 'tab-strip':
-			return false;
-	}
 }
 
 /** Without a view of the tabs' content no tab gains unsaved edits, so no save is ever asked of it. */
@@ -402,12 +375,12 @@ export function useWorkbenchFileOverlay({
 	areas,
 	changes,
 	coverTerminal,
-	currentTerminal,
 	elsewhere,
-	fileBarDocked,
 	fileBarPosition,
 	fileBarShown,
 	fileOpened,
+	floatingFrame,
+	floatingWindows,
 	focusTerminal,
 	focusWindow,
 	localFileHost,
@@ -430,10 +403,8 @@ export function useWorkbenchFileOverlay({
 	supplyFocusRegion,
 	tabContent = NO_TAB_CONTENT,
 	runtime,
-	placeFloatingArea,
 	tabMachine,
 	terminalContext,
-	terminalPathDrops,
 	workspaceId,
 	workspaces,
 }: UseWorkbenchFileOverlayOptions): WorkbenchFileOverlayView {
@@ -447,6 +418,7 @@ export function useWorkbenchFileOverlay({
 	const fileContents = useWorkbenchFileContents({
 		areas,
 		closeContent,
+		floatingWindows,
 		focusFiles,
 		machineOf,
 		notifications,
@@ -464,28 +436,9 @@ export function useWorkbenchFileOverlay({
 		machineOf,
 		notifications,
 		openFileContent,
-		placeFloatingArea,
 		recordStorage,
 		runtime,
 		workspaces,
-	});
-	// Every Workspace's picture-in-picture shows where a drag last left one, as large as a resize
-	// last left one.
-	const [pipPosition, setPipPosition] = React.useState<FileOverlayPipPosition | null>(() =>
-		readFileOverlayPipPosition(storage),
-	);
-	const [pipSize, setPipSize] = React.useState<FileOverlayPipSize | null>(() =>
-		readFileOverlayPipSize(storage),
-	);
-	const movePip = useMemoizedFn((position: FileOverlayPipPosition) => {
-		setPipPosition(position);
-		writeFileOverlayPipPosition(storage, position);
-	});
-	const resizePip = useMemoizedFn((position: FileOverlayPipPosition, size: FileOverlayPipSize) => {
-		setPipPosition(position);
-		setPipSize(size);
-		writeFileOverlayPipPosition(storage, position);
-		writeFileOverlayPipSize(storage, size);
 	});
 	// Every Workspace's diffs show as the person last chose.
 	const [diffView, setDiffView] = React.useState<FileOverlayDiffView>(() =>
@@ -496,8 +449,6 @@ export function useWorkbenchFileOverlay({
 		setDiffView(next);
 		writeFileOverlayDiffView(storage, next);
 	});
-	const sidebarReference = React.useRef<HTMLDivElement>(null);
-	const terminalAreaReference = React.useRef<HTMLDivElement>(null);
 	const overlayReference = React.useRef<FileOverlayHandle>(null);
 	// The Panel opens dispatched in this task, whose caller has not yet said whether they take the
 	// keys.
@@ -505,11 +456,6 @@ export function useWorkbenchFileOverlay({
 	// The overlay mounts once the change that shows it renders, after the Action that asked for the
 	// keys with that change has returned; until then the ask waits, with the condition it stands on.
 	const focusWaiting = React.useRef<{ readonly stands?: (() => boolean) | undefined } | null>(null);
-	const [regions] = React.useState<FileOverlayRegionElements>(() => ({
-		root: rootReference,
-		sidebar: sidebarReference,
-		terminalArea: terminalAreaReference,
-	}));
 	const [load, setLoad] = React.useState<FileOverlayLoad>(IDLE_LOAD);
 	const typedRuntime = React.useMemo(
 		() => createTypedActionRuntime<WorkbenchActionCatalog>(actionRuntime),
@@ -524,6 +470,7 @@ export function useWorkbenchFileOverlay({
 	const terminalContextId = terminalContext?.terminalContextId ?? null;
 	// The active Workspace's overlay is created the first time anything asks for it.
 	const store = workspaceId === null ? null : registry.store(workspaceId);
+	useWorkbenchFloatingOwnViews({ areas, registry, store, windows: floatingWindows, workspaceId });
 	const isShown = React.useMemo(
 		() => (store === null ? neverShown : () => store.state.getState().mode.kind !== 'closed'),
 		[store],
@@ -599,7 +546,15 @@ export function useWorkbenchFileOverlay({
 			dispatchFileOverlayEvent(store, event, { content: tabContent, contentKeys, focusTerminal });
 		}
 	});
-	const uncoverFileBar = useMemoizedFn(() => dispatch({ type: 'file-bar-control-activated' }));
+	const ownFrame = React.useMemo(
+		(): WorkbenchFloatingFrame | null =>
+			store === null ? null : { dispatch, getMode: () => store.state.getState().mode },
+		[dispatch, store],
+	);
+	const frame = areas ? floatingFrame : ownFrame;
+	const uncoverFileBar = useMemoizedFn(() =>
+		frame?.dispatch({ type: 'file-bar-control-activated' }),
+	);
 	const workspaceTabs = useMemoizedFn((id: string): WorkbenchWorkspaceTabs => {
 		const tabsStore = registry.store(id);
 		return {
@@ -620,15 +575,6 @@ export function useWorkbenchFileOverlay({
 	// The overlay keeps one function across renders, whichever the Workbench passes.
 	const returnToTerminal = useMemoizedFn(() => focusTerminal());
 	const returnFocus = useWorkbenchFileOverlayReturnFocus(store, returnToTerminal);
-	const resolveCurrentTerminal = useMemoizedFn(() => currentTerminal());
-	// Typing into the terminal replaces what the overlay covered, so the overlay shrinks out of its way.
-	const scrimDrop = React.useMemo(
-		() =>
-			terminalPathDrops?.currentTerminalTarget(resolveCurrentTerminal, () =>
-				dispatch({ type: 'terminal-replaced' }),
-			) ?? null,
-		[dispatch, resolveCurrentTerminal, terminalPathDrops],
-	);
 	const openFile: FileOverlayOpenFile = useMemoizedFn((input, invocation) =>
 		typedRuntime.execute(FILE_OVERLAY_ACTION_IDS.openFile, input, invocation),
 	);
@@ -790,6 +736,22 @@ export function useWorkbenchFileOverlay({
 			titleActions,
 		],
 	);
+	const keepPreview = useMemoizedFn((source: 'context-menu' | 'pointer') => {
+		const preview = fileContents.preview;
+		if (preview === null || workspaceId === null) return;
+		const input = { tabId: preview.fileTabId, workspaceId };
+		reportActionOutcome(source, () =>
+			typedRuntime.execute(WORKBENCH_ACTION_IDS.keepFileOverlayTab, input, {
+				scope: actionScope,
+				source,
+			}),
+		);
+	});
+	const previewTabId = fileContents.preview?.tabId ?? null;
+	const previewTab = React.useMemo(
+		() => (previewTabId === null ? null : { ids: new Set([previewTabId]), keep: keepPreview }),
+		[keepPreview, previewTabId],
+	);
 	// How many tab picks wait on the quick input; while one does, its current session is the picker.
 	const tabPicks = React.useRef(0);
 	const pickTab = useMemoizedFn(async (options: FileTabPickOptions): Promise<string | null> => {
@@ -853,12 +815,7 @@ export function useWorkbenchFileOverlay({
 		if (store?.state.getState().mode.kind === 'open') focusOverlay(true);
 		else returnToTerminal();
 	});
-	const covers = useMemoizedFn((target: EventTarget | null): boolean => {
-		const mode = store?.state.getState().mode;
-		if (mode?.kind !== 'open') return false;
-		const region = resolveWorkbenchFocusRegionFromTarget(target);
-		return region !== null && coversFocusRegion(mode.tier, region, sidebarDocked, fileBarDocked);
-	});
+	const focusRow = useMemoizedFn(() => overlayReference.current?.focusRow());
 	const focusBreadcrumbs = useMemoizedFn((select: boolean) =>
 		overlayReference.current?.focusBreadcrumbs(select),
 	);
@@ -871,25 +828,25 @@ export function useWorkbenchFileOverlay({
 		focusWaiting.current = null;
 		overlay.focus(waiting.stands);
 	});
+	// A floating window hears of it from the layout itself, whose other Areas' Tabs count too.
 	React.useEffect(() => {
+		if (areas) return;
 		registry.showTerminal(
 			workspaceId === null ? null : { tabId: activeTabId, terminalContextId, workspaceId },
 		);
-	}, [activeTabId, registry, terminalContextId, workspaceId]);
+	}, [activeTabId, areas, registry, terminalContextId, workspaceId]);
 	React.useEffect(() => {
 		registry.setLeftExpandOffered(leftExpandOffered);
 	}, [leftExpandOffered, registry]);
 	React.useEffect(() => {
 		registry.retain(new Set(workspaces.map((workspace) => workspace.id)));
 	}, [registry, workspaces]);
-	// The shown overlay takes its place in the region cycle after the File Bar, or just before the
-	// docked Area it covers where the cycle visits Areas: open, its active tab takes the keys;
-	// shrunk, picture-in-picture does. Its own row takes them on its turn, rather than the view of
-	// a Panel's file whose tab is the active one, which that Panel's Area takes on its own turn.
+	// The shown overlay takes its place in the region cycle after the File Bar: open, its active tab
+	// takes the keys; shrunk, picture-in-picture does. A floating window takes its own place there.
 	React.useEffect(() => {
-		if (!shown) return undefined;
-		return supplyFocusRegion('file-overlay', () => overlayReference.current?.focusRow());
-	}, [shown, supplyFocusRegion]);
+		if (areas || !shown) return undefined;
+		return supplyFocusRegion('file-overlay', focusRow);
+	}, [areas, focusRow, shown, supplyFocusRegion]);
 	// The open overlay covers the terminal, which then takes no keys by itself, as when focus leaves
 	// for nowhere, and the keyboard given back comes to the overlay rather than going behind it.
 	React.useEffect(() => {
@@ -900,27 +857,24 @@ export function useWorkbenchFileOverlay({
 			return true;
 		});
 	}, [coverTerminal, focusOverlay, open, store]);
-	// Focus moving into a region the open overlay covers replaces what it covered, as region cycling
-	// into the terminal does: the overlay shrinks out of the way and the keys stay where they went.
 	React.useEffect(() => {
-		const root = rootReference.current;
-		if (store === null || root === null) return undefined;
-		const onFocusIn = (event: FocusEvent): void => {
-			if (covers(event.target)) dispatch({ type: 'terminal-replaced' });
-		};
-		root.addEventListener('focusin', onFocusIn);
-		return () => root.removeEventListener('focusin', onFocusIn);
-	}, [covers, dispatch, rootReference, store]);
-	React.useEffect(() => {
-		if (store === null || workspaceId === null) return undefined;
+		if (frame === null || store === null || workspaceId === null) return undefined;
 		const registrations = [
 			...registerWorkbenchFileOverlayActions({
+				actionRuntime,
 				dispatch,
 				elsewhere,
 				fileOpened,
+				floatingArea: areas ? () => floatingWindows.of(workspaceId).areaId : null,
 				focusOverlay,
+				frame,
 				// Beside Panels, the overlay's commands act on its own row.
 				getState: () => (areas ? projectFileOverlayRow(store) : store).state.getState(),
+				getPanelPreview: () => {
+					const { activeId, previewId, tabs } = store.state.getState().tabs;
+					const tab = tabs.find(({ id }) => id === previewId);
+					return tab?.panel === true ? { active: tab.id === activeId, id: tab.id } : null;
+				},
 				getTabs: () => store.state.getState().tabs.tabs,
 				localFileHost,
 				machineOfTerminal: (terminal) => tabMachine(workspaceId, terminal),
@@ -955,12 +909,15 @@ export function useWorkbenchFileOverlay({
 			for (const registration of registrations) registration.dispose();
 		};
 	}, [
+		actionRuntime,
 		actionScope,
 		areas,
 		dispatch,
 		elsewhere,
 		fileOpened,
+		floatingWindows,
 		focusOverlay,
+		frame,
 		localFileHost,
 		quickNavigateKeys,
 		registry,
@@ -1054,16 +1011,10 @@ export function useWorkbenchFileOverlay({
 					dispatch,
 					focusTerminal: returnToTerminal,
 					frameDrop,
-					movePip,
 					panelViews: fileContents.panelViews,
-					pipPosition,
-					pipSize,
 					platform: shortcutPlatform,
 					reference: attachOverlay,
-					regions,
-					resizePip,
 					returnFocus,
-					scrimDrop,
 					shortcutLabels,
 					store,
 					workspaceId,
@@ -1072,21 +1023,23 @@ export function useWorkbenchFileOverlay({
 		activeFile,
 		activeSide,
 		attachPanelFile: fileContents.attach,
-		covers,
+		closeFrame: invokeCloseOverlay,
 		dropWorkspace: registry.drop,
 		focusBreadcrumbs,
 		focusFront,
+		focusRow,
+		frame,
 		frameDrop,
 		heldSearchSeed,
 		host,
+		newUntitledFile: invokeNewUntitledFile,
 		openEditor,
 		openFile,
 		peekWorkspace: registry.peek,
+		previewTab,
 		SaveQuestion: load.kind === 'ready' ? load.module.FileSaveQuestion : null,
 		searchSeed,
-		sidebarReference,
 		subscribeTabs: registry.subscribeTabs,
-		terminalAreaReference,
 		typedRuntime,
 		uncoverFileBar,
 		unsavedTabs: registry.unsavedTabs,

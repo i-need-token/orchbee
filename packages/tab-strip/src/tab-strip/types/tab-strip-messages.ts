@@ -66,6 +66,8 @@ export interface TabStripMessages {
 	/** Optional for older message providers; product hosts supply a localized loading title. */
 	readonly loadingTabTitle?: string;
 	readonly newTabTitle: string;
+	/** Follows the accessible name of a Tab in preview; optional for older providers. */
+	readonly previewTab?: string;
 	readonly previewUnavailable: string;
 	readonly rename: string;
 	readonly tabGroups: string;

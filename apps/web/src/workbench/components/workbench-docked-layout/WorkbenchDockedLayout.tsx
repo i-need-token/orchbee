@@ -54,6 +54,13 @@ export interface WorkbenchDockedFileBar {
 /** The group the File Bar and its neighbor share has no layout of its own to follow without it. */
 const ignoreLayout: GroupLayoutChanged = () => undefined;
 
+/**
+ * Keys the split with the File Bar at the layout's end in every layout: a Workspace's first Area
+ * beside the docked one gives that split an identity, its last one takes it away, and the Areas shown
+ * stay mounted through both.
+ */
+const LAYOUT_END_KEY = 'layout-end';
+
 interface WorkbenchDockedLayoutProps {
 	/** Null where the window offers no File Bar. */
 	readonly fileBar: WorkbenchDockedFileBar | null;
@@ -63,7 +70,7 @@ interface WorkbenchDockedLayoutProps {
 	 */
 	readonly hiddenAreas: ReadonlySet<string>;
 	/**
-	 * What lies over the docked Areas below their top row, as the floating windows do, and stays as the
+	 * What lies over the docked Areas below their top row, as the floating window does, and stays as the
 	 * Areas change; it covers a File Bar between Areas, never one at the layout's end.
 	 */
 	readonly layer: React.ReactNode;
@@ -130,7 +137,7 @@ export function WorkbenchDockedLayout({
 					<FileBarSplit
 						beside={fileBarSplit?.split === node}
 						fileBar={fileBar}
-						key={node.splitId}
+						key={node === layout ? LAYOUT_END_KEY : node.splitId}
 						place={place}
 						renderNode={renderNode}
 						split={node}

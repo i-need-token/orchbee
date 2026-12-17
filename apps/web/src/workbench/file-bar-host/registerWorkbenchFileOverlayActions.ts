@@ -6,6 +6,7 @@ import {
 	type ActionExecutionContext,
 	type ActionMessageDescriptor,
 	type ActionResult,
+	type ActionRuntime,
 	type ActionScope,
 	type TypedActionRuntime,
 } from '@orchbee/actions';
@@ -40,6 +41,7 @@ import {
 	type WorkbenchActionCatalog,
 	type WorkbenchFileOverlayTabInput,
 } from '../actions/workbench-action-ids';
+import type { WorkbenchFloatingFrame } from '../types/workbench-floating-frame';
 import { actedFileTabs, namedFileTab } from './file-overlay-tab-targets';
 
 /** How the tab picker opens: the item active first, and whether held keys keep it open. */
@@ -77,6 +79,8 @@ export interface FileTabPicker {
 }
 
 interface RegisterWorkbenchFileOverlayActionsOptions {
+	/** Runs the Actions others register, as the one that closes the floating window's Area. */
+	readonly actionRuntime: Pick<ActionRuntime, 'execute'>;
 	/** Applies an event to the shown Workspace's overlay and carries out what it asks of the Workbench. */
 	readonly dispatch: (event: FileOverlayEvent) => void;
 	/**
@@ -85,10 +89,17 @@ interface RegisterWorkbenchFileOverlayActionsOptions {
 	 */
 	readonly fileOpened: () => boolean;
 	/**
+	 * The Area of Tabs in the Workspace's floating window now, which closes with the overlay's own
+	 * tabs there, or null for none; null itself where the overlay is a pop-up of its own.
+	 */
+	readonly floatingArea: (() => string | null) | null;
+	/**
 	 * Whether the shown overlay's active tab takes the keys once the overlay shows the change just
 	 * dispatched. The latest ask decides, so false withdraws one that still waits for the overlay.
 	 */
 	readonly focusOverlay: (focus: boolean) => void;
+	/** The frame that shows the overlay's tabs over the layout. */
+	readonly frame: WorkbenchFloatingFrame;
 	/** The shown Workspace's overlay now, read whenever an Action asks. */
 	readonly getState: () => FileOverlayState;
 	/**
@@ -96,6 +107,8 @@ interface RegisterWorkbenchFileOverlayActionsOptions {
 	 * tab it comes from, as a Markdown preview opens from its file in a Panel.
 	 */
 	readonly getTabs: () => readonly FileTab[];
+	/** The tab of a Panel's file in preview, and whether it is the active one; null without one. */
+	readonly getPanelPreview: () => { readonly active: boolean; readonly id: string } | null;
 	/**
 	 * This computer's file manager, which Reveal in File Explorer shows a tab's file in; null where
 	 * the Workbench's files are not on this computer, which offers no such Action.
@@ -324,10 +337,14 @@ const SCOPE_CHANGED: ActionResult<void> = { code: 'scope-changed', kind: 'blocke
  * where VS Code's precondition fails.
  */
 export function registerWorkbenchFileOverlayActions({
+	actionRuntime,
 	dispatch,
 	elsewhere,
 	fileOpened,
+	floatingArea,
 	focusOverlay,
+	frame,
+	getPanelPreview,
 	getState,
 	getTabs,
 	localFileHost,
@@ -352,6 +369,16 @@ export function registerWorkbenchFileOverlayActions({
 	const namedTab = (input: WorkbenchFileOverlayTabInput): NamedFileTab | null => {
 		const tab = namedFileTab(getState().tabs, workspaceId, input);
 		return tab === undefined ? null : factsOf(tab);
+	};
+	/** The tab of a Panel's file in preview that the input names, or that acts without one; null else. */
+	const panelPreview = (input: WorkbenchFileOverlayTabInput): string | null => {
+		const preview = getPanelPreview();
+		if (preview === null) return null;
+		const asked =
+			input === undefined
+				? preview.active
+				: input.tabId === preview.id && input.workspaceId === workspaceId;
+		return asked ? preview.id : null;
 	};
 	/** Every tab an Action that acts on several takes, the named one first. */
 	const actedTabs = (input: WorkbenchFileOverlayTabInput): readonly NamedFileTab[] =>
@@ -672,13 +699,15 @@ export function registerWorkbenchFileOverlayActions({
 					mode: 'foreground',
 				},
 				getAvailability: () => {
-					const { mode } = getState();
-					return mode.kind === 'open' ? { checked: mode.tier === 'full', kind: 'enabled' } : HIDDEN;
+					const { kind, tier } = frame.getMode();
+					return kind === 'open' ? { checked: tier === 'full', kind: 'enabled' } : HIDDEN;
 				},
 				handler: {
 					execute: (context) => {
 						context.markCommitted();
-						return apply({ type: 'full-toggled' });
+						const before = frame.getMode();
+						frame.dispatch({ type: 'full-toggled' });
+						return frame.getMode() === before ? { kind: 'unchanged' } : { kind: 'completed' };
 					},
 				},
 				// VS Code parity: workbench.action.toggleMaximizeEditorGroup.
@@ -838,9 +867,26 @@ export function registerWorkbenchFileOverlayActions({
 			defineAction({
 				category: VIEW_CATEGORY,
 				execution: rowExecution,
-				getAvailability: rowAvailability,
+				getAvailability: () =>
+					getState().tabs.tabs.length === 0 && (floatingArea?.() ?? null) === null
+						? HIDDEN
+						: ENABLED,
 				handler: {
-					execute: (context) => {
+					execute: async (context): Promise<ActionResult<void>> => {
+						// A floating window closes whole: its Area's Tabs, which ask first, then the overlay's.
+						const terminalContextId = floatingArea?.() ?? null;
+						if (terminalContextId !== null) {
+							const closing = actionRuntime.execute(
+								WORKBENCH_ACTION_IDS.closeFloatingArea,
+								{ terminalContextId },
+								{ scope, source: context.source },
+							);
+							context.signal.addEventListener('abort', () => closing.cancel(), { once: true });
+							const closed = await closing.completion;
+							if (closed.kind === 'unchanged') return { kind: 'unchanged' };
+							if (closed.kind !== 'completed') return closed;
+							if (getState().tabs.tabs.length === 0) return { kind: 'completed' };
+						}
 						if (getState().tabs.tabs.length === 0) return SCOPE_CHANGED;
 						context.markCommitted();
 						// Every tab closes, sticky ones too, so the overlay closes with them.
@@ -850,7 +896,10 @@ export function registerWorkbenchFileOverlayActions({
 				// VS Code parity: workbench.action.closeAllGroups, with its one editor group.
 				id: WORKBENCH_ACTION_IDS.closeFileOverlay,
 				input: noActionInput,
-				title: fileOverlayMessages.closeOverlay,
+				title:
+					floatingArea === null
+						? fileOverlayMessages.closeOverlay
+						: workbenchMessages.floatingWindowClose,
 			}),
 		),
 		typedRuntime.register(
@@ -861,17 +910,19 @@ export function registerWorkbenchFileOverlayActions({
 				// VS Code's Keep Open is greyed for a tab that is not in preview, and left out while no file
 				// opens in preview. Its keys have no such precondition, and keep a selected preview.
 				getAvailability: (_context, input) => {
+					if (!previews.previewsEnabled()) return HIDDEN;
+					if (panelPreview(input) !== null) return ENABLED;
 					const tab = namedTab(input);
-					if (tab === null || !previews.previewsEnabled()) return HIDDEN;
+					if (tab === null) return HIDDEN;
 					const asked = input === undefined ? actedTabs(input) : [tab];
 					return asked.some(({ preview }) => preview) ? ENABLED : DISABLED;
 				},
 				handler: {
 					execute: (context, input) => {
-						const kept = actedTabs(input).find(({ preview }) => preview);
+						const kept = panelPreview(input) ?? actedTabs(input).find(({ preview }) => preview)?.id;
 						if (kept === undefined) return SCOPE_CHANGED;
 						context.markCommitted();
-						return apply({ id: kept.id, type: 'tab-kept' });
+						return apply({ id: kept, type: 'tab-kept' });
 					},
 				},
 				// VS Code parity: workbench.action.keepEditor.

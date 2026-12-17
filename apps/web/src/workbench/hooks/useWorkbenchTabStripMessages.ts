@@ -151,6 +151,7 @@ export function useWorkbenchTabStripMessages(): TabStripMessages {
 			newTabMenuSearch: format(workbenchTabMessages.newTabMenuSearch),
 			newTabTitle,
 			loadingTabTitle: format(workbenchTabMessages.loadingTabTitle),
+			previewTab: format(workbenchTabMessages.previewAccessibility),
 			previewUnavailable: format(workbenchTabMessages.previewUnavailable),
 			rename: format(workbenchTabMessages.tabMenuRename),
 			tabGroups: format(workbenchTabMessages.tabGroups),

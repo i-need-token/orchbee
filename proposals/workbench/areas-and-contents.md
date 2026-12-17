@@ -12,9 +12,9 @@
 - A Workspace splits into Areas, and each Area stacks a row of Tabs; a Tab splits into Panels, and
   each Panel stacks contents: terminals, files and web pages. The File Bar is an Area too. One
   Area beside the File Bar is today's screen.
-- An Area sits in the layout, floats as a floating window, or shrinks to picture-in-picture.
-  Contents, Tabs and Areas move by drag, menu and keyboard; whatever is dragged is the level that
-  moves.
+- Areas sit in the layout. Over it a Workspace has one pop-up, its floating window, with a row of
+  Tabs, which a click elsewhere shrinks to picture-in-picture. Contents, Tabs and Areas move by
+  drag, menu and keyboard; whatever is dragged is the level that moves.
 - Web pages run inside Desktop, on the machine of the terminal that opened them, so `localhost`
   in a remote terminal's link opens that machine's server. The TUI shows a page as a card.
 - Agents read the layout people see, place pages beside their terminal, operate them through
@@ -27,7 +27,7 @@
 ```text
 Session
 └ Workspace
-  └ layout: Areas split freely, some floating
+  └ layout: Areas split freely, and one floating window of Tabs
     ├ Area of Tabs
     │ └ Tab (grouped, pinned)
     │   └ Panels split freely
@@ -80,13 +80,13 @@ Session
 
 ## Shared and per-window state
 
-Shared by every Client and readable by Agents: the layout (Areas, splits and ratios, which float,
-where the File Bar is), each Area's Tabs, order and groups, each Tab's Panel splits and ratios,
-each Panel's contents and order, and each content's machine, URL, title and profile.
+Shared by every Client and readable by Agents: the layout (Areas, splits and ratios, where the File
+Bar is), the floating window's Tabs, each Area's Tabs, order and groups, each Tab's Panel splits and
+ratios, each Panel's contents and order, and each content's machine, URL, title and profile.
 
 Each window keeps: the Workspace it shows, the Tab each Area shows, the focused Area and Panel,
 maximization (a Panel over its Area, an Area over the layout), the content each Panel shows,
-each floating window's position, size, expansion, picture-in-picture and stacking, the File Bar's
+whether the floating window shows large or small and where its small card stands, the File Bar's
 visibility, view and followed terminal, and its preview.
 
 - **A person moves a content or Tab:** the window that moved it shows it; other windows keep showing
@@ -97,8 +97,9 @@ visibility, view and followed terminal, and its preview.
 - Focus never moves without the person, and keys go only to a visible terminal: a window's keys
   follow the terminal identity, so a terminal moved elsewhere stops taking that window's keys, and a
   composition in progress is cancelled rather than committed anywhere.
-- A floating window a person creates in one window appears in the others as picture-in-picture, so
-  it covers nothing there; one an Agent creates with `--placement float` appears normally.
+- The floating window a person opens shows large in the window they act in and as picture-in-picture
+  in the others, so it covers nothing there. One an Agent opens with `--placement float` starts as
+  picture-in-picture everywhere.
 
 ## Areas
 
@@ -111,12 +112,12 @@ visibility, view and followed terminal, and its preview.
   rather than the device's placement; Workspaces from before read it on the right.
 - A new Area comes from dragging a Tab to an Area's edge or from the Tab menu's Move to New Area.
   There is no empty new Area. Areas and Panels have no count limit.
-- The Area menu (right-click on the Tab row's empty space, or its `⋯`): Maximize or Restore, Float or
-  Put back in layout, Merge into the neighboring Area (Tabs appended in order, groups kept, pinned
-  Tabs into the pinned segment), and Close Area, which the last Area of Tabs lacks. The File Bar's
-  menu has Float or Put back, Move to the other side and Hide File Bar.
+- The Area menu (right-click on the Tab row's empty space, or its `⋯`): Maximize or Restore, Merge
+  into the neighboring Area (Tabs appended in order, groups kept, pinned Tabs into the pinned
+  segment), and Close Area, which the last Area of Tabs lacks. The File Bar's menu has Move to the
+  other side and Hide File Bar. Neither an Area nor the File Bar floats.
 - The Tab menu adds Move to New Area (right, below), Move to an Area (named by the Tab it shows)
-  and Float.
+  and Move to Floating Window.
 
 ### Narrow windows
 
@@ -145,15 +146,15 @@ Tabs always stand side by side and shrink by their shares, and none folds away.
   into a Panel of the Tab, Move to another Tab, Move to an Area), then the kind's own rows (a page's
   Open in System Browser, Copy URL, machine and profile; a file's Reveal in File Bar), and Close
   Terminal, Close Page or Close File last. The Panel menu keeps Rename, Maximize or Restore, Split
-  and Close Panel, and adds Float Panel and New in This Panel (terminal, page, open file). Copy
-  names the content it acts on and never says "tab" for a Panel's tab.
+  and Close Panel, and adds Move to Floating Window and New in This Panel (terminal, page, open
+  file). Copy names the content it acts on and never says "tab" for a Panel's tab.
 - **New page entry.** `+` still creates a terminal; the new-Tab menu and action search gain New Web
   Page.
 - **Switching.** A press on a tab, or `Ctrl+Tab` / `Ctrl+Shift+Tab` in Desktop and `Ctrl+B t` /
   `Ctrl+B T` in the TUI. Child terminals keep their keys. Tab keys, `+` and the TUI's `Ctrl+B c n p
 < >` and digits act on the focused Area. A press anywhere in an Area focuses it; Focus Next
   Region (`Ctrl+F6`) visits the Sidebar, the layout's Areas left to right and top to bottom (the
-  File Bar included), then floating windows, restoring picture-in-picture on the way; the TUI's
+  File Bar included), then the floating window, restoring it on the way; the TUI's
   `Ctrl+B F` does the same without a File Bar. Directional Panel focus
   crosses into the neighboring Area at an Area's edge. `Ctrl+B Z` maximizes the focused Area in the
   TUI; `Ctrl+B z` stays the Panel's.
@@ -180,30 +181,32 @@ Whatever is dragged is the level that moves: contents and Panels move among Pane
 Areas, Areas within the layout. Drop targets show only what the dragged level accepts, so the right
 edge of the rightmost Panel and the right edge of its Area never compete.
 
-| Drop target                              | A content or Panel                     | A Tab                         | An Area                 |
-| ---------------------------------------- | -------------------------------------- | ----------------------------- | ----------------------- |
-| Another Panel's tab row, title or middle | Joins that Panel at the pointer        | —                             | —                       |
-| A Panel's edge (a quarter each)          | Splits a new Panel off that side       | —                             | —                       |
-| Between two Tabs of an Area's Tab row    | Becomes a new Tab there                | Moves there                   | —                       |
-| An Area's middle                         | —                                      | Joins that Area at its end    | Merges: its Tabs append |
-| An Area's edge (a quarter each)          | —                                      | Splits a new Area off         | Moves to that side      |
-| Resting 0.6 s on a Tab                   | Shows that Tab to drop into its Panels | Reorders as usual             | —                       |
-| Resting 0.6 s on a Sidebar Workspace     | Shows that Workspace                   | Same, into that Workspace     | —                       |
-| Make Floating Window                     | Becomes a new floating window          | Becomes a new floating window | Floats                  |
+| Drop target                              | A content or Panel                     | A Tab                      | An Area                 |
+| ---------------------------------------- | -------------------------------------- | -------------------------- | ----------------------- |
+| Another Panel's tab row, title or middle | Joins that Panel at the pointer        | —                          | —                       |
+| A Panel's edge (a quarter each)          | Splits a new Panel off that side       | —                          | —                       |
+| Between two Tabs of an Area's Tab row    | Becomes a new Tab there                | Moves there                | —                       |
+| An Area's middle                         | —                                      | Joins that Area at its end | Merges: its Tabs append |
+| An Area's edge (a quarter each)          | —                                      | Splits a new Area off      | Moves to that side      |
+| Resting 0.6 s on a Tab                   | Shows that Tab to drop into its Panels | Reorders as usual          | —                       |
+| Resting 0.6 s on a Sidebar Workspace     | Shows that Workspace                   | Same, into that Workspace  | —                       |
+| The floating window                      | Becomes a new Tab there                | Joins its Tabs             | Its Tabs join           |
 
 - What can be dragged: a Panel's content tab (that content); the Panel title bar's empty space, or
   the whole bar with one content (the Panel); a Tab (with its splits); a Tab Group's name (the
-  group); the empty space of a Tab row or the File Bar's top (the Area); a floating window's title
-  bar (only moves it on screen); a preview's address-bar handle (its page); picture-in-picture
-  (between corners). A Tab drag always moves the Tab; merging a single-Panel Tab into another
-  Tab's splits goes through Move to.
-- Make Floating Window appears at the layout's top right during a drag; dropping with `Alt` is the
-  shortcut. The File Bar accepts no content or Tab, though its edges split new Areas.
+  group); the empty space of a Tab row or the File Bar's top (the Area); a preview's address-bar
+  handle (its page); picture-in-picture (between corners). The large floating window does not move.
+  A Tab drag always moves the Tab; merging a single-Panel Tab into another Tab's splits goes through
+  Move to.
+- Moving to the floating window is dropping on the label its small card shows during a drag, or
+  where that card would stand; dropping with `Alt` anywhere is the shortcut. What is dragged out of
+  the large window shrinks it, so the layout under it takes the drop. The File Bar accepts no
+  content or Tab, though its edges split new Areas.
 - The drop hint covers the target in a translucent accent and names the outcome and its level, such
-  as "Split Panel right", "Move to new Area (right)", "Merge into the backend Area" or "Make floating
-  window". The dragged tab follows the pointer as a small card; `Esc` cancels, a release in place
-  does nothing, and nothing changes owner before release. A cancel after resting on a Tab or
-  Workspace restores the original Workspace, Tab, focus and floating windows; a target that
+  as "Split Panel right", "Move to new Area (right)", "Merge into the backend Area" or "Move to
+  floating window". The dragged tab follows the pointer as a small card; `Esc` cancels, a release in
+  place does nothing, and nothing changes owner before release. A cancel after resting on a Tab or
+  Workspace restores the original Workspace, Tab, focus and floating window; a target that
   disappears cancels. Forbidden targets show the not-allowed cursor: the edge of a Panel's sole
   content, a Panel or Area onto itself, splitting a maximized Panel or Area, and floating the last
   Area of Tabs.
@@ -211,46 +214,39 @@ edge of the rightmost Panel and the right edge of its Area never compete.
   content's tab listing every destination, each row naming its result ("Merge into the right Panel
   (localhost:5173)"); the first available row is selected, unavailable rows are dimmed with a reason
   ("No Panel on the right"), and Enter moves. With focus on an Area's Tab row it moves the selected
-  Tab: to an Area, a new Area (right, below), a floating window or another Workspace, plus Merge
+  Tab: to an Area, a new Area (right, below), the floating window or another Workspace, plus Merge
   into a Tab for a single-Panel Tab. The context menu's Move to is the same list. Rows have no
   direct keys.
 - Moving to another Workspace keeps a terminal's directory and machine and a page's machine and
-  profile. Floating windows never move between Workspaces.
+  profile. A floating window stays with its Workspace.
 - Two Clients moving the same thing follow today's Panel moves: every move names its source,
   destination and layout revision, and runs only when all three still match; otherwise it reports
   that the layout just changed. A close and a move that collide: only the first stands. A move
   changes only ownership: terminal bindings, child terminals, page instances and open editors are
   never rebuilt.
 
-## Floating windows and picture-in-picture
+## The floating window and picture-in-picture
 
-- A floating window is a floating Area: an Area of Tabs keeps its Tab row and its Tabs' splits, and
-  the File Bar can float too. Floating one page makes one Area, one Tab, one Panel and one page,
-  whose title bar is its Tab row. Floating windows belong to their Workspace, any number of them,
-  and replace the file overlay.
-- They come from dropping on Make Floating Window, the menus' Move to Floating Window, Float Panel
-  and Float, the preview's Make Floating Window, and an Agent's `--placement float`. A content or
-  Panel floats inside a new Tab.
-- They stay across Tab switches and hide with their Workspace. An expanded floating window covers the
-  layout; switching Tabs restores its size in that window, and so does focusing a terminal it covers.
-- The title bar is always shown, holding the Tab row and, on the right, Shrink to
-  picture-in-picture, Expand or Restore, and Close Floating Window. Its right-click menu is the Area
-  menu plus Shrink, Expand, Put back in layout, Dock into current Tab and New in This Floating Window
-  (one new Tab each). Dragging its empty space moves it on screen and never docks it; edges and
-  corners resize; a double-click expands or restores; a press raises it.
-- Putting back: Put back in layout makes it the layout's rightmost Area at about a third of the
-  width, left of a File Bar on the right; a floating File Bar returns to its side. Merge into an Area
-  appends its Tabs. Dock into current Tab, only for one Tab with one Panel, adds that Panel at the
-  right of the focused Area's current Tab. Restore only resizes; returning to the original place is
-  deferred. In a Workspace without Tabs, each becomes the first Tab.
-- New floating windows appear where a drag released, or at the layout's right, half its width and
-  six tenths of its height.
-- Picture-in-picture shows a floating window as a small card in a layout corner, bottom right by
-  default, stacking along that corner: a page's last frame with its title and state, a terminal's
-  name, Agent state and last line, a file's name and path, and "and 3 more" for several contents,
-  shortening the name but never the count. Hover shows Restore and Close ("Close floating window (3
-  items)"); a press restores. It belongs to the window that shrank it, changes no terminal size or
-  input owner, and draws pages from a still frame, so several cost nothing while pages keep running.
+- A Workspace has one pop-up, its floating window, which replaces the file overlay and behaves as it
+  did: one row of Tabs over the terminal area, for files, terminals and web pages alike. Whatever
+  floats joins that row, so there is never a second window to place, raise or lose. The Areas, their
+  Tabs and Panels stay in the layout, as in VS Code.
+- It comes from opening a file, the menus' Move to Floating Window, dropping on its label, the
+  preview's Keep in Floating Window, and an Agent's `--placement float`. A content or Panel arrives
+  as a Tab of its own.
+- **Large,** it covers the terminal area over a dimmed layout and leaves the Sidebar and the File
+  Bar in use; controls at its row's end extend it over them and close it. It shrinks, and never
+  closes, on a click elsewhere: the dimmed layout, another Tab or Workspace, or whatever gives a
+  covered terminal the keys. `Esc` shrinks it too, unless a terminal or a page in it holds the keys.
+- **Small,** it is a live picture at the layout's bottom right, resized at its edges and moved
+  between corners, with the last line of the terminal it shows. A click makes it large again. It
+  belongs to its window alone, changes no terminal size or input owner, and a page in the layout
+  makes room for it.
+- Put back in layout, in its row's menu, makes it the layout's rightmost Area at about a third of
+  the width, left of a File Bar on the right. A Tab or Panel leaves it by menu or drag as from any
+  Area.
+- The preview stays apart: it has no Tabs and closes on a click outside it. What is worth keeping
+  goes into the floating window, or by its grip into a Panel or an Area.
 
 ## File Bar
 
@@ -258,10 +254,10 @@ edge of the rightmost Panel and the right edge of its Area never compete.
   its room to the neighbors. It follows the terminal the window focuses in the Workspace, in any
   Area; with only pages or floating windows it follows the window's last terminal there, else the
   Workspace.
-- A new file opens where this window last showed a file in this Workspace, in the layout or a
-  floating window, so a file dragged into a Panel draws the next one there. Only when that Panel is
-  gone does a new floating window open, as the file overlay did. Terminal `Ctrl+click` on a path
-  follows the same rule.
+- A new file opens in the floating window, or, once this window showed a file in an Area of the
+  layout, in that Area, as VS Code opens an editor beside the active one. A file opened for a look
+  shows in one preview Tab, which the next such file takes over until the person keeps it. Terminal
+  `Ctrl+click` on a path follows the same rule.
 
 ## Web pages
 
@@ -341,14 +337,14 @@ These rules ship with [slice 3](#slices).
   in the preview, on the terminal's machine. Open in System Browser is unavailable for a remote
   terminal's `localhost` ("The URL is on devbox"). File paths keep opening files.
 - **Preview** (like Arc's Peek): about 80% of the layout over a dimmed layout, with the page's
-  address bar and Make Floating Window, Make Floating Window and Shrink, Put in Panel Beside, Open
-  in New Tab (in the Area of the opening terminal), More and Close. A press outside closes it and
-  still takes effect, except on the dimmed layout, which only closes it; the close key closes it
-  wherever focus is, and `Esc` when focus is outside the page. The page is released without asking
-  unless it confirms leaving. One preview per window; a person's new one replaces it, and an
-  Agent's `--placement peek` reports `peek-busy` while a person is using it. Links open inside the
-  preview with Back. Make Floating Window keeps its place, size and document. Other Clients cannot
-  see a preview; `workspace layout --client` can.
+  address bar, a grip that drags it into a Panel or an Area, Keep in Floating Window, Put in Panel
+  Beside, Open in New Tab (in the Area of the opening terminal), More and Close. A press outside
+  closes it and still takes effect, except on the dimmed layout, which only closes it; the close key
+  closes it wherever focus is, and `Esc` when focus is outside the page. The page is released
+  without asking unless it confirms leaving. One preview per window; a person's new one replaces it,
+  and an Agent's `--placement peek` reports `peek-busy` while a person is using it. Links open
+  inside the preview with Back. Keeping it moves the same document, without a reload. Other Clients
+  cannot see a preview; `workspace layout --client` can.
 
 ## Agents and the CLI
 
@@ -363,21 +359,22 @@ until the grammar table holds them.
   to the right; a Panel too narrow to split adds a Tab after the caller's, saying so. A right-hand
   terminal is never covered, the same Agent's next page lands in the same Panel, and the preview's
   Put in Panel Beside uses this rule. `tab` adds a Tab after the caller's, or at the end of
-  `--area`; `float` adds a floating window in the caller's Workspace; `peek` opens a preview only in
-  a Desktop window (`--client`, or the only ready one; else `no-client`), never in the TUI. Outside
-  an Orchbee terminal a target is required; a stale caller is an error, never the focused place.
-  Focus stays unless `--focus` with `--client`, and a page an Agent clicks must give focus back.
-  Receipts give the page's identity, its Panel, Tab and Area, machine and profile, what was created,
-  where it shows ("in the background" when it joined a Panel) and whether focus moved. Without a
-  running Desktop a page is placed and loads when Desktop opens; operations report
+  `--area`; `float` adds a Tab to the floating window of the caller's Workspace; `peek` opens a
+  preview only in a Desktop window (`--client`, or the only ready one; else `no-client`), never in
+  the TUI. Outside an Orchbee terminal a target is required; a stale caller is an error, never the
+  focused place. Focus stays unless `--focus` with `--client`, and a page an Agent clicks must give
+  focus back. Receipts give the page's identity, its Panel, Tab and Area, machine and profile, what
+  was created, where it shows ("in the background" when it joined a Panel) and whether focus moved.
+  Without a running Desktop a page is placed and loads when Desktop opens; operations report
   `desktop-not-running`, and states read placed, waiting for Desktop, loading, ready or failed.
   While Desktop shows another Session, that Session's pages stop and their operations say so.
 - **`orchbee workspace layout [<workspace>] [--client c]`** shows the whole Workspace: the Area
-  split tree, floating windows, the File Bar, each Area's Tabs with groups, each Tab's splits and each
-  Panel's contents, the caller's own content, and the ready windows. `--client` adds that window's
-  view: shown Tabs and contents, focus, maximization, File Bar state, floating window
-  geometry and modes, its preview, what is selected versus actually visible, which window types into
-  each terminal, sizes, ratios and the layout revision. JSON schema `orchbee.workspace.layout`.
+  split tree, the floating window, the File Bar, each Area's Tabs with groups, each Tab's splits and
+  each Panel's contents, the caller's own content, and the ready windows. `--client` adds that
+  window's view: shown Tabs and contents, focus, maximization, File Bar state, whether the floating
+  window shows large or small, its preview, what is selected versus actually visible, which window
+  types into each terminal, sizes, ratios and the layout revision. JSON schema
+  `orchbee.workspace.layout`.
 - **`orchbee content move <c> (--into-panel p [--index n] | --into-tab t [--target-panel p
 --direction d] | --new-tab [--area a | --workspace w] | --float)`**, **`content focus <c>
 [--client c]`** and **`content close <c> --confirm`**. `--new-tab` without `--area` stays in the
@@ -419,13 +416,11 @@ The TUI ships with each slice: terminals take the full layout, and files and pag
   "Pages show only in Desktop.", Show in Desktop and Copy URL; a file's card shows its path,
   machine and unsaved state with Open in Desktop and Copy Path. Show in Desktop is dimmed without a
   running Desktop.
-- Floating windows are framed boxes over the layout, like plugin popups: rounded corners, the Tab
-  row as title with `[_]`, `[□]` and `[x]`, dragged by the title and resized at the bottom-right
-  corner, keys going to the box with focus. Picture-in-picture is a box of about 32 × 4 at the
-  bottom right with name, state and last line. A preview is a box with the card and the hints
-  `Enter Put in Panel Beside · f Make floating window · t New Tab · d Preview in Desktop · Esc
-Close`. Compact and smaller screens show floating windows expanded and picture-in-picture as a
-  status-line mark.
+- The floating window is one framed box over the layout, like a plugin popup, with the Tab row as
+  its title. Picture-in-picture is a box of about 32 × 4 at the bottom right with name, state and
+  last line. A preview is a box with the card and the hints `Enter Put in Panel Beside · f Keep in
+floating window · t New Tab · d Preview in Desktop · Esc Close`. Compact and smaller screens show
+  the floating window large and picture-in-picture as a status-line mark.
 - Drag targets match Desktop by level, with the target's border in the focus color and the status
   line reading "Release: Move to new Area (right) · Esc Cancel".
 
@@ -439,7 +434,7 @@ Close`. Compact and smaller screens show floating windows expanded and picture-i
   (`primaryPresentation`, `childPresentations`); any other Panel spells `contents`. Bindings accept
   both and encode that canonical form, so every document valid today stays valid and canonical.
 - **Layout.** A Workspace gains `layout`: the docked Area split tree (Areas of Tabs by their Terminal
-  Context identity, the File Bar, and splits with ratios) and the floating Areas. A Workspace's
+  Context identity, the File Bar, and splits with ratios) and the floating window. A Workspace's
   `terminalContextId` names its first Area of Tabs in the docked tree, left to right and top to
   bottom. A Server with the capability sends `layout` for every Workspace.
 - **Earlier Clients** see a projection the Server derives: each Workspace's first Area of Tabs only,
@@ -454,11 +449,10 @@ Close`. Compact and smaller screens show floating windows expanded and picture-i
   text or unsaved state) and each Workspace's layout. A migration step reads version 2: each
   Workspace becomes one Area of Tabs with the File Bar on the right, each Panel one terminal
   content.
-- Each window's file overlay, kept in browser storage, becomes a floating window of its Workspace
-  the first time that window connects to a Server with the capability; its per-window state
-  (position, size, expansion, picture-in-picture) moves to the floating window's per-window
-  record. After a restart floating windows open as picture-in-picture and the terminal takes the
-  keys first, as the file overlay does today.
+- Each window's file overlay, kept in browser storage, becomes Tabs of its Workspace's floating
+  window the first time that window connects to a Server with the capability. After a restart the
+  floating window opens as picture-in-picture and the terminal takes the keys first, as the file
+  overlay does today.
 - Layout templates and exports carry Areas but never logins, previews, debug tokens or unsaved
   text.
 
@@ -466,7 +460,7 @@ Close`. Compact and smaller screens show floating windows expanded and picture-i
 
 Slice 3 starts by measuring `<webview>` and `WebContentsView` in one scenario: a person composing
 Chinese in a terminal while an Agent clicks and types in a page, then moving focus, plus covering by
-floating windows, dragging, hiding and reloading. The one that keeps terminal input from crossing
+the floating window, dragging, hiding and reloading. The one that keeps terminal input from crossing
 or dropping wins; if only `WebContentsView` does, a covered page shows a still frame. Either way,
 page state, login storage, proxying and debug connections live in Desktop Main behind one display
 abstraction, so the choice can change.
@@ -490,10 +484,10 @@ stays resident for pages.
 Each slice is usable on its own, with the GUI and the TUI together.
 
 1. **Foundation.** The model in one step (Workspace, Area, Tab, Panel, content), Panels stacking
-   contents with terminals and files as peers, floating windows that hold any content in place of
+   contents with terminals and files as peers, a floating window that holds any content in place of
    the file overlay, picture-in-picture, the CLI's `--panel` rule, the checkpoint migration and the
    compatibility projection. Screens keep one Area of Tabs beside the File Bar.
-2. **Areas.** Several Areas, the Tab and Area moves and menus, and the File Bar moving and floating.
+2. **Areas.** Several Areas, the Tab and Area moves and menus, and the File Bar moving.
    The owner chose this before web pages.
 3. **Web pages.** The embedding measurement, the preview, page contents, the address bar, machines
    and profiles, then the Agent commands and the debug connection.
@@ -511,13 +505,15 @@ Each replaced an alternative the owner considered; keep them.
 4. Areas and Panels have no count limit; they shrink as more share a window.
 5. A URL typed into a new blank page uses its Tab's machine (else its Workspace's); an open page
    keeps its own.
-6. Drops follow VS Code (middle merges, edges split) plus a visible Make Floating Window target,
+6. Drops follow VS Code (middle merges, edges split) plus a visible target for the floating window,
    with `Alt` as its shortcut.
-7. Switching Tabs leaves floating windows as they are; an expanded one returns to normal size.
+7. A Workspace has one floating window, the file overlay's successor. Any number of floating Areas,
+   freely placed, was built first and dropped: every file or page opened one more window over the
+   terminals, as on a desktop.
 8. `@machine` in the address bar hides only when both the page and the Workspace are on this
    computer.
 9. An Agent's `beside` follows the split structure: a sole right Panel holding only pages or files
-   receives the page; otherwise the caller's Panel splits right, also in floating windows.
+   receives the page; otherwise the caller's Panel splits right, also in the floating window.
 10. Without a running Desktop an Agent's page is only placed and loads when Desktop opens; no
     hidden browser starts.
 11. A press outside the preview closes it and releases the page without asking, unless the page
@@ -539,10 +535,9 @@ Each replaced an alternative the owner considered; keep them.
 ## Deferred
 
 A custom dashboard, profile renaming, Agent conversations and plugin pages as contents, page
-thumbnails in TUI cards, opening a remote `localhost` in the system browser, returning a floating
-window to its original place, one page pointing `localhost` at two machines, two Workspaces in one
-window, several File Bars, other Area kinds, a TUI File Bar, Tab and Area commands, docking a
-floating window by dragging it to an edge, `panel move` floating or merging, `float` commands,
+thumbnails in TUI cards, opening a remote `localhost` in the system browser, one page pointing
+`localhost` at two machines, two Workspaces in one window, several File Bars, other Area kinds, a
+TUI File Bar, Tab and Area commands, `panel move` floating or merging, `float` commands,
 `--new-workspace` and `--into-float` for contents, split placement, network logs, full-page and
 element screenshots, network-idle waits, profile commands, live picture-in-picture, operation
 descriptions and outlines on pages, files in the preview, direct keys in Move to, a Panel `+`, an

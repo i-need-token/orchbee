@@ -29,7 +29,12 @@ export interface TabStripViewModel {
 	readonly statusAdornments: NonNullable<TabStripOptions['statusAdornments']>;
 	readonly titleMarks: NonNullable<TabStripOptions['titleMarks']>;
 	readonly unsavedTabIds: NonNullable<TabStripOptions['unsavedTabIds']>;
+	readonly previewTabIds: NonNullable<TabStripOptions['previewTabIds']>;
+	readonly onKeepPreviewTab: TabStripOptions['onKeepPreviewTab'];
 	readonly orientation: TabStripOrientation;
+	readonly activeTabStandsOut: boolean;
+	/** What a horizontal strip as wide as its content needs at full widths; null for any other. */
+	readonly naturalInlineSize: number | null;
 	readonly verticalCollapsed: boolean;
 	readonly showHoverCardPreviews: boolean;
 	readonly showHoverCardMemoryUsage: boolean;

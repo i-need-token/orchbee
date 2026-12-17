@@ -58,8 +58,8 @@ interface UseWorkbenchAreaDropOptions {
  * Bar on a left or right edge that is the layout's own docks along that side of the whole layout
  * instead, as Move File Bar Left or Right does. Its own Area, a move that leaves the layout as it is,
  * and the File Bar's middle, or the File Bar's drag over any middle, refuse it. With Alt held a
- * release floats what the drag carries instead, which lights the place to float it. Returns what the
- * Area shows.
+ * release moves a Tab or a Tab Group into the floating window instead, which lights that window's drop
+ * place. Returns what the Area shows.
  */
 export function useWorkbenchAreaDrop(
 	element: HTMLElement | null,
@@ -111,7 +111,9 @@ export function useWorkbenchAreaDrop(
 					payload.move({ kind: 'area', terminalContextId: tabsId });
 				},
 				zone: {
-					hint: intl.formatMessage(workbenchTabMessages.tabDropArea, { name: nameOf() }),
+					hint: docked
+						? intl.formatMessage(workbenchTabMessages.tabDropArea, { name: nameOf() })
+						: intl.formatMessage(workbenchMessages.floatingWindowDrop),
 					kind: 'middle',
 				},
 			} as const;
@@ -184,29 +186,16 @@ export function useWorkbenchAreaDrop(
 			const dragged = WORKBENCH_AREA_DRAG.read(drag);
 			return dragged === undefined ? null : answerArea(dragged, point);
 		};
-		/** What a release floats, or null where floating what the drag carries would change nothing. */
-		const floating = (drag: PointerDrag): (() => void) | null => {
-			const tab = WORKBENCH_TAB_DRAG.read(drag);
-			if (tab !== undefined) {
-				return tab.aloneInWindow
-					? null
-					: () => {
-							tab.move({ kind: 'float' });
-						};
-			}
-			const dragged = WORKBENCH_AREA_DRAG.read(drag);
-			return dragged === undefined
-				? null
-				: () => {
-						dragged.relocate({ kind: 'float' });
-					};
-		};
+		/** The Tab a release with Alt held moves into the floating window; undefined without one. */
+		const floating = (drag: PointerDrag): WorkbenchTabDragPayload | undefined =>
+			drag.modifiers.altKey ? WORKBENCH_TAB_DRAG.read(drag) : undefined;
 		return registerPointerDropTarget(element, {
 			drop: (drag, point) => {
 				show(null);
 				float.light(false);
-				if (drag.modifiers.altKey) {
-					floating(drag)?.();
+				const floated = floating(drag);
+				if (floated !== undefined) {
+					if (!floated.inFloatingWindow) floated.move({ kind: 'float' });
 					return;
 				}
 				const next = answer(drag, point);
@@ -217,11 +206,11 @@ export function useWorkbenchAreaDrop(
 				float.light(false);
 			},
 			over: (drag, point) => {
-				if (drag.modifiers.altKey) {
+				const floated = floating(drag);
+				if (floated !== undefined) {
 					show(null);
-					const lands = floating(drag) !== null;
-					float.light(lands);
-					return lands;
+					float.light(!floated.inFloatingWindow);
+					return !floated.inFloatingWindow;
 				}
 				float.light(false);
 				const next = answer(drag, point);

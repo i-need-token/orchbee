@@ -209,8 +209,25 @@ export interface TabStripOptions {
 	 * Code's editor tabs do, and keeps that button wherever it has room for one, as if hovered.
 	 */
 	unsavedTabIds?: ReadonlySet<string> | undefined;
+	/**
+	 * Host-owned: the Tabs whose content the next one the host opens for a look replaces, as VS Code's
+	 * preview editors. Each draws its title in italics, and a double-click on it asks to keep it.
+	 */
+	previewTabIds?: ReadonlySet<string> | undefined;
+	/** A double-click on one of `previewTabIds`, which the host then keeps. */
+	onKeepPreviewTab?: ((tabId: string) => void) | undefined;
 	/** Set by the host's layout; the strip offers no way to change it. */
 	orientation?: TabStripOrientation;
+	/**
+	 * Whether the active Tab stands out; false while the host shows something else in place of its
+	 * content, as a tab of another row beside this one. A selection of several Tabs shows either way.
+	 */
+	activeTabStandsOut?: boolean;
+	/**
+	 * How wide a horizontal strip lies: 'fill' takes its host's inline size, 'content' no more than its
+	 * Tabs and their controls need at their full widths.
+	 */
+	horizontalFit?: 'content' | 'fill';
 	/** Draws a vertical strip at its collapsed width; the strip offers no control for it. */
 	verticalCollapsed?: boolean;
 	hoverCardController?: TabHoverCardController;

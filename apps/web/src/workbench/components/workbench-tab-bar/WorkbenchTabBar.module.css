@@ -64,6 +64,18 @@
 	);
 }
 
+/* A lone file's title actions, before the row's own controls; without any, nothing stands there. */
+.contentActions {
+	box-sizing: border-box;
+	display: flex;
+	height: 100%;
+	align-items: center;
+}
+
+.contentActions:not(:empty) {
+	padding-inline-end: var(--ob-ref-space-1);
+}
+
 /* The ⋯ that opens the Area's menu, at the row's end before the File Bar button's place. */
 .areaMenu {
 	box-sizing: border-box;

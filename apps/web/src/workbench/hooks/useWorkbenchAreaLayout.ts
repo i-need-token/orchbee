@@ -21,30 +21,21 @@ import type { useWorkbenchActions } from './useWorkbenchActions';
 /** What a window does with the whole Areas of the Workspace it shows. */
 export interface WorkbenchAreaLayout {
 	/**
-	 * A docked Area of Tabs' menu: Maximize or Restore, Float, Merge into each Area of Tabs beside it,
-	 * and Close; empty while it is the Workspace's only docked Area of Tabs.
+	 * A docked Area of Tabs' menu: Maximize or Restore, Merge into each Area of Tabs beside it, and
+	 * Close; empty while it is the Workspace's only docked Area of Tabs.
 	 */
 	readonly dockedMenu: (terminalContextId: string) => readonly WorkbenchActionMenuEntry[];
 	/**
-	 * A floating window's rows that move it: Put back in layout, then Merge into each docked Area of
-	 * Tabs; empty without the Area commands.
+	 * The floating window's row that moves its Tabs as a whole: Put back in layout; empty without the
+	 * Area commands.
 	 */
 	readonly floatingRows: (terminalContextId: string) => readonly WorkbenchActionMenuEntry[];
-	/** The floating File Bar's window rows that move it: Put back in layout, at the side it left. */
-	readonly floatingFileBarRows: () => readonly WorkbenchActionMenuEntry[];
 	/** The docked Areas the window keeps out of view, which its layout tells as it lays them out. */
 	readonly hiddenDockedAreas: WorkbenchHiddenDockedAreas;
 	/** The docked Area each Workspace shows over its whole layout in this window. */
 	readonly maximizedAreas: WorkbenchMaximizedAreas;
 	/** Moves the File Bar to that side of the shown Workspace's layout; absent without the commands. */
 	readonly moveFileBar: ((side: 'left' | 'right') => Promise<ActionResult<void>>) | undefined;
-	/**
-	 * Floats the File Bar of the Workspace the window shows, or puts it back at the side it left, telling
-	 * a refusal or failure itself; absent where the Session cannot change Areas.
-	 */
-	readonly relocateFileBar:
-		| ((destination: 'float' | 'layout', source: 'context-menu' | 'menu') => void)
-		| undefined;
 	/** Whether the authority moves whole Areas, which their menus and dividers need. */
 	readonly serves: boolean;
 	/**
@@ -130,22 +121,6 @@ export function useWorkbenchAreaLayout({
 					onSelect: () =>
 						invoke(WORKBENCH_ACTION_IDS.toggleMaximizeArea, { terminalContextId }, source),
 				},
-				{
-					icon: 'open-in-window',
-					id: 'float-area',
-					kind: 'command',
-					label: intl.formatMessage(workbenchMessages.areasFloat),
-					onSelect: () =>
-						invoke(
-							WORKBENCH_ACTION_IDS.relocateArea,
-							{
-								area: { kind: 'tabs', terminalContextId },
-								destination: { kind: 'float' },
-								workspaceId: workspace.id,
-							},
-							source,
-						),
-				},
 				...mergeRows(terminalContextId),
 				{ id: 'close-area-separator', kind: 'separator' },
 				{
@@ -185,7 +160,6 @@ export function useWorkbenchAreaLayout({
 									source,
 								),
 				},
-				...mergeRows(terminalContextId),
 			];
 		},
 	);
@@ -193,29 +167,6 @@ export function useWorkbenchAreaLayout({
 		const location = projectWorkspaceRuntime.getSnapshot().activeLocation;
 		return location.kind === 'workspace' ? location.workspaceId : null;
 	};
-	const relocateFileBar = useMemoizedFn(
-		(destination: 'float' | 'layout', invocationSource: 'context-menu' | 'menu'): void => {
-			const workspaceId = shownWorkspaceId();
-			if (workspaceId === null) return;
-			invoke(
-				WORKBENCH_ACTION_IDS.relocateArea,
-				{ area: { kind: 'file-bar' }, destination: { kind: destination }, workspaceId },
-				invocationSource,
-			);
-		},
-	);
-	const floatingFileBarRows = useMemoizedFn((): readonly WorkbenchActionMenuEntry[] => {
-		if (!serves || shownWorkspaceId() === null) return [];
-		return [
-			{
-				icon: 'layout',
-				id: 'put-back-file-bar',
-				kind: 'command',
-				label: intl.formatMessage(workbenchMessages.floatingWindowPutBack),
-				onSelect: () => relocateFileBar('layout', source),
-			},
-		];
-	});
 	const moveFileBar = useMemoizedFn(async (side: 'left' | 'right'): Promise<ActionResult<void>> => {
 		const workspaceId = shownWorkspaceId();
 		if (workspaceId === null) return { code: 'area-unavailable', kind: 'blocked' };
@@ -243,25 +194,13 @@ export function useWorkbenchAreaLayout({
 	return React.useMemo(
 		() => ({
 			dockedMenu,
-			floatingFileBarRows,
 			floatingRows,
 			hiddenDockedAreas,
 			maximizedAreas,
 			moveFileBar: serves ? moveFileBar : undefined,
-			relocateFileBar: serves ? relocateFileBar : undefined,
 			resizeSplit: serves ? resizeSplit : undefined,
 			serves,
 		}),
-		[
-			dockedMenu,
-			floatingFileBarRows,
-			floatingRows,
-			hiddenDockedAreas,
-			maximizedAreas,
-			moveFileBar,
-			relocateFileBar,
-			resizeSplit,
-			serves,
-		],
+		[dockedMenu, floatingRows, hiddenDockedAreas, maximizedAreas, moveFileBar, resizeSplit, serves],
 	);
 }

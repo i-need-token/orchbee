@@ -19,8 +19,11 @@ import {
 	resolveActiveTerminalPresentationId,
 } from '../../../workbench';
 import {
+	createAreaTabsWorkbenchClientView,
 	createFocusRecoveredWorkbenchClientView,
+	readWorkbenchAreaTabs,
 	readWorkbenchFocusRecovery,
+	writeWorkbenchAreaTabs,
 	writeWorkbenchFocusRecovery,
 	type WorkbenchFocusRecoveryStorage,
 } from '../workbench-focus-recovery-storage';
@@ -143,6 +146,31 @@ describe('Workbench focus recovery storage', () => {
 			fixturePanelId(3),
 		);
 		expect(recoveredPrimary?.activeLocation).toEqual(defaultView.activeLocation);
+	});
+
+	it('shows each Area at the Tab it last showed, and at its first once that Tab is gone', () => {
+		const { storage, values } = createMemoryStorage();
+		const terminalContextId = publication.terminalContexts[0]?.terminalContextId ?? '';
+		const shownTab = (areas: ReturnType<typeof readWorkbenchAreaTabs>): string | null | undefined =>
+			createAreaTabsWorkbenchClientView(publication, areas).terminalContexts[0]?.tabCollection
+				.activeTabId;
+		expect(shownTab(readWorkbenchAreaTabs(storage, SESSION))).toBe(fixtureTabId(1));
+
+		writeWorkbenchAreaTabs(storage, 'Work', [{ tabId: fixtureTabId(2), terminalContextId }]);
+		writeWorkbenchAreaTabs(storage, 'default', []);
+		const remembered = readWorkbenchAreaTabs(storage, SESSION);
+		expect(shownTab(remembered)).toBe(fixtureTabId(2));
+		expect(shownTab([{ tabId: fixtureTabId(9), terminalContextId }])).toBe(fixtureTabId(1));
+		expect(
+			createFocusRecoveredWorkbenchClientView(
+				publication,
+				splitPresentationId,
+				createAreaTabsWorkbenchClientView(publication, remembered),
+			)?.terminalContexts[0]?.tabCollection.activeTabId,
+		).toBe(fixtureTabId(1));
+
+		for (const key of values.keys()) values.set(key, '{"sessions":[{"name":"work"}]}');
+		expect(readWorkbenchAreaTabs(storage, SESSION)).toEqual([]);
 	});
 
 	it('ignores a stale presentation, and a recovered window shows the stored one again', () => {

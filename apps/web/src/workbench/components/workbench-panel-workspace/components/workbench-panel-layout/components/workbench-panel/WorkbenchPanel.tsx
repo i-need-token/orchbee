@@ -82,16 +82,18 @@ export function WorkbenchPanel({
 			conversations.views.set(content.primaryPresentation.presentationId, next);
 		view.requestTerminalFocus();
 	});
-	// A lone Panel needs no header: its child terminal drawer names the child it shows. Only a main
-	// terminal on another machine than its Tab's gets one, to name that machine, a Panel that shows a
-	// file, whose bar carries the file's own title actions, as VS Code's editor title does, and a
+	// A lone Panel needs no header: its Tab names it, and its child terminal drawer the child it shows.
+	// Only a main terminal on another machine than its Tab's gets one, to name that machine, and a
 	// Panel whose Agent's conversation can show, whose bar carries the switch between it and the
-	// terminal.
+	// terminal. A lone file's own title actions stand at the end of its Tab's row, as in VS Code's
+	// editor title, and in a header only where that row has no place for them.
+	const { rowContentActions } = view;
 	const showHeader =
 		view.panelCount > 1 ||
 		machine !== undefined ||
-		shown.kind === 'file' ||
-		conversationAgent !== undefined;
+		conversationAgent !== undefined ||
+		(shown.kind === 'file' && rowContentActions === undefined);
+	const rowTitleActions = layer.mode === 'active' ? (rowContentActions ?? null) : null;
 	const warmChildren = useWarmChildTerminals(content);
 	const [element, setElement] = React.useState<HTMLElement | null>(null);
 	const [fileTitleActions, setFileTitleActions] = React.useState<HTMLDivElement | null>(null);
@@ -241,7 +243,8 @@ export function WorkbenchPanel({
 						}
 						content={shown}
 						panelId={panel.id}
-						titleActions={fileTitleActions}
+						titleActions={showHeader ? fileTitleActions : rowTitleActions}
+						titleActionsSize={showHeader ? 'icon-xs' : 'icon-sm'}
 						view={view}
 					/>
 				) : null}

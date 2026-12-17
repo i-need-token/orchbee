@@ -33,7 +33,7 @@ function firstShown(panels: readonly PanelLeaf[]): TerminalPresentationId | null
 /**
  * The terminal a window reopens at in the Workspace it shows, so that it reopens in that Workspace:
  * the one the focused Panel shows; else the first one shown in the active Tab of that Panel's Area
- * of Tabs, then of the docked Area, then of each floating window, a picture in picture's included;
+ * of Tabs, then of the docked Area, then of the floating window, large or small;
  * else the first one any Panel of the Workspace shows. Null where the Workspace holds no terminal,
  * or no Workspace shows.
  */

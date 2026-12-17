@@ -68,11 +68,14 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 	const messages = useTabStripMessages();
 	const {
 		actions,
+		activeTabStandsOut,
 		identityIcons,
 		orientation,
 		statusAdornments,
 		titleMarks,
 		unsavedTabIds,
+		previewTabIds,
+		onKeepPreviewTab,
 		showGroupHoverCards,
 		showTabHoverCards,
 		showNewTabButton,
@@ -121,6 +124,7 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 			setMenu({ kind: 'new-tab', x: event.clientX, y: event.clientY });
 		}
 	};
+	const selectionStandsOut = activeTabStandsOut || snapshot.selectedTabIds.size > 1;
 	// Stable handlers keep a memoized Tab button from rendering again for every strip render.
 	const closeTabFromButton = useMemoizedFn(
 		(event: MouseEvent, id: string, source: TabCloseSource) => {
@@ -254,7 +258,7 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 			onDoubleClick={(event) => {
 				// Only the strip's own blank space: Tabs, groups and the New Tab control keep
 				// theirs. A strip without the New Tab button leaves the blank's double click to its
-				// host, as a window's title bar that expands.
+				// host, as a pop-up's row that starts something else there.
 				if (
 					event.target !== event.currentTarget ||
 					!isPlainPrimaryDoubleClick(event) ||
@@ -517,8 +521,8 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 								data-drag-settling={(Boolean(draggedView) && drag?.settling) || undefined}
 							>
 								<TabButton
-									active={tabContext.active}
-									selected={tabContext.selected}
+									active={tabContext.active && activeTabStandsOut}
+									selected={tabContext.selected && selectionStandsOut}
 									group={tabContext.group}
 									tabPositionIndex={tabContext.tabPositionIndex}
 									tabCount={tabContext.tabCount}
@@ -538,6 +542,8 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 									statusAdornment={statusAdornments.get(item.tab.id)}
 									titleMark={titleMarks.get(item.tab.id)}
 									unsaved={unsavedTabIds.has(item.tab.id)}
+									preview={previewTabIds.has(item.tab.id)}
+									onKeepPreview={onKeepPreviewTab}
 									width={renderedBounds.width}
 									orientation={orientation}
 									collapsed={false}

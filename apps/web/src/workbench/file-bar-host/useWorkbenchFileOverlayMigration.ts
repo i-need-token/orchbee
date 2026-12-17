@@ -9,7 +9,6 @@ import {
 } from '../../file-overlay';
 import type { FileRecordStorage } from '../../file-session';
 import type { WorkbenchWorkspace } from '../../project-workspace';
-import type { WorkbenchFloatingAreaPlace } from '../../workbench-layout-storage';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
@@ -28,8 +27,6 @@ interface UseWorkbenchFileOverlayMigrationOptions {
 	/** Where a file that could not move says so. */
 	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
 	readonly openFileContent: WorkbenchAuthority['openFileContent'];
-	/** Gives a floating window that has no place on this device its first. */
-	readonly placeFloatingArea: (place: WorkbenchFloatingAreaPlace) => void;
 	/** Where this device keeps each Workspace's file overlay. */
 	readonly recordStorage: FileRecordStorage | undefined;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
@@ -38,20 +35,18 @@ interface UseWorkbenchFileOverlayMigrationOptions {
 }
 
 /**
- * The first time a window lays a Workspace out in Areas, the file overlay this device kept for it
- * becomes a floating window of the Workspace: its tabs, in their order, become the window's Tabs, and
- * it shows the one that was active. The window stands where the overlay did, over the terminal area,
- * and opens as picture-in-picture, as the overlay did after a restart. A view no Panel can show, as a
- * search longer than a content holds, stays the overlay's own and comes back there. A file open in
- * the Workspace already stays where it is; an overlay whose window could not open stays kept for a
- * later run.
+ * The first time a window lays a Workspace out in Areas, the tabs this device kept of the Workspace's
+ * file overlay move, in their order, into the Workspace's floating window, which then shows the one
+ * that was active, as picture-in-picture, as the overlay showed after a restart. A view no Panel can
+ * show, as a search longer than a content holds, stays the overlay's own and comes back there. A file
+ * open in the Workspace already stays where it is; an overlay whose first tab could not move stays
+ * kept for a later run.
  */
 export function useWorkbenchFileOverlayMigration({
 	areas,
 	machineOf,
 	notifications,
 	openFileContent,
-	placeFloatingArea,
 	recordStorage,
 	runtime,
 	workspaces,
@@ -98,10 +93,7 @@ export function useWorkbenchFileOverlayMigration({
 				continue;
 			}
 			const { tabId, terminalContextId } = result.value;
-			if (area === null) {
-				area = terminalContextId;
-				placeFloatingArea({ height: 1, id: terminalContextId, left: 0, top: 0, width: 1 });
-			}
+			area ??= terminalContextId;
 			tabIds.set(tab.id, tabId);
 		}
 		const shown = taken.tabs.activeId === null ? undefined : tabIds.get(taken.tabs.activeId);

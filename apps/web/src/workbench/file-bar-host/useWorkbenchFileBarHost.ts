@@ -256,12 +256,10 @@ export function useWorkbenchFileBarHost({
 		workspaceIds,
 		workspaceStorage: recordStorage,
 	});
-	// The scrim covers the terminal a press on it gives the keys to, so files dropped there go to it.
 	const currentTerminal = useMemoizedFn(() =>
 		resolveActiveTerminalPresentationId(projectWorkspaceRuntime),
 	);
-	// The Explorer's terminal commands: Insert Path into Terminal types into the current terminal as a
-	// drop on the scrim does, and Open in Integrated Terminal opens a Tab as New Tab does.
+	// The Explorer's terminal commands: Insert Path into Terminal types into the current terminal, and Open in Integrated Terminal opens a Tab as New Tab does.
 	const terminals = React.useMemo<FileBarTerminals>(
 		() => ({
 			insertPaths: (context, paths) =>
@@ -309,12 +307,12 @@ export function useWorkbenchFileBarHost({
 		areas: areaCommands,
 		changes: () => fileBar.gitSession?.changes ?? null,
 		coverTerminal: view.coverTerminal,
-		currentTerminal,
 		elsewhere: tabElsewhere,
-		fileBarDocked: fileBar.column !== null,
 		fileBarPosition: fileBar.position,
 		fileBarShown: fileBar.toggle.shown,
 		fileOpened: fileBar.fileOpened,
+		floatingFrame: view.floatingFrame,
+		floatingWindows: view.floatingWindows,
 		focusTerminal: view.returnToTerminal,
 		focusWindow,
 		localFileHost,
@@ -329,7 +327,6 @@ export function useWorkbenchFileBarHost({
 		reportActionOutcome: view.reportActionOutcome,
 		rootReference: view.shortcutScopeReference,
 		runtime: projectWorkspaceRuntime,
-		placeFloatingArea: view.floatingAreas.places.seed,
 		scopedShortcutBindings: fileBarShortcutBindings,
 		sessions,
 		shortcutLabelForAction,
@@ -340,7 +337,6 @@ export function useWorkbenchFileBarHost({
 		tabContent: lateTabContent,
 		tabMachine,
 		terminalContext: view.terminalContext,
-		terminalPathDrops,
 		workspaceId,
 		workspaces: view.projectWorkspaceState.workspaces,
 	});

@@ -290,10 +290,9 @@ export class WorkbenchProjectWorkspaceRuntime {
 	}
 
 	/**
-	 * Brings an Area of Tabs of the active Workspace in front: a floating window out of picture in
-	 * picture and above the others, still expanded if it was, or the docked Area out from under any
-	 * window expanded over it. Whether that changed what the window draws; null while no Workbench is
-	 * mounted to draw it.
+	 * Brings an Area of Tabs of the active Workspace in front: the floating window large, with its
+	 * Area's Tabs, or a docked Area out from under the floating window, which shrinks. Whether that
+	 * changed what the window draws; null while no Workbench is mounted to draw it.
 	 */
 	public showArea(terminalContextId: string | null): boolean | null {
 		return this.showAreaInFront?.(terminalContextId) ?? null;

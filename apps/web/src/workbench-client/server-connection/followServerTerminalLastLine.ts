@@ -30,6 +30,14 @@ import {
 import type { ServerConnection } from './server-connection';
 import type { ServerTerminalBinding } from './server-terminal-projection';
 
+/** The bottom-most visible row that shows text. */
+interface ServerTerminalLastLine {
+	/** How far down the visible rows it ends, from 0 at their top to 1 at their foot. */
+	readonly end: number;
+	/** Its text without its blanks. */
+	readonly text: string;
+}
+
 /** What a follower reports until it ends or is stopped. */
 export interface ServerTerminalLastLineListener {
 	/**
@@ -37,8 +45,8 @@ export interface ServerTerminalLastLineListener {
 	 * lost. Nothing follows.
 	 */
 	readonly ended: () => void;
-	/** The bottom-most visible row that shows text, without its blanks, once a frame changed it. */
-	readonly line: (line: string | null) => void;
+	/** The last line, once a frame changed it; null when no row shows text. */
+	readonly line: (line: ServerTerminalLastLine | null) => void;
 }
 
 type LastLineConnection = Pick<
@@ -81,22 +89,22 @@ function rowText(frame: DecodedTerminalFrame, rowOffset: number): string {
 }
 
 /** The bottom-most row that shows text; null when none does. */
-function lastLineOf(texts: readonly string[]): string | null {
+function lastLineOf(texts: readonly string[]): ServerTerminalLastLine | null {
 	for (let index = texts.length - 1; index >= 0; index -= 1) {
 		const text = texts[index];
-		if (text !== undefined && text !== '') return text;
+		if (text !== undefined && text !== '') return { end: (index + 1) / texts.length, text };
 	}
 	return null;
 }
 
 /** The text of the visible rows, kept by the frame rules a panel's renderer applies. */
 class LastLineScreen {
-	#lastLine: string | null = null;
+	#lastLine: ServerTerminalLastLine | null = null;
 	#lastSequence = 0n;
 	#rows: ScreenRows | null = null;
 
 	/** The last line as the latest frame applied left it, kept while a snapshot is awaited. */
-	get lastLine(): string | null {
+	get lastLine(): ServerTerminalLastLine | null {
 		return this.#lastLine;
 	}
 
@@ -169,7 +177,7 @@ class LastLineViewer {
 	#attachment: { readonly attachmentId: string; readonly hostEpoch: string } | null = null;
 	#done = false;
 	#hinted = false;
-	#line: string | null = null;
+	#line: ServerTerminalLastLine | null = null;
 	#polling = false;
 	#unsubscribeEnded: () => void = () => undefined;
 	#unwatch: (() => void) | null = null;
@@ -285,7 +293,7 @@ class LastLineViewer {
 			}
 		}
 		const line = this.#screen.lastLine;
-		if (line === this.#line) return;
+		if (line?.text === this.#line?.text && line?.end === this.#line?.end) return;
 		this.#line = line;
 		this.#listener.line(line);
 	}

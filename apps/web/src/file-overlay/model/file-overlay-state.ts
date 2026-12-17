@@ -1,4 +1,14 @@
 import {
+	closeFloatingFrameMode,
+	createFloatingFrameMode,
+	openFloatingFrameMode,
+	transitionFloatingFrameMode,
+	type FloatingFrameMode,
+	type FloatingFrameModeEvent,
+	type FloatingFrameNarrowTier,
+	type FloatingFrameTier,
+} from '../../floating-frame';
+import {
 	EMPTY_FILE_TABS,
 	fileTabId,
 	restoreFileTabs,
@@ -10,24 +20,14 @@ import {
 	type FileTabsEvent,
 	type FileTabsSnapshot,
 } from './file-tabs';
-import {
-	closeFileOverlayMode,
-	createFileOverlayMode,
-	openFileOverlayMode,
-	transitionFileOverlayMode,
-	type FileOverlayMode,
-	type FileOverlayModeEvent,
-	type FileOverlayNarrowTier,
-	type FileOverlayTier,
-} from './overlay-mode';
 
 /** One Workspace's file overlay: closed exactly when it has no tabs. */
 export interface FileOverlayState {
-	readonly mode: FileOverlayMode;
+	readonly mode: FloatingFrameMode;
 	readonly tabs: FileTabs;
 }
 
-export type FileOverlayEvent = FileOverlayModeEvent | FileTabsEvent;
+export type FileOverlayEvent = FloatingFrameModeEvent | FileTabsEvent;
 
 /** A command for whoever runs the overlay; its outcome, if any, returns as a later event. */
 export type FileOverlayEffect =
@@ -43,7 +43,7 @@ const NO_EFFECTS: readonly FileOverlayEffect[] = [];
 const FOCUS_TERMINAL: readonly FileOverlayEffect[] = [{ kind: 'focus-terminal' }];
 
 export function createFileOverlayState(leftExpandOffered: boolean): FileOverlayState {
-	return { mode: createFileOverlayMode(leftExpandOffered), tabs: EMPTY_FILE_TABS };
+	return { mode: createFloatingFrameMode(leftExpandOffered), tabs: EMPTY_FILE_TABS };
 }
 
 /**
@@ -65,7 +65,7 @@ export function transitionFileOverlay(
 		case 'pip-restored':
 		case 'terminal-replaced':
 		case 'tier-chosen': {
-			const mode = transitionFileOverlayMode(state.mode, event);
+			const mode = transitionFloatingFrameMode(state.mode, event);
 			if (mode === state.mode) return { effects: NO_EFFECTS, state };
 			return {
 				effects: event.type === 'dismissed' ? FOCUS_TERMINAL : NO_EFFECTS,
@@ -76,9 +76,9 @@ export function transitionFileOverlay(
 			const { effects, tabs } = transitionFileTabs(state.tabs, event);
 			// The tabs Panels show are no part of the overlay's own row, which alone opens it.
 			let mode = state.mode;
-			if (!tabs.tabs.some(isRowTab)) mode = closeFileOverlayMode(mode);
-			else if (shows(event, state.tabs, tabs)) mode = openFileOverlayMode(mode);
-			else if (mode.kind === 'closed') mode = shrunk(openFileOverlayMode(mode));
+			if (!tabs.tabs.some(isRowTab)) mode = closeFloatingFrameMode(mode);
+			else if (shows(event, state.tabs, tabs)) mode = openFloatingFrameMode(mode);
+			else if (mode.kind === 'closed') mode = shrunk(openFloatingFrameMode(mode));
 			if (tabs === state.tabs && mode === state.mode) return { effects, state };
 			return { effects, state: { mode, tabs } };
 		}
@@ -86,8 +86,8 @@ export function transitionFileOverlay(
 }
 
 /** An open overlay shrunk to picture-in-picture, as a replaced terminal shrinks it. */
-function shrunk(mode: FileOverlayMode): FileOverlayMode {
-	return transitionFileOverlayMode(mode, { type: 'terminal-replaced' });
+function shrunk(mode: FloatingFrameMode): FloatingFrameMode {
+	return transitionFloatingFrameMode(mode, { type: 'terminal-replaced' });
 }
 
 /**
@@ -126,9 +126,9 @@ function isRowTab(tab: FileTab): boolean {
  */
 export interface FileOverlaySnapshot {
 	readonly kind: 'open' | 'pip';
-	readonly restoreTier: FileOverlayNarrowTier;
+	readonly restoreTier: FloatingFrameNarrowTier;
 	readonly tabs: FileTabsSnapshot;
-	readonly tier: FileOverlayTier;
+	readonly tier: FloatingFrameTier;
 }
 
 /** The overlay as a later run restores it, with its `limit` most recently active tabs; null while closed. */
@@ -154,14 +154,14 @@ export function restoreFileOverlay(
 ): FileOverlayState | null {
 	const tabs = restoreFileTabs(snapshot.tabs);
 	if (tabs === null) return null;
-	const remembered: FileOverlayMode = {
+	const remembered: FloatingFrameMode = {
 		kind: 'pip',
 		leftExpandOffered: true,
 		restoreTier: snapshot.restoreTier,
 		tier: snapshot.tier,
 	};
 	return {
-		mode: transitionFileOverlayMode(remembered, { leftExpandOffered, type: 'layout-changed' }),
+		mode: transitionFloatingFrameMode(remembered, { leftExpandOffered, type: 'layout-changed' }),
 		tabs,
 	};
 }

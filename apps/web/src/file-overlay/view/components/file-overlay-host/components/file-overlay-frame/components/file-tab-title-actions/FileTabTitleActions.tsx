@@ -1,0 +1,130 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
+import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { useEffect, useReducer, type ReactNode } from 'react';
+
+import { TitleActionButton, type FrameKeysArea } from '../../../../../../../../floating-frame';
+import type { FileOverlayTitleMenuEntry } from '../../../../../../file-overlay-contract';
+import {
+	useFileOverlayHostCommands,
+	useFileOverlayHostEditor,
+	useFileOverlayHostStore,
+} from '../../../../contexts/file-overlay-host-store';
+import { useFileOverlayFrameStore } from '../../contexts/file-overlay-frame-store';
+import { FileOverlayTitleMenu } from '../file-overlay-title-menu/FileOverlayTitleMenu';
+
+interface FileTabTitleActionsProps {
+	/** Where a press leaves the keys; the overlay's frame the actions are in when absent. */
+	readonly keysArea?: FrameKeysArea | undefined;
+	/**
+	 * Whether More Actions also holds the overlay's own groups, such as Close All, which act on the
+	 * row's tabs and so stay in the overlay's row.
+	 */
+	readonly rowGroups: boolean;
+	/** The size of the row they stand in: the overlay's own, or a Panel's smaller title bar. */
+	readonly size: 'icon-sm' | 'icon-xs';
+	/** The tab whose actions they are; the active tab when absent. */
+	readonly tabId?: string | undefined;
+}
+
+/**
+ * A tab's title actions, as VS Code's editor title has them: those VS Code shows as buttons, the
+ * ones its content adds first, then More Actions with the rest, while there are any, as the Actions
+ * say each time they change. What the content adds comes from the frame store of the view that
+ * shows it.
+ */
+export function FileTabTitleActions({
+	keysArea,
+	rowGroups,
+	size,
+	tabId,
+}: FileTabTitleActionsProps): ReactNode {
+	const intl = useOrchbeeIntl();
+	const commands = useFileOverlayHostCommands();
+	const { actionRuntime } = useFileOverlayHostEditor();
+	const [, actionsChanged] = useReducer((count: number) => count + 1, 0);
+	useEffect(() => {
+		const subscription = actionRuntime.subscribe(actionsChanged);
+		// The Actions may have changed between the render and this subscription.
+		actionsChanged();
+		return () => subscription.dispose();
+	}, [actionRuntime]);
+	// Any change to the tabs can change which of the Actions are offered.
+	const tabs = useFileOverlayHostStore((state) => state.tabs);
+	const shownId = tabId ?? tabs.activeId;
+	const actions = shownId === null ? null : commands.titleActions(shownId);
+	const contentButtons = useFileOverlayFrameStore((state) => state.contentButtons);
+	const contentMenus = useFileOverlayFrameStore((state) => state.contentMenus);
+	const buttons = [
+		...contentButtons.flatMap((added) => added.buttons),
+		...(actions?.buttons ?? []),
+	];
+	// A button that takes another's place, as Expand All Diffs takes Collapse All Diffs', is the same
+	// element, so it keeps the keys, as VS Code's toolbar gives them back to the same place.
+	const places: ReactNode[] = [];
+	for (const [place, button] of buttons.entries()) {
+		places.push(
+			<TitleActionButton
+				disabled={button.disabled}
+				icon={button.icon}
+				key={place}
+				keysArea={keysArea}
+				label={button.label}
+				pressed={button.checked}
+				shortcut={button.shortcut}
+				size={size}
+				onPress={button.run}
+			/>,
+		);
+		if (button.menu !== undefined) {
+			const { entries, label } = button.menu;
+			places.push(
+				<FileOverlayTitleMenu
+					entries={entries}
+					icon='chevron-down'
+					key={`${String(place)}-menu`}
+					keysArea={keysArea}
+					kind='dropdown'
+					label={label}
+					size={size}
+				/>,
+			);
+		}
+	}
+	const moreActions = useMemoizedFn((): readonly FileOverlayTitleMenuEntry[] =>
+		titleMenuGroups([
+			...contentMenus.map(({ items }) => items()),
+			shownId === null || !rowGroups ? [] : commands.titleActions(shownId).more,
+		]),
+	);
+	// A Panel's file whose content adds no row that stands now, as a saved file's, has no More
+	// Actions.
+	const offersMore = actions !== null && moreActions().length > 0;
+	return (
+		<>
+			{places}
+			{offersMore ? (
+				<FileOverlayTitleMenu
+					entries={moreActions}
+					icon='ellipsis'
+					keysArea={keysArea}
+					kind='more-actions'
+					label={intl.formatMessage(fileOverlayMessages.moreActions)}
+					size={size}
+				/>
+			) : null}
+		</>
+	);
+}
+
+/** Groups of a title menu's rows, with VS Code's line between each two. */
+function titleMenuGroups(
+	groups: readonly (readonly FileOverlayTitleMenuEntry[])[],
+): readonly FileOverlayTitleMenuEntry[] {
+	return groups
+		.filter((group) => group.length > 0)
+		.flatMap((group, index): readonly FileOverlayTitleMenuEntry[] =>
+			index === 0
+				? group
+				: [{ id: `group-separator-${String(index)}`, kind: 'separator' }, ...group],
+		);
+}

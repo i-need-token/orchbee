@@ -83,7 +83,7 @@ export function registerWorkbenchActiveTerminalActions({
 	/**
 	 * The docked Area of Tabs a Panel focus key crosses into from its Tab's edge: the one beside the
 	 * keys' docked Area on that side of the layout as this window shows it, and from a maximized Area
-	 * as it shows without, which taking the keys restores; null for none, as from a floating window.
+	 * as it shows without, which taking the keys restores; null for none, as from the floating window.
 	 */
 	const areaBeside = (resolution: ActiveTerminalCommandResolution): string | null => {
 		if (

@@ -41,7 +41,8 @@ function sameZone(
  * among that Tab's Panels, which then take only the new Tab, and `element` is the place the Panel
  * stands as. A Panel over itself, where the layout would leave it as it is, refuses with the no-drop
  * pointer, and any drop in a Tab whose Panel is maximized does not land. With Alt held a release
- * floats the Panel instead, which lights the place to float it. Returns where a release would go now.
+ * moves the Panel into the floating window instead, which lights that window's drop place. Returns
+ * where a release would go now.
  */
 export function useWorkbenchPanelContentDrop(
 	element: HTMLElement | null,
@@ -92,8 +93,8 @@ export function useWorkbenchPanelContentDrop(
 				show(null);
 				// Its own Tab's layout floats a Panel it carries.
 				if (held) return false;
-				drags.float.light(!source.aloneInWindow);
-				return !source.aloneInWindow;
+				drags.float.light(!source.inFloatingWindow);
+				return !source.inFloatingWindow;
 			}
 			if (!held) drags.float.light(false);
 			// The place the layout shows it would go takes the release there, which the layout lands.
@@ -116,7 +117,7 @@ export function useWorkbenchPanelContentDrop(
 		const tab = view.activeTab;
 		if (source === undefined || drags === undefined || tab === null) return;
 		if (drag.modifiers.altKey) {
-			if (!source.aloneInWindow) source.move({ kind: 'float' });
+			if (!source.inFloatingWindow) source.move({ kind: 'float' });
 			return;
 		}
 		const target = zoneAt(source, point);

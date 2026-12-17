@@ -17,10 +17,10 @@ export interface WorkbenchAreaMergeTarget {
 
 /**
  * The docked Areas of Tabs an Area of Tabs merges into, as its menu and Search list them: from a
- * docked Area among several, each that shares an edge with it, and from a floating window, each of
+ * docked Area among several, each that shares an edge with it, and from the floating window, each of
  * the layout's; of those, each that shows a Tab, by that Tab's title. None for a Workspace's only
- * docked Area, nor for a floating window whose Workspace's one docked Area holds no Tab, which Put
- * back in layout fills instead.
+ * docked Area, nor for the floating window while the Workspace's one docked Area holds no Tab, which
+ * Put back in layout fills instead.
  */
 export function listWorkbenchAreaMergeTargets(
 	runtime: WorkbenchProjectWorkspaceRuntime,

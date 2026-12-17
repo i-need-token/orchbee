@@ -134,12 +134,21 @@ export function createFileTabMenuHarness(): FileTabMenuHarness {
 		);
 	}
 	registerWorkbenchFileOverlayActions({
+		actionRuntime: runtime,
 		dispatch: (event) => {
 			store.dispatch(event);
 		},
 		elsewhere: () => false,
 		fileOpened: () => false,
+		floatingArea: null,
 		focusOverlay: () => undefined,
+		frame: {
+			dispatch: (event) => {
+				store.dispatch(event);
+			},
+			getMode: () => store.state.getState().mode,
+		},
+		getPanelPreview: () => null,
 		getState: () => store.state.getState(),
 		getTabs: () => store.state.getState().tabs.tabs,
 		machineOfTerminal: () => undefined,

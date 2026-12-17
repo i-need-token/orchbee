@@ -55,6 +55,7 @@ export const DEFAULT_TAB_STRIP_MESSAGES = {
 	newTabMenuSearch: 'Search',
 	newTabTitle: 'New Tab',
 	loadingTabTitle: 'Loading…',
+	previewTab: 'Preview',
 	previewUnavailable: 'Preview unavailable',
 	rename: 'Rename',
 	tabGroups: 'Tab groups',

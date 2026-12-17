@@ -47,7 +47,7 @@
 	background: var(--ob-sys-color-surface-selected-hover);
 }
 
-.tab[data-active] {
+.tab[data-active]:not([data-behind]) {
 	color: var(--ob-sys-color-text-primary);
 }
 
@@ -91,7 +91,7 @@
 	color: var(--ob-sys-color-icon-hover);
 }
 
-.tab[data-active] .icon {
+.tab[data-active]:not([data-behind]) .icon {
 	color: var(--ob-sys-color-icon-primary);
 }
 
@@ -114,7 +114,8 @@
 	visibility: hidden;
 }
 
-.tab:is(:hover, :focus-visible, [data-active], [data-sticky], [data-unsaved]) .action {
+.tab:is(:hover, :focus-visible, [data-active]:not([data-behind]), [data-sticky], [data-unsaved])
+	.action {
 	visibility: visible;
 }
 

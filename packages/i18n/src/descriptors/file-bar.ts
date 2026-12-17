@@ -15,10 +15,6 @@ export const fileBarMessages = defineMessages({
 		'fileBar.views.explorer',
 		'Name of the File Bar view that browses the active Workspace’s files, as VS Code names its Explorer.',
 	),
-	float: message(
-		'fileBar.actions.float',
-		'Item of the File Bar’s Area menu that floats the File Bar in a window over the layout of its Workspace, from where Put back in layout returns it to its side.',
-	),
 	findClose: message(
 		'fileBar.tree.find.close',
 		'Accessible name and tooltip of the button that closes the find above a File Bar tree, as VS Code’s tree find widget names it.',
@@ -77,7 +73,7 @@ export const fileBarMessages = defineMessages({
 	),
 	menu: message(
 		'fileBar.menu',
-		'Accessible name and tooltip of the button that ends the File Bar’s row of view toggles and opens its Area menu: Float File Bar or Put back in layout, the move to the other side, and Hide File Bar.',
+		'Accessible name and tooltip of the button that ends the File Bar’s row of view toggles and opens its Area menu: the move to the other side, and Hide File Bar.',
 	),
 	machineDeleted: message(
 		'fileBar.machineDeleted',

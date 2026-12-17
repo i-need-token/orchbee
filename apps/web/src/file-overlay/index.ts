@@ -34,8 +34,6 @@ export {
 	keepFileOverlayOwnViews,
 	readFileBreadcrumbs,
 	readFileOverlayDiffView,
-	readFileOverlayPipPosition,
-	readFileOverlayPipSize,
 	selectedFileTabs,
 	splitFileTabPath,
 	takeFileOverlayTabs,
@@ -44,8 +42,6 @@ export {
 	unsavedListedTabs,
 	writeFileBreadcrumbs,
 	writeFileOverlayDiffView,
-	writeFileOverlayPipPosition,
-	writeFileOverlayPipSize,
 } from './model';
 export type {
 	FileChangeSide,
@@ -65,9 +61,6 @@ export { fileTabNotes } from './fileTabNotes';
 export type {
 	FileOverlayDiffView,
 	FileOverlayEvent,
-	FileOverlayPipPosition,
-	FileOverlayPipSize,
-	FileOverlayPipStorage,
 	FileOverlayState,
 	FileTab,
 	FileTabContentSync,
@@ -91,6 +84,7 @@ export type {
 	FileOverlayEditorHost,
 	FileOverlayFileChanges,
 	FileOverlayFrameDrop,
+	FileOverlayFrameLayout,
 	FileOverlayGitDecorations,
 	FileOverlayHandle,
 	FileOverlayMarkdownLinks,
@@ -101,7 +95,6 @@ export type {
 	FileOverlayPanelView,
 	FileOverlayPlace,
 	FileOverlayQuickDiffVersions,
-	FileOverlayRegionElements,
 	FileOverlayRenderBlame,
 	FileOverlayReplacePreviews,
 	FileOverlayShortcutLabels,
@@ -109,6 +102,8 @@ export type {
 	FileOverlayStashCommand,
 	FileOverlayTitleActions,
 	FileOverlayTitleButton,
+	FileOverlayWindowLayout,
+	FileOverlayWindowSlots,
 	FileSaveDecision,
 	FileSaveQuestionProps,
 } from './view';

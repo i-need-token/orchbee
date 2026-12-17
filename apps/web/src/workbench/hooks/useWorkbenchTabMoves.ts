@@ -64,10 +64,9 @@ export function useWorkbenchTabMoves({
 	const messages = React.useMemo<WorkbenchTabMoveMessages>(
 		() => ({
 			aloneInArea: intl.formatMessage(workbenchTabMessages.tabMoveAloneInArea),
-			aloneInWindow: intl.formatMessage(workbenchTabMessages.tabMoveAloneInWindow),
 			area: intl.formatMessage(workbenchTabMessages.tabMoveArea),
 			float: intl.formatMessage(workbenchTabMessages.tabMoveFloat),
-			floatingWindow: intl.formatMessage(workbenchMessages.floatingWindowLabel),
+			inFloatingWindow: intl.formatMessage(workbenchTabMessages.tabMoveInFloatingWindow),
 			intoTab: intl.formatMessage(workbenchTabMessages.tabMoveIntoTab),
 			layout: intl.formatMessage(workbenchMessages.contentMoveLayout),
 			newAreaBelow: intl.formatMessage(workbenchTabMessages.tabMoveNewAreaBelow),

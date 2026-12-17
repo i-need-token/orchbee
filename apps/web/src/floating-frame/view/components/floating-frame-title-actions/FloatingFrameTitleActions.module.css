@@ -1,0 +1,30 @@
+/* A row too narrow for everything takes from the tabs first, then from the start of the content's
+   actions, which leaves More Actions; the frame's own stay whole. */
+.root {
+	display: flex;
+	min-width: 0;
+	align-self: stretch;
+	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-1-5);
+}
+
+.contentActions {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	justify-content: flex-end;
+	overflow: hidden;
+}
+
+.frameActions {
+	display: flex;
+	flex: none;
+	align-items: center;
+}
+
+.contentActions:not(:empty) + .frameActions::before {
+	width: var(--ob-ref-border-width-default);
+	height: var(--ob-ref-space-4);
+	margin-inline: var(--ob-ref-space-1-5);
+	background: var(--ob-sys-color-border-default);
+	content: '';
+}

@@ -19,6 +19,7 @@ import {
 	type TabStripTabCreationIntent,
 	type TabTitleMark,
 } from '@orchbee/tab-strip';
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import { memo, useState, type PointerEvent, type ReactNode, type SyntheticEvent } from 'react';
 
 import { useWorkbenchTabIcons } from '../../hooks/useWorkbenchTabIcons';
@@ -49,13 +50,24 @@ function onBlankSpace({ currentTarget, target }: SyntheticEvent): boolean {
 	);
 }
 
+/** A Tab in preview; `ids` holds it alone. */
+export interface WorkbenchPreviewTab {
+	readonly ids: ReadonlySet<string>;
+	readonly keep: (source: 'pointer') => void;
+}
+
 interface WorkbenchTabBarProps {
 	readonly actionRuntime: ActionRuntime;
 	/**
-	 * The menu of a docked Area among several, which a ⋯ at the row's end and a right-click on the
-	 * row's blank space open; absent for a Workspace's only docked Area of Tabs and a floating window.
+	 * The Area's menu, which a right-click on the row's blank space opens, and a ⋯ at a docked row's
+	 * end too; absent for a Workspace's only docked Area of Tabs.
 	 */
 	readonly areaMenu?: (() => readonly WorkbenchActionMenuEntry[]) | undefined;
+	/**
+	 * Takes the place at the row's end, before its own controls, where a file alone in the shown Tab
+	 * draws its title actions, as VS Code's editor title does; absent where the row offers none.
+	 */
+	readonly contentActions?: ((element: HTMLElement | null) => void) | undefined;
 	/**
 	 * Drops of a dragged content or whole Panel, which becomes a new Tab of `terminalContextId`, this
 	 * row's Area; absent where contents do not move.
@@ -76,10 +88,14 @@ interface WorkbenchTabBarProps {
 	 */
 	readonly fill?: boolean | undefined;
 	/**
-	 * Whether the row is a floating window's title bar, which is no window drag region, leaves no
-	 * place for the window's own controls and starts no new Tab.
+	 * Whether the row stands in the floating window's, which is no window drag region, leaves no place
+	 * for the window's own controls and starts no new Tab.
 	 */
 	readonly floating?: boolean | undefined;
+	/** Whether another row's tab shows in place of this row's, of whose Tabs none then stands out. */
+	readonly behind?: boolean | undefined;
+	/** Whether other tabs follow this row's, which then ends with the last of them. */
+	readonly followed?: boolean | undefined;
 	/** The keyboard's Move to menu of one of the row's Tabs, open below it; absent while closed. */
 	readonly moveMenu?:
 		| {
@@ -130,14 +146,22 @@ interface WorkbenchTabBarProps {
 	readonly terminalContextId?: string | undefined;
 	/** The file contents with unsaved text, this window's or another's. */
 	readonly unsavedContents?: ReadonlySet<string> | undefined;
+	/**
+	 * The Tab whose file the next one opened for a look replaces, which shows its title in italics;
+	 * `keep` keeps it, as a double-click on it asks.
+	 */
+	readonly preview?: WorkbenchPreviewTab | undefined;
 }
 
 export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	actionRuntime,
 	areaMenu,
+	behind = false,
+	contentActions,
 	contentDrops,
 	fill = false,
 	floating = false,
+	followed = false,
 	newTabSections,
 	onNewTerminal,
 	onCloseTabs,
@@ -166,10 +190,12 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	touchUi = false,
 	terminalContextId,
 	unsavedContents,
+	preview,
 }: WorkbenchTabBarProps): ReactNode {
 	const groupName = useTabGroupNameDialog(tabModel);
 	const identityIcons = useWorkbenchTabIcons(panelWorkspaceStore, tabIdentityIcons);
 	const unsavedTabIds = useWorkbenchUnsavedTabs(panelWorkspaceStore, unsavedContents);
+	const keepPreviewTab = useMemoizedFn(() => preview?.keep('pointer'));
 	const [root, setRoot] = useState<HTMLDivElement | null>(null);
 	const drop = useWorkbenchTabRowDrop(root, contentDrops, terminalContextId, tabModel, fill);
 	const orientation = fill ? TabStripOrientation.Vertical : TabStripOrientation.Horizontal;
@@ -202,6 +228,13 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					horizontalTrailingActions={
 						floating ? null : (
 							<>
+								{contentActions === undefined ? null : (
+									<div
+										className={styles['contentActions']}
+										data-slot='workbench-tab-bar-content-actions'
+										ref={contentActions}
+									/>
+								)}
 								{areaMenu === undefined ? null : (
 									<div className={styles['areaMenu']} data-slot='workbench-tab-bar-area-menu'>
 										<TabRowAreaMenu entries={areaMenu} />
@@ -238,6 +271,8 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					statusAdornments={statusAdornments}
 					titleMarks={tabTitleMarks}
 					unsavedTabIds={unsavedTabIds}
+					previewTabIds={preview?.ids}
+					onKeepPreviewTab={preview === undefined ? undefined : keepPreviewTab}
 					onNewTab={onNewTerminal}
 					onCloseTabs={onCloseTabs}
 					onDraggingChange={onDraggingChange}
@@ -250,6 +285,8 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					groupMenuItems={groupMenuItems}
 					onTabsChange={onTabsChange}
 					orientation={orientation}
+					activeTabStandsOut={!behind}
+					horizontalFit={followed ? 'content' : 'fill'}
 					parentActionScope={parentActionScope}
 					showGroupHoverCards={false}
 					showHoverCardMemoryUsage={false}

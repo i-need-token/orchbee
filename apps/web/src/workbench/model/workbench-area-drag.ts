@@ -15,8 +15,8 @@ export type WorkbenchAreaSide = Extract<WorkbenchAreaDestination, { kind: 'edge'
 export interface WorkbenchTabDragPayload {
 	/** Whether it is all a docked Area holds, so a new Area beside that one would change nothing. */
 	readonly aloneInArea: boolean;
-	/** Whether it is all a floating Area holds, so floating it would change nothing. */
-	readonly aloneInWindow: boolean;
+	/** Whether the floating window holds it already, so moving it there would change nothing. */
+	readonly inFloatingWindow: boolean;
 	/** Moves it there through the Tab's move Action, as its Move to list does. */
 	readonly move: (destination: WorkbenchTabDestination) => void;
 	/**
@@ -38,7 +38,6 @@ export interface WorkbenchTabDragPayload {
 /** Drags of a Tab, or a Tab Group by its name, that left their Area's Tab row. */
 export const WORKBENCH_TAB_DRAG = new PointerDragKind<WorkbenchTabDragPayload>();
 
-/** A whole docked Area a drag carries: an Area of Tabs by its Tab row's blank space, or the File Bar. */
 /**
  * Where a release on a docked Area's edge moves a whole Area: beside that Area on that side, or, for
  * the File Bar on a left or right edge that is the layout's own, along that side of the whole layout.
@@ -51,6 +50,7 @@ type WorkbenchAreaEdgeDrop =
 	  }
 	| { readonly kind: 'layout-edge'; readonly side: 'left' | 'right' };
 
+/** A whole docked Area a drag carries: an Area of Tabs by its Tab row's blank space, or the File Bar. */
 export interface WorkbenchAreaDragPayload {
 	readonly area: WorkbenchAreaReference;
 	/**

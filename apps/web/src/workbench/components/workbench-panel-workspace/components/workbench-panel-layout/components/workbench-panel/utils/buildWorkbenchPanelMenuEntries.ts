@@ -34,12 +34,11 @@ interface WorkbenchPanelMenuOptions {
  * A panel's menu, composed as the TUI's pane menu with no GUI-only section: Rename only in the
  * panel header's menu, which names the panel, then Split right and Split below; the New child
  * terminal group, with New Web Page where this window opens pages; Maximize only beside another
- * panel, Float Panel where the authority floats Panels, dimmed in a floating window that is this
- * Panel alone, Take control only while another Client holds the panel's size and Change machine
- * where the Session offers it; then the red Close. The other split directions, resizing and
- * equalizing stay in Search and their shortcuts. Opening the menu focuses its panel, so a row's
- * active-panel shortcut does what the row does, and Close shows the Close key only where that key
- * closes what the row closes.
+ * panel, Move to Floating Window where the authority floats Panels, dimmed in that window, Take
+ * control only while another Client holds the panel's size and Change machine where the Session offers
+ * it; then the red Close. The other split directions, resizing and equalizing stay in Search and their
+ * shortcuts. Opening the menu focuses its panel, so a row's active-panel shortcut does what the row
+ * does, and Close shows the Close key only where that key closes what the row closes.
  */
 export function buildWorkbenchPanelMenuEntries({
 	close,
@@ -68,7 +67,7 @@ export function buildWorkbenchPanelMenuEntries({
 					} satisfies WorkbenchActionMenuCommand,
 				]),
 	];
-	const floatsAlready = floatPanel?.floating(panelId) === true;
+	const floatsAlready = floatPanel?.inFloatingWindow === true;
 	const panelActions: readonly WorkbenchActionMenuEntry[] = [
 		...(view.panelCount < 2
 			? []

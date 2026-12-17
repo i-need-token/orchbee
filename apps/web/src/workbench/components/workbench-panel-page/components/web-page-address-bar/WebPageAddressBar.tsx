@@ -59,6 +59,8 @@ interface WebPageAddressBarProps {
 	readonly onProfileMenu: (() => void) | undefined;
 	/** The page's Profile button with its menu, at the field's end after its machine. */
 	readonly profileMenu: React.ReactElement | null;
+	/** What the bar shows before Back, at its start. */
+	readonly start?: React.ReactNode;
 	readonly state: WorkbenchWebPageState | null;
 }
 
@@ -84,6 +86,7 @@ export function WebPageAddressBar({
 	onFind,
 	onProfileMenu,
 	profileMenu,
+	start,
 	state,
 }: WebPageAddressBarProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
@@ -285,6 +288,7 @@ export function WebPageAddressBar({
 	const addressHint = intl.formatMessage(webPageMessages.addressHint);
 	return (
 		<div className={styles['root']} data-slot='web-page-address-bar'>
+			{start}
 			{commandButton('back', 'arrow-left', state?.canGoBack === true)}
 			{commandButton('forward', 'arrow-right', state?.canGoForward === true)}
 			{loading

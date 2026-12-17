@@ -28,6 +28,8 @@ interface FileTabProps {
 	readonly fileName: string;
 	/** The whole path of the file whose icon the tab shows. */
 	readonly filePath: string;
+	/** Whether the row's active tab is what shows below; without it no tab stands out. */
+	readonly front: boolean;
 	/** The path of the file the tab edits, which Git decorates; null for none. */
 	readonly gitPath: string | null;
 	/** VS Code's icon of what is no file, in place of the file's. */
@@ -99,6 +101,7 @@ export function FileTab({
 	domId,
 	fileName,
 	filePath,
+	front,
 	gitPath,
 	icon,
 	name,
@@ -177,12 +180,13 @@ export function FileTab({
 				id={domId}
 				render={
 					<div
-						aria-controls={active ? panelId : undefined}
+						aria-controls={active && front ? panelId : undefined}
 						aria-label={accessibleName}
-						aria-selected={selected}
+						aria-selected={selected && front}
 						className={styles['tab']}
 						data-active={active ? '' : undefined}
-						data-selected={selected ? '' : undefined}
+						data-behind={front ? undefined : ''}
+						data-selected={selected && front ? '' : undefined}
 						data-slot='file-tab'
 						data-sticky={sticky ? '' : undefined}
 						data-unsaved={unsaved ? '' : undefined}

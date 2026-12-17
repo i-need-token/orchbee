@@ -63,8 +63,8 @@ const EMPTY: WorkbenchWebPagesSnapshot = {
 	stills: new Map(),
 };
 
-/** A PNG as an address the window's policy lets an image show, which allows `data:` but not `blob:`. */
-function stillSource(image: Uint8Array): Promise<string> {
+/** A still as an address the window's policy lets an image show, which allows `data:` but not `blob:`. */
+function stillSource({ bytes, type }: NonNullable<StillMessage['image']>): Promise<string> {
 	return new Promise((resolve, reject) => {
 		const reader = new FileReader();
 		reader.addEventListener('load', () => {
@@ -72,7 +72,7 @@ function stillSource(image: Uint8Array): Promise<string> {
 			else reject(new Error('A still did not read as an address.'));
 		});
 		reader.addEventListener('error', () => reject(new Error('A still did not read.')));
-		reader.readAsDataURL(new Blob([image.slice()], { type: 'image/png' }));
+		reader.readAsDataURL(new Blob([bytes.slice()], { type }));
 	});
 }
 
@@ -547,14 +547,16 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 	}
 
 	#receiveStill({ contentId, image, popupId, stillId }: StillMessage): void {
-		this.#stillIds.set(contentId, stillId);
 		if (image === null) {
+			// One still reading is withdrawn too.
+			this.#stillIds.delete(contentId);
 			if (!this.#snapshot.stills.has(contentId)) return;
 			const stills = new Map(this.#snapshot.stills);
 			stills.delete(contentId);
 			this.#publish({ ...this.#snapshot, stills });
 			return;
 		}
+		this.#stillIds.set(contentId, stillId);
 		void stillSource(image).then(
 			(source) => {
 				if (this.#disposed || this.#stillIds.get(contentId) !== stillId) return;

@@ -6,6 +6,7 @@ import {
 } from '@orchbee/ui/components';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import {
+	fileOverlayMessages,
 	keyboardShortcutMessages,
 	sessionSwitcherMessages,
 	terminalSettingsMessages,
@@ -59,11 +60,8 @@ import { WorkbenchSessionDialogs } from './components/workbench-session-dialogs/
 import { WorkbenchSessionSwitcher } from './components/workbench-session-switcher/WorkbenchSessionSwitcher';
 import { WorkbenchAreaDrop } from './components/workbench-area-drop/WorkbenchAreaDrop';
 import { WorkbenchFloatDropZone } from './components/workbench-float-drop-zone/WorkbenchFloatDropZone';
-import {
-	WorkbenchFloatingAreas,
-	type WorkbenchFloatingAreasBeside,
-	type WorkbenchFloatingFileBar,
-} from './components/workbench-floating-areas/WorkbenchFloatingAreas';
+import { WorkbenchFloatingWindow } from './components/workbench-floating-window/WorkbenchFloatingWindow';
+import type { FileOverlayFrameLayout, FileOverlayWindowLayout } from '../file-overlay';
 import type { WorkbenchTabRowDrops } from './components/workbench-tab-bar/hooks/useWorkbenchTabRowDrop';
 import { WorkbenchTabBar } from './components/workbench-tab-bar/WorkbenchTabBar';
 import { WorkbenchMobileBar } from './components/workbench-mobile-bar/WorkbenchMobileBar';
@@ -79,10 +77,12 @@ import {
 import { EMPTY_WORKBENCH_SEARCH_PROVIDERS } from './constants/search-providers';
 import { useWorkbench } from './hooks/useWorkbench';
 import { useWorkbenchAgentPresentation } from './hooks/useWorkbenchAgentPresentation';
+import { useWorkbenchFloatingFrame } from './hooks/useWorkbenchFloatingFrame';
 import { useWorkbenchTerminalsLeft } from './hooks/useWorkbenchTerminalsLeft';
 import { useWorkbenchSessionAgentNotifications } from './hooks/useWorkbenchSessionAgentNotifications';
 import { useWorkbenchActionShortcutLabel } from './hooks/useWorkbenchActionShortcutLabel';
 import { useWorkbenchMachineMenu } from './hooks/useWorkbenchMachineMenu';
+import { useWorkbenchRowContentActions } from './hooks/useWorkbenchRowContentActions';
 import { useWorkbenchWindowView } from './hooks/useWorkbenchWindowView';
 import { useWorkbenchSessionSwitcher } from './hooks/useWorkbenchSessionSwitcher';
 import { useWorkbenchSessionSwitcherPlace } from './hooks/useWorkbenchSessionSwitcherPlace';
@@ -336,14 +336,17 @@ export function Workbench({
 		(workspaceIds: readonly string[]): Promise<boolean> =>
 			fileBarView?.leaveWorkspaces(workspaceIds) ?? Promise.resolve(true),
 	);
-	// The File Bar's overlay is what shows in front of the layout, over the terminal.
-	const coveredByOverlay = useMemoizedFn(
-		(element: HTMLElement): boolean => fileBarView?.fileOverlay.covers(element) ?? false,
+	// The floating window, or the file overlay in its place, is what shows in front of the layout.
+	const coveredByFrame = useMemoizedFn((element: HTMLElement): boolean =>
+		floatingFrame.covers(element),
 	);
-	const focusOverlay = useMemoizedFn((): void => fileBarView?.fileOverlay.focusFront());
+	const focusFront = useMemoizedFn((): void => {
+		if (fileBarView === null) view.returnToTerminal();
+		else fileBarView.fileOverlay.focusFront();
+	});
 	const front = React.useMemo(
-		() => ({ covers: coveredByOverlay, focus: focusOverlay }),
-		[coveredByOverlay, focusOverlay],
+		() => ({ covers: coveredByFrame, focus: focusFront }),
+		[coveredByFrame, focusFront],
 	);
 	const webPagesSandboxed = useWebPagesSandboxed(webPages);
 	const view = useWorkbench({
@@ -407,6 +410,20 @@ export function Workbench({
 		onManageMachines,
 		otherMachines,
 	});
+	// While the floating window lies large over the layout, no docked terminal takes the keys by itself,
+	// whichever of the window's views is in front.
+	const readWindowLarge = () => {
+		const { activeLocation } = projectWorkspaceRuntime.getSnapshot();
+		return (
+			activeLocation.kind === 'workspace' &&
+			view.floatingWindows.of(activeLocation.workspaceId).mode.kind === 'open'
+		);
+	};
+	const windowLarge = React.useSyncExternalStore(
+		view.floatingWindows.subscribe,
+		readWindowLarge,
+		readWindowLarge,
+	);
 	// The Area of Tabs the keys act on, docked or floating, whose terminals alone take them.
 	const readKeysArea = () =>
 		projectWorkspaceRuntime.getFocusedTerminalContext()?.terminalContextId ?? null;
@@ -469,18 +486,14 @@ export function Workbench({
 	// gives it, the right without a layout of its own, and its moves change that layout; elsewhere the
 	// device's setting places it as it always has. A maximized Area covers its place, where it opens
 	// from its side of that Area.
-	// A floating File Bar shows in a window over the layout, and goes back to the side it left.
 	const placedByLayout =
 		view.areaLayout.serves && !view.mobileLayout && shownWorkspace !== undefined;
-	const floatingFileBar = placedByLayout ? (shownWorkspace.floatingFileBar ?? null) : null;
 	const fileBarSplit = findFileBarSplit(dockedTree, hiddenAreas);
 	const fileBarLayoutPlace: WorkbenchFileBarHostOptions['layoutPlace'] = {
 		areasMinimumWidth: minimumWidthBesideFileBar(dockedTree),
 		covered: maximizedArea !== null,
-		floats: floatingFileBar !== null,
 		moveTo: placedByLayout ? view.areaLayout.moveFileBar : undefined,
-		relocate: placedByLayout ? view.areaLayout.relocateFileBar : undefined,
-		side: placedByLayout ? (floatingFileBar?.side ?? fileBarSplit?.side ?? 'right') : null,
+		side: placedByLayout ? (fileBarSplit?.side ?? 'right') : null,
 		uncover:
 			maximizedArea === null || shownWorkspace === undefined
 				? undefined
@@ -523,7 +536,7 @@ export function Workbench({
 		areaDrags === undefined
 			? undefined
 			: (detach: TabStripDragDetach) => areaDrags.carryTab(terminalContextId, detach);
-	// A docked Area, the docked File Bar or a floating window's Area takes a whole Tab dragged to it.
+	// A docked Area, the docked File Bar or the floating window's Area takes a whole Tab dragged to it.
 	const renderAreaDrop = (area: WorkbenchAreaReference, docked = true): React.ReactNode => {
 		if (areaDrags === undefined || shownWorkspace === undefined) return null;
 		const areaName = () => {
@@ -568,38 +581,43 @@ export function Workbench({
 	const fileBarOverlay = fileBar?.overlay ?? null;
 	// Whether the File Bar over the layout stands out of the way of a drag of it, until that settles.
 	const [fileBarAway, setFileBarAway] = React.useState(false);
-	const fileBarFloating = floatingFileBar === null ? null : (fileBar?.floating ?? null);
-	// The floating File Bar shown again in this window, or asked for the keys by the region cycle or a
-	// view's command, comes out of picture in picture and above the other windows, where its view takes
-	// the keys as it mounts.
-	const fileBarFocusRequest = fileBarFloating?.viewFocusRequest ?? 0;
 	const fileBarShown = fileBar?.toggle.shown === true;
-	const floatingFileBarId = floatingFileBar?.areaId ?? null;
-	const fileBarBefore = React.useRef({
-		focusRequest: fileBarFocusRequest,
-		id: floatingFileBarId,
-		shown: fileBarShown,
+	const fileBarContent = fileBarColumn ?? fileBarOverlay;
+	// The one frame over the layout: the shown Workspace's floating window or, where the authority
+	// moves no Areas, its file overlay.
+	const { floatingWindows } = view;
+	const fileBarPosition = fileBar?.position ?? 'right';
+	const sidebarDocked = view.sidebarPresentation === 'docked';
+	const floatingFrame = useWorkbenchFloatingFrame({
+		fileBarDocked: fileBarColumn !== null,
+		fileBarOverContent: fileBarOverlay !== null,
+		fileBarPosition,
+		frame: fileOverlay === undefined ? view.floatingFrame : fileOverlay.frame,
+		rootReference: view.shortcutScopeReference,
+		runtime: projectWorkspaceRuntime,
+		sidebarDocked,
+		storage: layoutStorage,
+		terminalPathDrops: fileBarView?.terminalPathDrops,
 	});
+	// It also covers the docked Sidebar on request, unless the File Bar stands between them.
+	const leftExpandOffered = sidebarDocked && fileBarPosition === 'right';
 	React.useLayoutEffect(() => {
-		const before = fileBarBefore.current;
-		fileBarBefore.current = {
-			focusRequest: fileBarFocusRequest,
-			id: floatingFileBarId,
-			shown: fileBarShown,
-		};
-		if (floatingFileBarId === null) return;
-		const asked = fileBarFocusRequest > 0 && fileBarFocusRequest !== before.focusRequest;
-		const shownAgain = fileBarShown && !before.shown && before.id === floatingFileBarId;
-		if (!asked && !shownAgain) return;
-		view.floatingAreas.modes.show(floatingFileBarId);
-		view.floatingAreas.places.raise(floatingFileBarId);
-	}, [fileBarFocusRequest, fileBarShown, floatingFileBarId, view.floatingAreas]);
-	const fileBarContent = fileBarColumn ?? fileBarOverlay ?? fileBarFloating;
+		floatingWindows.setLeftExpandOffered(leftExpandOffered);
+	}, [floatingWindows, leftExpandOffered]);
+	const floatingContext = view.floatingTerminalContext;
+	const closeFloatingWindow = useMemoizedFn(() => {
+		if (fileOverlay !== undefined) fileOverlay.closeFrame();
+		else if (floatingContext !== null) {
+			view.floatingAreas.closeArea(floatingContext.terminalContextId);
+		}
+	});
+	const focusOwnViews = useMemoizedFn(() => fileOverlay?.focusRow());
+	const rowContentActions = useWorkbenchRowContentActions();
 	const webPeek = useWorkbenchWebPeek({
 		actionRuntime,
 		coverTerminal: view.coverTerminal,
-		floatingAreaModes: view.floatingAreas.modes,
-		floatingAreaPlaces: view.floatingAreas.places,
+		drags: areaDrags,
+		floatingWindows,
 		openExternal,
 		otherMachines,
 		projectWorkspaceRuntime,
@@ -620,11 +638,9 @@ export function Workbench({
 	useWorkbenchWindowView({
 		fileBarShown,
 		fileBarView: fileBarContent?.activeView ?? null,
-		floatingFileBarId,
+		floatingWindows,
 		hiddenDockedAreas,
-		modes: view.floatingAreas.modes,
 		peekPage,
-		places: view.floatingAreas.places,
 		runtime: projectWorkspaceRuntime,
 	});
 	const FileBarColumn = fileBarContent?.content ?? null;
@@ -642,7 +658,7 @@ export function Workbench({
 	);
 	const agentPresentation = useWorkbenchAgentPresentation({
 		confirmations: view.authority.agentConfirmations,
-		floatingAreaModes: view.floatingAreas.modes,
+		floatingWindows,
 		hiddenDockedAreas: view.areaLayout.hiddenDockedAreas,
 		nameSource: agentNameSource,
 		navigateAgent: view.navigateAgent,
@@ -722,22 +738,6 @@ export function Workbench({
 		() => new Set([...heldElsewhere, ...ownUnsaved]),
 		[heldElsewhere, ownUnsaved],
 	);
-	// Where the file overlay's picture-in-picture shows, which the floating windows' cards at its
-	// corner stand beyond, in one column with it.
-	const [overlayPip, setOverlayPip] = React.useState<WorkbenchFloatingAreasBeside | null>(null);
-	// The layer above the file overlay where those cards stand while its picture-in-picture shows.
-	const [floatingPipLift, setFloatingPipLift] = React.useState<HTMLDivElement | null>(null);
-	const placeOverlayPip = useMemoizedFn((place: WorkbenchFloatingAreasBeside | null) => {
-		setOverlayPip((current) =>
-			current?.corner === place?.corner &&
-			current?.box.top === place?.box.top &&
-			current?.box.height === place?.box.height &&
-			current?.box.left === place?.box.left &&
-			current?.box.width === place?.box.width
-				? current
-				: place,
-		);
-	});
 	const confirmationOffer = agentPresentation.confirmationOffer;
 	// The host's own authority: a restart that fails says so on its row, and nowhere else.
 	const terminalsLeft = useWorkbenchTerminalsLeft({
@@ -841,6 +841,7 @@ export function Workbench({
 	// a new one and deleting one are the Profile button's. Each Area keeps its function while what the
 	// rows read stays the same, so its Tab row draws again only for its own reasons.
 	const tabMoveGroups = view.tabMoves?.groups;
+	const previewTab = fileOverlay?.previewTab ?? undefined;
 	const pagesChangeMachine = authority.webContents !== undefined;
 	const tabMenuItemsOf = React.useMemo(() => {
 		const moveLabel = intl.formatMessage(workbenchTabMessages.tabMoveMenu);
@@ -907,6 +908,18 @@ export function Workbench({
 								...(pageProfile === undefined ? [] : [pageProfile]),
 							];
 				const entries: readonly (WorkbenchActionMenuChoice | WorkbenchActionMenuEntry)[] = [
+					...(previewTab?.ids.has(tabId) === true
+						? [
+								{
+									icon: 'file',
+									id: 'keep-open',
+									kind: 'command',
+									label: intl.formatMessage(fileOverlayMessages.tabMenuKeepOpen),
+									onSelect: () => previewTab.keep('context-menu'),
+									shortcut: shortcutLabelForAction(WORKBENCH_ACTION_IDS.keepFileOverlayTab),
+								} as const,
+							]
+						: []),
 					...(tabMoveGroups === undefined
 						? []
 						: [
@@ -937,7 +950,9 @@ export function Workbench({
 		intl,
 		machineMenu,
 		pagesChangeMachine,
+		previewTab,
 		projectWorkspaceRuntime,
+		shortcutLabelForAction,
 		tabMoveGroups,
 		webPageMenu,
 		webPageProfiles,
@@ -1057,7 +1072,7 @@ export function Workbench({
 			className={styles['leftPanel']}
 			data-slot='workbench-left-panel'
 			data-workbench-focus-region='sidebar'
-			ref={fileOverlay?.sidebarReference}
+			ref={floatingFrame.sidebarReference}
 		>
 			<WorkbenchSidebar
 				progress={view.progress}
@@ -1225,10 +1240,11 @@ export function Workbench({
 		}
 		const { terminalContextId } = context;
 		const first = context === terminalContext;
-		const areaTabs = view.dockedAreaTabs;
+		const { areaTabs } = view;
 		return (
 			<WorkbenchTabBar
 				actionRuntime={actionRuntime}
+				contentActions={rowContentActions.attach(terminalContextId)}
 				contentDrops={tabRowContentDrops}
 				newTabSections={view.newTabSections}
 				onNewTerminal={view.newTab}
@@ -1276,6 +1292,7 @@ export function Workbench({
 				tabMenuItems={tabMenuItemsOf(terminalContextId)}
 				tabTitleMarks={tabTitleMarks}
 				tabStripMessages={tabStripMessages}
+				preview={previewTab}
 				terminalContextId={terminalContextId}
 				titleBar={place.top}
 				unsavedContents={unsavedContents}
@@ -1283,11 +1300,12 @@ export function Workbench({
 		);
 	};
 
-	// The Panels of an Area's active Tab, docked or in a floating window, where the terminal keeps the
+	// The Panels of an Area's active Tab, docked or in the floating window, where the terminal keeps the
 	// keys first while the keys act on that Area.
 	const renderPanelWorkspace = (
 		context: WorkbenchTerminalContext,
 		floating: boolean,
+		rowActions: HTMLElement | null | undefined,
 	): React.ReactNode => (
 		<WorkbenchPanelWorkspace
 			actionRuntime={actionRuntime}
@@ -1298,6 +1316,7 @@ export function Workbench({
 			createPanelTerminal={view.createPanelTerminal}
 			attachFileContent={fileBarView?.fileOverlay.attachPanelFile}
 			focusFileContent={view.focusFileContent}
+			rowContentActions={rowActions}
 			webPageMenu={webPageMenu}
 			webPages={webPageHost}
 			contentMoves={view.contentMoves}
@@ -1316,7 +1335,9 @@ export function Workbench({
 			resizeChildTerminalDrawer={view.resizeChildTerminalDrawer}
 			shortcutLabelForAction={shortcutLabelForAction}
 			terminalAutoFocusAllowed={
-				view.terminalAutoFocusAllowed && keysArea === context.terminalContextId
+				view.terminalAutoFocusAllowed &&
+				keysArea === context.terminalContextId &&
+				(floating || !windowLarge)
 			}
 			terminalContextId={context.terminalContextId}
 			terminalFocusRequest={view.terminalFocusRequest}
@@ -1326,27 +1347,33 @@ export function Workbench({
 			terminalSurface={terminalSurface}
 		/>
 	);
-	// A floating window's title bar: its Area's own Tab row.
-	const renderFloatingTabRow = (context: WorkbenchTerminalContext): React.ReactNode => {
+	// The Tabs of the floating window's Area, in the window's own row.
+	const renderFloatingTabRow = (
+		context: WorkbenchTerminalContext,
+		{ behind, followed }: { readonly behind: boolean; readonly followed: boolean },
+	): React.ReactNode => {
 		const { terminalContextId } = context;
-		const { floatingAreas } = view;
+		const { areaTabs, floatingAreas } = view;
 		return (
 			<WorkbenchTabBar
 				actionRuntime={actionRuntime}
+				areaMenu={() => floatingAreas.menu(terminalContextId)}
+				behind={behind}
 				contentDrops={tabRowContentDrops}
 				floating
 				focusRequest={0}
+				followed={followed}
 				onNewTerminal={undefined}
 				onTabDragDetach={carryTabFrom(terminalContextId)}
 				onCloseTabs={(actionContext, request) =>
-					floatingAreas.close(terminalContextId, actionContext, request)
+					areaTabs.close(terminalContextId, actionContext, request)
 				}
 				onSelectTab={(actionContext, input) =>
-					floatingAreas.select(terminalContextId, actionContext, input)
+					areaTabs.select(terminalContextId, actionContext, input)
 				}
-				onSetTabTitle={(tabId) => floatingAreas.rename(terminalContextId, tabId)}
+				onSetTabTitle={(tabId) => areaTabs.rename(terminalContextId, tabId)}
 				onTabsChange={(actionContext, change) =>
-					floatingAreas.change(terminalContextId, actionContext, change)
+					areaTabs.change(terminalContextId, actionContext, change)
 				}
 				parentActionScope={view.actionScope}
 				reserveSidebarToggleSpace={false}
@@ -1358,6 +1385,7 @@ export function Workbench({
 				moveMenu={tabMoveMenuOf(context)}
 				tabMenuItems={tabMenuItemsOf(terminalContextId)}
 				tabTitleMarks={tabTitleMarks}
+				preview={previewTab}
 				tabStripMessages={tabStripMessages}
 				terminalContextId={terminalContextId}
 				unsavedContents={unsavedContents}
@@ -1367,11 +1395,11 @@ export function Workbench({
 
 	// Among several docked Areas of Tabs, a drag of the File Bar's toggles row moves it as a whole Area;
 	// beside one, it moves the File Bar to the other side, as it always has. Its ⋯ keeps its press.
-	// Over the layout, the File Bar and its scrim step away while it is dragged, as a floating window
-	// does for its only Panel, so the layout beneath takes the drop; a move that applies leaves it where
-	// it went, and anything else brings it back as it was, with the keys where they were as the press
-	// began, before the press and its stepping away took them. Where it docked meanwhile, as room came
-	// back, its active view takes keys it held, and the keys' Area comes back only if it is still there.
+	// Over the layout, the File Bar and its scrim step away while it is dragged, so the layout beneath
+	// takes the drop; a move that applies leaves it where it went, and anything else brings it back as
+	// it was, with the keys where they were as the press began, before the press and its stepping away
+	// took them. Where it docked meanwhile, as room came back, its active view takes keys it held, and
+	// the keys' Area comes back only if it is still there.
 	const placeFileBar = fileBarOverlay?.placed;
 	const fileBarRowDrag =
 		areaDrags === undefined || dockedTreeAreas.length < 2
@@ -1437,7 +1465,7 @@ export function Workbench({
 
 	// At the window's top, docked or filling the window, the File Bar's own top row is its part of the
 	// title bar and holds the places of the buttons floating over it; over the terminal area it starts
-	// below the Tab row, and floating below its window's title bar.
+	// below the Tab row.
 	const dockedFileBarPlace = fileBarColumn === null ? null : findFileBarPlace(dockedLayout);
 	let fileBarTopRow: {
 		readonly leadingPlace: React.ReactElement | null;
@@ -1719,7 +1747,13 @@ export function Workbench({
 					{progress === undefined ? null : (
 						<ViewProgress label={intl.formatMessage(progress.label)} />
 					)}
-					{context !== null && shown ? renderPanelWorkspace(context, false) : null}
+					{context !== null && shown
+						? renderPanelWorkspace(
+								context,
+								false,
+								view.mobileLayout ? undefined : rowContentActions.of(context.terminalContextId),
+							)
+						: null}
 					{context === null
 						? null
 						: renderAreaDrop({ kind: 'tabs', terminalContextId: context.terminalContextId })}
@@ -1746,71 +1780,88 @@ export function Workbench({
 			</div>
 		);
 	};
-	// A floating File Bar is one more window, whose close hides it in this window.
-	const floatingFileBarWindow: WorkbenchFloatingFileBar | null =
-		floatingFileBar === null || fileBarFloating === null || fileBar === undefined
-			? null
-			: {
-					body: fileBarLandmark,
-					detail: fileBarFloating.viewName,
-					hide: fileBar.toggle.onToggle,
-					id: floatingFileBar.areaId,
-					menuEntries: view.areaLayout.floatingFileBarRows(),
-					restore: fileBarFloating.focus,
-					shrink: () => {
-						const { activeElement } = document;
-						const heldKeys =
-							activeElement !== null && activeElement.closest('[data-slot="file-bar"]') !== null;
-						view.floatingAreas.modes.set(floatingFileBar.areaId, 'pip');
-						if (heldKeys) view.returnToTerminal();
-					},
-				};
-	// The floating windows lie over the docked Areas below their Tab rows, where a drag that can float
-	// what it carries drops it too. The File Bar's file overlay lays out over the same place.
+	// The place below the window's top Tab rows, which the floating window, the Peek and a File Bar
+	// without room of its own lie over.
 	const dockedLayer = (
 		<div
 			className={styles['dockedLayer']}
 			data-slot='workbench-docked-layer'
 			data-touch={(view.mobileLayout && view.touchSizes) || undefined}
 			data-workbench-focus-region='terminal'
-			ref={fileOverlay?.terminalAreaReference}
-		>
-			{view.floatingTerminalContexts.length === 0 && floatingFileBarWindow === null ? null : (
-				<WorkbenchFloatingAreas
-					agentStatuses={agentPresentation.presentationAgentStatuses}
-					areas={view.floatingTerminalContexts}
-					beside={overlayPip}
-					fileBar={floatingFileBarWindow}
-					lastLines={terminalLastLines}
-					lift={floatingPipLift}
-					menuEntries={view.floatingAreas.menu}
-					modes={view.floatingAreas.modes}
-					onClose={view.floatingAreas.closeArea}
-					onRestore={view.floatingAreas.restoreArea}
-					onShrink={view.floatingAreas.shrinkArea}
-					places={view.floatingAreas.places}
-					renderBody={(context) => (
-						<>
-							{renderPanelWorkspace(context, true)}
-							{renderAreaDrop(
-								{ kind: 'tabs', terminalContextId: context.terminalContextId },
-								false,
-							)}
-						</>
-					)}
-					renderTabRow={renderFloatingTabRow}
-				/>
-			)}
-			{movesContents ? <WorkbenchFloatDropZone float={contentFloat} /> : null}
-			{webPageHost === null ? null : (
-				<WorkbenchWebPeek
-					closeShortcut={shortcutLabelForAction(WORKBENCH_ACTION_IDS.closeActiveTerminal)}
-					host={webPageHost}
-					view={webPeek}
-				/>
-			)}
-		</div>
+			ref={floatingFrame.terminalAreaReference}
+		/>
 	);
+	const renderFileOverlay = (
+		layout: FileOverlayFrameLayout | FileOverlayWindowLayout,
+	): React.ReactNode =>
+		fileBarView === null || fileOverlayHost === null || FileOverlayHost === null ? null : (
+			<FileOverlayHost
+				breadcrumbs={fileBarView.breadcrumbs}
+				changeDiffView={fileOverlayHost.changeDiffView}
+				changes={fileBarGitSession?.changes ?? null}
+				commands={fileOverlayHost.commands}
+				contents={fileBarView.fileTabContents}
+				diffView={fileOverlayHost.diffView}
+				dispatch={fileOverlayHost.dispatch}
+				editor={fileBarView.codeEditor}
+				focusTerminal={fileOverlayHost.focusTerminal}
+				frameDrop={fileOverlayHost.frameDrop}
+				gitDecorations={fileBarGitSession?.decorations ?? null}
+				layout={layout}
+				platform={fileOverlayHost.platform}
+				ref={fileOverlayHost.reference}
+				renderBlame={fileBarView.renderBlame}
+				replacePreviews={fileBarView.replacePreviews(fileOverlayHost.workspaceId)}
+				returnFocus={fileOverlayHost.returnFocus}
+				shortcutLabels={fileOverlayHost.shortcutLabels}
+				store={fileOverlayHost.store}
+				workspaceId={fileOverlayHost.workspaceId}
+			/>
+		);
+	const floatingWindow =
+		view.floatingFrame === null || shownWorkspace === undefined ? (
+			renderFileOverlay({ ...floatingFrame.layout, kind: 'frame' })
+		) : (
+			<WorkbenchFloatingWindow
+				agentStatuses={agentPresentation.presentationAgentStatuses}
+				close={closeFloatingWindow}
+				context={floatingContext}
+				focusArea={view.requestTerminalFocus}
+				focusOwnViews={focusOwnViews}
+				frame={view.floatingFrame}
+				lastLines={terminalLastLines}
+				layout={floatingFrame.layout}
+				newFile={
+					fileOverlay === undefined ? undefined : () => fileOverlay.newUntitledFile('pointer')
+				}
+				renderOwnViews={({ front: shown, slots }) =>
+					renderFileOverlay({
+						front: shown === 'own-views',
+						kind: 'window',
+						panelViews: fileOverlayHost?.panelViews ?? [],
+						slots,
+					})
+				}
+				renderPanels={(context, rowActions) => (
+					<>
+						{renderPanelWorkspace(context, true, rowActions)}
+						{renderAreaDrop({ kind: 'tabs', terminalContextId: context.terminalContextId }, false)}
+					</>
+				)}
+				renderTabs={renderFloatingTabRow}
+				previewTabs={previewTab?.ids}
+				returnToTerminal={view.returnToTerminal}
+				shortcuts={{
+					close: fileOverlayHost?.shortcutLabels.closeOverlay,
+					toggleFull: fileOverlayHost?.shortcutLabels.toggleFull,
+				}}
+				supplyFocusRegion={view.supplyFocusRegion}
+				tabIdentityIcons={agentPresentation.tabIdentityIcons}
+				unsavedContents={unsavedContents}
+				windows={floatingWindows}
+				workspaceId={shownWorkspace.id}
+			/>
+		);
 	const workbench = (
 		<div
 			className={styles['root']}
@@ -1824,7 +1875,7 @@ export function Workbench({
 			) : (
 				<div className={styles['noticeColumn']}>
 					<fileBarView.NotificationCards
-						isCovered={fileBarView.fileOverlay.covers}
+						isCovered={floatingFrame.covers}
 						queue={fileBarView.notifications}
 						returnFocus={fileBarView.fileOverlay.focusFront}
 					/>
@@ -1905,6 +1956,7 @@ export function Workbench({
 					groupMenuItems={groupMenuItemsOf(terminalContext.terminalContextId)}
 					tabMenuItems={tabMenuItemsOf(terminalContext.terminalContextId)}
 					tabModel={terminalContext.tabModel}
+					preview={previewTab}
 					tabStripMessages={tabStripMessages}
 					touch={view.touchSizes}
 					unsavedContents={unsavedContents}
@@ -2012,51 +2064,22 @@ export function Workbench({
 					)}
 				</div>
 			)}
-			{/* The shown Workspace's file overlay lies over the layout, after the File Bar in the focus
+			{/* The shown Workspace's floating window lies over the layout, after the File Bar in the focus
 			    order, and never takes part in the layout, so the terminal area keeps its size. */}
-			{fileBarView === null || fileOverlayHost === null || FileOverlayHost === null ? null : (
-				<div className={styles['fileOverlayRegion']} data-workbench-focus-region='file-overlay'>
-					<FileOverlayHost
-						breadcrumbs={fileBarView.breadcrumbs}
-						changeDiffView={fileOverlayHost.changeDiffView}
-						changes={fileBarGitSession?.changes ?? null}
-						commands={fileOverlayHost.commands}
-						contents={fileBarView.fileTabContents}
-						diffView={fileOverlayHost.diffView}
-						dispatch={fileOverlayHost.dispatch}
-						editor={fileBarView.codeEditor}
-						focusTerminal={fileOverlayHost.focusTerminal}
-						frameDrop={fileOverlayHost.frameDrop}
-						gitDecorations={fileBarGitSession?.decorations ?? null}
-						movePip={fileOverlayHost.movePip}
-						onPipPlace={placeOverlayPip}
-						panelViews={fileOverlayHost.panelViews}
-						pipPosition={fileOverlayHost.pipPosition}
-						pipSize={fileOverlayHost.pipSize}
-						platform={fileOverlayHost.platform}
-						ref={fileOverlayHost.reference}
-						regions={fileOverlayHost.regions}
-						renderBlame={fileBarView.renderBlame}
-						replacePreviews={fileBarView.replacePreviews(fileOverlayHost.workspaceId)}
-						resizePip={fileOverlayHost.resizePip}
-						returnFocus={fileOverlayHost.returnFocus}
-						scrimDrop={fileOverlayHost.scrimDrop}
-						shortcutLabels={fileOverlayHost.shortcutLabels}
-						fileBarPosition={fileBarView.fileBar.position}
-						sidebarDocked={view.sidebarPresentation === 'docked'}
-						store={fileOverlayHost.store}
-						underFileBar={fileBarOverlay !== null}
-						workspaceId={fileOverlayHost.workspaceId}
-					/>
-				</div>
+			<div className={styles['fileOverlayRegion']} data-workbench-focus-region='file-overlay'>
+				{floatingWindow}
+			</div>
+			{movesContents ? (
+				<WorkbenchFloatDropZone float={contentFloat} pipPlace={floatingFrame.layout} />
+			) : null}
+			{webPageHost === null ? null : (
+				<WorkbenchWebPeek
+					closeShortcut={shortcutLabelForAction(WORKBENCH_ACTION_IDS.closeActiveTerminal)}
+					host={webPageHost}
+					place={floatingFrame.layout}
+					view={webPeek}
+				/>
 			)}
-			{/* The floating windows' cards stand here, above the file overlay's picture-in-picture, while
-			    that shows, so that a card with no room left in the terminal area shows over it too. */}
-			<div
-				className={styles['floatingPipLift']}
-				data-slot='workbench-floating-pip-lift'
-				ref={setFloatingPipLift}
-			/>
 			{view.searchState.kind === 'closed' ? null : (
 				<WorkbenchSearchSurface
 					actionRuntime={actionRuntime}
@@ -2087,7 +2110,7 @@ export function Workbench({
 			)}
 			{fileBarView === null ? null : (
 				<fileBarView.QuickInputSurface
-					isCovered={fileBarView.fileOverlay.covers}
+					isCovered={floatingFrame.covers}
 					platform={shortcutPlatform}
 					returnFocus={fileBarView.fileOverlay.focusFront}
 					sessions={fileBarView.quickInput}

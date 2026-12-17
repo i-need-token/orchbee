@@ -62,6 +62,7 @@ export type ProductIconName =
 	| 'globe'
 	| 'go-to-file'
 	| 'go-to-search'
+	| 'gripper'
 	| 'history'
 	| 'info'
 	| 'inspect'
@@ -204,6 +205,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'globe' && styles['globe'],
 				name === 'go-to-file' && styles['goToFile'],
 				name === 'go-to-search' && styles['goToSearch'],
+				name === 'gripper' && styles['gripper'],
 				name === 'history' && styles['history'],
 				name === 'info' && styles['info'],
 				name === 'inspect' && styles['inspect'],

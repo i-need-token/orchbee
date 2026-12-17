@@ -166,9 +166,7 @@ export function FileBarColumn({
 						toggles={toggles}
 						viewId={viewId}
 					/>
-					{areaMenu === null ? null : (
-						<FileBarAreaMenu entries={areaMenu} rowReference={rowReference} />
-					)}
+					<FileBarAreaMenu entries={areaMenu} rowReference={rowReference} />
 				</ContextMenuTrigger>
 				<FileBarRowMenu
 					entries={menu.entries}

@@ -31,7 +31,7 @@ import { registerWorkbenchTabCloseConfirmedAction } from '../actions/registerWor
 import { registerWorkbenchAreaActions } from '../actions/registerWorkbenchAreaActions';
 import type { WorkbenchAgentPanelViews } from '../model/WorkbenchAgentPanelViews';
 import type { WorkbenchContentMoveMenu, WorkbenchTabMoveMenu } from '../model/WorkbenchMoveMenu';
-import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
+import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchMaximizedAreas } from '../model/WorkbenchMaximizedAreas';
 import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import {
@@ -102,8 +102,8 @@ interface UseWorkbenchActionsOptions {
 	readonly contentMoveMenu: WorkbenchContentMoveMenu;
 	/** Which Tab's Move to menu the keyboard opened. */
 	readonly tabMoveMenu: WorkbenchTabMoveMenu;
-	/** How this window shows each floating window. */
-	readonly floatingAreaModes: WorkbenchFloatingAreaModes;
+	/** How this window shows each Workspace's floating window. */
+	readonly floatingWindows: WorkbenchFloatingWindows;
 	/** The docked Area each Workspace shows over its whole layout in this window. */
 	readonly maximizedAreas: WorkbenchMaximizedAreas;
 	/** The docked Areas this window keeps out of view, which the Panel focus keys never cross into. */
@@ -179,7 +179,7 @@ export function useWorkbenchActions({
 	agentStartElsewhere,
 	authority,
 	contentMoveMenu,
-	floatingAreaModes,
+	floatingWindows,
 	hiddenDockedAreas,
 	maximizedAreas,
 	configuredCommandCatalog,
@@ -362,7 +362,7 @@ export function useWorkbenchActions({
 				authority,
 				beginTerminalHandover: focusRouting.beginTerminalHandover,
 				contentMoveMenu,
-				floatingAreaModes,
+				floatingWindows,
 				maximizedAreas,
 				projectWorkspaceRuntime,
 				scope,
@@ -635,7 +635,7 @@ export function useWorkbenchActions({
 		agentStartElsewhere,
 		authority,
 		contentMoveMenu,
-		floatingAreaModes,
+		floatingWindows,
 		hiddenDockedAreas,
 		maximizedAreas,
 		focusAfterTabClose,

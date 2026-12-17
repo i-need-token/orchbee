@@ -11,10 +11,9 @@ import type { WorkbenchTabDestination } from '../types/workbench-authority';
 /** The words of a Tab's Move to list. */
 export interface WorkbenchTabMoveMessages {
 	readonly aloneInArea: string;
-	readonly aloneInWindow: string;
 	readonly area: string;
 	readonly float: string;
-	readonly floatingWindow: string;
+	readonly inFloatingWindow: string;
 	readonly intoTab: string;
 	readonly layout: string;
 	readonly newAreaBelow: string;
@@ -40,12 +39,12 @@ interface WorkbenchTabMoveGroupsOptions {
 
 /**
  * A Tab's Move to list, the same for its right-click menu and the keyboard's menu: a new Area on the
- * right or below, beside its own docked Area or, from a floating window, beside the docked Area this
- * window's keys last acted on; a new floating window; for a Tab of one Panel, Into Tab lists the
- * Area's other Tabs, which its Panel joins on the right; Area lists the Workspace's other Areas of
- * Tabs, each after its name a floating window or, where another has its name, where a docked one
- * sits, and Other Workspace the other Workspaces, whose first Area of Tabs it ends. A row that would
- * change nothing stays, dimmed, and says why. A Tab Group's list moves all its Tabs at once.
+ * right or below, beside its own docked Area or, from the floating window, beside the docked Area
+ * this window's keys last acted on; the floating window; for a Tab of one Panel, Into Tab lists the
+ * Area's other Tabs, which its Panel joins on the right; Area lists the Workspace's other docked
+ * Areas of Tabs, each after its name where it sits while another has that name, and Other Workspace
+ * the other Workspaces, whose first Area of Tabs it ends. A row that would change nothing stays,
+ * dimmed, and says why. A Tab Group's list moves all its Tabs at once.
  */
 export function buildWorkbenchTabMoveGroups({
 	joinTab,
@@ -90,17 +89,13 @@ export function buildWorkbenchTabMoveGroups({
 			alone && !scene.floating ? messages.aloneInArea : undefined,
 		);
 	const otherTabs = scene.tabs.filter((each) => !moved.has(each.tabId));
-	const areaDetail = ({ floating, place }: WorkbenchMoveScene['areas'][number]) => {
-		if (floating) return messages.floatingWindow;
-		return place === null ? undefined : messages.place(place);
-	};
 	return [
 		{
 			commands: [
 				newArea('right'),
 				newArea('below'),
-				alone && scene.floating
-					? command('float', 'open-in-window', messages.float, null, messages.aloneInWindow)
+				scene.floating
+					? command('float', 'open-in-window', messages.float, null, messages.inFloatingWindow)
 					: command('float', 'open-in-window', messages.float, moveTo({ kind: 'float' })),
 			],
 			id: 'move-tab-places',
@@ -128,10 +123,10 @@ export function buildWorkbenchTabMoveGroups({
 						commands: scene.areas.map((area) =>
 							command(
 								`area-${area.terminalContextId}`,
-								area.floating ? 'open-in-window' : 'layout',
+								'layout',
 								area.name === '' ? messages.layout : area.name,
 								moveTo({ kind: 'area', terminalContextId: area.terminalContextId }),
-								areaDetail(area),
+								area.place === null ? undefined : messages.place(area.place),
 							),
 						),
 						id: 'move-tab-areas',

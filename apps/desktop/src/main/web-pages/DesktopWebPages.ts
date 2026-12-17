@@ -674,11 +674,12 @@ export class DesktopWebPages {
 			const page = this.#shownPage(slot.contentId);
 			if (page === null) continue;
 			const bounds = windowBounds(slot.bounds, zoom);
-			page.place({ bounds, popupBounds: windowBounds(popupArea(slot), zoom) }, slot.covered);
+			const { covered, picture } = slot;
+			page.place({ bounds, covered, picture, popupBounds: windowBounds(popupArea(slot), zoom) });
 			stack.push(page);
 		}
 		for (const page of this.#running()) {
-			if (!stack.includes(page)) page.place(null, false);
+			if (!stack.includes(page)) page.place(null);
 		}
 		this.#stack = stack;
 		this.#restack();

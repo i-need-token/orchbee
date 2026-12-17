@@ -110,7 +110,7 @@ import {
 const HORIZONTAL_DRAG_SETTLE_FALLBACK_DELAY_MS = TAB_BOUNDS_ANIMATION_DURATION_MS + 50;
 /** Chromium's kVerticalDetachMagnetism: how far across the strip a drag strays and stays in it. */
 const DETACH_MAGNETISM = 15;
-const NO_UNSAVED_TABS: ReadonlySet<string> = new Set();
+const NO_TABS: ReadonlySet<string> = new Set();
 
 interface DragPointerUpdate {
 	readonly pointerId: number;
@@ -127,8 +127,12 @@ export function useTabStrip(
 		model,
 		statusAdornments = new Map(),
 		titleMarks = new Map(),
-		unsavedTabIds = NO_UNSAVED_TABS,
+		unsavedTabIds = NO_TABS,
+		previewTabIds = NO_TABS,
+		onKeepPreviewTab,
 		orientation = TabStripOrientation.Horizontal,
+		activeTabStandsOut = true,
+		horizontalFit = 'fill',
 		verticalCollapsed = false,
 		hoverCardController: externalHoverCardController,
 		getHoverCardThumbnailSource,
@@ -227,8 +231,12 @@ export function useTabStrip(
 		if (!rovingFocusWithinRef.current) return;
 		const root = stripRef.current;
 		if (root === null) return;
-		const activeElement = root.ownerDocument.activeElement;
-		if (activeElement instanceof Node && root.contains(activeElement)) return;
+		const { activeElement, body } = root.ownerDocument;
+		if (activeElement !== null && activeElement !== body) {
+			// A strip hidden with the focus in it hears no exit, so the focus may be elsewhere by now.
+			if (!root.contains(activeElement)) rovingFocusWithinRef.current = false;
+			return;
+		}
 		focusTabStripEntry();
 	}, [focusTabStripEntry, rovingFocusKey, rovingItems, stripRef]);
 	const horizontalAnimationRuntimeRef = useRef<TabCollectionAnimationRuntime | null>(null);
@@ -794,13 +802,11 @@ export function useTabStrip(
 		newTabButton: showNewTabButton,
 		newTabMenu: newTabMenuAvailable,
 	});
-	const layoutWidth = Math.max(
-		0,
-		size.width -
-			(controlsWidth === 0
-				? 0
-				: HORIZONTAL_CONTROL_GAP + controlsWidth + HORIZONTAL_CONTROLS_END_SPACE),
-	);
+	const controlsSpace =
+		controlsWidth === 0
+			? 0
+			: HORIZONTAL_CONTROL_GAP + controlsWidth + HORIZONTAL_CONTROLS_END_SPACE;
+	const layoutWidth = Math.max(0, size.width - controlsSpace);
 	const effectiveLayoutWidth = Math.min(layoutWidth, tabClosingMode?.width ?? layoutWidth);
 	const expandedHeaderDragGroupId =
 		horizontal && drag?.started && drag.groupHeaderId !== null && !drag.groupWasCollapsedBeforeDrag
@@ -848,17 +854,25 @@ export function useTabStrip(
 				activationIndependentGeometry,
 			]),
 			layout: calculateTabBounds(constraints, effectiveLayoutWidth),
+			naturalTrailing:
+				horizontalFit === 'content' ? calculateTabBounds(constraints, null).bounds.at(-1) : null,
 		};
 	}, [
 		effectiveLayoutWidth,
 		expandedHeaderDragGroupId,
 		horizontal,
+		horizontalFit,
 		items,
 		layoutWidth,
 		snapshot.groups,
 		snapshot.activeTabId,
 	]);
 	const horizontalLayout = horizontalLayoutProjection?.layout ?? null;
+	const naturalTrailing = horizontalLayoutProjection?.naturalTrailing ?? null;
+	const naturalInlineSize =
+		horizontal && horizontalFit === 'content'
+			? (naturalTrailing === null ? 0 : naturalTrailing.x + naturalTrailing.width) + controlsSpace
+			: null;
 	const horizontalActivationGeometryKey =
 		horizontalLayoutProjection?.activationIndependentGeometryKey ?? null;
 	const horizontalTrailingBounds = horizontalLayout?.bounds.at(-1);
@@ -2572,7 +2586,11 @@ export function useTabStrip(
 		statusAdornments,
 		titleMarks,
 		unsavedTabIds,
+		previewTabIds,
+		onKeepPreviewTab,
 		orientation,
+		activeTabStandsOut,
+		naturalInlineSize,
 		verticalCollapsed,
 		showHoverCardPreviews,
 		showHoverCardMemoryUsage,

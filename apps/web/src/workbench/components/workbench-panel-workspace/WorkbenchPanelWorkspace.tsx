@@ -46,11 +46,12 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	readonly attachFileContent?: WorkbenchPanelWorkspaceView['attachFileContent'];
 	readonly focusFileContent?: WorkbenchPanelWorkspaceView['focusFileContent'];
+	readonly rowContentActions?: WorkbenchPanelWorkspaceView['rowContentActions'];
 	readonly webPageMenu: WorkbenchPanelWorkspaceView['webPageMenu'];
 	readonly webPages: WorkbenchPanelWorkspaceView['webPages'];
 	/** The window's content moves; absent where nothing offers them. */
 	readonly contentMoves?: WorkbenchContentMoves | undefined;
-	/** Whether this Area of Tabs is a floating window. */
+	/** Whether the Workspace's floating window holds this Area of Tabs. */
 	readonly floating?: boolean | undefined;
 	readonly machineMarks: WorkbenchPanelWorkspaceView['machineMarks'];
 	/** Change machine at every level, where the Session offers it. */
@@ -95,6 +96,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	createPanelTerminal,
 	attachFileContent,
 	focusFileContent,
+	rowContentActions,
 	webPageMenu,
 	webPages,
 	contentMoves,
@@ -130,6 +132,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		createPanelTerminal,
 		attachFileContent,
 		focusFileContent,
+		rowContentActions,
 		webPageMenu,
 		webPages,
 		contentMoves,
@@ -188,7 +191,6 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 			aria-label={view.panelVisualSelectionLabel}
 			className={styles['root']}
 			data-dragging={view.panelDrag.ghost !== null || undefined}
-			data-empties-window={view.panelDrag.emptiesWindow || undefined}
 			data-panel-visual-selection-mode={view.panelVisualSelection?.mode}
 			data-slot='workbench-panel-workspace'
 			data-workbench-keyboard-capture={view.panelVisualSelection === null ? undefined : 'true'}

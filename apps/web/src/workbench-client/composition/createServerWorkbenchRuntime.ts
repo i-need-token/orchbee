@@ -95,8 +95,11 @@ import {
 	type ServerWorkbenchSession,
 } from '../server-workbench';
 import {
+	createAreaTabsWorkbenchClientView,
 	createFocusRecoveredWorkbenchClientView,
+	readWorkbenchAreaTabs,
 	readWorkbenchFocusRecovery,
+	writeWorkbenchAreaTabs,
 	writeWorkbenchFocusRecovery,
 	type WorkbenchFocusRecovery,
 } from './workbench-focus-recovery-storage';
@@ -155,7 +158,10 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	readonly fileSessions?: ServerWorkbenchFileSessions | undefined;
 	readonly documentElement: Pick<HTMLElement, 'dir' | 'lang'> &
 		Partial<Pick<HTMLElement, 'ownerDocument'>>;
-	/** Where the window keeps the terminal it last focused, which a later window opens at. */
+	/**
+	 * Where the window keeps the terminal it last focused and the Tab each Area of Tabs shows, which a
+	 * later window opens at.
+	 */
 	readonly focusRecovery?: WorkbenchFocusRecovery | undefined;
 	/**
 	 * The person's home folder where the Server runs, which a Workspace folder under it shows as `~`;
@@ -358,17 +364,26 @@ export function createServerWorkbenchRuntime({
 					remote: fileSessions.remote,
 					session: fileSessions.session,
 				});
-	// A relaunch's place takes the place of focus recovery.
-	const createInitialClientView = (): WorkbenchClientView | undefined => {
+	// Each Area shows the Tab it did; a relaunch's place takes the place of the recovered terminal.
+	const createInitialClientView = (): WorkbenchClientView => {
+		const areasView = createAreaTabsWorkbenchClientView(
+			initialPublication,
+			focusRecovery === undefined
+				? []
+				: readWorkbenchAreaTabs(focusRecovery.storage, focusRecovery.session),
+		);
 		if (relaunchPlace !== undefined && relaunchPlace !== null) {
-			return createRelaunchPlaceWorkbenchClientView(initialPublication, relaunchPlace);
+			return (
+				createRelaunchPlaceWorkbenchClientView(initialPublication, relaunchPlace, areasView) ??
+				areasView
+			);
 		}
-		return focusRecovery === undefined
-			? undefined
-			: createFocusRecoveredWorkbenchClientView(
-					initialPublication,
-					readWorkbenchFocusRecovery(focusRecovery.storage, focusRecovery.session),
-				);
+		if (focusRecovery === undefined) return areasView;
+		const presentationId = readWorkbenchFocusRecovery(focusRecovery.storage, focusRecovery.session);
+		return (
+			createFocusRecoveredWorkbenchClientView(initialPublication, presentationId, areasView) ??
+			areasView
+		);
 	};
 	const projectWorkspaceRuntime = new WorkbenchProjectWorkspaceRuntime({
 		initialClientView: createInitialClientView(),
@@ -549,6 +564,20 @@ export function createServerWorkbenchRuntime({
 			persistedPresentationId = presentationId;
 		}
 	};
+	let persistedAreaTabs: string | undefined;
+	const persistAreaTabs = (): void => {
+		if (focusRecovery === undefined) return;
+		const areas = projectWorkspaceRuntime
+			.getClientView()
+			.terminalContexts.flatMap(({ tabCollection: { activeTabId }, terminalContextId }) =>
+				activeTabId === null ? [] : [{ tabId: activeTabId, terminalContextId }],
+			);
+		const areaTabs = JSON.stringify(areas);
+		if (areaTabs === persistedAreaTabs) return;
+		if (writeWorkbenchAreaTabs(focusRecovery.storage, focusRecovery.session, areas)) {
+			persistedAreaTabs = areaTabs;
+		}
+	};
 	const stopFocusRecoveryTopologyObservation =
 		focusRecovery === undefined
 			? undefined
@@ -556,8 +585,12 @@ export function createServerWorkbenchRuntime({
 	const stopFocusRecoveryViewObservation =
 		focusRecovery === undefined
 			? undefined
-			: projectWorkspaceRuntime.subscribeClientView(persistFocusRecovery);
+			: projectWorkspaceRuntime.subscribeClientView(() => {
+					persistFocusRecovery();
+					persistAreaTabs();
+				});
 	persistFocusRecovery();
+	persistAreaTabs();
 
 	const projectionClient = new ServerTerminalProjectionClient(
 		connection,

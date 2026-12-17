@@ -148,7 +148,7 @@ export function demoTargetElement(scope: DemoTargetScope, target: DemoTarget): H
 		case 'diff':
 			return first(scope, '[data-slot="code-editor-diff-view"]');
 		case 'file-overlay-close':
-			return first(scope, '[data-slot="file-overlay-close"]');
+			return first(scope, '[data-slot="floating-frame-close"]');
 		case 'interface':
 			return visible(scope.interface) ? scope.interface : null;
 		case 'window':

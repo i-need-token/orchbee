@@ -1,36 +1,64 @@
-/* The Peek lies over the layout below its Tab rows, above the floating windows, where only the
-   dimmed layout and the frame take the pointer. */
+/* The Peek lies over the place the floating window's frame covers, and over that window, where only
+   the dimmed layout and the frame take the pointer. */
 .root {
 	position: absolute;
 	z-index: var(--ob-ref-layer-overlay);
 	inset: 0;
 	pointer-events: none;
+	transition: opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-enter);
+}
+
+/* While its page is dragged, the Peek leaves the whole layout to the drag, and comes back as a drag
+   that dropped it nowhere ends. */
+.root[data-aside] {
+	opacity: 0;
+}
+
+.root[data-aside] :is(.scrim, .frame, .frame *) {
+	pointer-events: none;
 }
 
 .scrim {
 	position: absolute;
-	inset: 0;
+	top: var(--ob-comp-floating-frame-cover-block-start);
+	left: var(--ob-comp-floating-frame-cover-inline-start);
+	width: var(--ob-comp-floating-frame-cover-inline-size);
+	height: var(--ob-comp-floating-frame-cover-block-size);
 	background: var(--ob-sys-color-surface-scrim-subtle);
 	pointer-events: auto;
 }
 
-/* About four fifths of the layout, in its middle. */
+/* As far inside the place it covers as the floating window's frame. */
 .frame {
 	position: absolute;
+	top: calc(var(--ob-comp-floating-frame-cover-block-start) + var(--ob-ref-space-6));
+	left: calc(var(--ob-comp-floating-frame-cover-inline-start) + var(--ob-ref-space-6));
 	display: flex;
+	width: calc(var(--ob-comp-floating-frame-cover-inline-size) - 2 * var(--ob-ref-space-6));
+	height: calc(var(--ob-comp-floating-frame-cover-block-size) - 2 * var(--ob-ref-space-6));
 	flex-direction: column;
 	overflow: hidden;
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-strong);
 	border-radius: var(--ob-ref-radius-2xl);
 	background: var(--ob-sys-color-surface-canvas);
-	box-shadow: var(--ob-sys-shadow-overlay);
-	inset: 10%;
+	box-shadow: var(--ob-comp-floating-frame-shadow);
 	pointer-events: auto;
 }
 
 .command {
 	flex: none;
 	color: var(--ob-sys-color-icon-muted);
+}
+
+/* Where the pointer takes hold of the page, as tall as the bar. */
+.grip {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	align-self: stretch;
+	color: var(--ob-sys-color-icon-muted);
+	cursor: grab;
+	touch-action: none;
 }
 
 /* Before Desktop names the page: its Close button, and the line of a page that loads. */

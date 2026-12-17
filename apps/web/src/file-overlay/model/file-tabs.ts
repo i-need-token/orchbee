@@ -199,6 +199,11 @@ export type FileTabsEvent =
 	| { readonly id: string; readonly type: 'tab-activated' }
 	/** Keep Open, or a double-click, pins a preview tab. */
 	| { readonly id: string; readonly type: 'tab-kept' }
+	/**
+	 * A tab of a Panel's file content is the preview, whose content the next file opened in preview
+	 * takes; its host opens that one.
+	 */
+	| { readonly id: string; readonly type: 'tab-previewed' }
 	/** A drag in the row moves and pins a tab; crossing the sticky boundary changes its stickiness. */
 	| { readonly id: string; readonly index: number; readonly type: 'tab-moved' }
 	/**
@@ -769,7 +774,9 @@ function open(draft: FileTabsDraft, input: FileTabInput, options: OpenOptions): 
 		terminal,
 		unsaved: false,
 	};
-	const replaced = pinned ? null : draft.previewId;
+	const preview = pinned ? undefined : draft.tabs.find((each) => each.id === draft.previewId);
+	// A Panel's content stays until the Session removes it.
+	const replaced = preview === undefined || preview.panel === true ? null : preview.id;
 	if (replaced === null) {
 		insert(draft, target, tab);
 	} else {
@@ -1193,6 +1200,11 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 		case 'tab-kept':
 			pin(draft, event.id);
 			break;
+		case 'tab-previewed': {
+			const tab = draft.tabs[indexOfTab(draft, event.id)];
+			if (tab?.panel === true && !tab.unsaved) draft.previewId = event.id;
+			break;
+		}
 		case 'tab-moved':
 			if (move(draft, event.id, event.index)) pin(draft, event.id);
 			break;

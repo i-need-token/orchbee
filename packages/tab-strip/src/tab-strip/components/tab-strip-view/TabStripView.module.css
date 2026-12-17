@@ -74,6 +74,11 @@
 	width: 100%;
 	height: var(--ob-comp-tab-strip-length-36);
 }
+/* As wide as its Tabs at their full widths, so a host's own controls can follow the last of them. */
+.ct-tab-strip[data-orientation='horizontal'][data-fit='content'] {
+	width: var(--ob-comp-tab-strip-natural-inline-size);
+	max-width: 100%;
+}
 .ct-tab-strip[data-orientation='horizontal']::before {
 	position: absolute;
 	z-index: var(--ob-comp-tab-strip-layer-2);
@@ -1206,6 +1211,11 @@
 }
 .ct-tab[data-orientation='vertical'][data-active] .ct-tab__title {
 	font: var(--ob-sys-typography-label-md);
+}
+/* A Tab whose content the next one opened for a look replaces, as VS Code's preview editor. It
+   follows the active Tab's own font in either orientation, which would set the style back. */
+.ct-tab[data-orientation] .ct-tab__title[data-preview] {
+	font-style: italic;
 }
 .ct-tab[data-orientation='vertical'] .ct-tab__background {
 	inset: 0;

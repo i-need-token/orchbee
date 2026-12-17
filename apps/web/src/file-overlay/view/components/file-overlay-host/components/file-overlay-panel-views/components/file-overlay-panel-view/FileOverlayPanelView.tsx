@@ -18,7 +18,7 @@ import {
 	useFileOverlayHostHandContentFocus,
 } from '../../../../contexts/file-overlay-host-store';
 import { FileOverlayInfoRow } from '../../../file-overlay-frame/components/file-overlay-info-row/FileOverlayInfoRow';
-import { FileTabTitleActions } from '../../../file-overlay-frame/components/file-overlay-title-actions/components/file-tab-title-actions/FileTabTitleActions';
+import { FileTabTitleActions } from '../../../file-overlay-frame/components/file-tab-title-actions/FileTabTitleActions';
 import { FileTabContent } from '../../../file-overlay-frame/components/file-tab-content/FileTabContent';
 import { FileTabHeldElsewhereContext } from '../../../file-overlay-frame/components/file-tab-content/contexts/file-tab-held-elsewhere';
 import { FileOverlayFrameStoreProvider } from '../../../file-overlay-frame/contexts/file-overlay-frame-store';
@@ -37,11 +37,12 @@ interface FileOverlayPanelViewProps {
  * keys the Workbench asks for, also when it shows only after the ask, holding them until its content
  * can. Its content registers its Actions in the view's own scope, where the overlay's shortcuts in
  * the view run them, and what it adds to a title row, as VS Code's editors add their title actions,
- * shows in the Panel's title bar, whose presses leave the keys in the view. Under the content, the
- * overlay's info row shows the view's own editor, whether or not its tab is the active one.
+ * shows in the Panel's title bar or its Tab's row, whose presses leave the keys in the view. Under the
+ * content, the overlay's info row shows the view's own editor, whether or not its tab is the active
+ * one.
  */
 export function FileOverlayPanelView({ active, view }: FileOverlayPanelViewProps): ReactNode {
-	const { actionScopeId, heldElsewhere, label, tabId, titleActions } = view;
+	const { actionScopeId, heldElsewhere, label, tabId, titleActions, titleActionsSize } = view;
 	const intl = useOrchbeeIntl();
 	const dispatch = useFileOverlayHostDispatch();
 	const { actionRuntime, actionScope } = useFileOverlayHostEditor();
@@ -101,7 +102,7 @@ export function FileOverlayPanelView({ active, view }: FileOverlayPanelViewProps
 													<FileTabTitleActions
 														keysArea={keysArea}
 														rowGroups={false}
-														size='icon-xs'
+														size={titleActionsSize}
 														tabId={tabId}
 													/>,
 													titleActions,

@@ -52,7 +52,6 @@ describe('projectWorkbenchPanelWorkspaceTabView', () => {
 		const noDrag = {
 			draggingPanelId: null,
 			dropTarget: null,
-			emptiesWindow: false,
 			ghost: null,
 			previewRoot: null,
 			sourceRevision: null,

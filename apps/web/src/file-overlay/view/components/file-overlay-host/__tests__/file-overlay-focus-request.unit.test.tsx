@@ -12,6 +12,7 @@ import type {
 	FileOverlayBreadcrumbs,
 	FileOverlayCommands,
 	FileOverlayEditorHost,
+	FileOverlayFrameLayout,
 	FileOverlayHandle,
 	FileOverlayPanelView,
 } from '../../../file-overlay-contract';
@@ -81,6 +82,27 @@ class TestResizeObserver {
 	public unobserve(_target: Element): void {}
 }
 
+/** Where the frame lies: over a terminal area of its own, with its elements in the document. */
+function frameLayout(): FileOverlayFrameLayout {
+	const element = (): HTMLElement => document.body.appendChild(document.createElement('div'));
+	return {
+		fileBarPosition: 'right',
+		kind: 'frame',
+		movePip: () => undefined,
+		pipPosition: null,
+		pipSize: null,
+		regions: {
+			root: { current: element() },
+			sidebar: { current: null },
+			terminalArea: element(),
+		},
+		resizePip: () => undefined,
+		scrimDrop: null,
+		sidebarDocked: false,
+		underFileBar: false,
+	};
+}
+
 /** The overlay's frame with a tab for each path, and the handle the Workbench asks for the keys by. */
 function renderOverlay(paths: readonly string[]) {
 	vi.stubGlobal('ResizeObserver', TestResizeObserver);
@@ -92,6 +114,7 @@ function renderOverlay(paths: readonly string[]) {
 			type: 'file-opened',
 		});
 	}
+	const layout = frameLayout();
 	const reference = createRef<FileOverlayHandle>();
 	const textEditor = createFileOverlayTextEditorSlot();
 	function Overlay(): ReactNode {
@@ -125,7 +148,7 @@ function renderOverlay(paths: readonly string[]) {
 				textEditor={textEditor}
 				workspaceId='workspace'
 			>
-				<FileOverlayFrame drop={null} pip={null} />
+				<FileOverlayFrame drop={null} layout={layout} />
 			</FileOverlayHostStoreProvider>
 		);
 	}
@@ -186,26 +209,22 @@ describe('the file overlay focus request', () => {
 						store.dispatch(event);
 					}}
 					editor={NO_EDITOR}
-					fileBarPosition='right'
 					focusTerminal={() => undefined}
 					frameDrop={null}
 					gitDecorations={null}
-					movePip={() => undefined}
-					panelViews={views}
-					pipPosition={null}
-					pipSize={null}
+					layout={{
+						front: false,
+						kind: 'window',
+						panelViews: views,
+						slots: { content: null, count: 1, pipTitle: null, row: null, titleActions: null },
+					}}
 					platform='standard'
 					ref={reference}
-					regions={{ root: createRef(), sidebar: createRef(), terminalArea: createRef() }}
 					renderBlame={null}
 					replacePreviews={null}
-					resizePip={() => undefined}
 					returnFocus={() => undefined}
-					scrimDrop={null}
 					shortcutLabels={{ closeOverlay: undefined, toggleFull: undefined }}
-					sidebarDocked
 					store={store}
-					underFileBar={false}
 					workspaceId='workspace-1'
 				/>
 			</OrchbeeI18nProvider>
@@ -225,6 +244,7 @@ describe('the file overlay focus request', () => {
 					label: 'a.ts',
 					tabId,
 					titleActions: null,
+					titleActionsSize: 'icon-xs',
 				},
 			]),
 		);

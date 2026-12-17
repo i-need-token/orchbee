@@ -1,5 +1,4 @@
 import type { FileBarViewId } from '../../file-bar';
-import type { WorkbenchFloatingAreaMode } from './WorkbenchFloatingAreaModes';
 
 /** Where something stands in the window, in CSS pixels from its top-left corner. */
 export interface WorkbenchWindowBounds {
@@ -9,13 +8,16 @@ export interface WorkbenchWindowBounds {
 	readonly y: number;
 }
 
-/** A floating window of the shown Workspace as the window draws it. */
+/** The shown Workspace's floating window as the window draws it. */
 export interface WorkbenchFloatingWindowView {
+	/** Its Area of Tabs, by its terminal context. */
+	readonly areaId: string;
 	/** Where it stands; null while it shows as picture in picture or is not drawn. */
 	readonly bounds: WorkbenchWindowBounds | null;
-	readonly mode: WorkbenchFloatingAreaMode;
-	/** Its place among the shown Workspace's floating windows, 0 the lowest. */
-	readonly stack: number;
+	/** Over the whole window, over less of it, or shrunk to picture in picture. */
+	readonly mode: 'expanded' | 'pip' | 'window';
+	/** Whether its Area's Tabs show; false while a view this window alone holds shows in front. */
+	readonly showsArea: boolean;
 }
 
 /** What the mounted Workbench draws of the shown Workspace that the Workbench's state does not hold. */
@@ -28,8 +30,8 @@ export interface WorkbenchWindowView {
 		/** The view it shows while drawn; null while it is not. */
 		readonly view: FileBarViewId | null;
 	};
-	/** Each floating window, the File Bar's included, by its Area. */
-	readonly floating: ReadonlyMap<string, WorkbenchFloatingWindowView>;
+	/** The floating window; null while it holds no Area of Tabs. */
+	readonly floating: WorkbenchFloatingWindowView | null;
 	/** The docked Areas kept out of view: behind the maximized one, or left out by the mobile layout. */
 	readonly hiddenAreas: ReadonlySet<string>;
 	/** The docked Area maximized over the others; null for none. */

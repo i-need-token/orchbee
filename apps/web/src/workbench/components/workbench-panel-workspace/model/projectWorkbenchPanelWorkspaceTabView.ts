@@ -23,7 +23,6 @@ export function projectWorkbenchPanelWorkspaceTabView(
 			: {
 					draggingPanelId: null,
 					dropTarget: null,
-					emptiesWindow: false,
 					ghost: null,
 					previewRoot: null,
 					sourceRevision: null,

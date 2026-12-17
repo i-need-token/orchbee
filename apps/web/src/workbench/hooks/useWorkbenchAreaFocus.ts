@@ -2,14 +2,23 @@ import type { TabModel } from '@orchbee/tab-strip';
 import * as React from 'react';
 
 import { listWorkspaceDockedContexts } from '../../project-workspace';
-import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
-import type { WorkbenchFloatingAreaPlaces } from '../model/WorkbenchFloatingAreaPlaces';
+import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import { resolveWorkbenchFloatingAreaFromTarget } from '../utils/workbench-focus-dom';
 
 /** A docked Area of Tabs: its Tab row and the terminal area its Panels fill. */
 const DOCKED_AREA = '[data-slot="workbench-docked-area"]';
-/** A docked Area's terminal area, which an expanded floating window covers. */
-const COVERED_AREA = '[data-slot="workbench-tab-content"]';
+
+/** Whether a press is the primary one on a Tab itself, not on a button it has. */
+function pressesTab(event: Event, target: Element): boolean {
+	return (
+		event instanceof PointerEvent &&
+		event.type === 'pointerdown' &&
+		event.button === 0 &&
+		target.closest('button') === null &&
+		target.closest('[data-tab-id]') !== null
+	);
+}
 
 /** The shown Workspace, if any. */
 function shownWorkspace(runtime: WorkbenchProjectWorkspaceRuntime) {
@@ -17,46 +26,6 @@ function shownWorkspace(runtime: WorkbenchProjectWorkspaceRuntime) {
 	return activeLocation.kind === 'workspace'
 		? workspaces.find(({ id }) => id === activeLocation.workspaceId)
 		: undefined;
-}
-
-/**
- * Every expanded floating window of the shown Workspace, the File Bar's included, goes back to a
- * window, out of the way of what it covered; whether any did.
- */
-function makeWay(
-	runtime: WorkbenchProjectWorkspaceRuntime,
-	modes: WorkbenchFloatingAreaModes,
-): boolean {
-	const workspace = shownWorkspace(runtime);
-	const fileBar = workspace?.floatingFileBar;
-	let changed = false;
-	for (const id of [
-		...(workspace?.floatingTerminalContextIds ?? []),
-		...(fileBar === undefined ? [] : [fileBar.areaId]),
-	]) {
-		if (modes.modeOf(id) !== 'expanded') continue;
-		modes.set(id, 'window');
-		changed = true;
-	}
-	return changed;
-}
-
-/**
- * Brings a floating window of the shown Workspace in front: out of picture in picture and above the
- * others, still expanded if it was; whether that changed anything.
- */
-function bringForward(
-	runtime: WorkbenchProjectWorkspaceRuntime,
-	modes: WorkbenchFloatingAreaModes,
-	places: WorkbenchFloatingAreaPlaces,
-	terminalContextId: string,
-): boolean {
-	const floating = shownWorkspace(runtime)?.floatingTerminalContextIds ?? [];
-	if (!floating.includes(terminalContextId)) return false;
-	const before = modes.modeOf(terminalContextId);
-	modes.show(terminalContextId);
-	const raised = places.raise(terminalContextId);
-	return raised || modes.modeOf(terminalContextId) !== before;
 }
 
 /** The Tab each docked Area of the shown Workspace shows, by its Area. */
@@ -92,58 +61,104 @@ function showsAnotherTab(before: DockedTabs, after: DockedTabs): boolean {
 
 /**
  * Keeps which Area of Tabs this window's keys act on, as the spec's click-to-focus rule has it: a
- * press or focus inside an Area, in a floating window or in a docked Area's Tab row or Panels, gives
- * it the keys, and anywhere else, as the Sidebar or the File Bar, leaves them where they were. A
- * window shrunk to picture-in-picture gives them back to the docked Area that last had them, as the
- * terminal takes the keys first. An expanded window goes back to a window when a docked Area shows
- * another Tab, or when the keyboard goes to the terminal area it covers.
+ * press or focus inside an Area, the floating window's or a docked one's Tab row or Panels, gives it
+ * the keys, and anywhere else, as the Sidebar or the File Bar, leaves them where they were. The
+ * floating window's Area takes them as it shows large, and gives them back, as it shrinks or goes
+ * behind this window's own views, to the docked Area that last had them. The window shrinks out of the
+ * way as another Workspace shows, as a docked Area shows another Tab or the person presses the one it
+ * shows, and as a request names a docked Area.
  */
 export function useWorkbenchAreaFocus(
 	runtime: WorkbenchProjectWorkspaceRuntime,
-	modes: WorkbenchFloatingAreaModes,
-	places: WorkbenchFloatingAreaPlaces,
+	windows: WorkbenchFloatingWindows,
 	rootReference: React.RefObject<HTMLElement | null>,
+	focusTerminal: () => void,
 ): void {
 	// A request that names an Area, as a control from the Session does, brings it in front first.
-	// A request that names a docked Area makes way for it.
 	React.useLayoutEffect(
 		() =>
-			runtime.bindAreaShow((terminalContextId) =>
-				terminalContextId !== null &&
-				shownWorkspace(runtime)?.floatingTerminalContextIds?.includes(terminalContextId) === true
-					? bringForward(runtime, modes, places, terminalContextId)
-					: makeWay(runtime, modes),
-			),
-		[modes, places, runtime],
+			runtime.bindAreaShow((terminalContextId) => {
+				const workspace = shownWorkspace(runtime);
+				if (workspace === undefined) return false;
+				const before = windows.of(workspace.id);
+				if (
+					terminalContextId !== null &&
+					workspace.floatingTerminalContextId === terminalContextId
+				) {
+					windows.show(workspace.id, 'area');
+				} else {
+					windows.dispatch(workspace.id, { type: 'terminal-replaced' });
+				}
+				return windows.of(workspace.id) !== before;
+			}),
+		[runtime, windows],
 	);
 	React.useEffect(() => {
 		const root = rootReference.current;
 		if (root === null) return undefined;
 		const { ownerDocument } = root;
+		// A press that uncovers the docked Area gives it the keys as it ends: until then the press would
+		// leave them on the Tab.
+		let uncovered = false;
+		const settle = (): void => {
+			if (!uncovered) return;
+			uncovered = false;
+			focusTerminal();
+		};
 		const take = (event: Event): void => {
+			if (event.type === 'pointerdown') uncovered = false;
 			const { target } = event;
 			if (!(target instanceof Element) || !root.contains(target)) return;
-			const floating = target.closest('[data-slot="workbench-floating-window"]');
-			const docked = floating === null ? target.closest(DOCKED_AREA) : null;
-			// The File Bar's window, as the docked File Bar, leaves the keys' Area as it was.
+			const floating = resolveWorkbenchFloatingAreaFromTarget(target);
 			if (floating !== null) {
-				const area = floating.getAttribute('data-terminal-context-id');
-				if (area !== null) runtime.focusArea(area);
-			} else if (docked !== null) {
-				const area = docked.getAttribute('data-terminal-context-id');
-				runtime.focusArea(area);
-				if (event.type === 'focusin' && target.closest(COVERED_AREA) !== null) {
-					makeWay(runtime, modes);
-				}
+				// Behind this window's own views only its Tab row shows, whose Tab brings it in front.
+				if (windows.showsArea(floating)) runtime.focusArea(floating);
+				return;
 			}
+			const docked = target.closest(DOCKED_AREA);
+			if (docked === null) return;
+			const workspace = shownWorkspace(runtime);
+			if (workspace !== undefined && pressesTab(event, target)) {
+				const before = windows.of(workspace.id);
+				windows.dispatch(workspace.id, { type: 'terminal-replaced' });
+				uncovered = windows.of(workspace.id) !== before;
+			}
+			runtime.focusArea(docked.getAttribute('data-terminal-context-id'));
 		};
+		ownerDocument.addEventListener('click', settle, true);
 		ownerDocument.addEventListener('pointerdown', take, true);
 		ownerDocument.addEventListener('focusin', take, true);
 		return () => {
+			ownerDocument.removeEventListener('click', settle, true);
 			ownerDocument.removeEventListener('pointerdown', take, true);
 			ownerDocument.removeEventListener('focusin', take, true);
 		};
-	}, [modes, rootReference, runtime]);
+	}, [focusTerminal, rootReference, runtime, windows]);
+	React.useLayoutEffect(() => {
+		let shownId = shownWorkspace(runtime)?.id ?? null;
+		const follow = (): void => {
+			const workspace = shownWorkspace(runtime);
+			const left = shownId;
+			shownId = workspace?.id ?? null;
+			if (left !== null && left !== shownId) windows.dispatch(left, { type: 'terminal-replaced' });
+			if (workspace === undefined) return;
+			const { areaId } = windows.of(workspace.id);
+			if (areaId === null) return;
+			const focused = runtime.getFocusedArea();
+			if (windows.showsArea(areaId)) {
+				if (focused !== areaId) runtime.focusArea(areaId);
+			} else if (focused === areaId) {
+				runtime.focusArea(runtime.getLastDockedArea());
+			}
+		};
+		follow();
+		const unsubscribeWindows = windows.subscribe(follow);
+		const unsubscribeRuntime = runtime.subscribe(follow);
+		return () => {
+			unsubscribeWindows();
+			unsubscribeRuntime();
+		};
+	}, [runtime, windows]);
 	React.useEffect(() => {
 		let shown: DockedTabs = { shown: new Map(), tabs: [], workspaceId: null };
 		let unsubscribeTabs: readonly (() => void)[] = [];
@@ -156,10 +171,11 @@ export function useWorkbenchAreaFocus(
 				for (const unsubscribeEach of unsubscribeTabs) unsubscribeEach();
 				unsubscribeTabs = next.tabs.map((tabs) => tabs.subscribe(follow));
 			}
-			// Another Workspace shown leaves its windows as they were; only another Tab moves them.
-			const moved = showsAnotherTab(shown, next);
+			const { workspaceId } = next;
+			// What this window moves into the floating window leaves another Tab shown where it was.
+			const replaced = workspaceId !== null && showsAnotherTab(shown, next) && !windows.expects();
 			shown = next;
-			if (moved) makeWay(runtime, modes);
+			if (replaced) windows.dispatch(workspaceId, { type: 'terminal-replaced' });
 		};
 		follow();
 		const unsubscribe = runtime.subscribe(follow);
@@ -167,16 +183,5 @@ export function useWorkbenchAreaFocus(
 			unsubscribe();
 			for (const unsubscribeEach of unsubscribeTabs) unsubscribeEach();
 		};
-	}, [modes, runtime]);
-	// The docked Area that last had the keys takes them back from a window shrunk away.
-	React.useEffect(
-		() =>
-			modes.subscribe(() => {
-				const focused = runtime.getFocusedArea();
-				if (focused !== null && modes.modeOf(focused) === 'pip') {
-					runtime.focusArea(runtime.getLastDockedArea());
-				}
-			}),
-		[modes, runtime],
-	);
+	}, [runtime, windows]);
 }

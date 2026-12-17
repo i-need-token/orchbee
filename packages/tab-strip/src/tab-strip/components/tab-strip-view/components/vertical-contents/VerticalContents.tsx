@@ -49,6 +49,8 @@ export function VerticalContents({
 	statusAdornments,
 	titleMarks,
 	unsavedTabIds,
+	previewTabIds,
+	onKeepPreviewTab,
 	tabCountTransitionSuppressed,
 	collapsed,
 	availableWidth,
@@ -81,6 +83,8 @@ export function VerticalContents({
 	statusAdornments: ReadonlyMap<string, Readonly<TabStatusAdornment>>;
 	titleMarks: ReadonlyMap<string, TabTitleMark>;
 	unsavedTabIds: ReadonlySet<string>;
+	previewTabIds: ReadonlySet<string>;
+	onKeepPreviewTab: ((tabId: string) => void) | undefined;
 	tabCountTransitionSuppressed: boolean;
 	collapsed: boolean;
 	availableWidth: number;
@@ -208,6 +212,8 @@ export function VerticalContents({
 					statusAdornment={statusAdornments.get(tab.id)}
 					titleMark={titleMarks.get(tab.id)}
 					unsaved={unsavedTabIds.has(tab.id)}
+					preview={previewTabIds.has(tab.id)}
+					onKeepPreview={onKeepPreviewTab}
 					width={width}
 					orientation={TabStripOrientation.Vertical}
 					collapsed={collapsed}

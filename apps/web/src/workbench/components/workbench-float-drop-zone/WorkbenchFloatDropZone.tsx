@@ -3,53 +3,41 @@ import { ProductIcon } from '@orchbee/ui/components';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 
+import { useFloatingFramePipBox, type FloatingFramePipPlace } from '../../../floating-frame';
 import { registerPointerDropTarget, type PointerDrag } from '../../../pointer-drag';
 import { useWorkbenchDropLabelPlace } from '../../hooks/useWorkbenchDropLabelPlace';
-import { WORKBENCH_AREA_DRAG, WORKBENCH_TAB_DRAG } from '../../model/workbench-area-drag';
+import { WORKBENCH_TAB_DRAG } from '../../model/workbench-area-drag';
 import { WORKBENCH_PANEL_DRAG } from '../../model/workbench-content-drag';
 import type { WorkbenchFloatDrop } from '../../model/WorkbenchFloatDrop';
 import styles from './WorkbenchFloatDropZone.module.css';
 
 interface WorkbenchFloatDropZoneProps {
 	readonly float: WorkbenchFloatDrop;
+	/** Where the floating window stands small in this window. */
+	readonly pipPlace: FloatingFramePipPlace;
 }
 
-/** Whether this place takes what `drag` carries. */
-function takes(drag: PointerDrag): boolean {
-	return (
-		WORKBENCH_PANEL_DRAG.read(drag) !== undefined ||
-		WORKBENCH_TAB_DRAG.read(drag) !== undefined ||
-		WORKBENCH_AREA_DRAG.read(drag) !== undefined
-	);
-}
-
-/** What a release here floats, or null where floating it would change nothing. */
-function floatingOf(drag: PointerDrag): (() => void) | null {
-	const area = WORKBENCH_AREA_DRAG.read(drag);
-	if (area !== undefined) {
-		return () => {
-			area.relocate({ kind: 'float' });
-		};
-	}
-	const carried = WORKBENCH_PANEL_DRAG.read(drag) ?? WORKBENCH_TAB_DRAG.read(drag);
-	if (carried === undefined || carried.aloneInWindow) return null;
-	return () => {
-		carried.move({ kind: 'float' });
-	};
+/** What `drag` carries that the floating window can take; undefined for anything else. */
+function carriedBy(drag: PointerDrag) {
+	return WORKBENCH_PANEL_DRAG.read(drag) ?? WORKBENCH_TAB_DRAG.read(drag);
 }
 
 /**
- * The place at the top right of the terminal area where a drag of a Panel, a whole Tab or a docked
- * Area drops to become a new floating window, shown while such a drag runs, as VS Code
- * shows a target for a new window. It lights up while a release would float what the drag carries,
- * over it or with Alt held anywhere. Laid out there, it is drawn at that spot above everything in
- * the window, so that a picture in picture standing there never hides it. A drag drops here through
- * this target, except that a Panel's drag finds the place by its slot while its own Tab's layout
- * carries it. What is already alone in a floating window of one Tab stays.
+ * The place where a drag of a Panel or a whole Tab drops into the Workspace's floating window, shown
+ * while such a drag runs in the middle of the box where that window stands small, or would. It lights
+ * up while a release would move what the drag carries there, over it or with Alt held anywhere. Laid
+ * out there, it is drawn at that spot above everything in the window, so that the small window never
+ * hides it. No larger than its words, it leaves the rest of that box to the places beneath. A drag
+ * drops here through this target, except that a Panel's drag finds the place by its slot while its
+ * own Tab's layout carries it.
  */
-export function WorkbenchFloatDropZone({ float }: WorkbenchFloatDropZoneProps): React.ReactNode {
+export function WorkbenchFloatDropZone({
+	float,
+	pipPlace,
+}: WorkbenchFloatDropZoneProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const state = React.useSyncExternalStore(float.subscribe, float.getSnapshot, float.getSnapshot);
+	const box = useFloatingFramePipBox(pipPlace, state.shown);
 	const [standIn, setStandIn] = React.useState<HTMLDivElement | null>(null);
 	const [element, setElement] = React.useState<HTMLDivElement | null>(null);
 	const place = useWorkbenchDropLabelPlace(standIn);
@@ -58,20 +46,21 @@ export function WorkbenchFloatDropZone({ float }: WorkbenchFloatDropZoneProps): 
 		return registerPointerDropTarget(element, {
 			drop: (drag) => {
 				float.light(false);
-				floatingOf(drag)?.();
+				const carried = carriedBy(drag);
+				if (carried?.inFloatingWindow === false) carried.move({ kind: 'float' });
 			},
 			leave: () => {
 				float.light(false);
 			},
 			over: (drag) => {
-				const lands = floatingOf(drag) !== null;
+				const lands = carriedBy(drag)?.inFloatingWindow === false;
 				float.light(lands);
 				return lands;
 			},
-			takes,
+			takes: (drag) => carriedBy(drag) !== undefined,
 		});
 	}, [element, float]);
-	if (!state.shown) return null;
+	if (!state.shown || box === null) return null;
 	const content = (
 		<>
 			<ProductIcon name='open-in-window' />
@@ -80,7 +69,15 @@ export function WorkbenchFloatDropZone({ float }: WorkbenchFloatDropZoneProps): 
 	);
 	return (
 		<>
-			<div aria-hidden='true' className={styles['standIn']} ref={setStandIn}>
+			<div
+				aria-hidden='true'
+				className={styles['standIn']}
+				ref={setStandIn}
+				style={{
+					'--ob-comp-workbench-drop-label-block-start': `${box.top + box.height / 2}px`,
+					'--ob-comp-workbench-drop-label-inline-start': `${box.left + box.width / 2}px`,
+				}}
+			>
 				{content}
 			</div>
 			{standIn === null || place === null

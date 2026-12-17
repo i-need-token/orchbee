@@ -46,8 +46,8 @@ function closureFor({ tabIds, terminalContextId }: ShownTabs) {
 }
 
 /**
- * The close question's title: the choice that closes a whole docked Area or floating window, as the
- * TUI names it, while the Tabs are still all of it; else the Tabs.
+ * The close question's title: the choice that closes a whole docked Area or the floating window, as
+ * the TUI names it, while the Tabs are still all of it; else the Tabs.
  */
 function closeTitle(input: WorkbenchTabSetTargetInput, tabs: ShownTabs) {
 	if (tabs.everyTab && input?.whole === 'area') return workbenchMessages.areasCloseTitle;
@@ -60,7 +60,7 @@ function closeTitle(input: WorkbenchTabSetTargetInput, tabs: ShownTabs) {
 /**
  * Close these Tabs after asking. A Close of one Tab or of a set asks the authority first, as the
  * TUI does, and raises this question only when the authority answers that something may still run
- * in one of them; this is that question, and the first Action closes a floating window's Tabs.
+ * in one of them; this is that question, and the first Action closes the floating window's Tabs.
  */
 export function registerWorkbenchTabCloseConfirmedAction({
 	authority,
@@ -73,7 +73,7 @@ export function registerWorkbenchTabCloseConfirmedAction({
 }: RegisterWorkbenchTabCloseConfirmedActionOptions): readonly ActionDisposable[] {
 	/** The Tabs in the order the strip shows them, while it still shows every one. */
 	const shownTabs = (input: WorkbenchTabSetTargetInput): ShownTabs | null => {
-		// A floating Area's Tabs close here too, as its window's own Tab row shows them.
+		// The floating window's Tabs close here too, as its own Tab row shows them.
 		const shown =
 			input === undefined
 				? null
@@ -120,11 +120,12 @@ export function registerWorkbenchTabCloseConfirmedAction({
 						if (result.kind !== 'blocked' || result.code !== 'confirmation-required') {
 							return result;
 						}
-						typedRuntime.execute(WORKBENCH_ACTION_IDS.closeTabConfirmed, input, {
+						const asked = typedRuntime.execute(WORKBENCH_ACTION_IDS.closeTabConfirmed, input, {
 							scope,
 							source: context.source,
 						});
-						return { kind: 'unchanged' };
+						// The floating window's other tabs close once these have, so its close waits.
+						return input?.whole === 'floating-window' ? asked.completion : { kind: 'unchanged' };
 					},
 				},
 				id: WORKBENCH_ACTION_IDS.closeTabSet,
