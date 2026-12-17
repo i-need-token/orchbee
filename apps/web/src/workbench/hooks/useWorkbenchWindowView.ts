@@ -20,6 +20,8 @@ interface UseWorkbenchWindowViewOptions {
 	readonly floatingFileBarId: string | null;
 	readonly hiddenDockedAreas: WorkbenchHiddenDockedAreas;
 	readonly modes: WorkbenchFloatingAreaModes;
+	/** Whether the window's Peek shows a page now. */
+	readonly peekShown: () => boolean;
 	readonly places: WorkbenchFloatingAreaPlaces;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
 }
@@ -27,7 +29,7 @@ interface UseWorkbenchWindowViewOptions {
 /**
  * Lets a read of the window learn what the mounted Workbench draws of the shown Workspace, as it
  * draws it when the read asks: the floating windows where they stand and how they stack, the docked
- * Areas it keeps out of view, and the File Bar.
+ * Areas it keeps out of view, the File Bar, and whether the Peek shows a page over them.
  */
 export function useWorkbenchWindowView({
 	fileBarShown,
@@ -35,6 +37,7 @@ export function useWorkbenchWindowView({
 	floatingFileBarId,
 	hiddenDockedAreas,
 	modes,
+	peekShown,
 	places,
 	runtime,
 }: UseWorkbenchWindowViewOptions): void {
@@ -54,13 +57,23 @@ export function useWorkbenchWindowView({
 					hiddenAreas: hiddenDockedAreas.getSnapshot(),
 					maximizedArea: hiddenDockedAreas.maximized(),
 					overArea: hiddenDockedAreas.over(),
+					peek: peekShown(),
 					size: {
 						height: Math.round(globalThis.innerHeight),
 						width: Math.round(globalThis.innerWidth),
 					},
 				}),
 			),
-		[fileBarShown, fileBarView, floatingFileBarId, hiddenDockedAreas, modes, places, runtime],
+		[
+			fileBarShown,
+			fileBarView,
+			floatingFileBarId,
+			hiddenDockedAreas,
+			modes,
+			peekShown,
+			places,
+			runtime,
+		],
 	);
 }
 

@@ -66,7 +66,8 @@ const HUB_ELEVATED = 'hub-elevated';
  * an Agent row measures a main terminal against its Workspace instead; a web page, and a Tab that is
  * one page, name the page's machine unless both it and its Workspace are this computer. A machine
  * `machines` no longer holds is named by the start of its identity, and counts as disconnected only
- * once `catalogRead` says the saved machines were read.
+ * once `catalogRead` says the saved machines were read. Each saved machine, and this computer, also
+ * has a mark of its own.
  */
 export function serverMachineMarks(
 	snapshot: WorkbenchSnapshot,
@@ -89,7 +90,7 @@ export function serverMachineMarks(
 	const contexts = new Map<string, string>();
 	const workspaces: Record<string, WorkbenchWorkspaceMachineMark> = {};
 	const marks: {
-		-readonly [Level in Exclude<keyof WorkbenchMachineMarks, 'workspaces'>]: Record<
+		-readonly [Level in Exclude<keyof WorkbenchMachineMarks, 'machines' | 'workspaces'>]: Record<
 			string,
 			WorkbenchMachineMark
 		>;
@@ -157,5 +158,7 @@ export function serverMachineMarks(
 			}
 		}
 	}
-	return { ...marks, workspaces };
+	const known: Record<string, WorkbenchMachineMark> = { [LOCAL]: markOf(LOCAL) };
+	for (const machine of saved.keys()) known[machine] = markOf(machine);
+	return { ...marks, machines: known, workspaces };
 }

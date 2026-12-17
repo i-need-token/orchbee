@@ -68,6 +68,7 @@ import type { WorkbenchTabRowDrops } from './components/workbench-tab-bar/hooks/
 import { WorkbenchTabBar } from './components/workbench-tab-bar/WorkbenchTabBar';
 import { WorkbenchMobileBar } from './components/workbench-mobile-bar/WorkbenchMobileBar';
 import { WorkbenchTabList } from './components/workbench-tab-list/WorkbenchTabList';
+import { WorkbenchWebPeek } from './components/workbench-web-peek/WorkbenchWebPeek';
 import { NameDialog } from './components/name-dialog/NameDialog';
 import { WorkbenchWorktreeFormDialog } from './components/workbench-worktree-form-dialog/WorkbenchWorktreeFormDialog';
 import { WorkbenchWorktreeRemovalDialog } from './components/workbench-worktree-removal-dialog/WorkbenchWorktreeRemovalDialog';
@@ -157,6 +158,7 @@ import { useWebPageProfiles } from './web-pages/useWebPageProfiles';
 import { useWebPageOpening } from './web-pages/useWebPageOpening';
 import { useWebPagesSandboxed } from './web-pages/useWebPagesSandboxed';
 import { useWorkbenchWebPages } from './web-pages/useWorkbenchWebPages';
+import { useWorkbenchWebPeek } from './web-pages/useWorkbenchWebPeek';
 import type { WorkbenchTerminalMenuTarget } from './components/workbench-panel-workspace/types/panel-workspace-view';
 import type { PanelWebContent } from './components/workbench-panel-workspace/model/panel-workspace-state';
 import styles from './Workbench.module.css';
@@ -646,12 +648,29 @@ export function Workbench({
 		view.floatingAreas.places.raise(floatingFileBarId);
 	}, [fileBarFocusRequest, fileBarShown, floatingFileBarId, view.floatingAreas]);
 	const fileBarContent = fileBarColumn ?? fileBarOverlay ?? fileBarFloating;
+	const webPeek = useWorkbenchWebPeek({
+		actionRuntime,
+		coverTerminal: view.coverTerminal,
+		floatingAreaModes: view.floatingAreas.modes,
+		floatingAreaPlaces: view.floatingAreas.places,
+		openExternal,
+		otherMachines,
+		projectWorkspaceRuntime,
+		reportActionOutcome: view.reportActionOutcome,
+		scope: view.actionScope,
+		userSettings,
+		webContents: authority.webContents,
+		webPages: webPages ?? null,
+	});
+	const webPeekModel = webPeek.peek;
+	const peekShown = useMemoizedFn(() => (webPeekModel?.getSnapshot() ?? null) !== null);
 	useWorkbenchWindowView({
 		fileBarShown,
 		fileBarView: fileBarContent?.activeView ?? null,
 		floatingFileBarId,
 		hiddenDockedAreas,
 		modes: view.floatingAreas.modes,
+		peekShown,
 		places: view.floatingAreas.places,
 		runtime: projectWorkspaceRuntime,
 	});
@@ -800,6 +819,7 @@ export function Workbench({
 		actionRuntime,
 		machineMarks: machineMarks ?? undefined,
 		openExternal,
+		peek: webPeekModel,
 		platform: shortcutPlatform,
 		projectWorkspaceRuntime,
 		reportActionOutcome: view.reportActionOutcome,
@@ -1330,6 +1350,7 @@ export function Workbench({
 			machineMenu={machineMenu}
 			terminalNotifications={fileBarView?.notifications}
 			terminalFileLinks={fileBarView?.terminalFileLinks}
+			terminalWebLinks={webPeek.terminalWebLinks}
 			panelWorkspaceStore={context.panelWorkspaceStore}
 			parentActionScope={view.actionScope}
 			presentationAgentStatuses={agentPresentation.presentationAgentStatuses}
@@ -1818,6 +1839,13 @@ export function Workbench({
 				/>
 			)}
 			{movesContents ? <WorkbenchFloatDropZone float={contentFloat} /> : null}
+			{webPageHost === null ? null : (
+				<WorkbenchWebPeek
+					closeShortcut={shortcutLabelForAction(WORKBENCH_ACTION_IDS.closeActiveTerminal)}
+					host={webPageHost}
+					view={webPeek}
+				/>
+			)}
 		</div>
 	);
 	const workbench = (

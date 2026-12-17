@@ -71,12 +71,14 @@ export const WORKBENCH_ACTION_IDS = {
 	clearBrowserProfileSignIns: 'workbench.browser-profile.sign-ins.clear',
 	clearBrowserProfileSignInsConfirmed: 'workbench.browser-profile.sign-ins.clear-confirmed',
 	closeWebPageDebugConnection: 'workbench.web-page.debug-connection.close',
+	closeWebPeek: 'workbench.web-peek.close',
 	copyWebPageUrl: 'workbench.web-page.copy-url',
 	createBrowserProfile: 'workbench.browser-profile.create',
 	createWebPage: 'workbench.web-page.create',
 	deleteBrowserProfile: 'workbench.browser-profile.delete',
 	goBackWebPage: 'workbench.web-page.go-back',
 	goForwardWebPage: 'workbench.web-page.go-forward',
+	moveWebPeek: 'workbench.web-peek.move',
 	openWebPageInSystemBrowser: 'workbench.web-page.open-in-system-browser',
 	reloadWebPage: 'workbench.web-page.reload',
 	resetWebPageZoom: 'workbench.web-page.zoom.reset',
@@ -520,6 +522,23 @@ export type WorkbenchWebPageCreateInput =
 			readonly url: string;
 	  };
 
+/**
+ * Where the window's Peek moves its page into the shown Workspace: beside the Panel of the terminal
+ * that opened it, into a new Tab after that terminal's, or into a new floating window over its own
+ * place, given as shares of the terminal area, which shrinks to picture in picture for `pip`.
+ */
+export type WorkbenchWebPeekMoveInput =
+	| { readonly to: 'beside' | 'new-tab' }
+	| {
+			readonly place: {
+				readonly height: number;
+				readonly left: number;
+				readonly top: number;
+				readonly width: number;
+			};
+			readonly to: 'float' | 'pip';
+	  };
+
 /** A web page and the machine it is to run on: `local` or a saved machine. */
 export interface WorkbenchWebPageMachineInput extends WorkbenchWebPageInput {
 	readonly machine: string;
@@ -709,6 +728,8 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.clearBrowserProfileSignIns]: ActionSignature<WorkbenchBrowserProfileSignInsInput>;
 	readonly [WORKBENCH_ACTION_IDS.clearBrowserProfileSignInsConfirmed]: ActionSignature<WorkbenchBrowserProfileSignInsLeaveInput>;
 	readonly [WORKBENCH_ACTION_IDS.closeWebPageDebugConnection]: ActionSignature<WorkbenchWebPageInput>;
+	/** Closes the window's Peek, once its page agrees to be left. */
+	readonly [WORKBENCH_ACTION_IDS.closeWebPeek]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.copyWebPageUrl]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.createBrowserProfile]: ActionSignature<
 		WorkbenchBrowserProfileCreateInput,
@@ -718,6 +739,8 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.deleteBrowserProfile]: ActionSignature<WorkbenchBrowserProfileInput>;
 	readonly [WORKBENCH_ACTION_IDS.goBackWebPage]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.goForwardWebPage]: ActionSignature<WorkbenchWebPageInput>;
+	/** Leaves the page of the window's Peek that asks before it is left, after asking the person. */
+	readonly [WORKBENCH_ACTION_IDS.moveWebPeek]: ActionSignature<WorkbenchWebPeekMoveInput>;
 	readonly [WORKBENCH_ACTION_IDS.openWebPageInSystemBrowser]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.reloadWebPage]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.resetWebPageZoom]: ActionSignature<WorkbenchWebPageInput>;
@@ -1469,6 +1492,31 @@ export const workbenchWebPageInput: ActionInputValidation<WorkbenchWebPageInput>
 		isRecord(input) && isId(input['contentId'])
 			? { success: true, data: { contentId: input['contentId'] } }
 			: { success: false, code: 'expected-web-page-input' },
+};
+
+/** A share of the terminal area, from 0 to 1. */
+function isShare(value: unknown): value is number {
+	return typeof value === 'number' && value >= 0 && value <= 1;
+}
+
+export const workbenchWebPeekMoveInput: ActionInputValidation<WorkbenchWebPeekMoveInput> = {
+	name: 'WorkbenchWebPeekMoveInput',
+	parse: (input) => {
+		if (!isRecord(input)) return { success: false, code: 'expected-web-peek-move-input' };
+		const to = input['to'];
+		if (to === 'beside' || to === 'new-tab') return { success: true, data: { to } };
+		const place = input['place'];
+		if ((to !== 'float' && to !== 'pip') || !isRecord(place)) {
+			return { success: false, code: 'expected-web-peek-move-input' };
+		}
+		const height = place['height'];
+		const left = place['left'];
+		const top = place['top'];
+		const width = place['width'];
+		return isShare(height) && isShare(left) && isShare(top) && isShare(width)
+			? { success: true, data: { place: { height, left, top, width }, to } }
+			: { success: false, code: 'expected-web-peek-move-input' };
+	},
 };
 
 export const workbenchWebPageMachineInput: ActionInputValidation<WorkbenchWebPageMachineInput> = {

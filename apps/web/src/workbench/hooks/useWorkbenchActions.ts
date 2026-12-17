@@ -806,10 +806,30 @@ export function useWorkbenchActions({
 					);
 					return true;
 				}
+				case 'closeActiveTerminal': {
+					// The window's Peek closes first, wherever the keys are.
+					const closePeek = WORKBENCH_ACTION_IDS.closeWebPeek;
+					const closesPeek =
+						typedRuntime.resolveAction(closePeek, undefined, invocation)?.availability.kind ===
+						'enabled';
+					const actionId = closesPeek ? closePeek : WORKBENCH_SHORTCUTS.closeActiveTerminal.id;
+					if (
+						!closesPeek &&
+						typedRuntime.resolveAction(actionId, undefined, invocation)?.availability.kind !==
+							'enabled'
+					) {
+						return false;
+					}
+					reportActionOutcome(
+						source,
+						() => typedRuntime.execute(actionId, undefined, invocation),
+						workbenchActionNotAppliedDescriptor(actionId),
+					);
+					return true;
+				}
 				case 'newWorkspace':
 				case 'settings':
 				case 'shortcuts':
-				case 'closeActiveTerminal':
 				case 'newTerminalInCurrentDirectory':
 				case 'decreaseTerminalFontSize':
 				case 'equalizePanels':

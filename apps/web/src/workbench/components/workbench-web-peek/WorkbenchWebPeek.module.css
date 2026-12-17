@@ -1,0 +1,46 @@
+/* The Peek lies over the layout below its Tab rows, above the floating windows, where only the
+   dimmed layout and the frame take the pointer. */
+.root {
+	position: absolute;
+	z-index: var(--ob-ref-layer-overlay);
+	inset: 0;
+	pointer-events: none;
+}
+
+.scrim {
+	position: absolute;
+	inset: 0;
+	background: var(--ob-sys-color-surface-scrim-subtle);
+	pointer-events: auto;
+}
+
+/* About four fifths of the layout, in its middle. */
+.frame {
+	position: absolute;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-strong);
+	border-radius: var(--ob-ref-radius-2xl);
+	background: var(--ob-sys-color-surface-canvas);
+	box-shadow: var(--ob-sys-shadow-overlay);
+	inset: 10%;
+	pointer-events: auto;
+}
+
+.command {
+	flex: none;
+	color: var(--ob-sys-color-icon-muted);
+}
+
+/* Before Desktop names the page: its Close button, and the line of a page that loads. */
+.opening {
+	display: flex;
+	flex-direction: column;
+}
+
+.openingBar {
+	display: flex;
+	justify-content: flex-end;
+	padding: var(--ob-ref-space-1);
+}

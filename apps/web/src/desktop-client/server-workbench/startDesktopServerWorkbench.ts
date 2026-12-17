@@ -610,6 +610,9 @@ async function run(
 		// Electron names the window after its page, which the taskbar and window switcher show.
 		titleWindow: targetWindow,
 	});
+	// A Peek's page belongs to the window that shows it, which the Server knows by its record.
+	const peekClient = runtime;
+	webPages.bindClient(() => peekClient.clientId());
 	// Where the Session runs remote nodes, removing a machine stops the Session's terminals there:
 	// the page counts them, and the Session releases the machine before its record goes.
 	const terminalRuntimeSource = runtime.terminalSurfaceCapability.terminalRuntimeSource;

@@ -21,6 +21,7 @@ import {
 	registerProjectedTerminalActions,
 	type ProjectedTerminalActionTarget,
 	type ProjectedTerminalFileOpener,
+	type ProjectedTerminalWebLinks,
 } from './registerProjectedTerminalActions';
 import {
 	registerProjectedTerminalControlAction,
@@ -70,6 +71,8 @@ interface ProjectedTerminalActionCompositionOptions {
 	readonly reportResult?: ((event: ProjectedTerminalActionResultEvent) => void) | undefined;
 	readonly runtime: ActionRuntime;
 	readonly terminalScope: ActionScope;
+	/** Opens a link's or hint's web address in the window, where it shows pages. */
+	readonly webLinks?: ProjectedTerminalWebLinks | undefined;
 }
 
 /** Create the action scopes and registrations owned by one projected terminal mount. */
@@ -86,6 +89,7 @@ export function createProjectedTerminalActionComposition(
 		reportResult,
 		runtime,
 		terminalScope,
+		webLinks,
 	} = options;
 	const findScope = runtime.createScope('workbench.terminal.find', terminalScope);
 	const typedRuntime = createTypedActionRuntime<ProjectedTerminalActionCatalog>(runtime);
@@ -102,6 +106,7 @@ export function createProjectedTerminalActionComposition(
 			scope: terminalScope,
 			terminal,
 			typedRuntime,
+			...(webLinks === undefined ? {} : { webLinks }),
 		}),
 		...(control === undefined
 			? []

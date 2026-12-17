@@ -240,6 +240,7 @@ describe('Workbench search places', () => {
 		const machines: WorkbenchOtherMachinesSnapshot = {
 			marks: {
 				agents: {},
+				machines: {},
 				pages: {},
 				shown: {},
 				tabs: {},

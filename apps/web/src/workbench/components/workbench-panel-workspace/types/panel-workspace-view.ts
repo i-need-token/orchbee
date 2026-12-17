@@ -7,6 +7,7 @@ import type { WorkbenchTerminalPathDrops } from '../../../file-bar-host/Workbenc
 import type { WorkbenchTerminalSelections } from '../../../file-bar-host/WorkbenchTerminalSelections';
 import type {
 	WorkbenchPanelTerminalFileLinks,
+	WorkbenchPanelTerminalWebLinks,
 	WorkbenchTerminalNotifications,
 } from '../../../types/workbench-terminal-surface';
 import type { WorkbenchMachineMarks } from '../../../types/workbench-other-machines';
@@ -187,6 +188,11 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly onTerminalEdit?: ((presentationId: string) => void) | undefined;
 	/** Terminal file links, which open in the file overlay; absent where it is not offered. */
 	readonly terminalFileLinks?: WorkbenchPanelTerminalFileLinks | undefined;
+	/**
+	 * Terminal web links, which open in the window's Peek or the system browser; absent where the window
+	 * shows no pages.
+	 */
+	readonly terminalWebLinks?: WorkbenchPanelTerminalWebLinks | undefined;
 	readonly terminalNotifications?: WorkbenchTerminalNotifications | undefined;
 	readonly actionRuntime: ActionRuntime;
 	readonly actionScope: ActionScope;

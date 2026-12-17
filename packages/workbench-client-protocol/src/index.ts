@@ -24,6 +24,7 @@ export {
 	WORKBENCH_RESERVED_BROWSER_PROFILE_NAMES,
 	WorkbenchAgentStartProviderSchema,
 	WorkbenchBrowserProfileNameSchema,
+	WorkbenchContentIdSchema,
 	WorkbenchDirectoryPathSchema,
 	WorkbenchLabelSchema,
 	WorkbenchLaunchSelectionSchema,

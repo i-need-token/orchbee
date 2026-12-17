@@ -46,6 +46,12 @@ export interface WorkbenchMachineMarks {
 	 */
 	readonly agents: Readonly<Record<string, WorkbenchMachineMark>>;
 	/**
+	 * Each machine's mark, by its identity: `local` names this computer, a saved machine by its name and
+	 * color; one no longer saved is absent. What a level that runs nowhere in the Session names, as the
+	 * window's Peek does.
+	 */
+	readonly machines: Readonly<Record<string, WorkbenchMachineMark>>;
+	/**
 	 * A web page's machine, by its content ID, unless both the page and its Workspace are on this
 	 * computer: elsewhere `localhost` would read as this computer, and among a remote Workspace's
 	 * contents as that machine.

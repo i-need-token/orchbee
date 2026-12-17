@@ -1,3 +1,5 @@
+import { WorkbenchContentIdSchema } from '@orchbee/workbench-client-protocol';
+
 import {
 	readWorkbenchClientSelection,
 	readWorkbenchShownContentId,
@@ -32,6 +34,17 @@ const WORKBENCH_MAXIMUM_SHOWN_TABS = 16;
 
 type Reason = Extract<ServerClientViewOutcome, { readonly kind: 'rejected' }>['reason'];
 type RatioIntent = Extract<ServerClientViewControl['intent'], { readonly kind: 'set-split-ratio' }>;
+type PeekIntent = Extract<ServerClientViewControl['intent'], { readonly kind: 'peek' }>;
+
+/**
+ * Why the Peek did not show the page: the person uses the Peek; Desktop could not open the page; or
+ * the request was withdrawn, as by a later one.
+ */
+const PEEK_REFUSALS = {
+	busy: 'peek-busy',
+	refused: 'target-unavailable',
+	withdrawn: 'interrupted',
+} as const satisfies Readonly<Record<'busy' | 'refused' | 'withdrawn', Reason>>;
 
 interface Answer {
 	readonly outcome: ServerClientViewOutcome;
@@ -43,6 +56,8 @@ interface Answer {
 export interface BoundServerClientView {
 	/** Binds a view the window showed to the Server's record of it, as the TUI binds a command. */
 	bind(sample: ServerClientViewSample): Promise<ServerClientViewBinding>;
+	/** The Server's name for this window's record, once it named one; null once the view stopped. */
+	clientId(): Promise<string | null>;
 	dispose(): void;
 	/** What the window shows now, or null while that is not settled enough to report. */
 	sample(): ServerClientViewSample | null;
@@ -162,11 +177,36 @@ export function bindServerClientView({
 			view,
 		};
 	};
+	/**
+	 * Shows the page an Agent asked for in this window's Peek, over whatever the window shows, and
+	 * answers once Desktop named it; a Peek the person uses stays, and the answer says it is busy.
+	 */
+	const peek = async ({ machine, opener, profile, url }: PeekIntent): Promise<Answer> => {
+		const opening = runtime.openPeek({
+			machine,
+			profile,
+			url,
+			...(opener === undefined ? {} : { opener }),
+		});
+		if (opening === null) {
+			return { outcome: { kind: 'rejected', reason: 'projection-unavailable' }, view: null };
+		}
+		const opened = await opening;
+		if (opened.kind === 'opened') {
+			// Desktop names the page, which the protocol takes only as a content's identity.
+			const contentId = WorkbenchContentIdSchema.safeParse(opened.contentId);
+			return contentId.success
+				? { outcome: { contentId: contentId.data, kind: 'peek-opened' }, view: null }
+				: { outcome: { kind: 'rejected', reason: 'target-unavailable' }, view: null };
+		}
+		return { outcome: { kind: 'rejected', reason: PEEK_REFUSALS[opened.kind] }, view: null };
+	};
 	const execute = async ({
 		intent,
 		minimumWorkbenchRevision,
 	}: ServerClientViewControl): Promise<Answer> => {
 		if (intent.kind === 'set-split-ratio') return adjust(intent, minimumWorkbenchRevision);
+		if (intent.kind === 'peek') return peek(intent);
 		if (intent.kind === 'workspace-view') {
 			if (!(await reached(minimumWorkbenchRevision))) {
 				return {
@@ -299,6 +339,7 @@ export function bindServerClientView({
 	const stopHolds = areaCommands ? watchHeldElsewhere(runtime, clientView) : () => undefined;
 	return {
 		bind: (shown) => clientView.bind(shown),
+		clientId: () => (disposed ? Promise.resolve(null) : clientView.clientId()),
 		dispose: () => {
 			if (disposed) return;
 			disposed = true;
@@ -360,7 +401,10 @@ function watchHeldElsewhere(
 	};
 }
 
-/** Where a navigation intent asks the window to look; null for what this window does not run yet. */
+/**
+ * Where a navigation intent asks the window to look; null for what this window does not run yet. A
+ * Peek moves nothing of the layout, so it is no navigation.
+ */
 function navigationTarget(intent: ServerClientViewControl['intent']): WorkbenchClientTarget | null {
 	switch (intent.kind) {
 		case 'context':

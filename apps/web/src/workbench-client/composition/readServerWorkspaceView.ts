@@ -26,9 +26,11 @@ const FLOATING_MODES = {
 
 /**
  * What this window shows of a Workspace, as a Client view read asks: the Tab each Area of Tabs shows,
- * where the keys are, how much of each Area a person sees, how the floating windows stand, and the
- * File Bar. What the mounted Workbench does not tell reads unknown, as the Peek does until the window
- * has one. Null for a Workspace the window does not list, and for a view the protocol would refuse.
+ * where the keys are, how much of each Area a person sees, how the floating windows stand, the File
+ * Bar, and whether the window's Peek shows a page over it, which shows only over the Workspace shown
+ * and reads unknown while it does, as the view names no open Peek. What the mounted Workbench does not
+ * tell reads unknown. Null for a Workspace the window does not list, and for a view the protocol would
+ * refuse.
  */
 export function readServerWorkspaceView(
 	runtime: WorkbenchProjectWorkspaceRuntime,
@@ -54,7 +56,7 @@ export function readServerWorkspaceView(
 				: { floating: floatingView(shown ? window : null, floatingFileBar.areaId) }),
 		},
 		focus: focusOf(shown, window, areas, view.selection?.terminalContextId),
-		peek: { state: 'unknown' },
+		peek: { state: shown && window?.peek !== false ? 'unknown' : 'none' },
 		shown,
 		window: window === null ? null : { ...window.size, unit: 'pixel' },
 		workbenchRevision: view.workbenchRevision,

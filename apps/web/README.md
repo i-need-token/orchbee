@@ -374,8 +374,11 @@ Terminal link hover reads only generation/revision-pinned Host rows. When applic
 tracking owns the surface, ordinary context intent stays terminal-owned; Shift explicitly returns
 that intent to the product. The projected surface captures only the typed link target and its exact
 generation, revision, link epoch, row, and column when the Workbench menu opens. Every composition
-keeps URL activation within the `http`/`https`/`mailto` policy. A detected file or directory target
-stays inert: no composition carries a file-effects capability.
+keeps URL activation within the `http`/`https`/`mailto` policy. Where the window shows web pages, an
+`http` or `https` address opens where `terminal.open_links` sends it, in the window's Peek or the
+system browser, on the terminal's machine; an address only that machine reaches opens in the Peek.
+A detected file target opens in the file overlay where the window offers the File Bar, and stays
+inert elsewhere.
 The prepared Workbench Action revalidates the complete context immediately before selecting its
 environment-owned effect. A changed context settles as a localized blocked result without opening
 the stale target. Command-click on Apple platforms or Control-click elsewhere uses the same typed

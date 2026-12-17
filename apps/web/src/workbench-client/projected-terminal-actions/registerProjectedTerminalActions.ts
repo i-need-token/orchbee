@@ -82,6 +82,27 @@ export type ProjectedTerminalFileOpener = (
 	signal: AbortSignal,
 ) => Promise<ProjectedTerminalSideEffectResult>;
 
+/**
+ * How a window that shows pages opens the web addresses a terminal shows: the main way, as a
+ * `Ctrl`/`Cmd`+click does, or the other way, as the second item of the link's bar does.
+ */
+export interface ProjectedTerminalWebLinks {
+	/** Opens a followed web address, and settles cancelled once the signal aborts. */
+	readonly open: (
+		url: string,
+		way: 'main' | 'other',
+		signal: AbortSignal,
+	) => Promise<ProjectedTerminalSideEffectResult>;
+	/**
+	 * Where the link's bar opens the address second, and the name of the terminal's machine where only
+	 * it reaches the address, which that way then cannot open.
+	 */
+	readonly otherWay: (url: string) => {
+		readonly kind: 'orchbee' | 'system-browser';
+		readonly onlyOn: string | null;
+	};
+}
+
 export interface RegisterProjectedTerminalActionsOptions {
 	readonly clipboardActionCoordinator?: ProjectedTerminalClipboardActionCoordinator;
 	/** Lets a disabled action name the surface state that stops it. */
@@ -93,6 +114,16 @@ export interface RegisterProjectedTerminalActionsOptions {
 	readonly scope: ActionScope;
 	readonly terminal: ProjectedTerminalActionTarget;
 	readonly typedRuntime: TypedActionRuntime<ProjectedTerminalActionCatalog>;
+	/**
+	 * Opens a link's or hint's web address in the window; without it, the address goes out as an
+	 * email address does.
+	 */
+	readonly webLinks?: ProjectedTerminalWebLinks;
+}
+
+/** Whether an address is the web's, which a window that shows pages opens itself. */
+function isWebAddress(url: string): boolean {
+	return /^https?:/iu.test(url);
 }
 
 export function registerProjectedTerminalActions({
@@ -104,7 +135,17 @@ export function registerProjectedTerminalActions({
 	scope,
 	terminal,
 	typedRuntime,
+	webLinks,
 }: RegisterProjectedTerminalActionsOptions): readonly ActionDisposable[] {
+	/** Opens an address a link or hint names, the main way unless the link's bar asked for the other. */
+	const openUrl = async (
+		url: string,
+		way: 'main' | 'other',
+		signal: AbortSignal,
+	): Promise<ProjectedTerminalSideEffectResult> =>
+		webLinks !== undefined && isWebAddress(url)
+			? webLinks.open(url, way, signal)
+			: (platformEffects.openExternal?.(url) ?? terminal.openLinkAsync(url));
 	const category = {
 		id: 'terminal',
 		title: projectedTerminalMessages.actionCategory,
@@ -178,7 +219,7 @@ export function registerProjectedTerminalActions({
 							context,
 							await terminal.chooseVisibleHint(context.signal),
 							terminal,
-							platformEffects,
+							openUrl,
 						),
 				},
 				id: PROJECTED_TERMINAL_ACTION_IDS.hintsOpen,
@@ -529,8 +570,7 @@ export function registerProjectedTerminalActions({
 						if (context.signal.aborted) return { kind: 'cancelled' };
 						const result =
 							target.kind === 'url'
-								? await (platformEffects.openExternal?.(target.url) ??
-										terminal.openLinkAsync(target.url))
+								? await openUrl(target.url, input.way ?? 'main', context.signal)
 								: await (openFile?.(target, context.signal) ?? terminal.openTargetAsync(target));
 						if (result.kind === 'completed') {
 							context.markCommitted();
@@ -622,7 +662,11 @@ async function completeTerminalHintChoice(
 	context: ActionExecutionContext,
 	choice: TerminalHintChoiceResult,
 	terminal: ProjectedTerminalActionTarget,
-	platformEffects: ProjectedTerminalPlatformEffects,
+	openUrl: (
+		url: string,
+		way: 'main',
+		signal: AbortSignal,
+	) => Promise<ProjectedTerminalSideEffectResult>,
 ) {
 	switch (choice.kind) {
 		case 'cancelled':
@@ -640,8 +684,7 @@ async function completeTerminalHintChoice(
 				if (target === null) {
 					return { code: 'terminal-hint-policy-blocked', kind: 'blocked' as const };
 				}
-				const result = await (platformEffects.openExternal?.(target) ??
-					terminal.openLinkAsync(target));
+				const result = await openUrl(target, 'main', context.signal);
 				if (result.kind === 'cancelled') {
 					return { kind: 'cancelled' as const };
 				}
