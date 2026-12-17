@@ -443,6 +443,7 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 					canGoBack: message.canGoBack,
 					canGoForward: message.canGoForward,
 					card: message.card,
+					confirmsLeaving: message.confirmsLeaving,
 					debugConnection: message.debugConnection,
 					dialog: message.dialog,
 					downloads: message.downloads,

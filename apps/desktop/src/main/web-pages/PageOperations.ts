@@ -23,6 +23,7 @@ import {
 import { holdsTextExpression, TEXT_EXPRESSION } from './page-scripts';
 import { PageDebugger } from './PageDebugger';
 import { PageInteraction } from './PageInteraction';
+import { PageLeaveForecast } from './PageLeaveForecast';
 import { PagePicker, type PickedElement } from './PagePicker';
 import { PageReferences } from './PageReferences';
 import { PageRelay } from './PageRelay';
@@ -186,6 +187,8 @@ export class PageOperations {
 	/** The person's selection of an element, while one runs, and the elements picked in the load. */
 	#picker: PagePicker | null = null;
 	readonly #picks = new Map<number, number>();
+	/** Whether the page asks before it is left, foreseen while the owner wants to know ahead. */
+	#forecast: PageLeaveForecast | null = null;
 
 	constructor(owner: PageOperationsOwner, surface: PageSurface) {
 		this.#owner = owner;
@@ -204,6 +207,26 @@ export class PageOperations {
 	/** Whether the page asked before it was left in its current load. */
 	get confirmsLeaving(): boolean {
 		return this.#confirmsLeaving;
+	}
+
+	/** Whether the page would ask before it is left now, as far as it is foreseen. */
+	get foreseesAsking(): boolean {
+		return this.#forecast?.asks ?? false;
+	}
+
+	/**
+	 * Starts or stops foreseeing whether the page asks before it is left, ahead of a leave it would
+	 * refuse.
+	 */
+	foreseeLeaving(foresee: boolean): void {
+		if (foresee === (this.#forecast !== null) || this.#disposed) return;
+		if (foresee) {
+			this.#forecast = this.#forecastOf(this.#surface);
+			return;
+		}
+		this.#forecast?.end();
+		this.#forecast = null;
+		this.#owner.changed();
 	}
 
 	/** Whether the page's debug connection is open. */
@@ -272,6 +295,10 @@ export class PageOperations {
 		this.#surface = surface;
 		this.#debugger = this.#debuggerOf(surface);
 		this.#interaction = new PageInteraction(surface.contents, this.#debugger);
+		if (this.#forecast !== null) {
+			this.#forecast.end();
+			this.#forecast = this.#forecastOf(surface);
+		}
 		this.#card = surface.card?.kind ?? null;
 		this.#pending = null;
 		this.#showed = false;
@@ -427,6 +454,8 @@ export class PageOperations {
 		if (this.#disposed) return;
 		this.#disposed = true;
 		this.#picker?.end();
+		this.#forecast?.end();
+		this.#forecast = null;
 		this.closeDebugConnection();
 		for (const run of this.#runs) run.stop('closed');
 		this.#leave?.(true);
@@ -467,6 +496,12 @@ export class PageOperations {
 			},
 		);
 		return debug;
+	}
+
+	#forecastOf(surface: PageSurface): PageLeaveForecast {
+		return new PageLeaveForecast(surface.contents, this.#debugger, () => {
+			if (this.#surface === surface && !this.#disposed) this.#owner.changed();
+		});
 	}
 
 	#follow(surface: PageSurface): void {

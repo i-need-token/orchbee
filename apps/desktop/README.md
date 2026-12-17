@@ -585,7 +585,11 @@ person chose to leave it, when another Peek replaces it, which the document chec
 its document goes. Every new window of a Peek's page, a link's included, shows over it as its popup,
 so a sign-in stays within the Peek. Once the catalog lists the Peek's content, the same instance
 becomes that content where the layout shows it, without loading again, and its new windows open
-beside it from then on.
+beside it from then on. The document closes a Peek at a click outside it, which must not close a
+page that asks before it is left, so Main foresees that of the Peek's page: after the person's input
+and as the page navigates, never on a timer, it reads through the page's DevTools protocol session
+whether the document listens for `beforeunload` and the person used it, as Chromium asks only then.
+The page's state says it confirms leaving once that holds, as it says of any page once it asked.
 
 A page that asks before it is left, as `will-prevent-unload` shows, reports that it confirms leaving,
 and a navigation an operation starts there fails as unsaved. To unload a page for the Server, Main

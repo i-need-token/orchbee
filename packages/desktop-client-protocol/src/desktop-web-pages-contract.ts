@@ -427,8 +427,10 @@ const DesktopWebPageDownloadSchema = z.strictObject({
  *   forward, the zoom of what it shows, the card it shows instead of itself, the permissions it and
  *   its popups ask for, the JavaScript dialog of the topmost of them that shows one, its last
  *   downloads, the popup it shows, whether a program may connect to it through its debug
- *   connection, which the address bar shows while it is open, and whether the person selects an
- *   element of it.
+ *   connection, which the address bar shows while it is open, whether the person selects an element
+ *   of it, and whether it asks before it is left: it asked in its current load, or, for the window's
+ *   Peek page, it holds a leave check Chromium runs, as its document listens for `beforeunload` and
+ *   the person used it.
  * - That a page took the keyboard, when the document lets go of its own focused element.
  * - A still of a page the layout covers, which the document shows where the page was, below the
  *   header for a still of its popup, and answers once shown; Main then hides the page. Main sends
@@ -455,6 +457,7 @@ export const DesktopWebPagesMainMessageSchema = z.discriminatedUnion('type', [
 		canGoBack: z.boolean(),
 		canGoForward: z.boolean(),
 		card: DesktopWebPageCardSchema.nullable(),
+		confirmsLeaving: z.boolean(),
 		contentId: DesktopWebPageIdSchema,
 		debugConnection: z.boolean(),
 		dialog: DesktopWebPageDialogSchema.nullable(),
