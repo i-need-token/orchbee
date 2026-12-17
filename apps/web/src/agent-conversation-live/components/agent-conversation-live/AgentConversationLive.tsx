@@ -16,6 +16,7 @@ import {
 import type {
 	AgentConversationLiveProps,
 	LiveAnswerResult,
+	LiveConversationDraft,
 	LiveConversationFeed,
 	LiveInterfaceRefusal,
 	LiveTerminalActions,
@@ -54,12 +55,14 @@ interface TerminalWays {
 /**
  * The view's actions for a conversation whose Agent takes them through its terminal, each refusal in
  * plain words. A screen Orchbee cannot read shows the terminal inside the conversation, where the
- * person deals with it; an answer whose effect never showed stays unconfirmed, never tried again.
+ * person deals with it; an answer whose effect never showed stays unconfirmed, never tried again. The
+ * input box's draft stays with the conversation while it does not show, until it is sent.
  */
 function terminalActions(
 	intl: IntlShape,
 	feed: LiveConversationFeed,
 	terminal: LiveTerminalActions,
+	draft: LiveConversationDraft,
 	{ showTerminal, switchToTerminal, typeInTerminal }: TerminalWays,
 ): Partial<ConversationActions> {
 	const refusal = (reason: LiveInterfaceRefusal): string => {
@@ -75,7 +78,10 @@ function terminalActions(
 	return {
 		answer: async (answer) => answered(await terminal.answer(answer)),
 		dismiss: async (requestId) => answered(await terminal.dismiss(requestId)),
+		readDraft: () => Promise.resolve(draft.read()),
 		send: async (message) => {
+			// The input box puts a message that is not sent back into the draft.
+			draft.write('');
 			const result = await terminal.send(message);
 			switch (result.kind) {
 				case 'done':
@@ -105,6 +111,10 @@ function terminalActions(
 			return Promise.resolve(DONE);
 		},
 		...(typeInTerminal === null ? {} : { typeInTerminal }),
+		writeDraft: (text) => {
+			draft.write(text);
+			return Promise.resolve(DONE);
+		},
 	};
 }
 
@@ -115,6 +125,7 @@ function terminalActions(
  */
 export function AgentConversationLive({
 	conversation,
+	draft,
 	feed,
 	focusRequest,
 	hoverless,
@@ -144,7 +155,7 @@ export function AgentConversationLive({
 			terminal === null
 				? feed
 				: {
-						actions: terminalActions(intl, feed, terminal, {
+						actions: terminalActions(intl, feed, terminal, draft, {
 							showTerminal,
 							switchToTerminal,
 							typeInTerminal,
@@ -153,7 +164,7 @@ export function AgentConversationLive({
 						now: feed.now,
 						subscribe: feed.subscribe,
 					},
-		[feed, intl, showTerminal, switchToTerminal, terminal, typeInTerminal],
+		[draft, feed, intl, showTerminal, switchToTerminal, terminal, typeInTerminal],
 	);
 	return (
 		<AgentConversationView

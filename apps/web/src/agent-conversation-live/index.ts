@@ -3,6 +3,7 @@ export type {
 	LiveAskedIn,
 	LiveConversation,
 	LiveConversationActivity,
+	LiveConversationDraft,
 	LiveConversationFeed,
 	LiveConversationPorts,
 	LiveInterfaceAct,

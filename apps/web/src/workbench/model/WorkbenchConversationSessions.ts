@@ -5,6 +5,7 @@ import {
 	type AgentConversationLiveModule,
 	type LiveConversation,
 	type LiveConversationActivity,
+	type LiveConversationDraft,
 	type LiveConversationFeed,
 	type LiveInterfaceAct,
 } from '../../agent-conversation-live';
@@ -38,6 +39,8 @@ export type WorkbenchConversationShown =
 	| {
 			readonly kind: 'shown';
 			readonly conversation: LiveConversation;
+			/** What the person typed in the conversation's input box and has not sent. */
+			readonly draft: LiveConversationDraft;
 			readonly feed: LiveConversationFeed;
 			readonly module: AgentConversationLiveModule;
 	  };
@@ -114,9 +117,47 @@ class ConversationChunk {
 	}
 }
 
+/**
+ * What the person typed in each conversation's input box and has not sent, by terminal and
+ * conversation, kept in the window's memory only, so that it is there again when the conversation
+ * shows again; nothing stores it, and it goes with the window.
+ */
+class ConversationDrafts {
+	readonly #drafts = new Map<string, string>();
+
+	/** The draft of the conversation `key` names at each read and write. */
+	of(key: () => string): LiveConversationDraft {
+		return {
+			read: () => this.#drafts.get(key()) ?? '',
+			write: (text) => {
+				if (text === '') this.#drafts.delete(key());
+				else this.#drafts.set(key(), text);
+			},
+		};
+	}
+
+	/** Moves a draft to another key, which keeps its own where it has one. */
+	move(from: string, to: string): void {
+		const text = this.#drafts.get(from);
+		this.#drafts.delete(from);
+		if (text !== undefined && !this.#drafts.has(to)) this.#drafts.set(to, text);
+	}
+
+	clear(): void {
+		this.#drafts.clear();
+	}
+}
+
+/** The key of the draft of the conversation `id` in a terminal, or of its conversation before one. */
+function draftKey(presentationId: TerminalPresentationId, id: string | null): string {
+	return id === null ? `${presentationId}\n` : `${presentationId}\n${id}`;
+}
+
 /** The conversation read now: its ID, null for one before the Agent's first message. */
 interface OpenConversation {
 	id: string | null;
+	/** Its draft, which a view gone with the conversation still writes as the view goes. */
+	readonly draft: LiveConversationDraft;
 	readonly live: LiveConversation;
 	readonly stop: () => void;
 }
@@ -142,6 +183,7 @@ class WorkbenchConversationSession {
 	readonly #chunk: ConversationChunk;
 	#closed = false;
 	#conversation: OpenConversation | null = null;
+	readonly #drafts: ConversationDrafts;
 	readonly #follow: WorkbenchAgentConversationFollow;
 	#holds = 0;
 	readonly #interfaces: WorkbenchAgentInterfaces | undefined;
@@ -159,6 +201,7 @@ class WorkbenchConversationSession {
 	constructor(
 		ports: ConversationPorts,
 		chunk: ConversationChunk,
+		drafts: ConversationDrafts,
 		presentationId: TerminalPresentationId,
 		start: {
 			readonly activity: LiveConversationActivity;
@@ -170,6 +213,7 @@ class WorkbenchConversationSession {
 		this.#act = act === undefined ? null : (intent) => act(presentationId, intent);
 		this.#activity = start.activity;
 		this.#chunk = chunk;
+		this.#drafts = drafts;
 		this.#interfaces = ports.interfaces;
 		this.#presentationId = presentationId;
 		this.#provider = start.provider;
@@ -295,7 +339,10 @@ class WorkbenchConversationSession {
 		const id = followed.kind === 'located' ? followed.conversationId : null;
 		const current = this.#conversation;
 		// The conversation shown before the first message goes on in the record that message starts.
-		if (current?.id === null && id !== null && this.#acts()) current.id = id;
+		if (current?.id === null && id !== null && this.#acts()) {
+			this.#drafts.move(draftKey(this.#presentationId, null), draftKey(this.#presentationId, id));
+			current.id = id;
+		}
 		if (current !== null && current.id !== id) this.#endConversation();
 		const module = this.#chunk.module();
 		if (module === null) return this.#chunk.failed ? LOAD_FAILED : OPENING;
@@ -307,7 +354,14 @@ class WorkbenchConversationSession {
 				context: { id, workspace: this.#workspace },
 				source: followed.kind === 'located' ? followed.provider : 'antigravity',
 			});
-			conversation = { id, live, stop: live.subscribe(() => this.#refresh()) };
+			const presentationId = this.#presentationId;
+			const opened: OpenConversation = {
+				draft: this.#drafts.of(() => draftKey(presentationId, opened.id)),
+				id,
+				live,
+				stop: live.subscribe(() => this.#refresh()),
+			};
+			conversation = opened;
 			this.#conversation = conversation;
 			const watched = this.#watch;
 			if (watched !== null) live.setInterface(watched.watch.getSnapshot());
@@ -332,7 +386,13 @@ class WorkbenchConversationSession {
 			shown.conversation === conversation.live &&
 			shown.feed === reading.feed
 			? shown
-			: { conversation: conversation.live, feed: reading.feed, kind: 'shown', module };
+			: {
+					conversation: conversation.live,
+					draft: conversation.draft,
+					feed: reading.feed,
+					kind: 'shown',
+					module,
+				};
 	}
 
 	#endConversation(): void {
@@ -353,10 +413,12 @@ class WorkbenchConversationSession {
 /**
  * The window's conversations of the Agents in its terminals, each read only while a Panel shows it.
  * The record's bytes come from the Agent's machine each time; what is read stays in memory only while
- * a Panel holds it.
+ * a Panel holds it. What the person typed in a conversation's input box and has not sent stays in the
+ * window's memory until they send it, as long as the window lasts.
  */
 export class WorkbenchConversationSessions {
 	readonly #chunk = new ConversationChunk();
+	readonly #drafts = new ConversationDrafts();
 	readonly #ports: ConversationPorts;
 	readonly #sessions = new Map<string, WorkbenchConversationSession>();
 
@@ -386,7 +448,13 @@ export class WorkbenchConversationSessions {
 	): WorkbenchConversationHold {
 		let session = this.#sessions.get(presentationId);
 		if (session === undefined) {
-			session = new WorkbenchConversationSession(this.#ports, this.#chunk, presentationId, start);
+			session = new WorkbenchConversationSession(
+				this.#ports,
+				this.#chunk,
+				this.#drafts,
+				presentationId,
+				start,
+			);
 			this.#sessions.set(presentationId, session);
 		}
 		const held = session;
@@ -412,5 +480,6 @@ export class WorkbenchConversationSessions {
 	dispose(): void {
 		for (const session of this.#sessions.values()) session.close();
 		this.#sessions.clear();
+		this.#drafts.clear();
 	}
 }

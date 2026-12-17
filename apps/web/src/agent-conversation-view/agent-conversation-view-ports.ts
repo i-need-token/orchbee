@@ -109,7 +109,10 @@ export interface ConversationActions {
 	readonly removeQueued: (messageId: string) => Promise<ConversationActionResult>;
 	readonly sendQueuedNow: (messageId: string) => Promise<ConversationActionResult>;
 	readonly stopBackground: (taskId: string) => Promise<ConversationActionResult>;
-	/** The draft the Agent's own input box holds, which the view's input box shares. */
+	/**
+	 * The draft of the view's input box, which the conversation keeps while the box does not show: the
+	 * Agent's own input box where the Agent shares it, else the client's memory.
+	 */
 	readonly readDraft: () => Promise<string>;
 	readonly writeDraft: (text: string) => Promise<ConversationActionResult>;
 	readonly openFile: (path: string, line: number | null) => Promise<ConversationActionResult>;

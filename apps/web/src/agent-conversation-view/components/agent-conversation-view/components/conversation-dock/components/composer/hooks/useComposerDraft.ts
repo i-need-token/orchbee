@@ -2,21 +2,24 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useEffect, useRef } from 'react';
 
 import type { ConversationActions } from '../../../../../../../agent-conversation-view-ports';
+import { joinBefore } from '../utils/composer-text';
 
-/** How long typing pauses before the input box writes its draft to the Agent's. */
+/** How long typing pauses before the input box writes its draft. */
 const WRITE_DELAY_MS = 400;
 
 interface ComposerDraft {
-	/** Writes `text` to the Agent's draft once typing pauses. */
+	/** Writes `text` as the draft once typing pauses. */
 	readonly change: (text: string) => void;
-	/** Drops a write still waiting, as for text just sent, which leaves the Agent's own box empty. */
+	/** Drops a write still waiting, as for text just sent, which leaves the draft empty. */
 	readonly drop: () => void;
+	/** Puts `text` before the draft, as for a message taken back once the box has gone. */
+	readonly keep: (text: string) => void;
 }
 
 /**
- * The input box's draft, which is the Agent's own: read once the box shows, unless the person typed
- * first, written once typing pauses, and written at once when the box goes, so switching away and back
- * keeps it.
+ * The input box's draft, which the conversation keeps while the box does not show: read once the box
+ * shows, unless the person typed first, written once typing pauses, and written at once when the box
+ * goes, so switching away and back keeps it.
  */
 export function useComposerDraft(
 	actions: Pick<Partial<ConversationActions>, 'readDraft' | 'writeDraft'>,
@@ -48,6 +51,13 @@ export function useComposerDraft(
 		};
 	});
 	const read = useMemoizedFn(() => actions.readDraft?.() ?? Promise.resolve(''));
+	const keep = useMemoizedFn((text: string) => {
+		if (actions.writeDraft === undefined) return;
+		read()
+			.then((saved) => write(joinBefore(text, saved)))
+			// A draft that cannot be read is not written over.
+			.catch(() => undefined);
+	});
 	useEffect(() => {
 		let shown = true;
 		read()
@@ -61,5 +71,5 @@ export function useComposerDraft(
 			flush();
 		};
 	}, [flush, read, restore]);
-	return { change, drop };
+	return { change, drop, keep };
 }

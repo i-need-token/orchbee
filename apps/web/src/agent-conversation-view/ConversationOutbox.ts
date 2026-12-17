@@ -56,10 +56,14 @@ export class ConversationOutbox {
 		for (const listener of this.#listeners) listener();
 	}
 
-	/** Takes the message back into the input box: what was sent, or `text` where this view did not send it. */
-	putBack(localId: string, text: string): void {
+	/**
+	 * Takes the message back into the input box: what was sent, or `text` where this view did not send
+	 * it. False where no input box shows to take it, as after the view went.
+	 */
+	putBack(localId: string, text: string): boolean {
 		const message = this.#sent.get(localId) ?? { attachments: [], text };
 		this.withdraw(localId);
 		this.#composer?.restore(message);
+		return this.#composer !== null;
 	}
 }
