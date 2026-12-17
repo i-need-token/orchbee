@@ -1443,7 +1443,9 @@ the reference belongs to an earlier load, `auth-required`, `page-unsaved`, `page
 on, with the `cause` it last had, `hidden`, `disabled`, `covered` or `detached`, which no other
 reason carries; `input-invalid` when the input cannot apply to the page: an unknown key, a target
 that is no select or lacks the option, several values for a select of one, or a step back or forward
-with no history; `desktop-not-running`, `desktop-elsewhere`, `timed-out`, `outcome-unknown` when the
+with no history; `dialog-open` when a dialog the page opened waits for the person, and the page
+runs nothing until it closes; `desktop-not-running`, `desktop-elsewhere`, `timed-out`,
+`outcome-unknown` when the
 page host ended before it answered an operation that acts, which may have run,
 `agent-pages-disabled`, `denied` or `unavailable`. A result may carry `raised`, what the page raised
 while the operation ran, in order and at most 16 of them: a `dialog` with its kind in `dialog`,
