@@ -4560,6 +4560,20 @@
 			"required": ["kind"],
 			"additionalProperties": false
 		},
+		"contentFloatDestination": {
+			"$comment": "A new floating Area for a content; raised has every window show it as a window from the start, as a command asks, instead of as picture in picture.",
+			"type": "object",
+			"properties": {
+				"kind": {
+					"const": "float"
+				},
+				"raised": {
+					"type": "boolean"
+				}
+			},
+			"required": ["kind"],
+			"additionalProperties": false
+		},
 		"contentMoveDestination": {
 			"$comment": "Where content.move puts a content; an omitted terminalContextId is the source's. A drop on a Panel's center sends new-tab with that Panel's Area and the boundary after its current Tab.",
 			"oneOf": [
@@ -4605,7 +4619,7 @@
 					"additionalProperties": false
 				},
 				{
-					"$ref": "#/$defs/floatDestination"
+					"$ref": "#/$defs/contentFloatDestination"
 				}
 			]
 		},
@@ -4778,7 +4792,7 @@
 					"additionalProperties": false
 				},
 				{
-					"$ref": "#/$defs/floatDestination"
+					"$ref": "#/$defs/contentFloatDestination"
 				}
 			]
 		},

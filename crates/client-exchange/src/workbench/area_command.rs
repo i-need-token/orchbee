@@ -439,7 +439,7 @@ fn lands_at(
             terminal_context_id,
             ..
         } => terminal_context_id.as_ref().unwrap_or(source) == context,
-        WorkbenchContentMoveDestination::Float {} => context != source,
+        WorkbenchContentMoveDestination::Float { .. } => context != source,
     }
 }
 

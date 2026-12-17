@@ -34,6 +34,7 @@ fn session(restarted: bool) -> Snapshot {
     session.navigation.workspaces[0].layout = Some(WorkspaceLayout {
         floating: vec![FloatingArea::Tabs {
             terminal_context_id: context_id(FLOATING),
+            raised: false,
         }],
         root: AreaNode::Tabs {
             terminal_context_id: context_id(DOCKED),

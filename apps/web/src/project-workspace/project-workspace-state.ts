@@ -45,6 +45,11 @@ export interface WorkbenchWorkspace {
 	readonly layout?: WorkbenchDockedArea | undefined;
 	readonly name: string;
 	readonly projectId: string | null;
+	/**
+	 * Its floating Areas a command opened for every window to show, by their terminal contexts; absent
+	 * for none.
+	 */
+	readonly raisedTerminalContextIds?: readonly string[] | undefined;
 	readonly terminalContextId: string;
 }
 

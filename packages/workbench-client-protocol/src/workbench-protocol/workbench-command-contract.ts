@@ -264,6 +264,14 @@ const WorkbenchPanelTerminalTargetSchema = z.discriminatedUnion('kind', [
 const WorkbenchFloatDestinationSchema = z.strictObject({ kind: z.literal('float') }).readonly();
 
 /**
+ * A new floating Area for a content, with whether every window shows it as a window from the start, as
+ * a command asks, instead of as picture in picture.
+ */
+const WorkbenchContentFloatDestinationSchema = z
+	.strictObject({ kind: z.literal('float'), raised: z.boolean().optional() })
+	.readonly();
+
+/**
  * A new Tab's place: a boundary among its Area's Tabs before the move, counting a source Tab the
  * move closes. Sent only to a Server that lists `workbench-areas`; absent appends.
  */
@@ -291,7 +299,7 @@ const WorkbenchContentMoveDestinationSchema = z.discriminatedUnion('kind', [
 			index: WorkbenchNewTabIndexSchema.optional(),
 		})
 		.readonly(),
-	WorkbenchFloatDestinationSchema,
+	WorkbenchContentFloatDestinationSchema,
 ]);
 
 /** An Area of a Workspace: an Area of Tabs by its Terminal Context, or the Workspace's one File Bar. */
@@ -370,7 +378,7 @@ const WorkbenchWebOpenDestinationSchema = z.discriminatedUnion('kind', [
 		})
 		.readonly(),
 	WorkbenchNewContentTabDestinationSchema,
-	WorkbenchFloatDestinationSchema,
+	WorkbenchContentFloatDestinationSchema,
 ]);
 
 const panelContent = {

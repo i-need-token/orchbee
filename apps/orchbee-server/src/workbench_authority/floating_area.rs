@@ -28,14 +28,16 @@ pub(super) fn terminal_context_id(
 }
 
 /// Adds an empty floating Area of Tabs to the Workspace holding `anchor`, from the identities that
-/// end at `last_identity`. A Workspace without a layout first takes the one it shows: its one Area
-/// of Tabs with the File Bar on its right.
+/// end at `last_identity`, `raised` in every window when a command asks for that. A Workspace
+/// without a layout first takes the one it shows: its one Area of Tabs with the File Bar on its
+/// right.
 pub(super) fn open(
     candidate: &mut Snapshot,
     anchor: &WorkbenchTerminalContextId,
     last_identity: u128,
+    raised: bool,
 ) -> Result<WorkbenchTerminalContextId, PlanFailure> {
-    open_below(candidate, anchor, last_identity - 1)
+    open_below(candidate, anchor, last_identity - 1, raised)
 }
 
 /// Adds an empty floating Area of Tabs for Tabs that move in, as [`open`] does from the identities
@@ -45,7 +47,7 @@ pub(super) fn open_for_tabs(
     anchor: &WorkbenchTerminalContextId,
     last_identity: u128,
 ) -> Result<WorkbenchTerminalContextId, PlanFailure> {
-    open_below(candidate, anchor, last_identity)
+    open_below(candidate, anchor, last_identity, false)
 }
 
 /// Opens the Area with the Terminal Context `context_identity` and takes the identities below it for
@@ -54,6 +56,7 @@ fn open_below(
     candidate: &mut Snapshot,
     anchor: &WorkbenchTerminalContextId,
     context_identity: u128,
+    raised: bool,
 ) -> Result<WorkbenchTerminalContextId, PlanFailure> {
     let terminal_context_id = parse(WorkbenchTerminalContextId::parse, context_identity)?;
     let workspace = candidate
@@ -81,6 +84,7 @@ fn open_below(
         .floating
         .push(FloatingArea::Tabs {
             terminal_context_id: terminal_context_id.clone(),
+            raised,
         });
     candidate.terminal_contexts.push(TerminalContext {
         groups: Vec::new(),

@@ -846,7 +846,7 @@
 		"floatingArea": {
 			"oneOf": [
 				{
-					"$ref": "#/$defs/tabsArea"
+					"$ref": "#/$defs/floatingTabsArea"
 				},
 				{
 					"$ref": "#/$defs/floatingFileBarArea"
@@ -860,6 +860,23 @@
 			"properties": {
 				"kind": {
 					"const": "tabs"
+				},
+				"terminalContextId": {
+					"$ref": "#/$defs/terminalContextId"
+				}
+			}
+		},
+		"floatingTabsArea": {
+			"$comment": "raised marks an Area a command opened for every window to show: a window it appears in while that window runs shows it as a window; absent, as a person's float, it starts elsewhere as picture in picture.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "terminalContextId"],
+			"properties": {
+				"kind": {
+					"const": "tabs"
+				},
+				"raised": {
+					"type": "boolean"
 				},
 				"terminalContextId": {
 					"$ref": "#/$defs/terminalContextId"

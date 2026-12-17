@@ -109,6 +109,7 @@ impl Shared<'_> {
         match area {
             FloatingArea::Tabs {
                 terminal_context_id,
+                ..
             } => self.tabs(terminal_context_id),
             FloatingArea::FileBar { area_id, side } => {
                 json!({"kind": "file-bar", "areaId": area_id, "side": side})

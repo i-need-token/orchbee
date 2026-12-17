@@ -288,7 +288,7 @@ fn prepare(
                 index: None,
             }
         }
-        (BrowserPlacement::Float, _) => WorkbenchWebOpenDestination::Float {},
+        (BrowserPlacement::Float, _) => WorkbenchWebOpenDestination::Float { raised: true },
         // The parser admits beside only from a Panel, and a Peek never reaches the layout.
         (BrowserPlacement::Beside | BrowserPlacement::Peek, _) => {
             return Err(Failure::new(FailureKind::InternalFailure));

@@ -437,7 +437,7 @@ impl PendingPanelCommit {
                     destination: WorkbenchPanelRelocateDestination::Float {},
                 }
                 | PanelIntent::ContentMove {
-                    destination: WorkbenchContentMoveDestination::Float {},
+                    destination: WorkbenchContentMoveDestination::Float { .. },
                     ..
                 }
                 | PanelIntent::TabRelocate {

@@ -304,7 +304,7 @@ pub fn classify_web_outcome(
                         ..
                     } => target == &terminal_context_id,
                     WorkbenchWebOpenDestination::Beside { .. } => true,
-                    WorkbenchWebOpenDestination::Float {} => false,
+                    WorkbenchWebOpenDestination::Float { .. } => false,
                 } =>
             {
                 Commit::WebContentExisting {
@@ -367,7 +367,7 @@ fn shown_where(
                 && fallback.is_none()
                 && terminal_context_id == context
         }
-        WorkbenchWebOpenDestination::Float {} => {
+        WorkbenchWebOpenDestination::Float { .. } => {
             placed == WebContentPlacement::Float && fallback.is_none()
         }
         WorkbenchWebOpenDestination::Beside {

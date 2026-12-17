@@ -211,6 +211,7 @@ pub(super) fn floating_area(
     match area {
         FloatingArea::Tabs {
             terminal_context_id,
+            ..
         } => tabs(terminal_context_id),
         FloatingArea::FileBar { area_id, side } => {
             json!({"type":"file-bar","areaId":area_id,"side":side})

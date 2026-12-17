@@ -683,7 +683,17 @@ export function useWorkbench({
 		() => guardFileContentCloses(authority, projectWorkspaceRuntime),
 		[authority, projectWorkspaceRuntime],
 	);
-	const [floatingAreaModes] = React.useState(() => new WorkbenchFloatingAreaModes());
+	const [floatingAreaModes] = React.useState(
+		() =>
+			new WorkbenchFloatingAreaModes(
+				() =>
+					new Set(
+						projectWorkspaceRuntime
+							.getSnapshot()
+							.workspaces.flatMap((workspace) => workspace.raisedTerminalContextIds ?? []),
+					),
+			),
+	);
 	const [hiddenDockedAreas] = React.useState(() => new WorkbenchHiddenDockedAreas());
 	const authorityNotice = useWorkbenchAuthorityNotice(
 		guardedAuthority,
