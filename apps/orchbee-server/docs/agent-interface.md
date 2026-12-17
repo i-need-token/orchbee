@@ -2,15 +2,16 @@
 
 The conversation view lets a person act on an Agent through the Agent's own interface: send a
 message, stop a turn, answer a question, choose an option of a confirmation, approve or refuse a
-sub-agent's request, compact the conversation. The Server carries out each such intent by typing
-the Agent's own keys into its terminal, and reads what the Agent shows into surfaces the view
-draws as cards. This reference owns the rules of that typing and reading: when a key may go in,
-how a screen is read, and what an answer means. The rules are the module `agent_interface`, which
-is pure; `local_terminal_service/agent_interface.rs` reads screens through the screen sampler and
-types through the Worker. The [Workbench contract](../../../schemas/workbench/README.md) owns the
-`interface-act` request, the `interface` stream and their answers, and the Terminal Host's
-[runtime model](../../terminal-host/docs/runtime-model.md#screen-gated-input) owns the region gate
-each key passes.
+sub-agent's request, compact the conversation, switch the Agent's mode. The Server carries out
+each such intent by typing the Agent's own keys into its terminal, and reads what the Agent shows
+into surfaces the view draws as cards. This reference owns the rules of that typing and reading:
+when a key may go in, how a screen is read, and what an answer means. The rules are the module
+`agent_interface`, which is pure; `local_terminal_service/agent_interface.rs` reads screens
+through the screen sampler and types through the Worker. The [Workbench
+contract](../../../schemas/workbench/README.md) owns the `interface-act` request, the `interface`
+stream and their answers, and the Terminal Host's [runtime
+model](../../terminal-host/docs/runtime-model.md#screen-gated-input) owns the region gate each key
+passes.
 
 ## What it never does
 
@@ -26,9 +27,10 @@ each key passes.
 - **No change to a draft.** A draft in the prompt box is the person's: an intent that would
   have to type over it answers `draft-present`.
 - **No change to the Agent.** It adds no launch argument, writes no Agent setting and changes no
-  keybinding. Each key is the one the Agent's own hint names, so a person's bindings are
-  followed. An option that writes the Agent's settings is offered as the Agent shows it, but tests
-  never choose one.
+  keybinding. Each key is the one the Agent's own hint names, so a person's bindings are followed;
+  where no hint names a key, as for agy's modes, the Agent's own files must show what it does. An
+  option that writes the Agent's settings is offered as the Agent shows it, but tests never choose
+  one.
 
 ## Keys and gates
 
@@ -93,10 +95,11 @@ with line breaks in place of spaces. A row that names the key of an intent is ne
 the edge takes the key, the surface reads `unknown`. The words a person sees are joined again by
 the Agent's own wrapping, so a label reads the same at every width.
 
-The Server does not yet learn the version of the Agent it reads, because the Agent draws none on
-its screen. An unknown version is read only by surfaces whose range has no upper bound, and the
-whole-match rule keeps a changed screen from matching an old surface. A new Agent version gets its
-scripts only after a compatibility check:
+The Server takes the version from the run's own files, as [below](#antigravity-cli) for agy, and
+never from the screen. Only surfaces whose range holds a known version are read. A version no file
+tells is unknown and is read only by surfaces whose range has no upper bound; the whole-match rule
+keeps a changed screen from matching an old surface. A new Agent version gets its scripts only
+after a compatibility check:
 
 1. Record each surface at 48, 80, 120 and 200 columns in both render modes, replace every
    personal detail and conversation text with made-up text, and add the screens as fixtures beside
@@ -116,6 +119,11 @@ scripts only after a compatibility check:
 
 Measured on agy 1.5.32 under Windows:
 
+- Every run writes a log of its own as it starts, in `~/.gemini/antigravity-cli/log`, and names its
+  process id and its version in the first lines. The Server opens only the logs made as the run
+  started, reads the first 4 KiB of each, and keeps nothing but the version: that of the one log
+  that names the run's process. With no such log, or several, the version is unknown. So it is for
+  a run started with another home or `--log-file`, or on another machine.
 - A digit in a confirmation or a question chooses that option and submits it. Choosing the
   option that writes an answer opens a `Your answer:` field in the question.
 - Questions asked together are one form, shown one at a time. An answer goes on to the next
@@ -153,6 +161,18 @@ Measured on agy 1.5.32 under Windows:
   numbers move on their own.
 - A message that starts with `/` opens the command menu instead of sending text, so `send`
   refuses one as `unsupported`.
+- Shift+Tab goes from the default mode to `accept-edits`, `auto` where the account has it, `plan`
+  and back, while a turn runs too. The footer names every mode but the default one, before the
+  model, and leaves both out where the row has no room; the hint in an empty prompt box then still
+  names the mode until something is typed. `mode` presses the key until the wanted mode shows, and
+  reads the mode after every press. When the modes come round without it, agy is back in the mode
+  it began in and the intent ends as `unsupported`; one stopped on the way leaves agy in the mode
+  it then shows.
+- agy's text for that key is fixed, so it does not prove a person's binding. `mode` presses the
+  key only for a run whose log this machine holds, and only while
+  `~/.gemini/antigravity-cli/keybindings.json` is absent, or gives Shift+Tab to `cli.cycle_mode`
+  alone and was last written before the run began, because agy reads it only as it starts.
+  Otherwise the intent is `unsupported` before any key.
 - `compact` pastes `/compact` into an idle, empty prompt box, which opens the command menu with
   `/compact` marked, and presses Enter only while the menu still marks it. agy then shows
   `Compacting conversation…` with the cancel key in its footer, and `stop` cancels the compaction

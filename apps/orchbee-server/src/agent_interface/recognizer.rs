@@ -13,8 +13,8 @@ use regex::{Regex, RegexBuilder};
 use serde::Deserialize;
 
 use super::{
-    Choice, Composer, Dialog, DialogKind, Main, Menu, Notice, OptionMeaning, PageRequest, Question,
-    Queued, Reading, Screen, SubagentPage, SubagentRequest, Surface,
+    Choice, Composer, Dialog, DialogKind, Main, Menu, Mode, Notice, OptionMeaning, PageRequest,
+    Question, Queued, Reading, Screen, SubagentPage, SubagentRequest, Surface,
 };
 use crate::agent_screen::Version;
 
@@ -31,15 +31,25 @@ const REQUEST: &str = "  ⚠ Approval Required";
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawFile {
-    /// Hints agy draws in an empty prompt box, as the box shows them.
     #[serde(default)]
-    placeholders: Vec<String>,
+    placeholders: Vec<Placeholder>,
+    /// The thinking efforts agy names after a model that has them.
+    #[serde(default)]
+    efforts: Vec<String>,
     #[serde(default)]
     fragments: BTreeMap<String, String>,
     /// Lines agy's runtime prints over the prompt box, which the box reads without.
     #[serde(default)]
     stray: Vec<strays::Stray>,
     surface: Vec<RawSurface>,
+}
+
+/// A hint agy draws in an empty prompt box, as the box shows it, and the mode it names.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Placeholder {
+    text: String,
+    mode: Mode,
 }
 
 #[derive(Deserialize)]
@@ -104,7 +114,8 @@ struct Compiled {
 
 /// Every bundled recognizer, checked once and compiled per screen width on first use.
 pub(crate) struct Recognizers {
-    placeholders: Vec<String>,
+    placeholders: Vec<Placeholder>,
+    efforts: Vec<String>,
     strays: Vec<strays::Stray>,
     surfaces: Vec<SurfaceSpec>,
     compiled: Mutex<Vec<Arc<Compiled>>>,
@@ -167,7 +178,8 @@ fn names_fragment(text: &str) -> bool {
 
 /// What one recognizer file declares, checked.
 struct Parsed {
-    placeholders: Vec<String>,
+    placeholders: Vec<Placeholder>,
+    efforts: Vec<String>,
     strays: Vec<strays::Stray>,
     surfaces: Vec<SurfaceSpec>,
 }
@@ -263,6 +275,7 @@ fn parse(source: &str) -> Result<Parsed, String> {
     }
     Ok(Parsed {
         placeholders: raw.placeholders,
+        efforts: raw.efforts,
         strays: raw.stray,
         surfaces,
     })
@@ -321,11 +334,13 @@ impl Recognizers {
     pub(crate) fn bundled() -> Result<Self, String> {
         let Parsed {
             placeholders,
+            efforts,
             strays,
             surfaces,
         } = parse(ANTIGRAVITY)?;
         Ok(Self {
             placeholders,
+            efforts,
             strays,
             surfaces,
             compiled: Mutex::new(Vec::new()),
@@ -418,7 +433,12 @@ impl Recognizers {
         let surface_read = match surface.kind {
             Kind::Main | Kind::SlashMenu => {
                 let composer_rows = range("composer")?;
-                let composer = self.composer(&lines("composer"), composer_rows.start, screen)?;
+                let (composer, hinted) =
+                    self.composer(&lines("composer"), composer_rows.start, screen)?;
+                let (named, model) = text("setup")
+                    .or_else(|| text("setup_alone"))
+                    .and_then(|drawn| self.setup(drawn))
+                    .unzip();
                 Surface::Main(Main {
                     composer,
                     activity: text("activity").map(str::to_owned),
@@ -448,6 +468,11 @@ impl Recognizers {
                         }
                         _ => None,
                     },
+                    // The footer and the hint agree, unless agy is between two drawings.
+                    mode: named
+                        .or(hinted)
+                        .filter(|mode| hinted.is_none_or(|hinted| hinted == *mode)),
+                    model,
                 })
             }
             Kind::Command | Kind::FileWrite | Kind::Trust => {
@@ -561,33 +586,77 @@ impl Recognizers {
         })
     }
 
-    /// The prompt box's rows read as empty, a placeholder or a draft. A placeholder is one of
-    /// agy's hints, whole or cut with `...`, with the cursor where the text would start.
-    fn composer(&self, rows: &[String], row: usize, screen: &Screen<'_>) -> Option<Composer> {
+    /// The mode and the model the footer's right part names. A model spelled like a mode or an
+    /// effort could be taken for one, so such a part tells neither.
+    fn setup(&self, drawn: &str) -> Option<(Mode, String)> {
+        let counts = |part: &str| {
+            part == "/tasks"
+                || [" subagent(s)", " task(s)"].iter().any(|what| {
+                    part.strip_suffix(what)
+                        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+                })
+        };
+        let mode = |part: &str| match part {
+            "accept-edits" => Some(Mode::AcceptEdits),
+            "auto" => Some(Mode::Auto),
+            "plan" => Some(Mode::Plan),
+            _ => None,
+        };
+        let effort = |part: &str| self.efforts.iter().any(|effort| effort == part);
+        let mut parts: Vec<&str> = drawn.split(" · ").collect();
+        while parts.last().is_some_and(|part| counts(part)) {
+            parts.pop();
+        }
+        let named = parts.first().copied().and_then(mode);
+        let parts = &parts[usize::from(named.is_some())..];
+        let model = match parts {
+            [model] => model,
+            [model, level] if effort(level) => model,
+            _ => return None,
+        };
+        (!model.is_empty() && !effort(model) && mode(model).is_none())
+            .then(|| (named.unwrap_or(Mode::Default), parts.join(" · ")))
+    }
+
+    /// The prompt box's rows read as empty, a placeholder or a draft, and the mode a placeholder
+    /// names. A placeholder is one of agy's hints, whole or cut with `...`, with the cursor where
+    /// the text would start.
+    fn composer(
+        &self,
+        rows: &[String],
+        row: usize,
+        screen: &Screen<'_>,
+    ) -> Option<(Composer, Option<Mode>)> {
         let (first, rest) = rows.split_first()?;
         let first = first.strip_prefix('>')?;
         if rest.is_empty() && first.is_empty() {
-            return Some(Composer::Empty);
+            return Some((Composer::Empty, None));
         }
         let first = first.strip_prefix(' ')?;
         let cursor_at_start = screen
             .cursor
             .is_some_and(|(x, y)| x == 2 && usize::from(y) == row);
-        let hint = |hint: &String| {
-            first == hint
+        let hint = |hint: &&Placeholder| {
+            first == hint.text
                 || first
                     .strip_suffix("...")
-                    .is_some_and(|cut| !cut.is_empty() && hint.starts_with(cut))
+                    .is_some_and(|cut| !cut.is_empty() && hint.text.starts_with(cut))
         };
-        if rest.is_empty() && cursor_at_start && self.placeholders.iter().any(hint) {
-            return Some(Composer::Placeholder);
+        let mut hinted = self.placeholders.iter().filter(hint).map(|hint| hint.mode);
+        if rest.is_empty()
+            && cursor_at_start
+            && let Some(mode) = hinted.next()
+        {
+            // A hint cut so short that it could be another one names no mode.
+            let mode = hinted.next().is_none().then_some(mode);
+            return Some((Composer::Placeholder, mode));
         }
         let mut draft = vec![first.to_owned()];
         draft.extend(
             rest.iter()
                 .map(|row| row.strip_prefix("  ").unwrap_or(row).to_owned()),
         );
-        Some(Composer::Draft(draft))
+        Some((Composer::Draft(draft), None))
     }
 }
 

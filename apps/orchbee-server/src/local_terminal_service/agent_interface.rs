@@ -16,20 +16,23 @@ use orchbee_capability_node_protocol::{
     SendPasteContent, SendPrecondition, SendRecord, SendRecords, SendRegionGate, SendRejection,
     SendScreenState, TerminalSendOutcome,
 };
+use orchbee_server::TerminalAgentBinding;
 use orchbee_workbench_protocol::{
-    AgentInterfaceDialog, AgentInterfaceIntent, AgentInterfaceResult, AgentInterfaceStatus,
-    AgentInterfaceStop, PanelAgentAction, PanelAgentFailure as Failure, PanelAgentOutcome,
-    PanelAgentRequest, PanelAgentResult, PresentationBinding, ProtocolVersion, SessionId,
-    TerminalPresentationId,
+    AgentInterfaceDialog, AgentInterfaceIntent, AgentInterfaceMode, AgentInterfaceResult,
+    AgentInterfaceStatus, AgentInterfaceStop, PanelAgentAction, PanelAgentFailure as Failure,
+    PanelAgentOutcome, PanelAgentRequest, PanelAgentResult, PresentationBinding, ProtocolVersion,
+    SessionId, TerminalPresentationId,
 };
 use sha2::{Digest, Sha256};
 
 use super::{LocalTerminalService, serving_placement};
 use crate::agent_interface::{
-    Capture, DialogKind, Intent, Outcome, Recognizers, Script, StepKey, Stop, Terminal, Typed,
-    drive,
+    Capture, DialogKind, Intent, Mode, Outcome, Recognizers, Script, StepKey, Stop, Terminal,
+    Typed, drive,
 };
-use crate::session_coordinator::{HostAgentRun, ProcessObservationTarget};
+use crate::session_coordinator::{
+    AntigravityRun, HostAgentRun, ProcessObservationTarget, antigravity_run,
+};
 use crate::terminal_coordinator::BindingViewerTarget;
 use crate::worker_obcn_carrier::{WorkerOperationResult, WorkerRequestError, WorkerRequestHandle};
 pub(crate) use surface::InterfaceStream;
@@ -96,6 +99,24 @@ impl AgentInterfaces {
     }
 }
 
+/// Where an intent acts: the terminal its Presentation shows, the carrier of the Worker that serves
+/// it, and, while it runs on this computer, the Antigravity run the Session knows there and what
+/// the run's own files say of it.
+struct Place {
+    target: ProcessObservationTarget,
+    handle: WorkerRequestHandle,
+    run: Option<HostAgentRun>,
+}
+
+impl Place {
+    fn files(&self) -> Option<(HostAgentRun, AntigravityRun)> {
+        let run = self
+            .run
+            .filter(|run| run.provider == AgentReportProvider::Antigravity)?;
+        Some((run, antigravity_run(run)?))
+    }
+}
+
 /// The terminal an intent acts on, read and typed into through the Server's own paths.
 struct HostTerminal<'a> {
     service: &'a LocalTerminalService,
@@ -103,7 +124,8 @@ struct HostTerminal<'a> {
     handle: WorkerRequestHandle,
     /// When the intent began: the Host types no key once a person has typed since.
     began: Instant,
-    /// The Agent run the first read showed, which every later read must show too.
+    /// The Agent run whose files were read, else the one the first read showed: every later read
+    /// must show it too.
     agent: Option<HostAgentRun>,
     /// When the current step has had its time.
     deadline: Instant,
@@ -285,6 +307,14 @@ fn intent(intent: &AgentInterfaceIntent) -> Intent {
         AgentInterfaceIntent::Approve { name, call } => Intent::Approve { name, call },
         AgentInterfaceIntent::Deny { name, call } => Intent::Deny { name, call },
         AgentInterfaceIntent::Compact {} => Intent::Compact,
+        AgentInterfaceIntent::Mode { mode } => Intent::Mode {
+            mode: match mode {
+                AgentInterfaceMode::Default => Mode::Default,
+                AgentInterfaceMode::AcceptEdits => Mode::AcceptEdits,
+                AgentInterfaceMode::Auto => Mode::Auto,
+                AgentInterfaceMode::Plan => Mode::Plan,
+            },
+        },
     }
 }
 
@@ -326,7 +356,8 @@ fn result(outcome: Outcome, steps: usize) -> AgentInterfaceResult {
     AgentInterfaceResult {
         status,
         step: count(step),
-        steps: count(steps),
+        // A switch that stopped before its next key needs at least that one more.
+        steps: count(steps.max(step)),
         typed: count(typed),
         reason,
     }
@@ -347,14 +378,14 @@ impl LocalTerminalService {
         }
     }
 
-    /// The terminal the Presentation shows, while it is still the one `expected` names, and the
-    /// carrier of the Worker that serves it now.
-    fn interface_target(
+    /// Where an intent on the Presentation acts, while the terminal it shows is still the one
+    /// `expected` names.
+    fn interface_place(
         &self,
         session: &SessionId,
         presentation_id: &TerminalPresentationId,
         expected: &PresentationBinding,
-    ) -> Result<(ProcessObservationTarget, WorkerRequestHandle), Failure> {
+    ) -> Result<Place, Failure> {
         let workers = self.workers.lock().map_err(|_| Failure::Unavailable)?;
         let mut coordinator = self.coordinator.lock().map_err(|_| Failure::Unavailable)?;
         let shown = coordinator
@@ -366,6 +397,14 @@ impl LocalTerminalService {
             return Err(Failure::BindingChanged);
         }
         let (generation, identity) = shown.physical.ok_or(Failure::Unavailable)?;
+        let here = coordinator.presentation_elsewhere(presentation_id.as_str()) == Some(false);
+        let run = coordinator
+            .published_run(&TerminalAgentBinding {
+                binding: binding.clone(),
+                worker_generation: generation,
+                identity,
+            })
+            .filter(|_| here);
         let target = coordinator
             .process_observation_targets()
             .map_err(|_| Failure::Unavailable)?
@@ -383,7 +422,11 @@ impl LocalTerminalService {
         let handle = workers
             .handle_for_worker(worker.worker_id)
             .ok_or(Failure::Unavailable)?;
-        Ok((target, handle))
+        Ok(Place {
+            target,
+            handle,
+            run,
+        })
     }
 
     fn act_on_agent_interface(
@@ -399,29 +442,36 @@ impl LocalTerminalService {
             Some(false) => return Err(Failure::SessionMismatch),
             Some(true) => {}
         }
-        let (target, handle) = self.interface_target(session, presentation_id, expected)?;
+        let place = self.interface_place(session, presentation_id, expected)?;
         let recognizers = self
             .agent_interfaces
             .recognizers()
             .ok_or(Failure::Unavailable)?;
+        let (agent, files) = place.files().unzip();
         let mut script = Script::new(intent(requested));
         let outcome = match self
             .agent_interfaces
-            .claim(target.target.terminal_id.as_bytes())
+            .claim(place.target.target.terminal_id.as_bytes())
         {
             None => script.stopped(Stop::Busy),
+            // agy shows its mode but not the key that goes on to the next one.
+            Some(_)
+                if matches!(requested, AgentInterfaceIntent::Mode { .. })
+                    && !files.as_ref().is_some_and(|files| files.cycles_modes) =>
+            {
+                script.stopped(Stop::Unsupported)
+            }
             Some(claim) => {
                 let mut terminal = HostTerminal {
                     service: self,
-                    target,
-                    handle,
+                    target: place.target,
+                    handle: place.handle,
                     began,
-                    agent: None,
+                    agent,
                     deadline: Instant::now() + STEP_TIME,
                 };
-                // agy names no version on its screen, so every recognizer without an upper bound
-                // applies.
-                let outcome = drive(&mut script, recognizers, None, &mut terminal);
+                let version = files.as_ref().map(|files| &files.version);
+                let outcome = drive(&mut script, recognizers, version, &mut terminal);
                 // What a person types shows on the screen before the next key is decided, so the
                 // script sees only a changed screen.
                 if claim.input_arrived() {

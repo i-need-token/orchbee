@@ -1,7 +1,7 @@
 //! Each recording reads as the one surface it shows, with what it shows; a screen missing one
 //! of a surface's marks, or drawn for another width or agy version, reads as nothing.
 use super::super::{
-    Anchor, Choice, Composer, DialogKind, Main, Meaning, Notice, OptionMeaning, PageRequest,
+    Anchor, Choice, Composer, DialogKind, Main, Meaning, Mode, Notice, OptionMeaning, PageRequest,
     Queued, Reading, Recognizers, Screen, SubagentPage, SubagentRequest, Surface, interface,
 };
 use super::{Capture, RECORDED, STOP_LINE, capture, recording};
@@ -29,8 +29,13 @@ fn idle() -> Main {
         notice: None,
         subagent: None,
         menu: None,
+        mode: None,
+        model: None,
     }
 }
+
+/// The model the recorded sessions used.
+const MODEL: &str = "example/model-flash-01";
 
 fn choices(labels: &[&str]) -> Vec<Choice> {
     labels
@@ -124,6 +129,22 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             assert!(!gated.contains(&(footer + 1)), "{name} {anchor:?}");
         }
     }
+    // The footer tells mode and model where it has room, and the hint in the box only the mode.
+    let told = capture.rows[footer].contains(MODEL);
+    let hinted = match surface {
+        "accept-edits" | "accept-edits-queued" | "accept-edits-effort" => Some(Mode::AcceptEdits),
+        "plan" | "plan-draft" => Some(Mode::Plan),
+        _ => None,
+    };
+    let idle = || Main {
+        composer: match hinted {
+            Some(_) => Composer::Placeholder,
+            None => Composer::Empty,
+        },
+        mode: hinted.or(told.then_some(Mode::Default)),
+        model: told.then(|| MODEL.to_owned()),
+        ..idle()
+    };
     let main = |expected: Main| assert_eq!(reading.surface, Surface::Main(expected), "{name}");
     let gated = |anchor: Anchor| reading.region(anchor).expect("gated rows");
     let spinner = || {
@@ -134,13 +155,21 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             .expect("spinner row")
     };
     match surface {
-        "idle" | "rewind-armed" | "compact-stop-line" => {
+        "idle" | "rewind-armed" | "compact-stop-line" | "accept-edits" | "plan" => {
             main(idle());
             // An idle screen's footer names no key for cancelling: a stop rests on it.
             assert!(gated(Anchor::ComposerFooter).contains(&footer), "{name}");
         }
         "draft" => main(Main {
             composer: draft("a short draft about the harbor"),
+            ..idle()
+        }),
+        "plan-draft" => main(Main {
+            composer: draft("a short draft"),
+            ..idle()
+        }),
+        "accept-edits-effort" => main(Main {
+            model: Some("Example Model 1 · medium".into()),
             ..idle()
         }),
         "working" => {
@@ -171,7 +200,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 ..idle()
             });
         }
-        "queued" => {
+        "queued" | "accept-edits-queued" => {
             let Surface::Main(read) = &reading.surface else {
                 panic!("{name} reads {:?}", reading.surface)
             };
@@ -454,7 +483,7 @@ fn every_recording_reads_as_the_surface_it_shows() {
         };
         assert_eq!(
             matches!(
-                interface(&recognizers, &screen),
+                interface(&recognizers, &screen, None),
                 AgentInterface::Read { .. }
             ),
             !name.starts_with("page-"),
@@ -626,6 +655,47 @@ fn a_placeholder_needs_the_cursor_where_text_would_start() {
     assert_eq!(at(Some((2, row))), Composer::Placeholder);
     assert!(matches!(at(Some((50, row))), Composer::Draft(_)));
     assert!(matches!(at(None), Composer::Draft(_)));
+}
+
+#[test]
+fn a_mode_and_a_model_are_told_only_where_the_screen_is_sure_of_them() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let plan = recording("plan-120-full");
+    let footer = last_row(&plan);
+    let mode = |mode, model: &str| (Some(mode), Some(model.to_owned()));
+    let hinted = (Some(Mode::Plan), None);
+    // What the footer's right part tells, with the box empty and with the plan mode's hint in it.
+    for (drawn, alone, with_hint) in [
+        (
+            "auto · example/model-flash-01",
+            mode(Mode::Auto, MODEL),
+            (None, Some(MODEL.to_owned())),
+        ),
+        (
+            "plan · Example · xhigh · 1 subagent(s) · 12 task(s) · /tasks",
+            mode(Mode::Plan, "Example · xhigh"),
+            mode(Mode::Plan, "Example · xhigh"),
+        ),
+        // A model spelled like an effort or a mode, or a part agy has not drawn before.
+        ("plan · high", (None, None), hinted.clone()),
+        ("accept-edits · auto", (None, None), hinted.clone()),
+        ("plan · Example · 3 errands", (None, None), hinted.clone()),
+        ("plan · Example · fast · high", (None, None), hinted.clone()),
+    ] {
+        for (hint, expected) in [(false, alone), (true, with_hint)] {
+            let mut capture = plan.clone();
+            if !hint {
+                capture.rows[footer - 2] = ">".into();
+            }
+            capture.rows[footer] = format!("? for shortcuts    {drawn}");
+            match read(&recognizers, &capture, None).map(|reading| reading.surface) {
+                Some(Surface::Main(main)) => {
+                    assert_eq!((main.mode, main.model), expected, "{drawn} {hint}");
+                }
+                other => panic!("{drawn} reads {other:?}"),
+            }
+        }
+    }
 }
 
 #[test]

@@ -1,12 +1,14 @@
 //! A recognized screen as the Panel Agent contract carries it to a conversation view.
 use orchbee_workbench_protocol::{
-    AgentInterface, AgentInterfaceDialog, AgentInterfaceMeaning, AgentInterfaceOption,
-    AgentInterfaceQueued, AgentInterfaceSubagent, AgentInterfaceSurface,
+    AgentInterface, AgentInterfaceDialog, AgentInterfaceMeaning, AgentInterfaceMode,
+    AgentInterfaceOption, AgentInterfaceQueued, AgentInterfaceSubagent, AgentInterfaceSurface,
 };
 
 use super::{
-    Choice, Composer, DialogKind, Meaning, OptionMeaning, Reading, Recognizers, Screen, Surface,
+    Choice, Composer, DialogKind, Meaning, Mode, OptionMeaning, Reading, Recognizers, Screen,
+    Surface,
 };
+use crate::agent_screen::Version;
 
 /// The options as the contract carries them, each with what the recognizer knows it does.
 fn options(choices: &[Choice], meanings: &[Option<OptionMeaning>]) -> Vec<AgentInterfaceOption> {
@@ -57,6 +59,13 @@ fn surface(reading: &Reading) -> Option<AgentInterfaceSurface> {
                     tool: request.tool.clone(),
                     call: request.call.clone(),
                 }),
+            mode: main.mode.map(|mode| match mode {
+                Mode::Default => AgentInterfaceMode::Default,
+                Mode::AcceptEdits => AgentInterfaceMode::AcceptEdits,
+                Mode::Auto => AgentInterfaceMode::Auto,
+                Mode::Plan => AgentInterfaceMode::Plan,
+            }),
+            model: main.model.clone(),
         },
         Surface::Dialog(dialog) => {
             let subject = dialog.subject.clone();
@@ -87,11 +96,15 @@ fn surface(reading: &Reading) -> Option<AgentInterfaceSurface> {
     })
 }
 
-/// What a screen of agy reads as: a surface the contract carries whole, else `unknown`.
-pub(crate) fn interface(recognizers: &Recognizers, screen: &Screen<'_>) -> AgentInterface {
-    // agy names no version on its screen, so every recognizer without an upper bound applies.
+/// What a screen of an agy of `version` reads as: a surface the contract carries whole, else
+/// `unknown`.
+pub(crate) fn interface(
+    recognizers: &Recognizers,
+    screen: &Screen<'_>,
+    version: Option<&Version>,
+) -> AgentInterface {
     recognizers
-        .read(screen, None)
+        .read(screen, version)
         .and_then(|reading| surface(&reading))
         .map(|surface| AgentInterface::Read { surface })
         .filter(AgentInterface::valid)

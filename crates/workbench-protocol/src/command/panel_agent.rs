@@ -22,9 +22,9 @@ pub use conversation::{
     MAXIMUM_AGENT_CONVERSATION_ID_BYTES, MAXIMUM_AGENT_CONVERSATION_PATH_BYTES,
 };
 pub use interface::{
-    AgentInterfaceDialog, AgentInterfaceIntent, AgentInterfaceResult, AgentInterfaceStatus,
-    AgentInterfaceStop, MAXIMUM_AGENT_INTERFACE_FIELD_BYTES, MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS,
-    MAXIMUM_AGENT_INTERFACE_TEXT_BYTES,
+    AgentInterfaceDialog, AgentInterfaceIntent, AgentInterfaceMode, AgentInterfaceResult,
+    AgentInterfaceStatus, AgentInterfaceStop, MAXIMUM_AGENT_INTERFACE_FIELD_BYTES,
+    MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS, MAXIMUM_AGENT_INTERFACE_TEXT_BYTES,
 };
 pub use manifest::{
     AgentDetectionManifest, AgentManifestSource, AgentManifestWarning, AgentManifestWarningKind,

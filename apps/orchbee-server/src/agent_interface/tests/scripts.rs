@@ -11,7 +11,7 @@ use std::ops::Range;
 use orchbee_capability_node_protocol::SendRegionKey;
 
 use super::super::{
-    Capture, DialogKind, Intent, Main, Outcome, Recognizers, Screen, Script, StepKey, Stop,
+    Capture, DialogKind, Intent, Main, Mode, Outcome, Recognizers, Screen, Script, StepKey, Stop,
     Surface, Terminal, Typed, drive,
 };
 use super::{RECORDED, STOP_LINE, recording};
@@ -450,6 +450,23 @@ fn named(surface: &str, columns: u16, mode: &str, usage: bool) -> (String, Captu
         format!("{plain} with usage"),
         with_usage(&recording(&plain)),
     )
+}
+
+/// agy's modes as Shift+Tab goes round them, from the recording `modes` starts with.
+fn ring(modes: [&str; 3], columns: u16, mode: &str, usage: bool) -> World {
+    let [first, second, third] = modes.map(|shown| named(shown, columns, mode, usage));
+    let start = first.1.clone();
+    let mut world = World::new(first);
+    let second = world.screen(second.0, second.1);
+    let third = world.screen(third.0, third.1);
+    for (from, to) in [(0, second), (second, third), (third, 0)] {
+        world.key(from, key(SendRegionKey::ShiftTab), to);
+    }
+    world.intruder("a draft", with_draft(&start, "a short draft"));
+    world.intruder("question", named("question", columns, mode, usage).1);
+    world.intruder("command", named("command", columns, mode, usage).1);
+    world.intruder("picker", picker(&named("idle", columns, mode, usage).1));
+    world
 }
 
 /// One scenario at one width and mode: its world, the intent and the keys it must type, of which
@@ -892,6 +909,41 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         Intent::Compact,
         vec![paste("/compact"), key(SendRegionKey::Enter)],
     );
+
+    // Switch the mode: each key goes on to agy's next one, with a message waiting too.
+    let default = ["idle", "accept-edits", "plan"];
+    for (name, modes, target, presses) in [
+        ("accept edits", default, Mode::AcceptEdits, 1),
+        ("plan", default, Mode::Plan, 2),
+        (
+            "go back to the default mode",
+            ["accept-edits", "plan", "idle"],
+            Mode::Default,
+            2,
+        ),
+    ] {
+        add(
+            name,
+            ring(modes, columns, mode, usage),
+            Intent::Mode { mode: target },
+            vec![key(SendRegionKey::ShiftTab); presses],
+        );
+    }
+    if has("accept-edits-queued", columns, mode, usage) {
+        add(
+            "accept edits with a message waiting",
+            ring(
+                ["queued", "accept-edits-queued", "plan"],
+                columns,
+                mode,
+                usage,
+            ),
+            Intent::Mode {
+                mode: Mode::AcceptEdits,
+            },
+            vec![key(SendRegionKey::ShiftTab)],
+        );
+    }
     cases
 }
 
@@ -972,7 +1024,12 @@ fn a_screen_changing_on_its_own_never_takes_a_key() {
                 }
                 Outcome::Unknown { step, .. } => {
                     assert_eq!(step, agy.typed.len(), "{} seed {seed}", case.name);
-                    assert_eq!(step, case.settles, "{} seed {seed}", case.name);
+                    // Any key of a mode switch can be the one that reaches the mode.
+                    if matches!(case.intent, Intent::Mode { .. }) {
+                        assert!(step <= case.settles, "{} seed {seed}", case.name);
+                    } else {
+                        assert_eq!(step, case.settles, "{} seed {seed}", case.name);
+                    }
                 }
             }
         }
@@ -1072,6 +1129,33 @@ fn a_settling_key_without_its_effect_is_never_typed_again() {
             }
         );
         assert_eq!(agy.typed, [paste(DRAFT), key(SendRegionKey::Enter)]);
+    }
+}
+
+#[test]
+fn a_mode_agy_does_not_offer_ends_where_it_began() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    for (columns, mode, usage) in screens() {
+        let world = ring(["idle", "accept-edits", "plan"], columns, mode, usage);
+        let switch = |target, presses, reason| {
+            let mut agy = Agy::new(&world, 3, 0, None);
+            let intent = Intent::Mode { mode: target };
+            let outcome = drive(&mut Script::new(intent), &recognizers, None, &mut agy);
+            assert_eq!(
+                outcome,
+                Outcome::Refused {
+                    step: presses + 1,
+                    typed: presses,
+                    reason
+                },
+                "{columns} {mode}"
+            );
+            assert_eq!(agy.typed, vec![key(SendRegionKey::ShiftTab); presses]);
+            assert_eq!(agy.state, 0, "{columns} {mode}");
+        };
+        switch(Mode::Auto, 3, Stop::Unsupported);
+        // Already there: the screen is not the one the person decided on.
+        switch(Mode::Default, 0, Stop::StateChanged);
     }
 }
 

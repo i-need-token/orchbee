@@ -61,7 +61,8 @@ mod agent_names;
 mod agent_registration;
 mod agent_resume;
 pub(crate) use agent_resume::{
-    ProcessSourceEntry, RecordMemory, locate_conversation, read_process_sources, resume_arguments,
+    AntigravityRun, ProcessSourceEntry, RecordMemory, antigravity_run, antigravity_starting,
+    locate_conversation, read_process_sources, resume_arguments,
 };
 mod delivery_target;
 pub(crate) use delivery_target::ResumeTarget;

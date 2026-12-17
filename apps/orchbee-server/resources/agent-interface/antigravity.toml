@@ -26,11 +26,21 @@
 # out every option; `last_option` says it for the last option of a list whose other options the
 # agent words. `settings = true` marks an option that writes agy's own settings. A Client words
 # an option by its meaning and still shows its label; one without a meaning shows the label alone.
+#
+# `setup` and `setup_alone` capture the footer's right part, `[mode · ]model[ · effort]` and then how
+# many sub-agents and tasks run, which tells agy's mode and model. agy names no mode while it is the
+# default one. Where the screen has no room it leaves out the counts first, then mode and model
+# together, never one without the other. A part of any other shape tells neither.
 
+# Hints agy draws in an empty prompt box, each with the mode it names.
 placeholders = [
-	'Auto mode: edits & safe commands auto-approved (shift+tab to cycle)',
-	'Plan mode: research & plan only (shift+tab to cycle)',
+	{ text = 'Accept-edits mode: file edits auto-approved (shift+tab to cycle)', mode = "accept-edits" },
+	{ text = 'Auto mode: edits & safe commands auto-approved (shift+tab to cycle)', mode = "auto" },
+	{ text = 'Plan mode: research & plan only (shift+tab to cycle)', mode = "plan" },
 ]
+
+# The thinking efforts agy names after a model that has them.
+efforts = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']
 
 # A `stray` line is one agy's runtime prints where the cursor stands, over agy's own screen, and
 # agy never erases: it draws a row again only as far as its own text reached. `#` in `line` stands
@@ -56,8 +66,7 @@ tips = '(?P<tips>(?:└ [^\n]*\n)*)'
 # Messages waiting for the turn to end, and one agy is sending into it.
 queued = '(?P<queued>(?:▸ [^\n]* \(\S+ to send immediately\)\n|▸ [^\n]*\n  ⎿  Sending to agent\.\.\.\n)*)'
 composer = '{rule}\n(?P<composer>>(?: [^\n]*)?\n(?:(?:  [^\n]*)?\n)*){rule}\n'
-# The right part is left out where the screen has no room for it.
-footer = '(?:(?:(?P<shortcuts_key>\S+) for shortcuts|(?P<cancel_key>\S+) to cancel|  Press up to edit queued messages)(?: +\S[^\n]*)?| +\S[^\n]*)\n'
+footer = '(?:(?:(?P<shortcuts_key>\S+) for shortcuts|(?P<cancel_key>\S+) to cancel|  Press up to edit queued messages)(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*))\n'
 dialog_footer = '(?P<cancel_key>\S+) to cancel(?: +\S[^\n]*)?\n'
 # Between two key hints: a hint that does not fit starts the next row.
 then = '(?: · |\n  )'
@@ -104,7 +113,7 @@ rows = [
 	'\n',
 	'{cut:  ↑/↓ Navigate · enter Select · tab Complete}\n',
 	# Here the footer's key closes the menu rather than cancelling a turn.
-	'(?:\S+ to cancel(?: +\S[^\n]*)?| +\S[^\n]*)\n',
+	'(?:\S+ to cancel(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*))\n',
 	'{usage}',
 ]
 
