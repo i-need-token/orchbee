@@ -30,6 +30,7 @@ import {
 import {
 	clearPartition,
 	clearProfilePartitions,
+	discardProfilePartitions,
 	pagePartition,
 	type DesktopWebPageProfile,
 } from './page-partitions';
@@ -434,7 +435,7 @@ export class DesktopWebPages {
 		const sessionName = this.#sessionName;
 		if (sessionName === null) throw new Error('No Session holds the pages.');
 		const profile = { kind: 'named', profileId } as const;
-		await clearProfilePartitions(sessionName, profile, this.#openPartitions());
+		await discardProfilePartitions(sessionName, profile, this.#openPartitions());
 	}
 
 	/**
@@ -512,6 +513,9 @@ export class DesktopWebPages {
 				if (download?.item.getState() === 'progressing') download.item.cancel();
 				return;
 			}
+			case 'desktop-web-page-download-dismissed':
+				for (const page of this.#running()) page.dismissDownload(message.downloadId);
+				return;
 			case 'desktop-web-page-download-reveal-requested': {
 				const download = this.#downloads.get(message.downloadId);
 				if (download?.item.getState() === 'completed') shell.showItemInFolder(download.path);

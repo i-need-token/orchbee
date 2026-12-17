@@ -1018,6 +1018,16 @@ export class DesktopWebPage {
 		this.#changed();
 	}
 
+	/** Leaves a download that ended out of the page's state, as its line left. */
+	dismissDownload(downloadId: number): void {
+		const index = this.#downloads.findIndex(
+			(download) => download.downloadId === downloadId && download.state !== 'progressing',
+		);
+		if (index < 0) return;
+		this.#downloads.splice(index, 1);
+		this.#changed();
+	}
+
 	#mayOpen(): boolean {
 		const now = Date.now();
 		const refills = Math.floor((now - this.#opensRefilled) / OPEN_REFILL_MILLISECONDS);

@@ -80,7 +80,7 @@ import {
 	windowVersionResources,
 } from '../window-update';
 import { DesktopMachinesProcess, machineEnvironment } from '../remote-machines';
-import { DesktopPagesProcess } from '../web-pages';
+import { DesktopPagesProcess, removeDiscardedPartitions } from '../web-pages';
 import { DesktopSessionsProcess, FileDesktopSessionRecord } from '../session-switcher';
 import { createDesktopFolder } from './createDesktopFolder';
 import {
@@ -965,6 +965,8 @@ async function start(): Promise<void> {
 	if (process.platform === 'win32' && windowDesktopRoot !== null) {
 		await discardSetupLaunch(windowDesktopRoot);
 	}
+	// Electron holds the folder of a partition it opened until it ends, so before any page opens one.
+	await removeDiscardedPartitions();
 	windowUpdate = createWindowUpdate();
 	windowUpdate.start();
 	// The process answers whether this build offers the Session switcher, and names the Session the

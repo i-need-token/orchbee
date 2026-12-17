@@ -435,6 +435,8 @@ export interface WorkbenchWebPages {
 	readonly answerDialog: (contentId: string, dialogId: number, accept: boolean) => void;
 	readonly answerPermission: (contentId: string, promptId: number, allow: boolean) => void;
 	readonly cancelDownload: (downloadId: number) => void;
+	/** Leaves a download that ended out of the page's downloads, as its line left. */
+	readonly dismissDownload: (downloadId: number) => void;
 	/** Ends the person's pick of an element in a page, as Esc in the page does. */
 	readonly cancelPick: (contentId: string) => void;
 	/**

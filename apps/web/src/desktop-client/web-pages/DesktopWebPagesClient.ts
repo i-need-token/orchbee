@@ -197,6 +197,10 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 		this.#send({ downloadId, type: 'desktop-web-page-download-cancel-requested' });
 	};
 
+	readonly dismissDownload = (downloadId: number): void => {
+		this.#send({ downloadId, type: 'desktop-web-page-download-dismissed' });
+	};
+
 	readonly cancelPick = (contentId: string): void => {
 		this.#send({ contentId, type: 'desktop-web-page-pick-cancelled' });
 	};

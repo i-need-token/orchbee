@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { readdir } from 'node:fs/promises';
-import { basename, join, parse } from 'node:path';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { readdir, rm, writeFile } from 'node:fs/promises';
+import { basename, dirname, join, parse } from 'node:path';
 
 import { app, session, type DownloadItem, type Session, type WebContents } from 'electron';
 
@@ -58,6 +58,9 @@ const runningDownloads = new Set<string>();
  */
 const acceptedCertificates = new Set<string>();
 
+/** How Electron's name for a partition it keeps on disk starts. */
+const KEPT = 'persist:';
+
 function digest(value: string): string {
 	return createHash('sha256').update(value).digest('hex').slice(0, 16);
 }
@@ -85,7 +88,7 @@ export function pagePartition(
 	machine: string,
 ): string {
 	const name = `${profileName(sessionName, profile)}${digest(`machine\n${machine}`)}`;
-	return profile.kind === 'temporary' ? name : `persist:${name}`;
+	return profile.kind === 'temporary' ? name : `${KEPT}${name}`;
 }
 
 /** The beginning of the name of every machine's partition of `profile` in Session `sessionName`. */
@@ -158,11 +161,30 @@ function checkedGrant(
 }
 
 /**
+ * This computer's Downloads folder, made again when it is gone, which the system then names no path
+ * for. One that cannot be made fails the download, which the page's line says.
+ */
+function downloadsFolder(): string {
+	let folder: string;
+	try {
+		folder = app.getPath('downloads');
+	} catch {
+		folder = join(app.getPath('home'), 'Downloads');
+	}
+	try {
+		mkdirSync(folder, { recursive: true });
+	} catch {
+		// The download then finds no folder to go to.
+	}
+	return folder;
+}
+
+/**
  * Where a download goes: this computer's Downloads folder, under the page's name for it, numbered
  * as Chrome numbers one whose name a file or another running download already takes.
  */
 function downloadPath(suggested: string): string {
-	const folder = app.getPath('downloads');
+	const folder = downloadsFolder();
 	const name = admitsFileName(basename(suggested)) ? basename(suggested) : 'download';
 	const { ext, name: stem } = parse(name);
 	for (let number = 0; number < 10_000; number += 1) {
@@ -222,6 +244,9 @@ function prepare(pages: Session): void {
 export function pageSession(partition: string): Session {
 	const pages = session.fromPartition(partition);
 	if (!prepared.has(pages)) {
+		// A new Session of the same name counts its profiles from the start again, so a deleted one's
+		// partition can be another's now.
+		if (isKept(partition)) rmSync(discardMark(partition), { force: true });
 		prepare(pages);
 		prepared.add(pages);
 	}
@@ -268,20 +293,67 @@ export async function clearPartition(partition: string): Promise<void> {
 	await Promise.all([pages.clearStorageData(), pages.clearCache(), pages.clearAuthCache()]);
 }
 
+/** Where Electron keeps the partitions that are not only in memory, each in a folder of its name. */
+function partitionsFolder(): string {
+	return join(app.getPath('userData'), 'Partitions');
+}
+
+/** Whether Electron keeps a partition on disk. */
+function isKept(partition: string): boolean {
+	return partition.startsWith(KEPT);
+}
+
+/** The file that says the next start removes a partition's folder. */
+function discardMark(partition: string): string {
+	return join(partitionsFolder(), partition.slice(KEPT.length), 'orchbee-discarded');
+}
+
 /**
  * Clears the logins of `profile` in Session `sessionName` on every machine: the partitions Electron
- * keeps on disk, which hold the machines its pages used before, and the ones open now.
+ * keeps on disk, which hold the machines its pages used before, and the ones open now. It answers
+ * them.
  */
 export async function clearProfilePartitions(
 	sessionName: string,
 	profile: Exclude<DesktopWebPageProfile, { readonly kind: 'temporary' }>,
 	open: Iterable<string>,
-): Promise<void> {
+): Promise<readonly string[]> {
 	const prefix = profileName(sessionName, profile);
 	const partitions = new Set(
-		[...open].filter((partition) => partition.startsWith(`persist:${prefix}`)),
+		[...open].filter((partition) => partition.startsWith(`${KEPT}${prefix}`)),
 	);
-	const kept = await readdir(join(app.getPath('userData'), 'Partitions')).catch(() => []);
-	for (const name of kept) if (name.startsWith(prefix)) partitions.add(`persist:${name}`);
+	const kept = await readdir(partitionsFolder()).catch(() => []);
+	for (const name of kept) if (name.startsWith(prefix)) partitions.add(`${KEPT}${name}`);
 	await Promise.all([...partitions].map((partition) => clearPartition(partition)));
+	return [...partitions];
+}
+
+/**
+ * Clears the logins of a deleted profile and has the next start remove its folders, which Electron
+ * holds open until Desktop ends.
+ */
+export async function discardProfilePartitions(
+	...profile: Parameters<typeof clearProfilePartitions>
+): Promise<void> {
+	const partitions = await clearProfilePartitions(...profile);
+	await Promise.all(partitions.map((partition) => discard(partition)));
+}
+
+/** A folder that cannot be marked stays, with no logins in it. */
+async function discard(partition: string): Promise<void> {
+	await writeFile(discardMark(partition), '').catch(() => undefined);
+}
+
+/** Removes the folders deleted profiles left, before any page opens a partition. */
+export async function removeDiscardedPartitions(): Promise<void> {
+	const kept = await readdir(partitionsFolder()).catch(() => []);
+	await Promise.all(
+		kept
+			.map((name) => `${KEPT}${name}`)
+			.filter((partition) => existsSync(discardMark(partition)))
+			.map((partition) =>
+				// One that cannot be removed whole is tried again at the next start.
+				rm(dirname(discardMark(partition)), { recursive: true }).catch(() => discard(partition)),
+			),
+	);
 }
