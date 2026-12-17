@@ -81,21 +81,25 @@ enum Landing {
     Tab {
         terminal_context_id: WorkbenchTerminalContextId,
         place: NewTabPlace,
+        /// Whether the page floats, into the floating window the Workspace has.
+        floats: bool,
     },
     /// A new Area of Tabs docked right of the docked Area of Tabs `beside`.
     Area { beside: WorkbenchTerminalContextId },
-    /// A new Panel split right of the Panel `panel_id` of the Tab `tab_id`.
+    /// A new Panel on the side `direction` of the Panel `panel_id` of the Tab `tab_id`.
     Split {
         terminal_context_id: WorkbenchTerminalContextId,
         tab_id: WorkbenchTabId,
         panel_id: WorkbenchPanelId,
+        direction: WorkbenchPanelSplitDirection,
     },
-    /// A new floating Area, `raised` in every window when a command asks for that.
+    /// The floating window, which the Workspace lacks, `raised` in every window when a command asks
+    /// for that.
     Float { raised: bool },
 }
 
 impl Landing {
-    /// The existing Area of Tabs the page joins; a new Area or float joins none.
+    /// The existing Area of Tabs the page joins; a new Area or floating window joins none.
     const fn joins(&self) -> Option<&WorkbenchTerminalContextId> {
         match self {
             Self::Tab {
@@ -112,10 +116,10 @@ impl Landing {
 
     const fn placement(&self) -> WebContentPlacement {
         match self {
-            Self::Tab { .. } => WebContentPlacement::NewTab,
+            Self::Tab { floats: false, .. } => WebContentPlacement::NewTab,
             Self::Area { .. } => WebContentPlacement::NewArea,
             Self::Split { .. } => WebContentPlacement::Split,
-            Self::Float { .. } => WebContentPlacement::Float,
+            Self::Tab { floats: true, .. } | Self::Float { .. } => WebContentPlacement::Float,
         }
     }
 }
@@ -284,6 +288,7 @@ impl WorkbenchAuthority {
             Landing::Tab {
                 terminal_context_id,
                 place,
+                ..
             } => {
                 let tab_id = parse(WorkbenchTabId::parse, top - 2)?;
                 place.open(
@@ -298,6 +303,7 @@ impl WorkbenchAuthority {
                 terminal_context_id,
                 tab_id,
                 panel_id: beside,
+                direction,
             } => {
                 let minted = Minted::Split {
                     split_id: parse(WorkbenchSplitId::parse, top - 4)?,
@@ -310,7 +316,7 @@ impl WorkbenchAuthority {
                     .find(|tab| &tab.tab_id == tab_id)
                     .ok_or(PlanFailure::Internal)?;
                 let leaf = panel_mut(&mut tab.root, beside).ok_or(PlanFailure::Internal)?;
-                insert_at_root(leaf, root, WorkbenchPanelSplitDirection::Right, &minted);
+                insert_at_root(leaf, root, *direction, &minted);
                 (terminal_context_id.clone(), tab_id.clone())
             }
             Landing::Area { beside } => {
@@ -417,13 +423,39 @@ fn route(
                 landing: Landing::Tab {
                     terminal_context_id: terminal_context_id.clone(),
                     place: NewTabPlace::resolve(context, *index, None)?,
+                    floats: false,
+                },
+                fallback: None,
+            });
+        }
+        WorkbenchWebOpenDestination::Split {
+            terminal_context_id,
+            tab_id,
+            panel_id,
+            direction,
+        } => {
+            let context = area_of(snapshot, workspace, terminal_context_id)?;
+            tab_holding(context, tab_id, panel_id)?;
+            return Ok(Route {
+                landing: Landing::Split {
+                    terminal_context_id: terminal_context_id.clone(),
+                    tab_id: tab_id.clone(),
+                    panel_id: panel_id.clone(),
+                    direction: *direction,
                 },
                 fallback: None,
             });
         }
         WorkbenchWebOpenDestination::Float { raised } => {
             return Ok(Route {
-                landing: Landing::Float { raised: *raised },
+                landing: match floating_area::held(workspace) {
+                    Some(window) => Landing::Tab {
+                        terminal_context_id: window.clone(),
+                        place: NewTabPlace::default(),
+                        floats: true,
+                    },
+                    None => Landing::Float { raised: *raised },
+                },
                 fallback: None,
             });
         }
@@ -434,22 +466,12 @@ fn route(
         } => (terminal_context_id, tab_id, panel_id),
     };
     let context = area_of(snapshot, workspace, terminal_context_id)?;
-    let position = context
-        .tabs
-        .iter()
-        .position(|tab| &tab.tab_id == tab_id)
-        .ok_or(PlanFailure::Rejected(
-            WorkbenchRejectionReason::TabUnavailable,
-        ))?;
+    let position = tab_holding(context, tab_id, panel_id)?;
     let root = &context.tabs[position].root;
-    if root.panel(panel_id).is_none() {
-        return Err(PlanFailure::Rejected(
-            WorkbenchRejectionReason::PanelUnavailable,
-        ));
-    }
     let after = Landing::Tab {
         terminal_context_id: terminal_context_id.clone(),
         place: NewTabPlace::after(context, position),
+        floats: false,
     };
     let floats = workspace
         .layout
@@ -467,6 +489,7 @@ fn route(
                 terminal_context_id: terminal_context_id.clone(),
                 tab_id: tab_id.clone(),
                 panel_id: panel_id.clone(),
+                direction: WorkbenchPanelSplitDirection::Right,
             },
             fallback: Some((after, WebContentPlacementFallback::SplitLimit)),
         });
@@ -481,6 +504,7 @@ fn route(
             landing: Landing::Tab {
                 terminal_context_id: right.clone(),
                 place: NewTabPlace::default(),
+                floats: false,
             },
             fallback: None,
         },
@@ -513,6 +537,27 @@ fn area_of<'a>(
         ));
     }
     Ok(context)
+}
+
+/// The place among `context`'s Tabs of the Tab `tab_id`, which must hold the Panel `panel_id`.
+fn tab_holding(
+    context: &TerminalContext,
+    tab_id: &WorkbenchTabId,
+    panel_id: &WorkbenchPanelId,
+) -> Result<usize, PlanFailure> {
+    let position = context
+        .tabs
+        .iter()
+        .position(|tab| &tab.tab_id == tab_id)
+        .ok_or(PlanFailure::Rejected(
+            WorkbenchRejectionReason::TabUnavailable,
+        ))?;
+    if context.tabs[position].root.panel(panel_id).is_none() {
+        return Err(PlanFailure::Rejected(
+            WorkbenchRejectionReason::PanelUnavailable,
+        ));
+    }
+    Ok(position)
 }
 
 /// The first Area of Tabs, in reading order, of the right side of the nearest left-right split

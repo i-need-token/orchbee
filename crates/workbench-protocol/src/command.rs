@@ -1081,9 +1081,9 @@ pub enum WorkbenchAction {
         destination: WorkbenchPanelRelocateDestination,
     },
     /// Move a Panel's content, named by its identity (a terminal content's is its primary
-    /// Presentation's), to a new Panel beside another, a new Tab or a new floating Area. Its source
-    /// Panel closes, then its emptied Tab, then its emptied floating Area. Sent only to a Server
-    /// that lists `workbench-areas`.
+    /// Presentation's), to a new Panel beside another, a new Tab or the floating window. Its source
+    /// Panel closes, then its emptied Tab, then its emptied Area. Sent only to a Server that lists
+    /// `workbench-areas`.
     #[serde(rename = "content.move")]
     ContentMove {
         terminal_context_id: WorkbenchTerminalContextId,
@@ -1096,8 +1096,8 @@ pub enum WorkbenchAction {
     /// which the Server refuses while a window holds unsaved edits of it, or a web page, which it
     /// refuses as `page-unsaved` while the page asks before it is left, unless the person
     /// confirmed leaving it in the window that sends `leave_confirmed`. Its Panel closes, then its
-    /// emptied Tab, then its emptied floating Area. Sent only to a Server that lists
-    /// `workbench-areas`, and with `leave_confirmed` only to one that lists `workbench-web-pages`.
+    /// emptied Tab, then its emptied Area. Sent only to a Server that lists `workbench-areas`, and
+    /// with `leave_confirmed` only to one that lists `workbench-web-pages`.
     #[serde(rename = "content.close")]
     ContentClose {
         terminal_context_id: WorkbenchTerminalContextId,
@@ -1118,15 +1118,15 @@ pub enum WorkbenchAction {
     },
     /// Join the Tabs of an Area of Tabs, docked or floating, to the end of another Area of Tabs of
     /// its Workspace, in their order, keeping their groups, pinned Tabs joining the pinned ones;
-    /// the source Area goes. The last docked Area of Tabs never joins a floating one. Sent only to
-    /// a Server that lists `workbench-areas`.
+    /// the source Area goes. The last docked Area of Tabs never joins the floating window. Sent
+    /// only to a Server that lists `workbench-areas`.
     #[serde(rename = "area.merge")]
     AreaMerge {
         terminal_context_id: WorkbenchTerminalContextId,
         target_terminal_context_id: WorkbenchTerminalContextId,
     },
     /// Move one Tab of an Area of Tabs, by `tab_id`, or one of its Tab Groups whole, by
-    /// `group_id`, to another Area of Tabs, a new docked Area or a new floating Area. A single Tab
+    /// `group_id`, to another Area of Tabs, a new docked Area or the floating window. A single Tab
     /// leaves its group; a group keeps its name and color; pinned Tabs join the target's pinned
     /// ones. An emptied source Area goes, unless it is its Workspace's last docked Area of Tabs.
     /// Sent only to a Server that lists `workbench-areas`.
@@ -1148,8 +1148,9 @@ pub enum WorkbenchAction {
         destination: WorkbenchTabRelocateDestination,
     },
     /// Move an Area of a Workspace, an Area of Tabs or its File Bar: dock it beside another Area
-    /// or along the layout's edge, float it, or put a floating one back into the layout. The last
-    /// docked Area of Tabs never floats. Sent only to a Server that lists `workbench-areas`.
+    /// or along the layout's edge, float an Area of Tabs, or put the floating window back into the
+    /// layout. The last docked Area of Tabs never floats. Sent only to a Server that lists
+    /// `workbench-areas`.
     #[serde(rename = "area.relocate")]
     AreaRelocate {
         workspace_id: WorkbenchWorkspaceId,
@@ -1165,8 +1166,8 @@ pub enum WorkbenchAction {
         previous_ratio: crate::WorkbenchSplitRatio,
         ratio: crate::WorkbenchSplitRatio,
     },
-    /// Open a file content of a Workspace as a new Tab of one of its Areas of Tabs or in a new
-    /// floating Area. A content of the Workspace on the same machine with equal `editor` text is
+    /// Open a file content of a Workspace as a new Tab of one of its Areas of Tabs or in its
+    /// floating window. A content of the Workspace on the same machine with equal `editor` text is
     /// the same view: the Server names its Tab instead of opening another. Sent only to a Server
     /// that lists `workbench-areas`.
     #[serde(rename = "content.file.open")]
@@ -1385,8 +1386,8 @@ pub enum WorkbenchPanelRelocateDestination {
         )]
         tab_label: Option<WorkbenchLabel>,
     },
-    /// A new floating Area of the source Workspace, holding one Tab with the Panel. Sent only to a
-    /// Server that lists `workbench-areas`.
+    /// A new Tab at the end of the source Workspace's floating window, which opens for it when there
+    /// is none. Sent only to a Server that lists `workbench-areas`.
     Float {},
 }
 
@@ -1659,7 +1660,7 @@ pub enum WorkbenchRejectionReason {
     /// A Client holds unsaved changes to a file content the command would remove.
     ContentUnsaved,
     /// The command would take a Workspace's last docked Area of Tabs out of its layout: float it,
-    /// or join it to a floating Area.
+    /// or join it to the floating window.
     LastDockedArea,
     /// The page asks before it is left, as when a form holds unsent input: a person decides in a
     /// Desktop window, and no command decides for them.
@@ -1961,7 +1962,7 @@ pub enum WorkbenchCommandOutcome {
         transfer: Option<WorkbenchPanelTransfer>,
     },
     /// The content now sits in `panel_id` of `tab_id` in `terminal_context_id`: the Panel, Tab or
-    /// floating Area the move made.
+    /// floating window the move made.
     ContentMoved {
         revision: WorkbenchRevision,
         content_id: WorkbenchContentId,

@@ -20,7 +20,7 @@ pub(crate) enum LayoutExportScope {
     /// Client's.
     Tab(ClientLayoutTarget),
     /// A whole Workspace, read from shared structure without a Client: its Areas of Tabs with
-    /// every Tab, its floating Areas and its File Bar.
+    /// every Tab, its floating window and its File Bar.
     Workspace(Target),
 }
 

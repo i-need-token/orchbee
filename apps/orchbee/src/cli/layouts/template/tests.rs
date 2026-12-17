@@ -225,7 +225,7 @@ fn a_workspace_export_reads_as_its_areas_and_one_plan_for_each_tab() {
             json!({"type":"file-bar","areaId":"a".repeat(32)}),
             InputError::InvalidLayout,
         ),
-        // Only one File Bar, and no floating Area without a Tab.
+        // One window floats at most, with a Tab, and never the File Bar.
         (
             "/result/workspace/floating/0",
             json!({"type":"file-bar","areaId":"a".repeat(32),"side":"left"}),
@@ -234,6 +234,11 @@ fn a_workspace_export_reads_as_its_areas_and_one_plan_for_each_tab() {
         (
             "/result/workspace/floating/0",
             area(&[]),
+            InputError::InvalidLayout,
+        ),
+        (
+            "/result/workspace/floating",
+            json!([area(&[(Value::Null, &page)]), area(&[(Value::Null, &page)])]),
             InputError::InvalidLayout,
         ),
         (root, deep, InputError::TooLarge),

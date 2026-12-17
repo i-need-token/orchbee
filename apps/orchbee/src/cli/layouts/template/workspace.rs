@@ -1,8 +1,9 @@
 //! A whole Workspace as a version 2 export writes it: the docked Area tree with every Tab of each
-//! Area, and what floats. Every Tab keeps the bounds of a Tab layout.
+//! Area, and the floating window, which is one Area of Tabs at most. Every Tab keeps the bounds of a
+//! Tab layout.
 use super::{Grammar, Object, Plan, node};
 use orchbee_workbench_protocol::{
-    FileBarSide, MAXIMUM_AREA_NODE_DEPTH, MAXIMUM_AREAS_PER_WORKSPACE, MAXIMUM_TABS_PER_CONTEXT,
+    MAXIMUM_AREA_NODE_DEPTH, MAXIMUM_AREAS_PER_WORKSPACE, MAXIMUM_TABS_PER_CONTEXT,
     PanelOrientation, WorkbenchAreaId, WorkbenchAreaTemplate, WorkbenchFloatingAreaTemplate,
     WorkbenchLabel, WorkbenchSplitRatio, WorkbenchTabId, WorkbenchTemplateTab,
     WorkbenchTerminalContextId, WorkbenchWorkspaceId, WorkbenchWorkspaceLayoutTemplate,
@@ -27,10 +28,11 @@ pub(super) fn parse(mut fields: Object) -> Result<Workspace, &'static str> {
         plans: Vec::new(),
     };
     let root = areas.docked(Object::parse(&root)?, 1)?;
-    let floating = floating
-        .iter()
-        .map(|area| areas.floating(Object::parse(area)?))
-        .collect::<Result<Vec<_>, _>>()?;
+    let floating = match floating.as_slice() {
+        [] => Vec::new(),
+        [window] => vec![areas.floating(Object::parse(window)?)?],
+        _ => return Err("invalid-layout"),
+    };
     Ok(Workspace {
         // What the bounds above leave is the shape: one File Bar, and no Area without its Tabs.
         layout: WorkbenchWorkspaceLayoutTemplate::new(root, floating)
@@ -91,19 +93,12 @@ impl Areas {
         &mut self,
         mut fields: Object,
     ) -> Result<WorkbenchFloatingAreaTemplate, &'static str> {
-        match fields.string("type")?.as_str() {
-            "tabs" => Ok(WorkbenchFloatingAreaTemplate::Tabs {
-                tabs: self.tabs(fields)?,
-            }),
-            "file-bar" => {
-                self.admit()?;
-                fields.decode::<WorkbenchAreaId>("areaId")?;
-                let side = fields.decode::<FileBarSide>("side")?;
-                fields.finish()?;
-                Ok(WorkbenchFloatingAreaTemplate::FileBar { side })
-            }
-            _ => Err("invalid-layout"),
+        if fields.string("type")? != "tabs" {
+            return Err("invalid-layout");
         }
+        Ok(WorkbenchFloatingAreaTemplate::Tabs {
+            tabs: self.tabs(fields)?,
+        })
     }
 
     fn tabs(&mut self, mut fields: Object) -> Result<Vec<WorkbenchTemplateTab>, &'static str> {

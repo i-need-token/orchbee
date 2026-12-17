@@ -1,15 +1,15 @@
 //! Generated traces of moves between Areas: whatever `tab.relocate`, `area.relocate`,
 //! `area.merge` or `area.set-split-ratio` commits or refuses, every Tab stays exactly once with its
 //! Panels, every Area of Tabs but a Workspace's lone docked one holds a Tab, a Workspace names its
-//! first docked Area of Tabs, a refusal changes nothing, and a checkpoint keeps every layout a
-//! commit leaves.
+//! first docked Area of Tabs, one window at most floats over its docked File Bar, a refusal changes
+//! nothing, and a checkpoint keeps every layout a commit leaves.
 
 use super::*;
 use orchbee_workbench_protocol::{
-    AreaNode, FileBarSide, FloatingArea, PanelOrientation, TabConfiguration, TabGroupColor,
-    WorkbenchAreaReference, WorkbenchAreaRelocateDestination, WorkbenchAreaSplitId,
-    WorkbenchPanelSplitDirection, WorkbenchSplitRatio, WorkbenchTabGroupLabel,
-    WorkbenchTabInsertIndex, WorkbenchTabRelocateDestination,
+    AreaNode, FileBarSide, TabConfiguration, TabGroupColor, WorkbenchAreaReference,
+    WorkbenchAreaRelocateDestination, WorkbenchAreaSplitId, WorkbenchPanelSplitDirection,
+    WorkbenchSplitRatio, WorkbenchTabGroupLabel, WorkbenchTabInsertIndex,
+    WorkbenchTabRelocateDestination,
 };
 use std::collections::BTreeMap;
 
@@ -71,8 +71,7 @@ fn generated_area_moves_keep_every_tab_and_settle_every_area() {
         }
     }
     // Each command and destination committed somewhere in the traces, the last docked Area was
-    // refused, and a checkpoint kept several docked Areas of Tabs and a floating File Bar bound for
-    // the left.
+    // refused, and a checkpoint kept several docked Areas of Tabs and a floating window.
     for outcome in [
         "tab-area",
         "tab-new-area",
@@ -84,7 +83,7 @@ fn generated_area_moves_keep_every_tab_and_settle_every_area() {
         "split-ratio",
         "last-docked-area",
         "kept-docked-areas",
-        "kept-left-file-bar",
+        "kept-floating-window",
     ] {
         assert!(
             seen.contains_key(outcome),
@@ -418,8 +417,20 @@ fn holds_tab(snapshot: &Snapshot, context: &WorkbenchTerminalContextId) -> bool 
         .any(|candidate| &candidate.terminal_context_id == context && !candidate.tabs.is_empty())
 }
 
-/// Every Area of Tabs but a Workspace's lone docked one holds a Tab, and each Workspace names its
-/// first docked Area of Tabs.
+/// The Tabs of `context`, in order; none once it is gone.
+fn tabs_of(
+    snapshot: &Snapshot,
+    context: &WorkbenchTerminalContextId,
+) -> Option<Vec<WorkbenchTabId>> {
+    snapshot
+        .terminal_contexts
+        .iter()
+        .find(|candidate| &candidate.terminal_context_id == context)
+        .map(|context| context.tabs.iter().map(|tab| tab.tab_id.clone()).collect())
+}
+
+/// Every Area of Tabs but a Workspace's lone docked one holds a Tab, each Workspace names its first
+/// docked Area of Tabs, and one window at most floats over its docked File Bar.
 fn settled(snapshot: &Snapshot) -> Result<(), String> {
     for workspace in &snapshot.navigation.workspaces {
         let Some(layout) = &workspace.layout else {
@@ -439,6 +450,11 @@ fn settled(snapshot: &Snapshot) -> Result<(), String> {
                 .floating_terminal_contexts()
                 .all(|context| holds_tab(snapshot, context)),
             "an emptied floating Area of Tabs stayed",
+        )?;
+        require(layout.floating.len() <= 1, "a second window floats")?;
+        require(
+            layout.docked_file_bar().is_some(),
+            "a File Bar is not docked",
         )?;
     }
     Ok(())
@@ -473,81 +489,51 @@ fn relocated(
         .navigation
         .workspace(workspace_id)
         .ok_or("the Workspace went")?;
-    let file_bar = workspace
-        .layout
-        .as_ref()
-        .map_or(Some((FileBarSide::Right, false)), |layout| {
-            match &layout.root {
-                _ if layout.docked_file_bar().is_none() => {
-                    layout.floating.iter().find_map(|area| {
-                        matches!(area, FloatingArea::FileBar { .. })
-                            .then_some((FileBarSide::Right, true))
-                    })
-                }
-                AreaNode::Split {
-                    children,
-                    orientation: PanelOrientation::Horizontal,
-                    ..
-                } if matches!(children[0].node, AreaNode::FileBar { .. }) => {
-                    Some((FileBarSide::Left, false))
-                }
-                AreaNode::Split {
-                    children,
-                    orientation: PanelOrientation::Horizontal,
-                    ..
-                } if matches!(children[1].node, AreaNode::FileBar { .. }) => {
-                    Some((FileBarSide::Right, false))
-                }
-                _ => None,
-            }
-        });
-    let floats = match area {
-        WorkbenchAreaReference::Tabs {
-            terminal_context_id,
-        } => workspace.floats(terminal_context_id),
-        WorkbenchAreaReference::FileBar {} => file_bar.is_some_and(|(_, floats)| floats),
+    let WorkbenchAreaReference::Tabs {
+        terminal_context_id,
+    } = area
+    else {
+        require(
+            matches!(destination, WorkbenchAreaRelocateDestination::Edge { .. }),
+            "a File Bar moved elsewhere than to an edge",
+        )?;
+        return Ok("area-edge");
     };
+    let floats = workspace.floats(terminal_context_id);
     match destination {
         WorkbenchAreaRelocateDestination::Edge { .. } => {
             require(!floats, "an Area moved to an edge floats")?;
             Ok("area-edge")
         }
         WorkbenchAreaRelocateDestination::Float {} => {
-            require(floats, "a floated Area is docked")?;
+            // The Area is the floating window now, or its Tabs joined the one there was.
+            let window = workspace
+                .layout
+                .as_ref()
+                .and_then(|layout| layout.floating_terminal_contexts().next())
+                .and_then(|window| tabs_of(after, window))
+                .unwrap_or_default();
+            require(
+                tabs_of(before, terminal_context_id)
+                    .unwrap_or_default()
+                    .iter()
+                    .all(|tab| window.contains(tab)),
+                "a floated Area's Tabs are not in the floating window",
+            )?;
             Ok("area-float")
         }
         WorkbenchAreaRelocateDestination::Layout {} => {
             require(!floats, "an Area put back floats")?;
-            if let WorkbenchAreaReference::Tabs {
-                terminal_context_id,
-            } = area
-            {
-                require(
-                    workspace
-                        .layout
-                        .as_ref()
-                        .map_or(&workspace.terminal_context_id, |layout| {
-                            *layout.docked_terminal_contexts().last().unwrap()
-                        })
-                        == terminal_context_id,
-                    "an Area of Tabs put back is not the last docked one",
-                )?;
-            } else {
-                let remembered = before
-                    .navigation
-                    .workspace(workspace_id)
-                    .and_then(|workspace| workspace.layout.as_ref())
-                    .and_then(|layout| {
-                        layout.floating.iter().find_map(|area| match area {
-                            FloatingArea::FileBar { side, .. } => Some(*side),
-                            FloatingArea::Tabs { .. } => None,
-                        })
-                    });
-                require(
-                    file_bar.map(|(side, _)| side) == remembered,
-                    "a File Bar put back is not at the edge of its side",
-                )?;
-            }
+            require(
+                workspace
+                    .layout
+                    .as_ref()
+                    .map_or(&workspace.terminal_context_id, |layout| {
+                        *layout.docked_terminal_contexts().last().unwrap()
+                    })
+                    == terminal_context_id,
+                "an Area of Tabs put back is not the last docked one",
+            )?;
             Ok("area-layout")
         }
     }
@@ -619,7 +605,16 @@ fn run(steps: &[Step], file_bar: FileBarSide) -> Result<BTreeMap<&'static str, u
                 match destination {
                     WorkbenchTabRelocateDestination::Area { .. } => "tab-area",
                     WorkbenchTabRelocateDestination::NewArea { .. } => "tab-new-area",
-                    WorkbenchTabRelocateDestination::Float {} => "tab-float",
+                    WorkbenchTabRelocateDestination::Float {} => {
+                        require(
+                            after
+                                .navigation
+                                .context_workspace(terminal_context_id)
+                                .is_some_and(|workspace| workspace.floats(terminal_context_id)),
+                            "a floated Tab is not in the floating window",
+                        )?;
+                        "tab-float"
+                    }
                 }
             }
             (WorkbenchCommandOutcome::AreaRelocated { revision }, _) => {
@@ -637,19 +632,6 @@ fn run(steps: &[Step], file_bar: FileBarSide) -> Result<BTreeMap<&'static str, u
                 },
             ) => {
                 advanced(revision)?;
-                let tabs_of = |snapshot: &Snapshot, context: &WorkbenchTerminalContextId| {
-                    snapshot
-                        .terminal_contexts
-                        .iter()
-                        .find(|candidate| &candidate.terminal_context_id == context)
-                        .map(|context| {
-                            context
-                                .tabs
-                                .iter()
-                                .map(|tab| tab.tab_id.clone())
-                                .collect::<Vec<_>>()
-                        })
-                };
                 let target = tabs_of(&after, target_terminal_context_id).unwrap_or_default();
                 require(
                     tabs_of(&after, terminal_context_id).is_none()
@@ -779,16 +761,8 @@ fn kept(authority: &WorkbenchAuthority) -> Result<Vec<&'static str>, String> {
     if layouts().any(|layout| layout.docked_terminal_contexts().len() > 1) {
         shapes.push("kept-docked-areas");
     }
-    if layouts().flat_map(|layout| &layout.floating).any(|area| {
-        matches!(
-            area,
-            FloatingArea::FileBar {
-                side: FileBarSide::Left,
-                ..
-            }
-        )
-    }) {
-        shapes.push("kept-left-file-bar");
+    if layouts().any(|layout| !layout.floating.is_empty()) {
+        shapes.push("kept-floating-window");
     }
     Ok(shapes)
 }

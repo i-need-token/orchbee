@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 /// address or text at most doubles when encoded.
 pub const MAXIMUM_ENCODED_WEB_PAGE_REQUEST_BYTES: usize = 32 * 1024;
 
-use super::{WorkbenchTabInsertIndex, deserialize_present};
+use super::{WorkbenchPanelSplitDirection, WorkbenchTabInsertIndex, deserialize_present};
 use crate::{
     WebContentProfile, WorkbenchBrowserProfileId, WorkbenchPanelId, WorkbenchTabId,
     WorkbenchTemporaryProfileId, WorkbenchTerminalContextId,
@@ -74,6 +74,13 @@ pub enum WorkbenchWebOpenDestination {
         tab_id: WorkbenchTabId,
         panel_id: WorkbenchPanelId,
     },
+    /// A new Panel on the side `direction` of the Panel `panel_id`, as a content moved there.
+    Split {
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        direction: WorkbenchPanelSplitDirection,
+    },
     /// A new Tab of an Area of Tabs of the Workspace, docked or floating, at the boundary `index`
     /// among its Tabs, which a window sends as the one after its current Tab there, or at its end.
     NewTab {
@@ -85,10 +92,11 @@ pub enum WorkbenchWebOpenDestination {
         )]
         index: Option<WorkbenchTabInsertIndex>,
     },
-    /// A new floating Area of the Workspace, holding one Tab with one Panel.
+    /// A new Tab at the end of the Workspace's floating window, which opens for it when there is
+    /// none.
     Float {
-        /// Whether every window shows it as a window from the start, as a command asks, instead of
-        /// as picture in picture.
+        /// Whether a window that opens is one a command asked for, which every window may show large
+        /// from the start.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         raised: bool,
     },
@@ -102,9 +110,9 @@ pub enum WebContentPlacement {
     NewTab,
     /// A new Area of Tabs beside the caller's.
     NewArea,
-    /// A new Panel split off the caller's.
+    /// A new Panel split off the caller's, or off the one the command names.
     Split,
-    /// A new floating Area.
+    /// A new Tab of the Workspace's floating window.
     Float,
 }
 

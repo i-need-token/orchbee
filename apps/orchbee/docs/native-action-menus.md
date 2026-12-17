@@ -95,8 +95,8 @@ shows, and sends `area.merge`, and **Close Area** (`workbench.area.close`, the G
 all its Tabs as a [Tab close set](native-tab-close-sets.md) does. While this window shows a floating
 window, the group holds **Put back in layout** (`workbench.area.relocate`), which sends
 `area.relocate` into the layout unless the merge row already reads so, **Shrink to Picture in
-Picture** (`workbench.floating.shrink`, the GUI's), the merge, **Dock to current Tab**
-(`workbench.floating.dock`, the GUI's) while the window holds one Tab with one Panel and the Area
+Picture** (`orchbee.native.floating.shrink`), the merge, **Dock to current Tab**
+(`orchbee.native.floating.dock`) while the window holds one Tab with one Panel and the Area
 this window focused last in the layout shows a Tab, which sends `panel.relocate` to put that Panel
 right of that Tab's Panels and then shows it there, and **Close Floating Window**
 (`workbench.floating.close`, the GUI's), which counts the contents it closes when there are several

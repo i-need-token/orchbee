@@ -1,4 +1,4 @@
-//! Opens a file content as a new Tab of an Area of Tabs of its Workspace or in a new floating Area,
+//! Opens a file content as a new Tab of an Area of Tabs of its Workspace or of its floating window,
 //! and changes what one shows. A file content of the Workspace on the same machine with equal
 //! editor text is the same view, so opening it again names the Tab holding it and opens nothing.
 
@@ -79,9 +79,20 @@ impl WorkbenchAuthority {
         if let Some(place) = same_view(snapshot, workspace, &open.machine, &open.editor) {
             return Ok(FileOpenPlan::Existing(place));
         }
-        // The content takes the top identity, its Panel and Tab the two below, and a floating Area
-        // mints its own below those.
-        let (count, place, busy) = match &open.destination {
+        // A file that floats joins the floating window the Workspace has, as a Tab at its end.
+        let joined = match (&open.destination, floating_area::held(workspace)) {
+            (WorkbenchFileOpenDestination::Float {}, Some(window)) => {
+                Some(WorkbenchFileOpenDestination::NewTab {
+                    terminal_context_id: window.clone(),
+                    index: None,
+                })
+            }
+            _ => None,
+        };
+        let destination = joined.as_ref().unwrap_or(&open.destination);
+        // The content takes the top identity, its Panel and Tab the two below, and a floating
+        // window that opens mints its own below those.
+        let (count, place, busy) = match destination {
             WorkbenchFileOpenDestination::NewTab {
                 terminal_context_id,
                 index,
@@ -129,7 +140,7 @@ impl WorkbenchAuthority {
             }),
             panel_id: panel_id.clone(),
         });
-        let terminal_context_id = match &open.destination {
+        let terminal_context_id = match destination {
             WorkbenchFileOpenDestination::NewTab {
                 terminal_context_id,
                 ..

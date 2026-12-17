@@ -1,7 +1,7 @@
 //! Moves one Tab, or one Tab Group whole, to another Area of Tabs, to a new docked Area beside a
-//! docked Area or along the layout's edge, or to a new floating Area of its Workspace, in one
-//! commit. The Tabs keep their identities, Panels and terminals; an Area they leave empty goes as
-//! the candidate settles.
+//! docked Area or along the layout's edge, or to its Workspace's floating window, in one commit. The
+//! Tabs keep their identities, Panels and terminals; an Area they leave empty goes as the candidate
+//! settles.
 
 use std::ops::Range;
 
@@ -42,6 +42,7 @@ enum Destination {
         beside: Beside,
         direction: orchbee_workbench_protocol::WorkbenchPanelSplitDirection,
     },
+    /// The floating window, which the Workspace lacks.
     Float,
 }
 
@@ -70,7 +71,17 @@ impl WorkbenchAuthority {
         let whole = tabs.len() == source_context.tabs.len();
         let floats = workspace.floats(source);
         let group = matches!(moved, RelocatedTabs::Group(_));
-        let (destination, count) = match destination {
+        // Tabs that float join the floating window the Workspace has, at its end.
+        let joined = match (destination, floating_area::held(workspace)) {
+            (WorkbenchTabRelocateDestination::Float {}, Some(window)) => {
+                Some(WorkbenchTabRelocateDestination::Area {
+                    terminal_context_id: window.clone(),
+                    index: None,
+                })
+            }
+            _ => None,
+        };
+        let (destination, count) = match joined.as_ref().unwrap_or(destination) {
             WorkbenchTabRelocateDestination::Area {
                 terminal_context_id,
                 index,
@@ -138,18 +149,11 @@ impl WorkbenchAuthority {
                     docked_area::explicit_identity_count(workspace) + 4,
                 )
             }
-            WorkbenchTabRelocateDestination::Float {} => {
-                if whole && floats {
-                    return Err(PlanFailure::Rejected(
-                        WorkbenchRejectionReason::AreaUnavailable,
-                    ));
-                }
-                // No Tab of its own: the moved Tabs fill it.
-                (
-                    Destination::Float,
-                    floating_area::identity_count(workspace)? - 1,
-                )
-            }
+            // No Tab of its own: the moved Tabs fill it.
+            WorkbenchTabRelocateDestination::Float {} => (
+                Destination::Float,
+                floating_area::identity_count(workspace)? - 1,
+            ),
         };
         let target = match &destination {
             Destination::Area {

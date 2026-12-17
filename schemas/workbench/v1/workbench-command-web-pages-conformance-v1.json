@@ -81,6 +81,34 @@
 			}
 		},
 		{
+			"name": "web-open-adopt-peek-left-of-a-panel",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.web.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"machine": "local",
+					"profile": {
+						"kind": "default"
+					},
+					"url": "https://example.com/docs",
+					"adopt": "0000000000000000000000000000000b",
+					"destination": {
+						"kind": "split",
+						"terminalContextId": "00000000000000000000000000000004",
+						"tabId": "00000000000000000000000000000005",
+						"panelId": "00000000000000000000000000000006",
+						"direction": "left"
+					}
+				}
+			}
+		},
+		{
 			"name": "web-open-adopt-peek-into-float",
 			"direction": "request",
 			"document": {

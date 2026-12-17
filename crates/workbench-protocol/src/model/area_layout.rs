@@ -1,4 +1,4 @@
-//! Defines a Workspace's layout: the Areas it splits into and those that float. An Area of Tabs is
+//! Defines a Workspace's layout: the Areas it splits into and its floating window. An Area of Tabs is
 //! a Terminal Context, which names it; the File Bar is the Workspace's one other Area.
 
 use serde::{Deserialize, Serialize};
@@ -8,13 +8,13 @@ use crate::identity::{
     WorkbenchAreaId, WorkbenchAreaSlotId, WorkbenchAreaSplitId, WorkbenchTerminalContextId,
 };
 
-/// The Areas of a Workspace: the split tree in its layout and the floating Areas, which a window
-/// shows above that tree. Every Terminal Context of the Workspace and its File Bar appear exactly
-/// once, and the tree holds at least one Area of Tabs.
+/// The Areas of a Workspace: the split tree in its layout and the floating window, which shows above
+/// that tree. Every Terminal Context of the Workspace and its File Bar appear exactly once, and the
+/// tree holds at least one Area of Tabs.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct WorkspaceLayout {
-    /// The floating Areas, oldest first.
+    /// The floating window: one Area of Tabs at most, which the Server sees to.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub floating: Vec<FloatingArea>,
     pub root: AreaNode,
@@ -423,8 +423,8 @@ pub enum FloatingArea {
     Tabs {
         terminal_context_id: WorkbenchTerminalContextId,
         /// Whether a command opened it for every window to show: a window it appears in while that
-        /// window runs shows it as a window, where one a person floated elsewhere starts as picture
-        /// in picture.
+        /// window runs may show it large, where one a person opened elsewhere starts as picture in
+        /// picture.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         raised: bool,
     },

@@ -264,8 +264,8 @@ const WorkbenchPanelTerminalTargetSchema = z.discriminatedUnion('kind', [
 const WorkbenchFloatDestinationSchema = z.strictObject({ kind: z.literal('float') }).readonly();
 
 /**
- * A new floating Area for a content, with whether every window shows it as a window from the start, as
- * a command asks, instead of as picture in picture.
+ * The floating Area of Tabs for a content, a new one only where the Workspace has none, with whether
+ * every window shows a new one large from the start instead of as picture in picture.
  */
 const WorkbenchContentFloatDestinationSchema = z
 	.strictObject({ kind: z.literal('float'), raised: z.boolean().optional() })
@@ -350,7 +350,7 @@ const WorkbenchAreaRelocateDestinationSchema = z.discriminatedUnion('kind', [
 /**
  * Where `content.file.open` puts a new file content: a new Tab of an Area of Tabs of the Workspace,
  * at a boundary among its Tabs that a window sends as the one after its current Tab there, or at
- * its end; or a new floating Area.
+ * its end; or the Workspace's floating Area, a new one only where there is none.
  */
 const WorkbenchNewContentTabDestinationSchema = z
 	.strictObject({
@@ -365,8 +365,8 @@ const WorkbenchFileOpenDestinationSchema = z.discriminatedUnion('kind', [
 ]);
 
 /**
- * Where `content.web.open` puts a new page: as a file, or beside the caller's Panel by the layout's
- * split structure alone, which the Server resolves.
+ * Where `content.web.open` puts a new page: as a file, on one side of a Panel, or beside the caller's
+ * Panel by the layout's split structure alone, which the Server resolves.
  */
 const WorkbenchWebOpenDestinationSchema = z.discriminatedUnion('kind', [
 	z
@@ -375,6 +375,15 @@ const WorkbenchWebOpenDestinationSchema = z.discriminatedUnion('kind', [
 			terminalContextId: WorkbenchTerminalContextIdSchema,
 			tabId: WorkbenchTabIdSchema,
 			panelId: WorkbenchPanelIdSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('split'),
+			terminalContextId: WorkbenchTerminalContextIdSchema,
+			tabId: WorkbenchTabIdSchema,
+			panelId: WorkbenchPanelIdSchema,
+			direction: WorkbenchPanelSplitDirectionSchema,
 		})
 		.readonly(),
 	WorkbenchNewContentTabDestinationSchema,
@@ -884,7 +893,7 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 							value.primaryDirectoryId === undefined || value.primaryDirectoryPath === undefined,
 					)
 					.readonly(),
-				// A new floating Area of the source Workspace; sent only to a Server that lists `workbench-areas`.
+				// The source Workspace's floating Area; sent only to a Server that lists `workbench-areas`.
 				WorkbenchFloatDestinationSchema,
 			]),
 		})

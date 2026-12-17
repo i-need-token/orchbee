@@ -11,7 +11,10 @@ use orchbee_workbench_protocol::{
     WorkspaceLayout,
 };
 
-use super::{PlanFailure, WorkbenchAuthority, allocate, browser_profiles, identity, layout_create};
+use super::{
+    PlanFailure, WorkbenchAuthority, allocate, browser_profiles, floating_area, identity,
+    layout_create,
+};
 
 impl WorkbenchAuthority {
     /// Refuses a replacement of the Areas of `workspace_id` by `layout` that the Session could not
@@ -82,7 +85,10 @@ pub(super) fn install(
         .ok_or(PlanFailure::Internal)?;
     let leaving: Vec<WorkbenchTerminalContextId> =
         workspace.terminal_contexts().into_iter().cloned().collect();
-    let file_bar = workspace.layout.as_ref().and_then(file_bar_id);
+    let file_bar = workspace
+        .layout
+        .as_ref()
+        .and_then(|layout| layout.docked_file_bar().cloned());
     let before = candidate.terminal_contexts.len();
     candidate
         .terminal_contexts
@@ -124,17 +130,8 @@ pub(super) fn install(
         .ok_or(PlanFailure::Internal)?;
     workspace.terminal_context_id = first;
     workspace.layout = Some(layout);
-    Ok(())
-}
-
-/// The identity of the File Bar of a layout, docked or floating.
-fn file_bar_id(layout: &WorkspaceLayout) -> Option<WorkbenchAreaId> {
-    layout.docked_file_bar().cloned().or_else(|| {
-        layout.floating.iter().find_map(|area| match area {
-            FloatingArea::FileBar { area_id, .. } => Some(area_id.clone()),
-            FloatingArea::Tabs { .. } => None,
-        })
-    })
+    // A template can float several Areas, or the File Bar.
+    floating_area::gather(candidate, cursor)
 }
 
 /// The Areas built so far: the File Bar's identity, the Terminal Context of each Area of Tabs,

@@ -789,7 +789,7 @@
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
 						},
 						"destination": {
-							"$comment": "Retained Panel relocation to a source or explicit target context, a new Workspace, a new floating Area of the source Workspace, or an existing Panel every content joins in order; optional targetPanelId selects the graft leaf.",
+							"$comment": "Retained Panel relocation to a source or explicit target context, a new Workspace, the floating window of the source Workspace, or an existing Panel every content joins in order; optional targetPanelId selects the graft leaf.",
 							"oneOf": [
 								{
 									"type": "object",
@@ -4561,7 +4561,7 @@
 			"additionalProperties": false
 		},
 		"contentFloatDestination": {
-			"$comment": "A new floating Area for a content; raised has every window show it as a window from the start, as a command asks, instead of as picture in picture.",
+			"$comment": "The Workspace's floating window for a content, which joins it as a Tab at its end; raised, as a command asks, marks a window that opens for every window to show.",
 			"type": "object",
 			"properties": {
 				"kind": {
@@ -4696,7 +4696,7 @@
 			]
 		},
 		"areaRelocateDestination": {
-			"$comment": "Where area.relocate puts an Area: docked beside a docked target or along the layout's edge, floating, or back into the layout.",
+			"$comment": "Where area.relocate puts an Area: docked beside a docked target or along the layout's edge, an Area of Tabs into the floating window, or that window back into the layout.",
 			"oneOf": [
 				{
 					"type": "object",
@@ -4730,7 +4730,7 @@
 			]
 		},
 		"fileOpenDestination": {
-			"$comment": "Where content.file.open puts a new file content: a new Tab of an Area of Tabs of the Workspace, at a boundary among its Tabs that a window sends as the one after its current Tab there, or at its end; or a new floating Area.",
+			"$comment": "Where content.file.open puts a new file content: a new Tab of an Area of Tabs of the Workspace, at a boundary among its Tabs that a window sends as the one after its current Tab there, or at its end; or the Workspace's floating window.",
 			"oneOf": [
 				{
 					"type": "object",
@@ -4754,7 +4754,7 @@
 			]
 		},
 		"webOpenDestination": {
-			"$comment": "Where content.web.open puts a new page: beside the caller's Panel by the layout's split structure alone, which the Server resolves; a new Tab of an Area of Tabs of the Workspace at a boundary among its Tabs or at its end; or a new floating Area.",
+			"$comment": "Where content.web.open puts a new page: beside the caller's Panel by the layout's split structure alone, which the Server resolves; on one side of a Panel; a new Tab of an Area of Tabs of the Workspace at a boundary among its Tabs or at its end; or the Workspace's floating window.",
 			"oneOf": [
 				{
 					"type": "object",
@@ -4773,6 +4773,28 @@
 						}
 					},
 					"required": ["kind", "terminalContextId", "tabId", "panelId"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "split"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"direction": {
+							"enum": ["above", "below", "left", "right"]
+						}
+					},
+					"required": ["kind", "terminalContextId", "tabId", "panelId", "direction"],
 					"additionalProperties": false
 				},
 				{

@@ -8,7 +8,7 @@ use std::{
 };
 
 use orchbee_workbench_protocol::{
-    AgentStartSelector, AreaNode, ContractError, FloatingArea, LaunchProfileEntry, LaunchProfileId,
+    AgentStartSelector, AreaNode, ContractError, LaunchProfileEntry, LaunchProfileId,
     LaunchProfileName, LaunchSelection, MAXIMUM_LAUNCH_PROFILE_CATALOG_BYTES,
     MAXIMUM_LAUNCH_PROFILE_ENTRIES, MAXIMUM_RECENT_AGENTS, PanelContent, PanelNode, Presentation,
     PresentationBinding, ProtocolVersion, SessionId, Snapshot, TerminalContext,
@@ -18,7 +18,8 @@ use orchbee_workbench_protocol::{
 use serde::{Deserialize, Serialize};
 
 use super::{
-    ProjectIdentities, RANDOM_PROJECT_FLOOR, WorkbenchAuthority, catalog_serialized_size, identity,
+    ProjectIdentities, RANDOM_PROJECT_FLOOR, WorkbenchAuthority, catalog_serialized_size,
+    floating_area, identity,
     machine_stops::{MachineStops, StoredMachineStop},
     workspace_folders::{StoredWorkspaceFolder, WorkspaceFolders},
 };
@@ -47,7 +48,8 @@ const COUNTER_PROJECTS: u32 = 1;
 const RANDOM_PROJECTS: u32 = 2;
 /// The version this build writes once a Workspace has a layout or a Panel holds a file, which
 /// version 2 cannot spell. Development builds wrote it with several contents stacked in a Panel,
-/// which reading splits into Tabs.
+/// which reading splits into Tabs, and with several floating Areas, which reading gathers into the
+/// floating window.
 const AREAS: u32 = 3;
 /// The version this build writes once a Panel holds a web page or the Session keeps a browser
 /// profile, which version 3 cannot spell.
@@ -428,7 +430,7 @@ impl WorkbenchCheckpoint {
         let mut authority = WorkbenchAuthority::new(session_id)
             .map_err(WorkbenchCheckpointError::InvalidProjection)?;
         authority.projection = parts.projection;
-        authority.last_identity = self.checkpoint.last_identity.0;
+        authority.last_identity = parts.last_identity;
         authority.project_identities = match self.checkpoint.version {
             COUNTER_PROJECTS => ProjectIdentities::Counter,
             _ => ProjectIdentities::Random,
@@ -532,6 +534,8 @@ fn validation_session() -> SessionId {
 
 struct CheckpointParts {
     projection: WorkbenchProjectionStore,
+    /// The checkpoint's last identity, past those that gathering its floating Areas took.
+    last_identity: u128,
     catalog: Vec<LaunchProfileEntry>,
     agent_sessions: BTreeMap<TerminalPresentationId, RetainedAgentSession>,
     layout_lineage: LayoutLineage,
@@ -566,7 +570,7 @@ fn checkpoint_parts(
         })
         .collect::<Result<Vec<_>, WorkbenchCheckpointError>>()?;
     validate_catalog(&catalog)?;
-    let snapshot = Snapshot {
+    let mut snapshot = Snapshot {
         protocol_version: ProtocolVersion,
         revision: WorkbenchRevision::new(0),
         session_id: session_id.clone(),
@@ -592,11 +596,14 @@ fn checkpoint_parts(
     if temporary {
         return Err(WorkbenchCheckpointError::InvalidDocument);
     }
+    let mut last_identity = checkpoint.last_identity.0;
+    floating_area::gather(&mut snapshot, &mut last_identity)
+        .map_err(|_failure| WorkbenchCheckpointError::InvalidDocument)?;
     let projection = validate_projection(snapshot)?;
     validate_identities(
         projection.snapshot(),
         &checkpoint.profiles,
-        checkpoint.last_identity,
+        Counter(last_identity),
         checkpoint.version,
     )?;
     directories::validate(&checkpoint.terminal_directories, projection.snapshot())?;
@@ -608,7 +615,7 @@ fn checkpoint_parts(
     let layout_lineage = LayoutLineage::restore(
         &checkpoint.layout_lineage,
         projection.snapshot(),
-        checkpoint.last_identity.0,
+        last_identity,
     )?;
     let machine_stops = MachineStops::admit(&checkpoint.machine_stops, projection.snapshot())
         .ok_or(WorkbenchCheckpointError::InvalidMachineStop)?;
@@ -622,6 +629,7 @@ fn checkpoint_parts(
     )?;
     Ok(CheckpointParts {
         projection,
+        last_identity,
         catalog,
         agent_sessions,
         layout_lineage,
@@ -863,11 +871,6 @@ fn validate_identities(
         ids.insert(workspace.workspace_id.as_str())?;
         if let Some(layout) = &workspace.layout {
             ids.layout(&layout.root)?;
-            for floating in &layout.floating {
-                if let FloatingArea::FileBar { area_id, .. } = floating {
-                    ids.insert(area_id.as_str())?;
-                }
-            }
         }
     }
     for context in &snapshot.terminal_contexts {

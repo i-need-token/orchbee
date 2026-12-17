@@ -40,8 +40,8 @@ and cause neither terminal reads nor a later default-shell launch. No environmen
 it conflicts with `--client`). Its result is `workspace:{workspaceId,root,floating}`: `root` is the
 docked Area tree, whose splits match the Panel splits and whose leaves are `type:tabs`, with the
 descriptive `terminalContextId` and every Tab as `{tabId,label,root}` (a manual label, else null),
-or `type:file-bar` with its nullable `areaId`. `floating` lists the floating Areas oldest first; a
-floating File Bar adds the `side` it goes back to. A Workspace the Server keeps on the implicit
+or `type:file-bar` with its nullable `areaId`. `floating` holds the Workspace's floating window, one
+more `type:tabs`, or nothing. A Workspace the Server keeps on the implicit
 layout exports one Area of Tabs beside the File Bar on its right at even shares. Every Tab is
 checked before any terminal read.
 
@@ -139,10 +139,10 @@ remain localized. Group/pin roundtrip and complete saved-focus restoration remai
 ### Workspace replacement
 
 `--workspace <target> --confirm` takes a v2 Workspace layout and replaces everything the Workspace
-holds: its Areas, its floating Areas and every Tab. It runs headlessly and refuses `--label`,
+holds: its Areas, its floating window and every Tab. It runs headlessly and refuses `--label`,
 `--client` and `--focus`, which speak of one Tab. Besides the export bounds in each Tab, at most 256
-Areas, 256 Tabs in an Area and 16 Area levels are admitted, and Areas a Workspace cannot hold are
-`invalid-layout`. Before any effect, a Session that does not list `workbench-areas` is refused with
+Areas, 256 Tabs in an Area and 16 Area levels are admitted, and Areas a Workspace cannot hold, as a
+second floating window or a floating File Bar, are `invalid-layout`. Before any effect, a Session that does not list `workbench-areas` is refused with
 `incompatible` and `workspace-template-unsupported`, and a command run in a terminal of that
 Workspace, which the replacement would end, with `invalid-usage` and `own-workspace`.
 
