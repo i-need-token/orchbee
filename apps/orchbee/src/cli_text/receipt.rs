@@ -15,13 +15,14 @@ fn handle(key: &str) -> Option<fn(&str) -> String> {
         "workspaceId" | "beforeWorkspaceId" => Some(handles::workspace),
         "tabId" | "targetTabId" => Some(handles::tab),
         "newPanelId" | "panelId" | "targetPanelId" => Some(handles::panel),
+        "contentId" => Some(handles::content),
         _ => None,
     }
 }
 
 /// Public receipt members in display order. Every other result member is an
 /// internal identity or ordering detail that only `--format json` reports.
-const FIELDS: [&str; 17] = [
+const FIELDS: [&str; 18] = [
     "projectId",
     "workspaceId",
     "workspaceIds",
@@ -31,6 +32,7 @@ const FIELDS: [&str; 17] = [
     "newPanelId",
     "panelId",
     "targetPanelId",
+    "contentId",
     "profileId",
     "name",
     "label",
@@ -207,6 +209,7 @@ impl super::CliText {
             "tab" => ("tab", "标签页"),
             "panel" => ("panel", "面板"),
             "terminal" => ("terminal", "终端"),
+            "content" => ("content", "内容"),
             "launch-profile" => ("launch profile", "启动配置"),
             _ => ("resource", "资源"),
         };
@@ -247,6 +250,8 @@ impl super::CliText {
             },
             (Locale::EnUs, _, "move" | "relocate") => format!("Moved the {en}.\n"),
             (Locale::ZhCn, _, "move" | "relocate") => format!("已移动该{zh}。\n"),
+            (Locale::EnUs, _, "close") => format!("Closed the {en}.\n"),
+            (Locale::ZhCn, _, "close") => format!("已关闭该{zh}。\n"),
             (Locale::EnUs, _, "delete") => format!("Deleted {named_en}.\n"),
             (Locale::ZhCn, _, "delete") => format!("已删除{named_zh}。\n"),
             (Locale::EnUs, _, "dissolve") => format!("Dissolved the {en}.\n"),
@@ -280,6 +285,8 @@ impl super::CliText {
             (Locale::ZhCn, "panelId") => "面板",
             (Locale::EnUs, "targetPanelId") => "Target panel",
             (Locale::ZhCn, "targetPanelId") => "目标面板",
+            (Locale::EnUs, "contentId") => "Content",
+            (Locale::ZhCn, "contentId") => "内容",
             (Locale::EnUs, "profileId") => "Launch profile",
             (Locale::ZhCn, "profileId") => "启动配置",
             (Locale::EnUs, "name") => "Name",

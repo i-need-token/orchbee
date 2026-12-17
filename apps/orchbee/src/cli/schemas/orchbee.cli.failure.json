@@ -53,7 +53,7 @@
 			"pattern": "^[0-9a-f]{32}$"
 		},
 		"resource": {
-			"enum": ["panel", "project", "schema", "tab", "terminal", "workspace"]
+			"enum": ["area", "content", "panel", "project", "schema", "tab", "terminal", "workspace"]
 		},
 		"ambiguityResource": {
 			"enum": ["panel", "project", "tab", "terminal", "workspace"]
@@ -385,6 +385,9 @@
 		},
 		"rejectionReason": {
 			"enum": [
+				"area-unavailable",
+				"content-unavailable",
+				"content-unsaved",
 				"identity-exhausted",
 				"launch-request-too-large",
 				"main-terminal",
@@ -583,6 +586,7 @@
 						"project-identity",
 						"session-too-old",
 						"terminal-focus",
+						"workbench-areas",
 						"worktree-branch-removal"
 					]
 				}

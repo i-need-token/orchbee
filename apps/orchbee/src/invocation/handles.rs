@@ -29,6 +29,18 @@ pub(crate) fn terminal(id: &str) -> String {
     compact("terminal", id)
 }
 
+/// The handle a person types for the Area with canonical ID `id`: an Area of Tabs by its Terminal
+/// Context, or the File Bar by its own identity.
+pub(crate) fn area(id: &str) -> String {
+    compact("area", id)
+}
+
+/// The handle a person types for the Panel content with canonical ID `id`: a terminal content by its
+/// main terminal's Presentation, or a file or page by its own identity.
+pub(crate) fn content(id: &str) -> String {
+    compact("content", id)
+}
+
 fn compact(kind: &str, id: &str) -> String {
     format!("@{kind}:0x{}", id.trim_start_matches('0'))
 }
@@ -44,7 +56,15 @@ mod tests {
             format!("{:032x}", 0x91),
             format!("{:032x}", u128::MAX),
         ];
-        for kind in ["project", "workspace", "tab", "panel", "terminal"] {
+        for kind in [
+            "project",
+            "workspace",
+            "tab",
+            "panel",
+            "terminal",
+            "area",
+            "content",
+        ] {
             let together = stable(kind, &ids.iter().map(String::as_str).collect::<Vec<_>>());
             for (index, id) in ids.iter().enumerate() {
                 assert_eq!(together[index], stable(kind, &[id])[0]);

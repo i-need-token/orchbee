@@ -16,6 +16,7 @@ const ROOT_GROUPS: &[(HelpText, &[&str])] = &[
             "workspace",
             "tab",
             "panel",
+            "content",
             "terminal",
             "layout",
             "client",

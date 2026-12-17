@@ -414,6 +414,22 @@ impl super::CliText {
                     (_, Some(reason)) if Self::is_branch_removal(failure) => {
                         self.cli_branch_removal_refusal(reason)
                     }
+                    (Locale::EnUs, Some("content-unsaved")) => {
+                        "A window holds unsaved changes to this file: save or discard them there first. Nothing was closed.\n"
+                            .to_owned()
+                    }
+                    (Locale::ZhCn, Some("content-unsaved")) => {
+                        "有窗口中存在该文件未保存的修改：请先在那里保存或放弃修改。未关闭任何内容。\n"
+                            .to_owned()
+                    }
+                    (Locale::EnUs, Some("area-unavailable")) => {
+                        "That Area cannot take it: name an Area of Tabs, not the File Bar. Nothing was applied.\n"
+                            .to_owned()
+                    }
+                    (Locale::ZhCn, Some("area-unavailable")) => {
+                        "该区域无法接收：请指定一个标签页区域，而不是文件栏。未应用任何修改。\n"
+                            .to_owned()
+                    }
                     (Locale::EnUs, Some("main-terminal")) => {
                         "This is its Panel's main terminal, which closes only with its Panel: use orchbee panel close. Nothing was closed.\n"
                             .to_owned()
@@ -968,6 +984,15 @@ impl super::CliText {
                         "The running Session was started by an earlier Orchbee and cannot focus one exact terminal.\n"
                     }
                     Locale::ZhCn => "正在运行的会话由较早的 Orchbee 启动，无法聚焦到指定的终端。\n",
+                }
+                .to_owned();
+            }
+            Some("workbench-areas") => {
+                return match self.locale {
+                    Locale::EnUs => {
+                        "The running Session was started by an earlier Orchbee and cannot move, show or close one Panel content.\n"
+                    }
+                    Locale::ZhCn => "正在运行的会话由较早的 Orchbee 启动，无法移动、显示或关闭单项面板内容。\n",
                 }
                 .to_owned();
             }

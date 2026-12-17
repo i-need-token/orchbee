@@ -21,9 +21,11 @@ use serde_json::{Map, Value, json};
 
 use super::{Failure, FailureKind, target_details};
 use crate::cli_outcome::{AgentClientViewDoc, PanelSide, TerminalListState};
+mod content_target;
 mod narrowing;
 mod panel_terminal;
 mod shape;
+pub(crate) use content_target::{LocatedContent, locate_content, locate_tab_area};
 pub(super) use narrowing::narrow;
 pub(crate) use panel_terminal::{
     holds_terminal, locate as locate_panel, panel_terminal, sole as sole_terminal,

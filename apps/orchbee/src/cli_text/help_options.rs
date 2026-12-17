@@ -224,6 +224,46 @@ impl super::CliText {
                 "Side of the destination panel to place the panel on.",
                 "将面板放到目标面板的哪一侧。",
             ),
+            (CommandPath::ContentMove, "--into-tab") => (
+                "<target>",
+                "Tab, in any Workspace, that takes the content in a new Panel.",
+                "以新面板接收该内容的标签页，可属于任何工作区。",
+            ),
+            (CommandPath::ContentMove, "--target-panel") => (
+                "<panel>",
+                "Panel of that Tab the new Panel opens beside; needs --direction.",
+                "新面板在该标签页中紧邻的面板；需要 --direction。",
+            ),
+            (CommandPath::ContentMove, "--direction") => (
+                "<direction>",
+                "Side of the target Panel, or of the whole Tab, where the new Panel opens; default: right.",
+                "新面板位于目标面板或整个标签页的哪一侧；默认 right。",
+            ),
+            (CommandPath::ContentMove, "--new-tab") => (
+                "",
+                "Open the content as a new Tab; default: at the end of its own Area.",
+                "将内容作为新标签页打开；默认放在它所在区域的末尾。",
+            ),
+            (CommandPath::ContentMove, "--area") => (
+                "<area>",
+                "Area of Tabs that takes the new Tab: Area ID or @area:0x<hex>.",
+                "接收新标签页的标签页区域：区域 ID 或 @area:0x<hex>。",
+            ),
+            (CommandPath::ContentMove, "--workspace") => (
+                "<target>",
+                "Workspace whose first Area takes the new Tab.",
+                "由其第一个区域接收新标签页的工作区。",
+            ),
+            (CommandPath::ContentMove, "--float") => (
+                "",
+                "Open the content in a new floating window of its Workspace.",
+                "将内容放进所在工作区的一个新浮窗。",
+            ),
+            (CommandPath::ContentClose, "--confirm") => (
+                "",
+                "Confirm closing the content and its Panel.",
+                "确认关闭该内容及其面板。",
+            ),
             (CommandPath::TabMove, "--order") => (
                 "<direction>",
                 "Where to move the tab among its neighbors.",

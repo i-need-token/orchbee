@@ -39,6 +39,7 @@ mod agent_start;
 pub(crate) use agent_start::StartedAt;
 mod command_help;
 mod configuration;
+mod content;
 #[cfg(test)]
 pub(crate) use configuration::CONFIGURATION_FILE_PLACEHOLDER;
 pub(crate) use configuration::fill_environment_placeholders;
@@ -63,12 +64,14 @@ pub(crate) use labels::CliLabels;
 
 /// Each failure `resource` token with the word text names it by and the
 /// command that lists its valid targets; an unnamed resource is a Project.
-const FAILURE_RESOURCES: [(&str, &str, &str); 8] = [
+const FAILURE_RESOURCES: [(&str, &str, &str); 10] = [
     ("project", "project", "orchbee project list"),
     ("workspace", "workspace", "orchbee workspace list"),
     ("tab", "tab", "orchbee tab list"),
     ("panel", "panel", "orchbee panel list"),
     ("terminal", "terminal", "orchbee terminal list"),
+    ("area", "area", "orchbee workspace layout"),
+    ("content", "content", "orchbee workspace layout"),
     ("schema", "schema", "orchbee api schema"),
     ("directory", "directory", "orchbee project get <project>"),
     (

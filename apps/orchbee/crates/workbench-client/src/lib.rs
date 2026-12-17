@@ -165,6 +165,11 @@ pub mod application {
             AgentExchangeError, AgentExchangeFailure, AgentReadOperation,
         };
         pub use crate::local_client::cancellation::{Cancellation, OwnedCancellation};
+        pub use crate::local_client::workbench::area_command::{
+            WorkbenchAreaCommandCommit, WorkbenchAreaCommandNotSubmitted,
+            WorkbenchAreaCommandOutcomeUnknownReason, WorkbenchAreaCommandPrecommit,
+            WorkbenchAreaCommandRequest, WorkbenchAreaCommandSubmission,
+        };
         pub use crate::local_client::workbench::client_view::ClientViewExchangeError;
         pub use crate::local_client::workbench::creation::{CreationRequest, CreationSubmission};
         pub use crate::local_client::workbench::label_rename::{
