@@ -81,6 +81,40 @@ fn workspace_ui_result_does_not_publish_new_location_until_exact_old_viewer_is_d
 }
 
 #[test]
+fn a_launch_lands_with_the_file_bar_the_server_placed_for_the_new_workspace() {
+    use orchbee_workbench_protocol::{
+        FileBarSide, WorkbenchAreaId, WorkbenchAreaSlotId, WorkbenchAreaSplitId, WorkspaceLayout,
+    };
+    let (mut ui, mailbox, clock, snapshot) = ready(true);
+    let lease = submit_launch(&mut ui, &mailbox, &clock, &snapshot);
+    let (mut committed, receipt) = launched(&snapshot, &lease);
+    // A File Bar set to the left gives the new Workspace a layout of its own.
+    let created = committed.navigation.workspaces.last_mut().unwrap();
+    let identity = |value: u128| format!("{value:032x}");
+    created.layout = Some(WorkspaceLayout::single(
+        created.terminal_context_id.clone(),
+        WorkbenchAreaId::parse(&identity(281)).unwrap(),
+        FileBarSide::Left,
+        WorkbenchAreaSplitId::parse(&identity(282)).unwrap(),
+        [
+            WorkbenchAreaSlotId::parse(&identity(283)).unwrap(),
+            WorkbenchAreaSlotId::parse(&identity(284)).unwrap(),
+        ],
+    ));
+    let wait = place(&mailbox, &clock, &lease, receipt, committed);
+    ui.tick();
+    let Some(UiReply::Refresh(settlement)) = mailbox.take_deposited_reply(&wait).unwrap() else {
+        panic!("launch refresh");
+    };
+    assert!(
+        matches!(settlement.decision(), RefreshDecision::Cleanup(_)),
+        "the launch lands instead of retiring the window"
+    );
+    assert!(ui.retirement_failure.is_none());
+    mailbox.finish_lease(lease).unwrap();
+}
+
+#[test]
 fn newer_refused_focus_intent_keeps_current_context_when_a_launch_result_arrives() {
     let (mut ui, mailbox, clock, snapshot) = ready(false);
     let source = ui.state.as_ref().unwrap().cache().location().clone();

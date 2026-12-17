@@ -168,10 +168,11 @@ impl SetupKnownCommit {
                 if &workspace.terminal_context_id != terminal_context_id {
                     return None;
                 }
+                let layout = new_workspace_layout(workspace)?;
                 navigation
                     .workspaces
                     .push(orchbee_workbench_protocol::Workspace {
-                        layout: None,
+                        layout,
                         terminal_directory: None,
                         automatic_label: false,
                         project_id: project_id.clone(),
@@ -364,10 +365,12 @@ impl SetupKnownCommit {
                 });
             }
             navigation.directories.push(directory.clone());
+            let layout =
+                new_workspace_layout(snapshot.navigation.workspace(&commit.workspace_id)?)?;
             navigation
                 .workspaces
                 .push(orchbee_workbench_protocol::Workspace {
-                    layout: None,
+                    layout,
                     terminal_directory: None,
                     automatic_label: *automatic_label,
                     workspace_id: commit.workspace_id.clone(),
@@ -393,5 +396,17 @@ impl SetupKnownCommit {
             }
         }
         Some(target)
+    }
+}
+
+/// The layout the Server gave `workspace` as it made it: none, or one that holds the Workspace's
+/// Area of Tabs alone beside its File Bar, on the side the File Bar's setting names.
+fn new_workspace_layout(
+    workspace: &orchbee_workbench_protocol::Workspace,
+) -> Option<Option<orchbee_workbench_protocol::WorkspaceLayout>> {
+    match &workspace.layout {
+        None => Some(None),
+        Some(layout) => (layout.terminal_contexts() == [&workspace.terminal_context_id])
+            .then(|| Some(layout.clone())),
     }
 }
