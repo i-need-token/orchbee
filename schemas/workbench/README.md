@@ -1451,11 +1451,10 @@ control characters, line breaks or surrounding whitespace. The result is bounded
 
 `workbench.page-operation`, OBWP kinds 89/90, runs one `operation` on the page `contentId` within
 `timeoutMs`, 1 to 600,000, for an optional `caller`, the Presentation of the terminal an Agent runs
-in. It runs once and opens no stream, and only a multiplexed connection carries it, since its
-answer waits while the page waits its turn or the page host runs it: the Server answers within
-`timeoutMs` and one second more. `read` of the `snapshot`, `text` or `console`, `screenshot`
-and `wait` only look at the page; `send`, `navigate`, `cdp-start` and `cdp-close` act on it. `send`
-carries an `input`: `click`, `fill`, `type`, `key`, `hover`, `select` or `scroll`, naming an
+in. It runs once and opens no stream; the Server answers within `timeoutMs` and one second more,
+while the page waits its turn and the page host runs it. `read` of the `snapshot`, `text` or
+`console`, `screenshot` and `wait` only look at the page; `send`, `navigate`, `cdp-start` and
+`cdp-close` act on it. `send` carries an `input`: `click`, `fill`, `type`, `key`, `hover`, `select` or `scroll`, naming an
 `element`, which `type`, `key` and `scroll` may omit, by the number of its `@eN` reference. Text an input sends or a wait looks for has no
 control characters but tab and line breaks and at most 8 KiB of UTF-8, which also bounds a
 `select`'s 1–64 values together; a `key` is 1–64 printable ASCII characters, such as `Control+a`.

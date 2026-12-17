@@ -399,13 +399,16 @@ pub(super) fn run_network<Permit>(
             orchbee_workbench_protocol::MULTIPLEX_OPEN_KIND | 70
         )
     {
+        let signal = std::sync::Arc::new(orchbee_server::SessionChangeSignal::default());
+        watch(&signal);
+        let mut maintenance = maintenance;
+        let mut seen = signal.pages_revision();
         return run_guarded(
             &mut prefixed,
             |request| execute(MultiplexLaneId::ROOT, request),
             |request| {
-                // Each record is answered before the next, so nothing here outlives its answer or
-                // waits on the page host.
-                if stream_only(&request) || matches!(request, WorkbenchRequest::PageOperation(_)) {
+                // Each record is answered before the next, so nothing here outlives its answer.
+                if stream_only(&request) {
                     WorkbenchExecution::Response(crate::workbench_service::unavailable_or_denied(
                         request, false,
                     ))
@@ -415,6 +418,29 @@ pub(super) fn run_network<Permit>(
             },
             execute_agent,
             &admit,
+            // An answer that waits on the page host is asked for again once the page registry
+            // changed. Meanwhile this connection keeps the registry's deadlines, as a multiplexed
+            // one does, so the operation's own timeout ends it, and looks whether its Client
+            // closed it, which withdraws the operation.
+            || loop {
+                let wake = signal.wake_revision();
+                let pages = signal.pages_revision();
+                if pages != seen {
+                    seen = pages;
+                    return Ok(());
+                }
+                if departed(stream) {
+                    return Err(ApplicationConnectionError::Awaiting(
+                        io::ErrorKind::UnexpectedEof.into(),
+                    ));
+                }
+                let due = maintenance().map_err(ApplicationConnectionError::Awaiting)?;
+                let now = std::time::Instant::now();
+                let until = due.map_or(now + DEPARTURE_CHECK, |due| due.min(now + DEPARTURE_CHECK));
+                if signal.pages_revision() == seen {
+                    signal.wait(wake, Some(until.saturating_duration_since(now)));
+                }
+            },
         );
     }
     let capabilities = orchbee_workbench_protocol::MultiplexCapabilities {
@@ -487,6 +513,22 @@ pub(super) fn run_network<Permit>(
     .map_err(ApplicationConnectionError::Multiplex)
 }
 
+/// How often a connection without multiplexing looks whether its Client closed it while an answer
+/// waits.
+const DEPARTURE_CHECK: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// Whether the Client of a connection without multiplexing closed it. Such a Client sends nothing
+/// before its answer, so closing is how it withdraws what it asked.
+fn departed(stream: &orchbee_local_ipc::LocalStream) -> bool {
+    use orchbee_local_ipc::{AsLocalIo, PollFd, PollFlags, PollTimeout, poll};
+    let mut sources = [PollFd::new(stream.as_local_io(), PollFlags::POLLIN)];
+    poll(&mut sources, PollTimeout::ZERO).is_ok_and(|_| {
+        sources[0]
+            .revents()
+            .is_some_and(|events| events.intersects(PollFlags::POLLHUP | PollFlags::POLLERR))
+    })
+}
+
 /// Whether `request` is answered only while its stream stays open.
 fn stream_only(request: &WorkbenchRequest) -> bool {
     conversation(request)
@@ -520,6 +562,7 @@ where
         execute_workbench,
         execute_agent,
         |_| Ok(()),
+        || Ok(()),
     )
 }
 
@@ -529,6 +572,7 @@ pub(super) fn run_guarded<Stream, Permit>(
     mut execute_workbench: impl FnMut(WorkbenchRequest) -> WorkbenchExecution,
     mut execute_agent: impl FnMut(AgentRequest) -> Result<AgentResult, AgentReadFault>,
     mut admit: impl FnMut(Effect) -> Result<Permit, Refusal>,
+    mut await_answer: impl FnMut() -> Result<(), ApplicationConnectionError>,
 ) -> Result<(), ApplicationConnectionError>
 where
     Stream: Read + Write,
@@ -549,12 +593,25 @@ where
             WORKBENCH_MAGIC => {
                 let request = read_workbench_request(&mut Cursor::new(prefix).chain(&mut *stream))
                     .map_err(ApplicationConnectionError::Workbench)?;
-                let _permit = admitted(admit(effect::workbench(&request)))?;
-                let WorkbenchExecution::Response(result) = execute_workbench(request) else {
+                let mut permit = admitted(admit(effect::workbench(&request)))?;
+                // Only a page operation's answer waits on another party.
+                let asked =
+                    matches!(request, WorkbenchRequest::PageOperation(_)).then(|| request.clone());
+                let mut execution = execute_workbench(request);
+                // While it waits it holds no lease, and each later ask settles, as a read, what
+                // the Server already took.
+                while let (WorkbenchExecution::Pending, Some(request)) = (&execution, &asked) {
+                    drop(permit);
+                    await_answer()?;
+                    permit = admitted(admit(Effect::Read))?;
+                    execution = execute_workbench(request.clone());
+                }
+                let WorkbenchExecution::Response(result) = execution else {
                     return Err(ApplicationConnectionError::WorkbenchOutcomeUnknown);
                 };
                 write_workbench_response(stream, &result)
                     .map_err(ApplicationConnectionError::Workbench)?;
+                drop(permit);
             }
             AGENT_MAGIC => {
                 let request = read_agent_request(&mut Cursor::new(prefix).chain(&mut *stream))
@@ -581,6 +638,9 @@ pub(super) enum ApplicationConnectionError {
     WorkbenchOutcomeUnknown,
     /// The answer waits on another party; the same request asks again for it.
     Pending,
+    /// An answer stopped waiting: the Client closed the connection, or the owners' deadlines
+    /// could not be kept.
+    Awaiting(io::Error),
     Workbench(WorkbenchWireError),
     Agent(AgentWireError),
     AgentFault(AgentReadFault),
@@ -611,6 +671,7 @@ impl ApplicationConnectionError {
             Self::UnknownProtocol => "protocol-select",
             Self::WorkbenchOutcomeUnknown => "workbench-outcome",
             Self::Pending => "workbench-pending",
+            Self::Awaiting(_) => "workbench-await",
             Self::Workbench(_) => "workbench-wire",
             Self::Agent(_) => "agent-wire",
             Self::AgentFault(_) => "agent-read",
@@ -639,6 +700,7 @@ impl fmt::Display for ApplicationConnectionError {
                 formatter.write_str("Workbench command outcome is unknown")
             }
             Self::Pending => formatter.write_str("Workbench answer is pending"),
+            Self::Awaiting(error) => write!(formatter, "Workbench answer wait ended: {error}"),
             Self::Workbench(error) => error.fmt(formatter),
             Self::Agent(error) => write!(formatter, "OBAP record exchange failed: {error}"),
             Self::AgentFault(error) => {
@@ -654,7 +716,7 @@ impl std::error::Error for ApplicationConnectionError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Stopping | Self::Draining => None,
-            Self::Prefix(error) | Self::Multiplex(error) => Some(error),
+            Self::Prefix(error) | Self::Multiplex(error) | Self::Awaiting(error) => Some(error),
             Self::UnknownProtocol | Self::WorkbenchOutcomeUnknown | Self::Pending => None,
             Self::Workbench(error) => Some(error),
             Self::Agent(error) => Some(error),
