@@ -51,12 +51,14 @@ type OfferedTerminal<'record> = (
     Option<HostTerminalIdentity>,
 );
 
-/// What a checkpoint holds that can change: the Workbench revision, and the count of the changes of
-/// the Presentations a machine stopped, which keep that revision.
+/// What a checkpoint holds that can change: the Workbench revision, the count of the changes of
+/// the Presentations a machine stopped, and the last identity the Session gave out, which a Peek
+/// page advances; the last two keep that revision.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct CheckpointMark {
     pub(crate) revision: orchbee_workbench_protocol::WorkbenchRevision,
     pub(crate) machine_stops: u64,
+    pub(crate) identities: u128,
 }
 
 pub(crate) struct CheckpointRestore {
@@ -95,6 +97,7 @@ impl LocalTerminalService {
         Ok(CheckpointMark {
             revision: coordinator.checkpoint_revision()?,
             machine_stops: coordinator.machine_stop_changes(),
+            identities: coordinator.identity_mark(),
         })
     }
 
@@ -136,6 +139,7 @@ impl LocalTerminalService {
         let mark = CheckpointMark {
             revision,
             machine_stops: coordinator.machine_stop_changes(),
+            identities: coordinator.identity_mark(),
         };
         Ok((mark, bytes))
     }

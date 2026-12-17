@@ -308,6 +308,15 @@ impl LocalTerminalService {
             .workbench_session_matches(session)
     }
 
+    /// The Session's pages under the Session gate, which the page registry's lock follows; none
+    /// while the gate is poisoned.
+    pub(crate) fn web_pages(&self) -> Option<crate::session_coordinator::WebPagesGate<'_>> {
+        self.coordinator
+            .lock()
+            .ok()
+            .map(crate::session_coordinator::WebPagesGate::new)
+    }
+
     /// The Workbench revision a command that commits nothing answers with.
     pub(crate) fn workbench_revision(
         &self,

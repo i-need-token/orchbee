@@ -25,6 +25,13 @@ type BoundEnd = (
     orchbee_workbench_protocol::PresentationTerminalEnd,
 );
 impl SessionCoordinator {
+    /// The last identity the Session gave out, which a checkpoint keeps.
+    pub(crate) fn identity_mark(&self) -> u128 {
+        self.workbench
+            .as_ref()
+            .map_or(0, orchbee_server::WorkbenchAuthority::identity_mark)
+    }
+
     pub(crate) fn checkpoint_revision(
         &self,
     ) -> io::Result<orchbee_workbench_protocol::WorkbenchRevision> {

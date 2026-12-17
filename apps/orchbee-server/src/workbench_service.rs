@@ -6,6 +6,7 @@ mod agent_conversations;
 mod agent_view;
 mod configured_commands;
 mod events;
+mod pages;
 mod pane_graphics;
 use crate::local_terminal_service::LocalTerminalService;
 pub(crate) use agent_conversations::AgentConversations;
@@ -40,6 +41,9 @@ pub(crate) struct WorkbenchPolicy {
 pub(crate) enum WorkbenchExecution {
     Response(WorkbenchResponse),
     OutcomeUnknown,
+    /// The answer waits on another party, such as a page operation on the page host; the same
+    /// request asks again for it.
+    Pending,
 }
 
 #[cfg(test)]
@@ -72,14 +76,21 @@ pub(crate) struct WorkbenchService {
     client_views: std::sync::Mutex<crate::client_view_registry::ClientViewRegistry>,
     notifications: std::sync::Mutex<crate::notification_registry::Registry>,
     window_titles: std::sync::Mutex<crate::window_title_registry::Registry>,
+    pages: pages::Pages,
 }
 
 impl WorkbenchService {
     pub(crate) fn new(policy: WorkbenchPolicy, terminals: Arc<LocalTerminalService>) -> Self {
         let events = terminals.event_journal();
         let unsaved = terminals.unsaved_edits();
+        let changes = orchbee_server::SessionChangeSource::default();
+        let pages = pages::Pages::new();
+        changes.watch(pages.commits());
+        if let Some(journal) = &events {
+            journal.watch(pages.commits());
+        }
         Self {
-            changes: orchbee_server::SessionChangeSource::default(),
+            changes,
             agent_views: std::sync::Mutex::default(),
             terminals,
             policy,
@@ -91,6 +102,7 @@ impl WorkbenchService {
             ),
             notifications: std::sync::Mutex::default(),
             window_titles: std::sync::Mutex::default(),
+            pages,
         }
     }
 
@@ -120,6 +132,7 @@ impl WorkbenchService {
             names_source_exited: false,
             named: Naming::default(),
             conversations: Arc::default(),
+            page_operations: pages::PageOperations::default(),
         }
     }
 
@@ -149,16 +162,10 @@ impl WorkbenchService {
             WorkbenchRequest::MachineRelease(_) => false,
             // Only the Client connection knows whether its Client shows line counts.
             WorkbenchRequest::WorkspaceGit(_) => false,
-            // Only a Client connection hosts the Session's pages.
-            WorkbenchRequest::PageHost(_) => false,
+            // Only a Client connection hosts the Session's pages, and only one runs a page
+            // operation, whose answer waits on the page host.
+            WorkbenchRequest::PageHost(_) | WorkbenchRequest::PageOperation(_) => false,
             WorkbenchRequest::Pages(_) => self.policy.read,
-            WorkbenchRequest::PageOperation(request) => {
-                if request.operation.reads() {
-                    self.policy.read
-                } else {
-                    self.policy.manage_navigation
-                }
-            }
             WorkbenchRequest::AgentView(request) => if request.action.mutating() { self.policy.manage_navigation } else { self.policy.read },
             WorkbenchRequest::Plugin(request) => self.policy.read && (!request.action.mutating() || (self.policy.create_terminal && self.policy.manage_terminal_lifecycle)),
             WorkbenchRequest::AgentIntegration(request) => self.policy.read && (!request.action.mutating() || (self.policy.create_terminal && self.policy.manage_terminal_lifecycle)),
@@ -302,14 +309,9 @@ impl WorkbenchService {
             {
                 self.policy.manage_navigation && self.policy.create_terminal
             }
-            // Only the Session's page host reports what a page shows and that a profile's logins
-            // are cleared, and no page host attaches yet.
+            // Only the page host's connection reports what a page shows.
             WorkbenchRequest::Command(command)
-                if matches!(
-                    &command.action,
-                    WorkbenchAction::WebContentUpdate { .. }
-                        | WorkbenchAction::BrowserProfileDeleteComplete { .. }
-                ) =>
+                if matches!(&command.action, WorkbenchAction::WebContentUpdate { .. }) =>
             {
                 false
             }
@@ -328,10 +330,9 @@ impl WorkbenchService {
             return WorkbenchExecution::Response(busy_over_unread(request));
         }
         match &request {
-            WorkbenchRequest::PaneGraphics(_) | WorkbenchRequest::ConfiguredCommand(_) | WorkbenchRequest::Events(_) | WorkbenchRequest::SessionStop(_) | WorkbenchRequest::UpdateCheck(_) | WorkbenchRequest::MachineRelease(_) | WorkbenchRequest::WorkspaceGit(_) | WorkbenchRequest::PageHost(_) => return WorkbenchExecution::Response(unavailable_or_denied(request, true)),
-            // The page registry and page operations are not served yet.
-            WorkbenchRequest::Pages(_) | WorkbenchRequest::PageOperation(_) => {
-                return WorkbenchExecution::Response(unavailable_or_denied(request, false));
+            WorkbenchRequest::PaneGraphics(_) | WorkbenchRequest::ConfiguredCommand(_) | WorkbenchRequest::Events(_) | WorkbenchRequest::SessionStop(_) | WorkbenchRequest::UpdateCheck(_) | WorkbenchRequest::MachineRelease(_) | WorkbenchRequest::WorkspaceGit(_) | WorkbenchRequest::PageHost(_) | WorkbenchRequest::PageOperation(_) => return WorkbenchExecution::Response(unavailable_or_denied(request, true)),
+            WorkbenchRequest::Pages(request) => {
+                return WorkbenchExecution::Response(WorkbenchResponse::Pages(self.read_pages(request)));
             }
         WorkbenchRequest::Plugin(request) => {
                 return WorkbenchExecution::Response(WorkbenchResponse::Plugin(self.terminals.execute_plugin(request.clone())));
@@ -658,12 +659,12 @@ impl WorkbenchService {
 
     /// The refusal of a page request that came through the Session API while the setting that
     /// lets Agents use web pages is off: opening a page or moving it to another machine or
-    /// profile, reading the page registry, and page operations. Closing or moving a page, the
-    /// profile catalog and layout reads stay open, since none of them reads what a page holds.
+    /// profile, and reading the page registry; the connection refuses page operations itself.
+    /// Closing or moving a page, the profile catalog and layout reads stay open, since none of
+    /// them reads what a page holds.
     fn agent_pages_refusal(&self, request: &WorkbenchRequest) -> Option<WorkbenchResponse> {
         use orchbee_workbench_protocol::{
-            PageOperationFailure, PageOperationOutcome, PageOperationResult, PagesFailure,
-            PagesOutcome, PagesResult, WorkbenchRejectionReason,
+            PagesFailure, PagesOutcome, PagesResult, WorkbenchRejectionReason,
         };
         Some(match request {
             WorkbenchRequest::Command(command)
@@ -694,15 +695,6 @@ impl WorkbenchService {
                     reason: PagesFailure::AgentPagesDisabled,
                 },
             }),
-            WorkbenchRequest::PageOperation(operation) => {
-                WorkbenchResponse::PageOperation(PageOperationResult {
-                    protocol_version: ProtocolVersion,
-                    request_id: operation.request_id.clone(),
-                    session_id: operation.session_id.clone(),
-                    outcome: PageOperationOutcome::failed(PageOperationFailure::AgentPagesDisabled),
-                    raised: Vec::new(),
-                })
-            }
             _ => return None,
         })
     }
@@ -1337,6 +1329,8 @@ pub(crate) struct WorkbenchClientConnection<'a> {
             events::Subscription,
         >,
     >,
+    /// The page operations this connection waits for.
+    page_operations: pages::PageOperations,
 }
 impl WorkbenchClientConnection<'_> {
     /// Records whether the Client's handshake answer lists `configured-command-source-exited`.
@@ -1438,6 +1432,17 @@ impl WorkbenchClientConnection<'_> {
             {
                 self.conversations.end(&request.request_id);
             }
+            WorkbenchRequest::PageHost(request)
+                if matches!(
+                    request.action,
+                    orchbee_workbench_protocol::PageHostAction::Attach { .. }
+                ) =>
+            {
+                self.page_host_stream_ended(&request.request_id);
+            }
+            WorkbenchRequest::PageOperation(request) => {
+                self.abandon_page_operation(&request.request_id);
+            }
             _ => {}
         }
     }
@@ -1452,14 +1457,18 @@ impl WorkbenchClientConnection<'_> {
         self.service.terminals.watch_terminal_runtime(signal);
         self.service.terminals.watch_agent_confirmations(signal);
     }
-    /// Metadata expiry is an owner deadline; the carrier waits without holding the Session gate.
+    /// Metadata expiry and the page registry's are owner deadlines; the carrier waits without
+    /// holding the Session gate.
     pub(crate) fn maintain_subscription_deadline(
         &self,
     ) -> std::io::Result<Option<std::time::Instant>> {
-        self.service
+        let events = self
+            .service
             .terminals
             .maintain_event_deadline()
-            .map_err(|_| std::io::ErrorKind::ConnectionAborted.into())
+            .map_err(|_| std::io::Error::from(std::io::ErrorKind::ConnectionAborted))?;
+        let pages = self.service.maintain_pages();
+        Ok(events.into_iter().chain(pages).min())
     }
     pub(crate) fn execute(&self, request: WorkbenchRequest) -> WorkbenchExecution {
         self.execute_scoped(request, orchbee_workbench_protocol::MultiplexLaneId::ROOT)
@@ -1470,11 +1479,14 @@ impl WorkbenchClientConnection<'_> {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if *owner == Some(lane) {
-            self.service
+            let mut views = self
+                .service
                 .client_views
                 .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .disconnect(self.generation, std::time::Instant::now());
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            views.disconnect(self.generation, std::time::Instant::now());
+            self.service.desktop_views(&views);
+            drop(views);
             *owner = None;
             self.service.changes.notify();
         }
@@ -1531,11 +1543,43 @@ impl WorkbenchClientConnection<'_> {
         if !self.named.workbench_web_pages && request.names_web_pages() {
             return WorkbenchExecution::Response(unavailable_or_denied(request, true));
         }
-        if let WorkbenchRequest::PageHost(_) = &request {
-            // The Session's page host attaches through its Desktop's own connection; it is not
-            // served yet.
-            let allowed = self.service.policy.read && self.service.policy.manage_navigation;
-            return WorkbenchExecution::Response(unavailable_or_denied(request, !allowed));
+        // The Session's page host attaches through its Desktop's own connection, which alone
+        // reports what a page shows and that a profile's logins are cleared.
+        match &request {
+            WorkbenchRequest::PageHost(host) => {
+                return WorkbenchExecution::Response(WorkbenchResponse::PageHost(
+                    self.page_host(host),
+                ));
+            }
+            WorkbenchRequest::PageOperation(operation) => return self.page_operation(operation),
+            WorkbenchRequest::Command(command) => match &command.action {
+                WorkbenchAction::WebContentUpdate {
+                    content_id,
+                    url,
+                    title,
+                } => {
+                    let update = crate::page_registry::PageUpdate {
+                        url: url.clone(),
+                        title: title.clone(),
+                    };
+                    return WorkbenchExecution::Response(WorkbenchResponse::Command(
+                        WorkbenchCommandResult {
+                            protocol_version: ProtocolVersion,
+                            request_id: command.request_id.clone(),
+                            outcome: self.update_web_content(
+                                &command.session_id,
+                                content_id,
+                                update,
+                            ),
+                        },
+                    ));
+                }
+                WorkbenchAction::BrowserProfileDeleteComplete { .. } if !self.hosts_pages() => {
+                    return WorkbenchExecution::Response(unavailable_or_denied(request, true));
+                }
+                _ => {}
+            },
+            _ => {}
         }
         if let WorkbenchRequest::PaneGraphics(graphics) = &request {
             let allowed = if graphics.action.writes() {
@@ -1747,6 +1791,7 @@ impl WorkbenchClientConnection<'_> {
                     if matches!(outcome, ClientViewOutcome::Synchronized { .. }) {
                         *owner = Some(lane);
                     }
+                    self.service.desktop_views(&registry);
                     outcome
                 } else {
                     ClientViewOutcome::Unavailable {
@@ -1797,15 +1842,18 @@ impl WorkbenchClientConnection<'_> {
 
     /// Whether the Session refuses page requests from this Connection: the setting that lets
     /// Agents use web pages is off, and no window publishes its view here, so they come through
-    /// the Session API. The Desktop and the TUI publish their views on the Connection they send
-    /// commands on.
+    /// the Session API.
     fn refuses_agent_pages(&self) -> bool {
-        let window = self
-            .view_lane
+        !self.shows_window() && !self.service.terminals.agent_web_pages_allowed()
+    }
+
+    /// Whether a window publishes its view on this Connection. The Desktop and the TUI publish
+    /// their views on the Connection they send commands on; the Session API publishes none.
+    fn shows_window(&self) -> bool {
+        self.view_lane
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .is_some();
-        !window && !self.service.terminals.agent_web_pages_allowed()
+            .is_some()
     }
 }
 impl Drop for WorkbenchClientConnection<'_> {
@@ -1818,7 +1866,9 @@ impl Drop for WorkbenchClientConnection<'_> {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         registry.disconnect(self.generation, std::time::Instant::now());
+        self.service.desktop_views(&registry);
         drop(registry);
+        self.pages_disconnect();
         self.service
             .notifications
             .lock()

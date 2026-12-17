@@ -122,6 +122,36 @@ impl WorkbenchAuthority {
         }
         agents
     }
+
+    /// The name a page operation from the terminal `presentation_id` shows for its operator: the
+    /// label of the Agent it runs, by `facts`, else the terminal's own label; none when no Tab
+    /// holds that terminal.
+    #[must_use]
+    pub fn terminal_operator_name(
+        &self,
+        facts: &[TerminalAgentBinding],
+        presentation_id: &TerminalPresentationId,
+    ) -> Option<String> {
+        let presentation = self
+            .snapshot()
+            .terminal_contexts
+            .iter()
+            .flat_map(|context| &context.tabs)
+            .flat_map(|tab| tab.root.panels())
+            .flat_map(|panel| panel.presentations())
+            .find(|presentation| &presentation.presentation_id == presentation_id)?;
+        let agent = presentation.binding.as_ref().map(key).and_then(|terminal| {
+            let fact = facts.iter().find(|fact| key(&fact.binding) == terminal)?;
+            self.panel_agent
+                .resources
+                .get(&terminal)
+                .filter(|resource| resource.physical == *fact)?
+                .reports
+                .view()
+                .agent
+        });
+        Some(agent.unwrap_or_else(|| presentation.display_label().to_owned()))
+    }
 }
 
 /// Every Panel under `node` in reading order, with its primary and child terminals.

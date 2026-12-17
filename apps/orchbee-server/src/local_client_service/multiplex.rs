@@ -3,7 +3,8 @@
 //! request or read that fails, closes only its own stream; only the carrier's own input, output,
 //! and limits end the connection. File Bar streams, on a connection that negotiated `files`, go
 //! to the File Bar's relay, and their records go out only when no other record waits, but at
-//! least one every 100 milliseconds.
+//! least one every 100 milliseconds. A request whose answer waits on the page host is asked again
+//! each time the page registry changes, until it answers.
 use super::application_connection::{ApplicationConnectionError, ApplicationRequest, Effect};
 use crate::file_bar::{Outbound, Relay};
 use orchbee_files_protocol::is_files_record;
@@ -179,6 +180,23 @@ impl StreamFailure {
         }
     }
 
+    /// The stream failure of an awaited request asked again: it already ran, so a failure leaves an
+    /// intent's outcome unknown. A Session stop ends every connection.
+    fn awaited(
+        effect: Effect,
+        error: ApplicationConnectionError,
+        unknown: IntentUnknown,
+    ) -> io::Result<Self> {
+        match error {
+            ApplicationConnectionError::Stopping => Err(io::Error::other(error)),
+            error if effect == Effect::Read => Ok(Self::Execution(error.stage())),
+            error => match unknown {
+                IntentUnknown::ClosesStream => Ok(Self::OutcomeUnknown(error.stage())),
+                IntentUnknown::EndsConnection => Err(io::Error::other(error)),
+            },
+        }
+    }
+
     /// Closes the stream with a reason its Client handles, and keeps the failure's class in the
     /// Server log rather than on the Client's screen.
     fn close(
@@ -261,6 +279,14 @@ struct Subscription {
     last_overrun: Option<Instant>,
     _request_claim: Claim,
     last_claim: Claim,
+}
+
+/// A one-shot request whose answer waits on the page host; it keeps its open's claim until it
+/// answers or closes.
+struct Awaiting {
+    lane: MultiplexLaneId,
+    request: ApplicationRequest,
+    _claim: Claim,
 }
 
 /// Input and frames must not queue behind a Git process, so these reads run on their own owner.
@@ -511,6 +537,9 @@ fn dispatch(
     let mut pending = Some(first);
     // Closing a stream or lane withdraws interest; its read finishes unobserved.
     let mut open_job_reads: BTreeMap<MultiplexStreamId, MultiplexLaneId> = BTreeMap::new();
+    // Closing a stream or lane cancels what it awaits.
+    let mut awaiting: BTreeMap<MultiplexStreamId, Awaiting> = BTreeMap::new();
+    let mut awaited_pages = signal.pages_revision();
     loop {
         let wake_revision = signal.wake_revision();
         // A hint delivered after this take wakes the signal this pass waits on below.
@@ -635,9 +664,13 @@ fn dispatch(
                     }
                     // A stream owns its event cursor until cancellation. Another stream or
                     // one-shot Read/Close must not advance or destroy that cursor underneath it.
+                    // One stream at a time awaits a page operation.
                     if subscriptions
                         .values()
                         .any(|current: &Subscription| current.request.shares_event_cursor(&parsed))
+                        || awaiting
+                            .values()
+                            .any(|current| current.request.same_page_operation(&parsed))
                     {
                         write_multiplex_message(
                             writer,
@@ -677,6 +710,17 @@ fn dispatch(
                             Ok(claim) => Ok((record, claim)),
                             Err(failure) => Err(failure),
                         },
+                        Err(ApplicationConnectionError::Pending) if mode == StreamMode::Request => {
+                            awaiting.insert(
+                                stream_id,
+                                Awaiting {
+                                    lane: lane_id,
+                                    request: parsed.awaited(),
+                                    _claim: claim,
+                                },
+                            );
+                            continue;
+                        }
                         Err(error) => Err(StreamFailure::execution(effect, error, unknown)?),
                     };
                     let (record, last_claim) = match failure {
@@ -729,6 +773,9 @@ fn dispatch(
                         continue;
                     }
                     open_job_reads.remove(&stream_id);
+                    if let Some(awaited) = awaiting.remove(&stream_id) {
+                        cancel(&awaited.request);
+                    }
                     remove_subscription(&mut subscriptions, stream_id, cancel);
                 }
                 MultiplexMessage::Resnapshot { stream_id } => {
@@ -788,6 +835,14 @@ fn dispatch(
                             }
                         }
                         open_job_reads.retain(|_, lane| *lane != lane_id);
+                        awaiting.retain(|_, awaited| {
+                            if awaited.lane == lane_id {
+                                cancel(&awaited.request);
+                                false
+                            } else {
+                                true
+                            }
+                        });
                         subscriptions.retain(|_, subscription| {
                             if subscription.lane == lane_id {
                                 cancel(&subscription.request);
@@ -805,6 +860,13 @@ fn dispatch(
         // Maintenance publishes expired metadata before evaluating subscriptions. Its lock is
         // released before any write/wait, and reports wake this owner to recompute the deadline.
         let expiry = maintenance()?;
+        // The revision is read before the requests are asked again, so a change while they are
+        // asked brings another pass.
+        let pages = signal.pages_revision();
+        if pages != awaited_pages {
+            awaited_pages = pages;
+            answer_awaited(writer, &mut awaiting, execute, cancel, budget, unknown)?;
+        }
         let mut retained = 0usize;
         // A subscription that fails is closed here and removed once the pass is over.
         let mut failed = Vec::new();
@@ -930,6 +992,57 @@ fn dispatch(
     }
 }
 
+/// Asks each awaited request again and sends the answers that came, as each one's result.
+fn answer_awaited(
+    writer: &mut impl Write,
+    awaiting: &mut BTreeMap<MultiplexStreamId, Awaiting>,
+    execute: &mut impl FnMut(
+        MultiplexLaneId,
+        &ApplicationRequest,
+    ) -> Result<Vec<u8>, ApplicationConnectionError>,
+    cancel: &mut impl FnMut(&ApplicationRequest),
+    budget: &Arc<AtomicUsize>,
+    unknown: IntentUnknown,
+) -> io::Result<()> {
+    let answered = awaiting
+        .iter()
+        .filter_map(
+            |(stream_id, awaited)| match execute(awaited.lane, &awaited.request) {
+                Err(ApplicationConnectionError::Pending) => None,
+                outcome => Some((*stream_id, outcome)),
+            },
+        )
+        .collect::<Vec<_>>();
+    for (stream_id, outcome) in answered {
+        let Some(awaited) = awaiting.remove(&stream_id) else {
+            continue;
+        };
+        let effect = awaited.request.effect();
+        let delivered = match outcome {
+            Ok(record) => {
+                deliverable(effect, budget, &record, unknown)?.map(|claim| (record, claim))
+            }
+            Err(error) => Err(StreamFailure::awaited(effect, error, unknown)?),
+        };
+        match delivered {
+            Ok((record, _frame_claim)) => write_multiplex_message(
+                writer,
+                &MultiplexMessage::StreamFrame {
+                    stream_id,
+                    sequence: NonZeroU64::MIN,
+                    kind: StreamFrameKind::Result,
+                    record,
+                },
+            )?,
+            Err(failure) => {
+                failure.close(writer, stream_id, "awaited")?;
+                cancel(&awaited.request);
+            }
+        }
+    }
+    Ok(())
+}
+
 /// The multiplex message of one File Bar frame or close; a close releases its stream's claim.
 fn file_message(
     outbound: Outbound,
@@ -962,7 +1075,8 @@ fn file_message(
 /// A published-title read follows commits, which move bindings, and title changes, never output;
 /// no other stream follows title changes. A confirmation read follows commits and the Server's
 /// confirmation decisions, never output. An Agent catalog read follows only the catalog's own
-/// changes, and a terminal-runtime read only that state's.
+/// changes, a terminal-runtime read only that state's, and the page registry and the page host's
+/// inbox only theirs, which the registry advances after the commits it reads.
 fn stream_revision(
     signal: &SessionChangeSignal,
     mode: StreamMode,
@@ -972,6 +1086,8 @@ fn stream_revision(
         signal.agent_catalog_revision()
     } else if request.follows_terminal_runtime() {
         signal.terminal_runtime_revision()
+    } else if request.follows_pages() {
+        signal.pages_revision()
     } else if request.follows_titles() {
         signal
             .commit_revision()

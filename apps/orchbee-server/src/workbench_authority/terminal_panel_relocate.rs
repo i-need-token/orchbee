@@ -107,6 +107,7 @@ impl<'a> WorkbenchPanelRelocateAdmission<'a> {
                     projection: None,
                     last_identity: None,
                     catalog_next: None,
+                    peek: None,
                     outcome: self.authority.rejected(reason),
                 },
             },

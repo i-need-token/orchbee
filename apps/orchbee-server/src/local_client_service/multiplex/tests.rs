@@ -1153,3 +1153,112 @@ fn an_active_event_cursor_rejects_competing_streams_and_one_shot_reads() {
     peer.shutdown(std::net::Shutdown::Both).unwrap();
     let _closed = task.join().unwrap();
 }
+
+/// A one-shot page read of request `id` on the stream `stream`.
+fn page_read(stream: u64, id: u64) -> MultiplexMessage {
+    use orchbee_workbench_protocol::{
+        PageOperation, PageOperationRequest, PageReadSource, SessionId, WorkbenchContentId,
+    };
+    let mut request = Vec::new();
+    write_workbench_request(
+        &mut request,
+        &WorkbenchRequest::PageOperation(PageOperationRequest {
+            protocol_version: ProtocolVersion,
+            request_id: WorkbenchRequestId::parse(&format!("{id:032x}")).unwrap(),
+            session_id: SessionId::parse(&format!("{:032x}", 9)).unwrap(),
+            content_id: WorkbenchContentId::parse(&format!("{:032x}", 7)).unwrap(),
+            caller: None,
+            timeout_ms: 1_000,
+            operation: PageOperation::Read {
+                source: PageReadSource::Text,
+            },
+        }),
+    )
+    .unwrap();
+    MultiplexMessage::StreamOpen {
+        stream_id: MultiplexStreamId::new(stream).unwrap(),
+        lane_id: MultiplexLaneId::ROOT,
+        mode: StreamMode::Request,
+        request,
+    }
+}
+
+/// A page operation whose answer waits on the page host leaves the connection serving, answers
+/// once the page registry changes, and a close withdraws it, so it never answers.
+#[test]
+fn an_awaited_page_operation_answers_after_the_pages_change_and_a_close_withdraws_it() {
+    let (mut peer, server) = bounded_pair();
+    let signal = Arc::new(SessionChangeSignal::default());
+    let pages = Arc::clone(&signal);
+    let (cancels, cancelled) = mpsc::channel();
+    let task = thread::spawn(move || {
+        let answered = Arc::clone(&signal);
+        run(
+            &server,
+            page_read(1, 1),
+            IntentUnknown::ClosesStream,
+            signal,
+            move |_, request| match request.workbench() {
+                Some(WorkbenchRequest::PageOperation(_)) if answered.pages_revision() == 0 => {
+                    Err(ApplicationConnectionError::Pending)
+                }
+                Some(WorkbenchRequest::PageOperation(operation)) => {
+                    Ok(operation.request_id.as_str().as_bytes().to_vec())
+                }
+                _ => Ok(vec![2]),
+            },
+            Vec::new,
+            no_job_read,
+            |_| {},
+            move |request: &ApplicationRequest| {
+                if let Some(WorkbenchRequest::PageOperation(operation)) = request.workbench() {
+                    cancels.send(operation.request_id.clone()).unwrap();
+                }
+            },
+            || Ok(None),
+            None,
+        )
+    });
+    let result = |peer: &mut LocalStream| {
+        let MultiplexMessage::StreamFrame {
+            stream_id,
+            kind: StreamFrameKind::Result,
+            record,
+            ..
+        } = read_multiplex_message(peer).unwrap()
+        else {
+            panic!("result frame");
+        };
+        (stream_id.value(), record)
+    };
+    write_multiplex_message(&mut peer, &open(2, 1, StreamMode::Request)).unwrap();
+    assert_eq!(result(&mut peer), (2, vec![2]));
+    // The same operation is awaited on one stream at a time.
+    write_multiplex_message(&mut peer, &page_read(3, 1)).unwrap();
+    assert_eq!(
+        read_multiplex_message(&mut peer).unwrap(),
+        MultiplexMessage::StreamClose {
+            stream_id: MultiplexStreamId::new(3).unwrap(),
+            reason: StreamCloseReason::InvalidRequest,
+        }
+    );
+    write_multiplex_message(&mut peer, &page_read(4, 4)).unwrap();
+    write_multiplex_message(
+        &mut peer,
+        &MultiplexMessage::StreamClose {
+            stream_id: MultiplexStreamId::new(4).unwrap(),
+            reason: StreamCloseReason::Cancelled,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        cancelled.recv_timeout(Duration::from_secs(2)).unwrap(),
+        WorkbenchRequestId::parse(&format!("{:032x}", 4)).unwrap()
+    );
+    pages.notify_pages();
+    assert_eq!(result(&mut peer), (1, format!("{:032x}", 1).into_bytes()));
+    write_multiplex_message(&mut peer, &open(5, 1, StreamMode::Request)).unwrap();
+    assert_eq!(result(&mut peer), (5, vec![2]));
+    drop(peer);
+    let _closed = task.join().unwrap();
+}

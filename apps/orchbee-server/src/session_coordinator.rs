@@ -69,6 +69,8 @@ mod recorded_bindings;
 pub(crate) use recorded_bindings::BindingObservation;
 mod recorded_stops;
 mod semantic_events;
+mod web_pages;
+pub(crate) use web_pages::WebPagesGate;
 mod worker_adoption;
 #[cfg(all(test, windows))]
 pub(crate) use process_observation::SETTLE as PROCESS_IDENTITY_SETTLE;

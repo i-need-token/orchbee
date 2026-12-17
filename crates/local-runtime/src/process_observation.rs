@@ -11,15 +11,15 @@ pub(crate) use unix::{
 };
 #[cfg(unix)]
 pub use unix::{
-    open_files_beneath, open_files_in, process_ended, program_file, running_children,
+    live_process, open_files_beneath, open_files_in, process_ended, program_file, running_children,
     running_program,
 };
-#[cfg(windows)]
-pub use windows::running_program;
 #[cfg(windows)]
 pub(crate) use windows::{
     ProcessSnapshot, current_identity, identity, observe, presence, role_absent,
 };
+#[cfg(windows)]
+pub use windows::{live_process, running_program};
 
 /// What [`crate::RetainedSessionRecord::hosts`] observed of a generation's Terminal Host in one slot.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

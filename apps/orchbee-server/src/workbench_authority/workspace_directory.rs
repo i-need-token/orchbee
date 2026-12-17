@@ -147,6 +147,7 @@ impl WorkbenchAuthority {
             projection: Some(projection),
             last_identity: Some(last_identity),
             catalog_next: None,
+            peek: None,
             outcome: WorkbenchCommandOutcome::WorkspacePrimaryDirectoryAccepted {
                 revision,
                 directory_id,

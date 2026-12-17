@@ -1,7 +1,8 @@
 //! The Session's catalog of named browser profiles: the profile a page takes, creating one, and
 //! deleting one in two steps, since the page host clears its logins on every machine before it
 //! leaves the catalog. A profile's standing and the events that change it are explicit, so every
-//! order of requests has one answer and no page ever loses its profile.
+//! order of requests has one answer and no page ever loses its profile. A Peek page counts as a
+//! page of the layout does.
 
 use orchbee_workbench_protocol::{
     BrowserProfile, BrowserProfileName, MAXIMUM_BROWSER_PROFILES, Snapshot, WebContent,
@@ -66,16 +67,17 @@ pub(super) const fn step(
     }
 }
 
-/// Applies `event` to the profile `profile_id` of `candidate`.
-pub(super) fn change(
+/// Applies `event` to the profile `profile_id` of `candidate`, whose Peek pages use `peeks`.
+pub(super) fn change<'a>(
     candidate: &mut Snapshot,
+    peeks: impl IntoIterator<Item = &'a WebContentProfile>,
     profile_id: &WorkbenchBrowserProfileId,
     event: Event,
 ) -> Result<Step, PlanFailure> {
     let step = step(
         standing(candidate, profile_id),
         event,
-        in_use(candidate, profile_id),
+        in_use(candidate, peeks, profile_id),
     )
     .map_err(PlanFailure::Rejected)?;
     let profiles = &mut candidate.navigation.browser_profiles;
@@ -132,10 +134,11 @@ pub(super) fn create(
 }
 
 /// The profile a new or moved page takes for `choice`, none for a new Temporary instance. A named
-/// profile the catalog does not list or is deleting, or a Temporary instance no page uses, is
-/// `profile-unavailable`.
-pub(super) fn page_profile(
+/// profile the catalog does not list or is deleting, or a Temporary instance no page of `snapshot`
+/// uses and no Peek page, whose profiles are `peeks`, is `profile-unavailable`.
+pub(super) fn page_profile<'a>(
     snapshot: &Snapshot,
+    peeks: impl IntoIterator<Item = &'a WebContentProfile>,
     choice: &WebContentProfileChoice,
 ) -> Result<Option<WebContentProfile>, PlanFailure> {
     let profile = match choice {
@@ -157,7 +160,9 @@ pub(super) fn page_profile(
             let profile = WebContentProfile::Temporary {
                 temporary_id: temporary_id.clone(),
             };
-            if !pages(snapshot).any(|page| page.profile == profile) {
+            if !pages(snapshot).any(|page| page.profile == profile)
+                && !peeks.into_iter().any(|used| *used == profile)
+            {
                 return Err(PlanFailure::Rejected(
                     WorkbenchRejectionReason::ProfileUnavailable,
                 ));
@@ -184,15 +189,19 @@ fn standing(snapshot: &Snapshot, profile_id: &WorkbenchBrowserProfileId) -> Stan
         })
 }
 
-/// Whether a page of `snapshot`, in any Workspace, uses the named profile `profile_id`.
-fn in_use(snapshot: &Snapshot, profile_id: &WorkbenchBrowserProfileId) -> bool {
-    pages(snapshot).any(|page| {
-        matches!(&page.profile, WebContentProfile::Named { profile_id: used } if used == profile_id)
-    })
+/// Whether a page of `snapshot`, in any Workspace, or a Peek page, whose profiles are `peeks`, uses
+/// the named profile `profile_id`.
+fn in_use<'a>(
+    snapshot: &Snapshot,
+    peeks: impl IntoIterator<Item = &'a WebContentProfile>,
+    profile_id: &WorkbenchBrowserProfileId,
+) -> bool {
+    let named = |profile: &WebContentProfile| matches!(profile, WebContentProfile::Named { profile_id: used } if used == profile_id);
+    pages(snapshot).any(|page| named(&page.profile)) || peeks.into_iter().any(named)
 }
 
 /// Every page of `snapshot`'s layout.
-fn pages(snapshot: &Snapshot) -> impl Iterator<Item = &WebContent> {
+pub(super) fn pages(snapshot: &Snapshot) -> impl Iterator<Item = &WebContent> {
     snapshot
         .terminal_contexts
         .iter()

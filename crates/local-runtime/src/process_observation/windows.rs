@@ -23,6 +23,15 @@ pub(crate) fn current_identity() -> io::Result<ProcessIdentity> {
     identity(&HPROCESS::GetCurrentProcess())
 }
 
+/// The live process `pid` names, as its ID and creation time, which [`running_program`] takes: none
+/// when no process this account may read holds the ID.
+#[must_use]
+pub fn live_process(pid: u32) -> Option<(u32, u64)> {
+    let handle = HPROCESS::OpenProcess(co::PROCESS::QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+    let identity = identity(&handle).ok()?;
+    Some((identity.pid(), identity.creation_time()))
+}
+
 /// The full path of the program `process`, an ID and creation time, runs: none once it ended, when
 /// its ID names a later process, or when its program cannot be read. The open handle keeps the ID
 /// from naming another process between the creation time's read and the path's.
