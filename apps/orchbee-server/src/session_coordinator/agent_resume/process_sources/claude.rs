@@ -6,13 +6,14 @@
 //! is the creation time the Host sampled, written as the same decimal 100 ns count since 1601;
 //! elsewhere its `startedAt` is that creation time or later. An entry also counts only while the
 //! conversation it names has a transcript: Claude Code writes none before the first message, and
-//! resuming such a session fails. The directory is `.claude` in the Server's home: process samples
-//! carry no environment, so a `CLAUDE_CONFIG_DIR` set for Claude Code alone is not seen and its
-//! entries are not found. Every read is bounded and every parse strict; a missing, unreadable,
-//! oversized, malformed, foreign or mismatched entry is no entry, never an error. Beyond the entry
-//! and whether that transcript exists it reads nothing, and it decides no capture. The same entry
-//! names the transcript a conversation view follows ([`held`]): Claude Code rewrites it when the
-//! process moves to another conversation, as `/clear` and `/resume` do.
+//! resuming such a session fails. Process samples carry no environment, so the directory a run
+//! was given with `CLAUDE_CONFIG_DIR` is not known; the entry is looked for in each directory
+//! Claude Code may use ([`roots`]), and the transcript in the directory that holds the entry. Every
+//! read is bounded and every parse strict; a missing, unreadable, oversized, malformed, foreign or
+//! mismatched entry is no entry, never an error. Beyond the entry and whether that transcript
+//! exists it reads nothing, and it decides no capture. The same entry names the transcript a
+//! conversation view follows ([`held`]): Claude Code rewrites it when the process moves to another
+//! conversation, as `/clear` and `/resume` do.
 
 use super::super::RunAnchor;
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
@@ -54,9 +55,9 @@ const START: Start = if cfg!(windows) {
 };
 
 /// The session the first of `processes` with an entry names, if any. Call it with no lock held:
-/// it reads one small file per process.
+/// it lists the home folder and reads one small file per process and directory.
 pub(super) fn read(processes: &[RunAnchor]) -> Option<RetainedAgentSession> {
-    read_in(&root()?, processes, START)
+    read_in(&roots(), processes, START)
         .into_iter()
         .next()
         .map(|(_, session)| session)
@@ -77,20 +78,21 @@ pub(super) enum Held {
 }
 
 /// The conversation the first of `processes` with an entry holds. Call it with no lock held: it
-/// reads one small file per process and looks for one transcript.
+/// lists the home folder, reads one small file per process and directory and looks for one
+/// transcript.
 pub(super) fn held(processes: &[RunAnchor]) -> Held {
-    root().map_or(Held::Unknown, |root| held_in(&root, processes, START))
+    held_in(&roots(), processes, START)
 }
 
-fn held_in(root: &Path, anchors: &[RunAnchor], start: Start) -> Held {
-    let (sessions, projects) = (root.join("sessions"), root.join("projects"));
-    let Some((session, directory)) = anchors
-        .iter()
-        .find_map(|&anchor| entry(&sessions, anchor, start))
-    else {
+fn held_in(roots: &[PathBuf], anchors: &[RunAnchor], start: Start) -> Held {
+    let Some((root, (session, directory))) = anchors.iter().find_map(|&anchor| {
+        roots.iter().find_map(|root| {
+            entry(&root.join("sessions"), anchor, start).map(|entry| (root, entry))
+        })
+    }) else {
         return Held::Unknown;
     };
-    match transcript(&projects, &directory, &session) {
+    match transcript(&root.join("projects"), &directory, &session) {
         Some(transcript) => Held::Written {
             session,
             transcript,
@@ -99,23 +101,48 @@ fn held_in(root: &Path, anchors: &[RunAnchor], start: Start) -> Held {
     }
 }
 
-/// Claude Code's default configuration directory, `~/.claude`, whose `sessions` folder is its run
-/// table and whose `projects` folder holds its transcripts.
-fn root() -> Option<PathBuf> {
-    std::env::home_dir().map(|home| home.join(".claude"))
+/// The configuration directories Claude Code may use, each with a `sessions` folder that is its
+/// run table and a `projects` folder that holds its transcripts: the one the Server's own
+/// `CLAUDE_CONFIG_DIR` names, the default `~/.claude`, and each `~/.claude-*` folder, as a person
+/// keeps for another account and gives a run with `CLAUDE_CONFIG_DIR`. An entry names one process
+/// and was written by it, so it counts in whichever directory holds it.
+fn roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    let mut add = |root: PathBuf| {
+        if !roots.contains(&root) {
+            roots.push(root);
+        }
+    };
+    if let Some(configured) =
+        std::env::var_os("CLAUDE_CONFIG_DIR").filter(|value| !value.is_empty())
+    {
+        add(PathBuf::from(configured));
+    }
+    if let Some(home) = std::env::home_dir() {
+        add(home.join(".claude"));
+        let mut others: Vec<PathBuf> = super::listed(&home)
+            .into_iter()
+            .filter(|(name, path, _)| name.starts_with(".claude-") && path.is_dir())
+            .map(|(_, path, _)| path)
+            .collect();
+        others.sort();
+        others.into_iter().for_each(add);
+    }
+    roots
 }
 
 fn read_in(
-    root: &Path,
+    roots: &[PathBuf],
     anchors: &[RunAnchor],
     start: Start,
 ) -> Vec<(RunAnchor, RetainedAgentSession)> {
-    let (sessions, projects) = (root.join("sessions"), root.join("projects"));
     anchors
         .iter()
         .filter_map(|&anchor| {
-            let (session, directory) = entry(&sessions, anchor, start)?;
-            transcript(&projects, &directory, &session).map(|_| (anchor, session))
+            roots.iter().find_map(|root| {
+                let (session, directory) = entry(&root.join("sessions"), anchor, start)?;
+                transcript(&root.join("projects"), &directory, &session).map(|_| (anchor, session))
+            })
         })
         .collect()
 }

@@ -276,8 +276,12 @@ conversation under another id in SQLite, so its run entry would resume nothing. 
 Cursor have no file source here. These resume only through the command line or a hook session.
 
 The run table and session store paths are the ones the Server's home gives: process samples carry
-no environment, so an Agent pointed at another directory for itself alone, such as Claude Code
-under `CLAUDE_CONFIG_DIR`, is not seen. Before each capture the Server lists, under the coordinator
+no environment, so an Agent pointed at another directory for itself alone is not seen. Claude Code
+is the exception: a person often keeps another account's directory beside `~/.claude` and gives a
+run `CLAUDE_CONFIG_DIR` for it, so its entry is looked for in the directory the Server's own
+`CLAUDE_CONFIG_DIR` names, in `~/.claude` and in each `~/.claude-*` folder, and its transcript in
+the directory that holds the entry. The Server never reads another process's environment. Before
+each capture the Server lists, under the coordinator
 lock, the published runs whose identity is `Agent` of a covered provider, each with its processes
 and directory from the latest sample and whether another published run of that provider shares the
 directory, then reads their files with no lock held. Every read is bounded: at most 4,096 entries
@@ -306,7 +310,7 @@ only their [session store](#session-store) entries.
 
 | Provider id      | Record                                           | Admitted                                                                                                      |
 | ---------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `claude-code`    | `~/.claude/sessions/<pid>.json`                  | `procStart` equal to the sampled creation time on Windows, else `startedAt` at or after it; with a transcript |
+| `claude-code`    | `<directory>/sessions/<pid>.json`                | `procStart` equal to the sampled creation time on Windows, else `startedAt` at or after it; with a transcript |
 | `grok`           | `~/.grok/active_sessions.json`                   | the process's newest entry, opened at or after its creation                                                   |
 | `qwen-code`      | `~/.qwen/sessions/<pid>.json`                    | an interactive (`tui`) entry started at or after the process's creation; one session only                     |
 | `github-copilot` | `~/.copilot/session-state/<id>/inuse.<pid>.lock` | a lock holding the pid, created at or after the process, beside `events.jsonl`; one only                      |
@@ -317,7 +321,7 @@ only their [session store](#session-store) entries.
 
 Claude Code and Copilot write no conversation before its first message and cannot resume a session
 without one, so their records count only once it exists: Claude Code's
-`projects/<folder>/<id>.jsonl`, the folder named for the record's `cwd` with each UTF-16 unit but
+`<directory>/projects/<folder>/<id>.jsonl`, in the directory that holds the entry, the folder named for the record's `cwd` with each UTF-16 unit but
 an ASCII letter or digit as `-` and a name past 200 characters found by its cut, and Copilot's
 `events.jsonl`.
 
