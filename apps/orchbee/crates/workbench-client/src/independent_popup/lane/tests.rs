@@ -8,22 +8,23 @@ use orchbee_client_server_protocol::{
 use orchbee_local_client_protocol::{LocalClientMessage, read_message, write_message};
 use orchbee_tui::independent_popup::test_support::{self, TestResult, id};
 use orchbee_workbench_protocol::{
-    PluginResult, WorkbenchRequest, WorkbenchResponse, read_workbench_request,
+    PluginFailure, PluginResult, WorkbenchRequest, WorkbenchResponse, read_workbench_request,
     write_workbench_response,
 };
 use std::io::{self, Read};
-use std::{rc::Rc, sync::mpsc};
+use std::{
+    rc::Rc,
+    sync::{atomic::AtomicU64, mpsc},
+};
 
 const FRAME: &[u8] =
     include_bytes!("../../../../../../../schemas/terminal/v1/fixtures/ghostty-surface.bin");
-fn clock() -> LocalOperationClock {
-    adjustable_operation_clock(Arc::new(std::sync::atomic::AtomicU64::new(0)))
-}
-/// The native run over one Client Connection origin.
-struct Native(LocalClientOrigin);
+/// The native run over one Client Connection origin, on a clock that only the Server's half moves.
+struct Native(LocalClientOrigin, Arc<AtomicU64>);
 impl PopupOrigin for Native {
     fn popup_run(&self, launch: PopupLaunch) -> io::Result<Box<dyn PopupRun>> {
-        Ok(Box::new(Run::spawn(self.0.clone(), clock(), launch)?))
+        let clock = adjustable_operation_clock(Arc::clone(&self.1));
+        Ok(Box::new(Run::spawn(self.0.clone(), clock, launch)?))
     }
 }
 fn admit(stream: &mut LocalStream) -> io::Result<()> {
@@ -251,7 +252,7 @@ fn popup_lane_projects_inputs_resizes_and_waits_for_known_disposal() -> TestResu
     let origin = client.origin();
     drop(client);
     test_support::popup_lane_projects_inputs_resizes_and_waits_for_known_disposal(
-        Rc::new(Native(origin)),
+        Rc::new(Native(origin, Arc::default())),
         geometry,
         &received,
     )?;
@@ -280,7 +281,7 @@ fn popup_shutdown_interrupts_open_without_replay_and_known_refusal_allows_retry(
                     &mut stream,
                     request,
                     PluginOutcome::Failed {
-                        reason: orchbee_workbench_protocol::PluginFailure::Disabled,
+                        reason: PluginFailure::Disabled,
                     },
                 )?;
             }
@@ -291,11 +292,132 @@ fn popup_shutdown_interrupts_open_without_replay_and_known_refusal_allows_retry(
         let origin = client.origin();
         drop(client);
         test_support::popup_shutdown_interrupts_open_without_replay_and_known_refusal_allows_retry(
-            Rc::new(Native(origin)),
+            Rc::new(Native(origin, Arc::default())),
             &received,
             refuse,
         )?;
         server.finish()?;
     }
+    Ok(())
+}
+
+/// The Server looks at one terminal at a time for its whole Session, so it answers some reads of a
+/// popup's state as busy or unfinished. Such an answer says nothing about the popup.
+#[test]
+fn a_state_read_the_server_cannot_make_ends_neither_the_popup_nor_its_close() -> TestResult {
+    let elapsed = Arc::new(AtomicU64::new(0));
+    let seconds = Arc::clone(&elapsed);
+    let (sent, received) = mpsc::channel();
+    let server = FakeServer::start_connections(2, move |index, mut stream| {
+        admit(&mut stream)?;
+        if index == 0 {
+            return Ok(());
+        }
+        let popup_id = WorkbenchRequestId::parse(&id(10)).unwrap();
+        let answer = |stream: &mut LocalStream, outcome| {
+            let WorkbenchRequest::Plugin(request) =
+                read_workbench_request(stream).map_err(io::Error::other)?
+            else {
+                panic!("popup request")
+            };
+            let action = request.action.clone();
+            plugin_reply(stream, request, outcome).map(|()| action)
+        };
+        let opened = PluginOutcome::PopupOpened {
+            popup_id: popup_id.clone(),
+            title: "Dashboard".into(),
+        };
+        assert!(matches!(
+            answer(&mut stream, opened)?,
+            PluginAction::PopupOpen { .. }
+        ));
+        let mut unread = vec![
+            PluginFailure::PhysicalUnknown,
+            PluginFailure::Unavailable,
+            PluginFailure::Busy,
+        ];
+        let mut attached = true;
+        while attached {
+            let mut refused = None;
+            let response = match read_client_message(&mut stream).map_err(io::Error::other)? {
+                ClientMessage::TerminalControl(request) => {
+                    ServerMessage::TerminalControlResult(TerminalControlResult::new(
+                        request.request_id().clone(),
+                        TerminalControlOutcome::Acquired {
+                            controller_id: ControllerId::parse(&id(20)).unwrap(),
+                        },
+                    ))
+                }
+                ClientMessage::TerminalViewer(request) => {
+                    let outcome = match request.action() {
+                        TerminalViewerAction::Attach { .. } => TerminalViewerOutcome::Attached {
+                            creation_id: orchbee_client_server_protocol::HostCreationId::parse(
+                                &id(21),
+                            )
+                            .unwrap(),
+                            attachment_id: ViewerId::parse(&id(22)).unwrap(),
+                            host_epoch: orchbee_client_server_protocol::HostEpoch::parse(&id(23))
+                                .unwrap(),
+                            host_terminal_id: HostTerminalId::parse(&id(24)).unwrap(),
+                        },
+                        TerminalViewerAction::Poll { .. } => {
+                            refused = unread.pop();
+                            if refused.is_some() {
+                                // A second passes, so the run reads the popup's state next.
+                                seconds.fetch_add(1000, Ordering::AcqRel);
+                            } else {
+                                let _closing = sent.send(());
+                            }
+                            TerminalViewerOutcome::Empty {}
+                        }
+                        TerminalViewerAction::Detach { .. } => {
+                            attached = false;
+                            TerminalViewerOutcome::Detached {}
+                        }
+                        other => panic!("unexpected popup viewer: {other:?}"),
+                    };
+                    ServerMessage::TerminalViewerResult(TerminalViewerResult::new(
+                        request.request_id().clone(),
+                        outcome,
+                    ))
+                }
+                other => panic!("unexpected popup message: {other:?}"),
+            };
+            write_server_message(&mut stream, &response).map_err(io::Error::other)?;
+            if let Some(reason) = refused {
+                assert!(matches!(
+                    answer(&mut stream, PluginOutcome::Failed { reason })?,
+                    PluginAction::PopupRead { .. }
+                ));
+            }
+        }
+        let closing = PluginOutcome::PopupClosing {
+            popup_id: popup_id.clone(),
+        };
+        assert!(matches!(
+            answer(&mut stream, closing)?,
+            PluginAction::PopupClose { .. }
+        ));
+        let reason = PluginFailure::Busy;
+        for outcome in [
+            PluginOutcome::Failed { reason },
+            PluginOutcome::PopupClosed { popup_id },
+        ] {
+            assert!(matches!(
+                answer(&mut stream, outcome)?,
+                PluginAction::PopupRead { .. }
+            ));
+        }
+        assert_eq!(stream.read(&mut [0; 1])?, 0);
+        Ok(())
+    })?;
+    let client = LocalClient::connect(server.endpoint())?;
+    let origin = client.origin();
+    drop(client);
+    test_support::popup_outlasts_state_reads_the_server_cannot_make(
+        Rc::new(Native(origin, elapsed)),
+        &received,
+    )?;
+    server.finish()?;
     Ok(())
 }

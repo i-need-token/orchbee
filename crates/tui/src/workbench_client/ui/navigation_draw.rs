@@ -27,15 +27,18 @@ pub(super) struct NavigationDraw {
     presented_sidebar: Option<SidebarSurface>,
     /// The selected Tab of the last completed draw, whose terminal the Panel area shows.
     presented_tab: Option<WorkbenchTabId>,
+    /// The last completed draw shows a popup.
+    presented_popup: bool,
     /// A draw since then already showed the shell around the held Panel.
     chrome_drawn: bool,
 }
 
 impl WorkbenchClientUi {
     /// Preparing a draw never claims that its candidate reached the terminal.
-    /// The shell may retain its last frame only without an intervening resize or overlay, and
-    /// may redraw around the Panel only while the sidebar it was drawn beside keeps its surface,
-    /// so that the Panel keeps its geometry.
+    /// The shell may retain its last frame only without an intervening resize or overlay, and only
+    /// while that frame shows no popup: a popup takes the keys while it is on screen, so its
+    /// picture goes with it. The shell may redraw around the Panel only while the sidebar it was
+    /// drawn beside keeps its surface, so that the Panel keeps its geometry.
     pub fn prepare_draw(
         &mut self,
         viewport: Rect,
@@ -76,6 +79,7 @@ impl WorkbenchClientUi {
         };
         if self.retirement_failure.is_some()
             || presented_viewport != viewport
+            || self.navigation_draw.presented_popup
             || !matches!(
                 state.phase_kind(),
                 ClientPhaseKind::Starting | ClientPhaseKind::Switching
@@ -120,6 +124,7 @@ impl WorkbenchClientUi {
             .and(self.navigation_draw.sidebar);
         self.navigation_draw.presented_tab =
             state.and_then(|state| state.view().active_tab_id().cloned());
+        self.navigation_draw.presented_popup = self.popup.captured();
         self.navigation_draw.chrome_drawn = false;
     }
 }

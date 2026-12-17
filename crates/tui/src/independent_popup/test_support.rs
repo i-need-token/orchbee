@@ -155,6 +155,33 @@ pub fn popup_lane_projects_inputs_resizes_and_waits_for_known_disposal(
     Ok(())
 }
 
+/// Opens popup `id(10)` over `origin`, waits on `unread` until the Server's half has answered reads
+/// of its state that say nothing, and closes it: the popup stays open until then, and its close
+/// waits for the read that finds it gone.
+pub fn popup_outlasts_state_reads_the_server_cannot_make(
+    origin: Rc<dyn PopupOrigin>,
+    unread: &mpsc::Receiver<()>,
+) -> TestResult {
+    let mut driver = Driver::default();
+    driver.set_origin(origin);
+    driver.observe_surface(Rect::new(0, 0, 80, 24), (8, 16));
+    let operation = WorkbenchRequestId::parse(&id(10))?;
+    driver
+        .begin_open(SessionId::parse(&id(2))?, operation.clone(), spec())
+        .map_err(|r| io::Error::other(format!("{r:?}")))?;
+    unread.recv_timeout(Duration::from_secs(3))?;
+    driver.tick();
+    assert!(driver.captured());
+    assert!(driver.begin_close());
+    wait_until(&mut driver, |driver| !driver.captured());
+    assert_eq!(
+        driver.completion(&operation, false),
+        Some(ClientViewCompletionOutcome::PopupClosed { had_popup: true })
+    );
+    driver.shutdown();
+    Ok(())
+}
+
 /// Opens popup `id(10)` over `origin`, waits on `opened` until the Server's half has the open, and
 /// shuts the Driver down within two seconds. When `refuse`, the Server's half refuses the open
 /// first, which leaves the Driver idle and not failed.
@@ -181,7 +208,7 @@ pub fn popup_shutdown_interrupts_open_without_replay_and_known_refusal_allows_re
                 Some(Phase::Refused(_))
             )
         });
-        assert!(!driver.busy());
+        assert!(!driver.captured());
         assert!(!driver.failed());
     }
     let before = Instant::now();

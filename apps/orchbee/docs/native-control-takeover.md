@@ -20,7 +20,8 @@ and drag do not acquire a redundant barrier.
 Routed keyboard input and button presses may precede the emulator's FocusIn report. They supply
 foreground evidence early enough to start the same activation and hold its first keys; the later
 identical focus report cannot rearm it. Background pointer motion, wheel and host-query replies
-supply no such evidence.
+supply no such evidence. The pointer acts on a button press by the same evidence, in a popup or
+dialog too, so a report that is late or never comes cannot leave a painted control dead.
 
 A host's FocusOut can go missing, for example between two emulator windows, so the next FocusIn
 repeats a state the Client already holds. While the Client only views its focused terminal and

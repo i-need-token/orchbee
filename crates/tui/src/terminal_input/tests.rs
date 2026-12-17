@@ -729,6 +729,16 @@ fn popup_captures_prefix_escape_paste_and_retires_cross_packet_fragments() {
     assert!(port.mouse.is_empty());
     assert_eq!(port.close_attempts, [stale]);
 
+    // The host said its window lost focus and never said it came back; the press says it did.
+    dispatch_input(
+        &mut dispatcher,
+        &mut view,
+        b"\x1b[O",
+        &mut port,
+        now,
+        |_, _| Ok::<_, Infallible>(()),
+    )
+    .unwrap();
     dispatcher.publish_hit_map(close_map(current.clone()));
     port.close_attempts.clear();
     dispatch_input(

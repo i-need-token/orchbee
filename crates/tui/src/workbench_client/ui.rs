@@ -386,7 +386,6 @@ pub struct WorkbenchClientView<'a> {
     reports: Option<&'a super::panel_reports::PanelReports>,
     graphics: Option<&'a super::pane_graphics::Driver>,
     graphics_surface: Option<&'a dyn crate::graphics_surface_port::GraphicsSurface>,
-    popup_failed: bool,
     command_notice: Option<WorkbenchClientNotice>,
     notice_context: Option<&'a NoticeContext>,
     popup: Option<&'a crate::independent_popup::Driver>,
@@ -1136,9 +1135,6 @@ impl<'a> WorkbenchClientView<'a> {
     }
 
     pub(crate) fn notice(&self) -> Option<WorkbenchClientNotice> {
-        if self.popup_failed {
-            return Some(WorkbenchClientNotice::PopupUnavailable);
-        }
         if self.command_notice.is_some() {
             return self.command_notice;
         }
@@ -1711,7 +1707,6 @@ impl<'a> WorkbenchClientView<'a> {
             reports: None,
             graphics: None,
             graphics_surface: None,
-            popup_failed: false,
             command_notice: None,
             notice_context: None,
             popup: None,
@@ -1768,7 +1763,6 @@ impl<'a> WorkbenchClientView<'a> {
             reports: None,
             graphics: None,
             graphics_surface: None,
-            popup_failed: false,
             command_notice: None,
             notice_context: None,
             popup: None,
@@ -2309,7 +2303,6 @@ impl WorkbenchClientUi {
                 .filter(|_| self.retirement.is_none())
                 .map(|_| &self.graphics),
             graphics_surface: None,
-            popup_failed: self.popup.failed(),
             command_notice,
             notice_context: self.command_notice.context(),
             popup: Some(&self.popup),
@@ -2798,7 +2791,7 @@ impl WorkbenchClientUi {
                     self.open_peek_box(member, url);
                     changed = true;
                 }
-                changed |= self.popup.tick();
+                changed |= self.follow_popup();
                 changed |= self.pictures.tick();
                 changed |= self.panel_views.tick();
                 changed |= self.graphics.tick(self.state.as_ref());

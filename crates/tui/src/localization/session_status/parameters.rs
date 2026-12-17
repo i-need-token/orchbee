@@ -172,7 +172,8 @@ pub(crate) enum WorkbenchClientNotice {
     PositionLocationChanged,
     PositionLocationChangedEmpty,
     PositionUnavailable,
-    PopupUnavailable,
+    /// The popup's connection or terminal failed, so the window closed it.
+    PopupLost,
     CommandFailed,
     CommandUnknown,
     CommandRefused(orchbee_workbench_protocol::ConfiguredCommandFailure),
