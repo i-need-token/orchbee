@@ -10,6 +10,10 @@
 //! named only while the Agent's own files tie the subagent to the conversation the run writes now,
 //! and is otherwise absent for the reason the conversation is, or not found.
 //!
+//! Either record comes with the time the run's own Agent process started. An Agent started again
+//! on the same conversation writes on in the same record, which can still show as running what the
+//! earlier process took down with it.
+//!
 //! - Claude Code: the transcript its run table entry names, and the folder beside it that holds its
 //!   subagents' records and large tool results; before the first message there is none.
 //! - Codex: the newest record written since the run started among the user threads of the run's
@@ -94,6 +98,17 @@ pub(crate) fn locate(
     subagent: Option<&str>,
     memory: &mut RecordMemory,
 ) -> AgentConversation {
+    let mut conversation = find(probe, subagent, memory);
+    if let AgentConversation::Located {
+        agent_started_at, ..
+    } = &mut conversation
+    {
+        *agent_started_at = unix_milliseconds(probe.anchor.created);
+    }
+    conversation
+}
+
+fn find(probe: &RunProbe, subagent: Option<&str>, memory: &mut RecordMemory) -> AgentConversation {
     let Some(home) = std::env::home_dir() else {
         return absent(Absence::NotFound);
     };
@@ -146,7 +161,8 @@ const fn absent(reason: Absence) -> AgentConversation {
     AgentConversation::Absent { reason }
 }
 
-/// A located record, when its identity and paths are what the Panel Agent protocol carries.
+/// A located record, when its identity and paths are what the Panel Agent protocol carries;
+/// [`locate`] adds when the Agent started.
 fn located(
     provider: Provider,
     id: &str,
@@ -172,12 +188,14 @@ fn located(
             conversation_id: id.to_owned(),
             record,
             directory: None,
+            agent_started_at: None,
         },
         (Some(record), Some(Some(directory))) => AgentConversation::Located {
             provider,
             conversation_id: id.to_owned(),
             record,
             directory: Some(directory),
+            agent_started_at: None,
         },
         _ => absent(Absence::NotFound),
     }

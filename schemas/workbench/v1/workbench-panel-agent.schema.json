@@ -1897,9 +1897,29 @@
 									"type": "null"
 								}
 							]
+						},
+						"agentStartedAt": {
+							"$comment": "Unix milliseconds by the clock of the terminal's machine.",
+							"anyOf": [
+								{
+									"type": "integer",
+									"minimum": 1,
+									"maximum": 9007199254740991
+								},
+								{
+									"type": "null"
+								}
+							]
 						}
 					},
-					"required": ["kind", "provider", "conversationId", "record", "directory"]
+					"required": [
+						"kind",
+						"provider",
+						"conversationId",
+						"record",
+						"directory",
+						"agentStartedAt"
+					]
 				},
 				{
 					"type": "object",

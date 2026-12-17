@@ -132,6 +132,8 @@ const AgentConversationSchema = z.discriminatedUnion('kind', [
 			conversationId: AgentConversationIdSchema,
 			record: conversationPath,
 			directory: conversationPath.nullable(),
+			/** Unix milliseconds by the clock of the terminal's machine, or null when it cannot be told. */
+			agentStartedAt: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable(),
 		})
 		.readonly(),
 	z
