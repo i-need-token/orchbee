@@ -27,24 +27,26 @@ impl WorkbenchClientUi {
         )
     }
 
-    /// Whether a shown card's button needs to know if a Desktop window is open: the Session serves
-    /// the Area commands, and a Panel of the shown Tab shows a file or page.
+    /// Whether a shown card's button or the Peek box's `d` needs to know if a Desktop window is
+    /// open: the Session serves the Area commands, and the Peek box is open or a Panel of the shown
+    /// Tab shows a file or page.
     pub(super) fn wants_desktop(&self) -> bool {
         self.serves_area_commands()
-            && self.state.as_ref().is_some_and(|state| {
-                state
-                    .active()
-                    .and_then(|active| state.cache().tabs().get(active.index()))
-                    .is_some_and(|tab| {
-                        (0..tab.panel_count())
-                            .filter_map(|index| tab.panel(index))
-                            .any(|panel| {
-                                state
-                                    .shown_content(panel)
-                                    .is_some_and(|content| content.card().is_some())
-                            })
-                    })
-            })
+            && (self.peek_boxes.card().is_some()
+                || self.state.as_ref().is_some_and(|state| {
+                    state
+                        .active()
+                        .and_then(|active| state.cache().tabs().get(active.index()))
+                        .is_some_and(|tab| {
+                            (0..tab.panel_count())
+                                .filter_map(|index| tab.panel(index))
+                                .any(|panel| {
+                                    state
+                                        .shown_content(panel)
+                                        .is_some_and(|content| content.card().is_some())
+                                })
+                        })
+                }))
     }
 
     /// Takes what the control lane last learned of the Client views; true when a card changed.

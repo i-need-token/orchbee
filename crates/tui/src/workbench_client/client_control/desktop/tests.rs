@@ -1,4 +1,7 @@
-use super::{DesktopFocus, DesktopFocusOutcome, Listing, listing, submitted};
+use super::{
+    DesktopFocus, DesktopFocusOutcome, DesktopPeekOutcome, Listing, PeekStep, listing, peek_step,
+    submitted,
+};
 use orchbee_workbench_protocol::{
     ClientKind, ClientViewAction, ClientViewAvailability, ClientViewOutcome, ClientViewRecord,
     ClientViewSequence, ProtocolVersion, SessionId, WorkbenchClientId, WorkbenchClientViewRequest,
@@ -11,6 +14,11 @@ use serde_json::Value;
 const CONTENT_FOCUS: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../schemas/workbench/v1/workbench-client-view-content-focus-conformance-v1.json"
+));
+
+const PEEK: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../schemas/workbench/v1/workbench-client-view-peek-conformance-v1.json"
 ));
 
 fn case(corpus: &str, name: &str) -> Value {
@@ -159,5 +167,37 @@ fn a_content_focus_the_server_refuses_at_submit_reports_failure() {
         answer("content-focus-rejected-unsupported"),
         DesktopFocusOutcome::Failed,
         "a Desktop window that did not negotiate the Area commands cannot take it"
+    );
+}
+
+#[test]
+fn a_peek_waits_for_the_desktop_window_and_reads_its_answer() {
+    let answer = |corpus, name| {
+        let Ok(WorkbenchResponse::ClientView(result)) =
+            parse_workbench_response(&serde_json::to_vec(&case(corpus, name)).unwrap())
+        else {
+            panic!("{name} is no Client view result");
+        };
+        peek_step(&result.outcome)
+    };
+    assert!(
+        matches!(
+            answer(CONTENT_FOCUS, "content-focus-queued"),
+            PeekStep::Waiting(_)
+        ),
+        "an operation the window has not taken yet is followed"
+    );
+    assert_eq!(
+        answer(PEEK, "peek-opened"),
+        PeekStep::Ended(DesktopPeekOutcome::Opened)
+    );
+    assert_eq!(
+        answer(PEEK, "peek-rejected-peek-busy"),
+        PeekStep::Ended(DesktopPeekOutcome::Busy),
+        "a Peek the person is using is not a failure: closing it there lets the page in"
+    );
+    assert_eq!(
+        answer(PEEK, "peek-rejected-unsupported"),
+        PeekStep::Ended(DesktopPeekOutcome::Failed)
     );
 }

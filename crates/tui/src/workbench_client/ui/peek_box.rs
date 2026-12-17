@@ -1,11 +1,14 @@
 //! The window's Peek box. A click whose web address the link setting sends to Orchbee leaves it
 //! here: the box opens over the window, naming the address and the clicked terminal's machine,
 //! where the page would run. `Enter` puts the page beside the terminal, `f` in a floating window
-//! and `t` in a new Tab after the terminal's, each through `content.web.open`, and `b` opens it in
-//! the system browser instead, unless the address is local to the remote machine the terminal runs
-//! on. The box closes as its page goes, and this window then shows the page where it lands while
-//! the person has not acted since; a refusal says so on the status line. `Esc`, the frame's close
-//! control and a press outside close it, and only a box a frame painted takes keys.
+//! and `t` in a new Tab after the terminal's, each through `content.web.open`; `d` asks a Desktop
+//! window to show it in its Peek, in `desktop`; and `b` opens it in the system browser instead,
+//! unless the address is local to the remote machine the terminal runs on. The box closes as its
+//! page goes, and this window then shows the page where it lands while the person has not acted
+//! since; a refusal says so on the status line. `Esc`, the frame's close control and a press
+//! outside close it, and only a box a frame painted takes keys.
+
+mod desktop;
 
 use super::WorkbenchClientUi;
 use crate::client_view::ClientKey;
@@ -47,6 +50,10 @@ pub(super) struct PeekBoxes {
     token: PeekToken,
     shown: Option<Shown>,
     flight: Option<Flight>,
+    /// A Peek a press left for the control lane to send to a Desktop window.
+    desktop: Option<crate::workbench_client::client_control::DesktopPeek>,
+    /// The box whose page a Desktop window is asked to show, until it answers.
+    desktop_box: Option<PeekToken>,
 }
 
 /// The open box and the terminal whose click opened it.
@@ -163,8 +170,9 @@ impl WorkbenchClientUi {
     }
 
     /// The box owns every key while open: `Esc` closes it, `Enter`, `f` and `t` place its page,
-    /// `b` opens it in the system browser, and any other key does nothing. Until a frame painted
-    /// it, only `Esc` acts. Returns `false` while `expected` is not the open box.
+    /// `d` asks a Desktop window to show it, `b` opens it in the system browser, and any other key
+    /// does nothing. Until a frame painted it, and while a Desktop window is asked, only `Esc`
+    /// acts. Returns `false` while `expected` is not the open box.
     pub(in crate::workbench_client) fn capture_peek_key(
         &mut self,
         expected: PeekToken,
@@ -177,13 +185,14 @@ impl WorkbenchClientUi {
             self.close_peek_box();
             return true;
         }
-        if !card.interactive() {
+        if !card.interactive() || self.peek_boxes.desktop_box == Some(expected) {
             return true;
         }
         match key {
             ClientKey::Enter => self.place_peek(Place::Beside),
             ClientKey::Plain('f') => self.place_peek(Place::Float),
             ClientKey::Plain('t') => self.place_peek(Place::NewTab),
+            ClientKey::Plain('d') => self.peek_in_desktop(),
             ClientKey::Plain('b') => self.peek_in_browser(),
             _ => {}
         }

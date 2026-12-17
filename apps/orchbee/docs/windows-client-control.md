@@ -21,6 +21,7 @@ A control command contains operation identity, exact Client identity, expected v
 - Panel: select the exact Panel in its Tab/context.
 - TerminalFocus: select the exact Panel, then show one exact terminal of it; see [Terminal focus](#terminal-focus).
 - ContentFocus: select the exact Panel, then show one exact content of it; see [Content focus](#content-focus).
+- Peek: show one web address in a Desktop window's Peek; see [Peek](#peek).
 - Zoom: set the exact selected Panel's Tab maximized state to an explicit boolean.
 - ToggleZoom: toggle that Tab once from the state observed by its UI owner after target activation.
 - Layout: read exact target geometry without selecting or resizing; the [layout owner](windows-client-layout.md) defines its observation and budget.
@@ -147,6 +148,12 @@ A Client view names its Panel, not the terminal that Panel shows, so `client lis
 `content-focus` names one content of a Panel by its context, Tab, Panel and `contentId`, which for a terminal content is its main terminal's Presentation ID. The TUI checks canonical membership down to that content before any mode cancellation, answering `target-unavailable` for a Panel without it, runs the mode-exit preflight and the ordered Context, Tab and Panel steps of Panel focus, and then shows the named content in that Panel, in this window only, a terminal content by its main terminal. The Desktop shows the same Panel and content, bringing a floating window it stands in out of picture in picture and above the others, and moves keyboard focus to that content: a terminal's input or a file's editor. `applied` requires a Ready view of that Panel, the named content shown and a successful draw. The `workbench-areas` capability gates the control: the Server settles one for a Client whose handshake lacks it as `rejected: unsupported` at Submit.
 
 The TUI sends one from a file card's Open in Desktop button or a page card's Show in Desktop button. While a card shows and the Session serves the Area commands, its control lane lists the Client views every two seconds, since a Desktop window that opens or closes, or an edit saved, commits nothing the lane wakes for, and the button is enabled while the last list names a current Desktop window. The same list's `unsavedContents` name the files a card marks as holding unsaved changes in another window. A press lists again and submits `content-focus` for the card's content to the first current Desktop window that list names, against that window's view revision and the card's Workbench revision. The lane does not follow the operation past Submit: a queued focus needs no word, while a list naming no Desktop window, a refusal at Submit or a failed exchange leaves a notice.
+
+## Peek
+
+`peek` names a web address, the machine its page runs on, a browser profile and, optionally, the terminal that opened it. A Desktop window shows the page in its Peek and answers `peek-opened` with the page's content ID, or `peek-busy` while the person uses its Peek; the TUI shows no web page and answers `unsupported`. The `workbench-web-pages` capability gates the control.
+
+The TUI sends one from the [Peek box](tui-shell-layout.md#peek-box)'s `d`, with the Default profile and the clicked terminal as opener. While the box shows, the control lane lists the Client views as it does for a card. A press lists again and submits `peek` to the first current Desktop window that list names, against that window's view revision and the window's Workbench revision. Unlike a content focus, the lane follows the operation: the window asks it to read the operation every 250 ms until the Desktop window answers, and stops waiting after 15 s, since a delivered control the window never answers stays delivered.
 
 ## Client-relative Workbench queries
 
