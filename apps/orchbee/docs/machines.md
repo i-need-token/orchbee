@@ -1367,7 +1367,9 @@ link, and the bytes each direction holds.
   answer listed it, resetting it `unsupported` otherwise. Before it opens the link channel, it
   counts the `tcp` pairs on that carrier, every client's, and resets a 129th `capacity`. A build
   lists `tcp` only while `web_pages_live` says pages are live, so a release build neither offers
-  nor serves it until pages ship.
+  nor serves it until pages ship. A page cannot tell a reset `unsupported` from any other refusal,
+  so the [page proxy](../../../crates/machine-hub-client/README.md#page-proxy) keeps it for the page
+  process, and the Machine's pages say its Orchbee is too old.
 
 ### Environment
 
@@ -1607,9 +1609,10 @@ wakes only the threads of the two sides it touches.
 
 ### Client owner
 
-One owner reaches the hub for every client: the diagnostic entries, `machine connect`, uninstall
-and the [TUI](#persistent-tui-connections) today,
-the Desktop's Client in a later slice. It is the shared
+One owner reaches the hub for every client: the diagnostic entries, `machine connect`, uninstall,
+the [TUI](#persistent-tui-connections) and the Desktop's
+[page process](desktop-pages.md#remote-machines), which only watches the Machines its pages use,
+today, the Desktop's Client in a later slice. It is the shared
 [machine hub client](../../../crates/machine-hub-client/README.md) crate, built on every platform
 and used where saved machines are served, Windows, macOS and Linux, beside the local endpoints of
 saved machines. A client names its `Target`: the data root, the Session it attaches for and the

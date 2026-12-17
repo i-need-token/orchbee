@@ -152,6 +152,10 @@ const debugPort = readDebugPort(automationEnvironment[DEBUG_PORT_ENVIRONMENT_KEY
 // Chromium listens on the loopback interface only; port 0 takes a free port and writes it to
 // `DevToolsActivePort` in the Electron folder.
 if (debugPort !== null) app.commandLine.appendSwitch('remote-debugging-port', debugPort);
+// A page's DNS prefetch resolves names on this computer past any proxy, which would leak the names a
+// page of a remote machine uses here. Electron has no setting for it, and Blink's applies to every
+// page alike, so no page prefetches. Preconnects stay as Electron leaves them: they open nothing.
+app.commandLine.appendSwitch('blink-settings', 'dnsPrefetchingEnabled=false');
 /**
  * The store's `desktop` folder, never for a development build: on Windows and Linux when this window
  * runs from `desktop\versions\<its own version>\`, whose window entry starts whichever window version

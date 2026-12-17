@@ -18,6 +18,8 @@ export const webPageMessages = defineMessages({
 	cardContinueAnyway: message('webPages.card.continueAnyway'),
 	cardCrashed: message('webPages.card.crashed'),
 	cardFailed: message('webPages.card.failed'),
+	cardMachineTooOld: message('webPages.card.machineTooOld'),
+	cardMachineTooOldDetail: message('webPages.card.machineTooOld.detail'),
 	cardMachineUnreachable: message('webPages.card.machineUnreachable'),
 	cardNotFound: message('webPages.card.notFound'),
 	cardNotResponding: message('webPages.card.notResponding'),

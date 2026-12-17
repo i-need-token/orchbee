@@ -2,13 +2,20 @@
 //! Main writes one JSON object per line on standard input and reads the same on standard output.
 //! Once Main names its own process, the process joins the Session's running Server as its page
 //! host, hands Main the operations, unloads and reloads the Server gives it, and carries Main's page
-//! reports, operation answers and Peek pages to the Server. It ends when its standard input ends.
+//! reports, operation answers and Peek pages to the Server. For each remote Machine Main names, it
+//! runs the loopback front the pages of that Machine reach the network through, and tells Main the
+//! front and whether the Machine is connected. It ends when its standard input ends.
 //! `apps/orchbee/docs/desktop-pages.md` owns the contract.
 
 mod host;
+mod machines;
 
-use self::host::{Event, Host, Purpose};
+use self::{
+    host::{Event, Host, Purpose},
+    machines::Machines,
+};
 use crate::{cli::Output, workbench_client::UiWakeup};
+use orchbee_machine_protocol::MachineId;
 use orchbee_workbench_protocol::{
     MAXIMUM_ENCODED_PAGE_HOST_REQUEST_BYTES, MAXIMUM_WEB_CONTENT_TITLE_LENGTH, PageHostAction,
     PageHostDeparture, PageOperationOutcome, PageRaised, PageState, WebContentOpener,
@@ -55,6 +62,10 @@ enum Line {
     /// The Desktop's main process, whose life tells the Server whether that Desktop still runs.
     Desktop {
         process_id: NonZeroU32,
+    },
+    /// The remote Machines whose pages the window holds, each of which needs its front.
+    Machines {
+        machines: Vec<MachineId>,
     },
     /// What a page of the window is now.
     Report {
@@ -258,12 +269,14 @@ pub(crate) fn serve() -> Output {
     let mut connect_at = Instant::now();
     let mut reconnect = RECONNECT;
     let mut pages = Pages::default();
+    let mut machines = Machines::new();
     let mut ending: Option<Instant> = None;
     'serve: loop {
         let now = Instant::now();
         loop {
             match lines.try_recv() {
                 Ok(Line::Desktop { process_id }) => desktop = Some(process_id),
+                Ok(Line::Machines { machines: wanted }) => machines.want(wanted),
                 Ok(Line::Detach { reason }) => {
                     if let Some(host) = &mut host {
                         host.detach(reason);
@@ -307,6 +320,11 @@ pub(crate) fn serve() -> Output {
                 break 'serve;
             }
         }
+        for line in machines.poll(now) {
+            if write(&mut out, &line).is_err() {
+                break 'serve;
+            }
+        }
         let refused = pages
             .waiting
             .iter()
@@ -329,6 +347,7 @@ pub(crate) fn serve() -> Output {
             pages.waiting.iter().map(|waiting| waiting.until).min(),
             ending,
             (host.is_none() && desktop.is_some()).then_some(connect_at),
+            machines.due(),
         ]
         .into_iter()
         .flatten()
@@ -342,6 +361,7 @@ pub(crate) fn serve() -> Output {
             thread::park_timeout(due);
         }
     }
+    machines.end();
     finished(0)
 }
 
@@ -451,7 +471,7 @@ fn receive(line: Line, host: Option<&mut Host>, pages: &mut Pages, now: Instant)
                 host.complete(profile_id);
             }
         }
-        Line::Desktop { .. } | Line::Detach { .. } => {}
+        Line::Desktop { .. } | Line::Machines { .. } | Line::Detach { .. } => {}
     }
 }
 

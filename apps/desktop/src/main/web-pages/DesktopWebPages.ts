@@ -18,6 +18,7 @@ import {
 	DesktopWebPage,
 	type DesktopWebPageEntry,
 	type DesktopWebPageHost,
+	type DesktopWebPageRoute,
 } from './DesktopWebPage';
 import {
 	answerOf,
@@ -193,6 +194,11 @@ export class DesktopWebPages {
 	#registrar: PeekRegistrar | null = null;
 	/** The profiles whose logins are being cleared, whose pages open again only once they are. */
 	readonly #clearing = new Set<string>();
+	/** How the pages of each remote machine reach the network, as the page host said last. */
+	readonly #routes = new Map<string, DesktopWebPageRoute>();
+	/** The remote machines of the window's pages, and who learns when they change. */
+	#machines: readonly string[] = [];
+	#machinesListener: ((machines: readonly string[]) => void) | null = null;
 
 	constructor(window: BrowserWindow, recordEvent: DesktopDiagnosticRecorder) {
 		this.#window = window;
@@ -450,6 +456,25 @@ export class DesktopWebPages {
 		listener?.(this.#demanded);
 	}
 
+	/**
+	 * Tells `listener` the remote machines of the window's pages and its Peek now, then each change of
+	 * them, for which the page host runs their fronts; null stops telling.
+	 */
+	followMachines(listener: ((machines: readonly string[]) => void) | null): void {
+		this.#machinesListener = listener;
+		listener?.(this.#machines);
+	}
+
+	/**
+	 * Routes the pages of remote machine `machine` as the page host says, or as none for null, when
+	 * the page host left: they load only through a front of a connected machine.
+	 */
+	routeMachine(machine: string, route: DesktopWebPageRoute | null): void {
+		if (route === null) this.#routes.delete(machine);
+		else this.#routes.set(machine, route);
+		for (const page of this.#running()) if (page.machine === machine) page.route(route);
+	}
+
 	/** The Server ended the Peek's page, as it does when the page host leaves. */
 	endPeek(): void {
 		if (this.#peek !== null) this.#endPeek(this.#peek, 'closed');
@@ -704,6 +729,7 @@ export class DesktopWebPages {
 	): DesktopWebPage {
 		const page = new DesktopWebPage(this.#window, this.#host, sessionName, entry, url, peek);
 		if (entry.profile.kind === 'temporary') this.#temporaryPartitions.add(page.partition);
+		page.route(this.#routes.get(entry.machine) ?? null);
 		return page;
 	}
 
@@ -860,10 +886,27 @@ export class DesktopWebPages {
 	}
 
 	#demandChanged(): void {
+		this.#machinesChanged();
 		const demanded = this.#catalog.size > 0 || this.#peek !== null;
 		if (demanded === this.#demanded) return;
 		this.#demanded = demanded;
 		this.#demandListener?.(demanded);
+	}
+
+	/** Tells the page host the remote machines of the catalog's contents and the Peek, if they changed. */
+	#machinesChanged(): void {
+		const machines = new Set([...this.#catalog.values()].map((entry) => entry.machine));
+		if (this.#peek !== null) machines.add(this.#peek.request.machine);
+		machines.delete('local');
+		const sorted = [...machines].sort();
+		if (
+			sorted.length === this.#machines.length &&
+			sorted.every((machine, index) => machine === this.#machines[index])
+		) {
+			return;
+		}
+		this.#machines = sorted;
+		this.#machinesListener?.(sorted);
 	}
 
 	/** Whether the page host reports content `contentId`: a content of the catalog, or the Peek's. */

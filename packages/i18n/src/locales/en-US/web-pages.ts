@@ -11,6 +11,9 @@ export const enUSWebPagesMessages = {
 	'webPages.card.continueAnyway': 'Continue Anyway',
 	'webPages.card.crashed': 'This page crashed',
 	'webPages.card.failed': "{site} couldn't be loaded",
+	'webPages.card.machineTooOld': 'Orchbee on {machine} is too old to open web pages',
+	'webPages.card.machineTooOld.detail':
+		"Update Orchbee on {machine} to this computer's version. The page loads once {machine} reconnects.",
 	'webPages.card.machineUnreachable': "Can't reach {machine}",
 	'webPages.card.notFound': "{host} can't be found",
 	'webPages.card.notResponding': "{site} isn't responding",

@@ -50,8 +50,8 @@ export interface WorkbenchWebPageCommands {
 /**
  * What a page or its popup shows instead of itself, which the window draws where it would be: a load
  * that failed, a certificate the person may accept for this site, a site that asks the person to sign
- * in, a page process that ended or stopped answering, a page that closed itself, or a machine the page
- * cannot reach.
+ * in, a page process that ended or stopped answering, a page that closed itself, a machine the page
+ * cannot reach, or one whose Orchbee is too old to open pages.
  */
 export type WorkbenchWebPageCard =
 	| { readonly error: string; readonly kind: 'load-failed' }
@@ -62,7 +62,14 @@ export type WorkbenchWebPageCard =
 			readonly promptId: number;
 	  }
 	| { readonly kind: 'authentication'; readonly origin: string; readonly promptId: number }
-	| { readonly kind: 'closed' | 'crashed' | 'machine-unreachable' | 'unresponsive' };
+	| {
+			readonly kind:
+				| 'closed'
+				| 'crashed'
+				| 'machine-too-old'
+				| 'machine-unreachable'
+				| 'unresponsive';
+	  };
 
 /** A permission a page asks the person for, while it shows. */
 export type WorkbenchWebPagePermission =

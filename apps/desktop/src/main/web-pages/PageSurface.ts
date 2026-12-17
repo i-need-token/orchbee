@@ -54,6 +54,11 @@ export interface PageDialog {
 
 export interface PageSurfaceOwner {
 	readonly partition: string;
+	/**
+	 * Whether the page reaches the network only through its machine's proxy, as a page of a remote
+	 * machine does: WebRTC then sends nothing outside the proxy either.
+	 */
+	readonly proxied: boolean;
 	readonly recordEvent: DesktopDiagnosticRecorder;
 	/** Whether the person sees the surface, which asking them anything needs. */
 	shows(surface: PageSurface): boolean;
@@ -230,6 +235,8 @@ export class PageSurface {
 	#release: (() => void) | null;
 	#bounds: Rectangle | null = null;
 	#card: PageSurfaceCard | null = null;
+	/** The card the page's machine holds over whatever the page shows meanwhile. */
+	#held: PageSurfaceCard | null = null;
 	#focused = false;
 	#ended = false;
 	#throttled = true;
@@ -267,6 +274,9 @@ export class PageSurface {
 						webPreferences: { ...SURFACE_PREFERENCES, session: source.session },
 					});
 		this.#contents = this.#view.webContents;
+		// UDP outside the proxy would leave from this computer: WebRTC goes through the proxy or not at
+		// all.
+		if (owner.proxied) this.#contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
 		this.#view.setVisible(false);
 		window.contentView.addChildView(this.#view);
 		this.#release = answerForPage(this.#contents, {
@@ -287,7 +297,7 @@ export class PageSurface {
 	}
 
 	get card(): PageSurfaceCard | null {
-		return this.#card;
+		return this.#held ?? this.#card;
 	}
 
 	/** Whether the surface has the keyboard. */
@@ -467,6 +477,16 @@ export class PageSurface {
 	/** Shows `card` instead of the surface, or the surface again for null. */
 	showCard(card: PageSurfaceCard | null): void {
 		this.#setCard(card);
+	}
+
+	/**
+	 * Holds the card of the page's machine, `card`, over the surface and over any card of its own,
+	 * which neither the page's navigations nor its failures replace, until a hold of null lets go.
+	 */
+	hold(card: Extract<PageSurfaceCard, { readonly kind: `machine-${string}` }> | null): void {
+		if (this.#held?.kind === card?.kind) return;
+		this.#held = card;
+		this.#owner.changed(this);
 	}
 
 	/** Ends the surface: what it asked is refused, its view leaves the window, and its contents close. */
