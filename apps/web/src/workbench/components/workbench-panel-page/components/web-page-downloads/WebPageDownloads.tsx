@@ -1,3 +1,4 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useOrchbeeIntl, webPageMessages } from '@orchbee/i18n';
 import {
 	Button,
@@ -25,10 +26,14 @@ interface WebPageDownloadsProps {
 /** How many of a page's last downloads show at once, the newest first. */
 const SHOWN = 3;
 
+/** How long a finished download's line stays, as Chrome's does, while nobody is on it. */
+const FINISHED_MILLISECONDS = 5_000;
+
 /**
  * A page's downloads into this computer's Downloads folder, one line each above the page: how far a
- * running one is, with Cancel, and a finished one with the command that shows it in its folder, each
- * until the person dismisses it. A download the person cancelled leaves.
+ * running one is, with Cancel; a finished one, with the command that shows it in its folder, for a
+ * few seconds; and a failed one until the person dismisses it. A download the person cancelled
+ * leaves.
  */
 export function WebPageDownloads({
 	downloads,
@@ -36,19 +41,113 @@ export function WebPageDownloads({
 	system,
 }: WebPageDownloadsProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
-	const [dismissed, setDismissed] = React.useState<ReadonlySet<number>>(new Set());
 	const shown = downloads
-		.filter(({ downloadId, state }) => state !== 'cancelled' && !dismissed.has(downloadId))
+		.filter(({ state }) => state !== 'cancelled')
 		.slice(-SHOWN)
 		.reverse();
 	if (shown.length === 0) return null;
-	const iconButton = (
-		key: string,
-		icon: ProductIconName,
-		label: string,
-		onPress: () => void,
-	): React.ReactNode => (
-		<Tooltip key={key}>
+	return (
+		<div className={styles['root']} data-slot='web-page-downloads'>
+			{shown.map((download) => {
+				const { downloadId, fileName, receivedBytes, state, totalBytes } = download;
+				if (state === 'progressing') {
+					return (
+						<div className={styles['download']} key={downloadId}>
+							<ProductIcon name='arrow-down' />
+							<span className={styles['text']}>
+								{intl.formatMessage(webPageMessages.downloadProgressing, { fileName })}
+							</span>
+							{totalBytes === null || totalBytes === 0 ? null : (
+								<span className={styles['progress']}>
+									{intl.formatNumber(Math.min(1, receivedBytes / totalBytes), {
+										maximumFractionDigits: 0,
+										style: 'percent',
+									})}
+								</span>
+							)}
+							<DownloadAction
+								icon='close'
+								label={intl.formatMessage(webPageMessages.downloadCancel)}
+								onPress={() => pages.cancelDownload(downloadId)}
+							/>
+						</div>
+					);
+				}
+				if (state === 'completed') {
+					return (
+						<FinishedDownload key={downloadId} onLeave={() => pages.dismissDownload(downloadId)}>
+							<ProductIcon name='check' />
+							<span className={styles['text']}>
+								{intl.formatMessage(webPageMessages.downloadCompleted, { fileName })}
+							</span>
+							<Button size='xs' variant='ghost' onClick={() => pages.revealDownload(downloadId)}>
+								{intl.formatMessage(webPageMessages.downloadShowInFolder, { system })}
+							</Button>
+							<DownloadAction
+								icon='close'
+								label={intl.formatMessage(webPageMessages.downloadDismiss)}
+								onPress={() => pages.dismissDownload(downloadId)}
+							/>
+						</FinishedDownload>
+					);
+				}
+				return (
+					<div className={styles['download']} data-failed='' key={downloadId}>
+						<ProductIcon name='error' />
+						<span className={styles['text']}>
+							{intl.formatMessage(webPageMessages.downloadFailed, { fileName })}
+						</span>
+						<DownloadAction
+							icon='close'
+							label={intl.formatMessage(webPageMessages.downloadDismiss)}
+							onPress={() => pages.dismissDownload(downloadId)}
+						/>
+					</div>
+				);
+			})}
+		</div>
+	);
+}
+
+interface FinishedDownloadProps {
+	readonly children: React.ReactNode;
+	readonly onLeave: () => void;
+}
+
+/** A finished download's line, which leaves by itself unless the pointer or the keyboard is on it. */
+function FinishedDownload({ children, onLeave }: FinishedDownloadProps): React.ReactNode {
+	const [hovered, setHovered] = React.useState(false);
+	const [focused, setFocused] = React.useState(false);
+	const held = hovered || focused;
+	const leave = useMemoizedFn(onLeave);
+	React.useEffect(() => {
+		if (held) return undefined;
+		const timer = setTimeout(leave, FINISHED_MILLISECONDS);
+		return () => clearTimeout(timer);
+	}, [held, leave]);
+	return (
+		<div
+			className={styles['download']}
+			onBlur={() => setFocused(false)}
+			onFocus={() => setFocused(true)}
+			onPointerEnter={() => setHovered(true)}
+			onPointerLeave={() => setHovered(false)}
+		>
+			{children}
+		</div>
+	);
+}
+
+interface DownloadActionProps {
+	readonly icon: ProductIconName;
+	readonly label: string;
+	readonly onPress: () => void;
+}
+
+/** An icon button at the end of a download's line. */
+function DownloadAction({ icon, label, onPress }: DownloadActionProps): React.ReactNode {
+	return (
+		<Tooltip>
 			<TooltipTrigger
 				render={
 					<Button
@@ -65,67 +164,5 @@ export function WebPageDownloads({
 			{/* Above the line, since what covers the page makes it a still. */}
 			<TooltipContent side='top'>{label}</TooltipContent>
 		</Tooltip>
-	);
-	const dismiss = (downloadId: number): void =>
-		setDismissed((before) => new Set(before).add(downloadId));
-	return (
-		<div className={styles['root']} data-slot='web-page-downloads'>
-			{shown.map((download) => {
-				const { downloadId, fileName, receivedBytes, state, totalBytes } = download;
-				const dismissButton = iconButton(
-					'dismiss',
-					'close',
-					intl.formatMessage(webPageMessages.downloadDismiss),
-					() => dismiss(downloadId),
-				);
-				if (state === 'progressing') {
-					return (
-						<div className={styles['download']} key={downloadId}>
-							<ProductIcon name='arrow-down' />
-							<span className={styles['text']}>
-								{intl.formatMessage(webPageMessages.downloadProgressing, { fileName })}
-							</span>
-							{totalBytes === null || totalBytes === 0 ? null : (
-								<span className={styles['progress']}>
-									{intl.formatNumber(Math.min(1, receivedBytes / totalBytes), {
-										maximumFractionDigits: 0,
-										style: 'percent',
-									})}
-								</span>
-							)}
-							{iconButton(
-								'cancel',
-								'close',
-								intl.formatMessage(webPageMessages.downloadCancel),
-								() => pages.cancelDownload(downloadId),
-							)}
-						</div>
-					);
-				}
-				if (state === 'completed') {
-					return (
-						<div className={styles['download']} key={downloadId}>
-							<ProductIcon name='check' />
-							<span className={styles['text']}>
-								{intl.formatMessage(webPageMessages.downloadCompleted, { fileName })}
-							</span>
-							<Button size='xs' variant='ghost' onClick={() => pages.revealDownload(downloadId)}>
-								{intl.formatMessage(webPageMessages.downloadShowInFolder, { system })}
-							</Button>
-							{dismissButton}
-						</div>
-					);
-				}
-				return (
-					<div className={styles['download']} data-failed='' key={downloadId}>
-						<ProductIcon name='error' />
-						<span className={styles['text']}>
-							{intl.formatMessage(webPageMessages.downloadFailed, { fileName })}
-						</span>
-						{dismissButton}
-					</div>
-				);
-			})}
-		</div>
 	);
 }

@@ -464,7 +464,8 @@ the profile, the Peek's included, first runs its leave check unless the person c
 when one asks before it is left, nothing is cleared, it stays as it is, and the document hears which
 pages asked, while the others load again. Pages that left load again at their addresses once the
 logins are cleared. A named profile's deletion clears its logins on every machine the same way,
-without leave checks.
+without leave checks, and marks the folders of its partitions, which Electron holds while Desktop
+runs, for Desktop's next start to remove before any page opens.
 
 Before Desktop quits, the window closes, or the window leaves for another version or Session, the
 leave check of every page runs at once, the Peek's included: one that asks before it is left stays
@@ -482,11 +483,12 @@ to the clipboard, as in Chrome. Every other permission, device chooser, screen c
 pointer and keyboard lock among them, is refused, and so is every client certificate. A certificate
 error fails the load and shows a card; only the person accepts that certificate, for that host and
 error in that partition, until Desktop quits. A site's sign-in request shows a card the person
-answers; a proxy's is refused. Downloads go to this computer's Downloads folder, numbered as Chrome
-numbers a name a file or a running download takes, and the document can cancel one or show it in
-its folder. Pages have no spellchecker, so no dictionary is downloaded, and sites see Chromium's own
-user agent, without Orchbee's and Electron's names, which lead some sites to refuse to sign the
-person in.
+answers; a proxy's is refused. Downloads go to this computer's Downloads folder, made again when it
+is gone, numbered as Chrome numbers a name a file or a running download takes; the document can
+cancel one or show it in its folder, and says when the line of one that ended left, which the page's
+state then leaves out. Pages have no spellchecker, so no dictionary is downloaded, and sites see
+Chromium's own user agent, without Orchbee's and Electron's names, which lead some sites to refuse to
+sign the person in.
 
 A page or its popup shows a card instead of itself, drawn by the document, when its load failed, for a
 certificate or a sign-in, when its process ended or stopped answering, when it closed itself, as a page may while it has been at one address only, until a reload opens it again at that address, and, for a page of a

@@ -287,6 +287,11 @@ export const DesktopWebPagesRendererMessageSchema = z.discriminatedUnion('type',
 		downloadId: DesktopWebPageNumberSchema,
 		type: z.literal('desktop-web-page-download-cancel-requested'),
 	}),
+	// The line of a download that ended left, so the page's state names the download no longer.
+	z.strictObject({
+		downloadId: DesktopWebPageNumberSchema,
+		type: z.literal('desktop-web-page-download-dismissed'),
+	}),
 	z.strictObject({
 		downloadId: DesktopWebPageNumberSchema,
 		type: z.literal('desktop-web-page-download-reveal-requested'),
