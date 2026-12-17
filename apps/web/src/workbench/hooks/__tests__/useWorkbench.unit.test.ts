@@ -39,7 +39,13 @@ function WorkbenchHarness({ actionRuntime, isUserInteraction, storage }: Workben
 		terminalSurfaceAvailable: false,
 		webPagesShown: false,
 	});
-	workbench.onLeftPanelResize({ inPixels: 318.4 });
+	workbench.leftPanelReference.current = {
+		collapse: () => undefined,
+		expand: () => undefined,
+		getSize: () => ({ asPercentage: 25, inPixels: 318.4 }),
+		isCollapsed: () => false,
+		resize: () => undefined,
+	};
 	workbench.onLayoutChanged({}, { isUserInteraction });
 	return `${workbench.leftPanelSize} ${workbench.sidebarToggleLabel} ${workbench.sidebarShortcutLabel} ${workbench.searchShortcutLabel} ${workbench.settingsShortcutLabel}`;
 }

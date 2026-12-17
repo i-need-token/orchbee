@@ -2013,7 +2013,6 @@ export function Workbench({
 								minSize={`${MINIMUM_LEFT_PANEL_WIDTH}px`}
 								maxSize={`${MAXIMUM_LEFT_PANEL_WIDTH}px`}
 								groupResizeBehavior='preserve-pixel-size'
-								onResize={view.onLeftPanelResize}
 								panelRef={view.leftPanelReference}
 							>
 								{sidebarPanel}
