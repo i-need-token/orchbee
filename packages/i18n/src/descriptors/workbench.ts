@@ -1949,11 +1949,6 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Placeholder of a blank Base: the default base from Settings, or HEAD in a repository without it.',
 	},
-	worktreeFormBaseSettings: {
-		id: 'workbench.worktrees.form.baseSettings',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.baseSettings'],
-		description: 'Opens the default base setting in Settings.',
-	},
 	worktreeFormBaseInvalid: {
 		id: 'workbench.worktrees.form.baseInvalid',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.baseInvalid'],
@@ -1964,15 +1959,11 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.options'],
 		description: 'Disclosure for the optional settings of one Worktree.',
 	},
-	worktreeFormLocationSettings: {
-		id: 'workbench.worktrees.form.locationSettings',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.locationSettings'],
-		description: 'Opens the Worktree location setting in Settings.',
-	},
-	worktreeFormCustom: {
-		id: 'workbench.worktrees.form.custom',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.custom'],
-		description: 'Summary when this creation overrides the base or checkout path.',
+	worktreeFormSummary: {
+		id: 'workbench.worktrees.form.summary',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.summary'],
+		description:
+			'Under the closed Base and location disclosure: the base the checkout starts from and the folder it goes to, as typed or by default.',
 	},
 	worktreeFormPath: {
 		id: 'workbench.worktrees.form.path',
@@ -1983,13 +1974,12 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.worktrees.form.pathDefault',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.pathDefault'],
 		description:
-			'Placeholder explaining the optional override is an absolute path for this creation.',
+			'Placeholder of a blank Location while the location setting gives no folder: an absolute path for this creation only.',
 	},
-	worktreeFormLocation: {
-		id: 'workbench.worktrees.form.location',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.location'],
-		description:
-			'Where the new checkout goes: the folder the Worktree location setting gives this repository and branch, or the location rule itself until the repository is known.',
+	worktreeFormSettings: {
+		id: 'workbench.worktrees.form.settings',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.settings'],
+		description: 'Opens the Worktrees settings, where the default base and location are set.',
 	},
 	worktreeFormLocationUnavailable: {
 		id: 'workbench.worktrees.form.locationUnavailable',
