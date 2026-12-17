@@ -267,10 +267,6 @@ interface ResizableLayoutChangedMeta {
 	readonly isUserInteraction: boolean;
 }
 
-interface ResizablePanelSize {
-	readonly inPixels: number;
-}
-
 /** An Action's question as the Workbench words it. */
 interface WorkbenchActionConfirmationView {
 	/** It appeared on its own, so its confirm answer counts only once it has shown for a second. */
@@ -401,15 +397,17 @@ export interface WorkbenchView {
 	 * they are, as another surface opens over the content in their place.
 	 */
 	readonly closeSurfacesOverContent: () => void;
-	/** The sidebar's width in pixels, which the overlay takes too. */
+	/** The width the person gave the sidebar, in pixels, which its overlay takes too. */
 	readonly sidebarWidth: number;
-	/** Shift-free ← and → on the focused divider change the width in 10 px steps. */
+	/**
+	 * Shift-free ← and → on the focused divider change the width in 10 px steps; Home and End keep the
+	 * narrowest and the widest.
+	 */
 	readonly onSidebarDividerKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void;
 	readonly leftPanelReference: React.RefObject<ResizablePanelHandle | null>;
 	/**
 	 * The docked sidebar's width as the window started, its panel's default. It stays the same from
-	 * render to render: a new default registers the panel again, and its group then restores the
-	 * shares it last saw, which after a window resize no longer keep the sidebar's width.
+	 * render to render, as a new default registers the panel again.
 	 */
 	readonly leftPanelSize: string;
 	readonly newTab: ((request: TabStripNewTabRequest) => ActionExecution) | undefined;
@@ -450,7 +448,6 @@ export interface WorkbenchView {
 		layout: Readonly<Record<string, number>>,
 		meta: ResizableLayoutChangedMeta,
 	) => void;
-	readonly onLeftPanelResize: (size: ResizablePanelSize) => void;
 	/** Returns the sidebar to its default width. */
 	readonly resetSidebarWidth: () => void;
 	/** Gives keyboard focus back to the current terminal, or to what covers it while something does. */
@@ -890,15 +887,20 @@ export function useWorkbench({
 		writeWorkbenchChildTerminalDrawerStart(storage, start);
 	});
 	const [defaultLeftPanelWidth] = React.useState(() => readWorkbenchLeftPanelWidth(storage));
+	// The width the person gave the Sidebar, which its panel returns to as the window lays it out anew.
 	const leftPanelWidth = React.useRef(defaultLeftPanelWidth);
 	const leftPanelReference = React.useRef<ResizablePanelHandle>(null);
+	const keepLeftPanelWidth = useMemoizedFn((width: number) => {
+		leftPanelWidth.current = width;
+		writeWorkbenchLeftPanelWidth(storage, width);
+	});
 	const setLeftPanelWidth = useMemoizedFn((width: number) => {
 		const next = Math.min(MAXIMUM_LEFT_PANEL_WIDTH, Math.max(MINIMUM_LEFT_PANEL_WIDTH, width));
 		const panel = leftPanelReference.current;
 		if (panel === null) return;
+		// Kept first, as the layout change the resize makes returns the panel to the width kept.
+		keepLeftPanelWidth(next);
 		panel.resize(next);
-		leftPanelWidth.current = next;
-		writeWorkbenchLeftPanelWidth(storage, next);
 	});
 	const [searchState, updateSearch] = React.useReducer(
 		transitionWorkbenchSearch,
@@ -2193,9 +2195,21 @@ export function useWorkbench({
 		sidebarWidth: leftPanelWidth.current,
 		onSidebarDividerKeyDown: (event) => {
 			if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-			if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-			event.preventDefault();
-			setLeftPanelWidth(leftPanelWidth.current + (event.key === 'ArrowLeft' ? -10 : 10));
+			// The panel group has already moved the divider for these keys; the Sidebar takes its own
+			// steps, and Home and End keep the narrowest and widest Sidebar the group gave it.
+			switch (event.key) {
+				case 'ArrowLeft':
+				case 'ArrowRight':
+					event.preventDefault();
+					setLeftPanelWidth(leftPanelWidth.current + (event.key === 'ArrowLeft' ? -10 : 10));
+					return;
+				case 'End':
+					setLeftPanelWidth(MAXIMUM_LEFT_PANEL_WIDTH);
+					return;
+				case 'Home':
+					setLeftPanelWidth(MINIMUM_LEFT_PANEL_WIDTH);
+					return;
+			}
 		},
 		leftPanelReference,
 		leftPanelSize: `${defaultLeftPanelWidth}px`,
@@ -2217,12 +2231,15 @@ export function useWorkbench({
 		focusFileContent,
 		getTabCreationAvailability,
 		onLayoutChanged: (_layout, meta) => {
+			const panel = leftPanelReference.current;
+			if (panel === null) return;
 			if (meta.isUserInteraction) {
-				writeWorkbenchLeftPanelWidth(storage, leftPanelWidth.current);
+				keepLeftPanelWidth(panel.getSize().inPixels);
+				return;
 			}
-		},
-		onLeftPanelResize: (size) => {
-			leftPanelWidth.current = size.inPixels;
+			// As the Sidebar docks again, the panel group restores the layout it last had with it, in
+			// shares of a width that may have changed since.
+			panel.resize(leftPanelWidth.current);
 		},
 		resetSidebarWidth: () => setLeftPanelWidth(DEFAULT_LEFT_PANEL_WIDTH),
 		returnToTerminal,

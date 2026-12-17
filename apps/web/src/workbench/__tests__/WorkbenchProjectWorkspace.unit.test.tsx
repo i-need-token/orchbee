@@ -43,6 +43,7 @@ import type {
 import type { WorkbenchTerminalSurfaceProps } from '../types/workbench-terminal-surface';
 import { findActiveTerminalFocusTarget } from '../utils/workbench-terminal-focus-target';
 import { inertWorkbenchAuthority } from '../../__tests__/inertWorkbenchAuthority';
+import { layOutPanelGroups } from '../../__tests__/layOutPanelGroups';
 
 function FocusTestTerminalSurface({
 	autoFocus,
@@ -735,6 +736,29 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 				workspaceId: fixtureWorkspaceId(1),
 			}),
 		);
+	});
+
+	it('gives the sidebar its own width back after the window changed its width without it', () => {
+		let windowWidth = 1_000;
+		layOutPanelGroups(() => windowWidth);
+		renderWorkbench({ projectWorkspaceRuntime: createSnapshotRuntime(orchbeeSnapshot(1)) });
+		const sidebar = () =>
+			document
+				.querySelector('[data-slot="workbench-left-panel"]')
+				?.closest<HTMLElement>('[data-slot="resizable-panel"]');
+		const width = () => Math.round(sidebar()?.offsetWidth ?? 0);
+		expect(width()).toBe(250);
+		const divider = sidebar()?.parentElement?.querySelector('[data-slot="resizable-handle"]');
+		if (divider === null || divider === undefined) throw new Error('Expected the divider.');
+		fireEvent.keyDown(divider, { key: 'ArrowRight' });
+		expect(width()).toBe(260);
+
+		fireEvent.click(screen.getByRole('button', { name: 'Hide Sidebar' }));
+		expect(sidebar()).toBeUndefined();
+		windowWidth = 1_400;
+		fireEvent.click(screen.getByRole('button', { name: 'Show Sidebar' }));
+
+		expect(width()).toBe(260);
 	});
 
 	it('keeps the list one tab stop, moves with the arrows, and opens with Enter', async () => {
