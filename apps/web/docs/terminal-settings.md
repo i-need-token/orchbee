@@ -392,7 +392,7 @@ The categories keep a stable product-outcome order instead of exposing implement
 | File Bar      | Layout: position; Explorer: confirmations; Source Control: Git questions and warnings  |
 | Notifications | When to notify; Sound and delivery                                                     |
 | Keyboard      | Window and panel shortcuts                                                             |
-| Agents        | Allow routine confirmations: one switch per Agent type                                 |
+| Agents        | Allow routine confirmations: one switch per Agent type; Web pages: the Agents' switch  |
 | Machines      | This computer and the saved machines (unnamed card); Lent; a machine's page            |
 | About         | Version; Updates; Automatic updates (unnamed card)                                     |
 
@@ -427,7 +427,8 @@ snapshot arrives.
 
 Navigation and search expose only categories and rows whose required capabilities are present: the
 Terminal category needs at least one of its controls, Notifications needs the feedback
-controller, and File Bar needs a window that offers the File Bar. Roadmap-only controls remain
+controller, File Bar needs a window that offers the File Bar, and the Agents' Web pages switch and
+Selection and keys' Open terminal links need a Session whose handshake lists `workbench-web-pages`. Roadmap-only controls remain
 absent: a File Bar row shows only once the settings registry marks its key for the page, which the
 key's feature does when it ships.
 About holds the version and the update control, which are information, and the Automatic updates

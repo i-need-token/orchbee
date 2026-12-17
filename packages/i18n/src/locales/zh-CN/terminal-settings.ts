@@ -275,6 +275,10 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.label': '选中即复制',
 	'terminal.settings.page.copyOnSelect.aliases': '剪贴板',
 	'terminal.settings.page.copyOnSelect.description': '选择完成后立即复制文字。',
+	'terminal.settings.page.openLinks.label': '终端链接打开方式',
+	'terminal.settings.page.openLinks.orchbee': '在 Orchbee 中打开',
+	'terminal.settings.page.openLinks.localInOrchbee': '本机地址在 Orchbee 中打开，其他用系统浏览器',
+	'terminal.settings.page.openLinks.systemBrowser': '都用系统浏览器打开',
 	'terminal.settings.page.terminalHistory.label': '终端历史',
 	'terminal.settings.page.terminalHistory.aliases': '回滚, 滚动缓冲',
 	'terminal.settings.page.terminalHistory.description': '每个终端保留多少输出用于回看。',
@@ -324,6 +328,10 @@ export const zhCNTerminalSettingsMessages = {
 		'输入一行提示词，开头不能是 / 或 !。按 Enter 保存。',
 	'terminal.settings.page.quotaResume.promptInvalid':
 		'请输入非空的提示词，最多 1,024 个 UTF-8 字节，开头不能是 / 或 !。',
+	'terminal.settings.page.groups.webPages': '网页',
+	'terminal.settings.page.agentWebPages.label': '允许 Agent 使用网页',
+	'terminal.settings.page.agentWebPages.description':
+		'关闭后，从命令行发来的网页命令和调试连接都会被拒绝，进行中的会结束；你自己在 Orchbee 里用网页不受影响。',
 	'terminal.settings.page.agentLaunch.group': '启动选项',
 	'terminal.settings.page.agentLaunch.description': '应用于之后通过 Orchbee 新建的会话。',
 	'terminal.settings.page.agentLaunch.filter': '查找 Agent',

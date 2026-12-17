@@ -605,6 +605,8 @@ export interface WorkbenchAuthority {
 	readonly childTerminalActions?: boolean | undefined;
 	/** Whether this Server changes the machine each level runs on, where remote nodes run. */
 	readonly machinePlacement?: boolean | undefined;
+	/** Whether this Session serves web pages: their commands, and the settings that govern them. */
+	readonly webPageCommands?: boolean | undefined;
 	/** The smallest share either side of a split can hold, out of 100. */
 	readonly minimumSplitPercent: number;
 	/**

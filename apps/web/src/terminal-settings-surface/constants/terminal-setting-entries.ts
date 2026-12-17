@@ -27,6 +27,11 @@ export const TERMINAL_SETTING_ENTRIES = {
 		id: 'notifications.agent-mode',
 		label: messages.pageAgentNotificationsLabel,
 	},
+	agentWebPages: {
+		category: 'agents',
+		id: 'agents.web-pages',
+		label: messages.pageAgentWebPagesLabel,
+	},
 	applicationTheme: {
 		aliases: messages.pageApplicationThemeAliases,
 		category: 'appearance',
@@ -173,6 +178,11 @@ export const TERMINAL_SETTING_ENTRIES = {
 		category: 'notifications',
 		id: 'notifications.sound',
 		label: messages.pageSoundLabel,
+	},
+	openLinks: {
+		category: 'terminal',
+		id: 'terminal.open-links',
+		label: messages.pageOpenLinksLabel,
 	},
 	optionAsAlt: {
 		aliases: messages.pageOptionAsAltAliases,

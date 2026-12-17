@@ -229,6 +229,7 @@ export const WebApplication = React.memo(function WebApplication({
 		terminalSettingsController.userSettings.getSnapshot,
 	);
 	const fileBarOffered = fileBarHost !== undefined;
+	const webPagesOffered = authority.webPageCommands === true;
 	// The settings Settings shows, which Search lists with what each is set to.
 	const searchSettings = React.useMemo(
 		() =>
@@ -242,6 +243,7 @@ export const WebApplication = React.memo(function WebApplication({
 				terminalFeedbackSettingsController,
 				terminalInteractionSettingsController,
 				terminalLaunchProfileClient,
+				webPagesOffered,
 			}),
 		[
 			about,
@@ -253,6 +255,7 @@ export const WebApplication = React.memo(function WebApplication({
 			terminalInteractionSettingsController,
 			terminalLaunchProfileClient,
 			terminalSettingsController.colorThemes,
+			webPagesOffered,
 		],
 	);
 	const keyboardShortcuts = useKeyboardShortcutSettings(keyboardShortcutSettingsController);
@@ -346,6 +349,7 @@ export const WebApplication = React.memo(function WebApplication({
 				terminalFeedbackSettingsController={terminalFeedbackSettingsController}
 				terminalLaunchProfileClient={terminalLaunchProfileClient}
 				terminalDefaultSettingsControl={terminalDefaultSettingsControl}
+				webPagesOffered={webPagesOffered}
 			/>
 			<ColorThemeQuickPick controller={terminalSettingsController} />
 			{machines === undefined ? null : <MachineLoginDialog machines={machines} />}
