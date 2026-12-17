@@ -145,12 +145,39 @@ const hostedTabs: TabData[] = Array.from({ length: 18 }, (_, index) => ({
 	pinned: false,
 	title: `Terminal ${index + 1}`,
 }));
+// More group headers and Tabs than a row holds at their narrowest, as an Area of many files and
+// grouped terminals gathers.
+const overflowGroups: TabGroupData[] = Array.from({ length: 8 }, (_, index) => ({
+	collapsed: false,
+	color: 'blue',
+	id: `prompt-${index + 1}`,
+	title: `Command Prompt ${index + 1}`,
+}));
+const overflowTabs: TabData[] = [
+	...overflowGroups.flatMap((group) =>
+		Array.from({ length: 3 }, (_, index) => ({
+			group: group.id,
+			id: `${group.id}-${index + 1}`,
+			pinned: false,
+			title: `Terminal ${index + 1}`,
+		})),
+	),
+	...Array.from({ length: 30 }, (_, index) => ({
+		group: null,
+		id: `file-${index + 1}`,
+		pinned: false,
+		title: `f${index + 1}.txt`,
+	})),
+];
 
 export function SystemTestFixture(): ReactNode {
 	const fixtureParams = new URLSearchParams(window.location.search);
 	const hostedClose = fixtureParams.has('hostedClose');
 	const [model, setModel] = useState(() => {
 		if (hostedClose) return new TabModel({ tabs: hostedTabs, activeTabId: 'hosted-1' });
+		if (fixtureParams.has('overflow')) {
+			return new TabModel({ tabs: overflowTabs, groups: overflowGroups, activeTabId: 'file-30' });
+		}
 		return new TabModel({
 			tabs: fixtureParams.has('alerts')
 				? initialTabs.map((tab, index) => ({

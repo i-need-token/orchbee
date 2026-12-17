@@ -12,7 +12,7 @@ async function centerOf(locator: Locator): Promise<Readonly<{ x: number; y: numb
 
 async function tabPrecedes(page: Page, leadingId: string, trailingId: string): Promise<boolean> {
 	return root(page)
-		.locator('[data-horizontal-track] > [data-horizontal-item] [data-tab-id]')
+		.locator('[data-horizontal-scroller] > [data-horizontal-item] [data-tab-id]')
 		.evaluateAll(
 			(elements, ids) => {
 				const order = elements.map((element) => (element as HTMLElement).dataset.tabId);

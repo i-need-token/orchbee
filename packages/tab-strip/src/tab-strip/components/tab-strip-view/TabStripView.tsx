@@ -9,6 +9,7 @@ import { HoverCard } from './components/hover-card/HoverCard';
 import { HorizontalContents } from './components/horizontal-contents/HorizontalContents';
 import { VerticalContents } from './components/vertical-contents/VerticalContents';
 import type { TabStripViewModel } from '../../types/tab-strip-view-model';
+import type { TabStripRovingItem } from '../../accessibility/tab-strip-roving-focus';
 
 // TabContainerImpl::AnimateViewTo uses the configured rich-animation duration.
 
@@ -48,6 +49,7 @@ export function TabStripView({
 		verticalFill,
 		onTabKeyboardFocusChanged,
 		onRovingFocusChanged,
+		revealRovingItem,
 		onRovingFocusExited,
 		rovingFocusKey,
 		onSetTabTitle,
@@ -150,12 +152,14 @@ export function TabStripView({
 						target instanceof Element
 							? target.closest<HTMLElement>('[data-tab-id], [data-group-id]')
 							: null;
-					if (anchor?.dataset['tabId']) {
-						onRovingFocusChanged(`tab:${anchor.dataset['tabId']}`);
-					} else if (anchor?.dataset['groupId']) {
-						onRovingFocusChanged(`group:${anchor.dataset['groupId']}`);
-					} else {
-						onRovingFocusChanged(null);
+					let key: TabStripRovingItem['key'] | null = null;
+					if (anchor?.dataset['tabId']) key = `tab:${anchor.dataset['tabId']}`;
+					else if (anchor?.dataset['groupId']) key = `group:${anchor.dataset['groupId']}`;
+					onRovingFocusChanged(key);
+					// What the keyboard reaches comes into a scrolled row. A press leaves the row still, so
+					// the control it went down on stays under the pointer.
+					if (key !== null && target instanceof Element && target.matches(':focus-visible')) {
+						revealRovingItem(key);
 					}
 					if (anchor?.dataset['tabId']) onTabKeyboardFocusChanged?.(anchor.dataset['tabId']);
 					if (anchor && event.currentTarget.contains(anchor)) {

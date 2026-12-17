@@ -3,11 +3,11 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 const root = (page: Page) => page.locator('[data-ct-root]');
 const sourceHeader = (page: Page) =>
 	root(page).locator(
-		'[data-horizontal-track] > [data-horizontal-item] [data-tab-strip-group-header][data-group-id="research"]',
+		'[data-horizontal-scroller] > [data-horizontal-item] [data-tab-strip-group-header][data-group-id="research"]',
 	);
 const groupHeader = (page: Page, id: string) =>
 	root(page).locator(
-		`[data-horizontal-track] > [data-horizontal-item] [data-tab-strip-group-header][data-group-id="${id}"]`,
+		`[data-horizontal-scroller] > [data-horizontal-item] [data-tab-strip-group-header][data-group-id="${id}"]`,
 	);
 const tab = (page: Page, id: string) => root(page).locator(`[data-tab-id="${id}"]`);
 
@@ -40,7 +40,7 @@ async function waitForSettledLayout(page: Page): Promise<void> {
 			};
 			const signature = [
 				...document.querySelectorAll<HTMLElement>(
-					'[data-horizontal-track] > [data-horizontal-item]',
+					'[data-horizontal-scroller] > [data-horizontal-item]',
 				),
 			]
 				.map((element) =>
@@ -65,7 +65,7 @@ async function waitForSettledLayout(page: Page): Promise<void> {
 
 async function collectionOrder(page: Page): Promise<readonly string[]> {
 	return root(page)
-		.locator('[data-horizontal-track] > [data-horizontal-item]')
+		.locator('[data-horizontal-scroller] > [data-horizontal-item]')
 		.evaluateAll((elements) =>
 			elements.map((element) => {
 				const groupId = element.querySelector<HTMLElement>('[data-group-id]')?.dataset.groupId;
@@ -79,7 +79,7 @@ async function collectionOrder(page: Page): Promise<readonly string[]> {
 
 async function paintedOrder(page: Page): Promise<readonly string[]> {
 	return root(page)
-		.locator('[data-horizontal-track] > [data-horizontal-item]')
+		.locator('[data-horizontal-scroller] > [data-horizontal-item]')
 		.evaluateAll((elements) =>
 			elements
 				.map((element) => {
@@ -156,7 +156,7 @@ async function expectDraggedInactiveSurfacesToBeOpaqueAndRounded(page: Page): Pr
 
 async function visibleActiveSurfaceIds(page: Page): Promise<readonly string[]> {
 	return root(page)
-		.locator('[data-horizontal-track] > [data-horizontal-item]')
+		.locator('[data-horizontal-scroller] > [data-horizontal-item]')
 		.evaluateAll((items) =>
 			items.flatMap((item) => {
 				const wrapper = item as HTMLElement;

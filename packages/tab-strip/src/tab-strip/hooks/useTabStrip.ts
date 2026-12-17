@@ -79,6 +79,7 @@ import {
 import { TabGroupEditorBubbleTracker } from '../model/TabGroupEditorBubbleTracker';
 import { TabCollectionAnimationRuntime } from '../utils/TabCollectionAnimationRuntime';
 import { useElementSize } from './useElementSize';
+import { useHorizontalTabStripScroll } from './useHorizontalTabStripScroll';
 import { useTabStripActions } from './useTabStripActions';
 import { DEFAULT_TAB_STRIP_MESSAGES } from '../constants/default-tab-strip-messages';
 import type { TabStripMessages, TabStripMoveDirection } from '../types/tab-strip-messages';
@@ -96,6 +97,7 @@ import {
 	buildDragSessionData,
 	areDraggedTabIdsConsecutive,
 	buildVisualItems,
+	calculateHorizontalDragPresentation,
 	groupHeaderWidth,
 	sizeInfoForItem,
 	groupForDragInsertion,
@@ -859,6 +861,56 @@ export function useTabStrip(
 	const horizontalLayout = horizontalLayoutProjection?.layout ?? null;
 	const horizontalActivationGeometryKey =
 		horizontalLayoutProjection?.activationIndependentGeometryKey ?? null;
+	const horizontalTrailingBounds = horizontalLayout?.bounds.at(-1);
+	const movingDrag = drag?.started === true && !drag.settling;
+	// The active Tab stays in view, through its header while its group is collapsed. A moving drag
+	// keeps the row where it is, as its Tabs rearrange under the pointer.
+	const keptHorizontalBounds = (() => {
+		if (!horizontalLayout || movingDrag) return null;
+		const index = items.findIndex(
+			(item) => item.type === 'tab' && item.tab.id === snapshot.activeTabId,
+		);
+		const item = items[index];
+		const bounds = horizontalLayout.bounds[index];
+		if (item?.type !== 'tab' || !bounds) return null;
+		const groupId = item.tab.group;
+		if (bounds.width > DEFAULT_TAB_STYLE_METRICS.tabOverlap || groupId === null) return bounds;
+		const headerIndex = items.findIndex(
+			(candidate) => candidate.type === 'group' && candidate.group.id === groupId,
+		);
+		return horizontalLayout.bounds[headerIndex] ?? null;
+	})();
+	const draggedHorizontalSpan = (() => {
+		if (!horizontal || !drag || !movingDrag) return null;
+		const presentation = calculateHorizontalDragPresentation({ drag, snapshot });
+		return { start: presentation.left - drag.dragAreaBounds.left, size: presentation.width };
+	})();
+	// A row that moves leaves its hover card behind and closes its group editor, as a scrolled strip
+	// does, and a drag on it follows.
+	const followHorizontalScroll = useMemoizedFn(() => {
+		repositionDragAfterScrollRef.current();
+		clearHover(HoverCardUpdateType.Event);
+		if (menu?.kind === 'group' && groupEditorTracker.onContentsScrolled()) setMenu(null);
+	});
+	const horizontalScroll = useHorizontalTabStripScroll({
+		contentEnd: horizontalTrailingBounds
+			? horizontalTrailingBounds.x + horizontalTrailingBounds.width
+			: 0,
+		draggedSpan: draggedHorizontalSpan,
+		keptSpanSize: keptHorizontalBounds?.width ?? 0,
+		keptSpanStart: keptHorizontalBounds?.x ?? null,
+		onScrolled: followHorizontalScroll,
+		trackRef: horizontalTrackRef,
+		viewportWidth: horizontal && size.width > 0 ? layoutWidth : null,
+	});
+	const readHorizontalScrollOffset = horizontalScroll.readOffset;
+	const revealRovingItem = useMemoizedFn((key: TabStripRovingItem['key']): void => {
+		const index = items.findIndex((item) =>
+			item.type === 'group' ? key === `group:${item.group.id}` : key === `tab:${item.tab.id}`,
+		);
+		const bounds = horizontalLayout?.bounds[index];
+		if (bounds) horizontalScroll.reveal({ start: bounds.x, size: bounds.width });
+	});
 
 	const enterTabClosingMode = useMemoizedFn(
 		(removedId: string, source: Exclude<TabCloseSource, 'non-ui'>): void => {
@@ -1908,6 +1960,8 @@ export function useTabStrip(
 					}
 				} else if (root && source && horizontalLayout) {
 					const rootRect = (horizontalTrackRef.current ?? root).getBoundingClientRect();
+					// Where the row's first item starts on screen, however far the row is scrolled.
+					const contentLeft = rootRect.left - readHorizontalScrollOffset();
 					const idealTabBounds = liveSnapshot.tabs.map((tab) => {
 						const visualIndex = items.findIndex(
 							(item) => item.type === 'tab' && item.tab.id === tab.id,
@@ -1919,7 +1973,7 @@ export function useTabStrip(
 						const rect = element?.getBoundingClientRect();
 						if (rootRect.width > 0 && ideal) return ideal;
 						return {
-							x: (rect?.left ?? rootRect.left) - rootRect.left,
+							x: (rect?.left ?? contentLeft) - contentLeft,
 							y: 0,
 							width: rect?.width ?? TAB_SIZE.standardWidth,
 							height: LAYOUT_CONSTANTS.tabStripHeight,
@@ -1964,7 +2018,7 @@ export function useTabStrip(
 					);
 					const firstUnpinned = liveSnapshot.tabs.findIndex((candidate) => !candidate.pinned);
 					const partition = firstUnpinned === -1 ? liveSnapshot.tabs.length : firstUnpinned;
-					const draggedX = event.clientX - packedTargetDrag.mouseOffset - rootRect.left;
+					const draggedX = event.clientX - packedTargetDrag.mouseOffset - contentLeft;
 					const dragTarget = getHorizontalDragTarget({
 						draggedBounds: {
 							x: draggedX,
@@ -1985,7 +2039,7 @@ export function useTabStrip(
 						containerEndIndex: source.pinned ? partition : liveSnapshot.tabs.length,
 					});
 					targetIndex = dragTarget.preRemovalIndex;
-					targetIdealLeft = rootRect.left + dragTarget.idealX;
+					targetIdealLeft = contentLeft + dragTarget.idealX;
 					targetExtent =
 						idealTabBounds[Math.min(dragTarget.insertionIndex, idealTabBounds.length - 1)]?.width ??
 						TAB_SIZE.standardWidth;
@@ -2020,7 +2074,8 @@ export function useTabStrip(
 						leftEdge: leftBounds ? leftBounds.x + leftBounds.width - tabLeftInset : tabLeftInset,
 						selectedLeft: draggedX + tabLeftInset,
 						selectedRight: draggedX + draggedWidth,
-						tabDragAreaEnd: rootRect.width || current.dragAreaBounds.width,
+						tabDragAreaEnd:
+							readHorizontalScrollOffset() + (rootRect.width || current.dragAreaBounds.width),
 					});
 					calculatedHorizontalGroup = true;
 				}
@@ -2350,6 +2405,7 @@ export function useTabStrip(
 		messages,
 		model,
 		openGroupEditor,
+		readHorizontalScrollOffset,
 		snapshot,
 		stripRef,
 		verticalCollapsed,
@@ -2506,7 +2562,7 @@ export function useTabStrip(
 				: leadingDraggedView.id;
 		const visualIndex = items.findIndex((item) => item.id === visualItemId);
 		const finalBounds = horizontalLayout.bounds[visualIndex];
-		return finalBounds ? drag.dragAreaBounds.left + finalBounds.x : null;
+		return finalBounds ? drag.dragAreaBounds.left - horizontalScroll.offset + finalBounds.x : null;
 	})();
 
 	return {
@@ -2543,6 +2599,9 @@ export function useTabStrip(
 		horizontal,
 		stripRef,
 		horizontalTrackRef,
+		horizontalScrollOffset: horizontalScroll.offset,
+		horizontalClipWidth: horizontalScroll.overflowing ? layoutWidth : null,
+		revealRovingItem,
 		size,
 		items,
 		horizontalAnimationRuntimeRef,

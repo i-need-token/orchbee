@@ -56,6 +56,12 @@ export interface TabStripViewModel {
 	readonly horizontal: boolean;
 	readonly stripRef: RefObject<HTMLDivElement | null>;
 	readonly horizontalTrackRef: RefObject<HTMLDivElement | null>;
+	/** How far a horizontal row that overflows is scrolled past its start. */
+	readonly horizontalScrollOffset: number;
+	/** The width that shows a horizontal row's items while they overflow it, or null while they fit. */
+	readonly horizontalClipWidth: number | null;
+	/** Scrolls a horizontal row until the Tab or group header the keyboard reached shows. */
+	readonly revealRovingItem: (key: TabStripRovingItem['key']) => void;
 	readonly size: Readonly<{ width: number; height: number }>;
 	readonly items: VisualItem[];
 	readonly horizontalAnimationRuntimeRef: RefObject<TabCollectionAnimationRuntime | null>;

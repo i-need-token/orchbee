@@ -1,7 +1,9 @@
 import type { Rect } from '../utils/rectRight';
 
-const TAB_DRAG_SCROLL_INCREMENT = 5;
-const TAB_DRAG_SCROLL_INTERVAL_MS = 20;
+/** How far one step of a drag held at an edge scrolls the strip. */
+export const TAB_DRAG_SCROLL_INCREMENT = 5;
+/** How often a drag held at an edge scrolls the strip one step. */
+export const TAB_DRAG_SCROLL_INTERVAL_MS = 20;
 
 type TabDragOverflowGradient = 'vertical' | 'vertical-leading' | 'vertical-trailing';
 
