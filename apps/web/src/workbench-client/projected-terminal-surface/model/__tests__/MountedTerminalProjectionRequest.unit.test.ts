@@ -131,4 +131,47 @@ describe('MountedTerminalProjectionRequest', () => {
 		expect(open).not.toHaveBeenCalled();
 		expect(disconnect).toHaveBeenCalledOnce();
 	});
+
+	it('measures a root that fits no geometry again only at its observer reports, with one observer', async () => {
+		const reports: (() => void)[] = [];
+		class TestResizeObserver {
+			constructor(report: () => void) {
+				reports.push(report);
+			}
+			disconnect(): void {}
+			observe(): void {}
+			unobserve(): void {}
+		}
+		vi.stubGlobal('ResizeObserver', TestResizeObserver);
+		const projection = {} as TerminalProjection;
+		const open = vi.fn<TerminalProjectionClient['open']>(() => ({
+			release: () => undefined,
+			result: Promise.resolve(projection),
+		}));
+		const measure = vi.fn<typeof measureMountedTerminalGeometry>().mockResolvedValue(undefined);
+		const source: TerminalPresentationConfigurationSource = {
+			current: () => DEFAULT_TERMINAL_PRESENTATION_CONFIGURATION,
+			subscribe: () => () => undefined,
+		};
+		const request = new MountedTerminalProjectionRequest(
+			document.createElement('div'),
+			terminalPresentationId('presentation-hidden-root'),
+			{ open },
+			source,
+			measure,
+		);
+		await vi.waitFor(() => expect(reports).toHaveLength(1));
+		// The first report, of the size the measure saw, tries once more; a try that finds no
+		// geometry again waits for the same observer's next report rather than starting another.
+		reports[0]?.();
+		await vi.waitFor(() => expect(measure).toHaveBeenCalledTimes(2));
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(measure).toHaveBeenCalledTimes(2);
+		expect(reports).toHaveLength(1);
+		measure.mockResolvedValue(mountedGeometry);
+		reports[0]?.();
+		await expect(request.result).resolves.toBe(projection);
+		expect(measure).toHaveBeenCalledTimes(3);
+		expect(reports).toHaveLength(1);
+	});
 });
