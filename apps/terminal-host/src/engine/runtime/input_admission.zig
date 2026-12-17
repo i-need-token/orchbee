@@ -9,6 +9,7 @@ const input_commit_ops = @import("input_commit.zig");
 const linefeed = @import("linefeed.zig");
 const paste_events = @import("paste_events.zig");
 const prompt_line_input_ops = @import("prompt_line_input.zig");
+const region_gated_key_input_ops = @import("region_gated_key_input.zig");
 const screen_gated_key_input_ops = @import("screen_gated_key_input.zig");
 const scrollback_compression_ops = @import("scrollback_compression.zig");
 
@@ -277,6 +278,7 @@ pub fn prepareSemanticInput(
         .paste_auto => |value| preparePasteAutoInput(self, value, maximum_bytes),
         .paste_file => |value| paste_events.prepareFileEvent(self, value, maximum_bytes),
         .prompt_line => |value| prompt_line_input_ops.prepare(self, value, maximum_bytes),
+        .region_gated_key => |value| region_gated_key_input_ops.prepare(self, value, maximum_bytes),
         .screen_gated_key => |value| screen_gated_key_input_ops.prepare(self, value, maximum_bytes),
         .text => |value| prepareTextInput(self, value.text, maximum_bytes),
     };

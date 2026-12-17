@@ -3,6 +3,7 @@ const std = @import("std");
 const terminal_input = @import("terminal-input");
 const contract = @import("contract.zig");
 const wire = @import("wire.zig");
+const region_gated_input = @import("region_gated_input.zig");
 
 const ProtocolError = contract.ProtocolError;
 const MessageKind = contract.MessageKind;
@@ -481,6 +482,7 @@ pub fn validateSemanticInput(kind: u16, bytes: []const u8) ProtocolError!Decoded
         MessageKind.prompt_line_input => validatePromptLineInput(bytes),
         MessageKind.paste_file_input => validatePasteFileInput(bytes),
         MessageKind.screen_gated_key_input => validateScreenGatedKeyInput(bytes),
+        MessageKind.region_gated_key_input => region_gated_input.validate(bytes),
         else => error.UnknownRequiredMessage,
     };
 }

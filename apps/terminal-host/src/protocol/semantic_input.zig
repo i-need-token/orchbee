@@ -201,6 +201,73 @@ pub const ScreenGatedKeyInput = union(enum) {
     hold,
 };
 
+/// The fixed table of keys a region-gated input may type, each as a person's
+/// keyboard sends it. No other key, and no text but a paste, can be asked for.
+pub const RegionGatedKey = enum(u8) {
+    digit_1 = 1,
+    digit_2 = 2,
+    digit_3 = 3,
+    digit_4 = 4,
+    digit_5 = 5,
+    digit_6 = 6,
+    digit_7 = 7,
+    digit_8 = 8,
+    digit_9 = 9,
+    enter = 10,
+    escape = 11,
+    tab = 12,
+    shift_tab = 13,
+    space = 14,
+    arrow_up = 15,
+    arrow_down = 16,
+    arrow_left = 17,
+    arrow_right = 18,
+    alt_m = 19,
+    control_k = 20,
+    alt_j = 21,
+    control_r = 22,
+};
+
+/// SHA-256 of the region's rows.
+pub const region_digest_bytes = 32;
+
+/// The visible rows of the active screen a region-gated sender decided on, in
+/// the geometry it read them at. The digest covers each row's text as a text
+/// row window carries it, each followed by one line feed.
+pub const ScreenRegion = struct {
+    columns: u16,
+    rows: u16,
+    first_row: u16,
+    row_count: u16,
+    digest: [region_digest_bytes]u8,
+};
+
+/// What a region-gated input is decided on: the process it answers, the frame
+/// the sender read, the revision of the frame on which its person asked for the
+/// input, and the rows the decision rests on.
+pub const RegionGatedRequest = struct {
+    process: ProcessIdentity,
+    /// Generation and content revision of the frame the sender decided on.
+    generation: u64,
+    revision: u64,
+    /// Content revision of the first frame the sender read for its person's
+    /// request; never after `revision`.
+    first_revision: u64,
+    region: ScreenRegion,
+};
+
+/// One key of the fixed table, or one paste, that a person asked for. The Host
+/// types it only while the region still shows what the sender read.
+pub const RegionGatedKeyInput = struct {
+    gate: RegionGatedRequest,
+    action: union(enum) {
+        key: RegionGatedKey,
+        /// UTF-8 without control characters other than tab and line feed,
+        /// typed as a bracketed paste.
+        paste: []const u8,
+    },
+};
+
 pub const SemanticInput = union(enum) {
     focus: FocusInput,
     key: KeyInput,
@@ -209,6 +276,7 @@ pub const SemanticInput = union(enum) {
     paste_auto: PasteAutoInput,
     paste_file: PasteFileInput,
     prompt_line: PromptLineInput,
+    region_gated_key: RegionGatedKeyInput,
     screen_gated_key: ScreenGatedKeyInput,
     text: TextInput,
 };

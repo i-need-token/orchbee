@@ -16,12 +16,13 @@ use crate::{
     limits::MAXIMUM_INPUT_BYTES,
     semantic_input::{
         FocusInput, KeyInput, MouseInput, PasteAutoInput, PasteFileInput, PasteInput,
-        PromptLineInput, ScreenGatedKeyInput, TextInput, decode_focus_input, decode_key_input,
-        decode_mouse_input, decode_paste_auto_input, decode_paste_file_input, decode_paste_input,
-        decode_prompt_line_input, decode_screen_gated_key_input, decode_text_input,
-        encode_focus_input, encode_key_input, encode_mouse_input, encode_paste_auto_input,
-        encode_paste_file_input, encode_paste_input, encode_prompt_line_input,
-        encode_screen_gated_key_input, encode_text_input,
+        PromptLineInput, RegionGatedKeyInput, ScreenGatedKeyInput, TextInput, decode_focus_input,
+        decode_key_input, decode_mouse_input, decode_paste_auto_input, decode_paste_file_input,
+        decode_paste_input, decode_prompt_line_input, decode_region_gated_key_input,
+        decode_screen_gated_key_input, decode_text_input, encode_focus_input, encode_key_input,
+        encode_mouse_input, encode_paste_auto_input, encode_paste_file_input, encode_paste_input,
+        encode_prompt_line_input, encode_region_gated_key_input, encode_screen_gated_key_input,
+        encode_text_input,
     },
     terminal_fact::{bounded_u32, canonical_u64},
 };
@@ -37,6 +38,7 @@ const PASTE_AUTO_INPUT_KIND: u16 = 39;
 pub const PROMPT_LINE_INPUT_KIND: u16 = 84;
 pub const SCREEN_GATED_KEY_INPUT_KIND: u16 = 85;
 pub const PASTE_FILE_INPUT_KIND: u16 = 87;
+pub const REGION_GATED_KEY_INPUT_KIND: u16 = 88;
 pub const WRITE_INPUT_HEADER_BYTES: usize = INPUT_AUTHORITY_HEADER_BYTES;
 pub const MAXIMUM_WRITE_INPUT_PAYLOAD_BYTES: usize = WRITE_INPUT_HEADER_BYTES + MAXIMUM_INPUT_BYTES;
 
@@ -67,6 +69,7 @@ pub enum InputMessage {
     PromptLineInput(PromptLineInput),
     ScreenGatedKeyInput(ScreenGatedKeyInput),
     PasteFileInput(PasteFileInput),
+    RegionGatedKeyInput(RegionGatedKeyInput),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -117,6 +120,9 @@ pub fn decode_input_message(
         }
         (PASTE_FILE_INPUT_KIND, MessageRole::Request) => {
             decode_paste_file_input(payload).map(InputMessage::PasteFileInput)
+        }
+        (REGION_GATED_KEY_INPUT_KIND, MessageRole::Request) => {
+            decode_region_gated_key_input(payload).map(InputMessage::RegionGatedKeyInput)
         }
         // This codec accepts only its declared message family and request/response roles.
         _ => Err(invalid_field(
@@ -179,6 +185,11 @@ pub fn encode_input_message(value: &InputMessage) -> Result<EncodedInputMessage,
             PASTE_FILE_INPUT_KIND,
             MessageRole::Request,
             encode_paste_file_input(file)?,
+        ),
+        InputMessage::RegionGatedKeyInput(key) => (
+            REGION_GATED_KEY_INPUT_KIND,
+            MessageRole::Request,
+            encode_region_gated_key_input(key)?,
         ),
     };
     Ok(EncodedInputMessage {

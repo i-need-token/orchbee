@@ -210,10 +210,7 @@ fn encodeTextBody(
         try writer.appendInt(u16, 0);
         try writer.appendInt(u32, text_bytes);
         try writer.appendInt(u32, if (identity_ascii) 0 else mapping_count);
-        for (cells[0..logical_columns]) |*cell| {
-            if (isSpacer(cell.*)) continue;
-            try appendCellText(writer, pin, cell, &grapheme_buffer);
-        }
+        try appendRowText(writer, pin, &grapheme_buffer);
         if (!identity_ascii) {
             var byte_offset: u32 = 0;
             var utf16_offset: u32 = 0;
@@ -235,6 +232,53 @@ fn encodeTextBody(
             return error.ProjectionTooLarge;
     }
     return entry_count;
+}
+
+/// Appends one row's text exactly as a text row window carries it: each cell up
+/// to the last one with text, a blank cell as a space, a wide cell's spacer as
+/// nothing.
+fn appendRowText(
+    writer: anytype,
+    pin: ghostty_vt.Pin,
+    grapheme_buffer: *[render_encoding.max_string_bytes]u8,
+) !void {
+    const cells = pin.cells(.all);
+    for (cells[0..textColumns(cells)]) |*cell| {
+        if (isSpacer(cell.*)) continue;
+        try appendCellText(writer, pin, cell, grapheme_buffer);
+    }
+}
+
+/// Feeds row text into a digest through the writer interface row encoding uses.
+const DigestWriter = struct {
+    hasher: *std.crypto.hash.sha2.Sha256,
+
+    fn appendSlice(self: DigestWriter, bytes: []const u8) error{}!void {
+        self.hasher.update(bytes);
+    }
+};
+
+/// SHA-256 of `row_count` visible rows of the active screen from `first_row`:
+/// each row's text as a text row window carries it, followed by one line feed.
+/// A row outside the screen, or a cell whose text cannot be read, has no digest.
+pub fn visibleRowsDigest(
+    terminal: *ghostty_vt.Terminal,
+    first_row: u16,
+    row_count: u16,
+) ?[std.crypto.hash.sha2.Sha256.digest_length]u8 {
+    if (@as(u32, first_row) + row_count > terminal.rows) return null;
+    const screen = terminal.screens.active;
+    var hasher = std.crypto.hash.sha2.Sha256.init(.{});
+    const writer: DigestWriter = .{ .hasher = &hasher };
+    var grapheme_buffer: [render_encoding.max_string_bytes]u8 = undefined;
+    var row: u16 = 0;
+    while (row < row_count) : (row += 1) {
+        const pin = screen.pages.pin(.{ .active = .{ .y = first_row + row } }) orelse return null;
+        if (pin.cells(.all).len != terminal.cols) return null;
+        appendRowText(writer, pin, &grapheme_buffer) catch return null;
+        hasher.update("\n");
+    }
+    return hasher.finalResult();
 }
 
 fn textColumns(cells: []const ghostty_vt.page.Cell) usize {

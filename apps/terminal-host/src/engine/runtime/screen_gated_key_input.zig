@@ -67,7 +67,9 @@ fn prepareHold(self: *state.State) !prepared_input.Internal {
     return input_admission_ops.prepareEncodedInputLocked(self, "", 0);
 }
 
-fn hasProcess(self: *state.State, identity: terminal_input.ProcessIdentity, types_prompt: bool) !bool {
+/// Whether the Host's own process sample finds the identified process, and for
+/// a prompt whether it takes one. Sampled before any terminal lock.
+pub fn hasProcess(self: *state.State, identity: terminal_input.ProcessIdentity, types_prompt: bool) !bool {
     if (comptime target_builtin.is_test) {
         if (self.testing_hooks.has_process) |observe| {
             return observe(self.testing_hooks.context.?, identity);

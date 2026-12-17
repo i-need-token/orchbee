@@ -77,6 +77,7 @@ pub const MessageKind = struct {
     pub const screen_gated_key_input: u16 = 85;
     pub const read_terminal_lifecycle: u16 = 86;
     pub const paste_file_input: u16 = 87;
+    pub const region_gated_key_input: u16 = 88;
     pub const attach_keeper: u16 = 90;
     pub const detach_keeper: u16 = 91;
     pub const keeper_lost: u16 = 92;

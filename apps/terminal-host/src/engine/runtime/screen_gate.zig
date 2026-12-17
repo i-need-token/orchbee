@@ -2,7 +2,9 @@
 //! again at publication, before the Host types it. The sender decided on a
 //! frame it read earlier; the gate holds only while that frame is still the
 //! screen and no person has acted on this terminal since the sender first saw
-//! what it answers, nor shortly before the key.
+//! what it answers, nor shortly before the key. A region gate holds while the
+//! rows the decision rests on still show what the sender read, whatever the
+//! rest of the screen does, and only on a frame drawn after the last gated key.
 const std = @import("std");
 const protocol = @import("terminal-protocol");
 
@@ -24,6 +26,18 @@ pub const Gate = struct {
     revision: u64,
     first_revision: u64,
     requires_bracketed_paste: bool = false,
+    /// The rows a region gate compares; a screen gate compares the whole frame.
+    region: ?Region = null,
+};
+
+/// Visible rows of the active screen and the digest the sender read them with,
+/// in the geometry it read them at.
+pub const Region = struct {
+    columns: u16,
+    rows: u16,
+    first_row: u16,
+    row_count: u16,
+    digest: [32]u8,
 };
 
 /// The content revision and the time at which a person last acted.
@@ -52,7 +66,7 @@ pub const InputRecord = struct {
     /// person's input, but a program that tracks the pointer may move a
     /// highlight under it, so a key waits until the program has drawn that.
     pointer: ?PointerInput = null,
-    /// The revision the last screen-gated key was typed on.
+    /// The revision the screen showed when the last gated key was typed.
     typed_revision: ?u64 = null,
 
     /// A terminal this Host launched: no person has acted on it yet.
@@ -81,15 +95,29 @@ pub const Screen = struct {
     /// Client entries reserved or queued, the checked key's own included.
     pending_entries: usize,
     now_nanoseconds: ?u64,
+    /// A region gate's rows show its digest in its geometry. A screen gate
+    /// reads no region.
+    region_holds: bool = true,
 };
 
 /// Returns the first rule that fails. `own_entries` is what the checked key
 /// itself holds in the queue: nothing at preparation, one entry at publication.
 pub fn check(gate: Gate, screen: Screen, record: InputRecord, own_entries: usize) Error!void {
-    if (screen.committing or screen.generation != gate.generation or
-        screen.revision != gate.revision) return error.ScreenChanged;
-    if (record.typed_revision) |typed| {
-        if (typed == gate.revision) return error.ScreenAlreadyTyped;
+    if (gate.region != null) {
+        // The screen may have moved on elsewhere, but not on the decided rows.
+        if (screen.committing or screen.generation != gate.generation or
+            screen.revision < gate.revision or !screen.region_holds) return error.ScreenChanged;
+        // A frame that was already on screen when the last gated key was typed
+        // cannot show what that key did, so nothing is decided on it.
+        if (record.typed_revision) |typed| {
+            if (typed >= gate.revision) return error.ScreenAlreadyTyped;
+        }
+    } else {
+        if (screen.committing or screen.generation != gate.generation or
+            screen.revision != gate.revision) return error.ScreenChanged;
+        if (record.typed_revision) |typed| {
+            if (typed == gate.revision) return error.ScreenAlreadyTyped;
+        }
     }
     if (screen.pending_entries != own_entries) return error.ScreenInputPending;
     if (record.person) |person| {

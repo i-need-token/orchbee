@@ -1329,6 +1329,7 @@ pub fn build(builder: *std.Build) void {
         .{ "paste_file_input_fixture", "paste-file-input-fixture", "Canonical PasteFileInput fixture path" },
         .{ "prompt_line_input_fixture", "prompt-line-input-fixture", "Canonical PromptLineInput fixture path" },
         .{ "screen_gated_key_input_fixture", "screen-gated-key-input-fixture", "Canonical ScreenGatedKeyInput fixture path" },
+        .{ "region_gated_key_input_fixture", "region-gated-key-input-fixture", "Canonical RegionGatedKeyInput fixture path" },
     }) |fixture| {
         conformance_options.addOption([]const u8, fixture[0], readFixture(
             builder,

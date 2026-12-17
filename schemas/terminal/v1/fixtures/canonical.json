@@ -391,6 +391,21 @@
 		"content": "codex resume '中文'",
 		"rightArrow": true
 	},
+	"regionGatedKeyInput": {
+		"attachmentId": "22222222222222222222222222222222",
+		"capabilityRevision": "7",
+		"columns": 120,
+		"digest": "9f03ed07d186dc6f4fc80184c6b825e146591e2f8eb69dd0bfed82c020dc1d75",
+		"firstRevision": "40",
+		"firstRow": 30,
+		"generation": "3",
+		"key": "digit2",
+		"processCreationTime": "133769000000000000",
+		"processId": 4242,
+		"revision": "41",
+		"rowCount": 2,
+		"rows": 40
+	},
 	"screenGatedKeyInput": {
 		"attachmentId": "22222222222222222222222222222222",
 		"capabilityRevision": "7",

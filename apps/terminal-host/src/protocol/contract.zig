@@ -315,6 +315,7 @@ pub fn messageContract(kind: u16) ?MessageContract {
         M.prompt_line_input => requestOnly("PromptLineInput", .semantic_input, .raw_bytes, M.input_accepted),
         M.paste_file_input => requestOnly("PasteFileInput", .semantic_input, .raw_bytes, M.input_accepted),
         M.screen_gated_key_input => requestOnly("ScreenGatedKeyInput", .semantic_input, .raw_bytes, M.input_accepted),
+        M.region_gated_key_input => requestOnly("RegionGatedKeyInput", .semantic_input, .raw_bytes, M.input_accepted),
         M.read_terminal_lifecycle => requestAndResponse(
             "ReadTerminalLifecycle",
             .read_terminal_lifecycle,

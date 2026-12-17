@@ -38,6 +38,12 @@ pub const PASTE_EVENTS: &str = "paste-events";
 /// The additional `worker-host` capability for a screen-gated prompt line.
 pub const SCREEN_GATED_PROMPT: &str = "screen-gated-prompt";
 
+/// The `worker-host` capability before a Worker may send a `RegionGatedKeyInput`: the Host types
+/// one key of its fixed table, or one bracketed paste, only while the rows it names still read as
+/// they did, on a frame drawn after the last gated key, for the same process, and with no person's
+/// input since the request began. A Host without it gets no such key and no ungated fallback.
+pub const REGION_GATED_INPUT: &str = "region-gated-input";
+
 /// The `client-server` capability before a Client may ask physical Explain to place the Agent's
 /// input area. A Server without it never receives the flag.
 pub const AGENT_INPUT_AREA: &str = "agent-input-area";
@@ -449,6 +455,7 @@ impl ConnectionKind {
             Self::WorkerHost => &[
                 PASTE_EVENTS,
                 PROMPT_GATED_INPUT,
+                REGION_GATED_INPUT,
                 SCREEN_GATED_PROMPT,
                 SCREEN_GATED_SEND,
                 SPAWN_FAILURE_REASON,
@@ -523,6 +530,7 @@ impl ConnectionKind {
                 PASTE_EVENTS,
                 PROMPT_GATED_INPUT,
                 RECOVERY,
+                REGION_GATED_INPUT,
                 SCREEN_GATED_INPUT,
                 SCREEN_GATED_PROMPT,
                 SCREEN_GATED_SEND,

@@ -49,6 +49,9 @@ const promptLineInputFixture = fileURLToPath(
 const screenGatedKeyInputFixture = fileURLToPath(
 	new URL('../../../schemas/terminal/v1/fixtures/screen-gated-key-input.bin', import.meta.url),
 );
+const regionGatedKeyInputFixture = fileURLToPath(
+	new URL('../../../schemas/terminal/v1/fixtures/region-gated-key-input.bin', import.meta.url),
+);
 const terminalFailedFixture = fileURLToPath(
 	new URL('../../../schemas/terminal/v1/fixtures/terminal-failed.json', import.meta.url),
 );
@@ -88,6 +91,7 @@ const child = spawn(
 		`-Dpaste-file-input-fixture=${pasteFileInputFixture}`,
 		`-Dprompt-line-input-fixture=${promptLineInputFixture}`,
 		`-Dscreen-gated-key-input-fixture=${screenGatedKeyInputFixture}`,
+		`-Dregion-gated-key-input-fixture=${regionGatedKeyInputFixture}`,
 		`-Dterminal-failed-fixture=${terminalFailedFixture}`,
 		`-Dcontrol-fixture=${controlFixture}`,
 		`-Dutf8-bom-fixture=${utf8BomFixture}`,

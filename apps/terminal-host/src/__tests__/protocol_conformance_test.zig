@@ -21,6 +21,7 @@ const paste_auto_input_fixture = options.paste_auto_input_fixture;
 const paste_file_input_fixture = options.paste_file_input_fixture;
 const prompt_line_input_fixture = options.prompt_line_input_fixture;
 const screen_gated_key_input_fixture = options.screen_gated_key_input_fixture;
+const region_gated_key_input_fixture = options.region_gated_key_input_fixture;
 const row_window_fixture = options.row_window_fixture;
 const terminal_failed_fixture = options.terminal_failed_fixture;
 const control_fixture = options.control_fixture;
@@ -2304,6 +2305,26 @@ test "canonical TypeScript semantic-input fixtures conform in Zig" {
         .revision = 41,
         .first_revision = 40,
     }, screen_gated);
+
+    const decoded_region_gated = try protocol.validateSemanticInput(
+        protocol.MessageKind.region_gated_key_input,
+        region_gated_key_input_fixture,
+    );
+    const region_gated = switch (decoded_region_gated.input) {
+        .region_gated_key => |value| value,
+        else => return error.TestUnexpectedResult,
+    };
+    try std.testing.expectEqual(@as(u64, 7), decoded_region_gated.capability_revision);
+    try std.testing.expectEqual(protocol.RegionGatedKey.digit_2, region_gated.action.key);
+    var region_digest: [32]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash("Run this command?\n> 1. Yes, run command\n", &region_digest, .{});
+    try std.testing.expectEqualDeep(protocol.RegionGatedRequest{
+        .process = .{ .pid = 4242, .creation_time = 133_769_000_000_000_000 },
+        .generation = 3,
+        .revision = 41,
+        .first_revision = 40,
+        .region = .{ .columns = 120, .rows = 40, .first_row = 30, .row_count = 2, .digest = region_digest },
+    }, region_gated.gate);
 
     const decoded_mouse = try protocol.validateSemanticInput(
         protocol.MessageKind.mouse_input,

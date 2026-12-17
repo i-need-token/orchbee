@@ -65,6 +65,7 @@ pub fn semanticInputMessage(kind: u16) []const u8 {
         MessageKind.prompt_line_input => "PromptLineInput payload is invalid",
         MessageKind.paste_file_input => "PasteFileInput payload is invalid",
         MessageKind.screen_gated_key_input => "ScreenGatedKeyInput payload is invalid",
+        MessageKind.region_gated_key_input => "RegionGatedKeyInput payload is invalid",
         MessageKind.text_input => "TextInput payload is invalid",
         else => "semantic input payload is invalid",
     };

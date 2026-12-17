@@ -2966,9 +2966,19 @@ capability names for it: `screen-gated-input`, which the Hosts of 0.1.0-beta.22 
 name a Worker sends the key under. A prompt also requires the `screen-gated-prompt` capability,
 a process that still takes the terminal's input, and active bracketed-paste mode.
 
+`RegionGatedKeyInput`, under the `region-gated-input` capability, types one key of a fixed table
+or one bracketed paste through the same check with a region in place of the whole frame: the
+frame's geometry must still match and the named rows must still hash to the sender's digest, and
+the revision may have moved on. `engine/row_encoding.zig` hashes the rows with the same row text
+function a text row window uses, so the sender's and the Host's text cannot drift apart.
+`engine/runtime/region_gated_key_input.zig` encodes the key through `key_tap.zig` as the press
+and release a person's keyboard sends in the terminal's current keyboard mode.
+
 The input mutex owns the input record: the revision and monotonic time of the latest person's
 input, the monotonic time of the latest pointer motion that reached the program, and the revision
-the last gated key was typed on. Publication of a client entry writes the record under the same
+the screen showed when the last gated key was typed. A whole-frame key names that revision, so a
+second key on it is refused; a region key may name an earlier one, so it is refused unless its frame
+was drawn after the last gated key. Publication of a client entry writes the record under the same
 lock that queues the entry, and a client input that encodes to no bytes writes it when it commits.
 A focus report leaves it alone. Pointer motion with no button held records only its time, and
 only when it encodes to bytes: it is no person's input, but a program that tracks the pointer may

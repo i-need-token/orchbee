@@ -1,6 +1,7 @@
 const std = @import("std");
 const clock = @import("clock.zig");
 const contracts = @import("contracts.zig");
+const row_encoding = @import("../row_encoding.zig");
 const screen_gate = @import("screen_gate.zig");
 const state = @import("state.zig");
 
@@ -124,8 +125,10 @@ pub fn publishPreparedInput(
     std.debug.assert(self.input_queue.publish(reservation, bytes));
     if (source == .client and !expectations.focus_report) {
         self.typed_input_sequence +%= 1;
-        if (expectations.screen_gate) |gate| {
-            self.screen_gate_input.noteTyped(gate.revision);
+        if (expectations.screen_gate != null) {
+            // A region gate may have held on a frame older than the screen;
+            // either gate's next key must be decided on a frame drawn after this.
+            self.screen_gate_input.noteTyped(self.revision.load(.monotonic));
         } else if (!expectations.unattended) {
             notePersonInputLocked(self);
         } else if (expectations.mouse_input_epoch != null) {
@@ -183,7 +186,17 @@ pub fn checkScreenGateLocked(self: *state.State, gate: ScreenGate, own_entries: 
         .committing = self.reader_commit_in_progress,
         .pending_entries = self.input_queue.charge(.client).entries,
         .now_nanoseconds = clock.monotonicTimeNanoseconds(self),
+        .region_holds = if (gate.region) |region| regionHoldsLocked(self, region) else true,
     }, self.screen_gate_input, own_entries);
+}
+
+/// Whether the active screen has the region's geometry and its rows hash to the
+/// region's digest. Caller holds terminal_mutex.
+fn regionHoldsLocked(self: *state.State, region: screen_gate.Region) bool {
+    if (self.terminal.cols != region.columns or self.terminal.rows != region.rows) return false;
+    const digest = row_encoding.visibleRowsDigest(&self.terminal, region.first_row, region.row_count) orelse
+        return false;
+    return std.mem.eql(u8, &digest, &region.digest);
 }
 
 /// Records that a person acted on the current screen. Caller holds input_mutex.
