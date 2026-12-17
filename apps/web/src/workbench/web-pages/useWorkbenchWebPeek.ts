@@ -82,8 +82,11 @@ export interface WorkbenchWebPeekView {
 	 * which give the keyboard back to where it was before the person opened or used the Peek.
 	 */
 	readonly close: (source: ActionInvocationSource) => void;
-	/** Closes the Peek as a press outside it does, which leaves the keyboard where the press puts it. */
-	readonly dismiss: () => void;
+	/**
+	 * Closes the Peek as a press outside it does, which leaves the keyboard where the press puts it.
+	 * False where its page asks before it is left: the Peek asks, and the press does nothing else.
+	 */
+	readonly dismiss: () => boolean;
 	/** The machine mark the Peek's address bar shows, as a page's names its machine; absent for none. */
 	readonly mark: WorkbenchMachineMark | undefined;
 	/** Moves the Peek's page into the shown Workspace, as the Peek's buttons do. */
@@ -536,10 +539,21 @@ export function useWorkbenchWebPeek({
 			typedRuntime.execute(WORKBENCH_ACTION_IDS.closeWebPeek, undefined, { scope, source }),
 		);
 	});
-	const dismiss = useMemoizedFn(() => {
-		if (peek?.getSnapshot()?.phase !== 'shown') return;
-		focusBefore.current = null;
-		peek.close();
+	const dismiss = useMemoizedFn((): boolean => {
+		const current = peek?.getSnapshot() ?? null;
+		if (current === null || current.phase === 'moving') return true;
+		const { contentId } = current;
+		const page = contentId === null ? undefined : webPages?.getSnapshot().pages.get(contentId);
+		if (page?.confirmsLeaving === true) {
+			// One that asks already asks no more.
+			close('pointer');
+			return false;
+		}
+		if (current.phase === 'shown') {
+			focusBefore.current = null;
+			peek?.close();
+		}
+		return true;
 	});
 	const move = useMemoizedFn((input: WorkbenchWebPeekMoveInput) => {
 		reportActionOutcome(

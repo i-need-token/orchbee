@@ -16,6 +16,7 @@ import type { WorkbenchWebPeekMoveInput } from '../../actions/workbench-action-i
 import type { WorkbenchWebPageHost } from '../../types/workbench-web-pages';
 import type { WorkbenchWebPeekView } from '../../web-pages/useWorkbenchWebPeek';
 import { WorkbenchPanelPage } from '../workbench-panel-page/WorkbenchPanelPage';
+import { swallowPress } from './utils/swallowPress';
 import styles from './WorkbenchWebPeek.module.css';
 
 interface WorkbenchWebPeekProps {
@@ -101,8 +102,9 @@ function peekButton(
  * dims beneath. Its address bar is a page's, with the Peek's own buttons at its end: Float Page and
  * Float and Shrink, which leave the page where it stands, Move to Panel Beside, Open in New Tab, then
  * `⋯` and Close. A press outside it closes it and still does what it pressed, except on the dimmed
- * layout, which only closes it; `Esc` closes it from its own controls, not from the page, which
- * keeps `Esc` for itself. The page waits for Desktop to name it, which takes a moment.
+ * layout, which only closes it, and where the page asks before it is left, when the press only asks;
+ * `Esc` closes it from its own controls, not from the page, which keeps `Esc` for itself. The page
+ * waits for Desktop to name it, which takes a moment.
  */
 export function WorkbenchWebPeek({
 	closeShortcut,
@@ -137,7 +139,7 @@ export function WorkbenchWebPeek({
 			const offer = target.closest<HTMLElement>('[data-slot="workbench-status-offer"]');
 			const about = offer?.dataset['contentId'];
 			if (about !== undefined && about === peek?.getSnapshot()?.contentId) return;
-			dismiss();
+			if (!dismiss()) swallowPress(event, window);
 		};
 		document.addEventListener('pointerdown', onPointerDown, true);
 		return () => document.removeEventListener('pointerdown', onPointerDown, true);
