@@ -25,7 +25,7 @@ pub struct Gates {
     /// Capability `follow`: the hub's `follow` request, its `follow-result`, and the `machine`
     /// member `follow`.
     pub follow: bool,
-    /// Capability `tcp`: the `tcp` channel of both connections.
+    /// Capability `tcp`: the `tcp`, `listen` and `inbound` channels of both connections.
     pub tcp: bool,
 }
 
@@ -84,6 +84,11 @@ impl KindRules {
     pub(crate) const ROUTE: Self = Self {
         opener_data: Some(MAXIMUM_ROUTE_REQUEST_BYTES),
         responder_data: Some(MAXIMUM_ROUTE_REPLY_BYTES),
+    };
+    /// Unbounded `data` from the responder alone.
+    pub(crate) const ANNOUNCE: Self = Self {
+        opener_data: None,
+        responder_data: Some(u64::MAX),
     };
     /// No `data` either way.
     pub(crate) const NONE: Self = Self {

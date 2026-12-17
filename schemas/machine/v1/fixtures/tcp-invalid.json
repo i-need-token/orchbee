@@ -167,6 +167,78 @@
 			"kind": "open",
 			"payload": "{\"kind\":\"tcp\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"host\":\"localhost\",\"port\":5173,\"family\":\"ipv4\"}",
 			"layer": "record"
+		},
+		{
+			"name": "link-listen-with-port",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"listen\",\"port\":5173}",
+			"layer": "record"
+		},
+		{
+			"name": "link-inbound-without-connection",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"inbound\"}",
+			"layer": "record"
+		},
+		{
+			"name": "link-inbound-connection-too-short",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"inbound\",\"connection\":\"5c1e90d2a7b34f68915dc07e3ab2f14\"}",
+			"layer": "record"
+		},
+		{
+			"name": "link-inbound-connection-uppercase",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"inbound\",\"connection\":\"5C1E90D2A7B34F68915DC07E3AB2F146\"}",
+			"layer": "record"
+		},
+		{
+			"name": "link-inbound-unknown-member",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"inbound\",\"connection\":\"5c1e90d2a7b34f68915dc07e3ab2f146\",\"port\":5173}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-listen-without-machine",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"listen\"}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-listen-unknown-member",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"listen\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"port\":5173}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-inbound-without-machine",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"inbound\",\"connection\":\"5c1e90d2a7b34f68915dc07e3ab2f146\"}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-inbound-without-connection",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"inbound\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\"}",
+			"layer": "record"
 		}
 	]
 }

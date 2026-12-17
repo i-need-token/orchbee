@@ -295,6 +295,8 @@ channels without waiting for it.
 | `relay`          | [Relay members](#relay-channel)         | Bytes for one command of the node               | Bytes from that command                              | None             |
 | `files`          | [Relay members](#relay-channel)         | Bytes for the node's File Bar process           | The endpoint's address, then bytes from that process | None             |
 | `tcp`            | [Tcp members](#tcp-channel)             | Bytes for the connection                        | Bytes from the connection                            | None             |
+| `listen`         | None                                    | None                                            | [The port, then each connection](#listen-channel)    | None             |
+| `inbound`        | [`connection`](#inbound-channel)        | Bytes for the connection                        | Bytes from the connection                            | None             |
 
 | Kind             | `close` outcomes (_grow_, fallback `unknown`)                                                                                                                                             | `reset` reasons of its own                              |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
@@ -306,6 +308,8 @@ channels without waiting for it.
 | `relay`          | `ended`, `failed`                                                                                                                                                                         | None                                                    |
 | `files`          | `ended`, `failed`                                                                                                                                                                         | None                                                    |
 | `tcp`            | `ended`, `failed`                                                                                                                                                                         | `unresolved`, `refused`, `unreachable`, `timeout`       |
+| `listen`         | `failed`                                                                                                                                                                                  | None                                                    |
+| `inbound`        | `ended`, `failed`                                                                                                                                                                         | None                                                    |
 
 - **`session`.** The helper connects to the Client endpoint of that Session of its own user and
   environment and sends `accept` once connected. It relays bytes unread in both directions; the
@@ -502,9 +506,42 @@ instead. Only TCP is carried.
   `close` with `ended`. `failed` reports an I/O error of the connection. A cancel or a lost link
   closes the connection.
 - **Bound.** The helper and the hub each keep at most 192 `tcp` channels of one Machine open at
-  once and reset one beyond with `capacity`; see [Bounds](#bounds).
+  once, [`inbound`](#inbound-channel) ones counted with them, and reset one beyond with
+  `capacity`; see [Bounds](#bounds).
 - **Privacy.** No record of the hub or the helper names a channel's `host`, `port` or bytes;
   counts and reasons only.
+
+### Listen channel
+
+Requires capability `tcp`. A `listen` channel holds one port of 127.0.0.1 on the helper's machine, at
+which programs there reach the opener's computer, as they reach a page's debug connection. Its
+`open` has no member.
+
+- **Port.** The helper listens on a free port the system picks and then sends `accept`, or resets
+  the channel with `unavailable` when it can bind none. Its `data` is that port in 2 bytes,
+  big-endian, and then an id of 16 random bytes for each connection a program makes to it, once
+  that connection waits for its [`inbound`](#inbound-channel) channel. The opener sends no `data`,
+  and its `end` changes nothing.
+- **Waiting.** A connection waits at most 10 seconds and is then closed. At most 16 connections to
+  one port wait with the helper; the system's queue holds more.
+- **End.** The port closes when the channel ends: with the opener's `reset`, with the link, or with
+  the helper's `close` `failed` when the port takes no more connections. The connections that wait
+  close with it, and the ones an `inbound` channel carries go on.
+- **Bound.** The helper and the hub each keep at most 16 `listen` channels of one Machine open at
+  once and reset one beyond with `capacity`.
+
+### Inbound channel
+
+Requires capability `tcp`. An `inbound` channel carries one connection a program on the helper's
+machine made to the port of a [`listen`](#listen-channel) channel of the same link.
+
+| Member       | Value                                                                                    |
+| ------------ | ---------------------------------------------------------------------------------------- |
+| `connection` | The connection's id in the `listen` channel's `data`, as 32 lowercase hexadecimal digits |
+
+The helper sends `accept` and relays the connection as the [`tcp` channel](#tcp-channel) relays
+one, each direction ending on its own. It resets the channel with `unavailable` when no such
+connection waits: its time passed, its port closed, or another channel took it.
 
 ### Capacity
 
@@ -799,6 +836,8 @@ The event `question` goes to the claimant only.
 | `relay`   | `machine` and the [relay members](#relay-channel) | A link `relay` channel for that node               | `ended`, `failed`, `lost` | `not-found`, `not-online`, `link-lost`                                                    |
 | `files`   | `machine` and the [relay members](#relay-channel) | A link `files` channel for that node               | `ended`, `failed`, `lost` | `not-found`, `not-online`, `link-lost`                                                    |
 | `tcp`     | `machine` and the [tcp members](#tcp-channel)     | A link `tcp` channel to that destination           | `ended`, `failed`, `lost` | `not-found`, `not-online`, `link-lost`, `unresolved`, `refused`, `unreachable`, `timeout` |
+| `listen`  | `machine`                                         | A link `listen` channel                            | `failed`, `lost`          | `not-found`, `not-online`, `link-lost`                                                    |
+| `inbound` | `machine` and [`connection`](#inbound-channel)    | A link `inbound` channel for that connection       | `ended`, `failed`, `lost` | `not-found`, `not-online`, `link-lost`                                                    |
 
 - The hub opens a channel only for a Machine that is `online`; it never starts a login for an
   `open`. A client that may need one sends `connect` first.
@@ -814,10 +853,13 @@ The event `question` goes to the claimant only.
   link's `unresolved`, `refused`, `unreachable` and `timeout` as they came. When the Machine's link
   lacks capability `tcp`, the hub resets the channel with `unsupported`; while it relays 192 `tcp`
   channels of the Machine, counting every client's, it resets another with `capacity`.
+- `listen` and `inbound` also require capability `tcp` on both connections, and the hub relays each
+  to the link channel of its kind in the same way. It counts `inbound` channels with the `tcp`
+  ones, and resets a 17th `listen` channel of the Machine with `capacity`.
 - `link-lost` as a `reset` reason keeps the no-effect rule: the hub sends it for a `session`,
-  `node`, `relay`, `files` or `tcp` channel only before `accept`, and for a `route` channel only
-  when it had not yet written the opener's `end` to the link. When the link is lost later, the hub
-  sends `close` with `lost`, which a `route` opener reads as an unknown outcome.
+  `node`, `relay`, `files`, `tcp`, `listen` or `inbound` channel only before `accept`, and for a
+  `route` channel only when it had not yet written the opener's `end` to the link. When the link is
+  lost later, the hub sends `close` with `lost`, which a `route` opener reads as an unknown outcome.
 
 ### Remote Session and capacity requests
 
@@ -928,7 +970,9 @@ one-time code, or any other answer to a login question.
 | JSON payload of one frame                         | 65,536 bytes                                       | Violation                                                 |
 | `data` payload of one frame                       | 32,768 bytes                                       | Violation                                                 |
 | Open channels per opener and connection           | 256                                                | `reset` with `capacity`                                   |
-| Open `tcp` channels of one Machine                | 192                                                | `reset` with `capacity`                                   |
+| Open `tcp` and `inbound` channels of one Machine  | 192 together                                       | `reset` with `capacity`                                   |
+| Open `listen` channels of one Machine             | 16                                                 | `reset` with `capacity`                                   |
+| Helper: a connection waiting at a `listen` port   | 10 s; 16 per port                                  | Closed; left in the system's queue                        |
 | Helper: resolving and connecting a `tcp` channel  | 20 s                                               | `reset` with `timeout`                                    |
 | Outstanding credit per channel and direction      | 4,194,304 bytes                                    | Violation                                                 |
 | Unanswered requests per sender                    | 64                                                 | Violation                                                 |
@@ -965,7 +1009,7 @@ one-time code, or any other answer to a login question.
 | Link: `install` channel; `facts` member `install`                                                                            | No       | `install` on `machine-link`      |
 | Link: `capacity` request                                                                                                     | No       | `capacity` on `machine-link`     |
 | Link: `node`, `relay` and `files` channels                                                                                   | No       | `node` on `machine-link`         |
-| Link: `tcp` channel                                                                                                          | No       | `tcp` on `machine-link`          |
+| Link: `tcp`, `listen` and `inbound` channels                                                                                 | No       | `tcp` on `machine-link`          |
 | Hub: `attach`, `hub`, `catalog`, `machine`, `reload`                                                                         | Yes      | —                                |
 | Hub: `connect` with `origin`, `answers`, `draft`; `connect-waiting`; `disconnect`                                            | Yes      | —                                |
 | Hub: `login`, `question`, `claim`, `dismiss`; the answer delivery record                                                     | Yes      | —                                |
@@ -976,7 +1020,7 @@ one-time code, or any other answer to a login question.
 | Hub: a catalog in parts, `catalog` member `more`                                                                             | No       | `catalog-parts` on `machine-hub` |
 | Hub: `node`, `relay` and `files` channels                                                                                    | No       | `node` on `machine-hub`          |
 | Hub: `attach` member `session`; one catalog per local Session                                                                | No       | `sessions` on `machine-hub`      |
-| Hub: `tcp` channel                                                                                                           | No       | `tcp` on `machine-hub`           |
+| Hub: `tcp`, `listen` and `inbound` channels                                                                                  | No       | `tcp` on `machine-hub`           |
 
 A baseline part is in every generation 1 peer and needs no capability name. Generation 1 lists
 `capacity`, `catalog-parts`, `follow`, `install`, `node`, `sessions`, and `tcp`. A hub without `sessions` serves

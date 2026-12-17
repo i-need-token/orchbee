@@ -125,6 +125,34 @@
 			"direction": "acceptor",
 			"kind": "reset",
 			"payload": "{\"reason\":\"timeout\"}"
+		},
+		{
+			"name": "link-open-listen",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"listen\"}"
+		},
+		{
+			"name": "link-open-inbound",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"inbound\",\"connection\":\"5c1e90d2a7b34f68915dc07e3ab2f146\"}"
+		},
+		{
+			"name": "hub-open-listen",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"listen\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\"}"
+		},
+		{
+			"name": "hub-open-inbound",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"inbound\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"connection\":\"5c1e90d2a7b34f68915dc07e3ab2f146\"}"
 		}
 	]
 }

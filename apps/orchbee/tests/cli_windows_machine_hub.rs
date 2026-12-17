@@ -14,7 +14,9 @@
 //! terminal variable but the askpass settings; and a far end that closes at once is the Machine's
 //! state. A Session stream through the hub carries bytes both ways, and its client leaving keeps
 //! the hub and the Machine; a `tcp` channel reaches a listener on the Machine by its name there,
-//! each side ending on its own, and a port nobody listens on is refused by its reason; a `node`
+//! each side ending on its own, and a port nobody listens on is refused by its reason; a port of
+//! the Machine reaches a listener on this computer, each connection on its own, until its owner or
+//! the Machine's link ends it; a `node`
 //! channel through the hub reaches the node's Worker, which ends once its client leaves; a
 //! Workspace created with the prefix runs in this
 //! computer's Session on the machine's node, whose Host outlives its Worker's end, after which the
@@ -44,6 +46,10 @@ use orchbee_connection_handshake::{
 use orchbee_local_ipc::{LocalListener, LocalStream};
 use orchbee_local_runtime::{CohortArtifact, DataRoot, PrivateCache, machine_hub_endpoint};
 use orchbee_local_worker_protocol::{LocalWorkerMessage, read_message, write_message};
+use orchbee_machine_hub_client::{
+    Attachment as HubAttachment, HubClient, MachinePort, MachinePortState, OpenCancel, Opening,
+    Target as HubTarget,
+};
 use orchbee_machine_protocol::{
     ByeReason, Connection, Delivery, FrameDecoder, Gates, Id, InstallationId, MachineId, Message,
     Node, Relay, ResetReason, SessionId, SessionName, Target, TcpDestination, TcpHost, WorkerId,
@@ -59,7 +65,7 @@ use std::{
     ffi::OsString,
     fs,
     io::{self, BufRead, BufReader, Read, Write},
-    net::{Ipv4Addr, Shutdown, TcpListener},
+    net::{Ipv4Addr, Shutdown, TcpListener, TcpStream},
     num::NonZeroU16,
     path::{Path, PathBuf},
     process::{ChildStdout, Command, Output, Stdio},
@@ -1189,6 +1195,92 @@ fn a_tcp_channel_through_the_hub_reaches_a_listener_on_the_machine_and_each_side
     });
     let reason = client.until(WAIT, "the refusal", |client| reset_of(client, refused));
     assert_eq!(reason, ResetReason::Refused);
+}
+
+/// A port of the Machine, which in this test is this computer, reaches a listener here, as a
+/// program in a Machine's terminal reaches a page's debug connection. Two connections at once come
+/// out at the listener on their own, and each side of one ends on its own. The port is gone once
+/// its owner stops it, and once the Machine's link ends.
+#[test]
+fn a_port_of_the_machine_reaches_this_computer_until_its_owner_or_the_link_ends_it() {
+    let carried = Carried::new("tc2-port-", false);
+    let connected = carried.run(&["machine", "connect", FIRST]);
+    assert_eq!(connected.code, Some(0), "{connected}");
+    let hub = Hub::observe(query_pid(&carried.endpoint()));
+    let (client, _) = HubClient::open_with(
+        HubTarget {
+            root: carried.root.clone(),
+            session: orchbee_local_runtime::SessionName::default_session(),
+            program: carried.stand_in.clone(),
+        },
+        HubAttachment::default(),
+        Instant::now() + WAIT,
+        Opening::Present,
+        &OpenCancel::default(),
+    )
+    .unwrap();
+    let client = Arc::new(client);
+    let near = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let near_port = NonZeroU16::new(near.local_addr().unwrap().port()).unwrap();
+    let open = || {
+        let (changed, changes) = mpsc::channel();
+        let port = MachinePort::open(client.clone(), machine(FIRST), near_port, move || {
+            let _sent = changed.send(());
+        })
+        .unwrap();
+        changes.recv_timeout(WAIT).unwrap();
+        let MachinePortState::Open(number) = port.state() else {
+            panic!("the Machine opened no port");
+        };
+        assert_ne!(number, near_port);
+        (port, changes, number)
+    };
+
+    let (port, _changes, number) = open();
+    let mut programs = [*b"one", *b"two"].map(|word| {
+        let mut program = TcpStream::connect((Ipv4Addr::LOCALHOST, number.get())).unwrap();
+        program.set_read_timeout(Some(WAIT)).unwrap();
+        program.write_all(&word).unwrap();
+        (word, program)
+    });
+    for _ in 0..2 {
+        let (mut page, _) = near.accept().unwrap();
+        page.set_read_timeout(Some(WAIT)).unwrap();
+        let mut said = [0; 3];
+        page.read_exact(&mut said).unwrap();
+        let (_, program) = programs
+            .iter_mut()
+            .find(|(word, _)| *word == said)
+            .expect("the listener reads what one program wrote");
+        page.write_all(&said).unwrap();
+        page.shutdown(Shutdown::Write).unwrap();
+        let mut answer = Vec::new();
+        program.read_to_end(&mut answer).unwrap();
+        assert_eq!(answer, said);
+        program.write_all(b" more").unwrap();
+        program.shutdown(Shutdown::Write).unwrap();
+        let mut rest = Vec::new();
+        page.read_to_end(&mut rest).unwrap();
+        assert_eq!(rest, b" more");
+    }
+    port.stop();
+    await_unheard(number);
+
+    let (port, changes, number) = open();
+    let carrier = one_child(&hub, None);
+    carrier.terminate_checked();
+    changes.recv_timeout(WAIT).unwrap();
+    assert_eq!(port.state(), MachinePortState::Ended);
+    await_unheard(number);
+}
+
+/// Waits until nothing listens on the loopback port `port` any more.
+fn await_unheard(port: NonZeroU16) {
+    let deadline = Instant::now() + WAIT;
+    while TcpStream::connect((Ipv4Addr::LOCALHOST, port.get())).is_ok() {
+        assert!(Instant::now() < deadline, "port {port} is still open");
+        thread::sleep(Duration::from_millis(50));
+    }
 }
 
 /// The reason the hub reset `channel` with, once it did.

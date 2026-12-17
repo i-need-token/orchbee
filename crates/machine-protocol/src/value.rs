@@ -1,6 +1,7 @@
 //! The value grammars the records of both machine connections share: names, tokens, machine ids,
 //! installation and Session ids, Session names, paths, ids, counts, times, host keys, the host a
-//! `tcp` channel reaches, the one-shot answer token, and the reset reasons of every channel kind.
+//! `tcp` channel reaches, the connection an `inbound` channel takes, the one-shot answer token, and
+//! the reset reasons of every channel kind.
 //! Each meaning has its own checked type, so a machine id never stands in for a Session name.
 //! Whether a value fits the person's catalog or the remote system belongs to the endpoints.
 
@@ -22,6 +23,8 @@ impl Error for InvalidValue {}
 
 /// The largest count or time a record carries, `2^53 - 1`.
 pub const MAXIMUM_COUNT: u64 = 9_007_199_254_740_991;
+/// The bytes of a connection id in a `listen` channel's data.
+pub const CONNECTION_ID_BYTES: usize = 16;
 
 const MAXIMUM_NAME_BYTES: usize = 64;
 const MAXIMUM_DISPLAY_NAME_CHARACTERS: usize = 64;
@@ -227,6 +230,20 @@ text_value!(
     TcpHost,
     is_tcp_host
 );
+text_value!(
+    /// The id of one connection a program made to a port a `listen` channel holds, 32 lowercase
+    /// hexadecimal digits: the channel's data names it, and an `inbound` channel asks for it.
+    ConnectionId,
+    |text| is_lowercase_hex(text, CONNECTION_ID_BYTES * 2)
+);
+
+impl ConnectionId {
+    /// The id of `bytes`, as a `listen` channel's data carries it.
+    #[must_use]
+    pub fn from_bytes(bytes: [u8; CONNECTION_ID_BYTES]) -> Self {
+        Self(format!("{:032x}", u128::from_be_bytes(bytes)))
+    }
+}
 
 impl Name {
     /// The name of a wire literal this crate declares.
@@ -478,7 +495,7 @@ name_enum!(
         /// The responder does not know the channel kind.
         Unsupported = "unsupported",
         /// The responder has no room for the channel: the opener already holds 256 open channels,
-        /// or a `tcp` channel would pass its Machine's bound.
+        /// or a `tcp`, `listen` or `inbound` channel would pass its Machine's bound.
         Capacity = "capacity",
         /// The opener cancelled.
         Cancelled = "cancelled",

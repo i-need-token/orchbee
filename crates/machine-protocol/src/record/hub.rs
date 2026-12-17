@@ -1,9 +1,8 @@
 //! The records of `machine-hub` generation 1, the connection from a TUI, a CLI command, or
 //! Desktop's bundled Client to the hub: the requests and their replies, the state events, the
 //! login episode and its questions, the channel kinds `session` and `route`, the `node` and `relay`
-//! channels of capability `node`, the `tcp` channel of capability `tcp`, the `capacity` request of
-//! capability `capacity`, the parts of
-//! capability
+//! channels of capability `node`, the `tcp`, `listen` and `inbound` channels of capability `tcp`,
+//! the `capacity` request of capability `capacity`, the parts of capability
 //! `install`: the `connect` and `connect-result` member `install`, the `connect-result` member
 //! `tried`, the `machine` members `offer` and `transfer`, and the state `installing`, and the parts
 //! of capability `follow`: the `follow` request, its `follow-result`, and the `machine` member
@@ -18,14 +17,14 @@ use orchbee_connection_handshake::ProductVersion;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AnswerToken, Count, HostKey, Id, InvalidValue, MachineId, Name, Node, PathText, Prompt, Relay,
-    ResetReason, SessionName, Target, Time, Token,
+    AnswerToken, ConnectionId, Count, HostKey, Id, InvalidValue, MachineId, Name, Node, PathText,
+    Prompt, Relay, ResetReason, SessionName, Target, Time, Token,
     protocol::{Gates, KindRules, Members, Protocol, Refused, sealed::Codec},
     record::{
         capacity::{Capacity, WireCapacity},
         closed, members_of,
         node::{WireNode, WireRelay},
-        tcp::{TcpDestination, WireTcpDestination},
+        tcp::{TcpDestination, WireInbound, WireTcpDestination},
     },
     value::{SHARED_RESET_REASONS, True, name_enum},
 };
@@ -55,6 +54,10 @@ name_enum!(
         Files = "files",
         /// Relayed to a link `tcp` channel; capability `tcp`.
         Tcp = "tcp",
+        /// Relayed to a link `listen` channel; capability `tcp`.
+        Listen = "listen",
+        /// Relayed to a link `inbound` channel; capability `tcp`.
+        Inbound = "inbound",
     }
 );
 
@@ -100,6 +103,18 @@ pub enum Channel {
         /// The destination, as the Machine resolves it.
         destination: TcpDestination,
     },
+    /// A port of the Machine's 127.0.0.1 while the channel is open, through the link.
+    Listen {
+        /// The Machine.
+        machine: MachineId,
+    },
+    /// One connection a `listen` channel of the Machine named, through the link.
+    Inbound {
+        /// The Machine.
+        machine: MachineId,
+        /// The connection.
+        connection: ConnectionId,
+    },
 }
 
 impl Channel {
@@ -113,6 +128,8 @@ impl Channel {
             Self::Relay { .. } => ChannelKind::Relay,
             Self::Files { .. } => ChannelKind::Files,
             Self::Tcp { .. } => ChannelKind::Tcp,
+            Self::Listen { .. } => ChannelKind::Listen,
+            Self::Inbound { .. } => ChannelKind::Inbound,
         }
     }
 
@@ -125,15 +142,17 @@ impl Channel {
             | Self::Node { machine, .. }
             | Self::Relay { machine, .. }
             | Self::Files { machine, .. }
-            | Self::Tcp { machine, .. } => machine,
+            | Self::Tcp { machine, .. }
+            | Self::Listen { machine }
+            | Self::Inbound { machine, .. } => machine,
         }
     }
 }
 
 name_enum!(
     /// A hub channel's `close` outcome; it grows with fallback `unknown`. `session`, `node`,
-    /// `relay`, `files` and `tcp` list `ended`, `failed`, and `lost`; `route` lists `replied` and
-    /// `lost`.
+    /// `relay`, `files`, `tcp` and `inbound` list `ended`, `failed`, and `lost`; `listen` lists
+    /// `failed` and `lost`; `route` lists `replied` and `lost`.
     pub enum Outcome {
         /// The link channel ended.
         Ended = "ended",
@@ -1292,6 +1311,8 @@ const RELAY_REASONS: [ResetReason; 8] = [
     ResetReason::LinkLost,
 ];
 const FILES_REASONS: [ResetReason; 8] = RELAY_REASONS;
+const LISTEN_REASONS: [ResetReason; 8] = RELAY_REASONS;
+const INBOUND_REASONS: [ResetReason; 8] = RELAY_REASONS;
 const TCP_REASONS: [ResetReason; 12] = [
     SHARED_RESET_REASONS[0],
     SHARED_RESET_REASONS[1],
@@ -2209,7 +2230,9 @@ impl Codec for Hub {
                     relay: closed::<WireRelay>(members)?.into(),
                 }
             }
-            Some(ChannelKind::Tcp) if !gates.tcp => return Ok(None),
+            Some(ChannelKind::Tcp | ChannelKind::Listen | ChannelKind::Inbound) if !gates.tcp => {
+                return Ok(None);
+            }
             Some(ChannelKind::Tcp) => {
                 let mut members = members;
                 let machine = members.remove(MACHINE_MEMBER).ok_or(Refused)?;
@@ -2218,17 +2241,33 @@ impl Codec for Hub {
                     destination: closed::<WireTcpDestination>(members)?.into(),
                 }
             }
+            Some(ChannelKind::Listen) => Channel::Listen {
+                machine: closed::<WireMachineMember>(members)?.machine,
+            },
+            Some(ChannelKind::Inbound) => {
+                let mut members = members;
+                let machine = members.remove(MACHINE_MEMBER).ok_or(Refused)?;
+                Channel::Inbound {
+                    machine: serde_json::from_value(machine).map_err(|_| Refused)?,
+                    connection: closed::<WireInbound>(members)?.connection,
+                }
+            }
         }))
     }
 
     fn encode_open(channel: &Channel) -> (&'static str, Members) {
         let mut members = match channel {
-            Channel::Session { .. } | Channel::Route { .. } => Members::new(),
+            Channel::Session { .. } | Channel::Route { .. } | Channel::Listen { .. } => {
+                Members::new()
+            }
             Channel::Node { node, .. } => members_of(&WireNode::from(node)),
             Channel::Relay { relay, .. } | Channel::Files { relay, .. } => {
                 members_of(&WireRelay::from(relay))
             }
             Channel::Tcp { destination, .. } => members_of(&WireTcpDestination::from(destination)),
+            Channel::Inbound { connection, .. } => members_of(&WireInbound {
+                connection: connection.clone(),
+            }),
         };
         members.extend(members_of(&WireMachineMember {
             machine: channel.machine().clone(),
@@ -2246,8 +2285,10 @@ impl Codec for Hub {
             | ChannelKind::Node
             | ChannelKind::Relay
             | ChannelKind::Files
-            | ChannelKind::Tcp => KindRules::STREAM,
+            | ChannelKind::Tcp
+            | ChannelKind::Inbound => KindRules::STREAM,
             ChannelKind::Route => KindRules::ROUTE,
+            ChannelKind::Listen => KindRules::ANNOUNCE,
         }
     }
 
@@ -2259,6 +2300,8 @@ impl Codec for Hub {
             ChannelKind::Relay => &RELAY_REASONS,
             ChannelKind::Files => &FILES_REASONS,
             ChannelKind::Tcp => &TCP_REASONS,
+            ChannelKind::Listen => &LISTEN_REASONS,
+            ChannelKind::Inbound => &INBOUND_REASONS,
         }
     }
 
@@ -2289,9 +2332,11 @@ impl Codec for Hub {
                     | ChannelKind::Node
                     | ChannelKind::Relay
                     | ChannelKind::Files
-                    | ChannelKind::Tcp,
+                    | ChannelKind::Tcp
+                    | ChannelKind::Inbound,
                 Outcome::Ended | Outcome::Failed | Outcome::Lost
-            ) | (ChannelKind::Route, Outcome::Replied | Outcome::Lost)
+            ) | (ChannelKind::Listen, Outcome::Failed | Outcome::Lost)
+                | (ChannelKind::Route, Outcome::Replied | Outcome::Lost)
         )
     }
 
