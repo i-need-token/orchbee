@@ -407,9 +407,11 @@ Native product copy — diagnostics, help, labels, and confirmations shown to a 
 - The supported locales are closed: a message is a `match` over the locale enum with no wildcard
   arm, or a value of a type with one field per locale, so adding a locale fails to compile until
   every message is translated.
-- Locale selection reads `LC_ALL`, `LC_MESSAGES`, and `LANG` in that order, ignores empty values,
-  and falls back to `en-US` for an absent, non-Unicode, or unsupported value. Traditional Chinese
-  variants resolve to `zh-CN`.
+- A process that reads the person's settings speaks the language their `general.language` names.
+  Under `system`, and in a process or phase that reads no settings, locale selection reads
+  `LC_ALL`, `LC_MESSAGES`, and `LANG` in that order, ignores empty values, and falls back to
+  `en-US` for an absent, non-Unicode, or unsupported value. Traditional Chinese variants resolve to
+  `zh-CN`.
 - Machine-readable output is never localized: wire fields, schema identifiers, enum values, exit
   codes, and identifiers stay identical under every locale. User-controlled text is carried as
   data, escaped for the surface, and never translated.

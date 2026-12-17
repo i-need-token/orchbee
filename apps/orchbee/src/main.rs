@@ -168,6 +168,14 @@ fn main() -> ExitCode {
         diagnostic_events::tui_exited(&outcome);
         return emit(relaunch::tui_output(&outcome, locale), locale);
     }
+    // A command that reads the data root speaks the language the person configured. The TUI
+    // applies that setting itself, over the locale its System choice stands for; usage failures
+    // and offline answers read no settings.
+    let locale = if parsed.as_ref().is_ok_and(opens_data_root) {
+        configured_locale(locale)
+    } else {
+        locale
+    };
     emit(
         match parsed {
             Err(failure) => cli::parse_failure(failure, locale),
@@ -383,6 +391,19 @@ fn main() -> ExitCode {
         },
         locale,
     )
+}
+
+/// The language the settings file's `general.language` names. `system`, like settings that cannot
+/// be read, keeps the locale the environment selected.
+fn configured_locale(system: Locale) -> Locale {
+    use orchbee_workbench_protocol::SettingsLocale;
+    match orchbee_local_runtime::read_user_settings(|name| env::var_os(name))
+        .map(|load| load.settings.values.locale)
+    {
+        Ok(SettingsLocale::EnUs) => Locale::EnUs,
+        Ok(SettingsLocale::ZhCn) => Locale::ZhCn,
+        Ok(SettingsLocale::System) | Err(_) => system,
+    }
 }
 
 fn emit(mut result: cli::Output, locale: Locale) -> ExitCode {

@@ -538,10 +538,13 @@ backoff under normal scheduling. Expiry or identity exhaustion ends the operatio
 
 ## Localization and authority
 
-Authored help and diagnostics ship in `en-US` and `zh-CN`. Locale selection checks nonempty
-`LC_ALL`, `LC_MESSAGES`, then `LANG`; a `zh` language prefix selects `zh-CN`, and every other value
-falls back to canonical `en-US`. Locale data affects presentation only and is never persisted or
-used as authority.
+Authored help and diagnostics ship in `en-US` and `zh-CN`. A command that reads the data root
+speaks the language the settings file's `general.language` names; the TUI applies that setting
+itself, over the locale its System choice stands for. Under `system`, and for usage failures and
+offline commands, which read no settings, locale selection checks nonempty `LC_ALL`,
+`LC_MESSAGES`, then `LANG`; a `zh` language prefix selects `zh-CN`, and every other value falls
+back to canonical `en-US`. Locale data affects presentation only and is never persisted or used as
+authority.
 
 `orchbee-tui`'s `src/localization.rs` owns locale selection and shared text over plain presentation parameters;
 feature copy lives in its `src/localization/<feature>.rs`. Features select status, menu, shortcut and
