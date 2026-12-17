@@ -56,6 +56,9 @@ export const enUSWebPagesMessages = {
 	'webPages.profile': 'Profile: {name}',
 	'webPages.profile.temporary': 'Temporary',
 	'webPages.reload': 'Reload',
+	'webPages.sandboxWarning':
+		"This system doesn't allow Chromium's sandbox, so pages here run outside it. Open only sites you trust.",
+	'webPages.sandboxWarning.dismiss': 'Dismiss',
 	'webPages.signIn': '{site} asks you to sign in',
 	'webPages.signIn.cancel': 'Cancel',
 	'webPages.signIn.password': 'Password',

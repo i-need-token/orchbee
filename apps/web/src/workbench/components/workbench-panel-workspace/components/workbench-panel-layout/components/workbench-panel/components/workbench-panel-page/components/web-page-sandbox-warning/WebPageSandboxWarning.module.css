@@ -1,0 +1,18 @@
+/* Between the address bar and the page, as a browser's warning bar. */
+.root {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-status-warning-border);
+	background: var(--ob-sys-color-status-warning-surface);
+	color: var(--ob-sys-color-status-warning-text);
+}
+
+.text {
+	min-width: var(--ob-ref-space-0);
+	flex: 1;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+}

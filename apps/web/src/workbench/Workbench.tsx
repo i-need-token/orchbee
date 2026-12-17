@@ -799,6 +799,7 @@ export function Workbench({
 		projectWorkspaceRuntime,
 		scopedShortcutBindings: effectiveScopedShortcutBindings,
 		shortcutBindings: effectiveShortcutBindings,
+		storage: layoutStorage,
 		system: desktopFileHost?.local.system ?? 'other',
 		webPages,
 	});

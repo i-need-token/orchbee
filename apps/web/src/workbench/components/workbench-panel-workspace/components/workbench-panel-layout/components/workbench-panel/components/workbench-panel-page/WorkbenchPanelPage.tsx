@@ -17,6 +17,7 @@ import { WebPageDownloads } from './components/web-page-downloads/WebPageDownloa
 import { WebPageFindBar } from './components/web-page-find-bar/WebPageFindBar';
 import { WebPagePermissionBar } from './components/web-page-permission-bar/WebPagePermissionBar';
 import { WebPagePopupHeader } from './components/web-page-popup-header/WebPagePopupHeader';
+import { WebPageSandboxWarning } from './components/web-page-sandbox-warning/WebPageSandboxWarning';
 import { WebPageStateCard } from './components/web-page-state-card/WebPageStateCard';
 import { WebPageStill } from './components/web-page-still/WebPageStill';
 import { describeWebPageSite } from './describeWebPageSite';
@@ -170,6 +171,9 @@ export function WorkbenchPanelPage({
 				state={state}
 				onFind={() => onCommand('find')}
 			/>
+			{host.sandboxWarning ? (
+				<WebPageSandboxWarning onDismiss={host.dismissSandboxWarning} />
+			) : null}
 			{find.open ? (
 				<WebPageFindBar
 					contentId={contentId}

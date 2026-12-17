@@ -201,6 +201,8 @@ export interface WorkbenchWebPageSlotRegistration {
 /** The window's pages for its Panels: Desktop's pages, where each shows, and their commands. */
 export interface WorkbenchWebPageHost {
 	readonly commands: WorkbenchWebPageCommands;
+	/** Ends the sandbox warning on every page of this install until the sandbox state changes. */
+	readonly dismissSandboxWarning: () => void;
 	/**
 	 * Gives a page the keyboard once it shows uncovered, unless the window's focus is by then in
 	 * `keepIn`, its Panel's own controls, or in a dialog or a menu.
@@ -214,6 +216,11 @@ export interface WorkbenchWebPageHost {
 		contentId: string,
 		handlers: WorkbenchWebPageSlotHandlers,
 	) => WorkbenchWebPageSlotRegistration;
+	/**
+	 * Whether each page warns that Chromium's sandbox does not contain it, as where the system refuses
+	 * the sandbox, until the person dismisses the warning.
+	 */
+	readonly sandboxWarning: boolean;
 	readonly subscribeCovered: (listener: () => void) => () => void;
 	/** The system whose file manager shows a download, as the command to show it names it. */
 	readonly system: string;
