@@ -24,9 +24,12 @@ export const WORKBENCH_MAXIMUM_ENCODED_WEB_PAGE_REQUEST_BYTES = 32 * 1024;
 /** A bound above the longest `workbench.pages.result`. */
 export const WORKBENCH_MAXIMUM_ENCODED_PAGES_RESULT_BYTES = 4 * 1024 * 1024;
 const MAXIMUM_PAGE_SCREENSHOT_BYTES = 16 * 1024 * 1024;
-/** A bound above the longest `workbench.page-operation.result`: a screenshot at its largest, in base64. */
+/**
+ * A bound above the longest `workbench.page-operation.result`: a screenshot at its largest, in
+ * base64, with what the page raised meanwhile.
+ */
 export const WORKBENCH_MAXIMUM_ENCODED_PAGE_OPERATION_RESULT_BYTES =
-	Math.ceil(MAXIMUM_PAGE_SCREENSHOT_BYTES / 3) * 4 + 4 * 1024;
+	Math.ceil(MAXIMUM_PAGE_SCREENSHOT_BYTES / 3) * 4 + 64 * 1024;
 /** A bound above the longest `workbench.page-host` request: an answer with the longest outcome. */
 export const WORKBENCH_MAXIMUM_ENCODED_PAGE_HOST_REQUEST_BYTES =
 	WORKBENCH_MAXIMUM_ENCODED_PAGE_OPERATION_RESULT_BYTES + 1024;
@@ -43,6 +46,8 @@ const MAXIMUM_PAGE_CONSOLE_ENTRIES = 500;
 const MAXIMUM_PAGE_CONSOLE_TEXT_BYTES = 2 * 1024;
 const MAXIMUM_PAGE_SCREENSHOT_EXTENT = 16_384;
 const MAXIMUM_PAGE_HOST_ENTRIES = 64;
+const MAXIMUM_PAGE_RAISED = 16;
+const MAXIMUM_PAGE_DIALOG_MESSAGE_BYTES = 2 * 1024;
 
 const utf8Bytes = (value: string) => new TextEncoder().encode(value).byteLength;
 /** A lone surrogate, which no independent binding decodes. */
@@ -69,6 +74,7 @@ const PageStateSchema = z.discriminatedUnion('kind', [
 			loadId: PageLoadIdSchema.optional(),
 		})
 		.readonly(),
+	z.strictObject({ kind: z.literal('closed') }).readonly(),
 ]);
 
 /** An operator's name: as a browser profile's name, without the reserved names. */
@@ -340,29 +346,65 @@ const PageOperationOutcomeSchema = z.discriminatedUnion('kind', [
 				'auth-required',
 				'page-unsaved',
 				'page-failed',
+				'element-not-actionable',
+				'input-invalid',
 				'desktop-not-running',
 				'desktop-elsewhere',
-				'devtools-open',
 				'timed-out',
 				'outcome-unknown',
 				'agent-pages-disabled',
 				'denied',
 				'unavailable',
 			]),
+			cause: z.enum(['hidden', 'disabled', 'covered', 'detached']).optional(),
 		})
+		.refine(
+			({ reason, cause }) => (cause !== undefined) === (reason === 'element-not-actionable'),
+			'An element that could not be acted on, and it alone, carries its cause',
+		)
 		.readonly(),
 ]);
+
+/** What a page raised while an operation ran, in order: the first ones. */
+const PageRaisedSchema = z
+	.array(
+		z.discriminatedUnion('kind', [
+			z
+				.strictObject({
+					kind: z.literal('dialog'),
+					dialog: z.enum(['alert', 'confirm', 'prompt']),
+					message: z
+						.string()
+						.refine(
+							(value) =>
+								utf8Bytes(value) <= MAXIMUM_PAGE_DIALOG_MESSAGE_BYTES && !loneSurrogate.test(value),
+							"A dialog's message exceeds the UTF-8 byte limit",
+						),
+					answer: z.enum(['accepted', 'dismissed']),
+				})
+				.readonly(),
+			z.strictObject({ kind: z.literal('file-chooser') }).readonly(),
+		]),
+	)
+	.max(MAXIMUM_PAGE_RAISED)
+	.readonly();
 
 export const PageOperationResultSchema = z
 	.strictObject({
 		...identity,
 		kind: z.literal('workbench.page-operation.result'),
 		outcome: PageOperationOutcomeSchema,
+		raised: PageRaisedSchema.optional(),
 	})
 	.readonly();
 
 const PageHostActionSchema = z.discriminatedUnion('kind', [
-	z.strictObject({ kind: z.literal('attach') }).readonly(),
+	z
+		.strictObject({
+			kind: z.literal('attach'),
+			desktopProcessId: z.number().int().min(1).max(4_294_967_295),
+		})
+		.readonly(),
 	z
 		.strictObject({
 			kind: z.literal('report'),
@@ -377,6 +419,7 @@ const PageHostActionSchema = z.discriminatedUnion('kind', [
 			kind: z.literal('answer'),
 			operationId: WorkbenchRequestIdSchema,
 			outcome: PageOperationOutcomeSchema,
+			raised: PageRaisedSchema.optional(),
 		})
 		.readonly(),
 	z
@@ -386,6 +429,7 @@ const PageHostActionSchema = z.discriminatedUnion('kind', [
 			unloaded: z.boolean(),
 		})
 		.readonly(),
+	z.strictObject({ kind: z.literal('reloaded'), reloadId: WorkbenchRequestIdSchema }).readonly(),
 	z
 		.strictObject({
 			kind: z.literal('register-peek'),
@@ -395,6 +439,18 @@ const PageHostActionSchema = z.discriminatedUnion('kind', [
 			profile: WorkbenchWebContentProfileChoiceSchema,
 			opener: WorkbenchWebContentOpenerSchema.optional(),
 		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('update-peek'),
+			contentId: WorkbenchContentIdSchema,
+			url: WorkbenchWebContentUrlSchema.optional(),
+			title: WorkbenchWebContentTitleSchema.optional(),
+		})
+		.refine(
+			({ url, title }) => url !== undefined || title !== undefined,
+			'An update names what changed',
+		)
 		.readonly(),
 	z.strictObject({ kind: z.literal('end-peek'), contentId: WorkbenchContentIdSchema }).readonly(),
 	z
@@ -423,6 +479,7 @@ const PageHostInboxSchema = z
 						operationId: WorkbenchRequestIdSchema,
 						contentId: WorkbenchContentIdSchema,
 						operator: PageOperatorSchema,
+						timeoutMs: z.number().int().min(1).max(MAXIMUM_PAGE_TIMEOUT_MS),
 						operation: PageOperationSchema,
 					})
 					.readonly(),
@@ -438,6 +495,15 @@ const PageHostInboxSchema = z
 			)
 			.max(MAXIMUM_PAGE_HOST_ENTRIES)
 			.refine((unloads) => uniqueBy(unloads, (unload) => unload.unloadId))
+			.readonly(),
+		reloads: z
+			.array(
+				z
+					.strictObject({ reloadId: WorkbenchRequestIdSchema, contentId: WorkbenchContentIdSchema })
+					.readonly(),
+			)
+			.max(MAXIMUM_PAGE_HOST_ENTRIES)
+			.refine((reloads) => uniqueBy(reloads, (reload) => reload.reloadId))
 			.readonly(),
 	})
 	.readonly();

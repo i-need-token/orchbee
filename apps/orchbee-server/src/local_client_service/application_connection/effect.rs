@@ -113,15 +113,17 @@ pub(super) fn workbench(request: &WorkbenchRequest) -> Effect {
                 Intent
             }
         }
-        // An answer or an unload settles what the Server already handed the page host, and a
-        // detach releases the requester's own role.
+        // An answer, an unload or a reload settles what the Server already handed the page host,
+        // and a detach releases the requester's own role.
         WorkbenchRequest::PageHost(request) => match request.action {
             PageHostAction::Answer { .. }
             | PageHostAction::Unloaded { .. }
+            | PageHostAction::Reloaded { .. }
             | PageHostAction::Detach { .. } => Read,
-            PageHostAction::Attach {}
+            PageHostAction::Attach { .. }
             | PageHostAction::Report { .. }
             | PageHostAction::RegisterPeek { .. }
+            | PageHostAction::UpdatePeek { .. }
             | PageHostAction::EndPeek { .. } => Intent,
         },
         WorkbenchRequest::PaneGraphics(request) => match request.action {

@@ -930,6 +930,103 @@
 			}
 		},
 		{
+			"name": "operation-done-raised",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.page-operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "done"
+				},
+				"raised": [
+					{
+						"kind": "dialog",
+						"dialog": "confirm",
+						"message": "Leave without saving?",
+						"answer": "dismissed"
+					},
+					{
+						"kind": "dialog",
+						"dialog": "alert",
+						"message": "",
+						"answer": "accepted"
+					},
+					{
+						"kind": "file-chooser"
+					}
+				]
+			}
+		},
+		{
+			"name": "operation-failed-raised-longest",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.page-operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "failed",
+					"reason": "timed-out"
+				},
+				"raised": [
+					{
+						"kind": "dialog",
+						"dialog": "prompt",
+						"message": "默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默ab",
+						"answer": "dismissed"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					}
+				]
+			}
+		},
+		{
 			"name": "operation-debug-connection",
 			"direction": "response",
 			"document": {
@@ -1015,6 +1112,35 @@
 			}
 		},
 		{
+			"name": "operation-failed-element-not-actionable",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.page-operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "failed",
+					"reason": "element-not-actionable",
+					"cause": "covered"
+				}
+			}
+		},
+		{
+			"name": "operation-failed-input-invalid",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.page-operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "failed",
+					"reason": "input-invalid"
+				}
+			}
+		},
+		{
 			"name": "operation-failed-desktop-not-running",
 			"direction": "response",
 			"document": {
@@ -1039,20 +1165,6 @@
 				"outcome": {
 					"kind": "failed",
 					"reason": "desktop-elsewhere"
-				}
-			}
-		},
-		{
-			"name": "operation-failed-devtools-open",
-			"direction": "response",
-			"document": {
-				"kind": "workbench.page-operation.result",
-				"protocolVersion": 1,
-				"requestId": "00000000000000000000000000000009",
-				"sessionId": "00000000000000000000000000000001",
-				"outcome": {
-					"kind": "failed",
-					"reason": "devtools-open"
 				}
 			}
 		},
@@ -1135,7 +1247,8 @@
 				"requestId": "00000000000000000000000000000009",
 				"sessionId": "00000000000000000000000000000001",
 				"action": {
-					"kind": "attach"
+					"kind": "attach",
+					"desktopProcessId": 4242
 				}
 			}
 		},
@@ -1160,6 +1273,25 @@
 			}
 		},
 		{
+			"name": "host-report-closed",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.page-host",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"action": {
+					"kind": "report",
+					"contentId": "0000000000000000000000000000000a",
+					"state": {
+						"kind": "closed"
+					},
+					"confirmsLeaving": false,
+					"debugConnection": false
+				}
+			}
+		},
+		{
 			"name": "host-answer",
 			"direction": "request",
 			"document": {
@@ -1175,6 +1307,33 @@
 						"loadId": "2",
 						"text": "- link \"More\" [@e1]"
 					}
+				}
+			}
+		},
+		{
+			"name": "host-answer-raised",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.page-host",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"action": {
+					"kind": "answer",
+					"operationId": "00000000000000000000000000000030",
+					"outcome": {
+						"kind": "snapshot",
+						"loadId": "2",
+						"text": "- link \"More\" [@e1]"
+					},
+					"raised": [
+						{
+							"kind": "dialog",
+							"dialog": "alert",
+							"message": "Saved",
+							"answer": "accepted"
+						}
+					]
 				}
 			}
 		},
@@ -1208,6 +1367,20 @@
 					"kind": "unloaded",
 					"unloadId": "00000000000000000000000000000011",
 					"unloaded": false
+				}
+			}
+		},
+		{
+			"name": "host-reloaded",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.page-host",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"action": {
+					"kind": "reloaded",
+					"reloadId": "00000000000000000000000000000012"
 				}
 			}
 		},
@@ -1251,6 +1424,37 @@
 						"kind": "named",
 						"profileId": "0000000000000000000000000000000d"
 					}
+				}
+			}
+		},
+		{
+			"name": "host-update-peek",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.page-host",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"action": {
+					"kind": "update-peek",
+					"contentId": "0000000000000000000000000000000b",
+					"url": "https://example.com/docs",
+					"title": "Example Docs"
+				}
+			}
+		},
+		{
+			"name": "host-update-peek-title",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.page-host",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"action": {
+					"kind": "update-peek",
+					"contentId": "0000000000000000000000000000000b",
+					"title": ""
 				}
 			}
 		},
@@ -1317,6 +1521,7 @@
 									"presentationId": "0000000000000000000000000000000f",
 									"name": "Claude Code"
 								},
+								"timeoutMs": 30000,
 								"operation": {
 									"kind": "read",
 									"source": "snapshot"
@@ -1328,6 +1533,7 @@
 								"operator": {
 									"kind": "external"
 								},
+								"timeoutMs": 4500,
 								"operation": {
 									"kind": "send",
 									"input": {
@@ -1341,6 +1547,12 @@
 							{
 								"unloadId": "00000000000000000000000000000011",
 								"contentId": "0000000000000000000000000000000c"
+							}
+						],
+						"reloads": [
+							{
+								"reloadId": "00000000000000000000000000000012",
+								"contentId": "0000000000000000000000000000000d"
 							}
 						]
 					}
@@ -1360,7 +1572,8 @@
 					"inbox": {
 						"revision": "1",
 						"operations": [],
-						"unloads": []
+						"unloads": [],
+						"reloads": []
 					}
 				}
 			}
@@ -2818,7 +3031,7 @@
 								"operator": {
 									"kind": "terminal",
 									"presentationId": "0000000000000000000000000000000f",
-									"name": "a\u2028b"
+									"name": "a b"
 								},
 								"state": {
 									"kind": "placed"
@@ -5715,7 +5928,8 @@
 					"inbox": {
 						"revision": "0",
 						"operations": [],
-						"unloads": []
+						"unloads": [],
+						"reloads": []
 					}
 				}
 			},
@@ -5742,6 +5956,7 @@
 									"presentationId": "0000000000000000000000000000000f",
 									"name": "Claude Code"
 								},
+								"timeoutMs": 30000,
 								"operation": {
 									"kind": "read",
 									"source": "snapshot"
@@ -5755,6 +5970,7 @@
 									"presentationId": "0000000000000000000000000000000f",
 									"name": "Claude Code"
 								},
+								"timeoutMs": 4500,
 								"operation": {
 									"kind": "read",
 									"source": "snapshot"
@@ -5766,7 +5982,8 @@
 								"unloadId": "00000000000000000000000000000011",
 								"contentId": "0000000000000000000000000000000c"
 							}
-						]
+						],
+						"reloads": []
 					}
 				}
 			},
@@ -5793,6 +6010,7 @@
 									"presentationId": "0000000000000000000000000000000f",
 									"name": "Claude Code"
 								},
+								"timeoutMs": 30000,
 								"operation": {
 									"kind": "read",
 									"source": "snapshot"
@@ -5804,6 +6022,7 @@
 								"operator": {
 									"kind": "external"
 								},
+								"timeoutMs": 4500,
 								"operation": {
 									"kind": "send",
 									"input": {
@@ -5822,7 +6041,8 @@
 								"unloadId": "00000000000000000000000000000011",
 								"contentId": "0000000000000000000000000000000c"
 							}
-						]
+						],
+						"reloads": []
 					}
 				}
 			},
@@ -5849,6 +6069,7 @@
 									"presentationId": "0000000000000000000000000000000f",
 									"name": "Claude Code"
 								},
+								"timeoutMs": 30000,
 								"operation": {
 									"kind": "send",
 									"input": {
@@ -5867,7 +6088,8 @@
 								"unloadId": "00000000000000000000000000000011",
 								"contentId": "0000000000000000000000000000000c"
 							}
-						]
+						],
+						"reloads": []
 					}
 				}
 			},
@@ -5905,6 +6127,587 @@
 				}
 			},
 			"boundary": "schema"
+		},
+		{
+			"name": "operation-not-actionable-without-cause",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.page-operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "failed",
+					"reason": "element-not-actionable"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "operation-cause-without-not-actionable",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.page-operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "failed",
+					"reason": "timed-out",
+					"cause": "hidden"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "operation-unknown-cause",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.page-operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "failed",
+					"reason": "element-not-actionable",
+					"cause": "offscreen"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "operation-raised-too-many",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.page-operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "done"
+				},
+				"raised": [
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					},
+					{
+						"kind": "file-chooser"
+					}
+				]
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "operation-raised-dialog-over-bytes",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.page-operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "done"
+				},
+				"raised": [
+					{
+						"kind": "dialog",
+						"dialog": "alert",
+						"message": "默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默默abc",
+						"answer": "accepted"
+					}
+				]
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "operation-raised-unknown-dialog",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.page-operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "done"
+				},
+				"raised": [
+					{
+						"kind": "dialog",
+						"dialog": "beforeunload",
+						"message": "",
+						"answer": "accepted"
+					}
+				]
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "operation-raised-null",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.page-operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "done"
+				},
+				"raised": null
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "host-attach-without-process",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.page-host",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"action": {
+					"kind": "attach"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "host-attach-zero-process",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.page-host",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"action": {
+					"kind": "attach",
+					"desktopProcessId": 0
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "host-attach-process-over",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.page-host",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"action": {
+					"kind": "attach",
+					"desktopProcessId": 4294967296
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "host-update-peek-nothing",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.page-host",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"action": {
+					"kind": "update-peek",
+					"contentId": "0000000000000000000000000000000b"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "host-update-peek-null-url",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.page-host",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"action": {
+					"kind": "update-peek",
+					"contentId": "0000000000000000000000000000000b",
+					"url": null,
+					"title": "Example"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "host-reloaded-without-reload",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.page-host",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"action": {
+					"kind": "reloaded"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "host-report-closed-with-load",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.page-host",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"action": {
+					"kind": "report",
+					"contentId": "0000000000000000000000000000000a",
+					"state": {
+						"kind": "closed",
+						"loadId": "2"
+					},
+					"confirmsLeaving": true,
+					"debugConnection": false
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "host-attached-zero-timeout",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.page-host.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "attached",
+					"inbox": {
+						"revision": "3",
+						"operations": [
+							{
+								"operationId": "00000000000000000000000000000030",
+								"contentId": "0000000000000000000000000000000a",
+								"operator": {
+									"kind": "terminal",
+									"presentationId": "0000000000000000000000000000000f",
+									"name": "Claude Code"
+								},
+								"timeoutMs": 0,
+								"operation": {
+									"kind": "read",
+									"source": "snapshot"
+								}
+							},
+							{
+								"operationId": "00000000000000000000000000000031",
+								"contentId": "0000000000000000000000000000000c",
+								"operator": {
+									"kind": "external"
+								},
+								"timeoutMs": 4500,
+								"operation": {
+									"kind": "send",
+									"input": {
+										"kind": "click",
+										"element": 4
+									}
+								}
+							}
+						],
+						"unloads": [
+							{
+								"unloadId": "00000000000000000000000000000011",
+								"contentId": "0000000000000000000000000000000c"
+							}
+						],
+						"reloads": [
+							{
+								"reloadId": "00000000000000000000000000000012",
+								"contentId": "0000000000000000000000000000000d"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "host-attached-timeout-over",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.page-host.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "attached",
+					"inbox": {
+						"revision": "3",
+						"operations": [
+							{
+								"operationId": "00000000000000000000000000000030",
+								"contentId": "0000000000000000000000000000000a",
+								"operator": {
+									"kind": "terminal",
+									"presentationId": "0000000000000000000000000000000f",
+									"name": "Claude Code"
+								},
+								"timeoutMs": 600001,
+								"operation": {
+									"kind": "read",
+									"source": "snapshot"
+								}
+							},
+							{
+								"operationId": "00000000000000000000000000000031",
+								"contentId": "0000000000000000000000000000000c",
+								"operator": {
+									"kind": "external"
+								},
+								"timeoutMs": 4500,
+								"operation": {
+									"kind": "send",
+									"input": {
+										"kind": "click",
+										"element": 4
+									}
+								}
+							}
+						],
+						"unloads": [
+							{
+								"unloadId": "00000000000000000000000000000011",
+								"contentId": "0000000000000000000000000000000c"
+							}
+						],
+						"reloads": [
+							{
+								"reloadId": "00000000000000000000000000000012",
+								"contentId": "0000000000000000000000000000000d"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "host-attached-without-timeout",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.page-host.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "attached",
+					"inbox": {
+						"revision": "3",
+						"operations": [
+							{
+								"operationId": "00000000000000000000000000000030",
+								"contentId": "0000000000000000000000000000000a",
+								"operator": {
+									"kind": "terminal",
+									"presentationId": "0000000000000000000000000000000f",
+									"name": "Claude Code"
+								},
+								"operation": {
+									"kind": "read",
+									"source": "snapshot"
+								}
+							},
+							{
+								"operationId": "00000000000000000000000000000031",
+								"contentId": "0000000000000000000000000000000c",
+								"operator": {
+									"kind": "external"
+								},
+								"timeoutMs": 4500,
+								"operation": {
+									"kind": "send",
+									"input": {
+										"kind": "click",
+										"element": 4
+									}
+								}
+							}
+						],
+						"unloads": [
+							{
+								"unloadId": "00000000000000000000000000000011",
+								"contentId": "0000000000000000000000000000000c"
+							}
+						],
+						"reloads": [
+							{
+								"reloadId": "00000000000000000000000000000012",
+								"contentId": "0000000000000000000000000000000d"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "host-attached-without-reloads",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.page-host.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "attached",
+					"inbox": {
+						"revision": "3",
+						"operations": [
+							{
+								"operationId": "00000000000000000000000000000030",
+								"contentId": "0000000000000000000000000000000a",
+								"operator": {
+									"kind": "terminal",
+									"presentationId": "0000000000000000000000000000000f",
+									"name": "Claude Code"
+								},
+								"timeoutMs": 30000,
+								"operation": {
+									"kind": "read",
+									"source": "snapshot"
+								}
+							},
+							{
+								"operationId": "00000000000000000000000000000031",
+								"contentId": "0000000000000000000000000000000c",
+								"operator": {
+									"kind": "external"
+								},
+								"timeoutMs": 4500,
+								"operation": {
+									"kind": "send",
+									"input": {
+										"kind": "click",
+										"element": 4
+									}
+								}
+							}
+						],
+						"unloads": [
+							{
+								"unloadId": "00000000000000000000000000000011",
+								"contentId": "0000000000000000000000000000000c"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "host-attached-duplicate-reload",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.page-host.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "attached",
+					"inbox": {
+						"revision": "3",
+						"operations": [
+							{
+								"operationId": "00000000000000000000000000000030",
+								"contentId": "0000000000000000000000000000000a",
+								"operator": {
+									"kind": "terminal",
+									"presentationId": "0000000000000000000000000000000f",
+									"name": "Claude Code"
+								},
+								"timeoutMs": 30000,
+								"operation": {
+									"kind": "read",
+									"source": "snapshot"
+								}
+							},
+							{
+								"operationId": "00000000000000000000000000000031",
+								"contentId": "0000000000000000000000000000000c",
+								"operator": {
+									"kind": "external"
+								},
+								"timeoutMs": 4500,
+								"operation": {
+									"kind": "send",
+									"input": {
+										"kind": "click",
+										"element": 4
+									}
+								}
+							}
+						],
+						"unloads": [
+							{
+								"unloadId": "00000000000000000000000000000011",
+								"contentId": "0000000000000000000000000000000c"
+							}
+						],
+						"reloads": [
+							{
+								"reloadId": "00000000000000000000000000000012",
+								"contentId": "0000000000000000000000000000000d"
+							},
+							{
+								"reloadId": "00000000000000000000000000000012",
+								"contentId": "0000000000000000000000000000000d"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "semantic"
 		}
 	]
 }

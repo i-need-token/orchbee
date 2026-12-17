@@ -45,7 +45,7 @@
 			}
 		},
 		"pageState": {
-			"$comment": "placed: no Desktop shows the page yet. waiting-for-desktop: Desktop is not running, or runs in another Session. failed carries the load it ended, when one began.",
+			"$comment": "placed: no Desktop shows the page yet. waiting-for-desktop: Desktop is not running, or runs in another Session. failed carries the load it ended, when one began. closed: the page closed itself, and loads again once a person or an operation loads it.",
 			"oneOf": [
 				{
 					"type": "object",
@@ -112,6 +112,16 @@
 						},
 						"loadId": {
 							"$ref": "#/$defs/loadId"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"const": "closed"
 						}
 					}
 				}
@@ -790,7 +800,7 @@
 					}
 				},
 				{
-					"$comment": "element-stale: the reference belongs to an earlier load, so the page reads again. outcome-unknown: the page host ended before it answered an operation that acts, which may have run.",
+					"$comment": "element-stale: the reference belongs to an earlier load, so the page reads again. element-not-actionable: the element is there, but the timeout passed while it could not be acted on; cause, which it alone carries, says why it last could not. input-invalid: the input cannot apply to the page. outcome-unknown: the page host ended before it answered an operation that acts, which may have run.",
 					"type": "object",
 					"additionalProperties": false,
 					"required": ["kind", "reason"],
@@ -805,19 +815,79 @@
 								"auth-required",
 								"page-unsaved",
 								"page-failed",
+								"element-not-actionable",
+								"input-invalid",
 								"desktop-not-running",
 								"desktop-elsewhere",
-								"devtools-open",
 								"timed-out",
 								"outcome-unknown",
 								"agent-pages-disabled",
 								"denied",
 								"unavailable"
 							]
+						},
+						"cause": {
+							"enum": ["hidden", "disabled", "covered", "detached"]
+						}
+					},
+					"if": {
+						"properties": {
+							"reason": {
+								"const": "element-not-actionable"
+							}
+						}
+					},
+					"then": {
+						"required": ["cause"]
+					},
+					"else": {
+						"not": {
+							"required": ["cause"]
 						}
 					}
 				}
 			]
+		},
+		"raised": {
+			"$comment": "What a page raised while an operation ran, in order, the first 16 of them: a JavaScript dialog with how the page host answered it, which accepts an alert and dismisses a confirm or a prompt, and a file chooser the operation's input opened, which it cancelled.",
+			"type": "array",
+			"maxItems": 16,
+			"items": {
+				"oneOf": [
+					{
+						"type": "object",
+						"additionalProperties": false,
+						"required": ["kind", "dialog", "message", "answer"],
+						"properties": {
+							"kind": {
+								"const": "dialog"
+							},
+							"dialog": {
+								"enum": ["alert", "confirm", "prompt"]
+							},
+							"message": {
+								"$comment": "The independent bindings bound it to 2 KiB of UTF-8.",
+								"type": "string",
+								"maxLength": 2048,
+								"pattern": "^[^\\uD800-\\uDFFF]*$"
+							},
+							"answer": {
+								"enum": ["accepted", "dismissed"]
+							}
+						}
+					},
+					{
+						"type": "object",
+						"additionalProperties": false,
+						"required": ["kind"],
+						"properties": {
+							"kind": {
+								"const": "file-chooser"
+							}
+						}
+					}
+				]
+			}
 		},
 		"pageOperationResult": {
 			"type": "object",
@@ -838,19 +908,27 @@
 				},
 				"outcome": {
 					"$ref": "#/$defs/operationOutcome"
+				},
+				"raised": {
+					"$ref": "#/$defs/raised"
 				}
 			}
 		},
 		"hostAction": {
-			"$comment": "attach: the Desktop of the Session hosts its pages. report: a page's state and marks now. answer: an operation's outcome. unloaded: whether a page was unloaded, or asks before it is left. register-peek and end-peek: a window's Peek page. detach: the page host leaves.",
+			"$comment": "attach: the Desktop of the Session hosts its pages, naming its main process. report: a page's state and marks now. answer: an operation's outcome, with what the page raised meanwhile. unloaded: whether a page was unloaded, or asks before it is left. reloaded: a page of a reload loads again. register-peek, update-peek and end-peek: a window's Peek page. detach: the page host leaves.",
 			"oneOf": [
 				{
 					"type": "object",
 					"additionalProperties": false,
-					"required": ["kind"],
+					"required": ["kind", "desktopProcessId"],
 					"properties": {
 						"kind": {
 							"const": "attach"
+						},
+						"desktopProcessId": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 4294967295
 						}
 					}
 				},
@@ -889,6 +967,9 @@
 						},
 						"outcome": {
 							"$ref": "#/$defs/operationOutcome"
+						},
+						"raised": {
+							"$ref": "#/$defs/raised"
 						}
 					}
 				},
@@ -905,6 +986,19 @@
 						},
 						"unloaded": {
 							"type": "boolean"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "reloadId"],
+					"properties": {
+						"kind": {
+							"const": "reloaded"
+						},
+						"reloadId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/requestId"
 						}
 					}
 				},
@@ -934,6 +1028,33 @@
 						},
 						"opener": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentOpener"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "contentId"],
+					"anyOf": [
+						{
+							"required": ["url"]
+						},
+						{
+							"required": ["title"]
+						}
+					],
+					"properties": {
+						"kind": {
+							"const": "update-peek"
+						},
+						"contentId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+						},
+						"url": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentUrl"
+						},
+						"title": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentTitle"
 						}
 					}
 				},
@@ -988,10 +1109,10 @@
 			}
 		},
 		"inbox": {
-			"$comment": "What the Server hands the page host now, each operation and unload once by its identity, which the independent bindings enforce.",
+			"$comment": "What the Server hands the page host now, each operation, unload and reload once by its identity, which the independent bindings enforce. An operation's timeoutMs is what remained of the request's timeout when the Server handed it over, and bounds every wait for it.",
 			"type": "object",
 			"additionalProperties": false,
-			"required": ["revision", "operations", "unloads"],
+			"required": ["revision", "operations", "unloads", "reloads"],
 			"properties": {
 				"revision": {
 					"$ref": "#/$defs/nonzeroRevision"
@@ -1002,7 +1123,7 @@
 					"items": {
 						"type": "object",
 						"additionalProperties": false,
-						"required": ["operationId", "contentId", "operator", "operation"],
+						"required": ["operationId", "contentId", "operator", "timeoutMs", "operation"],
 						"properties": {
 							"operationId": {
 								"$ref": "urn:orchbee:schema:workbench:v1#/$defs/requestId"
@@ -1012,6 +1133,11 @@
 							},
 							"operator": {
 								"$ref": "#/$defs/operator"
+							},
+							"timeoutMs": {
+								"type": "integer",
+								"minimum": 1,
+								"maximum": 600000
 							},
 							"operation": {
 								"$ref": "#/$defs/operation"
@@ -1028,6 +1154,23 @@
 						"required": ["unloadId", "contentId"],
 						"properties": {
 							"unloadId": {
+								"$ref": "urn:orchbee:schema:workbench:v1#/$defs/requestId"
+							},
+							"contentId": {
+								"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+							}
+						}
+					}
+				},
+				"reloads": {
+					"type": "array",
+					"maxItems": 64,
+					"items": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": ["reloadId", "contentId"],
+						"properties": {
+							"reloadId": {
 								"$ref": "urn:orchbee:schema:workbench:v1#/$defs/requestId"
 							},
 							"contentId": {

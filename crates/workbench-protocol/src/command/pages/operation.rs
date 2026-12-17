@@ -30,10 +30,14 @@ pub const MAXIMUM_PAGE_CONSOLE_ENTRIES: usize = 500;
 pub const MAXIMUM_PAGE_CONSOLE_TEXT_BYTES: usize = 2 * 1024;
 /// The most bytes of a screenshot's image.
 pub const MAXIMUM_PAGE_SCREENSHOT_BYTES: usize = 16 * 1024 * 1024;
+/// The most things a page raised that an operation's answer lists: the first ones.
+pub const MAXIMUM_PAGE_RAISED: usize = 16;
+/// The most UTF-8 bytes of a dialog's message an answer carries.
+pub const MAXIMUM_PAGE_DIALOG_MESSAGE_BYTES: usize = 2 * 1024;
 /// A bound above the longest `workbench.page-operation.result`: a screenshot at its largest, in
-/// base64, with its envelope.
+/// base64, with what the page raised meanwhile and its envelope.
 pub const MAXIMUM_ENCODED_PAGE_OPERATION_RESULT_BYTES: usize =
-    MAXIMUM_PAGE_SCREENSHOT_BYTES.div_ceil(3) * 4 + 4 * 1024;
+    MAXIMUM_PAGE_SCREENSHOT_BYTES.div_ceil(3) * 4 + 64 * 1024;
 const MAXIMUM_PAGE_KEY_BYTES: usize = 64;
 const MAXIMUM_PAGE_DEBUG_ENDPOINT_BYTES: usize = 2 * 1024;
 const MAXIMUM_PAGE_SCREENSHOT_EXTENT: u32 = 16_384;
@@ -450,12 +454,16 @@ pub enum PageOperationFailure {
     PageUnsaved,
     /// The page shows a failure in place of the site.
     PageFailed,
+    /// The element is there but could not be acted on before the timeout; the outcome's `cause`
+    /// says why it last could not.
+    ElementNotActionable,
+    /// The input cannot apply to the page: an unknown key, a target that is no select or lacks the
+    /// option, several values for a select of one, or a step back or forward with no history.
+    InputInvalid,
     /// No Desktop shows the Session.
     DesktopNotRunning,
     /// The Desktop that showed the Session switched to another one.
     DesktopElsewhere,
-    /// A person opened the page's developer tools, which hold its debugger.
-    DevtoolsOpen,
     /// The timeout passed before the operation reached the page, or before its condition held;
     /// nothing changed.
     TimedOut,
@@ -466,6 +474,19 @@ pub enum PageOperationFailure {
     AgentPagesDisabled,
     Denied,
     Unavailable,
+}
+
+/// Why an element last could not be acted on.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PageElementCause {
+    /// It is not shown, or has no size.
+    Hidden,
+    Disabled,
+    /// Another element lies over the point the input would reach.
+    Covered,
+    /// It left the page's document.
+    Detached,
 }
 
 /// How an operation ended.
@@ -506,12 +527,35 @@ pub enum PageOperationOutcome {
     },
     Failed {
         reason: PageOperationFailure,
+        /// Why the element last could not be acted on, with `element-not-actionable` alone.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        cause: Option<PageElementCause>,
     },
 }
 
 impl PageOperationOutcome {
+    /// The outcome of an operation that ended without its result for `reason`, which carries no
+    /// cause.
+    #[must_use]
+    pub const fn failed(reason: PageOperationFailure) -> Self {
+        Self::Failed {
+            reason,
+            cause: None,
+        }
+    }
+
     pub fn validate(&self) -> Result<(), ContractError> {
         match self {
+            Self::Failed { reason, cause }
+                if cause.is_some()
+                    != matches!(reason, PageOperationFailure::ElementNotActionable) =>
+            {
+                Err(ContractError::InvalidDocument)
+            }
             Self::Console { entries, .. }
                 if entries.len() > MAXIMUM_PAGE_CONSOLE_ENTRIES
                     || entries
@@ -541,6 +585,57 @@ impl PageOperationOutcome {
     }
 }
 
+/// A JavaScript dialog's kind.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PageDialogKind {
+    Alert,
+    Confirm,
+    Prompt,
+}
+
+/// How the page host answered a dialog.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PageDialogAnswer {
+    Accepted,
+    Dismissed,
+}
+
+/// Something a page raised while an operation ran, which only a person would otherwise have seen.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum PageRaised {
+    /// A JavaScript dialog with its message, at most [`MAXIMUM_PAGE_DIALOG_MESSAGE_BYTES`], and
+    /// how the page host answered it: it accepts an alert and dismisses a confirm or a prompt.
+    Dialog {
+        dialog: PageDialogKind,
+        message: String,
+        answer: PageDialogAnswer,
+    },
+    /// A file chooser the operation's input opened, which the page host cancelled: Agents upload
+    /// no files.
+    FileChooser {},
+}
+
+/// Refuses more than [`MAXIMUM_PAGE_RAISED`] raised things or a dialog message over its bound.
+pub(super) fn validate_raised(raised: &[PageRaised]) -> Result<(), ContractError> {
+    if raised.len() > MAXIMUM_PAGE_RAISED
+        || raised.iter().any(|raised| {
+            matches!(raised, PageRaised::Dialog { message, .. }
+                if message.len() > MAXIMUM_PAGE_DIALOG_MESSAGE_BYTES)
+        })
+    {
+        return Err(ContractError::InvalidDocument);
+    }
+    Ok(())
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PageOperationResult {
@@ -548,6 +643,10 @@ pub struct PageOperationResult {
     pub request_id: WorkbenchRequestId,
     pub session_id: SessionId,
     pub outcome: PageOperationOutcome,
+    /// What the page raised while the operation ran, in order, the first
+    /// [`MAXIMUM_PAGE_RAISED`] of them; absent when it raised nothing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub raised: Vec<PageRaised>,
 }
 
 impl PageOperationResult {
@@ -559,6 +658,7 @@ impl PageOperationResult {
     }
 
     pub fn validate(&self) -> Result<(), ContractError> {
+        validate_raised(&self.raised)?;
         self.outcome.validate()
     }
 }

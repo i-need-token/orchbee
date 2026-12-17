@@ -1,15 +1,20 @@
 //! The Session's page host: the one Desktop process that runs the Session's pages. It attaches with
-//! a State stream of its inbox, the operations and unloads the Server hands it, and reports each
-//! page's state, each operation's outcome, each unload and each Peek page a window opens or closes.
+//! a State stream of its inbox, the operations, unloads and reloads the Server hands it, and
+//! reports each page's state, each operation's outcome, each unload and reload, and each Peek page
+//! a window opens, shows or closes.
+
+use std::num::NonZeroU32;
 
 use serde::{Deserialize, Serialize};
 
 use super::super::json_fields::deserialize_present;
-use super::operation::{PageOperation, PageOperationOutcome};
+use super::operation::{
+    MAXIMUM_PAGE_TIMEOUT_MS, PageOperation, PageOperationOutcome, PageRaised, validate_raised,
+};
 use super::{MAXIMUM_ENCODED_PAGE_OPERATION_RESULT_BYTES, PageOperator, PageState};
 use crate::{
     ContractError, ProtocolVersion, SessionId, WebContentOpener, WebContentProfile,
-    WebContentProfileChoice, WebContentUrl, WorkbenchClientId, WorkbenchContentId,
+    WebContentProfileChoice, WebContentTitle, WebContentUrl, WorkbenchClientId, WorkbenchContentId,
     WorkbenchPlacement, WorkbenchRequestId, WorkbenchRevision,
 };
 
@@ -17,12 +22,14 @@ use crate::{
 pub const MAXIMUM_PAGE_HOST_OPERATIONS: usize = 64;
 /// The most unloads an inbox holds.
 pub const MAXIMUM_PAGE_HOST_UNLOADS: usize = 64;
+/// The most reloads an inbox holds.
+pub const MAXIMUM_PAGE_HOST_RELOADS: usize = 64;
 /// A bound above the longest `workbench.page-host` request: an answer carrying the longest
 /// operation outcome, with its envelope.
 pub const MAXIMUM_ENCODED_PAGE_HOST_REQUEST_BYTES: usize =
     MAXIMUM_ENCODED_PAGE_OPERATION_RESULT_BYTES + 1024;
-/// A bound above the longest `workbench.page-host.result`: an inbox with its most operations and
-/// unloads, each operation at the request bound.
+/// A bound above the longest `workbench.page-host.result`: an inbox with its most operations,
+/// unloads and reloads, each operation at the request bound.
 pub const MAXIMUM_ENCODED_PAGE_HOST_RESULT_BYTES: usize = 2 * 1024 * 1024;
 
 /// Why the page host leaves.
@@ -43,8 +50,11 @@ pub enum PageHostDeparture {
     deny_unknown_fields
 )]
 pub enum PageHostAction {
-    /// Become the Session's page host; opens a State stream of its inbox.
-    Attach {},
+    /// Become the Session's page host; opens a State stream of its inbox. The Desktop names its
+    /// main process, whose life tells the Server whether that Desktop still runs after it leaves.
+    Attach {
+        desktop_process_id: NonZeroU32,
+    },
     /// The page's state now.
     Report {
         content_id: WorkbenchContentId,
@@ -52,15 +62,21 @@ pub enum PageHostAction {
         confirms_leaving: bool,
         debug_connection: bool,
     },
-    /// How an operation of the inbox ended.
+    /// How an operation of the inbox ended, and what the page raised while it ran.
     Answer {
         operation_id: WorkbenchRequestId,
         outcome: PageOperationOutcome,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        raised: Vec<PageRaised>,
     },
     /// Whether the page of an unload of the inbox unloaded; one that asks before it is left stays.
     Unloaded {
         unload_id: WorkbenchRequestId,
         unloaded: bool,
+    },
+    /// The page of a reload of the inbox loads again, or is gone.
+    Reloaded {
+        reload_id: WorkbenchRequestId,
     },
     /// A window opened a Peek page, which the Server names.
     RegisterPeek {
@@ -74,6 +90,22 @@ pub enum PageHostAction {
             deserialize_with = "deserialize_present"
         )]
         opener: Option<WebContentOpener>,
+    },
+    /// What a window's Peek page shows now: an absent field is unchanged, and one is present.
+    UpdatePeek {
+        content_id: WorkbenchContentId,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        url: Option<WebContentUrl>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        title: Option<WebContentTitle>,
     },
     /// A window's Peek page closed.
     EndPeek {
@@ -96,7 +128,17 @@ pub struct PageHostRequest {
 impl PageHostRequest {
     pub fn validate(&self) -> Result<(), ContractError> {
         match &self.action {
-            PageHostAction::Answer { outcome, .. } => outcome.validate(),
+            PageHostAction::Answer {
+                outcome, raised, ..
+            } => {
+                validate_raised(raised)?;
+                outcome.validate()
+            }
+            PageHostAction::UpdatePeek {
+                url: None,
+                title: None,
+                ..
+            } => Err(ContractError::InvalidDocument),
             _ => Ok(()),
         }
     }
@@ -109,6 +151,9 @@ pub struct PageHostOperation {
     pub operation_id: WorkbenchRequestId,
     pub content_id: WorkbenchContentId,
     pub operator: PageOperator,
+    /// What remained of the request's timeout when the Server handed the operation over, which
+    /// bounds every wait the page host runs for it.
+    pub timeout_ms: u32,
     pub operation: PageOperation,
 }
 
@@ -121,6 +166,15 @@ pub struct PageHostUnload {
     pub content_id: WorkbenchContentId,
 }
 
+/// A page whose unload ran for a close or a move that did not happen after all: the page host
+/// loads it again.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PageHostReload {
+    pub reload_id: WorkbenchRequestId,
+    pub content_id: WorkbenchContentId,
+}
+
 /// What the Server hands the page host now; an entry leaves once answered, or once the Server
 /// gave up on it.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -130,6 +184,7 @@ pub struct PageHostInbox {
     pub revision: WorkbenchRevision,
     pub operations: Vec<PageHostOperation>,
     pub unloads: Vec<PageHostUnload>,
+    pub reloads: Vec<PageHostReload>,
 }
 
 impl PageHostInbox {
@@ -148,14 +203,26 @@ impl PageHostInbox {
             .collect::<Vec<_>>();
         unloads.sort_unstable();
         unloads.dedup();
+        let mut reloads = self
+            .reloads
+            .iter()
+            .map(|reload| &reload.reload_id)
+            .collect::<Vec<_>>();
+        reloads.sort_unstable();
+        reloads.dedup();
         for operation in &self.operations {
+            if !(1..=MAXIMUM_PAGE_TIMEOUT_MS).contains(&operation.timeout_ms) {
+                return Err(ContractError::InvalidDocument);
+            }
             operation.operation.validate()?;
         }
         if self.revision.value() == 0
             || self.operations.len() > MAXIMUM_PAGE_HOST_OPERATIONS
             || self.unloads.len() > MAXIMUM_PAGE_HOST_UNLOADS
+            || self.reloads.len() > MAXIMUM_PAGE_HOST_RELOADS
             || operations.len() != self.operations.len()
             || unloads.len() != self.unloads.len()
+            || reloads.len() != self.reloads.len()
         {
             return Err(ContractError::InvalidDocument);
         }
@@ -216,7 +283,7 @@ impl PageHostResult {
             && self.session_id == request.session_id
             && (matches!(self.outcome, PageHostOutcome::Failed { .. })
                 || match &request.action {
-                    PageHostAction::Attach {} => {
+                    PageHostAction::Attach { .. } => {
                         matches!(self.outcome, PageHostOutcome::Attached { .. })
                     }
                     PageHostAction::RegisterPeek { .. } => {
@@ -225,6 +292,8 @@ impl PageHostResult {
                     PageHostAction::Report { .. }
                     | PageHostAction::Answer { .. }
                     | PageHostAction::Unloaded { .. }
+                    | PageHostAction::Reloaded { .. }
+                    | PageHostAction::UpdatePeek { .. }
                     | PageHostAction::EndPeek { .. }
                     | PageHostAction::Detach { .. } => {
                         matches!(self.outcome, PageHostOutcome::Accepted {})
