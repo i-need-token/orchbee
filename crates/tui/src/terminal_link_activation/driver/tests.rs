@@ -3,7 +3,7 @@ use std::{
     sync::{Arc, atomic::AtomicU64},
 };
 
-use super::{Admission, Driver};
+use super::{Admission, Driver, WebRoute};
 use crate::terminal_link_activation::{PaintedLinkSource, PaintedRows, SnapshotMember};
 use crate::workbench_state::{AttachmentKey, PaneKey, PaneRef};
 
@@ -13,7 +13,12 @@ fn busy_driver_refuses_without_spawning_or_queueing_another_lane_job() {
     let clock = crate::time::TestClock::new(elapsed);
     let mut driver = Driver::new(clock.clock());
     driver.inflight = true;
-    assert_eq!(driver.admit(source(), 0, 0), Admission::Busy);
+    let web = WebRoute {
+        opening: None,
+        remote: false,
+        browser: true,
+    };
+    assert_eq!(driver.admit(source(), (0, 0), web), Admission::Busy);
     assert!(driver.lane.is_none());
     assert!(driver.inflight);
 }

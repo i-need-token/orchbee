@@ -114,6 +114,7 @@ mod pane_graphics;
 mod pane_titles;
 mod panel_close;
 mod panel_reports;
+mod peek_box;
 mod presentation_selector;
 mod recovery;
 mod selection;
@@ -454,6 +455,7 @@ pub fn render_terminal_shell_with_resize<'a>(
     let mut prompt = None;
     let mut panel_prompt = None;
     let mut workspace_prompt = None;
+    let mut peek = None;
     let mut rename = None;
     let mut setup = None;
     let mut worktree = None;
@@ -932,6 +934,14 @@ pub fn render_terminal_shell_with_resize<'a>(
             board_draw = Some(agent_board::render(frame, text, board, theme, hits));
         }
 
+        if native_top(WorkbenchCaptureOwner::Peek)
+            && let Some(native) = workbench_client.as_ref()
+            && let Some(card) = native.peek_box()
+        {
+            let (area, token) = peek_box::render(frame, locale, card, view, theme, hits);
+            status_draw = status_draw.filter(|(_, status_area)| !status_area.intersects(area));
+            peek = Some(token);
+        }
         if native_top(WorkbenchCaptureOwner::WorkspaceClose)
             && let Some(native) = workbench_client.as_ref()
             && let Some(confirmation) = native.workspace_close_confirmation()
@@ -999,6 +1009,9 @@ pub fn render_terminal_shell_with_resize<'a>(
         if workbench_client.as_ref().is_some() {
             if native_top(WorkbenchCaptureOwner::WorkspaceClose) {
                 workspace_prompt = Some(ModalPresentation::NotPresented);
+            }
+            if native_top(WorkbenchCaptureOwner::Peek) {
+                peek = Some(ModalPresentation::NotPresented);
             }
             if native_top(WorkbenchCaptureOwner::TabClose) {
                 prompt = Some(ModalPresentation::NotPresented);
@@ -1097,6 +1110,13 @@ pub fn render_terminal_shell_with_resize<'a>(
                         },
                     )
                 })
+            }
+            WorkbenchCaptureOwner::Peek
+                if matches!(peek.as_ref(), Some(ModalPresentation::NotPresented)) =>
+            {
+                native
+                    .peek_box()
+                    .map(|card| (card.phase, RecoveryVerb::Close))
             }
             WorkbenchCaptureOwner::AgentBoard
                 if board_draw.as_ref().is_some_and(|draw| !draw.is_presented()) =>
@@ -1279,6 +1299,7 @@ pub fn render_terminal_shell_with_resize<'a>(
     let receipt = DrawReceipt::new(prompt, status_draw.map(|(token, _)| token))
         .with_panel_close(panel_prompt)
         .with_workspace_close(workspace_prompt)
+        .with_peek(peek)
         .with_rename(rename)
         .with_setup(setup)
         .with_agent_board(board_draw)

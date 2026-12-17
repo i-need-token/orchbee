@@ -801,6 +801,7 @@ impl InputDispatcher {
                 WorkbenchCaptureOwner::PanelClose
                     | WorkbenchCaptureOwner::TabClose
                     | WorkbenchCaptureOwner::WorkspaceClose
+                    | WorkbenchCaptureOwner::Peek
             ))
         ) && current != previous
         {
@@ -1546,6 +1547,18 @@ impl InputDispatcher {
                     self.keys.capture_pending();
                 }
             }
+            (WorkbenchCaptureOwner::Peek, Some(CaptureContext::Peek(expected))) => {
+                if let DecodedKind::Mouse(event) = &item.kind {
+                    self.capture_confirmation_mouse(port, *event);
+                } else {
+                    let _consumed = port.surface_input(SurfaceInput::Peek {
+                        token: expected.token,
+                        key: client_key(&item),
+                    });
+                    self.confirm_packet = true;
+                    self.keys.capture_pending();
+                }
+            }
             (WorkbenchCaptureOwner::AgentBoard, Some(CaptureContext::AgentBoard(expected))) => {
                 if let DecodedKind::Mouse(event) = item.kind {
                     let outcome = self.pointer.board_event(port, event, now);
@@ -1833,7 +1846,8 @@ impl InputDispatcher {
                 owner @ CaptureOwner::Native(
                     WorkbenchCaptureOwner::PanelClose
                     | WorkbenchCaptureOwner::TabClose
-                    | WorkbenchCaptureOwner::WorkspaceClose,
+                    | WorkbenchCaptureOwner::WorkspaceClose
+                    | WorkbenchCaptureOwner::Peek,
                 ),
             ) = Self::projected_capture(view, port)
         {

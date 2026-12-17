@@ -416,6 +416,8 @@ pub struct WorkbenchClientView<'a> {
     desktop: DesktopButton,
     /// The file contents another Client holds unsaved changes for, which their cards say.
     unsaved_contents: &'a [orchbee_workbench_protocol::WorkbenchContentId],
+    /// The Peek box a clicked web address opened.
+    peek: Option<&'a crate::peek_box::PeekCard>,
 }
 
 pub(crate) use crate::localization::{FailedMember, LaunchFailure};
@@ -439,6 +441,11 @@ impl<'a> WorkbenchClientView<'a> {
     /// A file or page card's Desktop button.
     pub(crate) const fn desktop_button(&self) -> DesktopButton {
         self.desktop
+    }
+
+    /// The Peek box a clicked web address opened.
+    pub(crate) const fn peek_box(&self) -> Option<&'a crate::peek_box::PeekCard> {
+        self.peek
     }
 
     /// Whether another Client holds unsaved changes to the file content `content`.
@@ -1700,6 +1707,7 @@ impl<'a> WorkbenchClientView<'a> {
             child_closes_alone: false,
             desktop: DesktopButton::Checking,
             unsaved_contents: &[],
+            peek: None,
         }
     }
 
@@ -1756,6 +1764,7 @@ impl<'a> WorkbenchClientView<'a> {
             child_closes_alone: false,
             desktop: DesktopButton::Checking,
             unsaved_contents: &[],
+            peek: None,
         }
     }
 }
@@ -1927,6 +1936,9 @@ pub struct WorkbenchClientUi {
     graphics: super::pane_graphics::Driver,
     overlays: Option<Box<dyn super::plugin_overlay_port::PluginOverlays>>,
     links: crate::terminal_link_activation::Driver,
+    /// Where the link setting sends clicked web addresses.
+    link_opening: crate::terminal_link_activation::opening::LinkOpening,
+    peek_boxes: peek_box::PeekBoxes,
     copy_mode: super::copy_episode::CopyModeEpisodes,
     /// The copy motion and search driver whose answers settle into `copy_mode`.
     copy_query: crate::terminal_copy_query::driver::Driver,
@@ -2008,6 +2020,7 @@ mod input_routing;
 mod link_activation;
 mod navigation_draw;
 mod pane_arrangement;
+mod peek_box;
 mod terminal_tail;
 mod typing_hold;
 mod viewer_recovery;
@@ -2047,6 +2060,7 @@ impl WorkbenchClientUi {
             .chain(self.held_restore.wake())
             .chain(self.machine_placement.wake())
             .chain(self.carried_moves.wake())
+            .chain(self.peek_boxes.wake())
             .chain(self.agent_confirmations.wake())
             .chain(self.completion_acknowledgements.wake())
             .chain(self.machine_release.wake())
@@ -2158,6 +2172,8 @@ impl WorkbenchClientUi {
             graphics: super::pane_graphics::Driver::new(clock.clone()),
             overlays: None,
             links: crate::terminal_link_activation::Driver::new(clock.clone()),
+            link_opening: crate::terminal_link_activation::opening::LinkOpening::default(),
+            peek_boxes: peek_box::PeekBoxes::default(),
             copy_mode: super::copy_episode::CopyModeEpisodes::default(),
             copy_query: crate::terminal_copy_query::driver::Driver::new(clock.clone()),
             popup: crate::independent_popup::Driver::default(),
@@ -2297,6 +2313,7 @@ impl WorkbenchClientUi {
             child_closes_alone: self.child_terminal_actions(),
             desktop: self.desktop_button(),
             unsaved_contents: self.unsaved_contents(),
+            peek: self.peek_boxes.card(),
             worktree: Some(&self.worktrees.launcher),
             menu: Some(&self.menus),
             settings: Some(&self.settings),
@@ -2757,6 +2774,10 @@ impl WorkbenchClientUi {
                 changed |= self.drive_worktree();
                 changed |= self.drive_action_menu();
                 changed |= self.links.tick();
+                if let Some((member, url)) = self.links.take_peek() {
+                    self.open_peek_box(member, url);
+                    changed = true;
+                }
                 changed |= self.popup.tick();
                 changed |= self.pictures.tick();
                 changed |= self.panel_views.tick();
@@ -2774,6 +2795,7 @@ impl WorkbenchClientUi {
             changed |= self.drive_held_restore();
             changed |= self.drive_machine_placement();
             changed |= self.drive_carried_moves();
+            changed |= self.drive_peek_box();
             changed |= self.drive_agent_confirmations();
             self.completion_acknowledgements.drive(self.clock.now());
             changed |= self.attention.tick();

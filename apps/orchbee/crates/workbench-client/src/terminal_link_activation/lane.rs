@@ -1,5 +1,5 @@
 //! The native lane behind the link activation port: fresh reads and one external effect on the
-//! lane's own Client Connection.
+//! lane's own Client Connection, or the web address a click leaves for the Peek box.
 
 use std::{
     sync::{
@@ -17,18 +17,18 @@ use crate::{
         Activation, Guard, ReadAttachment,
         browser::{Error as BrowserError, SystemBrowser},
         context,
-        driver::{Job, LinkLane, Notice, Refusal},
+        driver::{Click, Job, LinkLane, Notice, Outcome, Refusal},
         plugin,
     },
 };
 use orchbee_local_ipc::{AsLocalIo, LocalStream};
 
 use crate::background_thread::BackgroundThread;
-use orchbee_workbench_protocol::PluginLinkCatalogGuard;
+use orchbee_workbench_protocol::{PluginLinkCatalogGuard, WebContentUrl};
 
 pub(crate) struct Lane {
     sender: Option<SyncSender<Job>>,
-    outcomes: Receiver<Notice>,
+    outcomes: Receiver<Outcome>,
     wake: LocalStream,
     stopping: Arc<AtomicU8>,
     task: BackgroundThread,
@@ -50,7 +50,19 @@ impl Lane {
                 if stop.load(Ordering::Acquire) != 0 {
                     break;
                 }
-                let result = execute(&origin, &clock, &reader, &stop, &job, &mut browser);
+                let result = match &job {
+                    Job::Click(click) => {
+                        execute(&origin, &clock, &reader, &stop, click, &mut browser)
+                    }
+                    Job::Browser { url, deadline } => {
+                        if stop.load(Ordering::Acquire) != 0 || clock.now() >= *deadline {
+                            Notice::Failed.into()
+                        } else {
+                            settle_effect(EffectHandoff::NoHandler, url.as_str(), &mut browser)
+                                .into()
+                        }
+                    }
+                };
                 if output.send(result).is_err() {
                     break;
                 }
@@ -78,7 +90,7 @@ impl LinkLane for Lane {
         }
     }
 
-    fn take_outcome(&self) -> Option<Notice> {
+    fn take_outcome(&self) -> Option<Outcome> {
         self.outcomes.try_recv().ok()
     }
 
@@ -155,31 +167,31 @@ fn execute(
     clock: &LocalOperationClock,
     wake: &LocalStream,
     stopping: &AtomicU8,
-    job: &Job,
+    job: &Click,
     browser: &mut impl BrowserPort,
-) -> Notice {
+) -> Outcome {
     let mut guard = LaneGuard {
         clock,
         wake,
         stopping,
     };
     if guard.check(job.deadline).is_err() {
-        return Notice::Failed;
+        return Notice::Failed.into();
     }
     let Ok(mut client) =
         origin.lane_before_cancellable(job.deadline, clock.clone(), Some(wake.as_local_io()))
     else {
-        return Notice::Failed;
+        return Notice::Failed.into();
     };
     let Ok(snapshot) = machine_observation::snapshot(
         &mut client,
         job.deadline,
         Cancellation::new(Some(wake.as_local_io())),
     ) else {
-        return Notice::Failed;
+        return Notice::Failed.into();
     };
     if job.source.snapshot_member(&snapshot).is_none() {
-        return Notice::Failed;
+        return Notice::Failed.into();
     }
     let resolved = {
         let Ok(mut reader) = ReadAttachment::open(
@@ -189,32 +201,32 @@ fn execute(
             job.deadline,
             &mut guard,
         ) else {
-            return Notice::Failed;
+            return Notice::Failed.into();
         };
         let result = reader.resolve(job.column, job.row, job.viewport.clone());
         if !reader.detach() {
-            return Notice::Failed;
+            return Notice::Failed.into();
         }
         match result {
             Ok(result) => result,
-            Err(_) => return Notice::Failed,
+            Err(_) => return Notice::Failed.into(),
         }
     };
     let Some(url) = resolved.url.as_deref() else {
-        return Notice::NoLink;
+        return Notice::NoLink.into();
     };
     if plugin::validate_url::<()>(url).is_err() {
-        return Notice::Failed;
+        return Notice::Failed.into();
     }
     let selection = match plugin::select_click(url, job.deadline, &mut guard) {
         Ok(selection) => selection,
-        Err(_) => return Notice::Failed,
+        Err(_) => return Notice::Failed.into(),
     };
     let initial_catalog = selection.catalog;
     let preflight = match selection.selection {
         Some(selection) => {
             let Ok(preflight) = plugin::Preflight::new::<()>(url, selection) else {
-                return Notice::Failed;
+                return Notice::Failed.into();
             };
             Some(preflight)
         }
@@ -228,16 +240,16 @@ fn execute(
         job.deadline,
         Cancellation::new(Some(wake.as_local_io())),
     ) else {
-        return Notice::Failed;
+        return Notice::Failed.into();
     };
     if job.source.snapshot_member(&current).is_none() {
-        return Notice::Failed;
+        return Notice::Failed.into();
     }
     let (handoff, observed_context) = {
         let Ok(mut reader) =
             ReadAttachment::open(&mut client, &current, &job.source, job.deadline, &mut guard)
         else {
-            return Notice::Failed;
+            return Notice::Failed.into();
         };
         let context = match preflight.as_ref() {
             Some(preflight) => match reader.observe_context(
@@ -246,18 +258,18 @@ fn execute(
                 preflight.provided_context(),
             ) {
                 Ok(context) => Some(context),
-                Err(_) => return Notice::Failed,
+                Err(_) => return Notice::Failed.into(),
             },
             None => None,
         };
         let result = reader.resolve(job.column, job.row, job.viewport.clone());
         if !reader.detach() {
-            return Notice::Failed;
+            return Notice::Failed.into();
         }
         (result, context)
     };
     if !matches!(handoff, Ok(ref current) if current == &resolved) {
-        return Notice::Failed;
+        return Notice::Failed.into();
     }
     if context::fence_member(
         &mut client,
@@ -268,16 +280,16 @@ fn execute(
     )
     .is_err()
     {
-        return Notice::Failed;
+        return Notice::Failed.into();
     }
 
     match preflight {
         Some(preflight) => {
             let Some(context) = observed_context else {
-                return Notice::Failed;
+                return Notice::Failed.into();
             };
             let Ok(invocation) = preflight.finish::<()>(context) else {
-                return Notice::Failed;
+                return Notice::Failed.into();
             };
             settle_effect(
                 EffectHandoff::Plugin(plugin::submit(
@@ -290,24 +302,38 @@ fn execute(
                 url,
                 browser,
             )
+            .into()
         }
         None if browser_url(url) => {
             if guard.check(job.deadline).is_err() {
-                Notice::Failed
+                Notice::Failed.into()
             } else if let Ok(current) = plugin::select_click(url, job.deadline, &mut guard) {
                 // No-handler is an effect-handoff fact. A newly matching
                 // entry or any catalog publication refuses the browser route
                 // instead of bypassing frozen plugin priority.
                 if guard.check(job.deadline).is_err() {
-                    Notice::Failed
+                    Notice::Failed.into()
+                } else if let Some(url) = WebContentUrl::parse(url)
+                    .ok()
+                    .filter(|url| job.web.in_orchbee(url.as_str()))
+                {
+                    // The Peek box offers the page; the person's choice there is the effect.
+                    if current.catalog != initial_catalog || current.selection.is_some() {
+                        Notice::Failed.into()
+                    } else {
+                        Outcome::Peek(url)
+                    }
+                } else if !job.web.browser {
+                    // This window's host opens no system browser, as one over SSH does not.
+                    Notice::Unsupported.into()
                 } else {
-                    settle_browser(&initial_catalog, current, url, browser)
+                    settle_browser(&initial_catalog, current, url, browser).into()
                 }
             } else {
-                Notice::Failed
+                Notice::Failed.into()
             }
         }
-        None => Notice::Failed,
+        None => Notice::Failed.into(),
     }
 }
 

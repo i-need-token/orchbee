@@ -606,6 +606,12 @@ impl PointerState {
                             confirm,
                         }));
                     }
+                    Some(ControlTarget::Peek(token)) => {
+                        port.surface_input(SurfaceInput::Peek {
+                            token,
+                            key: crate::client_view::ClientKey::Escape,
+                        });
+                    }
                     _ => {}
                 }
                 Some(true)

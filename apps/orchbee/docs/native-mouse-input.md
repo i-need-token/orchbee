@@ -3,8 +3,9 @@
 ## Scope and ownership
 
 Shared pointer dispatch, navigation, dragging and hit geometry apply on every supported platform.
-Browser activation requires its host adapter and otherwise reports a localized unsupported result
-before admitting any effect. See [TUI platform boundaries](tui-platforms.md).
+Opening a link in the system browser requires its host adapter; without one, a click that can only
+reach the system browser reports a localized unsupported result before admitting any effect. See
+[TUI platform boundaries](tui-platforms.md).
 
 This reference governs the native Client's pointer behavior: host capture lifecycle, the
 last-drawn-frame hit map, the gesture vocabulary the painted regions accept, passthrough encoding
@@ -464,10 +465,19 @@ shared wide-tail-to-head rule. Without an explicit hyperlink it uses the same bo
 outside the visible viewport. One private, joined lane admits at most one click; a busy lane reports
 refusal without queueing or retrying. Ordered enabled Windows plugin link handlers have priority. A
 matching handler is revalidated immediately before its single submission. A started, failed, or
-unknown handler outcome is final for that click. Only a definite no-handler result may open a
-lowercase HTTP(S) URL through the Windows shell, once. Shell failure is visible and is never
-replayed. Shutdown interrupts owned waits and joins the lane; it does not claim to cancel an
-accepted plugin action or a browser process owned by Windows.
+unknown handler outcome is final for that click. Only a definite no-handler result goes on, to
+where the Session's `terminal.open_links` setting sends it while the Session serves
+`workbench-web-pages`: `orchbee`, the default, offers every address in the
+[Peek box](tui-shell-layout.md#peek-box); `local-in-orchbee` offers a local address there, one whose
+host is `localhost`, `*.localhost`, in `127.0.0.0/8`, `[::1]`, `0.0.0.0` or `[::]` at any port, as
+VS Code counts them, and opens the others in the system browser; `system-browser` opens every
+address there. A local address in a terminal on a remote machine always goes to the Peek box, since
+this computer's browser would reach this computer's address of that name. An address the page
+protocol does not accept, and every address while the Session serves no web pages, opens in the
+system browser. Only then may a lowercase HTTP(S) URL open through the Windows shell, once; a
+window whose host opens no system browser refuses it as unsupported. Shell failure is visible and
+is never replayed. Shutdown interrupts owned waits and joins the lane; it does not claim to cancel
+an accepted plugin action or a browser process owned by Windows.
 
 ### Link workflow and correctness
 
@@ -477,8 +487,10 @@ outcome. The Workbench Snapshot and terminal Host remain canonical for member bi
 and the Windows plugin registry remains canonical for handler order. Inputs are one exact painted
 source and cell, fresh Snapshot/viewer records, registry entries, and plugin or shell outcomes.
 Missing or malformed facts are refusal, never an inferred no-handler result. Outputs are `Opened`,
-`Handled`, `NoLink`, `Busy`, `Unsupported`, `Failed`, or `Unknown`; only plugin submission and Windows shell launch
-are external effects.
+`Handled`, `NoLink`, `Busy`, `Unsupported`, `Failed`, or `Unknown`, or the address the Peek box
+offers; only plugin submission and Windows shell launch are external effects. The box's system
+browser key sends its address through the same lane as one more job, under the same deadline and
+single-flight admission.
 
 | State / event                                                     | Guard                                                                | Next state and command                                                                       |
 | ----------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
@@ -487,6 +499,7 @@ are external effects.
 | `Link` + matching same-cell release                               | Source and exact pane remain current                                 | Single-flight `Resolving`; no pane input, focus, or control request                          |
 | `Resolving` + fresh reads                                         | Member and content fences match twice                                | Fixed plugin preflight, definite no-handler browser eligibility, or terminal no-link/failure |
 | Selected handler + registry re-read                               | Same entry, handler, action, URL, and context                        | At most one plugin submission; its started/failed/unknown result is final                    |
+| Definite no handler + address the setting sends to Orchbee        | Accepted page address; full registered-catalog identity unchanged    | The Peek box offers it; no effect until one of its keys                                      |
 | Definite no handler + lowercase HTTP(S)                           | Deadline live; full registered-catalog identity unchanged at handoff | At most one `ShellExecute`; success/failure is final                                         |
 | Busy admission or shutdown                                        | Existing job owns the lane                                           | Refuse without queue/retry, or stop waits and join the owned lane                            |
 
@@ -561,8 +574,9 @@ owners and no thread or timer of its own.
   re-resolved at click time; no cached index survives a reorder.
 - `OneGestureOwner`: press, drag, and release resolve against the press's region; capture
   release, modal capture, or an external layout change cancels the whole gesture.
-- `OneLinkEffect`: one matching link release admits at most one plugin submission or one browser
-  launch; handler failure, uncertainty, or registry drift never falls through to another effect.
+- `OneLinkEffect`: one matching link release admits at most one plugin submission, one browser
+  launch, or one Peek box, whose keys add at most one page opening or one browser launch; handler
+  failure, uncertainty, or registry drift never falls through to another effect.
 - `PaintedLinkFence`: link coordinates and content fences come from the same completed draw; a
   fresh viewer must prove the captured member and content version before an external effect.
 - `ReleaseNeverCrossesPress`: pending-focus input flushes in FIFO order — a release can never be

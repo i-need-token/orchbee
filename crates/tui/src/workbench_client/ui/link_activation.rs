@@ -1,11 +1,15 @@
-//! Native UI admission for exact link clicks; this adapter revalidates the current painted source
-//! and translates lane state into notices without resolving content or performing effects.
+//! Native UI admission for exact link clicks; this adapter revalidates the current painted source,
+//! says where a web address no plugin takes goes, and translates lane state into notices without
+//! resolving content or performing effects.
 
 use super::{WorkbenchClientNotice, WorkbenchClientUi};
 use crate::{
-    terminal_link_activation::PaintedLinkSource,
+    terminal_content::SnapshotMember,
+    terminal_link_activation::{PaintedLinkSource, WebRoute},
+    tui_capabilities::Capability,
     workbench_client::input::{PaneAdmission, PointerSelectionCell},
 };
+use orchbee_workbench_protocol::WorkbenchPlacement;
 
 impl WorkbenchClientUi {
     /// Revalidate and admit one pointer-owned source without changing focus or terminal control.
@@ -22,16 +26,13 @@ impl WorkbenchClientUi {
             self.report_link_notice(WorkbenchClientNotice::LinkFailed);
             return PaneAdmission::Rejected;
         }
-        if !self
-            .capabilities
-            .supports(crate::tui_capabilities::Capability::Browser)
-        {
-            self.report_link_notice(WorkbenchClientNotice::Unsupported(
-                crate::tui_capabilities::Capability::Browser,
-            ));
+        let web = self.link_route(&source.member);
+        // A host without a system browser takes a click only where the address may open here.
+        if !(web.browser || web.reaches_orchbee()) {
+            self.report_link_notice(WorkbenchClientNotice::Unsupported(Capability::Browser));
             return PaneAdmission::Rejected;
         }
-        match self.links.admit(source, cell.column, cell.row) {
+        match self.links.admit(source, (cell.column, cell.row), web) {
             crate::terminal_link_activation::Admission::Accepted => {
                 self.clear_synchronous_link_notice();
                 PaneAdmission::Admitted
@@ -47,7 +48,25 @@ impl WorkbenchClientUi {
         }
     }
 
-    fn report_link_notice(&mut self, notice: WorkbenchClientNotice) {
+    /// Where a web address clicked in the terminal `member` goes once no plugin takes it: as the
+    /// link setting says while the Server offers web pages, else to the system browser.
+    fn link_route(&self, member: &SnapshotMember) -> WebRoute {
+        let remote = self.state.as_ref().is_some_and(|state| {
+            crate::machine_marks::Placements::of(
+                state.cache().canonical_snapshot(),
+                &member.context,
+            )
+            .terminal(&member.presentation)
+            .is_some_and(|(machine, _)| *machine != WorkbenchPlacement::Local)
+        });
+        WebRoute {
+            opening: self.serves_web_pages().then_some(self.link_opening),
+            remote,
+            browser: self.capabilities.supports(Capability::Browser),
+        }
+    }
+
+    pub(super) fn report_link_notice(&mut self, notice: WorkbenchClientNotice) {
         self.links.clear_notice();
         self.command_notice.set(
             self.clock
@@ -57,7 +76,7 @@ impl WorkbenchClientUi {
         );
     }
 
-    fn clear_synchronous_link_notice(&mut self) {
+    pub(super) fn clear_synchronous_link_notice(&mut self) {
         self.command_notice.clear_if(|notice| {
             matches!(
                 notice,

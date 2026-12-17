@@ -4,8 +4,9 @@
 // module-layer: workflow
 
 pub mod driver;
+pub mod opening;
 
 pub(crate) use crate::terminal_content::ContentSource as PaintedLinkSource;
 #[cfg(test)]
 pub(crate) use crate::terminal_content::{PaintedRows, SnapshotMember};
-pub(crate) use driver::{Admission, Driver, Notice};
+pub(crate) use driver::{Admission, Driver, Notice, WebRoute};

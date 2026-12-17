@@ -497,6 +497,9 @@ impl<H: ClientHost> WorkbenchClient<H> {
             // ClientView is the single writer of confirmed preferences; the UI receives the
             // owner's values in the same settlement, before any input or paint observes them.
             view.settings_file(&snapshot.file);
+            native.set_link_opening(crate::terminal_link_activation::opening::LinkOpening::of(
+                &snapshot,
+            ));
             view.apply_user_preferences(orchbee_user_settings::values::snapshot_values(&snapshot));
             if let Some(values) = view.user_preferences() {
                 native.apply_user_preferences(values);

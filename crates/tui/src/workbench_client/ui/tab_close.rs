@@ -32,6 +32,7 @@ pub struct DrawReceipt {
     worktree: Option<ModalPresentation<super::WorktreeToken>>,
     panel_prompt: Option<ModalPresentation<PanelCloseConfirmationToken>>,
     workspace_prompt: Option<ModalPresentation<super::WorkspaceCloseToken>>,
+    peek: Option<ModalPresentation<crate::peek_box::PeekToken>>,
     /// The Start Agent picker's exact-episode draw verdict. `Presented` carries the
     /// successful viewport proof; `NotPresented` reports evaluated geometry.
     /// `None` revokes current proof because the picker was absent or covered.
@@ -150,6 +151,7 @@ impl DrawReceipt {
             settings: None,
             panel_prompt: None,
             workspace_prompt: None,
+            peek: None,
             agent_board: None,
             attention: None,
             graphics: Vec::new(),
@@ -178,6 +180,13 @@ impl DrawReceipt {
         prompt: Option<ModalPresentation<super::WorkspaceCloseToken>>,
     ) -> Self {
         self.workspace_prompt = prompt;
+        self
+    }
+    pub(crate) const fn with_peek(
+        mut self,
+        peek: Option<ModalPresentation<crate::peek_box::PeekToken>>,
+    ) -> Self {
+        self.peek = peek;
         self
     }
     /// Whether this draw presented an editable text field and therefore placed
@@ -1016,6 +1025,7 @@ impl WorkbenchClientUi {
         self.after_setup_draw(receipt.setup);
         self.after_worktree_draw(receipt.worktree);
         self.after_agent_board_draw(receipt.agent_board);
+        self.after_peek_draw(receipt.peek);
         if let Some(draw) = receipt.attention {
             self.after_attention_draw(draw);
         }

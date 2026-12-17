@@ -53,6 +53,8 @@ mod panel_contents;
 pub(crate) use panel_contents::{
     ContentCardLabel, ContentMoveLabel, DesktopButton, DesktopUnavailable,
 };
+mod peek_box;
+pub(crate) use peek_box::PeekHint;
 mod presentation;
 mod release_update;
 mod tab_menu;

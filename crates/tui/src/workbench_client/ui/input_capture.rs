@@ -21,7 +21,8 @@ impl WorkbenchClientView<'_> {
             .with_panel_close(self.panel_close_confirmation().is_some())
             .with_tab_close(self.close_confirmation().is_some())
             .with_workspace_close(self.workspace_close_confirmation().is_some())
-            .with_agent_board(self.agent_board().is_some());
+            .with_agent_board(self.agent_board().is_some())
+            .with_peek(self.peek_box().is_some());
         claims
             .with_action_menu(self.action_menu_input_context().is_some())
             .with_popup(self.popup_capture_claim())
@@ -121,6 +122,18 @@ impl WorkbenchClientView<'_> {
                     token: view.token(),
                     phase: view.presentation(),
                     readiness: if view.interactive() {
+                        CaptureReadiness::Interactive
+                    } else {
+                        CaptureReadiness::Recovery
+                    },
+                }))
+            }
+            WorkbenchCaptureOwner::Peek => {
+                let card = self.peek_box()?;
+                Some(CaptureContext::Peek(ConfirmationCaptureContext {
+                    token: card.token,
+                    phase: card.phase,
+                    readiness: if card.interactive() {
                         CaptureReadiness::Interactive
                     } else {
                         CaptureReadiness::Recovery

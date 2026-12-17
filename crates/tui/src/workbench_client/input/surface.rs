@@ -67,6 +67,11 @@ pub enum SurfaceInput<'a> {
         token: crate::workbench_state::workspace_close::WorkspaceCloseToken,
         key: ClientKey,
     },
+    /// A key for the exact open Peek box.
+    Peek {
+        token: crate::peek_box::PeekToken,
+        key: ClientKey,
+    },
     /// A key for the exact Start Agent picker capture episode.
     AgentBoard {
         episode: crate::agent_board::AgentBoardEpisodeToken,

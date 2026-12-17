@@ -136,7 +136,9 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // each Panel's first terminal.
     (WORKBENCH_AREAS, &[]),
     // The Server reads it itself: without it, each Workspace shows without its web pages, and
-    // closing what holds one is refused. The TUI shows a page as a card, as it shows a file.
+    // closing what holds one is refused. The TUI shows a page as a card, as it shows a file, and
+    // reads it through `serves_web_pages` before a clicked web address goes anywhere but the
+    // system browser.
     (WORKBENCH_WEB_PAGES, &[]),
     // The Server reads it itself: without it, a Workspace's Git answer carries no line counts,
     // and its sidebar row shows none.
@@ -170,6 +172,13 @@ pub fn serves(answer: Option<&CapabilitySet>, action: SessionAction) -> bool {
 /// first connection is promoted, the Server's projection is not known yet, so none is offered.
 pub fn serves_area_commands(answer: Option<&CapabilitySet>) -> bool {
     answer.is_some_and(|answer| answer.contains(WORKBENCH_AREAS))
+}
+
+/// Whether the Session serves web pages: opening one beside a terminal, in a floating window or in
+/// a new Tab, and the settings that steer them. Only an answer that lists `workbench-web-pages`
+/// serves them; until then a clicked web address opens in the system browser, as it always did.
+pub fn serves_web_pages(answer: Option<&CapabilitySet>) -> bool {
+    answer.is_some_and(|answer| answer.contains(WORKBENCH_WEB_PAGES))
 }
 
 #[cfg(test)]
