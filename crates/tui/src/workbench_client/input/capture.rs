@@ -59,6 +59,7 @@ pub enum CaptureContext {
     TabClose(ConfirmationCaptureContext<CloseConfirmationToken>),
     WorkspaceClose(ConfirmationCaptureContext<WorkspaceCloseToken>),
     AgentBoard(crate::agent_board::AgentBoardInputContext),
+    Peek(ConfirmationCaptureContext<crate::peek_box::PeekToken>),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

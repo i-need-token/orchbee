@@ -279,6 +279,7 @@ impl Locale {
                 "Couldn't close: the page asks first. Use Desktop.",
                 "没能关闭：网页要先确认，请在桌面端关闭。",
             )),
+            N::PageAddressRefused => Some(self.say("Couldn't open the page.", "没能打开网页。")),
             N::TypingStopped => Some(self.say(
                 "Terminal moved. Click to type here.",
                 "终端已移走，点一下在这里输入。",
@@ -412,6 +413,11 @@ impl Locale {
             N::PageUnsaved => say(
                 "Couldn't close the page: it asks before you leave it. Close it in Desktop.",
                 "没能关闭网页：它要求离开前确认，请在桌面端关闭。",
+            ),
+            N::PageNotOpened => say("Couldn't open the page.", "没能打开网页。"),
+            N::PageAddressRefused => say(
+                "Couldn't open the page: Orchbee can't load that address.",
+                "没能打开网页：Orchbee 无法加载这个地址。",
             ),
             N::TypingStopped => say(
                 "The terminal you were typing in moved. Click to type here.",

@@ -59,6 +59,7 @@ impl WorkbenchClientUi {
         self.held_restore.set_origin(lanes.clone());
         self.machine_placement.set_origin(lanes.clone());
         self.carried_moves.set_origin(lanes.clone());
+        self.peek_boxes.set_origin(lanes.clone());
         self.agent_confirmations.set_origin(lanes.clone());
         self.completion_acknowledgements.set_origin(lanes.clone());
         self.machine_release.set_origin(lanes.clone());

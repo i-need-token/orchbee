@@ -116,6 +116,7 @@ impl WorkbenchClientUi {
             SurfaceInput::WorkspaceClose { token, key } => {
                 self.capture_workspace_close_key(token, key)
             }
+            SurfaceInput::Peek { token, key } => self.capture_peek_key(token, key),
             SurfaceInput::AgentBoard { episode, key } => {
                 self.capture_agent_board_key(episode, &key)
             }

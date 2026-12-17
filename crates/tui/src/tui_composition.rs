@@ -19,6 +19,8 @@ pub enum WorkbenchCaptureOwner {
     TabClose,
     WorkspaceClose,
     AgentBoard,
+    /// The Peek box a clicked web address opened.
+    Peek,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -47,6 +49,7 @@ pub struct CaptureClaims {
     tab_close: bool,
     workspace_close: bool,
     agent_board: bool,
+    peek: bool,
     copy: bool,
 }
 
@@ -101,6 +104,11 @@ impl CaptureClaims {
         self
     }
 
+    pub const fn with_peek(mut self, captured: bool) -> Self {
+        self.peek = captured;
+        self
+    }
+
     pub const fn with_copy(mut self, captured: bool) -> Self {
         self.copy = captured;
         self
@@ -118,6 +126,7 @@ impl CaptureClaims {
             WorkbenchCaptureOwner::TabClose => self.tab_close,
             WorkbenchCaptureOwner::WorkspaceClose => self.workspace_close,
             WorkbenchCaptureOwner::AgentBoard => self.agent_board,
+            WorkbenchCaptureOwner::Peek => self.peek,
         }
     }
 
@@ -174,6 +183,8 @@ pub(crate) const fn project_native_capture(claims: CaptureClaims) -> Option<Work
             Some(WorkbenchCaptureOwner::WorkspaceClose)
         } else if claims.agent_board {
             Some(WorkbenchCaptureOwner::AgentBoard)
+        } else if claims.peek {
+            Some(WorkbenchCaptureOwner::Peek)
         } else {
             None
         }

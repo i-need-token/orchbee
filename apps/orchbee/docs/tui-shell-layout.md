@@ -430,16 +430,38 @@ queue as a selection copy, under no pane, so they survive a focus or Tab change 
 failed or unconfirmed copy. A press anywhere else on the card focuses its Panel, as one on a
 terminal does.
 
-The terminal interface runs no page, so it neither opens a new page nor changes a page's browser
-profile, which Desktop's address bar and the command line do, and its cards offer no system
-browser, since a terminal reached over SSH names no single computer whose browser that would be.
-Its card says where the page shows, and Show in Desktop takes the person there.
+The terminal interface runs no page. It opens one only from a clicked web address, through the
+[Peek box](#peek-box), and never changes a page's browser profile, which Desktop's address bar and
+the command line do. Its cards offer no system browser, since a terminal reached over SSH names no
+single computer whose browser that would be. Its card says where the page shows, and Show in
+Desktop takes the person there.
 
 A Tab that is one page carries the page's title and the page's [machine mark](machines.md#machine-marks),
 and its menu, opened on it alone, offers Copy URL in place of Change machine. Closing the page, by
 its Tab while this window shows it or by its Panel, sends `content.close` and asks nothing here; a
 page that asks before it is left refuses, and the status line says to close it in Desktop, where a
 person answers the page. A Tab this window does not show, or a set of Tabs, closes as Tabs do.
+
+### Peek box
+
+A `Ctrl`+click on a web address that the [link setting](native-mouse-input.md#link-activation)
+sends to Orchbee opens the Peek box, a dialog titled `Open Link`. It names the address without its
+query and fragment and, unless both the clicked terminal's machine and its Workspace are this
+computer, that machine's mark, since the page runs where the terminal does; for an address local
+to a remote machine, `The address is on <machine>, so it opens only in Orchbee.` follows. Then
+`Pages show only in Desktop.` Its hint row reads
+`Esc close │ Enter put beside │ f float │ t new Tab │ b system browser`, the keys that do not fit
+the window going from the last.
+
+`Enter` opens the page in the Panel beside the terminal, `f` in a floating window and `t` in a new
+Tab after the terminal's, each through `content.web.open` with the terminal as its opener and the
+Default browser profile. The box closes as the command goes; once the page lands, the window shows
+its card there unless the person acted meanwhile, and a refusal is a status notice. While a page
+from an earlier box is still on its way, a key that places another says so in the box instead. `b`
+opens the address in the system browser, once; the row leaves it out where the window's host opens
+no system browser, as over SSH, and for an address local to a remote machine. `Esc`, the frame's
+close control and a press outside close the box, since closing it loses nothing, and only a box a
+frame painted takes its other keys.
 
 ### Dragging Panels
 

@@ -17,6 +17,7 @@ pub(crate) enum ControlTarget {
         crate::terminal_find::FindControl,
     ),
     TabClose(crate::workbench_state::CloseConfirmationToken, bool),
+    Peek(crate::peek_box::PeekToken),
     PanelClose(crate::workbench_state::PanelCloseConfirmationToken, bool),
     Rename(crate::workbench_state::rename_draft::RenameDraftToken, bool),
     Setup(
@@ -52,6 +53,7 @@ impl ControlTarget {
             HitTarget::CopyControl { token, control } => Self::Copy(*token, *control),
             HitTarget::FindControl { token, control } => Self::Find(*token, *control),
             HitTarget::TabClose { token, confirm } => Self::TabClose(*token, *confirm),
+            HitTarget::Peek(token) => Self::Peek(*token),
             HitTarget::PanelClose { token, confirm } => Self::PanelClose(*token, *confirm),
             HitTarget::Rename { token, submit } => Self::Rename(*token, *submit),
             HitTarget::Setup { token, control } => Self::Setup(*token, *control),
@@ -110,7 +112,10 @@ pub(crate) fn accepts_sessions(target: &ControlTarget) -> bool {
 pub(crate) fn accepts_confirmation(target: &ControlTarget) -> bool {
     matches!(
         target,
-        ControlTarget::Close(..) | ControlTarget::TabClose(..) | ControlTarget::PanelClose(..)
+        ControlTarget::Close(..)
+            | ControlTarget::TabClose(..)
+            | ControlTarget::PanelClose(..)
+            | ControlTarget::Peek(..)
     )
 }
 
