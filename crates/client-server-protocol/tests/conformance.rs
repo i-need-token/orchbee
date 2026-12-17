@@ -17,6 +17,9 @@ const CORPUS: &str =
 /// Released corpora never change, so the file transfer that came later has a corpus of its own.
 const FILE_TRANSFER_CORPUS: &str =
     include_str!("../../../schemas/client-server/v1/client-server-file-transfer-v1.json");
+/// So has what `workbench-web-pages` adds.
+const WEB_PAGES_CORPUS: &str =
+    include_str!("../../../schemas/client-server/v1/client-server-web-pages-v1.json");
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -45,6 +48,13 @@ struct FileTransferCorpus {
     invalid_messages: Vec<InvalidFixture>,
     valid_file_records: Vec<SendRecordFixture>,
     invalid_file_records: Vec<SendRecordFixture>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct WebPagesCorpus {
+    contract_version: u8,
+    valid_messages: Vec<MessageFixture>,
 }
 
 #[derive(Deserialize)]
@@ -691,12 +701,15 @@ fn read_corpus() -> Result<Corpus, serde_json::Error> {
     let mut corpus: Corpus = serde_json::from_str(CORPUS)?;
     let mut file_transfer: FileTransferCorpus = serde_json::from_str(FILE_TRANSFER_CORPUS)?;
     assert_eq!(file_transfer.contract_version, corpus.contract_version);
+    let mut web_pages: WebPagesCorpus = serde_json::from_str(WEB_PAGES_CORPUS)?;
+    assert_eq!(web_pages.contract_version, corpus.contract_version);
     corpus
         .valid_messages
         .append(&mut corpus.control_observation_messages);
     corpus
         .valid_messages
         .append(&mut file_transfer.valid_messages);
+    corpus.valid_messages.append(&mut web_pages.valid_messages);
     corpus
         .invalid_messages
         .append(&mut file_transfer.invalid_messages);

@@ -317,14 +317,20 @@ controlled terminal only when that terminal follows Host defaults. The fieldless
 
 `semantic-input` submits one encoded Host semantic input record for a Client that lets Host apply
 its own key, mouse and focus encoding. Besides `attachmentId`, `controllerId`, and a `sequence` from
-the same strictly increasing space, it carries `inputKind` (`focus`, `key`, `mouse` or `text`) and
-`payload`: 1 through 16,384 bytes of that record's OBTP request payload as even, lowercase
-hexadecimal. Server bounds and relays the payload without reading it, so OBCS does not restate the
-Host key vocabulary. Worker validates it with the Host codec and replaces its attachment and
-capability fields with the live controller grant; they carry no authority, and a payload the codec
-refuses returns `host-input-invalid` without a terminal effect. `input-accepted` answers it, without
-a byte-count check because the encoding follows terminal modes. A Client with larger text submits
-`paste` instead.
+the same strictly increasing space, it carries `inputKind` (`checked-paste`, `focus`, `key`, `mouse`
+or `text`) and `payload`: 1 through 16,384 bytes of that record's OBTP request payload as even,
+lowercase hexadecimal. Server bounds and relays the payload without reading it, so OBCS does not
+restate the Host key vocabulary. Worker validates it with the Host codec and replaces its attachment
+and capability fields with the live controller grant; they carry no authority, and a payload the
+codec refuses returns `host-input-invalid` without a terminal effect. `input-accepted` answers it,
+without a byte-count check because the encoding follows terminal modes. A Client with larger text
+submits `paste` instead.
+
+A `checked-paste` is part of `workbench-web-pages`: a Client sends it only to a Server whose
+handshake answer lists that name. Its record names the bracketed-paste mode the Client counts on,
+and Host types nothing while its terminal has another one, which the Client reads as
+`host-input-unavailable`. Text from a page goes to an Agent at work this way, so that it arrives as
+one paste or not at all, never as keys a question could take.
 
 The `paste` action is a semantic whole-envelope operation: it submits 1 through 262,144 opaque
 content bytes under the same attachment, controller, and strictly increasing sequence, and Host
@@ -347,11 +353,12 @@ to its bounded input queue), fieldless `host-colors-accepted`, fieldless `outcom
 `host-input-unavailable`, and `unavailable` with reason `server-busy` or
 `terminal-runtime-unavailable`. InputAccepted and Pasted mean complete admission to Host's bounded
 input queue, not that the shell has executed it, except that for a terminal on a remote node the
-Server answers `input` and `semantic-input` with `input-accepted` once it holds them for in-order
-delivery to that node's Worker; a refusal or unknown outcome one of them meets then answers the
-controller's next action instead, which is not carried out. Rejected, Unavailable and OutcomeUnknown may answer
-any action; other outcomes must match the submitted action, and Resize must match its geometry. A
-`pasted` result never answers a non-paste action, and `input-accepted` never answers `paste`.
+Server answers `input` and `semantic-input`, except a `checked-paste`, with `input-accepted` once it
+holds them for in-order delivery to that node's Worker; a refusal or unknown outcome one of them
+meets then answers the controller's next action instead, which is not carried out. Rejected,
+Unavailable and OutcomeUnknown may answer any action; other outcomes must match the submitted
+action, and Resize must match its geometry. A `pasted` result never answers a non-paste action, and
+`input-accepted` never answers `paste`.
 
 Detach or Session loss releases the combined grant before retiring the viewer. There is no separate
 Client release action in this slice. Pending acquisition and cleanup exclude competing grants;
@@ -425,6 +432,8 @@ A released corpus never changes ([frozen fixtures](../connection/README.md#froze
 [`v1/client-server-file-transfer-v1.json`](v1/client-server-file-transfer-v1.json) holds the cases
 of [terminal file transfer](#terminal-file-transfer) in the same shape: its results, malformed
 results, valid and invalid `paste-file` actions, and valid and invalid `OBCF` records.
+[`v1/client-server-web-pages-v1.json`](v1/client-server-web-pages-v1.json) holds the `checked-paste`
+input's.
 
 Run from the repository root:
 

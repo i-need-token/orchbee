@@ -119,11 +119,13 @@ observed but inert. A newly opened generation progresses independently after rep
 Paste inspection retains the original text before replacing unsafe C0/C1 controls with spaces, and
 detects an embedded bracketed-paste terminator in that original text. Multiline text without
 bracketed protection, replaced controls, and embedded terminators require the application-owned
-localized review surface; approval sends only the sanitized text. The review snapshots projected
-bracketed-paste mode and carries that expectation with the semantic input. Terminal Host compares it
-with authoritative Ghostty mode while holding the terminal lock and encodes only on an exact match;
-a mismatch rejects the paste without queue admission or automatic replay so a new paste can be
-inspected against current state.
+localized review surface; approval sends only the sanitized text. The review reads the projected
+bracketed-paste mode, and the paste command carries that mode as `bracketed`. A transport whose
+protocol has no place for it, as a Session's Server connection has none for an ordinary paste, leaves
+it out: Terminal Host then brackets the text by its own mode as it takes the paste, so a mode that
+changed after the review is not noticed. Where the mode does reach Terminal Host, Host compares it
+with its own under the terminal lock, and a difference rejects the paste without queue admission or
+automatic replay.
 When an admitted clipboard event carries files and the host supplies `copiedFileText`, the adapter
 hands the host the event's files while the event is dispatched, the only time they can be read,
 and pastes the text the host returns through the same path, as a file drop does: their paths, or

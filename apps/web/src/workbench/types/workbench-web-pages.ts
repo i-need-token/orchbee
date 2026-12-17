@@ -360,7 +360,7 @@ export interface WorkbenchWebPageReferenceAgent {
 	/** The Agent as its Sidebar row names it: its title, its machine where it has one, its product. */
 	readonly label: string;
 	readonly presentationId: string;
-	/** Whether the Agent waits at its input, the only place a reference goes. */
+	/** Whether the Agent takes a reference now: it waits at its input, works, or reports an error. */
 	readonly ready: boolean;
 	readonly status: WorkbenchAgentStatusView;
 }

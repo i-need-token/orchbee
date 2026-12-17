@@ -418,6 +418,29 @@ describe('openServerTerminalProjection', () => {
 		expect(events.filter((event) => event.kind === 'unavailable')).toEqual([]);
 	});
 
+	// Whoever asked for a checked paste says what became of it, so none may stay unanswered.
+	it('says that a checked paste the Host refused, or that never went, was not typed', async () => {
+		const server = new ScriptedServer((request) =>
+			request.action.inputKind === 'checked-paste'
+				? { kind: 'rejected', reason: 'host-input-unavailable' }
+				: accepted(request),
+		);
+		const { events, projection } = await open(server);
+		await settled(() => server.controlRequests.some((r) => r.action.kind === 'resize'));
+
+		await expect(projection.transport.pasteBracketed?.('a reference')).resolves.toBe(false);
+		const paste = server.controlRequests.find((r) => r.action.inputKind === 'checked-paste');
+		// The record's flags follow its attachment and revision: the Host types it only bracketed.
+		expect(Buffer.from(String(paste?.action['payload']), 'hex').readUInt32LE(24)).toBe(1);
+		expect(events.filter((event) => event.kind === 'failure')).toEqual([]);
+
+		server.holdControl = new Promise(() => undefined);
+		projection.transport.send(textInput(projection, 'a'));
+		const waiting = projection.transport.pasteBracketed?.('a reference');
+		await projection.close();
+		await expect(waiting).resolves.toBe(false);
+	});
+
 	it('stops waiting on input a Server does not answer', async () => {
 		const server = new ScriptedServer(accepted);
 		const { projection } = await open(server);

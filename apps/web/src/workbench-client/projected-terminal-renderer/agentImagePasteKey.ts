@@ -8,6 +8,11 @@ export type TerminalAgentSystem = 'linux' | 'macos' | 'windows';
  * terminal at each paste.
  */
 export interface ProjectedTerminalPasteRoute {
+	/**
+	 * Whether the Session's Server can have the terminal's Host refuse a paste that its program would
+	 * not take as one bracketed paste.
+	 */
+	readonly checkedPastes: boolean;
 	/** Whether files copied in a file manager type their paths: only a terminal here opens them. */
 	readonly copiedFilePaths: boolean;
 	/** The key an image alone sends: the one the Agent in the terminal pastes a clipboard image on. */

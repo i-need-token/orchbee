@@ -194,6 +194,7 @@ pub(super) fn encode_request(request: &TerminalControlRequest) -> Vec<u8> {
                 SemanticInputKind::Key => 2,
                 SemanticInputKind::Mouse => 3,
                 SemanticInputKind::Text => 4,
+                SemanticInputKind::CheckedPaste => 5,
             });
             bytes.extend(
                 u16::try_from(input.payload().len())
@@ -276,6 +277,7 @@ pub(super) fn decode_request(bytes: &[u8]) -> Result<TerminalControlRequest, Pro
                 2 => SemanticInputKind::Key,
                 3 => SemanticInputKind::Mouse,
                 4 => SemanticInputKind::Text,
+                5 => SemanticInputKind::CheckedPaste,
                 _ => return Err(ProtocolError::InvalidPayload),
             };
             let length = usize::from(reader.read_u16()?);

@@ -810,6 +810,7 @@ export async function startProjectedTerminalRenderer(
 	const takeFileDrop = platformEffects.takeFileDrop;
 	const transferFiles = transport.transferFiles?.bind(transport);
 	const pasteFile = transport.pasteFile?.bind(transport);
+	const pasteBracketed = transport.pasteBracketed?.bind(transport);
 	const fileTransferStatus = {
 		hideSending: () => {
 			slowFileTransfers -= 1;
@@ -1156,6 +1157,14 @@ export async function startProjectedTerminalRenderer(
 					},
 				},
 				openFile: workbenchHost?.openFile,
+				pasteBracketed:
+					readPasteRoute === undefined || pasteBracketed === undefined
+						? undefined
+						: async (text) => {
+								if (!readPasteRoute().checkedPastes || !(await pasteBracketed(text))) return false;
+								workbenchHost?.onTerminalEdit?.();
+								return true;
+							},
 				platformEffects,
 				reportResult: reportActionResult,
 				runtime: actionRuntime,

@@ -167,7 +167,10 @@ type SemanticInputCommand = Extract<
  * fails is reported and the next one runs, so it cannot stall every step behind it.
  */
 class SerialSteps {
-	readonly #queue: (() => Promise<void>)[] = [];
+	readonly #queue: {
+		readonly dropped: (() => void) | undefined;
+		readonly run: () => Promise<void>;
+	}[] = [];
 	#onIdle: (() => void) | null = null;
 	#running = false;
 
@@ -175,13 +178,14 @@ class SerialSteps {
 		return this.#queue.length;
 	}
 
-	push(step: () => Promise<void>): void {
-		this.#queue.push(step);
+	/** `dropped` hears that the queue was cleared before the step began. */
+	push(run: () => Promise<void>, dropped?: () => void): void {
+		this.#queue.push({ dropped, run });
 		if (!this.#running) void this.#run();
 	}
 
 	clear(): void {
-		this.#queue.length = 0;
+		for (const { dropped } of this.#queue.splice(0)) dropped?.();
 	}
 
 	/** Calls back once no step is left to run, which may be at once. */
@@ -194,7 +198,7 @@ class SerialSteps {
 		this.#running = true;
 		for (let step = this.#queue.shift(); step !== undefined; step = this.#queue.shift()) {
 			try {
-				await step();
+				await step.run();
 			} catch (error) {
 				reportContainedClientFault(new ContainedClientFault('terminal-step', error));
 			}
@@ -212,8 +216,8 @@ function delay(milliseconds: number): Promise<void> {
 
 type FailureContext = Pick<ProjectedTerminalFailure, 'operation' | 'requestSequence'>;
 
-/** A file paste is input that no renderer command carries. */
-const FILE_PASTE_FAILURE: FailureContext = { operation: 'input' };
+/** A paste that no renderer command carries is input all the same. */
+const PASTE_FAILURE: FailureContext = { operation: 'input' };
 
 function failureContext(command: ProjectedTerminalCommand): FailureContext {
 	switch (command.kind) {
@@ -783,34 +787,75 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 	 * paste events, the Worker holds no such file, or this window has no control; any other refusal
 	 * reports as an input's does and settles `true`, so the paste never goes twice.
 	 */
-	pasteFile(path: string, mediaType: ProjectedTerminalPasteFileMediaType): Promise<boolean> {
+	async pasteFile(path: string, mediaType: ProjectedTerminalPasteFileMediaType): Promise<boolean> {
 		const { attachmentId } = this.#bootstrap;
+		const settlement = await this.#submitPaste((controllerId, sequence) => ({
+			attachmentId,
+			controllerId,
+			kind: 'paste-file',
+			mediaType,
+			path,
+			sequence,
+		}));
+		return settlement !== 'declined';
+	}
+
+	/**
+	 * Pastes text only while the terminal's program has bracketed paste on. The Host decides that as
+	 * it takes the text, so a program that turned it off since the last frame gets nothing. Settles
+	 * `false` whenever nothing was typed.
+	 */
+	async pasteBracketed(text: string): Promise<boolean> {
+		const { attachmentId } = this.#bootstrap;
+		const encoded = encodeInputRequest(MessageKind.pasteInput, {
+			attachmentId,
+			bracketed: true,
+			capabilityRevision: CanonicalUint64TextSchema.parse(this.#capabilityRevision.toString()),
+			text,
+		});
+		if (!encoded.ok || encoded.value.byteLength > MAXIMUM_SEMANTIC_INPUT_BYTES) return false;
+		const payload = bytesToLowercaseHex(encoded.value);
+		const settlement = await this.#submitPaste((controllerId, sequence) => ({
+			attachmentId,
+			controllerId,
+			inputKind: 'checked-paste',
+			kind: 'semantic-input',
+			payload,
+			sequence,
+		}));
+		return settlement === 'taken';
+	}
+
+	/**
+	 * Submits a paste that no renderer command carries, in order behind the input before it.
+	 * `declined` means that nothing was typed and nobody was told: this window has no control, or the
+	 * terminal's Host turned down this paste. `refused` means that nothing was typed for another
+	 * reason, which reported as an input's does. `taken` means that it was typed, or that it may have
+	 * been, which reported too.
+	 */
+	#submitPaste(
+		action: (controllerId: string, sequence: string) => ClientServerControlAction,
+	): Promise<'declined' | 'refused' | 'taken'> {
 		return new Promise((resolve) => {
+			const decline = (): void => resolve('declined');
 			if (
 				this.#closed ||
 				this.#closing !== null ||
 				this.#controlSteps.length >= MAXIMUM_QUEUED_COMMANDS
 			) {
-				resolve(false);
+				decline();
 				return;
 			}
 			this.#controlSteps.push(async () => {
 				const controllerId = this.#controllerId;
 				if (this.#closed || controllerId === null) {
-					resolve(false);
+					decline();
 					return;
 				}
 				try {
 					const outcome = await this.#submitControl(() =>
 						encodeClientServerRequest({
-							action: {
-								attachmentId,
-								controllerId,
-								kind: 'paste-file',
-								mediaType,
-								path,
-								sequence: (this.#nextControlSequence++).toString(),
-							},
+							action: action(controllerId, (this.#nextControlSequence++).toString()),
 							kind: 'terminal.control',
 							requestId: createClientServerRequestId(),
 						}),
@@ -819,16 +864,19 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 						outcome.kind === 'rejected' &&
 						(outcome.reason === 'host-input-unavailable' || outcome.reason === 'host-input-invalid')
 					) {
-						resolve(false);
+						decline();
 						return;
 					}
-					this.#settleControlIn(FILE_PASTE_FAILURE, true, outcome);
+					this.#settleControlIn(PASTE_FAILURE, true, outcome);
+					resolve(
+						outcome.kind === 'rejected' || outcome.kind === 'unavailable' ? 'refused' : 'taken',
+					);
 				} catch (error) {
-					this.#reportIn(FILE_PASTE_FAILURE, error);
+					this.#reportIn(PASTE_FAILURE, error);
+					resolve(error instanceof ServerStreamRefusedError ? 'refused' : 'taken');
 				}
-				resolve(true);
 				this.#pollAfterProgress();
-			});
+			}, decline);
 		});
 	}
 

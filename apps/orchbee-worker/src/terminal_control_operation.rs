@@ -417,8 +417,9 @@ fn apply(
                     "input-backpressure" => Rejection::HostInputBackpressure,
                     "invalid-phase" => Rejection::HostInputUnavailable,
                     // The program turned paste events off before the file arrived, so the Client
-                    // pastes it the way it would without them.
-                    "input-mode-changed" if matches!(request.action, Action::PasteFile { .. }) => {
+                    // pastes it the way it would without them. Or its bracketed-paste mode is not
+                    // the one a checked paste counts on, so the Client types nothing instead.
+                    "input-mode-changed" if names_a_mode(&request.action) => {
                         Rejection::HostInputUnavailable
                     }
                     _ => Rejection::HostRejected,
@@ -509,6 +510,18 @@ fn apply(
         | Action::HostColors { .. } => unreachable!("effect action matched"),
     }
 }
+/// Whether a paste names the mode of its program it is for, so a Host in another mode refuses it
+/// and its Client decides what happens instead.
+fn names_a_mode(action: &Action) -> bool {
+    match action {
+        Action::PasteFile { .. } => true,
+        Action::SemanticInput { input, .. } => {
+            input.kind() == orchbee_capability_node_protocol::SemanticInputKind::CheckedPaste
+        }
+        _ => false,
+    }
+}
+
 /// Validates a Client's semantic record with the Host codec and rebinds it to the live grant, so
 /// the Client's attachment and capability fields carry no authority.
 fn controlled_semantic_input(
@@ -518,6 +531,7 @@ fn controlled_semantic_input(
 ) -> Option<InputMessage> {
     use orchbee_capability_node_protocol::SemanticInputKind as Kind;
     let kind = match input.kind() {
+        Kind::CheckedPaste => orchbee_terminal_protocol::PASTE_INPUT_KIND,
         Kind::Focus => orchbee_terminal_protocol::FOCUS_INPUT_KIND,
         Kind::Key => orchbee_terminal_protocol::KEY_INPUT_KIND,
         Kind::Mouse => orchbee_terminal_protocol::MOUSE_INPUT_KIND,
@@ -537,6 +551,10 @@ fn controlled_semantic_input(
             input.attachment_id = attachment_id;
             input.capability_revision = capability_revision;
         }
+        InputMessage::PasteInput(input) => {
+            input.attachment_id = attachment_id;
+            input.capability_revision = capability_revision;
+        }
         InputMessage::TextInput(input) => {
             input.attachment_id = attachment_id;
             input.capability_revision = capability_revision;
@@ -544,7 +562,6 @@ fn controlled_semantic_input(
         // The kind above selected this codec; any other shape cannot reach here.
         InputMessage::WriteInput(_)
         | InputMessage::InputAccepted(_)
-        | InputMessage::PasteInput(_)
         | InputMessage::PasteAutoInput(_)
         | InputMessage::PromptLineInput(_)
         | InputMessage::ScreenGatedKeyInput(_)

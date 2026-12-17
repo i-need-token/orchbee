@@ -12,7 +12,11 @@ import {
 import { webPageMessages } from '@orchbee/i18n';
 
 import { executePreparedDescendantAction } from '../actions/executePreparedDescendantAction';
-import { TERMINAL_ACTION_IDS, terminalActionScopeId } from '../actions/terminal-action-contracts';
+import {
+	TERMINAL_ACTION_IDS,
+	terminalActionScopeId,
+	type WorkbenchTerminalTextInput,
+} from '../actions/terminal-action-contracts';
 import {
 	WORKBENCH_ACTION_IDS,
 	workbenchWebPageReferenceCopyInput,
@@ -20,6 +24,12 @@ import {
 	type WorkbenchActionCatalog,
 } from '../actions/workbench-action-ids';
 import type { WorkbenchWebPagePicked, WorkbenchWebPages } from '../types/workbench-web-pages';
+
+/**
+ * How an Agent takes a reference: as a paste into the input it waits at, or, while a question may
+ * come up any moment, as a paste its terminal's Host types only as one bracketed paste.
+ */
+export type WebPageReferenceWay = 'bracketed-paste' | 'paste';
 
 interface RegisterWebPageReferenceActionsOptions {
 	readonly clipboard: Pick<Clipboard, 'writeText'>;
@@ -41,8 +51,8 @@ interface RegisterWebPageReferenceActionsOptions {
 	/** Shows the Agent's terminal and gives it the keyboard; false where the shown Workspace lacks it. */
 	readonly show: (presentationId: string) => boolean;
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
-	/** Whether the shown Workspace holds the Agent of the terminal, and the Agent waits at its input. */
-	readonly waiting: (presentationId: string) => boolean;
+	/** How the Agent of the terminal takes a reference now; null where the shown Workspace has none. */
+	readonly way: (presentationId: string) => WebPageReferenceWay | null;
 	readonly webPages: Pick<WorkbenchWebPages, 'reference'> | undefined;
 }
 
@@ -53,8 +63,8 @@ const HIDDEN: ActionAvailability = { kind: 'hidden' };
 const COMPLETED: ActionResult<void> = { kind: 'completed' };
 /** The page or the Agent's terminal is gone, or the Peek's page did not move. */
 const SCOPE_CHANGED: ActionResult<void> = { code: 'scope-changed', kind: 'blocked' };
-/** The Agent no longer waits at its input, so nothing was typed into its terminal. */
-const NOT_AT_INPUT: ActionResult<void> = { code: 'agent-not-at-input', kind: 'blocked' };
+/** The Agent takes no reference now, so nothing was typed into its terminal. */
+const NOT_TAKEN: ActionResult<void> = { code: 'reference-not-taken', kind: 'blocked' };
 /** Desktop did not answer for the element, as when the window ended. */
 const UNANSWERED: ActionResult<void> = {
 	failure: { code: 'reference-unanswered' },
@@ -70,18 +80,18 @@ const INSERT_WAIT_MILLISECONDS = 5000;
 /** How often it looks again meanwhile, since a terminal that attaches registers nothing new. */
 const INSERT_POLL_MILLISECONDS = 200;
 
-/** The terminal's own insert of `text`, once it takes input; null before. */
+/** The terminal's own insert of `input`, once it takes input; null before. */
 function findInsertion(
 	runtime: ActionRuntime,
 	invocation: ActionInvocation,
 	presentationId: string,
-	text: string,
+	input: WorkbenchTerminalTextInput,
 ): PreparedActionInvocation | null {
 	const terminalScope = terminalActionScopeId(presentationId);
 	const found = runtime
 		.discover(invocation, {
 			includeDescendants: true,
-			inputByActionId: { [TERMINAL_ACTION_IDS.insertText]: { text } },
+			inputByActionId: { [TERMINAL_ACTION_IDS.insertText]: input },
 		})
 		.find(
 			(result) =>
@@ -120,11 +130,12 @@ async function awaitInsertion(
 
 /**
  * A reference to an element the person picked in a page: Send Reference types it into the input of
- * an Agent of the shown Workspace, with no Enter, only while the Agent waits there, as checked
- * before anything moves and again right before it types. The Peek's page first moves into the Panel
- * beside that Agent; then the Agent's terminal shows and takes the keyboard, and the reference goes in
- * as a paste of it with a space after, so the person goes on writing. Copy Reference copies one made
- * before, whatever became of its page.
+ * an Agent of the shown Workspace, with no Enter, only while the Agent takes one, as checked before
+ * anything moves and again right before it types. The Peek's page first moves into the Panel beside
+ * that Agent; then the Agent's terminal shows and takes the keyboard, and the reference goes in as a
+ * paste of it with a space after, so the person goes on writing. The page chose the reference's
+ * words, so to an Agent that may ask something meanwhile it goes as one bracketed paste or not at
+ * all. Copy Reference copies one made before, whatever became of its page.
  */
 export function registerWebPageReferenceActions({
 	clipboard,
@@ -135,7 +146,7 @@ export function registerWebPageReferenceActions({
 	scope,
 	show,
 	typedRuntime,
-	waiting,
+	way,
 	webPages,
 }: RegisterWebPageReferenceActionsOptions): readonly ActionDisposable[] {
 	return [
@@ -150,7 +161,7 @@ export function registerWebPageReferenceActions({
 				},
 				getAvailability: (_context, input) => {
 					if (webPages === undefined || !holds(input.contentId)) return HIDDEN;
-					return waiting(input.presentationId) ? ENABLED : DISABLED;
+					return way(input.presentationId) === null ? DISABLED : ENABLED;
 				},
 				handler: {
 					execute: async (context, input) => {
@@ -161,7 +172,7 @@ export function registerWebPageReferenceActions({
 						const reference = format(contentId, picked, answer.element);
 						if (reference === null) return SCOPE_CHANGED;
 						if (context.signal.aborted) return { kind: 'cancelled' };
-						if (!waiting(presentationId)) return NOT_AT_INPUT;
+						if (way(presentationId) === null) return NOT_TAKEN;
 						// The page goes beside the Agent first, so the person sees both the page and the input.
 						if (inPeek(contentId)) {
 							const moved = await typedRuntime.execute(
@@ -174,15 +185,20 @@ export function registerWebPageReferenceActions({
 						}
 						if (!show(presentationId)) return SCOPE_CHANGED;
 						const text = `${reference} `;
-						const insertion = await awaitInsertion(
-							() => findInsertion(runtime, { scope, source: context.source }, presentationId, text),
-							context.signal,
-						);
+						const find = (typed: WorkbenchTerminalTextInput): PreparedActionInvocation | null =>
+							findInsertion(runtime, { scope, source: context.source }, presentationId, typed);
+						const paste = await awaitInsertion(() => find({ text }), context.signal);
 						if (context.signal.aborted) return { kind: 'cancelled' };
+						if (paste === null) return TERMINAL_UNAVAILABLE;
+						// Nothing goes into an Agent that asks something by now, nor into a shell after it.
+						const now = way(presentationId);
+						if (now === null) return NOT_TAKEN;
+						const insertion = now === 'paste' ? paste : find({ bracketed: true, text });
 						if (insertion === null) return TERMINAL_UNAVAILABLE;
-						// Typing never goes into an Agent that left its input meanwhile, nor a shell after it.
-						if (!waiting(presentationId)) return NOT_AT_INPUT;
-						return await executePreparedDescendantAction(context, runtime, insertion);
+						const inserted = await executePreparedDescendantAction(context, runtime, insertion);
+						return inserted.kind === 'blocked' && inserted.code === 'paste-refused'
+							? NOT_TAKEN
+							: inserted;
 					},
 				},
 				id: WORKBENCH_ACTION_IDS.sendWebPageReference,

@@ -487,6 +487,10 @@ fn report_batches_preserve_done_but_real_keys_text_and_mixed_input_acknowledge()
         ),
         (orchbee_client_server_protocol::SemanticInputKind::Key, true),
         (
+            orchbee_client_server_protocol::SemanticInputKind::CheckedPaste,
+            true,
+        ),
+        (
             orchbee_client_server_protocol::SemanticInputKind::Text,
             true,
         ),

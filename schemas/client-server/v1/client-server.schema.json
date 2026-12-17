@@ -1502,7 +1502,7 @@
 							"$ref": "#/$defs/projectionPositive"
 						},
 						"inputKind": {
-							"enum": ["focus", "key", "mouse", "text"]
+							"enum": ["checked-paste", "focus", "key", "mouse", "text"]
 						},
 						"payload": {
 							"$ref": "#/$defs/semanticInputPayload"

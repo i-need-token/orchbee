@@ -177,12 +177,16 @@ pub(super) fn execute<'service>(
         _ => {}
     }
     // Over a remote node's wire each Input would wait out the link's round trip before the
-    // Client sends the next, so the Server answers it once the wire holds it in order.
+    // Client sends the next, so the Server answers it once the wire holds it in order. A checked
+    // paste waits for its own answer, because its Client acts on the Host's refusal.
     let answered_ahead = viewer.pushed().is_some()
-        && matches!(
-            request.action(),
-            Action::Input { .. } | Action::SemanticInput { .. }
-        );
+        && match request.action() {
+            Action::Input { .. } => true,
+            Action::SemanticInput { input_kind, .. } => {
+                *input_kind != orchbee_client_server_protocol::SemanticInputKind::CheckedPaste
+            }
+            _ => false,
+        };
     let Some(controller) = viewer.controller.as_mut() else {
         return rejected(Rejected::NotController);
     };
@@ -266,6 +270,9 @@ pub(super) fn execute<'service>(
                 }
                 orchbee_client_server_protocol::SemanticInputKind::Mouse => {
                     orchbee_capability_node_protocol::SemanticInputKind::Mouse
+                }
+                orchbee_client_server_protocol::SemanticInputKind::CheckedPaste => {
+                    orchbee_capability_node_protocol::SemanticInputKind::CheckedPaste
                 }
                 orchbee_client_server_protocol::SemanticInputKind::Text => {
                     orchbee_capability_node_protocol::SemanticInputKind::Text
@@ -892,6 +899,7 @@ fn acknowledges_input(action: &Action) -> bool {
         Action::SemanticInput { input_kind, .. } => matches!(
             input_kind,
             orchbee_client_server_protocol::SemanticInputKind::Key
+                | orchbee_client_server_protocol::SemanticInputKind::CheckedPaste
                 | orchbee_client_server_protocol::SemanticInputKind::Text
         ),
         _ => false,

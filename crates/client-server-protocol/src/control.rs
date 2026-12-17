@@ -119,6 +119,9 @@ pub const MAXIMUM_SEMANTIC_INPUT_BYTES: usize = 16 * 1024;
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum SemanticInputKind {
+    /// A paste that names the bracketed-paste mode its Client counts on, which the Host types only
+    /// in that mode. Part of `workbench-web-pages`.
+    CheckedPaste,
     Focus,
     Key,
     Mouse,
