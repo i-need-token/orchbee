@@ -1,3 +1,4 @@
+import { FILE_BAR_WIDTH } from '../../file-bar';
 import {
 	listDockedAreaContexts,
 	type WorkbenchDockedArea,
@@ -345,18 +346,18 @@ function placeDockedAreas(
 }
 
 /**
- * The least width a part of the layout takes for each Area of Tabs in it, folded or not, to keep its
+ * The least width a part of the layout takes for each Area of Tabs a window shows of it to keep its
  * least width at the layout's shares, the File Bar left out; null where nothing in it is left.
  */
-function leastDockedWidth(node: WorkbenchDockedArea): number | null {
+function leastDockedWidth(node: WorkbenchDockedArea, hidden: ReadonlySet<string>): number | null {
 	switch (node.kind) {
 		case 'tabs':
-			return WORKBENCH_AREA_MINIMUM.width;
+			return hidden.has(node.terminalContextId) ? null : WORKBENCH_AREA_MINIMUM.width;
 		case 'file-bar':
 			return null;
 		case 'split': {
-			const first = leastDockedWidth(node.first);
-			const second = leastDockedWidth(node.second);
+			const first = leastDockedWidth(node.first, hidden);
+			const second = leastDockedWidth(node.second, hidden);
 			if (first === null || second === null) return first ?? second;
 			if (node.orientation === 'vertical') return Math.max(first, second);
 			return Math.ceil(Math.max(first / node.ratio, second / (1 - node.ratio)) + AREA_DIVIDER_SIZE);
@@ -364,33 +365,61 @@ function leastDockedWidth(node: WorkbenchDockedArea): number | null {
 	}
 }
 
-/** The split that holds the File Bar beside a neighbor, where it keeps its own width; null for none. */
-function fileBarSplit(node: WorkbenchDockedArea): WorkbenchDockedSplit | null {
+/** What a part of the layout shows in a window: Areas of Tabs, the File Bar without any, or neither. */
+function shownPart(
+	node: WorkbenchDockedArea,
+	hidden: ReadonlySet<string>,
+): 'areas' | 'file-bar' | 'nothing' {
+	switch (node.kind) {
+		case 'tabs':
+			return hidden.has(node.terminalContextId) ? 'nothing' : 'areas';
+		case 'file-bar':
+			return 'file-bar';
+		case 'split': {
+			const first = shownPart(node.first, hidden);
+			const second = shownPart(node.second, hidden);
+			if (first === 'areas' || second === 'areas') return 'areas';
+			return first === 'nothing' ? second : first;
+		}
+	}
+}
+
+/** The File Bar side by side with the Areas of Tabs a window shows, where it keeps its own width. */
+interface WorkbenchFileBarSplit {
+	/** The part of the layout beside it. */
+	readonly neighbor: WorkbenchDockedArea;
+	/** The least width at which each Area shown there keeps its own at the layout's shares. */
+	readonly neighborMinimumWidth: number;
+	/** Its side of the two, which it opens from when it steps aside. */
+	readonly side: 'left' | 'right';
+	readonly split: WorkbenchDockedSplit;
+}
+
+/**
+ * The split between the File Bar and the Areas of Tabs a window shows beside it: the one that holds
+ * it, or the next one out while the window leaves out every Area there, whose room it takes. Null
+ * where it stands above or below them.
+ */
+export function findFileBarSplit(
+	node: WorkbenchDockedArea,
+	hidden: ReadonlySet<string>,
+): WorkbenchFileBarSplit | null {
 	if (node.kind !== 'split') return null;
-	if (holdsFileBar(node)) return node.orientation === 'horizontal' ? node : null;
-	return fileBarSplit(node.first) ?? fileBarSplit(node.second);
-}
-
-/**
- * The least width of the part of the layout beside the File Bar, which it docks only beside: wide
- * enough for each Area of Tabs there to keep its least width at the layout's shares. Folded Areas
- * count too, so the File Bar steps aside before any Area folds and docks again only once none would.
- * Null where the File Bar has no neighbor side by side.
- */
-export function leastWidthBesideFileBar(layout: WorkbenchDockedArea): number | null {
-	const split = fileBarSplit(layout);
-	if (split === null) return null;
-	return leastDockedWidth(split.first.kind === 'file-bar' ? split.second : split.first);
-}
-
-/**
- * The side the File Bar stands on beside its neighbor, wherever the layout holds it, which it opens
- * from when it steps aside; null where it stands beside none side by side.
- */
-export function fileBarSide(layout: WorkbenchDockedArea): 'left' | 'right' | null {
-	const split = fileBarSplit(layout);
-	if (split === null) return null;
-	return split.first.kind === 'file-bar' ? 'left' : 'right';
+	const first = shownPart(node.first, hidden);
+	const second = shownPart(node.second, hidden);
+	const between =
+		(first === 'areas' && second === 'file-bar') || (first === 'file-bar' && second === 'areas');
+	if (!between) {
+		return findFileBarSplit(node.first, hidden) ?? findFileBarSplit(node.second, hidden);
+	}
+	if (node.orientation === 'vertical') return null;
+	const neighbor = first === 'areas' ? node.first : node.second;
+	return {
+		neighbor,
+		neighborMinimumWidth: leastDockedWidth(neighbor, hidden) ?? WORKBENCH_AREA_MINIMUM.width,
+		side: first === 'areas' ? 'right' : 'left',
+		split: node,
+	};
 }
 
 /** A part of the layout without the File Bar and the Areas of Tabs left out; null where none is left. */
@@ -572,19 +601,17 @@ function placeShownAreas(
 }
 
 /**
- * The docked Areas of Tabs a window folds to fit the room it has for them, the File Bar stepped aside
- * first. The Areas shrink by the layout's shares, which stay as they are; while one is narrower or
- * lower than its least size, the one farthest from the kept Area folds, its room going to its
- * neighbor. The kept Area, the one the keys act on, never folds; without one the first is kept.
+ * The docked Areas of Tabs a window folds to fit the room it has for them without the File Bar. The
+ * Areas shrink by the layout's shares, which stay as they are; while one is narrower or lower than
+ * its least size, the one farthest from the kept Area folds, its room going to its neighbor. The kept
+ * Area, the one the keys act on, never folds; without one the first is kept.
  */
-export function foldDockedAreas(
+function foldDockedAreas(
 	layout: WorkbenchDockedArea,
 	room: { readonly height: number; readonly width: number },
 	kept: string | null,
 ): ReadonlySet<string> {
 	const folded = new Set<string>();
-	// A room not measured yet folds nothing.
-	if (room.width <= 0 || room.height <= 0) return folded;
 	const areas = listDockedAreaContexts(layout);
 	const keptId = kept !== null && areas.includes(kept) ? kept : areas[0];
 	for (;;) {
@@ -616,4 +643,38 @@ export function foldDockedAreas(
 		if (farthest === null) return folded;
 		folded.add(farthest.id);
 	}
+}
+
+/** What a window shows of a docked layout in the room it has. */
+export interface WorkbenchDockedArrangement {
+	/** Whether the File Bar docks where the layout holds it; else it steps aside. */
+	readonly fileBarDocks: boolean;
+	/** The docked Areas of Tabs the window folds. */
+	readonly folded: ReadonlySet<string>;
+}
+
+/**
+ * Fits a docked layout into a window's room. The File Bar gives way before an Area of Tabs folds, so
+ * the Areas fold only as far as they must without it. It docks wherever those left keep their least
+ * width beside it at its narrowest, so it also comes back once a fold made the room. The room, the
+ * layout and the kept Area alone decide, so a window shows the same at one width, however it came to
+ * it. Above or below the Areas it takes none of their width and always docks.
+ */
+export function arrangeDockedAreas(
+	layout: WorkbenchDockedArea,
+	room: { readonly height: number; readonly width: number },
+	kept: string | null,
+): WorkbenchDockedArrangement {
+	// A room not measured yet takes the whole layout.
+	if (room.width <= 0 || room.height <= 0) return { fileBarDocks: true, folded: new Set() };
+	const folded = foldDockedAreas(layout, room, kept);
+	const beside = findFileBarSplit(layout, folded);
+	if (beside === null) return { fileBarDocks: true, folded };
+	// Docked, it shares the room its neighbor has without it.
+	const places = placeShownAreas(layout, room, folded);
+	const shared = listDockedAreaContexts(beside.neighbor).flatMap((id) => places.get(id) ?? []);
+	const start = Math.min(...shared.map(({ x }) => x));
+	const end = Math.max(...shared.map(({ width, x }) => x + width));
+	const width = end - start - AREA_DIVIDER_SIZE - beside.neighborMinimumWidth;
+	return { fileBarDocks: width >= FILE_BAR_WIDTH.minimum, folded };
 }
