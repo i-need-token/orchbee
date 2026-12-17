@@ -220,6 +220,7 @@ fn classify_command_result(
                         | WorkbenchRejectionReason::RevisionExhausted
                         | WorkbenchRejectionReason::RequestIdentityConflict
                         | WorkbenchRejectionReason::ContentUnsaved
+                        | WorkbenchRejectionReason::PageUnsaved
                 ) =>
         {
             Ok(WorkbenchPanelCloseSubmission::DefinitePrecommit(

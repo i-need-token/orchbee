@@ -87,6 +87,8 @@ fn close_preserves_every_action_compatible_precommit_on_the_same_carrier() -> Te
         WorkbenchRejectionReason::ResourceLimit,
         WorkbenchRejectionReason::RevisionExhausted,
         WorkbenchRejectionReason::RequestIdentityConflict,
+        WorkbenchRejectionReason::ContentUnsaved,
+        WorkbenchRejectionReason::PageUnsaved,
     ] {
         outcomes.push(WorkbenchCommandOutcome::Rejected {
             revision: WorkbenchRevision::new(99),
