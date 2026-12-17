@@ -939,6 +939,35 @@ export function Workbench({
 		webPageMenu,
 		webPageProfiles,
 	]);
+	// The Workbench's own row of a Tab Group's menu, in the row of any Area: Move group to, which lists
+	// where the whole group can go. Each Area keeps its function, as for a Tab's rows.
+	const groupMoveGroups = view.tabMoves?.groupMoveGroups;
+	const groupMenuItemsOf = React.useMemo((): ((
+		terminalContextId: string,
+	) => ((groupId: string) => React.ReactNode) | undefined) => {
+		if (groupMoveGroups === undefined) return () => undefined;
+		const label = intl.formatMessage(workbenchTabMessages.tabMoveGroupMenu);
+		const byArea = new Map<string, (groupId: string) => React.ReactNode>();
+		return (terminalContextId) => {
+			const known = byArea.get(terminalContextId);
+			if (known !== undefined) return known;
+			const items = (groupId: string): React.ReactNode => (
+				<WorkbenchActionContextMenuItems
+					entries={[
+						{
+							groups: groupMoveGroups(terminalContextId, groupId, 'context-menu'),
+							icon: 'arrow-swap',
+							id: 'move-group',
+							kind: 'submenu',
+							label,
+						},
+					]}
+				/>
+			);
+			byArea.set(terminalContextId, items);
+			return items;
+		};
+	}, [groupMoveGroups, intl]);
 	// The keyboard's Move to menu of a Tab of this Area, open below the Tab in its row; a Tab that left
 	// the Area closes it.
 	// Each docked Area's menu among several, the same function for an Area across renders.
@@ -1260,6 +1289,7 @@ export function Workbench({
 						/>
 					) : undefined
 				}
+				groupMenuItems={groupMenuItemsOf(terminalContextId)}
 				moveMenu={tabMoveMenuOf(context)}
 				tabMenuItems={tabMenuItemsOf(terminalContextId)}
 				tabTitleMarks={tabTitleMarks}
@@ -1341,6 +1371,7 @@ export function Workbench({
 				tabModel={context.tabModel}
 				statusAdornments={agentPresentation.tabStatusAdornments}
 				tabIdentityIcons={agentPresentation.tabIdentityIcons}
+				groupMenuItems={groupMenuItemsOf(terminalContextId)}
 				moveMenu={tabMoveMenuOf(context)}
 				tabMenuItems={tabMenuItemsOf(terminalContextId)}
 				tabTitleMarks={tabTitleMarks}
@@ -1874,6 +1905,7 @@ export function Workbench({
 					open={tabListShown}
 					parentActionScope={view.actionScope}
 					statusAdornments={agentPresentation.tabStatusAdornments}
+					groupMenuItems={groupMenuItemsOf(terminalContext.terminalContextId)}
 					tabMenuItems={tabMenuItemsOf(terminalContext.terminalContextId)}
 					tabModel={terminalContext.tabModel}
 					tabStripMessages={tabStripMessages}

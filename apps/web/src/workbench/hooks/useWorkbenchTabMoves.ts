@@ -29,6 +29,15 @@ export interface WorkbenchTabMoves {
 		tabId: string,
 		source: WorkbenchTabMoveSource,
 	) => readonly WorkbenchActionMenuGroup[];
+	/**
+	 * A Tab Group's Move group to list: a Tab's places but Into Tab, for the whole group, which keeps
+	 * its name and color, as the TUI's Move group to… lists them.
+	 */
+	readonly groupMoveGroups: (
+		terminalContextId: string,
+		groupId: string,
+		source: WorkbenchTabMoveSource,
+	) => readonly WorkbenchActionMenuGroup[];
 	/** The Tab whose keyboard Move to menu is open in this window, beside it in its Tab row. */
 	readonly menuTarget: WorkbenchTabMoveMenuTarget | null;
 }
@@ -109,13 +118,45 @@ export function useWorkbenchTabMoves({
 					);
 				},
 				scene,
-				tabId,
+				tabIds: [tabId],
+			});
+		},
+	);
+	const groupMoveGroups = useMemoizedFn(
+		(
+			terminalContextId: string,
+			groupId: string,
+			source: WorkbenchTabMoveSource,
+		): readonly WorkbenchActionMenuGroup[] => {
+			const scene = readWorkbenchMoveScene(projectWorkspaceRuntime, terminalContextId);
+			const tabIds = (
+				projectWorkspaceRuntime.getTerminalContext(terminalContextId)?.tabModel.getSnapshot()
+					.tabs ?? []
+			)
+				.filter((tab) => tab.group === groupId)
+				.map(({ id }) => id);
+			if (scene === null || tabIds.length === 0) return [];
+			return buildWorkbenchTabMoveGroups({
+				joinTab: undefined,
+				messages,
+				move: (destination) => {
+					invoke(
+						WORKBENCH_ACTION_IDS.relocateTab,
+						{ destination, groupId, terminalContextId },
+						source,
+					);
+				},
+				scene,
+				tabIds,
 			});
 		},
 	);
 	const closeMenu = useMemoizedFn(() => menu.close());
 	return React.useMemo(
-		() => (authority.changeAreas === undefined ? undefined : { closeMenu, groups, menuTarget }),
-		[authority.changeAreas, closeMenu, groups, menuTarget],
+		() =>
+			authority.changeAreas === undefined
+				? undefined
+				: { closeMenu, groupMoveGroups, groups, menuTarget },
+		[authority.changeAreas, closeMenu, groupMoveGroups, groups, menuTarget],
 	);
 }

@@ -34,6 +34,7 @@ interface TabStripContextMenuProps {
 	onNameGroup: TabStripOptions['onNameGroup'];
 	onSetTabTitle: ((tabId: string) => void) | undefined;
 	tabMenuItems: TabStripOptions['tabMenuItems'];
+	groupMenuItems: TabStripOptions['groupMenuItems'];
 	newTabSections: TabStripOptions['newTabSections'];
 	onClose: () => void;
 }
@@ -58,7 +59,7 @@ function colorSwatch(color: TabGroupColor): ReactNode {
  * menu opened on one of several selected Tabs, close rows are destructive, and rows that act on the
  * active Tab rather than the menu's target live in Search's Actions. Duplicate and Close Tabs to the
  * right act on the menu's target, as a browser's Tab menu does. The host's own rows for the Tab stand
- * before the close rows.
+ * before the close rows, and its own rows for a group lead that group's menu.
  */
 export function TabStripContextMenu({
 	actions,
@@ -69,6 +70,7 @@ export function TabStripContextMenu({
 	onNameGroup,
 	onSetTabTitle,
 	tabMenuItems,
+	groupMenuItems,
 	newTabSections,
 	onClose,
 }: TabStripContextMenuProps): ReactNode {
@@ -96,6 +98,7 @@ export function TabStripContextMenu({
 		const groupTabIds = getGroupCloseTabIds(snapshot.tabs, group.id);
 		return (
 			<ContextMenuContent aria-label={messages.groupOptions}>
+				{groupMenuItems?.(group.id)}
 				<ContextMenuItem
 					disabled={
 						actions.getCreationAvailability({ groupId: group.id, kind: 'new-tab' }).kind !==

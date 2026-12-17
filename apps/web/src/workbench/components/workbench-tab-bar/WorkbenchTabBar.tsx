@@ -119,6 +119,8 @@ interface WorkbenchTabBarProps {
 	readonly panelWorkspaceStore?: PanelWorkspaceStore | undefined;
 	/** The Workbench's own rows of a Tab's menu, such as Change machine. */
 	readonly tabMenuItems?: ((tabId: string) => ReactNode) | undefined;
+	/** The Workbench's own rows of a Tab Group's menu, such as Move group to. */
+	readonly groupMenuItems?: ((groupId: string) => ReactNode) | undefined;
 	readonly tabModel: TabModel;
 	/** The machine each Tab names after its title, where it differs from its Workspace's. */
 	readonly tabTitleMarks?: ReadonlyMap<string, TabTitleMark> | undefined;
@@ -159,6 +161,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	tabIdentityIcons,
 	panelWorkspaceStore,
 	tabMenuItems,
+	groupMenuItems,
 	tabModel,
 	tabTitleMarks,
 	statusAdornments,
@@ -252,6 +255,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					onSelectTab={onSelectTab}
 					onSetTabTitle={onSetTabTitle}
 					tabMenuItems={tabMenuItems}
+					groupMenuItems={groupMenuItems}
 					onTabsChange={onTabsChange}
 					orientation={orientation}
 					parentActionScope={parentActionScope}

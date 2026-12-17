@@ -56,6 +56,8 @@ interface WorkbenchTabListProps {
 	readonly statusAdornments?: ReadonlyMap<string, Readonly<TabStatusAdornment>> | undefined;
 	/** The Workbench's own rows of a Tab's menu, such as Change machine. */
 	readonly tabMenuItems?: ((tabId: string) => ReactNode) | undefined;
+	/** The Workbench's own rows of a Tab Group's menu, such as Move group to. */
+	readonly groupMenuItems?: ((groupId: string) => ReactNode) | undefined;
 	readonly tabModel: TabModel;
 	readonly tabStripMessages: TabStripMessages;
 	readonly touch: boolean;
@@ -90,6 +92,7 @@ export function WorkbenchTabList({
 	parentActionScope,
 	statusAdornments,
 	tabMenuItems,
+	groupMenuItems,
 	tabModel,
 	tabStripMessages,
 	touch,
@@ -255,6 +258,7 @@ export function WorkbenchTabList({
 					panelWorkspaceStore={panelWorkspaceStore}
 					tabIdentityIcons={identityIcons}
 					tabMenuItems={tabMenuItems}
+					groupMenuItems={groupMenuItems}
 					tabModel={tabModel}
 					tabStripMessages={tabStripMessages}
 					touchUi={touch}

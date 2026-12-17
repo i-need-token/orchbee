@@ -152,6 +152,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.tabs.move.notApplied': '没能移动标签页。',
 	'workbench.tabs.move.menu': '移到',
 	'workbench.tabs.move.action': '把标签页移到…',
+	'workbench.tabs.move.groupMenu': '把分组移到',
 	'workbench.tabs.move.newAreaRight': '新区域（右边）',
 	'workbench.tabs.move.newAreaBelow': '新区域（下边）',
 	'workbench.tabs.move.float': '新浮窗',

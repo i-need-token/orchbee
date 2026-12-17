@@ -34,7 +34,8 @@ interface WorkbenchTabMoveGroupsOptions {
 	readonly messages: WorkbenchTabMoveMessages;
 	readonly move: (destination: WorkbenchTabDestination) => void;
 	readonly scene: WorkbenchMoveScene;
-	readonly tabId: string;
+	/** The Tabs that move: one Tab, or a Tab Group's Tabs. */
+	readonly tabIds: readonly string[];
 }
 
 /**
@@ -44,14 +45,14 @@ interface WorkbenchTabMoveGroupsOptions {
  * Area's other Tabs, which its Panel joins on the right; Area lists the Workspace's other Areas of
  * Tabs, each after its name a floating window or, where another has its name, where a docked one
  * sits, and Other Workspace the other Workspaces, whose first Area of Tabs it ends. A row that would
- * change nothing stays, dimmed, and says why.
+ * change nothing stays, dimmed, and says why. A Tab Group's list moves all its Tabs at once.
  */
 export function buildWorkbenchTabMoveGroups({
 	joinTab,
 	messages,
 	move,
 	scene,
-	tabId,
+	tabIds,
 }: WorkbenchTabMoveGroupsOptions): readonly WorkbenchActionMenuGroup[] {
 	// A row whose destination is null changes nothing; its detail says why, where its label does not.
 	const command = (
@@ -71,7 +72,9 @@ export function buildWorkbenchTabMoveGroups({
 	});
 	const moveTo = (destination: WorkbenchTabDestination | null) =>
 		destination === null ? null : () => move(destination);
-	const alone = scene.tabs.length === 1;
+	const moved = new Set(tabIds);
+	// What moves is all its Area holds.
+	const alone = scene.tabs.every((each) => moved.has(each.tabId));
 	const { beside } = scene;
 	const newArea = (direction: 'below' | 'right') =>
 		command(
@@ -86,7 +89,7 @@ export function buildWorkbenchTabMoveGroups({
 			),
 			alone && !scene.floating ? messages.aloneInArea : undefined,
 		);
-	const otherTabs = scene.tabs.filter((each) => each.tabId !== tabId);
+	const otherTabs = scene.tabs.filter((each) => !moved.has(each.tabId));
 	const areaDetail = ({ floating, place }: WorkbenchMoveScene['areas'][number]) => {
 		if (floating) return messages.floatingWindow;
 		return place === null ? undefined : messages.place(place);
