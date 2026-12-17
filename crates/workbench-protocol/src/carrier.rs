@@ -13,7 +13,8 @@ use crate::{
         parse_workbench_request, parse_workbench_response, serialize_workbench_request,
         serialize_workbench_response,
     },
-    validation::{ContractError, MAXIMUM_ENCODED_INTENT_BYTES},
+    contract_error::ContractError,
+    validation::MAXIMUM_ENCODED_INTENT_BYTES,
 };
 
 pub const WORKBENCH_MAGIC: [u8; 4] = *b"OBWP";

@@ -118,6 +118,8 @@ pub use command::{
     PaneGraphicsResult, PaneGraphicsStreamImage, PaneGraphicsTarget, PaneGraphicsTransport,
     graphics_base64_bytes, graphics_layer_id, graphics_rgba_bytes,
 };
+mod contract_error;
+pub use contract_error::ContractError;
 mod directory;
 mod identity;
 mod layout_template;
@@ -277,7 +279,7 @@ pub use model::{
     tab_display_label,
 };
 pub use validation::{
-    ContractError, MAXIMUM_AREA_NODE_DEPTH, MAXIMUM_AREAS_PER_WORKSPACE, MAXIMUM_DELTA_CHANGES,
+    MAXIMUM_AREA_NODE_DEPTH, MAXIMUM_AREAS_PER_WORKSPACE, MAXIMUM_DELTA_CHANGES,
     MAXIMUM_DIRECTORIES, MAXIMUM_DIRECTORIES_PER_PROJECT, MAXIMUM_ENCODED_INTENT_BYTES,
     MAXIMUM_ENCODED_PROJECTION_BYTES, MAXIMUM_LABEL_LENGTH, MAXIMUM_PANEL_NODE_DEPTH,
     MAXIMUM_PANEL_NODES_PER_CONTEXT, MAXIMUM_PROJECTS, MAXIMUM_TAB_GROUPS_PER_CONTEXT,

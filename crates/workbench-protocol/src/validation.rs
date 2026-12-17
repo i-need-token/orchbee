@@ -2,12 +2,10 @@
 //! atomically after checking revision and identity relationships. It performs pure value
 //! transitions; authoritative commit, persistence, and publication remain with the Server.
 
-use std::{
-    collections::{BTreeMap, HashMap, HashSet},
-    fmt,
-};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::{
+    contract_error::ContractError,
     identity::{
         TerminalId, TerminalPresentationId, WorkbenchAreaId, WorkbenchAreaSlotId,
         WorkbenchAreaSplitId, WorkbenchBrowserProfileId, WorkbenchPanelId, WorkbenchPanelSlotId,
@@ -42,30 +40,6 @@ pub const MAXIMUM_TABS_PER_CONTEXT: usize = 256;
 pub const MAXIMUM_PANEL_NODE_DEPTH: usize = 16;
 pub const MAXIMUM_PANEL_NODES_PER_CONTEXT: usize = 4096;
 pub const MAXIMUM_DELTA_CHANGES: usize = 1024;
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ContractError {
-    EncodedValueTooLarge { actual: usize, maximum: usize },
-    InvalidDocument,
-    WrongDocumentKind,
-}
-
-impl fmt::Display for ContractError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::EncodedValueTooLarge { actual, maximum } => {
-                write!(
-                    formatter,
-                    "encoded value uses {actual} bytes; maximum is {maximum}"
-                )
-            }
-            Self::InvalidDocument => formatter.write_str("invalid Workbench contract document"),
-            Self::WrongDocumentKind => formatter.write_str("unexpected Workbench document kind"),
-        }
-    }
-}
-
-impl std::error::Error for ContractError {}
 
 pub fn parse_document(encoded: &[u8]) -> Result<WorkbenchProtocolDocument, ContractError> {
     enforce_encoded_limit(encoded, MAXIMUM_ENCODED_PROJECTION_BYTES)?;

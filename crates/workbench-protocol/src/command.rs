@@ -327,6 +327,7 @@ pub use worktree_list::{
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de, de::Visitor};
 
 use crate::{
+    contract_error::ContractError,
     directory::WorkbenchDirectoryPath,
     identity::{
         ProtocolVersion, SessionId, TerminalPresentationId, WorkbenchContentId,
@@ -339,8 +340,8 @@ use crate::{
         WorkbenchPublicationDocument,
     },
     validation::{
-        ContractError, MAXIMUM_ENCODED_INTENT_BYTES, MAXIMUM_ENCODED_PROJECTION_BYTES,
-        MAXIMUM_LABEL_LENGTH, enforce_encoded_limit, validate_delta_structure, validate_snapshot,
+        MAXIMUM_ENCODED_INTENT_BYTES, MAXIMUM_ENCODED_PROJECTION_BYTES, MAXIMUM_LABEL_LENGTH,
+        enforce_encoded_limit, validate_delta_structure, validate_snapshot,
     },
 };
 
