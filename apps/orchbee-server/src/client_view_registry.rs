@@ -726,8 +726,10 @@ struct Synchronized {
 
 /// Takes out of every Client record and view `outcome` carries what a peer cannot read: the kind
 /// unless its handshake answer lists `client-kind`, since one such as 0.1.0-beta.27 refuses a record
-/// that names it, and the unsaved file contents and shown Tabs unless it lists `workbench-areas`. A
-/// peer without `workbench-web-pages` finds no Peek operation, which it could not decode.
+/// that names it, and unless it lists `workbench-areas` the unsaved file contents and shown Tabs, the
+/// Areas beyond a layout's source and a directional control's move across Areas, so that such a
+/// Client keeps the move in its Tab. A peer without `workbench-web-pages` finds no Peek operation,
+/// which it could not decode.
 pub(crate) fn for_peer(
     outcome: &mut ClientViewOutcome,
     client_kind: bool,
@@ -751,17 +753,27 @@ pub(crate) fn for_peer(
         }
     };
     match outcome {
-        ClientViewOutcome::Synchronized { client, .. } | ClientViewOutcome::Found { client } => {
+        ClientViewOutcome::Synchronized { client, control } => {
             clear(client);
+            if !workbench_areas && let Some(control) = control {
+                control.intent.stay_in_area();
+            }
         }
+        ClientViewOutcome::Found { client } => clear(client),
         ClientViewOutcome::Listed { clients } => {
             for client in clients {
                 clear(client);
             }
         }
         ClientViewOutcome::Operation { operation } => {
-            if !workbench_areas && let Some(view) = operation.status.view_mut() {
-                view.shown_tab_ids = None;
+            if !workbench_areas {
+                operation.command.intent.stay_in_area();
+                if let Some(view) = operation.status.view_mut() {
+                    view.shown_tab_ids = None;
+                }
+                if let ClientViewControlStatus::LayoutRead { layout, .. } = &mut operation.status {
+                    layout.areas_beyond = None;
+                }
             }
         }
         ClientViewOutcome::NotFound {}
