@@ -18,6 +18,7 @@ import {
 import type { PanelWebProfile } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type { WorkbenchOtherMachines } from '../types/workbench-other-machines';
 import type {
 	WorkbenchWebContentOpen,
@@ -30,6 +31,7 @@ import { findWorkbenchWebPage } from './findWorkbenchWebPage';
 
 interface UseWebPageOpeningOptions {
 	readonly actionRuntime: ActionRuntime;
+	readonly beginTerminalHandover: WorkbenchFocusRouting['beginTerminalHandover'];
 	readonly otherMachines: WorkbenchOtherMachines | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
@@ -79,10 +81,12 @@ function openerProfile(profile: PanelWebProfile): WorkbenchWebContentProfileChoi
  * window it opens without a size of its own, opens a new Tab right after the page's Tab, with the
  * page's machine and profile and the page as its opener; this window shows it unless the person
  * asked for it in the background. A Tab this window opens is shown in it, and its Area takes the
- * keys; a blank page then leaves them to its address field.
+ * keys, as a new terminal's does, unless the person went on to something else; a blank page then
+ * leaves them to its address field.
  */
 export function useWebPageOpening({
 	actionRuntime,
+	beginTerminalHandover,
 	otherMachines,
 	projectWorkspaceRuntime,
 	reportActionOutcome,
@@ -157,16 +161,17 @@ export function useWebPageOpening({
 			};
 		};
 		// The Tab the page opened in, or stood in already, shows in its Area, which takes the keys, while
-		// its Workspace is still the one this window shows.
-		const show = (workspaceId: string, opened: WorkbenchWebContentOpened): void => {
-			if (shownWorkspace() !== workspaceId) return;
+		// its Workspace is still the one this window shows. It answers whether it did.
+		const show = (workspaceId: string, opened: WorkbenchWebContentOpened): boolean => {
+			if (shownWorkspace() !== workspaceId) return false;
 			const context = runtime.getTerminalContext(opened.terminalContextId);
-			if (context === null) return;
+			if (context === null) return false;
 			if (context.panelWorkspaceStore.getActiveTabId() !== opened.tabId) {
 				context.tabModel.selectTab(opened.tabId);
 			}
 			runtime.showArea(opened.terminalContextId);
 			runtime.focusArea(opened.terminalContextId);
+			return true;
 		};
 		const registration = typedRuntime.register(
 			scope,
@@ -182,11 +187,16 @@ export function useWebPageOpening({
 					execute: async (context, input) => {
 						const opening = plan(input);
 						if (opening === null) return SCOPE_CHANGED;
+						const handover = beginTerminalHandover();
 						const result = await webContents.open(context, opening.request);
 						switch (result.kind) {
 							case 'completed':
-								if (opening.shows && result.value !== undefined) {
-									show(opening.request.workspaceId, result.value);
+								if (
+									opening.shows &&
+									result.value !== undefined &&
+									show(opening.request.workspaceId, result.value)
+								) {
+									handover.complete();
 								}
 								return COMPLETED;
 							case 'unchanged':
@@ -228,6 +238,7 @@ export function useWebPageOpening({
 		};
 	}, [
 		actionRuntime,
+		beginTerminalHandover,
 		otherMachines,
 		projectWorkspaceRuntime,
 		reportActionOutcome,

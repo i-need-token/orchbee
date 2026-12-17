@@ -111,6 +111,7 @@ import {
 	collectPanelLeaves,
 	findPanel,
 	panelTerminal,
+	type PanelContent,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchActionMenuEntry } from '../types/workbench-action-menu';
 import type { NameDialogBlankRule } from '../components/name-dialog/NameDialog';
@@ -172,6 +173,7 @@ import { resolveFocusedPanel } from '../utils/resolveFocusedPanel';
 import type { WorkbenchMachineChoice } from '../types/workbench-machine-menu';
 import type { WorkbenchConfiguredCommand } from '../types/workbench-configured-commands';
 import { workbenchConfiguredCommandActionId } from '../actions/workbench-configured-command-action-id';
+import { workbenchActionNotAppliedDescriptor } from '../actions/workbenchActionNotAppliedDescriptor';
 import {
 	findWorkbenchConfiguredCommandForKey,
 	type WorkbenchConfiguredCommandKeys,
@@ -532,6 +534,8 @@ export interface WorkbenchView {
 	readonly supplyFocusRegion: WorkbenchFocusRouting['supplyRegion'];
 	/** Marks the terminal covered while the file overlay lies over it. */
 	readonly coverTerminal: WorkbenchFocusRouting['coverTerminal'];
+	/** Holds the keyboard's place for what the person asks to open, which takes it once it is there. */
+	readonly beginTerminalHandover: WorkbenchFocusRouting['beginTerminalHandover'];
 	/** Gives the keyboard back to what covers the terminal while something does, else to the terminal. */
 	readonly returnKeyboard: WorkbenchFocusRouting['returnKeyboard'];
 	readonly setTabTitle: (tabId: string) => void;
@@ -744,25 +748,33 @@ export function useWorkbench({
 			(id) => projectWorkspaceRuntime.getTerminalContext(id) !== null,
 		);
 	});
-	// The file content the focused Panel of the Area the keys act on shows, which takes the keys in a
-	// terminal's place; null while that Panel shows a terminal or there is none.
-	const resolveFileFocusTarget = useMemoizedFn((): string | null => {
+	// What the focused Panel of the Area the keys act on shows, where Areas lay Panels out.
+	const focusedPanelContent = (): PanelContent | null => {
 		if (!areasLaidOut) return null;
 		const context = projectWorkspaceRuntime.getFocusedTerminalContext();
 		const tabId = context?.panelWorkspaceStore.getActiveTabId() ?? null;
 		const tab = context?.panelWorkspaceStore
 			.getSnapshot()
 			.tabs.find((each) => each.tabId === tabId);
-		const panel = tab === undefined ? null : findPanel(tab.root, tab.focusedPanelId);
-		const shown = panel?.content;
+		return (tab === undefined ? null : findPanel(tab.root, tab.focusedPanelId))?.content ?? null;
+	};
+	const resolveFileFocusTarget = useMemoizedFn((): string | null => {
+		const shown = focusedPanelContent();
 		return shown?.kind === 'file' ? shown.contentId : null;
+	});
+	// A file or a page takes the keys in a terminal's place; null while that Panel shows a terminal or
+	// there is none.
+	const resolveContentFocusTarget = useMemoizedFn((): string | null => {
+		const shown = focusedPanelContent();
+		return shown?.kind === 'file' || shown?.kind === 'web' ? shown.contentId : null;
 	});
 	const focusFileContent = useMemoizedFn((contentId: string): void => {
 		projectWorkspaceRuntime.claimFileContentInputFocus()?.(contentId);
 	});
-	const fileFocusTarget = React.useMemo(
-		() => ({ focus: focusFileContent, resolve: resolveFileFocusTarget }),
-		[focusFileContent, resolveFileFocusTarget],
+	// Only a file is given the keys: a page's Panel takes them once the terminal area may have them.
+	const contentFocusTarget = React.useMemo(
+		() => ({ focus: focusFileContent, resolve: resolveContentFocusTarget }),
+		[focusFileContent, resolveContentFocusTarget],
 	);
 	// The region cycle reaches an Area of Tabs as a whole: in front, a picture in picture restored,
 	// and then the keys go to what its focused Panel shows.
@@ -784,7 +796,7 @@ export function useWorkbench({
 	);
 	const focusRouting = useWorkbenchFocusRouting({
 		areas: focusAreas,
-		fileTarget: fileFocusTarget,
+		contentTarget: contentFocusTarget,
 		isSidebarVisible,
 		isTabStripVisible: !sidebar.mobile || sidebar.tabListOpen,
 		resolveTerminalTarget: resolveTerminalFocusTarget,
@@ -1534,8 +1546,16 @@ export function useWorkbench({
 	const createDefaultTab = useMemoizedFn(() => {
 		actions.invoke(WORKBENCH_ACTION_IDS.createTerminal, { groupId: null }, 'context-menu');
 	});
+	// The Action that opens a page is registered by the opening itself, whose typed runtime the one
+	// behind `actions.invoke` does not match.
 	const createWebPage = useMemoizedFn(() => {
-		actions.invoke(WORKBENCH_ACTION_IDS.createWebPage, undefined, 'context-menu');
+		const actionId = WORKBENCH_ACTION_IDS.createWebPage;
+		const invocation = { scope: actions.scope, source: 'context-menu' } as const;
+		authorityNotice.reportActionOutcome(
+			invocation.source,
+			() => actionRuntime.execute(actionId, undefined, invocation),
+			workbenchActionNotAppliedDescriptor(actionId),
+		);
 	});
 	const readMachineLevels = () => otherMachines?.getSnapshot().placement?.levels ?? null;
 	const machineLevels = React.useSyncExternalStore(
@@ -1718,7 +1738,7 @@ export function useWorkbench({
 		invokeLocationActivation,
 		requestTerminalFocus: requestLocationTerminalFocus,
 		terminalTargetAvailable:
-			resolveTerminalFocusTarget() !== null || resolveFileFocusTarget() !== null,
+			resolveTerminalFocusTarget() !== null || resolveContentFocusTarget() !== null,
 	});
 	const activateWorkspace = useMemoizedFn(
 		(workspaceId: string, origin: WorkbenchTerminalLocationActivationOrigin) =>
@@ -2314,6 +2334,7 @@ export function useWorkbench({
 		sidebarFocusRequest: focusRouting.sidebarFocusRequest,
 		supplyFocusRegion: focusRouting.supplyRegion,
 		coverTerminal: focusRouting.coverTerminal,
+		beginTerminalHandover: focusRouting.beginTerminalHandover,
 		returnKeyboard: focusRouting.returnKeyboard,
 		selectTab,
 		setTabTitle,
