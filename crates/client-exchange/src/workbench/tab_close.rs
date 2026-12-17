@@ -166,11 +166,7 @@ fn classify_command_result(
                 &terminal_context_id,
                 &tab_id,
             )?;
-            if accepted_revision.value() == u64::MAX
-                || accepted_revision > command.expected_revision
-                || (close_request_id == command.request_id
-                    && accepted_revision != command.expected_revision)
-            {
+            if !super::admits_close_accepted(command, &close_request_id, accepted_revision) {
                 return Err(WorkbenchTabCloseFailure::AcceptedRevisionMismatch {
                     admitted: command.expected_revision,
                     received: accepted_revision,
@@ -188,12 +184,12 @@ fn classify_command_result(
         WorkbenchCommandOutcome::Denied {} => Ok(WorkbenchTabCloseSubmission::DefinitePrecommit(
             WorkbenchTabClosePrecommit::Denied,
         )),
-        // Only a conditional close may come back asking for confirmation, and only at the
-        // revision it was admitted against.
+        // Only a conditional close may come back asking for confirmation, at the revision it was
+        // sent at or the later one its leave checks passed at.
         WorkbenchCommandOutcome::Rejected { revision, reason }
             if (conditional
                 && reason == WorkbenchRejectionReason::ConfirmationRequired
-                && revision == command.expected_revision)
+                && revision >= command.expected_revision)
                 || matches!(
                     reason,
                     WorkbenchRejectionReason::SessionMismatch

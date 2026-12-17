@@ -345,12 +345,15 @@ Acceptance spends no canonical revision. Its fixed outcome is
 `tab-close-accepted {closeRequestId, terminalContextId, tabId, acceptedRevision}` or
 `panel-close-accepted {closeRequestId, terminalContextId, tabId, panelId, acceptedRevision}`,
 echoing the admitted action's fields. The primary
-command request ID is `closeRequestId`; `acceptedRevision` is that primary command's admitted base,
-not removal. Every alias acknowledgment preserves this canonical operation's original
+command request ID is `closeRequestId`; `acceptedRevision` is the revision that primary command ran
+at, not removal: its expected revision, or the later one current once the
+[pages it closes passed their leave checks](workbench-authority.md#page-registry). Every alias
+acknowledgment preserves this canonical operation's original
 `closeRequestId` and `acceptedRevision`, even when the alias has a newer expectedRevision; its own
-full request fingerprint remains retained. Clients validate the target/canonical operation and
-`acceptedRevision <=` their admitted base, rather than requiring equality for an alias.
-Primary acknowledgments require equality with the admitted base. Every canonical receipt must
+full request fingerprint remains retained. Clients validate the target/canonical operation, and
+that a primary acknowledgment is no earlier than their expected revision; an alias acknowledgment
+may be earlier or later. A conditional Close's `confirmation-required` follows the primary's rule,
+and a page content's `content-closed` is later than the expected revision. Every canonical receipt must
 have `acceptedRevision < u64::MAX`: primary acceptance reserves a removal revision under
 `r + c + 1 <= M`. An alias admitted at `u64::MAX` may still acknowledge an older accepted revision.
 A fresh current-base Close of the same visible closing target joins the primary operation with

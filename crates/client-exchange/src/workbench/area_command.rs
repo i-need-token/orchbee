@@ -1,8 +1,9 @@
 //! Submits one Area command, `content.move`, `content.close`, `content.close-if-idle`,
 //! `area.merge`, `tab.relocate`, `area.relocate` or `area.set-split-ratio`, and checks that its
 //! outcome answers it: the correlated request, a committed revision that succeeds the expected one,
-//! and the identities the command named. It sends only what the caller admitted for a Server that
-//! lists `workbench-areas`, and it does not authorize replay after unknown delivery.
+//! or a later one once a closed page passed its leave check, and the identities the command named.
+//! It sends only what the caller admitted for a Server that lists `workbench-areas`, and it does
+//! not authorize replay after unknown delivery.
 
 use crate::time::Instant;
 use std::{fmt, io};
@@ -323,11 +324,7 @@ pub fn classify_area_outcome(
                 accepted_revision,
             } if (&terminal_context_id, &tab_id, &panel_id, &content_id)
                 == (context, tab, panel, content)
-                // As a Panel's close, an earlier close of the same content may answer at its
-                // own earlier revision; this request's own close answers at the expected one.
-                && accepted_revision.value() != u64::MAX
-                && accepted_revision <= expected
-                && (close_request_id != command.request_id || accepted_revision == expected) =>
+                && super::admits_close_accepted(command, &close_request_id, accepted_revision) =>
             {
                 Commit::ContentCloseAccepted {
                     close_request_id,
@@ -340,7 +337,7 @@ pub fn classify_area_outcome(
                 tab_id,
                 panel_id,
                 content_id,
-            } if successor(revision)
+            } if revision > expected
                 && (&terminal_context_id, &tab_id, &panel_id, &content_id)
                     == (context, tab, panel, content) =>
             {

@@ -3,7 +3,7 @@ use super::*;
 use orchbee_workbench_protocol::{ProtocolVersion, WorkbenchCommandResult};
 
 #[test]
-fn confirmation_required_is_definite_only_for_conditional_action_at_its_admitted_base() {
+fn confirmation_required_is_definite_only_for_the_conditional_action() {
     for conditional in [false, true] {
         for revision in [7, 8] {
             let workspace_id =
@@ -35,7 +35,7 @@ fn confirmation_required_is_definite_only_for_conditional_action_at_its_admitted
                 },
             });
             let result = classify_command_result(&command, response);
-            if conditional && revision == 7 {
+            if conditional {
                 assert!(matches!(
                     result,
                     Ok(WorkbenchWorkspaceCloseSubmission::DefinitePrecommit(

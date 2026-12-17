@@ -1611,27 +1611,22 @@ fn tab_unavailable_with_a_surviving_leaf_truth_merges_the_superseding_projection
 }
 
 #[test]
-fn close_acceptance_with_mismatched_identity_or_revision_diverges() {
-    for (panel, revision) in [
-        (panel_id(9_999), 1), // wrong leaf identity
-        (panel_id(1_001), 2), // revision beyond the baseline
-    ] {
-        let mut state = ready(1);
-        let operation = plan(&state, 70_140, PanelRequestKind::Close);
-        assert!(state.begin_panel(operation.clone()));
-        let accepted = WorkbenchPanelCloseAccepted {
-            close_request_id: WorkbenchRequestId::parse(&id(70_140)).unwrap(),
-            terminal_context_id: operation.baseline().terminal_context_id().unwrap().clone(),
-            tab_id: operation.target().tab_id().clone(),
-            panel_id: panel,
-            accepted_revision: WorkbenchRevision::new(revision),
-        };
-        let prepared = state.prepare_panel(&operation, PanelResult::CloseAccepted(accepted));
-        assert_eq!(state.apply_prepared_panel(prepared), PanelDecision::Retire);
-        assert_eq!(state.phase_kind(), ClientPhaseKind::Retired);
-        assert!(state.retained_panel_for_test().is_none());
-        assert!(state.invariant_holds());
-    }
+fn close_acceptance_of_another_panel_diverges() {
+    let mut state = ready(1);
+    let operation = plan(&state, 70_140, PanelRequestKind::Close);
+    assert!(state.begin_panel(operation.clone()));
+    let accepted = WorkbenchPanelCloseAccepted {
+        close_request_id: WorkbenchRequestId::parse(&id(70_140)).unwrap(),
+        terminal_context_id: operation.baseline().terminal_context_id().unwrap().clone(),
+        tab_id: operation.target().tab_id().clone(),
+        panel_id: panel_id(9_999),
+        accepted_revision: WorkbenchRevision::new(1),
+    };
+    let prepared = state.prepare_panel(&operation, PanelResult::CloseAccepted(accepted));
+    assert_eq!(state.apply_prepared_panel(prepared), PanelDecision::Retire);
+    assert_eq!(state.phase_kind(), ClientPhaseKind::Retired);
+    assert!(state.retained_panel_for_test().is_none());
+    assert!(state.invariant_holds());
 }
 
 #[test]

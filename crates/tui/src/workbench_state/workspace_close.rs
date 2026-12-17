@@ -303,14 +303,15 @@ impl WorkspaceCloseOperation {
             },
         })
     }
+    /// Whether `accepted` answers this close: of its own target, and its own Close no earlier than
+    /// it was sent, though later once the pages it closes passed their leave checks.
     fn admits_accepted(&self, accepted: &WorkbenchWorkspaceCloseAccepted) -> bool {
         matches!(&self.target, WorkspaceCloseTarget::Workspace { workspace_id, terminal_context_id }
             if accepted.workspace_id == *workspace_id
                 && accepted.terminal_context_id == *terminal_context_id
                 && accepted.accepted_revision.value() != u64::MAX
-                && accepted.accepted_revision <= self.baseline.revision()
                 && (accepted.close_request_id != self.request_id
-                    || accepted.accepted_revision == self.baseline.revision()))
+                    || accepted.accepted_revision >= self.baseline.revision()))
     }
     pub(crate) fn admits(&self, result: &WorkspaceCloseResult) -> bool {
         if !self.target.matches_snapshot(&self.baseline) {

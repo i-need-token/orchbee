@@ -952,6 +952,8 @@ live instance whose logins the page shares.
   `workspace.replace-layout`; the Start of a
   [Tab set Close](#tab-set-close-wire-contract) or a
   [Workspace group Close](#project-organization-and-close-wire-contract); and a Worktree `remove`.
+  Once its checks passed, the command runs, and answers, at the revision current then, which may be
+  later than the one it expected.
   Each but `content.close-if-idle` carries `leaveConfirmed`. `leaveConfirmed: true` from a
   connection on which a window publishes its view says that a person in that window confirmed
   leaving the pages known to ask before they are left: they unload without asking, and each other

@@ -24,8 +24,14 @@ fn close_request_only_admits_close_and_preserves_rejected_command() {
 }
 
 #[test]
-fn close_accepts_primary_and_older_alias_receipts_with_exact_fields() -> TestResult {
-    for (canonical, revision) in [(FIRST_REQUEST_ID.to_owned(), 7), (id(99), 7), (id(99), 3)] {
+fn close_accepts_primary_and_alias_receipts_with_exact_fields() -> TestResult {
+    // The Server runs a close that leaves pages at the revision current once their checks passed.
+    for (canonical, revision) in [
+        (FIRST_REQUEST_ID.to_owned(), 7),
+        (FIRST_REQUEST_ID.to_owned(), 9),
+        (id(99), 9),
+        (id(99), 3),
+    ] {
         let expected = WorkbenchTabCloseAccepted {
             close_request_id: workbench_id(&canonical),
             terminal_context_id: context_id(30),
@@ -154,7 +160,6 @@ fn close_retires_bad_primary_alias_target_correlation_and_outcome() -> TestResul
     *tab_id = WorkbenchTabId::parse(&id(99))?;
     for outcome in [
         accepted(FIRST_REQUEST_ID, 6),
-        accepted(&id(99), 8),
         wrong_context,
         wrong_tab,
         WorkbenchCommandOutcome::Unchanged {
