@@ -501,7 +501,7 @@ instead. Only TCP is carried.
   while the opener's bytes still flow to the connection; once both directions ended it sends
   `close` with `ended`. `failed` reports an I/O error of the connection. A cancel or a lost link
   closes the connection.
-- **Bound.** The helper and the hub each keep at most 128 `tcp` channels of one Machine open at
+- **Bound.** The helper and the hub each keep at most 192 `tcp` channels of one Machine open at
   once and reset one beyond with `capacity`; see [Bounds](#bounds).
 - **Privacy.** No record of the hub or the helper names a channel's `host`, `port` or bytes;
   counts and reasons only.
@@ -812,7 +812,7 @@ The event `question` goes to the claimant only.
 - `tcp` requires capability `tcp` on both connections. The hub opens the link `tcp` channel with
   the open's members other than `machine` and relays it as it relays `session`, passing on the
   link's `unresolved`, `refused`, `unreachable` and `timeout` as they came. When the Machine's link
-  lacks capability `tcp`, the hub resets the channel with `unsupported`; while it relays 128 `tcp`
+  lacks capability `tcp`, the hub resets the channel with `unsupported`; while it relays 192 `tcp`
   channels of the Machine, counting every client's, it resets another with `capacity`.
 - `link-lost` as a `reset` reason keeps the no-effect rule: the hub sends it for a `session`,
   `node`, `relay`, `files` or `tcp` channel only before `accept`, and for a `route` channel only
@@ -928,7 +928,7 @@ one-time code, or any other answer to a login question.
 | JSON payload of one frame                         | 65,536 bytes                                       | Violation                                                 |
 | `data` payload of one frame                       | 32,768 bytes                                       | Violation                                                 |
 | Open channels per opener and connection           | 256                                                | `reset` with `capacity`                                   |
-| Open `tcp` channels of one Machine                | 128                                                | `reset` with `capacity`                                   |
+| Open `tcp` channels of one Machine                | 192                                                | `reset` with `capacity`                                   |
 | Helper: resolving and connecting a `tcp` channel  | 20 s                                               | `reset` with `timeout`                                    |
 | Outstanding credit per channel and direction      | 4,194,304 bytes                                    | Violation                                                 |
 | Unanswered requests per sender                    | 64                                                 | Violation                                                 |
@@ -948,9 +948,9 @@ one-time code, or any other answer to a login question.
 | Hub: wait for a link `capacity-result`; its reuse | 2,000 ms; 3,000 ms                                 | `capacity-result` `unknown`; the link is asked again      |
 
 - **`tcp` channels.** One Machine's pages reach it through a SOCKS proxy of their own. Chromium
-  keeps at most 32 sockets per proxy for requests and 32 for WebSockets in each page partition, so
-  128 holds two partitions at their full use and leaves half of the link's 256 opener channels to
-  every other kind. The hub counts the channels of every client relayed to the Machine's link,
+  keeps at most 128 sockets per proxy for requests and 128 for WebSockets in each page partition,
+  idle ones included. 192 holds one partition's requests at their full use and 64 more connections,
+  and leaves 64 of the link's 256 opener channels to every other kind. The hub counts the channels of every client relayed to the Machine's link,
   and the helper counts its own, closed ones whose connection still closes included.
 - **`tcp` connect.** 20 seconds bound resolving and every try together, so the refusal arrives
   within the 30 seconds Chromium gives a SOCKS handshake.
