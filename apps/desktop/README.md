@@ -488,8 +488,9 @@ The Session's page host is `orchbee --desktop-pages`
 ([contract](../orchbee/docs/desktop-pages.md)), which Main starts while the window holds a page or a
 Peek and ends ten seconds after the last, so operations outlive a document reload. Through it Main
 reports what each page is and the address and title it shows, which the Workbench keeps, runs the
-operations the Server hands over and stops one the Server withdraws, and has the Server name each
-Peek's page. When the process stops being the page host or ends, the Server ends the window's Peek
+operations the Server hands over and stops one the Server withdraws, has the Server name each
+Peek's page, clears the logins of a profile being deleted on every machine before the deletion
+completes, and closes every debug connection while Agents may not use pages. When the process stops being the page host or ends, the Server ends the window's Peek
 and what it handed over, and Main stops those operations; one that ends on its own starts again.
 
 Main runs the page host's operations on the page itself, never on its popups, over its

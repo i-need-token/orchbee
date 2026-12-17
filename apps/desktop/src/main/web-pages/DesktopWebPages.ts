@@ -165,6 +165,8 @@ export class DesktopWebPages {
 	readonly #reopenAt = new Map<string, string>();
 	/** The Temporary partitions a page used, cleared once no content of the catalog uses them. */
 	readonly #temporaryPartitions = new Set<string>();
+	/** Whether Agents may use pages; while they may not, no page opens a debug connection. */
+	#agentPages = true;
 	#slots: readonly Slot[] = [];
 	#keys: readonly Key[] = [];
 	/** The Session the pages belong to, which names their partitions. */
@@ -318,6 +320,9 @@ export class DesktopWebPages {
 		timeoutMs: number,
 		withdrawal: AbortSignal,
 	): Promise<PageOperationAnswer> {
+		if (operation.kind === 'cdp-start' && !this.#agentPages) {
+			return Promise.resolve(answerOf({ kind: 'failed', reason: 'agent-pages-disabled' }));
+		}
 		const deadline = Date.now() + timeoutMs;
 		const peekPage = this.#peek?.page;
 		if (peekPage?.contentId === contentId) {
@@ -355,10 +360,12 @@ export class DesktopWebPages {
 	}
 
 	/**
-	 * Closes every page's debug connection, as when Agents may no longer use web pages: their
-	 * programs' connections end and their tokens are void.
+	 * Lets Agents use the pages, or no longer: then every page's debug connection closes, its
+	 * programs' connections with it and its token void, and none opens until they may again.
 	 */
-	closeDebugConnections(): void {
+	allowAgentPages(allowed: boolean): void {
+		this.#agentPages = allowed;
+		if (allowed) return;
 		for (const page of this.#running()) page.closeDebugConnection();
 	}
 

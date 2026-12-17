@@ -12,8 +12,9 @@ use crate::{cli::Output, workbench_client::UiWakeup};
 use orchbee_workbench_protocol::{
     MAXIMUM_ENCODED_PAGE_HOST_REQUEST_BYTES, MAXIMUM_WEB_CONTENT_TITLE_LENGTH, PageHostAction,
     PageHostDeparture, PageOperationOutcome, PageRaised, PageState, WebContentOpener,
-    WebContentProfileChoice, WebContentTitle, WebContentUrl, WorkbenchAction, WorkbenchClientId,
-    WorkbenchContentId, WorkbenchPlacement, WorkbenchRequestId,
+    WebContentProfileChoice, WebContentTitle, WebContentUrl, WorkbenchAction,
+    WorkbenchBrowserProfileId, WorkbenchClientId, WorkbenchContentId, WorkbenchPlacement,
+    WorkbenchRequestId,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -94,6 +95,10 @@ enum Line {
     /// A page Main reported left the window's pages, which the Server learns from the Workbench.
     Forget {
         content_id: WorkbenchContentId,
+    },
+    /// Main cleared the logins of a profile being deleted on every machine.
+    ProfileCleared {
+        profile_id: WorkbenchBrowserProfileId,
     },
     /// The window leaves the Session, for another one or as Desktop quits.
     Detach {
@@ -210,11 +215,12 @@ fn send_changes(content_id: &WorkbenchContentId, page: &mut Reported, host: &mut
             Purpose::Plain,
         );
     } else {
-        host.command(WorkbenchAction::WebContentUpdate {
+        let action = WorkbenchAction::WebContentUpdate {
             content_id,
             url,
             title,
-        });
+        };
+        host.command(action, Purpose::Plain);
     }
 }
 
@@ -437,6 +443,14 @@ fn receive(line: Line, host: Option<&mut Host>, pages: &mut Pages, now: Instant)
         Line::Forget { content_id } => {
             pages.reported.remove(&content_id);
         }
+        // A page host that attaches later is asked to clear the profile again.
+        Line::ProfileCleared { profile_id } => {
+            if let Some(host) = host
+                && hosting
+            {
+                host.complete(profile_id);
+            }
+        }
         Line::Desktop { .. } | Line::Detach { .. } => {}
     }
 }
@@ -455,6 +469,14 @@ fn deliver(
             }
             json!({ "version": 1, "kind": "host", "attached": hosting })
         }
+        Event::AgentPages(enabled) => {
+            json!({ "version": 1, "kind": "agent-pages", "enabled": enabled })
+        }
+        Event::ClearProfile(profile_id) => json!({
+            "version": 1,
+            "kind": "profile-clear",
+            "profileId": profile_id,
+        }),
         Event::Operation(operation) => entry("operation", serde_json::to_value(operation)?),
         Event::Withdraw(operation_id) => json!({
             "version": 1,
