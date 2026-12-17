@@ -67,6 +67,7 @@ export const WORKBENCH_ACTION_IDS = {
 	relocateArea: 'workbench.area.relocate',
 	resizeAreaSplit: 'workbench.area.split.resize',
 	toggleMaximizeArea: 'workbench.area.maximize.toggle',
+	closeWebPageDebugConnection: 'workbench.web-page.debug-connection.close',
 	copyWebPageUrl: 'workbench.web-page.copy-url',
 	createBrowserProfile: 'workbench.browser-profile.create',
 	createWebPage: 'workbench.web-page.create',
@@ -692,6 +693,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.relocateArea]: ActionSignature<WorkbenchAreaRelocateInput>;
 	readonly [WORKBENCH_ACTION_IDS.resizeAreaSplit]: ActionSignature<WorkbenchAreaSplitRatioInput>;
 	readonly [WORKBENCH_ACTION_IDS.toggleMaximizeArea]: ActionSignature<WorkbenchDockedAreaInput>;
+	readonly [WORKBENCH_ACTION_IDS.closeWebPageDebugConnection]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.copyWebPageUrl]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.createBrowserProfile]: ActionSignature<
 		WorkbenchBrowserProfileCreateInput,

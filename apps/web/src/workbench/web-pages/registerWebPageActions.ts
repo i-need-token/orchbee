@@ -33,6 +33,7 @@ interface RegisterWebPageActionsOptions {
 
 /** What a running page does from its address bar, its `⋯` menu or its keys. */
 export type WebPageCommandActionId =
+	| typeof WORKBENCH_ACTION_IDS.closeWebPageDebugConnection
 	| typeof WORKBENCH_ACTION_IDS.goBackWebPage
 	| typeof WORKBENCH_ACTION_IDS.goForwardWebPage
 	| typeof WORKBENCH_ACTION_IDS.reloadWebPage
@@ -46,6 +47,8 @@ interface WebPageCommand {
 	readonly id: WebPageCommandActionId;
 	/** Whether the running page can do it now. */
 	readonly can: (state: WorkbenchWebPageState) => boolean;
+	/** Hidden rather than disabled while the page can't do it, as what only ends something open. */
+	readonly hiddenUnlessAble?: true;
 	readonly run: (webPages: WorkbenchWebPages, contentId: string) => void;
 	readonly title: ActionMessageDescriptor;
 }
@@ -55,8 +58,8 @@ const ACTUAL_SIZE_PERCENT = 100;
 
 /**
  * What a running page does. Zoom and DevTools act on the page's popup while it shows one, as Desktop
- * routes them; navigation acts on the page. A page that shows a card instead of itself has nothing
- * to zoom or inspect.
+ * routes them; navigation and the debug connection act on the page. A page that shows a card instead
+ * of itself has nothing to zoom or inspect.
  */
 const WEB_PAGE_COMMANDS: readonly WebPageCommand[] = [
 	{
@@ -107,6 +110,13 @@ const WEB_PAGE_COMMANDS: readonly WebPageCommand[] = [
 		run: (webPages, contentId) => webPages.toggleDevTools(contentId),
 		title: webPageMessages.developerTools,
 	},
+	{
+		can: (state) => state.debugConnection,
+		hiddenUnlessAble: true,
+		id: WORKBENCH_ACTION_IDS.closeWebPageDebugConnection,
+		run: (webPages, contentId) => webPages.closeDebugConnection(contentId),
+		title: webPageMessages.debugConnectionClose,
+	},
 ];
 
 /** Whether what the page shows now, its popup while it shows one, is a page rather than a card. */
@@ -132,7 +142,7 @@ const EXECUTION = {
  * unavailable for a page on another machine whose address is that machine's loopback, which this
  * computer's browser would not reach; and Copy URL, which copies the whole address. A blank page has
  * neither. Where Desktop runs the page: back, forward, reload, stop, zoom and DevTools, each while
- * the page can do it.
+ * the page can do it, and Close Debug Connection, offered only while the connection is open.
  */
 export function registerWebPageActions({
 	clipboard,
@@ -211,7 +221,8 @@ export function registerWebPageActions({
 					getAvailability: (_context, input) => {
 						const state = running(input.contentId);
 						if (webPages === undefined || state === null) return HIDDEN;
-						return command.can(state) ? ENABLED : DISABLED;
+						if (command.can(state)) return ENABLED;
+						return command.hiddenUnlessAble === true ? HIDDEN : DISABLED;
 					},
 					handler: {
 						execute: (context, input) => {

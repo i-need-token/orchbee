@@ -134,6 +134,10 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 		this.#send({ downloadId, type: 'desktop-web-page-download-cancel-requested' });
 	};
 
+	readonly closeDebugConnection = (contentId: string): void => {
+		this.#send({ contentId, type: 'desktop-web-page-debug-connection-close-requested' });
+	};
+
 	readonly closePopup = (contentId: string, popupId: number): void => {
 		this.#send({ contentId, popupId, type: 'desktop-web-page-popup-close-requested' });
 	};
@@ -255,6 +259,7 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 					canGoBack: message.canGoBack,
 					canGoForward: message.canGoForward,
 					card: message.card,
+					debugConnection: message.debugConnection,
 					dialog: message.dialog,
 					downloads: message.downloads,
 					loading: message.loading,
