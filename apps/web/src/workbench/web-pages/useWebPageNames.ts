@@ -37,7 +37,7 @@ export function useWebPageNames(
 		const named = names.slice(0, NAMED_PAGES);
 		return intl.formatMessage(webPageMessages.leavePages, {
 			more: contentIds.length - named.length,
-			names: named.join(', '),
+			names: intl.formatList(named, { style: 'narrow', type: 'conjunction' }),
 		});
 	});
 }
