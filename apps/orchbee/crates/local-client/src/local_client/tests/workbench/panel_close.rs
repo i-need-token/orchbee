@@ -179,6 +179,8 @@ fn panel_close_preserves_every_action_compatible_precommit_on_the_same_carrier()
         WorkbenchRejectionReason::ResourceLimit,
         WorkbenchRejectionReason::RevisionExhausted,
         WorkbenchRejectionReason::RequestIdentityConflict,
+        WorkbenchRejectionReason::ContentUnsaved,
+        WorkbenchRejectionReason::PageUnsaved,
     ] {
         outcomes.push(WorkbenchCommandOutcome::Rejected {
             revision: WorkbenchRevision::new(99),

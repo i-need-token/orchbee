@@ -183,6 +183,8 @@ fn workspace_close_preserves_every_compatible_precommit_on_the_carrier() -> Test
         WorkbenchRejectionReason::ResourceLimit,
         WorkbenchRejectionReason::RevisionExhausted,
         WorkbenchRejectionReason::RequestIdentityConflict,
+        WorkbenchRejectionReason::ContentUnsaved,
+        WorkbenchRejectionReason::PageUnsaved,
     ] {
         cases.push((
             WorkbenchCommandOutcome::Rejected {
