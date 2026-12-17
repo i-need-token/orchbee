@@ -111,8 +111,8 @@ impl Landing {
 
 pub(super) struct CarriedDrag {
     carry: Carry,
-    /// The drag as it began, which goes on once a rest has shown again the Area it started in
-    /// and a frame paints that Area as its press found it.
+    /// The drag as it began, which goes on once a rest has shown again the Area it started in, a
+    /// frame paints that Area as its press found it, and this window takes its changes again.
     home: Box<Gesture>,
     /// The Workspace the last rest showed, where what the drag carries lands.
     shown: WorkbenchWorkspaceId,
@@ -552,17 +552,31 @@ impl PointerState {
         }
         if let Gesture::Carried(drag) = &mut self.gesture {
             drag.resolved = false;
-            // Back in the Area it started in, painted as its press found it, the drag goes on as it
-            // began, every place it could take there taking it again.
-            let home = match &*drag.home {
-                Gesture::Tab(home) => drag.returning && home.painted_in(map),
-                Gesture::ContentDrag(home) => drag.returning && home.painted_in(map),
-                _ => false,
-            };
-            if home && let Some(drag) = self.take_carried() {
-                self.gesture = *drag.home;
-            }
         }
+    }
+
+    /// Back in the Area it started in, a carried drag goes on as it began, every place it could
+    /// take there taking it again; true when it does. Its first frame there comes before the switch
+    /// has settled, and until then this window takes no change to its Tabs.
+    pub(super) fn go_on_as_begun(&mut self, port: &mut (impl TerminalInputPort + ?Sized)) -> bool {
+        let Gesture::Carried(drag) = &self.gesture else {
+            return false;
+        };
+        let Some(map) = self.map.as_ref().filter(|_| drag.returning) else {
+            return false;
+        };
+        let source = match &*drag.home {
+            Gesture::Tab(home) if home.painted_in(map) => Some(&home.source),
+            Gesture::ContentDrag(home) if home.painted_in(map) => home.source(),
+            _ => None,
+        };
+        if source.is_none() || port.tab_drag_source().as_ref() != source {
+            return false;
+        }
+        if let Some(drag) = self.take_carried() {
+            self.gesture = *drag.home;
+        }
+        true
     }
 
     /// Takes a drag carried on to another Workspace out of the gesture.
@@ -607,7 +621,8 @@ impl PointerState {
         }
         // A drag started meanwhile keeps the Workspace it started in.
         self.drag_return = None;
-        let mut changed = self.show_rested_workspace(view, port, now);
+        let mut changed = self.go_on_as_begun(port);
+        changed |= self.show_rested_workspace(view, port, now);
         if let Gesture::Carried(drag) = &self.gesture
             && !drag.resolved
         {

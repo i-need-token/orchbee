@@ -23,6 +23,8 @@ struct Port {
     restores: Vec<WorkbenchTerminalContextId>,
     /// The Areas a drag over the sidebar asked this window to show.
     shows: Vec<ClientContextLocation>,
+    /// This window still settles the Area it shows, and takes no change to its Tabs meanwhile.
+    switching: bool,
     relocations: Vec<(MovedTabs, TabDrop)>,
 }
 impl Port {
@@ -124,7 +126,7 @@ impl TerminalInputPort for Port {
         }
     }
     fn tab_drag_source(&mut self) -> Option<TabDragSource> {
-        Some(self.source.clone())
+        (!self.switching).then(|| self.source.clone())
     }
     fn apply_client_action(
         &mut self,
@@ -216,6 +218,7 @@ fn fixture(collapsed: bool) -> (PointerState, Port, ClientView, FrameHitMap) {
             focus_waits: false,
             restores: Vec::new(),
             shows: Vec::new(),
+            switching: false,
             relocations: Vec::new(),
         },
         ClientView::new(120),
@@ -1166,6 +1169,13 @@ fn a_rest_on_its_own_workspaces_row_shows_the_area_it_started_in_and_the_drag_go
         [target, port.source.drawn.location.clone()],
         "the very Area it started in, not its Workspace's first"
     );
+    // Its first frame comes before the switch has settled.
+    port.switching = true;
     pointer.publish(map);
+    let shown = back + Duration::from_millis(700);
+    pointer.tick(&mut view, &mut port, shown, None);
+    assert!(pointer.content_drag_captured() && !pointer.tab_drag_captured());
+    port.switching = false;
+    pointer.tick(&mut view, &mut port, shown, None);
     assert!(pointer.tab_drag_captured() && !pointer.content_drag_captured());
 }
