@@ -142,6 +142,20 @@ fn directories_since(directory: &Path, instant: u64) -> Vec<(String, PathBuf)> {
         .collect()
 }
 
+/// The day folders, `~/.codex/sessions/<year>/<month>/<day>`, Codex files each thread's record in by
+/// the day the thread started.
+fn codex_days(home: &Path) -> impl Iterator<Item = (PathBuf, Metadata)> {
+    let folders = |directory: &Path| {
+        listed(directory)
+            .into_iter()
+            .filter(|(_, _, metadata)| metadata.is_dir())
+            .map(|(_, path, metadata)| (path, metadata))
+    };
+    folders(&home.join(".codex").join("sessions"))
+        .flat_map(move |(year, _)| folders(&year))
+        .flat_map(move |(month, _)| folders(&month))
+}
+
 /// The files of `directory` with `suffix` written at or after `instant`.
 fn files_since(directory: &Path, suffix: &str, instant: u64) -> Vec<PathBuf> {
     listed(directory)

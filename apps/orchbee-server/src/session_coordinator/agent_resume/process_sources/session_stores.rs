@@ -112,17 +112,11 @@ fn headed(
 }
 
 fn codex(home: &Path, directory: &str, started: u64) -> Vec<RetainedAgentSession> {
-    let root = home.join(".codex").join("sessions");
-    let days: Vec<PathBuf> = super::listed(&root)
-        .into_iter()
-        .filter(|(_, _, metadata)| metadata.is_dir())
-        .flat_map(|(_, year, _)| super::listed(&year))
-        .filter(|(_, _, metadata)| metadata.is_dir())
-        .flat_map(|(_, month, _)| directories_since(&month, started))
-        .map(|(_, day)| day)
-        .collect();
-    days.iter()
-        .flat_map(|day| files_since(day, ".jsonl", started))
+    super::codex_days(home)
+        .filter(|(_, metadata)| {
+            super::modified(metadata).is_some_and(|written| super::since(written, started))
+        })
+        .flat_map(|(day, _)| files_since(&day, ".jsonl", started))
         .filter_map(|path| {
             let line = leading_lines(&path, 1).into_iter().next()?;
             let payload = line.get("payload")?;

@@ -6,15 +6,18 @@
 //! tell apart from another names nothing.
 //!
 //! A stream may instead ask for a subagent of that conversation by the subagent's own identity,
-//! which only Antigravity records apart: its record is named only while the conversation the run
-//! writes now notes the subagent as its own, and is otherwise absent for the reason the
-//! conversation is, or not found.
+//! which Codex and Antigravity record apart, a subagent's own subagents included: its record is
+//! named only while the Agent's own files tie the subagent to the conversation the run writes now,
+//! and is otherwise absent for the reason the conversation is, or not found.
 //!
 //! - Claude Code: the transcript its run table entry names, and the folder beside it that holds its
 //!   subagents' records and large tool results; before the first message there is none.
 //! - Codex: the newest record written since the run started among the user threads of the run's
 //!   directory, so `/new` and `/resume` move to the conversation they open once it is written to;
-//!   before the first message there is none.
+//!   before the first message there is none. A subagent's thread has a record of its own, named
+//!   for the thread in the day folder of its start; its leading line names as its `session_id` the
+//!   user thread at the top of the threads that started it. A record Codex has compressed since is
+//!   not found.
 //! - Antigravity: `brain/<id>/.system_generated/logs/transcript_full.jsonl`, else the shorter
 //!   `transcript.jsonl` beside it, of the conversation the run holds open. Antigravity creates a
 //!   conversation's presence lock, `presence/<id>.lock`, when the conversation starts, at its first
@@ -24,11 +27,12 @@
 //!   lock the run's own processes hold open, as session resume reads it: none before the first
 //!   message, and nothing while they hold several. As a subagent starts, Antigravity notes it in its
 //!   conversation's folder as `.system_generated/subagents/<id>.json` and gives it a folder of its
-//!   own beside the conversation's, whose transcript is the subagent's record.
+//!   own beside the conversation's, whose transcript is the subagent's record and which notes the
+//!   subagents it starts itself in the same way.
 
 use super::super::RunProbe;
 use super::{
-    claude, directories_since, leading_lines, listed, modified, same_directory, since, text,
+    claude, codex_days, leading_lines, listed, modified, same_directory, since, text,
     unix_milliseconds,
 };
 use orchbee_server::AgentResumeProvider;
@@ -37,7 +41,7 @@ use orchbee_workbench_protocol::{
     MAXIMUM_AGENT_CONVERSATION_ID_BYTES, MAXIMUM_AGENT_CONVERSATION_PATH_BYTES,
 };
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
 };
 
@@ -46,19 +50,41 @@ mod tests;
 
 /// Codex records whose leading line one lease remembers before it forgets them all.
 const MAXIMUM_REMEMBERED: usize = 1_024;
+/// How far below a conversation its Antigravity subagents are followed: those it started itself are
+/// one step down.
+const MAXIMUM_SUBAGENT_DEPTH: usize = 8;
 
 /// What one conversation stream keeps between two locations: the thread each Codex record's leading
-/// line names, so each record's line is read once.
+/// line names, so each record's line is read once it is there.
 #[derive(Debug, Default)]
 pub(crate) struct RecordMemory {
-    codex: HashMap<PathBuf, Option<CodexThread>>,
+    codex: HashMap<PathBuf, CodexThread>,
 }
 
-/// A Codex record's user thread and the directory it works in.
+impl RecordMemory {
+    fn codex_thread(&mut self, record: &Path) -> Option<CodexThread> {
+        if let Some(thread) = self.codex.get(record) {
+            return Some(thread.clone());
+        }
+        let thread = codex_thread(record)?;
+        if self.codex.len() >= MAXIMUM_REMEMBERED {
+            self.codex.clear();
+        }
+        self.codex.insert(record.to_owned(), thread.clone());
+        Some(thread)
+    }
+}
+
+/// What a Codex record's leading line says of its thread.
 #[derive(Clone, Debug)]
 struct CodexThread {
     id: String,
     directory: String,
+    /// Whether it is a person's conversation, not a thread Codex started for one.
+    user: bool,
+    /// The user thread at the top of the threads that started it, itself for a user thread; older
+    /// releases name none.
+    session: Option<String>,
 }
 
 /// The record the published run `probe` writes now, or that of the subagent `subagent` of its
@@ -77,18 +103,32 @@ pub(crate) fn locate(
         AgentResumeProvider::Antigravity => antigravity(&home, probe),
         _ => absent(Absence::UnsupportedAgent),
     };
-    match (subagent, conversation) {
-        (None, conversation) => conversation,
-        (
-            Some(subagent),
-            AgentConversation::Located {
-                provider: Provider::Antigravity,
-                conversation_id,
-                ..
-            },
-        ) => antigravity_subagent(&home, &conversation_id, subagent),
-        (Some(_), AgentConversation::Absent { reason }) => absent(reason),
-        (Some(_), AgentConversation::Located { .. }) => absent(Absence::NotFound),
+    let Some(subagent) = subagent else {
+        return conversation;
+    };
+    match conversation {
+        AgentConversation::Located {
+            provider: Provider::Antigravity,
+            conversation_id,
+            ..
+        } => antigravity_subagent(&home, &conversation_id, subagent),
+        AgentConversation::Located {
+            provider: Provider::Codex,
+            conversation_id,
+            record,
+            ..
+        } => codex_subagent(
+            &home,
+            &conversation_id,
+            Path::new(&record),
+            subagent,
+            memory,
+        ),
+        AgentConversation::Located {
+            provider: Provider::ClaudeCode,
+            ..
+        } => absent(Absence::NotFound),
+        AgentConversation::Absent { reason } => absent(reason),
     }
 }
 
@@ -187,29 +227,18 @@ fn codex(home: &Path, probe: &RunProbe, memory: &mut RecordMemory) -> AgentConve
         Ok(found) => found,
         Err(reason) => return absent(reason),
     };
-    if memory.codex.len() > MAXIMUM_REMEMBERED {
-        memory.codex.clear();
-    }
-    let root = home.join(".codex").join("sessions");
-    let newest = listed(&root)
-        .into_iter()
-        .filter(|(_, _, metadata)| metadata.is_dir())
-        .flat_map(|(_, year, _)| listed(&year))
-        .filter(|(_, _, metadata)| metadata.is_dir())
-        .flat_map(|(_, month, _)| directories_since(&month, started))
-        .flat_map(|(_, day)| listed(&day))
+    let newest = codex_days(home)
+        .filter(|(_, metadata)| modified(metadata).is_some_and(|written| since(written, started)))
+        .flat_map(|(day, _)| listed(&day))
         .filter(|(name, _, metadata)| metadata.is_file() && name.ends_with(".jsonl"))
         .filter_map(|(_, path, _)| {
             let written = modified(&std::fs::metadata(&path).ok()?)?;
             since(written, started).then_some((written, path))
         })
         .filter_map(|(written, path)| {
-            let thread = memory
-                .codex
-                .entry(path.clone())
-                .or_insert_with(|| codex_thread(&path))
-                .clone()?;
-            same_directory(&thread.directory, directory).then_some((written, thread.id, path))
+            let thread = memory.codex_thread(&path)?;
+            (thread.user && same_directory(&thread.directory, directory))
+                .then_some((written, thread.id, path))
         })
         .max_by_key(|(written, _, _)| *written);
     match newest {
@@ -218,18 +247,49 @@ fn codex(home: &Path, probe: &RunProbe, memory: &mut RecordMemory) -> AgentConve
     }
 }
 
-/// The user thread a Codex record's leading `session_meta` line names.
+/// The record of `subagent` while its leading line names the conversation `conversation` at the top
+/// of the threads that started it. Such a thread starts after the conversation, so its record lies
+/// in the day folder of `record`, the conversation's own, or a later one.
+fn codex_subagent(
+    home: &Path,
+    conversation: &str,
+    record: &Path,
+    subagent: &str,
+    memory: &mut RecordMemory,
+) -> AgentConversation {
+    let Some(first) = record.parent().filter(|_| identity(subagent)) else {
+        return absent(Absence::NotFound);
+    };
+    let suffix = format!("-{subagent}.jsonl");
+    let found = codex_days(home)
+        .filter(|(day, _)| day.as_path() >= first)
+        .flat_map(|(day, _)| listed(&day))
+        .find(|(name, _, metadata)| metadata.is_file() && name.ends_with(&suffix))
+        .filter(|(_, path, _)| {
+            memory.codex_thread(path).is_some_and(|thread| {
+                !thread.user
+                    && thread.id == subagent
+                    && thread.session.as_deref() == Some(conversation)
+            })
+        });
+    match found {
+        Some((_, path, _)) => located(Provider::Codex, subagent, &path, None),
+        None => absent(Absence::NotFound),
+    }
+}
+
+/// The thread a Codex record's leading `session_meta` line names.
 fn codex_thread(path: &Path) -> Option<CodexThread> {
     let line = leading_lines(path, 1).into_iter().next()?;
     let payload = line.get("payload")?;
-    let user = text(payload, "thread_source").is_none_or(|source| source == "user");
     let (id, directory) = (text(payload, "id")?, text(payload, "cwd")?);
     let valid = text(&line, "type")? == "session_meta"
-        && user
         && orchbee_server::RetainedAgentSession::new(AgentResumeProvider::Codex, id).is_some();
     valid.then(|| CodexThread {
         id: id.to_owned(),
         directory: directory.to_owned(),
+        user: text(payload, "thread_source").is_none_or(|source| source == "user"),
+        session: text(payload, "session_id").map(str::to_owned),
     })
 }
 
@@ -246,18 +306,14 @@ fn antigravity(home: &Path, probe: &RunProbe) -> AgentConversation {
     }
 }
 
-/// The record of `subagent` while the Antigravity conversation `parent` notes it as its own.
-fn antigravity_subagent(home: &Path, parent: &str, subagent: &str) -> AgentConversation {
-    if !identity(subagent) || subagent == parent {
-        return absent(Absence::NotFound);
-    }
+/// The record of `subagent` while the notes of the Antigravity conversation `conversation` lead to
+/// it.
+fn antigravity_subagent(home: &Path, conversation: &str, subagent: &str) -> AgentConversation {
     let brain = home.join(".gemini").join("antigravity-cli").join("brain");
-    let noted = brain
-        .join(parent)
-        .join(".system_generated")
-        .join("subagents")
-        .join(format!("{subagent}.json"));
-    if !noted.is_file() {
+    if !identity(subagent)
+        || subagent == conversation
+        || !antigravity_started(&brain, conversation, subagent)
+    {
         return absent(Absence::NotFound);
     }
     let folder = brain.join(subagent);
@@ -265,6 +321,30 @@ fn antigravity_subagent(home: &Path, parent: &str, subagent: &str) -> AgentConve
         Some(record) => located(Provider::Antigravity, subagent, &record, Some(&folder)),
         None => absent(Absence::NotStarted),
     }
+}
+
+/// Whether `conversation`, or a subagent below it no deeper than [`MAXIMUM_SUBAGENT_DEPTH`], notes
+/// `subagent` as one it started. The notes of each are read once, so notes that lead back end.
+fn antigravity_started(brain: &Path, conversation: &str, subagent: &str) -> bool {
+    let notes = |id: &str| brain.join(id).join(".system_generated").join("subagents");
+    let note = format!("{subagent}.json");
+    let mut reached = HashSet::from([conversation.to_owned()]);
+    let mut level = vec![conversation.to_owned()];
+    for _ in 0..MAXIMUM_SUBAGENT_DEPTH {
+        if level.iter().any(|id| notes(id).join(&note).is_file()) {
+            return true;
+        }
+        level = level
+            .iter()
+            .flat_map(|id| listed(&notes(id)))
+            .filter_map(|(name, _, metadata)| {
+                let id = name.strip_suffix(".json")?;
+                (metadata.is_file() && identity(id) && reached.insert(id.to_owned()))
+                    .then(|| id.to_owned())
+            })
+            .collect();
+    }
+    false
 }
 
 /// The conversation whose presence lock the run's processes hold open.

@@ -1286,12 +1286,13 @@ of the same Agent works in the same folder, and `other-machine`. With `subagentI
 ID of the same form, the outcome names the record of that subagent of the conversation the Agent
 writes now instead, with the subagent's own ID and folder, and only while the Agent's own files
 show that this conversation started it; otherwise it is `absent` with the conversation's reason, or
-`not-found`. Only Antigravity CLI keeps a subagent's record apart. Each path is 1 to 4,096 UTF-8
-bytes without NUL. The outcome carries no Workbench revision, so a State stream of it changes only
-when the Agent moves to another record or the reason changes. The Server answers it only on a
-stream that stays open, and only to a Client whose handshake answer lists the `client-server`
-capability `agent-conversation`; the answer names files and never carries their content. Rust and
-TypeScript enforce the byte bound in addition to JSON Schema. Shared conformance cases in
+`not-found`. Codex and Antigravity CLI keep a subagent's record apart, a subagent's own subagents
+included; Claude Code's lie in the conversation's folder. Each path is 1 to 4,096 UTF-8 bytes
+without NUL. The outcome carries no Workbench revision, so a State stream of it changes only when
+the Agent moves to another record or the reason changes. The Server answers it only on a stream
+that stays open, and only to a Client whose handshake answer lists the `client-server` capability
+`agent-conversation`; the answer names files and never carries their content. Rust and TypeScript
+enforce the byte bound in addition to JSON Schema. Shared conformance cases in
 `workbench-panel-agent-conversation-conformance-v1.json` cover the action, each provider, each
 reason, the bounds and the rejected shapes.
 
