@@ -65,6 +65,31 @@ pub(crate) struct SubagentRequest {
     pub(crate) tool: String,
     pub(crate) call: String,
     pub(crate) approve_key: String,
+    /// The key that opens the sub-agent's own page, where the request can be refused.
+    pub(crate) manage_key: Option<String>,
+}
+
+/// A sub-agent's own page in agy's sub-agent manager.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct SubagentPage {
+    /// The sub-agent's name; none while the page shows only its last rows.
+    pub(crate) name: Option<String>,
+    /// The request the page waits on; none also while it lies below the screen's last row.
+    pub(crate) request: Option<PageRequest>,
+    /// The key the page names for going back; none while a request waits, when that key would
+    /// answer it.
+    pub(crate) back_key: Option<String>,
+}
+
+/// The request a sub-agent's page waits on.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct PageRequest {
+    pub(crate) tool: String,
+    /// What the tool is to do, each line in one row, with whether that row reaches the screen's
+    /// edge, where agy cuts it.
+    pub(crate) rows: Vec<(String, bool)>,
+    /// The number of the option that refuses it.
+    pub(crate) deny: u8,
 }
 
 /// agy's main screen: the prompt box and what agy draws around it.
@@ -141,6 +166,7 @@ pub(crate) enum Surface {
     Main(Main),
     Dialog(Dialog),
     Question(Question),
+    Page(SubagentPage),
 }
 
 /// What choosing an option does, as the conversation view words it.
@@ -177,6 +203,8 @@ pub(crate) struct Reading {
     /// The rows of the main screen's prompt box and of its sub-agent request.
     composer: Option<std::ops::Range<usize>>,
     subagent: Option<std::ops::Range<usize>>,
+    /// The rows of a sub-agent's page that name its keys.
+    hint: Option<std::ops::Range<usize>>,
     /// Rows inside the block that change on their own.
     volatile: Vec<std::ops::Range<usize>>,
 }
@@ -193,6 +221,8 @@ pub(crate) enum Anchor {
     ComposerFooter,
     /// A sub-agent's request and the rows joined to it.
     Subagent,
+    /// The rows of a sub-agent's page that name its keys.
+    Hint,
 }
 
 impl Reading {
@@ -215,6 +245,7 @@ impl Reading {
             Anchor::Block => return Some(self.block.start..foot),
             Anchor::Composer | Anchor::ComposerFooter => self.composer.clone()?,
             Anchor::Subagent => self.subagent.clone()?,
+            Anchor::Hint => self.hint.clone()?,
         };
         let mut start = core.start;
         while start > self.block.start && still(start - 1) {

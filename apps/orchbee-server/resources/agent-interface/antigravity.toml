@@ -47,8 +47,10 @@ above = ['  ⎿  Interrupted · ', '  ⎿  Compaction cancelled. ']
 [fragments]
 # The last row of history when it is agy's own interruption notice or an error it printed.
 notice = '(?P<notice>  ⎿  Interrupted · [^\n]*\n|⚠ [^\n]*\n(?:[^\n]+\n)*?Error ID: [^\n]*\n\n)?'
-# A sub-agent's request for approval, with the key that approves it.
-subagent = '(?P<subagent> ┃ (?P<subagent_name>[^\n]+?) needs approval for (?P<subagent_tool>[^\n]+)\n ┃ ─+\n ┃\n ┃ ● (?P<subagent_call>[^\n]+)\n ┃\n ┃ (?P<approve_key>\S+) approve(?: · \S+ manage)?\n)?'
+# A sub-agent's request for approval, with the key that approves it and the one that opens the
+# sub-agent's own page. The call wraps two cells short of the frame's rule; a word longer than a
+# row leaves the first row empty after the mark.
+subagent = '(?P<subagent> ┃ (?P<subagent_name>[^\n]+?) needs approval for (?P<subagent_tool>[^\n]+)\n ┃ ─+\n ┃\n ┃ ●(?P<subagent_call>(?: [^\n]+)?\n(?: ┃ [^\n]+\n)*) ┃\n ┃ (?P<approve_key>\S+) approve(?: · (?P<manage_key>\S+) manage)?\n)?'
 spinner = '(?:(?P<spinner>[\x{2800}-\x{28FF}]  (?P<activity>[^\n]*))\n)?'
 tips = '(?P<tips>(?:└ [^\n]*\n)*)'
 # Messages waiting for the turn to end, and one agy is sending into it.
@@ -57,6 +59,8 @@ composer = '{rule}\n(?P<composer>>(?: [^\n]*)?\n(?:(?:  [^\n]*)?\n)*){rule}\n'
 # The right part is left out where the screen has no room for it.
 footer = '(?:(?:(?P<shortcuts_key>\S+) for shortcuts|(?P<cancel_key>\S+) to cancel|  Press up to edit queued messages)(?: +\S[^\n]*)?| +\S[^\n]*)\n'
 dialog_footer = '(?P<cancel_key>\S+) to cancel(?: +\S[^\n]*)?\n'
+# Between two key hints: a hint that does not fit starts the next row.
+then = '(?: · |\n  )'
 # The usage row agy draws under the footer in some sessions: the context used and the quota
 # windows, which move on their own.
 usage = '(?:(?P<usage>Ctx: [^\n]*)\n)?'
@@ -210,6 +214,54 @@ rows = [
 	'{usage}',
 ]
 last_option = { meaning = "write-in" }
+
+# A sub-agent's own page in agy's manager, which the second key of its request opens: the path of
+# names down to it, its state, its task and tools, the request it waits on, and what it did. While
+# a request waits, a digit answers it; after that the page names the key that goes back. agy cuts
+# each line of the call at the screen's edge. A page longer than the screen shows its first rows
+# and how many there are, so its request may lie below them.
+[[surface]]
+name = "subagent-page"
+versions = { from = "1.5.32" }
+top = '  main › [^\n]+'
+volatile = ["state", "history", "usage"]
+rows = [
+	'  main › (?:[^\n]+ › )?(?P<page_name>[^\n]+)\n',
+	'(?P<state>  \S [^\n]*\n)',
+	'  ID: [0-9a-f-]+\n',
+	'  ─+\n',
+	'\n',
+	'  Prompt\n',
+	'(?:(?:(?:  [^\n]*)?\n)*?',
+	'  ─+\n',
+	'\n',
+	'  Tools\n',
+	'(?:    [^\n]+\n)+',
+	'  ─+\n',
+	'\n',
+	'(?P<subagent>  ⚠ Approval Required\n',
+	'    > (?P<subagent_tool>[^\n]+)\n',
+	'(?P<subagent_call>(?:      [^\n]+\n)+?)',
+	'      [> ] 1\. Yes, approve\n',
+	'      [> ] (?P<deny_number>2)\. No, deny\n)?',
+	'(?P<history>(?:(?:  [^\n]*)?\n)*?)',
+	'|(?:(?:  [^\n]*)?\n)*?  \(1–[0-9]+ of [0-9]+ lines\)\n)',
+	'(?P<hint>  ↑/↓ (?:navigate{then}/ select{then}enter confirm{then}\S+ cancel|scroll(?:{then}[^\n·]+)*{then}(?P<back_key>\S+) back)\n)',
+	'(?:(?:\S+ to cancel(?: +\S[^\n]*)?| +\S[^\n]*)?\n)?',
+	'{usage}',
+]
+
+# The same page with no request, when it is longer than the screen: agy then shows its last rows.
+[[surface]]
+name = "subagent-page-end"
+versions = { from = "1.5.32" }
+volatile = ["history", "usage"]
+rows = [
+	'(?P<history>(?:(?:  [^\n]*)?\n)*?  \([0-9]+–[0-9]+ of [0-9]+ lines\)\n)',
+	'(?P<hint>  ↑/↓ scroll(?:{then}[^\n·]+)*{then}\S+ kill{then}(?P<back_key>\S+) back\n)',
+	'(?:(?:\S+ to cancel(?: +\S[^\n]*)?| +\S[^\n]*)?\n)?',
+	'{usage}',
+]
 
 # The trust prompt for a new folder, always on the alternate screen. The path wraps.
 [[surface]]

@@ -58,7 +58,7 @@ const RETRIES: usize = 3;
 /// Carries `script` out on `terminal`, reading screens with `recognizers` for an agy of
 /// `version`.
 pub(crate) fn drive(
-    mut script: Script,
+    script: &mut Script,
     recognizers: &Recognizers,
     version: Option<&Version>,
     terminal: &mut impl Terminal,
@@ -80,7 +80,10 @@ pub(crate) fn drive(
             Next::Done(outcome) => return outcome,
             Next::Wait => {
                 if !terminal.pause() {
-                    return script.stopped(Stop::NoEffect);
+                    return script.stopped(match reading {
+                        Some(_) => Stop::NoEffect,
+                        None => Stop::UnknownScreen,
+                    });
                 }
             }
             Next::Press { key, anchor } => {

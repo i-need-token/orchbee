@@ -1,0 +1,19 @@
+size=80x18 cursor=0,17
+  main › self
+  ● running · 16s · 3 steps
+  ID: 00000000-0000-4000-8000-000000000001
+  ────────────────────────────────────────────────────────────
+
+  Prompt
+  Run exactly one shell command composed of two lines in a single tool call:
+  line 1 `echo maple`, line 2 `echo cedar`. Do not run any other shell
+  command. Report the command output verbatim.
+  ────────────────────────────────────────────────────────────
+
+  Tools
+    Bash
+  ────────────────────────────────────────────────────────────
+
+  (1–15 of 27 lines)
+  ↑/↓ navigate · / select · enter confirm · esc cancel
+                     example/model-flash-01 · 1 subagent(s) · 1 task(s) · /tasks

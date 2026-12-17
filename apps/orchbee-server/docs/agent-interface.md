@@ -1,13 +1,13 @@
 # Agent interface actions
 
 The conversation view lets a person act on an Agent through the Agent's own interface: send a
-message, stop a turn, answer a question, choose an option of a confirmation, approve a sub-agent,
-compact the conversation. The Server carries out each such intent by typing the Agent's own keys
-into its terminal, and reads what the Agent shows into surfaces the view draws as cards. This
-reference owns the rules of that typing and reading: when a key may go in, how a screen is read,
-and what an answer means. The rules are the module `agent_interface`, which is pure;
-`local_terminal_service/agent_interface.rs` reads screens through the screen sampler and types
-through the Worker. The [Workbench contract](../../../schemas/workbench/README.md) owns the
+message, stop a turn, answer a question, choose an option of a confirmation, approve or refuse a
+sub-agent's request, compact the conversation. The Server carries out each such intent by typing
+the Agent's own keys into its terminal, and reads what the Agent shows into surfaces the view
+draws as cards. This reference owns the rules of that typing and reading: when a key may go in,
+how a screen is read, and what an answer means. The rules are the module `agent_interface`, which
+is pure; `local_terminal_service/agent_interface.rs` reads screens through the screen sampler and
+types through the Worker. The [Workbench contract](../../../schemas/workbench/README.md) owns the
 `interface-act` request, the `interface` stream and their answers, and the Terminal Host's
 [runtime model](../../terminal-host/docs/runtime-model.md#screen-gated-input) owns the region gate
 each key passes.
@@ -133,7 +133,16 @@ Measured on agy 1.5.32 under Windows:
   would start.
 - Enter while a turn works queues the message as `▸ text (alt+m to send immediately)`; Alt+M
   sends a queued message into the running turn as `⎿  Sending to agent...`.
-- A sub-agent's request for approval names its approve key; Ctrl+K approves it.
+- A sub-agent's request for approval names its approve key; Ctrl+K approves it. No key there
+  refuses it, so `deny` opens the sub-agent's page with the manage key the request names, Alt+J,
+  presses the digit of `No, deny` while the page asks about the same call, and goes back with Esc.
+- The request wraps a long call and keeps the call's own line breaks. The page cuts each line at
+  the edge instead, so the two match line by line up to each cut. agy sometimes draws a command
+  without its text, as `RunCommand()`: no one can tell what it would run, so `approve` and `deny`
+  refuse it as `unsupported`.
+- A sub-agent's page longer than the window shows only its first rows, and its arrow keys do not
+  scroll it. A request below them cannot be read, so `deny` ends as `unknown-screen` with the page
+  open, and the person answers in the terminal.
 - Under `toolPermission: strict`, file writes ask too, and a command dialog has two options;
   otherwise a command dialog has four, and the third writes the setting that allows the command
   from then on.

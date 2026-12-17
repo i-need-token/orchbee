@@ -286,6 +286,7 @@ fn intent(intent: &AgentInterfaceIntent) -> Intent {
             label,
         },
         AgentInterfaceIntent::Approve { name, call } => Intent::Approve { name, call },
+        AgentInterfaceIntent::Deny { name, call } => Intent::Deny { name, call },
         AgentInterfaceIntent::Compact {} => Intent::Compact,
     }
 }
@@ -405,8 +406,7 @@ impl LocalTerminalService {
             .agent_interfaces
             .recognizers()
             .ok_or(Failure::Unavailable)?;
-        let script = Script::new(intent(requested));
-        let steps = script.steps();
+        let mut script = Script::new(intent(requested));
         let outcome = match self
             .agent_interfaces
             .claim(target.target.terminal_id.as_bytes())
@@ -422,7 +422,7 @@ impl LocalTerminalService {
                 };
                 // agy names no version on its screen, so every recognizer without an upper bound
                 // applies.
-                let outcome = drive(script, recognizers, None, &mut terminal);
+                let outcome = drive(&mut script, recognizers, None, &mut terminal);
                 // What a person types shows on the screen before the next key is decided, so the
                 // script sees only a changed screen.
                 if claim.input_arrived() {
@@ -435,7 +435,7 @@ impl LocalTerminalService {
         Ok(PanelAgentOutcome::InterfaceActed {
             presentation_id: presentation_id.clone(),
             binding: expected.clone(),
-            result: result(outcome, steps),
+            result: result(outcome, script.steps()),
         })
     }
 

@@ -1,0 +1,41 @@
+size=48x40 cursor=0,39
+  main › self
+  ● running · 18s · 3 steps
+  ID: 00000000-0000-4000-8000-000000000001
+  ────────────────────────────────────────────
+
+  Prompt
+  Run exactly this shell command in the
+  workspace: echo lantern. Report the command
+  output verbatim. Do not run any other
+  command.
+  ────────────────────────────────────────────
+
+  Tools
+    Bash
+  ────────────────────────────────────────────
+
+  ⚠ Approval Required
+    > Bash
+      echo lantern
+      > 1. Yes, approve
+        2. No, deny
+
+  ────────────────────────────────────────────
+
+  Trajectory — self (3 steps)
+
+  ● Bash(echo lantern) (ctrl+o to expand)
+
+
+
+
+
+
+
+
+
+
+  ↑/↓ navigate · / select · enter confirm
+  esc cancel
+          example/model-flash-01 · 2 subagent(s)

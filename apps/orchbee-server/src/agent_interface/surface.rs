@@ -33,10 +33,10 @@ fn options(choices: &[Choice], meanings: &[Option<OptionMeaning>]) -> Vec<AgentI
         .collect()
 }
 
-/// A recognized screen as the contract carries it.
-fn surface(reading: &Reading) -> AgentInterfaceSurface {
+/// A recognized screen as the contract carries it; none for a screen only a script acts on.
+fn surface(reading: &Reading) -> Option<AgentInterfaceSurface> {
     let meanings = reading.meanings();
-    match &reading.surface {
+    Some(match &reading.surface {
         Surface::Main(main) => AgentInterfaceSurface::Main {
             busy: main.busy(),
             draft: matches!(main.composer, Composer::Draft(_)),
@@ -83,7 +83,8 @@ fn surface(reading: &Reading) -> AgentInterfaceSurface {
             skippable: question.skip_key.is_some(),
             writing: question.answer.is_some(),
         },
-    }
+        Surface::Page(_) => return None,
+    })
 }
 
 /// What a screen of agy reads as: a surface the contract carries whole, else `unknown`.
@@ -91,9 +92,8 @@ pub(crate) fn interface(recognizers: &Recognizers, screen: &Screen<'_>) -> Agent
     // agy names no version on its screen, so every recognizer without an upper bound applies.
     recognizers
         .read(screen, None)
-        .map(|reading| AgentInterface::Read {
-            surface: surface(&reading),
-        })
+        .and_then(|reading| surface(&reading))
+        .map(|surface| AgentInterface::Read { surface })
         .filter(AgentInterface::valid)
         .unwrap_or(AgentInterface::Unknown {})
 }

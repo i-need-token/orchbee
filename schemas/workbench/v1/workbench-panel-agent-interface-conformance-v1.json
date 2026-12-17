@@ -252,6 +252,29 @@
 			}
 		},
 		{
+			"name": "interface-act-deny",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "deny",
+						"name": "researcher",
+						"call": "Bash(echo maple\necho cedar)"
+					}
+				}
+			}
+		},
+		{
 			"name": "interface-acted-confirmed",
 			"direction": "response",
 			"document": {

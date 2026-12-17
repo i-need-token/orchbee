@@ -1941,6 +1941,15 @@
 				"pattern": "^[\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$"
 			}
 		},
+		"interfaceCall": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 512,
+			"pattern": "^[^\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f]*$",
+			"not": {
+				"pattern": "^[\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$"
+			}
+		},
 		"interfaceOption": {
 			"type": "integer",
 			"minimum": 1,
@@ -2080,7 +2089,23 @@
 							"$ref": "#/$defs/interfaceField"
 						},
 						"call": {
+							"$ref": "#/$defs/interfaceCall"
+						}
+					},
+					"required": ["kind", "name", "call"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "deny"
+						},
+						"name": {
 							"$ref": "#/$defs/interfaceField"
+						},
+						"call": {
+							"$ref": "#/$defs/interfaceCall"
 						}
 					},
 					"required": ["kind", "name", "call"]
@@ -2237,7 +2262,7 @@
 											"$ref": "#/$defs/interfaceField"
 										},
 										"call": {
-											"$ref": "#/$defs/interfaceField"
+											"$ref": "#/$defs/interfaceCall"
 										}
 									},
 									"required": ["name", "tool", "call"]
