@@ -63,9 +63,11 @@
 	object-fit: contain;
 }
 
-/* A zoomed image may outgrow the viewer and keeps its explicit size. */
+/* A zoomed image may outgrow the viewer and keeps its explicit size, also against the page's reset,
+   which keeps an image within what holds it. */
 .image:not([data-fit]) {
 	flex-shrink: 0;
+	max-width: none;
 }
 
 .image[data-pixelated] {

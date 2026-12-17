@@ -241,6 +241,14 @@ Images show from `data:` URLs, because the production policy's `img-src` admits 
 `blob:`. As in VS Code, the preview reads the whole file whatever its size, and a reload that fails
 keeps the image it shows.
 
+## Monaco beside the product's styles
+
+The product's base styles give every element `border-box` sizes, which Monaco's stylesheets do not
+expect: the find widget's buttons stand in the wrong places and a diff's collapsed regions are too
+low. `CodeEditorWidgets.module.css` gives those two widgets `content-box` back under `:where()`, so
+every rule of Monaco's own still wins. It names the widgets rather than everything in an editor,
+where Orchbee's own elements, such as the Quick Diff peek, are sized as the page's are.
+
 ## Codicons
 
 Monaco ships a newer Codicon font than the product's `@vscode/codicons` 0.0.45 under the same
