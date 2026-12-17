@@ -15,6 +15,8 @@ interface WebPageMachineCardProps {
 	/** Change machine, where the window offers it. */
 	readonly changeMachine: React.ComponentProps<typeof WebPageCard>['buttons'];
 	readonly connections: WorkbenchMachineConnections | undefined;
+	/** Takes the window's focus from the button, which changes or leaves before the page loads. */
+	readonly holdFocus: () => void;
 	readonly machine: string;
 	/** What the window calls the machine; absent until it has read the saved machines. */
 	readonly name: string | undefined;
@@ -33,6 +35,7 @@ interface WebPageMachineCardProps {
 export function WebPageMachineCard({
 	changeMachine,
 	connections,
+	holdFocus,
 	machine,
 	name,
 	tooOld,
@@ -74,7 +77,10 @@ export function WebPageMachineCard({
 									action.act === 'connect'
 										? intl.formatMessage(webPageMessages.cardConnect)
 										: action.label,
-								onPress: () => connections?.act(machine, action.act),
+								onPress: () => {
+									holdFocus();
+									connections?.act(machine, action.act);
+								},
 								primary: true,
 							},
 						]

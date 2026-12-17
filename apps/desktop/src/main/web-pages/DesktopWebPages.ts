@@ -173,7 +173,7 @@ export class DesktopWebPages {
 	/** The Session the pages belong to, which names their partitions. */
 	#sessionName: string | null = null;
 	#document: Attachment | null = null;
-	/** The page that has the keyboard, and the one that had it when the window was deactivated. */
+	/** The page that has the keyboard, and the one that gets it once the window is activated again. */
 	#keyboard: DesktopWebPage | null = null;
 	#keyboardAtBlur: DesktopWebPage | null = null;
 	/** The shown pages bottom to top, as the window's views stack them. */
@@ -572,7 +572,10 @@ export class DesktopWebPages {
 		if (page === undefined) return;
 		switch (message.type) {
 			case 'desktop-web-page-focus-requested':
-				page.focus();
+				// Focusing a page brings its window to the front, so a window the person left gives the page
+				// the keyboard once they return.
+				if (this.#window.isFocused()) page.focus();
+				else this.#keyboardAtBlur = page;
 				return;
 			case 'desktop-web-page-still-shown':
 				page.stillShown(message.stillId);
