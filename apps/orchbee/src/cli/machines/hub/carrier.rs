@@ -131,7 +131,7 @@ pub(super) struct Handle {
     pub(super) ticket: [u8; TICKET_BYTES],
     /// The helper serves `node` channels: its answer listed `node`.
     pub(super) node: bool,
-    /// The helper serves `tcp` channels: its answer listed `tcp`.
+    /// The helper serves `tcp`, `listen` and `inbound` channels: its answer listed `tcp`.
     pub(super) tcp: bool,
     /// The release a copy carrier sends, once its copy line named the remote system, until the
     /// remote installed it, or the release a staging sends on the link.

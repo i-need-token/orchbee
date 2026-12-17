@@ -3,7 +3,7 @@
 //! holds across I/O. The carrier's threads wait on one signal; each channel's workers wait on
 //! their channel's own.
 
-use super::super::capacity::Sampler;
+use super::{super::capacity::Sampler, arrivals::Arrivals};
 use orchbee_machine_hub_client::LocalStream;
 use orchbee_machine_protocol::{ByeReason, Connection, ResetReason, link};
 use std::{
@@ -14,6 +14,7 @@ use std::{
         Arc, Condvar, PoisonError,
         atomic::{AtomicBool, Ordering},
     },
+    thread,
     time::Instant,
 };
 
@@ -64,6 +65,8 @@ pub(super) struct State {
     /// The nodes a `node` channel of this link serves, with the commands their terminals ran and
     /// the `relay` channels waiting for one.
     pub(super) nodes: BTreeMap<Key, Waiting>,
+    /// The connections to the ports this link's `listen` channels hold that no channel took yet.
+    pub(super) arrivals: Arrivals,
 }
 
 impl State {
@@ -82,12 +85,35 @@ impl State {
             node,
             installs: false,
             nodes: BTreeMap::new(),
+            arrivals: Arrivals::default(),
         }
     }
 
     /// Whether the link still runs.
     pub(super) fn running(&self) -> bool {
         self.end.is_none()
+    }
+
+    /// Records `entry` with one worker running `work`, or resets the channel `unavailable` when no
+    /// thread starts, which leaves nothing begun. True when the worker runs.
+    pub(super) fn start_worker(
+        &mut self,
+        channel: u32,
+        mut entry: Entry,
+        work: impl FnOnce() + Send + 'static,
+    ) -> bool {
+        entry.workers = 1;
+        self.channels.insert(channel, entry);
+        if thread::Builder::new()
+            .name("orchbee-link-channel".into())
+            .spawn(work)
+            .is_err()
+        {
+            self.channels.remove(channel);
+            let _reset = self.connection.reset(channel, ResetReason::Unavailable);
+            return false;
+        }
+        true
     }
 
     /// Closes `channel` with `outcome` unless it already ended, then ends it at this end.
@@ -132,7 +158,9 @@ pub(super) enum Work {
     Relay,
     Files,
     Install,
+    /// A `tcp` or an `inbound` channel, whose connection is relayed the same way.
     Tcp,
+    Listen,
 }
 
 /// One channel the hub opened, from `open` until its last worker settles.
@@ -151,12 +179,12 @@ pub(super) struct Entry {
     /// The Session's, the node Worker's or the command's connection, to close it when the channel
     /// ends.
     pub(super) endpoint: Option<LocalStream>,
-    /// `tcp`: the connection the channel reached, to close it when the channel ends.
+    /// `tcp` and `inbound`: the connection the channel relays, to close it when the channel ends.
     pub(super) connection: Option<TcpStream>,
-    /// `session`, `node`, `relay`, `install` and `tcp`: the hub's bytes for the endpoint, the
-    /// worker or the connection, bounded by the credit this end granted.
-    pub(super) inbound: VecDeque<Vec<u8>>,
-    /// `session`, `node`, `relay`, `install` and `tcp`: the opener sent `end`.
+    /// `session`, `node`, `relay`, `install`, `tcp` and `inbound`: the hub's bytes for the endpoint,
+    /// the worker or the connection, bounded by the credit this end granted.
+    pub(super) unwritten: VecDeque<Vec<u8>>,
+    /// `session`, `node`, `relay`, `install`, `tcp` and `inbound`: the opener sent `end`.
     pub(super) opener_ended: bool,
     /// `route`: the request packet until the opener's `end`, bounded by the state machine.
     pub(super) request: Vec<u8>,
@@ -174,7 +202,7 @@ impl Entry {
             cancel: Arc::new(AtomicBool::new(false)),
             endpoint: None,
             connection: None,
-            inbound: VecDeque::new(),
+            unwritten: VecDeque::new(),
             opener_ended: false,
             request: Vec::new(),
             workers: 0,
@@ -185,7 +213,7 @@ impl Entry {
     fn finish(&mut self) {
         self.gone = true;
         self.cancel.store(true, Ordering::Release);
-        self.inbound.clear();
+        self.unwritten.clear();
         if let Some(endpoint) = self.endpoint.take() {
             let _closed = endpoint.shutdown(Shutdown::Both);
         }
@@ -235,11 +263,20 @@ impl Table {
         self.running(Work::Install)
     }
 
-    /// `tcp` channels kept, counting closed ones whose workers still settle.
+    /// `tcp` and `inbound` channels kept, counting closed ones whose workers still settle.
     pub(super) fn tcp(&self) -> usize {
+        self.kept(Work::Tcp)
+    }
+
+    /// `listen` channels kept, counting closed ones whose port still closes.
+    pub(super) fn listeners(&self) -> usize {
+        self.kept(Work::Listen)
+    }
+
+    fn kept(&self, work: Work) -> usize {
         self.entries
             .values()
-            .filter(|entry| entry.work == Work::Tcp)
+            .filter(|entry| entry.work == work)
             .count()
     }
 
@@ -320,7 +357,7 @@ pub(super) fn next(link: &Shared, channel: u32) -> Step {
         let Some(entry) = state.channels.live(channel) else {
             return Step::Gone;
         };
-        if let Some(bytes) = entry.inbound.pop_front() {
+        if let Some(bytes) = entry.unwritten.pop_front() {
             return Step::Write(bytes);
         }
         if entry.opener_ended {

@@ -3,21 +3,21 @@
 //! their outcomes and reasons, the `node` and `relay` channels of capability `node`, the `capacity`
 //! request of
 //! capability `capacity`, the `install` channel and `facts` member `install` of capability
-//! `install`, and the `tcp` channel of capability `tcp`. Without its capability an `install` or
-//! `tcp` open is an unknown kind and the gated member an unknown member.
+//! `install`, and the `tcp`, `listen` and `inbound` channels of capability `tcp`. Without its
+//! capability the open of such a channel is an unknown kind and the gated member an unknown member.
 
 use orchbee_connection_handshake::ProductVersion;
 use serde::{Deserialize, Serialize};
 use serde_json::Map;
 
 use crate::{
-    Count, Name, Node, PathText, Relay, ResetReason, SessionName, Token,
+    ConnectionId, Count, Name, Node, PathText, Relay, ResetReason, SessionName, Token,
     protocol::{Gates, KindRules, Members, Protocol, Refused, sealed::Codec},
     record::{
         capacity::Capacity,
         closed, members_of,
         node::{WireNode, WireRelay},
-        tcp::{TcpDestination, WireTcpDestination},
+        tcp::{TcpDestination, WireInbound, WireTcpDestination},
     },
     value::{SHARED_RESET_REASONS, name_enum},
 };
@@ -72,6 +72,12 @@ name_enum!(
         /// Bytes relayed unread to and from one TCP connection the helper makes to a host it
         /// resolves itself; capability `tcp`.
         Tcp = "tcp",
+        /// Holds a port of the helper's machine's 127.0.0.1 and names each connection a program
+        /// there makes to it; capability `tcp`.
+        Listen = "listen",
+        /// Bytes relayed unread to and from one connection a `listen` channel named; capability
+        /// `tcp`.
+        Inbound = "inbound",
     }
 );
 
@@ -101,6 +107,11 @@ pub enum Channel {
     /// Connect to the destination as the helper's user and relay that connection; capability
     /// `tcp`.
     Tcp(TcpDestination),
+    /// Listen on a free port of the machine's 127.0.0.1 while the channel is open; capability
+    /// `tcp`.
+    Listen,
+    /// Relay this connection, which a `listen` channel of the link named; capability `tcp`.
+    Inbound(ConnectionId),
 }
 
 impl Channel {
@@ -116,6 +127,8 @@ impl Channel {
             Self::Files(_) => ChannelKind::Files,
             Self::Install(_) => ChannelKind::Install,
             Self::Tcp(_) => ChannelKind::Tcp,
+            Self::Listen => ChannelKind::Listen,
+            Self::Inbound(_) => ChannelKind::Inbound,
         }
     }
 }
@@ -148,11 +161,11 @@ const MAXIMUM_PLATFORM_BYTES: usize = 32;
 /// A link channel's `close` outcome. Each kind lists its own and reads any other as `Unknown`.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum Outcome {
-    /// `session`, `node`, `relay`, `files` and `tcp`: the endpoint closed and every byte it sent
-    /// was relayed.
+    /// `session`, `node`, `relay`, `files`, `tcp` and `inbound`: the endpoint closed and every byte
+    /// it sent was relayed.
     Ended,
-    /// `session`, `node`, `relay`, `files` and `tcp`: an endpoint I/O error; `ensure-session`: the
-    /// Server did not start;
+    /// `session`, `node`, `relay`, `files`, `tcp` and `inbound`: an endpoint I/O error; `listen`:
+    /// the port takes no more connections; `ensure-session`: the Server did not start;
     /// `install`: the install failed for a reason no other outcome names.
     Failed,
     /// `route`: the reply packet was sent.
@@ -309,6 +322,8 @@ const NODE_REASONS: [ResetReason; 7] = [
 ];
 const RELAY_REASONS: [ResetReason; 5] = SHARED_RESET_REASONS;
 const FILES_REASONS: [ResetReason; 5] = SHARED_RESET_REASONS;
+const LISTEN_REASONS: [ResetReason; 5] = SHARED_RESET_REASONS;
+const INBOUND_REASONS: [ResetReason; 5] = SHARED_RESET_REASONS;
 const TCP_REASONS: [ResetReason; 9] = [
     SHARED_RESET_REASONS[0],
     SHARED_RESET_REASONS[1],
@@ -449,8 +464,17 @@ impl Codec for Link {
             Some(ChannelKind::Node) => Channel::Node(closed::<WireNode>(members)?.into()),
             Some(ChannelKind::Relay) => Channel::Relay(closed::<WireRelay>(members)?.into()),
             Some(ChannelKind::Files) => Channel::Files(closed::<WireRelay>(members)?.into()),
-            Some(ChannelKind::Tcp) if !gates.tcp => return Ok(None),
+            Some(ChannelKind::Tcp | ChannelKind::Listen | ChannelKind::Inbound) if !gates.tcp => {
+                return Ok(None);
+            }
             Some(ChannelKind::Tcp) => Channel::Tcp(closed::<WireTcpDestination>(members)?.into()),
+            Some(ChannelKind::Listen) => {
+                closed::<WireEmpty>(members)?;
+                Channel::Listen
+            }
+            Some(ChannelKind::Inbound) => {
+                Channel::Inbound(closed::<WireInbound>(members)?.connection)
+            }
         }))
     }
 
@@ -461,7 +485,7 @@ impl Codec for Link {
                     session: session.clone(),
                 })
             }
-            Channel::Route => Map::new(),
+            Channel::Route | Channel::Listen => Map::new(),
             Channel::Node(node) => members_of(&WireNode::from(node)),
             Channel::Relay(relay) | Channel::Files(relay) => members_of(&WireRelay::from(relay)),
             Channel::Install(open) => members_of(&WireInstallOpen {
@@ -471,6 +495,9 @@ impl Codec for Link {
                 bytes: open.bytes,
             }),
             Channel::Tcp(destination) => members_of(&WireTcpDestination::from(destination)),
+            Channel::Inbound(connection) => members_of(&WireInbound {
+                connection: connection.clone(),
+            }),
         };
         (channel.kind().as_str(), members)
     }
@@ -485,8 +512,10 @@ impl Codec for Link {
             | ChannelKind::Node
             | ChannelKind::Relay
             | ChannelKind::Files
-            | ChannelKind::Tcp => KindRules::STREAM,
+            | ChannelKind::Tcp
+            | ChannelKind::Inbound => KindRules::STREAM,
             ChannelKind::Route => KindRules::ROUTE,
+            ChannelKind::Listen => KindRules::ANNOUNCE,
             ChannelKind::EnsureSession => KindRules::NONE,
             ChannelKind::Install => KindRules {
                 opener_data: Some(MAXIMUM_INSTALL_STREAM_BYTES),
@@ -505,6 +534,8 @@ impl Codec for Link {
             ChannelKind::Files => &FILES_REASONS,
             ChannelKind::Install => &INSTALL_REASONS,
             ChannelKind::Tcp => &TCP_REASONS,
+            ChannelKind::Listen => &LISTEN_REASONS,
+            ChannelKind::Inbound => &INBOUND_REASONS,
         }
     }
 
@@ -575,9 +606,11 @@ impl Codec for Link {
                     | ChannelKind::Node
                     | ChannelKind::Relay
                     | ChannelKind::Files
-                    | ChannelKind::Tcp,
+                    | ChannelKind::Tcp
+                    | ChannelKind::Inbound,
                 Outcome::Ended | Outcome::Failed
-            ) | (ChannelKind::Route, Outcome::Replied)
+            ) | (ChannelKind::Listen, Outcome::Failed)
+                | (ChannelKind::Route, Outcome::Replied)
                 | (
                     ChannelKind::EnsureSession,
                     Outcome::Ready { .. } | Outcome::Failed | Outcome::Unknown

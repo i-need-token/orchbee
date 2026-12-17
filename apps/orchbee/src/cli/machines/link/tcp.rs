@@ -3,7 +3,8 @@
 //! data below the per-channel mark; the other writes the hub's bytes to the connection and returns
 //! their credit. Each direction ends on its own: the opener's `end` shuts the connection's sending
 //! side, and the connection's end of input sends `end`; the channel closes `ended` once both ended
-//! and `failed` when the connection fails. Nothing here records the destination or the bytes.
+//! and `failed` when the connection fails. An `inbound` channel's connection is relayed the same
+//! way. Nothing here records the destination or the bytes.
 //! `docs/machines.md#link-helper` owns how the helper meets the contract; `schemas/machine` owns
 //! the channel.
 
@@ -27,35 +28,44 @@ const CONNECT_WINDOW: Duration = Duration::from_secs(20);
 /// The least one address's attempt is given.
 const LEAST_ATTEMPT: Duration = Duration::from_millis(50);
 
-/// A `tcp` channel the hub opened, connected on a worker of its own; a link already holding the
-/// bound of them resets it `capacity`.
+/// A `tcp` channel the hub opened, connected on a worker of its own.
 pub(super) fn open(
     link: &Arc<Shared>,
     state: &mut State,
     channel: u32,
     destination: TcpDestination,
 ) {
+    // Connecting writes none of the page's bytes: the channel is begun once its writer runs.
+    carry(link, state, channel, move |link| {
+        connect(&destination, || {
+            link.lock().channels.live(channel).is_some()
+        })
+    });
+}
+
+/// Relays the connection `reach` gives, or resets `channel`, a `tcp` or an `inbound`, with the
+/// reason it gives none; `reach` runs on the channel's worker. A link already holding the bound of
+/// these channels resets it `capacity`.
+pub(super) fn carry(
+    link: &Arc<Shared>,
+    state: &mut State,
+    channel: u32,
+    reach: impl FnOnce(&Arc<Shared>) -> Result<TcpStream, ResetReason> + Send + 'static,
+) {
     if state.channels.tcp() >= MAXIMUM_TCP_CHANNELS {
         let _reset = state.connection.reset(channel, ResetReason::Capacity);
         return;
     }
-    let mut entry = Entry::new(Work::Tcp);
-    entry.workers = 1;
-    state.channels.insert(channel, entry);
     let worker = link.clone();
-    // Connecting writes none of the page's bytes: the channel is begun once its writer runs.
-    let started = thread::Builder::new()
-        .name("orchbee-link-channel".into())
-        .spawn(move || serve(&worker, channel, &destination));
-    if started.is_err() {
-        state.channels.remove(channel);
-        let _reset = state.connection.reset(channel, ResetReason::Unavailable);
-    }
+    let _started = state.start_worker(channel, Entry::new(Work::Tcp), move || {
+        let reached = reach(&worker);
+        serve(&worker, channel, reached);
+    });
 }
 
-/// Connects, accepts the channel, and relays the connection until both directions ended.
-fn serve(link: &Arc<Shared>, channel: u32, destination: &TcpDestination) {
-    let connection = match connect(destination, || link.lock().channels.live(channel).is_some()) {
+/// Accepts the channel of a connection that came, and relays it until both directions ended.
+fn serve(link: &Arc<Shared>, channel: u32, reached: Result<TcpStream, ResetReason>) {
+    let connection = match reached {
         Ok(connection) => connection,
         Err(reason) => {
             let mut state = link.lock();

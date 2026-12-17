@@ -1,26 +1,28 @@
 //! A `tcp` channel: a connection a remote Machine made to a destination it resolved itself, as one
 //! byte stream each way over the owner's attached connection. The remote decides what every name
 //! means, `localhost` included, and nothing falls back to this computer. One thread may read while
-//! another writes; each direction ends on its own, and dropping the channel cancels it. Nothing
-//! here records the destination or the bytes.
+//! another writes; each direction ends on its own, and dropping the channel cancels it. The
+//! `listen` and `inbound` channels of a Machine's port are streams of the same form. Nothing here
+//! records the destination or the bytes.
+
+mod relay;
+
+pub(crate) use relay::{POLL, relay};
 
 use crate::{AttachFailure, ChannelDelivery, ChannelFailure, ChannelHandle, HubClient};
 use orchbee_machine_protocol::{
-    MachineId, ResetReason, TcpDestination,
+    ResetReason,
     hub::{self, Outcome},
 };
 use std::{
     io,
     sync::{Arc, Mutex, PoisonError},
-    time::{Duration, Instant},
+    time::Instant,
 };
 
-/// How often an open that may be given up looks whether it is.
-const POLL: Duration = Duration::from_millis(100);
-
-/// Why a `tcp` channel brought no connection; in each case nothing connected for it.
+/// Why a channel of capability `tcp` brought nothing; in each case it caused nothing.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub enum TcpRefusal {
+pub(crate) enum TcpRefusal {
     /// The hub reset the channel with this reason. The remote's own are `unresolved`, `refused`,
     /// `unreachable` and `timeout`; `capacity` means the Machine already carries its bound of
     /// `tcp` channels; `not-found`, `not-online` and `link-lost` are the Machine's; `unsupported`
@@ -36,8 +38,8 @@ pub enum TcpRefusal {
     Ended(AttachFailure),
 }
 
-/// An accepted `tcp` channel.
-pub struct TcpChannel {
+/// An accepted `tcp`, `listen` or `inbound` channel.
+pub(crate) struct TcpChannel {
     hub: Arc<HubClient>,
     handle: ChannelHandle,
     inbound: Mutex<Inbound>,
@@ -78,37 +80,19 @@ impl Inbound {
 }
 
 impl TcpChannel {
-    /// Opens a `tcp` channel to `destination` on `machine` and waits until the remote connected,
-    /// or until `deadline`. The remote gives up connecting after 20 seconds; a deadline some
-    /// seconds later leaves room for the hub and the link.
-    ///
-    /// # Errors
-    ///
-    /// [`TcpRefusal`] when no connection came.
-    pub fn open(
+    /// Opens `channel`, a `tcp`, a `listen` or an `inbound`, and waits until the remote accepted
+    /// it, or until `deadline` or `wanted` turns false, each a [`TcpRefusal::Timeout`]. The remote
+    /// gives up connecting a `tcp` after 20 seconds; a deadline some seconds later leaves room for
+    /// the hub and the link.
+    pub(crate) fn open(
         hub: &Arc<HubClient>,
-        machine: MachineId,
-        destination: TcpDestination,
-        deadline: Instant,
-    ) -> Result<Self, TcpRefusal> {
-        Self::open_while(hub, machine, destination, deadline, || true)
-    }
-
-    /// [`TcpChannel::open`], given up as [`TcpRefusal::Timeout`] once `wanted` turns false.
-    pub(crate) fn open_while(
-        hub: &Arc<HubClient>,
-        machine: MachineId,
-        destination: TcpDestination,
+        channel: &hub::Channel,
         deadline: Instant,
         wanted: impl Fn() -> bool,
     ) -> Result<Self, TcpRefusal> {
-        let open = hub::Channel::Tcp {
-            machine,
-            destination,
-        };
         let soon = || deadline.min(Instant::now() + POLL);
         let handle = loop {
-            match hub.open_channel(&open, soon()) {
+            match hub.open_channel(channel, soon()) {
                 Ok(handle) => break handle,
                 Err(ChannelFailure::Timeout) if Instant::now() < deadline && wanted() => {}
                 Err(failure) => {
@@ -142,13 +126,9 @@ impl TcpChannel {
     }
 
     /// Reads the far end's next bytes into `buffer`, waiting until `deadline`; 0 once the far end
-    /// ended.
-    ///
-    /// # Errors
-    ///
-    /// [`io::ErrorKind::TimedOut`] when nothing came in time, and
+    /// ended. The error is [`io::ErrorKind::TimedOut`] when nothing came in time, and
     /// [`io::ErrorKind::ConnectionReset`] once the channel ended otherwise.
-    pub fn read(&self, buffer: &mut [u8], deadline: Instant) -> io::Result<usize> {
+    pub(crate) fn read(&self, buffer: &mut [u8], deadline: Instant) -> io::Result<usize> {
         let mut inbound = self.inbound.lock().unwrap_or_else(PoisonError::into_inner);
         loop {
             if let Some(rest) = inbound
@@ -177,7 +157,7 @@ impl TcpChannel {
     /// Waits until `deadline` for the channel's last delivery once the far end ended, so the bytes
     /// written before this side's `end` reach the remote's connection before anything cancels
     /// it; true once it came.
-    pub fn finished(&self, deadline: Instant) -> bool {
+    pub(crate) fn finished(&self, deadline: Instant) -> bool {
         let mut inbound = self.inbound.lock().unwrap_or_else(PoisonError::into_inner);
         while !inbound.over {
             let Some(delivery) = self.hub.receive(self.handle, deadline) else {
@@ -189,13 +169,9 @@ impl TcpChannel {
     }
 
     /// Commits as many leading bytes of `bytes` as the channel's credit admits and returns their
-    /// count, waiting for credit until `deadline`.
-    ///
-    /// # Errors
-    ///
-    /// [`io::ErrorKind::TimedOut`] when no credit came in time, and
-    /// [`io::ErrorKind::BrokenPipe`] once the channel is over.
-    pub fn write(&self, bytes: &[u8], deadline: Instant) -> io::Result<usize> {
+    /// count, waiting for credit until `deadline`. The error is [`io::ErrorKind::TimedOut`] when no
+    /// credit came in time, and [`io::ErrorKind::BrokenPipe`] once the channel is over.
+    pub(crate) fn write(&self, bytes: &[u8], deadline: Instant) -> io::Result<usize> {
         match self.hub.write(self.handle, bytes, deadline) {
             Ok(0) if !bytes.is_empty() => Err(io::ErrorKind::TimedOut.into()),
             Ok(committed) => Ok(committed),
@@ -204,29 +180,21 @@ impl TcpChannel {
     }
 
     /// Sends `end` after the committed bytes: this side sends nothing more, and the remote shuts
-    /// its connection's sending side. The far end's bytes still arrive.
-    ///
-    /// # Errors
-    ///
+    /// its connection's sending side. The far end's bytes still arrive. The error is
     /// [`io::ErrorKind::BrokenPipe`] once the channel is over.
-    pub fn end(&self) -> io::Result<()> {
+    pub(crate) fn end(&self) -> io::Result<()> {
         self.hub
             .end(self.handle)
             .map_err(|_| io::ErrorKind::BrokenPipe.into())
     }
+}
 
-    /// Resets the channel `cancelled` unless it is over, which closes the remote's connection;
-    /// dropping the channel does the same.
-    pub fn cancel(&self) {
+impl Drop for TcpChannel {
+    /// Resets the channel `cancelled` unless it is over, which closes the remote's connection.
+    fn drop(&mut self) {
         // A reader holding the lock has not seen the last delivery yet.
         if !self.inbound.try_lock().is_ok_and(|inbound| inbound.over) {
             self.hub.cancel(self.handle);
         }
-    }
-}
-
-impl Drop for TcpChannel {
-    fn drop(&mut self) {
-        self.cancel();
     }
 }

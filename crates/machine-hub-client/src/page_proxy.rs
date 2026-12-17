@@ -8,15 +8,18 @@
 //! bytes. It tells its owner when the Machine carries no `tcp`, which no page error can say.
 //! `README.md#page-proxy` owns the rules.
 
-use crate::{HubClient, TcpChannel, TcpRefusal};
+use crate::{
+    HubClient,
+    tcp::{POLL, TcpChannel, TcpRefusal, relay},
+};
 #[cfg(target_os = "linux")]
 use orchbee_local_runtime::{LoopbackPeer, loopback_peer};
 use orchbee_machine_protocol::{
-    MAXIMUM_TCP_CHANNELS, MachineId, ResetReason, TcpDestination, TcpHost,
+    MAXIMUM_TCP_CHANNELS, MachineId, ResetReason, TcpDestination, TcpHost, hub,
 };
 use std::{
     io::{self, Read, Write},
-    net::{Ipv4Addr, Ipv6Addr, Shutdown, SocketAddr, TcpListener, TcpStream},
+    net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream},
     num::NonZeroU16,
     sync::{
         Arc, Condvar, Mutex, PoisonError,
@@ -31,12 +34,6 @@ const HANDSHAKE: Duration = Duration::from_secs(10);
 /// How long a CONNECT waits for the Machine's answer: the remote's 20-second connect window and a
 /// margin for the hub and the link, within the 30 seconds Chromium gives a SOCKS handshake.
 const OPEN_WINDOW: Duration = Duration::from_secs(25);
-/// How often the relay threads look whether the front stops.
-const POLL: Duration = Duration::from_millis(100);
-/// How long the far end may stay silent once the page's side ended, before the channel is given up.
-const LINGER: Duration = Duration::from_secs(5);
-/// The most bytes one read of a page's connection takes.
-const READ_BYTES: usize = 64 * 1024;
 /// How long [`PageProxy::stop`] waits for the connections it ends.
 const STOP_WAIT: Duration = Duration::from_secs(2);
 /// How long the wake of the acceptor may take.
@@ -219,10 +216,12 @@ impl Front {
         if self.stopping() {
             return;
         }
-        let channel = TcpChannel::open_while(
+        let channel = TcpChannel::open(
             &self.hub,
-            self.machine.clone(),
-            destination,
+            &hub::Channel::Tcp {
+                machine: self.machine.clone(),
+                destination,
+            },
             Instant::now() + OPEN_WINDOW,
             || !self.stopping(),
         );
@@ -239,7 +238,7 @@ impl Front {
         if reply(page, SUCCEEDED).is_err() {
             return;
         }
-        self.relay(page, channel);
+        relay(page, channel, &self.stop);
     }
 
     /// Keeps what a refusal tells of the Machine: `unsupported` that it carries no `tcp`, and a
@@ -258,152 +257,6 @@ impl Front {
             _ => {}
         }
     }
-
-    /// Relays both ways until either side is done or the front stops; the channel is cancelled
-    /// unless it finished.
-    fn relay(&self, page: &TcpStream, channel: TcpChannel) {
-        let (Ok(()), Ok(())) = (
-            page.set_read_timeout(Some(POLL)),
-            page.set_write_timeout(Some(POLL)),
-        ) else {
-            return;
-        };
-        let Ok(reader) = page.try_clone() else {
-            return;
-        };
-        let channel = Arc::new(channel);
-        let flags = Arc::new(Flags::default());
-        let up = {
-            let channel = channel.clone();
-            let flags = flags.clone();
-            thread::Builder::new()
-                .name("orchbee-page-proxy".into())
-                .spawn(move || up(&reader, &channel, &flags))
-        };
-        let Ok(up) = up else {
-            return;
-        };
-        self.down(page, &channel, &flags);
-        flags.over.store(true, Ordering::Release);
-        let _closed = page.shutdown(Shutdown::Both);
-        let _joined = up.join();
-    }
-
-    /// The channel's bytes to the page. The far end's end shuts the page's receiving side; once the
-    /// page's side ended too, the channel's close is awaited so its last bytes arrive. After the
-    /// page's end, a far end silent for [`LINGER`] is given up.
-    fn down(&self, mut page: &TcpStream, channel: &TcpChannel, flags: &Flags) {
-        let mut buffer = vec![0; READ_BYTES];
-        // Since the page's end, or the far end's last bytes after it.
-        let mut quiet: Option<Instant> = None;
-        loop {
-            if self.stopping() || flags.over.load(Ordering::Acquire) {
-                return;
-            }
-            if flags.page_ended.load(Ordering::Acquire)
-                && quiet.get_or_insert_with(Instant::now).elapsed() >= LINGER
-            {
-                return;
-            }
-            match channel.read(&mut buffer, Instant::now() + POLL) {
-                Ok(0) => break,
-                Ok(read) => {
-                    if !deliver(&mut page, &buffer[..read], || {
-                        self.stopping() || flags.over.load(Ordering::Acquire)
-                    }) {
-                        return;
-                    }
-                    if quiet.is_some() {
-                        quiet = Some(Instant::now());
-                    }
-                }
-                Err(error) if error.kind() == io::ErrorKind::TimedOut => {}
-                Err(_) => return,
-            }
-        }
-        let _half_closed = page.shutdown(Shutdown::Write);
-        // The page may still send: `up` carries its bytes until the page's own end.
-        while !(self.stopping()
-            || flags.over.load(Ordering::Acquire)
-            || flags.page_ended.load(Ordering::Acquire))
-        {
-            thread::sleep(POLL);
-        }
-        if flags.page_ended.load(Ordering::Acquire) {
-            let _finished = channel.finished(Instant::now() + LINGER);
-        }
-    }
-}
-
-/// What the two relay threads tell each other.
-#[derive(Default)]
-struct Flags {
-    /// The page's side ended cleanly and `end` was sent.
-    page_ended: AtomicBool,
-    /// The relay is over: either side failed, or the other thread is done.
-    over: AtomicBool,
-}
-
-/// The page's bytes into the channel under its credit; the page's end sends `end`.
-fn up(mut page: &TcpStream, channel: &TcpChannel, flags: &Flags) {
-    let mut buffer = vec![0; READ_BYTES];
-    loop {
-        if flags.over.load(Ordering::Acquire) {
-            return;
-        }
-        let read = match page.read(&mut buffer) {
-            Ok(0) => {
-                // A channel already over tells `down` through its own reads.
-                let _ended = channel.end();
-                flags.page_ended.store(true, Ordering::Release);
-                return;
-            }
-            Ok(read) => read,
-            Err(error) if waiting(&error) => continue,
-            Err(_) => {
-                flags.over.store(true, Ordering::Release);
-                return;
-            }
-        };
-        let mut sent = 0;
-        while sent < read {
-            if flags.over.load(Ordering::Acquire) {
-                return;
-            }
-            match channel.write(&buffer[sent..read], Instant::now() + POLL) {
-                Ok(committed) => sent += committed,
-                Err(error) if error.kind() == io::ErrorKind::TimedOut => {}
-                Err(_) => {
-                    flags.over.store(true, Ordering::Release);
-                    return;
-                }
-            }
-        }
-    }
-}
-
-/// Writes all of `bytes` to the page; false when the page failed or `over` said so.
-fn deliver(page: &mut &TcpStream, mut bytes: &[u8], over: impl Fn() -> bool) -> bool {
-    while !bytes.is_empty() {
-        if over() {
-            return false;
-        }
-        match page.write(bytes) {
-            Ok(0) => return false,
-            Ok(written) => bytes = &bytes[written..],
-            Err(error) if waiting(&error) => {}
-            Err(_) => return false,
-        }
-    }
-    true
-}
-
-/// A read or write that found nothing to do within its budget.
-fn waiting(error: &io::Error) -> bool {
-    matches!(
-        error.kind(),
-        io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
-    )
 }
 
 /// Whether the front serves `page`, a connection its loopback listener accepted: on Linux only one

@@ -2,12 +2,13 @@
 //! endpoint through two workers, a `route` channel runs one routed command after the opener's
 //! `end`, an `ensure-session` channel starts a Session, a `node` channel starts a remote node and
 //! relays its Worker's connection as a `session` channel relays, a `relay` channel relays one
-//! command a node's terminal ran the same way, an `install` channel receives a release, and a
-//! `tcp` channel relays a connection it made from this machine. Workers commit link data only below
-//! a per-channel mark and wait on their channel's signal.
+//! command a node's terminal ran the same way, an `install` channel receives a release, a `tcp`
+//! channel relays a connection it made from this machine, a `listen` channel holds a port of this
+//! machine, and an `inbound` channel relays a connection made to one. Workers commit link data only
+//! below a per-channel mark and wait on their channel's signal.
 
 use super::{
-    commands, endpoint, files, node,
+    commands, endpoint, files, listen, node,
     state::{End, Entry, Shared, State, Work},
     tcp,
 };
@@ -52,14 +53,14 @@ pub(super) fn deliver(link: &Arc<Shared>, state: &mut State, delivery: Delivery<
                     | Work::Files
                     | Work::Install
                     | Work::Tcp => {
-                        entry.inbound.push_back(bytes);
+                        entry.unwritten.push_back(bytes);
                         entry.signal.notify_all();
                     }
                     Work::Route => {
                         entry.request.extend_from_slice(&bytes);
                         let _taken = state.connection.take(channel, length);
                     }
-                    Work::Start => {}
+                    Work::Start | Work::Listen => {}
                 }
             }
         }
@@ -78,7 +79,7 @@ pub(super) fn deliver(link: &Arc<Shared>, state: &mut State, delivery: Delivery<
                     entry.signal.notify_all();
                 }
                 Work::Route => start_route(link, state, channel),
-                Work::Start => {}
+                Work::Start | Work::Listen => {}
             }
         }
         Delivery::Writable { channel } => state.channels.signal(channel),
@@ -121,7 +122,7 @@ fn open_channel(link: &Arc<Shared>, state: &mut State, channel: u32, open: link:
             };
             let worker = link.clone();
             // Connecting changes nothing yet: the channel is begun once its pipe writer runs.
-            let _started = start_worker(state, channel, Entry::new(Work::Session), move || {
+            let _started = state.start_worker(channel, Entry::new(Work::Session), move || {
                 relay_endpoint(&worker, channel, &name);
             });
         }
@@ -140,7 +141,7 @@ fn open_channel(link: &Arc<Shared>, state: &mut State, channel: u32, open: link:
             }
             let worker = link.clone();
             // The start runs at once, so the channel is begun with its worker.
-            if start_worker(state, channel, Entry::new(Work::Start), move || {
+            if state.start_worker(channel, Entry::new(Work::Start), move || {
                 start_session(&worker, channel, &name);
             }) {
                 state.channels.begin(channel);
@@ -150,7 +151,7 @@ fn open_channel(link: &Arc<Shared>, state: &mut State, channel: u32, open: link:
             let worker = link.clone();
             // Starting the node changes none of its terminals: the channel is begun once its pipe
             // writer runs, as a `session` channel is.
-            let _started = start_worker(state, channel, Entry::new(Work::Node), move || {
+            let _started = state.start_worker(channel, Entry::new(Work::Node), move || {
                 relay_node(&worker, channel, &node);
             });
         }
@@ -179,34 +180,14 @@ fn open_channel(link: &Arc<Shared>, state: &mut State, channel: u32, open: link:
             let worker = link.clone();
             // Until the opener's `end` only the store's private download folder changes, and it
             // is emptied again, so the channel is begun later.
-            let _started = start_worker(state, channel, entry, move || {
+            let _started = state.start_worker(channel, entry, move || {
                 super::install::receive(&worker, channel, &open, cancel);
             });
         }
         link::Channel::Tcp(destination) => tcp::open(link, state, channel, destination),
+        link::Channel::Listen => listen::open(link, state, channel),
+        link::Channel::Inbound(connection) => listen::carry(link, state, channel, connection),
     }
-}
-
-/// Records `entry` with one worker running `work`, or resets the channel `unavailable` when no
-/// thread starts, which leaves nothing begun. True when the worker runs.
-fn start_worker(
-    state: &mut State,
-    channel: u32,
-    mut entry: Entry,
-    work: impl FnOnce() + Send + 'static,
-) -> bool {
-    entry.workers = 1;
-    state.channels.insert(channel, entry);
-    if thread::Builder::new()
-        .name("orchbee-link-channel".into())
-        .spawn(work)
-        .is_err()
-    {
-        state.channels.remove(channel);
-        let _reset = state.connection.reset(channel, ResetReason::Unavailable);
-        return false;
-    }
-    true
 }
 
 /// The `session` worker that connects and then relays the endpoint's bytes to the link.

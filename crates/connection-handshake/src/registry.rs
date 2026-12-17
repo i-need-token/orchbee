@@ -336,12 +336,13 @@ pub const INSTALL: &str = "install";
 /// the `machine` member `follow`. A hub without it installs only when a `connect` consents.
 pub const FOLLOW: &str = "follow";
 
-/// The `machine-hub` and `machine-link` capability before a client may open a `tcp` channel to a
-/// Machine, and the hub a `tcp` channel to its helper, which connects to a host and port it
-/// resolves itself and relays that connection, so a web page of that machine reaches what the
-/// machine reaches. Release builds offer it only once `orchbee-local-runtime`'s `web_pages_live`
-/// says so, which [`ConnectionKind::capabilities`] cannot, so it is declared but not offered
-/// there.
+/// The `machine-hub` and `machine-link` capability before a client may open a `tcp`, `listen` or
+/// `inbound` channel to a Machine, and the hub one to its helper. A `tcp` one connects to a host and
+/// port the helper resolves itself, so a web page of that machine reaches what the machine reaches;
+/// the other two carry the connections programs there make to a port of the machine, at which they
+/// reach a page's debug connection here. Release builds offer it only once
+/// `orchbee-local-runtime`'s `web_pages_live` says so, which [`ConnectionKind::capabilities`]
+/// cannot, so it is declared but not offered there.
 pub const TCP: &str = "tcp";
 
 /// The `worker-host` capability before a Worker may ask a Host to run a program without a terminal,

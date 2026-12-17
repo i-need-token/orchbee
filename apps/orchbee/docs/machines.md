@@ -759,8 +759,17 @@ failure there reads `unresolved`, and connects within the contract's 20 seconds.
 starts the channel's writer, sends `accept`, and relays as a `session` channel relays, except that
 each direction ends on its own: the opener's `end` shuts the connection's sending side, and the
 connection's end of input sends `end` and waits for the writer before `close` with `ended`. The
-helper keeps at most 128 of them and resets one beyond with `capacity`. Neither the helper nor the
-hub writes a destination, a port or a byte of one to any log.
+helper keeps at most 192 of them, `inbound` channels counted with them, and resets one beyond with
+`capacity`. Neither the helper nor the hub writes a destination, a port or a byte of one to any log.
+
+A `listen` channel, under the same capability, holds a port of this machine at which its programs
+reach the Session's computer, as the
+[listen channel](../../../schemas/machine/README.md#listen-channel) states. One worker accepts the
+connections and names each, only once the helper keeps it, so the `inbound` channel its name brings
+finds it; at 16 waiting it accepts no more until one is taken or closed. The other closes those
+whose 10 seconds passed. When the channel ends, it wakes the first, which waits in the system's
+accept, by connecting to the port itself, so the port closes at once. An `inbound` channel takes its
+connection and relays it as a `tcp` channel does.
 
 An `install` channel, which the helper serves only when the hub negotiated capability `install`
 and its `facts` offered installs, installs the release its records carry into this environment's
@@ -784,9 +793,11 @@ pseudoconsole files for as long as each of its terminals runs.
 
 A channel is begun once an effect may have started on it: a `session`, a `node` or a `relay`
 from its `accept`, once its pipe writer runs; a `files` once its process connected and its pipe
-writer runs; a `tcp` from its `accept`, once its connection's writer runs; a `route` from the opener's `end`, once its command worker
-runs; an `install` from the opener's `end`, once publication may change the store; an
-`ensure-session` from its `accept`, since its start runs at once. The contract lets a responder's
+writer runs; a `tcp` or an `inbound` from its `accept`, once its connection's writer runs; a
+`listen` from its `accept`, after which programs may reach its port; a `route` from the opener's
+`end`, once its command worker runs; an `install` from the opener's `end`, once publication may
+change the store; an `ensure-session` from its `accept`, since its start runs at once. The contract
+lets a responder's
 `reset` say only that nothing happened, so the helper never resets a begun channel: it ends with
 `close` and its outcome, or, when the link ends first, without a result as the carrier closes, which
 the hub reads as an unknown effect. A channel on which nothing began may still be reset. The link
@@ -803,6 +814,8 @@ received frame; each of the three ends every channel alike:
 | `files`          | Reset `stopping` | The process's connection closes and the process exits; no further frame                |
 | `install`        | Reset `stopping` | The install stops at its next check, which may come after activation; no further frame |
 | `tcp`            | Reset `stopping` | The connection closes; no further frame                                                |
+| `listen`         | Reset `stopping` | The port closes with the connections that wait; no further frame                       |
+| `inbound`        | Reset `stopping` | The connection closes; no further frame                                                |
 
 Frames committed before the end, a begun channel's data and a `close` included, are written ahead
 of `bye` within the writer's 2 seconds.
@@ -1362,10 +1375,11 @@ link, and the bytes each direction holds.
   client whose answer listed `node` and over a link whose helper's answer listed it, and resets it
   `unsupported` otherwise. It relays it as a `session`, without reading its bytes, and passes on the helper's
   `version-mismatch` as it came.
-- **A page's connection needs both answers too.** A `tcp` channel decodes only on a client
-  connection whose answer listed `tcp`, and the hub relays it only over a link whose helper's
-  answer listed it, resetting it `unsupported` otherwise. Before it opens the link channel, it
-  counts the `tcp` pairs on that carrier, every client's, and resets a 129th `capacity`. A build
+- **A page's connection needs both answers too.** A `tcp`, `listen` or `inbound` channel decodes
+  only on a client connection whose answer listed `tcp`, and the hub relays it only over a link whose
+  helper's answer listed it, resetting it `unsupported` otherwise. Before it opens the link channel,
+  it counts the pairs on that carrier, every client's, and resets a 193rd `tcp` or `inbound` one, or
+  a 17th `listen` one, `capacity`. A build
   lists `tcp` only while `web_pages_live` says pages are live, so a release build neither offers
   nor serves it until pages ship. A page cannot tell a reset `unsupported` from any other refusal,
   so the [page proxy](../../../crates/machine-hub-client/README.md#page-proxy) keeps it for the page

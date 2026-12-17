@@ -1,14 +1,17 @@
 //! The remote helper `orchbee --machine-link`: the acceptor of one `machine-link` connection on
 //! standard input and output, carrying several Sessions' byte streams, routed commands, Session
-//! starts, remote nodes and their terminals' commands, installs, and pages' connections.
+//! starts, remote nodes and their terminals' commands, installs, pages' connections, and ports
+//! whose connections reach the hub's computer.
 //! `docs/machines.md#link-helper` owns the ownership, bounds, and ends kept here; the contract in
 //! `schemas/machine` owns every byte.
+mod arrivals;
 mod carrier;
 mod channels;
 mod commands;
 mod endpoint;
 mod files;
 mod install;
+mod listen;
 mod node;
 mod state;
 mod tcp;

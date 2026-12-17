@@ -10,7 +10,8 @@ application, as `orchbee --machine-hub`; this crate is how every other process r
   hub process, its askpass helpers and the link helper bind and connect through the endpoints.
 - Its Workbench Client: the TUI's machine discovery and the Session carriers.
 - The Server: a Session's remote nodes, through the `node` channels it opens as a hub client.
-- The Desktop's page process: the `PageProxy` of each remote Machine its pages use.
+- The Desktop's page process: the `PageProxy` of each remote Machine its pages use, and a
+  `MachinePort` for each debug connection a program on a Machine uses.
 
 A shared crate holds them so that a process of another application, which may reach no crate of
 this one ([Rust](../../docs/RUST.md#placement-and-workspace-ownership)), can attach too.
@@ -25,10 +26,7 @@ going away, sends requests, takes events and notices, and opens, writes, ends an
 its question's own endpoint, and `read_holding_sessions` tells whether a local Session that lives
 holds the hub, its Server not newer than the hub, or every live Session moved past it, as the hub
 reads it for its lifetime. `carry` copies one open channel to and from a local stream, of which
-`pair` makes two connected ends. `TcpChannel` is one
-[`tcp` channel](../../schemas/machine/README.md#tcp-channel): a connection a Machine made to a
-destination it resolved itself, read and written with deadlines, ended one direction at a time,
-and cancelled when dropped; `TcpRefusal` says why none came.
+`pair` makes two connected ends.
 
 The endpoints are private named pipes on Windows and Unix sockets in this environment's socket
 folder elsewhere. Every accepted or connected stream has proved its peer is this user before a byte
@@ -58,6 +56,25 @@ outside addresses included, leaves from the Machine, and nothing falls back to t
   CONNECT that reached the Machine was reset `unsupported`, as by a helper of an earlier release
   without `tcp`. A CONNECT the Machine accepts or refuses itself clears it.
 - Nothing it writes names a destination, a port or a byte.
+
+## Machine port
+
+`MachinePort` is a port of a remote Machine's 127.0.0.1 whose connections reach one port of this
+computer's, which a program in that Machine's terminal uses as its own loopback. It is one
+[`listen` channel](../../schemas/machine/README.md#listen-channel), and an `inbound` channel for each
+connection made to it.
+
+- `open` returns at once. `state()` reads `Opening` until the Machine answers, within 10 seconds,
+  then `Open` with the port the Machine's system picked, and `Ended` once the Machine opened none or
+  the port went, as it does with the Machine's link; the owner's callback follows each change. An
+  ended port is not opened again, since a program holds its number.
+- Anything on that Machine that can open a loopback connection reaches the port, so the service
+  behind it authenticates its callers itself, as the debug connection's token does.
+- `stop` closes the port and every connection it carries, and returns once they are gone here;
+  dropping it closes them without waiting.
+- Nothing it writes names a port or a byte.
+
+## Contract
 
 [Client owner](../../apps/orchbee/docs/machines.md#client-owner) owns the rules, and the contract in
 [`schemas/machine`](../../schemas/machine/README.md) owns every byte. The crate depends on the

@@ -14,6 +14,7 @@ mod connection;
 mod control;
 mod endpoint;
 mod holders;
+mod machine_port;
 mod owner;
 mod page_proxy;
 mod sessions;
@@ -26,13 +27,13 @@ pub use endpoint::{
     FolderHold, LocalListener, LocalStream, Readiness, bind, bind_locked, endpoint_exists,
     endpoint_prefix, hold_folder, names_private_endpoint, pair, private_endpoint,
 };
+pub use machine_port::{MachinePort, MachinePortState};
 pub use owner::{
     ChannelDelivery, ChannelFailure, ChannelHandle, HubClient, Notice, OpenCancel, Opening,
     RequestFailure,
 };
 pub use page_proxy::PageProxy;
 pub use sessions::{Holding, read_holding_sessions, runtime_base};
-pub use tcp::{TcpChannel, TcpRefusal};
 
 use orchbee_local_runtime::{DataRoot, SessionName};
 use orchbee_machine_protocol::hub::HubState;
