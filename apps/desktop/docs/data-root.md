@@ -64,7 +64,7 @@ another, and only records appended while Main reads the file's size can carry th
 limit. On both the open never follows a link, and Main writes only to a single-link regular file
 and a folder private to the user.
 
-Electron 42 ignores `--disk-cache-dir`, and moving `sessionData` would move browser storage with
+Electron 45 ignores `--disk-cache-dir`, and moving `sessionData` would move browser storage with
 the caches, so Chromium's caches stay in `internal/desktop/` rather than `internal/cache/`.
 
 Dev resolves the canonical source-checkout root before hashing, whether launched live by

@@ -156,8 +156,8 @@ importers:
         specifier: workspace:^
         version: link:../../packages/terminal
       electron:
-        specifier: 42.8.0
-        version: 42.8.0
+        specifier: 45.7.0
+        version: 45.7.0
       zod:
         specifier: 'catalog:'
         version: 4.4.3
@@ -3544,8 +3544,8 @@ packages:
   electron-to-chromium@1.5.392:
     resolution: {integrity: sha512-1yQq3VQCZRwsnYc67Oc+1fge6Lwtn0hzi6zmEVkB61Zx21kTbwJAW4dFLadl5Rc1tKhG/kSpYXnfiAhu0f0a1g==}
 
-  electron@42.8.0:
-    resolution: {integrity: sha512-lgeUDjUuUzUSBchBudmjCZ8ApeYdVneMi17nLRMdfxGw7FyLFligsLtIF+dL3UoNnOsupAwdqVNJCK5MFE82kQ==}
+  electron@45.7.0:
+    resolution: {integrity: sha512-NLIUxheb2Q0rw7f046PrNmL/ZcS16PVq3baFNS2qBkfnvB6W2KQc6vYxaUlbmWHHlQI7zagLGajCxzaXRwCxxw==}
     engines: {node: '>= 22.12.0'}
     hasBin: true
 
@@ -7956,7 +7956,7 @@ snapshots:
 
   electron-to-chromium@1.5.392: {}
 
-  electron@42.8.0:
+  electron@45.7.0:
     dependencies:
       '@electron-internal/extract-zip': 1.0.5
       '@electron/get': 5.1.0
