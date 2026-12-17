@@ -663,14 +663,20 @@ export function Workbench({
 		webPages: webPages ?? null,
 	});
 	const webPeekModel = webPeek.peek;
-	const peekShown = useMemoizedFn(() => (webPeekModel?.getSnapshot() ?? null) !== null);
+	const peekPage = useMemoizedFn(() => {
+		const shownPeek = webPeekModel?.getSnapshot() ?? null;
+		// A Peek whose page moved into the layout no longer shows.
+		return shownPeek === null || shownPeek.phase === 'moved'
+			? null
+			: { contentId: shownPeek.contentId };
+	});
 	useWorkbenchWindowView({
 		fileBarShown,
 		fileBarView: fileBarContent?.activeView ?? null,
 		floatingFileBarId,
 		hiddenDockedAreas,
 		modes: view.floatingAreas.modes,
-		peekShown,
+		peekPage,
 		places: view.floatingAreas.places,
 		runtime: projectWorkspaceRuntime,
 	});

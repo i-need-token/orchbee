@@ -62,7 +62,7 @@ describe('a Workspace view read', () => {
 			hiddenAreas: new Set(),
 			maximizedArea: fixtureContextId(1),
 			overArea: null,
-			peek: false,
+			peek: null,
 			size: { height: 800, width: 1200 },
 		}));
 		expect(readServerWorkspaceView(runtime, fixtureWorkspaceId(1), view)).toMatchObject({

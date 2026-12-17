@@ -197,10 +197,15 @@ fn every_layout_document_follows_its_schema_and_its_text_names_every_panel() {
             None,
             Some(view("workspace-view-read")),
             Some(view("workspace-view-read-with-a-floating-file-bar")),
+            Some(view("workspace-view-read-with-a-peek")),
             Some(json!({"kind": "unsupported"})),
         ];
         for view in windows {
             let shows = view.as_ref().is_some_and(|view| view["shown"] == true) && viewed;
+            let peek = view
+                .as_ref()
+                .and_then(|view| view["peek"]["contentId"].as_str())
+                .map(handles::content);
             let window = view.map(|view| window::answer(&record, view));
             let document = document(
                 &snapshot,
@@ -221,6 +226,10 @@ fn every_layout_document_follows_its_schema_and_its_text_names_every_panel() {
                     assert!(text.contains(&handles::panel(panel)), "{panel} in {text}");
                 }
                 assert_eq!(text.contains('▸'), shows, "{text}");
+                assert!(
+                    !shows || peek.as_ref().is_none_or(|peek| text.contains(peek)),
+                    "{text}"
+                );
                 assert!(!viewed || text.contains("localhost:5173"), "{text}");
                 assert!(!text.contains("secret"), "{text}");
             }

@@ -52,6 +52,7 @@ struct Words {
     input_here: &'static str,
     input_elsewhere: &'static str,
     input_unknown: &'static str,
+    peek_shown: &'static str,
     peek_unknown: &'static str,
     pixels: &'static str,
     cells: &'static str,
@@ -108,6 +109,7 @@ const EN: Words = Words {
     input_here: "input: this window",
     input_elsewhere: "input: elsewhere",
     input_unknown: "input: unknown",
+    peek_shown: "Peek: ",
     peek_unknown: "Peek: unknown",
     pixels: "px",
     cells: "cells",
@@ -165,6 +167,7 @@ const ZH: Words = Words {
     input_here: "输入：此窗口",
     input_elsewhere: "输入：别处",
     input_unknown: "输入：未知",
+    peek_shown: "弹出预览：",
     peek_unknown: "弹出预览：未知",
     pixels: "像素",
     cells: "单元格",
@@ -862,13 +865,21 @@ impl<'a> Tree<'a> {
         self.push(line, marks);
     }
 
+    /// The page the window's Peek shows over the Workspace; nothing when it shows none.
     fn peek(&mut self) {
-        if self
-            .view
-            .is_some_and(|view| view["peek"]["state"] == "unknown")
-        {
-            self.push(self.words.peek_unknown.to_owned(), Vec::new());
-        }
+        let Some(peek) = self.view.map(|view| &view["peek"]) else {
+            return;
+        };
+        let line = match peek["state"].as_str() {
+            Some("shown") => format!(
+                "{}{}",
+                self.words.peek_shown,
+                handles::content(text(&peek["contentId"]))
+            ),
+            Some("unknown") => self.words.peek_unknown.to_owned(),
+            _ => return,
+        };
+        self.push(line, Vec::new());
     }
 
     /// The windows a read can name with `--client` now.

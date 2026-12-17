@@ -2140,14 +2140,31 @@
 					"additionalProperties": false
 				},
 				"peek": {
-					"type": "object",
-					"properties": {
-						"state": {
-							"enum": ["none", "unknown"]
+					"oneOf": [
+						{
+							"type": "object",
+							"properties": {
+								"state": {
+									"enum": ["none", "unknown"]
+								}
+							},
+							"required": ["state"],
+							"additionalProperties": false
+						},
+						{
+							"type": "object",
+							"properties": {
+								"state": {
+									"const": "shown"
+								},
+								"contentId": {
+									"$ref": "#/$defs/contentId"
+								}
+							},
+							"required": ["state", "contentId"],
+							"additionalProperties": false
 						}
-					},
-					"required": ["state"],
-					"additionalProperties": false
+					]
 				}
 			},
 			"required": [

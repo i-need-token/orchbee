@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
 	TerminalPresentationIdSchema,
+	WorkbenchContentIdSchema,
 	WorkbenchPanelIdSchema,
 	WorkbenchRevisionSchema,
 	WorkbenchTabIdSchema,
@@ -95,13 +96,20 @@ export const ClientWorkspaceViewSchema = z
 				floating: ClientFloatingViewSchema.optional(),
 			})
 			.readonly(),
-		peek: z.strictObject({ state: z.enum(['none', 'unknown']) }).readonly(),
+		/**
+		 * The Peek the window shows over the Workspace: none; the page it shows, as `peek-opened` names
+		 * it; or unknown, as before the page host named the page. Only the Workspace shown has one.
+		 */
+		peek: z.discriminatedUnion('state', [
+			z.strictObject({ state: z.enum(['none', 'unknown']) }).readonly(),
+			z.strictObject({ state: z.literal('shown'), contentId: WorkbenchContentIdSchema }).readonly(),
+		]),
 	})
 	.superRefine((view, context) => {
 		const areas = new Set(view.areas.map((area) => area.terminalContextId));
 		if (
 			areas.size !== view.areas.length ||
-			(!view.shown && view.areas.length > 0) ||
+			(!view.shown && (view.areas.length > 0 || view.peek.state === 'shown')) ||
 			(view.focus.kind === 'area' && !areas.has(view.focus.terminalContextId)) ||
 			(view.focus.kind === 'file-bar' && !view.shown) ||
 			new TextEncoder().encode(JSON.stringify(view)).length >
