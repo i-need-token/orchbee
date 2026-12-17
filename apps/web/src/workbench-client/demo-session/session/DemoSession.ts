@@ -271,7 +271,7 @@ export class DemoSession {
 	public readonly otherMachines: WorkbenchOtherMachines = {
 		// No page runs in the tour, and nothing else there waits for a machine.
 		connections: {
-			connect: () => undefined,
+			act: () => undefined,
 			read: () => null,
 			subscribe: () => () => undefined,
 		},

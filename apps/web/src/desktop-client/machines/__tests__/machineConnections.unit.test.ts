@@ -5,6 +5,7 @@ import type {
 	TerminalSettingsMachines,
 	TerminalSettingsMachinesView,
 } from '../../../terminal-settings-surface';
+import type { WorkbenchMachineAct } from '../../../workbench';
 import { machineConnections } from '../machineConnections';
 
 type Machine = TerminalSettingsMachinesView['machines'][number];
@@ -33,32 +34,42 @@ function savedMachines() {
 			notice,
 		} as unknown as TerminalSettingsMachinesView;
 	};
-	return { connections: machineConnections(machines), request, show };
+	const updateThisComputer = vi.fn<() => void>();
+	const connections = machineConnections(machines, updateThisComputer);
+	return { connections, request, show, updateThisComputer };
 }
 
-// Installing Orchbee on a machine takes the person's consent, on a button that says so, and a button
-// that says Connect must never disconnect.
-it('connects a machine only by a request that does nothing else', () => {
-	const asks: Readonly<Record<Act, boolean>> = {
-		connect: true,
-		disconnect: false,
-		install: false,
-		'log-in': true,
-		retry: true,
-		'retry-now': true,
-		update: false,
-		'update-this-computer': false,
+// Installing Orchbee on a machine takes the person's consent, on a button that says so, and no
+// button may disconnect a machine or do anything else than it said when it was pressed.
+it('does for a machine only what the pressed button said', () => {
+	const said: Readonly<Record<Act, WorkbenchMachineAct | null>> = {
+		connect: 'connect',
+		disconnect: null,
+		install: 'install',
+		'log-in': 'connect',
+		retry: 'connect',
+		'retry-now': 'connect',
+		update: 'update',
+		'update-this-computer': 'update-this-computer',
 	};
-	for (const act of Object.keys(asks) as Act[]) {
-		const { connections, request, show } = savedMachines();
-		show({ act, state: 'offline', status: 'Why.' });
-		expect(connections.read('devbox')).toEqual({
-			connects: asks[act],
-			kind: 'away',
-			reason: 'Why.',
-		});
-		connections.connect('devbox');
-		expect(request.mock.calls).toEqual(asks[act] ? [[{ act, machine: 'devbox' }]] : []);
+	const acts = Object.keys(said) as Act[];
+	for (const offered of acts) {
+		for (const pressed of new Set(Object.values(said))) {
+			if (pressed === null) continue;
+			const { connections, request, show, updateThisComputer } = savedMachines();
+			show({ act: offered, state: 'offline', status: 'Why.' });
+			connections.act('devbox', pressed);
+			const asks = said[offered] === pressed;
+			const here = offered === 'update-this-computer';
+			expect(request.mock.calls).toEqual(
+				asks && !here ? [[{ act: offered, machine: 'devbox' }]] : [],
+			);
+			expect(updateThisComputer).toHaveBeenCalledTimes(asks && here ? 1 : 0);
+		}
+		const { connections, show } = savedMachines();
+		show({ act: offered, state: 'offline', status: 'Why.' });
+		const read = connections.read('devbox');
+		expect(read?.kind === 'away' ? (read.action?.act ?? null) : undefined).toBe(said[offered]);
 	}
 });
 
@@ -69,7 +80,7 @@ it('says why connecting a machine failed, and nothing another notice says', () =
 	show(disconnected, { number: 4, text: 'Earlier.' });
 	expect(reason()).toMatchObject({ kind: 'away', reason: null });
 
-	connections.connect('devbox');
+	connections.act('devbox', 'connect');
 	show(disconnected, { number: 4, text: 'Earlier.' });
 	expect(reason()).toMatchObject({ kind: 'away', reason: null });
 	show(disconnected, { number: 5, text: 'Not saved.' });
@@ -77,7 +88,7 @@ it('says why connecting a machine failed, and nothing another notice says', () =
 	show(disconnected, { number: 6, text: 'Later.' });
 	expect(reason()).toMatchObject({ kind: 'away', reason: 'Not saved.' });
 
-	connections.connect('devbox');
+	connections.act('devbox', 'connect');
 	show({ act: null, state: 'connecting', status: 'Connecting.' }, { number: 6, text: 'Later.' });
 	expect(reason()).toEqual({ kind: 'connecting' });
 	show(disconnected, { number: 7, text: 'Last.' });

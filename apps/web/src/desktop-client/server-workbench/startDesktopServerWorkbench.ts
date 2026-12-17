@@ -513,6 +513,9 @@ async function run(
 	);
 
 	await userSettings.refresh();
+	const updateThisComputer = (): void => {
+		terminalSettingsController.open('update-this-computer');
+	};
 	runtime = createServerWorkbenchRuntime({
 		areaCommands: serverServesAreaCommands(bootstrap.negotiatedCapabilities),
 		agentCompletionAcknowledgement: serverSessionServes(
@@ -603,7 +606,7 @@ async function run(
 		// The same asks as a machine's Update and Update this computer in Settings › Machines.
 		machineUpdates: {
 			update: (machine) => machines.request({ act: 'update', machine }),
-			updateThisComputer: () => terminalSettingsController.open('update-this-computer'),
+			updateThisComputer,
 		},
 		// The switcher's own switch, which moves an older Session onto this window's version.
 		sessionSwitch: {
@@ -724,6 +727,7 @@ async function run(
 				}),
 			);
 		},
+		updateThisComputer,
 	});
 	surfaces = workbenchSurfaces;
 	workbenchSurfaces.start();

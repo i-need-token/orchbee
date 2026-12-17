@@ -18,20 +18,24 @@ interface WebPageMachineCardProps {
 	readonly machine: string;
 	/** What the window calls the machine; absent until it has read the saved machines. */
 	readonly name: string | undefined;
+	/** Whether the machine's Orchbee is too old to open pages, rather than out of reach. */
+	readonly tooOld: boolean;
 }
 
 /**
- * What a page shows while its machine is not connected: why, as the machine's page in Settings ›
- * Machines says it, and Connect, which does what the machine's button there does to connect it and
- * waits while it connects. Once the machine is connected the page loads by itself. Where something
- * else must come first, as an update of this computer, the card says so and has no Connect; a page
- * whose machine was deleted can only change it.
+ * What a page shows while its machine is not connected, or its Orchbee there is too old for pages:
+ * why, as the machine's page in Settings › Machines says it, and one button, which does what the
+ * machine's button there does: Connect, which waits while the machine connects, or, in that button's
+ * words, an install or an update. Where that button would only disconnect it, the card has none. Once
+ * the machine is connected the page loads by itself; a page whose machine was deleted can only
+ * change it.
  */
 export function WebPageMachineCard({
 	changeMachine,
 	connections,
 	machine,
 	name,
+	tooOld,
 }: WebPageMachineCardProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const connection = React.useSyncExternalStore(
@@ -46,31 +50,40 @@ export function WebPageMachineCard({
 			/>
 		);
 	}
-	if (connection?.kind === 'connected') return <WebPageMachineWait />;
+	if (connection?.kind === 'connected' && !tooOld) return <WebPageMachineWait />;
 	if (name === undefined) return null;
-	const away = connection?.kind === 'away' ? connection : null;
 	const connecting = connection?.kind === 'connecting';
-	const reason = connecting
-		? intl.formatMessage(webPageMessages.cardMachineConnecting)
-		: (away?.reason ?? null);
+	const away = connection?.kind === 'away' ? connection : null;
+	const action = connecting ? ({ act: 'connect' } as const) : (away?.action ?? null);
+	let reason = away?.reason ?? null;
+	if (connecting) reason = intl.formatMessage(webPageMessages.cardMachineConnecting);
+	else if (tooOld) {
+		reason ??= intl.formatMessage(webPageMessages.cardMachineTooOldDetail, { machine: name });
+	}
 	return (
 		<WebPageCard
 			live
 			buttons={
-				connecting || away?.connects === true
-					? [
+				action === null
+					? []
+					: [
 							{
 								disabled: connecting,
-								id: 'connect',
-								label: intl.formatMessage(webPageMessages.cardConnect),
-								onPress: () => connections?.connect(machine),
+								id: action.act,
+								label:
+									action.act === 'connect'
+										? intl.formatMessage(webPageMessages.cardConnect)
+										: action.label,
+								onPress: () => connections?.act(machine, action.act),
 								primary: true,
 							},
 						]
-					: []
 			}
 			details={reason === null ? [] : [{ id: 'reason', text: reason }]}
-			heading={intl.formatMessage(webPageMessages.cardMachineNotConnected, { machine: name })}
+			heading={intl.formatMessage(
+				tooOld ? webPageMessages.cardMachineTooOld : webPageMessages.cardMachineNotConnected,
+				{ machine: name },
+			)}
 		/>
 	);
 }

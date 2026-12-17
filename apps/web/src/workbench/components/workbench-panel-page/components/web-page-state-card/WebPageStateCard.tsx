@@ -72,9 +72,9 @@ function hostOf(url: string | null): string {
  * What a page or its popup shows instead of itself, with the way on from it: a failed load with its
  * failure's name and Retry, and Change machine where nothing answered; a certificate the person may
  * accept for the site; a site's sign-in; a page process that ended or stopped answering; a page that
- * closed itself; a machine that is not connected, with Connect; or one whose Orchbee must be updated
- * before it opens pages. A popup's card keeps only what answers its site, since only its header
- * closes it.
+ * closed itself; or a machine that is not connected, or whose Orchbee must be updated before it opens
+ * pages, with what its button in Settings › Machines does about it. A popup's card keeps only what
+ * answers its site, since only its header closes it.
  */
 export function WebPageStateCard({
 	card,
@@ -186,6 +186,7 @@ export function WebPageStateCard({
 					heading={intl.formatMessage(webPageMessages.cardClosed)}
 				/>
 			);
+		case 'machine-too-old':
 		case 'machine-unreachable':
 			return (
 				<WebPageMachineCard
@@ -193,23 +194,7 @@ export function WebPageStateCard({
 					connections={host.machines}
 					machine={machineId}
 					name={machine}
-				/>
-			);
-		case 'machine-too-old':
-			return (
-				<WebPageCard
-					buttons={[]}
-					details={[
-						{
-							id: 'update',
-							text: intl.formatMessage(webPageMessages.cardMachineTooOldDetail, {
-								machine: machine ?? '',
-							}),
-						},
-					]}
-					heading={intl.formatMessage(webPageMessages.cardMachineTooOld, {
-						machine: machine ?? '',
-					})}
+					tooOld={card.kind === 'machine-too-old'}
 				/>
 			);
 	}
