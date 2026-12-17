@@ -26,6 +26,8 @@ import styles from './WorkbenchActionDropdownMenuContent.module.css';
 interface WorkbenchActionDropdownMenuContentProps {
 	readonly align?: 'end' | 'start';
 	readonly alignOffset?: number | undefined;
+	/** What a menu that opens without a trigger stands by, as one a finished pick opens. */
+	readonly anchor?: React.ComponentProps<typeof DropdownMenuContent>['anchor'];
 	readonly entries: readonly WorkbenchActionMenuEntry[];
 	readonly finalFocus?: React.ComponentProps<typeof DropdownMenuContent>['finalFocus'];
 	/**
@@ -40,6 +42,7 @@ interface WorkbenchActionDropdownMenuContentProps {
 export function WorkbenchActionDropdownMenuContent({
 	align = 'end',
 	alignOffset,
+	anchor,
 	entries,
 	finalFocus,
 	highlightFirst = false,
@@ -100,6 +103,7 @@ export function WorkbenchActionDropdownMenuContent({
 		<DropdownMenuContent
 			align={align}
 			alignOffset={alignOffset}
+			anchor={anchor}
 			className={styles['menu']}
 			finalFocus={finalFocus}
 			ref={attachPopup}

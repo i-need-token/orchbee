@@ -157,6 +157,7 @@ import { useWebPageNames } from './web-pages/useWebPageNames';
 import { useWebPageProfiles } from './web-pages/useWebPageProfiles';
 import { useWebPageOpening } from './web-pages/useWebPageOpening';
 import { useWebPagesSandboxed } from './web-pages/useWebPagesSandboxed';
+import { useWorkbenchWebPageReferences } from './web-pages/useWorkbenchWebPageReferences';
 import { useWorkbenchWebPages } from './web-pages/useWorkbenchWebPages';
 import { useWorkbenchWebPeek } from './web-pages/useWorkbenchWebPeek';
 import type { WorkbenchTerminalMenuTarget } from './components/workbench-panel-workspace/types/panel-workspace-view';
@@ -847,12 +848,29 @@ export function Workbench({
 		webContents: authority.webContents,
 		webPages,
 	});
+	// Where the elements the person picks in pages go: an Agent of the shown Workspace, or the clipboard.
+	const webPageReferences = useWorkbenchWebPageReferences({
+		actionRuntime,
+		agentOverviews: agentPresentation.workspaceAgentOverviews,
+		agentSource: agentObservationSource,
+		machineMarks,
+		navigateAgent: view.navigateAgent,
+		peek: webPeek,
+		profiles: webPageProfiles,
+		projectWorkspaceRuntime,
+		reportActionOutcome: view.reportActionOutcome,
+		returnKeyboard: view.returnKeyboard,
+		scope: view.actionScope,
+		shownWorkspaceId: activeLocation.kind === 'workspace' ? activeLocation.workspaceId : null,
+		webPages,
+	});
 	const webPageHost = useWorkbenchWebPages({
 		commands: webPageCommands,
 		configuredCommandKeys: configuredCommandKeys.keys,
 		platform: shortcutPlatform,
 		profiles: webPageProfiles,
 		projectWorkspaceRuntime,
+		references: webPageReferences.references,
 		sandboxed: webPagesSandboxed,
 		scopedShortcutBindings: effectiveScopedShortcutBindings,
 		shortcutBindings: effectiveShortcutBindings,
@@ -1668,6 +1686,7 @@ export function Workbench({
 	const statusLineFree =
 		!preferencesUnreadable && sequenceNotice === null && view.authorityNotice === null;
 	const terminalsLeftNotice = terminalsLeft.notice;
+	const referenceOffer = webPageReferences.offer;
 	const statusNotice = (
 		<div className={styles['statusNotice']} data-slot='workbench-status-notice' role='status'>
 			{sequenceNotice === null ? null : (
@@ -1700,7 +1719,16 @@ export function Workbench({
 					{view.authorityNotice.message}
 				</span>
 			)}
-			{confirmationOffer === null || !statusLineFree ? null : (
+			{/* What the person just did comes first: a reference that did not go to its Agent. */}
+			{referenceOffer === null || !statusLineFree ? null : (
+				<WorkbenchStatusOffer
+					answers={[['copy', intl.formatMessage(webPageMessages.referenceCopyAnswer)]]}
+					contentId={referenceOffer.contentId}
+					message={referenceOffer.message}
+					onAnswer={referenceOffer.copy}
+				/>
+			)}
+			{confirmationOffer === null || referenceOffer !== null || !statusLineFree ? null : (
 				<WorkbenchAgentConfirmationOffer
 					agentLabel={confirmationOffer.agentLabel}
 					onAnswer={(answer) =>
@@ -1712,7 +1740,10 @@ export function Workbench({
 				/>
 			)}
 			{/* An Agent's question is answered first; the terminals left wait for no one. */}
-			{terminalsLeftNotice === null || confirmationOffer !== null || !statusLineFree ? null : (
+			{terminalsLeftNotice === null ||
+			confirmationOffer !== null ||
+			referenceOffer !== null ||
+			!statusLineFree ? null : (
 				<WorkbenchStatusOffer
 					answers={[['show', terminalsLeftNotice.actionLabel]]}
 					message={terminalsLeftNotice.message}

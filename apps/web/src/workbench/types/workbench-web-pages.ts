@@ -1,5 +1,6 @@
 import type { ActionInvocationSource } from '@orchbee/actions';
 
+import type { WorkbenchAgentStatusView } from '../utils/formatWorkbenchAgentStatus';
 import type { WorkbenchActionMenuCommand } from './workbench-action-menu';
 import type { WorkbenchShortcutPlatform } from './workbench-shortcut-platform';
 import type {
@@ -199,7 +200,7 @@ export interface WorkbenchWebPageKey {
  * its tag, its name on one line of at most 80 characters, and the landmarks or parents around it,
  * joined by ` > `.
  */
-interface WorkbenchWebPagePicked {
+export interface WorkbenchWebPagePicked {
 	readonly address: string;
 	readonly name: string;
 	readonly path: string;
@@ -353,6 +354,37 @@ export interface WorkbenchWebPageProfiles {
 	readonly users: (profileId: string) => readonly WorkbenchWebPageProfileUser[];
 }
 
+/** An Agent of the shown Workspace that a reference to an element picked in a page can go to. */
+export interface WorkbenchWebPageReferenceAgent {
+	/** The Agent as its Sidebar row names it: its title, its machine where it has one, its product. */
+	readonly label: string;
+	readonly presentationId: string;
+	/** Whether the Agent waits at its input, the only place a reference goes. */
+	readonly ready: boolean;
+	readonly status: WorkbenchAgentStatusView;
+}
+
+/**
+ * Where a reference to an element the person picked in a page goes: to an Agent of the shown
+ * Workspace, typed into its input, or to the clipboard.
+ */
+export interface WorkbenchWebPageReferences {
+	/** The shown Workspace's Agents, the ones the person used last first. */
+	readonly agents: () => readonly WorkbenchWebPageReferenceAgent[];
+	/** Copies the reference, which names no element number, since only an Agent's own resolves. */
+	readonly copy: (contentId: string, picked: WorkbenchWebPagePicked) => void;
+	/**
+	 * Types the reference into the Agent's input, with no Enter, and gives the Agent's terminal the
+	 * keyboard: whether it went. Where it did not, the window offers to copy it instead.
+	 */
+	readonly send: (
+		contentId: string,
+		picked: WorkbenchWebPagePicked,
+		agent: WorkbenchWebPageReferenceAgent,
+	) => Promise<boolean>;
+	readonly subscribe: (listener: () => void) => () => void;
+}
+
 export interface WorkbenchWebPageHost {
 	readonly commands: WorkbenchWebPageCommands;
 	/** Ends the sandbox warning on every page of this install until the sandbox state changes. */
@@ -368,6 +400,8 @@ export interface WorkbenchWebPageHost {
 	readonly platform: WorkbenchShortcutPlatform;
 	/** The Session's browser profiles, where it serves them. */
 	readonly profiles: WorkbenchWebPageProfiles | undefined;
+	/** Where references to the elements the person picks in pages go. */
+	readonly references: WorkbenchWebPageReferences;
 	readonly register: (
 		contentId: string,
 		handlers: WorkbenchWebPageSlotHandlers,

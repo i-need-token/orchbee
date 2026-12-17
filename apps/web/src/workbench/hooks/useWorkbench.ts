@@ -532,6 +532,8 @@ export interface WorkbenchView {
 	readonly supplyFocusRegion: WorkbenchFocusRouting['supplyRegion'];
 	/** Marks the terminal covered while the file overlay lies over it. */
 	readonly coverTerminal: WorkbenchFocusRouting['coverTerminal'];
+	/** Gives the keyboard back to what covers the terminal while something does, else to the terminal. */
+	readonly returnKeyboard: WorkbenchFocusRouting['returnKeyboard'];
 	readonly setTabTitle: (tabId: string) => void;
 	/** Selects a Tab and gives the keyboard to the Panel it focused last; absent without routing. */
 	readonly selectTab: TabStripSelectCallback | undefined;
@@ -2312,6 +2314,7 @@ export function useWorkbench({
 		sidebarFocusRequest: focusRouting.sidebarFocusRequest,
 		supplyFocusRegion: focusRouting.supplyRegion,
 		coverTerminal: focusRouting.coverTerminal,
+		returnKeyboard: focusRouting.returnKeyboard,
 		selectTab,
 		setTabTitle,
 		nameEditor,

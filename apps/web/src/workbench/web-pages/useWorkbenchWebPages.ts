@@ -11,6 +11,7 @@ import type {
 	WorkbenchWebPageHost,
 	WorkbenchWebPageKey,
 	WorkbenchWebPageProfiles,
+	WorkbenchWebPageReferences,
 	WorkbenchWebPages,
 } from '../types/workbench-web-pages';
 import type {
@@ -32,6 +33,8 @@ interface UseWorkbenchWebPagesOptions {
 	/** The Session's browser profiles, where it serves them. */
 	readonly profiles: WorkbenchWebPageProfiles | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
+	/** Where references to the elements the person picks in pages go. */
+	readonly references: WorkbenchWebPageReferences;
 	/** Whether Chromium's sandbox contains the pages, once Desktop says it shows them; null before. */
 	readonly sandboxed: boolean | null;
 	readonly scopedShortcutBindings: readonly WorkbenchScopedShortcutBinding[] | undefined;
@@ -98,6 +101,7 @@ export function useWorkbenchWebPages({
 	platform,
 	profiles,
 	projectWorkspaceRuntime,
+	references,
 	sandboxed,
 	scopedShortcutBindings,
 	shortcutBindings,
@@ -187,6 +191,7 @@ export function useWorkbenchWebPages({
 						pages: webPages,
 						platform,
 						profiles,
+						references,
 						register: slots.register,
 						sandboxWarning,
 						subscribeCovered: slots.subscribeCovered,
@@ -198,6 +203,7 @@ export function useWorkbenchWebPages({
 			platform,
 			profiles,
 			ready,
+			references,
 			sandboxWarning,
 			slots,
 			system,
