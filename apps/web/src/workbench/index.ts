@@ -159,6 +159,7 @@ export type {
 	WorkbenchTerminalFindInput,
 	WorkbenchTerminalLinkActionInput,
 	WorkbenchTerminalPathsInput,
+	WorkbenchTerminalTextInput,
 } from './actions/terminal-action-contracts';
 export type { WorkbenchTerminalActionShortcutLabels } from './types/workbench-terminal-action-shortcut-labels';
 export type {

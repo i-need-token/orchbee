@@ -5,6 +5,7 @@ import {
 	type WorkbenchTerminalFindInput,
 	type WorkbenchTerminalLinkActionInput,
 	type WorkbenchTerminalPathsInput,
+	type WorkbenchTerminalTextInput,
 } from '../../workbench';
 
 import { PROJECTED_TERMINAL_SHORTCUT_ACTION_IDS } from '../../projected-terminal-keyboard-shortcuts';
@@ -17,6 +18,7 @@ export const PROJECTED_TERMINAL_ACTION_IDS = {
 	findPrevious: TERMINAL_ACTION_IDS.findPrevious,
 	hintsOpen: PROJECTED_TERMINAL_SHORTCUT_ACTION_IDS.hintsOpen,
 	insertPaths: TERMINAL_ACTION_IDS.insertPaths,
+	insertText: TERMINAL_ACTION_IDS.insertText,
 	openLink: TERMINAL_ACTION_IDS.openLink,
 	paste: TERMINAL_ACTION_IDS.paste,
 	promptNext: PROJECTED_TERMINAL_SHORTCUT_ACTION_IDS.promptNext,
@@ -131,6 +133,16 @@ export const projectedTerminalPathsActionInput: ActionInputValidation<WorkbenchT
 				: { code: 'invalid-terminal-paths', success: false };
 		},
 	};
+
+export const projectedTerminalTextActionInput: ActionInputValidation<WorkbenchTerminalTextInput> = {
+	name: 'terminal-text',
+	parse(input) {
+		const text = isRecord(input) ? boundedString(input['text']) : null;
+		return text === null
+			? { code: 'invalid-terminal-text', success: false }
+			: { data: { text }, success: true };
+	},
+};
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 	return value !== null && typeof value === 'object' && !Array.isArray(value);

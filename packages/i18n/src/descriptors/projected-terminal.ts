@@ -51,6 +51,7 @@ export const projectedTerminalMessages = defineMessages({
 	hintsNoMatches: message('terminal.projected.hints.noMatches'),
 	hintsOpenAction: message('terminal.projected.action.hintsOpen'),
 	insertPathsAction: message('terminal.projected.action.insertPaths'),
+	insertTextAction: message('terminal.projected.action.insertText'),
 	hintsStale: message('terminal.projected.hints.stale'),
 	hintsUnavailable: message('terminal.projected.hints.unavailable'),
 	historyEvicted: message('terminal.projected.history.evicted'),

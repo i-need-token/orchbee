@@ -38,6 +38,7 @@ import {
 	projectedTerminalFindActionInput,
 	projectedTerminalLinkActionInput,
 	projectedTerminalPathsActionInput,
+	projectedTerminalTextActionInput,
 } from './projected-terminal-action-ids';
 
 export interface ProjectedTerminalActionTarget {
@@ -387,6 +388,29 @@ export function registerProjectedTerminalActions({
 				id: PROJECTED_TERMINAL_ACTION_IDS.insertPaths,
 				input: projectedTerminalPathsActionInput,
 				title: projectedTerminalMessages.insertPathsAction,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category,
+				// Each text is typed once, in the order it was asked for.
+				execution: {
+					concurrency: 'serialize',
+					concurrencyKey: () => 'terminal-text-insert',
+					mode: 'foreground',
+				},
+				getAvailability: inputAvailability,
+				handler: {
+					execute: async (context, input) => {
+						// The keyboard goes where the text goes, as it goes with a drop.
+						terminal.focus();
+						return settlePaste(context, await terminal.paste(input.text, 'api'));
+					},
+				},
+				id: PROJECTED_TERMINAL_ACTION_IDS.insertText,
+				input: projectedTerminalTextActionInput,
+				title: projectedTerminalMessages.insertTextAction,
 			}),
 		),
 		typedRuntime.register(

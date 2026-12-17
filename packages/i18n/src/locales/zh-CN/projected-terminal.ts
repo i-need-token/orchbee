@@ -9,6 +9,7 @@ export const zhCNProjectedTerminalMessages = {
 	'terminal.projected.action.findPrevious': '查找上一个匹配项',
 	'terminal.projected.action.hintsOpen': '快速选择',
 	'terminal.projected.action.insertPaths': '插入路径',
+	'terminal.projected.action.insertText': '插入文字',
 	'terminal.projected.action.openLink': '打开链接或文件',
 	'terminal.projected.action.paste': '粘贴',
 	'terminal.projected.action.promptNext': '滚动到下一个 Shell 提示符',
