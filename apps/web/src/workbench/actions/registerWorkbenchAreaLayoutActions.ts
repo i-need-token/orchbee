@@ -14,6 +14,7 @@ import {
 	workspaceHoldsArea,
 	type WorkbenchWorkspace,
 } from '../../project-workspace';
+import { listWorkbenchAreaMergeTargets } from '../model/listWorkbenchAreaMergeTargets';
 import type { WorkbenchMaximizedAreas } from '../model/WorkbenchMaximizedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type {
@@ -182,6 +183,18 @@ export function registerWorkbenchAreaLayoutActions({
 			defineAction({
 				category,
 				execution: foreground('area-merge'),
+				// Search offers it for the Area the keys act on while that Area has one to merge into,
+				// and its choice lists them, as the Area's menu does.
+				getDiscoveryAvailability: () => {
+					const focused = projectWorkspaceRuntime.getFocusedTerminalContext()?.terminalContextId;
+					return (
+						hiddenWithoutAreas() ??
+						(focused !== undefined &&
+						listWorkbenchAreaMergeTargets(projectWorkspaceRuntime, focused).length > 0
+							? { kind: 'enabled' }
+							: { kind: 'hidden' })
+					);
+				},
 				getAvailability: (_context, input) => {
 					const workspace = holderOf(input.terminalContextId);
 					return (

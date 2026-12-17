@@ -9,11 +9,7 @@ import {
 	type WorkbenchWorkspace,
 } from '../../project-workspace';
 import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
-import {
-	neighborDockedAreas,
-	placeDockedAreasAlike,
-	readWorkbenchDockedLayout,
-} from '../model/workbench-docked-layout';
+import { listWorkbenchAreaMergeTargets } from '../model/listWorkbenchAreaMergeTargets';
 import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import type { WorkbenchMaximizedAreas } from '../model/WorkbenchMaximizedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
@@ -97,23 +93,13 @@ export function useWorkbenchAreaLayout({
 		return tab === undefined ? null : tab.title;
 	};
 	/**
-	 * A Merge into row for each docked Area of Tabs of `targets` that shows a Tab, by its name, and
-	 * after it where it sits where another row has the same name, as Move to's rows place an Area.
+	 * A Merge into row for each docked Area of Tabs the Area merges into, by its name, and after it
+	 * where it sits where another row has the same name, as Move to's rows place an Area.
 	 */
-	const mergeRows = (
-		workspace: WorkbenchWorkspace,
-		terminalContextId: string,
-		targets: readonly string[],
-	): WorkbenchActionMenuEntry[] => {
-		const named = targets.flatMap((target) => {
-			const name = shownTitle(target);
-			return name === null ? [] : [{ name, terminalContextId: target }];
-		});
-		const places = placeDockedAreasAlike(readWorkbenchDockedLayout(workspace), named);
-		return named.map(({ name, terminalContextId: target }) => {
-			const place = places.get(target);
-			return {
-				detail: place === undefined ? undefined : formatWorkbenchAreaPlace(intl, place),
+	const mergeRows = (terminalContextId: string): WorkbenchActionMenuEntry[] =>
+		listWorkbenchAreaMergeTargets(projectWorkspaceRuntime, terminalContextId).map(
+			({ name, place, terminalContextId: target }) => ({
+				detail: place === null ? undefined : formatWorkbenchAreaPlace(intl, place),
 				icon: 'layout',
 				id: `merge-area-${target}`,
 				kind: 'command',
@@ -124,9 +110,8 @@ export function useWorkbenchAreaLayout({
 						{ targetTerminalContextId: target, terminalContextId },
 						source,
 					),
-			} satisfies WorkbenchActionMenuEntry;
-		});
-	};
+			}),
+		);
 	const dockedMenu = useMemoizedFn(
 		(terminalContextId: string): readonly WorkbenchActionMenuEntry[] => {
 			const workspace = holderOf(terminalContextId);
@@ -134,10 +119,6 @@ export function useWorkbenchAreaLayout({
 			const docked = listWorkspaceDockedContexts(workspace);
 			if (docked.length < 2 || !docked.includes(terminalContextId)) return [];
 			const maximized = maximizedAreas.of(workspace.id) === terminalContextId;
-			const neighbors =
-				workspace.layout === undefined
-					? []
-					: neighborDockedAreas(workspace.layout, terminalContextId);
 			return [
 				{
 					icon: maximized ? 'screen-normal' : 'screen-full',
@@ -165,7 +146,7 @@ export function useWorkbenchAreaLayout({
 							source,
 						),
 				},
-				...mergeRows(workspace, terminalContextId, neighbors),
+				...mergeRows(terminalContextId),
 				{ id: 'close-area-separator', kind: 'separator' },
 				{
 					icon: 'close',
@@ -204,7 +185,7 @@ export function useWorkbenchAreaLayout({
 									source,
 								),
 				},
-				...(empty ? [] : mergeRows(workspace, terminalContextId, docked)),
+				...mergeRows(terminalContextId),
 			];
 		},
 	);
