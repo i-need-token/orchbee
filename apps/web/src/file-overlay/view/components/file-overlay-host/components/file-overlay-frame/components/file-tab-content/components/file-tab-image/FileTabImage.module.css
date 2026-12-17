@@ -1,0 +1,11 @@
+/* The image, and under it the row that steps and zooms, which covers none of it. */
+.root {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+}
+
+.preview {
+	flex: 1;
+	min-height: 0;
+}

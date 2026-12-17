@@ -28,6 +28,7 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.actions.goToLine': 'Go to Line/Column…',
 	'fileOverlay.actions.goToNextDifference': 'Go to Next Difference',
 	'fileOverlay.actions.goToPreviousDifference': 'Go to Previous Difference',
+	'fileOverlay.actions.htmlCategory': 'HTML',
 	'fileOverlay.actions.keepEditor': 'Keep Editor',
 	'fileOverlay.actions.lastEditor': 'Open Last Editor',
 	'fileOverlay.actions.moreActions': 'More Actions…',
@@ -142,11 +143,14 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.openWith.active': 'Active',
 	'fileOverlay.openWith.activeDefault': 'Active and Default',
 	'fileOverlay.openWith.default': 'Default',
+	'fileOverlay.openWith.htmlPreview': 'HTML Preview',
 	'fileOverlay.openWith.imagePreview': 'Image Preview',
 	'fileOverlay.openWith.markdownPreview': 'Markdown Preview',
+	'fileOverlay.openWith.pdfPreview': 'PDF Preview',
 	'fileOverlay.openWith.placeholder': 'Select editor for “{name}”',
 	'fileOverlay.openWith.searchEditor': 'Search Editor',
 	'fileOverlay.openWith.textEditor': 'Text Editor',
+	'fileOverlay.openWith.videoPreview': 'Video Preview',
 	'fileOverlay.pip.restore': 'Restore File Overlay',
 	'fileOverlay.revertError.failed': 'Failed to revert “{name}”.',
 	'fileOverlay.saveAs.createFolder':
@@ -223,6 +227,10 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.unsaved.goneWorkspace':
 		'The Workspace “{workspace}” was closed with unsaved changes in {names}.',
 	'fileOverlay.unsaved.moreFiles': '{count, plural, =1 {1 more file} other {# more files}}',
+	'fileOverlay.views.code': 'Code',
+	'fileOverlay.views.label': 'Show preview or code',
+	'fileOverlay.views.preview': 'Preview',
+	'fileOverlay.views.previewOf': 'Preview of {name}',
 } as const;
 
 export type FileOverlayMessageId = keyof typeof enUSFileOverlayMessages;

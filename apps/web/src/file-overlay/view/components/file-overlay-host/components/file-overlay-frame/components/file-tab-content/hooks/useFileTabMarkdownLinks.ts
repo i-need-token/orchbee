@@ -1,21 +1,21 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useEffect, useRef } from 'react';
 
-import type { FileResource } from '../../../../../../../../../../../file-session';
+import type { FileResource } from '../../../../../../../../../file-session';
 import {
 	isMarkdownPath,
 	markdownLinkRange,
 	markdownLinkTarget,
-} from '../../../../../../../../../../../markdown-preview';
-import { FILE_OVERLAY_ACTION_IDS } from '../../../../../../../../../../file-overlay-actions';
-import type { FileTabMarkdownPreviewInput } from '../../../../../../../../../../file-tab-inputs';
-import type { FileTabContents } from '../../../../../../../../../../workspace-stores';
+} from '../../../../../../../../../markdown-preview';
+import { FILE_OVERLAY_ACTION_IDS } from '../../../../../../../../file-overlay-actions';
+import type { FileTabMarkdownPreviewInput } from '../../../../../../../../file-tab-inputs';
+import type { FileTabContents } from '../../../../../../../../workspace-stores';
 import {
 	useFileOverlayHostDispatch,
 	useFileOverlayHostEditor,
 	useFileOverlayHostFocusRequest,
 	useFileOverlayHostWorkspaceId,
-} from '../../../../../../../contexts/file-overlay-host-store';
+} from '../../../../../contexts/file-overlay-host-store';
 
 interface FileTabMarkdownLinksOptions {
 	readonly contents: FileTabContents;

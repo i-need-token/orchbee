@@ -4,9 +4,15 @@ import { markdownPreviewMessages, type MessageDescriptor } from '@orchbee/i18n';
 import { useEffect } from 'react';
 
 import { FILE_OVERLAY_MARKDOWN_ACTION_IDS } from '../../../../../../../../file-overlay-actions';
+import type { FileViewKind } from '../../../../../../../../file-previews';
 import { useFileOverlayHostEditor } from '../../../../../contexts/file-overlay-host-store';
+import { FILE_VIEW_CATEGORIES } from '../constants/file-view-categories';
 
-type FileTabMarkdownCommand = keyof typeof FILE_OVERLAY_MARKDOWN_ACTION_IDS;
+/** Toggle Preview is the view switch's, `useFileTabViews`. */
+type FileTabMarkdownCommand = Exclude<
+	keyof typeof FILE_OVERLAY_MARKDOWN_ACTION_IDS,
+	'togglePreview'
+>;
 
 /** What VS Code's Markdown commands do on what the active tab shows; one left out is not offered. */
 type FileTabMarkdownCommands = {
@@ -21,7 +27,6 @@ const TITLES = {
 	reopenAsPreview: markdownPreviewMessages.openAsPreview,
 	reopenAsSource: markdownPreviewMessages.reopenAsSource,
 	toggleLock: markdownPreviewMessages.togglePreviewLocking,
-	togglePreview: markdownPreviewMessages.togglePreview,
 } as const satisfies Readonly<Record<FileTabMarkdownCommand, MessageDescriptor>>;
 
 const COMMANDS: readonly FileTabMarkdownCommand[] = [
@@ -32,16 +37,20 @@ const COMMANDS: readonly FileTabMarkdownCommand[] = [
 	'toggleLock',
 	'reopenAsPreview',
 	'reopenAsSource',
-	'togglePreview',
 ];
 
-const CATEGORY = { id: 'markdown', title: markdownPreviewMessages.category };
 const COMPLETED: ActionResult<void> = { kind: 'completed' };
 /** The tab shows something else now. */
 const SCOPE_CHANGED: ActionResult<void> = { code: 'scope-changed', kind: 'blocked' };
 
-/** VS Code's Markdown commands on the active tab, as Actions while the calling content shows. */
-export function useFileTabMarkdownActions(commands: FileTabMarkdownCommands): void {
+/**
+ * VS Code's Markdown commands on the active tab, as Actions while the calling content shows. A preview
+ * of another kind offers those it has a use for under its own name.
+ */
+export function useFileTabMarkdownActions(
+	commands: FileTabMarkdownCommands,
+	kind: FileViewKind = 'markdown',
+): void {
 	const { actionRuntime, actionScope } = useFileOverlayHostEditor();
 	const offered = useMemoizedFn(
 		(command: FileTabMarkdownCommand): boolean => commands[command] !== undefined,
@@ -57,7 +66,7 @@ export function useFileTabMarkdownActions(commands: FileTabMarkdownCommands): vo
 			actionRuntime.register(
 				actionScope,
 				defineAction({
-					category: CATEGORY,
+					category: FILE_VIEW_CATEGORIES[kind],
 					execution: {
 						concurrency: 'parallel',
 						concurrencyKey: () => 'markdown-preview',
@@ -74,7 +83,7 @@ export function useFileTabMarkdownActions(commands: FileTabMarkdownCommands): vo
 		return () => {
 			for (const registration of registrations) registration.dispose();
 		};
-	}, [actionRuntime, actionScope, execute, offered]);
+	}, [actionRuntime, actionScope, execute, kind, offered]);
 	// Title buttons and Action search read availability again once it changes.
 	const offering = COMMANDS.filter((command) => commands[command] !== undefined).join(' ');
 	useEffect(() => {

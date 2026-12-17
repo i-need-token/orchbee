@@ -1,0 +1,31 @@
+# HTML preview
+
+`src/html-preview/` shows the text of an HTML file as a page, in a frame in the file overlay. A file
+opens in it by default, so its scripts run as soon as a person opens it, wherever it came from. What
+follows keeps that safe.
+
+## What a page reaches
+
+- The frame's sandbox gives the page no origin, so nothing in it reaches Orchbee's page, its storage
+  or another file. `localStorage` and `sessionStorage` are stand-ins, which the page's next load
+  takes over and nothing keeps once its tab lets go of it.
+- `html-preview.html`, which the frame loads first and which becomes the page, sets the policy for
+  what it may load: what stands in the page, and the web over https, as in a browser. Plain http is
+  refused, which also keeps a page from the plain servers on this computer and its network.
+- A page names its stylesheets, scripts, images, fonts, sound and video by relative paths, which a
+  frame without an origin cannot load. They stand in the page's text as `data:` addresses instead.
+  Its scripts can read what stands there, so only files of those types come in, and only files the
+  tab's session may read without a new grant: a page that names a key or an environment file as an
+  image gets nothing.
+- Past 64 MiB of such addresses the rest is left out, and a page waits 1.5 s at most for a file. A
+  change to the text or to one of the files loads the page anew, where the person was in it.
+
+A page may therefore send what it holds to servers on the web, as it may in a browser. It holds
+nothing of the person's beyond the files it names.
+
+## Links and keys
+
+A press on a link asks the overlay, which opens web and mail addresses outside and files in tabs, so
+the frame never leaves its page; Desktop Main stops every other navigation. Escape comes back to the
+overlay once the page did nothing with it. The rest of the overlay's and the window's keys come back
+through Desktop, as [Keys in frames](keyboard-shortcuts.md#keys-in-frames) describes.

@@ -42,8 +42,8 @@ import type { WorkbenchQuickInputSessions } from '../components/workbench-search
 import { actedFileTabs, namedFileTab } from './file-overlay-tab-targets';
 import type { SaveConflictHelpStorage } from './save-conflict-help-storage';
 import {
+	copySaveTargetOf,
 	fileSaveTargetOf,
-	imageSaveTargetOf,
 	leftFileSaveTargetOf,
 	type WorkbenchFileSaveTarget,
 	type WorkbenchSaveAsSource,
@@ -419,12 +419,12 @@ export function useWorkbenchFileSaves({
 			? null
 			: fileSaveTargetOf(contents, tab, workspaceId),
 	);
-	/** What Save As of a tab saves: its text, or the image it previews. */
+	/** What Save As of a tab saves: its text, or a copy of the file it previews without its text. */
 	const saveAsSourceOf = useMemoizedFn((tab: FileTab | undefined): WorkbenchSaveAsSource | null => {
 		if (tab === undefined || contents === null || workspaceId === null) return null;
-		const image = imageSaveTargetOf(contents, tab, workspaceId);
-		if (image === null) return targetOf(tab);
-		return sessions?.capabilities.has('files-edit') === true ? image : null;
+		const copied = copySaveTargetOf(contents, tab, workspaceId);
+		if (copied === null) return targetOf(tab);
+		return sessions?.capabilities.has('files-edit') === true ? copied : null;
 	});
 	const leftTargetOf = useMemoizedFn((tab: FileTab): WorkbenchFileSaveTarget | null =>
 		contents === null || workspaceId === null
@@ -494,7 +494,13 @@ export function useWorkbenchFileSaves({
 		const resolved = (diff: FileTab, target: WorkbenchFileSaveTarget): void => {
 			saves.conflictResolved();
 			void openFile(
-				{ focus: true, preview: false, resource: target.resource, workspaceId },
+				{
+					editor: 'text-editor',
+					focus: true,
+					preview: false,
+					resource: target.resource,
+					workspaceId,
+				},
 				invocation,
 			).completion;
 			void typedRuntime.execute(

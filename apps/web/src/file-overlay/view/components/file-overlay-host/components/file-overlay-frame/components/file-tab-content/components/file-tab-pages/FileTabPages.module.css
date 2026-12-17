@@ -1,0 +1,16 @@
+/* One over another, as a page that moved in the document would load anew. */
+.page {
+	position: absolute;
+	inset: 0;
+}
+
+/* Out of sight a page keeps where the person left it, and neither draws nor animates. */
+.page:not([data-shown]) {
+	content-visibility: hidden;
+	visibility: hidden;
+}
+
+/* Files dragged in drop on the overlay, which a frame would keep them from. */
+.page[data-dragged] {
+	pointer-events: none;
+}

@@ -23,7 +23,7 @@ import type {
 	FileOverlayMenuCommand,
 	FileOverlayTitleMenuEntry,
 } from '../../../../../../../../file-overlay-contract';
-import { keepOverlayKeys, overlayKeys } from '../../utils/overlay-keys';
+import { keepOverlayKeys, overlayKeys } from '../../../../utils/overlay-keys';
 import styles from './FileOverlayTitleMenu.module.css';
 
 interface FileOverlayTitleMenuProps {

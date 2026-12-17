@@ -202,10 +202,11 @@ export class ExplorerFileContext {
 		void this.tree.settle(folders);
 	}
 
-	/** Opens a file's pinned tab, with the keys or without. */
-	open(path: string, rules: FilePathRules, focus: boolean): Promise<unknown> {
+	/** Opens a file's pinned tab, with the keys or without, as its text where `asText` asks for it. */
+	open(path: string, rules: FilePathRules, focus: boolean, asText = false): Promise<unknown> {
 		return this.#openFile(
 			{
+				editor: asText ? 'text-editor' : undefined,
 				focus,
 				preview: false,
 				resource: { key: filePathKey(path, rules), path },

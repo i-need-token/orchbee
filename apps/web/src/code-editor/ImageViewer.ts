@@ -13,9 +13,21 @@ export interface ImageViewerViewState {
 
 /** A shown image: its own size, and the scale it shows at. */
 export interface ImageViewerImage {
+	/** The factor it shows at, which a fitted image has too. */
+	readonly factor: number;
 	readonly height: number;
 	readonly scale: ImageViewerScale;
 	readonly width: number;
+	/** Whether it can show larger. */
+	readonly zoomsIn: boolean;
+	/** Whether it can show smaller. */
+	readonly zoomsOut: boolean;
+}
+
+/** A place in the window. */
+interface ImagePoint {
+	readonly x: number;
+	readonly y: number;
 }
 
 /** Only the larger dimension: the other follows from the aspect ratio. */
@@ -29,7 +41,11 @@ const FITTED: ImageViewerViewState = { scale: 'fit', scrollLeft: 0, scrollTop: 0
 
 /** Images scaled by more than this show their pixels rather than a smoothed blur. */
 const PIXELATION_THRESHOLD = 3;
-const SCALE_PINCH_FACTOR = 0.075;
+/** How much a pixel of the wheel zooms, and one of a pinch, which comes in far smaller steps. */
+const WHEEL_ZOOM = 0.002;
+const PINCH_ZOOM = 0.01;
+/** The most one turn of the wheel zooms. */
+const LARGEST_TURN = 1.25;
 const MAXIMUM_SCALE = 20;
 const MINIMUM_SCALE = 0.1;
 const ZOOM_LEVELS: readonly number[] = [
@@ -41,12 +57,7 @@ function nextZoomLevel(scale: number): number {
 }
 
 function previousZoomLevel(scale: number): number {
-	let previous = MINIMUM_SCALE;
-	for (const level of ZOOM_LEVELS) {
-		if (level >= scale) break;
-		previous = level;
-	}
-	return previous;
+	return ZOOM_LEVELS.filter((level) => level < scale).at(-1) ?? scale;
 }
 
 function largerDimension(width: number, height: number): ImageSize {
@@ -58,11 +69,12 @@ function clamp(value: number, minimum: number, maximum: number): number {
 }
 
 /**
- * VS Code's image viewer over two elements React renders: a scroll container and its image. It
- * fits the image by default; a click zooms in through fixed levels and a modified click zooms out
- * (Ctrl, or Option on Apple systems), as do the modified wheel and a pinch, keeping the visible
- * center in place. Copying while it has the keys copies the image. State shows through attributes for
- * the stylesheet: `data-ready`, `data-zoomed` and `data-zoom-out` on the container, `data-fit` and
+ * An image viewer over two elements React renders: a scroll container and its image. It fits the image
+ * by default and zooms through VS Code's fixed levels. Where the systems' own viewers do it, the pointer
+ * zooms at its place: by the wheel, which on Apple systems scrolls unless Option is held, by a pinch,
+ * and by a double-click, which switches between the whole image and its own size. A press moves an image
+ * larger than the viewer. Copying while it has the keys copies the image. State shows through attributes
+ * for the stylesheet: `data-zoomed`, `data-movable` and `data-moving` on the container, `data-fit` and
  * `data-pixelated` on the image.
  */
 export class ImageViewer {
@@ -77,11 +89,11 @@ export class ImageViewer {
 	private readonly listeners = new AbortController();
 	/** The shown image's size as it decoded, which the element learns only once it has loaded too. */
 	private naturalSize = { height: 0, width: 0 };
-	/** An image without an intrinsic width, such as an SVG with only a viewBox, would stretch. */
-	private needsExplicitSize = false;
+	/** Whether fitting enlarges it: an image without a width of its own, as an SVG with only a viewBox. */
+	private enlarges = false;
+	private readonly platform: KeyboardShortcutPlatform;
 	private requestId = 0;
 	private scale: ImageViewerScale = 'fit';
-	private readonly zoomOutModifier: 'altKey' | 'ctrlKey';
 
 	public constructor(
 		element: HTMLElement,
@@ -90,9 +102,11 @@ export class ImageViewer {
 	) {
 		this.element = element;
 		this.image = image;
-		this.zoomOutModifier = platform === 'apple' ? 'altKey' : 'ctrlKey';
+		this.platform = platform;
 		this.applyScale('fit');
-		this.listen();
+		this.listenForZoom();
+		this.listenForMoves();
+		this.listenForChanges();
 	}
 
 	/** Forgets a pending source, so it does not replace the shown image when it decodes. */
@@ -118,7 +132,15 @@ export class ImageViewer {
 
 	/** The shown image, or `undefined` without one. */
 	public getImage(): ImageViewerImage | undefined {
-		return this.hasImage ? { ...this.naturalSize, scale: this.scale } : undefined;
+		if (!this.hasImage) return undefined;
+		const factor = this.factor();
+		return {
+			...this.naturalSize,
+			factor,
+			scale: this.scale,
+			zoomsIn: factor < MAXIMUM_SCALE,
+			zoomsOut: previousZoomLevel(factor) < factor,
+		};
 	}
 
 	/** The shown image's view state, or `undefined` without one; while compact, the one it gives back. */
@@ -155,13 +177,12 @@ export class ImageViewer {
 
 		this.image.src = source;
 		this.hasImage = decoded;
-		this.element.toggleAttribute('data-ready', decoded);
 		if (!decoded) {
 			this.applyScale('fit');
 			return false;
 		}
 		this.naturalSize = { height: loader.naturalHeight, width: loader.naturalWidth };
-		this.needsExplicitSize = !this.hasIntrinsicWidth(loader);
+		this.enlarges = !this.hasIntrinsicWidth(loader);
 		this.lastFitSize = undefined;
 		this.applyScale('fit');
 		if (this.compacted !== null) this.compacted = viewState ?? FITTED;
@@ -204,145 +225,217 @@ export class ImageViewer {
 		this.element.scrollTo(scrollLeft, scrollTop);
 	}
 
+	/** Whether the image is larger than the viewer that way, so that it moves there. */
+	public movesAlong(axis: 'x' | 'y'): boolean {
+		const { clientHeight, clientWidth, scrollHeight, scrollWidth } = this.element;
+		if (this.scale === 'fit') return false;
+		return axis === 'x' ? scrollWidth > clientWidth : scrollHeight > clientHeight;
+	}
+
 	public zoomIn(): void {
-		if (this.hasImage) this.applyScale(nextZoomLevel(this.numericScale()));
+		if (this.hasImage) this.applyScale(nextZoomLevel(this.factor()));
 	}
 
 	public zoomOut(): void {
-		if (this.hasImage) this.applyScale(previousZoomLevel(this.numericScale()));
+		if (this.hasImage) this.applyScale(previousZoomLevel(this.factor()));
 	}
 
-	private listen(): void {
-		const options = { signal: this.listeners.signal };
-		this.element.addEventListener(
+	private listenForZoom(): void {
+		const { element } = this;
+		const { signal } = this.listeners;
+		element.addEventListener(
 			'wheel',
 			(event) => {
 				// A pinch arrives as a wheel with Ctrl, which must never zoom the whole window.
 				if (event.ctrlKey) event.preventDefault();
-				if (!this.hasImage || !(event[this.zoomOutModifier] || event.ctrlKey)) return;
+				if (!this.hasImage || !this.wheelZooms(event)) return;
 				event.preventDefault();
-				if (event.deltaY === 0) return;
-				const delta = event.deltaY > 0 ? 1 : -1;
-				this.applyScale(this.numericScale() * (1 - delta * SCALE_PINCH_FACTOR));
+				const turned = Math.exp(-event.deltaY * (event.ctrlKey ? PINCH_ZOOM : WHEEL_ZOOM));
+				this.turn(clamp(turned, 1 / LARGEST_TURN, LARGEST_TURN), {
+					x: event.clientX,
+					y: event.clientY,
+				});
 			},
-			{ passive: false, signal: this.listeners.signal },
+			{ passive: false, signal },
 		);
-
-		// Focus moves before the click, so the click reads what the press saw.
-		let consumeClick = false;
-		let zoomOutOnClick = false;
-		this.element.addEventListener(
-			'mousedown',
-			(event) => {
-				if (event.button !== 0) return;
-				consumeClick = !this.element.contains(this.element.ownerDocument.activeElement);
-				zoomOutOnClick = event[this.zoomOutModifier];
-			},
-			options,
-		);
-		this.element.addEventListener(
-			'click',
+		element.addEventListener(
+			'dblclick',
 			(event) => {
 				if (event.button !== 0 || !this.hasImage) return;
-				// A click that only focuses the viewer does not zoom.
-				if (consumeClick) {
-					consumeClick = false;
-					return;
-				}
-				if (zoomOutOnClick) this.zoomOut();
-				else this.zoomIn();
+				if (this.scale !== 'fit') this.applyScale('fit');
+				else this.applyScale(this.closerFactor(), { x: event.clientX, y: event.clientY });
 			},
-			options,
+			{ signal },
 		);
+	}
 
-		const showZoomOutCursor = (event: KeyboardEvent | MouseEvent): void => {
-			this.element.toggleAttribute('data-zoom-out', event[this.zoomOutModifier]);
-		};
-		this.element.addEventListener(
+	private listenForMoves(): void {
+		const { element } = this;
+		const { signal } = this.listeners;
+		/** Where the press started, and how far the image was scrolled then. */
+		let held: (ImagePoint & { readonly left: number; readonly top: number }) | null = null;
+		element.addEventListener(
+			'pointerdown',
+			(event) => {
+				const { left, top } = element.getBoundingClientRect();
+				// A press on a scrollbar is the scrollbar's.
+				const inside =
+					event.clientX - left < element.clientWidth && event.clientY - top < element.clientHeight;
+				if (event.button !== 0 || !inside) return;
+				if (!this.movesAlong('x') && !this.movesAlong('y')) return;
+				held = {
+					left: element.scrollLeft,
+					top: element.scrollTop,
+					x: event.clientX,
+					y: event.clientY,
+				};
+				element.setPointerCapture(event.pointerId);
+				element.toggleAttribute('data-moving', true);
+			},
+			{ signal },
+		);
+		element.addEventListener(
+			'pointermove',
+			(event) => {
+				if (held === null) return;
+				element.scrollTo(held.left + held.x - event.clientX, held.top + held.y - event.clientY);
+			},
+			{ signal },
+		);
+		element.addEventListener(
+			'lostpointercapture',
+			() => {
+				held = null;
+				element.toggleAttribute('data-moving', false);
+			},
+			{ signal },
+		);
+	}
+
+	private listenForChanges(): void {
+		const { element, image } = this;
+		const { signal } = this.listeners;
+		element.addEventListener(
 			'copy',
 			(event) => {
 				if (!this.hasImage) return;
 				event.preventDefault();
 				this.copyImage();
 			},
-			options,
+			{ signal },
 		);
-
-		this.element.addEventListener('keydown', showZoomOutCursor, options);
-		this.element.addEventListener('keyup', showZoomOutCursor, options);
-		this.element.addEventListener('mousemove', showZoomOutCursor, options);
+		// A fitted image's factor follows the viewer's size.
+		image.addEventListener('load', () => this.changed(), { signal });
+		const sizes = new ResizeObserver(() => this.changed());
+		sizes.observe(element);
+		signal.addEventListener('abort', () => sizes.disconnect());
 	}
 
-	/** The scale as a number: for a fitted image, the factor it shows at. */
-	private numericScale(): number {
+	/** Whether a turn of the wheel zooms, as each system's own viewers have it, rather than scrolls. */
+	private wheelZooms(event: WheelEvent): boolean {
+		if (event.deltaY === 0) return false;
+		if (event.ctrlKey) return true;
+		if (this.platform === 'apple') return event.altKey;
+		return !event.shiftKey && Math.abs(event.deltaY) >= Math.abs(event.deltaX);
+	}
+
+	/** Zooms by a turn of the wheel, and out no further than the whole image. */
+	private turn(by: number, at: ImagePoint): void {
+		const factor = this.factor();
+		const whole = this.wholeFactor();
+		if (by > 1 || factor * by > whole) this.applyScale(factor * by, at);
+		else if (factor > whole) this.applyScale('fit');
+	}
+
+	/**
+	 * The factor a double-click shows a fitted image at: its own size, or for one that fits at that size
+	 * already, as large as the viewer shows it whole.
+	 */
+	private closerFactor(): number {
+		if (Math.abs(this.factor() - 1) > 0.01) return 1;
+		const { clientHeight, clientWidth } = this.element;
+		return Math.min(clientWidth / this.naturalSize.width, clientHeight / this.naturalSize.height);
+	}
+
+	/** The factor the image shows at. */
+	private factor(): number {
 		if (this.scale !== 'fit') return this.scale;
-		const size = this.needsExplicitSize ? this.baseSize() : { width: this.image.naturalWidth };
-		if (size?.width) return this.image.clientWidth / size.width;
-		if (size?.height) return this.image.clientHeight / size.height;
-		return 1;
+		const size = this.baseSize();
+		const { clientHeight, clientWidth } = this.image;
+		const factor = size?.width ? clientWidth / size.width : clientHeight / (size?.height ?? 0);
+		// An image that is not laid out yet has no size.
+		return Number.isFinite(factor) && factor > 0 ? factor : 1;
 	}
 
-	/** Fits the image, or zooms it to a factor while keeping the visible center in place. */
-	private applyScale(next: ImageViewerScale): void {
-		const container = this.element;
-		const image = this.image;
+	/** About the factor a fitted image shows at, also while it does not. */
+	private wholeFactor(): number {
+		const { clientHeight, clientWidth } = this.element;
+		const { height, width } = this.naturalSize;
+		const whole = Math.min(clientWidth / width, clientHeight / height);
+		return this.enlarges ? whole : Math.min(whole, 1);
+	}
+
+	/** The middle of the viewer. */
+	private center(): ImagePoint {
+		const { left, top } = this.element.getBoundingClientRect();
+		return { x: left + this.element.clientWidth / 2, y: top + this.element.clientHeight / 2 };
+	}
+
+	/** Fits the image, or zooms it to a factor while what it shows at `anchor` stays there. */
+	private applyScale(next: ImageViewerScale, anchor: ImagePoint = this.center()): void {
+		const { element, image } = this;
 		if (next === 'fit') {
 			this.scale = 'fit';
 			image.toggleAttribute('data-fit', true);
 			image.toggleAttribute('data-pixelated', false);
-			image.style.removeProperty('zoom');
 			image.style.removeProperty('width');
 			image.style.removeProperty('height');
 			// Dropping the overflow before scrolling avoids a costly synchronous scroll update.
-			const wasZoomed = container.hasAttribute('data-zoomed');
-			container.toggleAttribute('data-zoomed', false);
-			if (wasZoomed) container.scrollTo(0, 0);
-			this.notify();
+			const wasZoomed = element.hasAttribute('data-zoomed');
+			element.toggleAttribute('data-zoomed', false);
+			if (wasZoomed) element.scrollTo(0, 0);
+			this.changed();
 			return;
 		}
 		if (!this.hasImage) return;
 
-		const scale = clamp(next, MINIMUM_SCALE, MAXIMUM_SCALE);
-		this.scale = scale;
-		const centerX =
-			container.scrollWidth > 0
-				? (container.scrollLeft + container.clientWidth / 2) / container.scrollWidth
-				: 0.5;
-		const centerY =
-			container.scrollHeight > 0
-				? (container.scrollTop + container.clientHeight / 2) / container.scrollHeight
-				: 0.5;
-		// Read while still fitted: the fallback size is the fitted one.
-		const size = this.needsExplicitSize ? this.baseSize() : undefined;
+		// Read while still fitted: the size of an image without one is the fitted one, and a large image
+		// may be smaller than the smallest factor then.
+		const size = this.baseSize();
+		const factor = clamp(next, Math.min(MINIMUM_SCALE, this.factor()), MAXIMUM_SCALE);
+		const before = image.getBoundingClientRect();
+		const x = before.width > 0 ? clamp((anchor.x - before.left) / before.width, 0, 1) : 0.5;
+		const y = before.height > 0 ? clamp((anchor.y - before.top) / before.height, 0, 1) : 0.5;
 
+		this.scale = factor;
 		image.toggleAttribute('data-fit', false);
-		image.toggleAttribute('data-pixelated', scale >= PIXELATION_THRESHOLD);
-		image.style.width = size?.width ? `${size.width}px` : '';
-		image.style.height = size?.height ? `${size.height}px` : '';
-		image.style.setProperty('zoom', String(scale));
-		container.toggleAttribute('data-zoomed', true);
-		// Setting the zoom lays out synchronously, so the scroll size already reflects it.
-		container.scrollTo(
-			container.scrollWidth * centerX - container.clientWidth / 2,
-			container.scrollHeight * centerY - container.clientHeight / 2,
+		image.toggleAttribute('data-pixelated', factor >= PIXELATION_THRESHOLD);
+		image.style.width = size?.width ? `${size.width * factor}px` : '';
+		image.style.height = size?.height ? `${size.height * factor}px` : '';
+		element.toggleAttribute('data-zoomed', true);
+		// Reading the image's place lays it out at its new size.
+		const after = image.getBoundingClientRect();
+		element.scrollBy(
+			after.left + after.width * x - anchor.x,
+			after.top + after.height * y - anchor.y,
 		);
-		this.notify();
+		this.changed();
 	}
 
-	private notify(): void {
+	/** Marks whether the image moves, and tells who follows it. */
+	private changed(): void {
+		this.element.toggleAttribute('data-movable', this.movesAlong('x') || this.movesAlong('y'));
 		for (const listener of this.changeListeners) listener();
 	}
 
 	/** The image's size at a zoom of 1: natural sizes round, so only the larger dimension. */
 	private baseSize(): ImageSize | undefined {
-		const image = this.image;
+		const { image } = this;
+		const { height, width } = this.naturalSize;
 		if (this.scale === 'fit' && (image.clientWidth || image.clientHeight)) {
 			this.lastFitSize = largerDimension(image.clientWidth, image.clientHeight);
 		}
-		if (image.naturalWidth || image.naturalHeight) {
-			return largerDimension(image.naturalWidth, image.naturalHeight);
-		}
-		return this.lastFitSize;
+		return width || height ? largerDimension(width, height) : this.lastFitSize;
 	}
 
 	/** Whether the image keeps its natural width inside a container much wider than it. */

@@ -86,6 +86,10 @@ export const codeEditorMessages = defineMessages({
 		'codeEditor.actions.formatDocument',
 		'Action, title button and menu item that lay out the whole text of a JSON file.',
 	),
+	imageActualSize: message(
+		'codeEditor.imagePreview.actualSize',
+		'Action that shows an image at its own size, one pixel for each of its own.',
+	),
 	imageCategory: message(
 		'codeEditor.imagePreview.category',
 		'Group in Action search that lists the image preview’s commands.',
@@ -94,13 +98,33 @@ export const codeEditorMessages = defineMessages({
 		'codeEditor.imagePreview.copy',
 		'Item of an image’s context menu that copies the image.',
 	),
+	imageFit: message(
+		'codeEditor.imagePreview.fit',
+		'Action that shows a whole image, scaled down to fit where it is larger than its place.',
+	),
+	imageFitChoice: message(
+		'codeEditor.imagePreview.fitChoice',
+		'One of two choices beside each other under an image, the other being 1:1: the whole image, scaled down to fit. As short as it can be.',
+	),
 	imageLoadFailed: message(
 		'codeEditor.imagePreview.loadFailed',
 		'Shown in place of an image whose content could not be decoded as an image, above an Open in Text Editor button.',
 	),
+	imageNext: message(
+		'codeEditor.imagePreview.next',
+		'Action and button that show the next image of the folder that the shown one is in.',
+	),
+	imagePosition: message(
+		'codeEditor.imagePreview.position',
+		'Which of a folder’s images shows, between the buttons that show the previous and the next: the third of twelve is “3 / 12”.',
+	),
 	imagePreview: message(
 		'codeEditor.imagePreview.label',
 		'Accessible name of an image preview; {name} is the file name.',
+	),
+	imagePrevious: message(
+		'codeEditor.imagePreview.previous',
+		'Action and button that show the previous image of the folder that the shown one is in.',
 	),
 	imageReopenAsPreview: message(
 		'codeEditor.imagePreview.reopenAsPreview',
@@ -119,12 +143,36 @@ export const codeEditorMessages = defineMessages({
 		'Placeholder of the pick that asks for the scale an image shows at.',
 	),
 	imageSize: message('codeEditor.imagePreview.size', 'An image’s own width and height in pixels.'),
+	imageToolbar: message(
+		'codeEditor.imagePreview.toolbar',
+		'Accessible name of the row of buttons under an image, which step between images and zoom.',
+	),
 	imageZoom: message(
 		'codeEditor.imagePreview.zoom',
 		'The scale an image shows at: whole, scaled down to fit, or a percentage of its own size.',
 	),
+	imageZoomChoice: message(
+		'codeEditor.imagePreview.zoomChoice',
+		'Accessible name of the choice between a whole image, scaled down to fit, and its own size.',
+	),
 	imageZoomIn: message('codeEditor.imagePreview.zoomIn', 'Action that shows an image larger.'),
+	imageZoomInShortcut: message(
+		'codeEditor.imagePreview.zoomInShortcut',
+		'Name in Settings → Keyboard of the key that shows an image larger.',
+	),
 	imageZoomOut: message('codeEditor.imagePreview.zoomOut', 'Action that shows an image smaller.'),
+	imageZoomOutShortcut: message(
+		'codeEditor.imagePreview.zoomOutShortcut',
+		'Name in Settings → Keyboard of the key that shows an image smaller.',
+	),
+	mediaTooLarge: message(
+		'codeEditor.placeholder.mediaTooLarge',
+		'Shown in place of a video or a PDF file larger than the Client opens unasked, whose size it cannot tell, above an Open Anyway button.',
+	),
+	mediaTooLargeSize: message(
+		'codeEditor.placeholder.mediaTooLargeSize',
+		'Shown in place of a video or a PDF file larger than the Client opens unasked, above an Open Anyway button; size is the size of the file, such as 62.50MB.',
+	),
 	moveSelectionToNextFindMatch: command('codeEditor.commands.moveSelectionToNextFindMatch'),
 	mergeConflictAcceptAllBoth: message(
 		'codeEditor.mergeConflicts.acceptAllBoth',
@@ -341,6 +389,10 @@ export const codeEditorMessages = defineMessages({
 	unreadable: message(
 		'codeEditor.placeholder.unreadable',
 		'Shown when a very large file still could not be read after Open Anyway; {name} is the file name.',
+	),
+	unplayable: message(
+		'codeEditor.placeholder.unplayable',
+		'Shown in place of a video that this computer cannot play, because the file is damaged or of a kind it has no player for.',
 	),
 	unwrapLongLines: message(
 		'codeEditor.wordWrap.disable',

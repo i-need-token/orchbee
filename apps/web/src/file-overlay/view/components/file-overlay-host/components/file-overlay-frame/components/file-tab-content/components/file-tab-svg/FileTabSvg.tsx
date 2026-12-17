@@ -1,10 +1,8 @@
 import type { ActionResult } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { codeEditorMessages } from '@orchbee/i18n';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 
 import type { loadCodeEditor } from '../../../../../../../../../../code-editor';
-import { FILE_OVERLAY_IMAGE_ACTION_IDS } from '../../../../../../../../../file-overlay-actions';
 import type { FileTabContents } from '../../../../../../../../../workspace-stores';
 import type { FileSaveDecision } from '../../../../../../../../file-overlay-contract';
 import { FileSaveQuestion } from '../../../../../../../file-save-question/FileSaveQuestion';
@@ -13,7 +11,7 @@ import {
 	useFileOverlayHostFocusRequest,
 } from '../../../../../../contexts/file-overlay-host-store';
 import { useFileTabImageActions } from '../../hooks/useFileTabImageActions';
-import { useFileTabTitleButtons, type FileTabTitleItem } from '../../hooks/useFileTabTitleButtons';
+import { useFileTabViews } from '../../hooks/useFileTabViews';
 
 interface FileTabSvgProps {
 	readonly contents: FileTabContents;
@@ -24,16 +22,6 @@ interface FileTabSvgProps {
 	readonly name: string;
 	readonly tabId: string;
 }
-
-const REOPEN_AS_PREVIEW: readonly FileTabTitleItem[] = [
-	{
-		actionId: FILE_OVERLAY_IMAGE_ACTION_IDS.reopenAsPreview,
-		icon: 'preview',
-		id: 'imagePreview.reopenAsPreview',
-		input: undefined,
-		label: codeEditorMessages.imageReopenAsPreview,
-	},
-];
 
 const COMPLETED: ActionResult<void> = { kind: 'completed' };
 
@@ -46,7 +34,7 @@ export function FileTabSvg({ contents, document, name, tabId }: FileTabSvgProps)
 	const focusRequest = useFileOverlayHostFocusRequest();
 	const [asking, setAsking] = useState(false);
 	const showImage = (): void => {
-		contents.openAsImage(tabId);
+		contents.switchView(tabId, 'preview');
 		focusRequest.ask();
 	};
 	const decide = async (decision: FileSaveDecision): Promise<void> => {
@@ -65,15 +53,18 @@ export function FileTabSvg({ contents, document, name, tabId }: FileTabSvgProps)
 		focusRequest.ask();
 		return false;
 	});
+	const reopen = (): void => {
+		const state = document.getState();
+		if (state.kind === 'text' && state.unsaved) setAsking(true);
+		else showImage();
+	};
 	useFileTabImageActions({
 		reopenAsPreview: () => {
-			const state = document.getState();
-			if (state.kind === 'text' && state.unsaved) setAsking(true);
-			else showImage();
+			reopen();
 			return COMPLETED;
 		},
 	});
-	useFileTabTitleButtons(REOPEN_AS_PREVIEW);
+	useFileTabViews('svg', 'code', reopen);
 	return (
 		<FileSaveQuestion
 			files={[{ id: tabId, name }]}

@@ -1,10 +1,11 @@
 import type { FileGrantSource } from '../../file-session';
 import type { FileTextRange } from '../file-overlay-actions';
+import { filePreviewOf, type FilePreview } from '../file-previews';
 import type { FileTabInput } from '../file-tab-inputs';
 import { fileTabId, type FileTabChosenEditor } from '../model';
 
 /** An editor that an open chose for a file's tab. */
-export type FileTabEditor = FileTabChosenEditor | 'image-preview';
+export type FileTabEditor = FileTabChosenEditor | FilePreview;
 
 /** What an open asks of its tab beyond showing the file, by the open Action's names. */
 interface FileTabAsk {
@@ -60,7 +61,8 @@ export class FileTabOpenings {
 
 	/**
 	 * Notes what an open asks of the tab it opens, of `input` on `machine` where that is not the
-	 * Workspace's, before the open reaches the tabs.
+	 * Workspace's, before the open reaches the tabs. An open at a place of the text, or that edits it,
+	 * shows the text of a file that opens in a preview otherwise.
 	 */
 	note(
 		input: FileTabInput,
@@ -78,11 +80,14 @@ export class FileTabOpenings {
 		const tabId = fileTabId(input, machine);
 		if (grant !== undefined) this.#grants.set(tabId, grant);
 		if (acceptConflicts !== undefined) this.#conflicts.set(tabId, acceptConflicts);
-		const chosen = markdownPreview === undefined ? editor : 'markdown-preview';
+		const ranges = cursors ?? (selection === undefined ? undefined : [selection]);
+		const previewed = input.kind === 'file' && filePreviewOf(input.resource.path) !== null;
+		const ofText = ranges !== undefined || acceptConflicts !== undefined;
+		const asked = markdownPreview === undefined ? editor : 'markdown-preview';
+		const chosen = asked ?? (previewed && ofText ? 'text-editor' : undefined);
 		if (chosen !== undefined && input.kind === 'file') this.#editors.set(tabId, chosen);
 		const fragment = markdownPreview?.fragment ?? null;
 		if (fragment !== null) this.#markdownFragments.set(tabId, fragment);
-		const ranges = cursors ?? (selection === undefined ? undefined : [selection]);
 		if (ranges !== undefined) {
 			this.#serial += 1;
 			const view = keepView ? 'center-outside' : 'center';

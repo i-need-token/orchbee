@@ -46,6 +46,7 @@ export {
 	type DesktopDownloadStep,
 	type DesktopFileHostMainMessage,
 	type DesktopFileHostRendererMessage,
+	type DesktopFrameKey,
 } from './desktop-file-host-contract';
 
 export {

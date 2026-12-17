@@ -338,7 +338,7 @@ export function Workbench({
 		mountedFileBarHost?.useView ?? useNoFileBarView;
 	const fileBarView = useFileBarView({
 		actionRuntime,
-		configuredCommandHeldLabels: configuredCommandKeys.keys.heldLabels,
+		configuredCommandKeys: configuredCommandKeys.keys,
 		desktopFileHost,
 		fileSessionPort,
 		layoutStorage,
@@ -1179,6 +1179,7 @@ export function Workbench({
 						focusTerminal={fileOverlayHost.focusTerminal}
 						frameDrop={fileOverlayHost.frameDrop}
 						gitDecorations={fileBarGitSession?.decorations ?? null}
+						listFolderImages={fileBarView.listFolderImages}
 						movePip={fileOverlayHost.movePip}
 						pipPosition={fileOverlayHost.pipPosition}
 						pipSize={fileOverlayHost.pipSize}

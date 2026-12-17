@@ -2,6 +2,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import type { CodeEditorViewPosition } from '../../code-editor';
 import type { FileRecordStorage } from '../../file-session';
+import { fileViewKind, type FileView, type FileViewKind } from '../file-previews';
 import {
 	createFileOverlayState,
 	forgetFileOverlayTabs,
@@ -20,6 +21,7 @@ import {
 	readFileTabPositions,
 	writeFileTabPositions,
 } from './file-tab-positions-storage';
+import { readFileViews, writeFileViews } from './file-views-storage';
 import { FileTabHistory } from './FileTabHistory';
 import { FileTabOpenings } from './FileTabOpenings';
 
@@ -27,6 +29,14 @@ import { FileTabOpenings } from './FileTabOpenings';
 interface FileTabPositions {
 	readonly keep: (positions: ReadonlyMap<string, CodeEditorViewPosition>) => void;
 	readonly read: () => ReadonlyMap<string, CodeEditorViewPosition>;
+}
+
+/** How each kind of file that shows as its preview and as its code opens, the same in every overlay. */
+interface FileOverlayViews {
+	/** Whether a file opens as its code, though it has a preview. */
+	readonly opensAsCode: (path: string) => boolean;
+	/** Keeps the view a person switched a file to, in which the next file of its kind opens. */
+	readonly switched: (path: string, view: FileView) => void;
 }
 
 /** One Workspace's overlay: its state to select from and the one way to change it. */
@@ -40,6 +50,7 @@ export interface FileOverlayStore {
 	/** Null where the device keeps nothing. */
 	readonly positions: FileTabPositions | null;
 	readonly state: Pick<StoreApi<FileOverlayState>, 'getInitialState' | 'getState' | 'subscribe'>;
+	readonly views: FileOverlayViews;
 }
 
 /** A tab with unsaved edits, with the Workspace and the overlay that hold it. */
@@ -64,6 +75,7 @@ function createFileOverlayStore(
 	initial: FileOverlayState,
 	positions: FileTabPositions | null,
 	previewsEnabled: () => boolean,
+	views: FileOverlayViews,
 ): FileOverlayStore {
 	const state = createStore<FileOverlayState>()(() => initial);
 	const history = new FileTabHistory(initial.tabs);
@@ -71,15 +83,21 @@ function createFileOverlayStore(
 	state.subscribe(({ tabs }, before) => {
 		if (tabs !== before.tabs) history.follow(tabs);
 	});
+	/** An open as this device has files open. */
+	const asKept = (event: FileOverlayEvent): FileOverlayEvent => {
+		if (event.type !== 'file-opened') return event;
+		const { input, preview } = event;
+		const asCode = input.kind === 'file' && views.opensAsCode(input.resource.path);
+		return {
+			...event,
+			editor: asCode ? 'text-editor' : undefined,
+			preview: preview && previewsEnabled(),
+		};
+	};
 	return {
 		dispatch: (event) => {
 			const before = state.getState();
-			const transition = transitionFileOverlay(
-				before,
-				event.type === 'file-opened' && event.preview && !previewsEnabled()
-					? { ...event, preview: false }
-					: event,
-			);
+			const transition = transitionFileOverlay(before, asKept(event));
 			state.setState(transition.state, true);
 			if (transition.state.tabs.tabs !== before.tabs.tabs) {
 				openings.retain(new Set(transition.state.tabs.tabs.map((tab) => tab.id)));
@@ -90,6 +108,7 @@ function createFileOverlayStore(
 		openings,
 		positions,
 		state,
+		views,
 	};
 }
 
@@ -116,6 +135,8 @@ function filePositionsOf(
  * every overlay's tabs, mode and tier. Each change to what the device keeps of an overlay is kept.
  */
 export class FileOverlayRegistry {
+	/** The kinds of files that open as their code. */
+	private asCode: ReadonlySet<FileViewKind>;
 	/** The Workspaces the window listed last, whose disappearance drops what the device keeps. */
 	private listed: ReadonlySet<string> = new Set();
 	private leftExpandOffered: boolean;
@@ -126,6 +147,7 @@ export class FileOverlayRegistry {
 	private readonly tabListeners = new Set<() => void>();
 
 	public constructor(leftExpandOffered: boolean, storage?: FileRecordStorage) {
+		this.asCode = readFileViews(storage);
 		this.leftExpandOffered = leftExpandOffered;
 		this.previews = readFileOverlayPreviews(storage);
 		this.storage = storage;
@@ -145,6 +167,20 @@ export class FileOverlayRegistry {
 		for (const store of this.stores.values()) keepPreviewTab(store);
 	};
 
+	private readonly views: FileOverlayViews = {
+		opensAsCode: (path) => {
+			const kind = fileViewKind(path);
+			return kind !== null && this.asCode.has(kind);
+		},
+		switched: (path, view) => {
+			const kind = fileViewKind(path);
+			if (kind === null || this.asCode.has(kind) === (view === 'code')) return;
+			const others = [...this.asCode].filter((each) => each !== kind);
+			this.asCode = new Set(view === 'code' ? [...others, kind] : others);
+			writeFileViews(this.storage, this.asCode);
+		},
+	};
+
 	public store(workspaceId: string): FileOverlayStore {
 		let store = this.stores.get(workspaceId);
 		if (store === undefined) {
@@ -153,6 +189,7 @@ export class FileOverlayRegistry {
 				restored ?? createFileOverlayState(this.leftExpandOffered),
 				filePositionsOf(this.storage, workspaceId),
 				this.previewsEnabled,
+				this.views,
 			);
 			if (!this.previews) keepPreviewTab(store);
 			store.state.subscribe((state, previous) => {

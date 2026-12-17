@@ -68,10 +68,14 @@ export type {
 } from './createCodeEditorFileDocuments';
 export { inStickyScroll } from './inStickyScroll';
 export { loadCodeEditor } from './loadCodeEditor';
+export { fileDataUrl } from './file-blob';
+export type { FileBytesDocumentState } from './FileBytesDocument';
+export { fileNameExtension } from './fileNameExtension';
 export { fileSizeText } from './fileSizeText';
 export type { ImagePreviewHandle } from './image-preview-handle';
 export { imagePreviewMimeType } from './imagePreviewMimeType';
 export { imageZoomText } from './imageZoomText';
 export type { ImageViewerScale } from './ImageViewer';
+export { mediaPreviewMimeType, PDF_MIME_TYPE } from './media-preview-mime-type';
 export { prefetchCodeEditor } from './prefetchCodeEditor';
 export type { CodeEditorCodeLines } from './tokenizeCode';

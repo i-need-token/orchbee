@@ -66,6 +66,32 @@ describe('FileOverlayRegistry', () => {
 		expect(registry.store('unsaved')).toBe(unsaved);
 	});
 
+	it('opens the next files of a kind in the view a person switched to, also after a restart', () => {
+		const kept = new Map<string, string>();
+		const storage = {
+			getItem: (key: string) => kept.get(key) ?? null,
+			scopeOf: () => ({ machine: 'local', session: 'default' }),
+			setItem: (key: string, value: string) => void kept.set(key, value),
+		};
+		const editors = (registry: FileOverlayRegistry, workspaceId: string) =>
+			registry
+				.store(workspaceId)
+				.state.getState()
+				.tabs.tabs.map(({ editor }) => editor);
+		const before = new FileOverlayRegistry(false, storage);
+		openFile(before, 'w1', '/first.md');
+		before.store('w1').views.switched('/first.md', 'code');
+		openFile(before, 'w1', '/second.markdown');
+		openFile(before, 'w1', '/page.html');
+		expect(editors(before, 'w1')).toEqual([undefined, 'text-editor', undefined]);
+
+		const after = new FileOverlayRegistry(false, storage);
+		openFile(after, 'w2', '/third.md');
+		after.store('w2').views.switched('/third.md', 'preview');
+		openFile(after, 'w3', '/fourth.md');
+		expect([editors(after, 'w2'), editors(after, 'w3')]).toEqual([['text-editor'], [undefined]]);
+	});
+
 	it("starts each Workspace's overlay as the device last kept it, until the Workspace vanishes", () => {
 		let stored: string | null = null;
 		const storage = {

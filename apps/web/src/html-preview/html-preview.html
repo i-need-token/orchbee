@@ -1,0 +1,143 @@
+<!doctype html>
+<!--
+	What an HTML preview's frame loads first. Its sandbox gives the frame no origin, so nothing in it
+	reaches Orchbee's page, and the policy below is all the previewed page may load: what stands in it,
+	and the web over https. `HtmlPreviewFrame.ts` hands it the page's text, which it becomes, and the one
+	port the two speak through, which the page's own scripts never see.
+-->
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<meta
+			http-equiv="Content-Security-Policy"
+			content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https: data: blob:; style-src 'unsafe-inline' https: data: blob:; img-src https: data: blob:; font-src https: data: blob:; media-src https: data: blob:; connect-src https: wss: data: blob:; worker-src data: blob:; frame-src https: data: blob:; form-action 'none'"
+		/>
+		<title></title>
+		<script>
+			(() => {
+				const orchbee = window.parent;
+
+				/** A storage like `localStorage`, which a frame without an origin has none of. */
+				const storage = (entries) => {
+					const methods = {
+						clear: () => entries.clear(),
+						getItem: (name) => entries.get(String(name)) ?? null,
+						key: (index) => [...entries.keys()][index] ?? null,
+						removeItem: (name) => void entries.delete(String(name)),
+						setItem: (name, value) => void entries.set(String(name), String(value)),
+					};
+					return new Proxy(
+						{},
+						{
+							deleteProperty: (_, name) => entries.delete(name) || true,
+							get: (_, name) =>
+								name === 'length' ? entries.size : (methods[name] ?? entries.get(name)),
+							getOwnPropertyDescriptor: (_, name) =>
+								entries.has(name)
+									? {
+											configurable: true,
+											enumerable: true,
+											value: entries.get(name),
+											writable: true,
+										}
+									: undefined,
+							has: (_, name) => name === 'length' || name in methods || entries.has(name),
+							ownKeys: () => [...entries.keys()],
+							set: (_, name, value) => {
+								entries.set(String(name), String(value));
+								return true;
+							},
+						},
+					);
+				};
+
+				/** Hands each press of a link that leaves the page to Orchbee, unless the page took it. */
+				const followLinks = (send) => {
+					addEventListener('click', (event) => {
+						if (!event.isTrusted || event.defaultPrevented || event.button !== 0) return;
+						const link = event
+							.composedPath()
+							.find((node) => node instanceof Element && node.matches('a, area'));
+						const written = link?.getAttribute('href') ?? link?.getAttribute('xlink:href') ?? null;
+						if (written === null || /^(?:#|javascript:)/iu.test(written)) return;
+						event.preventDefault();
+						const based = document.querySelector('base[href]') !== null;
+						send({ href: based ? new URL(written, document.baseURI).href : written, kind: 'link' });
+					});
+				};
+
+				/** Hands Escape to Orchbee once the page did nothing with it. */
+				const followEscape = (send) => {
+					const listen = (event) => {
+						if (event.key !== 'Escape' || !event.isTrusted) return;
+						let used = false;
+						const changes = new MutationObserver(() => {
+							used = true;
+						});
+						changes.observe(document, {
+							attributes: true,
+							characterData: true,
+							childList: true,
+							subtree: true,
+						});
+						setTimeout(() => {
+							changes.disconnect();
+							if (!used && !event.defaultPrevented) send({ kind: 'escape' });
+						}, 0);
+					};
+					addEventListener('keydown', listen, true);
+				};
+
+				/** Scrolls to where the person was in the page this one replaces, until they scroll. */
+				const keepScroll = ({ left, top }) => {
+					let kept = true;
+					const restore = () => {
+						if (kept) scrollTo({ behavior: 'instant', left, top });
+					};
+					const leave = () => {
+						kept = false;
+					};
+					document.addEventListener('DOMContentLoaded', restore);
+					addEventListener('load', () => {
+						restore();
+						leave();
+					});
+					for (const type of ['keydown', 'pointerdown', 'wheel']) {
+						addEventListener(type, leave, { capture: true, once: true, passive: true });
+					}
+				};
+
+				const become = ({ data: { html, place }, ports: [port], source }) => {
+					if (source !== orchbee || port === undefined) return;
+					removeEventListener('message', become);
+					// Bound before the page's scripts run, which could otherwise reach the port through it.
+					const send = port.postMessage.bind(port);
+					const stored = ['localStorage', 'sessionStorage'].map((name) => {
+						const entries = new Map(place?.[name]);
+						Object.defineProperty(window, name, { configurable: true, value: storage(entries) });
+						return [name, entries];
+					});
+					// Its one question is where the person is, as the next page takes this one's place.
+					port.onmessage = () =>
+						send({
+							kind: 'place',
+							place: {
+								...Object.fromEntries(stored.map(([name, entries]) => [name, [...entries]])),
+								hash: location.hash,
+								left: scrollX,
+								top: scrollY,
+							},
+						});
+					// Opening the document drops every listener, so the page's own start from here.
+					document.open();
+					followLinks(send);
+					followEscape(send);
+					if (place !== null) keepScroll(place);
+					document.write(html);
+					document.close();
+				};
+				addEventListener('message', become);
+			})();
+		</script>
+	</head>
+</html>

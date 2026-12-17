@@ -155,6 +155,8 @@ export type FileTabsEvent =
 	 */
 	| {
 			readonly before?: string | null | undefined;
+			/** The editor a new tab shows its file in; absent for the one the file's name opens in. */
+			readonly editor?: FileTabChosenEditor | undefined;
 			readonly input: FileTabInput;
 			/** The machine of the file where that is not the Workspace's, which is part of its tab's id. */
 			readonly machine?: string | undefined;
@@ -1079,6 +1081,7 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 	switch (event.type) {
 		case 'file-opened':
 			open(draft, event.input, {
+				editor: event.editor,
 				index: indexBefore(draft, event.before, fileTabId(event.input, event.machine)),
 				machine: event.machine,
 				pinned: !event.preview,

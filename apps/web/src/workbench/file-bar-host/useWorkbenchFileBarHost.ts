@@ -36,6 +36,8 @@ import { useWorkbenchFileSaves } from './useWorkbenchFileSaves';
 import { useWorkbenchFileTabContents } from './useWorkbenchFileTabContents';
 import { useWorkbenchFileTabPaths } from './useWorkbenchFileTabPaths';
 import { useWorkbenchFindHistory } from './useWorkbenchFindHistory';
+import { useWorkbenchFolderImages } from './useWorkbenchFolderImages';
+import { useWorkbenchFrameKeys } from './useWorkbenchFrameKeys';
 import { useWorkbenchGoneWorkspaces } from './useWorkbenchGoneWorkspaces';
 import { useWorkbenchHeldEdits } from './useWorkbenchHeldEdits';
 import { useWorkbenchListHovers } from './useWorkbenchListHovers';
@@ -78,7 +80,7 @@ const THIS_COMPUTER = 'local';
  */
 export function useWorkbenchFileBarHost({
 	actionRuntime,
-	configuredCommandHeldLabels,
+	configuredCommandKeys,
 	desktopFileHost,
 	fileSessionPort,
 	layoutStorage,
@@ -266,6 +268,13 @@ export function useWorkbenchFileBarHost({
 	);
 	const fileBarShortcutBindings =
 		scopedShortcutBindings ?? defaultWorkbenchScopedShortcutBindings(shortcutPlatform);
+	useWorkbenchFrameKeys({
+		configuredCommandKeys,
+		desktopFileHost,
+		scopedShortcutBindings: fileBarShortcutBindings,
+		shortcutBindings,
+		shortcutPlatform,
+	});
 	// The files of a Workspace that runs on another machine are there: they download to this computer,
 	// and its file manager and Save As dialog do not reach them. So are those of a terminal that runs
 	// there, which the File Bar shows while it follows that terminal, and its tabs.
@@ -338,6 +347,13 @@ export function useWorkbenchFileBarHost({
 		reportActionOutcome: view.reportActionOutcome,
 		sessions,
 		storage: layoutStorage,
+		workspaceId,
+	});
+	const listFolderImages = useWorkbenchFolderImages({
+		actionScope: view.actionScope,
+		fileOverlay,
+		reportActionOutcome: view.reportActionOutcome,
+		sessions,
 		workspaceId,
 	});
 	const gitSession = fileBar.gitSession?.session ?? null;
@@ -608,7 +624,7 @@ export function useWorkbenchFileBarHost({
 	const codeEditor = useWorkbenchCodeEditor({
 		actionRuntime,
 		actionScope: view.actionScope,
-		heldLabels: configuredCommandHeldLabels,
+		heldLabels: configuredCommandKeys.heldLabels,
 		markdownLinks,
 		notifications,
 		quickInput,
@@ -652,6 +668,7 @@ export function useWorkbenchFileBarHost({
 		fileTabContents: fileTabContents.shown,
 		gitSessions,
 		leaveWorkspaces: saveQuestion.leaveWorkspaces,
+		listFolderImages,
 		localFileHost: fileBarLocalFileHost,
 		localHistory,
 		MachineDeleted: WorkbenchFileBarMachineDeleted,

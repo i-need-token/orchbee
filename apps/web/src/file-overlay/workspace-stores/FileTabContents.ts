@@ -1,7 +1,6 @@
 import {
 	codedViewStateKey,
 	codeEditorViewPosition,
-	imagePreviewMimeType,
 	showAtCodeEditorViewPosition,
 	type CodeEditorHeldText,
 	type CodeEditorOverlayDocuments,
@@ -15,6 +14,12 @@ import type {
 	FileSessionRegistry,
 } from '../../file-session';
 import { isMarkdownPath, MARKDOWN_LANGUAGE_ID } from '../../markdown-preview';
+import {
+	filePreviewOf,
+	isFileTextPreview,
+	type FileTextPreview,
+	type FileView,
+} from '../file-previews';
 import type {
 	FileTabChange,
 	FileTabChangeList,
@@ -34,11 +39,13 @@ import {
 	UNTITLED_FILE_LINE_LENGTH,
 	untitledFileWords,
 	type FileTab,
+	type FileTabChosenEditor,
 	type FileTabMove,
 } from '../model';
 import type { FileOverlayStore } from './FileOverlayRegistry';
 import type { FileTabEditor } from './FileTabOpenings';
 import { FileTabEditsSchema, type FileTabEdits } from './file-tab-edits';
+import { keepFileTabPages, NO_FILE_TAB_PAGES, type FileTabPages } from './file-tab-pages';
 import type { FileTabSearchEditor, FileTabSearchEditorFactory } from './file-tab-search-editor';
 import type { FileTabTextDocument } from './file-tab-text-document';
 
@@ -57,10 +64,10 @@ type FileTabSessionLeases = (terminal: string | null) => ReturnType<FileSessionR
 /** The active tab's file, its own or a change's right side, and the document the tab holds. */
 export interface FileTabShown {
 	readonly hold: CodeEditorOverlayHold;
-	/** Whether the file's Markdown preview shows in place of its text. */
-	readonly markdownPreview: boolean;
 	/** The file's path, as the Workspace's file session names it. */
 	readonly path: string;
+	/** The preview that shows in place of the file's text; null while its text shows, or no text. */
+	readonly preview: FileTextPreview | null;
 	readonly tabId: string;
 }
 
@@ -86,6 +93,46 @@ interface FileTabLeft {
 function heldInput(input: FileTabInput): FileTabEdits['input'] | null {
 	if (input.kind === 'untitled' || isSearchInput(input)) return input;
 	return input.kind === 'commit-message' ? null : fileTabFile(input);
+}
+
+/** The preview a tab's file opens in by its name; null for a new file, a change and any other file. */
+function namedPreview({ input }: FileTab): ReturnType<typeof filePreviewOf> {
+	return input.kind === 'file' ? filePreviewOf(input.resource.path) : null;
+}
+
+/** What a tab shows its file or new file in: what was chosen for it, or what the file's name opens in. */
+function shownEditor(tab: FileTab): FileTabEditor {
+	return tab.editor ?? namedPreview(tab) ?? 'text-editor';
+}
+
+/** The preview a tab shows of its text; null while it shows the text itself, or holds none. */
+function shownTextPreview(tab: FileTab): FileTextPreview | null {
+	const editor = shownEditor(tab);
+	return isFileTextPreview(editor) ? editor : null;
+}
+
+/**
+ * What to choose for a tab whose file goes on at `path`: the text the person reads or edits stays text
+ * under a name that opens in a preview, and a chosen Markdown preview stays one of Markdown.
+ */
+function chosenAt(tab: FileTab, path: string): FileTabChosenEditor | null {
+	if (tab.editor === 'markdown-preview' && isMarkdownPath(path)) return tab.editor;
+	return shownEditor(tab) === 'text-editor' && filePreviewOf(path) !== null ? 'text-editor' : null;
+}
+
+/** What a tab's document holds for an editor. */
+function heldKind(editor: FileTabEditor): CodeEditorOverlayHold['kind'] {
+	switch (editor) {
+		case 'html-preview':
+		case 'markdown-preview':
+		case 'text-editor':
+			return 'text';
+		case 'image-preview':
+			return 'image';
+		case 'pdf-preview':
+		case 'video-preview':
+			return 'media';
+	}
 }
 
 /** Whether a text document holds unsaved edits. */
@@ -182,6 +229,7 @@ export class FileTabContents {
 	private readonly listeners = new Set<() => void>();
 	/** Where each tab's Markdown preview was left. */
 	private readonly markdownPlaces = new Map<string, FileTabMarkdownPlace>();
+	private pages: FileTabPages = NO_FILE_TAB_PAGES;
 	/** Restored tabs not yet shown, whose files the backend admits as restored ones. */
 	private readonly restored: Set<string>;
 	/** Opens of a list of changes that has been scrolled to the change they name. */
@@ -222,13 +270,13 @@ export class FileTabContents {
 	 */
 	public readonly getDocuments = (): CodeEditorOverlayDocuments | null => this.shownDocuments;
 
+	/** The HTML pages, PDF files and videos that tabs show, with those kept out of sight. */
+	public readonly getPages = (): FileTabPages => this.pages;
+
 	/** The editor a tab shows its file in; null for a tab that shows no file, or a change of one. */
-	public editorOf({ editor, input }: FileTab): FileTabEditor | 'search-editor' | null {
-		if (input.kind === 'search-file') return 'search-editor';
-		if (input.kind !== 'file') return null;
-		if (editor !== undefined) return editor;
-		const image = imagePreviewMimeType(input.resource.path) !== undefined;
-		return image ? 'image-preview' : 'text-editor';
+	public editorOf(tab: FileTab): FileTabEditor | 'search-editor' | null {
+		if (tab.input.kind === 'search-file') return 'search-editor';
+		return tab.input.kind === 'file' ? shownEditor(tab) : null;
 	}
 
 	public readonly subscribe = (listener: () => void): (() => void) => {
@@ -300,24 +348,38 @@ export class FileTabContents {
 	}
 
 	/**
-	 * Open as Preview, or Reopen as source file: the tab shows its text's Markdown preview, or its text
-	 * again, in the tab's place and with its unsaved edits.
+	 * Shows a tab's file as its preview or as its code, in the tab's place and with its unsaved edits,
+	 * which keep an image from that place. A text without a preview of its own shows as Markdown.
 	 */
-	public showMarkdownPreview(tabId: string, shown: boolean): void {
-		if (this.disposed || this.showsMarkdownPreview(tabId) === shown) return;
-		this.chooseEditor(tabId, shown ? 'markdown-preview' : 'text-editor');
+	public showView(tabId: string, view: FileView): void {
+		const tab = this.tab(tabId);
+		if (this.disposed || tab === undefined) return;
+		if ((shownEditor(tab) === 'text-editor') === (view === 'code')) return;
+		const preview = namedPreview(tab) ?? 'markdown-preview';
+		this.chooseEditor(tabId, view === 'code' ? 'text-editor' : preview);
 		this.follow();
 	}
 
-	/** Whether a tab shows its text's Markdown preview in its place, by Open as Preview or Open With. */
-	private showsMarkdownPreview(tabId: string): boolean {
-		const { tabs } = this.store.state.getState().tabs;
-		return tabs.some((tab) => tab.id === tabId && tab.editor === 'markdown-preview');
+	/** The person switched a tab to the other view, in which the next file of its kind opens. */
+	public switchView(tabId: string, view: FileView): void {
+		const input = this.tab(tabId)?.input;
+		this.showView(tabId, view);
+		if (input?.kind === 'file') this.store.views.switched(input.resource.path, view);
+	}
+
+	private tab(tabId: string): FileTab | undefined {
+		return this.store.state.getState().tabs.tabs.find(({ id }) => id === tabId);
+	}
+
+	/** Whether a tab shows its text's preview in its place. */
+	private showsTextPreview(tabId: string): boolean {
+		const tab = this.tab(tabId);
+		return tab !== undefined && shownTextPreview(tab) !== null;
 	}
 
 	/** Whether a tab shows Markdown text in the text editor. */
 	private isMarkdownEditor(tabId: string): boolean {
-		if (this.showsMarkdownPreview(tabId)) return false;
+		if (this.showsTextPreview(tabId)) return false;
 		const state = this.textDocument(tabId)?.getState();
 		return state?.kind === 'text' && state.model.getLanguageId() === MARKDOWN_LANGUAGE_ID;
 	}
@@ -327,8 +389,7 @@ export class FileTabContents {
 	 * tab no longer open.
 	 */
 	public terminalOf(tabId: string): string | null {
-		const { tabs } = this.store.state.getState().tabs;
-		return tabs.find(({ id }) => id === tabId)?.terminal ?? null;
+		return this.tab(tabId)?.terminal ?? null;
 	}
 
 	/** The text document a tab holds, which saves its file; null while it holds none. */
@@ -367,8 +428,7 @@ export class FileTabContents {
 
 	/** The machine a tab's files are on where that is not the Workspace's; none for a tab not open. */
 	public machineOf(tabId: string): string | undefined {
-		const { tabs } = this.store.state.getState().tabs;
-		return tabs.find(({ id }) => id === tabId)?.machine;
+		return this.tab(tabId)?.machine;
 	}
 
 	/** An open tab's search editor, made the first time it is asked for; null for any other tab. */
@@ -419,11 +479,14 @@ export class FileTabContents {
 		this.retargeting = true;
 		try {
 			this.store.dispatch({ moves: retargeted, type: 'tabs-retargeted' });
-			for (const { input } of moved) {
-				const id = fileTabId(input, machine);
-				if (this.showsMarkdownPreview(id) && !isMarkdownPath(input.resource.path)) {
-					this.store.dispatch({ editor: null, id, type: 'editor-chosen' });
-				}
+			for (const { id, input } of moved) {
+				const tab = tabs.find((each) => each.id === id);
+				if (tab === undefined) continue;
+				this.store.dispatch({
+					editor: chosenAt(tab, input.resource.path),
+					id: fileTabId(input, machine),
+					type: 'editor-chosen',
+				});
 			}
 		} finally {
 			this.retargeting = false;
@@ -557,6 +620,7 @@ export class FileTabContents {
 		const id = fileTabId(input, machine);
 		const open = tabs.some((each) => each.id === id);
 		if (!open) openings.noteSavedAs(input, machine, encoding);
+		const editor = chosenAt(tab, resource.path);
 		const held = this.holds.get(tabId);
 		if (held?.kind === 'text' && searched === search) {
 			const viewStateKey = search ? codedViewStateKey(resource.key) : resource.key;
@@ -564,9 +628,7 @@ export class FileTabContents {
 		}
 		if ((searched || tab.input.kind === 'file' || tab.input.kind === 'untitled') && !open) {
 			this.moveSearchEditor(tabId, id);
-			if (tab.editor !== 'markdown-preview' || !isMarkdownPath(resource.path)) {
-				this.store.dispatch({ editor: null, id: tabId, type: 'editor-chosen' });
-			}
+			this.store.dispatch({ editor, id: tabId, type: 'editor-chosen' });
 			this.store.dispatch({ moves: [{ id: tabId, input }], type: 'tabs-retargeted' });
 			// The new file holds no unsaved edits, whether or not its tab shows yet.
 			this.store.dispatch({ id, type: 'unsaved-changed', unsaved: false });
@@ -574,6 +636,7 @@ export class FileTabContents {
 			// What the saved tab's text was saved as holds its edits, so its close drops them.
 			const saved = tab.input.kind === 'change' ? tab.input.right : null;
 			const ids = saved?.kind === 'untitled' ? [tabId, fileTabId(saved, undefined)] : [tabId];
+			if (!open && editor === 'text-editor') openings.note(input, machine, { editor });
 			this.store.dispatch({ input, machine, preview: false, terminal, type: 'file-opened' });
 			this.store.dispatch({ ids, type: 'tabs-discarded' });
 		}
@@ -676,23 +739,6 @@ export class FileTabContents {
 		this.follow();
 	}
 
-	/** Open in Text Editor: the tab shows its file in the text editor. */
-	public openAsText(tabId: string): void {
-		if (this.disposed) return;
-		this.chooseEditor(tabId, 'text-editor');
-		this.follow();
-	}
-
-	/**
-	 * Reopen as Image Preview: the tab shows its file in the image preview again, which unsaved text
-	 * keeps from its place.
-	 */
-	public openAsImage(tabId: string): void {
-		if (this.disposed) return;
-		this.chooseEditor(tabId, 'image-preview');
-		this.follow();
-	}
-
 	/** Keeps where the tabs are on this device, for the next run to show them there. */
 	public keepPositions(): void {
 		const { positions } = this.store;
@@ -725,6 +771,7 @@ export class FileTabContents {
 		for (const documents of this.documents.values()) documents.dispose();
 		this.documents.clear();
 		this.create = null;
+		this.pages = NO_FILE_TAB_PAGES;
 		this.shown = null;
 		this.shownDocuments = null;
 		this.notify();
@@ -784,23 +831,26 @@ export class FileTabContents {
 			// A rename that changes only case keeps the document under the new spelling.
 			const path = fileTabPath(active.input);
 			const tabId = active.id;
-			const markdownPreview = active.editor === 'markdown-preview';
+			const preview = shownTextPreview(active);
 			shown =
 				this.shown?.hold === hold &&
-				this.shown.markdownPreview === markdownPreview &&
 				this.shown.path === path &&
+				this.shown.preview === preview &&
 				this.shown.tabId === tabId
 					? this.shown
-					: { hold, markdownPreview, path, tabId };
+					: { hold, path, preview, tabId };
 		}
 		const shownDocuments = this.documentsOf(active);
+		const pages = keepFileTabPages(this.pages, active, shown, this.holds, shownDocuments);
 		if (shown === this.shown) {
-			if (shownDocuments === this.shownDocuments) return;
+			if (shownDocuments === this.shownDocuments && pages === this.pages) return;
+			this.pages = pages;
 			this.shownDocuments = shownDocuments;
 			this.notify();
 			return;
 		}
 		if (shown?.tabId !== this.shown?.tabId) this.arrived = shown?.tabId ?? null;
+		this.pages = pages;
 		this.shown = shown;
 		this.shownDocuments = shownDocuments;
 		this.notify();
@@ -848,20 +898,28 @@ export class FileTabContents {
 	}
 
 	/**
-	 * Shows a tab's file in the editor its open chose, in the tab's place: a text editor and a Markdown
-	 * preview show the one text with its unsaved edits, which the image preview does not replace.
+	 * Shows a tab's file in the editor its open chose, in the tab's place: a text editor and the previews
+	 * of a text show the one text with its unsaved edits, which no other preview replaces. The preview
+	 * that the file's name opens in is no choice to keep.
 	 */
 	private chooseEditor(tabId: string, editor: FileTabEditor): void {
-		const image = editor === 'image-preview';
+		const tab = this.tab(tabId);
+		if (tab === undefined) return;
+		const kind = heldKind(editor);
 		const hold = this.holds.get(tabId);
-		if (image && hold?.kind === 'text' && isUnsaved(hold.document)) return;
-		if (hold !== undefined && hold.kind !== (image ? 'image' : 'text')) {
+		if (kind !== 'text' && hold?.kind === 'text' && isUnsaved(hold.document)) return;
+		if (hold !== undefined && hold.kind !== kind) {
 			const left = this.takeHold(tabId);
 			setTimeout(() => left?.release(), 0);
 		}
 		// The text editor that comes back is the active one again, which the preview follows.
-		if (editor === 'text-editor' && this.showsMarkdownPreview(tabId)) this.arrived = tabId;
-		this.store.dispatch({ editor: image ? null : editor, id: tabId, type: 'editor-chosen' });
+		if (editor === 'text-editor' && shownTextPreview(tab) !== null) this.arrived = tabId;
+		const chosen =
+			editor === 'text-editor' ||
+			(editor === 'markdown-preview' && namedPreview(tab) !== 'markdown-preview')
+				? editor
+				: null;
+		this.store.dispatch({ editor: chosen, id: tabId, type: 'editor-chosen' });
 	}
 
 	/**

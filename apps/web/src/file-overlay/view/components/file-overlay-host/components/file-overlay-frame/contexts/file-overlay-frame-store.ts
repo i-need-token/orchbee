@@ -9,6 +9,7 @@ import {
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
+import type { FileView } from '../../../../../../file-previews';
 import type {
 	FileOverlayTitleButton,
 	FileOverlayTitleMenuEntry,
@@ -27,6 +28,13 @@ interface FileOverlayFrameMenu {
 	readonly items: () => readonly FileOverlayTitleMenuEntry[];
 }
 
+/** The preview and the code of the active tab's file, one of which shows. */
+interface FileOverlayFrameViews {
+	readonly shown: FileView;
+	/** Shows the other one. */
+	readonly toggle: () => void;
+}
+
 interface FileOverlayFrameState {
 	/**
 	 * The title buttons the active tab's content adds for its kind of tab, as VS Code's editors add
@@ -36,6 +44,8 @@ interface FileOverlayFrameState {
 	readonly contentButtons: readonly FileOverlayFrameButtons[];
 	/** The groups the content adds to More Actions, in VS Code's order. */
 	readonly contentMenus: readonly FileOverlayFrameMenu[];
+	/** Null while the active tab's content shows one way. */
+	readonly contentViews: FileOverlayFrameViews | null;
 }
 
 const FileOverlayFrameStoreContext = createContext<StoreApi<FileOverlayFrameState> | null>(null);
@@ -47,7 +57,11 @@ export function FileOverlayFrameStoreProvider({
 	readonly children: ReactNode;
 }): ReactNode {
 	const [store] = useState(() =>
-		createStore<FileOverlayFrameState>(() => ({ contentButtons: [], contentMenus: [] })),
+		createStore<FileOverlayFrameState>(() => ({
+			contentButtons: [],
+			contentMenus: [],
+			contentViews: null,
+		})),
 	);
 	return createElement(FileOverlayFrameStoreContext.Provider, { value: store }, children);
 }
@@ -101,4 +115,21 @@ export function useFileOverlayFrameContentMenu(
 				contentMenus: contentMenus.filter((each) => each !== added),
 			}));
 	}, [group, items, store]);
+}
+
+/**
+ * Says at the tab row's end which of its two views the calling content is, with the way to the other,
+ * while it is mounted; null for content that shows one way.
+ */
+export function useFileOverlayFrameContentViews(shown: FileView | null, toggle: () => void): void {
+	const store = useFileOverlayFrameStoreApi();
+	useLayoutEffect(() => {
+		if (shown === null) return undefined;
+		const views: FileOverlayFrameViews = { shown, toggle };
+		store.setState({ contentViews: views });
+		return () =>
+			store.setState(({ contentViews }) =>
+				contentViews === views ? { contentViews: null } : { contentViews },
+			);
+	}, [shown, store, toggle]);
 }

@@ -2,12 +2,14 @@ import {
 	DESKTOP_HELD_EDITS_MAXIMUM_LENGTH,
 	DesktopFileHostMainMessageSchema,
 	DesktopFileHostRendererMessageSchema,
+	type DesktopFileHostMainMessage,
 	type DesktopFileHostRendererMessage,
 } from '@orchbee/desktop-client-protocol';
 import { z } from 'zod';
 
 import type {
 	DesktopFileHostPort,
+	DesktopFrameKey,
 	DesktopHeldEdit,
 	DesktopHeldEdits,
 	DesktopLocalFileHost,
@@ -57,6 +59,9 @@ export class DesktopFileHostClient {
 	};
 	#heldBack = false;
 	readonly #heldBackListeners = new Set<() => void>();
+	readonly #keepFrameKeys = (keys: readonly DesktopFrameKey[]): void => {
+		this.#post({ keys: [...keys], type: 'desktop-file-host-frame-keys-changed' });
+	};
 	/** What reads the edits each File Bar shows. */
 	readonly #holders = new Set<() => readonly DesktopHeldEdit[]>();
 	#lastSaveAsId = 0;
@@ -108,6 +113,7 @@ export class DesktopFileHostClient {
 			downloads: this.#downloads,
 			edits: this.#heldEdits,
 			focusWindow: this.#focusWindow,
+			keepFrameKeys: this.#keepFrameKeys,
 			local: this.#local,
 			quit: this.#quit,
 		};
@@ -267,6 +273,9 @@ export class DesktopFileHostClient {
 			case 'desktop-file-host-download-stepped':
 				this.#downloads.stepped(message.stepId, message.failure);
 				break;
+			case 'desktop-file-host-frame-key-pressed':
+				pressFrameKey(message.key);
+				break;
 		}
 	}
 
@@ -275,6 +284,28 @@ export class DesktopFileHostClient {
 		this.#heldBack = heldBack;
 		for (const listener of this.#heldBackListeners) listener();
 	}
+}
+
+type PressedFrameKey = Extract<
+	DesktopFileHostMainMessage,
+	{ readonly type: 'desktop-file-host-frame-key-pressed' }
+>['key'];
+
+/** Presses a key on the frame that has the keyboard, as the page would hear it from any other element. */
+function pressFrameKey({ alt, code, control, meta, name, repeat, shift }: PressedFrameKey): void {
+	document.activeElement?.dispatchEvent(
+		new KeyboardEvent('keydown', {
+			altKey: alt,
+			bubbles: true,
+			cancelable: true,
+			code,
+			ctrlKey: control,
+			key: name,
+			metaKey: meta,
+			repeat,
+			shiftKey: shift,
+		}),
+	);
 }
 
 /** Edits as one document leaves them, every one that fits in what Main keeps; null without any. */

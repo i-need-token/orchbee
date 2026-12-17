@@ -490,6 +490,20 @@ export interface FileOverlayBreadcrumbs {
 	readonly openFolders: (signal: AbortSignal) => Promise<FileResult<FileOverlayFolders>>;
 }
 
+/** The images of a folder, of which the active tab shows one. */
+export interface FileOverlayFolderImages {
+	/** In the Explorer's order, with the shown one among them. */
+	readonly files: readonly FileResource[];
+	/** Shows one of them in the image preview, in the preview tab, and leaves the keys where they are. */
+	readonly show: (file: FileResource) => void;
+}
+
+/** Reads the images beside a file of the active tab; null where the folder cannot be read. */
+export type FileOverlayListFolderImages = (
+	path: string,
+	signal: AbortSignal,
+) => Promise<FileOverlayFolderImages | null>;
+
 /** The keys bound to the overlay's Actions, each absent while nothing binds it. */
 export interface FileOverlayShortcutLabels {
 	readonly closeOverlay: string | undefined;
@@ -534,6 +548,8 @@ export interface FileOverlayHostProps {
 	readonly frameDrop: FileOverlayFrameDrop | null;
 	/** The platform whose pointer and key conventions the overlay follows. */
 	readonly platform: KeyboardShortcutPlatform;
+	/** Reads the images beside the one the active tab shows, which the image preview steps through. */
+	readonly listFolderImages: FileOverlayListFolderImages;
 	/** Keeps where a drag left picture-in-picture, which every Workspace's overlay shares. */
 	readonly movePip: (position: FileOverlayPipPosition) => void;
 	/** Where picture-in-picture shows; null places it at the terminal area's bottom-right corner. */

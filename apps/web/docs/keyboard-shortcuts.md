@@ -254,6 +254,15 @@ A sequence's waiting text and a missed step's text replace the status notice for
 last: five seconds of waiting, ten seconds for the miss. The confirmation offer waits for that line
 as it waits for any other notice.
 
+#### Keys in frames
+
+An [HTML preview](html-preview.md) and a PDF file show in frames, whose key events the page never
+hears. The page therefore tells Desktop Main which chords it keeps: the bindings of the overlay, the
+File Bar and the window, and the configured commands, as the person set them. While a frame has the
+keys, Main takes those before the frame does and hands them back, and the page dispatches each as a
+press on the frame. The keys for what an editor or an image preview shows stay with the frame, which
+has its own use for them, and so does every key that the page does not keep.
+
 While a visible Panel selector is active, its workspace root owns DOM focus and publishes an
 exclusive keyboard-capture marker. The document-level Workbench shortcut listener skips events
 inside that marker, then the workspace consumes every physical label, Backspace, Escape,
