@@ -4,29 +4,26 @@ import type {
 	DesktopWebPagesMainMessage,
 	DesktopWebPagesRendererMessage,
 } from '@orchbee/desktop-client-protocol';
-import {
+import type {
+	BrowserWindow,
+	DownloadItem,
+	Input,
+	Rectangle,
+	WebContents,
 	WebContentsView,
-	type BrowserWindow,
-	type DownloadItem,
-	type Input,
-	type Rectangle,
-	type WebContents,
 } from 'electron';
 
 import type { DesktopDiagnosticRecorder } from '../diagnostics';
 import {
-	acceptCertificate,
-	acceptsCertificate,
-	answerForPage,
 	pagePartition,
 	pageSession,
 	type DesktopWebPageGrant,
 	type DesktopWebPagePermission,
 	type DesktopWebPageProfile,
 } from './page-partitions';
+import { PageSurface, type PageSurfaceOwner } from './PageSurface';
 
 type PageState = Extract<DesktopWebPagesMainMessage, { type: 'desktop-web-page-state' }>;
-type PageCard = NonNullable<PageState['card']>;
 type PageDownload = PageState['downloads'][number];
 type PageNavigation = Extract<
 	DesktopWebPagesRendererMessage,
@@ -41,6 +38,15 @@ export interface DesktopWebPageEntry {
 	readonly url?: string | undefined;
 }
 
+/**
+ * Where a page shows, in device-independent pixels of the window: its place, and its popup's below
+ * the header the document draws over that place.
+ */
+export interface DesktopWebPagePlace {
+	readonly bounds: Rectangle;
+	readonly popupBounds: Rectangle;
+}
+
 /** What a page needs of the window's pages. */
 export interface DesktopWebPageHost {
 	readonly recordEvent: DesktopDiagnosticRecorder;
@@ -52,12 +58,15 @@ export interface DesktopWebPageHost {
 	keyPressed(page: DesktopWebPage, input: Input): boolean;
 	/** The page started or stopped taking input. */
 	inputChanged(page: DesktopWebPage): void;
+	/**
+	 * The page's views changed: a popup opened or closed, or the page opened again after it closed
+	 * itself. `keyboardLeft` says that one that had the keyboard ended.
+	 */
+	viewsChanged(page: DesktopWebPage, keyboardLeft: boolean): void;
 	/** Names a download of the page, which the document's requests about it name. */
 	downloadStarted(item: DownloadItem, path: string): number;
 }
 
-/** Chrome's zoom steps, in percent. */
-const ZOOM_STEPS = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500];
 /** How long Main waits for a still of a covered page, and then for the document to show it. */
 const STILL_CAPTURE_MILLISECONDS = 3_000;
 const STILL_SHOWN_MILLISECONDS = 2_000;
@@ -65,76 +74,11 @@ const STILL_SHOWN_MILLISECONDS = 2_000;
 const DOWNLOAD_REPORT_MILLISECONDS = 250;
 const KEPT_DOWNLOADS = 8;
 const PENDING_PERMISSIONS = 16;
-/** How many new pages a page may ask for at once, and how soon it may ask for one more. */
+/** How many new pages and popups a page may ask for at once, and how soon it may ask for one more. */
 const OPEN_BURST = 5;
 const OPEN_REFILL_MILLISECONDS = 2_000;
-/** Chromium's `net::ERR_ABORTED`: another navigation, or a download, replaced the load. */
-const ERR_ABORTED = -3;
-const TITLE_CODE_POINTS = 512;
-const SHOWN_URL_BYTES = 2 * 1024 * 1024;
-const WORKBENCH_URL = /^https?:\/\/[!"$-.0->@-~][!-~]*$/u;
-const WORKBENCH_URL_BYTES = 8 * 1024;
-
-/** The address a page shows, when it is one the document can show. */
-function shownUrl(address: string): string | null {
-	return /^https?:\/\/[!-~]+$/u.test(address) && address.length <= SHOWN_URL_BYTES ? address : null;
-}
-
-/** A page's title in one line, as the Workbench bounds a web content's title. */
-function shownTitle(title: string): string {
-	return [...title.replaceAll(/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/gu, ' ')]
-		.slice(0, TITLE_CODE_POINTS)
-		.join('');
-}
-
-function originOf(address: string): string | null {
-	try {
-		const { origin, protocol } = new URL(address);
-		return protocol === 'http:' || protocol === 'https:' ? origin : null;
-	} catch {
-		return null;
-	}
-}
-
-function hostOf(address: string): string | null {
-	try {
-		return new URL(address).host;
-	} catch {
-		return null;
-	}
-}
-
-/** Chromium's name for a failure, without its `net::` prefix. */
-function netError(description: string, fallback: string): string {
-	const name = description.replace(/^net::/u, '');
-	return /^ERR_[A-Z0-9_]{1,60}$/u.test(name) ? name : fallback;
-}
-
-/**
- * Where a page and its frames may go: the web, a blank document, and what the page made itself;
- * never this computer's files, Chromium's or DevTools' own pages, or another program through its
- * protocol.
- */
-function mayNavigate(address: string, mainFrame: boolean): boolean {
-	let url: URL;
-	try {
-		url = new URL(address);
-	} catch {
-		return false;
-	}
-	switch (url.protocol) {
-		case 'http:':
-		case 'https:':
-		case 'blob:':
-			return true;
-		case 'about:':
-			return url.href === 'about:blank' || url.href === 'about:srcdoc';
-		case 'data:':
-			return !mainFrame;
-		default:
-			return false;
-	}
-}
+/** How many popups a page holds at once, each over the one before. */
+const POPUPS = 4;
 
 function sameProfile(left: DesktopWebPageProfile, right: DesktopWebPageProfile): boolean {
 	switch (left.kind) {
@@ -154,16 +98,6 @@ function permissionOf(grants: readonly DesktopWebPageGrant[]): DesktopWebPagePer
 	return grants.length === 1 ? (grants[0] ?? null) : null;
 }
 
-function sameBounds(left: Rectangle | null, right: Rectangle): boolean {
-	return (
-		left !== null &&
-		left.x === right.x &&
-		left.y === right.y &&
-		left.width === right.width &&
-		left.height === right.height
-	);
-}
-
 function withTimeout<Value>(promise: Promise<Value>, milliseconds: number): Promise<Value> {
 	return new Promise((resolve, reject) => {
 		const timer = setTimeout(() => reject(new Error('timed out')), milliseconds);
@@ -180,24 +114,26 @@ function withTimeout<Value>(promise: Promise<Value>, milliseconds: number): Prom
 	});
 }
 
+/** A finished download's state as the document reads it. */
+function finishedState(state: 'cancelled' | 'completed' | 'interrupted'): PageDownload['state'] {
+	if (state === 'interrupted') return 'failed';
+	return state;
+}
+
 interface PermissionPrompt {
 	readonly answer: (granted: boolean) => void;
 	readonly grants: readonly DesktopWebPageGrant[];
 	readonly origin: string;
 	readonly permission: DesktopWebPagePermission;
+	readonly surface: PageSurface;
 }
 
-/** The still of a covered page: being captured and shown, or shown while the page hides. */
+/** The still of a covered page or popup: being captured and shown, or shown while the page hides. */
 interface PageStill {
 	readonly id: number;
+	readonly popupId: number | null;
 	shown: boolean;
 	timer: NodeJS.Timeout | undefined;
-}
-
-/** A finished download's state as the document reads it. */
-function finishedState(state: 'cancelled' | 'completed' | 'interrupted'): PageDownload['state'] {
-	if (state === 'interrupted') return 'failed';
-	return state;
 }
 
 interface PageDownloadRecord {
@@ -208,13 +144,24 @@ interface PageDownloadRecord {
 	state: PageDownload['state'];
 }
 
+/** A window the page, or one of its popups, opened at a size of its own. */
+interface PagePopup {
+	readonly opener: PageSurface;
+	readonly popupId: number;
+	readonly surface: PageSurface;
+}
+
 /**
- * One page instance of a web content: a `WebContentsView` over the window's document in its own
- * partition, sandboxed and context-isolated, without a preload or any bridge into Orchbee. It shows
- * only while the document places it, has started loading, and shows no card instead; covered by the
- * document, it hands the document a still and hides once the document shows it. It never takes the
- * keyboard by itself on navigation. A machine or profile change is a new instance, so the person's
- * answers and accepted certificates hold only for this one.
+ * One page instance of a web content: its own surface over the window's document, in its own
+ * partition, and the popups it opened, each over the one before. The page shows only while the
+ * document places it, has started loading, and shows no card instead; covered by the document, it
+ * hands the document a still and hides once the document shows it. It never takes the keyboard by
+ * itself on navigation. A machine or profile change is a new instance, so the person's answers and
+ * accepted certificates hold only for this one.
+ *
+ * A popup shows over the page's place below the document's header, as Chrome shows a sign-in window
+ * over its page, and the page keeps running beneath it, connected to it as its opener, until the
+ * popup closes itself or the person closes it; then the one beneath shows again.
  */
 export class DesktopWebPage {
 	readonly contentId: string;
@@ -223,34 +170,22 @@ export class DesktopWebPage {
 	readonly profile: DesktopWebPageProfile;
 	readonly #window: BrowserWindow;
 	readonly #host: DesktopWebPageHost;
-	readonly #view: WebContentsView;
-	readonly #contents: WebContents;
-	readonly #release: () => void;
-	#bounds: Rectangle | null = null;
+	readonly #owner: PageSurfaceOwner;
+	#surface: PageSurface;
+	#popups: readonly PagePopup[] = [];
+	#popupIds = 0;
+	#place: DesktopWebPagePlace | null = null;
 	#placed = false;
 	#covered = false;
 	#still: PageStill | null = null;
 	#stillIds = 0;
 	#started = false;
-	#card: PageCard | null = null;
 	#closed = false;
-	/** The page process was ended to reload a page that stopped answering, which is no crash. */
-	#restarting = false;
+	#tookInput = false;
 	#promptIds = 0;
 	readonly #prompts = new Map<number, PermissionPrompt>();
 	/** The person's answers for this instance, by site and permission. */
 	readonly #decisions = new Map<string, boolean>();
-	#certificate: {
-		readonly error: string;
-		readonly fingerprint: string;
-		readonly host: string;
-		readonly promptId: number;
-		readonly url: string;
-	} | null = null;
-	#authentication: {
-		readonly answer: (username?: string, password?: string) => void;
-		readonly promptId: number;
-	} | null = null;
 	readonly #downloads: PageDownloadRecord[] = [];
 	#opens = OPEN_BURST;
 	#opensRefilled = Date.now();
@@ -269,35 +204,12 @@ export class DesktopWebPage {
 		this.partition = pagePartition(sessionName, entry.profile, entry.machine);
 		this.#window = window;
 		this.#host = host;
-		this.#view = new WebContentsView({
-			webPreferences: {
-				allowRunningInsecureContent: false,
-				contextIsolation: true,
-				focusOnNavigation: false,
-				navigateOnDragDrop: false,
-				nodeIntegration: false,
-				nodeIntegrationInSubFrames: false,
-				sandbox: true,
-				session: pageSession(this.partition),
-				spellcheck: false,
-				webSecurity: true,
-				webviewTag: false,
-			},
-		});
-		this.#contents = this.#view.webContents;
-		this.#view.setVisible(false);
-		window.contentView.addChildView(this.#view);
-		this.#release = answerForPage(this.#contents, {
-			allows: (grant, origin) => this.#decisions.get(`${origin}\n${grant}`) === true,
-			askPermission: (grants, origin, answer) => this.#askPermission(grants, origin, answer),
-			downloadStarted: (item, path) => this.#downloadStarted(item, path),
-			shown: () => this.shown,
-		});
-		this.#follow();
+		this.#owner = this.#surfaceOwner();
+		this.#surface = new PageSurface(window, this.#owner, { session: pageSession(this.partition) });
 		if (entry.machine !== 'local') {
 			// Until a page reaches the network through its machine, it shows why instead of using this
 			// computer's network for it.
-			this.#card = { kind: 'machine-unreachable' };
+			this.#surface.showCard({ kind: 'machine-unreachable' });
 		} else if (url !== undefined) {
 			this.#open(url);
 		}
@@ -309,21 +221,21 @@ export class DesktopWebPage {
 		return this.#placed && this.#started && !this.#closed;
 	}
 
-	/** Whether the person can type into the page: it shows and nothing covers it. */
+	/** Whether the person can type into what the page shows: nothing covers it, and it shows no card. */
 	get takesInput(): boolean {
-		return this.shown && !this.#covered && this.#card === null;
+		return this.shown && !this.#covered && this.#top().card === null;
 	}
 
-	get view(): WebContentsView {
-		return this.#view;
+	/** The page's views bottom to top: its own, then each popup over the one before. */
+	get views(): readonly WebContentsView[] {
+		return this.#surfaces()
+			.filter((surface) => !surface.ended)
+			.map((surface) => surface.view);
 	}
 
 	/** The address the page has, when it is one a new instance can open. */
 	get address(): string | undefined {
-		const address = this.#contents.isDestroyed() ? '' : this.#contents.getURL();
-		return WORKBENCH_URL.test(address) && address.length <= WORKBENCH_URL_BYTES
-			? address
-			: undefined;
+		return this.#surface.address;
 	}
 
 	/** Whether `entry` keeps this instance, whose machine and profile cannot change. */
@@ -331,27 +243,21 @@ export class DesktopWebPage {
 		return entry.machine === this.machine && sameProfile(entry.profile, this.profile);
 	}
 
-	/**
-	 * Shows the page at `bounds`, in device-independent pixels of the window, or hides it for null; a
-	 * covered page swaps itself for a still.
-	 */
-	place(bounds: Rectangle | null, covered: boolean): void {
+	/** Shows the page at `place`, or hides it for null; a covered page swaps itself for a still. */
+	place(place: DesktopWebPagePlace | null, covered: boolean): void {
 		if (this.#closed) return;
-		const takesInput = this.takesInput;
-		if (bounds === null || bounds.width <= 0 || bounds.height <= 0) {
+		if (place === null || place.bounds.width <= 0 || place.bounds.height <= 0) {
 			this.#placed = false;
 			this.#uncover();
 		} else {
-			if (!sameBounds(this.#bounds, bounds)) {
-				this.#view.setBounds(bounds);
-				this.#bounds = bounds;
-			}
+			this.#place = place;
+			this.#surface.setBounds(place.bounds);
+			for (const popup of this.#popups) popup.surface.setBounds(place.popupBounds);
 			this.#placed = true;
 			if (covered && !this.#covered) this.#cover();
 			else if (!covered && this.#covered) this.#uncover();
 		}
-		this.#apply();
-		if (takesInput !== this.takesInput) this.#host.inputChanged(this);
+		this.#update();
 	}
 
 	/** The document shows still `stillId`, so the page hides under it. */
@@ -360,64 +266,42 @@ export class DesktopWebPage {
 		if (still === null || still.id !== stillId || still.shown) return;
 		clearTimeout(still.timer);
 		still.shown = true;
-		this.#apply();
+		this.#update();
 	}
 
 	focus(): void {
-		if (this.takesInput) this.#contents.focus();
+		if (this.takesInput) this.#top().focus();
 	}
 
 	navigate(navigation: PageNavigation): void {
 		if (this.#closed || this.machine !== 'local') return;
-		const history = this.#contents.navigationHistory;
-		switch (navigation.kind) {
-			case 'open':
-				this.#open(navigation.url);
-				return;
-			case 'back':
-				if (history.canGoBack()) history.goBack();
-				return;
-			case 'forward':
-				if (history.canGoForward()) history.goForward();
-				return;
-			case 'reload':
-				// Electron's way out of a page that stopped answering: end its process, then reload.
-				if (this.#card?.kind === 'unresponsive') {
-					this.#restarting = true;
-					this.#contents.forcefullyCrashRenderer();
-				}
-				this.#contents.reload();
-				return;
-			case 'stop':
-				this.#contents.stop();
-				return;
+		if (navigation.kind === 'open') {
+			this.#open(navigation.url);
+			return;
 		}
+		if (!this.#surface.ended) {
+			this.#surface.navigate(navigation);
+			return;
+		}
+		// A page that closed itself opens again at the address it had.
+		const address = this.#surface.address;
+		if (navigation.kind === 'reload' && address !== undefined) this.#open(address);
 	}
 
 	zoom(change: 'in' | 'out' | 'reset'): void {
-		if (this.#closed) return;
-		const percent = Math.round(this.#contents.getZoomFactor() * 100);
-		let step: number | undefined = 100;
-		if (change === 'in') step = ZOOM_STEPS.find((candidate) => candidate > percent);
-		if (change === 'out') step = ZOOM_STEPS.filter((candidate) => candidate < percent).at(-1);
-		if (step === undefined) return;
-		this.#contents.setZoomFactor(step / 100);
-		this.#changed();
+		if (!this.#closed) this.#top().zoom(change);
 	}
 
 	find(text: string, forward: boolean, next: boolean, matchCase: boolean): void {
-		// Electron's `findNext` starts a new find, the opposite of what its name says.
-		if (!this.#closed) this.#contents.findInPage(text, { findNext: !next, forward, matchCase });
+		if (!this.#closed) this.#top().find(text, forward, next, matchCase);
 	}
 
 	endFind(): void {
-		if (!this.#closed) this.#contents.stopFindInPage('keepSelection');
+		if (!this.#closed) this.#top().endFind();
 	}
 
 	toggleDevTools(): void {
-		if (this.#closed) return;
-		if (this.#contents.isDevToolsOpened()) this.#contents.closeDevTools();
-		else this.#contents.openDevTools({ mode: 'detach' });
+		if (!this.#closed) this.#top().toggleDevTools();
 	}
 
 	answerPermission(promptId: number, allow: boolean): void {
@@ -430,23 +314,24 @@ export class DesktopWebPage {
 	}
 
 	acceptCertificate(promptId: number): void {
-		const certificate = this.#certificate;
-		if (certificate === null || certificate.promptId !== promptId) return;
-		acceptCertificate(this.partition, certificate.host, certificate.fingerprint, certificate.error);
-		this.#certificate = null;
-		this.#open(certificate.url);
+		for (const surface of this.#surfaces()) {
+			if (surface.acceptCertificate(promptId)) return;
+		}
 	}
 
 	answerAuthentication(
 		promptId: number,
 		credentials: { readonly password: string; readonly username: string } | null,
 	): void {
-		const authentication = this.#authentication;
-		if (authentication === null || authentication.promptId !== promptId) return;
-		this.#authentication = null;
-		this.#setCard(null);
-		if (credentials === null) authentication.answer();
-		else authentication.answer(credentials.username, credentials.password);
+		for (const surface of this.#surfaces()) {
+			if (surface.answerAuthentication(promptId, credentials)) return;
+		}
+	}
+
+	/** The person closes popup `popupId`, and with it every popup it opened. */
+	closePopup(popupId: number): void {
+		const popup = this.#popups.find((candidate) => candidate.popupId === popupId);
+		if (popup !== undefined) this.#closePopups(popup.surface, false);
 	}
 
 	/** Sends the page's state now, as a document that just attached needs it. */
@@ -456,7 +341,7 @@ export class DesktopWebPage {
 		if (!this.#closed) this.#host.send(this.#state());
 	}
 
-	/** Ends the page instance: what it asked is refused, and its process goes. */
+	/** Ends the page instance: what it asked is refused, and its popups and its process go. */
 	close(): void {
 		if (this.#closed) return;
 		this.#closed = true;
@@ -464,29 +349,145 @@ export class DesktopWebPage {
 		clearTimeout(this.#still?.timer);
 		for (const prompt of this.#prompts.values()) prompt.answer(false);
 		this.#prompts.clear();
-		this.#authentication?.answer();
-		this.#authentication = null;
-		this.#release();
-		if (!this.#window.isDestroyed()) this.#window.contentView.removeChildView(this.#view);
-		if (!this.#contents.isDestroyed()) this.#contents.close();
+		const surfaces = this.#surfaces();
+		this.#popups = [];
+		for (const surface of surfaces) surface.close();
+	}
+
+	#surfaceOwner(): PageSurfaceOwner {
+		return {
+			allows: (grant, origin) => this.#decisions.get(`${origin}\n${grant}`) === true,
+			askPermission: (surface, grants, origin, answer) =>
+				this.#askPermission(surface, grants, origin, answer),
+			changed: () => {
+				this.#update();
+				this.#changed();
+			},
+			downloadStarted: (item, path) => this.#downloadStarted(item, path),
+			ended: (surface, hadKeyboard) => this.#surfaceEnded(surface, hadKeyboard),
+			focused: () => this.#host.focused(this),
+			found: (activeMatch, matches) => {
+				this.#host.send({
+					activeMatch,
+					contentId: this.contentId,
+					matches,
+					type: 'desktop-web-page-found',
+				});
+			},
+			keyPressed: (input) => this.#host.keyPressed(this, input),
+			navigationStarted: (surface) => {
+				if (surface === this.#surface) this.#started = true;
+				this.#dropPrompts(surface);
+			},
+			newPageRequested: (url, background) => {
+				// A page asks for a new page beside it, which only the document can place; a page the
+				// person does not see asks for none, and none asks for many.
+				if (!this.shown || !this.#mayOpen()) return;
+				this.#host.send({
+					background,
+					contentId: this.contentId,
+					type: 'desktop-web-page-open-requested',
+					url,
+				});
+			},
+			nextPromptId: () => {
+				this.#promptIds += 1;
+				return this.#promptIds;
+			},
+			partition: this.partition,
+			popupRequested: (opener, url) => {
+				if (!this.shown || this.#popups.length >= POPUPS || !this.#mayOpen()) return null;
+				return (guest) => this.#popupOpened(opener, guest, url);
+			},
+			recordEvent: this.#host.recordEvent,
+			shows: (surface) => this.shown && this.#top() === surface,
+		};
+	}
+
+	/** What the page shows: its last popup, else its own surface. */
+	#top(): PageSurface {
+		return this.#popups.at(-1)?.surface ?? this.#surface;
+	}
+
+	#surfaces(): PageSurface[] {
+		return [this.#surface, ...this.#popups.map((popup) => popup.surface)];
 	}
 
 	#open(url: string): void {
+		if (this.#surface.ended) {
+			this.#surface = new PageSurface(this.#window, this.#owner, {
+				session: pageSession(this.partition),
+			});
+			if (this.#place !== null) this.#surface.setBounds(this.#place.bounds);
+			this.#host.viewsChanged(this, false);
+		}
 		this.#started = true;
-		this.#setCard(null);
-		this.#contents.loadURL(url).catch(() => {
-			// A load that fails shows its card through `did-fail-load`; one another replaced needs none.
-		});
+		this.#surface.open(url);
+	}
+
+	#popupOpened(opener: PageSurface, guest: WebContents | undefined, url: string): WebContents {
+		const surface = new PageSurface(
+			this.#window,
+			this.#owner,
+			guest === undefined ? { session: pageSession(this.partition) } : { guest },
+		);
+		// Electron passes no contents only for a window it would load itself, which a page's link asks
+		// for; such a popup has no opener, and opens its address here.
+		if (guest === undefined) surface.open(url);
+		this.#popupIds += 1;
+		this.#popups = [...this.#popups, { opener, popupId: this.#popupIds, surface }];
+		if (this.#place !== null) surface.setBounds(this.#place.popupBounds);
+		this.#update();
+		this.#host.viewsChanged(this, false);
+		this.#changed();
+		return surface.contents;
+	}
+
+	#surfaceEnded(surface: PageSurface, hadKeyboard: boolean): void {
+		if (this.#closed) return;
+		if (surface !== this.#surface) {
+			this.#closePopups(surface, hadKeyboard);
+			return;
+		}
+		// A page may close itself while it has been at one address only; it shows why, and a reload
+		// opens it again. Electron ends its popups with it.
+		this.#dropPrompts(surface);
+		surface.showCard({ kind: 'closed' });
+		this.#host.viewsChanged(this, hadKeyboard);
+	}
+
+	/** Closes popup `root` and every popup it opened, as Electron ends a window's popups with it. */
+	#closePopups(root: PageSurface, keyboardLeft: boolean): void {
+		const ending = new Set<PageSurface>([root]);
+		// An opener always comes before the popups it opened.
+		for (const popup of this.#popups) {
+			if (ending.has(popup.opener)) ending.add(popup.surface);
+		}
+		const keyboard = keyboardLeft || [...ending].some((surface) => surface.focused);
+		this.#popups = this.#popups.filter((popup) => !ending.has(popup.surface));
+		for (const surface of ending) {
+			this.#dropPrompts(surface);
+			surface.close();
+		}
+		this.#update();
+		this.#host.viewsChanged(this, keyboard);
+		this.#changed();
 	}
 
 	#cover(): void {
 		this.#covered = true;
-		if (!this.#view.getVisible()) return;
+		const surface = this.#top();
+		if (!surface.visible) return;
 		this.#stillIds += 1;
-		const still: PageStill = { id: this.#stillIds, shown: false, timer: undefined };
+		const still: PageStill = {
+			id: this.#stillIds,
+			popupId: this.#popups.find((popup) => popup.surface === surface)?.popupId ?? null,
+			shown: false,
+			timer: undefined,
+		};
 		this.#still = still;
 		const hide = (): void => this.stillShown(still.id);
-		withTimeout(this.#contents.capturePage(), STILL_CAPTURE_MILLISECONDS).then(
+		withTimeout(surface.capture(), STILL_CAPTURE_MILLISECONDS).then(
 			(image) => {
 				if (this.#still !== still || this.#closed) return;
 				if (image.isEmpty()) {
@@ -497,6 +498,7 @@ export class DesktopWebPage {
 				this.#host.send({
 					contentId: this.contentId,
 					image: new Uint8Array(png.buffer, png.byteOffset, png.byteLength),
+					popupId: still.popupId,
 					stillId: still.id,
 					type: 'desktop-web-page-still',
 				});
@@ -515,36 +517,44 @@ export class DesktopWebPage {
 		if (still === null) return;
 		this.#still = null;
 		clearTimeout(still.timer);
-		this.#apply();
+		this.#update();
 		this.#host.send({
 			contentId: this.contentId,
 			image: null,
+			popupId: still.popupId,
 			stillId: still.id,
 			type: 'desktop-web-page-still',
 		});
 	}
 
-	#apply(): void {
-		const visible =
-			this.shown && this.#card === null && (!this.#covered || this.#still?.shown === false);
-		if (this.#view.getVisible() !== visible) this.#view.setVisible(visible);
-	}
-
-	#setCard(card: PageCard | null): void {
+	/** Shows what the page shows, hides the rest, and tells the window when input comes or goes. */
+	#update(): void {
+		if (this.#closed) return;
+		const shown = this.shown;
+		const top = this.#top();
+		// A covered page shows until the document shows its still.
+		const uncovered = !this.#covered || this.#still?.shown === false;
+		for (const surface of this.#surfaces()) {
+			const isTop = surface === top;
+			surface.setVisible(shown && isTop && surface.card === null && uncovered);
+			// What a popup covers keeps running as a page that shows, as Chrome's page behind a sign-in
+			// window does, so it answers the popup at once.
+			surface.setBackgroundThrottling(!shown || isTop);
+		}
 		const takesInput = this.takesInput;
-		this.#card = card;
-		this.#apply();
-		this.#changed();
-		if (takesInput !== this.takesInput) this.#host.inputChanged(this);
+		if (takesInput === this.#tookInput) return;
+		this.#tookInput = takesInput;
+		this.#host.inputChanged(this);
 	}
 
 	#askPermission(
+		surface: PageSurface,
 		grants: readonly DesktopWebPageGrant[],
 		origin: string,
 		answer: (granted: boolean) => void,
 	): void {
-		// Nothing is asked for a page the person does not see, so none takes a camera unnoticed.
-		if (!this.shown) {
+		// Nothing is asked for what the person does not see, so none takes a camera unnoticed.
+		if (!this.shown || this.#top() !== surface) {
 			answer(false);
 			return;
 		}
@@ -559,8 +569,20 @@ export class DesktopWebPage {
 			return;
 		}
 		this.#promptIds += 1;
-		this.#prompts.set(this.#promptIds, { answer, grants: open, origin, permission });
+		this.#prompts.set(this.#promptIds, { answer, grants: open, origin, permission, surface });
 		this.#changed();
+	}
+
+	/** Refuses what `surface` still asks, as its document left or it ended. */
+	#dropPrompts(surface: PageSurface): void {
+		let dropped = false;
+		for (const [promptId, prompt] of this.#prompts) {
+			if (prompt.surface !== surface) continue;
+			this.#prompts.delete(promptId);
+			prompt.answer(false);
+			dropped = true;
+		}
+		if (dropped) this.#changed();
 	}
 
 	#downloadStarted(item: DownloadItem, path: string): void {
@@ -599,144 +621,18 @@ export class DesktopWebPage {
 		return true;
 	}
 
-	#follow(): void {
-		const contents = this.#contents;
-		contents.on('focus', () => this.#host.focused(this));
-		contents.on('before-input-event', (event, input) => {
-			if (input.type !== 'keyDown' || input.isComposing) return;
-			if (this.#host.keyPressed(this, input)) event.preventDefault();
-		});
-		contents.setWindowOpenHandler(({ disposition, url }) => {
-			// A page asks for a new page beside it, which only the document can place; a page the person
-			// does not see asks for none, and none asks for many.
-			if (
-				WORKBENCH_URL.test(url) &&
-				url.length <= WORKBENCH_URL_BYTES &&
-				this.shown &&
-				this.#mayOpen()
-			) {
-				this.#host.send({
-					background: disposition === 'background-tab',
-					contentId: this.contentId,
-					type: 'desktop-web-page-open-requested',
-					url,
-				});
-			}
-			return { action: 'deny' };
-		});
-		contents.on('will-frame-navigate', (details) => {
-			if (!mayNavigate(details.url, details.isMainFrame)) details.preventDefault();
-		});
-		contents.on('will-redirect', (details) => {
-			if (!mayNavigate(details.url, details.isMainFrame)) details.preventDefault();
-		});
-		contents.on('did-start-navigation', (details) => {
-			if (!details.isMainFrame || details.isSameDocument) return;
-			this.#started = true;
-			// A page that leaves takes what it asked with it, as Chrome's prompts go with a navigation.
-			for (const prompt of this.#prompts.values()) prompt.answer(false);
-			this.#prompts.clear();
-			this.#authentication?.answer();
-			this.#authentication = null;
-			this.#certificate = null;
-			this.#setCard(null);
-		});
-		contents.on('did-fail-load', (_event, errorCode, errorDescription, _url, isMainFrame) => {
-			if (!isMainFrame || errorCode === ERR_ABORTED || this.#card?.kind === 'certificate') return;
-			this.#setCard({ error: netError(errorDescription, 'ERR_FAILED'), kind: 'load-failed' });
-		});
-		contents.on('certificate-error', (event, url, error, certificate, answer, isMainFrame) => {
-			const host = hostOf(url);
-			if (
-				host !== null &&
-				acceptsCertificate(this.partition, host, certificate.fingerprint, error)
-			) {
-				event.preventDefault();
-				answer(true);
-				return;
-			}
-			answer(false);
-			const origin = originOf(url);
-			if (!isMainFrame || host === null || origin === null) return;
-			this.#promptIds += 1;
-			this.#certificate = {
-				error,
-				fingerprint: certificate.fingerprint,
-				host,
-				promptId: this.#promptIds,
-				url,
-			};
-			this.#setCard({
-				error: netError(error, 'ERR_CERT_INVALID'),
-				kind: 'certificate',
-				origin,
-				promptId: this.#promptIds,
-			});
-		});
-		contents.on('login', (event, details, authInfo, answer) => {
-			event.preventDefault();
-			const origin = originOf(details.url);
-			// A proxy's question is never the site's, and one question waits at a time.
-			if (authInfo.isProxy || this.#authentication !== null || origin === null) {
-				answer();
-				return;
-			}
-			this.#promptIds += 1;
-			this.#authentication = { answer, promptId: this.#promptIds };
-			this.#setCard({ kind: 'authentication', origin, promptId: this.#promptIds });
-		});
-		contents.on('select-client-certificate', (event, _url, _certificates, answer) => {
-			event.preventDefault();
-			// Electron reads null as no certificate, which its types leave out, and fails on no argument.
-			Reflect.apply(answer, undefined, [null]);
-		});
-		contents.on('select-bluetooth-device', (event, _devices, answer) => {
-			event.preventDefault();
-			answer('');
-		});
-		contents.on('render-process-gone', (_event, details) => {
-			if (this.#closed) return;
-			if (this.#restarting) {
-				this.#restarting = false;
-				return;
-			}
-			this.#host.recordEvent('warning', 'web-page-gone', { reason: details.reason });
-			this.#setCard({ kind: 'crashed' });
-		});
-		contents.on('unresponsive', () => this.#setCard({ kind: 'unresponsive' }));
-		contents.on('responsive', () => {
-			if (this.#card?.kind === 'unresponsive') this.#setCard(null);
-		});
-		contents.on('zoom-changed', (_event, direction) => this.zoom(direction));
-		contents.on('found-in-page', (_event, result) => {
-			this.#host.send({
-				activeMatch: result.activeMatchOrdinal,
-				contentId: this.contentId,
-				matches: result.matches,
-				type: 'desktop-web-page-found',
-			});
-		});
-		const changed = (): void => this.#changed();
-		contents.on('did-navigate', changed);
-		contents.on('did-navigate-in-page', changed);
-		contents.on('did-start-loading', changed);
-		contents.on('did-stop-loading', changed);
-		contents.on('page-title-updated', changed);
-	}
-
 	#changed(): void {
 		if (this.#closed || this.#stateTimer !== undefined) return;
 		this.#stateTimer = setTimeout(() => this.report(), 0);
 	}
 
 	#state(): PageState {
-		const contents = this.#contents;
-		const live = !contents.isDestroyed();
-		const url = live ? shownUrl(contents.getURL()) : null;
+		const surface = this.#surface;
+		const popup = this.#popups.at(-1);
 		return {
-			canGoBack: live && contents.navigationHistory.canGoBack(),
-			canGoForward: live && contents.navigationHistory.canGoForward(),
-			card: this.#card,
+			canGoBack: surface.canGoBack,
+			canGoForward: surface.canGoForward,
+			card: surface.card,
 			contentId: this.contentId,
 			downloads: this.#downloads.map((download) => {
 				const total = download.item.getTotalBytes();
@@ -748,19 +644,26 @@ export class DesktopWebPage {
 					totalBytes: total > 0 ? total : null,
 				};
 			}),
-			loading: live && contents.isLoading(),
+			loading: surface.loading,
 			permissionPrompts: [...this.#prompts].map(([promptId, prompt]) => ({
 				origin: prompt.origin,
 				permission: prompt.permission,
 				promptId,
 			})),
-			title: live && url !== null ? shownTitle(contents.getTitle()) : '',
+			popup:
+				popup === undefined
+					? null
+					: {
+							card: popup.surface.card,
+							loading: popup.surface.loading,
+							origin: popup.surface.origin,
+							popupId: popup.popupId,
+							title: popup.surface.title,
+						},
+			title: surface.title,
 			type: 'desktop-web-page-state',
-			url,
-			zoomPercent: Math.min(
-				500,
-				Math.max(25, Math.round((live ? contents.getZoomFactor() : 1) * 100)),
-			),
+			url: surface.shownUrl,
+			zoomPercent: this.#top().zoomPercent,
 		};
 	}
 }

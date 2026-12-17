@@ -10,6 +10,7 @@ import {
 	type DownloadItem,
 	type MessagePortMain,
 	type Rectangle,
+	type View,
 } from 'electron';
 
 import { containListenerFault, type DesktopDiagnosticRecorder } from '../diagnostics';
@@ -37,6 +38,12 @@ const KEPT_DOWNLOADS = 64;
 interface Attachment {
 	open: boolean;
 	readonly port: MessagePortMain;
+}
+
+/** The place of a page's popup: the page's own, below the header the document draws over it. */
+function popupArea(slot: Slot): Slot['bounds'] {
+	const header = Math.min(slot.popupHeaderHeight, slot.bounds.height);
+	return { ...slot.bounds, height: slot.bounds.height - header, y: slot.bounds.y + header };
 }
 
 /** The document's CSS pixels as the window's device-independent pixels, at the document's zoom. */
@@ -119,6 +126,7 @@ export class DesktopWebPages {
 			},
 			recordEvent,
 			send: (message) => this.#send(message),
+			viewsChanged: (page, keyboardLeft) => this.#viewsChanged(page, keyboardLeft),
 		};
 		window.webContents.on('focus', () => {
 			this.#keyboard = null;
@@ -253,6 +261,9 @@ export class DesktopWebPages {
 			case 'desktop-web-page-authentication-answered':
 				page.answerAuthentication(message.promptId, message.credentials);
 				return;
+			case 'desktop-web-page-popup-close-requested':
+				page.closePopup(message.popupId);
+				return;
 		}
 	}
 
@@ -283,20 +294,39 @@ export class DesktopWebPages {
 			if (entry === undefined) continue;
 			const page = this.#pages.get(slot.contentId) ?? this.#open(entry);
 			if (page === null) continue;
-			page.place(windowBounds(slot.bounds, zoom), slot.covered);
+			const bounds = windowBounds(slot.bounds, zoom);
+			page.place({ bounds, popupBounds: windowBounds(popupArea(slot), zoom) }, slot.covered);
 			stack.push(page);
 		}
 		for (const page of this.#pages.values()) {
 			if (!stack.includes(page)) page.place(null, false);
 		}
-		if (
-			stack.length !== this.#stack.length ||
-			stack.some((page, index) => this.#stack[index] !== page)
-		) {
-			// Adding a view the window holds already moves it to the top.
-			for (const page of stack) this.#window.contentView.addChildView(page.view);
-			this.#stack = stack;
+		this.#stack = stack;
+		this.#restack();
+	}
+
+	/** Stacks the shown pages' views as the layout orders them, each page's popups over it. */
+	#restack(): void {
+		if (this.#window.isDestroyed()) return;
+		const wanted = this.#stack.flatMap((page) => page.views);
+		const held = new Set<View>(wanted);
+		const order = this.#window.contentView.children.filter((view) => held.has(view));
+		if (order.length === wanted.length && order.every((view, index) => view === wanted[index])) {
+			return;
 		}
+		// Adding a view the window holds already moves it to the top.
+		for (const view of wanted) this.#window.contentView.addChildView(view);
+	}
+
+	/** A page's popup opened or closed: it stacks over the page, and the keyboard follows it. */
+	#viewsChanged(page: DesktopWebPage, keyboardLeft: boolean): void {
+		if (this.#stack.includes(page)) this.#restack();
+		// The keyboard moves into a popup the page opens and back once it closes, as Chrome's follows
+		// the window; a window the person left gives it back when they return.
+		if (!keyboardLeft && this.#keyboard !== page) return;
+		if (this.#window.isDestroyed() || !this.#window.isFocused()) return;
+		if (page.takesInput) page.focus();
+		else this.#returnKeyboard();
 	}
 
 	#open(entry: DesktopWebPageEntry): DesktopWebPage | null {
