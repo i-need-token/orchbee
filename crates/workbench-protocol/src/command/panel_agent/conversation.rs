@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 pub const MAXIMUM_AGENT_CONVERSATION_PATH_BYTES: usize = 4096;
 /// The most bytes of an Agent's own conversation identity.
 pub const MAXIMUM_AGENT_CONVERSATION_ID_BYTES: usize = 128;
+const MAXIMUM_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 
 /// The Agent whose record format a located conversation follows.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -55,6 +56,11 @@ pub enum AgentConversation {
         /// The folder that holds the record's parts, such as a subagent's own record, or null.
         #[serde(deserialize_with = "nullable")]
         directory: Option<String>,
+        /// When the Agent's process started, in Unix milliseconds by the clock of the terminal's
+        /// machine, or null when it cannot be told: what the record still shows as running from
+        /// before then ended with an earlier process.
+        #[serde(deserialize_with = "nullable")]
+        agent_started_at: Option<u64>,
     },
     Absent {
         reason: AgentConversationAbsence,
@@ -68,11 +74,13 @@ impl AgentConversation {
                 conversation_id,
                 record,
                 directory,
+                agent_started_at,
                 ..
             } => {
                 valid_id(conversation_id)
                     && valid_path(record)
                     && directory.as_deref().is_none_or(valid_path)
+                    && agent_started_at.is_none_or(|at| (1..=MAXIMUM_SAFE_INTEGER).contains(&at))
             }
             Self::Absent { .. } => true,
         }

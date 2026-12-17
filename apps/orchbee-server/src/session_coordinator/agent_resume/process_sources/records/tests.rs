@@ -87,6 +87,7 @@ fn an_antigravity_subagent_record_goes_only_with_the_conversation_whose_notes_le
         conversation_id: id.to_owned(),
         record: record.to_str().unwrap().to_owned(),
         directory: Some(home.brain().join(id).to_str().unwrap().to_owned()),
+        agent_started_at: None,
     };
     // Another conversation's subagents, with records of their own, are not this conversation's.
     home.transcript(MINE);
@@ -139,6 +140,7 @@ fn a_codex_subagent_record_goes_only_with_the_conversation_its_own_line_names() 
         conversation_id: id.to_owned(),
         record: record.to_str().unwrap().to_owned(),
         directory: None,
+        agent_started_at: None,
     };
     let record = home.rollout("2026-11-30", SUBAGENT, &header(SUBAGENT, "subagent", MINE));
     assert_eq!(ask(SUBAGENT), located(SUBAGENT, record));
