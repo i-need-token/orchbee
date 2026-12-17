@@ -46,6 +46,12 @@ export const enUSWebPagesMessages = {
 	'webPages.find.previous': 'Previous match',
 	'webPages.goBack': 'Back',
 	'webPages.goForward': 'Forward',
+	'webPages.leave.confirm': 'Leave',
+	'webPages.leave.description':
+		'{pages} {count, plural, one {asks} other {ask}} before you leave. Changes you made there may not be saved.',
+	'webPages.leave.pages': '{names}{more, plural, =0 {} other { … and # more}}',
+	'webPages.leave.title': '{count, plural, one {Leave Page?} other {Leave # Pages?}}',
+	'webPages.leave.unnamed': '{count, plural, one {A page} other {# pages}}',
 	'webPages.loading': 'Loading',
 	'webPages.moreActions': 'More Actions…',
 	'webPages.new': 'New Web Page',
@@ -71,9 +77,6 @@ export const enUSWebPagesMessages = {
 	'webPages.profile.clear.leave.confirm': 'Leave and Clear',
 	'webPages.profile.clear.leave.description':
 		'{pages} {count, plural, one {asks} other {ask}} before you leave. Changes you made there may not be saved, and clearing the sign-ins for “{name}” loads {count, plural, one {it} other {them}} again.',
-	'webPages.profile.clear.leave.pages': '{names}{more, plural, =0 {} other { … and # more}}',
-	'webPages.profile.clear.leave.title': '{count, plural, one {Leave Page?} other {Leave # Pages?}}',
-	'webPages.profile.clear.leave.unnamed': '{count, plural, one {A page} other {# pages}}',
 	'webPages.profile.clear.title': 'Clear Sign-ins for “{name}”?',
 	'webPages.profile.createFailed': "Couldn't create the profile.",
 	'webPages.profile.default': 'Default',

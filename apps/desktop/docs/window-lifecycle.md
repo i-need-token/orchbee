@@ -225,7 +225,10 @@ asks, or an unsaved edit, makes the window ask; otherwise the quit or close goes
   are not asked about again by the quit or close that follows, unless Desktop stays after all, as
   when the stop fails.
 - The page asks it itself before it shows another Session, or stops or deletes the one the window
-  shows. Before it closes Workspaces or removes their worktrees, it asks about their files alone.
+  shows. A switch to another Session first runs every web page's leave check over the web-pages
+  port, and the question names the pages that ask, even once the window's Session has stopped; a
+  cancel loads the pages the check unloaded again at once. Before it closes Workspaces or removes
+  their worktrees, it asks about their files alone.
 - A second quit, close or leave while the question waits joins it, and a quit joined to a close
   quits.
 - A page that ends, crashes or stops answering while it is asked lets a quit go ahead, since its

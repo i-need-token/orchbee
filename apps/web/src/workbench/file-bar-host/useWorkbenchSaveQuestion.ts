@@ -1,9 +1,14 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { fileExplorerMessages, fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import {
+	fileExplorerMessages,
+	fileOverlayMessages,
+	useOrchbeeIntl,
+	webPageMessages,
+} from '@orchbee/i18n';
 import * as React from 'react';
 
 import type { FileSaveDecision, FileSaveQuestionProps } from '../../file-overlay';
-import type { DesktopQuitGuard, FileResource } from '../../file-session';
+import type { DesktopLeaveQuestion, DesktopQuitGuard, FileResource } from '../../file-session';
 import type { WorkbenchQuestions } from '../components/workbench-question-dialog/model/WorkbenchQuestions';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
 import type { WorkbenchUnsavedFile } from './listUnsavedFiles';
@@ -13,6 +18,8 @@ import type { WorkbenchFileOperations } from './WorkbenchFileOperations';
 import type { WorkbenchFileSaves } from './WorkbenchFileSaves';
 
 interface UseWorkbenchSaveQuestionOptions {
+	/** How the question names the web pages that ask before they are left. */
+	readonly nameWebPages: (contentIds: readonly string[]) => string;
 	/** The file operations that run. */
 	readonly operations: Pick<WorkbenchFileOperations, 'running' | 'subscribeRunning'>;
 	/** Asks about a file operation that runs. */
@@ -47,6 +54,8 @@ interface WorkbenchSaveQuestionView {
 }
 
 const CLOSED: Omit<FileSaveQuestionProps, 'onDecide'> = { files: [], open: false };
+/** A question about unsaved work alone, as before a Workspace closes. */
+const WORK: DesktopLeaveQuestion = { pages: [], work: true };
 
 /**
  * Asks about unsaved files before what would lose them, as VS Code asks before it closes a window or
@@ -56,9 +65,12 @@ const CLOSED: Omit<FileSaveQuestionProps, 'onDecide'> = { files: [], open: false
  * asked about before them, as VS Code asks while a bulk edit runs. Desktop asks about every Workspace's
  * before a quit and a close of the window that would end the page; closing a Workspace asks about its
  * own. Once a save fails because the connection to the machine was lost, the question asks again
- * about the files it left unsaved, as a card that says so may be covered.
+ * about the files it left unsaved, as a card that says so may be covered. Desktop's question also
+ * names the web pages that ask before they are left, as Chrome asks before it quits: beside the files,
+ * whose every answer but Cancel leaves them, or, with no file unsaved, in a question of their own.
  */
 export function useWorkbenchSaveQuestion({
+	nameWebPages,
 	operations,
 	questions,
 	quit,
@@ -113,10 +125,39 @@ export function useWorkbenchSaveQuestion({
 		}
 		return true;
 	};
-	/** VS Code's question about files. */
-	const askAboutFiles = async (unsaved: readonly WorkbenchUnsavedFile[]): Promise<boolean> => {
+	/** What the question says of the web pages that ask before they are left; null without any. */
+	const pagesLine = (pages: readonly string[]): string | null =>
+		pages.length === 0
+			? null
+			: intl.formatMessage(webPageMessages.leaveDescription, {
+					count: pages.length,
+					pages: nameWebPages(pages),
+				});
+	/** Chrome's question about the pages that ask before they are left, where no file is unsaved. */
+	const askAboutPages = async (count: number, line: string): Promise<boolean> => {
+		if (gone.current) return false;
+		const asked = new AbortController();
+		cancelAsked.current = () => asked.abort();
+		const answer = await questions.ask(
+			{
+				answers: [intl.formatMessage(webPageMessages.leaveConfirm)],
+				cancel: intl.formatMessage(fileExplorerMessages.questionCancel),
+				detail: line,
+				message: intl.formatMessage(webPageMessages.leaveTitle, { count }),
+			},
+			asked.signal,
+		);
+		cancelAsked.current = null;
+		return answer !== null;
+	};
+	/** VS Code's question about files, which also says what `pages` says of the pages that ask. */
+	const askAboutFiles = async (
+		unsaved: readonly WorkbenchUnsavedFile[],
+		pages: string | null,
+	): Promise<boolean> => {
+		const leaving = pages === null ? [] : [pages];
 		let files = unsaved;
-		let notes: readonly string[] = [];
+		let notes: readonly string[] = leaving;
 		while (files.length > 0) {
 			if (gone.current) return false;
 			const decision = await decisionAbout({
@@ -134,17 +175,25 @@ export function useWorkbenchSaveQuestion({
 			if (failed.length === 0) return true;
 			if (!failed.every(({ target }) => saves.isUnreachable(target))) return false;
 			files = failed;
-			notes = [intl.formatMessage(fileOverlayMessages.saveQuestionUnreachable)];
+			notes = [intl.formatMessage(fileOverlayMessages.saveQuestionUnreachable), ...leaving];
 		}
 		return true;
 	};
-	const ask = useMemoizedFn(async (workspaceIds: ReadonlySet<string> | null): Promise<boolean> => {
-		// First, as the files let go by their question would stay let go after a Cancel here.
-		if (!(await askAboutOperations(workspaceIds))) return false;
-		return askAboutFiles(
-			unsavedFiles().filter(({ target }) => workspaceIds?.has(target.workspaceId) !== false),
-		);
-	});
+	const ask = useMemoizedFn(
+		async (
+			workspaceIds: ReadonlySet<string> | null,
+			{ pages, work }: DesktopLeaveQuestion = WORK,
+		): Promise<boolean> => {
+			// First, as the files let go by their question would stay let go after a Cancel here.
+			if (work && !(await askAboutOperations(workspaceIds))) return false;
+			const files = work
+				? unsavedFiles().filter(({ target }) => workspaceIds?.has(target.workspaceId) !== false)
+				: [];
+			const line = pagesLine(pages);
+			if (files.length > 0) return askAboutFiles(files, line);
+			return line === null || askAboutPages(pages.length, line);
+		},
+	);
 	React.useEffect(() => {
 		gone.current = false;
 		return () => {
@@ -162,8 +211,8 @@ export function useWorkbenchSaveQuestion({
 		report();
 		const unsubscribes = [subscribeTabs(report), operations.subscribeRunning(report)];
 		let asking: Promise<boolean> | null = null;
-		const withdraw = quit.answer(() => {
-			asking ??= inTurn(() => ask(null)).finally(() => {
+		const withdraw = quit.answer((question) => {
+			asking ??= inTurn(() => ask(null, question)).finally(() => {
 				asking = null;
 			});
 			return asking;

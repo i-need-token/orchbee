@@ -22,7 +22,7 @@ interface RegisterBrowserProfileSignInsActionsOptions {
 	 * The pages with these contents as a question names them, the first few by name and the rest
 	 * counted; keep it stable across renders.
 	 */
-	readonly pagesNamed: (contentIds: readonly string[]) => string;
+	readonly nameWebPages: (contentIds: readonly string[]) => string;
 	/** A profile's name as its menu shows it; null for a named one the Session no longer lists. */
 	readonly profileName: (profile: WorkbenchWebPageLogins) => string | null;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
@@ -55,7 +55,7 @@ const EXECUTION = {
  * names those pages, whose Leave and Clear clears without the check.
  */
 export function registerBrowserProfileSignInsActions({
-	pagesNamed,
+	nameWebPages,
 	profileName,
 	reportActionOutcome,
 	scope,
@@ -120,10 +120,10 @@ export function registerBrowserProfileSignInsActions({
 						confirmLabel: webPageMessages.profileClearLeaveConfirm,
 						description: {
 							...webPageMessages.profileClearLeaveDescription,
-							values: { count, name, pages: pagesNamed(contentIds) },
+							values: { count, name, pages: nameWebPages(contentIds) },
 						},
 						risk: 'destructive',
-						title: { ...webPageMessages.profileClearLeaveTitle, values: { count } },
+						title: { ...webPageMessages.leaveTitle, values: { count } },
 					};
 				},
 				execution: EXECUTION,

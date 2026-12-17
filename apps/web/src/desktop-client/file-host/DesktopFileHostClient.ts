@@ -10,6 +10,7 @@ import type {
 	DesktopFileHostPort,
 	DesktopHeldEdit,
 	DesktopHeldEdits,
+	DesktopLeaveQuestion,
 	DesktopLocalFileHost,
 	DesktopQuitGuard,
 } from '../../file-session';
@@ -27,13 +28,17 @@ const HeldEditsSchema = z.array(
 	}),
 );
 
+/** A question about the File Bar's unsaved work alone. */
+const WORK: DesktopLeaveQuestion = Object.freeze({ pages: [], work: true });
+
 /**
  * The page's end of the file-host port, where the File Bar asks Desktop for what only it does: it
  * reaches this computer's file manager through it for the Workspaces that run here, and downloads to
  * this computer the files of those that run on another machine. It answers Desktop's question about
- * a quit through it, and leaves its unsaved edits to the File Bar that shows their Workspace next
- * while its files are on the same machine, as after a reload. The page asks the same question before
- * it leaves the Session, and before a reload that cannot keep the edits.
+ * a quit through it, which also names the web pages that asked before they were left, and leaves its
+ * unsaved edits to the File Bar that shows their Workspace next while its files are on the same
+ * machine, as after a reload. The page asks the same question before it leaves the Session, and
+ * before a reload that cannot keep the edits.
  */
 export class DesktopFileHostClient {
 	/** Edits hold a reload back, which the disconnected status says; its functions keep their identity. */
@@ -44,7 +49,7 @@ export class DesktopFileHostClient {
 			return () => this.#heldBackListeners.delete(listener);
 		},
 	};
-	#ask: (() => Promise<boolean>) | null = null;
+	#ask: ((question: DesktopLeaveQuestion) => Promise<boolean>) | null = null;
 	/** How many questions about unsaved edits show. */
 	#asking = 0;
 	#disposed = false;
@@ -114,16 +119,16 @@ export class DesktopFileHostClient {
 	}
 
 	/**
-	 * Asks the File Bar about the unsaved work that what the window leaves would end, and answers whether
-	 * that may go ahead. Without a File Bar to ask, nothing here holds it; a question that fails keeps the
-	 * work.
+	 * Asks the File Bar about the unsaved work that what the window leaves would end, and the web pages
+	 * that asked before they were left, and answers whether that may go ahead. Without a File Bar to
+	 * ask, nothing here holds it; a question that fails keeps the work.
 	 */
-	async askToLeave(): Promise<boolean> {
+	async askToLeave(question: DesktopLeaveQuestion = WORK): Promise<boolean> {
 		const ask = this.#ask;
 		if (ask === null) return true;
 		this.#asking += 1;
 		try {
-			return await ask();
+			return await ask(question);
 		} catch {
 			return false;
 		} finally {
@@ -240,8 +245,8 @@ export class DesktopFileHostClient {
 				break;
 			}
 			case 'desktop-file-host-quit-requested': {
-				const { quitId } = message;
-				void this.askToLeave().then((proceed) =>
+				const { pages = [], quitId } = message;
+				void this.askToLeave({ pages, work: true }).then((proceed) =>
 					this.#post({ proceed, quitId, type: 'desktop-file-host-quit-answered' }),
 				);
 				break;

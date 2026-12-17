@@ -89,6 +89,7 @@ export function useWorkbenchFileBarHost({
 	layoutStorage,
 	layoutPlace,
 	machineMenu,
+	nameWebPages,
 	openExternal,
 	projectWorkspaceRuntime,
 	scopedShortcutBindings,
@@ -600,6 +601,7 @@ export function useWorkbenchFileBarHost({
 		workspaces: view.projectWorkspaceState.workspaces,
 	});
 	const saveQuestion = useWorkbenchSaveQuestion({
+		nameWebPages,
 		operations: fileOperations,
 		questions,
 		quit: desktopFileHost?.quit,

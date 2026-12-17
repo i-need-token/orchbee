@@ -58,16 +58,25 @@ export interface DesktopHeldEdits {
 	waiting(): readonly Pick<DesktopHeldEdit, 'machine' | 'workspaceId' | 'workspaceName'>[];
 }
 
+/** What a question about leaving the window's document asks about. */
+export interface DesktopLeaveQuestion {
+	/** The web pages that asked before they were left, by content, which it names. */
+	readonly pages: readonly string[];
+	/** Whether it asks about the File Bar's running file operations and unsaved files too. */
+	readonly work: boolean;
+}
+
 /**
  * Desktop's quit, and a close of its window that would end the document, which ask the File Bar
- * first while it says it holds unsaved work, as VS Code asks before it quits.
+ * first while it says it holds unsaved work, or a web page asked before it was left, as VS Code asks
+ * before it quits.
  */
 export interface DesktopQuitGuard {
 	/**
 	 * Takes the question Desktop asks, which answers whether the quit may go ahead; returns what
 	 * withdraws it. Without one, a quit goes ahead.
 	 */
-	answer(ask: () => Promise<boolean>): () => void;
+	answer(ask: (question: DesktopLeaveQuestion) => Promise<boolean>): () => void;
 	/**
 	 * Says whether the File Bar holds unsaved work now, unsaved edits or a file operation that runs,
 	 * which decides whether Desktop asks.
