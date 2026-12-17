@@ -429,8 +429,9 @@ for every page of the window. The document lays them out over the web-pages port
 (`desktop-web-pages-contract.ts` in `@orchbee/desktop-client-protocol`): the catalog of the
 Session's web contents, with each one's machine, profile and address, and the pages it shows, bottom
 to top, in its CSS pixels, which Main scales by the document's zoom, each marked when a menu or a
-floating Area covers it. A page starts once the layout first shows it, so a restore loads only the
-pages on screen, and one the layout leaves out hides and keeps running, throttled. Pages outlive a
+floating Area covers it. A page starts once the layout first shows it or an operation uses it, so a
+restore loads only the pages on screen, and one the layout leaves out hides and keeps running,
+throttled. Pages outlive a
 document: a reload or a renderer crash hides them until the next document lays them out, and that
 document's first catalog closes those whose content left. A document of another Session closes them
 all, and so does one whose Session does not carry pages. A machine or profile change opens a new
@@ -472,6 +473,32 @@ certificate or a sign-in, when its process ended or stopped answering, when it c
 network through their machine, for a page whose machine is not this computer, which never falls
 back to this computer's network. The port's first message says whether Chromium's sandbox contains
 the pages: Linux starts without it, with `--no-sandbox`, where the system refuses it, so that the document can warn on each page.
+
+Main runs the page host's operations on the page itself, never on its popups, over its
+`webContents.debugger` and Electron's input, one after another for each page and each within its
+deadline. A snapshot lists the accessibility tree with a reference for each element an Agent can act
+on, numbered as agent-browser v0.45 numbers them, same-origin frames included and cross-origin ones
+left out; a reference holds only for the operator that read it and in the load it was read in. A read
+gives the page's text, or the errors and warnings its console showed since the load, network
+failures among them, up to 500; a screenshot captures the viewport with `capturePage`. Input arrives
+as a person's, through `sendInputEvent` and `insertText`, so the keyboard never moves into the page:
+an element takes a pointer at the centre of its largest box once it shows, is enabled, is in the
+viewport after scrolling, holds still and is not covered, and an operation waits for that until its
+deadline, as Playwright does; a scroll is the page's own, as agent-browser's is. Chromium gives the
+keyboard to a page whose ended process starts again, and when an operation's reload starts it, Main
+hands the keyboard back where the person had it. A page no window showed loads for an operation
+hidden, laid out through the protocol's device metrics at its place's size or else the window's, and
+a page runs unthrottled while operations use it and for 30 seconds after.
+
+A page that asks before it is left, as `will-prevent-unload` shows, reports that it confirms leaving,
+and a navigation an operation starts there fails as unsaved. To unload a page for the Server, Main
+closes it with its leave check, `close({ waitForBeforeUnload: true })`: one that asks stays as it
+is, and one that leaves stays unloaded for five seconds while the catalog still holds its content
+unchanged, then loads again where the layout shows it, as the Server's change then failed. A page
+reports its state with the id of each load, and one whose process ended as crashed. Chromium tells
+only of a page that shows that it stopped answering, so a page that leaves an operation unanswered
+until its deadline and then a check for five more seconds shows so too; reloading such a page ends
+its process and reloads it once that process is gone.
 
 ## Window
 

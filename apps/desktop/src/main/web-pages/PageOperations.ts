@@ -1,0 +1,700 @@
+import { setTimeout as delay } from 'node:timers/promises';
+
+import { z } from 'zod';
+
+import {
+	MAXIMUM_READ_BYTES,
+	OperationFailure,
+	OperationRun,
+	utf8Prefix,
+	wellFormed,
+	type PageHostState,
+	type PageInput,
+	type PageNavigationTarget,
+	type PageOperation,
+	type PageOperationOutcome,
+	type PageOperator,
+	type PageWaitCondition,
+} from './page-operations';
+import { holdsTextExpression, TEXT_EXPRESSION } from './page-scripts';
+import { PageDebugger } from './PageDebugger';
+import { PageInteraction } from './PageInteraction';
+import { PageReferences } from './PageReferences';
+import type { PageSurface } from './PageSurface';
+
+const MAXIMUM_CONSOLE_ENTRIES = 500;
+const MAXIMUM_CONSOLE_TEXT_BYTES = 2 * 1024;
+const MAXIMUM_SCREENSHOT_BYTES = 16 * 1024 * 1024;
+const MAXIMUM_SCREENSHOT_EXTENT = 16_384;
+/** How often a screenshot tries to capture the page, and how long it waits between tries. */
+const CAPTURE_ATTEMPTS = 5;
+const CAPTURE_RETRY_MILLISECONDS = 100;
+/** How long a console read waits for the network failures the page logged before it was asked. */
+const LOG_REPLAY_MILLISECONDS = 1_000;
+/** How often a wait for text reads the page again. */
+const TEXT_POLL_MILLISECONDS = 200;
+/** How long a leave check waits for a page that does not answer before it closes it anyway. */
+const LEAVE_CHECK_MILLISECONDS = 5_000;
+/** How long a page may leave a check of whether it answers unanswered before it counts as not answering. */
+const ANSWER_MILLISECONDS = 5_000;
+/** Chromium's `net::ERR_ABORTED`: another navigation, or a download, replaced the load. */
+const ERR_ABORTED = -3;
+const DONE: PageOperationOutcome = { kind: 'done' };
+
+const LogEntrySchema = z.object({
+	entry: z.object({
+		level: z.string(),
+		source: z.string(),
+		text: z.string(),
+		timestamp: z.number(),
+		url: z.string().optional(),
+	}),
+});
+
+/** The last load id handed out, from the clock at first, so that the loads of Desktop runs differ. */
+let lastLoadId = Date.now() * 1000;
+
+function nextLoadId(): string {
+	lastLoadId += 1;
+	return String(lastLoadId);
+}
+
+function failed(reason: OperationFailure['reason']): PageOperationOutcome {
+	return { kind: 'failed', reason };
+}
+
+/** Whose references an operation uses: each terminal's Agent reads its own. */
+function operatorKey(operator: PageOperator): string {
+	return operator.kind === 'terminal' ? `terminal:${operator.presentationId}` : 'external';
+}
+
+/** A PNG image's size, from its header. */
+function pngSize(png: Buffer): { readonly height: number; readonly width: number } | null {
+	if (png.length < 24 || png.toString('latin1', 12, 16) !== 'IHDR') return null;
+	return { height: png.readUInt32BE(20), width: png.readUInt32BE(16) };
+}
+
+/** A whole address `pattern` matches, where `*` stands for any characters but `/`, `**` for any. */
+function urlPattern(pattern: string): RegExp {
+	const characters = [...pattern];
+	let source = '';
+	for (let index = 0; index < characters.length; index += 1) {
+		const character = characters[index] ?? '';
+		if (character !== '*') {
+			source += character.replaceAll(/[$()*+.?[\\\]^{|}]/gu, '\\$&');
+		} else if (characters[index + 1] === '*') {
+			source += '.*';
+			index += 1;
+		} else {
+			source += '[^/]*';
+		}
+	}
+	return new RegExp(`^${source}$`, 'u');
+}
+
+interface ConsoleRecord {
+	readonly at: number;
+	readonly level: 'error' | 'warning';
+	readonly text: string;
+}
+
+/** What the operations need of the page they run on. */
+export interface PageOperationsOwner {
+	/** Navigates the page as the document's address bar does, opening a page that closed itself again. */
+	navigate(target: PageNavigationTarget | { readonly kind: 'stop' }): void;
+	/** Something the page host reports of the page changed. */
+	changed(): void;
+}
+
+/**
+ * The operations of one page instance, run one at a time on its own surface, each within its
+ * deadline: reads of its snapshot, text and console, a screenshot of what it shows, a person's
+ * input, navigation and waits, over the page's own DevTools protocol session. It names each load
+ * of the page, which references bind to, keeps the errors and warnings of the current load, and
+ * knows whether the page asked before it was left, which only a person then decides.
+ */
+export class PageOperations {
+	readonly #owner: PageOperationsOwner;
+	readonly #references = new PageReferences();
+	#surface: PageSurface;
+	#debugger: PageDebugger;
+	#interaction: PageInteraction;
+	#disposed = false;
+	/** The load the page shows, and the one a navigation started until it commits or ends. */
+	#committed = nextLoadId();
+	#pending: string | null = null;
+	#confirmsLeaving = false;
+	/**
+	 * The page's navigations to another document as they start, its navigations within its document
+	 * and its refused leaves, which a navigation compares.
+	 */
+	#starts = 0;
+	#inPage = 0;
+	#prevented = 0;
+	#card: string | null = null;
+	#console: ConsoleRecord[] = [];
+	/** The network failures of the current load already kept, as a new session reports them again. */
+	readonly #networkSeen = new Set<string>();
+	#queue: Promise<void> = Promise.resolve();
+	readonly #runs = new Set<OperationRun>();
+	readonly #waiters = new Set<() => void>();
+	/** Ends a leave check in progress. */
+	#leave: ((left: boolean) => void) | null = null;
+	/**
+	 * Whether a window showed the page's surface, which gives it a size; until then operations give
+	 * it one through the protocol, which `#sized` records.
+	 */
+	#showed = false;
+	#sized = false;
+	/** The check of whether the page answers that runs, if any. */
+	#answerCheck: object | null = null;
+
+	constructor(owner: PageOperationsOwner, surface: PageSurface) {
+		this.#owner = owner;
+		this.#surface = surface;
+		this.#debugger = this.#debuggerOf(surface);
+		this.#interaction = new PageInteraction(surface.contents, this.#debugger);
+		this.#card = surface.card?.kind ?? null;
+		this.#follow(surface);
+	}
+
+	/** Whether the page asked before it was left in its current load. */
+	get confirmsLeaving(): boolean {
+		return this.#confirmsLeaving;
+	}
+
+	/** Follows the page's new surface, as a page that closed itself opens again: a new load. */
+	bind(surface: PageSurface): void {
+		if (surface === this.#surface || this.#disposed) return;
+		this.#surface = surface;
+		this.#debugger = this.#debuggerOf(surface);
+		this.#interaction = new PageInteraction(surface.contents, this.#debugger);
+		this.#card = surface.card?.kind ?? null;
+		this.#pending = null;
+		this.#showed = false;
+		this.#sized = false;
+		this.#follow(surface);
+		this.#commit();
+	}
+
+	/** A window shows the page, at the size of its place, which replaces one operations gave it. */
+	shown(): void {
+		if (this.#showed) return;
+		this.#showed = true;
+		if (!this.#sized) return;
+		this.#sized = false;
+		this.#debugger.send('Emulation.clearDeviceMetricsOverride').catch(() => undefined);
+	}
+
+	/** The page's state as the page host reports it. */
+	state(): PageHostState {
+		const surface = this.#surface;
+		const loadId = this.#committed;
+		const card = surface.card;
+		if (card === null) {
+			if (surface.ended) return { kind: 'placed' };
+			if (this.#pending === null && !surface.loading) return { kind: 'ready', loadId };
+			return { kind: 'loading', loadId: this.#pending ?? loadId };
+		}
+		switch (card.kind) {
+			case 'authentication':
+				return { kind: 'loading', loadId: this.#pending ?? loadId };
+			case 'certificate':
+				return { kind: 'failed', loadId, reason: 'certificate' };
+			case 'closed':
+				return { kind: 'placed' };
+			case 'crashed':
+				return { kind: 'failed', loadId, reason: 'crashed' };
+			case 'load-failed':
+				return { kind: 'failed', loadId, reason: 'unreachable' };
+			case 'machine-unreachable':
+				return { kind: 'failed', reason: 'machine-disconnected' };
+			case 'unresponsive':
+				return { kind: 'failed', loadId, reason: 'unresponsive' };
+		}
+	}
+
+	/** What the page shows changed, its card among it. */
+	changed(): void {
+		const card = this.#surface.card?.kind ?? null;
+		if (card !== this.#card) {
+			this.#card = card;
+			// A page whose process ended answers nothing more: what waits on it ends now.
+			if (card === 'crashed') for (const run of this.#runs) run.stop('page-gone');
+		}
+		this.#poke();
+	}
+
+	/**
+	 * Runs `operation` for `operator` once the operations before it ended, within `deadline`. It
+	 * never moves the person's keyboard, and an outcome nobody knows is never retried.
+	 */
+	operate(
+		operator: PageOperator,
+		operation: PageOperation,
+		deadline: number,
+		unshownSize: { readonly height: number; readonly width: number },
+	): Promise<PageOperationOutcome> {
+		const run = new OperationRun(deadline);
+		const previous = this.#queue;
+		const outcome = (async (): Promise<PageOperationOutcome> => {
+			try {
+				await run.within(previous);
+				if (this.#disposed) throw new OperationFailure('content-unavailable');
+				this.#runs.add(run);
+				await this.#size(run, unshownSize);
+				return await this.#perform(run, operatorKey(operator), operation);
+			} catch (error) {
+				if (run.passedDeadline(error)) this.#checkAnswers();
+				return failed(run.failure(error));
+			} finally {
+				this.#runs.delete(run);
+				run.end();
+				this.#debugger.release();
+			}
+		})();
+		this.#queue = outcome.then(() => undefined);
+		return outcome;
+	}
+
+	/**
+	 * Runs the page's leave check and closes its contents, unless the page asks before it is left;
+	 * then it stays as it is, as only a person decides to leave it.
+	 */
+	leave(): Promise<boolean> {
+		const surface = this.#surface;
+		if (this.#disposed || surface.ended || surface.card?.kind === 'crashed') {
+			return Promise.resolve(true);
+		}
+		const contents = surface.contents;
+		const prevented = this.#prevented;
+		return new Promise<boolean>((resolve) => {
+			let timer: NodeJS.Timeout | undefined;
+			const finish = (left: boolean): void => {
+				if (this.#leave !== finish) return;
+				this.#leave = null;
+				clearTimeout(timer);
+				this.#waiters.delete(waiter);
+				resolve(left);
+			};
+			const waiter = (): void => {
+				if (this.#prevented !== prevented) finish(false);
+			};
+			this.#leave?.(false);
+			this.#leave = finish;
+			this.#waiters.add(waiter);
+			contents.once('destroyed', () => finish(true));
+			timer = setTimeout(() => {
+				// A page that never answers its leave check goes, as Chromium lets a hung page go.
+				if (!contents.isDestroyed()) contents.close();
+				finish(true);
+			}, LEAVE_CHECK_MILLISECONDS);
+			contents.close({ waitForBeforeUnload: true });
+		});
+	}
+
+	/** The page instance ended: what runs on it ends, as closed. */
+	dispose(): void {
+		if (this.#disposed) return;
+		this.#disposed = true;
+		for (const run of this.#runs) run.stop('closed');
+		this.#leave?.(true);
+	}
+
+	/**
+	 * Gives a page no window showed yet `size`: Chromium lays out a hidden page that never showed at
+	 * no size at all, where no element can take a pointer.
+	 */
+	async #size(
+		run: OperationRun,
+		size: { readonly height: number; readonly width: number },
+	): Promise<void> {
+		if (this.#showed || this.#sized || this.#surface.ended) return;
+		await run.within(
+			this.#debugger.send('Emulation.setDeviceMetricsOverride', {
+				deviceScaleFactor: 0,
+				height: size.height,
+				mobile: false,
+				width: size.width,
+			}),
+		);
+		this.#sized = true;
+	}
+
+	#debuggerOf(surface: PageSurface): PageDebugger {
+		const debug: PageDebugger = new PageDebugger(
+			surface.contents,
+			(method, params) => {
+				if (this.#surface === surface && !this.#disposed) this.#debuggerEvent(method, params);
+			},
+			() => {
+				// A new session starts without the size an earlier one gave the page.
+				if (this.#surface === surface) this.#sized = false;
+				// The session reports the network failures the page logged so far, which Chromium leaves
+				// out of the console messages Electron reports.
+				debug.send('Log.enable').catch(() => undefined);
+			},
+		);
+		return debug;
+	}
+
+	#follow(surface: PageSurface): void {
+		const contents = surface.contents;
+		const current = (): boolean => this.#surface === surface && !this.#disposed;
+		contents.on('did-start-navigation', (details) => {
+			if (!current() || !details.isMainFrame || details.isSameDocument) return;
+			this.#pending = nextLoadId();
+			this.#starts += 1;
+			this.#owner.changed();
+			this.#poke();
+		});
+		contents.on('did-navigate', () => {
+			if (current()) this.#commit();
+		});
+		contents.on('did-fail-load', (_event, errorCode, _description, _url, isMainFrame) => {
+			// Chromium shows its error page in place of the document the page had.
+			if (current() && isMainFrame && errorCode !== ERR_ABORTED && this.#pending !== null) {
+				this.#commit();
+			}
+		});
+		contents.on('did-navigate-in-page', (_event, _url, isMainFrame) => {
+			if (!current() || !isMainFrame) return;
+			this.#inPage += 1;
+			this.#poke();
+		});
+		contents.on('did-stop-loading', () => {
+			if (!current()) return;
+			// A navigation that ends without a document of its own leaves the page as it was.
+			this.#pending = null;
+			this.#poke();
+		});
+		contents.on('will-prevent-unload', () => {
+			// Main never overrides the check: the page stays, and only a person may leave it.
+			if (!current()) return;
+			this.#prevented += 1;
+			this.#confirmsLeaving = true;
+			this.#owner.changed();
+			this.#poke();
+		});
+		contents.on('console-message', (details) => {
+			if (!current() || (details.level !== 'error' && details.level !== 'warning')) return;
+			// Electron's own warnings about how Orchbee was built are not the page's.
+			if (details.sourceId.startsWith('node:electron/')) return;
+			const location =
+				details.sourceId === '' ? '' : ` (${details.sourceId}:${details.lineNumber})`;
+			this.#record(Date.now(), details.level, `${details.message}${location}`);
+		});
+		contents.on('destroyed', () => {
+			if (!current()) return;
+			for (const run of this.#runs) run.stop(this.#leave === null ? 'page-gone' : 'closed');
+			this.#poke();
+		});
+	}
+
+	/**
+	 * Checks whether the page answers at all after an operation it left unanswered until its
+	 * deadline. One that leaves the check unanswered for a while shows that it stopped answering, as
+	 * Chromium shows of a page a person waits on but never of a hidden one, until it answers again.
+	 */
+	#checkAnswers(): void {
+		const surface = this.#surface;
+		if (this.#answerCheck !== null || this.#disposed || surface.ended || surface.card !== null)
+			return;
+		const check = {};
+		this.#answerCheck = check;
+		const timer = setTimeout(() => {
+			if (this.#answerCheck === check && surface.card === null && !surface.ended) {
+				surface.showCard({ kind: 'unresponsive' });
+			}
+		}, ANSWER_MILLISECONDS);
+		// A check its process ending cuts short tells nothing; the page shows that it ended instead.
+		const settle = (answered: boolean): void => {
+			clearTimeout(timer);
+			if (this.#answerCheck !== check) return;
+			this.#answerCheck = null;
+			if (answered && surface.card?.kind === 'unresponsive') surface.showCard(null);
+		};
+		this.#debugger.evaluate('0').then(
+			() => settle(true),
+			() => settle(false),
+		);
+	}
+
+	#commit(): void {
+		this.#answerCheck = null;
+		this.#committed = this.#pending ?? nextLoadId();
+		this.#pending = null;
+		this.#confirmsLeaving = false;
+		this.#console = [];
+		this.#networkSeen.clear();
+		this.#references.clear();
+		this.#owner.changed();
+		this.#poke();
+	}
+
+	#debuggerEvent(method: string, params: unknown): void {
+		if (method !== 'Log.entryAdded') return;
+		const parsed = LogEntrySchema.safeParse(params);
+		if (!parsed.success) return;
+		const { level, source, text, timestamp, url } = parsed.data.entry;
+		if (source !== 'network' || (level !== 'error' && level !== 'warning')) return;
+		const message = url === undefined || url === '' ? text : `${text} (${url})`;
+		const key = `${timestamp}\n${message}`;
+		if (this.#networkSeen.has(key)) return;
+		this.#networkSeen.add(key);
+		this.#record(timestamp, level, message);
+	}
+
+	/** Keeps one error or warning in the order it was logged, the latest ones only. */
+	#record(at: number, level: 'error' | 'warning', text: string): void {
+		let index = this.#console.length;
+		while (index > 0 && (this.#console[index - 1]?.at ?? 0) > at) index -= 1;
+		this.#console.splice(index, 0, {
+			at,
+			level,
+			text: utf8Prefix(wellFormed(text), MAXIMUM_CONSOLE_TEXT_BYTES),
+		});
+		if (this.#console.length > MAXIMUM_CONSOLE_ENTRIES) this.#console.shift();
+	}
+
+	#poke(): void {
+		for (const waiter of this.#waiters) waiter();
+	}
+
+	/** Settles once `check` gives an outcome, which it is asked again after each page event. */
+	async #until(
+		run: OperationRun,
+		check: () => PageOperationOutcome | undefined,
+	): Promise<PageOperationOutcome> {
+		const now = check();
+		if (now !== undefined) return now;
+		let waiter: (() => void) | undefined;
+		const settled = new Promise<PageOperationOutcome>((resolve) => {
+			waiter = () => {
+				const outcome = check();
+				if (outcome !== undefined) resolve(outcome);
+			};
+			this.#waiters.add(waiter);
+		});
+		try {
+			return await run.within(settled);
+		} finally {
+			if (waiter !== undefined) this.#waiters.delete(waiter);
+		}
+	}
+
+	/** Why the page cannot be operated now: it shows a card instead of the site. */
+	#failure(): PageOperationOutcome | undefined {
+		const card = this.#surface.card;
+		if (card === null && !this.#surface.ended) return undefined;
+		return failed(card?.kind === 'authentication' ? 'auth-required' : 'page-failed');
+	}
+
+	#showing(): void {
+		const failure = this.#failure();
+		if (failure?.kind === 'failed') throw new OperationFailure(failure.reason);
+	}
+
+	async #perform(
+		run: OperationRun,
+		operator: string,
+		operation: PageOperation,
+	): Promise<PageOperationOutcome> {
+		switch (operation.kind) {
+			case 'read':
+				return operation.source === 'console'
+					? this.#readConsole(run)
+					: this.#read(run, operator, operation.source);
+			case 'screenshot':
+				return this.#screenshot(run);
+			case 'send':
+				await this.#send(run, operator, operation.input);
+				return DONE;
+			case 'navigate':
+				return this.#navigate(run, operation.to);
+			case 'wait':
+				return this.#wait(run, operation.until);
+			case 'cdp-close':
+			case 'cdp-start':
+				// The debug connection is the relay's, which Main does not run yet.
+				throw new OperationFailure('unavailable');
+		}
+	}
+
+	async #read(
+		run: OperationRun,
+		operator: string,
+		source: 'snapshot' | 'text',
+	): Promise<PageOperationOutcome> {
+		for (;;) {
+			this.#showing();
+			const loadId = this.#committed;
+			let text: string;
+			if (source === 'snapshot') {
+				text = await this.#references.snapshot(this.#debugger, run, operator, loadId);
+			} else {
+				const value = await run.within(this.#debugger.evaluate(TEXT_EXPRESSION));
+				text = typeof value === 'string' ? value : '';
+			}
+			// A read that a new load overtook reads that load instead.
+			if (loadId !== this.#committed) continue;
+			return { kind: source, loadId, text: utf8Prefix(wellFormed(text), MAXIMUM_READ_BYTES) };
+		}
+	}
+
+	async #readConsole(run: OperationRun): Promise<PageOperationOutcome> {
+		await Promise.race([
+			this.#debugger.send('Log.enable').catch(() => undefined),
+			delay(Math.max(0, Math.min(LOG_REPLAY_MILLISECONDS, run.deadline - Date.now()))),
+		]);
+		run.check();
+		return {
+			entries: this.#console.map(({ level, text }) => ({ level, text })),
+			kind: 'console',
+			loadId: this.#committed,
+		};
+	}
+
+	/**
+	 * What the page's viewport shows, as PNG, as Electron captures it: a page no window shows draws
+	 * its first frame only once a capture asks for it, which the capture after it then has.
+	 */
+	async #screenshot(run: OperationRun): Promise<PageOperationOutcome> {
+		this.#showing();
+		const loadId = this.#committed;
+		let png: Buffer | null = null;
+		for (let attempt = 1; png === null; attempt += 1) {
+			const image = await run.within(this.#surface.capture()).catch(() => {
+				run.check();
+				return null;
+			});
+			if (image !== null && !image.isEmpty()) png = image.toPNG();
+			else if (attempt >= CAPTURE_ATTEMPTS) throw new OperationFailure('unavailable');
+			else await run.within(delay(CAPTURE_RETRY_MILLISECONDS));
+		}
+		const size = png === null ? null : pngSize(png);
+		if (
+			png === null ||
+			size === null ||
+			png.length > MAXIMUM_SCREENSHOT_BYTES ||
+			size.width < 1 ||
+			size.height < 1 ||
+			size.width > MAXIMUM_SCREENSHOT_EXTENT ||
+			size.height > MAXIMUM_SCREENSHOT_EXTENT
+		) {
+			throw new OperationFailure('unavailable');
+		}
+		return {
+			dataBase64: png.toString('base64'),
+			height: size.height,
+			kind: 'screenshot',
+			loadId,
+			mediaType: 'image/png',
+			width: size.width,
+		};
+	}
+
+	async #send(run: OperationRun, operator: string, input: PageInput): Promise<void> {
+		this.#showing();
+		const loadId = this.#committed;
+		const node = (element: number): number => this.#references.element(operator, element, loadId);
+		const optionalNode = (element: number | undefined): number | undefined =>
+			element === undefined ? undefined : node(element);
+		const interaction = this.#interaction;
+		switch (input.kind) {
+			case 'click':
+				return interaction.click(run, node(input.element));
+			case 'fill':
+				return interaction.fill(run, node(input.element), input.text);
+			case 'type':
+				return interaction.type(run, optionalNode(input.element), input.text);
+			case 'key':
+				return interaction.key(run, optionalNode(input.element), input.key);
+			case 'hover':
+				return interaction.hover(run, node(input.element));
+			case 'select':
+				return interaction.select(run, node(input.element), input.values);
+			case 'scroll':
+				return interaction.scroll(run, optionalNode(input.element), input.direction);
+		}
+	}
+
+	/**
+	 * Navigates as the address bar does, done once the navigation started and the page loaded, or
+	 * loaded nothing new, as for a download. A page that asks before it is left stays.
+	 */
+	async #navigate(run: OperationRun, to: PageNavigationTarget): Promise<PageOperationOutcome> {
+		const surface = this.#surface;
+		const card = surface.card?.kind;
+		if (card === 'authentication') throw new OperationFailure('auth-required');
+		// Until pages reach the network through their machine, a page of another machine loads nothing.
+		if (card === 'machine-unreachable') throw new OperationFailure('page-failed');
+		if (
+			(to.kind === 'back' && !surface.canGoBack) ||
+			(to.kind === 'forward' && !surface.canGoForward)
+		) {
+			throw new OperationFailure('unavailable');
+		}
+		const committed = this.#committed;
+		const inPage = this.#inPage;
+		const prevented = this.#prevented;
+		const starts = this.#starts;
+		const began = (): boolean => this.#starts !== starts || this.#inPage !== inPage;
+		const left = (): boolean =>
+			this.#committed !== committed || this.#inPage !== inPage || this.#surface !== surface;
+		run.reached = true;
+		this.#owner.navigate(to);
+		try {
+			return await this.#until(run, () => {
+				if (this.#prevented !== prevented) return failed('page-unsaved');
+				if (!began()) return undefined;
+				const now = this.#surface.card?.kind;
+				if (now === 'authentication') return failed('auth-required');
+				if (now !== undefined) return failed('page-failed');
+				return this.#pending === null && !this.#surface.loading ? DONE : undefined;
+			});
+		} catch (error) {
+			if (!run.passedDeadline(error)) throw error;
+			if (left()) return DONE;
+			// A page that did not leave its document in time stays as it was once the navigation stops.
+			this.#owner.navigate({ kind: 'stop' });
+			this.#checkAnswers();
+			return failed('timed-out');
+		}
+	}
+
+	async #wait(run: OperationRun, until: PageWaitCondition): Promise<PageOperationOutcome> {
+		this.#showing();
+		switch (until.kind) {
+			case 'load':
+				return this.#until(
+					run,
+					() =>
+						this.#failure() ??
+						(this.#pending === null && !this.#surface.loading ? DONE : undefined),
+				);
+			case 'url': {
+				const pattern = urlPattern(until.pattern);
+				return this.#until(
+					run,
+					() =>
+						this.#failure() ?? (pattern.test(this.#surface.contents.getURL()) ? DONE : undefined),
+				);
+			}
+			case 'text': {
+				const expression = holdsTextExpression(until.text);
+				for (;;) {
+					const failure = this.#failure();
+					if (failure !== undefined) return failure;
+					// A page between documents answers no script; it is read again.
+					const holds = await run.within(this.#debugger.evaluate(expression)).catch(() => {
+						run.check();
+						return false;
+					});
+					if (holds === true) return DONE;
+					await run.within(delay(TEXT_POLL_MILLISECONDS));
+				}
+			}
+		}
+	}
+}
