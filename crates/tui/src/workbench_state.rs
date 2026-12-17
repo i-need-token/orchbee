@@ -4770,12 +4770,6 @@ impl<'a> WorkbenchClientView<'a> {
         self.state.shown_docked_tree()
     }
 
-    /// The Area of Tabs the current Workspace's layout splits that this window focused last in
-    /// its place.
-    pub(crate) fn layout_focus(&self) -> Option<&WorkbenchTerminalContextId> {
-        self.state.layout_focus()
-    }
-
     /// The Area of Tabs the current Workspace's layout splits that this window maximized.
     pub(crate) fn maximized_area(&self) -> Option<&WorkbenchTerminalContextId> {
         self.state.maximized_area()

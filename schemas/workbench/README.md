@@ -704,7 +704,7 @@ live in [a corpus of their own](v1/workbench-client-view-unsaved-contents-confor
 which the same witnesses read.
 
 Every Client view accepts an optional `shownTabIds`: 1–16 unique Tab identities, the Tab each Area
-of Tabs of the shown Workspace shows, docked or floating, folded or picture-in-picture included,
+of Tabs of the shown Workspace shows, docked or floating, a picture-in-picture included,
 the selection's Tab first and then the other Areas' in layout order. A view without a selection
 names none, and a selection naming a Tab heads the list; absent means none was named, and an
 explicit null or an empty array is invalid. The bound keeps a listing of the most views within its
@@ -719,8 +719,8 @@ witnesses read.
 A `workspace-view` intent asks one window how it shows one Workspace, and the window answers
 `workspace-view-read` with its view of it: whether it shows the Workspace, its size, where its keys
 are, each Area of Tabs it draws in layout order with the Tab it shows, how much of the Area a person
-sees (`visible`, `covered` by an expanded floating window, the Peek or an opened folded Area,
-`folded`, or `hidden`), whether it maximizes the Area, the Area's focused and maximized Panel, the
+sees (`visible`, `covered` by an expanded floating window or the Peek, or `hidden`; `folded` is a
+File Bar the window has no room for), whether it maximizes the Area, the Area's focused and maximized Panel, the
 terminal each terminal Panel of the shown Tab shows with whether the window holds its input, and a
 floating Area's mode, place and stacking; then the File Bar's visibility, view and the terminal it
 follows, and the Peek: `none`, `shown` with the content the page host registered for its page, as

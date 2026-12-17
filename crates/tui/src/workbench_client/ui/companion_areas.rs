@@ -18,9 +18,8 @@ use crate::workbench_projection::{ClientContextLocation, ClientPanel, ShownConte
 use crate::workbench_state::{CarrierFailure, ClientPhaseKind, CompanionLeaves};
 
 impl WorkbenchClientUi {
-    /// Follows the Area of Tabs the focus shows in its place in the layout of `areas`: the layout
-    /// keeps it from now on when the window is too small for every Area. A folded Area the focus
-    /// shows over the layout changes nothing.
+    /// Follows the Area of Tabs the focus shows in its place in the layout of `areas`, which the
+    /// window comes back to from a floating one. A floating Area changes nothing.
     pub fn observe_layout_focus(&mut self, areas: &crate::tui_layout::ShellAreas) {
         self.layout_areas = Some(*areas);
         let placed = {
@@ -132,35 +131,12 @@ fn span_overlap(a: (u16, u16), b: (u16, u16)) -> u16 {
 }
 
 impl<'a> WorkbenchClientView<'a> {
-    /// The Area of Tabs the current Workspace's layout splits that this window focused last in
-    /// its place.
-    pub(crate) fn layout_focus(&self) -> Option<&WorkbenchTerminalContextId> {
-        self.state.as_ref()?.layout_focus()
-    }
-
     /// Whether this window maximized an Area of Tabs of the current Workspace's layout over the
     /// others.
     pub(crate) fn area_maximized(&self) -> bool {
         self.state
             .as_ref()
             .is_some_and(|state| state.maximized_area().is_some())
-    }
-
-    /// The name of the current Workspace's Area of Tabs `terminal_context_id`: the label of the
-    /// Tab it shows in this window, with every Tab it holds.
-    pub(crate) fn area_title(
-        &self,
-        terminal_context_id: &WorkbenchTerminalContextId,
-    ) -> Option<(String, Vec<WorkbenchTabId>)> {
-        let state = self.state.as_ref()?;
-        let area = state.companion_area(&state.area_location(terminal_context_id)?)?;
-        Some((
-            area.tab().display_label(area.shown()).into_owned(),
-            area.tabs()
-                .iter()
-                .map(|shown| shown.tab_id().clone())
-                .collect(),
-        ))
     }
 
     /// What `panel` of the visible Area of Tabs at `location` shows in this window.

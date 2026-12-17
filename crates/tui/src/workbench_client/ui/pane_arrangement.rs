@@ -49,8 +49,8 @@ impl WorkbenchClientView<'_> {
 
     /// The shell areas the active Tab's strip and Panels take: those inside the box this window
     /// shows the floating Area it shows in, those of the Area of Tabs it focuses in its place in
-    /// the layout, or else those of `areas`, as for one Area alone, a floating Area expanded over
-    /// the layout or a folded Area shown over it.
+    /// the layout, or else those of `areas`, as for one Area alone or a floating Area expanded over
+    /// the layout.
     pub(crate) fn located(&self, areas: ShellAreas) -> ShellAreas {
         if let Some(area) = self.shown_box_area(&areas) {
             return tui_layout::box_areas(&areas, area, self.box_pane_frame());
@@ -66,9 +66,8 @@ impl WorkbenchClientView<'_> {
     }
 
     /// How the current Workspace's layout divides among its Areas of Tabs in `areas`, while it
-    /// splits more than one and their Tab rows have room: at Full every Area that fits stands in
-    /// its place, at Compact only the one this window keeps there, and the rest fold. The Area
-    /// kept is the one this window focused last in its place, else the one it focuses.
+    /// splits more than one and their Tab rows have room, at Full and Compact. A smaller window
+    /// shows one Area at a time.
     pub(crate) fn docked_layout(&self, areas: &ShellAreas) -> Option<tui_layout::DockedLayout> {
         self.layout_in(areas, true)
     }
@@ -106,7 +105,7 @@ impl WorkbenchClientView<'_> {
             areas.panel.width,
             areas.tabs.height + areas.panel.height,
         );
-        // An Area this window maximized covers the others, which show no names.
+        // An Area this window maximized covers the others.
         if let Some(maximized) = state
             .maximized_area()
             .filter(|area| maximized && held.contains(area))
@@ -116,21 +115,7 @@ impl WorkbenchClientView<'_> {
                 ..tui_layout::DockedLayout::default()
             });
         }
-        let focused = state
-            .shown_area_id()
-            .filter(|_| !state.shows_floating_area());
-        let keep = state
-            .layout_focus()
-            .or(focused)
-            .filter(|keep| held.contains(keep))
-            .or_else(|| held.first().copied())?
-            .clone();
-        Some(tui_layout::dock_areas(
-            &tree,
-            region,
-            &keep,
-            areas.tier != ViewportTier::Full,
-        ))
+        Some(tui_layout::dock_areas(&tree, region))
     }
 
     /// The Areas of Tabs of the current Workspace's layout that stand in their place in `areas`,
@@ -183,8 +168,13 @@ impl WorkbenchClientView<'_> {
     /// Whether the current Workspace's floating windows and picture-in-picture show at `tier`:
     /// at Full alone, while the Session runs and no new Workspace's setup replaces the content.
     pub(crate) fn floats_shown(&self, tier: ViewportTier, sessions_stopped: bool) -> bool {
-        tier == ViewportTier::Full
-            && !sessions_stopped
+        tier == ViewportTier::Full && self.content_shown(sessions_stopped)
+    }
+
+    /// Whether the window shows the current Workspace's Areas at all, rather than a stopped Session
+    /// or a new Workspace's setup in their place.
+    fn content_shown(&self, sessions_stopped: bool) -> bool {
+        !sessions_stopped
             && self.state.is_some()
             && self
                 .workspace_creation_preview()
@@ -203,22 +193,17 @@ impl WorkbenchClientView<'_> {
         let Some(state) = self
             .state
             .as_ref()
-            .filter(|_| self.floats_shown(areas.tier, sessions_stopped))
+            .filter(|_| self.content_shown(sessions_stopped))
         else {
             return Vec::new();
         };
         let live_box = self.shown_box_area(areas);
-        let docked = self.docked_places(areas);
-        let focused = state.shown_area_id();
-        // A floating Area expanded over the layout, or a folded Area shown over it, covers the rest.
-        if live_box.is_none()
-            && (state.shows_floating_area()
-                || !docked.iter().any(|(area, ..)| Some(area) == focused))
-        {
+        if live_box.is_none() && state.shows_floating_area() {
             return Vec::new();
         }
+        let focused = state.shown_area_id();
         let mut places = Vec::new();
-        for (area, strip, panel) in docked {
+        for (area, strip, panel) in self.docked_places(areas) {
             if live_box.is_none() && Some(&area) == focused {
                 continue;
             }
@@ -229,9 +214,11 @@ impl WorkbenchClientView<'_> {
                 places.push((companion, CompanionPlace::Layout { strip, panel }));
             }
         }
-        let shown = state.shown_area_id();
+        if !self.floats_shown(areas.tier, sessions_stopped) {
+            return places;
+        }
         for floating in state.floating_boxes() {
-            if Some(&floating.terminal_context_id) == shown {
+            if Some(&floating.terminal_context_id) == focused {
                 continue;
             }
             if let Some(area) = state

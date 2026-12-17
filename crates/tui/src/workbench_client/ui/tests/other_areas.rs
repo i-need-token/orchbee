@@ -198,33 +198,3 @@ fn an_area_its_own_close_empties_leaves_and_the_keys_go_beside_it() {
     }
     assert!(selected, "the keys left the emptied Area");
 }
-
-/// At Compact the hidden sidebar's controls lead the shell's Tab row: the Areas the layout folds
-/// still lead the Tab row that starts after them, by name.
-#[test]
-fn folded_areas_keep_their_names_beside_the_hidden_sidebars_controls() {
-    let (ui, _mailbox, _clock, _elapsed) = super::ready::ready_ui_with_snapshot(two_docked_areas());
-    let mut view = ClientView::new(80);
-    view.machines.available = true;
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 30)).unwrap();
-    let mut hits = crate::tui_hit_map::HitMapBuilder::new();
-    terminal
-        .draw(|frame| {
-            crate::tui_render::render_terminal_shell(
-                frame,
-                &view,
-                crate::localization::Locale::EnUs,
-                Some(ui.view()),
-                &crate::tui_theme::Theme::terminal_native(),
-                &mut hits,
-            );
-        })
-        .unwrap();
-    let buffer = terminal.backend().buffer();
-    let row: String = (0..80).map(|x| buffer[(x, 0)].symbol()).collect();
-    let toggle = row
-        .find("[»]")
-        .expect("the hidden sidebar's control leads the row");
-    let name = row.find('‹').expect("the folded Area's name shows");
-    assert!(toggle < name, "{row:?}");
-}

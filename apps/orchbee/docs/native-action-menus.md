@@ -120,8 +120,8 @@ An Area goes by the Tab it shows, so Areas that show Tabs of one title would giv
 read the same. Wherever one menu or list names Areas of the layout, as the merge rows and the Area
 rows of Move to… and Move Tab To… do, two or more of its rows that would read the same each add
 where their Area sits, as the GUI's do: the third of the layout, across and down, that the Area's
-center falls in by the layout's split shares with the File Bar left out, so a folded Area has its
-place too and every window says the same; a center on the line between two thirds counts as the
+center falls in by the layout's split shares with the File Bar left out, so every window says the
+same; a center on the line between two thirds counts as the
 middle. The place reads as left, right, top, bottom, top left, top right, bottom left, bottom right
 or middle, and rows still alike add their place among themselves in reading order, top to bottom,
 then left to right. A merge row says it in its words, as **Merge into Area “Command Prompt” on the
@@ -129,8 +129,7 @@ left** (`并入左边的“命令提示符”区域`) or **Merge into the 2nd Ar
 (`并入中间第 2 个“命令提示符”区域`), and an Area row of Move to… or Move Tab To… ends with it,
 where a floating window's row ends with `Floating window`, as `On the left` (`左边`) or `2nd in the
 middle` (`中间第 2 个`). A floating window's row, which says what it is, takes no place and makes no
-other row alike; rows that read apart, and the folded Areas' names leading the layout's top row,
-stay as they are.
+other row alike; rows that read apart stay as they are.
 
 The main Agent row and the main terminal it represents offer Rename and Close for the whole
 Panel. Allow confirmations appears when the Server can answer for that Agent. A sub-Agent row

@@ -151,7 +151,7 @@ impl WorkbenchClientView<'_> {
 impl WorkbenchClientUi {
     /// `Ctrl+b F`: shows the current Workspace's next Area of Tabs, from those its layout splits,
     /// in its order, through each floating Area and back, restoring a picture-in-picture it
-    /// reaches and showing a folded Area over the layout.
+    /// reaches.
     pub(super) fn next_area(&mut self) -> ClientActionDisposition {
         let next = self
             .state

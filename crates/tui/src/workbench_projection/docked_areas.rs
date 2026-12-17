@@ -121,10 +121,10 @@ impl DockedNode {
 
     /// Tells apart the Areas of `named`, the rows of one menu or list, each with the words its row
     /// reads. Each whose words another shares gets the third of the layout, across and down, that
-    /// its center falls in by the tree's shares, so a folded Area has its place too and every
-    /// window says the same; those still alike in that third also get their place among
-    /// themselves in reading order. The others get none, as does an Area the tree does not hold,
-    /// which makes no other alike either. The places follow the order of `named`.
+    /// its center falls in by the tree's shares, so every window says the same; those still alike
+    /// in that third also get their place among themselves in reading order. The others get none,
+    /// as does an Area the tree does not hold, which makes no other alike either. The places follow
+    /// the order of `named`.
     pub(crate) fn places_alike(
         &self,
         named: &[(&WorkbenchTerminalContextId, &str)],
