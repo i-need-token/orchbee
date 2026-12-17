@@ -237,10 +237,10 @@ export function bindServerClientView({
 			view: null,
 		});
 		/**
-		 * Shows the target in front, with the keys on its Area of Tabs: a floating window out of picture in
-		 * picture and above the others, or the docked Area out from under a window expanded over it, which
-		 * the keys also bring from under another docked Area maximized. Waits until React has drawn it;
-		 * the reason it could not otherwise.
+		 * Shows the target in front, with the keys on its Area of Tabs: the floating window out of picture
+		 * in picture, or the docked Area out from under that window, which the keys also bring from under
+		 * another docked Area maximized. Waits until React has drawn it; the reason it could not
+		 * otherwise.
 		 */
 		const show = async (next: WorkbenchClientTarget): Promise<Reason | null> => {
 			const navigation = showWorkbenchClientTarget(runtime, next);
@@ -442,13 +442,11 @@ function navigationTarget(intent: ServerClientViewControl['intent']): WorkbenchC
 	}
 }
 
-/** Whether a terminal context is one of a Workspace's floating Areas of Tabs. */
+/** Whether a terminal context is the Area of Tabs of a Workspace's floating window. */
 function floating(runtime: WorkbenchProjectWorkspaceRuntime, terminalContextId: string): boolean {
 	return runtime
 		.getSnapshot()
-		.workspaces.some((workspace) =>
-			workspace.floatingTerminalContextIds?.includes(terminalContextId),
-		);
+		.workspaces.some((workspace) => workspace.floatingTerminalContextId === terminalContextId);
 }
 
 /** Whether the drawn view shows the target as the outcome claims, which the Server checks too. */

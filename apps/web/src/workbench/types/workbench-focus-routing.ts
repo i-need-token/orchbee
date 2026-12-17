@@ -14,7 +14,7 @@ export type WorkbenchSuppliedFocusRegion = Extract<
 	'file-bar' | 'file-overlay'
 >;
 
-/** What can show in front of the layout, as the file overlay shows over the terminal. */
+/** What can show in front of the layout, as the floating window shows over the terminal. */
 export interface WorkbenchFront {
 	/** Whether it now lies over an element, which cannot take the keys back then. */
 	readonly covers: (element: HTMLElement) => boolean;
@@ -33,10 +33,7 @@ export interface WorkbenchContentFocusTarget {
 	readonly resolve: () => string | null;
 }
 
-/**
- * The Areas of Tabs the region cycle visits, one stop each, where a Session lays them out: the docked
- * Area in the layout and the shown Workspace's floating windows.
- */
+/** The docked Areas of Tabs the region cycle visits, one stop each, where a Session lays them out. */
 export interface WorkbenchFocusAreas {
 	/**
 	 * The shown Workspace's layout in its order: its docked Areas of Tabs that have a Tab to take the
@@ -50,8 +47,6 @@ export interface WorkbenchFocusAreas {
 	readonly enter: (terminalContextId: string | null) => void;
 	/** The Area of Tabs the keys act on, by its context; null for the first docked one. */
 	readonly focused: () => string | null;
-	/** The shown Workspace's floating windows, picture in picture included, in the order they opened. */
-	readonly floating: () => readonly string[];
 }
 
 /** A pending request's claim on the keyboard. Any later press by the person ends it for good. */

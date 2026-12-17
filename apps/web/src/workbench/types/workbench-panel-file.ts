@@ -9,8 +9,13 @@ export interface WorkbenchPanelFile {
 	};
 	readonly element: HTMLElement;
 	readonly panelId: string;
-	/** The place in the Panel's title bar for the file's own title actions; null until the bar shows. */
+	/**
+	 * The place for the file's own title actions, in the Panel's title bar or, for a file alone in its
+	 * Tab, at the end of the Tab's row; null while there is none.
+	 */
 	readonly titleActions: HTMLElement | null;
+	/** The size of the controls there. */
+	readonly titleActionsSize: 'icon-sm' | 'icon-xs';
 }
 
 /**

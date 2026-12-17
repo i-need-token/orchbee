@@ -8,30 +8,19 @@ import type {
 } from '@orchbee/actions';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import type { ProductIconName } from '@orchbee/ui/components';
-import type { ComponentType, ReactNode, Ref, RefObject } from 'react';
+import type { ComponentType, ReactNode, Ref } from 'react';
 
 import type { CodeEditorSearchSeed, CodeEditorTextHandle } from '../../code-editor';
 import type { FileEntry, FilePathRules, FileResource, FileResult } from '../../file-session';
+import type {
+	FloatingFramePipPosition,
+	FloatingFramePipSize,
+	FloatingFrameRegionElements,
+} from '../../floating-frame';
 import type { PointerDrag, PointerDropTarget } from '../../pointer-drag';
 import type { FileChangeSide, FileTabChange, FileTabStashDiff } from '../file-tab-inputs';
-import type {
-	FileOverlayDiffView,
-	FileOverlayEvent,
-	FileOverlayPipPosition,
-	FileOverlayPipSize,
-	FileTabSelection,
-} from '../model';
+import type { FileOverlayDiffView, FileOverlayEvent, FileTabSelection } from '../model';
 import type { FileOverlayStore, FileTabContents } from '../workspace-stores';
-
-/** The Workbench's elements whose boxes place the overlay. */
-export interface FileOverlayRegionElements {
-	/** The Workbench root, whose top-left corner the boxes are measured from. */
-	readonly root: RefObject<HTMLElement | null>;
-	/** The Sidebar's panel, read only while the Sidebar shows docked. */
-	readonly sidebar: RefObject<HTMLElement | null>;
-	/** The terminal area, from the 36px row down to the window's bottom. */
-	readonly terminalArea: RefObject<HTMLElement | null>;
-}
 
 /** Opens the files that a drag over the overlay's frame holds. */
 export interface FileOverlayFrameDrop {
@@ -524,10 +513,12 @@ export interface FileOverlayPanelView {
 	readonly contentId: string;
 	readonly element: HTMLElement;
 	/**
-	 * The place in the Panel's title bar for the content's own title actions, as VS Code's editors add
-	 * theirs to the editor title; null until the bar shows.
+	 * The place in the Panel's title bar, or in its Tab's row, for the content's own title actions, as
+	 * VS Code's editors add theirs to the editor title; null while there is none.
 	 */
 	readonly titleActions: HTMLElement | null;
+	/** The size of the controls there. */
+	readonly titleActionsSize: 'icon-sm' | 'icon-xs';
 	/** The content's title, which a view this Client cannot read shows. */
 	readonly label: string;
 	/** The tab that shows the content; null for a content whose `editor` text this Client cannot read. */
@@ -536,27 +527,66 @@ export interface FileOverlayPanelView {
 	readonly heldElsewhere: boolean;
 }
 
+/** Where the overlay shows in a floating frame of its own, over the terminal area. */
+export interface FileOverlayFrameLayout {
+	/**
+	 * The File Bar's side of the terminal area. Moving it shifts the terminal area without resizing
+	 * it, so the overlay measures what it lies over again.
+	 */
+	readonly fileBarPosition: 'left' | 'right';
+	readonly kind: 'frame';
+	/** Keeps where a drag left picture-in-picture, which every Workspace's overlay shares. */
+	readonly movePip: (position: FloatingFramePipPosition) => void;
+	/** Where picture-in-picture shows; null places it at the terminal area's bottom-right corner. */
+	readonly pipPosition: FloatingFramePipPosition | null;
+	/** How large picture-in-picture shows; null lets the terminal area's size decide. */
+	readonly pipSize: FloatingFramePipSize | null;
+	readonly regions: FloatingFrameRegionElements;
+	/** Keeps where and how large a resize left picture-in-picture, which every Workspace's overlay shares. */
+	readonly resizePip: (position: FloatingFramePipPosition, size: FloatingFramePipSize) => void;
+	/**
+	 * Takes drops on the scrim, which covers the current terminal, as a drop on that terminal; null
+	 * where nothing drops there.
+	 */
+	readonly scrimDrop: PointerDropTarget | null;
+	/** Whether the Sidebar shows docked, which left-expand covers. */
+	readonly sidebarDocked: boolean;
+	/**
+	 * Whether the File Bar shows over the terminal area rather than docked, where it covers the
+	 * overlay; showing it there shrinks the overlay, so it covers picture-in-picture where they meet.
+	 */
+	readonly underFileBar: boolean;
+}
+
+/** The places of the overlay's own views in a floating window; each null until the window shows it. */
+export interface FileOverlayWindowSlots {
+	/** Where the active tab's content shows, below the window's row or its title. */
+	readonly content: HTMLElement | null;
+	/** How many views the window holds, those of its Area included. */
+	readonly count: number;
+	/** The title of picture-in-picture. */
+	readonly pipTitle: HTMLElement | null;
+	/** The end of the window's row of Tabs, after those of its Area. */
+	readonly row: HTMLElement | null;
+	/** Where the title actions of what the window shows stand. */
+	readonly titleActions: HTMLElement | null;
+}
+
 /**
- * Where the overlay's picture-in-picture shows: its box in the window, and the corner it keeps to.
+ * Where Panels show the Workspace's files, as an authority that serves the Area commands lays them
+ * out: the overlay then draws the view of each such Panel, and the views this window alone holds in
+ * the Workspace's floating window, beside the Tabs of its Area.
  */
-interface FileOverlayPipPlace {
-	readonly box: {
-		readonly height: number;
-		readonly left: number;
-		readonly top: number;
-		readonly width: number;
-	};
-	readonly corner: FileOverlayPipPosition['corner'];
+export interface FileOverlayWindowLayout {
+	/** Whether the window shows the overlay's own views, rather than a Tab of its Area. */
+	readonly front: boolean;
+	readonly kind: 'window';
+	readonly panelViews: readonly FileOverlayPanelView[];
+	readonly slots: FileOverlayWindowSlots;
 }
 
 /** What the Workbench tells the shown Workspace's overlay. */
 export interface FileOverlayHostProps {
-	/**
-	 * Present where the Workspace's files show as contents of its Panels, as an authority that serves
-	 * the Area commands lays them out: the overlay then draws only the view of each such Panel, and
-	 * the save question.
-	 */
-	readonly panelViews?: readonly FileOverlayPanelView[] | undefined;
 	readonly breadcrumbs: FileOverlayBreadcrumbs;
 	/** Source Control's changes, from the File Bar's chunk; null until it loads a session's. */
 	readonly changes: FileOverlayChanges | null;
@@ -566,11 +596,6 @@ export interface FileOverlayHostProps {
 	/** Applies an event to the shown overlay and runs the effects it returns. */
 	readonly dispatch: (event: FileOverlayEvent) => void;
 	readonly editor: FileOverlayEditorHost;
-	/**
-	 * The File Bar's side of the terminal area. Moving it shifts the terminal area without resizing
-	 * it, so the overlay measures what it lies over again.
-	 */
-	readonly fileBarPosition: 'left' | 'right';
 	/** Changes how diffs show, which every Workspace's overlay shares, and keeps it. */
 	readonly changeDiffView: (change: Partial<FileOverlayDiffView>) => void;
 	/** How diffs show. */
@@ -581,48 +606,23 @@ export interface FileOverlayHostProps {
 	readonly gitDecorations: FileOverlayGitDecorations | null;
 	/** Takes files dropped on the overlay's frame, which open in it; null where nothing drops there. */
 	readonly frameDrop: FileOverlayFrameDrop | null;
+	readonly layout: FileOverlayFrameLayout | FileOverlayWindowLayout;
 	/** The platform whose pointer and key conventions the overlay follows. */
 	readonly platform: KeyboardShortcutPlatform;
-	/** Keeps where a drag left picture-in-picture, which every Workspace's overlay shares. */
-	readonly movePip: (position: FileOverlayPipPosition) => void;
-	/**
-	 * Hears where picture-in-picture shows each time that changes, and null while it shows nowhere,
-	 * so the Workbench's own cards at its corner can stand beyond it.
-	 */
-	readonly onPipPlace?: ((place: FileOverlayPipPlace | null) => void) | undefined;
-	/** Where picture-in-picture shows; null places it at the terminal area's bottom-right corner. */
-	readonly pipPosition: FileOverlayPipPosition | null;
-	/** How large picture-in-picture shows; null lets the terminal area's size decide. */
-	readonly pipSize: FileOverlayPipSize | null;
 	/** Receives how the Workbench gives the keys to the overlay. */
 	readonly ref?: Ref<FileOverlayHandle> | undefined;
-	readonly regions: FileOverlayRegionElements;
 	/** Git's blame, which the info row starts with; null until the File Bar serves a session. */
 	readonly renderBlame: FileOverlayRenderBlame | null;
 	/** The Search view's replacements, which replace previews show; null without the File Bar's. */
 	readonly replacePreviews: FileOverlayReplacePreviews | null;
-	/** Keeps where and how large a resize left picture-in-picture, which every Workspace's overlay shares. */
-	readonly resizePip: (position: FileOverlayPipPosition, size: FileOverlayPipSize) => void;
 	/**
 	 * Gives the keys back as the overlay closes with them: to the control that last brought it up, if
 	 * that control still shows, else to the current terminal.
 	 */
 	readonly returnFocus: () => void;
-	/**
-	 * Takes drops on the scrim, which covers the current terminal, as a drop on that terminal; null
-	 * where nothing drops there.
-	 */
-	readonly scrimDrop: PointerDropTarget | null;
 	readonly shortcutLabels: FileOverlayShortcutLabels;
-	/** Whether the Sidebar shows docked, which left-expand covers. */
-	readonly sidebarDocked: boolean;
 	/** The shown Workspace's overlay. */
 	readonly store: FileOverlayStore;
-	/**
-	 * Whether the File Bar shows over the terminal area rather than docked, where it covers the
-	 * overlay; showing it there shrinks the overlay, so it covers picture-in-picture where they meet.
-	 */
-	readonly underFileBar: boolean;
 	/** The shown Workspace, which the overlay's open Action names. */
 	readonly workspaceId: string;
 }

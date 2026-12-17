@@ -4,8 +4,7 @@ import type { WorkbenchFocusRegion, WorkbenchFocusResolution } from './resolveWo
 export interface WorkbenchAreaFocusPosition {
 	/** The docked Area of Tabs focus is in, its Tab row included; null outside one. */
 	readonly docked: string | null;
-	/** The floating window focus is in, picture in picture included; null outside one. */
-	readonly floating: string | null;
+	/** The floating window is one region, whichever of the Tabs it holds has focus. */
 	readonly region: WorkbenchFocusRegion | null;
 }
 
@@ -20,15 +19,14 @@ type Stop =
 
 /**
  * The region cycle where a Session lays out Areas of Tabs, one Area at a time in the spec's order:
- * the sidebar, the layout's Areas in their order, the File Bar among them, then each floating
- * window, picture in picture included. A docked Area's Tab row is part of that Area, and the file
- * overlay comes just before the first docked Area, which it covers with the rest.
+ * the sidebar, then the layout's Areas in their order, the File Bar among them. A docked Area's Tab
+ * row is part of that Area, and the floating window, picture in picture included, comes just before
+ * the first docked Area, which it covers with the rest.
  */
 export function resolveWorkbenchAreaFocusTarget({
 	current,
 	direction,
 	exclusiveSurfaceActive,
-	floating,
 	layout,
 	overlay,
 	sidebar,
@@ -36,11 +34,9 @@ export function resolveWorkbenchAreaFocusTarget({
 	readonly current: WorkbenchAreaFocusPosition;
 	readonly direction: 'next' | 'previous';
 	readonly exclusiveSurfaceActive: boolean;
-	/** The shown Workspace's floating windows, in the order they opened. */
-	readonly floating: readonly string[];
 	/** The layout's stops that can take the keys, in the layout's order. */
 	readonly layout: readonly WorkbenchLayoutStop[];
-	/** Whether the file overlay shows. */
+	/** Whether the floating window shows, large or as picture in picture. */
 	readonly overlay: boolean;
 	/** Whether the sidebar shows. */
 	readonly sidebar: boolean;
@@ -58,7 +54,6 @@ export function resolveWorkbenchAreaFocusTarget({
 				: [area(stop.terminalContextId)];
 		}),
 		...(overlay && firstDocked < 0 ? [region('file-overlay')] : []),
-		...floating.map(area),
 	];
 	const dockedAt = (terminalContextId: string | null) =>
 		stops.findIndex((stop) =>
@@ -67,11 +62,7 @@ export function resolveWorkbenchAreaFocusTarget({
 				: stop.kind === 'area' && stop.terminalContextId === terminalContextId,
 		);
 	let at: number;
-	if (current.floating !== null) {
-		at = stops.findIndex(
-			(stop) => stop.kind === 'area' && stop.terminalContextId === current.floating,
-		);
-	} else if (current.region === 'terminal' || current.region === 'tab-strip') {
+	if (current.region === 'terminal' || current.region === 'tab-strip') {
 		at = dockedAt(current.docked);
 		if (at < 0) at = dockedAt(null);
 	} else {

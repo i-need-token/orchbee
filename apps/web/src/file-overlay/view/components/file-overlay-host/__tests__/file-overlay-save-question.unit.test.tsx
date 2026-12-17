@@ -16,6 +16,7 @@ import type {
 	FileOverlayBreadcrumbs,
 	FileOverlayCommands,
 	FileOverlayEditorHost,
+	FileOverlayFrameLayout,
 	FileOverlayHandle,
 } from '../../../file-overlay-contract';
 import { FileOverlayCloseDialog } from '../components/file-overlay-close-dialog/FileOverlayCloseDialog';
@@ -78,6 +79,27 @@ const NO_EDITOR: FileOverlayEditorHost = {
 	undoReplace: () => false,
 };
 
+/** Where the frame lies: over a terminal area of its own, with its elements in the document. */
+function frameLayout(): FileOverlayFrameLayout {
+	const element = (): HTMLElement => document.body.appendChild(document.createElement('div'));
+	return {
+		fileBarPosition: 'right',
+		kind: 'frame',
+		movePip: () => undefined,
+		pipPosition: null,
+		pipSize: null,
+		regions: {
+			root: { current: element() },
+			sidebar: { current: null },
+			terminalArea: element(),
+		},
+		resizePip: () => undefined,
+		scrimDrop: null,
+		sidebarDocked: false,
+		underFileBar: false,
+	};
+}
+
 /** The overlay with a tab for each path, those in `unsaved` with unsaved edits, and its save question. */
 function renderOverlay(paths: readonly string[], unsaved: readonly string[]) {
 	class TestResizeObserver {
@@ -103,6 +125,7 @@ function renderOverlay(paths: readonly string[], unsaved: readonly string[]) {
 	};
 	const returnFocus = vi.fn<() => void>();
 	const ports = { content, contentKeys: () => null, focusTerminal: () => undefined };
+	const layout = frameLayout();
 	const reference = createRef<FileOverlayHandle>();
 	const textEditor = createFileOverlayTextEditorSlot();
 	function Overlay(): ReactNode {
@@ -136,7 +159,7 @@ function renderOverlay(paths: readonly string[], unsaved: readonly string[]) {
 				textEditor={textEditor}
 				workspaceId='workspace'
 			>
-				<FileOverlayFrame drop={null} pip={null} />
+				<FileOverlayFrame drop={null} layout={layout} />
 				<FileOverlayCloseDialog />
 			</FileOverlayHostStoreProvider>
 		);

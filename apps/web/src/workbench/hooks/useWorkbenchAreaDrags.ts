@@ -70,9 +70,10 @@ interface UseWorkbenchAreaDragsOptions {
 /**
  * A window's drags of whole Tabs and Areas, absent without the Area commands. A Tab, or a Tab Group by
  * its name, that leaves its Tab row goes on with its name beside the pointer to the places that take
- * it, and a release there moves it through the Tab's move Action, as its Move to list does. A docked
- * Area dragged by its grip goes there with its name too, and a release moves or merges it through
- * the Area's Actions, as its Area menu does.
+ * it, and a release there moves it through the Tab's move Action, as its Move to list does. One from
+ * the floating window shrinks that window on its way. A docked Area dragged by its grip goes there
+ * with its name too, and a release moves or merges it through the Area's Actions, as its Area menu
+ * does.
  */
 export function useWorkbenchAreaDrags({
 	authority,
@@ -100,7 +101,6 @@ export function useWorkbenchAreaDrags({
 			event: React.PointerEvent<HTMLElement>,
 			watch?: WorkbenchAreaDragWatch,
 		): void => {
-			let endFloat: (() => void) | null = null;
 			let move: Promise<ActionResult<unknown>> | null = null;
 			const start = () => {
 				const workspace = workspaceOf(area);
@@ -157,13 +157,10 @@ export function useWorkbenchAreaDrags({
 					},
 					workspaceId,
 				};
-				endFloat = float.begin();
 				watch?.started();
 				return WORKBENCH_AREA_DRAG.carry(payload, label);
 			};
 			startPointerDrag(event.nativeEvent, event.currentTarget, start, () => {
-				endFloat?.();
-				endFloat = null;
 				watch?.ended(move);
 			});
 		},
@@ -186,10 +183,10 @@ export function useWorkbenchAreaDrags({
 				return false;
 			}
 			const whole = tabIds.length === tabs.length;
-			const floats = workspace.floatingTerminalContextIds?.includes(terminalContextId) === true;
+			const inFloatingWindow = workspace.floatingTerminalContextId === terminalContextId;
 			const payload: WorkbenchTabDragPayload = {
-				aloneInArea: whole && !floats,
-				aloneInWindow: whole && floats,
+				aloneInArea: whole && !inFloatingWindow,
+				inFloatingWindow,
 				move: (destination) => {
 					invoke(
 						WORKBENCH_ACTION_IDS.relocateTab,
@@ -220,8 +217,9 @@ export function useWorkbenchAreaDrags({
 			} catch {
 				// The pointer is gone; the window still hears its release.
 			}
-			const endFloat = float.begin();
+			const endFloat = inFloatingWindow ? null : float.begin();
 			const endHover = hover.begin(ownerDocument);
+			hover.leaveFloatingWindow(terminalContextId);
 			carryPointerDrag(
 				() =>
 					new PointerDragCarrier({
@@ -234,7 +232,7 @@ export function useWorkbenchAreaDrags({
 				ownerDocument,
 				(dropped) => {
 					if (root.hasPointerCapture(pointerId)) root.releasePointerCapture(pointerId);
-					endFloat();
+					endFloat?.();
 					endHover(dropped);
 				},
 			);

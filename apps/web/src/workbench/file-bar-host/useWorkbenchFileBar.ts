@@ -49,9 +49,7 @@ import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import {
 	buildFileBarAreaMenu,
 	buildFileBarRowMenu,
-	fileBarViewLabel,
 	showFileBarViewActionId,
-	type FileBarMenuSource,
 } from './file-bar-row-menu';
 import { TERMINAL_AREA_MINIMUM_WIDTH } from '../model/workbench-docked-layout';
 import { isUnclaimedEscape } from '../utils/isUnclaimedEscape';
@@ -94,11 +92,8 @@ interface ResizablePanelSize {
 	readonly inPixels: number;
 }
 
-/**
- * Where the File Bar shows: docked on a side of the terminal area, over it, floating in a window over
- * the layout, or nowhere.
- */
-type FileBarPlacement = FileBarPosition | 'floating' | 'hidden' | 'overlay';
+/** Where the File Bar shows: docked on a side of the terminal area, over it, or nowhere. */
+type FileBarPlacement = FileBarPosition | 'hidden' | 'overlay';
 
 function isDockedPlacement(placement: FileBarPlacement): boolean {
 	return placement === 'left' || placement === 'right';
@@ -108,10 +103,10 @@ function isDockedPlacement(placement: FileBarPlacement): boolean {
 interface WorkbenchFileBarContent {
 	readonly activeView: FileBarViewId;
 	/**
-	 * Its Area menu as it opens, which a button ending the toggles row shows: Float or Put back in
-	 * layout, the move to the other side and Hide; null in a floating window, whose own menu has it.
+	 * Its Area menu as it opens, which a button ending the toggles row shows: the move to the other
+	 * side and Hide.
 	 */
-	readonly areaMenu: (() => readonly FileBarRowMenuEntry[]) | null;
+	readonly areaMenu: () => readonly FileBarRowMenuEntry[];
 	/** Attaches the File Bar's landmark, which tells whether focus is inside the File Bar. */
 	readonly attachElement: (element: HTMLElement | null) => (() => void) | undefined;
 	/** The loaded column, or null while its chunk loads or after it failed to. */
@@ -198,14 +193,6 @@ interface WorkbenchFileBarOverlay extends WorkbenchFileBarContent {
 	readonly width: number;
 }
 
-/** The File Bar floating in a window over the layout. */
-interface WorkbenchFileBarFloating extends WorkbenchFileBarContent {
-	/** Shows its active view with the keys, as its window does when it restores from a card. */
-	readonly focus: () => void;
-	/** Its active view's name, which its window's picture in picture says. */
-	readonly viewName: string;
-}
-
 /** Source Control's part of the window, from the File Bar's chunk. */
 interface WorkbenchFileBarGitSession {
 	readonly Blame: FileBarModule['Blame'];
@@ -248,8 +235,6 @@ export interface WorkbenchFileBarView {
 	readonly findText: (pattern: string, at: TextSearchPlace | null) => void;
 	/** Shows the File Bar wherever it fits, its active view taking the keys. */
 	readonly focus: () => void;
-	/** Present while it floats in a window over the layout and shows in this window. */
-	readonly floating: WorkbenchFileBarFloating | null;
 	/**
 	 * Present from the load of the File Bar's chunk on, shown or hidden, so Git's questions for the
 	 * Workspace whose session the File Bar holds reach the window, and what Source Control told about
@@ -293,20 +278,11 @@ export interface WorkbenchFileBarLayoutPlace {
 	readonly areasMinimumWidth: number | null;
 	/** Whether an Area maximized over the layout covers its place too, so it steps aside meanwhile. */
 	readonly covered: boolean;
-	/** Whether it floats in a window over the layout, which needs no room to dock. */
-	readonly floats: boolean;
 	/**
 	 * Moves it to the other side of the layout; absent where the layout gives it no side of its own,
 	 * where the device's side setting places it and a move writes that setting.
 	 */
 	readonly moveTo: ((side: FileBarPosition) => Promise<ActionResult<void>>) | undefined;
-	/**
-	 * Floats it, or puts it back in the layout at the side it left, telling a refusal or failure
-	 * itself; absent where the layout gives it no place of its own.
-	 */
-	readonly relocate:
-		| ((destination: 'float' | 'layout', source: FileBarMenuSource) => void)
-		| undefined;
 	/** The side the layout gives it; null where the device's side setting places it. */
 	readonly side: FileBarPosition | null;
 	/**
@@ -562,9 +538,9 @@ export function useWorkbenchFileBar({
 	const [overlayOpen, setOverlayOpen] = React.useState(false);
 	// The mobile layout never docks it, whatever room the layout has.
 	// An Area maximized over the layout covers the File Bar's place too.
-	const { covered, floats } = layoutPlace;
+	const { covered } = layoutPlace;
 	const fits = roomToDock || areasMinimumWidth === null;
-	const stepsAside = !floats && (mobile || covered || !fits);
+	const stepsAside = mobile || covered || !fits;
 	// Losing the room to dock puts the docked File Bar aside, and regained room docks it again as it
 	// was left, as the Sidebar does across its docking width, while crossing the mobile width alone
 	// keeps it open in the other form, as it keeps the Sidebar; a surface opening over the content in
@@ -582,12 +558,10 @@ export function useWorkbenchFileBar({
 		setSurfacesSeen(surfacesOverContent);
 		if (surfacesOverContent) setOverlayOpen(false);
 	}
-	// Floating, it shows and hides as it does docked, in a window that needs no room.
 	const dockable = !stepsAside;
-	const docked = !floats && dockable && (visible || keptFromOverlay);
-	const floatingShown = floats && (visible || keptFromOverlay);
+	const docked = dockable && (visible || keptFromOverlay);
 	const overlayShown = stepsAside && overlayOpen;
-	const shown = docked || floatingShown || overlayShown;
+	const shown = docked || overlayShown;
 	// The File Bar kept from over the terminal area shows from then on as any shown File Bar does.
 	const keepShownFromOverlay = useMemoizedFn(() => {
 		setKeptFromOverlay(false);
@@ -799,18 +773,9 @@ export function useWorkbenchFileBar({
 		commit(keepFileBarToggle(current, view));
 		setViewFocusRequest((request) => request + 1);
 	});
-	const { relocate } = layoutPlace;
 	const areaMenuOptions = () => ({
 		formatMessage: (descriptor: MessageDescriptor) => intl.formatMessage(descriptor),
 		position,
-		// Where the layout gives it a place of its own, it floats from there and goes back there.
-		relocation:
-			relocate === undefined
-				? null
-				: {
-						floats,
-						relocate: (source: FileBarMenuSource) => relocate(floats ? 'layout' : 'float', source),
-					},
 		report: reportActionOutcome,
 		scope: actionScope,
 		shortcutLabelForAction,
@@ -1032,18 +997,16 @@ export function useWorkbenchFileBar({
 		root.addEventListener('focusin', onFocusIn);
 		return () => root.removeEventListener('focusin', onFocusIn);
 	}, [mobile, overlayShown, rootReference]);
-	// The File Bar mounts afresh in a floating window and back from one, so leaving a place drops its
-	// focus request, which would otherwise take focus there; only a request made as it shows from
-	// hiding survives. Docked as only its room goes, it opens over the layout at once, its views still
-	// mounted, and stays there if it has the keys.
+	// Leaving a place drops its focus request, which would otherwise take focus in the next one; only
+	// a request made as it shows from hiding survives. Docked as only its room goes, it opens over the
+	// layout at once, its views still mounted, and stays there if it has the keys.
 	let placement: FileBarPlacement = 'hidden';
 	if (docked) placement = position;
-	else if (floatingShown) placement = 'floating';
 	else if (overlayShown) placement = 'overlay';
 	const [placementForFocus, setPlacementForFocus] = React.useState(placement);
 	if (placementForFocus !== placement) {
 		const roomWent =
-			isDockedPlacement(placementForFocus) && visible && !floats && !mobile && !covered && !fits;
+			isDockedPlacement(placementForFocus) && visible && !mobile && !covered && !fits;
 		if (placement === 'hidden' && roomWent) setOverlayOpen(true);
 		if (placementForFocus !== 'hidden') setViewFocusRequest(0);
 		setPlacementForFocus(placement);
@@ -1065,7 +1028,7 @@ export function useWorkbenchFileBar({
 	}, [holdsKeys, placement, returnFocus, surfacesOverContent, takeKeysLeft]);
 	// The shown File Bar takes its place in the region cycle, where its active view takes the keys.
 	// A docked one behind a maximized Area keeps its place there, which restores the layout first.
-	const behindMaximized = !floats && !mobile && visible && layoutPlace.uncover !== undefined;
+	const behindMaximized = !mobile && visible && layoutPlace.uncover !== undefined;
 	const keysAfterUncover = React.useRef(false);
 	const restoreLayoutForKeys = useMemoizedFn(() => {
 		keysAfterUncover.current = true;
@@ -1188,7 +1151,7 @@ export function useWorkbenchFileBar({
 	};
 	const content = (): WorkbenchFileBarContent => ({
 		activeView: layout.activeView,
-		areaMenu: floats ? null : areaMenu,
+		areaMenu,
 		attachElement,
 		content: load.kind === 'ready' ? load.module.FileBarColumn : null,
 		explorerRequest,
@@ -1204,18 +1167,6 @@ export function useWorkbenchFileBar({
 		toggles,
 		viewFocusRequest,
 	});
-	if (floatingShown) {
-		return {
-			...base,
-			column: null,
-			floating: {
-				...content(),
-				focus: focusFileBar,
-				viewName: intl.formatMessage(fileBarViewLabel(layout.activeView)),
-			},
-			overlay: null,
-		};
-	}
 	if (docked) {
 		return {
 			...base,
@@ -1232,11 +1183,10 @@ export function useWorkbenchFileBar({
 				onRowPointerDown: move === undefined ? null : moveDrag.onRowPointerDown,
 				panelReference,
 			},
-			floating: null,
 			overlay: null,
 		};
 	}
-	if (!overlayShown) return { ...base, column: null, floating: null, overlay: null };
+	if (!overlayShown) return { ...base, column: null, overlay: null };
 	const overlayContent = {
 		...content(),
 		onKeyDown: onOverlayKeyDown,
@@ -1248,14 +1198,12 @@ export function useWorkbenchFileBar({
 		return {
 			...base,
 			column: null,
-			floating: null,
 			overlay: { ...overlayContent, fill: true, inlineEnd: 0, inlineStart: 0 },
 		};
 	}
 	return {
 		...base,
 		column: null,
-		floating: null,
 		overlay: {
 			...overlayContent,
 			fill: false,

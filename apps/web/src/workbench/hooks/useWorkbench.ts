@@ -108,7 +108,6 @@ import {
 import type { WorkbenchTabTitleEditorRequest } from '../actions/registerWorkbenchTabTitleAction';
 import type { WorkbenchPanelNameEditorRequest } from '../actions/registerWorkbenchPanelNameAction';
 import {
-	collectPanelLeaves,
 	findPanel,
 	panelTerminal,
 	type PanelContent,
@@ -116,12 +115,13 @@ import {
 import type { WorkbenchActionMenuEntry } from '../types/workbench-action-menu';
 import type { NameDialogBlankRule } from '../components/name-dialog/NameDialog';
 import { guardFileContentCloses } from '../model/guardFileContentCloses';
-import { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
-import { WorkbenchFloatingAreaPlaces } from '../model/WorkbenchFloatingAreaPlaces';
+import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import { WorkbenchAgentPanelViews } from '../model/WorkbenchAgentPanelViews';
 import { WorkbenchMaximizedAreas } from '../model/WorkbenchMaximizedAreas';
 import { useWorkbenchAreaFocus } from './useWorkbenchAreaFocus';
+import { useWorkbenchFloatingWindowFrame } from './useWorkbenchFloatingWindowFrame';
+import { useWorkbenchFloatingWindows } from './useWorkbenchFloatingWindows';
 import {
 	WorkbenchMoveMenu,
 	type WorkbenchContentMoveMenuTarget,
@@ -139,6 +139,7 @@ import type {
 } from '../model/WorkbenchProjectWorkspaceRuntime';
 import { findActiveTerminalFocusTarget } from '../utils/workbench-terminal-focus-target';
 import { hasWorkbenchExclusiveFocusSurface } from '../utils/workbench-focus-dom';
+import type { WorkbenchFloatingFrame } from '../types/workbench-floating-frame';
 import type { WorkbenchFocusRouting, WorkbenchFront } from '../types/workbench-focus-routing';
 import type {
 	WorkbenchAgentStartElsewhere,
@@ -280,8 +281,12 @@ interface WorkbenchActionConfirmationView {
 	readonly title: string;
 }
 
-/** What the Tab row of a floating Area of Tabs does, each by the Area's terminal context. */
-interface WorkbenchFloatingAreaTabs {
+/**
+ * What the Tab row of an Area of Tabs other than the first docked one does, by the Area: it arranges,
+ * selects, renames and closes its own Tabs, and a new Tab or a duplicate starts in it, as the keys act
+ * there once a press or focus is in its row.
+ */
+interface WorkbenchAreaTabs {
 	readonly change: (
 		terminalContextId: string,
 		...change: Parameters<TabStripChangeCallback>
@@ -290,41 +295,20 @@ interface WorkbenchFloatingAreaTabs {
 		terminalContextId: string,
 		...request: Parameters<TabStripCloseCallback>
 	) => ReturnType<TabStripCloseCallback>;
-	/** Closes the window with all its Tabs, asking first. */
-	readonly closeArea: (terminalContextId: string) => void;
-	/**
-	 * The window's own rows of its menu: its merge into the Area of Tabs in the layout, its dock where
-	 * it holds one Panel, and New terminal.
-	 */
-	readonly menu: (terminalContextId: string) => readonly WorkbenchActionMenuEntry[];
-	/** How each floating window shows in this window. */
-	readonly modes: WorkbenchFloatingAreaModes;
-	/** Where this device keeps each floating window. */
-	readonly places: WorkbenchFloatingAreaPlaces;
 	readonly rename: (terminalContextId: string, tabId: string) => void;
-	/**
-	 * Restores the window from picture in picture, in front and with the keys, as the region cycle
-	 * restores it on its turn.
-	 */
-	readonly restoreArea: (terminalContextId: string) => void;
+	/** Shows a Tab, and a floating window's Area in front of anything else the window holds. */
 	readonly select: (
 		terminalContextId: string,
 		...input: Parameters<TabStripSelectCallback>
 	) => ReturnType<TabStripSelectCallback>;
-	/** Shrinks the window to picture in picture. */
-	readonly shrinkArea: (terminalContextId: string) => void;
 }
 
-/**
- * What the Tab row of a docked Area of Tabs after the first does, by the Area: as a floating
- * window's, it arranges, selects, renames and closes its own Tabs, and a new Tab or a duplicate
- * starts in it, as the keys act there once a press or focus is in its row.
- */
-interface WorkbenchDockedAreaTabs {
-	readonly change: WorkbenchFloatingAreaTabs['change'];
-	readonly close: WorkbenchFloatingAreaTabs['close'];
-	readonly rename: WorkbenchFloatingAreaTabs['rename'];
-	readonly select: WorkbenchFloatingAreaTabs['select'];
+/** What a floating window does with its Area of Tabs as a whole, by the Area's terminal context. */
+interface WorkbenchFloatingAreas {
+	/** Closes the Area with all its Tabs, asking first. */
+	readonly closeArea: (terminalContextId: string) => void;
+	/** The window's own rows of its menu: Put back in layout and New terminal. */
+	readonly menu: (terminalContextId: string) => readonly WorkbenchActionMenuEntry[];
 }
 
 export interface WorkbenchView {
@@ -424,10 +408,17 @@ export interface WorkbenchView {
 	readonly onCloseTabs: TabStripCloseCallback;
 	/** Present when an authority decides the Tabs, which then show only as it answers. */
 	readonly onTabsChange: TabStripChangeCallback;
-	/** What the Tab row of a floating Area of Tabs, its window's title bar, does, by the Area. */
-	readonly floatingAreas: WorkbenchFloatingAreaTabs;
-	/** What the Tab row of each docked Area after the first does; the first's follows the route. */
-	readonly dockedAreaTabs: WorkbenchDockedAreaTabs;
+	/** What a floating window does with its Area of Tabs as a whole. */
+	readonly floatingAreas: WorkbenchFloatingAreas;
+	/** The shown Workspace's floating window as the frame over its layout; null without Areas. */
+	readonly floatingFrame: WorkbenchFloatingFrame | null;
+	/** How this window shows each Workspace's floating window. */
+	readonly floatingWindows: WorkbenchFloatingWindows;
+	/**
+	 * What the Tab rows of the docked Areas after the first and of the floating window do; the first
+	 * docked one's follows the route.
+	 */
+	readonly areaTabs: WorkbenchAreaTabs;
 	/** The menus and moves of whole Areas, and which docked Area this window maximizes. */
 	readonly areaLayout: WorkbenchAreaLayout;
 	/** Drags of whole Tabs and Areas; absent without the Area commands. */
@@ -436,8 +427,8 @@ export interface WorkbenchView {
 	readonly tabMoves: WorkbenchTabMoves | undefined;
 	/** The keyboard's Move to menu, and where a content of an Area can move. */
 	readonly contentMoves: WorkbenchContentMoves;
-	/** The active Workspace's floating Areas of Tabs, oldest first. */
-	readonly floatingTerminalContexts: readonly WorkbenchTerminalContext[];
+	/** The Area of Tabs in the active Workspace's floating window; null where none holds one. */
+	readonly floatingTerminalContext: WorkbenchTerminalContext | null;
 	/**
 	 * Gives the view of a file content the keys, where the focused Panel of the Area the keys act on
 	 * shows it, under the conditions a request from another Client gives a file the keys.
@@ -680,22 +671,12 @@ export function useWorkbench({
 		() => guardFileContentCloses(authority, projectWorkspaceRuntime),
 		[authority, projectWorkspaceRuntime],
 	);
-	const [floatingAreaModes] = React.useState(
-		() =>
-			new WorkbenchFloatingAreaModes(
-				() =>
-					new Set(
-						projectWorkspaceRuntime
-							.getSnapshot()
-							.workspaces.flatMap((workspace) => workspace.raisedTerminalContextIds ?? []),
-					),
-			),
-	);
+	const floatingWindows = useWorkbenchFloatingWindows(projectWorkspaceRuntime);
 	const [hiddenDockedAreas] = React.useState(() => new WorkbenchHiddenDockedAreas());
 	const authorityNotice = useWorkbenchAuthorityNotice(
 		guardedAuthority,
 		projectWorkspaceRuntime,
-		floatingAreaModes,
+		floatingWindows,
 		hiddenDockedAreas,
 		startAgentShortcutLabel,
 		otherMachines,
@@ -744,16 +725,6 @@ export function useWorkbench({
 						?.tabModel.getSnapshot().activeTabId ?? null) !== null),
 		);
 	});
-	const shownFloatingAreas = useMemoizedFn((): readonly string[] => {
-		const { activeLocation, workspaces } = projectWorkspaceRuntime.getSnapshot();
-		const workspace =
-			activeLocation.kind === 'workspace'
-				? workspaces.find(({ id }) => id === activeLocation.workspaceId)
-				: undefined;
-		return (workspace?.floatingTerminalContextIds ?? []).filter(
-			(id) => projectWorkspaceRuntime.getTerminalContext(id) !== null,
-		);
-	});
 	// What the focused Panel of the Area the keys act on shows, where Areas lay Panels out.
 	const focusedPanelContent = (): PanelContent | null => {
 		if (!areasLaidOut) return null;
@@ -782,8 +753,8 @@ export function useWorkbench({
 		() => ({ focus: focusFileContent, resolve: resolveContentFocusTarget }),
 		[focusFileContent, resolveContentFocusTarget],
 	);
-	// The region cycle reaches an Area of Tabs as a whole: in front, a picture in picture restored,
-	// and then the keys go to what its focused Panel shows.
+	// The region cycle reaches an Area of Tabs as a whole: it shows, and then the keys go to what its
+	// focused Panel shows.
 	const enterArea = useMemoizedFn((terminalContextId: string | null): void => {
 		projectWorkspaceRuntime.showArea(terminalContextId);
 		projectWorkspaceRuntime.focusArea(terminalContextId);
@@ -793,12 +764,11 @@ export function useWorkbench({
 			areasLaidOut
 				? {
 						enter: enterArea,
-						floating: shownFloatingAreas,
 						focused: () => projectWorkspaceRuntime.getFocusedArea(),
 						layout: layoutStops,
 					}
 				: undefined,
-		[areasLaidOut, enterArea, layoutStops, projectWorkspaceRuntime, shownFloatingAreas],
+		[areasLaidOut, enterArea, layoutStops, projectWorkspaceRuntime],
 	);
 	const focusRouting = useWorkbenchFocusRouting({
 		areas: focusAreas,
@@ -928,15 +898,15 @@ export function useWorkbench({
 	const [searchRecent, setSearchRecent] = React.useState<readonly string[]>(() =>
 		shownWorkspaceId === null ? [] : [workbenchSearchWorkspaceResultId(shownWorkspaceId)],
 	);
-	// The shown Workspace's floating Areas of Tabs, as this window has their terminal contexts.
-	const floatingTerminalContextIds =
+	// The Area of Tabs in the shown Workspace's floating window, as this window has its context.
+	const floatingTerminalContextId =
 		shownWorkspaceId === null
 			? undefined
-			: findWorkbenchWorkspace(projectWorkspaceState, shownWorkspaceId)?.floatingTerminalContextIds;
-	const floatingTerminalContexts = (floatingTerminalContextIds ?? []).flatMap((id) => {
-		const context = projectWorkspaceRuntime.getTerminalContext(id);
-		return context === null ? [] : [context];
-	});
+			: findWorkbenchWorkspace(projectWorkspaceState, shownWorkspaceId)?.floatingTerminalContextId;
+	const floatingTerminalContext =
+		floatingTerminalContextId === undefined
+			? null
+			: projectWorkspaceRuntime.getTerminalContext(floatingTerminalContextId);
 	const [notedWorkspaceId, setNotedWorkspaceId] = React.useState(shownWorkspaceId);
 	if (notedWorkspaceId !== shownWorkspaceId) {
 		setNotedWorkspaceId(shownWorkspaceId);
@@ -1168,29 +1138,10 @@ export function useWorkbench({
 		);
 		return { kind: 'unchanged' };
 	};
-	// A floating Area's Tab row arranges, selects, renames and closes its own Tabs; a new Tab or a
-	// duplicate starts in the docked Area's row.
-	const changeFloatingTabs = useMemoizedFn<
+	const closeAreaTabs = useMemoizedFn<
 		void,
-		Parameters<WorkbenchFloatingAreaTabs['change']>,
-		ReturnType<WorkbenchFloatingAreaTabs['change']>
-	>((terminalContextId, context, change) => {
-		switch (change.kind) {
-			case 'tab-created-in-new-group':
-			case 'tabs-duplicated':
-				return { kind: 'unsupported' };
-			default:
-				return authorityNotice.authority.change(context, {
-					change,
-					terminalContextId,
-					type: 'tabs-changed',
-				});
-		}
-	});
-	const closeFloatingTabs = useMemoizedFn<
-		void,
-		Parameters<WorkbenchFloatingAreaTabs['close']>,
-		ReturnType<WorkbenchFloatingAreaTabs['close']>
+		Parameters<WorkbenchAreaTabs['close']>,
+		ReturnType<WorkbenchAreaTabs['close']>
 	>((terminalContextId, context, request) =>
 		context.signal.aborted
 			? { kind: 'cancelled' }
@@ -1199,89 +1150,30 @@ export function useWorkbench({
 	const closeFloatingArea = useMemoizedFn((terminalContextId: string) => {
 		actions.invoke(WORKBENCH_ACTION_IDS.closeFloatingArea, { terminalContextId }, 'button');
 	});
-	const shrinkFloatingArea = useMemoizedFn((terminalContextId: string) => {
-		actions.invoke(WORKBENCH_ACTION_IDS.shrinkFloatingArea, { terminalContextId }, 'button');
-	});
-	const restoreFloatingArea = useMemoizedFn((terminalContextId: string) => {
-		enterArea(terminalContextId);
-		focusRouting.requestTerminalFocus();
-	});
-	const renameFloatingTab = useMemoizedFn((terminalContextId: string, tabId: string) => {
+	const renameAreaTab = useMemoizedFn((terminalContextId: string, tabId: string) => {
 		actions.invoke(
 			WORKBENCH_ACTION_IDS.setTabTitle,
 			{ kind: 'open', tabId, terminalContextId },
 			'context-menu',
 		);
 	});
-	const selectFloatingTab = useMemoizedFn<
-		void,
-		Parameters<WorkbenchFloatingAreaTabs['select']>,
-		ReturnType<WorkbenchFloatingAreaTabs['select']>
-	>((terminalContextId, _context, input) => {
-		const area = projectWorkspaceRuntime.getTerminalContext(terminalContextId);
-		if (area === null) return ACTIVE_TAB_UNAVAILABLE;
-		area.tabModel.selectTab(input.tabId);
-		return { kind: 'completed' };
-	});
-	// Put back in layout and Merge into each docked Area, then Dock to current Tab for one Panel.
 	const floatingAreaMenu = useMemoizedFn(
-		(terminalContextId: string): readonly WorkbenchActionMenuEntry[] => {
-			const workspace = projectWorkspaceRuntime
-				.getSnapshot()
-				.workspaces.find(
-					(each) => each.floatingTerminalContextIds?.includes(terminalContextId) === true,
-				);
-			if (workspace === undefined) return [];
-			const docked = projectWorkspaceRuntime
-				.getTerminalContext(projectWorkspaceRuntime.getCurrentDockedArea(workspace))
-				?.tabModel.getSnapshot();
-			const dockedTab =
-				docked?.tabs.find((tab) => tab.id === docked.activeTabId) ?? docked?.tabs[0];
-			const [tab, ...otherTabs] =
-				projectWorkspaceRuntime
-					.getTerminalContext(terminalContextId)
-					?.panelWorkspaceStore.getSnapshot().tabs ?? [];
-			const onePanel =
-				tab !== undefined && otherTabs.length === 0 && collectPanelLeaves(tab.root).length === 1;
-			const areaRows: readonly WorkbenchActionMenuEntry[] = [
-				...areaLayout.floatingRows(terminalContextId),
-				...(onePanel &&
-				dockedTab !== undefined &&
-				authorityNotice.authority.changeAreas !== undefined
-					? [
-							{
-								icon: 'panels',
-								id: 'dock-floating-window',
-								kind: 'command',
-								label: intl.formatMessage(workbenchMessages.floatingWindowDock),
-								onSelect: () =>
-									actions.invoke(
-										WORKBENCH_ACTION_IDS.dockFloatingArea,
-										{ terminalContextId },
-										'menu',
-									),
-							} as const,
-						]
-					: []),
-			];
-			return [
-				...areaRows,
-				{
-					icon: 'add',
-					id: 'new-floating-terminal',
-					kind: 'command',
-					label: intl.formatMessage(workbenchMessages.floatingWindowNewTerminal),
-					onSelect: () =>
-						actions.invoke(
-							WORKBENCH_ACTION_IDS.createTerminal,
-							{ groupId: null, terminalContextId },
-							'menu',
-						),
-				},
-			];
-		},
+		(terminalContextId: string): readonly WorkbenchActionMenuEntry[] => [
+			...areaLayout.floatingRows(terminalContextId),
+			{
+				icon: 'add',
+				id: 'new-floating-terminal',
+				kind: 'command',
+				label: intl.formatMessage(workbenchMessages.floatingWindowNewTerminal),
+				onSelect: () =>
+					actions.invoke(
+						WORKBENCH_ACTION_IDS.createTerminal,
+						{ groupId: null, terminalContextId },
+						'menu',
+					),
+			},
+		],
 	);
-	const [floatingAreaPlaces] = React.useState(() => new WorkbenchFloatingAreaPlaces(storage));
 	const [contentMoveMenu] = React.useState(
 		() => new WorkbenchMoveMenu<WorkbenchContentMoveMenuTarget>(),
 	);
@@ -1294,11 +1186,11 @@ export function useWorkbench({
 		() => new WorkbenchAgentPanelViews(storage, () => mobileLayout.current),
 	);
 	const [floatDrop] = React.useState(() => new WorkbenchFloatDrop());
-	const returnDragKeys = useMemoizedFn(() => {
+	const giveAreaKeys = useMemoizedFn(() => {
 		focusRouting.requestTerminalFocus();
 	});
 	const [dragHover] = React.useState(
-		() => new WorkbenchDragHover(projectWorkspaceRuntime, floatingAreaModes, returnDragKeys),
+		() => new WorkbenchDragHover(projectWorkspaceRuntime, floatingWindows, giveAreaKeys),
 	);
 	const contentMoves = React.useMemo<WorkbenchContentMoves>(
 		() => ({
@@ -1310,31 +1202,9 @@ export function useWorkbench({
 		}),
 		[contentMoveMenu, dragHover, floatDrop, projectWorkspaceRuntime],
 	);
-	const floatingAreas = React.useMemo<WorkbenchFloatingAreaTabs>(
-		() => ({
-			change: changeFloatingTabs,
-			close: closeFloatingTabs,
-			closeArea: closeFloatingArea,
-			menu: floatingAreaMenu,
-			modes: floatingAreaModes,
-			places: floatingAreaPlaces,
-			rename: renameFloatingTab,
-			restoreArea: restoreFloatingArea,
-			select: selectFloatingTab,
-			shrinkArea: shrinkFloatingArea,
-		}),
-		[
-			changeFloatingTabs,
-			closeFloatingArea,
-			closeFloatingTabs,
-			floatingAreaMenu,
-			floatingAreaModes,
-			floatingAreaPlaces,
-			renameFloatingTab,
-			restoreFloatingArea,
-			selectFloatingTab,
-			shrinkFloatingArea,
-		],
+	const floatingAreas = React.useMemo<WorkbenchFloatingAreas>(
+		() => ({ closeArea: closeFloatingArea, menu: floatingAreaMenu }),
+		[closeFloatingArea, floatingAreaMenu],
 	);
 	const closeTabs = useMemoizedFn<
 		void,
@@ -1379,7 +1249,7 @@ export function useWorkbench({
 		agentStartElsewhere,
 		authority: authorityNotice.authority,
 		contentMoveMenu,
-		floatingAreaModes,
+		floatingWindows,
 		hiddenDockedAreas,
 		maximizedAreas,
 		configuredCommandCatalog,
@@ -1660,8 +1530,8 @@ export function useWorkbench({
 		projectWorkspaceRuntime,
 		selectTab: navigation?.selectTab,
 	});
-	// A docked Area after the first chooses its Tabs in its own model, the route following only the
-	// first, while a plain choice hands the keyboard over as it does there.
+	// An Area after the first docked one chooses its Tabs in its own model, the route following only
+	// the first, while a plain choice hands the keyboard over as it does there.
 	const selectFocusedAreaTab = useMemoizedFn<
 		void,
 		Parameters<TabStripSelectCallback>,
@@ -1690,10 +1560,10 @@ export function useWorkbench({
 		projectWorkspaceRuntime,
 		selectTab: selectFocusedAreaTab,
 	});
-	const selectDockedAreaTab = useMemoizedFn<
+	const selectAreaTab = useMemoizedFn<
 		void,
-		Parameters<WorkbenchDockedAreaTabs['select']>,
-		ReturnType<WorkbenchDockedAreaTabs['select']>
+		Parameters<WorkbenchAreaTabs['select']>,
+		ReturnType<WorkbenchAreaTabs['select']>
 	>((terminalContextId, context, input) => {
 		if (
 			selectInFocusedArea === undefined ||
@@ -1701,13 +1571,14 @@ export function useWorkbench({
 		) {
 			return ACTIVE_TAB_UNAVAILABLE;
 		}
+		projectWorkspaceRuntime.showArea(terminalContextId);
 		projectWorkspaceRuntime.focusArea(terminalContextId);
 		return selectInFocusedArea(context, input);
 	});
-	const changeDockedAreaTabs = useMemoizedFn<
+	const changeAreaTabs = useMemoizedFn<
 		void,
-		Parameters<WorkbenchDockedAreaTabs['change']>,
-		ReturnType<WorkbenchDockedAreaTabs['change']>
+		Parameters<WorkbenchAreaTabs['change']>,
+		ReturnType<WorkbenchAreaTabs['change']>
 	>((terminalContextId, context, change) => {
 		switch (change.kind) {
 			case 'tab-created-in-new-group':
@@ -1722,14 +1593,14 @@ export function useWorkbench({
 				});
 		}
 	});
-	const dockedAreaTabs = React.useMemo<WorkbenchDockedAreaTabs>(
+	const areaTabs = React.useMemo<WorkbenchAreaTabs>(
 		() => ({
-			change: changeDockedAreaTabs,
-			close: closeFloatingTabs,
-			rename: renameFloatingTab,
-			select: selectDockedAreaTab,
+			change: changeAreaTabs,
+			close: closeAreaTabs,
+			rename: renameAreaTab,
+			select: selectAreaTab,
 		}),
-		[changeDockedAreaTabs, closeFloatingTabs, renameFloatingTab, selectDockedAreaTab],
+		[changeAreaTabs, closeAreaTabs, renameAreaTab, selectAreaTab],
 	);
 	const requestLocationTerminalFocus = useMemoizedFn(
 		(targetLocation: WorkbenchActiveLocation): boolean => {
@@ -1896,9 +1767,9 @@ export function useWorkbench({
 	);
 	useWorkbenchAreaFocus(
 		projectWorkspaceRuntime,
-		floatingAreaModes,
-		floatingAreaPlaces,
+		floatingWindows,
 		shortcutScopeReference,
+		giveAreaKeys,
 	);
 
 	// The sidebar, the Tab bar and the panels skip renders whose inputs keep their identity, so the
@@ -2048,6 +1919,11 @@ export function useWorkbench({
 		sidebar.dismissTabList();
 		focusRouting.returnKeyboard();
 	});
+	const floatingFrame = useWorkbenchFloatingWindowFrame(
+		floatingWindows,
+		areasLaidOut ? shownWorkspaceId : null,
+		returnToTerminal,
+	);
 	const projectNavigationMessages = React.useMemo(
 		() => projectWorkbenchNavigationMessages(intl),
 		[intl],
@@ -2221,12 +2097,14 @@ export function useWorkbench({
 		createPanelTerminal,
 		onTabsChange: changeSharedTabs,
 		floatingAreas,
-		dockedAreaTabs,
+		floatingFrame,
+		floatingWindows,
+		areaTabs,
 		areaDrags,
 		areaLayout,
 		tabMoves,
 		contentMoves,
-		floatingTerminalContexts,
+		floatingTerminalContext,
 		focusFileContent,
 		getTabCreationAvailability,
 		onLayoutChanged: (_layout, meta) => {

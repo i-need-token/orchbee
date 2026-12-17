@@ -250,7 +250,7 @@ function follow(connection: ScriptedConnection) {
 	const ended = vi.fn<() => void>();
 	const stop = followServerTerminalLastLine(connection, BINDING, {
 		ended,
-		line: (line) => lines.push(line),
+		line: (line) => lines.push(line?.text ?? null),
 	});
 	return { ended, lines, stop };
 }

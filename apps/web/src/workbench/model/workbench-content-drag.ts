@@ -5,13 +5,14 @@ import type { WorkbenchContentDestination } from '../types/workbench-authority';
  * A whole Panel a drag carries from its title bar, by the place this window showed it at as the drag
  * began, as the places outside its Tab's layout read it: an Area's Tab row takes it as a new Tab, a
  * Panel of another Tab beside it, and any other Panel's title bar or middle as a new Tab after the
- * Tab its Area shows.
+ * Tab its Area shows. The Peek's page goes to the same places, from no place of the layout, so its
+ * identities are empty.
  */
 export interface WorkbenchPanelDragPayload {
 	/** Whether it is its Tab's only Panel, so the move closes that Tab. */
 	readonly aloneInTab: boolean;
-	/** Whether it is alone in a floating window of one Tab, so floating it would change nothing. */
-	readonly aloneInWindow: boolean;
+	/** Whether the floating window holds it already, so moving it there would change nothing. */
+	readonly inFloatingWindow: boolean;
 	/**
 	 * Whether its own Tab's layout still carries the drag and moves it among that Tab's Panels, which
 	 * then leave it to that layout; once a rest showed another Tab, the drag goes on by itself.

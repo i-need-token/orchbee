@@ -24,10 +24,7 @@ interface SharedTabCreationOptions {
 	readonly beginTerminalHandover: () => WorkbenchTerminalHandover;
 	readonly navigation?: WorkbenchNavigationPort | undefined;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
-	/**
-	 * A floating window's Area of Tabs to add the Tab to: the window shows the Tab, while the keyboard
-	 * and the Workspace shown stay as they are.
-	 */
+	/** The floating window's Area of Tabs to add the Tab to, which then takes the keys. */
 	readonly terminalContextId?: string | undefined;
 	readonly workspaceId?: string | undefined;
 }
@@ -132,7 +129,10 @@ export async function createSharedTab(
 		workbenchActiveLocationsEqual(origin, runtime.getSnapshot().activeLocation)
 	) {
 		tabModel.selectTab(tabId);
-		if (floatingTerminalContextId !== undefined) return { kind: 'completed' };
+		if (floatingTerminalContextId !== undefined) {
+			runtime.showArea(terminalContextId);
+			runtime.focusArea(terminalContextId);
+		}
 		if (
 			workspace !== undefined &&
 			(origin.kind !== 'workspace' || origin.workspaceId !== workspace.id)

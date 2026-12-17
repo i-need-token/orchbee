@@ -146,10 +146,9 @@ function renderPanel(
 			splitRight: 'Split right',
 			contentMoveRows: {
 				aloneInTab: 'Already alone in its Tab',
-				aloneInWindow: 'Already alone in a floating window',
 				area: 'New Tab in Area',
-				float: 'New floating window',
-				floatingWindow: 'Floating window',
+				float: 'Floating window',
+				inFloatingWindow: 'Already in the floating window',
 				intoTab: 'Into Tab',
 				layout: 'Layout',
 				newTab: 'New Tab',
@@ -157,8 +156,8 @@ function renderPanel(
 				place: ({ cell }) => cell,
 				workspace: 'Other Workspace',
 			},
-			floatPanel: 'Float Panel',
-			panelAlreadyFloating: 'Already a floating window',
+			floatPanel: 'Move to Floating Window',
+			panelAlreadyFloating: 'Already in the floating window',
 			contentDrop: {
 				newTab: 'Move to a new Tab',
 				splitAbove: 'Split Panel up',
@@ -175,7 +174,6 @@ function renderPanel(
 		panelDrag: {
 			draggingPanelId: options.dragging === true ? panel.id : null,
 			dropTarget: null,
-			emptiesWindow: false,
 			ghost: null,
 			previewRoot: options.dragging === true ? panel : null,
 			sourceRevision: null,

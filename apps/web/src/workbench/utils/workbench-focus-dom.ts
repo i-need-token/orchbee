@@ -37,12 +37,12 @@ export function resolveWorkbenchFocusRegionFromTarget(
 		: null;
 }
 
-/** The floating window, or its picture in picture, that holds `target`, by its Area of Tabs. */
+/** The floating window's Area of Tabs that holds `target`, its Tab row included, by its context. */
 export function resolveWorkbenchFloatingAreaFromTarget(target: EventTarget | null): string | null {
 	if (!(target instanceof Element)) return null;
 	return (
 		target
-			.closest('[data-slot="workbench-floating-window"], [data-slot="workbench-floating-pip"]')
+			.closest('[data-slot="workbench-floating-area"]')
 			?.getAttribute('data-terminal-context-id') ?? null
 	);
 }
@@ -83,8 +83,8 @@ export function resolveWorkbenchDockedAreaFromTarget(target: EventTarget | null)
 /**
  * The layout's stops in its order, given as the layout holds them, with the File Bar where it takes
  * the keys: in its place in the layout, docked, opened over the layout from there, or behind a
- * maximized Area; a floating File Bar, which the layout does not hold, stands at the side of the
- * layout its window is on. Without a document to read, it stands last.
+ * maximized Area. One the layout does not hold stands at the side it shows on, and last without a
+ * document to read.
  */
 export function orderWorkbenchLayoutStops(
 	root: ParentNode | null,
@@ -94,10 +94,10 @@ export function orderWorkbenchLayoutStops(
 	if (!fileBar) return stops.filter((stop) => stop.kind !== 'file-bar');
 	if (stops.some((stop) => stop.kind === 'file-bar')) return stops;
 	const fileBarStop: WorkbenchLayoutStop = { kind: 'file-bar' };
-	const window = root?.querySelector('[data-workbench-focus-region="file-bar"]') ?? null;
+	const shown = root?.querySelector('[data-workbench-focus-region="file-bar"]') ?? null;
 	const first = root?.querySelector('[data-slot="workbench-docked-area"]') ?? null;
-	if (window === null || first === null) return [...stops, fileBarStop];
-	return window.getBoundingClientRect().left < first.getBoundingClientRect().left
+	if (shown === null || first === null) return [...stops, fileBarStop];
+	return shown.getBoundingClientRect().left < first.getBoundingClientRect().left
 		? [fileBarStop, ...stops]
 		: [...stops, fileBarStop];
 }

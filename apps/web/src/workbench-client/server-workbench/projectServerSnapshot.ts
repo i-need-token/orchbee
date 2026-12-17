@@ -1,9 +1,5 @@
 import { workbenchTabMessages, type IntlShape } from '@orchbee/i18n';
-import {
-	listDockedAreaContexts,
-	type WorkbenchDockedArea,
-	type WorkbenchWorkspace,
-} from '../../project-workspace';
+import { listDockedAreaContexts, type WorkbenchDockedArea } from '../../project-workspace';
 import type {
 	WorkbenchPublication,
 	WorkbenchPublishedTab,
@@ -124,22 +120,14 @@ export function projectServerSnapshot(
 				workspace.layout === undefined
 					? undefined
 					: shownDockedLayout(projectDockedArea(workspace.layout.root), emptiedAreas);
-			const raised = (workspace.layout?.floating ?? []).flatMap((area) =>
-				area.kind === 'tabs' && area.raised === true ? [area.terminalContextId] : [],
-			);
+			const floating = floatingAreaContext(workspace.layout?.floating, emptiedAreas);
 			return {
 				directory: projectWorkspaceDirectory(workspace, directories),
-				floatingTerminalContextIds: (workspace.layout?.floating ?? []).flatMap((area) =>
-					area.kind === 'tabs' && !emptiedAreas.has(area.terminalContextId)
-						? [area.terminalContextId]
-						: [],
-				),
-				...projectFloatingFileBar(workspace.layout?.floating),
+				...(floating === undefined ? {} : { floatingTerminalContextId: floating }),
 				id: workspace.workspaceId,
 				...(layout === undefined ? {} : { layout }),
 				name: workspace.label,
 				projectId: workspace.projectId,
-				...(raised.length === 0 ? {} : { raisedTerminalContextIds: raised }),
 				// The first docked Area of Tabs the window shows.
 				terminalContextId:
 					(layout === undefined ? undefined : listDockedAreaContexts(layout)[0]) ??
@@ -183,16 +171,18 @@ function withoutDockedAreas(
 	}
 }
 
-/** A Workspace's File Bar while it floats, which goes back to the right unless it names a side. */
-function projectFloatingFileBar(
+/**
+ * The Area of Tabs of a Workspace's floating window, which the Server keeps to one; absent while its
+ * every Tab leaves in a close.
+ */
+function floatingAreaContext(
 	floating: FloatingAreas,
-): Pick<WorkbenchWorkspace, 'floatingFileBar'> {
+	emptied: ReadonlySet<string>,
+): string | undefined {
 	for (const area of floating ?? []) {
-		if (area.kind === 'file-bar') {
-			return { floatingFileBar: { areaId: area.areaId, side: area.side ?? 'right' } };
-		}
+		if (area.kind === 'tabs' && !emptied.has(area.terminalContextId)) return area.terminalContextId;
 	}
-	return {};
+	return undefined;
 }
 
 /** A Workspace's split tree, whose splits share their space evenly where they name no ratio. */

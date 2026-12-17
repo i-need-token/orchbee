@@ -1,7 +1,6 @@
 import type { FileBarMessageId } from '../en-US';
 
 export const zhCNFileBarMessages = {
-	'fileBar.actions.float': '将文件栏放成浮窗',
 	'fileBar.actions.focus': '聚焦到文件栏',
 	'fileBar.actions.focusOpenEditors': '聚焦到“打开的编辑器”视图',
 	'fileBar.actions.hide': '隐藏文件栏',

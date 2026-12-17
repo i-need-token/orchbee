@@ -53,12 +53,10 @@ export const WORKBENCH_ACTION_IDS = {
 	closeTabConfirmed: 'workbench.tab.close-confirmed',
 	closeTabSet: 'workbench.tab.set.close',
 	closeFloatingArea: 'workbench.floating.close',
-	dockFloatingArea: 'workbench.floating.dock',
 	floatPanel: 'workbench.panel.float',
 	movePanelToNewTab: 'workbench.panel.move-to-new-tab',
 	movePanelToTab: 'workbench.panel.move-to-tab',
 	mergeFloatingArea: 'workbench.floating.merge',
-	shrinkFloatingArea: 'workbench.floating.shrink',
 	moveActiveContent: 'workbench.panel.content.move',
 	moveContent: 'workbench.panel.content.move-to',
 	moveActiveTab: 'workbench.tab.move',
@@ -400,7 +398,7 @@ export type WorkbenchTabSetTargetInput =
 			readonly tabIds: readonly string[];
 			readonly terminalContextId: string;
 			/**
-			 * The whole that closes with every Tab of its context, a docked Area or a floating window,
+			 * The whole that closes with every Tab of its context, a docked Area or the floating window,
 			 * whose name the close question takes while the set still holds every Tab there.
 			 */
 			readonly whole?: 'area' | 'floating-window';
@@ -537,21 +535,13 @@ export type WorkbenchWebPageCreateInput =
 
 /**
  * Where the window's Peek moves its page into the shown Workspace: beside the Panel of the terminal
- * that opened it, or of the terminal `terminal` names, into a new Tab after that terminal's, or into
- * a new floating window over its own place, given as shares of the terminal area, which shrinks to
- * picture in picture for `pip`.
+ * that opened it, or of the terminal `terminal` names, into a new Tab after that terminal's, into the
+ * Workspace's floating window, or to the place a drag dropped it.
  */
 export type WorkbenchWebPeekMoveInput =
 	| { readonly terminal?: string | undefined; readonly to: 'beside' | 'new-tab' }
-	| {
-			readonly place: {
-				readonly height: number;
-				readonly left: number;
-				readonly top: number;
-				readonly width: number;
-			};
-			readonly to: 'float' | 'pip';
-	  };
+	| { readonly to: 'float' }
+	| { readonly destination: WorkbenchContentDestination; readonly to: 'place' };
 
 /** A web page and the machine it is to run on: `local` or a saved machine. */
 export interface WorkbenchWebPageMachineInput extends WorkbenchWebPageInput {
@@ -583,7 +573,7 @@ export interface WorkbenchBrowserProfileSignInsLeaveInput extends WorkbenchBrows
 	readonly contentIds: readonly string[];
 }
 
-/** A floating Area of Tabs, by its Terminal Context. */
+/** The floating window's Area of Tabs, by its Terminal Context. */
 export interface WorkbenchFloatingAreaInput {
 	readonly terminalContextId: string;
 }
@@ -620,7 +610,7 @@ export interface WorkbenchTerminalCreateInput {
 	readonly index?: number | undefined;
 	/** A saved launch profile to start with once, as the authority's Tab creation describes. */
 	readonly profile?: UserLaunchProfile | undefined;
-	/** The Area of Tabs the Tab joins at its end, such as a floating window; absent, the active one. */
+	/** The Area of Tabs the Tab joins at its end, such as the floating window's; absent, the active one. */
 	readonly terminalContextId?: string | undefined;
 }
 
@@ -724,12 +714,10 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.newProject]: ActionSignature<WorkbenchProjectNewInput>;
 	readonly [WORKBENCH_ACTION_IDS.createChildTerminal]: ActionSignature<WorkbenchChildTerminalCreateInput>;
 	readonly [WORKBENCH_ACTION_IDS.closeFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
-	readonly [WORKBENCH_ACTION_IDS.dockFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.floatPanel]: ActionSignature<WorkbenchPanelTargetInput>;
 	readonly [WORKBENCH_ACTION_IDS.movePanelToNewTab]: ActionSignature<WorkbenchPanelNewTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.movePanelToTab]: ActionSignature<WorkbenchPanelToTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.mergeFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
-	readonly [WORKBENCH_ACTION_IDS.shrinkFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.moveActiveContent]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.moveContent]: ActionSignature<WorkbenchContentMoveInput>;
 	readonly [WORKBENCH_ACTION_IDS.moveActiveTab]: ActionSignature<void>;
@@ -1445,8 +1433,6 @@ function parseAreaDestination(value: unknown): WorkbenchAreaDestination | null {
 	if (!isRecord(value)) return null;
 	const { direction, target } = value;
 	switch (value['kind']) {
-		case 'float':
-			return { kind: 'float' };
 		case 'layout':
 			return { kind: 'layout' };
 		case 'edge': {
@@ -1515,11 +1501,6 @@ export const workbenchWebPageInput: ActionInputValidation<WorkbenchWebPageInput>
 			: { success: false, code: 'expected-web-page-input' },
 };
 
-/** A share of the terminal area, from 0 to 1. */
-function isShare(value: unknown): value is number {
-	return typeof value === 'number' && value >= 0 && value <= 1;
-}
-
 /** Text on one line that would press no key of its own where it is typed. */
 const ONE_LINE = /^[^\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]*$/u;
 
@@ -1580,23 +1561,20 @@ export const workbenchWebPeekMoveInput: ActionInputValidation<WorkbenchWebPeekMo
 	parse: (input) => {
 		if (!isRecord(input)) return { success: false, code: 'expected-web-peek-move-input' };
 		const to = input['to'];
-		if (to === 'beside' || to === 'new-tab') {
-			const terminal = input['terminal'];
-			if (terminal === undefined) return { success: true, data: { to } };
-			return isId(terminal)
-				? { success: true, data: { terminal, to } }
-				: { success: false, code: 'expected-web-peek-move-input' };
+		if (to === 'float') return { success: true, data: { to } };
+		if (to === 'place') {
+			const destination = parseContentDestination(input['destination']);
+			return destination === null
+				? { success: false, code: 'expected-web-peek-move-input' }
+				: { success: true, data: { destination, to } };
 		}
-		const place = input['place'];
-		if ((to !== 'float' && to !== 'pip') || !isRecord(place)) {
+		if (to !== 'beside' && to !== 'new-tab') {
 			return { success: false, code: 'expected-web-peek-move-input' };
 		}
-		const height = place['height'];
-		const left = place['left'];
-		const top = place['top'];
-		const width = place['width'];
-		return isShare(height) && isShare(left) && isShare(top) && isShare(width)
-			? { success: true, data: { place: { height, left, top, width }, to } }
+		const terminal = input['terminal'];
+		if (terminal === undefined) return { success: true, data: { to } };
+		return isId(terminal)
+			? { success: true, data: { terminal, to } }
 			: { success: false, code: 'expected-web-peek-move-input' };
 	},
 };

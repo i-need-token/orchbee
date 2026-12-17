@@ -1,4 +1,4 @@
-/** Whether the place to float a dragged content or Panel shows, and whether a drop now floats it. */
+/** Whether the floating window's drop place shows, and whether a release now drops there. */
 export interface WorkbenchFloatDropState {
 	readonly lit: boolean;
 	readonly shown: boolean;
@@ -9,9 +9,9 @@ const SHOWN: WorkbenchFloatDropState = Object.freeze({ lit: false, shown: true }
 const LIT: WorkbenchFloatDropState = Object.freeze({ lit: true, shown: true });
 
 /**
- * The place at the top right of the terminal area where a drag of a content or a Panel in this
- * window drops to become a floating window. It shows while such a drag runs, and lights up while a
- * release would float what the drag carries: over the place itself, or anywhere with Alt held.
+ * The place where a drag of a whole Tab or a Panel in the layout drops into the Workspace's floating
+ * window. It shows while such a drag runs, and lights up while a release would move what the drag
+ * carries into that window: over the place itself, or anywhere with Alt held.
  */
 export class WorkbenchFloatDrop {
 	private state = HIDDEN;
@@ -27,7 +27,7 @@ export class WorkbenchFloatDrop {
 		};
 	};
 
-	/** A drag that can float what it carries started; the returned function ends it. */
+	/** A drag of what the floating window can take started; the returned function ends it. */
 	public readonly begin = (): (() => void) => {
 		this.drags += 1;
 		let ended = false;
@@ -40,7 +40,7 @@ export class WorkbenchFloatDrop {
 		};
 	};
 
-	/** Whether a release now would float what the drag carries. */
+	/** Whether a release now would move what the drag carries into the floating window. */
 	public readonly light = (lit: boolean): void => {
 		if (this.drags === 0) return;
 		this.set(lit ? LIT : SHOWN);

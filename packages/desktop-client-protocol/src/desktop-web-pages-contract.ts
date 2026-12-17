@@ -125,13 +125,20 @@ const DesktopWebPageBoundsSchema = z.strictObject({
  * One page the document shows: where, whether something of the document, such as a menu or a
  * floating Area, covers any of it, which the page itself would hide, and how tall the header is that
  * the document draws at the top of the page's place over a popup the page opened, which shows below
- * that header.
+ * that header. `picture` marks a covered page the document shows small as a picture that follows it.
  */
 const DesktopWebPageSlotSchema = z.strictObject({
 	bounds: DesktopWebPageBoundsSchema,
 	contentId: DesktopWebPageIdSchema,
 	covered: z.boolean(),
+	picture: z.boolean(),
 	popupHeaderHeight: z.number().min(0).max(256),
+});
+
+/** What stands in a covered page's place: exactly what it drew, or a smaller picture of it. */
+const DesktopWebPageStillImageSchema = z.strictObject({
+	bytes: z.custom<Uint8Array>((value) => value instanceof Uint8Array),
+	type: z.enum(['image/jpeg', 'image/png']),
 });
 
 /**
@@ -482,7 +489,7 @@ export const DesktopWebPagesMainMessageSchema = z.discriminatedUnion('type', [
 	}),
 	z.strictObject({
 		contentId: DesktopWebPageIdSchema,
-		image: z.custom<Uint8Array>((value) => value instanceof Uint8Array).nullable(),
+		image: DesktopWebPageStillImageSchema.nullable(),
 		popupId: DesktopWebPageNumberSchema.nullable(),
 		stillId: DesktopWebPageNumberSchema,
 		type: z.literal('desktop-web-page-still'),

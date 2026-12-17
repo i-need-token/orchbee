@@ -1,0 +1,256 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
+import * as React from 'react';
+
+import { runningPointerDrags, type PointerDropTarget } from '../../../../pointer-drag';
+import {
+	floatingFrameCover,
+	floatingFramePipBox,
+	type FloatingFrameMode,
+	type FloatingFrameModeEvent,
+	type FloatingFramePipPosition,
+	type FloatingFramePipSize,
+} from '../../../model';
+import type { FloatingFrameClose, FloatingFrameFocusRequest } from '../../floating-frame-contract';
+import {
+	useFloatingFrameDrop,
+	useFloatingFrameRegions,
+	type FloatingFrameRegionElements,
+} from '../../../hooks';
+import { FloatingFrameEdge } from './components/floating-frame-edge/FloatingFrameEdge';
+import { FloatingFramePip } from './components/floating-frame-pip/FloatingFramePip';
+import { FloatingFramePipEdges } from './components/floating-frame-pip-edges/FloatingFramePipEdges';
+import { useFloatingFrameCompactEditors } from './hooks/useFloatingFrameCompactEditors';
+import { useFloatingFrameEscape } from './hooks/useFloatingFrameEscape';
+import styles from './FloatingFrame.module.css';
+
+interface FloatingFrameProps {
+	/**
+	 * The frame's rows and content, which it keeps mounted whichever way it shows. Picture-in-picture
+	 * shows the content below its title, so they hide their rows meanwhile.
+	 */
+	readonly children: React.ReactNode;
+	readonly close: FloatingFrameClose;
+	/**
+	 * The content that picture-in-picture lays out at its own size: its editors and images turn
+	 * compact there, and it hears the wheel turned over it. Null where picture-in-picture shows no
+	 * more than a picture of the content.
+	 */
+	readonly contentReference: React.RefObject<HTMLElement | null> | null;
+	readonly dispatch: (event: FloatingFrameModeEvent) => void;
+	/** Whether a drag over the frame would drop on the whole of it, which lights it up. */
+	readonly dropLit?: boolean | undefined;
+	/**
+	 * The File Bar's side of the terminal area. Moving it shifts the terminal area without resizing
+	 * it, so the frame measures what it lies over again.
+	 */
+	readonly fileBarPosition: 'left' | 'right';
+	/** Gives the keys to what the frame shows, once picture-in-picture is restored. */
+	readonly focusContent: () => void;
+	/** The asks for the keys, which picture-in-picture's shield takes while it shows. */
+	readonly focusRequest: FloatingFrameFocusRequest;
+	/** Gives the keys to the terminal behind the frame, as Esc in picture-in-picture does. */
+	readonly focusTerminal: () => void;
+	/** The name of the region the frame is. */
+	readonly label: string;
+	readonly mode: FloatingFrameMode;
+	/** Keeps where a drag left picture-in-picture. */
+	readonly movePip: (position: FloatingFramePipPosition) => void;
+	readonly onFocus?: React.FocusEventHandler<HTMLElement> | undefined;
+	/** Hears the frame's element as it comes and goes. */
+	readonly onFrame?: ((frame: HTMLElement | null) => void) | undefined;
+	/** Where picture-in-picture shows; null places it at the terminal area's bottom-right corner. */
+	readonly pipPosition: FloatingFramePipPosition | null;
+	/** How large picture-in-picture shows; null lets the terminal area's size decide. */
+	readonly pipSize: FloatingFramePipSize | null;
+	/** What picture-in-picture says it shows, with room at its end for the controls over it. */
+	readonly pipTitle: React.ReactNode;
+	readonly regions: FloatingFrameRegionElements;
+	/** Keeps where and how large a resize left picture-in-picture. */
+	readonly resizePip: (position: FloatingFramePipPosition, size: FloatingFramePipSize) => void;
+	/** The name of picture-in-picture, whose activation shows the frame again. */
+	readonly restoreLabel: string;
+	/** Gives the keys back as the frame goes away with them, as when what it holds closes. */
+	readonly returnFocus: () => void;
+	/** Takes drops on the scrim, for what it covers; null where nothing drops there. */
+	readonly scrimDrop: PointerDropTarget | null;
+	/** Whether the Sidebar shows docked, which left-expand covers. */
+	readonly sidebarDocked: boolean;
+	/**
+	 * Whether the File Bar shows over the terminal area rather than docked, where it covers the
+	 * frame; showing it there shrinks the frame, so it covers picture-in-picture where they meet.
+	 */
+	readonly underFileBar: boolean;
+}
+
+/** Which side of the middle of the cover picture-in-picture is on along one axis: -1, 0 or 1. */
+function pipSide(start: number, size: number, coverStart: number, coverSize: number): number {
+	return Math.sign(start + size / 2 - (coverStart + coverSize / 2));
+}
+
+/**
+ * A frame over the Workbench, outside its layout, so the terminal area keeps its size: a region
+ * landmark, never a dialog, since the rest of the window stays operable. While it is open, the scrim
+ * dims the tier's cover below the 36px row and the frame sits inside it. What drops on the scrim
+ * drops on what it covers. While the window offers left-expand, the frame's left edge chooses between
+ * it and default. Shrunk, the same frame shows at picture-in-picture's box with everything around it
+ * operable, so its content stays mounted, under a title and a click shield, and the scrim fades out
+ * of the way. While a drag inside the window runs, picture-in-picture fades and lets it through to
+ * the places beneath; files dragged in from outside, which nothing beneath takes, still drop on it. A
+ * File Bar shown over the terminal area covers it, and picture-in-picture shows again where it was
+ * once that File Bar closes. Esc that nothing inside took shrinks the open frame.
+ */
+export function FloatingFrame({
+	children,
+	close,
+	contentReference,
+	dispatch,
+	dropLit = false,
+	fileBarPosition,
+	focusContent,
+	focusRequest,
+	focusTerminal,
+	label,
+	mode,
+	movePip,
+	onFocus,
+	onFrame,
+	pipPosition,
+	pipSize,
+	pipTitle,
+	regions,
+	resizePip,
+	restoreLabel,
+	returnFocus,
+	scrimDrop,
+	sidebarDocked,
+	underFileBar,
+}: FloatingFrameProps): React.ReactNode {
+	const { kind, leftExpandOffered, tier } = mode;
+	const shown = kind !== 'closed';
+	const measured = useFloatingFrameRegions(regions, sidebarDocked, fileBarPosition, shown);
+	// An ask the frame does not show for lapses, so that it cannot move the keys when it shows later.
+	// While the frame shows, its content or picture-in-picture takes the ask.
+	React.useLayoutEffect(() => {
+		if (focusRequest.count > 0 && !shown) focusRequest.take();
+	}, [focusRequest, shown]);
+	const [scrim, setScrim] = React.useState<HTMLDivElement | null>(null);
+	const scrimLit = useFloatingFrameDrop(scrimDrop, kind === 'open' ? scrim : null);
+	// Only picture-in-picture lets a running drag through; the open frame ignores drags.
+	const drags = runningPointerDrags(document);
+	const pipDragThrough = (): boolean => kind === 'pip' && drags.runs();
+	const dragThrough = React.useSyncExternalStore(drags.subscribe, pipDragThrough, pipDragThrough);
+	// A press on the scrim shrinks the frame to picture-in-picture and gives the terminal the keys. The
+	// scrim is gone before the press's mousedown, which would land on the Workbench root and blur the
+	// terminal again, so the press is cancelled.
+	const dismiss = useMemoizedFn((event: React.PointerEvent<HTMLDivElement>) => {
+		if (event.button !== 0) return;
+		event.preventDefault();
+		dispatch({ type: 'dismissed' });
+	});
+	const frameReference = React.useRef<HTMLElement | null>(null);
+	const attachFrame = useMemoizedFn((frame: HTMLElement | null) => {
+		const before = frameReference.current;
+		frameReference.current = frame;
+		onFrame?.(frame);
+		// The focused element leaves with the frame, and the next keys would go nowhere. The frame and
+		// what it holds are still in the document as it goes. A dismissal has given the terminal the
+		// keys already, so it finds no focus left to return.
+		if (frame === null && before?.contains(document.activeElement) === true) returnFocus();
+	});
+	const pip = kind === 'pip';
+	const present = shown && measured !== null;
+	useFloatingFrameEscape({ dispatch, focusTerminal, frameReference, present, shrunk: pip });
+	useFloatingFrameCompactEditors(present && pip ? contentReference : null);
+	if (!shown || measured === null) return null;
+	const cover = floatingFrameCover(measured, tier);
+	const pipBox = floatingFramePipBox(measured, pipPosition, pipSize);
+	const edgeTier =
+		pip || tier === 'full' || !leftExpandOffered || measured.sidebar === null ? null : tier;
+	// Each child keeps its place whichever mode shows, so the frame and its content stay mounted.
+	return (
+		<div
+			className={styles['layer']}
+			data-drag-through={dragThrough || undefined}
+			data-mode={kind}
+			data-slot='floating-frame-layer'
+			data-tier={tier}
+			data-under-file-bar={underFileBar || undefined}
+			style={
+				{
+					'--ob-comp-floating-frame-cover-block-size': `${cover.height}px`,
+					'--ob-comp-floating-frame-cover-block-start': `${cover.top}px`,
+					'--ob-comp-floating-frame-cover-inline-size': `${cover.width}px`,
+					'--ob-comp-floating-frame-cover-inline-start': `${cover.left}px`,
+					'--ob-comp-floating-frame-pip-block-side': pipSide(
+						pipBox.top,
+						pipBox.height,
+						cover.top,
+						cover.height,
+					),
+					'--ob-comp-floating-frame-pip-block-size': `${pipBox.height}px`,
+					'--ob-comp-floating-frame-pip-block-start': `${pipBox.top}px`,
+					'--ob-comp-floating-frame-pip-inline-side': pipSide(
+						pipBox.left,
+						pipBox.width,
+						cover.left,
+						cover.width,
+					),
+					'--ob-comp-floating-frame-pip-inline-size': `${pipBox.width}px`,
+					'--ob-comp-floating-frame-pip-inline-start': `${pipBox.left}px`,
+				} satisfies React.CSSProperties
+			}
+		>
+			<div
+				aria-hidden='true'
+				className={styles['scrim']}
+				data-drop-target={scrimLit || undefined}
+				data-hidden={pip ? '' : undefined}
+				data-slot='floating-frame-scrim'
+				onPointerDown={dismiss}
+				ref={setScrim}
+			/>
+			<section
+				aria-label={label}
+				className={styles['frame']}
+				data-drop-target={dropLit || undefined}
+				data-pip={pip ? '' : undefined}
+				data-slot='floating-frame'
+				ref={attachFrame}
+				// A press where nothing takes focus keeps it in the open frame rather than letting the
+				// covered terminal take it; picture-in-picture's controls take their own.
+				tabIndex={pip ? undefined : -1}
+				onFocus={onFocus}
+			>
+				{children}
+				{pip ? (
+					<FloatingFramePip
+						box={pipBox}
+						close={close}
+						contentReference={contentReference}
+						dispatch={dispatch}
+						focusContent={focusContent}
+						focusRequest={focusRequest}
+						focusTerminal={focusTerminal}
+						frameReference={frameReference}
+						move={movePip}
+						regions={measured}
+						restoreLabel={restoreLabel}
+						title={pipTitle}
+					/>
+				) : null}
+			</section>
+			{/* Its sides and corners lie over its border, which the frame would clip. */}
+			{pip ? (
+				<FloatingFramePipEdges
+					box={pipBox}
+					frameReference={frameReference}
+					regions={measured}
+					resize={resizePip}
+				/>
+			) : null}
+			{edgeTier === null ? null : (
+				<FloatingFrameEdge dispatch={dispatch} regions={measured} tier={edgeTier} />
+			)}
+		</div>
+	);
+}

@@ -395,8 +395,8 @@ export interface WorkbenchHeldRestores {
 /** A file content to open in a Workspace, as `content.file.open` names it. */
 interface WorkbenchFileContentOpen {
 	/**
-	 * A new Tab of an Area of Tabs at `index`, a boundary among its Tabs, or at its end; or a new
-	 * floating Area of the Workspace.
+	 * A new Tab of an Area of Tabs at `index`, a boundary among its Tabs, or at its end; or of the
+	 * Workspace's floating window.
 	 */
 	readonly destination:
 		| { readonly kind: 'float' }
@@ -463,7 +463,7 @@ export type WorkbenchContentDestination =
 			readonly kind: 'new-tab';
 			readonly terminalContextId?: string | undefined;
 	  }
-	/** A new floating Area of the content's Workspace. */
+	/** The floating window of the content's Workspace. */
 	| { readonly kind: 'float' };
 
 /** An Area of a Workspace: an Area of Tabs by its terminal context, or the Workspace's File Bar. */
@@ -488,7 +488,7 @@ export type WorkbenchTabDestination =
 			readonly kind: 'new-area';
 			readonly target?: WorkbenchAreaReference | undefined;
 	  }
-	/** A new floating Area of the source's Workspace. */
+	/** The floating window of the source's Workspace. */
 	| { readonly kind: 'float' };
 
 /** Where a whole Area moves. */
@@ -499,8 +499,7 @@ export type WorkbenchAreaDestination =
 			readonly kind: 'edge';
 			readonly target?: WorkbenchAreaReference | undefined;
 	  }
-	| { readonly kind: 'float' }
-	/** A floating Area back into the layout. */
+	/** The floating window's Area back into the layout. */
 	| { readonly kind: 'layout' };
 
 /**
@@ -514,7 +513,7 @@ export type WorkbenchAreaChange =
 			readonly panelId: string;
 			readonly type: 'content-move';
 	  })
-	/** The whole Panel becomes a new floating Area of its Workspace, with one Tab. */
+	/** The whole Panel becomes a new Tab of its Workspace's floating window. */
 	| (WorkbenchAuthorityTabTarget & { readonly panelId: string; readonly type: 'panel-float' })
 	/** The whole Panel becomes a new Tab of that Area of Tabs, placed as a content's new Tab is. */
 	| (WorkbenchAuthorityTabTarget & {
@@ -586,7 +585,7 @@ export interface WorkbenchAuthority {
 	 */
 	readonly areaCommands?: boolean | undefined;
 	/**
-	 * Opens a file content in a Panel or a new floating Area; the same view on the same machine stays
+	 * Opens a file content in a Panel or the floating window; the same view on the same machine stays
 	 * where it is and is named instead. Offered only with the Area commands.
 	 */
 	readonly openFileContent?:

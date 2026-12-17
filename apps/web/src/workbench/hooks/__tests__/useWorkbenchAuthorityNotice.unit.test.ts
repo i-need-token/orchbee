@@ -28,7 +28,7 @@ import type {
 	WorkbenchAuthorityClosure,
 } from '../../types/workbench-authority';
 import type { WorkbenchWorktreeOutcome, WorkbenchWorktrees } from '../../types/workbench-worktrees';
-import { WorkbenchFloatingAreaModes } from '../../model/WorkbenchFloatingAreaModes';
+import { WorkbenchFloatingWindows } from '../../model/WorkbenchFloatingWindows';
 import { WorkbenchHiddenDockedAreas } from '../../model/WorkbenchHiddenDockedAreas';
 import { useWorkbenchAuthorityNotice } from '../useWorkbenchAuthorityNotice';
 
@@ -108,7 +108,7 @@ function closeShown(
 			useWorkbenchAuthorityNotice(
 				authority,
 				runtime,
-				new WorkbenchFloatingAreaModes(),
+				new WorkbenchFloatingWindows(),
 				new WorkbenchHiddenDockedAreas(),
 			),
 		{
@@ -178,7 +178,7 @@ describe('useWorkbenchAuthorityNotice', () => {
 				useWorkbenchAuthorityNotice(
 					authority,
 					runtime,
-					new WorkbenchFloatingAreaModes(),
+					new WorkbenchFloatingWindows(),
 					new WorkbenchHiddenDockedAreas(),
 				),
 			{
@@ -289,7 +289,7 @@ describe('useWorkbenchAuthorityNotice', () => {
 					useWorkbenchAuthorityNotice(
 						authority,
 						runtime,
-						new WorkbenchFloatingAreaModes(),
+						new WorkbenchFloatingWindows(),
 						new WorkbenchHiddenDockedAreas(),
 					),
 				{
@@ -311,7 +311,7 @@ describe('useWorkbenchAuthorityNotice', () => {
 					useWorkbenchAuthorityNotice(
 						authority,
 						runtime,
-						new WorkbenchFloatingAreaModes(),
+						new WorkbenchFloatingWindows(),
 						new WorkbenchHiddenDockedAreas(),
 					),
 				{

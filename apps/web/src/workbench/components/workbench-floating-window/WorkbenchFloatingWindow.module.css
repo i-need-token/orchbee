@@ -1,0 +1,139 @@
+/* One row of tabs across the frame: its Area's, the own views' after them, then the title actions,
+   over one line that the Area's strip draws as its own where it lies. */
+.row {
+	position: relative;
+	display: flex;
+	height: var(--ob-comp-workbench-horizontal-chrome-height);
+	flex: none;
+	align-items: center;
+	background: var(--ob-sys-color-surface-raised);
+}
+
+.row::before {
+	position: absolute;
+	inset-block-end: 0;
+	inset-inline: 0;
+	height: var(--ob-ref-border-width-default);
+	background: var(--ob-sys-color-border-default);
+	content: '';
+	pointer-events: none;
+}
+
+/* Picture-in-picture says what it shows in its own title. The row keeps the size it has in the large
+   window meanwhile, so that its Tabs stand where they were once the window grows again. */
+.row[data-pip] {
+	position: absolute;
+	width: calc(
+		var(--ob-comp-floating-frame-cover-inline-size) - 2 * var(--ob-ref-space-6) - 2 *
+			var(--ob-ref-border-width-default)
+	);
+	visibility: hidden;
+}
+
+/* All the tabs together, in what the title actions leave of the row. */
+.tabs {
+	display: flex;
+	min-width: 0;
+	flex: 1;
+	align-self: stretch;
+	align-items: center;
+}
+
+/* The Area's Tabs take the row, whose blank space after the last of them has the window's menu. With
+   the own views' tabs after them, they take only their own width and are the ones that give way where
+   the row is too short: each of them narrows, while an own view's tab would be cut. */
+.areaTabs {
+	min-width: 0;
+	flex: 1;
+}
+
+.areaTabs[data-followed] {
+	flex: 0 1 auto;
+}
+
+.ownTabs {
+	display: flex;
+	min-width: 0;
+	flex: none;
+	align-self: stretch;
+}
+
+/* However many they are, they leave the Area the width of one Tab. */
+.ownTabs[data-present] {
+	max-width: calc(100% - 2 * var(--ob-ref-space-24));
+	flex: 1 0 auto;
+}
+
+.ownPipTitle {
+	display: contents;
+}
+
+.body {
+	position: relative;
+	min-height: 0;
+	flex: 1;
+	overflow: hidden;
+}
+
+/* Picture-in-picture's own title shows above the content. */
+.body[data-pip] {
+	margin-block-start: var(--ob-ref-size-control-sm);
+}
+
+.areaContent {
+	position: absolute;
+	display: flex;
+	flex-direction: column;
+	inset: 0;
+}
+
+/* Behind the own views it keeps its size, so that its terminals keep theirs. */
+.areaContent[data-behind] {
+	visibility: hidden;
+}
+
+/* A picture of the content: as large as it is in the large window, drawn smaller where
+   picture-in-picture shows the part of it that counts. */
+.areaContent[data-picture] {
+	inset: 0 auto auto 0;
+	width: calc(
+		var(--ob-comp-floating-frame-cover-inline-size) - 2 * var(--ob-ref-space-6) - 2 *
+			var(--ob-ref-border-width-default)
+	);
+	height: calc(
+		var(--ob-comp-floating-frame-cover-block-size) - 2 * var(--ob-ref-space-6) - 2 *
+			var(--ob-ref-border-width-default) - var(--ob-comp-workbench-horizontal-chrome-height)
+	);
+	transform: translate(
+			var(--ob-comp-workbench-floating-window-picture-inline-start),
+			var(--ob-comp-workbench-floating-window-picture-block-start)
+		)
+		scale(var(--ob-comp-workbench-floating-window-picture-scale));
+	transform-origin: 0 0;
+}
+
+.ownContent {
+	position: absolute;
+	inset: 0;
+}
+
+.ownContent[hidden] {
+	display: none;
+}
+
+/* The shown terminal's last line at its own size, over the picture's foot where the same line is too
+   small to read, spaced as the terminal spaces it and cut where picture-in-picture ends. */
+.lastLine {
+	position: absolute;
+	inset-block-end: 0;
+	inset-inline: 0;
+	box-sizing: border-box;
+	overflow: hidden;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-3);
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	background: var(--ob-sys-color-surface-raised);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-code-sm);
+	text-overflow: ellipsis;
+	white-space: pre;
+}

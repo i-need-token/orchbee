@@ -35,7 +35,7 @@ import {
 import { formatWorkbenchConfiguredCommandName } from '../model/workbench-configured-command-name';
 import { listClosedPanels } from '../model/listClosedPanels';
 import { workbenchWorktreeFailureDescriptor } from '../model/workbench-worktree-failure';
-import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
+import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type {
@@ -314,8 +314,8 @@ function sameWords(
 export function useWorkbenchAuthorityNotice(
 	authority: WorkbenchAuthority,
 	projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime,
-	/** How this window shows each floating window, whose terminals the person sees unless shrunk. */
-	floatingAreaModes: WorkbenchFloatingAreaModes,
+	/** How this window shows each Workspace's floating window, whose terminals show while it is large. */
+	floatingWindows: WorkbenchFloatingWindows,
 	/** The docked Areas this window keeps out of view, whose terminals the person does not see. */
 	hiddenDockedAreas: WorkbenchHiddenDockedAreas,
 	/** Start Agent's effective shortcut, which a not-found start names; absent while it has none. */
@@ -750,7 +750,7 @@ export function useWorkbenchAuthorityNotice(
 			const shown = new Set(
 				listShownTerminalPresentationIds(
 					projectWorkspaceRuntime,
-					floatingAreaModes,
+					floatingWindows,
 					hiddenDockedAreas,
 				),
 			);
@@ -763,13 +763,7 @@ export function useWorkbenchAuthorityNotice(
 		};
 		read();
 		return agentConfirmations.subscribe(read);
-	}, [
-		agentConfirmations,
-		floatingAreaModes,
-		hiddenDockedAreas,
-		projectWorkspaceRuntime,
-		setNotice,
-	]);
+	}, [agentConfirmations, floatingWindows, hiddenDockedAreas, projectWorkspaceRuntime, setNotice]);
 	const reportSessionSwitcherFailure = useMemoizedFn(
 		({ descriptor, values }: WorkbenchSessionSwitcherNotice) => {
 			setNotice(

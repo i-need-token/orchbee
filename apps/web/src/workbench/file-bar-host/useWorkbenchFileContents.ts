@@ -31,6 +31,7 @@ import {
 	collectPanelLeaves,
 	type PanelFileContent,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchPanelFile, WorkbenchPanelFileAttach } from '../types/workbench-panel-file';
@@ -48,6 +49,17 @@ import { hasWorkbenchExclusiveFocusSurface } from '../utils/workbench-focus-dom'
 
 type FileOpened = Extract<FileOverlayEvent, { readonly type: 'file-opened' }>;
 
+/** The content a Workspace's files open in for a look, with the place it opened at. */
+interface PreviewContent extends PanelPlace {
+	readonly contentId: string;
+}
+
+/** The Tab of the shown Workspace that shows its preview, and the file tab that Keep Open keeps. */
+interface WorkbenchFilePreview {
+	readonly fileTabId: string;
+	readonly tabId: string;
+}
+
 interface UseWorkbenchFileContentsOptions {
 	/**
 	 * Whether the Workspaces' files show as contents of their Panels, as an authority that serves the
@@ -59,6 +71,8 @@ interface UseWorkbenchFileContentsOptions {
 	 * says what it left undone.
 	 */
 	readonly closeContent: WorkbenchAuthority['close'];
+	/** A file this window opens into the floating window shows it large from the start. */
+	readonly floatingWindows: Pick<WorkbenchFloatingWindows, 'expect'>;
 	/** Gives the active tab's view the keyboard, while `stands` holds where it says when. */
 	readonly focusFiles: (stands?: () => boolean) => void;
 	/** The machine that holds a Workspace's files, by its id, or that runs a terminal, by its Presentation. */
@@ -152,11 +166,14 @@ interface WorkbenchFileContents {
 	readonly attach: WorkbenchPanelFileAttach;
 	/**
 	 * Opens a file the File Bar opened as a content of the Workspace and shows it: where it is open
-	 * already, else as a new Tab in the Area of Tabs of the Workspace that last showed a file in this
-	 * window, else in a new floating Area. Answers whether this window shows it in a Panel of the
+	 * already, else in the Area of Tabs of the Workspace that last showed a file in this window, else
+	 * in its floating window. There it takes a new Tab or, in preview, the one before it opened so, as
+	 * long as that one stands as it opened. Answers whether this window shows it in a Panel of the
 	 * active Workspace.
 	 */
 	readonly open: (workspaceId: string, event: FileOpened) => Promise<boolean>;
+	/** The active Workspace's preview; null while it has none. */
+	readonly preview: WorkbenchFilePreview | null;
 	/** The views of the Panels that show a file content, which the overlay draws; absent without Areas. */
 	readonly panelViews: readonly FileOverlayPanelView[] | undefined;
 }
@@ -245,6 +262,7 @@ function contentsKey(contents: readonly FileTabContentSync[]): string {
 export function useWorkbenchFileContents({
 	areas,
 	closeContent,
+	floatingWindows,
 	focusFiles,
 	machineOf,
 	notifications,
@@ -261,8 +279,20 @@ export function useWorkbenchFileContents({
 	const [panelFiles] = React.useState(() => new WorkbenchPanelFiles());
 	const synced = React.useRef(new Map<string, string>());
 	// By Workspace, the Area that last showed a file in this window, in the layout or floating, where
-	// the next file opens as a Tab of its own.
+	// the next file opens.
 	const lastFileAreas = React.useRef(new Map<string, string>());
+	// By Workspace, the content files open in for a look. Its tab says whether it still is: an edit,
+	// Keep Open and the setting that turns previews off keep it there.
+	const previews = React.useRef(new Map<string, PreviewContent>());
+	// What the Tab rows read of them, renewed with each change.
+	const [previewsShown, setPreviewsShown] = React.useState<ReadonlyMap<string, PreviewContent>>(
+		() => new Map(),
+	);
+	const previewsChanged = (): void => setPreviewsShown(new Map(previews.current));
+	// By Workspace, the open that runs, after which the next one finds what it left, and the last one
+	// asked for in preview.
+	const opening = React.useRef(new Map<string, Promise<boolean>>());
+	const lastPreviewOpen = React.useRef(new Map<string, FileOpened>());
 	// By content, what this window asked of a file content and the Session has not published yet.
 	const pending = React.useRef(new Map<string, PendingFileContent>());
 	// What the Panels' views read of them, renewed with each change.
@@ -280,7 +310,8 @@ export function useWorkbenchFileContents({
 	/**
 	 * Moves this window's tab of a file content another Client moved to another file, as a rename or
 	 * a Save As there does, to that file, where this window has no tab of it yet: the tab keeps its
-	 * unsaved text, so it stays listed unsaved, as VS Code moves a dirty working copy on a rename.
+	 * unsaved text, so it stays listed unsaved, as VS Code moves a dirty working copy on a rename. A
+	 * tab without any makes way for the other file's, as where that Client opened it in preview.
 	 */
 	const followMovedElsewhere = useMemoizedFn(
 		(id: string, panels: readonly PlacedPanel[], workspaceMachine: string) => {
@@ -296,19 +327,20 @@ export function useWorkbenchFileContents({
 			contentTabs.current.set(id, shown);
 			const store = registry.peek(id);
 			if (before === undefined || store === null) return;
-			const open = new Set(store.state.getState().tabs.tabs.map((tab) => tab.id));
+			const open = new Map(store.state.getState().tabs.tabs.map((tab) => [tab.id, tab]));
 			const moves = new Map<string | undefined, WorkbenchFileTabRetarget[]>();
 			for (const [contentId, tab] of shown) {
 				const earlier = before.get(contentId);
+				const held = earlier === undefined ? undefined : open.get(earlier.id);
 				const { input } = tab;
-				if (earlier === undefined || !open.has(earlier.id) || earlier.input.kind !== input.kind) {
+				if (earlier === undefined || held === undefined || earlier.input.kind !== input.kind) {
 					continue;
 				}
 				if (input.kind !== 'file' && input.kind !== 'search-file') continue;
 				const moved =
 					earlier.id === tab.id
 						? fileTabPath(earlier.input) !== fileTabPath(input)
-						: !open.has(tab.id);
+						: held.unsaved && !open.has(tab.id);
 				if (!moved) continue;
 				moves.set(tab.machine, [...(moves.get(tab.machine) ?? []), { id: earlier.id, input }]);
 			}
@@ -459,6 +491,39 @@ export function useWorkbenchFileContents({
 			void nameView(id, content, content.path, terminal, attempt);
 		}
 	};
+	/** Keeps a preview the person moved, gave a Panel beside it, pinned or named, as VS Code does. */
+	const keepMovedPreview = (
+		id: string,
+		panels: readonly PlacedPanel[],
+		workspaceMachine: string,
+	): void => {
+		const preview = previews.current.get(id);
+		if (preview === undefined) return;
+		const placed = panels.find(
+			({ panel: { content } }) =>
+				content.kind === 'file' && content.contentId === preview.contentId,
+		);
+		if (placed !== undefined) {
+			const { tabId, terminalContextId } = placed;
+			const context = runtime.getTerminalContext(terminalContextId);
+			const tab = context?.tabModel.getSnapshot().tabs.find((each) => each.id === tabId);
+			const named = context?.panelWorkspaceStore
+				.getTabTitlePolicies()
+				.some((policy) => policy.tabId === tabId && policy.customTitle !== null);
+			const asOpened =
+				tabId === preview.tabId &&
+				terminalContextId === preview.terminalContextId &&
+				tab?.pinned !== true &&
+				named !== true &&
+				panels.filter((each) => each.tabId === tabId).length === 1;
+			if (asOpened) return;
+			const { content } = placed.panel;
+			const fileTab = content.kind === 'file' ? fileContentTab(content, workspaceMachine) : null;
+			if (fileTab !== null) registry.peek(id)?.dispatch({ id: fileTab.id, type: 'tab-kept' });
+		}
+		previews.current.delete(id);
+		previewsChanged();
+	};
 	/**
 	 * Makes the overlay's tabs follow the Workspaces' file contents, and its active tab the file the
 	 * focused Panel shows, unless the keys are in the overlay's frame, whose own row then acts; with
@@ -480,6 +545,7 @@ export function useWorkbenchFileContents({
 			nameViews(workspace.id, published, workspaceMachine, unnamed);
 			const panels = withPendingContents(published, pending.current);
 			followMovedElsewhere(workspace.id, panels, workspaceMachine);
+			keepMovedPreview(workspace.id, panels, workspaceMachine);
 			const contents = workspaceFileContents(panels, workspaceMachine, machineOf);
 			const key = contentsKey(contents);
 			if (keys.get(workspace.id) !== key) {
@@ -504,9 +570,10 @@ export function useWorkbenchFileContents({
 			const active = fileContentTab(shown, workspaceMachine);
 			const store = registry.peek(workspace.id);
 			if (active === null || store === null) continue;
-			// The overlay's own row acts while the keys are in its frame.
-			const inFrame = document.activeElement?.closest('[data-slot="file-overlay-frame"]') ?? null;
-			if (!toPanel && inFrame !== null) continue;
+			// The overlay's own row acts while the keys are in its views.
+			const inOwnViews =
+				document.activeElement?.closest('[data-slot="file-overlay-window-part"]') ?? null;
+			if (!toPanel && inOwnViews !== null) continue;
 			if (store.state.getState().tabs.activeId !== active.id) {
 				store.dispatch({ id: active.id, type: 'tab-activated' });
 			}
@@ -522,6 +589,7 @@ export function useWorkbenchFileContents({
 		for (const id of lastFileAreas.current.keys()) {
 			if (!listed.has(id)) lastFileAreas.current.delete(id);
 		}
+		for (const id of previews.current.keys()) if (!listed.has(id)) previews.current.delete(id);
 	});
 	const sync = useMemoizedFn(() => syncTabs(false));
 	React.useEffect(() => {
@@ -534,24 +602,31 @@ export function useWorkbenchFileContents({
 			stopViews();
 		};
 	}, [areas, runtime, sync, workspaceId, workspaces]);
-	/** Asks the Session to show the file a content's tab moved to in that content. */
-	const updateContent = useMemoizedFn((content: PanelFileContent, to: FileTab) => {
-		const editor = encodeFileContentEditor(to.input);
-		if (editor === null || updateFileContent === undefined) return;
-		const label = fileContentLabel(to.input, intl);
-		const path = fileContentPath(to.input);
-		const earlier = pending.current.get(content.contentId);
-		const waiting =
-			earlier?.kind === 'updating' ? [...earlier.waiting, earlier.editor] : [content.editor];
-		pending.current.set(content.contentId, { editor, kind: 'updating', label, path, waiting });
-		pendingChanged();
-		void updateFileContent(UNCANCELLED, {
-			contentId: content.contentId,
-			editor,
-			label,
-			...(path === null ? {} : { path }),
-		}).then((result) => {
-			if (result.kind === 'completed' || result.kind === 'unchanged') return;
+	/**
+	 * Asks the Session to show another file in a content, which shows it here meanwhile; whether it
+	 * does, or that the content is gone.
+	 */
+	const updateContent = useMemoizedFn(
+		async (
+			content: PanelFileContent,
+			input: FileTabInput,
+		): Promise<'failed' | 'gone' | 'updated'> => {
+			const editor = encodeFileContentEditor(input);
+			if (editor === null || updateFileContent === undefined) return 'failed';
+			const label = fileContentLabel(input, intl);
+			const path = fileContentPath(input);
+			const earlier = pending.current.get(content.contentId);
+			const waiting =
+				earlier?.kind === 'updating' ? [...earlier.waiting, earlier.editor] : [content.editor];
+			pending.current.set(content.contentId, { editor, kind: 'updating', label, path, waiting });
+			pendingChanged();
+			const result = await updateFileContent(UNCANCELLED, {
+				contentId: content.contentId,
+				editor,
+				label,
+				...(path === null ? {} : { path }),
+			});
+			if (result.kind === 'completed' || result.kind === 'unchanged') return 'updated';
 			// The content stays as the Session holds it, and its tab follows it there again.
 			const request = pending.current.get(content.contentId);
 			if (request?.kind === 'updating' && request.editor === editor) {
@@ -559,10 +634,18 @@ export function useWorkbenchFileContents({
 				pendingChanged();
 				sync();
 			}
-			if (result.kind === 'cancelled') return;
-			if (result.kind === 'blocked' && result.code === 'content-unavailable') return;
+			if (result.kind === 'cancelled') return 'gone';
+			return result.kind === 'blocked' && result.code === 'content-unavailable' ? 'gone' : 'failed';
+		},
+	);
+	/** Shows the file a content's tab moved to in that content. */
+	const followMove = useMemoizedFn((content: PanelFileContent, { input }: FileTab) => {
+		if (encodeFileContentEditor(input) === null) return;
+		void updateContent(content, input).then((outcome) => {
+			if (outcome !== 'failed') return;
+			const name = fileContentLabel(input, intl);
 			void notifications.notify({
-				message: intl.formatMessage(fileOverlayMessages.panelUpdateFailed, { name: label }),
+				message: intl.formatMessage(fileOverlayMessages.panelUpdateFailed, { name }),
 				severity: 'error',
 			});
 		});
@@ -611,7 +694,7 @@ export function useWorkbenchFileContents({
 			for (const file of files) {
 				if (file.tabId !== tabId) continue;
 				if (change.kind === 'discarded') closeLetGo(file.content, file.place);
-				else updateContent(file.content, change.to);
+				else followMove(file.content, change.to);
 			}
 		}
 	});
@@ -733,9 +816,9 @@ export function useWorkbenchFileContents({
 		});
 	}, [areas, focusFiles, focusedFileContentId, runtime, syncTabs]);
 	/**
-	 * Shows a content's Tab where this window shows its Area, a floating window as a window, and makes
-	 * that Area the one the keys act on, so the content's view takes the keys the opening asks for;
-	 * whether it did. The Area is then where the next file opens.
+	 * Shows a content's Tab where this window shows its Area, the floating window large, and makes that
+	 * Area the one the keys act on, so the content's view takes the keys the opening asks for; whether
+	 * it did. The Area is then where the next file opens.
 	 */
 	const reveal = useMemoizedFn(
 		(contentId: string, place: PanelPlace, workspace: WorkbenchWorkspace): boolean => {
@@ -743,8 +826,6 @@ export function useWorkbenchFileContents({
 			lastFileAreas.current.set(workspace.id, place.terminalContextId);
 			// An open settles once its publication applied, before this window renders it.
 			const current = findWorkbenchWorkspace(runtime.getSnapshot(), workspace.id) ?? workspace;
-			const floating =
-				current.floatingTerminalContextIds?.includes(place.terminalContextId) === true;
 			if (current.id !== workspaceId || !workspaceHoldsArea(current, place.terminalContextId)) {
 				return false;
 			}
@@ -760,8 +841,8 @@ export function useWorkbenchFileContents({
 				type: 'content-shown',
 			});
 			if (transition.outcome === 'rejected') return false;
-			// A floating window a file opened into comes in front, as a request that names it does.
-			if (floating) runtime.showArea(place.terminalContextId);
+			// The floating window a file opened into shows large, as for a request that names it.
+			runtime.showArea(place.terminalContextId);
 			runtime.focusArea(place.terminalContextId);
 			// The content's tab is the active one before the opening asks for the keys, which the
 			// overlay's own row, closed, would otherwise let lapse.
@@ -771,7 +852,7 @@ export function useWorkbenchFileContents({
 	);
 	/**
 	 * A new Tab right after the Tab this window shows in the Area that last showed a file, as VS Code
-	 * opens an editor beside the active one; once that Area is gone, a new floating window.
+	 * opens an editor beside the active one; without such an Area, in the floating window.
 	 */
 	const fileOpenPlace = (
 		workspace: WorkbenchWorkspace,
@@ -787,9 +868,39 @@ export function useWorkbenchFileContents({
 		const shown = store.getSnapshot().tabs.findIndex((tab) => tab.tabId === store.getActiveTabId());
 		return { kind: 'new-tab', terminalContextId: area, ...(shown < 0 ? {} : { index: shown + 1 }) };
 	};
-	const open = useMemoizedFn(async (id: string, event: FileOpened): Promise<boolean> => {
-		const workspace = workspaces.find((each) => each.id === id);
-		if (workspace === undefined) return false;
+	/** The Workspace's preview as its Panels hold it now; null once it is kept, moved or gone. */
+	const previewIn = (
+		id: string,
+		panels: readonly PlacedPanel[],
+		workspaceMachine: string,
+	): { readonly content: PanelFileContent; readonly place: PanelPlace } | null => {
+		const preview = previews.current.get(id);
+		const previewId = registry.peek(id)?.state.getState().tabs.previewId ?? null;
+		if (preview === undefined || previewId === null) return null;
+		for (const { panel } of panels) {
+			const { content } = panel;
+			if (content.kind !== 'file' || content.contentId !== preview.contentId) continue;
+			return fileContentTab(content, workspaceMachine)?.id === previewId
+				? { content, place: preview }
+				: null;
+		}
+		return null;
+	};
+	/** Shows a file this window opened for a look in preview, in place of the one before it. */
+	const markPreview = (id: string, preview: PreviewContent, fileTab: string): void => {
+		previews.current.set(id, preview);
+		previewsChanged();
+		// The content's tab joins the others first.
+		sync();
+		registry.store(id).dispatch({ id: fileTab, type: 'tab-previewed' });
+	};
+	const openNow = async (id: string, event: FileOpened): Promise<boolean> => {
+		// A preview that the next click replaces already never opens.
+		if (event.preview && lastPreviewOpen.current.get(id) !== event) return false;
+		// An open before this one may have changed the Workspace since this window rendered it.
+		const rendered = workspaces.find((each) => each.id === id);
+		const workspace = findWorkbenchWorkspace(runtime.getSnapshot(), id) ?? rendered;
+		if (rendered === undefined || workspace === undefined) return false;
 		const { input } = event;
 		const label = fileContentLabel(input, intl);
 		const editor = encodeFileContentEditor(input);
@@ -802,18 +913,47 @@ export function useWorkbenchFileContents({
 		}
 		const workspaceMachine = machineOf(id);
 		const panels = panelsOf(workspace);
-		// The same file on the same machine opens once: where it is open, its Tab shows.
-		const existing = findFileContent(panels, workspaceMachine, fileTabId(input, event.machine));
-		if (existing !== null) return reveal(existing.contentId, existing.place, workspace);
+		const fileTab = fileTabId(input, event.machine);
+		// The same file on the same machine opens once: where it is open, its Tab shows, kept where the
+		// open does not ask for a look alone.
+		const existing = findFileContent(panels, workspaceMachine, fileTab);
+		if (existing !== null) {
+			if (!event.preview) registry.peek(id)?.dispatch({ id: fileTab, type: 'tab-kept' });
+			return reveal(existing.contentId, existing.place, workspace);
+		}
+		const machine = event.machine ?? workspaceMachine;
+		const destination = fileOpenPlace(workspace);
+		const inPreview = event.preview && registry.previewsEnabled();
+		const replaced = inPreview ? previewIn(id, panels, workspaceMachine) : null;
+		// Another Area's preview stays there, as another VS Code group's does.
+		const inPlace =
+			replaced !== null &&
+			destination.kind === 'new-tab' &&
+			destination.terminalContextId === replaced.place.terminalContextId &&
+			!runtime.getHeldElsewhere().has(replaced.content.contentId);
+		if (inPlace && replaced.content.machine === machine) {
+			const { content, place } = replaced;
+			const updated = updateContent(content, input);
+			markPreview(id, { ...place, contentId: content.contentId }, fileTab);
+			const shownHere = reveal(content.contentId, place, workspace);
+			if ((await updated) === 'updated') return shownHere;
+		}
 		const path = fileContentPath(input) ?? undefined;
-		const result = await openFileContent(UNCANCELLED, {
-			destination: fileOpenPlace(workspace),
-			editor,
-			label,
-			machine: event.machine ?? workspaceMachine,
-			path,
-			workspaceId: id,
-		});
+		// The floating window shows large with the file this window opens there.
+		const release = destination.kind === 'float' ? floatingWindows.expect() : null;
+		let result: Awaited<ReturnType<typeof openFileContent>>;
+		try {
+			result = await openFileContent(UNCANCELLED, {
+				destination,
+				editor,
+				label,
+				machine,
+				path,
+				workspaceId: id,
+			});
+		} finally {
+			release?.();
+		}
 		if (result.kind !== 'completed' || result.value === undefined) {
 			if (result.kind !== 'cancelled') {
 				void notifications.notify({
@@ -824,8 +964,47 @@ export function useWorkbenchFileContents({
 			return false;
 		}
 		const { contentId, panelId, tabId, terminalContextId } = result.value;
-		return reveal(contentId, { panelId, tabId, terminalContextId }, workspace);
+		const place = { panelId, tabId, terminalContextId };
+		if (inPreview) markPreview(id, { ...place, contentId }, fileTab);
+		const shownHere = reveal(contentId, place, workspace);
+		// A content keeps its machine, so a file of another one takes the preview's place as a new one.
+		if (inPlace && replaced.content.machine !== machine) {
+			closeLetGo(replaced.content, replaced.place);
+		}
+		return shownHere;
+	};
+	const open = useMemoizedFn((id: string, event: FileOpened): Promise<boolean> => {
+		if (event.preview) lastPreviewOpen.current.set(id, event);
+		const next = (): Promise<boolean> => openNow(id, event);
+		const opened = opening.current.get(id)?.then(next, next) ?? next();
+		opening.current.set(id, opened);
+		const settled = (): void => {
+			if (opening.current.get(id) !== opened) return;
+			opening.current.delete(id);
+			lastPreviewOpen.current.delete(id);
+		};
+		void opened.then(settled, settled);
+		return opened;
 	});
+	const readPreviewId = (): string | null => {
+		const tabs =
+			workspaceId === null ? undefined : registry.peek(workspaceId)?.state.getState().tabs;
+		const shown = tabs?.tabs.find((tab) => tab.id === tabs.previewId);
+		return shown?.panel === true ? shown.id : null;
+	};
+	const previewId = React.useSyncExternalStore(
+		registry.subscribeTabs,
+		readPreviewId,
+		readPreviewId,
+	);
+	const previewTabId = workspaceId === null ? undefined : previewsShown.get(workspaceId)?.tabId;
+	const preview = React.useMemo(
+		() =>
+			previewId === null || previewTabId === undefined
+				? null
+				: { fileTabId: previewId, tabId: previewTabId },
+		[previewId, previewTabId],
+	);
 	const files = React.useSyncExternalStore(
 		panelFiles.subscribe,
 		panelFiles.getFiles,
@@ -848,7 +1027,7 @@ export function useWorkbenchFileContents({
 		() =>
 			!areas || workspaceMachine === null
 				? undefined
-				: files.flatMap(({ content, element, titleActions }) => {
+				: files.flatMap(({ content, element, titleActions, titleActionsSize }) => {
 						// A content this window renamed shows the new file before the Session publishes it.
 						const update = pendingUpdate(content, pendingShown);
 						const shown =
@@ -868,10 +1047,11 @@ export function useWorkbenchFileContents({
 								label: shown.label,
 								tabId: fileContentTab(shown, workspaceMachine)?.id ?? null,
 								titleActions,
+								titleActionsSize,
 							},
 						];
 					}),
 		[areas, files, heldElsewhere, ownUnsaved, pendingShown, workspaceMachine],
 	);
-	return { attach: panelFiles.attach, open, panelViews };
+	return { attach: panelFiles.attach, open, panelViews, preview };
 }

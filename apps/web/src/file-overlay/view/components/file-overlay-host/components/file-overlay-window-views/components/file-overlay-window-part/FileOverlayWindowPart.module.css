@@ -1,0 +1,28 @@
+/* The tabs after those of the window's Area, which give way together where the row is too short. */
+.part[data-place='row'] {
+	display: flex;
+	min-width: 0;
+	align-self: stretch;
+}
+
+/* The title actions stand in the window's own row of them. */
+.part[data-place='title-actions'] {
+	display: contents;
+}
+
+.part[data-place='content'] {
+	position: absolute;
+	display: flex;
+	flex-direction: column;
+	inset: 0;
+}
+
+/* Files that would open here light the whole content up. */
+.part[data-place='content'][data-drop-target]::after {
+	position: absolute;
+	inset: 0;
+	z-index: var(--ob-ref-layer-raised);
+	background: var(--ob-comp-floating-frame-drop-surface);
+	content: '';
+	pointer-events: none;
+}

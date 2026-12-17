@@ -12,6 +12,7 @@ import {
 } from '@orchbee/ui/components';
 import * as React from 'react';
 
+import { useFloatingFrameCoverBox, type FloatingFramePipPlace } from '../../../floating-frame';
 import type { WorkbenchWebPeekMoveInput } from '../../actions/workbench-action-ids';
 import type { WorkbenchWebPageHost } from '../../types/workbench-web-pages';
 import type { WorkbenchWebPeekView } from '../../web-pages/useWorkbenchWebPeek';
@@ -23,6 +24,8 @@ interface WorkbenchWebPeekProps {
 	/** The label of the close key, which closes the Peek first wherever the keys are. */
 	readonly closeShortcut: string | undefined;
 	readonly host: WorkbenchWebPageHost;
+	/** What decides the place it lies over, which is the floating window's. */
+	readonly place: Pick<FloatingFramePipPlace, 'fileBarPosition' | 'regions' | 'sidebarDocked'>;
 	readonly view: WorkbenchWebPeekView;
 }
 
@@ -34,39 +37,16 @@ interface PeekButton {
 	readonly shortcut?: string | undefined;
 }
 
-type PeekMove = WorkbenchWebPeekMoveInput['to'];
-
-/** Where a floating window stands, as shares of the layer the floating windows lie in. */
-type PeekPlace = Extract<WorkbenchWebPeekMoveInput, { readonly place: unknown }>['place'];
-
 /** The Peek's moves, in the order its bar shows them. */
 const MOVES: readonly {
 	readonly icon: ProductIconName;
 	readonly label: MessageDescriptor;
-	readonly to: PeekMove;
+	readonly to: Exclude<WorkbenchWebPeekMoveInput['to'], 'place'>;
 }[] = [
 	{ icon: 'open-in-window', label: webPageMessages.peekFloat, to: 'float' },
-	{ icon: 'picture-in-picture', label: webPageMessages.peekShrink, to: 'pip' },
 	{ icon: 'panels', label: webPageMessages.peekBeside, to: 'beside' },
 	{ icon: 'tabs', label: webPageMessages.peekNewTab, to: 'new-tab' },
 ];
-
-function share(value: number): number {
-	return Math.min(1, Math.max(0, value));
-}
-
-/** Where `frame` stands in `area`, which a floating window made of its page takes. */
-function placeIn(area: Element, frame: Element): PeekPlace | null {
-	const outer = area.getBoundingClientRect();
-	const inner = frame.getBoundingClientRect();
-	if (outer.width < 1 || outer.height < 1) return null;
-	return {
-		height: share(inner.height / outer.height),
-		left: share((inner.left - outer.left) / outer.width),
-		top: share((inner.top - outer.top) / outer.height),
-		width: share(inner.width / outer.width),
-	};
-}
 
 /** One of the Peek's buttons, named by a tooltip above the bar, since what covers the page stills it. */
 function peekButton(
@@ -98,24 +78,27 @@ function peekButton(
 }
 
 /**
- * The window's Peek, as Arc's: a page over the middle of the layout, about four fifths of it, which
- * dims beneath. Its address bar is a page's, with the Peek's own buttons at its end: Float Page and
- * Float and Shrink, which leave the page where it stands, Move to Panel Beside, Open in New Tab, then
- * `⋯` and Close. A press outside it closes it and still does what it pressed, except on the dimmed
- * layout, which only closes it, and where the page asks before it is left, when the press only asks;
- * `Esc` closes it from its own controls, not from the page, which keeps `Esc` for itself. The page
- * waits for Desktop to name it, which takes a moment.
+ * The window's Peek, as Arc's: a page over the layout, as large as the floating window's frame and
+ * above it, with the layout dimmed beneath. It is the page of the moment and has no Tabs. Its address
+ * bar is a page's, with the Peek's own buttons at its end, which keep the page: Move to Floating
+ * Window, Move to Panel Beside, Open in New Tab, then `⋯` and Close. The grip at the bar's start drags
+ * the page into the layout, where a Tab row, a Panel or the floating window takes it, and the Peek
+ * steps aside meanwhile. A press outside it closes it and
+ * still does what it pressed, except on the dimmed layout, which only closes it, and where the page
+ * asks before it is left, when the press only asks; `Esc` closes it from its own controls, not from
+ * the page, which keeps `Esc` for itself. The page waits for Desktop to name it, which takes a moment.
  */
 export function WorkbenchWebPeek({
 	closeShortcut,
 	host,
+	place,
 	view,
 }: WorkbenchWebPeekProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const { dismiss, peek, rememberFocus, shown } = view;
 	const [root, setRoot] = React.useState<HTMLDivElement | null>(null);
-	const [frame, setFrame] = React.useState<HTMLElement | null>(null);
 	const visible = shown !== null && shown.phase !== 'moved';
+	const cover = useFloatingFrameCoverBox(place, visible);
 	/** A press in the Peek makes it the person's, and keeps where the keyboard was to give it back. */
 	const use = useMemoizedFn(() => {
 		rememberFocus();
@@ -145,24 +128,16 @@ export function WorkbenchWebPeek({
 		return () => document.removeEventListener('pointerdown', onPointerDown, true);
 	}, [dismiss, peek, root, visible]);
 
-	if (shown === null || !visible) return null;
+	if (shown === null || !visible || cover === null) return null;
 	const { contentId } = shown;
 	const ready = shown.phase === 'shown' && contentId !== null;
-	const move = (to: PeekMove): void => {
-		if (to === 'beside' || to === 'new-tab') {
-			view.move({ to });
-			return;
-		}
-		const place = root === null || frame === null ? null : placeIn(root, frame);
-		if (place !== null) view.move({ place, to });
-	};
 	const buttons = view.movable
 		? MOVES.map(({ icon, label, to }) =>
 				peekButton(to, {
 					disabled: !ready,
 					icon,
 					label: intl.formatMessage(label),
-					run: () => move(to),
+					run: () => view.move({ to }),
 				}),
 			)
 		: null;
@@ -173,6 +148,27 @@ export function WorkbenchWebPeek({
 		run: () => view.close('button'),
 		shortcut: closeShortcut,
 	});
+	// The buttons move the page from the keyboard, so the grip is the pointer's alone.
+	const grip =
+		view.grip === undefined ? null : (
+			<Tooltip>
+				<TooltipTrigger
+					render={
+						<span
+							aria-hidden='true'
+							className={styles['grip']}
+							data-slot='workbench-web-peek-grip'
+							onClick={view.grip.onClick}
+							onMouseDown={view.grip.onMouseDown}
+							onPointerDown={view.grip.onPointerDown}
+						/>
+					}
+				>
+					<ProductIcon name='gripper' />
+				</TooltipTrigger>
+				<TooltipContent side='top'>{intl.formatMessage(webPageMessages.peekDrag)}</TooltipContent>
+			</Tooltip>
+		);
 	const onKeyDown = (event: React.KeyboardEvent<HTMLElement>): void => {
 		const plain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
 		if (!plain || event.key !== 'Escape' || event.defaultPrevented) return;
@@ -183,7 +179,19 @@ export function WorkbenchWebPeek({
 		view.close('keyboard');
 	};
 	return (
-		<div className={styles['root']} data-slot='workbench-web-peek-layer' ref={setRoot}>
+		<div
+			className={styles['root']}
+			data-aside={view.aside || undefined}
+			data-slot='workbench-web-peek-layer'
+			data-workbench-focus-region='terminal'
+			ref={setRoot}
+			style={{
+				'--ob-comp-floating-frame-cover-block-size': `${cover.height}px`,
+				'--ob-comp-floating-frame-cover-block-start': `${cover.top}px`,
+				'--ob-comp-floating-frame-cover-inline-size': `${cover.width}px`,
+				'--ob-comp-floating-frame-cover-inline-start': `${cover.left}px`,
+			}}
+		>
 			{/* A press on the dimmed layout only closes the Peek: it reaches nothing beneath. */}
 			<div
 				aria-hidden='true'
@@ -198,7 +206,6 @@ export function WorkbenchWebPeek({
 				aria-label={intl.formatMessage(webPageMessages.peek)}
 				className={styles['frame']}
 				data-slot='workbench-web-peek'
-				ref={setFrame}
 				onKeyDown={onKeyDown}
 				onPointerDownCapture={use}
 			>
@@ -224,6 +231,7 @@ export function WorkbenchWebPeek({
 						mark={view.mark}
 						profile={undefined}
 						shown
+						start={grip}
 						onClose={() => view.close('button')}
 						onFocused={use}
 					/>

@@ -12,8 +12,10 @@ interface WorkbenchPanelFileProps {
 	readonly autoFocus: boolean;
 	readonly content: PanelFileContent;
 	readonly panelId: string;
-	/** The place in the Panel's title bar for the file's own title actions; null until the bar shows. */
+	/** The place for the file's own title actions; null while there is none. */
 	readonly titleActions: HTMLElement | null;
+	/** The size of the controls there. */
+	readonly titleActionsSize: 'icon-sm' | 'icon-xs';
 	readonly view: WorkbenchPanelWorkspaceView;
 }
 
@@ -23,6 +25,7 @@ export function WorkbenchPanelFile({
 	content,
 	panelId,
 	titleActions,
+	titleActionsSize,
 	view,
 }: WorkbenchPanelFileProps): ReactNode {
 	const attach = view.attachFileContent;
@@ -33,8 +36,8 @@ export function WorkbenchPanelFile({
 		() =>
 			element === null || attach === undefined
 				? undefined
-				: attach({ content, element, panelId, titleActions }),
-		[attach, content, element, panelId, titleActions],
+				: attach({ content, element, panelId, titleActions, titleActionsSize }),
+		[attach, content, element, panelId, titleActions, titleActionsSize],
 	);
 	useEffect(() => {
 		if (!autoFocus || element === null || focusContent === undefined) return;

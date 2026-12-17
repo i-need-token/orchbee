@@ -12,8 +12,11 @@ import {
 } from '@orchbee/workbench-client-protocol';
 
 const WORKBENCH_FOCUS_RECOVERY_STORAGE_KEY = 'orchbee:web:session-terminal-focus:v1';
-/** How many Sessions keep the terminal the window last focused in them, most recent first. */
+const WORKBENCH_AREA_TABS_STORAGE_KEY = 'orchbee:web:session-area-tabs:v1';
+/** How many Sessions keep what the window last showed in them, most recent first. */
 const MAXIMUM_REMEMBERED_SESSIONS = 32;
+/** How many Areas of Tabs of a Session keep the Tab they show, far above what a Session holds. */
+const MAXIMUM_REMEMBERED_AREAS = 1024;
 
 const workbenchFocusRecoveryRecordSchema = z.strictObject({
 	sessions: z
@@ -31,9 +34,33 @@ type WorkbenchFocusRecoveryEntry = z.infer<
 	typeof workbenchFocusRecoveryRecordSchema
 >['sessions'][number];
 
+const workbenchAreaTabsRecordSchema = z.strictObject({
+	sessions: z
+		.array(
+			z.strictObject({
+				areas: z
+					.array(
+						z.strictObject({
+							tabId: z.string().min(1).max(64),
+							terminalContextId: z.string().min(1).max(64),
+						}),
+					)
+					.max(MAXIMUM_REMEMBERED_AREAS),
+				/** The Session's name as the window's Client reported it. */
+				name: z.string().min(1).max(64),
+			}),
+		)
+		.max(MAXIMUM_REMEMBERED_SESSIONS),
+});
+
+type WorkbenchAreaTabsEntry = z.infer<typeof workbenchAreaTabsRecordSchema>['sessions'][number];
+
+/** The Tab an Area of Tabs shows. */
+export type WorkbenchAreaTab = WorkbenchAreaTabsEntry['areas'][number];
+
 export type WorkbenchFocusRecoveryStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
-/** Where the window keeps the terminal it last focused in the Session it shows. */
+/** Where the window keeps what it last showed in the Session it shows. */
 export interface WorkbenchFocusRecovery {
 	/** The Session the window shows, as its Client named it. */
 	readonly session: string;
@@ -48,7 +75,7 @@ interface WorkbenchPresentationLocation {
 }
 
 /** Letter case does not tell Sessions apart. */
-function sameSession(entry: WorkbenchFocusRecoveryEntry, session: string): boolean {
+function sameSession(entry: { readonly name: string }, session: string): boolean {
 	return entry.name.toLowerCase() === session.toLowerCase();
 }
 
@@ -96,13 +123,87 @@ export function writeWorkbenchFocusRecovery(
 	}
 }
 
+function readAreaTabEntries(
+	storage: WorkbenchFocusRecoveryStorage,
+): readonly WorkbenchAreaTabsEntry[] {
+	try {
+		const value = storage.getItem(WORKBENCH_AREA_TABS_STORAGE_KEY);
+		if (value === null) return [];
+		const result = workbenchAreaTabsRecordSchema.safeParse(JSON.parse(value));
+		return result.success ? result.data.sessions : [];
+	} catch {
+		return [];
+	}
+}
+
+/** The Tab each Area of Tabs last showed in `session`, which a later window opens at. */
+export function readWorkbenchAreaTabs(
+	storage: WorkbenchFocusRecoveryStorage,
+	session: string,
+): readonly WorkbenchAreaTab[] {
+	return readAreaTabEntries(storage).find((entry) => sameSession(entry, session))?.areas ?? [];
+}
+
+/** Records the Tab each Area shows in `session`; false when storage refused. */
+export function writeWorkbenchAreaTabs(
+	storage: WorkbenchFocusRecoveryStorage,
+	session: string,
+	areas: readonly WorkbenchAreaTab[],
+): boolean {
+	const others = readAreaTabEntries(storage).filter((entry) => !sameSession(entry, session));
+	const entry = { areas: areas.slice(0, MAXIMUM_REMEMBERED_AREAS), name: session };
+	const sessions = [entry, ...others].slice(0, MAXIMUM_REMEMBERED_SESSIONS);
+	try {
+		storage.setItem(WORKBENCH_AREA_TABS_STORAGE_KEY, JSON.stringify({ sessions }));
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/** The default view with the Tab each Area last showed in front of it, where the Area still has it. */
+export function createAreaTabsWorkbenchClientView(
+	publication: WorkbenchPublication,
+	areas: readonly WorkbenchAreaTab[],
+): WorkbenchClientView {
+	const defaultView = createDefaultWorkbenchClientView(publication);
+	const shown = new Map(areas.map(({ tabId, terminalContextId }) => [terminalContextId, tabId]));
+	return createWorkbenchClientView({
+		...defaultView,
+		terminalContexts: defaultView.terminalContexts.map((terminalContext) => {
+			const tabId = shown.get(terminalContext.terminalContextId);
+			return terminalContext.panelWorkspace.tabs.some((tab) => tab.tabId === tabId)
+				? showingTab(terminalContext, tabId ?? null)
+				: terminalContext;
+		}),
+	});
+}
+
+/** A view of an Area of Tabs with `tabId` in front, the only one selected. */
+function showingTab(
+	terminalContext: WorkbenchClientView['terminalContexts'][number],
+	tabId: string | null,
+): WorkbenchClientView['terminalContexts'][number] {
+	return {
+		...terminalContext,
+		tabCollection: {
+			...terminalContext.tabCollection,
+			activeTabId: tabId,
+			selectedTabIds: tabId === null ? [] : [tabId],
+			selectionAnchorId: tabId,
+		},
+	};
+}
+
 /**
  * Opens the Workspace, Tab and Panel that show the terminal this window last focused, in the
- * Workspace's docked Area of Tabs or a floating one, while the publication still holds it.
+ * Workspace's docked Area of Tabs or a floating one, while the publication still holds it, over
+ * `areasView`, which says what every other Area shows.
  */
 export function createFocusRecoveredWorkbenchClientView(
 	publication: WorkbenchPublication,
 	presentationId: TerminalPresentationId | null,
+	areasView: WorkbenchClientView = createDefaultWorkbenchClientView(publication),
 ): WorkbenchClientView | undefined {
 	if (presentationId === null) return undefined;
 	const location = findPresentationLocation(publication, presentationId);
@@ -110,29 +211,22 @@ export function createFocusRecoveredWorkbenchClientView(
 	const workspace = publication.workspaces.find(
 		(candidate) =>
 			candidate.terminalContextId === location.terminalContextId ||
-			candidate.floatingTerminalContextIds?.includes(location.terminalContextId) === true,
+			candidate.floatingTerminalContextId === location.terminalContextId,
 	);
 	if (workspace === undefined) return undefined;
-	const defaultView = createDefaultWorkbenchClientView(publication);
 	return createWorkbenchClientView({
 		activeLocation: { kind: 'workspace', workspaceId: workspace.id },
 		expandedProjectIds:
 			workspace.projectId === null
-				? defaultView.expandedProjectIds
-				: [...new Set([...defaultView.expandedProjectIds, workspace.projectId])],
-		recentsExpanded: defaultView.recentsExpanded,
-		terminalContexts: defaultView.terminalContexts.map((terminalContext) => {
+				? areasView.expandedProjectIds
+				: [...new Set([...areasView.expandedProjectIds, workspace.projectId])],
+		recentsExpanded: areasView.recentsExpanded,
+		terminalContexts: areasView.terminalContexts.map((terminalContext) => {
 			if (terminalContext.terminalContextId !== location.terminalContextId) {
 				return terminalContext;
 			}
 			return {
-				...terminalContext,
-				tabCollection: {
-					...terminalContext.tabCollection,
-					activeTabId: location.tabId,
-					selectedTabIds: [location.tabId],
-					selectionAnchorId: location.tabId,
-				},
+				...showingTab(terminalContext, location.tabId),
 				panelWorkspace: {
 					tabs: terminalContext.panelWorkspace.tabs.map((tab) => {
 						if (tab.tabId !== location.tabId) return tab;

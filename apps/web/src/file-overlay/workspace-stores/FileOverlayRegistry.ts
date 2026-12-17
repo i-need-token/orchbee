@@ -52,6 +52,12 @@ export type FileOverlayPanelTabChange =
 	| { readonly from: FileTab; readonly kind: 'retargeted'; readonly to: FileTab }
 	| { readonly kind: 'discarded'; readonly tab: FileTab };
 
+/** Hears that a Workspace's overlay now shows another way: not at all, open, or shrunk. */
+type FileOverlayModeListener = (
+	workspaceId: string,
+	kind: FileOverlayState['mode']['kind'],
+) => void;
+
 type FileOverlayPanelTabListener = (
 	workspaceId: string,
 	changes: readonly FileOverlayPanelTabChange[],
@@ -173,6 +179,7 @@ export class FileOverlayRegistry {
 	 */
 	private readonly areas: boolean;
 	private readonly stores = new Map<string, FileOverlayStore>();
+	private readonly modeListeners = new Set<FileOverlayModeListener>();
 	private readonly panelTabListeners = new Set<FileOverlayPanelTabListener>();
 	private readonly tabListeners = new Set<() => void>();
 
@@ -221,7 +228,16 @@ export class FileOverlayRegistry {
 			if (!this.previews) keepPreviewTab(store);
 			store.state.subscribe((state, previous) => {
 				writeFileOverlayTabs(this.storage, workspaceId, state, previous, record);
-				if (state.tabs.tabs === previous.tabs.tabs) return;
+				const { kind } = state.mode;
+				if (kind !== previous.mode.kind) {
+					for (const listener of this.modeListeners) listener(workspaceId, kind);
+				}
+				if (
+					state.tabs.tabs === previous.tabs.tabs &&
+					state.tabs.previewId === previous.tabs.previewId
+				) {
+					return;
+				}
 				for (const listener of this.tabListeners) listener();
 			});
 			this.stores.set(workspaceId, store);
@@ -258,7 +274,18 @@ export class FileOverlayRegistry {
 		};
 	};
 
-	/** Hears each change to any overlay's tabs, and each overlay dropped while tabs of it were unsaved. */
+	/** Hears each change to how an overlay shows; one that starts shown says so to no one. */
+	public readonly subscribeModes = (listener: FileOverlayModeListener): (() => void) => {
+		this.modeListeners.add(listener);
+		return () => {
+			this.modeListeners.delete(listener);
+		};
+	};
+
+	/**
+	 * Hears each change to any overlay's tabs or to which of them is in preview, and each overlay
+	 * dropped while tabs of it were unsaved.
+	 */
 	public readonly subscribeTabs = (listener: () => void): (() => void) => {
 		this.tabListeners.add(listener);
 		return () => {

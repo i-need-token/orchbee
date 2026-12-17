@@ -1,10 +1,5 @@
 import { useOrchbeeIntl, webPageMessages, workbenchMessages } from '@orchbee/i18n';
-import type {
-	ActionExecution,
-	ActionInvocationSource,
-	ActionRuntime,
-	ActionScope,
-} from '@orchbee/actions';
+import type { ActionInvocationSource, ActionRuntime, ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
@@ -108,11 +103,12 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	readonly attachFileContent?: WorkbenchPanelWorkspaceView['attachFileContent'];
 	readonly focusFileContent?: WorkbenchPanelWorkspaceView['focusFileContent'];
+	readonly rowContentActions?: WorkbenchPanelWorkspaceView['rowContentActions'];
 	readonly webPageMenu: WorkbenchPanelWorkspaceView['webPageMenu'];
 	readonly webPages: WorkbenchPanelWorkspaceView['webPages'];
 	/** The window's content moves; absent where nothing offers them. */
 	readonly contentMoves?: WorkbenchContentMoves | undefined;
-	/** Whether this Area of Tabs is a floating window. */
+	/** Whether the Workspace's floating window holds this Area of Tabs. */
 	readonly floating?: boolean | undefined;
 	readonly machineMarks: WorkbenchPanelWorkspaceView['machineMarks'];
 	/** Change machine at every level, where the Session offers it. */
@@ -144,7 +140,10 @@ interface UseWorkbenchPanelWorkspaceOptions {
 
 interface PanelDragSession {
 	readonly captureElement: HTMLElement;
-	/** The place to float the Panel, where a release there or with Alt makes it a floating window. */
+	/**
+	 * The floating window's drop place, where a release there or with Alt moves the Panel into that
+	 * window; null where the Panel is there already or nothing floats.
+	 */
 	readonly float: WorkbenchFloatDrop | null;
 	/**
 	 * What the drop targets read of the Panel: those outside the Tab's layout, such as an Area's Tab
@@ -163,11 +162,8 @@ interface PanelDragSession {
 	readonly hover: WorkbenchDragHover | null;
 	/** The Panel's name, beside the pointer once the drag leaves this layout. */
 	readonly label: string;
-	/**
-	 * The move a drop outside the Tab's layout sent, null until one does: a floating window the
-	 * Panel alone filled stays aside until it settles.
-	 */
-	readonly landing: { completion: ActionExecution['completion'] | null };
+	/** Shrinks the floating window that shows the Panel, once the drag leaves it; null in the layout. */
+	readonly leaveWindow: (() => void) | null;
 	readonly panelId: string;
 	readonly pointerId: number;
 	readonly previewHeight: number;
@@ -196,7 +192,6 @@ const PANEL_DRAG_PREVIEW_MAX_WIDTH_PX = 320;
 const EMPTY_PANEL_DRAG: WorkbenchPanelWorkspaceView['panelDrag'] = Object.freeze({
 	draggingPanelId: null,
 	dropTarget: null,
-	emptiesWindow: false,
 	ghost: null,
 	previewRoot: null,
 	sourceRevision: null,
@@ -230,6 +225,7 @@ export function useWorkbenchPanelWorkspace({
 	createPanelTerminal,
 	attachFileContent,
 	focusFileContent,
+	rowContentActions,
 	webPageMenu,
 	webPages,
 	contentMoves,
@@ -338,10 +334,9 @@ export function useWorkbenchPanelWorkspace({
 			splitRight: intl.formatMessage(workbenchMessages.panelSplitRight),
 			contentMoveRows: {
 				aloneInTab: intl.formatMessage(workbenchMessages.contentMoveAloneInTab),
-				aloneInWindow: intl.formatMessage(workbenchMessages.contentMoveAloneInWindow),
 				area: intl.formatMessage(workbenchMessages.contentMoveArea),
 				float: intl.formatMessage(workbenchMessages.contentMoveFloat),
-				floatingWindow: intl.formatMessage(workbenchMessages.floatingWindowLabel),
+				inFloatingWindow: intl.formatMessage(workbenchMessages.contentMoveInFloatingWindow),
 				intoTab: intl.formatMessage(workbenchMessages.contentMoveIntoTab),
 				layout: intl.formatMessage(workbenchMessages.contentMoveLayout),
 				workspace: intl.formatMessage(workbenchMessages.contentMoveWorkspace),
@@ -735,11 +730,8 @@ export function useWorkbenchPanelWorkspace({
 	const startPanelDrag = useMemoizedFn(
 		(panelId: string, event: React.PointerEvent<HTMLElement>) => {
 			const sourceRevision = projectTerminalTabPresentationRevision(terminalContextId, activeTab);
-			// A floating window's only Panel of its only Tab already floats.
 			const float =
-				authority.changeAreas === undefined ||
-				contentMoves === undefined ||
-				(floating && state.tabs.length === 1 && panelCount === 1)
+				authority.changeAreas === undefined || contentMoves === undefined || floating
 					? null
 					: contentMoves.float;
 			const hover = authority.changeAreas === undefined ? null : (contentMoves?.hover ?? null);
@@ -752,8 +744,7 @@ export function useWorkbenchPanelWorkspace({
 				activeTab.maximizedPanelId !== null ||
 				sourceRevision === null ||
 				// A Panel alone in its Tab still goes to another Tab or Area of Tabs where the
-				// Session serves the Area commands, as a floating window's only Panel goes into the
-				// layout.
+				// Session serves the Area commands.
 				(panelCount < 2 && float === null && hover === null)
 			) {
 				return;
@@ -785,7 +776,6 @@ export function useWorkbenchPanelWorkspace({
 			const source = { panelId, tabId, terminalContextId };
 			// The Workbench's scope outlives this Area, which a rest over another Workspace hides.
 			const options = { scope: parentActionScope, source: 'pointer' } as const;
-			const landing: PanelDragSession['landing'] = { completion: null };
 			setPanelDragSession({
 				captureElement: workspaceElement,
 				// With the Area commands a Panel's edges take its quarters, as a content's do.
@@ -795,16 +785,16 @@ export function useWorkbenchPanelWorkspace({
 						? null
 						: {
 								aloneInTab: panelCount === 1,
-								aloneInWindow: floating && panelCount === 1 && state.tabs.length === 1,
+								inFloatingWindow: floating,
 								move: (destination) => {
 									switch (destination.kind) {
 										case 'float':
-											landing.completion = reportActionOutcome('pointer', () =>
+											reportActionOutcome('pointer', () =>
 												actionRuntime.execute(WORKBENCH_ACTION_IDS.floatPanel, source, options),
-											).completion;
+											);
 											return;
 										case 'new-tab':
-											landing.completion = reportActionOutcome('pointer', () =>
+											reportActionOutcome('pointer', () =>
 												actionRuntime.execute(
 													WORKBENCH_ACTION_IDS.movePanelToNewTab,
 													{
@@ -817,12 +807,12 @@ export function useWorkbenchPanelWorkspace({
 													},
 													options,
 												),
-											).completion;
+											);
 											return;
 										case 'split': {
 											const { targetPanelId } = destination;
 											if (targetPanelId === undefined) return;
-											landing.completion = reportActionOutcome('pointer', () =>
+											reportActionOutcome('pointer', () =>
 												actionRuntime.execute(
 													WORKBENCH_ACTION_IDS.movePanelToTab,
 													{
@@ -835,7 +825,7 @@ export function useWorkbenchPanelWorkspace({
 													},
 													options,
 												),
-											).completion;
+											);
 										}
 									}
 								},
@@ -848,7 +838,12 @@ export function useWorkbenchPanelWorkspace({
 				grabOffsetY: (event.clientY - sourceBounds.top) * previewScale,
 				hover,
 				label: panelContentTitle(panel.content),
-				landing,
+				leaveWindow:
+					floating && hover !== null
+						? () => {
+								hover.leaveFloatingWindow(terminalContextId);
+							}
+						: null,
 				panelId,
 				pointerId: event.pointerId,
 				previewHeight,
@@ -878,7 +873,7 @@ export function useWorkbenchPanelWorkspace({
 		let finished = false;
 		// Whether the drag left this layout, which no longer shows its Tab, and goes on by itself.
 		let free = false;
-		// Whether a release floats the Panel: over the place to float it, or with Alt held.
+		// Whether a release moves the Panel into the floating window: over its drop place, or with Alt held.
 		let altHeld = false;
 		let overFloat = false;
 		let floats = false;
@@ -1003,28 +998,7 @@ export function useWorkbenchPanelWorkspace({
 				const target = elsewhere;
 				elsewhere = null;
 				target.drop();
-				const { completion } = panelDragSession.landing;
-				if (panelDragSession.elsewhere?.aloneInWindow !== true || completion === null) {
-					return 'dropped';
-				}
-				// The window the Panel alone filled stays aside until the move closes it, or comes
-				// back where it does not apply.
-				const { panelId, sourceRevision } = panelDragSession;
-				setPanelDrag({
-					draggingPanelId: panelId,
-					dropTarget: null,
-					emptiesWindow: true,
-					ghost: null,
-					previewRoot,
-					sourceRevision,
-				});
-				const comeBack = () => {
-					releasePanelDragHold(sourceRevision);
-				};
-				void completion.then((result) => {
-					if (result.kind !== 'completed') comeBack();
-				}, comeBack);
-				return 'held';
+				return 'dropped';
 			}
 			if (
 				!dragStarted ||
@@ -1044,7 +1018,6 @@ export function useWorkbenchPanelWorkspace({
 			setPanelDrag({
 				draggingPanelId: panelId,
 				dropTarget: null,
-				emptiesWindow: false,
 				ghost: null,
 				previewRoot,
 				sourceRevision,
@@ -1120,6 +1093,17 @@ export function useWorkbenchPanelWorkspace({
 			if (releaseHidden()) {
 				return;
 			}
+			// Off the floating window the drag goes on by itself, over the layout the window lay over.
+			const { leaveWindow } = panelDragSession;
+			if (
+				leaveWindow !== null &&
+				hitElement !== null &&
+				hitElement.closest('[data-slot="floating-frame"]') === null &&
+				goFree()
+			) {
+				leaveWindow();
+				return;
+			}
 			// Over a place that takes the Panel by the pointer, such as a Tab row, the drag is there.
 			const spot = elsewhere === null ? aimAt(event) : elsewhere.spot;
 			const panelElement = floats ? null : spot?.element.closest('[data-slot="workbench-panel"]');
@@ -1165,7 +1149,6 @@ export function useWorkbenchPanelWorkspace({
 				draggingPanelId: panelDragSession.panelId,
 				// The preview of a Panel already at its target is the layout it started from.
 				dropTarget: previewRoot === panelDragSession.sourceRoot ? null : dropTarget,
-				emptiesWindow: panelDragSession.elsewhere?.aloneInWindow === true,
 				ghost: {
 					blockStart: event.clientY - panelDragSession.grabOffsetY,
 					height: panelDragSession.previewHeight,
@@ -1372,7 +1355,7 @@ export function useWorkbenchPanelWorkspace({
 			authority.changeAreas === undefined
 				? undefined
 				: {
-						floating: () => floating && state.tabs.length === 1 && panelCount === 1,
+						inFloatingWindow: floating,
 						run: (panelId, source) => {
 							if (activeTab === null) return;
 							reportActionOutcome(source, () =>
@@ -1433,6 +1416,7 @@ export function useWorkbenchPanelWorkspace({
 		},
 		attachFileContent,
 		focusFileContent,
+		rowContentActions,
 		webPageMenu,
 		webPages,
 		displayedRoot,

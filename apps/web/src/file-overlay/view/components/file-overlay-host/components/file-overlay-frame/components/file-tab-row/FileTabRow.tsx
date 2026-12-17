@@ -42,6 +42,11 @@ import styles from './FileTabRow.module.css';
 interface FileTabRowProps {
 	/** How far along the tabs a line shows where dragged files would open; null while none would. */
 	readonly dropEdge: number | null;
+	/**
+	 * Whether the row's active tab is what shows below; false where a Tab beside the row shows instead,
+	 * so that no tab of the row stands out.
+	 */
+	readonly front?: boolean | undefined;
 	/** The prefix of the tabs' element ids, by which the content panel names the active tab. */
 	readonly idPrefix: string;
 	/** The content panel's element id, which the active tab controls. */
@@ -80,7 +85,13 @@ function tabIndexForKey(key: string, index: number, count: number): number | nul
  * open between. The row's free end has VS Code's tab bar menu, and a double-click there opens a new
  * text file.
  */
-export function FileTabRow({ dropEdge, idPrefix, panelId, shown }: FileTabRowProps): ReactNode {
+export function FileTabRow({
+	dropEdge,
+	front = true,
+	idPrefix,
+	panelId,
+	shown,
+}: FileTabRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const tabs = useFileOverlayHostStore((state) => state.tabs);
 	const commands = useFileOverlayHostCommands();
@@ -205,6 +216,7 @@ export function FileTabRow({ dropEdge, idPrefix, panelId, shown }: FileTabRowPro
 								domId={fileTabDomId(idPrefix, index)}
 								fileName={fileName}
 								filePath={filePath}
+								front={front}
 								gitPath={fileTabFile(input)?.resource.path ?? null}
 								icon={fileTabIcon(input)}
 								key={tab.id}

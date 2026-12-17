@@ -320,7 +320,7 @@ export const workbenchTabMessages = defineMessages({
 		id: 'workbench.tabs.move.float',
 		defaultMessage: enUSWorkbenchMessages['workbench.tabs.move.float'],
 		description:
-			'Row of the Move to menu that moves the Tab into a new floating window of its Workspace.',
+			"Row of the Move to menu that moves the Tab into its Workspace's floating window, which opens for it where the Workspace has none.",
 	},
 	tabMoveIntoTab: {
 		id: 'workbench.tabs.move.intoTab',
@@ -346,11 +346,11 @@ export const workbenchTabMessages = defineMessages({
 		description:
 			'Why the New Area rows of the Move to menu are dimmed: the Tab is the only one in its Area.',
 	},
-	tabMoveAloneInWindow: {
-		id: 'workbench.tabs.move.aloneInWindow',
-		defaultMessage: enUSWorkbenchMessages['workbench.tabs.move.aloneInWindow'],
+	tabMoveInFloatingWindow: {
+		id: 'workbench.tabs.move.inFloatingWindow',
+		defaultMessage: enUSWorkbenchMessages['workbench.tabs.move.inFloatingWindow'],
 		description:
-			'Why the New floating window row of the Move to menu is dimmed: the Tab is the only one in its floating window.',
+			'Why the Floating window row of the Move to menu is dimmed: the Tab is in that window already.',
 	},
 	tabMoveNoOtherTab: {
 		id: 'workbench.tabs.move.noOtherTab',
@@ -475,6 +475,10 @@ export const workbenchTabMessages = defineMessages({
 	tabNameAccessibility: {
 		id: 'workbench.tabs.accessibility.tabName',
 		defaultMessage: enUSWorkbenchMessages['workbench.tabs.accessibility.tabName'],
+	},
+	previewAccessibility: {
+		id: 'workbench.tabs.accessibility.preview',
+		defaultMessage: enUSWorkbenchMessages['workbench.tabs.accessibility.preview'],
 	},
 	unsavedAccessibility: {
 		id: 'workbench.tabs.accessibility.unsaved',

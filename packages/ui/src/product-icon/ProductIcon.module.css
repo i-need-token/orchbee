@@ -231,6 +231,10 @@
 	composes: codicon-go-to-search from global;
 }
 
+.gripper {
+	composes: codicon-gripper from global;
+}
+
 .history {
 	composes: codicon-history from global;
 }

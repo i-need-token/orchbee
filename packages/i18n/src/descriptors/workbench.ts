@@ -2540,55 +2540,49 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.floating.label',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.label'],
 		description:
-			'Accessible name of a floating window over the terminal area, which holds Tabs of the Workspace in its own Tab row.',
-	},
-	floatingWindowPip: {
-		id: 'workbench.floating.pip',
-		defaultMessage: enUSWorkbenchMessages['workbench.floating.pip'],
-		description:
-			"Button in a floating window's title bar that shrinks the window to a small card in a corner of the terminal area.",
+			"Accessible name of a Workspace's floating window, the one window over its layout, which holds Tabs of the Workspace in its own Tab row.",
 	},
 	floatingWindowExpand: {
 		id: 'workbench.floating.expand',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.expand'],
 		description:
-			"Button in a floating window's title bar that makes the window fill the terminal area.",
+			'Button at the end of the Tab row of a window over the Workbench, the floating window or the file overlay, that widens it to the whole window.',
 	},
 	floatingWindowRestore: {
 		id: 'workbench.floating.restore',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.restore'],
 		description:
-			"Button in an expanded floating window's title bar that returns the window to its size and place before.",
+			'Button at the end of the Tab row of a widened floating window or file overlay that returns it to its size before.',
 	},
 	floatingWindowClose: {
 		id: 'workbench.floating.close',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.close'],
 		description:
-			"Button in a floating window's title bar that closes the window with all its Tabs.",
+			"Button at the end of the floating window's Tab row that closes the window with all its Tabs.",
 	},
 	floatingWindowCloseTitle: {
 		id: 'workbench.floating.close.title',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.close.title'],
 		description:
-			'Title of the confirmation before closing a floating window with all its Tabs, asked only where something may still run in one of them; it names the choice, as the TUI does.',
+			'Title of the confirmation before closing the floating window with all its Tabs, asked only where something may still run in one of them; it names the choice, as the TUI does.',
 	},
 	floatingWindowCloseCount: {
 		id: 'workbench.floating.closeCount',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.closeCount'],
 		description:
-			'Close button of a floating window shrunk to picture in picture while it holds several contents, so a person sees that all of them close. count is how many it holds.',
+			'Close button of the floating window shrunk to picture in picture while it holds several contents, so a person sees that all of them close. count is how many it holds.',
 	},
 	floatingWindowPipCount: {
 		id: 'workbench.floating.pipCount',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.pipCount'],
 		description:
-			'Follows the name of what a floating window shrunk to picture in picture shows, while the window holds several contents; it stays whole while the name shortens. count is how many contents the window holds.',
+			'Follows the name of what the floating window shrunk to picture in picture shows, while the window holds several contents; it stays whole while the name shortens. count is how many contents the window holds.',
 	},
 	floatingWindowRestorePip: {
 		id: 'workbench.floating.restorePip',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.restorePip'],
 		description:
-			'Accessible name of a floating window shrunk to picture-in-picture; activating it shows the window again. name is the title of its active Tab.',
+			'Accessible name of the floating window shrunk to picture-in-picture; activating it shows the window again. name is the title of its active Tab.',
 	},
 	panelContentCloseTitle: {
 		id: 'workbench.panels.contents.closeTitle',
@@ -2612,7 +2606,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.areas.merge.notApplied',
 		defaultMessage: enUSWorkbenchMessages['workbench.areas.merge.notApplied'],
 		description:
-			"Notice after merging an Area's Tabs, a floating window's or a docked Area's, into another Area was refused or failed.",
+			"Notice after merging an Area's Tabs, the floating window's or a docked Area's, into another Area was refused or failed.",
 	},
 	areasStale: {
 		id: 'workbench.areas.stale',
@@ -2624,7 +2618,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.areas.move.notApplied',
 		defaultMessage: enUSWorkbenchMessages['workbench.areas.move.notApplied'],
 		description:
-			'Notice after moving a whole Area, an Area of Tabs or the File Bar, within the layout, out of it into a floating window, or back into it was refused or failed.',
+			'Notice after moving a whole Area, an Area of Tabs or the File Bar, within the layout, or the floating window back into it, was refused or failed.',
 	},
 	areasResizeNotApplied: {
 		id: 'workbench.areas.resize.notApplied',
@@ -2655,12 +2649,6 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Action search title of the Action that maximizes the Area the keys act on over the whole layout in this window, or restores the layout.',
 	},
-	areasFloat: {
-		id: 'workbench.areas.float',
-		defaultMessage: enUSWorkbenchMessages['workbench.areas.float'],
-		description:
-			"Area menu row that makes the docked Area, with all its Tabs, a floating window of its Workspace; the layout's last Area of Tabs has none.",
-	},
 	areasClose: {
 		id: 'workbench.areas.close',
 		defaultMessage: enUSWorkbenchMessages['workbench.areas.close'],
@@ -2677,7 +2665,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.areas.relocate',
 		defaultMessage: enUSWorkbenchMessages['workbench.areas.relocate'],
 		description:
-			'Title of the Action that moves a whole Area, an Area of Tabs or the File Bar, within the layout, into a floating window, or back into the layout.',
+			'Title of the Action that moves a whole Area, an Area of Tabs or the File Bar, within the layout, or puts the floating window back into it.',
 	},
 	areasMergeAction: {
 		id: 'workbench.areas.mergeAction',
@@ -2788,7 +2776,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.contents.move.float',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.float'],
 		description:
-			'Row of the Move to menu that moves the content into a new floating window of its Workspace.',
+			"Row of the Move to menu that moves the content into its Workspace's floating window, which opens for it where the Workspace has none.",
 	},
 	contentMoveIntoTab: {
 		id: 'workbench.contents.move.intoTab',
@@ -2813,11 +2801,11 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.aloneInTab'],
 		description: 'Why the New Tab row is unavailable: the content is the only content of its Tab.',
 	},
-	contentMoveAloneInWindow: {
-		id: 'workbench.contents.move.aloneInWindow',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.aloneInWindow'],
+	contentMoveInFloatingWindow: {
+		id: 'workbench.contents.move.inFloatingWindow',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.inFloatingWindow'],
 		description:
-			'Why the New floating window row is unavailable: the content is the only content of a floating window.',
+			'Why the Floating window row is unavailable: the content is in that window already.',
 	},
 	contentMoveNoOtherTab: {
 		id: 'workbench.contents.move.noOtherTab',
@@ -2892,7 +2880,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.floating.drop',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.drop'],
 		description:
-			'The place at the top right of the terminal area, shown during a drag of a whole Panel, a Tab or an Area, where a release makes what the drag carries a new floating window.',
+			'The place in the corner where the floating window stands small, shown during a drag of a whole Panel or a Tab, where a release moves what the drag carries into that window.',
 	},
 	contentMoveLayout: {
 		id: 'workbench.contents.move.layout',
@@ -2915,41 +2903,31 @@ export const workbenchMessages = defineMessages({
 	panelFloat: {
 		id: 'workbench.panels.actions.float',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.float'],
-		description: 'Panel menu row that makes the whole Panel a new floating window with one Tab.',
+		description:
+			"Panel menu row that moves the whole Panel into its Workspace's floating window as a Tab, which opens for it where the Workspace has none.",
 	},
 	panelAlreadyFloating: {
 		id: 'workbench.panels.actions.alreadyFloating',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.alreadyFloating'],
-		description: "Why Float Panel is unavailable: the Panel is a floating window's only Panel.",
-	},
-	floatingWindowMenu: {
-		id: 'workbench.floating.menu',
-		defaultMessage: enUSWorkbenchMessages['workbench.floating.menu'],
-		description:
-			"Accessible name of the button on a floating window's title bar that opens its menu.",
+		description: 'Why Move to Floating Window is unavailable: the Panel is in that window already.',
 	},
 	floatingWindowMerge: {
 		id: 'workbench.floating.merge',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.merge'],
 		description:
-			"Floating window and Area menu row that appends the Area's Tabs to another Area of Tabs; {name} is the Tab that other Area shows. Where two docked Areas show Tabs of the same name, the row's trailing slot says where that Area sits.",
+			"Area menu row that appends the Area's Tabs to another Area of Tabs; {name} is the Tab that other Area shows. Where two docked Areas show Tabs of the same name, the row's trailing slot says where that Area sits.",
 	},
 	floatingWindowPutBack: {
 		id: 'workbench.floating.putBack',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.putBack'],
 		description:
-			"Floating window menu row that puts the window back into the layout as an Area of its own, right of the docked Areas; a window of a Workspace whose layout's Area has no Tab gives that Area its Tabs instead.",
-	},
-	floatingWindowDock: {
-		id: 'workbench.floating.dock',
-		defaultMessage: enUSWorkbenchMessages['workbench.floating.dock'],
-		description:
-			"Floating window menu row, for a window of one Tab and one Panel, that puts that Panel right of the current Tab's Panels.",
+			"Row of the floating window's menu that puts the window back into the layout as an Area of its own, right of the docked Areas; a window of a Workspace whose layout's Area has no Tab gives that Area its Tabs instead.",
 	},
 	floatingWindowNewTerminal: {
 		id: 'workbench.floating.newTerminal',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.newTerminal'],
-		description: 'Floating window menu row that adds a new Tab with a terminal to the window.',
+		description:
+			"Row of the floating window's menu that adds a new Tab with a terminal to the window.",
 	},
 	workspaceSubAgentsFold: {
 		id: 'workbench.workspaces.agents.actions.foldSubAgents',

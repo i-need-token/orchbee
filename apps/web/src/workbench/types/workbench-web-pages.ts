@@ -143,6 +143,9 @@ export interface WorkbenchWebPageState {
 	readonly zoomPercent: number;
 }
 
+/** The edge of its place a page stands at that fills only part of it. */
+export type WorkbenchWebPageStand = 'bottom' | 'right';
+
 /** A still of a covered page, which the window shows where the page was until it shows again. */
 export interface WorkbenchWebPageStill {
 	/** Where the still is drawn: below the page's popup header for a still of its popup. */
@@ -178,6 +181,8 @@ export interface WorkbenchWebPageSlot {
 	readonly contentId: string;
 	/** Whether anything of the window covers some of it, which the page itself would hide. */
 	readonly covered: boolean;
+	/** Whether the window, while a person can see it, shows the page small as a picture that follows it. */
+	readonly picture: boolean;
 	/** How tall the header is that the window draws over the page's popup, at the top of its place. */
 	readonly popupHeaderHeight: number;
 }
@@ -396,6 +401,8 @@ export interface WorkbenchWebPageHost {
 	 */
 	readonly focus: (contentId: string, keepIn: Element) => void;
 	readonly isCovered: (contentId: string) => boolean;
+	/** Where a covered page that fills only part of its place stands, when not at the top left. */
+	readonly standsAt: (contentId: string) => WorkbenchWebPageStand | null;
 	/** The saved machines' connections, which the pages of a machine that is not connected wait for. */
 	readonly machines: WorkbenchMachineConnections | undefined;
 	readonly pages: WorkbenchWebPages;

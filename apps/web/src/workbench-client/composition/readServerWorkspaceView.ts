@@ -3,7 +3,6 @@ import { ClientWorkspaceViewSchema } from '@orchbee/workbench-client-protocol';
 import {
 	readWorkbenchShownAreas,
 	resolveActiveTerminalPresentationId,
-	type WorkbenchFloatingWindowView,
 	type WorkbenchProjectWorkspaceRuntime,
 	type WorkbenchShownArea,
 	type WorkbenchWindowView,
@@ -26,7 +25,7 @@ const FLOATING_MODES = {
 
 /**
  * What this window shows of a Workspace, as a Client view read asks: the Tab each Area of Tabs shows,
- * where the keys are, how much of each Area a person sees, how the floating windows stand, the File
+ * where the keys are, how much of each Area a person sees, how the floating window stands, the File
  * Bar, and the page the window's Peek shows over it, which shows only over the Workspace shown and
  * reads unknown until Desktop named its page. What the mounted Workbench does not tell reads unknown.
  * Null for a Workspace the window does not list, and for a view the protocol would refuse.
@@ -38,11 +37,10 @@ export function readServerWorkspaceView(
 ): WorkspaceView | null {
 	const areas = readWorkbenchShownAreas(runtime, workspaceId);
 	if (areas === null) return null;
-	const { activeLocation, workspaces } = runtime.getSnapshot();
+	const { activeLocation } = runtime.getSnapshot();
 	const shown = activeLocation.kind === 'workspace' && activeLocation.workspaceId === workspaceId;
 	const window = runtime.readWindowView();
-	const floatingFileBar = workspaces.find(({ id }) => id === workspaceId)?.floatingFileBar;
-	const fileBarVisibility = shown ? fileBarSeen(window, floatingFileBar !== undefined) : 'hidden';
+	const fileBarVisibility = shown ? (window?.fileBar.visibility ?? 'unknown') : 'hidden';
 	const parsed = ClientWorkspaceViewSchema.safeParse({
 		areas: shown ? areas.map((area) => areaView(area, window)) : [],
 		fileBar: {
@@ -50,9 +48,6 @@ export function readServerWorkspaceView(
 				fileBarVisibility === 'visible' ? resolveActiveTerminalPresentationId(runtime) : null,
 			view: shown ? (window?.fileBar.view ?? 'unknown') : 'unknown',
 			visibility: fileBarVisibility,
-			...(floatingFileBar === undefined
-				? {}
-				: { floating: floatingView(shown ? window : null, floatingFileBar.areaId) }),
 		},
 		focus: focusOf(shown, window, areas, view.selection?.terminalContextId),
 		peek: peekView(shown, window),
@@ -62,15 +57,6 @@ export function readServerWorkspaceView(
 		workspaceId,
 	});
 	return parsed.success ? parsed.data : null;
-}
-
-/** How much of the File Bar a person sees: the Peek covers it where it floats, as every floating window. */
-function fileBarSeen(window: WorkbenchWindowView | null, floating: boolean) {
-	if (window === null) return 'unknown';
-	const { fileBar, peek } = window;
-	return fileBar.visibility === 'visible' && floating && peek !== null
-		? 'covered'
-		: fileBar.visibility;
 }
 
 /** The page the window's Peek shows over the Workspace shown, by its content once Desktop named it. */
@@ -116,31 +102,26 @@ function areaView(area: WorkbenchShownArea, window: WorkbenchWindowView | null) 
 }
 
 /**
- * How much of an Area a person sees: the Peek covers the docked layout and every floating window, and
- * an expanded floating window covers the docked layout and every window below it.
+ * How much of an Area a person sees: the Peek covers the docked layout and the floating window, which
+ * covers the docked layout until it shrinks to picture in picture. A view this window alone holds
+ * covers the floating window's Area while it shows in front of it.
  */
 function visibility(area: WorkbenchShownArea, window: WorkbenchWindowView | null) {
 	if (window === null) return 'unknown';
-	const { terminalContextId } = area;
-	const peeked = window.peek !== null;
-	const own = window.floating.get(terminalContextId);
-	const expandedAbove = [...window.floating].some(
-		([id, other]) =>
-			id !== terminalContextId &&
-			other.mode === 'expanded' &&
-			(own === undefined || other.stack > own.stack),
-	);
+	const { floating, peek } = window;
 	if (area.floating) {
-		if (own === undefined) return 'unknown';
-		return peeked || (own.mode !== 'pip' && expandedAbove) ? 'covered' : 'visible';
+		if (floating?.areaId !== area.terminalContextId) return 'unknown';
+		return peek !== null || !floating.showsArea ? 'covered' : 'visible';
 	}
-	if (window.hiddenAreas.has(terminalContextId)) return 'hidden';
-	return peeked || expandedAbove ? 'covered' : 'visible';
+	if (window.hiddenAreas.has(area.terminalContextId)) return 'hidden';
+	const covered = peek !== null || (floating !== null && floating.mode !== 'pip');
+	return covered ? 'covered' : 'visible';
 }
 
+/** How the floating window that holds the Area stands; a Workspace has one, so it stacks over none. */
 function floatingView(window: WorkbenchWindowView | null, id: string) {
-	const shown: WorkbenchFloatingWindowView | undefined = window?.floating.get(id);
-	return shown === undefined
-		? { bounds: null, mode: 'unknown', stack: null }
-		: { bounds: shown.bounds, mode: FLOATING_MODES[shown.mode], stack: shown.stack };
+	const shown = window?.floating ?? null;
+	return shown?.areaId === id
+		? { bounds: shown.bounds, mode: FLOATING_MODES[shown.mode], stack: 0 }
+		: { bounds: null, mode: 'unknown', stack: null };
 }

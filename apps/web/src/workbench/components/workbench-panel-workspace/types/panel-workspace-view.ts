@@ -90,7 +90,7 @@ export interface PanelWorkspaceMessages {
 	readonly splitRight: string;
 	/** The rows of a content's Move to list. */
 	readonly contentMoveRows: WorkbenchContentMoveMessages;
-	/** The Panel menu's Float Panel, and why a floating window's only Panel has none. */
+	/** The Panel menu's Move to Floating Window, and why a Panel of that window has none. */
 	readonly floatPanel: string;
 	readonly panelAlreadyFloating: string;
 	/** What a dragged Panel's release over a Panel does, which the place it would take shows. */
@@ -249,12 +249,12 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly contentDrags: WorkbenchPanelContentDrags | undefined;
 	readonly closeContentMoveMenu: () => void;
 	/**
-	 * Makes a Panel of the active Tab a floating window; absent where the authority floats none. A
-	 * floating window's only Panel of its only Tab is already one.
+	 * Moves a Panel of the active Tab into the Workspace's floating window, unless it is there already;
+	 * absent where the authority floats none.
 	 */
 	readonly floatPanel:
 		| {
-				readonly floating: (panelId: string) => boolean;
+				readonly inFloatingWindow: boolean;
 				readonly run: (
 					panelId: string,
 					source: Extract<ActionInvocationSource, 'context-menu' | 'menu'>,
@@ -293,6 +293,11 @@ export interface WorkbenchPanelWorkspaceView {
 	 * shows it; absent where Panels show no files.
 	 */
 	readonly focusFileContent?: ((contentId: string) => void) | undefined;
+	/**
+	 * The place at the end of the Area's Tab row for the title actions of a file alone in its Tab;
+	 * null while they show nowhere, and absent where the row has no such place.
+	 */
+	readonly rowContentActions?: HTMLElement | null | undefined;
 	/** A web page's own rows of a menu, as its card's buttons and its address bar's menu offer them. */
 	readonly webPageMenu: WorkbenchWebPageMenu;
 	/** Desktop's pages, which show in their Panels; null where a page shows as its card. */
@@ -304,11 +309,6 @@ export interface WorkbenchPanelWorkspaceView {
 		readonly draggingPanelId: string | null;
 		/** Where a release moves the Panel among its Tab's Panels; null where it moves nothing. */
 		readonly dropTarget: PanelDropTarget | null;
-		/**
-		 * Whether the Panel alone fills its floating window, which steps aside while the drag runs
-		 * and until a drop elsewhere settles.
-		 */
-		readonly emptiesWindow: boolean;
 		/** Null once released: the drop can stay on screen after the pointer lets go. */
 		readonly ghost: PanelDragGhost | null;
 		readonly previewRoot: PanelLayoutNode | null;

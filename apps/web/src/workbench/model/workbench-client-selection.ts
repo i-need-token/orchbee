@@ -288,7 +288,7 @@ export interface WorkbenchShownArea {
 
 /**
  * The Areas of Tabs of a Workspace as the window shows them, the docked ones in their layout order and
- * then the floating ones; null for a Workspace the window does not list.
+ * then the floating one; null for a Workspace the window does not list.
  */
 export function readWorkbenchShownAreas(
 	runtime: WorkbenchProjectWorkspaceRuntime,
@@ -296,14 +296,13 @@ export function readWorkbenchShownAreas(
 ): readonly WorkbenchShownArea[] | null {
 	const workspace = runtime.getSnapshot().workspaces.find(({ id }) => id === workspaceId);
 	if (workspace === undefined) return null;
-	const floating = new Set(workspace.floatingTerminalContextIds ?? []);
 	return listWorkspaceAreaContexts(workspace).map((terminalContextId) => {
 		const context = runtime.getTerminalContext(terminalContextId);
 		const tabId = context?.tabModel.getSnapshot().activeTabId ?? null;
 		const tab = context === null || tabId === null ? null : panelTab(context, tabId);
 		const panels = tab === null ? [] : collectPanelLeaves(tab.root);
 		return {
-			floating: floating.has(terminalContextId),
+			floating: terminalContextId === workspace.floatingTerminalContextId,
 			focusedPanelId: tab?.focusedPanelId ?? null,
 			maximizedPanelId: panels.length > 1 ? (tab?.maximizedPanelId ?? null) : null,
 			tabId,

@@ -1,0 +1,126 @@
+/* The frame lies over the Workbench without taking part in its layout. Only the scrim and the frame
+   take the pointer, so the 36px row and the columns the tier leaves uncovered stay operable. */
+.layer {
+	position: absolute;
+	z-index: var(--ob-ref-layer-overlay);
+	inset: 0;
+	pointer-events: none;
+}
+
+/* A File Bar shown over the terminal area, at the raised layer, lies over it instead. */
+.layer[data-under-file-bar] {
+	z-index: var(--ob-ref-layer-base);
+}
+
+/* While a drag runs, picture-in-picture fades and lets it through to the places beneath, which show
+   where it would drop; it comes back as the drag ends. */
+.layer[data-drag-through] {
+	opacity: var(--ob-sys-opacity-disabled);
+}
+
+.layer[data-drag-through] :is(.frame, [data-slot='floating-frame-pip-edge']) {
+	pointer-events: none;
+}
+
+/* It fades in as the frame opens or shows again, and out as the frame shrinks, when it takes the
+   pointer no more. */
+.scrim {
+	position: absolute;
+	top: var(--ob-comp-floating-frame-cover-block-start);
+	left: var(--ob-comp-floating-frame-cover-inline-start);
+	width: var(--ob-comp-floating-frame-cover-inline-size);
+	height: var(--ob-comp-floating-frame-cover-block-size);
+	background: var(--ob-sys-color-surface-scrim-subtle);
+	pointer-events: auto;
+	transition:
+		opacity var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-standard),
+		visibility var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-standard);
+}
+
+@starting-style {
+	.scrim:not([data-hidden]) {
+		opacity: 0;
+	}
+}
+
+.scrim[data-hidden] {
+	opacity: 0;
+	pointer-events: none;
+	visibility: hidden;
+}
+
+/* Files that would drop on the terminal beneath light the scrim up, as they light up a terminal
+   they are over. */
+.scrim[data-drop-target]::after {
+	position: absolute;
+	inset: 0;
+	background: var(--ob-comp-floating-frame-drop-surface);
+	content: '';
+	pointer-events: none;
+}
+
+/* The frame stands 24 px inside the tier's cover on every side. It fades in where it stands as it
+   opens or shows again, since the tab that holds the keys on their way to the content may open its
+   tooltip, which would follow a moving tab every frame, and comes in from the side of the cover as
+   it shrinks. It only ever moves and fades, so nothing in it lays out twice. */
+.frame {
+	position: absolute;
+	top: calc(var(--ob-comp-floating-frame-cover-block-start) + var(--ob-ref-space-6));
+	left: calc(var(--ob-comp-floating-frame-cover-inline-start) + var(--ob-ref-space-6));
+	display: flex;
+	width: calc(var(--ob-comp-floating-frame-cover-inline-size) - 2 * var(--ob-ref-space-6));
+	height: calc(var(--ob-comp-floating-frame-cover-block-size) - 2 * var(--ob-ref-space-6));
+	flex-direction: column;
+	overflow: hidden;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-strong);
+	border-radius: var(--ob-ref-radius-2xl);
+	background: var(--ob-sys-color-surface-canvas);
+	box-shadow: var(--ob-comp-floating-frame-shadow);
+	pointer-events: auto;
+	animation: floating-frame-show var(--ob-sys-motion-duration-normal)
+		var(--ob-sys-motion-easing-enter);
+}
+
+/* What would open here lights the whole frame up. */
+.frame[data-drop-target]::after {
+	position: absolute;
+	inset: 0;
+	z-index: var(--ob-ref-layer-raised);
+	background: var(--ob-comp-floating-frame-drop-surface);
+	content: '';
+	pointer-events: none;
+}
+
+/* Picture-in-picture: the same frame at its own box, a card with a title above the content instead
+   of the rows, raised further while a drag carries it. The drag moves it by its own translation,
+   which the compositor alone follows. */
+.frame[data-pip] {
+	top: var(--ob-comp-floating-frame-pip-block-start);
+	left: var(--ob-comp-floating-frame-pip-inline-start);
+	width: var(--ob-comp-floating-frame-pip-inline-size);
+	height: var(--ob-comp-floating-frame-pip-block-size);
+	border-radius: var(--ob-ref-radius-xl);
+	box-shadow: var(--ob-comp-floating-frame-pip-shadow);
+	animation-name: floating-frame-shrink;
+}
+
+.frame[data-pip][data-dragging] {
+	box-shadow: var(--ob-comp-floating-frame-shadow);
+	will-change: translate;
+}
+
+@keyframes floating-frame-show {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes floating-frame-shrink {
+	from {
+		opacity: 0;
+		transform: translate(
+			calc(var(--ob-comp-floating-frame-pip-inline-side) * -1 * var(--ob-ref-space-6)),
+			calc(var(--ob-comp-floating-frame-pip-block-side) * -1 * var(--ob-ref-space-6))
+		);
+	}
+}

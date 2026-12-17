@@ -1,4 +1,5 @@
 import { basename } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import type {
 	DesktopWebPagesMainMessage,
@@ -8,6 +9,7 @@ import type {
 	BrowserWindow,
 	DownloadItem,
 	Input,
+	NativeImage,
 	Rectangle,
 	WebContents,
 	WebContentsView,
@@ -36,6 +38,9 @@ import { PageSurface, type PageDialog, type PageSurfaceOwner } from './PageSurfa
 
 type PageState = Extract<DesktopWebPagesMainMessage, { type: 'desktop-web-page-state' }>;
 type PageDownload = PageState['downloads'][number];
+type StillImage = NonNullable<
+	Extract<DesktopWebPagesMainMessage, { type: 'desktop-web-page-still' }>['image']
+>;
 type PageNavigation = Extract<
 	DesktopWebPagesRendererMessage,
 	{ type: 'desktop-web-page-navigation-requested' }
@@ -65,6 +70,10 @@ export interface DesktopWebPageRoute {
  */
 export interface DesktopWebPagePlace {
 	readonly bounds: Rectangle;
+	/** Whether the document covers it. */
+	readonly covered: boolean;
+	/** Whether the document, covering it, shows it small as a picture that follows it. */
+	readonly picture: boolean;
 	readonly popupBounds: Rectangle;
 }
 
@@ -104,6 +113,10 @@ export interface DesktopWebPageHost {
 /** How long Main waits for a still of a covered page, and then for the document to show it. */
 const STILL_CAPTURE_MILLISECONDS = 3_000;
 const STILL_SHOWN_MILLISECONDS = 2_000;
+/** How soon a page that gave no still is captured again, and how often one that may have changed. */
+const STILL_RETRY_MILLISECONDS = 100;
+const STILL_RENEWAL_MILLISECONDS = 1_000;
+const PICTURE_JPEG_QUALITY = 90;
 /** How often a running download's progress reaches the document at most. */
 const DOWNLOAD_REPORT_MILLISECONDS = 250;
 const KEPT_DOWNLOADS = 8;
@@ -166,6 +179,19 @@ function withTimeout<Value>(promise: Promise<Value>, milliseconds: number): Prom
 	});
 }
 
+/** The bytes of `buffer` as a message carries them. */
+function bytesOf(buffer: Buffer): Uint8Array {
+	return new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+}
+
+/**
+ * A capture as a picture the document shows small: half as wide, which costs Main, through which the
+ * terminals' output passes, a fraction of the whole one's exact PNG each time it is renewed.
+ */
+function pictureOf(image: NativeImage): NativeImage {
+	return image.resize({ quality: 'good', width: Math.ceil(image.getSize().width / 2) });
+}
+
 /** A finished download's state as the document reads it. */
 function finishedState(state: 'cancelled' | 'completed' | 'interrupted'): PageDownload['state'] {
 	if (state === 'interrupted') return 'failed';
@@ -180,10 +206,14 @@ interface PermissionPrompt {
 	readonly surface: PageSurface;
 }
 
-/** The still of a covered page or popup: being captured and shown, or shown while the page hides. */
+/** The still of a covered page or popup, the same one for as long as something covers the page. */
 interface PageStill {
+	/** Whether Main still captures the page for it, while the page keeps drawing. */
+	followed: boolean;
 	readonly id: number;
-	readonly popupId: number | null;
+	/** What the last one sent was made of, by which a picture that shows the same is left out. */
+	last: Buffer | null;
+	/** Whether the page hides: the document shows the still, or the person saw no page there before. */
 	shown: boolean;
 	timer: NodeJS.Timeout | undefined;
 }
@@ -258,8 +288,6 @@ export class DesktopWebPage {
 	#refusesKeyboard = false;
 	/** Whether the page is the window's Peek page, whose new windows show within the Peek. */
 	#peek: boolean;
-	/** Whether the layout covers the page, which its dialogs also do while they wait. */
-	#layoutCovered = false;
 	#dialogIds = 0;
 	readonly #dialogs = new Map<number, HeldDialog>();
 	/** Whether the page of a remote machine reaches the network through the machine's front now. */
@@ -375,9 +403,8 @@ export class DesktopWebPage {
 	}
 
 	/** Shows the page at `place`, or hides it for null; a covered page swaps itself for a still. */
-	place(place: DesktopWebPagePlace | null, covered: boolean): void {
+	place(place: DesktopWebPagePlace | null): void {
 		if (this.#closed) return;
-		this.#layoutCovered = covered;
 		if (place === null || place.bounds.width <= 0 || place.bounds.height <= 0) {
 			this.#placed = false;
 			this.#uncover();
@@ -875,47 +902,80 @@ export class DesktopWebPage {
 	 * shows its still with the dialog over it.
 	 */
 	#updateCover(): void {
-		if (!this.#placed) return;
-		const covered = this.#layoutCovered || this.#dialogs.size > 0;
+		const place = this.#place;
+		if (!this.#placed || place === null) return;
+		const covered = place.covered || this.#dialogs.size > 0;
 		if (covered && !this.#covered) this.#cover();
 		else if (!covered && this.#covered) this.#uncover();
+		else if (this.#still !== null && place.picture) void this.#follow(this.#still);
 	}
 
 	#cover(): void {
 		this.#covered = true;
-		const surface = this.#top();
-		if (!surface.visible) return;
 		this.#stillIds += 1;
 		const still: PageStill = {
+			followed: false,
 			id: this.#stillIds,
-			popupId: this.#popups.find((popup) => popup.surface === surface)?.popupId ?? null,
-			shown: false,
+			last: null,
+			shown: !this.#top().visible,
 			timer: undefined,
 		};
 		this.#still = still;
-		const hide = (): void => this.stillShown(still.id);
-		withTimeout(surface.capture(), STILL_CAPTURE_MILLISECONDS).then(
-			(image) => {
+		void this.#follow(still);
+	}
+
+	/**
+	 * Hands the document the covered page's still: one once the page has loaded, and while the
+	 * document shows the page as a picture, one each second in which the page changed. A page nobody
+	 * saw yet has drawn nothing to capture, so it is tried until there is something.
+	 */
+	async #follow(still: PageStill): Promise<void> {
+		if (still.followed) return;
+		still.followed = true;
+		for (;;) {
+			const surface = this.#top();
+			const picture = this.#place?.picture === true;
+			const { loading } = surface;
+			// A page that loads gets a still at once, and the next one once it has loaded.
+			if (still.last === null || picture || !loading) {
+				const image = await withTimeout(surface.capture(), STILL_CAPTURE_MILLISECONDS).catch(
+					() => null,
+				);
 				if (this.#still !== still || this.#closed) return;
-				if (image.isEmpty()) {
-					hide();
-					return;
+				if (image === null || image.isEmpty()) {
+					this.stillShown(still.id);
+				} else if (picture) {
+					const small = pictureOf(image);
+					const pixels = small.toBitmap();
+					if (still.last === null || !still.last.equals(pixels)) {
+						const bytes = bytesOf(small.toJPEG(PICTURE_JPEG_QUALITY));
+						this.#sendStill(still, surface, { bytes, type: 'image/jpeg' });
+					}
+					still.last = pixels;
+				} else {
+					still.last = image.toPNG();
+					this.#sendStill(still, surface, { bytes: bytesOf(still.last), type: 'image/png' });
+					if (!loading) break;
 				}
-				const png = image.toPNG();
-				this.#host.send({
-					contentId: this.contentId,
-					image: new Uint8Array(png.buffer, png.byteOffset, png.byteLength),
-					popupId: still.popupId,
-					stillId: still.id,
-					type: 'desktop-web-page-still',
-				});
-				// A document that never says it shows the still still gets its menu over the page.
-				still.timer = setTimeout(hide, STILL_SHOWN_MILLISECONDS);
-			},
-			() => {
-				if (this.#still === still) hide();
-			},
-		);
+			}
+			await delay(still.last === null ? STILL_RETRY_MILLISECONDS : STILL_RENEWAL_MILLISECONDS);
+			if (this.#still !== still || this.#closed) return;
+		}
+		still.followed = false;
+		this.#update();
+	}
+
+	#sendStill(still: PageStill, surface: PageSurface, image: StillImage): void {
+		this.#host.send({
+			contentId: this.contentId,
+			image,
+			popupId: this.#popups.find((popup) => popup.surface === surface)?.popupId ?? null,
+			stillId: still.id,
+			type: 'desktop-web-page-still',
+		});
+		// A document that never says it shows the still still gets its menu over the page.
+		if (still.shown || still.timer !== undefined) return;
+		still.timer = setTimeout(() => this.stillShown(still.id), STILL_SHOWN_MILLISECONDS);
 	}
 
 	#uncover(): void {
@@ -928,7 +988,7 @@ export class DesktopWebPage {
 		this.#host.send({
 			contentId: this.contentId,
 			image: null,
-			popupId: still.popupId,
+			popupId: null,
 			stillId: still.id,
 			type: 'desktop-web-page-still',
 		});
@@ -949,9 +1009,10 @@ export class DesktopWebPage {
 			if (visible && surface === this.#surface) this.#operations.shown();
 			// What a popup covers keeps running as a page that shows, as Chrome's page behind a sign-in
 			// window does, so it answers the popup at once; so does a page operations or a debug
-			// connection use.
+			// connection use, and one that draws for its still.
 			const used = operated && surface === this.#surface;
-			surface.setBackgroundThrottling(!used && (!shown || isTop));
+			const followed = isTop && this.#still?.followed === true;
+			surface.setBackgroundThrottling(!used && !followed && (!shown || isTop));
 		}
 		const takesInput = this.takesInput;
 		// A selection is of what the page itself shows while the person can use it.

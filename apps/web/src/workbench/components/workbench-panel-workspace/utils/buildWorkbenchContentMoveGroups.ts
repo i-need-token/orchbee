@@ -12,10 +12,9 @@ import { collectPanelLeaves, type TabPanelWorkspace } from '../model/panel-works
 /** The words of a content's Move to list. */
 export interface WorkbenchContentMoveMessages {
 	readonly aloneInTab: string;
-	readonly aloneInWindow: string;
 	readonly area: string;
 	readonly float: string;
-	readonly floatingWindow: string;
+	readonly inFloatingWindow: string;
 	readonly intoTab: string;
 	readonly layout: string;
 	readonly newTab: string;
@@ -33,11 +32,12 @@ interface WorkbenchContentMoveGroupsOptions {
 }
 
 /**
- * A Panel's content's Move to list, for the keyboard's menu: New Tab and New floating window; Into
- * Tab lists the Area's other Tabs, where the content stands right of the rightmost Panel, New Tab in
- * Area the Workspace's other Areas of Tabs, each after its name a floating window or, where another
- * has its name, where a docked one sits, and Other Workspace the other Workspaces, where the content
- * becomes a new Tab of the layout. A row that would change nothing stays, dimmed, and says why.
+ * A Panel's content's Move to list, for the keyboard's menu: New Tab and Floating window, where it
+ * becomes a new Tab; Into Tab lists the Area's other Tabs, where the content stands right of the
+ * rightmost Panel, New Tab in Area the Workspace's other docked Areas of Tabs, each after its name
+ * where it sits while another has that name, and Other Workspace the other Workspaces, where the
+ * content becomes a new Tab of the layout. A row that would change nothing stays, dimmed, and says
+ * why.
  */
 export function buildWorkbenchContentMoveGroups({
 	messages,
@@ -46,11 +46,6 @@ export function buildWorkbenchContentMoveGroups({
 	tab,
 }: WorkbenchContentMoveGroupsOptions): readonly WorkbenchActionMenuGroup[] {
 	const aloneInTab = collectPanelLeaves(tab.root).length === 1;
-	const aloneInWindow = aloneInTab && scene.floating && scene.tabs.length === 1;
-	const areaDetail = ({ floating, place }: WorkbenchMoveScene['areas'][number]) => {
-		if (floating) return messages.floatingWindow;
-		return place === null ? undefined : messages.place(place);
-	};
 	// A row whose destination is null changes nothing; its detail says why, where its label does not.
 	const command = (
 		id: string,
@@ -80,8 +75,8 @@ export function buildWorkbenchContentMoveGroups({
 					aloneInTab ? null : { kind: 'new-tab' },
 					aloneInTab ? messages.aloneInTab : undefined,
 				),
-				aloneInWindow
-					? command('float', 'open-in-window', messages.float, null, messages.aloneInWindow)
+				scene.floating
+					? command('float', 'open-in-window', messages.float, null, messages.inFloatingWindow)
 					: command('float', 'open-in-window', messages.float, { kind: 'float' }),
 			],
 			id: 'move-content-places',
@@ -107,10 +102,10 @@ export function buildWorkbenchContentMoveGroups({
 						commands: scene.areas.map((area) =>
 							command(
 								`area-${area.terminalContextId}`,
-								area.floating ? 'open-in-window' : 'layout',
+								'layout',
 								area.name === '' ? messages.layout : area.name,
 								{ kind: 'new-tab', terminalContextId: area.terminalContextId },
-								areaDetail(area),
+								area.place === null ? undefined : messages.place(area.place),
 							),
 						),
 						id: 'move-content-areas',

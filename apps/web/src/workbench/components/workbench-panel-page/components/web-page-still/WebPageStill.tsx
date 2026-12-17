@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import type {
+	WorkbenchWebPageStand,
 	WorkbenchWebPageStill,
 	WorkbenchWebPages,
 } from '../../../../types/workbench-web-pages';
@@ -11,6 +12,8 @@ interface WebPageStillProps {
 	readonly address: string;
 	readonly contentId: string;
 	readonly pages: WorkbenchWebPages;
+	/** Where the page stands in its place, when it fills only part of it and not from the top left. */
+	readonly stand: WorkbenchWebPageStand | null;
 	/** The still Desktop sent; null while none has arrived. */
 	readonly still: WorkbenchWebPageStill | null;
 	readonly title: string;
@@ -25,6 +28,7 @@ export function WebPageStill({
 	address,
 	contentId,
 	pages,
+	stand,
 	still,
 	title,
 }: WebPageStillProps): React.ReactNode {
@@ -55,7 +59,14 @@ export function WebPageStill({
 	}, [contentId, pages, still]);
 	if (still !== null) {
 		return (
-			<img alt='' className={styles['still']} draggable={false} ref={image} src={still.source} />
+			<img
+				alt=''
+				className={styles['still']}
+				data-stand={stand ?? undefined}
+				draggable={false}
+				ref={image}
+				src={still.source}
+			/>
 		);
 	}
 	return (

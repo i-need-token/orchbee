@@ -4,7 +4,7 @@ import type {
 	ActionScope,
 	TypedActionRuntime,
 } from '@orchbee/actions';
-import { fileBarMessages, workbenchMessages, type MessageDescriptor } from '@orchbee/i18n';
+import { fileBarMessages, type MessageDescriptor } from '@orchbee/i18n';
 
 import {
 	FILE_BAR_VIEW_IDS,
@@ -22,11 +22,6 @@ const VIEW_LABELS: Readonly<Record<FileBarViewId, MessageDescriptor>> = {
 	'source-control': fileBarMessages.sourceControl,
 };
 
-/** A view's name, as its checkbox and the floating File Bar's picture in picture say it. */
-export function fileBarViewLabel(view: FileBarViewId): MessageDescriptor {
-	return VIEW_LABELS[view];
-}
-
 const SHOW_VIEW_ACTION_IDS = {
 	explorer: WORKBENCH_ACTION_IDS.showExplorer,
 	search: WORKBENCH_ACTION_IDS.showSearch,
@@ -41,22 +36,12 @@ export function showFileBarViewActionId(
 }
 
 /** Where a File Bar menu item was chosen: the toggles row's right-click menu or its ⋯. */
-export type FileBarMenuSource = Extract<ActionInvocationSource, 'context-menu' | 'menu'>;
-
-/** The File Bar's place in a layout of its own, which it floats from and is put back into. */
-interface FileBarLayoutRelocation {
-	/** Whether it floats now, so the menu puts it back rather than floating it. */
-	readonly floats: boolean;
-	/** Floats it, or puts it back at the side it left, telling a refusal or failure itself. */
-	readonly relocate: (source: FileBarMenuSource) => void;
-}
+type FileBarMenuSource = Extract<ActionInvocationSource, 'context-menu' | 'menu'>;
 
 interface FileBarAreaMenuOptions {
 	readonly formatMessage: (descriptor: MessageDescriptor) => string;
 	/** The File Bar's side now, which names the move the menu offers. */
 	readonly position: FileBarPosition;
-	/** Its place in the Workspace's layout; null where the layout gives it no place of its own. */
-	readonly relocation: FileBarLayoutRelocation | null;
 	/** Runs an item's Action and says a refusal or failure that no surface showed. */
 	readonly report: (source: ActionInvocationSource, start: () => ActionExecution<unknown>) => void;
 	/** The Workbench's own scope, where the File Bar's Actions resolve. */
@@ -96,42 +81,21 @@ function commandOf(
 	};
 }
 
-/** Floats the File Bar, or puts a floating one back at the side of the layout it left. */
-function relocationOf(
-	source: FileBarMenuSource,
-	{ formatMessage, relocation }: FileBarAreaMenuOptions,
-): FileBarRowMenuEntry | null {
-	if (relocation === null) return null;
-	const { floats, relocate } = relocation;
-	return {
-		disabled: false,
-		id: floats ? 'put-back-file-bar' : 'float-file-bar',
-		kind: 'command',
-		label: formatMessage(floats ? workbenchMessages.floatingWindowPutBack : fileBarMessages.float),
-		run: () => relocate(source),
-		shortcut: undefined,
-	};
-}
-
 /**
- * The File Bar's Area menu: Float File Bar, or Put back in layout while it floats; Move File Bar Left
- * or Right while it docks, which toggles the side as VS Code's does; and Hide File Bar.
+ * The File Bar's Area menu: Move File Bar Left or Right, which toggles the side as VS Code's does, and
+ * Hide File Bar.
  */
 export function buildFileBarAreaMenu(
 	options: FileBarAreaMenuOptions,
 	source: FileBarMenuSource,
 ): readonly FileBarRowMenuEntry[] {
-	const floats = options.relocation?.floats === true;
 	return [
-		relocationOf(source, options),
-		floats
-			? null
-			: commandOf(
-					WORKBENCH_ACTION_IDS.toggleFileBarPosition,
-					options.position === 'right' ? fileBarMessages.moveLeft : fileBarMessages.moveRight,
-					source,
-					options,
-				),
+		commandOf(
+			WORKBENCH_ACTION_IDS.toggleFileBarPosition,
+			options.position === 'right' ? fileBarMessages.moveLeft : fileBarMessages.moveRight,
+			source,
+			options,
+		),
 		commandOf(WORKBENCH_ACTION_IDS.toggleFileBar, fileBarMessages.hideFileBar, source, options),
 	].filter((entry) => entry !== null);
 }

@@ -58,7 +58,7 @@ describe('a Workspace view read', () => {
 
 		const stop = runtime.bindWindowView(() => ({
 			fileBar: { focused: false, view: 'search', visibility: 'visible' },
-			floating: new Map(),
+			floating: null,
 			hiddenAreas: new Set(),
 			maximizedArea: fixtureContextId(1),
 			peek: null,

@@ -234,6 +234,8 @@ export class PageSurface {
 	readonly #contents: WebContents;
 	#release: (() => void) | null;
 	#bounds: Rectangle | null = null;
+	/** The bounds Chromium laid the view out at, which it does only while the view shows. */
+	#laidOut: Rectangle | null = null;
 	#card: PageSurfaceCard | null = null;
 	/** The card the page's machine holds over whatever the page shows meanwhile. */
 	#held: PageSurfaceCard | null = null;
@@ -357,6 +359,7 @@ export class PageSurface {
 		if (this.#ended || sameBounds(this.#bounds, bounds)) return;
 		this.#view.setBounds(bounds);
 		this.#bounds = bounds;
+		if (this.#view.getVisible()) this.#laidOut = bounds;
 	}
 
 	get visible(): boolean {
@@ -364,7 +367,9 @@ export class PageSurface {
 	}
 
 	setVisible(visible: boolean): void {
-		if (!this.#ended && this.#view.getVisible() !== visible) this.#view.setVisible(visible);
+		if (this.#ended || this.#view.getVisible() === visible) return;
+		this.#view.setVisible(visible);
+		if (visible) this.#laidOut = this.#bounds;
 	}
 
 	/** Lets Chromium slow the page while it hides, or keeps it running as a page that shows. */
@@ -416,6 +421,11 @@ export class PageSurface {
 	}
 
 	capture(): Promise<NativeImage> {
+		// A view placed while it hides shows for this moment, which lays it out and draws nothing.
+		if (!this.visible && this.#bounds !== null && !sameBounds(this.#laidOut, this.#bounds)) {
+			this.setVisible(true);
+			this.setVisible(false);
+		}
 		return this.#contents.capturePage();
 	}
 
@@ -677,7 +687,12 @@ export class PageSurface {
 			this.#owner.changed(this);
 		};
 		const changed = (): void => this.#owner.changed(this);
-		contents.on('did-navigate', navigated);
+		contents.on('did-navigate', () => {
+			// Chromium hides the view of a document that loads while the page hides, which draws nothing
+			// until a page that is to keep running says so again.
+			if (!this.#throttled) contents.setBackgroundThrottling(false);
+			navigated();
+		});
 		contents.on('did-navigate-in-page', (_event, _url, isMainFrame) => {
 			if (isMainFrame) navigated();
 		});

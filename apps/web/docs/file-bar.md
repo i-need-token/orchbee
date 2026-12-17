@@ -235,16 +235,7 @@ is 4 ms.
   goes, it opens over the layout with them. Docked, it narrows to 240 px before the Areas beside it go
   below what a divider leaves them.
 - The toggles row ends in ⋯, the File Bar's Area menu, whose items also end the row's right-click
-  menu: Float File Bar, or Put back in layout while it floats, where the authority lays Workspaces
-  out; Move File Bar Left or Right while it docks; and Hide File Bar. Floating, by any window, it shows
-  in a window over the layout as a floating Area of Tabs does, with its name where an Area's Tab row
-  stands. That window's menu holds Put back in layout, which docks it at the side it left, and its
-  Close is Hide File Bar, because a File Bar never closes. Its place, stacking and picture in picture
-  are this window's as every floating window's are, and its picture in picture names the view it
-  shows. Shown again in this window, or asked for the keys by the region cycle or a view's command,
-  it comes out of picture in picture above the other windows, and shrinking it while it holds the
-  keys gives them back to the terminal; a press in it leaves the keys' Area of Tabs as it was. The
-  mobile layout never floats it.
+  menu: Move File Bar Left or Right, and Hide File Bar. A File Bar never floats.
 - Whether the File Bar shows is each Workspace's own, so its button, keys and menus act on the
   Workspace the window shows; its width, view and hidden toggles are the device's. A Workspace without
   a state of its own shows it as it was last left anywhere, which is how a layout kept before
@@ -273,16 +264,20 @@ is 4 ms.
 
 ## File overlay
 
+The overlay is a pop-up over the terminal area. Where the authority serves the Area commands it is
+the Workspace's floating window, which shows what [`workbench.md`](workbench.md#panel-workspace)
+says beside the overlay's own tabs; a Server without them keeps its file tabs alone. Both draw the
+same frame (`src/floating-frame/`), which behaves as follows.
+
 - It renders over the Workbench root, outside the panel group, so it never resizes the terminal area
   or a PTY. Every tier starts below the `36px` row, and the scrim dims only what the tier covers.
 - A File Bar shown over the terminal area, in a narrow window or the mobile layout, covers
   picture-in-picture where they meet rather than picture-in-picture covering its list; closing the
   File Bar shows picture-in-picture again where it was.
-- Picture-in-picture stays inside the terminal area, as the floating windows and their cards do: a
-  move or a resize stops at its edges, and it keeps to the corner and the distances a move left it
-  at, so a terminal area that no longer holds it there, as when the Sidebar or the File Bar widens
-  or the window narrows, moves it back inside in the same frame and gives the place back once there
-  is room again.
+- Picture-in-picture stays inside the terminal area: a move or a resize stops at its edges, and it
+  keeps to the corner and the distances a move left it at, so a terminal area that no longer holds
+  it there, as when the Sidebar or the File Bar widens or the window narrows, moves it back inside
+  in the same frame and gives the place back once there is room again.
 - It is non-modal: a `region` landmark, never a dialog, so focus routing does not treat it as an
   exclusive surface, and it joins the region cycle after the File Bar.
 - What replaces the terminal behind it (another Tab or Workspace, focus entering a region it covers,
@@ -310,18 +305,18 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   shows it stay this window's.
 - A view a later run cannot show again (a new file's text, Git's output, a commit's message, a diff
   with a side only this run holds, such as a save conflict, Compare with Saved, the replace preview
-  or Compare Changes) or whose text is longer stays this window's own and opens in the overlay as
-  before Panels: its row lists only such views, it covers the docked layout, shrinks to
-  picture-in-picture, leaves on Esc, asks the save question as it closes, and closing a commit's
-  message answers Git. Of these views, those a later run can show again, as a search too long for a
-  content to name, come back after a restart from this device's record of the overlay's own views
-  (`orchbee:file-overlay:own-views:v1`), under the bounds of the overlay's record and shrunk to
-  picture in picture, as the overlay came back before Panels; the rest do not. Each tab a content
-  shows carries `panel`, stays after the row's tabs, out of the row and out of that record
-  (`projectFileOverlayRow`), and only a close that names it takes it; the row's tab acts
-  while the keys are in the frame, a Panel's while they are in its view. Once a new file is saved,
-  the saved file becomes a content where files open, keeping the tab and its editor, or shows the
-  content of that file already open.
+  or Compare Changes) or whose text is longer stays this window's own and opens in the Workspace's
+  floating window, whose row lists the tabs of such views after the Tabs of its Area. The window
+  shows either one of them or a Tab of the Area, asks the save question as it closes, and closing a
+  commit's message answers Git. Of these views, those a later run can show again, as a search too
+  long for a content to name, come back after a restart from this device's record of the overlay's
+  own views (`orchbee:file-overlay:own-views:v1`), under the bounds of the overlay's record and
+  shrunk to picture in picture, as the overlay came back before Panels; the rest do not. Each tab a
+  content shows carries `panel`, stays after the row's tabs, out of the row and out of that record
+  (`projectFileOverlayRow`), and only a close that names it takes it; the row's tab acts while the
+  keys are in the frame, a Panel's while they are in its view. Once a new file is saved, the saved
+  file becomes a content where files open, keeping the tab and its editor, or shows the content of
+  that file already open.
 - Each Workspace's overlay tabs follow its file contents (`tabs-synced`); a content this Client cannot
   read shows its title. The active tab follows the file the focused Panel shows, and only its view
   takes the keys the Workbench asks for, also when it shows only after the ask, unless the keys act
@@ -336,29 +331,30 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   its content, each view shows the frame's info row of its own editor, whether or not its tab is the
   active one, so the row's items, their keys and Search run Go to Line, Change Language Mode and the
   row's other Actions on that editor, docked or floating.
-- A Panel that shows a file shows its title bar even alone in its Tab, docked or floating, and the
-  view draws the file's own title actions there before the Panel menu, as the frame's row shows them
-  and VS Code's editor title does: what the content adds, such as Open Preview or the change
-  navigation, the tab's buttons, such as Accept Local Changes, and More Actions with the content's
-  own menu while it holds a row, so a saved file's view has none. The row's groups, such as Close
-  All and Show Opened Editors, act on the row's tabs and stay in the frame. A press on them leaves
-  the keys in the view, and a press or focus in a view makes its Panel the focused one, as one on a
-  terminal does. An open a view's content asks for, as Open Preview to the Side, Open Changes or a
-  Markdown link, reads its files where its tab does and opens where files open. A Tab whose focused
-  Panel shows a file draws the file's icon in its Tab row where it would draw the terminal; an
-  Agent's icon and state stay where a terminal of the Tab runs one. A Tab where any Panel shows a
-  file with unsaved text, this window's or another's, docked or floating, draws a dot where its
-  close button stands, which gives way to the close glyph under the pointer, as VS Code's editor
-  tab does, and keeps that button where it fits beside the Tab's icon; a pinned Tab, or one too
-  narrow for it, draws the dot on its icon's corner.
+- A file alone in its Tab has no title bar of its own: its title actions stand at the end of its
+  Area's Tab row, docked or floating, as VS Code's editor title shows them. In a Tab of several
+  Panels its view draws them in its Panel's title bar, before the Panel menu. They are what the
+  content adds, such as Open Preview or the change navigation, the tab's buttons, such as Accept
+  Local Changes, and More Actions with the content's own menu while it holds a row, so a saved
+  file's view has none. The row's groups, such as Close All and Show Opened Editors, act on the
+  row's tabs and stay in the frame. A press on them leaves the keys in the view, and a press or
+  focus in a view makes its Panel the focused one, as one on a terminal does. An open a view's
+  content asks for, as Open Preview to the Side, Open Changes or a Markdown link, reads its files
+  where its tab does and opens where files open. A Tab whose focused Panel shows a file draws the
+  file's icon in its Tab row where it would draw the terminal; an Agent's icon and state stay where
+  a terminal of the Tab runs one. A Tab where any Panel shows a file with unsaved text, this
+  window's or another's, docked or floating, draws a dot where its close button stands, which gives
+  way to the close glyph under the pointer, as VS Code's editor tab does, and keeps that button
+  where it fits beside the Tab's icon; a pinned Tab, or one too narrow for it, draws the dot on its
+  icon's corner.
 - A Panel's view shows its file as it is whatever the overlay does: the overlay's picture in
   picture makes only the frame's own editors and images compact, and its undo, find and lists keep
   to the frame's.
 - The keyboard given back to the terminal area, as Escape in the File Bar or the overlay or a closed
   menu gives it, goes to the view of the file the focused Panel shows, as VS Code gives it back to
-  the active editor, and so does the region cycle's stop at an Area of Tabs. The overlay's own stop
-  gives the keys to its row, open or as picture in picture, even while the active tab is a Panel's,
-  and restoring picture in picture gives them to the row's tab. Where the Panel that held the keys
+  the active editor, and so does the region cycle's stop at an Area of Tabs. The floating window's
+  stop gives the keys to what it shows, a Tab of its Area or the own view in front, and restoring it
+  from picture in picture does the same. Where the Panel that held the keys
   closes, the Panel that takes the focus takes them, a file's view included, as a terminal takes
   them by itself; a view in a floating window takes them so only while its window holds the keys,
   as its terminals do.
@@ -388,20 +384,24 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   copy on a rename; only a content that really closed leaves unsaved text out of sight.
 - The File Bar opens a file where it is open already, showing its Tab; else as a new Tab right after
   the Tab this window shows in the Area of Tabs of the Workspace that last showed a file in this
-  window, in the layout or a floating window, as VS Code opens an editor beside the active one, else
-  in a new floating Area. A floating window it opens in shows as a window, out of picture in
-  picture, and is where the next file opens. The Area that shows the file becomes the one the keys
-  act on, and the file's view takes the keys.
+  window, docked or floating, as VS Code opens an editor beside the active one, else in the floating
+  window, which then shows large. The Area that shows the file becomes the one the keys act on, and
+  the file's view takes the keys.
+- A file opened for a look, as a click in the Explorer opens it, shows in preview, in italics, as in
+  VS Code: the next such file takes its place in the same Tab while that Tab stands in the Area
+  where files open. The Workspace has at most one preview in this window. An edit, a double click on
+  the Tab, Keep Open in its menu, and anything that moves, splits, pins or names the Tab keep the
+  file, and so does turning Enable Preview Editors off.
 - The overlay a Workspace kept on this device (`orchbee:file-overlay:tabs:v1`) moves the first time
   a window lays that Workspace out in Areas (`useWorkbenchFileOverlayMigration`): its tabs, in row
-  order, become the Tabs of a new floating window that shows the one that was active, stands over
-  the whole terminal area as the overlay did, and opens as picture in picture as the overlay did
-  after a restart. A view no Panel can show, as a search longer than a content
-  holds, first joins the Workspace's own views in their record and comes back with them, also when
-  the overlay already showed before the move (`keepFileOverlayOwnViews`). The record leaves first,
-  so one window moves it; a file open in the Workspace already stays where it is, and an overlay
-  whose window could not open goes back to the record for a later run. Sticky tabs, the preview tab, the width tier and the picture in
-  picture's place are this window's overlay state with no floating counterpart, so they do not move.
+  order, become Tabs of the Workspace's floating window, which shows the one that was active and
+  opens as picture in picture, as the overlay did after a restart. A view no Panel can show, as a
+  search longer than a content holds, first joins the Workspace's own views in their record and
+  comes back with them, also when the overlay already showed before the move
+  (`keepFileOverlayOwnViews`). The record leaves first, so one window moves it; a file open in the
+  Workspace already stays where it is, and an overlay whose first tab could not move goes back to
+  the record for a later run. Sticky tabs, the preview tab and the width tier have no counterpart
+  there, so they do not move.
 
 ## Unsaved work
 
@@ -433,24 +433,25 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
 Each key is declared, validated and bounded in its module's `*-storage.ts`, under
 [browser storage](../../../docs/frontend/browser-storage.md).
 
-| Key                                                                                  | Owner                      | Kept for                                                            |
-| ------------------------------------------------------------------------------------ | -------------------------- | ------------------------------------------------------------------- |
-| `orchbee:file-bar:{layout,explorer-sections}:v1`                                     | `file-bar/`                | The device                                                          |
-| `orchbee:file-bar:workspace-visibility:v1`                                           | `file-bar/`                | Each Workspace, on any machine                                      |
-| `orchbee:file-bar:ignored-watch-limits:v1`                                           | `workbench/file-bar-host/` | Each Workspace                                                      |
-| `orchbee:file-explorer:expanded-folders:v1`                                          | `file-explorer/`           | Each Workspace, by absolute path, so a root that returns finds them |
-| `orchbee:file-overlay:{tabs,tab-positions}:v1`                                       | `file-overlay/`            | Each Workspace                                                      |
-| `orchbee:file-overlay:{pip-position,pip-size,diff-view,preview-tabs,breadcrumbs}:v1` | `file-overlay/`            | The device                                                          |
-| `orchbee:code-editor:find-history:v1`                                                | `code-editor/`             | Each Workspace                                                      |
-| `orchbee:code-editor:display:v1`                                                     | `code-editor/`             | The device                                                          |
-| `orchbee:file-search:{search-view,quick-open-history}:v1`                            | `file-search/`             | Each Workspace                                                      |
-| `orchbee:file-timeline:excluded-sources:v1`                                          | `file-timeline/`           | The device                                                          |
-| `orchbee:source-control:view-state:v1`                                               | `source-control/`          | Each Workspace, except sections and selection mode                  |
-| `orchbee:source-control:commit-inputs:v1`                                            | `source-control/`          | Each repository of a Workspace                                      |
-| `orchbee:source-control:{branch-publish,rebased-branch}-question:v1`                 | `source-control/`          | The device                                                          |
-| `orchbee:source-control:{legacy,windows}-git-warning:v1`                             | `source-control/`          | The device                                                          |
-| `orchbee:file-saves:conflict-help:v1`                                                | `workbench/file-bar-host/` | The device                                                          |
-| `orchbee:file-saves:hidden-dot-files:v1`                                             | `workbench/file-bar-host/` | Each Workspace                                                      |
+| Key                                                                  | Owner                      | Kept for                                                            |
+| -------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------- |
+| `orchbee:file-bar:{layout,explorer-sections}:v1`                     | `file-bar/`                | The device                                                          |
+| `orchbee:file-bar:workspace-visibility:v1`                           | `file-bar/`                | Each Workspace, on any machine                                      |
+| `orchbee:file-bar:ignored-watch-limits:v1`                           | `workbench/file-bar-host/` | Each Workspace                                                      |
+| `orchbee:file-explorer:expanded-folders:v1`                          | `file-explorer/`           | Each Workspace, by absolute path, so a root that returns finds them |
+| `orchbee:file-overlay:{tabs,tab-positions}:v1`                       | `file-overlay/`            | Each Workspace                                                      |
+| `orchbee:file-overlay:{pip-position,pip-size}:v1`                    | `floating-frame/`          | The device                                                          |
+| `orchbee:file-overlay:{diff-view,preview-tabs,breadcrumbs}:v1`       | `file-overlay/`            | The device                                                          |
+| `orchbee:code-editor:find-history:v1`                                | `code-editor/`             | Each Workspace                                                      |
+| `orchbee:code-editor:display:v1`                                     | `code-editor/`             | The device                                                          |
+| `orchbee:file-search:{search-view,quick-open-history}:v1`            | `file-search/`             | Each Workspace                                                      |
+| `orchbee:file-timeline:excluded-sources:v1`                          | `file-timeline/`           | The device                                                          |
+| `orchbee:source-control:view-state:v1`                               | `source-control/`          | Each Workspace, except sections and selection mode                  |
+| `orchbee:source-control:commit-inputs:v1`                            | `source-control/`          | Each repository of a Workspace                                      |
+| `orchbee:source-control:{branch-publish,rebased-branch}-question:v1` | `source-control/`          | The device                                                          |
+| `orchbee:source-control:{legacy,windows}-git-warning:v1`             | `source-control/`          | The device                                                          |
+| `orchbee:file-saves:conflict-help:v1`                                | `workbench/file-bar-host/` | The device                                                          |
+| `orchbee:file-saves:hidden-dot-files:v1`                             | `workbench/file-bar-host/` | Each Workspace                                                      |
 
 They may live there because they hold only how the person arranged the window, the paths of files
 they opened, and what they typed into search and commit boxes, never a file's text, a search's results

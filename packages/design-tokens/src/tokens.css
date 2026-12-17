@@ -996,18 +996,11 @@
 	--ob-comp-workbench-panel-drag-source-height: 0px;
 	--ob-comp-workbench-panel-drag-scale: 1;
 	--ob-comp-workbench-panel-drag-opacity: 0.96;
-	/* Where a floating window stands, as shares of the terminal area, and its place in their stack. */
-	--ob-comp-workbench-floating-window-inline-start: 0%;
-	--ob-comp-workbench-floating-window-block-start: 0%;
-	--ob-comp-workbench-floating-window-inline-size: 0%;
-	--ob-comp-workbench-floating-window-block-size: 0%;
-	--ob-comp-workbench-floating-window-layer: 0;
-	/* Where a picture in picture card stands in the terminal area, as the cards' layout decides. */
-	--ob-comp-workbench-floating-pip-inline-start: 0px;
-	--ob-comp-workbench-floating-pip-block-start: 0px;
-	/* How far a dragged picture in picture has moved from its place, before it settles in a corner. */
-	--ob-comp-workbench-floating-pip-drag-x: 0px;
-	--ob-comp-workbench-floating-pip-drag-y: 0px;
+	/* Where picture-in-picture draws the floating window's content, and how much smaller than the
+	   large window. */
+	--ob-comp-workbench-floating-window-picture-block-start: 0px;
+	--ob-comp-workbench-floating-window-picture-inline-start: 0px;
+	--ob-comp-workbench-floating-window-picture-scale: 1;
 	/* Where a dragged content's or Panel's new Tab would go on a Tab row, from the row's start. */
 	--ob-comp-workbench-tab-row-drop-inline-start: 0px;
 	/* Where a drop place's label is drawn, above everything, at the spot the place lays it out. */
@@ -1167,21 +1160,22 @@
 	--ob-comp-file-overlay-breadcrumbs-folder-inline-start: 0px;
 	--ob-comp-file-overlay-breadcrumbs-folder-most-rows: 0px;
 	--ob-comp-file-overlay-breadcrumbs-folder-rows: 0px;
-	/* The part of the window the open file overlay's tier covers, measured in the Workbench root. */
-	--ob-comp-file-overlay-cover-inline-start: 0px;
-	--ob-comp-file-overlay-cover-block-start: 0px;
-	--ob-comp-file-overlay-cover-inline-size: 0px;
-	--ob-comp-file-overlay-cover-block-size: 0px;
-	/* What the overlay, and it shrunk to picture-in-picture, cast on what they float over, which no
-	   surface beneath sets them apart from. A shadow deepens with the theme's scrim. */
-	--ob-comp-file-overlay-shadow:
+	/* The part of the window the large floating frame's tier covers, measured in the Workbench
+	   root. */
+	--ob-comp-floating-frame-cover-inline-start: 0px;
+	--ob-comp-floating-frame-cover-block-start: 0px;
+	--ob-comp-floating-frame-cover-inline-size: 0px;
+	--ob-comp-floating-frame-cover-block-size: 0px;
+	/* What the floating frame, and it shrunk to picture-in-picture, cast on what they float over,
+	   which no surface beneath sets them apart from. A shadow deepens with the theme's scrim. */
+	--ob-comp-floating-frame-shadow:
 		0 32px 80px -16px color-mix(in oklch, var(--ob-sys-color-surface-scrim) 55%, transparent),
 		0 12px 28px -8px color-mix(in oklch, var(--ob-sys-color-surface-scrim) 30%, transparent);
-	--ob-comp-file-overlay-pip-shadow:
+	--ob-comp-floating-frame-pip-shadow:
 		0 16px 40px -8px color-mix(in oklch, var(--ob-sys-color-surface-scrim) 60%, transparent),
 		0 4px 12px -2px color-mix(in oklch, var(--ob-sys-color-surface-scrim) 35%, transparent);
 	/* Over what dragged files would drop on, which stays legible beneath. */
-	--ob-comp-file-overlay-drop-surface: color-mix(
+	--ob-comp-floating-frame-drop-surface: color-mix(
 		in oklch,
 		var(--ob-sys-color-border-focus) 14%,
 		transparent
@@ -1190,16 +1184,16 @@
 	--ob-comp-file-overlay-file-list-width: 0px;
 	/* How far along the overlay's tabs a line shows where dragged files would open. */
 	--ob-comp-file-overlay-tab-drop-edge: 0px;
-	/* Where the file overlay shows while shrunk to picture-in-picture, measured in the Workbench
+	/* Where the floating frame shows while shrunk to picture-in-picture, measured in the Workbench
 	   root; a drag translates the frame from there until its release. */
-	--ob-comp-file-overlay-pip-inline-start: 0px;
-	--ob-comp-file-overlay-pip-block-start: 0px;
-	--ob-comp-file-overlay-pip-inline-size: 0px;
-	--ob-comp-file-overlay-pip-block-size: 0px;
-	/* Which side of the open overlay's middle picture-in-picture's is on along each axis, -1, 0 or 1,
+	--ob-comp-floating-frame-pip-inline-start: 0px;
+	--ob-comp-floating-frame-pip-block-start: 0px;
+	--ob-comp-floating-frame-pip-inline-size: 0px;
+	--ob-comp-floating-frame-pip-block-size: 0px;
+	/* Which side of the large frame's middle picture-in-picture's is on along each axis, -1, 0 or 1,
 	   which the frame's motion between them follows. */
-	--ob-comp-file-overlay-pip-inline-side: 0;
-	--ob-comp-file-overlay-pip-block-side: 0;
+	--ob-comp-floating-frame-pip-inline-side: 0;
+	--ob-comp-floating-frame-pip-block-side: 0;
 	/* How far a file tab moves along the overlay's tab row from its slot while a drag reorders it. */
 	--ob-comp-file-tab-reorder-offset: 0px;
 	/* How far a file tab still is from the tab dragged with it as it slides beside that one. */
@@ -1283,6 +1277,8 @@
 	--ob-comp-tab-strip-block-start: var(--ob-ref-space-0);
 	--ob-comp-tab-strip-inline-size: var(--ob-ref-space-0);
 	--ob-comp-tab-strip-block-size: var(--ob-ref-space-0);
+	/* What a strip no wider than its Tabs takes at their full widths. */
+	--ob-comp-tab-strip-natural-inline-size: var(--ob-ref-space-0);
 	--ob-comp-tab-strip-runtime-opacity: var(--ob-comp-tab-strip-opacity-visible);
 	--ob-comp-tab-strip-runtime-layer: var(--ob-ref-layer-base);
 	--ob-comp-tab-strip-runtime-transform: none;

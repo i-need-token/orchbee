@@ -12,6 +12,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { webPageMessages } from '@orchbee/i18n';
 import * as React from 'react';
 
+import { startPointerDrag } from '../../pointer-drag';
 import { readSetting, type UserSettingsControl } from '../../user-settings';
 import {
 	WORKBENCH_ACTION_IDS,
@@ -19,15 +20,18 @@ import {
 	type WorkbenchActionCatalog,
 	type WorkbenchWebPeekMoveInput,
 } from '../actions/workbench-action-ids';
+import { webPageAddress } from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import type { WorkbenchAreaDrags } from '../hooks/useWorkbenchAreaDrags';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
 import { findWorkbenchAgentDestination } from '../model/project-workbench-agent-overview';
 import {
 	readWorkbenchClientSelection,
 	showWorkbenchClientTarget,
 } from '../model/workbench-client-selection';
-import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
-import type { WorkbenchFloatingAreaPlaces } from '../model/WorkbenchFloatingAreaPlaces';
+import { WORKBENCH_PANEL_DRAG } from '../model/workbench-content-drag';
+import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchContentDestination } from '../types/workbench-authority';
 import type { WorkbenchPanelTerminal } from '../types/workbench-focused-panel';
 import type {
 	WorkbenchMachineMark,
@@ -58,8 +62,9 @@ interface UseWorkbenchWebPeekOptions {
 	 * back comes to the Peek the person uses instead.
 	 */
 	readonly coverTerminal: (takeKeys: () => boolean) => () => void;
-	readonly floatingAreaModes: WorkbenchFloatingAreaModes;
-	readonly floatingAreaPlaces: WorkbenchFloatingAreaPlaces;
+	/** The window's drags and the places on their way; absent where nothing moves by a drag. */
+	readonly drags: Pick<WorkbenchAreaDrags, 'float' | 'hover'> | undefined;
+	readonly floatingWindows: WorkbenchFloatingWindows;
 	/** Opens an address in the system browser; absent where the window has none. */
 	readonly openExternal: ((url: string) => void) | undefined;
 	readonly otherMachines: WorkbenchOtherMachines | undefined;
@@ -75,8 +80,18 @@ interface UseWorkbenchWebPeekOptions {
 	readonly webPages: WorkbenchWebPages | null;
 }
 
+/** What the Peek's grip does with the pointer, which leaves the keyboard where it is. */
+type WorkbenchWebPeekGrip = Required<
+	Pick<React.DOMAttributes<HTMLElement>, 'onClick' | 'onMouseDown' | 'onPointerDown'>
+>;
+
 /** The window's Peek, as the Workbench shows it over the layout. */
 export interface WorkbenchWebPeekView {
+	/**
+	 * Whether the Peek stands aside: its page is being dragged into the layout, or goes where the drag
+	 * dropped it.
+	 */
+	readonly aside: boolean;
 	/**
 	 * Closes the Peek, as its Close button, the close key, `Esc` and a press on the dimmed layout do,
 	 * which give the keyboard back to where it was before the person opened or used the Peek.
@@ -87,6 +102,11 @@ export interface WorkbenchWebPeekView {
 	 * False where its page asks before it is left: the Peek asks, and the press does nothing else.
 	 */
 	readonly dismiss: () => boolean;
+	/**
+	 * Follows a press on the Peek's grip, which a drag turns into moving its page to where it drops;
+	 * absent where the Session or the window takes no such drag.
+	 */
+	readonly grip: WorkbenchWebPeekGrip | undefined;
 	/** The machine mark the Peek's address bar shows, as a page's names its machine; absent for none. */
 	readonly mark: WorkbenchMachineMark | undefined;
 	/** Moves the Peek's page into the shown Workspace, as the Peek's buttons do. */
@@ -128,6 +148,27 @@ const LINK_BLOCKED: WorkbenchTerminalFileOpenResult = {
 const LOCAL = 'local';
 /** Where the Peek's frame is in the window, which keeps the keyboard it gives back once it closes. */
 const PEEK_FRAME = '[data-slot="workbench-web-peek"]';
+/**
+ * Where a drag of the Peek's page leaves a large floating window as it is: over it, its drop place,
+ * or the Peek itself.
+ */
+const KEEPS_FLOATING_WINDOW =
+	'[data-slot="floating-frame"], [data-slot="workbench-float-drop"], [data-slot="workbench-web-peek-layer"]';
+
+/** A drop's place as a page opens there, which every place a drag drops on names in full; else null. */
+function pagePlace(place: WorkbenchContentDestination): WorkbenchWebContentDestination | null {
+	if (place.kind === 'float') return { kind: 'float' };
+	const { terminalContextId } = place;
+	if (terminalContextId === undefined) return null;
+	if (place.kind === 'new-tab') {
+		const { index } = place;
+		return { kind: 'new-tab', terminalContextId, ...(index === undefined ? {} : { index }) };
+	}
+	const { direction, tabId, targetPanelId: panelId } = place;
+	return panelId === undefined
+		? null
+		: { direction, kind: 'split', panelId, tabId, terminalContextId };
+}
 
 /**
  * The window's Peek, as Arc's: a page over the layout that belongs to no Area. A person's
@@ -137,14 +178,14 @@ const PEEK_FRAME = '[data-slot="workbench-web-peek"]';
  * in the Peek whatever the setting. An Agent's Peek the Server delivers to this window opens over
  * whatever the window shows, and leaves the keyboard where it is. Its page moves into the shown
  * Workspace without loading again: beside the Panel of the terminal that opened it, by the rule an
- * Agent's page beside follows, into a new Tab after that terminal's, or into a floating window where
- * the Peek stands, shrunk or not.
+ * Agent's page beside follows, into a new Tab after that terminal's, into the Workspace's floating
+ * window, or to where a drag of its grip drops it.
  */
 export function useWorkbenchWebPeek({
 	actionRuntime,
 	coverTerminal,
-	floatingAreaModes,
-	floatingAreaPlaces,
+	drags,
+	floatingWindows,
 	openExternal,
 	otherMachines,
 	projectWorkspaceRuntime: runtime,
@@ -334,7 +375,8 @@ export function useWorkbenchWebPeek({
 			opener: WorkbenchWebContentOpener | undefined,
 			workspaceId: string,
 		): WorkbenchWebContentDestination | null => {
-			if (input.to !== 'beside' && input.to !== 'new-tab') return { kind: 'float' };
+			if (input.to === 'float') return { kind: 'float' };
+			if (input.to === 'place') return pagePlace(input.destination);
 			const beside =
 				input.terminal === undefined
 					? origin(opener, workspaceId)
@@ -411,8 +453,10 @@ export function useWorkbenchWebPeek({
 								peek.stayedUnmoved(moving.peekId);
 								return SCOPE_CHANGED;
 							}
-							// A floating window this window asks for shows as a window, not shrunk.
-							const release = input.to === 'float' ? floatingAreaModes.expect() : null;
+							// The floating window shows large with what this window keeps there, while a page
+							// dropped in the corner stays in the small window there.
+							const dropped = to.kind === 'float' && context.source === 'pointer';
+							const release = to.kind === 'float' && !dropped ? floatingWindows.expect() : null;
 							let moved: Awaited<ReturnType<WorkbenchWebContents['open']>>;
 							try {
 								moved = await webContents.open(context, {
@@ -432,19 +476,11 @@ export function useWorkbenchWebPeek({
 								return moved.kind === 'completed' || moved.kind === 'unchanged' ? UNCHANGED : moved;
 							}
 							const { panelId, tabId, terminalContextId } = moved.value;
-							if (input.to === 'float' || input.to === 'pip') {
-								// The window stands where the Peek stood, above the others.
-								floatingAreaPlaces.keep([
-									...floatingAreaPlaces.getSnapshot().filter(({ id }) => id !== terminalContextId),
-									{ ...input.place, id: terminalContextId },
-								]);
-								floatingAreaModes.set(terminalContextId, input.to === 'pip' ? 'pip' : 'window');
-							}
 							peek.moved(moving.peekId);
-							if (input.to === 'pip') {
-								returnFocus();
-							} else if (shownWorkspace() === workspaceId) {
-								focusBefore.current = null;
+							if (shownWorkspace() === workspaceId) {
+								const large = !dropped || floatingWindows.bringForward(workspaceId);
+								// The small window leaves the keys to what had them before the Peek.
+								if (large) focusBefore.current = null;
 								showWorkbenchClientTarget(runtime, {
 									contentId: moving.contentId,
 									kind: 'panel',
@@ -452,8 +488,10 @@ export function useWorkbenchWebPeek({
 									tabId,
 									terminalContextId,
 								});
-								if (input.to === 'float') runtime.showArea(terminalContextId);
-								runtime.focusArea(terminalContextId);
+								if (large) {
+									runtime.showArea(terminalContextId);
+									runtime.focusArea(terminalContextId);
+								}
 							}
 							return COMPLETED;
 						},
@@ -511,8 +549,7 @@ export function useWorkbenchWebPeek({
 			stopFollowing();
 		};
 	}, [
-		floatingAreaModes,
-		floatingAreaPlaces,
+		floatingWindows,
 		peek,
 		returnFocus,
 		runtime,
@@ -523,17 +560,20 @@ export function useWorkbenchWebPeek({
 		webPages,
 	]);
 
+	/** Gives the keyboard to the page of a Peek the person uses; false when there is none. */
+	const focusPage = useMemoizedFn((): boolean => {
+		const current = peek?.getSnapshot() ?? null;
+		if (current?.phase !== 'shown' || current.contentId === null) return false;
+		if (peek?.inUse() !== true || webPages === null) return false;
+		webPages.focus(current.contentId);
+		return true;
+	});
 	// The Peek lies over the terminal, which takes no keys by itself meanwhile.
 	const showing = shown !== null && shown.phase !== 'moved';
 	React.useEffect(() => {
 		if (!showing || peek === null || webPages === null) return undefined;
-		return coverTerminal(() => {
-			const current = peek.getSnapshot();
-			if (current?.phase !== 'shown' || current.contentId === null || !peek.inUse()) return false;
-			webPages.focus(current.contentId);
-			return true;
-		});
-	}, [coverTerminal, peek, showing, webPages]);
+		return coverTerminal(focusPage);
+	}, [coverTerminal, focusPage, peek, showing, webPages]);
 	const close = useMemoizedFn((source: ActionInvocationSource) => {
 		reportActionOutcome(source, () =>
 			typedRuntime.execute(WORKBENCH_ACTION_IDS.closeWebPeek, undefined, { scope, source }),
@@ -555,14 +595,87 @@ export function useWorkbenchWebPeek({
 		}
 		return true;
 	});
-	const move = useMemoizedFn((input: WorkbenchWebPeekMoveInput) => {
+	const runMove = (input: WorkbenchWebPeekMoveInput, source: 'button' | 'pointer') =>
 		reportActionOutcome(
-			'pointer',
-			() =>
-				typedRuntime.execute(WORKBENCH_ACTION_IDS.moveWebPeek, input, { scope, source: 'pointer' }),
+			source,
+			() => typedRuntime.execute(WORKBENCH_ACTION_IDS.moveWebPeek, input, { scope, source }),
 			webPageMessages.peekMoveFailed,
 		);
+	const move = useMemoizedFn((input: WorkbenchWebPeekMoveInput) => {
+		runMove(input, 'button');
 	});
+	const [aside, setAside] = React.useState(false);
+	const pressGrip = useMemoizedFn((event: React.PointerEvent<HTMLElement>): void => {
+		if (drags === undefined || peek === null) return;
+		const { ownerDocument } = event.currentTarget;
+		let endPlaces: ((dropped: boolean) => void) | null = null;
+		let moving: Promise<unknown> | null = null;
+		// Over the layout a large floating window lies on, that window shrinks, as for a Panel's drag
+		// that leaves it.
+		const uncover = (moved: PointerEvent): void => {
+			const workspaceId = shownWorkspace();
+			const over = ownerDocument.elementFromPoint(moved.clientX, moved.clientY);
+			if (workspaceId === null || over === null || over.closest(KEEPS_FLOATING_WINDOW) !== null) {
+				return;
+			}
+			drags.hover.shrinkFloatingWindow(workspaceId);
+		};
+		const start = () => {
+			const current = peek.getSnapshot();
+			if (current?.phase !== 'shown' || current.contentId === null || shownWorkspace() === null) {
+				return null;
+			}
+			const page = webPages?.getSnapshot().pages.get(current.contentId);
+			const title = page?.title ?? '';
+			const endFloat = drags.float.begin();
+			const endHover = drags.hover.begin(ownerDocument);
+			ownerDocument.addEventListener('pointermove', uncover, true);
+			endPlaces = (dropped) => {
+				ownerDocument.removeEventListener('pointermove', uncover, true);
+				endFloat();
+				endHover(dropped);
+			};
+			setAside(true);
+			return WORKBENCH_PANEL_DRAG.carry(
+				{
+					aloneInTab: false,
+					heldByItsTab: () => false,
+					inFloatingWindow: false,
+					move: (destination) => {
+						moving = runMove({ destination, to: 'place' }, 'pointer').completion;
+					},
+					panelId: '',
+					tabId: '',
+					terminalContextId: '',
+				},
+				title === '' ? webPageAddress(page?.url ?? current.request.url) : title,
+			);
+		};
+		startPointerDrag(event.nativeEvent, event.currentTarget, start, (dropped) => {
+			endPlaces?.(dropped);
+			const comeBack = () => setAside(false);
+			// It stays aside until the Session answers, so a page that moves never shows here again.
+			if (moving === null) {
+				comeBack();
+				keepPageKeys();
+			} else {
+				void moving.then(comeBack, comeBack);
+			}
+		});
+	});
+	/** A press in the window takes the keyboard from the page, which gets it back where nothing has it. */
+	const keepPageKeys = useMemoizedFn(() => {
+		const active = document.activeElement;
+		if (active === null || active === document.body) focusPage();
+	});
+	const grip = React.useMemo(
+		(): WorkbenchWebPeekGrip => ({
+			onClick: keepPageKeys,
+			onMouseDown: (event) => event.preventDefault(),
+			onPointerDown: pressGrip,
+		}),
+		[keepPageKeys, pressGrip],
+	);
 	// The Peek names its machine as a page names its own: unless both it and the Workspace shown are
 	// this computer's.
 	let mark: WorkbenchMachineMark | undefined;
@@ -578,8 +691,10 @@ export function useWorkbenchWebPeek({
 		}
 	}
 	return {
+		aside,
 		close,
 		dismiss,
+		grip: webContents === undefined || drags === undefined ? undefined : grip,
 		mark,
 		movable: webContents !== undefined,
 		move,

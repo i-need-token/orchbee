@@ -192,6 +192,7 @@ export function useWorkbenchWebPages({
 						dismissSandboxWarning,
 						focus: slots.focus,
 						isCovered: slots.isCovered,
+						standsAt: slots.standsAt,
 						machines,
 						pages: webPages,
 						platform,

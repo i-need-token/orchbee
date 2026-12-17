@@ -35,8 +35,6 @@ import {
 
 /** How an Area command shows what it moved once it commits. */
 export interface WorkbenchAreaChangeOptions {
-	/** Whether the change makes a floating window, which then shows here as a window. */
-	readonly makesWindow: boolean;
 	/** Where to show afterwards, where the receipt alone does not say. */
 	readonly place?:
 		| ((receipt: WorkbenchAreaChangeReceipt) => WorkbenchAreaChangeReceipt)
@@ -51,7 +49,7 @@ interface RegisterWorkbenchAreaLayoutActionsOptions {
 	readonly change: (
 		context: ActionExecutionContext,
 		change: WorkbenchAreaChange,
-		options: WorkbenchAreaChangeOptions,
+		options?: WorkbenchAreaChangeOptions,
 	) => Promise<ActionResult<void>>;
 	readonly maximizedAreas: WorkbenchMaximizedAreas;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
@@ -62,8 +60,8 @@ interface RegisterWorkbenchAreaLayoutActionsOptions {
 /**
  * The commands of whole Areas: a docked Area of Tabs maximized over its layout in this window or
  * restored, closed with all its Tabs, merged into another Area of Tabs; an Area of Tabs or the File
- * Bar moved within the layout, floated or put back; and a divider's new shares. The Workspace's last
- * docked Area of Tabs never closes, floats or merges away, as the Session refuses.
+ * Bar moved within the layout, the floating window's put back into it; and a divider's new shares.
+ * The Workspace's last docked Area of Tabs never closes or merges away, as the Session refuses.
  */
 export function registerWorkbenchAreaLayoutActions({
 	authority,
@@ -213,10 +211,7 @@ export function registerWorkbenchAreaLayoutActions({
 						return change(
 							context,
 							{ ...input, type: 'area-merge' },
-							{
-								makesWindow: false,
-								place: (receipt) => (tabId === null ? receipt : { ...receipt, tabId }),
-							},
+							{ place: (receipt) => (tabId === null ? receipt : { ...receipt, tabId }) },
 						);
 					},
 				},
@@ -241,14 +236,12 @@ export function registerWorkbenchAreaLayoutActions({
 					);
 				},
 				handler: {
-					// An Area of Tabs this window moves shows where it went with the keys; an Area this
-					// window floats, the File Bar included, shows as a window.
+					// An Area of Tabs this window moves shows where it went, with the keys.
 					execute: (context, input) =>
 						change(
 							context,
 							{ ...input, type: 'area-relocate' },
 							{
-								makesWindow: input.destination.kind === 'float',
 								shows: () => {
 									if (input.area.kind !== 'tabs') return null;
 									const { terminalContextId } = input.area;
@@ -275,8 +268,7 @@ export function registerWorkbenchAreaLayoutActions({
 				getAvailability: (_context, input) =>
 					hiddenWithoutAreas() ?? enabledWhen(workspaceOf(input.workspaceId) !== undefined),
 				handler: {
-					execute: (context, input) =>
-						change(context, { ...input, type: 'area-split-ratio' }, { makesWindow: false }),
+					execute: (context, input) => change(context, { ...input, type: 'area-split-ratio' }),
 				},
 				id: WORKBENCH_ACTION_IDS.resizeAreaSplit,
 				input: workbenchAreaSplitRatioInput,

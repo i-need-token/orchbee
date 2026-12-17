@@ -42,37 +42,13 @@ export {
 	readFileOverlayDiffView,
 	writeFileOverlayDiffView,
 } from './file-overlay-diff-view-storage';
-export { fileOverlayCover } from './fileOverlayCover';
-export type { FileOverlayBox, FileOverlayRegions } from './fileOverlayCover';
-export { fileOverlayEdgeTier } from './fileOverlayEdgeTier';
 export { fileTabIcon } from './fileTabIcon';
 export { fileTabSaveName } from './fileTabSaveName';
 export { fileTabTooltip } from './fileTabTooltip';
 export { UNTITLED_FILE_LINE_LENGTH, untitledFileWords } from './untitled-file-words';
 export { isSearchEditorPath } from './isSearchEditorPath';
 export { unsavedListedTabs } from './unsavedListedTabs';
-export {
-	FILE_OVERLAY_PIP_HANDLES,
-	fileOverlayPipBox,
-	fileOverlayPipPosition,
-	fileOverlayPipSize,
-	moveFileOverlayPip,
-	resizeFileOverlayPip,
-} from './file-overlay-pip';
-export type {
-	FileOverlayPipHandle,
-	FileOverlayPipPosition,
-	FileOverlayPipSize,
-} from './file-overlay-pip';
-export {
-	readFileOverlayPipPosition,
-	readFileOverlayPipSize,
-	writeFileOverlayPipPosition,
-	writeFileOverlayPipSize,
-} from './file-overlay-pip-storage';
-export type { FileOverlayPipStorage } from './file-overlay-pip-storage';
 export { readFileOverlayPreviews, writeFileOverlayPreviews } from './file-overlay-preview-storage';
-export type { FileOverlayNarrowTier } from './overlay-mode';
 export {
 	fileComparisonDescriptions,
 	fileFolderDescriptions,

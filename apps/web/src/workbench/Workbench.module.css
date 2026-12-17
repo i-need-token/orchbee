@@ -153,21 +153,12 @@ button.statusNoticeText {
 	border-inline-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
 }
 
-/* While a drag of the File Bar opened over the layout runs, it and its scrim step aside, as a
-   floating window does from a drag of its only Panel, so the places beneath show and take it; they
-   stay mounted, so the press keeps the pointer, until the drag settles. */
+/* While a drag of the File Bar opened over the layout runs, it and its scrim step aside, so the
+   places beneath show and take it; they stay mounted, so the press keeps the pointer, until the drag
+   settles. */
 .fileBarScrim[data-away],
 .fileBarOverlay[data-away] {
 	visibility: hidden;
-}
-
-/* The floating windows' cards while the file overlay's picture-in-picture shows: a layer over the
-   whole Workbench, above the file overlay and after it, that takes the pointer only on the cards. */
-.floatingPipLift {
-	position: absolute;
-	z-index: var(--ob-ref-layer-overlay);
-	inset: 0;
-	pointer-events: none;
 }
 
 /* A drag of the docked File Bar's toggles row: a layer over the whole Workbench, the file overlay
@@ -372,13 +363,6 @@ button.statusNoticeText {
 	background: var(--ob-sys-color-border-strong);
 }
 
-/* A floating window's edge over a divider's widened target takes the pointer there, so the divider
-   beneath it shows no hover. */
-.root:has([data-slot='workbench-floating-areas'][data-over-divider])
-	.resizeHandle[data-separator='hover']:not(:focus-visible) {
-	background: var(--ob-sys-color-border-default);
-}
-
 /* Focused, the divider takes ← and → in 10 px steps; a double-click returns it to 250 px. */
 .resizeHandle:focus-visible {
 	outline: none;
@@ -413,8 +397,8 @@ button.statusNoticeText {
 	height: var(--ob-comp-workbench-horizontal-chrome-height);
 }
 
-/* The floating windows' layer over the docked Areas, below the Tab rows along the window's top, or
-   below the mobile layout's bar at its touch height. It takes no press itself. */
+/* The box over the docked Areas that the floating window covers, below the Tab rows along the
+   window's top, or below the mobile layout's bar at its touch height. It takes no press itself. */
 .dockedLayer {
 	position: absolute;
 	inset: var(--ob-comp-workbench-horizontal-chrome-height) var(--ob-ref-space-0)

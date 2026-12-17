@@ -139,10 +139,6 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.enablePreviewEditors',
 		'Action, and its checked item in the file overlay’s More Actions, that lets a file open in preview, in a tab that the next file opened in preview replaces; while it is off every file keeps its tab. VS Code calls a file open in a tab an editor.',
 	),
-	expand: message(
-		'fileOverlay.actions.expand',
-		'Label of the button at the end of the file overlay’s tab row that widens the overlay to the whole window.',
-	),
 	expandAllDiffs: message(
 		'fileOverlay.actions.expandAllDiffs',
 		'Action and title button that expands every file of a multi-diff tab.',
@@ -502,10 +498,6 @@ export const fileOverlayMessages = defineMessages({
 	resizeAllDiffs: message(
 		'fileOverlay.actions.resizeAllDiffs',
 		'Checked item of a multi-diff tab’s More Actions: dragging the divider between one file’s sides moves every file’s.',
-	),
-	restore: message(
-		'fileOverlay.actions.restore',
-		'Label of the button at the end of the file overlay’s tab row that returns the widened overlay to its size before.',
 	),
 	restorePip: message(
 		'fileOverlay.pip.restore',

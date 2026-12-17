@@ -38,7 +38,10 @@ export function TabStripView({
 		statusAdornments,
 		titleMarks,
 		unsavedTabIds,
+		previewTabIds,
+		onKeepPreviewTab,
 		orientation,
+		naturalInlineSize,
 		verticalCollapsed,
 		showHoverCardPreviews,
 		showHoverCardMemoryUsage,
@@ -136,10 +139,15 @@ export function TabStripView({
 				data-orientation={orientation}
 				data-touch-ui={touchUi || undefined}
 				data-fill={fill || undefined}
+				data-fit={naturalInlineSize === null ? undefined : 'content'}
 				data-collapsed={verticalCollapsed || undefined}
 				data-hover-card-waiting={hoverCardSnapshot.waitingToShow || undefined}
 				data-dragging={(drag?.started && !drag.settling) || undefined}
 				data-tab-closing-mode={tabClosingMode?.source}
+				style={{
+					'--ob-comp-tab-strip-natural-inline-size':
+						naturalInlineSize === null ? undefined : `${naturalInlineSize}px`,
+				}}
 				onScrollCapture={() => {
 					clearHover(HoverCardUpdateType.Event);
 					if (menu?.kind === 'group' && groupEditorTracker.onContentsScrolled()) {
@@ -202,6 +210,8 @@ export function TabStripView({
 						statusAdornments={statusAdornments}
 						titleMarks={titleMarks}
 						unsavedTabIds={unsavedTabIds}
+						previewTabIds={previewTabIds}
+						onKeepPreviewTab={onKeepPreviewTab}
 						tabCountTransitionSuppressed={verticalTabCountTransitionSuppressed}
 						collapsed={verticalCollapsed}
 						availableWidth={

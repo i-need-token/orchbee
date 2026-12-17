@@ -111,7 +111,6 @@ function createHarness(position: FileBarPosition) {
 				typeof descriptor.defaultMessage === 'string' ? descriptor.defaultMessage : '',
 			layout,
 			position,
-			relocation: null,
 			report: (_source, start) => {
 				runs.push(start().completion);
 			},

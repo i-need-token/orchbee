@@ -90,8 +90,8 @@ export function useWorkbenchFocusRouting({
 	const pendingFocusReference = React.useRef<(() => void) | null>(null);
 	/** The region of the last focus outside any menu or dialog, where a closing one returns it. */
 	const focusReturnRegionReference = React.useRef<WorkbenchFocusRegion | null>(null);
-	/** The floating window that last focus outside any menu or dialog was in; null outside one. */
-	const focusReturnFloatingReference = React.useRef<string | null>(null);
+	/** Whether that last focus outside any menu or dialog was in the floating window's Area. */
+	const focusReturnFloatingReference = React.useRef(false);
 	/** The docked Area that last focus outside any menu or dialog was in; null outside one. */
 	const focusReturnDockedReference = React.useRef<string | null>(null);
 	/** How each region that shows only at times takes the keys, while it shows. */
@@ -194,19 +194,18 @@ export function useWorkbenchFocusRouting({
 				: resolveWorkbenchFocusRegionFromTarget(activeElement);
 			if (areas !== undefined && intent.kind === 'cycle') {
 				const supplied = [...suppliedRegions.keys()];
+				const floating = fromCommandSurface
+					? focusReturnFloatingReference.current
+					: resolveWorkbenchFloatingAreaFromTarget(activeElement) !== null;
 				return resolveWorkbenchAreaFocusTarget({
 					current: {
 						docked: fromCommandSurface
 							? focusReturnDockedReference.current
 							: resolveWorkbenchDockedAreaFromTarget(activeElement),
-						floating: fromCommandSurface
-							? focusReturnFloatingReference.current
-							: resolveWorkbenchFloatingAreaFromTarget(activeElement),
-						region: currentRegion,
+						region: floating ? 'file-overlay' : currentRegion,
 					},
 					direction: intent.direction,
 					exclusiveSurfaceActive,
-					floating: areas.floating(),
 					layout: orderWorkbenchLayoutStops(
 						typeof document === 'undefined' ? null : document,
 						areas.layout(),
@@ -293,7 +292,8 @@ export function useWorkbenchFocusRouting({
 		}
 		if (!event.currentTarget.contains(event.target)) return;
 		focusReturnRegionReference.current = resolveWorkbenchFocusRegionFromTarget(event.target);
-		focusReturnFloatingReference.current = resolveWorkbenchFloatingAreaFromTarget(event.target);
+		focusReturnFloatingReference.current =
+			resolveWorkbenchFloatingAreaFromTarget(event.target) !== null;
 		focusReturnDockedReference.current = resolveWorkbenchDockedAreaFromTarget(event.target);
 		updateOwner(resolveWorkbenchFocusOwnerFromTarget(event.target));
 	});

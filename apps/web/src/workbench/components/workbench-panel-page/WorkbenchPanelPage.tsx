@@ -51,6 +51,8 @@ interface WorkbenchPanelPageProps {
 	readonly profile: PanelWebProfile | undefined;
 	/** Whether the Panel shows its Tab, which a Tab being replaced does not. */
 	readonly shown: boolean;
+	/** What the address bar shows before Back, as the Peek's grip. */
+	readonly start?: React.ReactNode;
 }
 
 interface FindState {
@@ -83,6 +85,7 @@ export function WorkbenchPanelPage({
 	onFocused: onPageFocused,
 	profile,
 	shown,
+	start,
 }: WorkbenchPanelPageProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const { contentId } = content;
@@ -98,6 +101,7 @@ export function WorkbenchPanelPage({
 	const isCovered = React.useSyncExternalStore(host.subscribeCovered, () =>
 		host.isCovered(contentId),
 	);
+	const stand = React.useSyncExternalStore(host.subscribeCovered, () => host.standsAt(contentId));
 	const [root, setRoot] = React.useState<HTMLDivElement | null>(null);
 	const [slot, setSlot] = React.useState<HTMLDivElement | null>(null);
 	const stageReference = React.useRef<HTMLDivElement>(null);
@@ -191,6 +195,7 @@ export function WorkbenchPanelPage({
 				address={url === null ? '' : webPageAddress(url)}
 				contentId={contentId}
 				pages={pages}
+				stand={stand}
 				still={shownStill}
 				title={(state?.title ?? content.title).trim()}
 			/>
@@ -247,6 +252,7 @@ export function WorkbenchPanelPage({
 				mark={mark}
 				machineMenu={machineMenu}
 				profileMenu={profileMenu}
+				start={start}
 				state={state}
 				onFind={() => onCommand('find')}
 				onProfileMenu={profileMenu === null ? undefined : () => setProfileMenuOpen(true)}

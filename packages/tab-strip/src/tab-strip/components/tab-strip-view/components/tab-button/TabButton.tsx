@@ -37,6 +37,7 @@ import {
 	getTabStripTooltipPlacement,
 	joinClassNames,
 } from '../../../../utils/tab-strip-internals';
+import { isPlainPrimaryDoubleClick } from '../../../../utils/isPlainPrimaryDoubleClick';
 import { useTabButton } from './hooks/useTabButton';
 import { DEFAULT_TAB_STRIP_MESSAGES } from '../../../../constants/default-tab-strip-messages';
 import { useTabStripMessages } from '../../../../hooks/useTabStripMessages';
@@ -69,6 +70,12 @@ interface TabButtonProps extends TabButtonContext {
 	 * where the Tab shows no close button.
 	 */
 	unsaved?: boolean | undefined;
+	/**
+	 * Whether the next content its host opens for a look replaces its own, which its title shows in
+	 * italics until a double-click asks to keep it.
+	 */
+	preview?: boolean | undefined;
+	onKeepPreview?: ((tabId: string) => void) | undefined;
 	width: number;
 	orientation: TabStripOrientation;
 	collapsed: boolean;
@@ -104,6 +111,8 @@ export const TabButton = memo(function TabButton({
 	statusAdornment,
 	titleMark,
 	unsaved = false,
+	preview = false,
+	onKeepPreview,
 	active,
 	selected,
 	group,
@@ -261,6 +270,7 @@ export const TabButton = memo(function TabButton({
 				<span
 					className={styles['ct-tab__title']}
 					data-marked={titleMark === undefined ? undefined : ''}
+					data-preview={preview || undefined}
 					data-tab-title=''
 				>
 					{visibleTitle}
@@ -302,6 +312,7 @@ export const TabButton = memo(function TabButton({
 				titleMark === undefined
 					? messages.formatTabAccessibleLabel(tab, group)
 					: `${messages.formatTabAccessibleLabel(tab, group)} ${titleMark.label}`,
+				...(preview ? [messages.previewTab ?? DEFAULT_TAB_STRIP_MESSAGES.previewTab] : []),
 				...(statusAdornment === undefined ? [] : [statusAdornment.accessibleLabel]),
 				...(unsaved ? [messages.unsavedTab ?? DEFAULT_TAB_STRIP_MESSAGES.unsavedTab] : []),
 			].join(', ')}
@@ -368,6 +379,13 @@ export const TabButton = memo(function TabButton({
 			}}
 			onContextMenu={(event) => {
 				if (withinTab(event)) onContextMenu(event, tab.id);
+			}}
+			onDoubleClick={(event) => {
+				// A double-click on its close button belongs to that button.
+				const onButton = event.target instanceof Element && event.target.closest('button') !== null;
+				if (preview && !onButton && withinTab(event) && isPlainPrimaryDoubleClick(event)) {
+					onKeepPreview?.(tab.id);
+				}
 			}}
 			onMouseEnter={(event) => {
 				if (!withinTab(event)) return;

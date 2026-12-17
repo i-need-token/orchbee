@@ -4,30 +4,30 @@ import type {
 	WorkbenchWebPageSlotHandlers,
 	WorkbenchWebPageSlotPlacement,
 	WorkbenchWebPageSlotRegistration,
+	WorkbenchWebPageStand,
 	WorkbenchWebPages,
 } from '../types/workbench-web-pages';
 import { isWorkbenchExclusiveFocusTarget } from '../utils/workbench-focus-dom';
 
-/** A floating window, whose pages show over the docked Areas and under the windows above it. */
-const FLOATING_WINDOW = '[data-slot="workbench-floating-window"]';
-/** The window's Peek, whose page shows over every Area and floating window. */
+/** The floating window with the layout it dims, whose pages show over the docked Areas. */
+const FLOATING_WINDOW = '[data-slot="floating-frame-layer"]';
+/** The window's Peek, whose page shows over every Area and the floating window. */
 const PEEK = '[data-slot="workbench-web-peek"]';
-/** What holds a page above the docked Areas: a floating window or the Peek. */
+/** What holds a page above the docked Areas: the floating window or the Peek. */
 const RAISED = `${FLOATING_WINDOW}, ${PEEK}`;
+/** The floating window while it is picture-in-picture, which shows a picture of its pages. */
+const SMALL_WINDOW = '[data-slot="floating-frame"][data-pip]';
 
 /**
- * The window's own layers that show over Panels: floating windows and their picture-in-picture
- * cards, the Peek and the layout it dims, the file overlay, Settings, and what covers a Session that
- * ended.
+ * The window's own layers that show over Panels: the floating window and the layout it dims, the
+ * Peek and the layout that one dims, Settings, and what covers a Session that ended.
  */
 const WINDOW_LAYERS = [
-	FLOATING_WINDOW,
-	'[data-slot="workbench-floating-pip"]',
+	'[data-slot="floating-frame"]',
+	'[data-slot="floating-frame-edge"]',
+	'[data-slot="floating-frame-scrim"]',
 	PEEK,
 	'[data-slot="workbench-web-peek-scrim"]',
-	'[data-slot="file-overlay-frame"]',
-	'[data-slot="file-overlay-edge"]',
-	'[data-slot="file-overlay-scrim"]',
 	'[data-slot="terminal-settings-surface"]',
 	'[data-slot="session-stopped"]',
 	'[data-slot="session-disconnected-status"]',
@@ -46,11 +46,10 @@ const PORTAL_ELEMENTS = 64;
 /** Where in a page's place the window looks for something it draws there that no layer names. */
 const PROBES = [0.1, 0.5, 0.9];
 
-interface Registration {
-	readonly contentId: string;
-	readonly handlers: WorkbenchWebPageSlotHandlers;
-	placement: WorkbenchWebPageSlotPlacement | null;
-}
+/** How far a page keeps from picture-in-picture beside it, in px. */
+const SMALL_WINDOW_GAP = 12;
+/** The least share of its place that a page shows in beside picture-in-picture. */
+const LEAST_SHARE_BESIDE = 0.4;
 
 interface Box {
 	readonly bottom: number;
@@ -59,11 +58,22 @@ interface Box {
 	readonly top: number;
 }
 
+interface Registration {
+	readonly contentId: string;
+	readonly handlers: WorkbenchWebPageSlotHandlers;
+	/** Where its Panel last laid it out at full size, which it keeps while a picture of it shows. */
+	laidOut: Box | null;
+	placement: WorkbenchWebPageSlotPlacement | null;
+}
+
 interface Shown {
 	readonly box: Box;
 	readonly element: HTMLElement;
 	readonly floating: Element | null;
+	/** Whether picture-in-picture shows a picture of it. */
+	readonly picture: boolean;
 	readonly registration: Registration;
+	readonly stand: WorkbenchWebPageStand | null;
 }
 
 function overlaps(left: Box, right: Box): boolean {
@@ -75,13 +85,51 @@ function overlaps(left: Box, right: Box): boolean {
 	);
 }
 
+function areaOf(box: Box): number {
+	return Math.max(0, box.right - box.left) * Math.max(0, box.bottom - box.top);
+}
+
+/**
+ * The largest part of `place` beside picture-in-picture, where a page under it stays in use: the
+ * small window stands there for as long as the person works beside it. Null where too little is left.
+ */
+function besideSmallWindow(place: Box, small: Box): Box | null {
+	const parts: readonly Box[] = [
+		{ ...place, bottom: Math.floor(small.top) - SMALL_WINDOW_GAP },
+		{ ...place, top: Math.ceil(small.bottom) + SMALL_WINDOW_GAP },
+		{ ...place, right: Math.floor(small.left) - SMALL_WINDOW_GAP },
+		{ ...place, left: Math.ceil(small.right) + SMALL_WINDOW_GAP },
+	];
+	const largest = parts.reduce((left, right) => (areaOf(right) > areaOf(left) ? right : left));
+	return areaOf(largest) < LEAST_SHARE_BESIDE * areaOf(place) ? null : largest;
+}
+
+/** Which edge of `place` the part `box` of it stands at, when not at the top left. */
+function standOf(place: Box, box: Box): WorkbenchWebPageStand | null {
+	if (box.top > place.top) return 'bottom';
+	return box.left > place.left ? 'right' : null;
+}
+
 function shows(element: Element): boolean {
 	return element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
 }
 
-function drawn(element: Element): Box | null {
+function boxOf(element: Element): Box | null {
 	const box = element.getBoundingClientRect();
-	return box.width >= 1 && box.height >= 1 && shows(element) ? box : null;
+	return box.width >= 1 && box.height >= 1 ? box : null;
+}
+
+function drawn(element: Element): Box | null {
+	const box = boxOf(element);
+	return box !== null && shows(element) ? box : null;
+}
+
+/**
+ * Where an element of picture-in-picture is. Picture-in-picture fades in from nothing, and a page
+ * hidden even for that moment would leave no still to show in it.
+ */
+function drawnInSmallWindow(element: Element): Box | null {
+	return element.checkVisibility({ visibilityProperty: true }) ? boxOf(element) : null;
 }
 
 /** The height of a popup's header as the bridge takes it, whole pixels up to 256. */
@@ -99,9 +147,14 @@ function popupHeaderHeight(header: HTMLElement | null): number {
  * tooltips are; by the window's own layers over its Panel; by a drag; by an ancestor that clips its
  * place; by whatever the window draws where a probe of its place lands; and by what its Panel says it
  * draws over it. A Panel without focus dims, which a page cannot show, so its dim covers nothing.
+ *
+ * Picture-in-picture stands over the docked Areas while the person works in them, so a page under it
+ * gives it room and stays in use, rather than turn into a still. Of its own pages it shows a picture,
+ * so each is covered there and keeps the size it has in the large window.
  */
 export class WebPageSlots {
-	#covered: ReadonlySet<string> = new Set();
+	/** The pages covered, and where each stands in its place. */
+	#covered: ReadonlyMap<string, WorkbenchWebPageStand | null> = new Map();
 	readonly #coveredListeners = new Set<() => void>();
 	readonly #document: Document;
 	readonly #focusRequests = new Map<string, Element>();
@@ -122,7 +175,7 @@ export class WebPageSlots {
 		contentId: string,
 		handlers: WorkbenchWebPageSlotHandlers,
 	): WorkbenchWebPageSlotRegistration => {
-		const registration: Registration = { contentId, handlers, placement: null };
+		const registration: Registration = { contentId, handlers, laidOut: null, placement: null };
 		this.#registrations.add(registration);
 		this.#follow();
 		return {
@@ -148,6 +201,9 @@ export class WebPageSlots {
 	};
 
 	readonly isCovered = (contentId: string): boolean => this.#covered.has(contentId);
+
+	readonly standsAt = (contentId: string): WorkbenchWebPageStand | null =>
+		this.#covered.get(contentId) ?? null;
 
 	readonly subscribeCovered = (listener: () => void): (() => void) => {
 		this.#coveredListeners.add(listener);
@@ -197,11 +253,13 @@ export class WebPageSlots {
 		if (this.#stopFollowing !== null) return;
 		const view = this.#document.defaultView;
 		const schedule = (): void => this.#schedule();
+		// A hidden window draws no frame to wait for, and no picture of a page is needed in it.
+		const visibilityChanged = (): void => this.#flush();
 		this.#resizes = new ResizeObserver(schedule);
 		for (const { placement } of this.#registrations) this.#observe(null, placement);
 		this.#mutations = new MutationObserver(schedule);
 		this.#mutations.observe(this.#document.body, {
-			attributeFilter: ['class', 'data-state', 'hidden', 'inert', 'open', 'style'],
+			attributeFilter: ['class', 'data-mode', 'data-state', 'hidden', 'inert', 'open', 'style'],
 			attributes: true,
 			childList: true,
 			subtree: true,
@@ -210,12 +268,14 @@ export class WebPageSlots {
 		this.#document.addEventListener('scroll', schedule, true);
 		this.#document.addEventListener('transitionend', schedule, true);
 		this.#document.addEventListener('animationend', schedule, true);
+		this.#document.addEventListener('visibilitychange', visibilityChanged);
 		const stopDrags = runningPointerDrags(this.#document).subscribe(schedule);
 		this.#stopFollowing = () => {
 			view?.removeEventListener('resize', schedule);
 			this.#document.removeEventListener('scroll', schedule, true);
 			this.#document.removeEventListener('transitionend', schedule, true);
 			this.#document.removeEventListener('animationend', schedule, true);
+			this.#document.removeEventListener('visibilitychange', visibilityChanged);
 			stopDrags();
 		};
 	}
@@ -243,32 +303,51 @@ export class WebPageSlots {
 
 	#flush(): void {
 		const shown = new Map<string, Shown>();
+		const small = this.#smallWindow();
 		for (const registration of this.#registrations) {
-			const element = registration.placement?.element;
-			if (element === undefined || !element.isConnected) continue;
-			const box = drawn(element);
+			const placement = registration.placement;
+			if (placement === null || !placement.element.isConnected) continue;
+			const { element } = placement;
+			const picture = element.closest(SMALL_WINDOW) !== null;
+			const box = picture ? drawnInSmallWindow(element) : drawn(element);
 			if (box === null) continue;
+			const place: Box = {
+				bottom: Math.round(box.bottom),
+				left: Math.round(box.left),
+				right: Math.round(box.right),
+				top: Math.round(box.top),
+			};
+			if (!picture) registration.laidOut = place;
+			const floating = element.closest(RAISED);
+			const beside =
+				picture || floating !== null ? null : this.#besideSmallWindow(place, placement, small);
 			shown.set(registration.contentId, {
-				box: {
-					bottom: Math.round(box.bottom),
-					left: Math.round(box.left),
-					right: Math.round(box.right),
-					top: Math.round(box.top),
-				},
+				box: picture
+					? (registration.laidOut ?? {
+							...place,
+							bottom: place.top + element.offsetHeight,
+							right: place.left + element.offsetWidth,
+						})
+					: (beside ?? place),
 				element,
-				floating: element.closest(RAISED),
+				floating,
+				picture,
 				registration,
+				stand: beside === null ? null : standOf(place, beside),
 			});
 		}
 		const ordered = [...shown.values()].sort((left, right) => this.#compare(left, right));
 		const dragging = runningPointerDrags(this.#document).runs();
 		const layers = ordered.length === 0 ? [] : this.#layers(ordered);
-		const covered = new Set<string>();
+		const covered = new Map<string, WorkbenchWebPageStand | null>();
 		const slots: WorkbenchWebPageSlot[] = ordered.map((each) => {
-			const { box, registration } = each;
+			const { box, picture, registration, stand } = each;
 			const isCovered =
-				dragging || registration.placement?.covered === true || this.#coveredInWindow(each, layers);
-			if (isCovered) covered.add(registration.contentId);
+				dragging ||
+				picture ||
+				registration.placement?.covered === true ||
+				this.#coveredInWindow(each, layers);
+			if (isCovered) covered.set(registration.contentId, stand);
 			return {
 				bounds: {
 					height: box.bottom - box.top,
@@ -278,6 +357,7 @@ export class WebPageSlots {
 				},
 				contentId: registration.contentId,
 				covered: isCovered,
+				picture: picture && this.#document.visibilityState === 'visible',
 				popupHeaderHeight: popupHeaderHeight(registration.placement?.popupHeader ?? null),
 			};
 		});
@@ -288,10 +368,28 @@ export class WebPageSlots {
 		if (this.#registrations.size === 0) this.#unfollow();
 	}
 
-	/**
-	 * Docked pages first, in the document's order, then each floating window's from the lowest, and
-	 * the Peek's last.
-	 */
+	/** Picture-in-picture's box, while it shows and the person neither moves nor resizes it. */
+	#smallWindow(): Box | null {
+		const frame = this.#document.querySelector(SMALL_WINDOW);
+		if (frame === null || frame.matches('[data-dragging], [data-resizing]')) return null;
+		return drawn(frame);
+	}
+
+	/** Where a docked page shows beside picture-in-picture that stands over its place; else null. */
+	#besideSmallWindow(
+		place: Box,
+		{ popupHeader }: WorkbenchWebPageSlotPlacement,
+		small: Box | null,
+	): Box | null {
+		if (small === null || !overlaps(place, small)) return null;
+		const beside = besideSmallWindow(place, small);
+		// A popup's header is drawn at the top of the whole place, and the popup shows right below it.
+		return beside !== null && popupHeaderHeight(popupHeader) > 0 && beside.top !== place.top
+			? null
+			: beside;
+	}
+
+	/** Docked pages first, in the document's order, then the floating window's, then the Peek's. */
 	#compare(left: Shown, right: Shown): number {
 		const leftLayer = this.#layerOf(left.floating);
 		const rightLayer = this.#layerOf(right.floating);
@@ -303,13 +401,8 @@ export class WebPageSlots {
 	}
 
 	#layerOf(floating: Element | null): number {
-		if (floating === null) return Number.NEGATIVE_INFINITY;
-		if (floating.matches(PEEK)) return Number.POSITIVE_INFINITY;
-		const zIndex = Number.parseInt(
-			this.#document.defaultView?.getComputedStyle(floating).zIndex ?? '',
-			10,
-		);
-		return Number.isNaN(zIndex) ? 0 : zIndex;
+		if (floating === null) return 0;
+		return floating.matches(PEEK) ? 2 : 1;
 	}
 
 	/**
@@ -360,8 +453,8 @@ export class WebPageSlots {
 		for (const layer of layers) {
 			if (!overlaps(layer.box, box)) continue;
 			if (layer.element.contains(element) || element.contains(layer.element)) continue;
-			// What the document puts beside the application shows over all of it, and a window's own
-			// layer over every docked Area; between floating windows, the one on top at the overlap.
+			// What the document puts beside the application shows over all of it, and a window's own layer
+			// over every docked Area; between the floating window and the Peek, the one on top there.
 			if (layer.beside || floating === null) return true;
 			const top = this.#topAt(
 				(Math.max(layer.box.left, box.left) + Math.min(layer.box.right, box.right)) / 2,
@@ -413,11 +506,11 @@ export class WebPageSlots {
 		return false;
 	}
 
-	#publishCovered(covered: ReadonlySet<string>): void {
+	#publishCovered(covered: ReadonlyMap<string, WorkbenchWebPageStand | null>): void {
 		const before = this.#covered;
-		if (before.size === covered.size && [...covered].every((contentId) => before.has(contentId))) {
-			return;
-		}
+		const same = ([contentId, stand]: readonly [string, WorkbenchWebPageStand | null]): boolean =>
+			before.get(contentId) === stand;
+		if (before.size === covered.size && [...covered].every(same)) return;
 		this.#covered = covered;
 		for (const listener of this.#coveredListeners) listener();
 	}
@@ -426,7 +519,10 @@ export class WebPageSlots {
 	 * Gives the keyboard to each page asked for once it shows: unless it is covered, or the window's
 	 * focus moved meanwhile into the page's own controls, or into a dialog or a menu.
 	 */
-	#answerFocusRequests(shown: ReadonlyMap<string, Shown>, covered: ReadonlySet<string>): void {
+	#answerFocusRequests(
+		shown: ReadonlyMap<string, Shown>,
+		covered: ReadonlyMap<string, unknown>,
+	): void {
 		for (const [contentId, keepIn] of this.#focusRequests) {
 			if (!shown.has(contentId)) continue;
 			this.#focusRequests.delete(contentId);

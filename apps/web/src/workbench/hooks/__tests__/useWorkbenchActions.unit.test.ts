@@ -32,7 +32,7 @@ import {
 	type WorkbenchContentMoveMenuTarget,
 	type WorkbenchTabMoveMenuTarget,
 } from '../../model/WorkbenchMoveMenu';
-import { WorkbenchFloatingAreaModes } from '../../model/WorkbenchFloatingAreaModes';
+import { WorkbenchFloatingWindows } from '../../model/WorkbenchFloatingWindows';
 import type { WorkbenchAuthority } from '../../types/workbench-authority';
 import { WORKBENCH_SEARCH_FILTERS } from '../../types/workbench-search';
 import type {
@@ -112,7 +112,7 @@ function WorkbenchActionsHarness({
 	const [tabMoveMenu] = React.useState(() => new WorkbenchMoveMenu<WorkbenchTabMoveMenuTarget>());
 	const [maximizedAreas] = React.useState(() => new WorkbenchMaximizedAreas());
 	const [hiddenDockedAreas] = React.useState(() => new WorkbenchHiddenDockedAreas());
-	const [floatingAreaModes] = React.useState(() => new WorkbenchFloatingAreaModes());
+	const [floatingWindows] = React.useState(() => new WorkbenchFloatingWindows());
 	const [agentPanelViews] = React.useState(
 		() => new WorkbenchAgentPanelViews(undefined, () => false),
 	);
@@ -124,7 +124,7 @@ function WorkbenchActionsHarness({
 		contentMoveMenu,
 		maximizedAreas,
 		hiddenDockedAreas,
-		floatingAreaModes,
+		floatingWindows,
 		configuredCommandKeys: NO_CONFIGURED_COMMAND_KEYS,
 		focusRouting,
 		formatCloseWarning: closeWarningTestText,
@@ -349,8 +349,8 @@ describe('useWorkbenchActions', () => {
 						// Only a floating window's close names the Tabs this closes.
 						actionId !== WORKBENCH_ACTION_IDS.closeTabSet &&
 						// Only an authority that serves the Area commands closes or moves one content of a
-						// Panel, floats a Panel or moves it to a Tab, moves a whole Tab, or docks, merges,
-						// shrinks or closes a floating window.
+						// Panel, floats a Panel or moves it to a Tab, moves a whole Tab, or puts back or
+						// closes the floating window.
 						actionId !== WORKBENCH_ACTION_IDS.closeContentTarget &&
 						actionId !== WORKBENCH_ACTION_IDS.closeContentTargetConfirmed &&
 						actionId !== WORKBENCH_ACTION_IDS.moveContent &&
@@ -367,9 +367,7 @@ describe('useWorkbenchActions', () => {
 						actionId !== WORKBENCH_ACTION_IDS.floatPanel &&
 						actionId !== WORKBENCH_ACTION_IDS.movePanelToNewTab &&
 						actionId !== WORKBENCH_ACTION_IDS.movePanelToTab &&
-						actionId !== WORKBENCH_ACTION_IDS.shrinkFloatingArea &&
 						actionId !== WORKBENCH_ACTION_IDS.closeFloatingArea &&
-						actionId !== WORKBENCH_ACTION_IDS.dockFloatingArea &&
 						actionId !== WORKBENCH_ACTION_IDS.mergeFloatingArea &&
 						// Only an authority whose Server answers Agent confirmations offers this.
 						actionId !== WORKBENCH_ACTION_IDS.chooseAgentConfirmation &&

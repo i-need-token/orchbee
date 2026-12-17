@@ -1,5 +1,5 @@
-/* At the top right of the terminal area during a drag that can float what it carries: laid out
-   there, and drawn at that spot. */
+/* In the middle of the small floating window's box during a drag the window can take: laid out there,
+   and drawn at that spot. */
 .standIn,
 .root {
 	box-sizing: border-box;
@@ -15,12 +15,14 @@
 
 .standIn {
 	position: absolute;
-	top: var(--ob-ref-space-3);
-	right: var(--ob-ref-space-3);
+	top: var(--ob-comp-workbench-drop-label-block-start);
+	left: var(--ob-comp-workbench-drop-label-inline-start);
+	pointer-events: none;
+	transform: translate(-50%, -50%);
 	visibility: hidden;
 }
 
-/* Above the floating windows and the pictures in picture, below the drag's own label. */
+/* Above the floating window, below the drag's own label. */
 .root {
 	position: fixed;
 	top: var(--ob-comp-workbench-drop-label-block-start);
@@ -31,7 +33,7 @@
 	color: var(--ob-sys-color-text-secondary);
 }
 
-/* A release would float what the drag carries. */
+/* A release would move what the drag carries into the window. */
 .root[data-lit] {
 	border-style: solid;
 	border-color: var(--ob-sys-color-border-focus);

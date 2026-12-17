@@ -14,7 +14,7 @@ import type {
 	WorkbenchProjectWorkspaceRuntime,
 	WorkbenchTerminalContext,
 } from '../model/WorkbenchProjectWorkspaceRuntime';
-import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
+import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import {
 	collectWorkbenchPanelIds,
@@ -67,8 +67,8 @@ import { useWorkbenchAgentPaintWitness } from './useWorkbenchAgentPaintWitness';
 interface UseWorkbenchAgentPresentationOptions {
 	/** How the Server answers Agent confirmations; absent where it answers none. */
 	readonly confirmations?: WorkbenchAgentConfirmations | undefined;
-	/** How this window shows each floating window, whose terminals the person sees unless shrunk. */
-	readonly floatingAreaModes: WorkbenchFloatingAreaModes;
+	/** How this window shows each Workspace's floating window, whose terminals show while it is large. */
+	readonly floatingWindows: WorkbenchFloatingWindows;
 	/** The docked Areas this window keeps out of view, whose terminals the person does not see. */
 	readonly hiddenDockedAreas: WorkbenchHiddenDockedAreas;
 	/** The names the Server reports for Agents, which an Agent row's title comes from first. */
@@ -184,7 +184,7 @@ function sameTabAgentPresentations(
 
 export function useWorkbenchAgentPresentation({
 	confirmations,
-	floatingAreaModes,
+	floatingWindows,
 	hiddenDockedAreas,
 	nameSource,
 	navigateAgent,
@@ -209,7 +209,7 @@ export function useWorkbenchAgentPresentation({
 	useWorkbenchAgentPaintWitness(
 		observed,
 		projectWorkspaceRuntime,
-		floatingAreaModes,
+		floatingWindows,
 		hiddenDockedAreas,
 		root,
 		painted,

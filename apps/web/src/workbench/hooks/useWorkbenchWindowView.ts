@@ -1,8 +1,7 @@
 import * as React from 'react';
 
 import type { FileBarViewId } from '../../file-bar';
-import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
-import type { WorkbenchFloatingAreaPlaces } from '../model/WorkbenchFloatingAreaPlaces';
+import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type {
@@ -14,31 +13,26 @@ import type {
 interface UseWorkbenchWindowViewOptions {
 	/** Whether the File Bar is asked to show in the shown Workspace. */
 	readonly fileBarShown: boolean;
-	/** The view the File Bar shows while drawn, docked, over the terminal area or in its window. */
+	/** The view the File Bar shows while drawn, docked or over the terminal area. */
 	readonly fileBarView: FileBarViewId | null;
-	/** The Area of the shown Workspace's floating File Bar; null while it docks. */
-	readonly floatingFileBarId: string | null;
+	readonly floatingWindows: WorkbenchFloatingWindows;
 	readonly hiddenDockedAreas: WorkbenchHiddenDockedAreas;
-	readonly modes: WorkbenchFloatingAreaModes;
 	/** The page the window's Peek shows now, by its content once Desktop named it; null for none. */
 	readonly peekPage: () => { readonly contentId: string | null } | null;
-	readonly places: WorkbenchFloatingAreaPlaces;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
 }
 
 /**
  * Lets a read of the window learn what the mounted Workbench draws of the shown Workspace, as it
- * draws it when the read asks: the floating windows where they stand and how they stack, the docked
- * Areas it keeps out of view, the File Bar, and whether the Peek shows a page over them.
+ * draws it when the read asks: the floating window where it stands, the docked Areas it keeps out of
+ * view, the File Bar, and whether the Peek shows a page over them.
  */
 export function useWorkbenchWindowView({
 	fileBarShown,
 	fileBarView,
-	floatingFileBarId,
+	floatingWindows,
 	hiddenDockedAreas,
-	modes,
 	peekPage,
-	places,
 	runtime,
 }: UseWorkbenchWindowViewOptions): void {
 	React.useLayoutEffect(
@@ -53,7 +47,7 @@ export function useWorkbenchWindowView({
 						),
 						view: fileBarView,
 					},
-					floating: floatingWindows(runtime, modes, places, floatingFileBarId),
+					floating: floatingWindow(runtime, floatingWindows),
 					hiddenAreas: hiddenDockedAreas.getSnapshot(),
 					maximizedArea: hiddenDockedAreas.maximized(),
 					peek: peekPage(),
@@ -63,16 +57,7 @@ export function useWorkbenchWindowView({
 					},
 				}),
 			),
-		[
-			fileBarShown,
-			fileBarView,
-			floatingFileBarId,
-			hiddenDockedAreas,
-			modes,
-			peekPage,
-			places,
-			runtime,
-		],
+		[fileBarShown, fileBarView, floatingWindows, hiddenDockedAreas, peekPage, runtime],
 	);
 }
 
@@ -92,49 +77,34 @@ function fileBarFocused(): boolean {
 	return focused.closest('[data-workbench-focus-region="file-bar"]') !== null;
 }
 
-/**
- * The shown Workspace's floating windows, the File Bar's last, from the lowest to the topmost: by
- * their places, and one with no place yet above them all.
- */
-function floatingWindows(
+/** The shown Workspace's floating window; null while it holds no Area of Tabs. */
+function floatingWindow(
 	runtime: WorkbenchProjectWorkspaceRuntime,
-	modes: WorkbenchFloatingAreaModes,
-	places: WorkbenchFloatingAreaPlaces,
-	floatingFileBarId: string | null,
-): ReadonlyMap<string, WorkbenchFloatingWindowView> {
-	const { activeLocation, workspaces } = runtime.getSnapshot();
-	const workspace =
-		activeLocation.kind === 'workspace'
-			? workspaces.find(({ id }) => id === activeLocation.workspaceId)
-			: undefined;
-	const ids = [
-		...(workspace?.floatingTerminalContextIds ?? []),
-		...(floatingFileBarId === null ? [] : [floatingFileBarId]),
-	];
-	const placed = places.getSnapshot().map(({ id }) => id);
-	const order = [
-		...placed.filter((id) => ids.includes(id)),
-		...ids.filter((id) => !placed.includes(id)),
-	];
-	const drawn = new Map<string, WorkbenchWindowBounds>();
-	for (const element of globalThis.document?.querySelectorAll(
-		'[data-slot="workbench-floating-window"]',
-	) ?? []) {
-		const id = element.getAttribute('data-floating-window-id');
-		const { height, left, top, width } = element.getBoundingClientRect();
-		if (id !== null && width >= 1 && height >= 1) {
-			drawn.set(id, {
-				height: Math.round(height),
-				width: Math.round(width),
-				x: Math.round(left),
-				y: Math.round(top),
-			});
-		}
-	}
-	return new Map(
-		order.map((id, stack) => {
-			const mode = modes.modeOf(id);
-			return [id, { bounds: mode === 'pip' ? null : (drawn.get(id) ?? null), mode, stack }];
-		}),
-	);
+	floatingWindows: WorkbenchFloatingWindows,
+): WorkbenchFloatingWindowView | null {
+	const { activeLocation } = runtime.getSnapshot();
+	if (activeLocation.kind !== 'workspace') return null;
+	const { areaId, mode } = floatingWindows.of(activeLocation.workspaceId);
+	if (areaId === null) return null;
+	if (mode.kind !== 'open') return { areaId, bounds: null, mode: 'pip', showsArea: false };
+	return {
+		areaId,
+		bounds: frameBounds(),
+		mode: mode.tier === 'full' ? 'expanded' : 'window',
+		showsArea: floatingWindows.showsArea(areaId),
+	};
+}
+
+/** Where the floating window's frame stands; null while it is not drawn. */
+function frameBounds(): WorkbenchWindowBounds | null {
+	const box = globalThis.document
+		?.querySelector('[data-slot="floating-frame"]')
+		?.getBoundingClientRect();
+	if (box === undefined || box.width < 1 || box.height < 1) return null;
+	return {
+		height: Math.round(box.height),
+		width: Math.round(box.width),
+		x: Math.round(box.left),
+		y: Math.round(box.top),
+	};
 }

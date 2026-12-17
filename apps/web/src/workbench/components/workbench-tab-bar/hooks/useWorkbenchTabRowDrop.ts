@@ -60,8 +60,8 @@ function viewKey(view: WorkbenchTabRowDropView | null): string {
  * another Area's row joins this one where the pointer is, never inside a group, and a pinned one among
  * the pinned Tabs; back in its own row, it moves there the same way. A whole docked Area of Tabs
  * dragged here merges into this Area, its Tabs joining the row's end; its own row and the File Bar's
- * drag refuse it. With Alt held a release floats what the drag carries instead, which lights the
- * place to float it. Returns what the row shows.
+ * drag refuse it. With Alt held a release moves a Panel, a Tab or a Tab Group into the floating window
+ * instead, which lights that window's drop place. Returns what the row shows.
  */
 export function useWorkbenchTabRowDrop(
 	element: HTMLElement | null,
@@ -106,7 +106,6 @@ export function useWorkbenchTabRowDrop(
 			if (closing !== null && snapshot.tabs.at(-1)?.id === closing) return { kind: 'unchanged' };
 			return { group: null, index: undefined, inlineStart: 0, kind: 'insert' };
 		};
-		/** The Area named by the Tab it shows, as its menu names it. */
 		/** The Area's name, the title of the Tab it shows, as its menu names it. */
 		const areaName = () => {
 			const { activeTabId, tabs } = tabModel.getSnapshot();
@@ -124,8 +123,8 @@ export function useWorkbenchTabRowDrop(
 			rest(null);
 			if (drag.modifiers.altKey) {
 				show(null);
-				float.light(!payload.aloneInWindow);
-				return !payload.aloneInWindow;
+				float.light(!payload.inFloatingWindow);
+				return !payload.inFloatingWindow;
 			}
 			float.light(false);
 			const place = tabPlaceOf(payload, clientX);
@@ -141,15 +140,9 @@ export function useWorkbenchTabRowDrop(
 			return true;
 		};
 		/** A whole Area's drag: another Area of Tabs merges into this one, at the row's end. */
-		const overWithArea = (drag: PointerDrag, payload: WorkbenchAreaDragPayload) => {
+		const overWithArea = ({ area }: WorkbenchAreaDragPayload) => {
 			rest(null);
-			if (drag.modifiers.altKey) {
-				show(null);
-				float.light(true);
-				return true;
-			}
 			float.light(false);
-			const { area } = payload;
 			if (area.kind !== 'tabs' || area.terminalContextId === terminalContextId) {
 				show({ hint: null, kind: 'refused' });
 				return 'forbidden';
@@ -166,19 +159,14 @@ export function useWorkbenchTabRowDrop(
 			});
 			return true;
 		};
-		const dropArea = (drag: PointerDrag, payload: WorkbenchAreaDragPayload) => {
-			if (drag.modifiers.altKey) {
-				payload.relocate({ kind: 'float' });
-				return;
-			}
-			const { area } = payload;
+		const dropArea = ({ area, merge }: WorkbenchAreaDragPayload) => {
 			if (area.kind === 'tabs' && area.terminalContextId !== terminalContextId) {
-				payload.merge(terminalContextId);
+				merge(terminalContextId);
 			}
 		};
 		const dropTab = (drag: PointerDrag, payload: WorkbenchTabDragPayload, clientX: number) => {
 			if (drag.modifiers.altKey) {
-				if (!payload.aloneInWindow) payload.move({ kind: 'float' });
+				if (!payload.inFloatingWindow) payload.move({ kind: 'float' });
 				return;
 			}
 			const { index } = tabPlaceOf(payload, clientX);
@@ -211,13 +199,13 @@ export function useWorkbenchTabRowDrop(
 				}
 				const area = WORKBENCH_AREA_DRAG.read(drag);
 				if (area !== undefined) {
-					dropArea(drag, area);
+					dropArea(area);
 					return;
 				}
 				const payload = WORKBENCH_PANEL_DRAG.read(drag);
 				if (payload === undefined) return;
 				if (drag.modifiers.altKey) {
-					if (!payload.aloneInWindow) payload.move({ kind: 'float' });
+					if (!payload.inFloatingWindow) payload.move({ kind: 'float' });
 					return;
 				}
 				const place = placeOf(payload, point.clientX);
@@ -237,14 +225,14 @@ export function useWorkbenchTabRowDrop(
 				const tab = WORKBENCH_TAB_DRAG.read(drag);
 				if (tab !== undefined) return overWithTab(drag, tab, point.clientX);
 				const area = WORKBENCH_AREA_DRAG.read(drag);
-				if (area !== undefined) return overWithArea(drag, area);
+				if (area !== undefined) return overWithArea(area);
 				const payload = WORKBENCH_PANEL_DRAG.read(drag);
 				if (payload === undefined) return false;
 				rest(point);
 				if (drag.modifiers.altKey) {
 					show(null);
-					float.light(!payload.aloneInWindow);
-					return !payload.aloneInWindow;
+					float.light(!payload.inFloatingWindow);
+					return !payload.inFloatingWindow;
 				}
 				float.light(false);
 				const place = placeOf(payload, point.clientX);
