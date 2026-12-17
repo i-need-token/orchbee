@@ -113,6 +113,16 @@ fn execute(
     let session = query::stream_snapshot(work_deadline, signals.poll_fd());
     signals.check_before(work_deadline)?;
     let (mut client, snapshot) = session?;
+    // A Session that did not list the capability holds no file or page of its own to open.
+    if (plan.holds_file() && !client.server_serves(orchbee_connection_handshake::WORKBENCH_AREAS))
+        || (plan.holds_page()
+            && !client.server_serves(orchbee_connection_handshake::WORKBENCH_WEB_PAGES))
+    {
+        return Err(error(
+            FailureKind::Incompatible,
+            super::model::CONTENT_UNSUPPORTED,
+        ));
+    }
     let caller = caller.map(|value| value.resolve(&snapshot)).transpose()?;
     let selected = if needs_client {
         let reply = control::exchange(

@@ -226,9 +226,11 @@ and `panel swap <panel> --with <other-panel>` without `--client`. The shared rec
 canonical identities and outcomes; they make no viewport or focus claim. `layout apply --file
 layout.json --workspace <workspace>` also runs headlessly; explicit Workspace and confirmed Tab destinations
 are supported. `layout export` also writes file and page Panels, and `--workspace <workspace>`
-exports a whole Workspace. `layout apply` reads version 1 and 2 but opens only terminals: it refuses
-a layout with a file or page Panel, or a Tab to replace that holds one (`content-unsupported`), and a
-Workspace layout (`workspace-template-unsupported`). Add `--client` for Client geometry/observations, or `--focus` when applying to a
+exports a whole Workspace. `layout apply` reads version 1 and 2 and opens a Tab layout's files by
+their paths and its pages at their addresses, each on its machine. A Tab it replaces closes once the
+new one is ready; a file there with unsaved changes or a page there that asks before it is left
+refuses that Close (`content-unsaved`, `page-unsaved`), and both Tabs stay. It refuses a Workspace
+layout (`workspace-template-unsupported`). Add `--client` for Client geometry/observations, or `--focus` when applying to a
 Client. Directional neighbors, resize, and `panel maximize` require Client geometry. Only stop, close,
 and worktree commands accept `--request-id` or `--detach`. Inspect unknown mutation receipts before another submission.
 

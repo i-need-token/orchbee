@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) const MAX_PANELS: usize = 24;
 pub(super) const MAX_DEPTH: usize = 16;
-/// The refusal of a Panel a layout cannot hold, or apply cannot open.
+/// The refusal of a Panel a layout cannot hold, or of files and pages a Session cannot open.
 pub(super) const CONTENT_UNSUPPORTED: &str = "content-unsupported";
 
 /// Whether an export can hold every Panel of `root`: each holds a terminal, a page, or a file it
@@ -22,12 +22,6 @@ pub(super) fn portable(root: &PanelNode) -> bool {
     })
 }
 
-/// Whether every Panel of `root` holds a terminal, the only content applying a layout opens.
-pub(super) fn terminals_only(root: &PanelNode) -> bool {
-    root.panels()
-        .into_iter()
-        .all(|panel| panel.sole_terminal().is_some())
-}
 pub(super) struct Leaf {
     pub(super) cwd: Option<String>,
     pub(super) launch: Option<LaunchSelection>,

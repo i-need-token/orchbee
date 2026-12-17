@@ -62,6 +62,9 @@
 								"ownership-unverified",
 								"recovery-expired",
 								"content-unsupported",
+								"url-invalid",
+								"agent-pages-disabled",
+								"resource-limit",
 								"workspace-template-unsupported"
 							]
 						}

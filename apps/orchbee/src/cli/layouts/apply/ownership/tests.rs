@@ -201,3 +201,37 @@ fn final_observation_requires_child_order_start_intent_and_labels() {
         assert!(!matches_template(&plan, &panels, &changed), "{pointer}");
     }
 }
+/// The fences take only what the Session records on its own about a file or page: the view a window
+/// names for a file placed by its path, and the address and title a page reports. A changed name,
+/// path, view, machine or profile is someone's edit.
+#[test]
+fn fences_take_only_what_files_and_pages_report() {
+    let before: Tab = serde_json::from_value(json!({"tabId":id(1),"label":"Tab","pinned":false,
+        "groupId":null,"root":{"kind":"split","splitId":id(2),"orientation":"horizontal","ratio":0.5,
+        "children":[
+            {"slotId":id(3),"node":{"kind":"panel","panelId":id(4),"content":{"kind":"file",
+                "contentId":id(5),"label":"notes.md","machine":"local","path":"C:\\notes.md"}}},
+            {"slotId":id(6),"node":{"kind":"panel","panelId":id(7),"content":{"kind":"web",
+                "contentId":id(8),"machine":"local","profile":{"kind":"default"},"title":""}}}]}}))
+    .unwrap();
+    let mut value = serde_json::to_value(&before).unwrap();
+    let file = "/root/children/0/node/content";
+    let page = "/root/children/1/node/content";
+    value.pointer_mut(file).unwrap()["editor"] = json!("view");
+    value.pointer_mut(page).unwrap()["url"] = json!("http://localhost:5173/login");
+    value.pointer_mut(page).unwrap()["title"] = json!("Sign in");
+    let after: Tab = serde_json::from_value(value.clone()).unwrap();
+    assert_eq!(with_content_reports(&before, &after), after);
+    for (content, field, new) in [
+        (file, "editor", json!("other view")),
+        (file, "label", json!("other.md")),
+        (file, "path", json!("C:\\other.md")),
+        (page, "machine", json!(id(9))),
+        (page, "profile", json!({"kind":"named","profileId":id(9)})),
+    ] {
+        let mut changed = value.clone();
+        changed.pointer_mut(content).unwrap()[field] = new;
+        let changed: Tab = serde_json::from_value(changed).unwrap();
+        assert_ne!(with_content_reports(&after, &changed), changed, "{field}");
+    }
+}

@@ -140,8 +140,9 @@ fn portable_bounds_are_checked_before_terminal_reads_and_never_drop_child_presen
     let plan = crate::cli::layouts::template::parse(&serde_json::to_vec(&value).unwrap())
         .unwrap()
         .plan();
-    assert!(plan.leaves[0].primary.start);
-    assert!(!plan.leaves[0].children[0].start);
+    let mut members = plan.leaves[0].members();
+    assert!(members.next().expect("primary").start);
+    assert!(!members.next().expect("child").start);
 }
 
 /// A file or a page Panel names only what opens it again: a page's address without query and
@@ -174,7 +175,7 @@ fn file_and_page_panels_export_only_what_opens_them_again() {
     let mut next = 10;
     let pair = branch(file, page, &mut next);
     let root = branch(pair, temporary, &mut next);
-    assert!(portable(&root) && !terminals_only(&root));
+    assert!(portable(&root));
     assert!(leaves(&root).unwrap().is_empty());
     let tree = shared_tree(&root, &BTreeMap::new()).unwrap();
     assert_eq!(

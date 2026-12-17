@@ -8,7 +8,7 @@ use crate::{
         command_interrupt::ArmedSignals,
         console_interrupt::SignalWatch,
         layouts::{export, template, workflow},
-        mutation, query,
+        mutation, query, stale_retry,
     },
     invocation::{
         ClientLayoutTarget, LayoutApplyCommand, LayoutExportCommand, LayoutExportScope, Target,
@@ -37,6 +37,9 @@ pub(super) struct Engine<'a> {
     selected: Option<ClientViewRecord>,
     default_directory: Option<WorkbenchDirectoryPath>,
     expected: Option<Tab>,
+    /// How many reads took into the owned or replaced copy what the Session records on its own: a
+    /// launch failure, the view a window names for a file, or the address and title of a page.
+    recorded: u32,
     panels: Vec<WorkbenchPanelId>,
     splits: Vec<ClientSplitIdentity>,
     deadline: Instant,
@@ -69,6 +72,7 @@ impl<'a> Engine<'a> {
             selected,
             default_directory: None,
             expected: None,
+            recorded: 0,
             panels: vec![],
             splits: vec![],
             deadline,
@@ -94,55 +98,69 @@ impl<'a> Engine<'a> {
         self.fence()
     }
     fn fence(&mut self) -> Result<(), Failure> {
+        let mut recorded = false;
         if let Some(old) = &self.destination.old {
-            ownership::unchanged(&self.snapshot, &self.destination.context, old)?;
+            let fresh = ownership::unchanged(&self.snapshot, &self.destination.context, old)?;
+            recorded |= &fresh != old;
+            self.destination.old = Some(fresh);
         }
         if let Some(expected) = &self.expected {
-            self.expected = Some(ownership::unchanged_owned(
-                &self.snapshot,
-                &self.destination.context,
-                expected,
-            )?);
+            let fresh =
+                ownership::unchanged_owned(&self.snapshot, &self.destination.context, expected)?;
+            recorded |= &fresh != expected;
+            self.expected = Some(fresh);
+        }
+        if recorded {
+            self.recorded = self.recorded.wrapping_add(1);
         }
         Ok(())
     }
+    /// Whether to go on after the Session outran a step that applied nothing, given the count of
+    /// `recorded` reads before the fresh one: always when that read took what the workflow's own
+    /// Tabs recorded, which windows and pages keep doing while a layout loads, and otherwise at
+    /// most `stale_retry::RETRIES` times in one step.
+    fn outrun(&self, recorded: u32, retries: &mut u8) -> bool {
+        if self.recorded != recorded {
+            return true;
+        }
+        *retries += 1;
+        *retries <= stale_retry::RETRIES
+    }
+    /// Sends `action` at the current revision, and again at a fresh one each time the Server
+    /// refuses it only because the Session moved on, which applied nothing.
     fn submit(
         &mut self,
         phase: &'static str,
         action: WorkbenchAction,
     ) -> Result<mutation::Receipt, Failure> {
         self.receipt.stage = phase;
-        self.check()?;
-        self.refresh(self.snapshot.revision)?;
-        let result = mutation::submit_action(
-            &mut self.client,
-            &self.snapshot,
-            action,
-            self.deadline,
-            self.signals.poll_fd(),
-        );
-        match &result {
-            Ok(receipt) => self.receipt.record(phase, receipt.document()),
-            Err(failure) => self.receipt.record(phase, failure.document()),
+        let mut retries = 0;
+        let mut refused = None;
+        loop {
+            self.check()?;
+            let recorded = self.recorded;
+            self.refresh(self.snapshot.revision)?;
+            if let Some(failure) = refused.take()
+                && !self.outrun(recorded, &mut retries)
+            {
+                return Err(failure);
+            }
+            let result = mutation::submit_action(
+                &mut self.client,
+                &self.snapshot,
+                action.clone(),
+                self.deadline,
+                self.signals.poll_fd(),
+            );
+            match &result {
+                Ok(receipt) => self.receipt.record(phase, receipt.document()),
+                Err(failure) => self.receipt.record(phase, failure.document()),
+            }
+            match result {
+                Err(failure) if stale_retry::stale(&failure) => refused = Some(failure),
+                result => return result,
+            }
         }
-        result
-    }
-    fn committed(&mut self, revision: WorkbenchRevision) -> Result<(), Failure> {
-        let fresh = query::refresh_snapshot(
-            &mut self.client,
-            &self.snapshot.session_id,
-            revision,
-            self.deadline,
-            self.signals,
-        )?;
-        if fresh.revision != revision {
-            return Err(ownership::changed());
-        }
-        if let Some(old) = &self.destination.old {
-            ownership::unchanged(&fresh, &self.destination.context, old)?;
-        }
-        self.snapshot = fresh;
-        Ok(())
     }
     fn directory(
         &mut self,
@@ -185,19 +203,23 @@ impl<'a> Engine<'a> {
         if self.prepared.iter().flatten().all(Option::is_none) {
             return Ok(());
         }
-        if self.prepared[0][0]
-            .as_ref()
+        if self.prepared[0]
+            .first()
+            .and_then(Option::as_ref)
             .is_some_and(|prepared| prepared.options.cwd.is_some())
         {
             return Ok(());
         }
+        // A replaced Tab's focused or first terminal; a file or page has no directory.
         let panel = if let Some(old) = self.destination.old.clone() {
             if self.selected.is_some() {
-                self.read_layout(&old)?.focused_panel_id
+                self.read_layout(&old)?
+                    .focused_panel_id
+                    .filter(|panel| ownership::member(&old.root, panel, 0).is_some())
             } else {
                 crate::cli::results::panel_ids_in(&old.root)
-                    .first()
-                    .cloned()
+                    .into_iter()
+                    .find(|panel| ownership::member(&old.root, panel, 0).is_some())
                     .cloned()
             }
         } else {
@@ -249,39 +271,57 @@ impl Engine<'_> {
             .find(|split| split.created == panel)
             .ok_or_else(internal)?
             .source;
-        let id = self.panels[source].clone();
-        if let Some(path) = self.directory(&id, 0)? {
-            return Ok(Some(path));
-        }
-        if let Some(path) = self.prepared[source][0]
-            .as_ref()
-            .and_then(|prepared| prepared.options.cwd.clone())
-        {
-            return Ok(Some(path));
+        // A file or page Panel passes on the directory it was split from.
+        if matches!(self.plan.leaves[source], template::Leaf::Terminal { .. }) {
+            let id = self.panels[source].clone();
+            if let Some(path) = self.directory(&id, 0)? {
+                return Ok(Some(path));
+            }
+            if let Some(path) = self.prepared[source][0]
+                .as_ref()
+                .and_then(|prepared| prepared.options.cwd.clone())
+            {
+                return Ok(Some(path));
+            }
         }
         self.inherited_directory(source, 0)
     }
+    /// [`Self::submit`] for the layout-specific commands.
     fn layout_command(
         &mut self,
         phase: &'static str,
         action: WorkbenchAction,
     ) -> Result<WorkbenchCommandOutcome, Failure> {
         self.receipt.stage = phase;
-        self.check()?;
-        self.refresh(self.snapshot.revision)?;
-        let (document, result) = exchange::submit(
-            &mut self.client,
-            &self.snapshot,
-            action,
-            self.deadline,
-            self.signals.poll_fd(),
-        )?;
-        self.receipt.record(phase, document);
-        result
+        let mut retries = 0;
+        let mut refused = None;
+        loop {
+            self.check()?;
+            let recorded = self.recorded;
+            self.refresh(self.snapshot.revision)?;
+            if let Some(failure) = refused.take()
+                && !self.outrun(recorded, &mut retries)
+            {
+                return Err(failure);
+            }
+            let (document, result) = exchange::submit(
+                &mut self.client,
+                &self.snapshot,
+                action.clone(),
+                self.deadline,
+                self.signals.poll_fd(),
+            )?;
+            self.receipt.record(phase, document);
+            match result {
+                Err(failure) if stale_retry::stale(&failure) => refused = Some(failure),
+                result => return result,
+            }
+        }
     }
     /// Observes the launch acknowledged at `revision` and binds its member in the owned copy. The
     /// Server settles a failed launch at once with one more revision that records the failure on
-    /// that binding, so only a snapshot that holds that failure may be past `revision`.
+    /// that binding, so only a snapshot that holds that failure, or what the files and pages of the
+    /// owned or replaced Tab reported since, may be past `revision`.
     fn launched(
         &mut self,
         revision: WorkbenchRevision,
@@ -297,20 +337,26 @@ impl Engine<'_> {
             self.signals,
         )?;
         let tab = ownership::tab(&fresh, &self.destination.context, &self.new_tab()?)?;
-        let bound = ownership::bind(
-            self.expected.as_ref().ok_or_else(internal)?,
-            tab,
-            panel,
-            presentation,
-        )?;
+        let expected = self.expected.as_ref().ok_or_else(internal)?;
+        let bound = ownership::bind(expected, tab, panel, presentation)?;
         let failed = ownership::member(&bound.root, panel, member)
             .is_some_and(|launched| launched.launch_failure.is_some());
-        if fresh.revision != revision && !failed {
+        let mut recorded = &ownership::with_content_reports(expected, tab) != expected;
+        let old = match &self.destination.old {
+            Some(old) => {
+                let fresh = ownership::unchanged(&fresh, &self.destination.context, old)?;
+                recorded |= &fresh != old;
+                Some(fresh)
+            }
+            None => None,
+        };
+        if fresh.revision != revision && !failed && !recorded {
             return Err(ownership::changed());
         }
-        if let Some(old) = &self.destination.old {
-            ownership::unchanged(&fresh, &self.destination.context, old)?;
+        if recorded {
+            self.recorded = self.recorded.wrapping_add(1);
         }
+        self.destination.old = old;
         self.snapshot = fresh;
         self.expected = Some(bound);
         Ok(())
@@ -335,7 +381,8 @@ impl workflow::Port for Engine<'_> {
         };
         self.receipt.new_tab = Some(tab_id);
         self.receipt.recovery = json!({"outcome":"preserved"});
-        self.committed(revision)?;
+        let recorded = self.recorded;
+        self.refresh(revision)?;
         let tab = ownership::tab(&self.snapshot, &self.destination.context, &self.new_tab()?)?;
         if tab.automatic_label != self.destination.automatic
             || tab.label != self.destination.label.as_str()
@@ -345,6 +392,14 @@ impl workflow::Port for Engine<'_> {
             return Err(ownership::changed());
         }
         let (panels, splits) = ownership::materialized(self.plan, &tab.root)?;
+        // Only what the files and pages of the new or replaced Tab reported may have moved the
+        // Session past the creation.
+        if self.snapshot.revision != revision
+            && self.recorded == recorded
+            && !ownership::reported(self.plan, &panels, &tab.root)
+        {
+            return Err(ownership::changed());
+        }
         self.panels = panels;
         self.splits = splits;
         self.expected = Some(tab.clone());
@@ -504,50 +559,48 @@ impl workflow::Port for Engine<'_> {
     fn observe(&mut self) -> Result<(), Failure> {
         self.receipt.stage = "observation";
         self.refresh(self.snapshot.revision)?;
-        if self.selected.is_some() {
-            self.current_view()?;
-        }
         let new_tab = self.new_tab()?;
-        // A Panel of the new Tab that came to hold a file or a page is a changed layout, and the
-        // receipt names only terminals.
-        if self
-            .snapshot
-            .terminal_contexts
-            .iter()
-            .flat_map(|context| &context.tabs)
-            .any(|tab| tab.tab_id == new_tab && !super::super::model::terminals_only(&tab.root))
-        {
-            return Err(ownership::changed());
+        let mut retries = 0;
+        loop {
+            if self.selected.is_some() {
+                self.current_view()?;
+            }
+            let document = export::from_snapshot(
+                &LayoutExportCommand {
+                    scope: LayoutExportScope::Tab(ClientLayoutTarget::Tab(Target::Id(
+                        new_tab.to_string(),
+                    ))),
+                    client: self
+                        .selected
+                        .as_ref()
+                        .map(|client| client.client_id.clone()),
+                    timeout_ms: self.command.timeout_ms,
+                },
+                &mut self.client,
+                &self.snapshot,
+                self.deadline,
+                self.signals,
+            )?;
+            self.receipt.layout = Some(document["result"]["layout"].clone());
+            let recorded = self.recorded;
+            self.refresh(self.snapshot.revision)?;
+            if document["source"]["revision"] == json!(self.snapshot.revision) {
+                if !super::ownership::matches_template(
+                    self.plan,
+                    &self.panels,
+                    &document["result"]["layout"]["root"],
+                ) {
+                    return Err(ownership::changed());
+                }
+                self.receipt.stage = "complete";
+                return Ok(());
+            }
+            // The Session outran the observation, which is taken again.
+            if !self.outrun(recorded, &mut retries) {
+                return Err(ownership::changed());
+            }
+            self.check()?;
         }
-        let document = export::from_snapshot(
-            &LayoutExportCommand {
-                scope: LayoutExportScope::Tab(ClientLayoutTarget::Tab(Target::Id(
-                    new_tab.to_string(),
-                ))),
-                client: self
-                    .selected
-                    .as_ref()
-                    .map(|client| client.client_id.clone()),
-                timeout_ms: self.command.timeout_ms,
-            },
-            &mut self.client,
-            &self.snapshot,
-            self.deadline,
-            self.signals,
-        )?;
-        self.receipt.layout = Some(document["result"]["layout"].clone());
-        self.refresh(self.snapshot.revision)?;
-        if document["source"]["revision"] != json!(self.snapshot.revision)
-            || !super::ownership::matches_template(
-                self.plan,
-                &self.panels,
-                &document["result"]["layout"]["root"],
-            )
-        {
-            return Err(ownership::changed());
-        }
-        self.receipt.stage = "complete";
-        Ok(())
     }
     fn rollback(&mut self) {
         self.recover();

@@ -93,6 +93,12 @@ impl super::CliText {
             (Some("orchbee.cli.failure.layout-apply"), Some("content-unsupported")) => {
                 return self.cli_layout_content_unsupported().to_owned();
             }
+            (
+                Some("orchbee.cli.failure.layout-apply"),
+                Some(reason @ ("url-invalid" | "agent-pages-disabled" | "resource-limit")),
+            ) => {
+                return self.cli_layout_pages_refused(reason).to_owned();
+            }
             (Some("orchbee.cli.failure.layout-apply"), Some("workspace-template-unsupported")) => {
                 return self.cli_layout_workspace_unsupported().to_owned();
             }
@@ -628,14 +634,36 @@ impl super::CliText {
         self.cli_with_list_hint(&refusal, list)
     }
 
-    /// A layout apply refused because a Panel of the layout, or of the Tab it would replace, holds
-    /// a file or a page, which applying a layout does not open.
+    /// A layout apply refused because the running Session cannot open the files or pages the
+    /// layout holds.
     fn cli_layout_content_unsupported(self) -> &'static str {
         match self.locale {
             Locale::EnUs => {
-                "A Panel of the layout, or of the Tab it would replace, holds a file or a page; applying a layout opens only terminals.\n"
+                "The running Session was started by an earlier Orchbee and cannot open the files or pages this layout holds. Nothing was created.\n"
             }
-            Locale::ZhCn => "布局或要替换的标签页中有面板包含文件或网页；应用布局只能打开终端。\n",
+            Locale::ZhCn => {
+                "正在运行的会话由较早的 Orchbee 启动，无法打开此布局中的文件或网页。未创建任何内容。\n"
+            }
+        }
+    }
+
+    /// A layout apply the Session refused for the pages the layout holds, before creating anything.
+    fn cli_layout_pages_refused(self, reason: &str) -> &'static str {
+        match (self.locale, reason) {
+            (Locale::EnUs, "url-invalid") => {
+                "A page in this layout has an address no page can open. Nothing was created.\n"
+            }
+            (Locale::ZhCn, "url-invalid") => "此布局中有网页的地址无法打开。未创建任何内容。\n",
+            (Locale::EnUs, "agent-pages-disabled") => {
+                "This Session does not allow Agents to use web pages, and this layout holds one. A person can turn on Settings › Agents › Allow Agents to use web pages. Nothing was created.\n"
+            }
+            (Locale::ZhCn, "agent-pages-disabled") => {
+                "这个会话不允许 Agent 使用网页，而此布局中有网页。人可以在 设置 › Agent › 允许 Agent 使用网页 中打开。未创建任何内容。\n"
+            }
+            (Locale::EnUs, _) => {
+                "This layout would pass one of the Session's limits, such as how many pages it holds. Nothing was created.\n"
+            }
+            (Locale::ZhCn, _) => "此布局会超出会话的某项上限，例如网页数量。未创建任何内容。\n",
         }
     }
 
