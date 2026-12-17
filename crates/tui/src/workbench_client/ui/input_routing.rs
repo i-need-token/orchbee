@@ -290,6 +290,8 @@ impl WorkbenchClientUi {
                 subject,
                 destination,
             } => Some(self.drop_dragged(subject, destination)),
+            SurfaceAction::DragShow(location) => self.show_drag_location(location),
+            SurfaceAction::CarriedDrop { carried, drop } => self.drop_carried(carried, drop),
             SurfaceAction::ContentCard(action, target) => {
                 Some(self.activate_content_card(action, target))
             }

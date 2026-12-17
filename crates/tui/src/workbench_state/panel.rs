@@ -805,7 +805,8 @@ enum PreparedPanelResult {
     },
 }
 
-const fn wire_direction(direction: PanelDirection) -> WorkbenchPanelSplitDirection {
+/// The side of a Panel a split or a move puts another on, as the wire names it.
+pub(crate) const fn wire_direction(direction: PanelDirection) -> WorkbenchPanelSplitDirection {
     match direction {
         PanelDirection::Left => WorkbenchPanelSplitDirection::Left,
         PanelDirection::Right => WorkbenchPanelSplitDirection::Right,

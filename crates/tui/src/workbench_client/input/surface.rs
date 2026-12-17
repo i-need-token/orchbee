@@ -131,6 +131,15 @@ pub enum SurfaceAction<'a> {
         subject: &'a crate::tui_hit_map::DrawnPanelTitle,
         destination: &'a crate::tui_hit_map::DropDestination,
     },
+    /// Shows the Workspace a drag of a Tab or a Panel's title rested on in the sidebar, or again
+    /// the Area of Tabs it started from once it ends without a move. `None` while it cannot now.
+    DragShow(&'a crate::workbench_projection::ClientContextLocation),
+    /// Moves what such a drag carried on to the Workspace this window shows now to where it was
+    /// released. `None` when nothing moves.
+    CarriedDrop {
+        carried: &'a CarriedFrom,
+        drop: &'a CarriedDrop,
+    },
     /// Activates one painted button of the shown content's card.
     ContentCard(
         crate::tui_hit_map::ContentCardAction,
@@ -289,6 +298,38 @@ pub enum TabAction<'a> {
         source: &'a DrawnTabCreate,
         moved: &'a crate::client_actions::MovedTabs,
         destination: &'a TabDrop,
+    },
+}
+
+/// What a drag that a rest on another Workspace's sidebar row carried on to that Workspace holds:
+/// the Tab, or the Tab Group by its name, or the Panel it carried out of the Area of Tabs `from`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum CarriedFrom {
+    Tabs {
+        from: orchbee_workbench_protocol::WorkbenchTerminalContextId,
+        moved: crate::client_actions::MovedTabs,
+    },
+    Panel {
+        from: orchbee_workbench_protocol::WorkbenchTerminalContextId,
+        tab: WorkbenchTabId,
+        panel: orchbee_workbench_protocol::WorkbenchPanelId,
+    },
+}
+
+/// Where a release puts what such a drag carries.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum CarriedDrop {
+    /// The carried Tabs join the Area of Tabs `area`, at the boundary `index` among its Tabs,
+    /// else at the end of the moved Tab's segment.
+    Area {
+        area: orchbee_workbench_protocol::WorkbenchTerminalContextId,
+        index: Option<orchbee_workbench_protocol::WorkbenchTabInsertIndex>,
+    },
+    /// The carried Panel lands in `area`, the Area of Tabs this window focuses, as `destination`
+    /// says of the Tab it shows there.
+    Shown {
+        area: orchbee_workbench_protocol::WorkbenchTerminalContextId,
+        destination: crate::tui_hit_map::DropDestination,
     },
 }
 

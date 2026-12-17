@@ -9,7 +9,7 @@ use crate::tui_pointer::MotionObservability;
 use crate::workbench_client::input::TabDragTab;
 use crate::workbench_projection::ClientContextLocation;
 use orchbee_workbench_protocol::{SessionId, WorkbenchRevision, WorkbenchTerminalContextId};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 struct Port {
     source: TabDragSource,
@@ -21,6 +21,9 @@ struct Port {
     elsewhere: Option<TabDragSource>,
     focus_waits: bool,
     restores: Vec<WorkbenchTerminalContextId>,
+    /// The Areas a drag over the sidebar asked this window to show.
+    shows: Vec<ClientContextLocation>,
+    relocations: Vec<(MovedTabs, TabDrop)>,
 }
 impl Port {
     fn request_drawn_tab_rename(
@@ -69,6 +72,19 @@ impl TerminalInputPort for Port {
             SurfaceAction::Tabs(TabAction::Drag { source, operation }) => {
                 self.commit_tab_drag(source, operation);
                 None
+            }
+            SurfaceAction::Tabs(TabAction::Relocate {
+                source,
+                moved,
+                destination,
+            }) => {
+                assert_eq!(source, &self.source.drawn);
+                self.relocations.push((moved.clone(), destination.clone()));
+                Some(ClientActionDisposition::KeepNavigator)
+            }
+            SurfaceAction::DragShow(location) => {
+                self.shows.push(location.clone());
+                Some(ClientActionDisposition::KeepNavigator)
             }
             SurfaceAction::FloatingArea(crate::tui_hit_map::FloatingAreaControl::Restore(area)) => {
                 self.restores.push(area.clone());
@@ -199,6 +215,8 @@ fn fixture(collapsed: bool) -> (PointerState, Port, ClientView, FrameHitMap) {
             elsewhere: None,
             focus_waits: false,
             restores: Vec::new(),
+            shows: Vec::new(),
+            relocations: Vec::new(),
         },
         ClientView::new(120),
         map,
@@ -937,4 +955,152 @@ fn a_drag_starts_straight_from_another_areas_tab_row() {
             "focus waits: {focus_waits}"
         );
     }
+}
+
+/// The fixture's Tab row in a layout that takes Tabs from other Areas, beside a sidebar row of
+/// another Workspace of its Session, and that row's first Area.
+fn sidebar_fixture() -> (PointerState, Port, ClientView, Rect, ClientContextLocation) {
+    use crate::machine_picker::{Selection, SidebarWindow};
+    use crate::startup_directory::ClientStartupTarget;
+    use crate::tui_hit_map::{AreaDrops, HitRegion};
+    use crate::workbench_projection::ClientContextTarget;
+    let (mut pointer, port, view, mut map) = fixture(false);
+    let row = Rect::new(0, 10, 30, 1);
+    let area = WorkbenchTerminalContextId::parse(&format!("{:032x}", 61)).unwrap();
+    let target = ClientContextLocation::Workspace {
+        workspace_id: orchbee_workbench_protocol::WorkbenchWorkspaceId::parse(&format!(
+            "{:032x}",
+            60
+        ))
+        .unwrap(),
+        terminal_context_id: area,
+    };
+    map.regions.push(HitRegion {
+        layer: HitLayer::Chrome,
+        rect: row,
+        target: HitTarget::MachineWorkspaceRow {
+            selected: Selection {
+                machine: view.machines.current.clone(),
+                context: Some(ClientStartupTarget::Context(ClientContextTarget {
+                    session_id: port.source.drawn.source.session.clone(),
+                    location: target.clone(),
+                })),
+            },
+            window: SidebarWindow {
+                top: 0,
+                capacity: 10,
+                total: 2,
+                maximum: 10,
+                insertion: None,
+            },
+        },
+        interaction: None,
+        stratum: 0,
+    });
+    map.area_drops = Some(AreaDrops {
+        areas: Vec::new(),
+        own: port.source.drawn.location.terminal_context_id().cloned(),
+        shown: None,
+        stratum: 0,
+    });
+    pointer.publish(map);
+    (pointer, port, view, row, target)
+}
+
+/// Presses the second Tab and drags it onto `(x, y)` at `now`.
+fn drag_tab_to(
+    pointer: &mut PointerState,
+    port: &mut Port,
+    view: &mut ClientView,
+    (x, y): (u16, u16),
+    now: Instant,
+) {
+    send(pointer, port, view, MouseAction::Press, 12, 0);
+    send(pointer, port, view, MouseAction::Motion, 16, 0);
+    pointer.event(
+        view,
+        port,
+        now,
+        MouseEvent {
+            action: MouseAction::Motion,
+            button: MouseButton::Left,
+            mods: Modifiers::NONE,
+            column: x,
+            row: y,
+        },
+    );
+}
+
+#[test]
+fn a_rest_on_another_workspaces_row_shows_it_once_and_a_cancel_shows_the_first_again() {
+    let (mut pointer, mut port, mut view, row, target) = sidebar_fixture();
+    let rested = Instant::now();
+    drag_tab_to(&mut pointer, &mut port, &mut view, (5, 10), rested);
+    let preview = pointer.tab_drag_preview().unwrap().across.unwrap();
+    assert_eq!(preview.row, Some(row), "the row a release lands on");
+
+    pointer.tick(
+        &mut view,
+        &mut port,
+        rested + Duration::from_millis(599),
+        None,
+    );
+    assert!(port.shows.is_empty(), "before 0.6 s");
+    pointer.tick(
+        &mut view,
+        &mut port,
+        rested + Duration::from_millis(600),
+        None,
+    );
+    pointer.tick(
+        &mut view,
+        &mut port,
+        rested + Duration::from_millis(1800),
+        None,
+    );
+    assert_eq!(port.shows, std::slice::from_ref(&target), "once per rest");
+    assert!(pointer.content_drag_captured(), "the drag goes on there");
+
+    assert!(pointer.cancel_content_drag());
+    pointer.tick(
+        &mut view,
+        &mut port,
+        rested + Duration::from_millis(1900),
+        None,
+    );
+    assert_eq!(port.shows, [target, port.source.drawn.location.clone()]);
+    send(
+        &mut pointer,
+        &mut port,
+        &mut view,
+        MouseAction::Release,
+        5,
+        10,
+    );
+    assert!(port.relocations.is_empty() && port.writes.is_empty());
+}
+
+#[test]
+fn a_release_on_another_workspaces_row_moves_the_tab_to_the_end_of_its_first_area() {
+    let (mut pointer, mut port, mut view, _, target) = sidebar_fixture();
+    drag_tab_to(&mut pointer, &mut port, &mut view, (5, 10), Instant::now());
+    send(
+        &mut pointer,
+        &mut port,
+        &mut view,
+        MouseAction::Release,
+        5,
+        10,
+    );
+    assert_eq!(
+        port.relocations,
+        [(
+            MovedTabs::Tab(id(2)),
+            TabDrop::Area {
+                area: target.terminal_context_id().unwrap().clone(),
+                index: None,
+            },
+        )]
+    );
+    assert!(port.shows.is_empty() && port.writes.is_empty());
 }

@@ -19,7 +19,9 @@ use crate::tui_hit_map::{
     ContentDragPreview, DrawnPanelTitle, DropDestination, DropZones, FrameHitMap, HitTarget,
     PanelDrop,
 };
-use crate::workbench_client::input::{SurfaceAction, TabDragSource, TerminalInputPort};
+use crate::workbench_client::input::{
+    CarriedFrom, SurfaceAction, TabDragSource, TerminalInputPort,
+};
 use orchbee_workbench_protocol::WorkbenchTabInsertIndex;
 use ratatui::layout::Rect;
 
@@ -298,7 +300,7 @@ fn inner_edge(half: Rect, direction: PanelDirection) -> Rect {
 }
 
 /// The Area's Tab row as `map` painted it for `source`, the Tabs the strip drew.
-fn strip(
+pub(super) fn strip(
     map: &FrameHitMap,
     zones: &DropZones,
     source: &TabDragSource,
@@ -443,6 +445,23 @@ impl ContentDrag {
         )
     }
 
+    /// The Tab row of the Area the drag started in, as its press found it.
+    pub(super) const fn source(&self) -> Option<&TabDragSource> {
+        self.source.as_ref()
+    }
+
+    /// What the drag carries off to another Workspace while it drags: its Panel, from the Area
+    /// whose Tab row its press found.
+    pub(super) fn carried(&self) -> Option<CarriedFrom> {
+        let source = self.source.as_ref()?;
+        matches!(self.phase, Phase::Dragging(_)).then_some(())?;
+        Some(CarriedFrom::Panel {
+            from: source.drawn.location.terminal_context_id()?.clone(),
+            tab: self.subject.tab.clone(),
+            panel: self.subject.panel.clone(),
+        })
+    }
+
     fn preview(&self) -> Option<ContentDragPreview> {
         let Phase::Dragging(landing) = &self.phase else {
             return None;
@@ -455,11 +474,12 @@ impl ContentDrag {
             divide: landing.divide,
             marker: landing.marker,
             hint: landing.hint.clone(),
+            row: None,
         })
     }
 }
 
-const fn ends(event: MouseEvent) -> bool {
+pub(super) const fn ends(event: MouseEvent) -> bool {
     matches!(event.action, MouseAction::Release)
         && matches!(event.button, MouseButton::Left | MouseButton::None)
 }
@@ -468,22 +488,29 @@ impl PointerState {
     pub(crate) fn content_drag_preview(&self) -> Option<ContentDragPreview> {
         match &self.gesture {
             Gesture::ContentDrag(drag) => drag.preview(),
+            Gesture::Carried(drag) => Some(drag.preview()),
             _ => None,
         }
     }
 
     pub(crate) const fn content_drag_captured(&self) -> bool {
-        matches!(self.gesture, Gesture::ContentDrag(_))
+        matches!(self.gesture, Gesture::ContentDrag(_) | Gesture::Carried(_))
     }
 
-    /// Cancels an armed or running drag of a Panel's title; its release then ends it, as a
+    /// Cancels an armed or running drag of a Panel's title, or a drag carried on to another
+    /// Workspace, which shows again the Area it started in; its release then ends it, as a
     /// cancelled Tab drag's does.
     pub(crate) fn cancel_content_drag(&mut self) -> bool {
-        if matches!(self.gesture, Gesture::ContentDrag(_)) {
-            self.gesture = Gesture::TabCancelled;
-            true
-        } else {
-            false
+        match std::mem::replace(&mut self.gesture, Gesture::TabCancelled) {
+            Gesture::ContentDrag(_) => true,
+            Gesture::Carried(drag) => {
+                self.end_carried(drag);
+                true
+            }
+            gesture => {
+                self.gesture = gesture;
+                false
+            }
         }
     }
 
@@ -522,6 +549,7 @@ impl PointerState {
         &mut self,
         view: &mut ClientView,
         port: &mut (impl TerminalInputPort + ?Sized),
+        now: orchbee_client_exchange::time::Instant,
         event: MouseEvent,
     ) -> PointerOutcome {
         let Gesture::ContentDrag(mut drag) =
@@ -574,6 +602,7 @@ impl PointerState {
                     drag.phase = Phase::Dragging(landing);
                 }
                 self.gesture = Gesture::ContentDrag(drag);
+                self.note_sidebar_rest(view, event.column, event.row, now);
                 PointerOutcome::Handled
             }
             MouseAction::Press => PointerOutcome::TabGestureEnded,

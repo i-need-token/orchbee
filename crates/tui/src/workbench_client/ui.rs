@@ -1895,6 +1895,8 @@ pub struct WorkbenchClientUi {
     machine_facts: Option<crate::machine_change::Facts>,
     /// Where remote nodes run, the change of a level's machine under way.
     machine_placement: machine_placement::MachinePlacement,
+    /// A move a drag carried on to another Workspace, on its way.
+    carried_moves: carried_moves::CarriedMoves,
     mailbox: Option<Arc<CommandMailbox>>,
     clock: Clock,
     outer_focused: Option<bool>,
@@ -1989,6 +1991,7 @@ pub struct WorkbenchClientUi {
 mod scrollbar;
 
 mod area_moves;
+mod carried_moves;
 mod child_drawer;
 mod client_presentation;
 mod client_viewport;
@@ -2043,6 +2046,7 @@ impl WorkbenchClientUi {
             .chain(self.duplication.wake())
             .chain(self.held_restore.wake())
             .chain(self.machine_placement.wake())
+            .chain(self.carried_moves.wake())
             .chain(self.agent_confirmations.wake())
             .chain(self.completion_acknowledgements.wake())
             .chain(self.machine_release.wake())
@@ -2125,6 +2129,7 @@ impl WorkbenchClientUi {
             configured_commands: Vec::new(),
             machine_facts: None,
             machine_placement: machine_placement::MachinePlacement::default(),
+            carried_moves: carried_moves::CarriedMoves::default(),
             settings: settings::Coordinator::new(
                 capabilities.login_shell,
                 capabilities.supports(crate::tui_capabilities::Capability::SavedMachines),
@@ -2768,6 +2773,7 @@ impl WorkbenchClientUi {
             changed |= self.drive_duplication();
             changed |= self.drive_held_restore();
             changed |= self.drive_machine_placement();
+            changed |= self.drive_carried_moves();
             changed |= self.drive_agent_confirmations();
             self.completion_acknowledgements.drive(self.clock.now());
             changed |= self.attention.tick();

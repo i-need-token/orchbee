@@ -12,7 +12,8 @@ use crate::{
     client_actions::MovedTabs,
     client_view::{ClientAction, ClientView, Modifiers},
     workbench_client::input::{
-        SurfaceAction, SurfaceInput, TabAction, TabDragSource, TabDrop, TerminalInputPort,
+        CarriedFrom, SurfaceAction, SurfaceInput, TabAction, TabDragSource, TabDrop,
+        TerminalInputPort,
     },
 };
 use orchbee_workbench_protocol::{
@@ -242,6 +243,23 @@ impl TabDrag {
                 }
             }
         }
+    }
+
+    /// What the drag carries off to another Workspace, while it drags one Tab, or a Tab Group by its
+    /// name, that may leave its row.
+    pub(super) fn carry(&self) -> Option<super::sidebar_drop::Carry> {
+        let across = self.across.as_ref()?;
+        matches!(self.phase, Phase::Dragging(_)).then_some(())?;
+        Some(super::sidebar_drop::Carry {
+            carried: CarriedFrom::Tabs {
+                from: self.source.drawn.location.terminal_context_id()?.clone(),
+                moved: across.moved.clone(),
+            },
+            session: self.source.drawn.source.session.clone(),
+            origin: self.source.drawn.location.clone(),
+            // A group goes with the Tabs no Tab pins.
+            pinned: self.pinned && matches!(across.moved, MovedTabs::Tab(_)),
+        })
     }
 
     pub(super) fn painted_in(&self, map: &FrameHitMap) -> bool {
@@ -616,6 +634,7 @@ impl TabDrag {
                 (None, Some(_)) => ContentDropHint::Lands(ContentDropLabel::Reorder),
                 (None, None) => ContentDropHint::Nowhere,
             },
+            row: None,
         });
         Some(TabDragPreview {
             across,
@@ -644,7 +663,24 @@ impl TabDrag {
 impl PointerState {
     pub(crate) fn tab_drag_preview(&self) -> Option<TabDragPreview> {
         match &self.gesture {
-            Gesture::Tab(drag) => drag.preview(),
+            Gesture::Tab(drag) => drag.preview().map(|mut preview| {
+                // On another Workspace's sidebar row it joins the end of that Workspace's first
+                // Area.
+                if let Some(row) = drag.carry().and_then(|carry| self.rested_row_drop(&carry))
+                    && let Some(across) = &mut preview.across
+                {
+                    *across = ContentDragPreview {
+                        float: across.float.map(|(place, _)| (place, false)),
+                        outline: None,
+                        divide: None,
+                        marker: None,
+                        hint: ContentDropHint::Lands(ContentDropLabel::IntoWorkspace),
+                        row: Some(row),
+                        grabbed: Vec::new(),
+                    };
+                }
+                preview
+            }),
             _ => None,
         }
     }
@@ -783,6 +819,22 @@ impl PointerState {
                         }));
                         return PointerOutcome::TabGestureEnded;
                     }
+                    if let Some(carry) = drag.carry()
+                        && let Some((_, area)) =
+                            self.workspace_row_drop(view, &carry, event.column, event.row)
+                    {
+                        if let Some(across) = &drag.across
+                            && let Some(disposition) =
+                                port.surface_action(SurfaceAction::Tabs(TabAction::Relocate {
+                                    source: &drag.source.drawn,
+                                    moved: &across.moved,
+                                    destination: &TabDrop::Area { area, index: None },
+                                }))
+                        {
+                            view.commit_pointer(disposition);
+                        }
+                        return PointerOutcome::TabGestureEnded;
+                    }
                     let landing = self
                         .map
                         .as_ref()
@@ -819,6 +871,7 @@ impl PointerState {
                 *activation_cancelled = true;
             }
             self.gesture = Gesture::Tab(drag);
+            self.note_sidebar_rest(view, event.column, event.row, now);
         } else if event.action == MouseAction::Press {
             return PointerOutcome::TabGestureEnded;
         } else {

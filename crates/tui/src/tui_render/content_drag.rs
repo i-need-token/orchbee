@@ -1,7 +1,8 @@
 //! What a drag of a Panel's title shows over the frame: the dragged title tinted as a dragged Tab,
-//! the place at the layout's top right that floats the Panel, the cells a release would take
-//! outlined in the focus color with what it does inside, the boundary among the Tabs it inserts at,
-//! and the status line saying what a release does.
+//! the sidebar Workspace row it rests on in the focus color, the place at the layout's top right
+//! that floats the Panel, the cells a release would take outlined in the focus color with what it
+//! does inside, the boundary among the Tabs it inserts at, and the status line saying what a
+//! release does.
 
 use ratatui::{
     Frame,
@@ -54,6 +55,15 @@ pub fn render_content_drag_preview(
         );
     }
     let focus = theme.style(Role::FrameFocused).add_modifier(Modifier::BOLD);
+    if let Some(row) = preview.row.map(|row| row.intersection(area)) {
+        frame.buffer_mut().set_style(
+            row,
+            theme
+                .style(Role::SurfaceSelection)
+                .patch(theme.style(Role::AccentFocus))
+                .add_modifier(Modifier::BOLD),
+        );
+    }
     if let Some((place, lit)) = preview.float {
         let place = place.intersection(area);
         frame.render_widget(Clear, place);

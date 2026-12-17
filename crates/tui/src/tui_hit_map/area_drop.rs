@@ -1,8 +1,10 @@
 //! Where a Tab dragged off its Tab row may land, as the frame painted it: each Area of Tabs of the
-//! layout with its name and Tab row, beneath the boxes painted after them.
+//! layout with its name and Tab row, and the Area this window focuses, beneath the boxes painted
+//! after them.
 
-use super::{FrameHitMap, HitMapBuilder};
-use orchbee_workbench_protocol::WorkbenchTerminalContextId;
+use super::{FrameHitMap, HitMapBuilder, PanelDrop};
+use crate::workbench_projection::ClientContextLocation;
+use orchbee_workbench_protocol::{WorkbenchTabInsertIndex, WorkbenchTerminalContextId};
 use ratatui::layout::Rect;
 
 /// One Area of Tabs of the layout as the frame painted it.
@@ -87,12 +89,45 @@ impl AreaRow {
     }
 }
 
+/// The Area of Tabs this window focuses as the frame painted it, where a drag that a rest on a
+/// sidebar Workspace row carried in from another Workspace lands.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ShownAreaDrop {
+    /// The Area and its Workspace.
+    pub(crate) location: ClientContextLocation,
+    /// Its Tab row.
+    pub(crate) strip: Option<Rect>,
+    /// The cells of its Panels, below its Tab row.
+    pub(crate) body: Rect,
+    /// The boundary right after the Tab it shows, past the rest of that Tab's group, where a
+    /// carried Tab dropped on its Panels lands.
+    pub(crate) shown_end: Option<usize>,
+    /// The boundary right after the Tab it shows, past the pinned Tabs, where a carried Panel
+    /// dropped on a Panel's middle opens its new Tab.
+    pub(crate) after_shown: Option<WorkbenchTabInsertIndex>,
+    /// The Panel of the Tab it shows while no frame divides that Tab, which takes a carried Panel
+    /// as a framed Panel's body does.
+    pub(crate) bare: Option<PanelDrop>,
+    /// The stratum it was recorded at, above the docked Areas while it is a floating window: a box
+    /// painted over it takes the pointer instead.
+    pub(crate) stratum: u32,
+}
+
+impl ShownAreaDrop {
+    /// Its cells: its Tab row on top and its Panels below.
+    pub(crate) fn frame(&self) -> Rect {
+        self.strip.map_or(self.body, |strip| strip.union(self.body))
+    }
+}
+
 /// The Areas of Tabs of the layout a Tab drag may land on.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct AreaDrops {
     pub(crate) areas: Vec<AreaDrop>,
     /// The Area this window focuses, unless that is a floating window.
     pub(crate) own: Option<WorkbenchTerminalContextId>,
+    /// The Area this window focuses, floating or not, for a drag carried in from another Workspace.
+    pub(crate) shown: Option<ShownAreaDrop>,
     /// The stratum the Areas were recorded at: a box painted over them takes the pointer instead.
     pub(crate) stratum: u32,
 }
@@ -108,6 +143,16 @@ impl HitMapBuilder {
 }
 
 impl HitMapBuilder {
+    /// Records the Area this window focuses as painted, beside the Areas recorded for a Tab drag.
+    pub(crate) fn record_shown_area(&mut self, shown: ShownAreaDrop) {
+        if let Some(drops) = &mut self.map.area_drops {
+            drops.shown = Some(ShownAreaDrop {
+                stratum: self.map.stratum,
+                ..shown
+            });
+        }
+    }
+
     /// Records the Tab row of `area`, one of the Areas recorded for a Tab drag, as painted.
     pub(crate) fn record_area_row(&mut self, area: &WorkbenchTerminalContextId, row: AreaRow) {
         if let Some(drop) = self

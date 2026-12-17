@@ -69,6 +69,7 @@ pub(crate) use modal::CancelledModalEvent;
 mod multi_click;
 pub(crate) use multi_click::MultiClick;
 mod scrollbar;
+mod sidebar_drop;
 mod sidebar_reorder;
 mod tabs;
 pub(crate) use sidebar_reorder::SidebarReorderPreview;
@@ -413,6 +414,9 @@ enum Gesture {
     AreaSeparator(crate::tui_layout::AreaSeparatorDrag),
     /// A drag of a Panel's title, which a cancel leaves as `TabCancelled`.
     ContentDrag(content_drag::ContentDrag),
+    /// A drag of a Tab or a Panel's title that a rest on a sidebar Workspace row carried on to
+    /// another Workspace, which a cancel leaves as `TabCancelled`.
+    Carried(sidebar_drop::CarriedDrag),
     Link(LinkGesture),
 }
 
@@ -526,6 +530,10 @@ pub struct PointerState {
     tab_drag_redraw: bool,
     /// The Workspace a drag the person ended held, which becomes current.
     sidebar_reorder_switch: Option<crate::machine_picker::SidebarTarget>,
+    /// The sidebar Workspace row a drag of a Tab or a Panel's title is over.
+    sidebar_rest: Option<sidebar_drop::Rest>,
+    /// The Area of Tabs an ended drag that showed another Workspace shows again.
+    drag_return: Option<sidebar_drop::Return>,
 }
 
 impl PointerState {
@@ -1626,6 +1634,7 @@ impl PointerState {
             link.cancelled = true;
         }
         self.publish_area_tab(&map);
+        self.publish_sidebar_drop(&map);
         self.interactions.publish(&map);
         self.publish_modal_projection(&map);
         self.publish_chrome_projection(&map);
@@ -1662,6 +1671,8 @@ impl PointerState {
         {
             self.popup_gesture = None;
         }
+        // A drag carried on to another Workspace finds where it lands in the next frame.
+        let carried = self.take_carried();
         {
             self.cancel_divider();
             self.cancel_sidebar_width();
@@ -1673,6 +1684,8 @@ impl PointerState {
         }
         if let Gesture::Link(link) = &mut self.gesture {
             link.cancelled = true;
+        } else if let Some(carried) = carried {
+            self.gesture = Gesture::Carried(carried);
         } else if !matches!(self.gesture, Gesture::TabCancelled) {
             self.gesture = Gesture::Idle;
         }
@@ -1855,7 +1868,8 @@ impl PointerState {
             Gesture::ChildDrawer(_) => self.child_drawer_event(port, event),
             Gesture::FloatingBox(_) => self.floating_box_event(port, now, event),
             Gesture::AreaSeparator(_) => self.area_separator_event(port, event),
-            Gesture::ContentDrag(_) => self.content_drag_event(view, port, event),
+            Gesture::ContentDrag(_) => self.content_drag_event(view, port, now, event),
+            Gesture::Carried(_) => self.carried_event(view, port, now, event),
             Gesture::Link(_) => self.link_event(port, &probe, event),
             Gesture::Idle => self.fresh_event(view, port, &probe, now, event),
         };
@@ -1933,6 +1947,7 @@ impl PointerState {
             return changed || tooltip_changed;
         }
         let mut changed = tooltip_changed;
+        changed |= self.tick_sidebar_drop(view, port, now);
         if matches!(&self.gesture, Gesture::Tab(drag) if port.tab_drag_source().as_ref() != Some(&drag.source))
             || (self.tab_drag_captured()
                 && view

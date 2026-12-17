@@ -1,6 +1,6 @@
 //! What a drag of a Panel's title may land on, as the frame painted it: the Panels of the shown Tab
 //! with their title lines, the Area's Tab row, and the place a release makes a floating window; and
-//! what such a drag shows over the frame meanwhile.
+//! what such a drag, or a Tab's, shows over the frame meanwhile.
 
 use super::{FrameHitMap, HitLayer, HitMapBuilder, HitTarget};
 use crate::client_view::PanelDirection;
@@ -83,6 +83,8 @@ pub struct ContentDragPreview {
     pub(crate) marker: Option<(u16, u16)>,
     /// What a release does where the pointer is, which the outline and the status line say.
     pub(crate) hint: ContentDropHint,
+    /// The sidebar row of the Workspace the drag rests on, painted in the focus color.
+    pub(crate) row: Option<Rect>,
 }
 
 impl HitMapBuilder {

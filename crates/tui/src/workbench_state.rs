@@ -77,7 +77,7 @@ pub(crate) use panel::PanelPrecommit;
 pub(crate) use panel::{
     AreaDestination, AreaRequest, ContentDestination, ContentLanding, PanelCommit, PanelDecision,
     PanelIntent, PanelMoveUnavailable, PanelOperation, PanelPlace, PanelRequestKind, PanelResult,
-    PendingPanelCommit, TabDestination, ZoomUnavailable,
+    PendingPanelCommit, TabDestination, ZoomUnavailable, wire_direction,
 };
 pub(crate) use panel_close::PanelCloseConfirmationToken;
 pub(crate) use panel_close::{PanelCloseConfirmationView, PanelCloseState};
