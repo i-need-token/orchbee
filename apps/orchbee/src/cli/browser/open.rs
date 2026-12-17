@@ -30,7 +30,7 @@ use orchbee_workbench_protocol::{
     WebContentOpener, WebContentPlacement, WebContentPlacementFallback, WebContentProfileChoice,
     WebContentUrl, WorkbenchAction, WorkbenchClientId, WorkbenchContentId, WorkbenchPanelId,
     WorkbenchPlacement, WorkbenchRevision, WorkbenchTabId, WorkbenchTabInsertIndex,
-    WorkbenchTerminalContextId, WorkbenchWebOpenDestination, Workspace,
+    WorkbenchTerminalContextId, WorkbenchWebOpenDestination, WorkbenchWorkspaceId, Workspace,
 };
 use serde_json::{Value, json};
 use std::{
@@ -146,11 +146,17 @@ fn execute(
         _ => None,
     };
     drop(client);
+    // The snapshot is the one the command was planned on, which holds no Area the page opened.
     let workspace = snapshot
         .navigation
         .context_workspace(&placed.context)
-        .map(|workspace| workspace.workspace_id.as_str().to_owned())
-        .or(Some(prepared.workspace.clone()));
+        .or_else(|| {
+            snapshot
+                .navigation
+                .workspaces
+                .iter()
+                .find(|workspace| workspace.workspace_id == prepared.workspace)
+        });
     Ok(json!({
         "schema": "orchbee.browser.open",
         "version": 1,
@@ -168,7 +174,7 @@ fn execute(
             "placed": placed.placement.map(|(placed, _)| placement_token(placed)),
             "fallback": placed.placement.and_then(|(_, fallback)| fallback).map(fallback_token),
             "revision": placed.revision,
-            "workspaceId": workspace,
+            "workspaceId": workspace.map_or(&prepared.workspace, |workspace| &workspace.workspace_id),
             "terminalContextId": placed.context.as_str(),
             "tabId": placed.tab.as_str(),
             "panelId": placed.panel.as_str(),
@@ -180,7 +186,7 @@ fn execute(
             "state": state(registry.as_ref(), &placed.content),
             "windows": windows.as_deref().map(|windows| windows
                 .iter()
-                .filter_map(|window| shown(window, &snapshot, &placed))
+                .filter_map(|window| shown(window, workspace?, &placed))
                 .collect::<Vec<_>>()),
             "focus": focus_json(open.focus, focus),
         },
@@ -201,7 +207,7 @@ struct Placed {
 /// One attempt's command, and the facts the receipt names from the snapshot it came from.
 struct Prepared {
     action: WorkbenchAction,
-    workspace: String,
+    workspace: WorkbenchWorkspaceId,
     machine: WorkbenchPlacement,
     profile: WebContentProfileChoice,
 }
@@ -315,7 +321,7 @@ fn prepare(
             adopt: None,
             destination,
         },
-        workspace: workspace.workspace_id.as_str().to_owned(),
+        workspace: workspace.workspace_id.clone(),
         machine,
         profile,
     })
@@ -399,12 +405,12 @@ fn windows(
     }
 }
 
-/// How `window` shows the page: among the Tabs it shows, in the background of the Workspace it
-/// shows, or not known before it drew the commit. A window on another Workspace is not listed.
-fn shown(window: &ClientViewRecord, snapshot: &Snapshot, placed: &Placed) -> Option<Value> {
-    let workspace = snapshot.navigation.context_workspace(&placed.context)?;
-    let selection = window.view.selection.as_ref()?;
-    if !workspace.holds_terminal_context(&selection.terminal_context_id) {
+/// How `window` shows the page, which `workspace` holds: among the Tabs it shows, in the background
+/// of the Workspace it shows, or not known before it drew the commit. A window on another Workspace
+/// is not listed.
+fn shown(window: &ClientViewRecord, workspace: &Workspace, placed: &Placed) -> Option<Value> {
+    let selected = &window.view.selection.as_ref()?.terminal_context_id;
+    if selected != &placed.context && !workspace.holds_terminal_context(selected) {
         return None;
     }
     let shows = if window.view.workbench_revision < placed.revision {
@@ -414,7 +420,11 @@ fn shown(window: &ClientViewRecord, snapshot: &Snapshot, placed: &Placed) -> Opt
         .shown_tab_ids
         .as_ref()
         .is_some_and(|shown| shown.ids().contains(&placed.tab))
-        || selection.tab_id.as_ref() == Some(&placed.tab)
+        || window
+            .view
+            .selection
+            .as_ref()
+            .is_some_and(|selection| selection.tab_id.as_ref() == Some(&placed.tab))
     {
         "shown"
     } else {
