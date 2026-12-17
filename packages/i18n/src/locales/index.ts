@@ -26,6 +26,7 @@ export {
 	enUSSessionSwitcherMessages,
 	enUSSourceControlMessages,
 	enUSTerminalSettingsMessages,
+	enUSWebPagesMessages,
 	enUSWorkbenchMessages,
 } from './en-US';
 export { zhCNMessages, zhCNMonacoMessageOverrides } from './zh-CN';

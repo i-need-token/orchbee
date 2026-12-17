@@ -19,6 +19,8 @@ export type {
 	PanelSplit,
 	PanelSplitDirection,
 	PanelTerminalContent,
+	PanelWebContent,
+	PanelWebProfile,
 	TerminalPresentation,
 } from './panel-layout-types';
 
@@ -440,26 +442,44 @@ export function findPanel(root: PanelLayoutNode, panelId: string): PanelLeaf | n
 	return findPanelInNode(root, panelId);
 }
 
-/** What names a content: a terminal by its main Presentation, a file by its own. */
+/** What names a content: a terminal by its main Presentation, a file or a page by its own. */
 export function panelContentId(content: PanelContent): string {
 	return content.kind === 'terminal'
 		? content.primaryPresentation.presentationId
 		: content.contentId;
 }
 
-/** What a content's Panel header names it: a terminal's title, a file's label. */
+/**
+ * What a content's Panel header names it: a terminal's title, a file's label, a page's title, else
+ * its address, as the TUI names a page.
+ */
 export function panelContentTitle(content: PanelContent): string {
-	return content.kind === 'terminal'
-		? getTerminalDisplayTitle(content.primaryPresentation)
-		: content.label;
+	switch (content.kind) {
+		case 'terminal':
+			return getTerminalDisplayTitle(content.primaryPresentation);
+		case 'file':
+			return content.label;
+		case 'web':
+			return content.title === '' ? webPageAddress(content.url) : content.title;
+	}
 }
 
-/** The terminal a Panel holds with its child terminals; null while it holds a file. */
+/**
+ * A page's address as its names and card write it: the URL before its query and fragment, scheme
+ * included, and `about:blank` for a new blank page, as the TUI writes it.
+ */
+export function webPageAddress(url: string | null): string {
+	if (url === null) return 'about:blank';
+	const end = url.search(/[?#]/u);
+	return end === -1 ? url : url.slice(0, end);
+}
+
+/** The terminal a Panel holds with its child terminals; null while it holds a file or a page. */
 export function panelTerminal(panel: PanelLeaf): PanelTerminalContent | null {
 	return panel.content.kind === 'terminal' ? panel.content : null;
 }
 
-/** Every terminal a Panel holds: its main terminal, then its children; none for a file. */
+/** Every terminal a Panel holds: its main terminal, then its children; none for a file or a page. */
 export function panelTerminalPresentations(panel: PanelLeaf): readonly TerminalPresentation[] {
 	const terminal = panelTerminal(panel);
 	return terminal === null ? [] : [terminal.primaryPresentation, ...terminal.childPresentations];
@@ -474,7 +494,7 @@ export function getContentDisplayedTerminal(content: PanelTerminalContent): Term
 	);
 }
 
-/** The terminal this window shows in a Panel; null while the Panel holds a file. */
+/** The terminal this window shows in a Panel; null while the Panel holds a file or a page. */
 export function getDisplayedTerminal(panel: PanelLeaf): TerminalPresentation | null {
 	const terminal = panelTerminal(panel);
 	return terminal === null ? null : getContentDisplayedTerminal(terminal);
@@ -687,7 +707,7 @@ export function validatePanelWorkspaceState(state: PanelWorkspaceState): readonl
 				}
 				panelIds.add(node.id);
 				const { content } = node;
-				if (content.kind === 'file') {
+				if (content.kind !== 'terminal') {
 					if (presentationIds.has(content.contentId)) {
 						errors.push(`Duplicate content id: ${content.contentId}`);
 					}

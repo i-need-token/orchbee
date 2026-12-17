@@ -27,6 +27,7 @@ export { sessionSwitcherMessages } from './session-switcher';
 export { sourceControlMessages } from './source-control';
 
 export { terminalSettingsMessages } from './terminal-settings';
+export { webPageMessages } from './web-pages';
 export { workbenchMessages } from './workbench';
 export { workbenchTabMessages } from './workbench-tabs';
 export { websiteShellMessages } from './website-shell';

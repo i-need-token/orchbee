@@ -1,0 +1,8 @@
+/* A page fills the Panel's body, as a terminal does. */
+.root {
+	position: absolute;
+	display: flex;
+	flex-direction: column;
+	inset: 0;
+	background: var(--ob-sys-color-surface-canvas);
+}

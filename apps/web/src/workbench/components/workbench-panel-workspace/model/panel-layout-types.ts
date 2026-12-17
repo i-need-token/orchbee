@@ -48,10 +48,35 @@ export interface PanelFileContent {
 	readonly path: string | null;
 }
 
-export type PanelContent = PanelFileContent | PanelTerminalContent;
+/**
+ * Whose logins a web page uses: the Session's Default profile, a named one, which carries the name
+ * the Session's catalog gives it, or a Temporary one.
+ */
+export type PanelWebProfile =
+	| { readonly kind: 'default' }
+	| { readonly kind: 'named'; readonly name: string; readonly profileId: string }
+	| { readonly kind: 'temporary'; readonly temporaryId: string };
+
+/** A web page, which Desktop runs on its machine and lays over the Panel's body. */
+export interface PanelWebContent {
+	readonly contentId: string;
+	readonly kind: 'web';
+	/** The machine `localhost` and LAN names resolve on, `local` or a saved machine. */
+	readonly machine: string;
+	readonly profile: PanelWebProfile;
+	/** The title the page last named, empty while it names none. */
+	readonly title: string;
+	/** The address it shows; null for a new blank page. */
+	readonly url: string | null;
+}
+
+export type PanelContent = PanelFileContent | PanelTerminalContent | PanelWebContent;
 
 export interface PanelLeaf {
-	/** What the Panel holds, as every Client shares it: a terminal with its children, or a file. */
+	/**
+	 * What the Panel holds, as every Client shares it: a terminal with its children, a file, or a web
+	 * page.
+	 */
 	readonly content: PanelContent;
 	readonly id: string;
 	readonly kind: 'panel';

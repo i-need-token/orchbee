@@ -145,6 +145,7 @@ import {
 } from './utils/workbench-shortcuts';
 import { buildWorkbenchAgentRowMenu } from './utils/workbench-agent-row-menu';
 import { subscribeToNothing } from './utils/subscribeToNothing';
+import { useWebPageCommands } from './web-pages/useWebPageCommands';
 import type { WorkbenchTerminalMenuTarget } from './components/workbench-panel-workspace/types/panel-workspace-view';
 import styles from './Workbench.module.css';
 
@@ -775,19 +776,37 @@ export function Workbench({
 					),
 		[machineMarks],
 	);
+	const webPageMenu = useWebPageCommands({
+		actionRuntime,
+		machineMarks: machineMarks ?? undefined,
+		openExternal,
+		projectWorkspaceRuntime,
+		reportActionOutcome: view.reportActionOutcome,
+		scope: view.actionScope,
+	});
 	// The Workbench's own rows of a Tab's menu, in the row of any Area, docked or floating: Move to,
-	// which lists where the whole Tab can go, then Change machine. Each Area keeps its function while
-	// what the rows read stays the same, so its Tab row draws again only for its own reasons.
+	// which lists where the whole Tab can go, then Change machine, or for a Tab that is one web page,
+	// the page's own rows. Each Area keeps its function while what the rows read stays the same, so
+	// its Tab row draws again only for its own reasons.
 	const tabMoveGroups = view.tabMoves?.groups;
 	const tabMenuItemsOf = React.useMemo(() => {
-		if (machineMenu === undefined && tabMoveGroups === undefined) return () => undefined;
 		const moveLabel = intl.formatMessage(workbenchTabMessages.tabMoveMenu);
 		const byArea = new Map<string, (tabId: string) => React.ReactNode>();
+		const pageOf = (terminalContextId: string, tabId: string): string | null => {
+			const root = projectWorkspaceRuntime
+				.getTerminalContext(terminalContextId)
+				?.panelWorkspaceStore.getSnapshot()
+				.tabs.find((tab) => tab.tabId === tabId)?.root;
+			return root?.kind === 'panel' && root.content.kind === 'web' ? root.content.contentId : null;
+		};
 		return (terminalContextId: string): ((tabId: string) => React.ReactNode) => {
 			const known = byArea.get(terminalContextId);
 			if (known !== undefined) return known;
 			const items = (tabId: string): React.ReactNode => {
-				const machine = machineMenu?.({ kind: 'tab', tabId, terminalContextId });
+				const page = pageOf(terminalContextId, tabId);
+				const machine =
+					page === null ? machineMenu?.({ kind: 'tab', tabId, terminalContextId }) : undefined;
+				const pageRows = page === null ? [] : webPageMenu(page, 'context-menu');
 				const entries: readonly WorkbenchActionMenuEntry[] = [
 					...(tabMoveGroups === undefined
 						? []
@@ -801,13 +820,21 @@ export function Workbench({
 								} as const,
 							]),
 					...(machine === undefined ? [] : [machine]),
+					...(pageRows.length === 0
+						? []
+						: [
+								...(tabMoveGroups === undefined
+									? []
+									: [{ id: 'web-page-separator', kind: 'separator' } as const]),
+								...pageRows,
+							]),
 				];
 				return entries.length === 0 ? null : <WorkbenchActionContextMenuItems entries={entries} />;
 			};
 			byArea.set(terminalContextId, items);
 			return items;
 		};
-	}, [intl, machineMenu, tabMoveGroups]);
+	}, [intl, machineMenu, projectWorkspaceRuntime, tabMoveGroups, webPageMenu]);
 	// The keyboard's Move to menu of a Tab of this Area, open below the Tab in its row; a Tab that left
 	// the Area closes it.
 	// Each docked Area's menu among several, the same function for an Area across renders.
@@ -1155,6 +1182,7 @@ export function Workbench({
 			createPanelTerminal={view.createPanelTerminal}
 			attachFileContent={fileBarView?.fileOverlay.attachPanelFile}
 			focusFileContent={view.focusFileContent}
+			webPageMenu={webPageMenu}
 			contentMoves={view.contentMoves}
 			floating={floating}
 			machineMarks={machineMarks}

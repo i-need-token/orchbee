@@ -102,6 +102,7 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	readonly attachFileContent?: WorkbenchPanelWorkspaceView['attachFileContent'];
 	readonly focusFileContent?: WorkbenchPanelWorkspaceView['focusFileContent'];
+	readonly webPageMenu: WorkbenchPanelWorkspaceView['webPageMenu'];
 	/** The window's content moves; absent where nothing offers them. */
 	readonly contentMoves?: WorkbenchContentMoves | undefined;
 	/** Whether this Area of Tabs is a floating window. */
@@ -217,6 +218,7 @@ export function useWorkbenchPanelWorkspace({
 	createPanelTerminal,
 	attachFileContent,
 	focusFileContent,
+	webPageMenu,
 	contentMoves,
 	floating = false,
 	machineMarks,
@@ -1376,6 +1378,7 @@ export function useWorkbenchPanelWorkspace({
 		},
 		attachFileContent,
 		focusFileContent,
+		webPageMenu,
 		displayedRoot,
 		focusPanel: (panelId, source: ActionInvocationSource = 'programmatic') => {
 			executePanelAction(PANEL_ACTION_IDS.focus, { panelId } satisfies PanelTargetInput, source);

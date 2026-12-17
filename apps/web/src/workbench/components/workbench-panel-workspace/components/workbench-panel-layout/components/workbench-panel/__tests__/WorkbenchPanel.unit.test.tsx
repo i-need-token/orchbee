@@ -193,6 +193,7 @@ function renderPanel(
 			tabs: [tab],
 		},
 		terminalMenuEntries: () => [],
+		webPageMenu: () => [],
 		togglePanelMaximization: () => undefined,
 		workspaceReference: createRef<HTMLDivElement>(),
 	};

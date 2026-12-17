@@ -941,7 +941,7 @@ function hydratePanelNode(
 	if (node.kind === 'panel') {
 		const { activeChildPresentationId } = requireDefined(panelViews.get(node.id));
 		const { content } = node;
-		if (content.kind === 'file') return node;
+		if (content.kind !== 'terminal') return node;
 		return {
 			...node,
 			content: {
