@@ -2,7 +2,7 @@ import type { ActionResult } from '@orchbee/actions';
 import type { WorkbenchAreaChange, WorkbenchAreaChangeReceipt } from '../../workbench';
 
 import type { readServerWorkbenchAction } from './readServerWorkbenchAction';
-import type { ServerWorkbenchOutcome } from './ServerWorkbenchSession';
+import type { ServerWorkbenchCommitted } from './serverWorkbenchResult';
 
 /** The Area command a change sends, before the protocol reads it. */
 export function areaAction(
@@ -86,9 +86,12 @@ export function areaAction(
 	}
 }
 
-/** Where the committed change left what it moved. */
+/**
+ * Where the committed change left what it moved. A change that moves nothing, as a content split
+ * beside its own Panel, is answered `unchanged`, which settles as such before anything is read here.
+ */
 export function areaChanged(
-	outcome: ServerWorkbenchOutcome,
+	outcome: ServerWorkbenchCommitted,
 ): ActionResult<WorkbenchAreaChangeReceipt> {
 	switch (outcome.kind) {
 		case 'content-moved':
