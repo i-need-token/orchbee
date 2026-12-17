@@ -524,6 +524,13 @@ token is void once the connection is closed, by an operation, by the person from
 by Main for Agents that may no longer use pages, and once the page ends or another profile or machine
 makes a new instance of it.
 
+Any program that can run `orchbee` in a Session can list, read, capture and operate every page of
+it, open debug connections to them, and open pages with any profile. So an Agent in one Workspace
+can read and act in another Workspace's pages where the person is signed in, such as an admin
+console; `orchbee` in a terminal on a remote machine comes back to the Session through the relay and
+is accepted as a local command is, so it reaches this computer's signed-in pages; and a page opened
+with a profile carries all of that profile's logins.
+
 The window's Peek is a page the document shows in its Peek frame before the page is a content of
 the layout. The document asks for one with an address, machine and profile; the page host has the
 Server name its page and settle its profile, and the page opens only then, so a Peek nothing names
