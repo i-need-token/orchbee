@@ -1515,7 +1515,7 @@ fn popup_draw_uses_an_exact_shared_close_and_keeps_program_mouse_in_the_body() {
                     );
                     super::render_popup(
                         frame,
-                        Rect::new(0, 0, 40, 12),
+                        Rect::new(0, 0, 40, 12).into(),
                         &popup,
                         Locale::EnUs,
                         &theme,
@@ -1732,7 +1732,14 @@ fn popup_chrome_uses_the_overlay_pair_and_keeps_program_colors_independent() {
                             infallible(Terminal::new(TestBackend::new(width, height)));
                         let mut hits = HitMapBuilder::new();
                         infallible(terminal.draw(|frame| {
-                            super::render_popup(frame, area, &popup, locale, &theme, &mut hits)
+                            super::render_popup(
+                                frame,
+                                area.into(),
+                                &popup,
+                                locale,
+                                &theme,
+                                &mut hits,
+                            )
                         }));
                         let buffer = terminal.backend().buffer();
                         for y in [outer.y, outer.bottom() - 1] {
@@ -1807,7 +1814,7 @@ fn popup_draw_rejects_incomplete_geometry_before_clearing_or_publishing_targets(
         frame.render_widget(Paragraph::new("XXXXX\nXXXXX\nXXXXX"), frame.area());
         super::render_popup(
             frame,
-            Rect::new(0, 0, 5, 3),
+            Rect::new(0, 0, 5, 3).into(),
             &popup,
             Locale::EnUs,
             &crate::tui_theme::Theme::rgb_test_dark(),

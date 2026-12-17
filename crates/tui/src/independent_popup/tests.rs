@@ -62,6 +62,22 @@ fn popup_geometry_clamps_cells_percent_defaults_and_too_small_without_zero_resiz
 }
 
 #[test]
+fn popup_centers_on_the_panel_it_opens_over_within_the_cells_it_may_cover() {
+    let area = Rect::new(10, 4, 101, 41);
+    let over = |over| PopupSurface { area, over };
+    assert_eq!(
+        resolve_geometry(None, None, over(Rect::new(60, 25, 50, 20))),
+        Some((Rect::new(60, 25, 50, 20), Rect::new(61, 26, 48, 18))),
+        "a Panel at the bottom right keeps the size and takes the middle"
+    );
+    assert_eq!(
+        resolve_geometry(None, None, over(Rect::new(10, 4, 20, 8))),
+        Some((Rect::new(10, 4, 50, 20), Rect::new(11, 5, 48, 18))),
+        "a popup larger than its Panel stays within the cells it may cover"
+    );
+}
+
+#[test]
 fn popup_open_names_a_surface_that_cannot_fit_the_smallest_frame() -> TestResult {
     let mut driver = Driver::default();
     driver.set_origin(Rc::new(NoRuns));

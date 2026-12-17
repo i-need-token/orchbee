@@ -188,11 +188,29 @@ impl PopupInputContext {
     }
 }
 
+/// The cells a popup may cover, which its size is a share of, and the cells of the Panel it opens
+/// over, on whose middle it centers as far as it stays within the cells it may cover.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct PopupSurface {
+    pub area: Rect,
+    pub over: Rect,
+}
+
+impl From<Rect> for PopupSurface {
+    /// A popup centered on all of `area`.
+    fn from(area: Rect) -> Self {
+        Self { area, over: area }
+    }
+}
+
+/// The outer and inner cells of a popup of `width` and `height` on `surface`: a share of its cells
+/// centered on the Panel it opens over and kept within them; `None` while they are too small.
 pub(crate) fn resolve_geometry(
     width: Option<PluginPopupSize>,
     height: Option<PluginPopupSize>,
-    area: Rect,
+    surface: impl Into<PopupSurface>,
 ) -> Option<(Rect, Rect)> {
+    let PopupSurface { area, over } = surface.into();
     if area.width < 6 || area.height < 4 {
         return None;
     }
@@ -208,9 +226,15 @@ pub(crate) fn resolve_geometry(
     };
     let width = dimension(width, area.width, 6);
     let height = dimension(height, area.height, 4);
+    // Centered on the Panel, then moved back within the area where it would cross its edge.
+    let place = |start: u16, length: u16, over: (u16, u16), size: u16| {
+        let centered = i32::from(over.0) + (i32::from(over.1) - i32::from(size)) / 2;
+        let last = i32::from(start) + i32::from(length - size);
+        u16::try_from(centered.clamp(i32::from(start), last)).unwrap_or(start)
+    };
     let outer = Rect::new(
-        area.x + (area.width - width) / 2,
-        area.y + (area.height - height) / 2,
+        place(area.x, area.width, (over.x, over.width), width),
+        place(area.y, area.height, (over.y, over.height), height),
         width,
         height,
     );
@@ -227,7 +251,7 @@ pub(crate) struct Driver {
     id: Option<WorkbenchRequestId>,
     spec: Option<PopupSpec>,
     latest: Option<Latest>,
-    surface: Option<(Rect, u16, u16)>,
+    surface: Option<(PopupSurface, u16, u16)>,
     close_had_popup: bool,
     last_mouse_cell: Option<(u16, u16)>,
     mouse_pressed: bool,
@@ -292,9 +316,10 @@ impl Driver {
             interactive: self.input_ready(),
         })
     }
-    pub(crate) fn observe_surface(&mut self, area: Rect, pixels: (u16, u16)) {
+    pub(crate) fn observe_surface(&mut self, surface: impl Into<PopupSurface>, pixels: (u16, u16)) {
         let previous = self.surface;
-        self.surface = Some((area, pixels.0, pixels.1));
+        let surface = surface.into();
+        self.surface = Some((surface, pixels.0, pixels.1));
         if previous != self.surface {
             self.last_mouse_cell = None;
             self.mouse_pressed = false;
@@ -303,7 +328,7 @@ impl Driver {
             &self.lane,
             self.spec
                 .as_ref()
-                .and_then(|spec| resolve_geometry(spec.width(), spec.height(), area)),
+                .and_then(|spec| resolve_geometry(spec.width(), spec.height(), surface)),
         ) && let Ok(geometry) = Geometry::new(inner.width, inner.height, pixels.0, pixels.1)
             && let Ok(mut desired) = lane.resize.lock()
         {

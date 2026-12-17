@@ -694,10 +694,15 @@ impl<H: ClientHost> WorkbenchClient<H> {
         }
     }
 
-    /// The area a popup may cover and its cell size in pixels; zero when the host reports none.
-    pub fn observe_popup_surface(&mut self, area: ratatui::layout::Rect, pixels: (u16, u16)) {
+    /// The cells a popup may cover with the Panel it opens over, and its cell size in pixels; zero
+    /// when the host reports none.
+    pub fn observe_popup_surface(
+        &mut self,
+        surface: crate::independent_popup::PopupSurface,
+        pixels: (u16, u16),
+    ) {
         if let Some(native) = self.backend.native_mut() {
-            native.popup_surface(area, pixels);
+            native.popup_surface(surface, pixels);
         }
     }
     /// The viewport the next frame fills, with the Client view around it.
@@ -1360,8 +1365,12 @@ impl<H: ClientHost> ShellSurface for WorkbenchClient<H> {
     ) {
         self.observe_client_viewport(view, viewport);
     }
-    fn popup_surface(&mut self, area: ratatui::layout::Rect, pixels: (u16, u16)) {
-        self.observe_popup_surface(area, pixels);
+    fn popup_surface(
+        &mut self,
+        surface: crate::independent_popup::PopupSurface,
+        pixels: (u16, u16),
+    ) {
+        self.observe_popup_surface(surface, pixels);
     }
     fn client_control_tick(
         &mut self,
