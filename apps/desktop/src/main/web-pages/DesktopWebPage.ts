@@ -268,6 +268,14 @@ export class DesktopWebPage {
 					if (this.#dropDialogs(this.#surface)) this.#changed();
 				},
 				heldDialog: () => this.#heldDialog(),
+				picked: (picked) => {
+					this.#host.send({
+						contentId: this.contentId,
+						picked,
+						type: 'desktop-web-page-pick-ended',
+					});
+					this.#changed();
+				},
 				navigate: (target) => {
 					const card = this.#surface.card?.kind;
 					// Chromium hands the keyboard to a page whose process starts again after it ended.
@@ -360,6 +368,34 @@ export class DesktopWebPage {
 
 	focus(): void {
 		if (this.takesInput) this.#top().focus();
+	}
+
+	/**
+	 * Starts the person's selection of an element of what the page itself shows, which takes the
+	 * keyboard; the document hears at once that none started when the page takes no input or shows
+	 * its popup.
+	 */
+	pick(): void {
+		if (this.takesInput && this.#top() === this.#surface && this.#operations.pick()) {
+			this.focus();
+			this.#changed();
+			return;
+		}
+		this.#host.send({
+			contentId: this.contentId,
+			picked: null,
+			type: 'desktop-web-page-pick-ended',
+		});
+	}
+
+	/** Ends the person's selection of an element without a pick. */
+	endPick(): void {
+		this.#operations.endPick();
+	}
+
+	/** The reference of pick `pickId` for the Agent of terminal `presentationId`, if it holds. */
+	reference(pickId: number, presentationId: string): number | null {
+		return this.#operations.reference(pickId, presentationId);
 	}
 
 	navigate(navigation: PageNavigation): void {
@@ -555,7 +591,7 @@ export class DesktopWebPage {
 					type: 'desktop-web-page-found',
 				});
 			},
-			keyPressed: (input) => this.#host.keyPressed(this, input),
+			keyPressed: (input) => this.#operations.pickKey(input) || this.#host.keyPressed(this, input),
 			navigationStarted: (surface) => {
 				if (surface === this.#surface) this.#started = true;
 				this.#dropPrompts(surface);
@@ -824,6 +860,10 @@ export class DesktopWebPage {
 			surface.setBackgroundThrottling(!used && (!shown || isTop));
 		}
 		const takesInput = this.takesInput;
+		// A selection is of what the page itself shows while the person can use it.
+		if (this.#operations.picking && (!takesInput || top !== this.#surface)) {
+			this.#operations.endPick();
+		}
 		if (takesInput === this.#tookInput) return;
 		this.#tookInput = takesInput;
 		this.#host.inputChanged(this);
@@ -929,6 +969,7 @@ export class DesktopWebPage {
 				};
 			}),
 			loading: surface.loading,
+			picking: this.#operations.picking,
 			permissionPrompts: [...this.#prompts].map(([promptId, prompt]) => ({
 				origin: prompt.origin,
 				permission: prompt.permission,

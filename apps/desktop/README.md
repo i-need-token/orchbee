@@ -516,6 +516,19 @@ hands the keyboard back where the person had it. A page no window showed loads f
 hidden, laid out through the protocol's device metrics at its place's size or else the window's, and
 a page runs unthrottled while operations use it and for 30 seconds after.
 
+The person picks an element of a page for an Agent as with DevTools' element picker. On the
+document's request the page takes the keyboard and Chromium's inspect overlay, through the page's
+own protocol session, marks the element under the pointer with its tag and size; a click picks it
+without reaching the page, `Tab` and `Shift+Tab` step between the elements a person acts on, `Enter`
+picks the marked one, and `Escape` ends without a pick. Main reads the element in a script world of
+its own, which neither the page's scripts nor any bridge reach, and hands the document its page's
+address without query, fragment or credentials, its role or else its tag, its accessible name or
+else its text on one line of at most 80 characters, without control or format characters and
+escape sequences and never the value a person types, and up to three enclosing landmarks. The
+document then asks for the element's reference for the Agent of a terminal, which only that Agent's
+operations resolve, in that load. The selection ends when the page leaves its document, is covered,
+shows a popup or no longer takes input, and an operation's input meanwhile reaches the page.
+
 A page's JavaScript dialogs show in its place instead of as the system's message boxes: Main takes
 them from Electron's own handler, covers the page with its still, and the document shows the alert
 or confirm over it, taking the keyboard only when the person was in the page, which gets it back once

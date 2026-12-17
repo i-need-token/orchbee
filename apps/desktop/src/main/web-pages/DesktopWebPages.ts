@@ -512,6 +512,29 @@ export class DesktopWebPages {
 			case 'desktop-web-pages-stay-requested':
 				this.keepAll();
 				return;
+			case 'desktop-web-page-pick-requested': {
+				const page = this.#page(message.contentId);
+				if (page === undefined) {
+					this.#send({
+						contentId: message.contentId,
+						picked: null,
+						type: 'desktop-web-page-pick-ended',
+					});
+				} else {
+					page.pick();
+				}
+				return;
+			}
+			case 'desktop-web-page-reference-requested':
+				// Every request is answered, as the document waits for it before it sends the reference.
+				this.#send({
+					element:
+						this.#page(message.contentId)?.reference(message.pickId, message.presentationId) ??
+						null,
+					referenceId: message.referenceId,
+					type: 'desktop-web-page-reference',
+				});
+				return;
 			default:
 				this.#receiveForPage(message);
 		}
@@ -561,6 +584,9 @@ export class DesktopWebPages {
 				return;
 			case 'desktop-web-page-popup-close-requested':
 				page.closePopup(message.popupId);
+				return;
+			case 'desktop-web-page-pick-cancelled':
+				page.endPick();
 				return;
 		}
 	}
