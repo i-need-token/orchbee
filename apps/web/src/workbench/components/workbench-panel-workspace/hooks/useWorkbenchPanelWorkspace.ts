@@ -1248,9 +1248,19 @@ export function useWorkbenchPanelWorkspace({
 		childTerminalCreation,
 		childTerminalDrawerStart,
 		resizeChildTerminalDrawer,
-		// A Panel runs where its main terminal runs.
+		// A Panel runs where its main terminal runs, or where its page does, where the Session changes a
+		// page's machine.
 		panelMachineMenu: (panelId) => {
 			const panel = activeTab === null ? null : findPanel(activeTab.root, panelId);
+			if (panel?.content.kind === 'web') {
+				return authority.webContents === undefined
+					? undefined
+					: machineMenu?.({
+							contentId: panel.content.contentId,
+							kind: 'page',
+							machine: panel.content.machine,
+						});
+			}
 			const main = panel === null ? null : panelTerminal(panel);
 			return main === null || activeTab === null
 				? undefined

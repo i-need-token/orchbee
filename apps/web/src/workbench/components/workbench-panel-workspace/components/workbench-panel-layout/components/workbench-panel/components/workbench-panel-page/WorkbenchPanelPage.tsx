@@ -168,6 +168,7 @@ export function WorkbenchPanelPage({
 				focusRequest={addressRequest}
 				host={host}
 				mark={view.machineMarks?.pages[contentId]}
+				machineMenu={view.panelMachineMenu(panelId)}
 				state={state}
 				onFind={() => onCommand('find')}
 			/>

@@ -1948,6 +1948,13 @@ export function useWorkbench({
 					},
 					'menu',
 				);
+				return;
+			case 'page':
+				actions.invoke(
+					WORKBENCH_ACTION_IDS.setWebPageMachine,
+					{ contentId: level.contentId, machine },
+					'menu',
+				);
 		}
 	});
 	const setWorkspaceProject = useMemoizedFn((workspaceId: string, projectId: string | null) => {

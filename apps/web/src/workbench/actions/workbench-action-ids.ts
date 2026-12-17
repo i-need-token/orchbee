@@ -73,6 +73,7 @@ export const WORKBENCH_ACTION_IDS = {
 	openWebPageInSystemBrowser: 'workbench.web-page.open-in-system-browser',
 	reloadWebPage: 'workbench.web-page.reload',
 	resetWebPageZoom: 'workbench.web-page.zoom.reset',
+	setWebPageMachine: 'workbench.web-page.set-machine',
 	stopWebPage: 'workbench.web-page.stop',
 	toggleWebPageDevTools: 'workbench.web-page.devtools.toggle',
 	zoomInWebPage: 'workbench.web-page.zoom.in',
@@ -503,6 +504,11 @@ export type WorkbenchWebPageCreateInput =
 			readonly url: string;
 	  };
 
+/** A web page and the machine it is to run on: `local` or a saved machine. */
+export interface WorkbenchWebPageMachineInput extends WorkbenchWebPageInput {
+	readonly machine: string;
+}
+
 /** A floating Area of Tabs, by its Terminal Context. */
 export interface WorkbenchFloatingAreaInput {
 	readonly terminalContextId: string;
@@ -666,6 +672,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.openWebPageInSystemBrowser]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.reloadWebPage]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.resetWebPageZoom]: ActionSignature<WorkbenchWebPageInput>;
+	readonly [WORKBENCH_ACTION_IDS.setWebPageMachine]: ActionSignature<WorkbenchWebPageMachineInput>;
 	readonly [WORKBENCH_ACTION_IDS.stopWebPage]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.toggleWebPageDevTools]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.zoomInWebPage]: ActionSignature<WorkbenchWebPageInput>;
@@ -1387,6 +1394,14 @@ export const workbenchWebPageInput: ActionInputValidation<WorkbenchWebPageInput>
 		isRecord(input) && isId(input['contentId'])
 			? { success: true, data: { contentId: input['contentId'] } }
 			: { success: false, code: 'expected-web-page-input' },
+};
+
+export const workbenchWebPageMachineInput: ActionInputValidation<WorkbenchWebPageMachineInput> = {
+	name: 'WorkbenchWebPageMachineInput',
+	parse: (input) =>
+		isRecord(input) && isId(input['contentId']) && isId(input['machine'])
+			? { success: true, data: { contentId: input['contentId'], machine: input['machine'] } }
+			: { success: false, code: 'expected-web-page-machine-input' },
 };
 
 export const workbenchWebPageCreateInput: ActionInputValidation<WorkbenchWebPageCreateInput> = {

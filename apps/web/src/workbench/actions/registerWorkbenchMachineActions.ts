@@ -7,7 +7,7 @@ import {
 	type ActionScope,
 	type TypedActionRuntime,
 } from '@orchbee/actions';
-import { workbenchMessages, workbenchTabMessages } from '@orchbee/i18n';
+import { webPageMessages, workbenchMessages, workbenchTabMessages } from '@orchbee/i18n';
 
 import {
 	findPanel,
@@ -18,12 +18,14 @@ import {
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
+import { findWorkbenchWebPage } from '../web-pages/findWorkbenchWebPage';
 import {
 	WORKBENCH_ACTION_IDS,
 	type WorkbenchActionCatalog,
 	type WorkbenchTerminalMachineInput,
 	workbenchTabMachineInput,
 	workbenchTerminalMachineInput,
+	workbenchWebPageMachineInput,
 	workbenchWorkspaceMachineInput,
 } from './workbench-action-ids';
 
@@ -45,7 +47,9 @@ interface RegisterWorkbenchMachineActionsOptions {
  * asks first; a Workspace's files follow it, so the File Bar first asks about its unsaved edits. A
  * terminal starts again on the machine, so its change asks first while it runs a program, as its
  * own Action once the Server has said so, with Restart focused in the destructive tone; the question
- * appears on its own, so a key meant for the terminal never answers it.
+ * appears on its own, so a key meant for the terminal never answers it. Where the Session serves web
+ * pages, a page opens its address again on the machine chosen with the same profile, in a new
+ * instance, and asks nothing.
  */
 export function registerWorkbenchMachineActions({
 	authority,
@@ -54,6 +58,7 @@ export function registerWorkbenchMachineActions({
 	scope,
 	typedRuntime,
 }: RegisterWorkbenchMachineActionsOptions): readonly ActionDisposable[] {
+	const { webContents } = authority;
 	const enabled = () => ({ kind: 'enabled' as const });
 	const terminalExecution = {
 		concurrency: 'serialize' as const,
@@ -214,5 +219,36 @@ export function registerWorkbenchMachineActions({
 				title: workbenchMessages.machineChange,
 			}),
 		),
+		...(webContents === undefined
+			? []
+			: [
+					typedRuntime.register(
+						scope,
+						defineAction({
+							category: { id: 'web-page', title: webPageMessages.category },
+							// The changes of one page run one at a time, in the order chosen.
+							execution: {
+								concurrency: 'serialize',
+								concurrencyKey: (input) => input.contentId,
+								mode: 'foreground',
+							},
+							getAvailability: (_context, input) =>
+								findWorkbenchWebPage(projectWorkspaceRuntime, input.contentId) === null
+									? { kind: 'hidden' }
+									: enabled(),
+							handler: {
+								execute: (context, { contentId, machine }) => {
+									const page = findWorkbenchWebPage(projectWorkspaceRuntime, contentId);
+									if (page === null) return { code: 'scope-changed', kind: 'blocked' };
+									if (page.content.machine === machine) return { kind: 'unchanged' };
+									return webContents.setMachine(context, { contentId, machine });
+								},
+							},
+							id: WORKBENCH_ACTION_IDS.setWebPageMachine,
+							input: workbenchWebPageMachineInput,
+							title: workbenchMessages.machineChange,
+						}),
+					),
+				]),
 	];
 }

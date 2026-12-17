@@ -32,7 +32,7 @@ interface UseWorkbenchMachineMenuOptions {
 
 /**
  * Change machine ▸ at every level where remote nodes run, as the TUI lists it: the heading says
- * where a Workspace's or a Tab's new terminals open, or where a terminal runs, and names the columns
+ * where a Workspace's or a Tab's new terminals open, or where a terminal or a web page runs, and names the columns
  * over This computer and every saved machine, each with what it has free and how many of the
  * Session's terminals run there, or its state word. The level's own machine carries the check, and
  * choosing it changes nothing. The order is taken once, when the list opens, so a row never moves
@@ -100,6 +100,8 @@ export function useWorkbenchMachineMenu({
 					return levels.tabs[level.tabId];
 				case 'terminal':
 					return levels.terminals[level.presentationId];
+				case 'page':
+					return level.machine;
 			}
 		};
 		return (level: WorkbenchMachineLevel): WorkbenchActionMenuEntry | undefined => {
@@ -142,7 +144,8 @@ export function useWorkbenchMachineMenu({
 				listOrder.current = open ? rows.map((row) => row.machine) : null;
 				otherMachines.watchCapacity(open);
 			};
-			const heading = level.kind === 'terminal' ? labels.runsOn : labels.newTerminals;
+			const heading =
+				level.kind === 'terminal' || level.kind === 'page' ? labels.runsOn : labels.newTerminals;
 			if (rows.length - 1 > LISTED_MACHINES) {
 				return {
 					emptyLabel: () => labels.noMatch,

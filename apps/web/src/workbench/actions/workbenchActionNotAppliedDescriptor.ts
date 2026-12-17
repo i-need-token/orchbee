@@ -40,6 +40,7 @@ const WORKBENCH_ACTION_NOT_APPLIED: Readonly<Partial<Record<string, WorkbenchNot
 	[WORKBENCH_ACTION_IDS.setTabMachine]: workbenchMessages.machineChangeFailed,
 	[WORKBENCH_ACTION_IDS.setTabTitle]: workbenchMessages.tabsRenameNotApplied,
 	[WORKBENCH_ACTION_IDS.setTerminalMachine]: workbenchMessages.machineChangeFailed,
+	[WORKBENCH_ACTION_IDS.setWebPageMachine]: workbenchMessages.machineChangeFailed,
 	[WORKBENCH_ACTION_IDS.setWorkspaceMachine]: workbenchMessages.machineChangeFailed,
 	[WORKBENCH_ACTION_IDS.splitActivePanelAbove]: workbenchMessages.panelsSplitNotApplied,
 	[WORKBENCH_ACTION_IDS.splitActivePanelBelow]: workbenchMessages.panelsSplitNotApplied,
