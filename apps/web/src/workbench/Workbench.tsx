@@ -1271,7 +1271,7 @@ export function Workbench({
 					finalFocus={view.worktreeForm.finalFocus}
 					key={view.worktreeForm.key}
 					onCancel={view.worktreeForm.onCancel}
-					onOpenLocationSetting={view.openWorktreeLocationSetting}
+					onOpenSetting={view.openWorktreeSetting}
 					onSubmit={view.worktreeForm.onSubmit}
 					repositoryRoot={view.worktreeForm.repositoryRoot}
 					visible={isShortcutScopeActive}

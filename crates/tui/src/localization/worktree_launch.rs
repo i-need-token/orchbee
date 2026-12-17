@@ -1,5 +1,6 @@
 //! Localized Worktree forms, retained receipts and progress hints.
 use super::Locale;
+use std::borrow::Cow;
 mod removal;
 
 /// The requested everyday Worktree operation.
@@ -41,6 +42,19 @@ pub enum WorktreeNotice {
 pub(crate) enum WorktreeFieldError {
     Invalid,
     TooLong,
+}
+
+/// Where a branch starts when its create names no base, as far as the settings tell.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) enum WorktreeDefaultBase {
+    /// The settings have not arrived, or they give repositories bases of their own, which only
+    /// the Server matches with one.
+    #[default]
+    Unknown,
+    /// No setting names a base, so the branch starts at `HEAD`.
+    Head,
+    /// `worktrees.base`; a repository without it starts at `HEAD`.
+    Named(String),
 }
 
 /// The uncommitted files a removal would discard, as its warning names them.
@@ -97,11 +111,14 @@ impl Locale {
             Self::ZhCn => "打开",
         }
     }
-    /// Only the Server knows which default the inspected repository selects.
-    pub(crate) fn worktree_base_placeholder(self) -> &'static str {
-        match self {
-            Self::EnUs => "Repository default or HEAD",
-            Self::ZhCn => "仓库默认起点或 HEAD",
+    /// What a blank Base takes.
+    pub(crate) fn worktree_base_placeholder(self, base: &WorktreeDefaultBase) -> Cow<'static, str> {
+        match (self, base) {
+            (_, WorktreeDefaultBase::Head) => "HEAD".into(),
+            (Self::EnUs, WorktreeDefaultBase::Named(base)) => format!("{base} or HEAD").into(),
+            (Self::ZhCn, WorktreeDefaultBase::Named(base)) => format!("{base} 或 HEAD").into(),
+            (Self::EnUs, WorktreeDefaultBase::Unknown) => "Default base or HEAD".into(),
+            (Self::ZhCn, WorktreeDefaultBase::Unknown) => "默认起点或 HEAD".into(),
         }
     }
     /// The heading over the path the new checkout takes, which `worktrees.path` decides.

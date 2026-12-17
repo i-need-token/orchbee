@@ -134,7 +134,8 @@ impl Driver<'_> {
                     let checkout = self.checkout_job(WorktreeMutation::Create {
                         path: absolute(&path)?,
                         branch,
-                        base,
+                        base: base.reference,
+                        base_optional: base.optional,
                     })?;
                     self.plan.progress.git_effect = WorktreeGitEffect::Changed;
                     self.observed(checkout);
@@ -401,7 +402,7 @@ impl Driver<'_> {
     fn create_operands(
         &self,
         source: Option<&WorktreeCheckoutFacts>,
-    ) -> Result<(GitReference, GitReference, WorkbenchDirectoryPath), Failure> {
+    ) -> Result<(GitReference, Base, WorkbenchDirectoryPath), Failure> {
         let WorktreeIntent::Create {
             branch, base, path, ..
         } = &self.plan.intent
@@ -426,16 +427,33 @@ impl Driver<'_> {
                 pattern.resolve(&source?.repository_root, &branch).ok()
             })
             .ok_or(Failure::Internal {})?;
-        Ok((
-            reference(&branch)?,
-            reference(
-                base.as_ref()
-                    .or_else(|| self.repository.as_ref()?.defaults.base.as_ref())
-                    .map_or("HEAD", WorktreeReference::as_str),
-            )?,
-            path,
-        ))
+        Ok((reference(&branch)?, self.create_base(base.as_ref())?, path))
     }
+    /// Where a new branch starts: the base the create names, else its repository's own, else
+    /// `worktrees.base`, which a repository may lack.
+    fn create_base(&self, named: Option<&WorktreeReference>) -> Result<Base, Failure> {
+        let named = named.or_else(|| self.repository.as_ref()?.defaults.base.as_ref());
+        if let Some(named) = named {
+            return Ok(Base {
+                reference: reference(named.as_str())?,
+                optional: false,
+            });
+        }
+        let every = self
+            .service
+            .configuration
+            .with_settings(|settings| settings.worktree_base.clone())
+            .flatten();
+        Ok(Base {
+            reference: reference(every.as_ref().map_or("HEAD", WorktreeReference::as_str))?,
+            optional: every.is_some(),
+        })
+    }
+}
+/// A create's base, and whether a repository without it starts at `HEAD`.
+struct Base {
+    reference: GitReference,
+    optional: bool,
 }
 fn absolute(path: &WorkbenchDirectoryPath) -> Result<AbsoluteCwd, Failure> {
     AbsoluteCwd::new(path.as_str()).map_err(|_| Failure::Internal {})

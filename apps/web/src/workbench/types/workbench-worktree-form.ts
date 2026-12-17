@@ -1,12 +1,15 @@
 /** What the New Worktree form submitted. Blank fields leave the defaults in force. */
 export interface WorkbenchWorktreeFormAnswer {
-	/** The branch, tag or commit to start from; null asks the Server for the repository default. */
+	/** The branch, tag or commit to start from; null takes the default the settings give. */
 	readonly base: string | null;
 	/** The branch to create; null generates one and gives the Workspace a default name. */
 	readonly branch: string | null;
 	/** An exact checkout folder for this creation only. */
 	readonly path?: string;
 }
+
+/** The settings that give the form's blank fields their defaults. */
+export type WorkbenchWorktreeSettingId = 'worktrees.base' | 'worktrees.path';
 
 /** What the form shows when it opens. */
 interface WorkbenchWorktreeFormPrefill {

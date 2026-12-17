@@ -79,21 +79,24 @@ impl LocalTerminalService {
                 Err(_) => return Err(Failure::Unavailable),
             };
             // The base a repository's settings name, found by the main checkout a retained
-            // association records; without one the Worker compares with the remote's default.
+            // association records, else the one for every repository; without either, or where
+            // the repository lacks it, the Worker compares with the remote's default.
             let root = authority
                 .worktree_checkout(&request.workspace_id)
                 .map(|checkout| checkout.repository_root);
-            let configured = root.and_then(|root| {
-                self.configuration
-                    .with_settings(|settings| {
+            let configured = self
+                .configuration
+                .with_settings(|settings| {
+                    root.and_then(|root| {
                         settings
                             .worktree_repositories
                             .iter()
                             .find(|entry| same_directory_spelling(&entry.root, root.as_str()))
                             .and_then(|entry| entry.base.clone())
                     })
-                    .flatten()
-            });
+                    .or_else(|| settings.worktree_base.clone())
+                })
+                .flatten();
             let base = coordinator
                 .allocate_identity_block(128)
                 .ok_or(Failure::Unavailable)?;

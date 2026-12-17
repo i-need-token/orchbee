@@ -442,6 +442,19 @@
 			"page": false
 		},
 		{
+			"path": "worktrees.base",
+			"type": "text",
+			"maximumBytes": 1024,
+			"default": null,
+			"scope": "server",
+			"owner": "session",
+			"clients": "both",
+			"effect": "immediate",
+			"category": "worktrees",
+			"group": "base",
+			"page": true
+		},
+		{
 			"path": "worktrees.repositories",
 			"type": "structured",
 			"maximumEntries": 64,

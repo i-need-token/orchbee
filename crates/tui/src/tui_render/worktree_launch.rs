@@ -200,6 +200,8 @@ fn render_form(
         hits,
     );
     let ellipsis = theme.glyphs.ellipsis;
+    let default_base = locale.worktree_base_placeholder(view.default_base());
+    let default_base = truncate_display(&sanitize_terminal_text(&default_base), width, ellipsis);
     for (row, raw, active, placeholder) in [
         (
             branch_row,
@@ -211,7 +213,7 @@ fn render_form(
             base_row,
             view.base(),
             stage == WorktreeStage::Base,
-            Some(locale.worktree_base_placeholder()),
+            Some(default_base.as_str()),
         ),
     ] {
         match placeholder.filter(|_| raw.is_empty()) {

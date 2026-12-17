@@ -201,6 +201,14 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.path.unknownVariable': '花括号里只能写 {repo} 或 {branch}。',
 	'terminal.settings.page.worktrees.path.missingBranch':
 		'请包含 {branch}，让每个工作树有自己的文件夹。',
+	'terminal.settings.page.groups.worktreeBase': '起点',
+	'terminal.settings.page.worktrees.base.label': '默认起点',
+	'terminal.settings.page.worktrees.base.aliases':
+		'worktrees.base, worktree, 工作树, 分支, 标签, 提交, HEAD, 基准',
+	'terminal.settings.page.worktrees.base.description':
+		'新建工作树时起点留空，新分支就从这里开始，例如 main 或 origin/main。没有它的仓库使用 HEAD。',
+	'terminal.settings.page.worktrees.base.invalid':
+		'请使用有效的分支、标签或提交，最多 1024 个字节。',
 	'terminal.settings.page.updating': '正在更新设置…',
 	'terminal.settings.page.groups.afterRestart': '重启之后',
 	'terminal.settings.page.groups.appAppearance': '应用外观',
