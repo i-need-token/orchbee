@@ -448,6 +448,8 @@ export interface TerminalSettingsSurfaceProps {
 		| TerminalInteractionSettingsController
 		| undefined;
 	readonly terminalLaunchProfileClient?: TerminalLaunchProfileControl | undefined;
+	/** Whether the Session serves web pages; the settings that govern them show only then. */
+	readonly webPagesOffered?: boolean | undefined;
 }
 
 export interface TerminalColorThemeOptionView {

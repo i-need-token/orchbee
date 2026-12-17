@@ -287,6 +287,11 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.aliases': 'clipboard',
 	'terminal.settings.page.copyOnSelect.description':
 		'Copies text as soon as you finish selecting it.',
+	'terminal.settings.page.openLinks.label': 'Open terminal links',
+	'terminal.settings.page.openLinks.orchbee': 'In Orchbee',
+	'terminal.settings.page.openLinks.localInOrchbee':
+		'Local addresses in Orchbee, others in the system browser',
+	'terminal.settings.page.openLinks.systemBrowser': 'In the system browser',
 	'terminal.settings.page.terminalHistory.label': 'Terminal history',
 	'terminal.settings.page.terminalHistory.aliases': 'scrollback',
 	'terminal.settings.page.terminalHistory.description':
@@ -339,6 +344,10 @@ export const enUSTerminalSettingsMessages = {
 		'Enter one line of text, without a leading / or !. Press Enter to save.',
 	'terminal.settings.page.quotaResume.promptInvalid':
 		'Enter a nonblank prompt of up to 1,024 UTF-8 bytes without a leading / or !.',
+	'terminal.settings.page.groups.webPages': 'Web pages',
+	'terminal.settings.page.agentWebPages.label': 'Allow Agents to use web pages',
+	'terminal.settings.page.agentWebPages.description':
+		'When off, page commands from the command line and debug connections are refused, and running ones end. Pages you use in Orchbee yourself are unaffected.',
 	'terminal.settings.page.agentLaunch.group': 'Launch options',
 	'terminal.settings.page.agentLaunch.description':
 		'Applies to new conversations started by Orchbee.',

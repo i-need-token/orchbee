@@ -88,6 +88,8 @@ interface ServerWorkbenchAuthorityOptions {
 	 * its handshake answer lists `worktree-branch-removal`.
 	 */
 	readonly worktreeRemovalFacts?: boolean;
+	/** The Session serves web pages, as its handshake answer lists `workbench-web-pages`. */
+	readonly webPageCommands?: boolean;
 	/** Absent where the Session takes no completion acknowledgement besides typed input. */
 	readonly acknowledgeAgentCompletion?: WorkbenchAuthority['acknowledgeAgentCompletion'];
 	/** The Session's Agent catalog, which Start Agent reads over this window's connection. */
@@ -395,6 +397,7 @@ export function createServerWorkbenchAuthority({
 	machinePlacement = false,
 	session,
 	terminalStopped,
+	webPageCommands = false,
 	worktreeRemovalFacts = false,
 	worktreesPath = false,
 }: ServerWorkbenchAuthorityOptions): WorkbenchAuthority {
@@ -463,6 +466,7 @@ export function createServerWorkbenchAuthority({
 			: {}),
 		childTerminalActions,
 		machinePlacement,
+		webPageCommands,
 		...(acknowledgeAgentCompletion === undefined ? {} : { acknowledgeAgentCompletion }),
 		...(agentCatalog === undefined ? {} : { agentCatalog }),
 		...(agentConfirmations === undefined ? {} : { agentConfirmations }),

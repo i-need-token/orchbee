@@ -218,6 +218,8 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 * on request, as its handshake answer lists `worktree-branch-removal`.
 	 */
 	readonly worktreeRemovalFacts?: boolean | undefined;
+	/** Whether the Session serves web pages, as its handshake answer lists `workbench-web-pages`. */
+	readonly webPageCommands?: boolean | undefined;
 	/**
 	 * Whether the Session's Server answers Agent confirmations, as its handshake answer lists
 	 * `agent-confirmation`. Without it, the window neither reads nor changes them.
@@ -287,6 +289,7 @@ export function createServerWorkbenchRuntime({
 	machinePlacement = false,
 	worktreesPath = false,
 	worktreeRemovalFacts = false,
+	webPageCommands = false,
 	agentConfirmations = false,
 	agentConversations,
 	applicationLocaleSource,
@@ -476,6 +479,7 @@ export function createServerWorkbenchRuntime({
 		machinePlacement,
 		worktreesPath,
 		worktreeRemovalFacts,
+		webPageCommands,
 		acknowledgeAgentCompletion: agentCompletionAcknowledgement
 			? (presentationId) => acknowledgeServerAgentCompletion(session, presentationId)
 			: undefined,

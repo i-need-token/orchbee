@@ -62,6 +62,11 @@ export const TERMINAL_SETTING_CHOICES = {
 		},
 		{ label: messages.pageCompletionRemindersAlways, value: TerminalCompletionReminderMode.always },
 	],
+	'terminal.open_links': [
+		{ label: messages.pageOpenLinksOrchbee, value: 'orchbee' },
+		{ label: messages.pageOpenLinksLocalInOrchbee, value: 'local-in-orchbee' },
+		{ label: messages.pageOpenLinksSystemBrowser, value: 'system-browser' },
+	],
 	'terminal.macos_option_as_alt': [
 		{ label: messages.pageOptionAsAltOff, value: 'off' },
 		{ label: messages.pageOptionAsAltLeft, value: 'left' },

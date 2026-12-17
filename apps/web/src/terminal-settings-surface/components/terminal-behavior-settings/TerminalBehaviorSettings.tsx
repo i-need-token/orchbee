@@ -1,5 +1,6 @@
 import { terminalSettingsMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { Input, Switch } from '@orchbee/ui/components';
+import { isSettingOnPage } from '@orchbee/workbench-client-protocol';
 import * as React from 'react';
 
 import type { MacosTerminalInputSettingsController } from '../../../macos-terminal-input-settings';
@@ -18,10 +19,12 @@ import {
 	parseScrollbackMegabytes,
 	SCROLLBACK_MEGABYTE_RANGE,
 } from '../../utils/terminal-settings-draft-parsing';
+import { terminalSettingChoiceOptions } from '../../utils/terminalSettingChoiceOptions';
 import { MacosTerminalInputSettings } from '../macos-terminal-input-settings/MacosTerminalInputSettings';
 import { SettingFailure } from '../setting-failure/SettingFailure';
 import { SettingsGroup } from '../settings-group/SettingsGroup';
 import { SettingsRow } from '../settings-row/SettingsRow';
+import { SettingsSelect } from '../settings-select/SettingsSelect';
 import { TerminalLaunchProfileSettings } from '../terminal-launch-profile-settings/TerminalLaunchProfileSettings';
 import styles from './TerminalBehaviorSettings.module.css';
 
@@ -32,6 +35,8 @@ interface TerminalBehaviorSettingsProps {
 	readonly macosInputController?: MacosTerminalInputSettingsController | undefined;
 	readonly query: string;
 	readonly userSettings: UserSettingsControl;
+	/** Whether the Session serves web pages, where a clicked link may open; the links row shows only then. */
+	readonly webPagesOffered: boolean;
 }
 
 /** Terminal preferences: selection and keys, output, restarts, and launch profiles. */
@@ -42,14 +47,20 @@ export function TerminalBehaviorSettings({
 	macosInputController,
 	query,
 	userSettings,
+	webPagesOffered,
 }: TerminalBehaviorSettingsProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const interaction = useTerminalInteractionSettings(interactionController);
 	const copyOnSelect = useSetting(userSettings, 'terminal.copy_on_select');
+	const openLinks = useSetting(userSettings, 'terminal.open_links');
 	const copyOnSelectLabel = intl.formatMessage(TERMINAL_SETTING_ENTRIES.copyOnSelect.label);
+	const openLinksShown =
+		webPagesOffered && isSettingOnPage('terminal.open_links') && openLinks.supported;
 	return (
 		<>
-			{interactionController === undefined && macosInputController === undefined ? null : (
+			{interactionController === undefined &&
+			macosInputController === undefined &&
+			!openLinksShown ? null : (
 				<SettingsGroup
 					label={intl.formatMessage(terminalSettingsMessages.pageGroupSelectionAndKeys)}
 				>
@@ -72,6 +83,23 @@ export function TerminalBehaviorSettings({
 							/>
 						</SettingsRow>
 					)}
+					{openLinksShown ? (
+						<SettingsRow
+							modified={openLinks.modified}
+							query={query}
+							setting={TERMINAL_SETTING_ENTRIES.openLinks}
+							status={<SettingFailure message={openLinks.failureMessage} />}
+							onRestore={openLinks.readOnly ? undefined : openLinks.restore}
+						>
+							<SettingsSelect
+								disabled={openLinks.readOnly}
+								label={intl.formatMessage(TERMINAL_SETTING_ENTRIES.openLinks.label)}
+								options={terminalSettingChoiceOptions(intl, 'terminal.open_links')}
+								value={openLinks.value}
+								onValueChange={openLinks.set}
+							/>
+						</SettingsRow>
+					) : null}
 					{macosInputController === undefined ? null : (
 						<MacosTerminalInputSettings
 							controller={macosInputController}

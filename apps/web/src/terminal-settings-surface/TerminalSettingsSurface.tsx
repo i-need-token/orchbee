@@ -283,6 +283,7 @@ function CategoryContent({
 					macosInputController={props.macosTerminalInputSettingsController}
 					query={query}
 					userSettings={userSettings}
+					webPagesOffered={props.webPagesOffered === true}
 				/>
 			);
 		case 'worktrees':
@@ -317,6 +318,7 @@ function CategoryContent({
 					query={query}
 					requestAgent={props.requestAgent}
 					userSettings={userSettings}
+					webPagesOffered={props.webPagesOffered === true}
 				/>
 			);
 	}

@@ -57,6 +57,8 @@ interface ListTerminalSettingsForSearchOptions extends TerminalSettingsAvailabil
 	readonly colorThemes: readonly TerminalColorTheme[];
 	/** The settings file as last read; null before the first read, which leaves every default. */
 	readonly settings: SettingsSnapshot | null;
+	/** Whether the Session serves web pages, whose settings show only then. */
+	readonly webPagesOffered?: boolean | undefined;
 }
 
 /** A row in the window's order, what it is set to, and the name of a group that also finds it. */
@@ -78,6 +80,7 @@ type ToggleKey = {
 export function listTerminalSettingsForSearch({
 	colorThemes,
 	settings,
+	webPagesOffered = false,
 	...availability
 }: ListTerminalSettingsForSearchOptions): readonly TerminalSettingSearchEntry[] {
 	const read = <Key extends SettingKey>(key: Key) => readSetting(settings, key);
@@ -97,6 +100,11 @@ export function listTerminalSettingsForSearch({
 	};
 	const onPage = (key: SettingKey, row: SearchRow): readonly SearchRow[] =>
 		isSettingOnPage(key) ? [row] : [];
+	// A page setting shows only where the Session serves pages and publishes its key.
+	const onPagesPage = (key: SettingKey, row: SearchRow): readonly SearchRow[] =>
+		webPagesOffered && settings !== null && Object.hasOwn(settings.values, key)
+			? onPage(key, row)
+			: [];
 	const worktreePath = readWorktreePath(settings);
 	const fontFamily = read('terminal.font_family');
 	const custom = read('appearance.terminal_colors') === 'custom';
@@ -128,6 +136,7 @@ export function listTerminalSettingsForSearch({
 		...(availability.terminalInteractionSettingsController === undefined
 			? []
 			: [[entries.copyOnSelect, toggle('terminal.copy_on_select')] as const]),
+		...onPagesPage('terminal.open_links', [entries.openLinks, choice('terminal.open_links')]),
 		...(availability.macosTerminalInputSettingsController === undefined
 			? []
 			: [[entries.optionAsAlt, choice('terminal.macos_option_as_alt')] as const]),
@@ -181,6 +190,11 @@ export function listTerminalSettingsForSearch({
 					[entries.quotaResumePrompt, null, messages.pageQuotaResumeGroup],
 				] as const)
 			: []),
+		...onPagesPage('agents.web_pages', [
+			entries.agentWebPages,
+			toggle('agents.web_pages'),
+			messages.pageGroupWebPages,
+		]),
 		...onPage('update.automatic', [entries.automaticUpdates, toggle('update.automatic')]),
 	];
 	const categories = shownTerminalSettingsCategories(availability, false);
