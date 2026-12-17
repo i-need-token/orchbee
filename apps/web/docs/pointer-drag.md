@@ -57,6 +57,12 @@ over the same way, through the strip's `onDragDetach`.
 - **The target under the pointer hears the drag on every frame**, not only on pointer moves, so a
   list that scrolls or a folder that expands beneath a still pointer updates its feedback, as the
   browser repeats `dragover`.
+- **A drag whose place leaves the window ends.** When the registered element the pointer is over
+  leaves the document, as an Area another window closes does, the drag cancels as Escape cancels it,
+  and a release at that moment drops nothing: what the person aimed at is gone, and whatever took its
+  place was never chosen. A drag that draws its own image within its own layout, as a whole Panel's
+  does, ignores this while that layout rearranges itself beneath it, and ends by it once it goes on by
+  itself.
 - **The label is a pill 10 px right of and below the pointer**, where VS Code places its drag
   image's label, above every layer, as the system draws a drag image. While a drop where the pointer
   is would copy, the label starts with a plus sign, as the cursor of every Orchbee drag stays

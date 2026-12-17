@@ -6,10 +6,17 @@ const DROP_TARGET_SELECTOR = `[${DROP_TARGET_ATTRIBUTE}]`;
 
 const targets = new WeakMap<Element, PointerDropTarget>();
 
-/** A drop target under the pointer, and the topmost element there. */
+/** What lies under the pointer for a drag. */
 interface DropTargetHit {
-	readonly target: PointerDropTarget;
+	/** The topmost element there. */
 	readonly element: Element;
+	/**
+	 * The place the pointer is over: the element of the target that takes the drag, else the
+	 * innermost registered element there, whatever it takes; null off every registered element.
+	 */
+	readonly place: Element | null;
+	/** The target there that takes the drag, if any. */
+	readonly target: PointerDropTarget | null;
 }
 
 /**
@@ -26,7 +33,10 @@ export function registerPointerDropTarget(element: Element, target: PointerDropT
 	};
 }
 
-/** The drop target under a point of the document that takes `drag`, found through `elementFromPoint`. */
+/**
+ * The drop target under a point of the document that takes `drag`, found through `elementFromPoint`,
+ * and the place there; null where no element is at the point.
+ */
 export function dropTargetAt(
 	ownerDocument: Document,
 	clientX: number,
@@ -35,13 +45,16 @@ export function dropTargetAt(
 ): DropTargetHit | null {
 	const element = ownerDocument.elementFromPoint(clientX, clientY);
 	if (element === null) return null;
+	const innermost = element.closest(DROP_TARGET_SELECTOR);
 	for (
-		let candidate = element.closest(DROP_TARGET_SELECTOR);
+		let candidate = innermost;
 		candidate !== null;
 		candidate = candidate.parentElement?.closest(DROP_TARGET_SELECTOR) ?? null
 	) {
 		const target = targets.get(candidate);
-		if (target !== undefined && target.takes?.(drag) !== false) return { element, target };
+		if (target !== undefined && target.takes?.(drag) !== false) {
+			return { element, place: candidate, target };
+		}
 	}
-	return null;
+	return { element, place: innermost, target: null };
 }

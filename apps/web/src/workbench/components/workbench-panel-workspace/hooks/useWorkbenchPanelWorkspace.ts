@@ -884,7 +884,8 @@ export function useWorkbenchPanelWorkspace({
 		let previewRoot: PanelLayoutNode | null = null;
 		// The places outside the Tab's layout that take the Panel, such as a Tab row, hear it through
 		// the drop targets a content's drag reaches, on every frame, so a still pointer rests there; the
-		// ghost stands for the label.
+		// ghost stands for the label. The layout's preview rearranges its Panels beneath the pointer, so
+		// a place leaving the window ends the drag only once it goes on by itself.
 		let elsewhere: PointerDragCarrier | null = null;
 		const tick = () => {
 			if (view === null || elsewhere === null) return;

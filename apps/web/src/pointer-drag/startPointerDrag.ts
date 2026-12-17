@@ -14,8 +14,8 @@ const PRIMARY_BUTTON = 1;
  * a click. While the drag runs, `holder` keeps the pointer, the `grabbing` cursor shows everywhere,
  * the cargo's label follows the pointer, and the drop target under the pointer, found through
  * `elementFromPoint`, hears the drag on every frame. Every key belongs to the drag: the modifiers
- * reach the target, and Esc cancels, as the window losing focus or the browser taking the pointer
- * does. A release drops on a target that accepts, and the click the press would end in never arrives.
+ * reach the target, and Esc cancels, as the window losing focus, the browser taking the pointer, or
+ * the place under the pointer leaving the window does. A release drops on a target that accepts, and the click the press would end in never arrives.
  * `end`, when given, runs once a drag that `start` began is over, after its target heard the drop or
  * the leave, so a source can take down what it showed for the drag; it hears whether a target took a
  * drop, or the drag was cancelled or released where nothing takes it.

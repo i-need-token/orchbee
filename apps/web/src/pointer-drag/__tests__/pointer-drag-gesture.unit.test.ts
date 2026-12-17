@@ -270,6 +270,15 @@ describe('pointer drag', () => {
 		},
 		{ end: () => move(30, { buttons: 0 }), name: 'the button is up', releaseClicks: true },
 		{ end: () => press(30), name: 'the pointer presses again', releaseClicks: true },
+		{
+			end: () => {
+				zone.remove();
+				under = outside;
+				vi.advanceTimersToNextFrame();
+			},
+			name: 'the place under the pointer leaves the window',
+			releaseClicks: false,
+		},
 	])('cancels when $name', ({ end, releaseClicks }) => {
 		const { heard, target } = heardBy(() => true);
 		register(zone, target);

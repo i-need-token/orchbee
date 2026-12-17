@@ -58,6 +58,8 @@ export class PointerDragCarrier {
 	/** Where the label shows, as the options start it. */
 	private labelPlacement: PointerDragCarrierOptions['label'];
 	private readonly options: PointerDragCarrierOptions;
+	/** The place the pointer was over as the drag last followed it. */
+	private place: Element | null = null;
 	private target: PointerDropTarget | null = null;
 
 	public constructor(options: PointerDragCarrierOptions) {
@@ -106,21 +108,32 @@ export class PointerDragCarrier {
 		this.label.hidden = false;
 	}
 
-	/** Takes the keys held, which the target under the pointer hears at once. */
-	public hold(keys: KeyboardEvent): void {
+	/**
+	 * Takes the keys held, which the target under the pointer hears at once. Returns what `follow`
+	 * returns.
+	 */
+	public hold(keys: KeyboardEvent): boolean {
 		this.drag.modifiers = pointerDragModifiers(keys);
-		this.follow();
+		return this.follow();
 	}
 
-	/** Finds the target under the pointer and lets it hear the drag. */
-	public follow(): void {
+	/**
+	 * Finds the target under the pointer and lets it hear the drag. Returns whether the place the
+	 * pointer was over as the drag last followed it left the window since, as an Area another window
+	 * closed does: what the drag aimed at is gone, so a source that runs the drag to its end cancels it
+	 * then, as Escape does, rather than dropping it on whatever took that place.
+	 */
+	public follow(): boolean {
+		const left = this.place !== null && !this.place.isConnected;
 		const hit = dropTargetAt(this.options.ownerDocument, this.clientX, this.clientY, this.drag);
-		if (this.target !== null && this.target !== hit?.target) this.leave();
+		this.place = hit?.place ?? null;
+		const target = hit?.target ?? null;
+		if (this.target !== null && this.target !== target) this.leave();
 		let answer: boolean | 'copy' | 'forbidden' = false;
-		if (hit !== null) {
-			this.target = hit.target;
+		if (hit !== null && target !== null) {
+			this.target = target;
 			const point = { clientX: this.clientX, clientY: this.clientY, element: hit.element };
-			answer = hit.target.over(this.drag, point);
+			answer = target.over(this.drag, point);
 			this.accepted = answer === false || answer === 'forbidden' ? null : point;
 		}
 		refuseDragCursor(this.options.ownerDocument, answer === 'forbidden');
@@ -128,6 +141,7 @@ export class PointerDragCarrier {
 		this.label.hidden =
 			this.labelPlacement === 'never' ||
 			(this.labelPlacement === 'over-targets' && this.accepted === null);
+		return left;
 	}
 
 	/** Ends the drag with a drop on the target under the pointer, where it last accepted one. */
