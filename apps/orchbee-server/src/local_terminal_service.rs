@@ -325,11 +325,13 @@ impl LocalTerminalService {
         self.coordinator.lock().ok()?.workbench_revision()
     }
 
-    /// The record the Agent in `presentation`'s terminal writes now, located with `memory`: the
-    /// Session lock is held only to name the Agent's run, and the record is located outside it.
+    /// The record the Agent in `presentation`'s terminal writes now, or that of the conversation's
+    /// subagent `subagent`, located with `memory`: the Session lock is held only to name the
+    /// Agent's run, and the record is located outside it.
     pub(crate) fn agent_conversation(
         &self,
         presentation: &orchbee_workbench_protocol::TerminalPresentationId,
+        subagent: Option<&str>,
         memory: &mut crate::session_coordinator::RecordMemory,
     ) -> orchbee_workbench_protocol::AgentConversation {
         use orchbee_workbench_protocol::{AgentConversation, AgentConversationAbsence};
@@ -338,7 +340,7 @@ impl LocalTerminalService {
             Err(_) => Err(AgentConversationAbsence::NotFound),
         };
         match probe {
-            Ok(probe) => crate::session_coordinator::locate_conversation(&probe, memory),
+            Ok(probe) => crate::session_coordinator::locate_conversation(&probe, subagent, memory),
             Err(reason) => AgentConversation::Absent { reason },
         }
     }

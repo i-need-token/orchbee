@@ -16,6 +16,21 @@
 			}
 		},
 		{
+			"name": "conversation-request-subagent",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"subagentId": "8c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+				}
+			}
+		},
+		{
 			"name": "conversation-located-claude-code",
 			"direction": "response",
 			"document": {
@@ -238,6 +253,51 @@
 				}
 			},
 			"boundary": "schema"
+		},
+		{
+			"name": "conversation-request-subagent-empty",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"subagentId": ""
+				}
+			}
+		},
+		{
+			"name": "conversation-request-subagent-with-separator",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"subagentId": "..\\brain\\8c1d2e3f"
+				}
+			}
+		},
+		{
+			"name": "conversation-request-subagent-too-long",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"subagentId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+				}
+			}
 		},
 		{
 			"name": "conversation-located-without-directory-member",

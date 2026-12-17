@@ -5,6 +5,11 @@
 //! line of a Codex record, each bounded as the other sources bound them. A run the sources cannot
 //! tell apart from another names nothing.
 //!
+//! A stream may instead ask for a subagent of that conversation by the subagent's own identity,
+//! which only Antigravity records apart: its record is named only while the conversation the run
+//! writes now notes the subagent as its own, and is otherwise absent for the reason the
+//! conversation is, or not found.
+//!
 //! - Claude Code: the transcript its run table entry names, and the folder beside it that holds its
 //!   subagents' records and large tool results; before the first message there is none.
 //! - Codex: the newest record written since the run started among the user threads of the run's
@@ -26,7 +31,9 @@
 //!   conversation the session store names for the run's directory, created since the run started,
 //!   while its lock is held, and a run without one has not started only while such conversations
 //!   of the other runs hold every held lock. A lock created before the run started tells nothing,
-//!   since `/resume` holds an older lock again.
+//!   since `/resume` holds an older lock again. As a subagent starts, Antigravity notes it in its
+//!   conversation's folder as `.system_generated/subagents/<id>.json` and gives it a folder of its
+//!   own beside the conversation's, whose transcript is the subagent's record.
 
 use super::super::RunProbe;
 use super::{
@@ -84,16 +91,34 @@ pub(crate) struct ConversationRun {
     pub(crate) others: Vec<RunProbe>,
 }
 
-/// The record `run` writes now, or why none is named.
-pub(crate) fn locate(run: &ConversationRun, memory: &mut RecordMemory) -> AgentConversation {
+/// The record `run` writes now, or that of the subagent `subagent` of its conversation, or why
+/// none is named.
+pub(crate) fn locate(
+    run: &ConversationRun,
+    subagent: Option<&str>,
+    memory: &mut RecordMemory,
+) -> AgentConversation {
     let Some(home) = std::env::home_dir() else {
         return absent(Absence::NotFound);
     };
-    match run.probe.provider {
+    let conversation = match run.probe.provider {
         AgentResumeProvider::ClaudeCode => claude_code(&run.probe),
         AgentResumeProvider::Codex => codex(&home, &run.probe, memory),
         AgentResumeProvider::Antigravity => antigravity(&home, run),
         _ => absent(Absence::UnsupportedAgent),
+    };
+    match (subagent, conversation) {
+        (None, conversation) => conversation,
+        (
+            Some(subagent),
+            AgentConversation::Located {
+                provider: Provider::Antigravity,
+                conversation_id,
+                ..
+            },
+        ) => antigravity_subagent(&home, &conversation_id, subagent),
+        (Some(_), AgentConversation::Absent { reason }) => absent(reason),
+        (Some(_), AgentConversation::Located { .. }) => absent(Absence::NotFound),
     }
 }
 
@@ -126,11 +151,7 @@ fn located(
             })
             .map(str::to_owned)
     };
-    let identity = (1..=MAXIMUM_AGENT_CONVERSATION_ID_BYTES).contains(&id.len())
-        && id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
-    if !identity {
+    if !identity(id) {
         return absent(Absence::NotFound);
     }
     let record = carried(record);
@@ -150,6 +171,15 @@ fn located(
         },
         _ => absent(Absence::NotFound),
     }
+}
+
+/// Whether `id` is a conversation identity the Panel Agent protocol carries, which names no other
+/// folder as a path's part.
+fn identity(id: &str) -> bool {
+    (1..=MAXIMUM_AGENT_CONVERSATION_ID_BYTES).contains(&id.len())
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
 fn claude_code(probe: &RunProbe) -> AgentConversation {
@@ -242,6 +272,27 @@ fn antigravity(home: &Path, run: &ConversationRun) -> AgentConversation {
     let folder = root.join("brain").join(&id);
     match antigravity_transcripts(&folder).find(|record| record.is_file()) {
         Some(record) => located(Provider::Antigravity, &id, &record, Some(&folder)),
+        None => absent(Absence::NotStarted),
+    }
+}
+
+/// The record of `subagent` while the Antigravity conversation `parent` notes it as its own.
+fn antigravity_subagent(home: &Path, parent: &str, subagent: &str) -> AgentConversation {
+    if !identity(subagent) || subagent == parent {
+        return absent(Absence::NotFound);
+    }
+    let brain = home.join(".gemini").join("antigravity-cli").join("brain");
+    let noted = brain
+        .join(parent)
+        .join(".system_generated")
+        .join("subagents")
+        .join(format!("{subagent}.json"));
+    if !noted.is_file() {
+        return absent(Absence::NotFound);
+    }
+    let folder = brain.join(subagent);
+    match antigravity_transcripts(&folder).find(|record| record.is_file()) {
+        Some(record) => located(Provider::Antigravity, subagent, &record, Some(&folder)),
         None => absent(Absence::NotStarted),
     }
 }

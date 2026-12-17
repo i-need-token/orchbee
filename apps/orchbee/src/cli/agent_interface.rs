@@ -1,8 +1,9 @@
 //! A development build's hidden check of the Agent interface actions: it carries one intent to the
-//! Agent in a terminal and prints the Server's answer, or, for `watch` and `watch-conversation`,
-//! prints what the terminal's `interface` or `conversation` stream answers as it changes, so an
-//! Agent version's interface can be tried before a Client offers it. No release accepts it, and it
-//! is outside the command surface.
+//! Agent in a terminal and prints the Server's answer, or, for `watch`, `watch-conversation` and
+//! `watch-subagent:<id>`, prints what the terminal's `interface` or `conversation` stream answers as
+//! it changes, the last for the record of that subagent of the conversation, so an Agent version's
+//! interface can be tried before a Client offers it. No release accepts it, and it is outside the
+//! command surface.
 
 use super::{Failure, FailureKind, Output, failure_output, query, results};
 use crate::invocation::{OutputFormat, Target};
@@ -21,13 +22,17 @@ const WATCH: Duration = Duration::from_secs(30);
 const POLL: Duration = Duration::from_millis(20);
 
 /// Carries `intent`, an intent's JSON, to the Agent in the terminal `target` names, and prints the
-/// Server's answer as JSON; `watch` and `watch-conversation` instead print, one JSON line each, the
-/// `interface` or `conversation` stream's answers for half a minute, with the milliseconds since it
-/// opened.
+/// Server's answer as JSON; `watch`, `watch-conversation` and `watch-subagent:<id>` instead print,
+/// one JSON line each, the `interface` or `conversation` stream's answers for half a minute, with
+/// the milliseconds since it opened.
 pub(crate) fn run(target: &str, intent: &str, locale: Locale) -> Output {
     let printed = match intent {
-        "watch" => watch(target, false),
-        "watch-conversation" => watch(target, true),
+        "watch" => watch(target, None),
+        "watch-conversation" => watch(target, Some(None)),
+        subagent if subagent.starts_with("watch-subagent:") => watch(
+            target,
+            Some(subagent.strip_prefix("watch-subagent:").map(str::to_owned)),
+        ),
         _ => submit(target, intent).and_then(|result| {
             let mut line = serde_json::to_vec(&result)
                 .map_err(|_| Failure::new(FailureKind::InternalFailure))?;
@@ -46,7 +51,9 @@ pub(crate) fn run(target: &str, intent: &str, locale: Locale) -> Output {
     }
 }
 
-fn watch(target: &str, conversation: bool) -> Result<Vec<u8>, Failure> {
+/// Watches the `interface` stream, or with `conversation` the `conversation` stream, of the
+/// conversation or of the subagent it names.
+fn watch(target: &str, conversation: Option<Option<String>>) -> Result<Vec<u8>, Failure> {
     let opened = Instant::now();
     let deadline = opened + WATCH;
     let (client, snapshot) = query::multiplexed_snapshot(deadline)?;
@@ -60,10 +67,12 @@ fn watch(target: &str, conversation: bool) -> Result<Vec<u8>, Failure> {
         protocol_version: snapshot.protocol_version,
         request_id: query::request_id()?,
         session_id: snapshot.session_id,
-        action: if conversation {
-            PanelAgentAction::Conversation { presentation_id }
-        } else {
-            PanelAgentAction::Interface { presentation_id }
+        action: match conversation {
+            Some(subagent_id) => PanelAgentAction::Conversation {
+                presentation_id,
+                subagent_id,
+            },
+            None => PanelAgentAction::Interface { presentation_id },
         },
     });
     let unavailable = |_| Failure::new(FailureKind::ServiceUnavailable);

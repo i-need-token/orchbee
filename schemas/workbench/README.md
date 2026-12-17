@@ -1277,7 +1277,11 @@ the Presentation ID and either `located`, with the provider (`claude-code`, `cod
 letters, digits, `-` and `_`, the record's absolute path on the terminal's machine and the folder
 that holds its parts or null, or `absent` with a closed reason: `no-agent`, `unsupported-agent`,
 `not-started` before the Agent's first message, `not-found`, `shared-directory` while another run
-of the same Agent works in the same folder, and `other-machine`. Each path is 1 to 4,096 UTF-8
+of the same Agent works in the same folder, and `other-machine`. With `subagentId`, a conversation
+ID of the same form, the outcome names the record of that subagent of the conversation the Agent
+writes now instead, with the subagent's own ID and folder, and only while the Agent's own files
+show that this conversation started it; otherwise it is `absent` with the conversation's reason, or
+`not-found`. Only Antigravity CLI keeps a subagent's record apart. Each path is 1 to 4,096 UTF-8
 bytes without NUL. The outcome carries no Workbench revision, so a State stream of it changes only
 when the Agent moves to another record or the reason changes. The Server answers it only on a
 stream that stays open, and only to a Client whose handshake answer lists the `client-server`

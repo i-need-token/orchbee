@@ -205,11 +205,15 @@ pub enum PanelAgentAction {
         presentation_id: TerminalPresentationId,
         expected_binding: PresentationBinding,
     },
-    /// The record the Agent in the Presentation's terminal writes now, which a Client follows
-    /// while it shows that conversation: a read the Server answers only while such a stream stays
-    /// open, and whose answer changes only when the Agent moves to another record.
+    /// The record the Agent in the Presentation's terminal writes now, or with `subagent_id` the
+    /// record of that subagent of the conversation, which a Client follows while it shows that
+    /// conversation: a read the Server answers only while such a stream stays open, and whose
+    /// answer changes only when the Agent moves to another record.
     Conversation {
         presentation_id: TerminalPresentationId,
+        /// A subagent the Agent's conversation started, by its own conversation identity.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        subagent_id: Option<String>,
     },
     /// Carries out one intent on the interface of the Agent in the Presentation's terminal, typing
     /// each key only while the screen still shows what it was decided on. Sent only to a Server
@@ -301,10 +305,16 @@ impl PanelAgentRequest {
                     Err(ContractError::InvalidDocument)
                 }
             }
+            PanelAgentAction::Conversation { subagent_id, .. } => {
+                if subagent_id.as_deref().is_none_or(conversation::valid_id) {
+                    Ok(())
+                } else {
+                    Err(ContractError::InvalidDocument)
+                }
+            }
             PanelAgentAction::ConfirmationChoose { .. }
             | PanelAgentAction::ConfirmationDecline { .. }
             | PanelAgentAction::CompletionAcknowledge { .. }
-            | PanelAgentAction::Conversation { .. }
             | PanelAgentAction::Interface { .. } => Ok(()),
             PanelAgentAction::InterfaceAct { intent, .. } => {
                 if intent.valid() {
@@ -731,11 +741,15 @@ impl PanelAgentResult {
                         } if presentation_id == actual && expected_binding == binding)
                         || shared_failure
                 }
-                PanelAgentAction::Conversation { presentation_id } => {
+                PanelAgentAction::Conversation {
+                    presentation_id,
+                    subagent_id,
+                } => {
                     matches!(&self.outcome, PanelAgentOutcome::Conversation {
                             presentation_id: actual,
-                            ..
-                        } if presentation_id == actual)
+                            conversation,
+                        } if presentation_id == actual
+                            && subagent_id.as_deref().is_none_or(|id| conversation.names(id)))
                         || shared_failure
                 }
                 PanelAgentAction::InterfaceAct {
