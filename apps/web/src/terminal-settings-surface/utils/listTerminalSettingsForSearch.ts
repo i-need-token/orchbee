@@ -159,6 +159,13 @@ export function listTerminalSettingsForSearch({
 					{ text: worktreePath },
 					messages.pageGroupWorktreeLocation,
 				])),
+		...(settings === null || !Object.hasOwn(settings.values, 'worktrees.base')
+			? []
+			: onPage('worktrees.base', [
+					entries.worktreeBase,
+					{ text: read('worktrees.base') ?? 'HEAD' },
+					messages.pageGroupWorktreeBase,
+				])),
 		...onPage('appearance.file_bar.position', [
 			entries.fileBarPosition,
 			choice('appearance.file_bar.position'),

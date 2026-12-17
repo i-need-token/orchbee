@@ -23,6 +23,7 @@ import { settingsFailureMessage } from '../../utils/settings-failure-message';
 import { SettingFailure } from '../setting-failure/SettingFailure';
 import { SettingsGroup } from '../settings-group/SettingsGroup';
 import { SettingsRow } from '../settings-row/SettingsRow';
+import { WorktreeBaseSetting } from './components/worktree-base-setting/WorktreeBaseSetting';
 import styles from './WorktreeSettings.module.css';
 
 /** The repository the example places, spelled as the Session's computer spells paths. */
@@ -50,7 +51,8 @@ interface WorktreeSettingsProps {
 /**
  * Where new worktrees go: one rule the Server fills in with each repository and branch, shown with
  * where it puts a branch of an example repository as the person types. Saving it retires the
- * earlier `worktrees.directory`, whose rule the field shows until then.
+ * earlier `worktrees.directory`, whose rule the field shows until then. Where their branches start
+ * follows it.
  */
 export function WorktreeSettings({ query, userSettings }: WorktreeSettingsProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
@@ -82,68 +84,73 @@ export function WorktreeSettings({ query, userSettings }: WorktreeSettingsProps)
 		void userSettings.edit(worktreePathChanges(snapshot, draft === '' ? null : draft));
 	};
 	return (
-		<SettingsGroup label={intl.formatMessage(terminalSettingsMessages.pageGroupWorktreeLocation)}>
-			<SettingsRow
-				description={intl.formatMessage(
-					terminalSettingsMessages.pageWorktreePathDescription,
-					VARIABLES,
-				)}
-				modified={isWorktreePathSet(snapshot)}
-				preview={
-					<div className={styles['example']}>
-						<span>
-							{intl.formatMessage(terminalSettingsMessages.pageWorktreePathExample, {
-								branch: EXAMPLE_BRANCH,
-								repository,
-							})}
-						</span>
-						<output data-refused={refusal !== null || example === null || undefined}>
-							{preview}
-						</output>
-					</div>
-				}
-				query={query}
-				setting={entry}
-				status={
-					<SettingFailure
-						message={failure === null ? null : intl.formatMessage(settingsFailureMessage(failure))}
-					/>
-				}
-				onRestore={
-					readOnly
-						? undefined
-						: () => {
-								void userSettings.edit(worktreePathChanges(snapshot, null));
+		<>
+			<SettingsGroup label={intl.formatMessage(terminalSettingsMessages.pageGroupWorktreeLocation)}>
+				<SettingsRow
+					description={intl.formatMessage(
+						terminalSettingsMessages.pageWorktreePathDescription,
+						VARIABLES,
+					)}
+					modified={isWorktreePathSet(snapshot)}
+					preview={
+						<div className={styles['example']}>
+							<span>
+								{intl.formatMessage(terminalSettingsMessages.pageWorktreePathExample, {
+									branch: EXAMPLE_BRANCH,
+									repository,
+								})}
+							</span>
+							<output data-refused={refusal !== null || example === null || undefined}>
+								{preview}
+							</output>
+						</div>
+					}
+					query={query}
+					setting={entry}
+					status={
+						<SettingFailure
+							message={
+								failure === null ? null : intl.formatMessage(settingsFailureMessage(failure))
 							}
-				}
-			>
-				<Input
-					aria-invalid={refusal === null ? undefined : true}
-					aria-label={label}
-					autoComplete='off'
-					className={styles['pattern']}
-					data-code-like='true'
-					readOnly={readOnly}
-					spellCheck={false}
-					value={draft}
-					onBlur={(event) => {
-						// Moving to Restore must not save a draft the user is discarding.
-						if (
-							event.relatedTarget instanceof HTMLButtonElement &&
-							event.currentTarget.closest('[data-settings-row]')?.contains(event.relatedTarget)
-						)
-							return;
-						commit();
-					}}
-					onChange={(event) => editor.change(event.currentTarget.value)}
-					onKeyDown={(event) => {
-						if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-							event.preventDefault();
-							event.currentTarget.blur();
-						}
-					}}
-				/>
-			</SettingsRow>
-		</SettingsGroup>
+						/>
+					}
+					onRestore={
+						readOnly
+							? undefined
+							: () => {
+									void userSettings.edit(worktreePathChanges(snapshot, null));
+								}
+					}
+				>
+					<Input
+						aria-invalid={refusal === null ? undefined : true}
+						aria-label={label}
+						autoComplete='off'
+						className={styles['pattern']}
+						data-code-like='true'
+						readOnly={readOnly}
+						spellCheck={false}
+						value={draft}
+						onBlur={(event) => {
+							// Moving to Restore must not save a draft the user is discarding.
+							if (
+								event.relatedTarget instanceof HTMLButtonElement &&
+								event.currentTarget.closest('[data-settings-row]')?.contains(event.relatedTarget)
+							)
+								return;
+							commit();
+						}}
+						onChange={(event) => editor.change(event.currentTarget.value)}
+						onKeyDown={(event) => {
+							if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+								event.preventDefault();
+								event.currentTarget.blur();
+							}
+						}}
+					/>
+				</SettingsRow>
+			</SettingsGroup>
+			<WorktreeBaseSetting query={query} userSettings={userSettings} />
+		</>
 	);
 }

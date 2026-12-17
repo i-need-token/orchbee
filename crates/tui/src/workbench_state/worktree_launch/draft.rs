@@ -390,6 +390,10 @@ impl<'a> WorktreeView<'a> {
             _ => "",
         }
     }
+    /// What a blank Base takes.
+    pub(crate) fn default_base(&self) -> &'a super::WorktreeDefaultBase {
+        &self.launcher.default_base
+    }
     pub(crate) fn source_path(&self) -> Option<&'a str> {
         match &self.launcher.phase {
             Phase::Draft(d) => Some(d.discovery.source.requested_path.as_str()),

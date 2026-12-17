@@ -173,6 +173,7 @@ pub(super) fn setting_value<'a>(
         Row::OpenLinks => {
             SettingsValue::Choice(SettingsChoice::OpenLinks(LinkOpening::spelled(text)))
         }
+        Row::WorktreeBase => SettingsValue::Text(text.unwrap_or("HEAD")),
         Row::LaunchProfiles => match values
             .launch_profiles
             .profiles

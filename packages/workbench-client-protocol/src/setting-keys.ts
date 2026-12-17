@@ -5,6 +5,7 @@ import {
 	type WorkbenchAgentStartProvider,
 } from './agent-launch-settings';
 import { worktreePathPatternRefusal } from './worktree-path-pattern';
+import { WorktreeReferenceSchema } from './worktree-reference';
 
 /**
  * The settings registry's key table, mirrored from `schemas/workbench/v1/setting-keys-v1.json`,
@@ -468,6 +469,19 @@ export const SETTING_KEY_TABLE = {
 			category: 'worktrees',
 			group: 'location',
 			page: false,
+		},
+		{
+			path: 'worktrees.base',
+			type: 'text',
+			maximumBytes: 1024,
+			default: null,
+			scope: 'server',
+			owner: 'session',
+			clients: 'both',
+			effect: 'immediate',
+			category: 'worktrees',
+			group: 'base',
+			page: true,
 		},
 		{
 			path: 'worktrees.repositories',
@@ -1201,6 +1215,7 @@ function isSettingValue<Key extends SettingKey>(
 		case 'text':
 			if (!text(value, definition.maximumBytes)) return false;
 			if (key === 'worktrees.path') return worktreePathPatternRefusal(value) === null;
+			if (key === 'worktrees.base') return WorktreeReferenceSchema.safeParse(value).success;
 			return (
 				key !== 'agents.quota_resume.prompt' ||
 				(/\P{White_Space}/u.test(value) &&

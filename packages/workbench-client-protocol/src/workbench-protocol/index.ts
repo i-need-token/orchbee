@@ -41,7 +41,6 @@ export {
 	parseWorkbenchResponse,
 } from './workbench-parsing';
 export { WorkbenchLaunchSelectionSchema } from './workbench-terminal-launch-contract';
-export { WorktreeReferenceSchema } from './workbench-worktree-contract';
 /** Parses what a window shows of a Workspace into the view its Client view read answers. */
 export { ClientWorkspaceViewSchema } from './workbench-client-workspace-view-contract';
 export type {

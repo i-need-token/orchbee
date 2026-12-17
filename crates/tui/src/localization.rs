@@ -118,7 +118,7 @@ pub(crate) use shell::{
 };
 pub use worktree_launch::WorktreeNotice;
 pub(crate) use worktree_launch::{
-    WorktreeDiscarded, WorktreeFieldError, WorktreeMode, WorktreeStage,
+    WorktreeDefaultBase, WorktreeDiscarded, WorktreeFieldError, WorktreeMode, WorktreeStage,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

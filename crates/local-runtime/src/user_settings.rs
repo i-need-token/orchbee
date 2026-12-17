@@ -41,7 +41,9 @@ pub use keys::{
     CommandSize, CustomCommand, CustomCommandAction, CustomCommandEntry, KeyChord, KeyOverride,
     KeySettings, KeyTrigger, trigger_label,
 };
-use orchbee_workbench_protocol::{UserSettingsValues, WorkbenchDirectoryPath, WorktreePathPattern};
+use orchbee_workbench_protocol::{
+    UserSettingsValues, WorkbenchDirectoryPath, WorktreePathPattern, WorktreeReference,
+};
 pub use reference::{
     DefaultActionBindings, default_user_settings_toml, default_user_settings_toml_with_actions,
 };
@@ -96,6 +98,9 @@ pub struct UserSettings {
     /// [`Self::worktree_path`] with a leading `~` resolved to the home folder: the pattern a
     /// create without a path of its own follows.
     pub worktree_destination: WorktreePathPattern,
+    /// Where a new branch starts when neither the create nor its repository names a base. A
+    /// repository may lack it, so it never makes a create fail.
+    pub worktree_base: Option<WorktreeReference>,
     pub worktree_repositories: Vec<WorktreeRepository>,
     /// Whether the Server may offer to answer an Agent's routine confirmations
     /// (`agents.auto_allow.offer`). No settings page shows it: a person's "no" to an offer turns
@@ -215,6 +220,7 @@ impl Default for UserSettings {
             cwd: None,
             worktree_path: WorktreePathPattern::default_pattern(),
             worktree_destination: WorktreePathPattern::default_pattern(),
+            worktree_base: None,
             worktree_repositories: Vec::new(),
             auto_allow_offer: true,
             values: UserSettingsValues::default(),
@@ -654,6 +660,9 @@ fn parse_table(
     parse_appearance(&mut fields, &mut settings);
     parse_terminal(&mut fields, &mut settings, base, env);
     parse_worktree_path(&mut fields, &mut settings, base, env);
+    settings.worktree_base = fields
+        .text("worktrees.base")
+        .and_then(|text| WorktreeReference::parse(&text).ok());
     if let Some(value) = fields.value("worktrees.repositories") {
         match worktrees::parse(value, base, env) {
             Ok(repositories) => settings.worktree_repositories = repositories,

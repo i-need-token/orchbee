@@ -28,6 +28,8 @@ pub enum Row {
     RestoreTerminals,
     /// Where new worktrees go (`worktrees.path`), shown with an example of where it puts one.
     WorktreePath,
+    /// Where a new worktree's branch starts when its create names no base (`worktrees.base`).
+    WorktreeBase,
     Reminders,
     CompletionReminders,
     CompletionThreshold,
@@ -455,6 +457,12 @@ impl Row {
                     "新工作树的位置，{repo} 和 {branch} 会被替换。",
                 )
                 .key("worktrees.path", KeyControl::Text),
+            Self::WorktreeBase => row("Default base", "默认起点")
+                .described(
+                    "For example main. Repositories without it use HEAD.",
+                    "例如 main。没有它的仓库使用 HEAD。",
+                )
+                .key("worktrees.base", KeyControl::Text),
             Self::PrefixKey => row("Prefix key", "前缀键")
                 .described(
                     "Press it first, then a command key.",
@@ -627,6 +635,7 @@ impl Row {
             Self::WorktreePath => {
                 Some(orchbee_workbench_protocol::MAXIMUM_WORKTREE_PATH_PATTERN_BYTES)
             }
+            Self::WorktreeBase => Some(1024),
             Self::AgentArguments(_) => Some(MAXIMUM_AGENT_ARGUMENT_INPUT_BYTES),
             Self::MachineName => Some(crate::machines::LABEL_LIMIT),
             // A custom color's `#rrggbb`.

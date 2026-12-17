@@ -1940,7 +1940,19 @@ export const workbenchMessages = defineMessages({
 	worktreeFormBaseDefault: {
 		id: 'workbench.worktrees.form.baseDefault',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.baseDefault'],
-		description: 'Placeholder for the base used when the New Worktree form leaves it blank.',
+		description:
+			'Placeholder of a blank Base while the form cannot tell which default the repository has.',
+	},
+	worktreeFormBaseNamed: {
+		id: 'workbench.worktrees.form.baseNamed',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.baseNamed'],
+		description:
+			'Placeholder of a blank Base: the default base from Settings, or HEAD in a repository without it.',
+	},
+	worktreeFormBaseSettings: {
+		id: 'workbench.worktrees.form.baseSettings',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.baseSettings'],
+		description: 'Opens the default base setting in Settings.',
 	},
 	worktreeFormBaseInvalid: {
 		id: 'workbench.worktrees.form.baseInvalid',

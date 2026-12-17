@@ -1,4 +1,4 @@
-import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import { useOrchbeeIntl, workbenchMessages, type IntlShape } from '@orchbee/i18n';
 import {
 	Button,
 	Dialog,
@@ -13,6 +13,7 @@ import {
 	WorkbenchDirectoryPathSchema,
 	WorktreeReferenceSchema,
 	worktreePathExample,
+	type SettingsSnapshot,
 } from '@orchbee/workbench-client-protocol';
 import {
 	useId,
@@ -23,8 +24,16 @@ import {
 	type RefObject,
 } from 'react';
 
-import { readWorktreePath, type UserSettingsControl } from '../../../user-settings';
-import type { WorkbenchWorktreeFormAnswer } from '../../types/workbench-worktree-form';
+import {
+	isSettingSet,
+	readSetting,
+	readWorktreePath,
+	type UserSettingsControl,
+} from '../../../user-settings';
+import type {
+	WorkbenchWorktreeFormAnswer,
+	WorkbenchWorktreeSettingId,
+} from '../../types/workbench-worktree-form';
 import { ResourceDialogForm } from '../resource-dialog-form/ResourceDialogForm';
 import { ResourceDialogFooter } from '../resource-dialog-footer/ResourceDialogFooter';
 import { ResourceDialogHeader } from '../resource-dialog-header/ResourceDialogHeader';
@@ -42,7 +51,8 @@ interface WorkbenchWorktreeFormDialogProps {
 	readonly finalFocus?: (() => HTMLElement | null) | undefined;
 	/** Cancel, Escape, the close button and the backdrop. */
 	readonly onCancel: () => void;
-	readonly onOpenLocationSetting?: (() => void) | undefined;
+	/** Opens Settings at one of the form's defaults. */
+	readonly onOpenSetting?: ((settingId: WorkbenchWorktreeSettingId) => void) | undefined;
 	readonly visible?: boolean;
 	readonly onSubmit: (answer: WorkbenchWorktreeFormAnswer) => void;
 	/** The repository's main checkout, once Git reports it; until then the location shows the rule. */
@@ -60,6 +70,19 @@ function refusal(text: string): Refusal | null {
 }
 
 /**
+ * What a blank Base takes. Only the Server matches a repository with the base its own settings
+ * name, so the placeholder stays general while there are any.
+ */
+function defaultBase(intl: IntlShape, snapshot: SettingsSnapshot | null): string {
+	if (snapshot === null || isSettingSet(snapshot, 'worktrees.repositories'))
+		return intl.formatMessage(workbenchMessages.worktreeFormBaseDefault);
+	const base = readSetting(snapshot, 'worktrees.base');
+	return base === null
+		? 'HEAD'
+		: intl.formatMessage(workbenchMessages.worktreeFormBaseNamed, { base });
+}
+
+/**
  * Defaults come from the Session at creation time. Only explicit overrides leave the form. The
  * location line shows where the checkout goes as the person types: the exact folder they gave, or
  * the one `worktrees.path` gives this repository and branch.
@@ -68,7 +91,7 @@ export function WorkbenchWorktreeFormDialog({
 	branch: initialBranch,
 	finalFocus,
 	onCancel,
-	onOpenLocationSetting,
+	onOpenSetting,
 	onSubmit,
 	repositoryRoot,
 	visible = true,
@@ -124,6 +147,7 @@ export function WorkbenchWorktreeFormDialog({
 	const field = (
 		name: FieldName,
 		{
+			action,
 			help,
 			id,
 			input,
@@ -132,6 +156,7 @@ export function WorkbenchWorktreeFormDialog({
 			setValue,
 			value,
 		}: {
+			readonly action?: ReactNode;
 			readonly help?: string | undefined;
 			readonly id: string;
 			readonly input: RefObject<HTMLInputElement | null>;
@@ -172,9 +197,19 @@ export function WorkbenchWorktreeFormDialog({
 					onChange={(event) => setValue(event.currentTarget.value)}
 				/>
 				{description}
+				{action === undefined || action === null ? null : <div>{action}</div>}
 			</Field>
 		);
 	};
+
+	const settingLink = (settingId: WorkbenchWorktreeSettingId, label: string): ReactNode =>
+		onOpenSetting === undefined ||
+		snapshot === null ||
+		!Object.hasOwn(snapshot.values, settingId) ? null : (
+			<Button variant='link' size='xs' type='button' onClick={() => onOpenSetting(settingId)}>
+				{label}
+			</Button>
+		);
 
 	// Leave the draft mounted while Settings owns focus.
 	if (!visible) return null;
@@ -233,10 +268,9 @@ export function WorkbenchWorktreeFormDialog({
 									{intl.formatMessage(workbenchMessages.worktreeFormLocation, { path: location })}
 								</FieldDescription>
 							)}
-							{onOpenLocationSetting === undefined || pattern === null ? null : (
-								<Button variant='link' size='xs' type='button' onClick={onOpenLocationSetting}>
-									{intl.formatMessage(workbenchMessages.worktreeFormLocationSettings)}
-								</Button>
+							{settingLink(
+								'worktrees.path',
+								intl.formatMessage(workbenchMessages.worktreeFormLocationSettings),
 							)}
 						</div>
 					)}
@@ -259,10 +293,14 @@ export function WorkbenchWorktreeFormDialog({
 						</summary>
 						<div className={styles['fields']}>
 							{field('base', {
+								action: settingLink(
+									'worktrees.base',
+									intl.formatMessage(workbenchMessages.worktreeFormBaseSettings),
+								),
 								id: baseId,
 								input: baseInput,
 								label: intl.formatMessage(workbenchMessages.worktreeFormBase),
-								placeholder: intl.formatMessage(workbenchMessages.worktreeFormBaseDefault),
+								placeholder: defaultBase(intl, snapshot),
 								setValue: setBase,
 								value: base,
 							})}

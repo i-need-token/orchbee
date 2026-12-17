@@ -132,8 +132,9 @@ pub(crate) struct Confirmed {
 }
 /// The keys whose rows show only while the Server publishes them, as an older Session's Server
 /// does not.
-const PUBLISHED_ROWS: [&str; 9] = [
+const PUBLISHED_ROWS: [&str; 10] = [
     "worktrees.path",
+    "worktrees.base",
     crate::link_opening::KEY,
     "agents.web_pages",
     "agents.auto_allow.claude",
@@ -174,6 +175,7 @@ impl Confirmed {
                     "worktrees.path",
                     worktree_path(snapshot, text).map(SettingScalar::Text),
                 ),
+                ("worktrees.base", scalar("worktrees.base")),
                 (crate::link_opening::KEY, scalar(crate::link_opening::KEY)),
                 ("agents.web_pages", scalar("agents.web_pages")),
             ],

@@ -1580,7 +1580,7 @@ font, padding, opacity, Option, selection-copy, link-opening and blank-row keys,
 on that Client's machine.
 `Server` keys describe what the Server does (`appearance.file_bar.position`, the File Bar's side in
 a Workspace it creates, `terminal.new_cwd`, `scrollback_bytes`, `restore_after_restart`, the
-launch profiles and default profile, `worktrees.path`, `worktrees.directory`, `worktrees.repositories`, `agents.auto_allow.claude`,
+launch profiles and default profile, `worktrees.path`, `worktrees.directory`, `worktrees.base`, `worktrees.repositories`, `agents.auto_allow.claude`,
 `agents.auto_allow.codex`, `agents.auto_allow.gemini`, `agents.auto_allow.opencode`,
 `agents.auto_allow.offer`, `agents.web_pages`, `update.channel`, `update.automatic`) and are read
 from the attached Server's file. With a local Server both are the same file.
@@ -1701,6 +1701,7 @@ every key's purpose, allowed values and default.
 | `[[terminal.profiles.<platform>]]` `id`, `name`, `kind`, `login`, `executable`, `arguments` | only the built-in profile        | Terminal / Profiles                  |
 | `worktrees.path`                                                                            | `"../{repo}-worktrees/{branch}"` | Worktrees / Location                 |
 | `worktrees.directory` (earlier form of `worktrees.path`)                                    | unset                            | file only                            |
+| `worktrees.base`                                                                            | unset (`HEAD`)                   | Worktrees / Base                     |
 | `[[worktrees.repositories]]` `root`, `base`, `after_create`                                 | no repository defaults           | file only                            |
 | `notifications.agent_reminder`                                                              | `"never"`                        | Notifications / When                 |
 | `notifications.completion_reminder`                                                         | `"never"`                        | Notifications / When                 |
