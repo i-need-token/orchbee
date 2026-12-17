@@ -1,0 +1,167 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "tab-set-start-if-idle-leave-confirmed",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.tab-set-close",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabIds": ["00000000000000000000000000000011", "00000000000000000000000000000012"],
+					"expectedRevision": "7",
+					"condition": "if-idle",
+					"leaveConfirmed": true
+				}
+			}
+		},
+		{
+			"name": "tab-set-rejected-page-unsaved",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.tab-set-close.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "rejected",
+					"revision": "8",
+					"reason": "page-unsaved"
+				}
+			}
+		},
+		{
+			"name": "workspace-group-start-leave-confirmed",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.workspace-group-close",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": "00000000000000000000000000000004",
+					"leaveConfirmed": true
+				}
+			}
+		},
+		{
+			"name": "workspace-group-unavailable-page-unsaved",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.workspace-group-close.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "unavailable",
+					"reason": "page-unsaved"
+				}
+			}
+		},
+		{
+			"name": "worktree-remove-leave-confirmed",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "remove",
+						"workspaceId": "00000000000000000000000000000005",
+						"force": true,
+						"trustRepository": false,
+						"leaveConfirmed": true
+					}
+				}
+			}
+		},
+		{
+			"name": "worktree-unavailable-page-unsaved",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "unavailable",
+					"reason": "page-unsaved"
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "tab-set-start-null-leave-confirmed",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.tab-set-close",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabIds": ["00000000000000000000000000000011"],
+					"expectedRevision": "7",
+					"condition": "confirmed",
+					"leaveConfirmed": null
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "workspace-group-start-leave-confirmed-text",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.workspace-group-close",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": "00000000000000000000000000000004",
+					"leaveConfirmed": "yes"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "worktree-remove-null-leave-confirmed",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "remove",
+						"workspaceId": "00000000000000000000000000000005",
+						"force": true,
+						"trustRepository": false,
+						"leaveConfirmed": null
+					}
+				}
+			},
+			"boundary": "schema"
+		}
+	]
+}
