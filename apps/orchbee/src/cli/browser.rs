@@ -4,6 +4,7 @@
 
 mod address;
 mod change;
+pub(crate) mod desktop;
 mod listing;
 mod open;
 mod operations;

@@ -801,6 +801,8 @@ pub(crate) enum Request {
     DesktopMachines,
     /// This computer's Sessions for the desktop window's Session switcher, over pipes.
     DesktopSessions,
+    /// The Session's page host for the desktop window's Main, over pipes.
+    DesktopPages,
     /// A development build's hidden check of one intent on the Agent in a terminal.
     AgentInterface {
         target: String,

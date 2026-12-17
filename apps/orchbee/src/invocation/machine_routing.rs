@@ -54,6 +54,11 @@ pub(super) fn parse(tokens: Vec<String>) -> Result<SelectedRequest, ParseFailure
             Request::DesktopSessions,
             Availability::Portable,
         ),
+        (
+            &["--desktop-pages"],
+            Request::DesktopPages,
+            Availability::Portable,
+        ),
     ] {
         if let [only] = tokens.as_slice()
             && spellings.contains(&only.as_str())

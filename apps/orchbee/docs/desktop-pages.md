@@ -1,0 +1,52 @@
+# Desktop pages process
+
+The desktop window hosts its Session's web pages through `orchbee --desktop-pages`, which its Main
+starts with pipes while the window holds a web page or a Peek, and ends ten seconds after the last.
+Like the [machines process](machines.md#desktop-machines-process), it is an internal pairing of one
+build, so its name carries no version and a release may change it. Main starts it with
+`ORCHBEE_SESSION` naming the window's Session where Desktop names one, and without an inherited
+`ORCHBEE_RUNTIME_SCOPE`. A switch to another Session ends it, and Main starts one for that Session
+once the window holds its pages; one that ends on its own starts again while the window still
+holds pages, a second later, then twice as long each time up to 30 seconds, until one becomes the
+page host.
+
+Once Main names its own process, the process joins the Session's running Server, starting none,
+and asks again a second later, then twice as long each time up to eight seconds, until it can. It
+attaches as the Session's page host with `workbench.page-host` `attach` (OBWP 91/92) on a State
+stream, naming Main's process, so that the Server knows the window runs while that process does. A
+refusal, such as `busy` while another Desktop hosts the Session's pages, asks again on a new stream
+two seconds later, and a lost connection makes a new one. Main's lines become the Server's requests one at a time, in Main's
+order, each answered within ten seconds or given up; a refusal is a diagnostic on standard error,
+which names no page's content.
+
+Every line is one UTF-8 JSON object ended by LF with `"version": 1`; a line of another shape,
+version or kind is dropped with a diagnostic on standard error and never ends the process. Main's
+lines are at most the longest page host request and 64 KiB more, which a screenshot's answer
+needs, and a longer one is discarded up to its LF. Its standard input ending ends it once its
+requests are answered, within one second.
+
+| From    | `kind`            | Members                                                                     | Meaning                                                                                                                                                                                                                                                                                                                                 |
+| ------- | ----------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Main    | `desktop`         | `processId`                                                                 | Main's own process, which the process names when it attaches; it connects only after this line                                                                                                                                                                                                                                          |
+| Main    | `report`          | `contentId`, `state`, `confirmsLeaving`, `debugConnection`, `peek`, `shows` | What a page of the window is now. Its state, whether it confirms leaving and whether a debug connection is open go as `report` when they change; once it is ready, the address and title it shows (`shows`, `{title, url}`, or null without a page instance) go as `content.web.update` for a content and `update-peek` for a Peek page |
+| Main    | `forget`          | `contentId`                                                                 | The content left the window's pages                                                                                                                                                                                                                                                                                                     |
+| Main    | `answer`          | `operationId`, `outcome`, `raised`                                          | How a handed-over operation ended; one past the protocol's bounds is answered `failed` with `unavailable`                                                                                                                                                                                                                               |
+| Main    | `unloaded`        | `unloadId`, `unloaded`                                                      | Whether the page left for a handed-over unload                                                                                                                                                                                                                                                                                          |
+| Main    | `reloaded`        | `reloadId`                                                                  | The page loaded again for a handed-over reload                                                                                                                                                                                                                                                                                          |
+| Main    | `register-peek`   | `request`, `clientId`, `url`, `machine`, `profile`, `opener`                | The window opens a Peek, under a number from 1 to 2⁵³ − 1 that the answer repeats; it waits up to ten seconds for the process to become the page host                                                                                                                                                                                   |
+| Main    | `end-peek`        | `contentId`                                                                 | A Peek page the Server named ended without entering the layout                                                                                                                                                                                                                                                                          |
+| Main    | `detach`          | `reason`                                                                    | The window leaves the Session, `session-switched` or `quitting`, which the Server records; the process attaches no more                                                                                                                                                                                                                 |
+| Process | `host`            | `attached`                                                                  | It became the page host, or stopped being it; the Server then ended the Peek pages it named and every operation it handed over                                                                                                                                                                                                          |
+| Process | `operation`       | `operationId`, `contentId`, `operator`, `timeoutMs`, `operation`            | An operation the inbox handed over, once                                                                                                                                                                                                                                                                                                |
+| Process | `withdraw`        | `operationId`                                                               | The operation left the inbox before Main answered it: Main stops it and answers nothing                                                                                                                                                                                                                                                 |
+| Process | `unload`          | `unloadId`, `contentId`                                                     | Run the page's leave check and unload it                                                                                                                                                                                                                                                                                                |
+| Process | `reload`          | `reloadId`, `contentId`                                                     | Load an unloaded page again where the window shows it                                                                                                                                                                                                                                                                                   |
+| Process | `peek-registered` | `request`, `contentId`, `profile`                                           | The Server named the Peek's page and settled its profile                                                                                                                                                                                                                                                                                |
+| Process | `peek-refused`    | `request`                                                                   | The Server named no page, did not answer in time, or the process stopped being the page host first                                                                                                                                                                                                                                      |
+
+The members of `report`, `answer`, `register-peek`, `operation`, `unload` and `reload` keep the
+shapes `workbench.page-host` gives them in the [Workbench protocol](../../../schemas/workbench/README.md).
+A title the Workbench keeps has no line breaks or control characters, so each becomes a space, and
+it is cut at 512 characters; an address that is not an absolute `http` or `https` address is left
+out. After the process attaches again, it reports every page again, and the address and title go
+only when they changed.

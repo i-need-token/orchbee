@@ -1,0 +1,499 @@
+//! The page host's side of the Session's Server: one promoted connection, the attach stream that
+//! hands over the inbox, and the requests Main's lines become, sent one at a time in Main's order,
+//! so the Server takes each page's reports and answers in the order the page made them.
+
+use crate::{
+    cli::query,
+    local_client::{LocalClient, LocalClientOrigin, StreamEvent, Subscription},
+    workbench_client::UiWakeup,
+};
+use orchbee_workbench_protocol::{
+    PageHostAction, PageHostDeparture, PageHostInbox, PageHostOperation, PageHostOutcome,
+    PageHostReload, PageHostRequest, PageHostUnload, PageOperationFailure, PageOperationOutcome,
+    PageRaised, ProtocolVersion, SessionId, StreamMode, WebContentProfile, WorkbenchAction,
+    WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchContentId, WorkbenchRequest,
+    WorkbenchRequestId, WorkbenchResponse, WorkbenchRevision, read_workbench_response,
+};
+use std::{
+    collections::{BTreeSet, VecDeque},
+    io::Cursor,
+    num::NonZeroU32,
+    time::{Duration, Instant},
+};
+
+/// How long the Session's Server may take to admit the connection and give its snapshot.
+const CONNECT: Duration = Duration::from_secs(5);
+/// How long one request may take before the next goes; a Peek page it asked for is refused then.
+const REQUEST: Duration = Duration::from_secs(10);
+/// How long the process waits before it asks again to attach after the Server refused it.
+const REATTACH: Duration = Duration::from_secs(2);
+
+/// What the Server hands Main, and what became of Main's Peek pages.
+pub(super) enum Event {
+    /// The process became the Session's page host, or stopped being it, when the Server ended the
+    /// Peek pages it registered and forgot its reports.
+    Hosting(bool),
+    Operation(PageHostOperation),
+    /// An operation Main was handed left the inbox before Main answered it, so Main stops it.
+    Withdraw(WorkbenchRequestId),
+    Unload(PageHostUnload),
+    Reload(PageHostReload),
+    /// The Server named Main's Peek page `request`, or named none.
+    Peek {
+        request: u64,
+        named: Option<(WorkbenchContentId, WebContentProfile)>,
+    },
+}
+
+/// What a request's answer means to Main.
+#[derive(Clone, Copy)]
+pub(super) enum Purpose {
+    /// Main waits for nothing; a refusal is only a diagnostic.
+    Plain,
+    /// Main's Peek page `request`, which the answer names.
+    Peek(u64),
+}
+
+struct Queued {
+    request: WorkbenchRequest,
+    request_id: WorkbenchRequestId,
+    purpose: Purpose,
+}
+
+struct Sending {
+    stream: Subscription,
+    request_id: WorkbenchRequestId,
+    purpose: Purpose,
+    until: Instant,
+}
+
+/// The attach stream, and the inbox entries Main was handed from it.
+struct Attachment {
+    request_id: WorkbenchRequestId,
+    stream: Subscription,
+    hosting: bool,
+    /// When an attach the Server refused asks again on a new stream.
+    again: Option<Instant>,
+    operations: BTreeSet<WorkbenchRequestId>,
+    /// The operations of the inbox Main answered, which leave it without being withdrawn.
+    answered: BTreeSet<WorkbenchRequestId>,
+    unloads: BTreeSet<WorkbenchRequestId>,
+    reloads: BTreeSet<WorkbenchRequestId>,
+}
+
+impl Attachment {
+    /// Hands Main the inbox's entries it was not handed yet; an entry leaves the inbox once
+    /// answered or once the Server gave up on it.
+    fn hand_over(&mut self, inbox: PageHostInbox, events: &mut Vec<Event>) {
+        let mut operations = BTreeSet::new();
+        for operation in inbox.operations {
+            operations.insert(operation.operation_id.clone());
+            if !self.operations.contains(&operation.operation_id) {
+                events.push(Event::Operation(operation));
+            }
+        }
+        for left in self.operations.difference(&operations) {
+            if !self.answered.contains(left) {
+                events.push(Event::Withdraw(left.clone()));
+            }
+        }
+        self.answered
+            .retain(|answered| operations.contains(answered));
+        self.operations = operations;
+        let mut unloads = BTreeSet::new();
+        for unload in inbox.unloads {
+            unloads.insert(unload.unload_id.clone());
+            if !self.unloads.contains(&unload.unload_id) {
+                events.push(Event::Unload(unload));
+            }
+        }
+        self.unloads = unloads;
+        let mut reloads = BTreeSet::new();
+        for reload in inbox.reloads {
+            reloads.insert(reload.reload_id.clone());
+            if !self.reloads.contains(&reload.reload_id) {
+                events.push(Event::Reload(reload));
+            }
+        }
+        self.reloads = reloads;
+    }
+
+    /// The process stopped being the page host: what the Server handed it is gone with that.
+    fn leave(&mut self, events: &mut Vec<Event>) {
+        if !self.hosting {
+            return;
+        }
+        self.hosting = false;
+        self.operations.clear();
+        self.answered.clear();
+        self.unloads.clear();
+        self.reloads.clear();
+        events.push(Event::Hosting(false));
+    }
+}
+
+pub(super) struct Host {
+    /// Holds the promoted connection's carrier.
+    _client: LocalClient,
+    origin: LocalClientOrigin,
+    session_id: SessionId,
+    /// The revision the connection's snapshot had, which a page host's update only names.
+    revision: WorkbenchRevision,
+    desktop: NonZeroU32,
+    wakeup: UiWakeup,
+    attachment: Option<Attachment>,
+    queue: VecDeque<Queued>,
+    sending: Option<Sending>,
+    /// The attach stream ended, so a new connection has to be made.
+    lost: bool,
+    /// The window left the Session, so the process never attaches again.
+    departed: bool,
+}
+
+impl Host {
+    /// Joins the Session's running Server, starting none, and asks to become its page host for
+    /// the Desktop whose main process is `desktop`.
+    pub(super) fn connect(desktop: NonZeroU32, wakeup: UiWakeup) -> Option<Self> {
+        let (client, snapshot) = query::stream_snapshot(Instant::now() + CONNECT, None).ok()?;
+        let client = client.into_multiplexed().ok()?;
+        let origin = client.origin();
+        let mut host = Self {
+            _client: client,
+            origin,
+            session_id: snapshot.session_id,
+            revision: snapshot.revision,
+            desktop,
+            wakeup,
+            attachment: None,
+            queue: VecDeque::new(),
+            sending: None,
+            lost: false,
+            departed: false,
+        };
+        host.attach();
+        (!host.lost).then_some(host)
+    }
+
+    fn attach(&mut self) {
+        let Ok(request_id) = query::request_id() else {
+            self.lost = true;
+            return;
+        };
+        let request = WorkbenchRequest::PageHost(PageHostRequest {
+            protocol_version: ProtocolVersion,
+            request_id: request_id.clone(),
+            session_id: self.session_id.clone(),
+            action: PageHostAction::Attach {
+                desktop_process_id: self.desktop,
+            },
+        });
+        match self.origin.subscribe(&request, StreamMode::State) {
+            Ok(stream) => {
+                let wakeup = self.wakeup.clone();
+                stream.on_ready(move || wakeup.signal());
+                self.attachment = Some(Attachment {
+                    request_id,
+                    stream,
+                    hosting: false,
+                    again: None,
+                    operations: BTreeSet::new(),
+                    answered: BTreeSet::new(),
+                    unloads: BTreeSet::new(),
+                    reloads: BTreeSet::new(),
+                });
+            }
+            Err(_) => self.lost = true,
+        }
+    }
+
+    pub(super) fn hosting(&self) -> bool {
+        self.attachment
+            .as_ref()
+            .is_some_and(|attachment| attachment.hosting)
+    }
+
+    pub(super) fn lost(&self) -> bool {
+        self.lost
+    }
+
+    /// Whether every request Main's lines became has been answered.
+    pub(super) fn settled(&self) -> bool {
+        self.queue.is_empty() && self.sending.is_none()
+    }
+
+    /// When the process next has something to do without a wake.
+    pub(super) fn due(&self) -> Option<Instant> {
+        let again = self
+            .attachment
+            .as_ref()
+            .and_then(|attachment| attachment.again);
+        let until = self.sending.as_ref().map(|sending| sending.until);
+        match (again, until) {
+            (Some(again), Some(until)) => Some(again.min(until)),
+            (again, until) => again.or(until),
+        }
+    }
+
+    /// Sends `action` once every request before it has been answered.
+    pub(super) fn page_host(&mut self, action: PageHostAction, purpose: Purpose) {
+        let Ok(request_id) = query::request_id() else {
+            eprintln!("desktop-pages: dropped a request without an identity");
+            return;
+        };
+        let mut request = PageHostRequest {
+            protocol_version: ProtocolVersion,
+            request_id: request_id.clone(),
+            session_id: self.session_id.clone(),
+            action,
+        };
+        if request.validate().is_err() {
+            // An answer past the protocol's bounds still ends its operation, without its result.
+            let PageHostAction::Answer { operation_id, .. } = request.action else {
+                eprintln!("desktop-pages: dropped a request outside the protocol's bounds");
+                return;
+            };
+            eprintln!("desktop-pages: an answer outside the protocol's bounds became a failure");
+            request.action = PageHostAction::Answer {
+                operation_id,
+                outcome: PageOperationOutcome::Failed {
+                    reason: PageOperationFailure::Unavailable,
+                    cause: None,
+                },
+                raised: Vec::new(),
+            };
+        }
+        self.queue.push_back(Queued {
+            request: WorkbenchRequest::PageHost(request),
+            request_id,
+            purpose,
+        });
+    }
+
+    /// Sends Main's answer to the operation `operation_id` the inbox handed over.
+    pub(super) fn answer(
+        &mut self,
+        operation_id: WorkbenchRequestId,
+        outcome: PageOperationOutcome,
+        raised: Vec<PageRaised>,
+    ) {
+        if let Some(attachment) = &mut self.attachment
+            && attachment.operations.contains(&operation_id)
+        {
+            attachment.answered.insert(operation_id.clone());
+        }
+        let action = PageHostAction::Answer {
+            operation_id,
+            outcome,
+            raised,
+        };
+        self.page_host(action, Purpose::Plain);
+    }
+
+    /// Tells the Server why the window leaves the Session, after every request before it.
+    pub(super) fn detach(&mut self, reason: PageHostDeparture) {
+        if self.hosting() {
+            self.page_host(PageHostAction::Detach { reason }, Purpose::Plain);
+        }
+        self.departed = true;
+    }
+
+    /// Sends the Workbench `action`, which only the page host may, once every request before it has
+    /// been answered.
+    pub(super) fn command(&mut self, action: WorkbenchAction) {
+        let Ok(request_id) = query::request_id() else {
+            eprintln!("desktop-pages: dropped a request without an identity");
+            return;
+        };
+        self.queue.push_back(Queued {
+            request: WorkbenchRequest::Command(WorkbenchCommand {
+                protocol_version: ProtocolVersion,
+                request_id: request_id.clone(),
+                session_id: self.session_id.clone(),
+                expected_revision: self.revision,
+                action,
+            }),
+            request_id,
+            purpose: Purpose::Plain,
+        });
+    }
+
+    /// What the Server sent since the last poll, and the answers to Main's requests.
+    pub(super) fn poll(&mut self, now: Instant) -> Vec<Event> {
+        let mut events = Vec::new();
+        self.poll_attachment(now, &mut events);
+        self.poll_requests(now, &mut events);
+        events
+    }
+
+    /// Ends what the connection still carried: a Peek page Main asked for gets no name.
+    pub(super) fn abandon(mut self) -> Vec<Event> {
+        let mut events = Vec::new();
+        if let Some(attachment) = &mut self.attachment {
+            attachment.leave(&mut events);
+        }
+        let sending = self.sending.take().map(|sending| sending.purpose);
+        for purpose in sending
+            .into_iter()
+            .chain(self.queue.drain(..).map(|queued| queued.purpose))
+        {
+            if let Purpose::Peek(request) = purpose {
+                events.push(Event::Peek {
+                    request,
+                    named: None,
+                });
+            }
+        }
+        events
+    }
+
+    fn poll_attachment(&mut self, now: Instant, events: &mut Vec<Event>) {
+        let Some(attachment) = &mut self.attachment else {
+            return;
+        };
+        loop {
+            match attachment.stream.poll() {
+                Ok(Some(StreamEvent::Record(bytes))) => {
+                    match attach_outcome(&bytes, &attachment.request_id, &self.session_id) {
+                        Some(PageHostOutcome::Attached { inbox }) if inbox.validate().is_ok() => {
+                            attachment.again = None;
+                            if !attachment.hosting {
+                                attachment.hosting = true;
+                                events.push(Event::Hosting(true));
+                            }
+                            attachment.hand_over(inbox, events);
+                        }
+                        Some(PageHostOutcome::Failed { reason }) => {
+                            eprintln!(
+                                "desktop-pages: the Session refused the page host: {reason:?}"
+                            );
+                            attachment.leave(events);
+                            if !self.departed {
+                                attachment.again.get_or_insert(now + REATTACH);
+                            }
+                        }
+                        _ => eprintln!("desktop-pages: dropped an inbox of another shape"),
+                    }
+                }
+                // A record went missing; the next one holds the whole inbox.
+                Ok(Some(StreamEvent::Gap)) => {}
+                // The carrier went; the connection attaches the stream again once it is back,
+                // and the Server hands over a new inbox.
+                Ok(Some(StreamEvent::Disconnected)) => attachment.leave(events),
+                Ok(None) => break,
+                Err(_) => {
+                    attachment.leave(events);
+                    self.attachment = None;
+                    self.lost = true;
+                    return;
+                }
+            }
+        }
+        if attachment.again.is_some_and(|again| now >= again) {
+            attachment.stream.cancel();
+            self.attachment = None;
+            self.attach();
+        }
+    }
+
+    fn poll_requests(&mut self, now: Instant, events: &mut Vec<Event>) {
+        loop {
+            let Some(sending) = &self.sending else {
+                let Some(queued) = self.queue.pop_front() else {
+                    return;
+                };
+                match self.origin.subscribe(&queued.request, StreamMode::Request) {
+                    Ok(stream) => {
+                        let wakeup = self.wakeup.clone();
+                        stream.on_ready(move || wakeup.signal());
+                        self.sending = Some(Sending {
+                            stream,
+                            request_id: queued.request_id,
+                            purpose: queued.purpose,
+                            until: now + REQUEST,
+                        });
+                    }
+                    Err(_) => settle(queued.purpose, None, events),
+                }
+                continue;
+            };
+            let answer = match sending.stream.poll() {
+                Ok(Some(StreamEvent::Record(bytes))) => {
+                    read_workbench_response(&mut Cursor::new(bytes)).ok()
+                }
+                Ok(Some(StreamEvent::Gap | StreamEvent::Disconnected)) | Err(_) => None,
+                Ok(None) if now >= sending.until => {
+                    sending.stream.cancel();
+                    None
+                }
+                Ok(None) => return,
+            };
+            if let Some(sending) = self.sending.take() {
+                let answer = answer.filter(|answer| answers(answer, &sending.request_id));
+                settle(sending.purpose, answer, events);
+            }
+        }
+    }
+}
+
+/// The outcome of the attach request `request_id` that `bytes` carries.
+fn attach_outcome(
+    bytes: &[u8],
+    request_id: &WorkbenchRequestId,
+    session_id: &SessionId,
+) -> Option<PageHostOutcome> {
+    match read_workbench_response(&mut Cursor::new(bytes)).ok()? {
+        WorkbenchResponse::PageHost(result)
+            if &result.request_id == request_id && &result.session_id == session_id =>
+        {
+            Some(result.outcome)
+        }
+        _ => None,
+    }
+}
+
+/// Whether `answer` answers the request `request_id`.
+fn answers(answer: &WorkbenchResponse, request_id: &WorkbenchRequestId) -> bool {
+    match answer {
+        WorkbenchResponse::PageHost(result) => &result.request_id == request_id,
+        WorkbenchResponse::Command(result) => &result.request_id == request_id,
+        _ => false,
+    }
+}
+
+/// Tells Main what became of its request; a refusal of one Main waits for nothing is only a
+/// diagnostic, which names its reason and never a page's content.
+fn settle(purpose: Purpose, answer: Option<WorkbenchResponse>, events: &mut Vec<Event>) {
+    match (purpose, answer) {
+        (Purpose::Peek(request), answer) => {
+            let named = match answer {
+                Some(WorkbenchResponse::PageHost(result)) => match result.outcome {
+                    PageHostOutcome::PeekRegistered {
+                        content_id,
+                        profile,
+                    } => Some((content_id, profile)),
+                    _ => None,
+                },
+                _ => None,
+            };
+            events.push(Event::Peek { request, named });
+        }
+        (Purpose::Plain, Some(WorkbenchResponse::PageHost(result))) => {
+            if let PageHostOutcome::Failed { reason } = result.outcome {
+                eprintln!("desktop-pages: the Session refused a page host request: {reason:?}");
+            }
+        }
+        (Purpose::Plain, Some(WorkbenchResponse::Command(result))) => match result.outcome {
+            WorkbenchCommandOutcome::Rejected { reason, .. } => {
+                eprintln!("desktop-pages: the Session rejected a page's update: {reason:?}");
+            }
+            WorkbenchCommandOutcome::Denied {} => {
+                eprintln!("desktop-pages: the Session denied a page's update");
+            }
+            WorkbenchCommandOutcome::Unavailable { reason } => {
+                eprintln!("desktop-pages: the Session could not take a page's update: {reason:?}");
+            }
+            _ => {}
+        },
+        (Purpose::Plain, _) => eprintln!("desktop-pages: a request went unanswered"),
+    }
+}

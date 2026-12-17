@@ -189,9 +189,9 @@ export class OperationFailure extends Error {
 
 /**
  * Why a run stopped before its operation ended: its deadline passed, its page went (crashed, or
- * closed itself), or Orchbee closed the page instance.
+ * closed itself), Orchbee closed the page instance, or the Server withdrew the operation.
  */
-type RunStop = 'closed' | 'deadline' | 'page-gone';
+type RunStop = 'closed' | 'deadline' | 'page-gone' | 'withdrawn';
 
 class RunStopped extends Error {
 	readonly stop: RunStop;
@@ -289,6 +289,9 @@ export class OperationRun {
 				return failed('page-failed');
 			case 'closed':
 				return failed('content-unavailable');
+			case 'withdrawn':
+				// The Server ended the operation, so nobody reads this outcome.
+				return failed('unavailable');
 		}
 	}
 }

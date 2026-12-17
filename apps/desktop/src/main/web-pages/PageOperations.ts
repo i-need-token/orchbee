@@ -268,16 +268,21 @@ export class PageOperations {
 	}
 
 	/**
-	 * Runs `operation` for `operator` once the operations before it ended, within `deadline`. It
-	 * never moves the person's keyboard, and an outcome nobody knows is never retried.
+	 * Runs `operation` for `operator` once the operations before it ended, within `deadline`, until
+	 * `withdrawal` aborts it. It never moves the person's keyboard, and an outcome nobody knows is
+	 * never retried.
 	 */
 	operate(
 		operator: PageOperator,
 		operation: PageOperation,
 		deadline: number,
 		unshownSize: { readonly height: number; readonly width: number },
+		withdrawal: AbortSignal,
 	): Promise<PageOperationAnswer> {
 		const run = new OperationRun(deadline);
+		const withdrawn = (): void => run.stop('withdrawn');
+		if (withdrawal.aborted) withdrawn();
+		else withdrawal.addEventListener('abort', withdrawn, { once: true });
 		const previous = this.#queue;
 		const outcome = (async (): Promise<PageOperationOutcome> => {
 			try {
@@ -292,6 +297,7 @@ export class PageOperations {
 				if (run.passedDeadline(error)) this.#checkAnswers();
 				return run.failed(error);
 			} finally {
+				withdrawal.removeEventListener('abort', withdrawn);
 				this.#runs.delete(run);
 				run.end();
 				this.#debugger.release();
