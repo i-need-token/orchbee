@@ -53,4 +53,37 @@ describe('cropLiveGrid', () => {
 			),
 		).toEqual({ clipped: true, column: 0, columns: 60, row: 16, rows: 24 });
 	});
+
+	describe('with an end row for a hidden cursor', () => {
+		const hidden = { columns: 120, cursor: { column: 100, row: 3, visible: false }, rows: 40 };
+
+		it('ends at that row, so content above blank rows stays in view', () => {
+			expect(cropLiveGrid(hidden, 80, 24, { hiddenCursorEndRow: 10 })).toEqual({
+				clipped: true,
+				column: 0,
+				columns: 80,
+				row: 0,
+				rows: 24,
+			});
+			expect(cropLiveGrid(hidden, 80, 24, { hiddenCursorEndRow: 30 }).row).toBe(7);
+		});
+
+		it('keeps the bottom rows when that row is the bottom or none is given', () => {
+			expect(cropLiveGrid(hidden, 80, 24, { hiddenCursorEndRow: 39 }).row).toBe(16);
+			expect(cropLiveGrid(hidden, 80, 24, {}).row).toBe(16);
+		});
+
+		it('stays inside the grid for a row with no content', () => {
+			expect(cropLiveGrid(hidden, 80, 24, { hiddenCursorEndRow: -1 }).row).toBe(0);
+			expect(cropLiveGrid(hidden, 80, 24, { hiddenCursorEndRow: 99 }).row).toBe(16);
+		});
+
+		it('leaves a visible cursor to the shared rule', () => {
+			expect(
+				cropLiveGrid({ ...hidden, cursor: { column: 100, row: 39, visible: true } }, 80, 24, {
+					hiddenCursorEndRow: 5,
+				}).row,
+			).toBe(16);
+		});
+	});
 });

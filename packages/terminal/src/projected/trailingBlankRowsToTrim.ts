@@ -64,6 +64,28 @@ export function trailingBlankRowsToTrim(projection: TrailingBlankRowsProjection)
 	return Math.min(blankRows, retainedRows);
 }
 
+/**
+ * The last live-grid row that shows anything, judged as trimming judges a row, or -1 when none
+ * does. Unlike trimming it makes no claim about retained history and holds in either screen.
+ */
+export function lastRowWithVisibleContent(
+	projection: Pick<TrailingBlankRowsProjection, 'metadata' | 'placements' | 'rows'>,
+): number {
+	const { metadata, placements, rows } = projection;
+	if (rows.length !== metadata.rows) return -1;
+	const graphicsRows = projectedGraphicsRows(metadata, placements);
+	for (let rowIndex = rows.length - 1; rowIndex >= 0; rowIndex--) {
+		const row = rows[rowIndex];
+		if (
+			graphicsRows.has(rowIndex) ||
+			(row !== undefined && rowHasVisiblePresentation(row, metadata.columns))
+		) {
+			return rowIndex;
+		}
+	}
+	return -1;
+}
+
 function applicationMouseTrackingIsActive(metadata: ProjectedTerminalMetadata): boolean {
 	const interaction = metadata.interaction;
 	return (

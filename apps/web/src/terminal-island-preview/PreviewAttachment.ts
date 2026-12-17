@@ -318,7 +318,7 @@ export class PreviewAttachment implements PreviewTerminalSurface {
 				column: screen.cursor.column,
 				row: screen.cursor.row,
 				shape: CursorShape.block,
-				visible: true,
+				visible: screen.cursor.visible,
 				wideTail: false,
 			},
 			currentDirectory: null,

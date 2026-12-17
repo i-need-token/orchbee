@@ -12,7 +12,7 @@ interface PreviewCell {
 
 /** The program's screen at the terminal's size: its rows from the top and where its cursor stands. */
 export interface PreviewScreen {
-	readonly cursor: { readonly column: number; readonly row: number };
+	readonly cursor: { readonly column: number; readonly row: number; readonly visible: boolean };
 	readonly rows: readonly (readonly PreviewCell[])[];
 	readonly title: string;
 }
@@ -49,9 +49,18 @@ export class PreviewTerminal {
 	#escapes = 0;
 	#geometry: TerminalGeometry = UNSIZED;
 	readonly #listeners = new Set<() => void>();
+	readonly #promptAtTop: boolean;
 	#selected = 0;
 	#typed = '';
 	#unsizedRequests = 0;
+
+	/**
+	 * `promptAtTop` draws the screen of a program that hides its cursor while it shows a prompt: the
+	 * prompt from the top row, with blank rows below it.
+	 */
+	public constructor(options: { readonly promptAtTop?: boolean } = {}) {
+		this.#promptAtTop = options.promptAtTop === true;
+	}
 
 	public get geometry(): TerminalGeometry {
 		return this.#geometry;
@@ -180,6 +189,15 @@ export class PreviewTerminal {
 			),
 			...this.#log,
 		];
+		if (this.#promptAtTop) {
+			const shownRows = fixed.slice(0, rows);
+			while (shownRows.length < rows) shownRows.push([]);
+			return {
+				cursor: { column: 0, row: 0, visible: false },
+				rows: shownRows.map((line) => fit(line, width)),
+				title: 'preview agent',
+			};
+		}
 		const logRows = Math.max(rows - fixed.length, 0);
 		for (const line of history.slice(Math.max(history.length - logRows, 0))) {
 			lines.push(cells(line, line.startsWith('  chose') ? PreviewStyle.accent : PreviewStyle.dim));
@@ -192,6 +210,7 @@ export class PreviewTerminal {
 			cursor: {
 				column: Math.min(2 + [...this.#typed].length, width - 1),
 				row: Math.max(inputRow, 0),
+				visible: true,
 			},
 			rows: shown.map((line) => fit(line, width)),
 			title: 'preview agent',

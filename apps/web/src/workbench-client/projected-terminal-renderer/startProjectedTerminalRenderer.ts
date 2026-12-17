@@ -326,6 +326,7 @@ export async function startProjectedTerminalRenderer(
 	trailingBlankRowsPresentationSource: TerminalTrailingBlankRowsPresentationSource = DEFAULT_TERMINAL_TRAILING_BLANK_ROWS_PRESENTATION_SOURCE,
 	ctrlCCopiesSelection = false,
 	readPasteRoute?: () => ProjectedTerminalPasteRoute,
+	hiddenCursorCrop?: 'bottom' | 'content',
 ): Promise<ProjectedTerminalRendererSession> {
 	if (!(rootElement instanceof HTMLElement)) {
 		throw new Error('The Orchbee projected terminal root element is missing.');
@@ -821,6 +822,7 @@ export async function startProjectedTerminalRenderer(
 			inputConfiguration: initialInputConfiguration,
 			copyOnSelect: initialInteractionConfiguration.copyOnSelect,
 			trimTrailingBlankRows: initialTrimTrailingBlankRows,
+			...(hiddenCursorCrop === undefined ? {} : { hiddenCursorCrop }),
 			inputEnabled: bootstrap.canInput !== false,
 			// A terminal on another machine takes copies of the files a drop or paste carries; one here
 			// takes their paths. Copied files go only where they are on disk: a picture copied from a page

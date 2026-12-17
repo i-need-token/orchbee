@@ -166,6 +166,12 @@ export interface ProjectedTerminalSurfaceCapability {
 	 */
 	readonly focusPresentation?: 'document' | 'workbench' | undefined;
 	/**
+	 * Set by a terminal shown inside another view: while the cursor is hidden, a surface smaller than
+	 * the terminal shows the rows up to the last one with content, not the bottom rows, so a prompt
+	 * above blank rows stays in view.
+	 */
+	readonly hiddenCursorCrop?: 'bottom' | 'content' | undefined;
+	/**
 	 * Set by a terminal shown inside another view: each number larger than the last asks the surface to
 	 * take the terminal's input and the keys, as the person's own request for them.
 	 */
