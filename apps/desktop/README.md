@@ -453,6 +453,15 @@ every partition of one Session, or of one of its profiles, shares the start of i
 is compared without regard to case. No page uses the window's own session, whose requests carry no
 cookie.
 
+Clearing a profile's logins clears the cookies, storage, cache and sign-ins of its partition for
+every machine on this computer, those no page opened since Desktop started included, as the
+`Partitions` folder lists them, and the certificates the person accepted there. Each page that uses
+the profile, the Peek's included, first runs its leave check unless the person chose to leave them:
+when one asks before it is left, nothing is cleared, it stays as it is, and the document hears which
+pages asked, while the others load again. Pages that left load again at their addresses once the
+logins are cleared. A named profile's deletion clears its logins on every machine the same way,
+without leave checks.
+
 A page is sandboxed and context-isolated, with no preload, Node or `<webview>`, and holds no bridge
 into Orchbee. Its frames navigate only to `http`, `https`, `blob`, `about:blank` and `about:srcdoc`,
 and its subframes also to `data`; no page opens another program through its protocol. A link that opens a window, and a script's window without a size of its own, open no window: the document hears the request and opens the address as a new page beside it. A script's window at a size of its own, as a sign-in opens, is the page's popup instead, made from the contents Chromium created for it, so `window.opener`, its messages and `popup.closed` work as in Chrome; it shows over the page's place, below a header the document draws at the height each layout slot gives, in the page's partition under the same rules, and only the last popup a page opened shows. A popup ends when it closes itself or the person closes it from the header, taking the popups it opened with it, and the one beneath shows again. The page beneath keeps running at full speed, though it reads as hidden, so it answers its popup at once; the keyboard moves into a popup that opens while the person is in its page, and back once it closes. A hidden page asks for neither, and a page asks for at most five at once, one more every two seconds, and holds four popups at most. The document's zoom, find and DevTools requests act on the popup while one shows, and its navigation on the page. A page asks the person through the document for the camera, the microphone,
@@ -514,6 +523,16 @@ place. A crash, or a page that stopped answering, ends the connections until it 
 token is void once the connection is closed, by an operation, by the person from the address bar or
 by Main for Agents that may no longer use pages, and once the page ends or another profile or machine
 makes a new instance of it.
+
+The window's Peek is a page the document shows in its Peek frame before the page is a content of
+the layout. The document asks for one with an address, machine and profile; the page host has the
+Server name its page and settle its profile, and the page opens only then, so a Peek nothing names
+ends refused. A Peek ends when the document closes it, after the page's leave check unless the
+person chose to leave it, when another Peek replaces it, which the document checks first, and when
+its document goes. Every new window of a Peek's page, a link's included, shows over it as its popup,
+so a sign-in stays within the Peek. Once the catalog lists the Peek's content, the same instance
+becomes that content where the layout shows it, without loading again, and its new windows open
+beside it from then on.
 
 A page that asks before it is left, as `will-prevent-unload` shows, reports that it confirms leaving,
 and a navigation an operation starts there fails as unsaved. To unload a page for the Server, Main
