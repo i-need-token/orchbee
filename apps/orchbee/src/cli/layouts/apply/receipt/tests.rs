@@ -107,3 +107,29 @@ fn both_text_locales_retain_exact_layout_request_id_on_unknown_launch() {
         assert!(result.stderr.contains(request));
     }
 }
+
+#[test]
+fn a_completed_receipt_with_file_and_page_panels_matches_its_schema() {
+    let id = |n: u32| format!("{n:032x}");
+    let file = json!({"type":"panel","panelId":id(7),"content":{"kind":"file","path":"C:\\src\\main.rs","machine":"local","label":"main.rs"}});
+    let page = json!({"type":"panel","panelId":id(8),"content":{"kind":"web","url":"https://example.com/","machine":"local"}});
+    let mut receipt = Receipt::new();
+    receipt.stage = "complete";
+    receipt.new_tab = Some(WorkbenchTabId::parse(&id(3)).unwrap());
+    receipt.layout = Some(
+        json!({"workspaceId":id(5),"terminalContextId":id(2),"tabId":id(3),"maximized":null,"focusedPanelId":null,
+        "root":{"type":"split","direction":"right","ratio":0.5,"first":file,"second":page}}),
+    );
+    receipt.record(
+        "create",
+        json!({"action":"tab.create-layout","sessionId":id(1),"requestId":id(9),"baseRevision":"4",
+        "result":{"kind":"rejected","revision":"4","reason":"url-invalid"}}),
+    );
+    let output = receipt.emit(None, OutputFormat::Json, Locale::EnUs);
+    let schema: Value =
+        serde_json::from_str(include_str!("../../../schemas/orchbee.layout.apply.json")).unwrap();
+    jsonschema::validator_for(&schema)
+        .unwrap()
+        .validate(&serde_json::from_slice(&output.stdout).unwrap())
+        .unwrap();
+}

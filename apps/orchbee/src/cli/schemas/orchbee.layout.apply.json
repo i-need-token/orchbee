@@ -180,7 +180,7 @@
 							"type": "null"
 						},
 						{
-							"$ref": "#/$defs/export/properties/result/properties/layout"
+							"$ref": "#/$defs/export/$defs/tabLayout"
 						}
 					]
 				},
@@ -214,7 +214,7 @@
 						"$ref": "#/$defs/id"
 					},
 					"layout": {
-						"$ref": "#/$defs/export/properties/result/properties/layout"
+						"$ref": "#/$defs/export/$defs/tabLayout"
 					}
 				}
 			},
@@ -248,7 +248,7 @@
 			"pattern": "^(0|[1-9][0-9]*)$"
 		},
 		"export": {
-			"title": "Windows portable layout export",
+			"title": "Portable layout export",
 			"type": "object",
 			"additionalProperties": false,
 			"required": ["schema", "version", "source", "result"],
@@ -257,7 +257,7 @@
 					"const": "orchbee.layout.export"
 				},
 				"version": {
-					"const": 1
+					"const": 2
 				},
 				"source": {
 					"type": "object",
@@ -299,50 +299,28 @@
 					}
 				},
 				"result": {
-					"type": "object",
-					"additionalProperties": false,
-					"required": ["layout"],
-					"properties": {
-						"layout": {
+					"oneOf": [
+						{
 							"type": "object",
 							"additionalProperties": false,
-							"required": [
-								"workspaceId",
-								"terminalContextId",
-								"tabId",
-								"maximized",
-								"focusedPanelId",
-								"root"
-							],
+							"required": ["layout"],
 							"properties": {
-								"workspaceId": {
-									"$ref": "#/$defs/export/$defs/id"
-								},
-								"terminalContextId": {
-									"$ref": "#/$defs/export/$defs/id"
-								},
-								"tabId": {
-									"$ref": "#/$defs/export/$defs/id"
-								},
-								"maximized": {
-									"type": ["boolean", "null"]
-								},
-								"focusedPanelId": {
-									"oneOf": [
-										{
-											"$ref": "#/$defs/export/$defs/id"
-										},
-										{
-											"type": "null"
-										}
-									]
-								},
-								"root": {
-									"$ref": "#/$defs/export/$defs/node"
+								"layout": {
+									"$ref": "#/$defs/export/$defs/tabLayout"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["workspace"],
+							"properties": {
+								"workspace": {
+									"$ref": "#/$defs/export/$defs/workspaceLayout"
 								}
 							}
 						}
-					}
+					]
 				}
 			},
 			"$defs": {
@@ -353,6 +331,182 @@
 				"decimal": {
 					"type": "string",
 					"pattern": "^(0|[1-9][0-9]*)$"
+				},
+				"tabLayout": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": [
+						"workspaceId",
+						"terminalContextId",
+						"tabId",
+						"maximized",
+						"focusedPanelId",
+						"root"
+					],
+					"properties": {
+						"workspaceId": {
+							"$ref": "#/$defs/export/$defs/id"
+						},
+						"terminalContextId": {
+							"$ref": "#/$defs/export/$defs/id"
+						},
+						"tabId": {
+							"$ref": "#/$defs/export/$defs/id"
+						},
+						"maximized": {
+							"type": ["boolean", "null"]
+						},
+						"focusedPanelId": {
+							"oneOf": [
+								{
+									"$ref": "#/$defs/export/$defs/id"
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
+						"root": {
+							"$ref": "#/$defs/export/$defs/node"
+						}
+					}
+				},
+				"workspaceLayout": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["workspaceId", "root", "floating"],
+					"properties": {
+						"workspaceId": {
+							"$ref": "#/$defs/export/$defs/id"
+						},
+						"root": {
+							"$ref": "#/$defs/export/$defs/area"
+						},
+						"floating": {
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/export/$defs/floatingArea"
+							}
+						}
+					}
+				},
+				"area": {
+					"oneOf": [
+						{
+							"$ref": "#/$defs/export/$defs/tabsArea"
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["type", "areaId"],
+							"properties": {
+								"type": {
+									"const": "file-bar"
+								},
+								"areaId": {
+									"anyOf": [
+										{
+											"$ref": "#/$defs/export/$defs/id"
+										},
+										{
+											"type": "null"
+										}
+									]
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["type", "direction", "ratio", "first", "second"],
+							"properties": {
+								"type": {
+									"const": "split"
+								},
+								"direction": {
+									"enum": ["right", "down"]
+								},
+								"ratio": {
+									"type": "number",
+									"minimum": 0.1,
+									"maximum": 0.9
+								},
+								"first": {
+									"$ref": "#/$defs/export/$defs/area"
+								},
+								"second": {
+									"$ref": "#/$defs/export/$defs/area"
+								}
+							}
+						}
+					]
+				},
+				"floatingArea": {
+					"oneOf": [
+						{
+							"$ref": "#/$defs/export/$defs/tabsArea"
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["type", "areaId", "side"],
+							"properties": {
+								"type": {
+									"const": "file-bar"
+								},
+								"areaId": {
+									"$ref": "#/$defs/export/$defs/id"
+								},
+								"side": {
+									"enum": ["left", "right"]
+								}
+							}
+						}
+					]
+				},
+				"tabsArea": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["type", "terminalContextId", "tabs"],
+					"properties": {
+						"type": {
+							"const": "tabs"
+						},
+						"terminalContextId": {
+							"$ref": "#/$defs/export/$defs/id"
+						},
+						"tabs": {
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/export/$defs/tab"
+							}
+						}
+					}
+				},
+				"tab": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["tabId", "label", "root"],
+					"properties": {
+						"tabId": {
+							"$ref": "#/$defs/export/$defs/id"
+						},
+						"label": {
+							"anyOf": [
+								{
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 512
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
+						"root": {
+							"$ref": "#/$defs/export/$defs/node"
+						}
+					}
 				},
 				"node": {
 					"oneOf": [
@@ -382,6 +536,29 @@
 						{
 							"type": "object",
 							"additionalProperties": false,
+							"required": ["type", "panelId", "content"],
+							"properties": {
+								"type": {
+									"const": "panel"
+								},
+								"panelId": {
+									"$ref": "#/$defs/export/$defs/id"
+								},
+								"content": {
+									"oneOf": [
+										{
+											"$ref": "#/$defs/export/$defs/file"
+										},
+										{
+											"$ref": "#/$defs/export/$defs/web"
+										}
+									]
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
 							"required": ["type", "direction", "ratio", "first", "second"],
 							"properties": {
 								"type": {
@@ -402,6 +579,64 @@
 									"$ref": "#/$defs/export/$defs/node"
 								}
 							}
+						}
+					]
+				},
+				"file": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "path", "machine", "label"],
+					"properties": {
+						"kind": {
+							"const": "file"
+						},
+						"path": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 4096
+						},
+						"machine": {
+							"$ref": "#/$defs/export/$defs/machine"
+						},
+						"label": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 512
+						}
+					}
+				},
+				"web": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "url", "machine"],
+					"properties": {
+						"kind": {
+							"const": "web"
+						},
+						"url": {
+							"anyOf": [
+								{
+									"type": "string",
+									"maxLength": 8192,
+									"pattern": "^https?://[^/?#][^?#]*$"
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
+						"machine": {
+							"$ref": "#/$defs/export/$defs/machine"
+						}
+					}
+				},
+				"machine": {
+					"anyOf": [
+						{
+							"const": "local"
+						},
+						{
+							"$ref": "#/$defs/export/$defs/id"
 						}
 					]
 				},
@@ -519,6 +754,7 @@
 						}
 					},
 					"result": {
+						"required": ["layout"],
 						"properties": {
 							"layout": {
 								"properties": {
@@ -3824,7 +4060,9 @@
 										"tab-move-index-out-of-bounds",
 										"tab-move-order-conflict",
 										"workspace-move-index-out-of-bounds",
-										"workspace-move-target-in-block"
+										"workspace-move-target-in-block",
+										"url-invalid",
+										"agent-pages-disabled"
 									]
 								}
 							},
