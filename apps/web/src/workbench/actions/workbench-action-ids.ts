@@ -67,6 +67,7 @@ export const WORKBENCH_ACTION_IDS = {
 	resizeAreaSplit: 'workbench.area.split.resize',
 	toggleMaximizeArea: 'workbench.area.maximize.toggle',
 	copyWebPageUrl: 'workbench.web-page.copy-url',
+	createWebPage: 'workbench.web-page.create',
 	goBackWebPage: 'workbench.web-page.go-back',
 	goForwardWebPage: 'workbench.web-page.go-forward',
 	openWebPageInSystemBrowser: 'workbench.web-page.open-in-system-browser',
@@ -481,6 +482,27 @@ export interface WorkbenchWebPageInput {
 	readonly contentId: string;
 }
 
+/**
+ * Where a new page opens. Absent, a blank page in a new Tab at the end of the Area the window's keys
+ * act on, on its Workspace's machine; after a Panel, a blank page in a new Tab right after the
+ * Panel's Tab, on that Tab's machine; from a page, an address that page's link or window opens, in a
+ * new Tab right after the page's Tab, with its machine and profile, shown unless `background`.
+ */
+export type WorkbenchWebPageCreateInput =
+	| void
+	| {
+			readonly kind: 'after-panel';
+			readonly panelId: string;
+			readonly tabId: string;
+			readonly terminalContextId: string;
+	  }
+	| {
+			readonly background: boolean;
+			readonly contentId: string;
+			readonly kind: 'from-page';
+			readonly url: string;
+	  };
+
 /** A floating Area of Tabs, by its Terminal Context. */
 export interface WorkbenchFloatingAreaInput {
 	readonly terminalContextId: string;
@@ -638,6 +660,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.resizeAreaSplit]: ActionSignature<WorkbenchAreaSplitRatioInput>;
 	readonly [WORKBENCH_ACTION_IDS.toggleMaximizeArea]: ActionSignature<WorkbenchDockedAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.copyWebPageUrl]: ActionSignature<WorkbenchWebPageInput>;
+	readonly [WORKBENCH_ACTION_IDS.createWebPage]: ActionSignature<WorkbenchWebPageCreateInput>;
 	readonly [WORKBENCH_ACTION_IDS.goBackWebPage]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.goForwardWebPage]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.openWebPageInSystemBrowser]: ActionSignature<WorkbenchWebPageInput>;
@@ -1364,6 +1387,26 @@ export const workbenchWebPageInput: ActionInputValidation<WorkbenchWebPageInput>
 		isRecord(input) && isId(input['contentId'])
 			? { success: true, data: { contentId: input['contentId'] } }
 			: { success: false, code: 'expected-web-page-input' },
+};
+
+export const workbenchWebPageCreateInput: ActionInputValidation<WorkbenchWebPageCreateInput> = {
+	name: 'WorkbenchWebPageCreateInput',
+	parse: (input) => {
+		if (input === undefined) return { success: true, data: undefined };
+		if (isRecord(input) && input['kind'] === 'after-panel') {
+			const { panelId, tabId, terminalContextId } = input;
+			if (isId(panelId) && isId(tabId) && isId(terminalContextId)) {
+				return { success: true, data: { kind: 'after-panel', panelId, tabId, terminalContextId } };
+			}
+		}
+		if (isRecord(input) && input['kind'] === 'from-page') {
+			const { background, contentId, url } = input;
+			if (typeof background === 'boolean' && isId(contentId) && typeof url === 'string') {
+				return { success: true, data: { background, contentId, kind: 'from-page', url } };
+			}
+		}
+		return { success: false, code: 'expected-web-page-create-input' };
+	},
 };
 
 export const workbenchContentMoveInput: ActionInputValidation<WorkbenchContentMoveInput> = {

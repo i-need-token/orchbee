@@ -127,6 +127,10 @@ export type {
 	WorkbenchHeldRestores,
 	WorkbenchTabDuplicationStop,
 } from './types/workbench-authority';
+export type {
+	WorkbenchWebContentOpened,
+	WorkbenchWebContents,
+} from './types/workbench-web-contents';
 export {
 	WORKBENCH_SHORTCUTS,
 	defaultWorkbenchShortcutBindings,

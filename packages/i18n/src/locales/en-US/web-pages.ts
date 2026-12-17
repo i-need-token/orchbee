@@ -42,6 +42,8 @@ export const enUSWebPagesMessages = {
 	'webPages.goForward': 'Forward',
 	'webPages.loading': 'Loading',
 	'webPages.moreActions': 'More Actions…',
+	'webPages.new': 'New Web Page',
+	'webPages.new.failed': "Couldn't open the web page",
 	'webPages.openInSystemBrowser': 'Open in System Browser',
 	'webPages.openInSystemBrowser.onlyOn': 'Only reachable on {machine}',
 	'webPages.permission.allow': 'Allow',

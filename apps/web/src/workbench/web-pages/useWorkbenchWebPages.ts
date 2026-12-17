@@ -29,16 +29,14 @@ interface UseWorkbenchWebPagesOptions {
 	readonly configuredCommandKeys: WorkbenchConfiguredCommandKeys;
 	readonly platform: WorkbenchShortcutPlatform;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
+	/** Whether Chromium's sandbox contains the pages, once Desktop says it shows them; null before. */
+	readonly sandboxed: boolean | null;
 	readonly scopedShortcutBindings: readonly WorkbenchScopedShortcutBinding[] | undefined;
 	readonly shortcutBindings: WorkbenchShortcutBindings;
 	/** The install's own records, where the sandbox warning's dismissal is kept. */
 	readonly storage: WorkbenchLayoutStorage | undefined;
 	readonly system: string;
 	readonly webPages: WorkbenchWebPages | undefined;
-}
-
-function unsubscribed(): () => void {
-	return () => undefined;
 }
 
 /** The character a key types, as far as a key handler reads it from a pressed chord. */
@@ -89,14 +87,14 @@ function pressInWindow(ownerDocument: Document, key: WorkbenchWebPageKey): void 
  * The window's side of Desktop's pages, where Desktop runs them: where each page shows, which keys
  * the window keeps while a page has the keyboard and what each does, and the page that took the
  * keyboard becoming the focused Panel of the Area that has the window's keys. Null where the window
- * has no Desktop pages, as the website's demo does, and until Desktop says it shows them: a
- * Session that does not carry pages closes the port without a word.
+ * has no Desktop pages, as the website's demo does, and until Desktop says it shows them.
  */
 export function useWorkbenchWebPages({
 	commands,
 	configuredCommandKeys,
 	platform,
 	projectWorkspaceRuntime,
+	sandboxed,
 	scopedShortcutBindings,
 	shortcutBindings,
 	storage,
@@ -106,12 +104,6 @@ export function useWorkbenchWebPages({
 	const slots = React.useMemo(
 		() => (webPages === undefined ? null : new WebPageSlots(webPages, document)),
 		[webPages],
-	);
-	const readSandboxed = (): boolean | null => webPages?.getSnapshot().sandboxed ?? null;
-	const sandboxed = React.useSyncExternalStore(
-		webPages?.subscribe ?? unsubscribed,
-		readSandboxed,
-		readSandboxed,
 	);
 	const ready = sandboxed !== null;
 	const [sandboxWarningDismissed, setSandboxWarningDismissed] = React.useState(() =>
@@ -173,6 +165,7 @@ export function useWorkbenchWebPages({
 					commands.run(pressed.command, event.contentId, 'keyboard');
 					return;
 				}
+				// The page's request to open an address is the opening's, which listens for it itself.
 				case 'open-requested':
 					return;
 			}

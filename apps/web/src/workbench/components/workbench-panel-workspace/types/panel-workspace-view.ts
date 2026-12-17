@@ -80,6 +80,8 @@ export interface PanelWorkspaceMessages {
 	readonly newChildTerminal: string;
 	/** The row after it that opens every launch profile and Agent to start one in a child terminal. */
 	readonly startInNewChildTerminal: string;
+	/** The Panel menu's New Web Page. */
+	readonly newWebPage: string;
 	/** The bottom bar's +N item and what it is named. */
 	readonly overflow: (count: number) => string;
 	readonly overflowLabel: (count: number) => string;
@@ -210,6 +212,11 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly resizeChildTerminalDrawer: (start: number) => void;
 	/** A Panel's Change machine entry, where the Session offers one, as its main terminal's. */
 	readonly panelMachineMenu: (panelId: string) => WorkbenchActionMenuEntry | undefined;
+	/**
+	 * New Web Page from a Panel's menu, which opens a page right after the Panel's Tab: what runs it,
+	 * or null where this window opens no pages.
+	 */
+	readonly newWebPage: (panelId: string, source: ActionInvocationSource) => (() => void) | null;
 	readonly cancelPanelVisualSelection: (restoreSourceFocus: boolean) => void;
 	readonly cancelClose: () => void;
 	/** Whether the Server closes one child terminal, which gives child items their close button. */

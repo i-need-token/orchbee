@@ -229,7 +229,7 @@ export const WebApplication = React.memo(function WebApplication({
 		terminalSettingsController.userSettings.getSnapshot,
 	);
 	const fileBarOffered = fileBarHost !== undefined;
-	const webPagesOffered = authority.webPageCommands === true;
+	const webPagesOffered = authority.webContents !== undefined;
 	// The settings Settings shows, which Search lists with what each is set to.
 	const searchSettings = React.useMemo(
 		() =>

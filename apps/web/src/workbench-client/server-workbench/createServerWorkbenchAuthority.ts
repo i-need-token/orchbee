@@ -26,6 +26,7 @@ import { handOverServerWorkbenchAction } from './handOverServerWorkbenchAction';
 import { areaAction, areaChanged } from './server-workbench-areas';
 import { readServerCurrentDirectory } from './readServerCurrentDirectory';
 import { readServerWorkbenchAction } from './readServerWorkbenchAction';
+import { createServerWebContents } from './createServerWebContents';
 import { createServerWorkbenchClose } from './createServerWorkbenchClose';
 import { createServerWorktrees } from './createServerWorktrees';
 import { createServerAgentResumeNotices } from './createServerAgentResumeNotices';
@@ -466,7 +467,7 @@ export function createServerWorkbenchAuthority({
 			: {}),
 		childTerminalActions,
 		machinePlacement,
-		webPageCommands,
+		...(webPageCommands ? { webContents: createServerWebContents(session) } : {}),
 		...(acknowledgeAgentCompletion === undefined ? {} : { acknowledgeAgentCompletion }),
 		...(agentCatalog === undefined ? {} : { agentCatalog }),
 		...(agentConfirmations === undefined ? {} : { agentConfirmations }),

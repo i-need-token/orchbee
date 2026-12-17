@@ -1,5 +1,9 @@
 import type { ActionResult } from '@orchbee/actions';
-import { workbenchMessages, type sessionSwitcherMessages } from '@orchbee/i18n';
+import {
+	workbenchMessages,
+	type sessionSwitcherMessages,
+	type webPageMessages,
+} from '@orchbee/i18n';
 
 import {
 	collectPanelLeaves,
@@ -33,6 +37,7 @@ import { workbenchWorktreeFailureDescriptor } from './workbench-worktree-failure
 export interface WorkbenchAuthorityNotice {
 	readonly descriptor:
 		| (typeof sessionSwitcherMessages)[keyof typeof sessionSwitcherMessages]
+		| (typeof webPageMessages)[keyof typeof webPageMessages]
 		| (typeof workbenchMessages)[keyof typeof workbenchMessages];
 	/**
 	 * `until-press` is what the person has to act on. `until-replaced` describes work still running,

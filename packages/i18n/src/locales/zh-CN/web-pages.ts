@@ -43,6 +43,8 @@ export const zhCNWebPagesMessages = {
 	'webPages.goForward': '前进',
 	'webPages.loading': '正在加载',
 	'webPages.moreActions': '更多操作…',
+	'webPages.new': '新建网页',
+	'webPages.new.failed': '无法打开网页',
 	'webPages.openInSystemBrowser': '在系统浏览器中打开',
 	'webPages.openInSystemBrowser.onlyOn': '只能在 {machine} 上访问',
 	'webPages.permission.allow': '允许',

@@ -13,6 +13,7 @@ import type { WorkbenchAgentCatalogSource } from './workbench-agent-start';
 import type { WorkbenchConfiguredCommands } from './workbench-configured-commands';
 import type { WorkbenchFocusedPanel, WorkbenchPanelTerminal } from './workbench-focused-panel';
 import type { WorkbenchProjectCreationReceipt } from './workbench-project-folder-acquisition';
+import type { WorkbenchWebContents } from './workbench-web-contents';
 import type { WorkbenchWorktrees } from './workbench-worktrees';
 
 /** A change to how Projects name, group, and order Workspaces. */
@@ -605,8 +606,11 @@ export interface WorkbenchAuthority {
 	readonly childTerminalActions?: boolean | undefined;
 	/** Whether this Server changes the machine each level runs on, where remote nodes run. */
 	readonly machinePlacement?: boolean | undefined;
-	/** Whether this Session serves web pages: their commands, and the settings that govern them. */
-	readonly webPageCommands?: boolean | undefined;
+	/**
+	 * The Session's commands on web pages, where it serves them; Settings then shows the settings that
+	 * govern pages.
+	 */
+	readonly webContents?: WorkbenchWebContents | undefined;
 	/** The smallest share either side of a split can hold, out of 100. */
 	readonly minimumSplitPercent: number;
 	/**
