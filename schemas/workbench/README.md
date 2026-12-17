@@ -1527,7 +1527,8 @@ web pages is off, `denied` or `unavailable`. A registry carries a nonzero `revis
 order, each once, at most 1,024 and at most 64 of them Peek pages. A page carries its `contentId`;
 `confirmsLeaving`, whether it asks before it is left; `debugConnection`, whether a program holds its
 debug connection; the `operator` that operates it now, `{"kind":"terminal","presentationId":…,"name":…}`
-for an Agent in a terminal or `{"kind":"external"}`; `peek`, for a page a window shows as its Peek,
+for an Agent in a terminal, with the `machine` that runs the terminal when it is a remote one, or
+`{"kind":"external"}`; `peek`, for a page a window shows as its Peek,
 with that window's `clientId`, the page's `machine`, `profile`, `title`, `url` and `opener`; and its
 `state`: `placed`, `waiting-for-desktop`, `loading` or `ready` with its load's `loadId`, or `failed`
 with a `reason`, `unreachable`, `machine-disconnected`, `certificate`, `crashed` or `unresponsive`,
@@ -1550,7 +1551,8 @@ a `url` pattern. An outcome is `snapshot` or `text` with the `loadId` and at mos
 `console` with the `loadId` and at most 500 `error` or `warning` entries of at most 2 KiB;
 `screenshot` with the `loadId`, the `mediaType` `image/png`, a `width` and `height` of 1 to 16,384
 and `dataBase64`, 1 byte to 16 MiB in canonical base64; `done` for an operation that acts; `debug-connection` with a `ws://127.0.0.1:` `endpoint`
-and the `token` it asks for; or `failed` with a reason: `content-unavailable`, `element-stale` when
+on the computer that runs the caller's terminal, else on the Server's, and the `token` it asks for;
+or `failed` with a reason: `content-unavailable`, `element-stale` when
 the reference no longer holds, because the page loaded again, the element left the page or another
 operator read it, `auth-required`, `page-unsaved`, `page-failed`,
 `element-not-actionable` when the timeout passed while the element was there but could not be acted

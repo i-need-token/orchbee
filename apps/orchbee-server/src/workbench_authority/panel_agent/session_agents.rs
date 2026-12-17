@@ -3,7 +3,7 @@
 use super::{BindingKey, ReportMembership, TerminalAgentBinding, WorkbenchAuthority, key};
 use orchbee_workbench_protocol::{
     AgentCompletion, PanelAgentState, PanelNode, Presentation, TerminalPresentationId,
-    WorkbenchRevision,
+    WorkbenchMachineId, WorkbenchRevision,
 };
 use std::collections::BTreeMap;
 
@@ -123,15 +123,15 @@ impl WorkbenchAuthority {
         agents
     }
 
-    /// The name a page operation from the terminal `presentation_id` shows for its operator: the
-    /// label of the Agent it runs, by `facts`, else the terminal's own label; none when no Tab
-    /// holds that terminal.
+    /// The name a page operation from the terminal `presentation_id` shows for its operator, the
+    /// label of the Agent it runs, by `facts`, else the terminal's own label, and the remote
+    /// machine the terminal runs on, if any; none when no Tab holds that terminal.
     #[must_use]
-    pub fn terminal_operator_name(
+    pub fn terminal_operator(
         &self,
         facts: &[TerminalAgentBinding],
         presentation_id: &TerminalPresentationId,
-    ) -> Option<String> {
+    ) -> Option<(String, Option<WorkbenchMachineId>)> {
         let presentation = self
             .snapshot()
             .terminal_contexts
@@ -150,7 +150,14 @@ impl WorkbenchAuthority {
                 .view()
                 .agent
         });
-        Some(agent.unwrap_or_else(|| presentation.display_label().to_owned()))
+        let machine = presentation
+            .binding
+            .as_ref()
+            .and_then(|binding| self.node_machines().remove(&binding.worker_id));
+        Some((
+            agent.unwrap_or_else(|| presentation.display_label().to_owned()),
+            machine,
+        ))
     }
 }
 

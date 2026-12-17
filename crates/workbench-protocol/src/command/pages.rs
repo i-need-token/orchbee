@@ -15,7 +15,7 @@ use super::json_fields::deserialize_present;
 use crate::{
     ContractError, ProtocolVersion, SessionId, TerminalPresentationId, WebContentOpener,
     WebContentProfile, WebContentTitle, WebContentUrl, WorkbenchClientId, WorkbenchContentId,
-    WorkbenchPlacement, WorkbenchRequestId, WorkbenchRevision,
+    WorkbenchMachineId, WorkbenchPlacement, WorkbenchRequestId, WorkbenchRevision,
 };
 
 pub use host::{
@@ -164,6 +164,14 @@ pub enum PageOperator {
     Terminal {
         presentation_id: TerminalPresentationId,
         name: PageOperatorName,
+        /// The remote machine the terminal runs on, whose programs reach this computer only
+        /// through a port of that machine; none for this computer.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        machine: Option<WorkbenchMachineId>,
     },
     External {},
 }

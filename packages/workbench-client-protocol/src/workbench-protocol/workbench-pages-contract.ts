@@ -7,6 +7,7 @@ import {
 	WORKBENCH_PROTOCOL_VERSION,
 	WorkbenchBrowserProfileIdSchema,
 	WorkbenchContentIdSchema,
+	WorkbenchMachineIdSchema,
 	WorkbenchPlacementSchema,
 	WorkbenchRequestIdSchema,
 	WorkbenchRevisionSchema,
@@ -96,6 +97,7 @@ const PageOperatorSchema = z.discriminatedUnion('kind', [
 			kind: z.literal('terminal'),
 			presentationId: TerminalPresentationIdSchema,
 			name: PageOperatorNameSchema,
+			machine: WorkbenchMachineIdSchema.optional(),
 		})
 		.readonly(),
 	z.strictObject({ kind: z.literal('external') }).readonly(),
