@@ -681,6 +681,11 @@ const localRuntimeBoundaries = {
 				'reviewed Win32 token restriction, attribute lists and process creation are isolated here',
 		},
 		{
+			module: 'restart_manager_native',
+			cfg: 'windows',
+			reason: "reviewed Restart Manager sessions and reads of a file's holders are isolated here",
+		},
+		{
 			module: 'retained_spawn_native',
 			cfg: 'target_os = "macos"',
 			reason: 'reviewed posix_spawn attributes, file actions and child waits are isolated here',

@@ -27,9 +27,9 @@ sha2.workspace = true
 [build-dependencies]
 sha2.workspace = true
 
-# Only the private Windows standard-rights, macOS retained-spawn and macOS host-capacity
-# adapters admit reviewed FFI. The Rust runner pins these exceptions and keeps the remaining
-# sources and tests denied.
+# Only the private Windows standard-rights and Restart Manager adapters and the macOS
+# retained-spawn, host-capacity and process-identity adapters admit reviewed FFI. The Rust runner
+# pins these exceptions and keeps the remaining sources and tests denied.
 [lints.rust]
 unsafe_code = "deny"
 
@@ -47,7 +47,7 @@ nix = { workspace = true, features = ["feature", "time"] }
 
 [target.'cfg(windows)'.dependencies]
 process-wrap.workspace = true
-windows.workspace = true
+windows = { workspace = true, features = ["Win32_System_RestartManager"] }
 winsafe = { workspace = true, features = ["advapi"] }
 winapi-util.workspace = true
 windows-permissions = { version = "0.2.4", default-features = false }

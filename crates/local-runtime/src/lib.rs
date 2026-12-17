@@ -170,6 +170,12 @@ mod host_capacity_native;
 mod process_identity_native;
 #[cfg(target_os = "linux")]
 mod process_identity_proc;
+#[cfg(windows)]
+#[allow(
+    unsafe_code,
+    reason = "reviewed Restart Manager sessions and reads of a file's holders are isolated here"
+)]
+mod restart_manager_native;
 #[cfg(target_os = "linux")]
 mod retained_spawn_linux;
 #[cfg(target_os = "macos")]
@@ -194,7 +200,7 @@ pub use standard_rights::{
 mod process_observation;
 pub use process_observation::HostPresence;
 #[cfg(windows)]
-pub use process_observation::processes_running;
+pub use process_observation::files_held_by;
 pub use process_observation::{live_process, running_program};
 #[cfg(unix)]
 pub use process_observation::{

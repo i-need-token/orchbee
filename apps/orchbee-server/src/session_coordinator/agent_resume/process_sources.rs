@@ -20,7 +20,7 @@ mod records;
 mod run_tables;
 mod session_stores;
 
-pub(crate) use records::{ConversationRun, RecordMemory, locate, locates};
+pub(crate) use records::{RecordMemory, locate, locates};
 
 /// A record or session written this long before the instant it must follow still counts: Agents
 /// write some times in whole seconds.
