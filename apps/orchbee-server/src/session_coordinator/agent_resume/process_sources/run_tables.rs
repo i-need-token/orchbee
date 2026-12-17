@@ -6,10 +6,11 @@
 //! conversation's lock or transcript open counts through the process's own open files, read only
 //! while its id still names the sampled process. The directories are the ones the Server's home
 //! gives: process samples carry no environment, so an Agent pointed elsewhere for itself alone is
-//! not seen.
+//! not seen, except Claude Code, whose entry is looked for in each directory it may use.
 //!
-//! - Claude Code: `~/.claude/sessions/<pid>.json`, matched on its exact `procStart` on Windows and
-//!   its `startedAt` elsewhere.
+//! - Claude Code: `sessions/<pid>.json` in `~/.claude`, each `~/.claude-*` folder or the Server's
+//!   own `CLAUDE_CONFIG_DIR`, matched on its exact `procStart` on Windows and its `startedAt`
+//!   elsewhere.
 //! - Grok: `~/.grok/active_sessions.json`, the newest entry opened by the process.
 //! - Qwen Code: `~/.qwen/sessions/<pid>.json`, the entry of its interactive interface.
 //! - GitHub Copilot: `~/.copilot/session-state/<session>/inuse.<pid>.lock`, the one session the

@@ -1,5 +1,5 @@
 use super::super::super::RunAnchor;
-use super::{MAXIMUM_ENTRY_BYTES, Start, read_in};
+use super::{Held, MAXIMUM_ENTRY_BYTES, Start, held_in, read_in};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use std::{fs, path::PathBuf};
 
@@ -44,7 +44,11 @@ impl Directory {
     }
 
     fn read(&self, pid: u32, created: u64) -> Vec<(RunAnchor, RetainedAgentSession)> {
-        read_in(&self.0, &[RunAnchor { pid, created }], Start::Sampled)
+        read_in(
+            std::slice::from_ref(&self.0),
+            &[RunAnchor { pid, created }],
+            Start::Sampled,
+        )
     }
 }
 
@@ -108,7 +112,11 @@ fn an_entry_names_its_session_only_for_the_exact_process_it_was_read_for() {
     assert!(directory.read(PID, CREATED).is_empty());
     directory.transcript("C--work", SESSION);
     assert_eq!(
-        read_in(&directory.0, &[anchor], Start::Sampled),
+        read_in(
+            std::slice::from_ref(&directory.0),
+            &[anchor],
+            Start::Sampled
+        ),
         [(
             anchor,
             RetainedAgentSession::new(AgentResumeProvider::ClaudeCode, SESSION).unwrap(),
@@ -121,7 +129,7 @@ fn an_entry_names_its_session_only_for_the_exact_process_it_was_read_for() {
     // A process without an entry has none, and only the matching anchor of several gets one.
     assert!(directory.read(PID + 4, CREATED).is_empty());
     let entries = read_in(
-        &directory.0,
+        std::slice::from_ref(&directory.0),
         &[
             RunAnchor {
                 pid: PID + 4,
@@ -150,9 +158,30 @@ fn an_entry_names_its_session_only_for_the_exact_process_it_was_read_for() {
     assert_eq!(directory.read(PID + 12, CREATED).len(), 1);
     // A missing directory has no entries.
     assert!(
-        read_in(&directory.0.join("absent"), &[anchor], Start::Sampled).is_empty(),
+        read_in(&[directory.0.join("absent")], &[anchor], Start::Sampled).is_empty(),
         "a missing directory"
     );
+}
+
+#[test]
+fn an_entry_counts_in_whichever_directory_holds_it_with_that_directory_s_transcript() {
+    // The default directory, and another account's that `CLAUDE_CONFIG_DIR` gave the run.
+    let (default, account) = (Directory::new(), Directory::new());
+    let roots = [default.0.clone(), account.0.clone()];
+    let anchor = RunAnchor {
+        pid: PID,
+        created: CREATED,
+    };
+    account.write(PID, valid());
+    default.transcript("C--work", SESSION);
+    assert!(read_in(&roots, &[anchor], Start::Sampled).is_empty());
+    assert_eq!(held_in(&roots, &[anchor], Start::Sampled), Held::Unwritten);
+    account.transcript("C--work", SESSION);
+    assert_eq!(read_in(&roots, &[anchor], Start::Sampled).len(), 1);
+    match held_in(&roots, &[anchor], Start::Sampled) {
+        Held::Written { transcript, .. } => assert!(transcript.starts_with(&account.0)),
+        held => panic!("{held:?}"),
+    }
 }
 
 #[test]
@@ -262,7 +291,12 @@ fn a_posix_entry_names_its_session_only_when_written_since_its_process_started()
         object.insert("procStart".to_owned(), "Sun Dec 13 10:01:41 2026".into());
         object.insert("startedAt".to_owned(), started_at);
         directory.write(PID, serde_json::Value::Object(object).to_string());
-        !read_in(&directory.0, &[anchor], Start::Written).is_empty()
+        !read_in(
+            std::slice::from_ref(&directory.0),
+            &[anchor],
+            Start::Written,
+        )
+        .is_empty()
     };
     assert!(named(CREATED_MILLISECONDS.into()));
     assert!(named((CREATED_MILLISECONDS + 1_147).into()));
