@@ -859,9 +859,10 @@ export function useWorkbenchFileBar({
 		if (panel === null) return;
 		// The width kept is the width shown, which leaves the terminal area its minimum.
 		const next = Math.max(minimumWidth, Math.min(clampWidth(width), roomWidth()));
+		// Kept first, as the layout change the resize makes returns the File Bar to the width kept.
+		commit({ ...layoutReference.current, width: next });
 		panel.resize(next);
 		liveWidth.current = next;
-		commit({ ...layoutReference.current, width: next });
 	});
 	const onDividerKeyDown = useMemoizedFn((event: React.KeyboardEvent<HTMLDivElement>) => {
 		if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -901,16 +902,19 @@ export function useWorkbenchFileBar({
 			const widthShare = panels[FILE_BAR_PANEL_ID];
 			const widthShareChanged = widthShare !== lastWidthShare.current;
 			lastWidthShare.current = widthShare;
-			// A drag of the File Bar's divider commits once, on release.
+			const panel = panelReference.current;
+			if (widthShare === undefined || panel === null) return;
+			// A drag of the File Bar's divider commits once, on release, at the width it has by then: the
+			// panel reports its size a frame later, which is too late for the drag's last move.
 			if (meta.isUserInteraction) {
-				if (widthShare !== undefined && widthShareChanged) {
-					commit({ ...layoutReference.current, width: clampWidth(liveWidth.current) });
+				if (widthShareChanged) {
+					commit({ ...layoutReference.current, width: clampWidth(panel.getSize().inPixels) });
 				}
 				return;
 			}
 			// As the File Bar shows or moves, the panel group restores the layout it last saw for that
 			// set of panels, in shares of a width that may have changed since.
-			if (widthShare !== undefined) fitColumn();
+			fitColumn();
 		},
 	);
 	React.useEffect(() => {

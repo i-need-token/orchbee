@@ -16,6 +16,7 @@ import { TerminalSettingsController } from '../../../terminal-settings';
 import { WebApplication } from '../../../web-application';
 import { loadWorkbenchFileBarHost } from '../../../workbench';
 import { inertWorkbenchAuthority } from '../../../__tests__/inertWorkbenchAuthority';
+import { layOutPanelGroups } from '../../../__tests__/layOutPanelGroups';
 import { memoryUserSettings } from '../../../__tests__/memoryUserSettings';
 import {
 	createSnapshotRuntime,
@@ -29,6 +30,8 @@ import {
 const FILE_BAR_ACTION_PREFIX = 'workbench.file-bar.';
 /** The room of the docked layout, whose width decides whether the File Bar docks. */
 const LAYOUT_ROOM = '[data-slot="workbench-right-panel"]';
+/** The panel groups that fill that room. */
+const LAYOUT_GROUP = `${LAYOUT_ROOM} [data-slot="resizable-panel-group"]`;
 
 /**
  * How long the File Bar's views may take to show once it is first shown. The first test to show it
@@ -63,11 +66,12 @@ async function composeWindow() {
 	vi.stubGlobal('ResizeObserver', TestResizeObserver);
 	// Nothing has a size until a test gives the docked layout one.
 	let room = new DOMRect();
-	const measure = vi
-		.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-		.mockImplementation(function (this: HTMLElement) {
-			return this.matches(LAYOUT_ROOM) ? room : new DOMRect();
-		});
+	vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+		function (this: HTMLElement) {
+			return this.matches(`${LAYOUT_ROOM}, ${LAYOUT_GROUP}`) ? room : new DOMRect();
+		},
+	);
+	layOutPanelGroups(() => room.width);
 	Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
 		configurable: true,
 		value: true,
@@ -116,7 +120,7 @@ async function composeWindow() {
 		terminalSettingsController.dispose();
 		keyboardShortcutSettingsController.dispose();
 		applicationLocaleController.dispose();
-		measure.mockRestore();
+		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
 		Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
 			configurable: true,
@@ -243,6 +247,27 @@ describe('the Desktop window composition', { timeout: FILE_BAR_LOAD_TIMEOUT + 10
 		await React.act(async () => tab?.blur());
 		await composed.widenLayout(700);
 		expect(composed.container.querySelector('[data-slot="file-bar"]')).toBeNull();
+	});
+
+	it('takes the width its divider gives it', async () => {
+		const composed = await composeWindow();
+		await composed.widenLayout(1_400);
+		await composed.toggleFileBar();
+		const column = () =>
+			composed.container
+				.querySelector('[data-slot="file-bar"]')
+				?.closest<HTMLElement>('[data-slot="resizable-panel"]');
+		const width = () => Math.round(column()?.offsetWidth ?? 0);
+		expect(width()).toBe(300);
+
+		// It docks on the right, so its divider widens it to the left.
+		const divider = column()?.parentElement?.querySelector('[data-slot="resizable-handle"]');
+		await React.act(async () => {
+			divider?.dispatchEvent(
+				new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'ArrowLeft' }),
+			);
+		});
+		expect(width()).toBe(310);
 	});
 
 	it('holds the file session of the active Workspace once the File Bar has shown it, hidden or not', async () => {
