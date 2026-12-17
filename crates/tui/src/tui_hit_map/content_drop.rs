@@ -1,11 +1,14 @@
-//! What a drag of a Panel's title may land on, as the frame painted it: the Panels of the shown Tab
-//! with their title lines, the Area's Tab row, and the place a release makes a floating window; and
-//! what such a drag, or a Tab's, shows over the frame meanwhile.
+//! What a drag of a Panel's title may land on in the Area this window focuses, as the frame painted
+//! it: the Panels of the shown Tab with their title lines, the Area's Tab row, and the place a
+//! release makes a floating window; and what such a drag, or a Tab's, shows over the frame
+//! meanwhile. The other Areas of the layout it may land on are recorded with a Tab drag's.
 
 use super::{FrameHitMap, HitLayer, HitMapBuilder, HitTarget};
 use crate::client_view::PanelDirection;
 use crate::localization::ContentDropHint;
-use orchbee_workbench_protocol::{WorkbenchPanelId, WorkbenchTabId, WorkbenchTabInsertIndex};
+use orchbee_workbench_protocol::{
+    WorkbenchPanelId, WorkbenchTabId, WorkbenchTabInsertIndex, WorkbenchTerminalContextId,
+};
 use ratatui::layout::Rect;
 
 /// A Panel's title cells that drag the whole Panel: its name, and the cells beside it that no
@@ -30,6 +33,20 @@ pub enum DropDestination {
     },
     /// A new floating window.
     Float,
+    /// A new Tab of `area`, another Area of Tabs of the layout, at the boundary `index` among its
+    /// Tabs, else at their end.
+    AreaTab {
+        area: WorkbenchTerminalContextId,
+        index: Option<WorkbenchTabInsertIndex>,
+    },
+    /// A new Panel on the `direction` side of `panel`, a Panel of the Tab `tab` that `area`, another
+    /// Area of Tabs of the layout, shows.
+    AreaSplit {
+        area: WorkbenchTerminalContextId,
+        tab: WorkbenchTabId,
+        panel: WorkbenchPanelId,
+        direction: PanelDirection,
+    },
 }
 
 /// One Panel of the shown Tab as the frame painted it.

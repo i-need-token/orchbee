@@ -1,12 +1,17 @@
 //! Where a dragged Panel lands: the quarter at each edge of another Panel splits it, the rest of it
 //! makes a new Tab right after the one this window shows, and a drop onto the Panel itself, or a new
-//! Tab among pinned ones, lands nowhere.
+//! Tab among pinned ones, lands nowhere. Another Area's Panels and Tab row take it the same way.
 
-use super::{Strip, StripSlot, landing};
+use super::{Strip, StripSlot, area_landing, landing};
 use crate::client_view::PanelDirection;
 use crate::localization::ContentDropHint;
-use crate::tui_hit_map::{DrawnPanelTitle, DropDestination, DropZones, PanelDrop};
-use orchbee_workbench_protocol::{WorkbenchPanelId, WorkbenchTabId, WorkbenchTabInsertIndex};
+use crate::tui_hit_map::{
+    AreaDrop, AreaRow, AreaRowSlot, AreaShownTab, DrawnPanelTitle, DropDestination, DropZones,
+    PanelDrop,
+};
+use orchbee_workbench_protocol::{
+    WorkbenchPanelId, WorkbenchTabId, WorkbenchTabInsertIndex, WorkbenchTerminalContextId,
+};
 use ratatui::layout::Rect;
 
 fn panel(value: u128) -> WorkbenchPanelId {
@@ -132,4 +137,66 @@ fn a_new_tab_lands_outside_the_pinned_tabs_and_away_from_the_tab_that_closes() {
         None,
         "beside the Tab the drag empties"
     );
+}
+
+#[test]
+fn another_areas_panel_splits_at_its_edges_and_opens_a_new_tab_after_its_shown_one() {
+    let area = WorkbenchTerminalContextId::parse(&format!("{:032x}", 7)).unwrap();
+    let index = |boundary| Some(WorkbenchTabInsertIndex::new(boundary).unwrap());
+    // Beside the focused Area, its row holds one pinned Tab and the shown one, ten cells each.
+    let other = AreaDrop {
+        area: area.clone(),
+        frame: Rect::new(80, 0, 40, 24),
+        name: String::new(),
+        row: Some(AreaRow {
+            slots: vec![
+                AreaRowSlot {
+                    first: 80,
+                    last: 89,
+                    before: 0,
+                    after: 1,
+                },
+                AreaRowSlot {
+                    first: 90,
+                    last: 99,
+                    before: 1,
+                    after: 2,
+                },
+            ],
+            pinned: 1,
+            shown_end: Some(2),
+        }),
+        shown: Some(AreaShownTab {
+            tab: tab(),
+            panels: vec![PanelDrop {
+                panel: panel(3),
+                header: Some(Rect::new(81, 1, 38, 1)),
+                body: Rect::new(81, 2, 38, 20),
+                frame: Rect::new(80, 1, 40, 22),
+            }],
+            after_shown: index(2),
+        }),
+    };
+    let at = |column, row| area_landing(&other, column, row).destination;
+    let new_tab = |index| {
+        Some(DropDestination::AreaTab {
+            area: area.clone(),
+            index,
+        })
+    };
+    assert_eq!(at(100, 12), new_tab(index(2)), "its Panel's middle");
+    assert_eq!(at(84, 1), new_tab(index(2)), "its Panel's title line");
+    assert_eq!(
+        at(82, 12),
+        Some(DropDestination::AreaSplit {
+            area: area.clone(),
+            tab: tab(),
+            panel: panel(3),
+            direction: PanelDirection::Left,
+        }),
+        "its Panel's left quarter"
+    );
+    assert_eq!(at(92, 0), new_tab(index(1)), "before its shown Tab");
+    assert_eq!(at(82, 0), new_tab(index(1)), "past its pinned Tab");
+    assert_eq!(at(80, 23), None, "below its Panels");
 }

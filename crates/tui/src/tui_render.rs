@@ -617,6 +617,7 @@ pub fn render_terminal_shell_with_resize<'a>(
                                         .map(|summary| summary.name)
                                         .unwrap_or_default(),
                                     row: None,
+                                    shown: None,
                                 })
                                 .collect()
                         },
@@ -2164,8 +2165,6 @@ fn render_native_workbench(
             shown_end: shown_tab_end(native),
             after_shown: after_shown_tab(native),
             stratum: 0,
-            bare: strip_panel
-                .map(|panel| content_drag::panel_drop(panel, (None, panel_area, panel_area))),
         });
     }
     let strip_selector = strip_panel.and_then(|panel| {
@@ -2506,6 +2505,25 @@ fn render_native_workbench(
             });
         }
     } else {
+        // A bare pane has no title line to drag, but it takes a drag carried in from another
+        // Workspace as a framed Panel's body does, and a drag floats what it carries on the place
+        // at the layout's top right as over a split Tab.
+        if native.content_drags() {
+            let shown = active_tab.and_then(|tab| tab.active_panel().and_then(|i| tab.panel(i)));
+            hits.record_drop_zones(crate::tui_hit_map::DropZones {
+                panels: shown
+                    .map(|panel| content_drag::panel_drop(panel, (None, panel_area, panel_area)))
+                    .into_iter()
+                    .collect(),
+                panel_count: active_tab.map_or(0, |tab| tab.panel_count()),
+                zoomed: false,
+                lone_float: native.lone_floating_panel(),
+                strip: Some(tabs_area).filter(|strip| strip.height > 0),
+                after_shown: after_shown_tab(native),
+                float: None,
+                stratum: 0,
+            });
+        }
         // A bare pane that shows a child terminal draws it in the drawer over its main terminal.
         let drawer = active_tab
             .and_then(|tab| tab.active_panel().and_then(|index| tab.panel(index)))
@@ -2900,8 +2918,6 @@ fn file_mark(
     (file.machine() != tab_machine).then(|| machine_marks::Mark::of(client_view, file.machine()))
 }
 
-/// The boundary among the shown Area's Tabs right after the Tab this window shows there, past the
-/// pinned Tabs, where a Panel dropped on another Panel's middle opens its new Tab.
 /// The boundary right after the Tab this window shows, past the rest of that Tab's group.
 fn shown_tab_end(native: &WorkbenchClientView<'_>) -> Option<usize> {
     let shown = native.active_position()?.checked_sub(1)?;
@@ -2925,6 +2941,8 @@ fn shown_tab_end(native: &WorkbenchClientView<'_>) -> Option<usize> {
     })
 }
 
+/// The boundary among the shown Area's Tabs right after the Tab this window shows there, past the
+/// pinned Tabs, where a Panel dropped on another Panel's middle opens its new Tab.
 fn after_shown_tab(
     native: &WorkbenchClientView<'_>,
 ) -> Option<orchbee_workbench_protocol::WorkbenchTabInsertIndex> {

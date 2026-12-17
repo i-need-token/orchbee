@@ -361,7 +361,7 @@ fn panel_landing(
 ) -> Option<content_drag::Landing> {
     let zones = map.drop_zones().map_or_else(
         || DropZones {
-            panels: shown.bare.iter().cloned().collect(),
+            panels: Vec::new(),
             panel_count: 1,
             zoomed: false,
             lone_float: false,

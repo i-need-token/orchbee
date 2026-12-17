@@ -167,6 +167,23 @@ impl WorkbenchClientUi {
                 AreaRequest::PlacePanel(PanelPlace::NewTab { index: *index })
             }
             DropDestination::Float => AreaRequest::FloatPanel,
+            DropDestination::AreaTab { area, index } => {
+                AreaRequest::PlacePanel(PanelPlace::AreaTab {
+                    area: area.clone(),
+                    index: *index,
+                })
+            }
+            DropDestination::AreaSplit {
+                area,
+                tab,
+                panel,
+                direction,
+            } => AreaRequest::PlacePanel(PanelPlace::AreaSplit {
+                area: area.clone(),
+                tab: tab.clone(),
+                panel: panel.clone(),
+                direction: *direction,
+            }),
         };
         self.area_operation(&subject.panel, request)
     }
