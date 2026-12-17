@@ -148,7 +148,10 @@ export const PagesResultSchema = z
 		outcome: z.discriminatedUnion('kind', [
 			z.strictObject({ kind: z.literal('current'), registry: PageRegistrySchema }).readonly(),
 			z
-				.strictObject({ kind: z.literal('failed'), reason: z.enum(['denied', 'unavailable']) })
+				.strictObject({
+					kind: z.literal('failed'),
+					reason: z.enum(['agent-pages-disabled', 'denied', 'unavailable']),
+				})
 				.readonly(),
 		]),
 	})

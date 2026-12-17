@@ -381,7 +381,9 @@ impl AreaNode {
         }
     }
 
-    fn first_terminal_context(&self) -> Option<&WorkbenchTerminalContextId> {
+    /// The first Area of Tabs of this tree in reading order.
+    #[must_use]
+    pub fn first_terminal_context(&self) -> Option<&WorkbenchTerminalContextId> {
         match self {
             Self::Tabs {
                 terminal_context_id,

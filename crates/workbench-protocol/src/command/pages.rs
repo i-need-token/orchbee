@@ -303,6 +303,9 @@ pub struct PagesRequest {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum PagesFailure {
+    /// The setting that lets Agents use web pages is off, and the request came through the Session
+    /// API rather than from a window.
+    AgentPagesDisabled,
     Denied,
     Unavailable,
 }

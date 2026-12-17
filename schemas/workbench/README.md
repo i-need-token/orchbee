@@ -927,23 +927,27 @@ live instance whose logins the page shares.
   profile in the Area the new one would join is shown again without loading: the answer names it
   with `existing: true` and without `placed`.
 - `content.web.update` records the `url` or `title` a page shows now, at least one of them. Only
-  the Session's page host sends it.
+  the Session's page host sends it; from any other connection it is `denied`.
 - `content.web.set-machine` and `content.web.set-profile` move a page to another `machine` or give
-  it another `profile`, with which it loads its address again as a new instance. They, and
-  `content.close` of a page, are rejected `page-unsaved` while the page asks before it is left,
-  unless `leaveConfirmed: true` says a person confirmed leaving it in a window.
+  it another `profile`, with which it loads its address again as a new instance, answered
+  `web-content-updated`, or `unchanged` when the page already runs there or uses that profile.
+  They, and `content.close` of a page, are rejected `page-unsaved` while the page asks before it
+  is left, unless `leaveConfirmed: true` says a person confirmed leaving it in a window.
 - `browser-profile.create` adds a profile of `name` to the catalog, answered
   `browser-profile-created` with its `profileId`; a name the catalog holds in any case is
   `profile-name-taken`. `browser-profile.delete` starts deleting a profile no page uses, in a
   Workspace or a Peek, else it is `profile-in-use`: answered `browser-profile-deleting`, the
   profile stays in the catalog as `deleting` until the page host has cleared its logins on every
-  machine and sends `browser-profile.delete-complete`, answered `browser-profile-deleted`. Asking
-  again while it is deleting asks the page host to clear them again.
+  machine and sends `browser-profile.delete-complete`, answered `browser-profile-deleted`; from
+  any other connection that is `denied`. Asking again while it is deleting asks the page host to
+  clear them again, answered `browser-profile-deleting` at the current revision.
 - `profile-unavailable` rejects a profile a page cannot take: no named profile of the catalog, one
   being deleted, or no live Temporary instance. `url-invalid` rejects an address the Server does not
-  open. `agent-pages-disabled` rejects a page command that comes through the Session API while the
-  setting that lets Agents use web pages is off. A Client without `workbench-web-pages` reads none
-  of these reasons.
+  open. `agent-pages-disabled` rejects `content.web.open`, `content.web.set-machine` and
+  `content.web.set-profile` that come through the Session API, from a connection on which no
+  window publishes its view, while the Session setting `agents.web_pages` is off; a person's own
+  commands from the Desktop or the TUI, closing and moving pages and the profile catalog are never
+  refused for it. A Client without `workbench-web-pages` reads none of these reasons.
 
 `content.web.open` and `content.web.update` take the 32 KiB bound of a page request, so the
 longest address fits. The [web page command corpus](v1/workbench-command-web-pages-conformance-v1.json)
@@ -1401,7 +1405,8 @@ results, which a Client sends only to a Server whose `client-server` answer list
 
 `workbench.pages`, OBWP kinds 87/88, reads the Session's live pages. The request names only the
 Session and opens a State stream. An outcome is `current` with a `registry` or `failed` with
-`denied` or `unavailable`. A registry carries a nonzero `revision`; `desktop`, `running`,
+`agent-pages-disabled` for a request through the Session API while the setting that lets Agents use
+web pages is off, `denied` or `unavailable`. A registry carries a nonzero `revision`; `desktop`, `running`,
 `not-running`, or `elsewhere` while Desktop runs in another Session; and `pages` in content identity
 order, each once, at most 1,024 and at most 64 of them Peek pages. A page carries its `contentId`;
 `confirmsLeaving`, whether it asks before it is left; `debugConnection`, whether a program holds its

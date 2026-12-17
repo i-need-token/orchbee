@@ -5,6 +5,7 @@
 
 mod area_merge;
 mod area_relocate;
+mod browser_profiles;
 mod content_move;
 mod docked_area;
 mod earlier_clients;
@@ -14,6 +15,7 @@ mod layout_create;
 mod new_tab;
 mod panel_contents;
 mod unsaved_contents;
+mod web_content;
 use std::collections::BTreeMap;
 
 use sha2::{Digest, Sha256};
@@ -1441,6 +1443,83 @@ impl WorkbenchAuthority {
                     candidate.revision = revision;
                     WorkbenchCommandOutcome::FileContentUpdated { revision }
                 }
+                PureWorkbenchAction::WebContentOpen(open) => {
+                    match self.plan_web_open(&mut candidate, &mut last_identity, &open)? {
+                        web_content::WebOpenPlan::Busy => {
+                            return Ok(self.settled(unavailable(
+                                WorkbenchCommandUnavailableReason::TerminalBusy,
+                            )));
+                        }
+                        // The Area already shows the same page: name it and commit nothing.
+                        web_content::WebOpenPlan::Existing(place) => {
+                            return Ok(self.settled(place.opened(current.revision)));
+                        }
+                        web_content::WebOpenPlan::Opened(place) => {
+                            let revision = self.next_revision()?;
+                            candidate.revision = revision;
+                            place.opened(revision)
+                        }
+                    }
+                }
+                PureWorkbenchAction::WebContentSetMachine {
+                    content_id,
+                    machine,
+                } => {
+                    if !web_content::set_machine(&mut candidate, &content_id, &machine)? {
+                        return Ok(self.unchanged());
+                    }
+                    let revision = self.next_revision()?;
+                    candidate.revision = revision;
+                    WorkbenchCommandOutcome::WebContentUpdated { revision }
+                }
+                PureWorkbenchAction::WebContentSetProfile {
+                    content_id,
+                    profile,
+                } => {
+                    if !web_content::set_profile(
+                        &mut candidate,
+                        &mut last_identity,
+                        &content_id,
+                        &profile,
+                    )? {
+                        return Ok(self.unchanged());
+                    }
+                    let revision = self.next_revision()?;
+                    candidate.revision = revision;
+                    WorkbenchCommandOutcome::WebContentUpdated { revision }
+                }
+                PureWorkbenchAction::BrowserProfileCreate { name } => {
+                    let profile_id =
+                        browser_profiles::create(&mut candidate, &mut last_identity, &name)?;
+                    let revision = self.next_revision()?;
+                    candidate.revision = revision;
+                    WorkbenchCommandOutcome::BrowserProfileCreated {
+                        revision,
+                        profile_id,
+                    }
+                }
+                PureWorkbenchAction::BrowserProfileChange { profile_id, event } => {
+                    match browser_profiles::change(&mut candidate, &profile_id, event)? {
+                        // Nothing changes; the page host clears the logins again.
+                        browser_profiles::Step::AskAgain => {
+                            return Ok(self.settled(
+                                WorkbenchCommandOutcome::BrowserProfileDeleting {
+                                    revision: current.revision,
+                                },
+                            ));
+                        }
+                        browser_profiles::Step::MarkDeleting => {
+                            let revision = self.next_revision()?;
+                            candidate.revision = revision;
+                            WorkbenchCommandOutcome::BrowserProfileDeleting { revision }
+                        }
+                        browser_profiles::Step::Remove => {
+                            let revision = self.next_revision()?;
+                            candidate.revision = revision;
+                            WorkbenchCommandOutcome::BrowserProfileDeleted { revision }
+                        }
+                    }
+                }
                 PureWorkbenchAction::SplitRatioSet {
                     terminal_context_id,
                     tab_id,
@@ -1759,6 +1838,22 @@ enum PureWorkbenchAction {
         path: Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
         editor: Option<orchbee_workbench_protocol::FileContentEditor>,
     },
+    WebContentOpen(web_content::WebOpen),
+    WebContentSetMachine {
+        content_id: orchbee_workbench_protocol::WorkbenchContentId,
+        machine: orchbee_workbench_protocol::WorkbenchPlacement,
+    },
+    WebContentSetProfile {
+        content_id: orchbee_workbench_protocol::WorkbenchContentId,
+        profile: orchbee_workbench_protocol::WebContentProfileChoice,
+    },
+    BrowserProfileCreate {
+        name: orchbee_workbench_protocol::BrowserProfileName,
+    },
+    BrowserProfileChange {
+        profile_id: orchbee_workbench_protocol::WorkbenchBrowserProfileId,
+        event: browser_profiles::Event,
+    },
 }
 
 impl PureWorkbenchAction {
@@ -1958,6 +2053,54 @@ impl PureWorkbenchAction {
                 path: path.clone(),
                 editor: editor.clone(),
             },
+            WorkbenchAction::WebContentOpen {
+                workspace_id,
+                machine,
+                profile,
+                url,
+                opener,
+                adopt,
+                destination,
+            } => Self::WebContentOpen(web_content::WebOpen {
+                workspace_id: workspace_id.clone(),
+                machine: machine.clone(),
+                profile: profile.clone(),
+                url: url.clone(),
+                opener: opener.clone(),
+                adopt: adopt.clone(),
+                destination: destination.clone(),
+            }),
+            // Whether the person confirmed leaving the page matters only once the page host can
+            // run its leave check.
+            WorkbenchAction::WebContentSetMachine {
+                content_id,
+                machine,
+                leave_confirmed: _,
+            } => Self::WebContentSetMachine {
+                content_id: content_id.clone(),
+                machine: machine.clone(),
+            },
+            WorkbenchAction::WebContentSetProfile {
+                content_id,
+                profile,
+                leave_confirmed: _,
+            } => Self::WebContentSetProfile {
+                content_id: content_id.clone(),
+                profile: profile.clone(),
+            },
+            WorkbenchAction::BrowserProfileCreate { name } => {
+                Self::BrowserProfileCreate { name: name.clone() }
+            }
+            WorkbenchAction::BrowserProfileDelete { profile_id } => Self::BrowserProfileChange {
+                profile_id: profile_id.clone(),
+                event: browser_profiles::Event::Delete,
+            },
+            WorkbenchAction::BrowserProfileDeleteComplete { profile_id } => {
+                Self::BrowserProfileChange {
+                    profile_id: profile_id.clone(),
+                    event: browser_profiles::Event::DeleteComplete,
+                }
+            }
             WorkbenchAction::WorkspaceLaunch { .. }
             | WorkbenchAction::TabCreate { .. }
             | WorkbenchAction::PanelSplit { .. }
@@ -1981,13 +2124,8 @@ impl PureWorkbenchAction {
             | WorkbenchAction::WorkspaceClose { .. }
             | WorkbenchAction::WorkspaceCloseIfIdle { .. }
             | WorkbenchAction::ProjectDissolveIfIdle { .. }
-            | WorkbenchAction::WebContentOpen { .. }
-            | WorkbenchAction::WebContentUpdate { .. }
-            | WorkbenchAction::WebContentSetMachine { .. }
-            | WorkbenchAction::WebContentSetProfile { .. }
-            | WorkbenchAction::BrowserProfileCreate { .. }
-            | WorkbenchAction::BrowserProfileDelete { .. }
-            | WorkbenchAction::BrowserProfileDeleteComplete { .. } => return None,
+            // The page host's report of what a page shows is not a ledger request.
+            | WorkbenchAction::WebContentUpdate { .. } => return None,
         })
     }
 }

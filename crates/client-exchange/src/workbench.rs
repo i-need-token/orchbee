@@ -53,6 +53,7 @@ pub mod split_ratio;
 mod tab_close;
 mod tab_move;
 mod tab_set_close;
+pub mod web_command;
 mod workspace_close;
 mod workspace_group_close;
 pub mod workspace_launch;

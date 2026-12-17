@@ -411,6 +411,42 @@ impl ClientViewRegistry {
         });
     }
 
+    /// Settles `command` as rejected for `reason` without delivering it, keeping its receipt as
+    /// a Submit's, so a repeat or a Read answers the same.
+    pub(crate) fn refuse(
+        &mut self,
+        command: ClientViewControl,
+        reason: ClientViewControlReason,
+        now: Instant,
+    ) -> ClientViewOutcome {
+        self.expire(now);
+        if let Some(receipt) = self.receipts.get(&command.operation_id) {
+            return if receipt.operation.command == command {
+                operation_outcome(&receipt.operation)
+            } else {
+                ClientViewOutcome::Conflict {}
+            };
+        }
+        if self.receipts.len() >= MAXIMUM_RECEIPTS {
+            return unavailable(ClientViewUnavailable::ReceiptCapacity);
+        }
+        let operation = ClientViewOperation {
+            command,
+            status: ClientViewControlStatus::Rejected { reason },
+        };
+        let outcome = operation_outcome(&operation);
+        self.receipts.insert(
+            operation.command.operation_id.clone(),
+            Receipt {
+                operation,
+                submitted_at: now,
+                completed_at: Some(now),
+                payload_reservation: 0,
+            },
+        );
+        outcome
+    }
+
     fn submit(&mut self, command: ClientViewControl, now: Instant) -> ClientViewOutcome {
         if let Some(receipt) = self.receipts.get(&command.operation_id) {
             return if receipt.operation.command == command {

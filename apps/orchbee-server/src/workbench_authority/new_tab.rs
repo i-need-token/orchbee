@@ -1,6 +1,6 @@
-//! Where the Tab that `content.move`, `panel.relocate` or `content.file.open` opens in an existing
-//! Area of Tabs stands: at its `index`, a boundary among the Area's Tabs before the move, else at
-//! the end.
+//! Where the Tab that `content.move`, `panel.relocate`, `content.file.open` or `content.web.open`
+//! opens in an existing Area of Tabs stands: at its `index`, a boundary among the Area's Tabs
+//! before the move, right after a named Tab, else at the end.
 
 use super::PlanFailure;
 use orchbee_workbench_protocol::{
@@ -40,6 +40,13 @@ impl NewTabPlace {
         Ok(Self(Some(
             boundary - usize::from(closing.is_some_and(|source| source < boundary)),
         )))
+    }
+
+    /// The place right after the Tab at `position` of `target`, past its pinned Tabs, which an
+    /// unpinned Tab never stands among.
+    pub(super) fn after(target: &TerminalContext, position: usize) -> Self {
+        let pinned = target.tabs.iter().take_while(|tab| tab.pinned).count();
+        Self(Some((position + 1).max(pinned).min(target.tabs.len())))
     }
 
     /// Opens the unpinned Tab `tab_id` holding `root` at its place in `target`, once the move took

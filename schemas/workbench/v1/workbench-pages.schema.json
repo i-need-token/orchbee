@@ -297,7 +297,7 @@
 									"const": "failed"
 								},
 								"reason": {
-									"enum": ["denied", "unavailable"]
+									"enum": ["agent-pages-disabled", "denied", "unavailable"]
 								}
 							}
 						}
