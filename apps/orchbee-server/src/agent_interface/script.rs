@@ -36,6 +36,8 @@ pub(crate) enum Intent {
     },
     /// Approves the request of sub-agent `name` to make the call `call`.
     Approve { name: String, call: String },
+    /// Compacts the idle conversation through agy's own command.
+    Compact,
 }
 
 /// A key of the fixed table, or a paste.
@@ -162,6 +164,9 @@ fn hint(name: Option<&str>, anchor: Anchor) -> Ready {
 /// The question form's last option, which opens a field for one's own words.
 const WRITE_IN: &str = "Write-in...";
 
+/// agy's command that compacts the conversation.
+const COMPACT: &str = "/compact";
+
 impl Script {
     pub(crate) fn new(intent: Intent) -> Self {
         Self {
@@ -174,7 +179,7 @@ impl Script {
     /// The keys the intent takes when every step goes as planned.
     pub(crate) fn steps(&self) -> usize {
         match self.intent {
-            Intent::Send { .. } => 2,
+            Intent::Send { .. } | Intent::Compact => 2,
             Intent::WriteIn { .. } => 3,
             Intent::SendNow { .. }
             | Intent::Stop
@@ -350,6 +355,32 @@ impl Script {
                     Refuse(Stop::StateChanged)
                 }
             }
+            // A command runs on an idle prompt box: pasted, it opens the `/` menu with the
+            // command marked, and Enter runs the marked one.
+            (Intent::Compact, 0, Surface::Main(main))
+                if !main.busy()
+                    && main.menu.is_none()
+                    && main.subagent.is_none()
+                    && main.queued.is_empty() =>
+            {
+                match main.composer {
+                    Composer::Empty | Composer::Placeholder => {
+                        Go(StepKey::Paste(COMPACT.into()), Anchor::Composer)
+                    }
+                    Composer::Draft(_) => Refuse(Stop::DraftPresent),
+                }
+            }
+            (Intent::Compact, 1, Surface::Main(main))
+                if !main.busy()
+                    && main.subagent.is_none()
+                    && draft(main).as_deref() == Some(COMPACT)
+                    && main
+                        .menu
+                        .as_ref()
+                        .is_none_or(|menu| menu.marked_command() == Some(COMPACT)) =>
+            {
+                Go(StepKey::Key(SendRegionKey::Enter), Anchor::Composer)
+            }
             (Intent::Approve { name, call }, 0, Surface::Main(main)) => match &main.subagent {
                 Some(request) if request.name == *name && request.call == *call => {
                     hint(Some(&request.approve_key), Anchor::Subagent)
@@ -385,6 +416,24 @@ impl Script {
                 },
                 // The message went, and agy already asks about its first step.
                 Surface::Dialog(_) | Surface::Question(_) => Effect::Met,
+            },
+            (Intent::Compact, 0) => match surface {
+                Surface::Main(main) => match draft(main) {
+                    Some(shown) if shown == COMPACT => Effect::Met,
+                    Some(shown) if COMPACT.starts_with(&shown) => Effect::Pending,
+                    None => Effect::Pending,
+                    Some(_) => Effect::Broken,
+                },
+                Surface::Dialog(_) | Surface::Question(_) => Effect::Broken,
+            },
+            // The box let the command go: agy compacts, or says why it cannot.
+            (Intent::Compact, _) => match surface {
+                Surface::Main(main) => match draft(main) {
+                    Some(shown) if shown == COMPACT => Effect::Pending,
+                    None => Effect::Met,
+                    Some(_) => Effect::Broken,
+                },
+                Surface::Dialog(_) | Surface::Question(_) => Effect::Broken,
             },
             (Intent::SendNow { text }, _) => match surface {
                 Surface::Main(main)

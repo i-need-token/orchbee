@@ -269,6 +269,7 @@ fn intent(intent: &AgentInterfaceIntent) -> Intent {
             label,
         },
         AgentInterfaceIntent::Approve { name, call } => Intent::Approve { name, call },
+        AgentInterfaceIntent::Compact {} => Intent::Compact,
     }
 }
 

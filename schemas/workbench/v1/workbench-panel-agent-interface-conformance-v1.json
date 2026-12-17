@@ -89,6 +89,27 @@
 			}
 		},
 		{
+			"name": "interface-act-compact",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "compact"
+					}
+				}
+			}
+		},
+		{
 			"name": "interface-act-answer",
 			"direction": "request",
 			"document": {
@@ -677,6 +698,29 @@
 					"intent": {
 						"kind": "stop",
 						"text": "now"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-compact-with-text",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "compact",
+						"text": "/compact"
 					}
 				}
 			}

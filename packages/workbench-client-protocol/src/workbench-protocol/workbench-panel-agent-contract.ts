@@ -177,6 +177,7 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ kind: z.literal('send'), text: interfaceText }).readonly(),
 	z.strictObject({ kind: z.literal('send-now'), text: interfaceText }).readonly(),
 	z.strictObject({ kind: z.literal('stop') }).readonly(),
+	z.strictObject({ kind: z.literal('compact') }).readonly(),
 	z
 		.strictObject({
 			kind: z.literal('answer'),
