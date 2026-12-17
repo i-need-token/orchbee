@@ -4,6 +4,16 @@
 	min-width: 0;
 }
 
+/* Chromium hands an element's app region down to everything inside it, each box a region of its own,
+   such as a Tab scrolled out of its row or the line drawn over the Tabs. Nothing is a region unless
+   a rule names it; `none` would name it, as Chromium reads that as no-drag. */
+:global(*),
+:global(*)::before,
+:global(*)::after {
+	-webkit-app-region: initial;
+	app-region: initial;
+}
+
 /* The rows along the window's top are its title bar: a Tab row or the File Bar's band there drags
    the window, and one lower in the layout does not. Electron folds the app regions in document
    order, each drag region adding its box and each no-drag region removing its own, so a drag region
