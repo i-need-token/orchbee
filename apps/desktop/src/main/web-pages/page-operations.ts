@@ -160,6 +160,13 @@ export interface PageHostReport {
 	readonly confirmsLeaving: boolean;
 	readonly contentId: string;
 	readonly debugConnection: boolean;
+	/** Whether the page is the window's Peek page, which `update-peek` names, not a layout content. */
+	readonly peek: boolean;
+	/**
+	 * The address and title the page shows, as the Workbench keeps them, for `content.web.update` or
+	 * `update-peek`: null without a page instance, and a null address while it shows none it keeps.
+	 */
+	readonly shows: { readonly title: string; readonly url: string | null } | null;
 	readonly state: PageHostState;
 }
 

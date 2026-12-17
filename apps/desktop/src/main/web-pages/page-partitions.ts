@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import { readdir } from 'node:fs/promises';
 import { basename, join, parse } from 'node:path';
 
 import { app, session, type DownloadItem, type Session, type WebContents } from 'electron';
@@ -83,9 +84,13 @@ export function pagePartition(
 	profile: DesktopWebPageProfile,
 	machine: string,
 ): string {
-	const owner = digest(`session\n${sessionName.toLowerCase()}`);
-	const name = `page-${owner}-${digest(loginsOf(profile))}-${digest(`machine\n${machine}`)}`;
+	const name = `${profileName(sessionName, profile)}${digest(`machine\n${machine}`)}`;
 	return profile.kind === 'temporary' ? name : `persist:${name}`;
+}
+
+/** The beginning of the name of every machine's partition of `profile` in Session `sessionName`. */
+function profileName(sessionName: string, profile: DesktopWebPageProfile): string {
+	return `page-${digest(`session\n${sessionName.toLowerCase()}`)}-${digest(loginsOf(profile))}-`;
 }
 
 /**
@@ -254,11 +259,29 @@ export function acceptCertificate(
 	acceptedCertificates.add(`${partition}\n${host}\n${fingerprint}\n${error}`);
 }
 
-/** Leaves nothing of a Temporary instance's logins, once none of its pages is left. */
-export function clearPartition(partition: string): void {
+/** Leaves nothing of a partition's logins: its cookies, its sites' storage, its cache. */
+export async function clearPartition(partition: string): Promise<void> {
 	const pages = pageSession(partition);
-	void Promise.allSettled([pages.clearStorageData(), pages.clearCache(), pages.clearAuthCache()]);
 	for (const key of acceptedCertificates) {
 		if (key.startsWith(`${partition}\n`)) acceptedCertificates.delete(key);
 	}
+	await Promise.all([pages.clearStorageData(), pages.clearCache(), pages.clearAuthCache()]);
+}
+
+/**
+ * Clears the logins of `profile` in Session `sessionName` on every machine: the partitions Electron
+ * keeps on disk, which hold the machines its pages used before, and the ones open now.
+ */
+export async function clearProfilePartitions(
+	sessionName: string,
+	profile: Exclude<DesktopWebPageProfile, { readonly kind: 'temporary' }>,
+	open: Iterable<string>,
+): Promise<void> {
+	const prefix = profileName(sessionName, profile);
+	const partitions = new Set(
+		[...open].filter((partition) => partition.startsWith(`persist:${prefix}`)),
+	);
+	const kept = await readdir(join(app.getPath('userData'), 'Partitions')).catch(() => []);
+	for (const name of kept) if (name.startsWith(prefix)) partitions.add(`persist:${name}`);
+	await Promise.all([...partitions].map((partition) => clearPartition(partition)));
 }

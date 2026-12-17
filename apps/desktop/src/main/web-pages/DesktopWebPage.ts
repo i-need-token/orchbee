@@ -233,6 +233,8 @@ export class DesktopWebPage {
 	#leaving = false;
 	/** An operation starts the page's process again, which Chromium then gives the keyboard. */
 	#refusesKeyboard = false;
+	/** Whether the page is the window's Peek page, whose new windows show within the Peek. */
+	#peek: boolean;
 	/** Whether the layout covers the page, which its dialogs also do while they wait. */
 	#layoutCovered = false;
 	#dialogIds = 0;
@@ -244,8 +246,10 @@ export class DesktopWebPage {
 		sessionName: string,
 		entry: DesktopWebPageEntry,
 		url: string | undefined,
+		peek = false,
 	) {
 		this.contentId = entry.contentId;
+		this.#peek = peek;
 		this.machine = entry.machine;
 		this.profile = entry.profile;
 		this.partition = pagePartition(sessionName, entry.profile, entry.machine);
@@ -305,6 +309,17 @@ export class DesktopWebPage {
 	/** The address the page has, when it is one a new instance can open. */
 	get address(): string | undefined {
 		return this.#surface.address;
+	}
+
+	/** Whether the page is the window's Peek page, not a content of the layout. */
+	get peek(): boolean {
+		return this.#peek;
+	}
+
+	/** The Peek's page entered the layout as its content: its new windows open beside it from now. */
+	adopted(): void {
+		this.#peek = false;
+		this.#changed();
 	}
 
 	/** Whether `entry` keeps this instance, whose machine and profile cannot change. */
@@ -435,6 +450,8 @@ export class DesktopWebPage {
 			confirmsLeaving: this.#operations.confirmsLeaving,
 			contentId: this.contentId,
 			debugConnection: this.#operations.debugConnection,
+			peek: this.#peek,
+			shows: { title: this.#surface.title, url: this.#surface.address ?? null },
 			state: this.#operations.state(),
 		};
 	}
@@ -559,6 +576,7 @@ export class DesktopWebPage {
 			},
 			recordEvent: this.#host.recordEvent,
 			shows: (surface) => this.shown && this.#top() === surface,
+			stacksNewPages: () => this.#peek,
 		};
 	}
 

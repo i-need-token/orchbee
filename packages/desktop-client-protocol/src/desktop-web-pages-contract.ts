@@ -47,6 +47,31 @@ const DesktopWebPageProfileSchema = z.discriminatedUnion('kind', [
 ]);
 
 /**
+ * The profile a Peek's page opens with, as a command chooses one: a Temporary instance is a new blank
+ * one unless `temporaryId` names a live one to share.
+ */
+const DesktopWebPeekProfileSchema = z.discriminatedUnion('kind', [
+	z.strictObject({ kind: z.literal('default') }),
+	z.strictObject({ kind: z.literal('named'), profileId: DesktopWebIdentitySchema }),
+	z.strictObject({
+		kind: z.literal('temporary'),
+		temporaryId: DesktopWebIdentitySchema.optional(),
+	}),
+]);
+
+/** Where a page opened from: a terminal, by its Presentation, or another page. */
+const DesktopWebPageOpenerSchema = z.discriminatedUnion('kind', [
+	z.strictObject({ contentId: DesktopWebPageIdSchema, kind: z.literal('page') }),
+	z.strictObject({ kind: z.literal('terminal'), presentationId: DesktopWebIdentitySchema }),
+]);
+
+/** A profile whose logins the person clears: the Default profile or a named one. */
+const DesktopWebLoginsSchema = z.discriminatedUnion('kind', [
+	z.strictObject({ kind: z.literal('default') }),
+	z.strictObject({ kind: z.literal('named'), profileId: DesktopWebIdentitySchema }),
+]);
+
+/**
  * One web content of the Session, as the window's snapshot holds it: its machine, its profile, and
  * the address it opens at, none for a new blank page.
  */
@@ -132,6 +157,14 @@ function uniqueContents(items: readonly { readonly contentId: string }[]): boole
  * - The person's answers to a page's questions: a permission, a certificate the person accepts, the
  *   credentials a site asks for, or none, and a JavaScript dialog.
  * - A request to cancel a download, or to show a downloaded file in its folder.
+ * - The window's Peek, by the document's number for it: opening one, with the window's client
+ *   identity for the Server, which replaces the Peek before it without that one's leave check, as the
+ *   document checks before it replaces one; and closing it, with its leave check unless the person
+ *   chose to leave it. The layout places the Peek's page under its content once Main names it, as
+ *   any page; the Peek ends without a request once the catalog holds its content, which then shows
+ *   in the layout without loading again.
+ * - The person clearing a profile's logins on this computer, on every machine, with the leave check
+ *   of the pages that use it unless the person chose to leave them.
  */
 export const DesktopWebPagesRendererMessageSchema = z.discriminatedUnion('type', [
 	z.strictObject({
@@ -223,6 +256,26 @@ export const DesktopWebPagesRendererMessageSchema = z.discriminatedUnion('type',
 	z.strictObject({
 		downloadId: DesktopWebPageNumberSchema,
 		type: z.literal('desktop-web-page-download-reveal-requested'),
+	}),
+	z.strictObject({
+		clientId: DesktopWebIdentitySchema,
+		machine: DesktopWebPageMachineSchema,
+		opener: DesktopWebPageOpenerSchema.optional(),
+		peekId: DesktopWebPageNumberSchema,
+		profile: DesktopWebPeekProfileSchema,
+		type: z.literal('desktop-web-peek-open-requested'),
+		url: DesktopWebPageUrlSchema,
+	}),
+	z.strictObject({
+		leave: z.boolean(),
+		peekId: DesktopWebPageNumberSchema,
+		type: z.literal('desktop-web-peek-close-requested'),
+	}),
+	z.strictObject({
+		clearId: DesktopWebPageNumberSchema,
+		leave: z.boolean(),
+		profile: DesktopWebLoginsSchema,
+		type: z.literal('desktop-web-profile-clear-requested'),
 	}),
 ]);
 
@@ -327,6 +380,11 @@ const DesktopWebPageDownloadSchema = z.strictObject({
  * - A page's request to open an address as a new page beside it, with its machine and profile: a
  *   link or a window without a size of its own; a window with one is the page's popup.
  * - The result of a find.
+ * - The window's Peek: its page, which the Server named and which opens under that content; that
+ *   its page asks before it is left, which keeps it until the person chooses to leave it; and its
+ *   end, as it entered the layout, closed, or got no page from the Server.
+ * - How clearing a profile's logins ended: cleared, the pages that use it loaded again; not cleared,
+ *   as the pages it names ask before they are left, while the others load again; or failed.
  */
 export const DesktopWebPagesMainMessageSchema = z.discriminatedUnion('type', [
 	z.strictObject({ sandboxed: z.boolean(), type: z.literal('desktop-web-pages-ready') }),
@@ -373,6 +431,32 @@ export const DesktopWebPagesMainMessageSchema = z.discriminatedUnion('type', [
 		contentId: DesktopWebPageIdSchema,
 		matches: z.number().int().nonnegative(),
 		type: z.literal('desktop-web-page-found'),
+	}),
+	z.strictObject({
+		contentId: DesktopWebPageIdSchema,
+		peekId: DesktopWebPageNumberSchema,
+		type: z.literal('desktop-web-peek-opened'),
+	}),
+	z.strictObject({
+		peekId: DesktopWebPageNumberSchema,
+		type: z.literal('desktop-web-peek-confirms-leaving'),
+	}),
+	z.strictObject({
+		peekId: DesktopWebPageNumberSchema,
+		reason: z.enum(['adopted', 'closed', 'refused']),
+		type: z.literal('desktop-web-peek-ended'),
+	}),
+	z.strictObject({
+		clearId: DesktopWebPageNumberSchema,
+		outcome: z.discriminatedUnion('kind', [
+			z.strictObject({ kind: z.literal('cleared') }),
+			z.strictObject({
+				contentIds: z.array(DesktopWebPageIdSchema).min(1).max(4096),
+				kind: z.literal('confirms-leaving'),
+			}),
+			z.strictObject({ kind: z.literal('failed') }),
+		]),
+		type: z.literal('desktop-web-profile-cleared'),
 	}),
 ]);
 

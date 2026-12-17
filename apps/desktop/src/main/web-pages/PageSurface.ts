@@ -65,6 +65,8 @@ export interface PageSurfaceOwner {
 	keyPressed(input: Input): boolean;
 	/** The surface's page asks for a new page beside it, at an address the Workbench keeps. */
 	newPageRequested(url: string, background: boolean): void;
+	/** Whether every new window of the page shows over it as its popup, as a Peek's do. */
+	stacksNewPages(): boolean;
 	/**
 	 * The surface's page asks for a window at a size of its own, at `url`: what makes it as the page's
 	 * popup from the contents Chromium made for it, keeping the two connected, or null to refuse it.
@@ -492,8 +494,10 @@ export class PageSurface {
 
 	#windowOpen({ disposition, features, url }: HandlerDetails): WindowOpenHandlerResponse {
 		// A script that asks for a window at a size of its own, as a sign-in does, gets one over the
-		// page that keeps the two connected; a link, or a window without a size, asks for a new page.
-		if (disposition === 'new-window' && features.trim() !== '') {
+		// page that keeps the two connected, as does every new window of a Peek's page, which shows
+		// within the Peek; a link, or a window without a size, asks for a new page otherwise.
+		const sized = disposition === 'new-window' && features.trim() !== '';
+		if (sized || this.#owner.stacksNewPages()) {
 			const make = mayNavigate(url, true) ? this.#owner.popupRequested(this, url) : null;
 			if (make === null) return { action: 'deny' };
 			return {
