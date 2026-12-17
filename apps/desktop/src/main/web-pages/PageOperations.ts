@@ -14,6 +14,7 @@ import {
 	type PageNavigationTarget,
 	type PageOperation,
 	type PageOperationAnswer,
+	type PageFailedOutcome,
 	type PageOperationOutcome,
 	type PageOperator,
 	type PageWaitCondition,
@@ -61,7 +62,7 @@ function nextLoadId(): string {
 	return String(lastLoadId);
 }
 
-function failed(reason: OperationFailure['reason']): PageOperationOutcome {
+function failed(reason: OperationFailure['reason']): PageFailedOutcome {
 	return { kind: 'failed', reason };
 }
 
@@ -211,7 +212,7 @@ export class PageOperations {
 			case 'certificate':
 				return { kind: 'failed', loadId, reason: 'certificate' };
 			case 'closed':
-				return { kind: 'placed' };
+				return { kind: 'closed' };
 			case 'crashed':
 				return { kind: 'failed', loadId, reason: 'crashed' };
 			case 'load-failed':
@@ -252,12 +253,12 @@ export class PageOperations {
 				if (this.#disposed) throw new OperationFailure('content-unavailable');
 				this.#runs.add(run);
 				// The page waits on the person's answer to its dialog, which no operation gives for them.
-				if (this.#owner.heldDialog() !== null) throw new OperationFailure('unavailable');
+				if (this.#owner.heldDialog() !== null) throw new OperationFailure('dialog-open');
 				await this.#size(run, unshownSize);
 				return await this.#perform(run, operatorKey(operator), operation);
 			} catch (error) {
 				if (run.passedDeadline(error)) this.#checkAnswers();
-				return failed(run.failure(error));
+				return run.failed(error);
 			} finally {
 				this.#runs.delete(run);
 				run.end();
@@ -514,7 +515,7 @@ export class PageOperations {
 	}
 
 	/** Why the page cannot be operated now: it shows a card instead of the site. */
-	#failure(): PageOperationOutcome | undefined {
+	#failure(): PageFailedOutcome | undefined {
 		const card = this.#surface.card;
 		if (card === null && !this.#surface.ended) return undefined;
 		return failed(card?.kind === 'authentication' ? 'auth-required' : 'page-failed');
@@ -682,7 +683,7 @@ export class PageOperations {
 			(to.kind === 'back' && !surface.canGoBack) ||
 			(to.kind === 'forward' && !surface.canGoForward)
 		) {
-			throw new OperationFailure('unavailable');
+			throw new OperationFailure('input-invalid');
 		}
 		const committed = this.#committed;
 		const inPage = this.#inPage;

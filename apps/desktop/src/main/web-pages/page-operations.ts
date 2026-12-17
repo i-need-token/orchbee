@@ -53,13 +53,24 @@ export type PageOperationFailure =
 	| 'denied'
 	| 'desktop-elsewhere'
 	| 'desktop-not-running'
-	| 'devtools-open'
+	| 'dialog-open'
+	| 'element-not-actionable'
 	| 'element-stale'
+	| 'input-invalid'
 	| 'outcome-unknown'
 	| 'page-failed'
 	| 'page-unsaved'
 	| 'timed-out'
 	| 'unavailable';
+
+/** Why an element last could not take an operation's input before its deadline. */
+export type PageElementCause = 'covered' | 'detached' | 'disabled' | 'hidden';
+
+/** An operation's end without its result, for a reason that carries nothing else. */
+export interface PageFailedOutcome {
+	readonly kind: 'failed';
+	readonly reason: Exclude<PageOperationFailure, 'element-not-actionable'>;
+}
 
 interface PageConsoleEntry {
 	readonly level: 'error' | 'warning';
@@ -73,7 +84,12 @@ export type PageOperationOutcome =
 			readonly loadId: string;
 	  }
 	| { readonly kind: 'done' }
-	| { readonly kind: 'failed'; readonly reason: PageOperationFailure }
+	| PageFailedOutcome
+	| {
+			readonly cause: PageElementCause;
+			readonly kind: 'failed';
+			readonly reason: 'element-not-actionable';
+	  }
 	| {
 			readonly dataBase64: string;
 			readonly height: number;
@@ -117,10 +133,12 @@ export function answerOf(outcome: PageOperationOutcome): PageOperationAnswer {
 }
 
 /**
- * A page's state as the page host reports it: one a window has not loaded yet, its load, or the
- * failure it shows in place of the site, naming the load that failed when one started.
+ * A page's state as the page host reports it: one a window has not loaded yet, its load, the failure
+ * it shows in place of the site, naming the load that failed when one started, or its end by its own
+ * script, after which it loads again only when a person or an operation loads it.
  */
 export type PageHostState =
+	| { readonly kind: 'closed' }
 	| {
 			readonly kind: 'failed';
 			readonly loadId?: string | undefined;
@@ -152,9 +170,9 @@ const MAXIMUM_DIALOG_MESSAGE_BYTES = 2 * 1024;
 
 /** An operation's end without its result, for a reason the protocol names. */
 export class OperationFailure extends Error {
-	readonly reason: PageOperationFailure;
+	readonly reason: PageFailedOutcome['reason'];
 
-	constructor(reason: PageOperationFailure) {
+	constructor(reason: PageFailedOutcome['reason']) {
 		super(reason);
 		this.name = 'OperationFailure';
 		this.reason = reason;
@@ -186,6 +204,8 @@ class RunStopped extends Error {
 export class OperationRun {
 	readonly deadline: number;
 	reached = false;
+	/** Why the operation's element last could not take its input, while the operation waits for it. */
+	blocked: PageElementCause | null = null;
 	/** What the page raised while the run ran, in order. */
 	readonly raised: PageRaised[] = [];
 	readonly #stopped: Promise<never>;
@@ -243,18 +263,24 @@ export class OperationRun {
 		clearTimeout(this.#timer);
 	}
 
-	/** The failure an error that ended the operation stands for. */
-	failure(error: unknown): PageOperationFailure {
-		if (error instanceof OperationFailure) return error.reason;
-		if (this.reached) return 'outcome-unknown';
-		if (!(error instanceof RunStopped)) return 'unavailable';
+	/** The outcome of the operation that `error` ended. */
+	failed(error: unknown): PageOperationOutcome {
+		const failed = (reason: PageFailedOutcome['reason']): PageFailedOutcome => ({
+			kind: 'failed',
+			reason,
+		});
+		if (error instanceof OperationFailure) return failed(error.reason);
+		if (this.reached) return failed('outcome-unknown');
+		if (!(error instanceof RunStopped)) return failed('unavailable');
 		switch (error.stop) {
 			case 'deadline':
-				return 'timed-out';
+				// An element that never took the input says why it last could not.
+				if (this.blocked === null) return failed('timed-out');
+				return { cause: this.blocked, kind: 'failed', reason: 'element-not-actionable' };
 			case 'page-gone':
-				return 'page-failed';
+				return failed('page-failed');
 			case 'closed':
-				return 'content-unavailable';
+				return failed('content-unavailable');
 		}
 	}
 }
