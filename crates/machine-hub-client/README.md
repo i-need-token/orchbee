@@ -54,6 +54,9 @@ outside addresses included, leaves from the Machine, and nothing falls back to t
   Machine's bound of `tcp` channels.
 - Each direction ends on its own. Once the page's side ended, the channel is cancelled when the
   far end stays silent for 5 seconds; `stop` ends every connection and waits up to 2 seconds.
+- Chromium reads every refusal alike, so `unsupported()` tells the owner what no page can: the last
+  CONNECT that reached the Machine was reset `unsupported`, as by a helper of an earlier release
+  without `tcp`. A CONNECT the Machine accepts or refuses itself clears it.
 - Nothing it writes names a destination, a port or a byte.
 
 [Client owner](../../apps/orchbee/docs/machines.md#client-owner) owns the rules, and the contract in

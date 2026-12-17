@@ -5,7 +5,8 @@
 //! picks and serves CONNECT without authentication and nothing else. On Linux it admits a
 //! connection only when a process of this user holds its other end; on Windows and macOS it admits
 //! every loopback connection without a peer lookup. Nothing here records a destination or the
-//! bytes. `README.md#page-proxy` owns the rules.
+//! bytes. It tells its owner when the Machine carries no `tcp`, which no page error can say.
+//! `README.md#page-proxy` owns the rules.
 
 use crate::{HubClient, TcpChannel, TcpRefusal};
 #[cfg(target_os = "linux")]
@@ -67,6 +68,8 @@ struct Front {
     hub: Arc<HubClient>,
     machine: MachineId,
     stop: AtomicBool,
+    /// Whether the last CONNECT that reached the Machine's side was reset `unsupported`.
+    unsupported: AtomicBool,
     /// Connections served now, counting those still in their handshake.
     served: Mutex<usize>,
     /// Signals each connection's end to a stop that waits.
@@ -86,6 +89,7 @@ impl PageProxy {
             hub,
             machine,
             stop: AtomicBool::new(false),
+            unsupported: AtomicBool::new(false),
             served: Mutex::new(0),
             left: Condvar::new(),
         });
@@ -105,6 +109,13 @@ impl PageProxy {
     /// The loopback address the pages' proxy names, as `socks5://<address>`.
     pub const fn address(&self) -> SocketAddr {
         self.address
+    }
+
+    /// Whether the Machine carries no `tcp`, as one on an earlier release: the hub reset the last
+    /// CONNECT that reached the Machine's side `unsupported`. A CONNECT the Machine accepts, or one
+    /// its own end refuses, clears it; one that never reached it changes nothing.
+    pub fn unsupported(&self) -> bool {
+        self.front.unsupported.load(Ordering::Acquire)
     }
 
     /// Stops accepting, ends every connection with its channel, and returns once they are gone, or
@@ -219,14 +230,33 @@ impl Front {
             Ok(channel) if !self.stopping() => channel,
             Ok(_) => return,
             Err(refusal) => {
+                self.learn(&refusal);
                 let _replied = reply(page, refused(&refusal));
                 return;
             }
         };
+        self.unsupported.store(false, Ordering::Release);
         if reply(page, SUCCEEDED).is_err() {
             return;
         }
         self.relay(page, channel);
+    }
+
+    /// Keeps what a refusal tells of the Machine: `unsupported` that it carries no `tcp`, and a
+    /// refusal of the remote's own that it does.
+    fn learn(&self, refusal: &TcpRefusal) {
+        match refusal {
+            TcpRefusal::Reset(ResetReason::Unsupported) => {
+                self.unsupported.store(true, Ordering::Release);
+            }
+            TcpRefusal::Reset(
+                ResetReason::Unresolved
+                | ResetReason::Refused
+                | ResetReason::Unreachable
+                | ResetReason::Timeout,
+            ) => self.unsupported.store(false, Ordering::Release),
+            _ => {}
+        }
     }
 
     /// Relays both ways until either side is done or the front stops; the channel is cancelled
