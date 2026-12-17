@@ -7,6 +7,7 @@ export const enUSCodeEditorMessages = {
 	'codeEditor.actions.fontZoomIn': 'Increase Editor Font Size',
 	'codeEditor.actions.fontZoomOut': 'Decrease Editor Font Size',
 	'codeEditor.actions.fontZoomReset': 'Reset Editor Font Size',
+	'codeEditor.actions.formatDocument': 'Format Document',
 	'codeEditor.actions.minimap': 'Toggle Minimap',
 	'codeEditor.actions.multiCursorModifier': 'Toggle Multi-Cursor Modifier',
 	'codeEditor.actions.renderWhitespace': 'Toggle Render Whitespace',

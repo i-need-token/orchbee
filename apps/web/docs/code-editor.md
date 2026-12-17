@@ -155,6 +155,11 @@ the active editor without the keys in it, where Monaco's need them, so all four 
 Actions over its active tab, and Monaco's own stay out of Action search too. An editor with the keys
 still takes its own keys for them, and a text field its own Undo and Redo.
 
+Format Document is the overlay's as well, and exists for JSON files alone. Monaco has no JSON
+formatter without its language service, so `registerJsonFormatting` runs `jsonc-parser`, which VS
+Code's own JSON support formats with. It changes only the space between tokens, so comments stay and
+a text with mistakes loses nothing.
+
 Monaco's context menu stays off, so the editor's menu looks and behaves as the product's other
 menus do. The overlay shows VS Code's editor context menu with the items the editor offers; a parity
 test holds it to VS Code's menu at the pinned commit and names each item it leaves out.

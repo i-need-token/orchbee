@@ -23,13 +23,17 @@ const SHOWN_SCROLLBARS = {
 	verticalSliderSize: 6,
 } satisfies editor.IEditorScrollbarOptions;
 
-/** Monaco's defaults for what a compact editor leaves out, but for the scrollbars, which are the page's. */
+/**
+ * Monaco's defaults for what a compact editor leaves out, but for the scrollbars, which are the page's,
+ * and the folding controls, which Monaco shows only while the pointer is over the line numbers, where
+ * nobody finds them.
+ */
 export const SHOWN_EDITOR_PARTS = {
 	lineDecorationsWidth: 10,
 	overviewRulerLanes: 3,
 	renderLineHighlight: 'line',
 	scrollbar: SHOWN_SCROLLBARS,
-	showFoldingControls: 'mouseover',
+	showFoldingControls: 'always',
 } satisfies editor.IEditorOptions;
 
 /**

@@ -227,6 +227,10 @@
 	composes: codicon-info from global;
 }
 
+.json {
+	composes: codicon-json from global;
+}
+
 .keyboard {
 	composes: codicon-keyboard from global;
 }
