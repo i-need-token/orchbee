@@ -637,6 +637,105 @@ fn client_kinds_unsaved_contents_and_shown_tabs_reach_only_a_peer_that_negotiate
     }
 }
 
+/// A layout names the Areas of Tabs beyond its source, and a directional control or command its move
+/// across Areas, only to a peer whose handshake answer lists `workbench-areas`: a CLI or window such
+/// as 0.1.0-beta.33 refuses a member it does not know, so it reads the layout without them and the
+/// move as one that stays in its Tab, and nothing else of the answer changes.
+#[test]
+fn areas_beyond_and_moves_across_areas_reach_only_a_peer_that_negotiated_them() {
+    use orchbee_workbench_protocol::{
+        ClientViewControl, ClientViewControlStatus, ClientViewIntent, ClientViewOutcome,
+        ClientViewRecord, WorkbenchRequest, parse_workbench_request, parse_workbench_response,
+    };
+    let corpus: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../schemas/workbench/v1/workbench-client-view-area-crossing-conformance-v1.json"
+    ))
+    .unwrap();
+    let document = |name: &str| {
+        let case = corpus["valid"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|case| case["name"] == name)
+            .unwrap();
+        serde_json::to_vec(&case["document"]).unwrap()
+    };
+    let answer = |name: &str| {
+        WorkbenchExecution::Response(parse_workbench_response(&document(name)).unwrap())
+    };
+    let WorkbenchRequest::ClientView(submitted) =
+        parse_workbench_request(&document("submit-focus-direction-across-areas")).unwrap()
+    else {
+        panic!("a Client view request")
+    };
+    let orchbee_workbench_protocol::ClientViewAction::Submit { command } = submitted.action else {
+        panic!("a submission")
+    };
+    let record: ClientViewRecord = serde_json::from_value(serde_json::json!({
+        "clientId": command.client_id, "heartbeat": "1", "viewRevision": "2",
+        "availability": "current",
+        "view": {"workbenchRevision": "12", "phase": "ready", "selection": null}
+    }))
+    .unwrap();
+    let delivered = |control: ClientViewControl| {
+        WorkbenchExecution::Response(WorkbenchResponse::ClientView(
+            orchbee_workbench_protocol::WorkbenchClientViewResult {
+                protocol_version: ProtocolVersion,
+                request_id: WorkbenchRequestId::parse(&format!("{:032x}", 7)).unwrap(),
+                session_id: SessionId::parse(&format!("{:032x}", 8)).unwrap(),
+                outcome: ClientViewOutcome::Synchronized {
+                    client: Box::new(record.clone()),
+                    control: Some(Box::new(control)),
+                },
+            },
+        ))
+    };
+    // What a peer without `workbench-areas` reads instead.
+    let earlier = |execution: WorkbenchExecution| {
+        let WorkbenchExecution::Response(WorkbenchResponse::ClientView(mut result)) = execution
+        else {
+            panic!("a Client view answer")
+        };
+        match &mut result.outcome {
+            ClientViewOutcome::Synchronized {
+                control: Some(control),
+                ..
+            } => control.intent.stay_in_area(),
+            ClientViewOutcome::Operation { operation } => {
+                operation.command.intent.stay_in_area();
+                if let ClientViewControlStatus::LayoutRead { layout, .. } = &mut operation.status {
+                    layout.areas_beyond = None;
+                }
+            }
+            outcome => panic!("{outcome:?}"),
+        }
+        WorkbenchExecution::Response(WorkbenchResponse::ClientView(result))
+    };
+    let areas = Naming {
+        client_kind: true,
+        workbench_areas: true,
+        ..Naming::default()
+    };
+    let crossing = delivered(*command.clone());
+    assert!(matches!(
+        &command.intent,
+        ClientViewIntent::FocusDirection {
+            across_areas: true,
+            ..
+        }
+    ));
+    for execution in [
+        answer("layout-read-areas-beyond"),
+        answer("direction-focused-in-tab-across-areas"),
+        crossing,
+    ] {
+        assert_eq!(named_for_client(execution.clone(), areas), execution);
+        let earlier = earlier(execution.clone());
+        assert_ne!(earlier, execution);
+        assert_eq!(named_for_client(execution, Naming::default()), earlier);
+    }
+}
+
 /// A Workspace's Git answer carries its line counts only to a peer whose handshake answer lists
 /// `workspace-git-changes`: one such as 0.1.0-beta.29 refuses an answer with a member it does not
 /// know and drops its connection, so it reads the counts as unknown, and nothing else changes.
