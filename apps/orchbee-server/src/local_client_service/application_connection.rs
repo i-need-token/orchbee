@@ -330,16 +330,20 @@ impl ApplicationRequest {
         )
     }
     /// A request answered only while its stream stays open, which a one-shot request may not
-    /// make: a conversation's record, which a stream's lease admits on the File Bar, and the page
-    /// host's attachment, which ends with its stream.
+    /// make: a conversation's record, which a stream's lease admits on the File Bar, an Agent's
+    /// interface, which the Server reads only while a stream shows it, and the page host's
+    /// attachment, which ends with its stream.
     pub(super) fn stream_only(&self) -> bool {
         self.workbench().is_some_and(stream_only)
     }
     pub(super) fn requires_sampling(&self) -> bool {
         // Host output and external filesystem/process state currently expose snapshot reads,
         // not change notifications. Commit-backed state, settings included, uses notifications.
-        // An Agent's conversation record is such state.
-        if self.workbench().is_some_and(conversation) {
+        // An Agent's conversation record and its interface are such state.
+        if self
+            .workbench()
+            .is_some_and(|request| conversation(request) || interface(request))
+        {
             return true;
         }
         if let Some(WorkbenchRequest::Events(request)) = self.workbench()
@@ -532,6 +536,7 @@ fn departed(stream: &orchbee_local_ipc::LocalStream) -> bool {
 /// Whether `request` is answered only while its stream stays open.
 fn stream_only(request: &WorkbenchRequest) -> bool {
     conversation(request)
+        || interface(request)
         || matches!(request, WorkbenchRequest::PageHost(request) if matches!(
             request.action,
             orchbee_workbench_protocol::PageHostAction::Attach { .. }
@@ -543,6 +548,14 @@ fn conversation(request: &WorkbenchRequest) -> bool {
     matches!(request, WorkbenchRequest::PanelAgent(request) if matches!(
         request.action,
         orchbee_workbench_protocol::PanelAgentAction::Conversation { .. }
+    ))
+}
+
+/// Whether `request` reads the interface an Agent shows.
+fn interface(request: &WorkbenchRequest) -> bool {
+    matches!(request, WorkbenchRequest::PanelAgent(request) if matches!(
+        request.action,
+        orchbee_workbench_protocol::PanelAgentAction::Interface { .. }
     ))
 }
 

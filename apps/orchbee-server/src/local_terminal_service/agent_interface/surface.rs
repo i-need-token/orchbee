@@ -1,0 +1,218 @@
+//! The interface the Agent in a terminal shows, read for the conversation view's `interface`
+//! streams. A terminal's screen is read into a surface only while a stream reads that terminal:
+//! the sampler reads it every turn, and the reading goes with the last stream. A reading holds
+//! words the Agent's screen shows, so nothing here is logged.
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use orchbee_agent_observation_protocol::AgentReportProvider;
+use orchbee_capability_node_protocol::{HostTerminalIdentity, WorkerGeneration};
+use orchbee_terminal_protocol::TerminalTextFrame;
+use orchbee_workbench_protocol::{
+    AgentInterface, AgentInterfaceAbsence, PanelAgentFailure as Failure, PresentationBinding,
+    SessionId, TerminalPresentationId,
+};
+
+use super::super::{LocalTerminalService, agent_confirmation::terminal_key};
+use crate::agent_interface::{Screen, interface};
+use crate::session_coordinator::HostAgentRun;
+use crate::terminal_coordinator::BindingViewerTarget;
+
+/// A physical terminal: the Worker generation that runs it and the Host's identity for it.
+type Physical = (WorkerGeneration, HostTerminalIdentity);
+
+/// How long a reading stands without the sampler reading the terminal again; the sampler reads
+/// a watched terminal every turn, so only a terminal it can no longer read goes that long.
+const STALE_AFTER: Duration = Duration::from_secs(3);
+
+/// The terminals open streams read, by terminal.
+#[derive(Default)]
+pub(in crate::local_terminal_service) struct Surfaces(Mutex<BTreeMap<[u8; 16], Watched>>);
+
+#[derive(Default)]
+struct Watched {
+    /// How many open streams read the terminal.
+    readers: usize,
+    read: Option<Read>,
+}
+
+/// The last reading of a terminal, the physical terminal and frame it was read from, and when
+/// the sampler last found it so.
+struct Read {
+    physical: Physical,
+    frame: Option<(u64, u64)>,
+    interface: AgentInterface,
+    observed: Instant,
+}
+
+impl Surfaces {
+    fn watched(&self) -> MutexGuard<'_, BTreeMap<[u8; 16], Watched>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn watch(self: &Arc<Self>, terminal: [u8; 16], physical: Physical) -> Watch {
+        self.watched().entry(terminal).or_default().readers += 1;
+        Watch {
+            surfaces: Arc::clone(self),
+            terminal,
+            physical,
+        }
+    }
+}
+
+/// One stream's share in reading a terminal, until it drops.
+struct Watch {
+    surfaces: Arc<Surfaces>,
+    terminal: [u8; 16],
+    physical: Physical,
+}
+
+impl Drop for Watch {
+    fn drop(&mut self) {
+        let mut watched = self.surfaces.watched();
+        if let Some(entry) = watched.get_mut(&self.terminal) {
+            entry.readers = entry.readers.saturating_sub(1);
+            if entry.readers == 0 {
+                watched.remove(&self.terminal);
+            }
+        }
+    }
+}
+
+/// Where one `interface` stream reads: the binding its Presentation has, and the terminal it
+/// shows, which the sampler reads while this is held.
+pub(crate) struct InterfaceStream {
+    binding: Option<PresentationBinding>,
+    terminal: Option<Watch>,
+}
+
+impl InterfaceStream {
+    /// The binding, and what the terminal's last reading found.
+    pub(crate) fn read(&self) -> (Option<PresentationBinding>, AgentInterface) {
+        let interface = match &self.terminal {
+            None => AgentInterface::Absent {
+                reason: AgentInterfaceAbsence::NoAgent,
+            },
+            Some(watch) => watch
+                .surfaces
+                .watched()
+                .get(&watch.terminal)
+                .and_then(|entry| entry.read.as_ref())
+                .filter(|read| {
+                    read.physical == watch.physical && read.observed.elapsed() < STALE_AFTER
+                })
+                .map_or(AgentInterface::Pending {}, |read| read.interface.clone()),
+        };
+        (self.binding.clone(), interface)
+    }
+}
+
+impl LocalTerminalService {
+    /// Whether an open `interface` stream reads `target`'s screen, which the sampler then reads
+    /// every turn.
+    pub(in crate::local_terminal_service) fn reads_agent_interface(
+        &self,
+        target: BindingViewerTarget,
+    ) -> bool {
+        self.agent_interfaces
+            .surfaces
+            .watched()
+            .contains_key(&target.terminal_id.as_bytes())
+    }
+
+    /// One sampler turn's reading of `target` for its `interface` streams: `selected` is the run
+    /// the first process sample names, and `screen` the visible rows, joined by line breaks,
+    /// captured between two process samples that name the run it holds, with their frame.
+    pub(in crate::local_terminal_service) fn observe_agent_interface(
+        &self,
+        target: BindingViewerTarget,
+        selected: Option<HostAgentRun>,
+        screen: Option<(HostAgentRun, &str, &TerminalTextFrame)>,
+    ) {
+        let surfaces = &self.agent_interfaces.surfaces;
+        let key = target.terminal_id.as_bytes();
+        let physical = (target.worker.generation, target.identity);
+        let observed = Instant::now();
+        let (frame, interface) = match (selected, screen) {
+            (None, _) => (
+                None,
+                AgentInterface::Absent {
+                    reason: AgentInterfaceAbsence::NoAgent,
+                },
+            ),
+            (Some(run), _) if run.provider != AgentReportProvider::Antigravity => (
+                None,
+                AgentInterface::Absent {
+                    reason: AgentInterfaceAbsence::UnsupportedAgent,
+                },
+            ),
+            (Some(run), Some((agent, text, frame))) if agent == run => {
+                let read = (frame.route.generation.get(), frame.route.revision);
+                // A frame already read reads the same again.
+                if let Some(last) = surfaces
+                    .watched()
+                    .get_mut(&key)
+                    .and_then(|entry| entry.read.as_mut())
+                    .filter(|last| last.physical == physical && last.frame == Some(read))
+                {
+                    last.observed = observed;
+                    return;
+                }
+                let Some(recognizers) = self.agent_interfaces.recognizers() else {
+                    return;
+                };
+                let rows: Vec<String> = text.split('\n').map(str::to_owned).collect();
+                let cursor = frame.cursor;
+                let screen = Screen {
+                    rows: &rows,
+                    columns: frame.geometry.columns,
+                    cursor: cursor.visible.then_some((cursor.column, cursor.row)),
+                };
+                (Some(read), interface(recognizers, &screen))
+            }
+            // The process changed while the screen was read, or the read failed: the next turn
+            // reads it again.
+            (Some(_), _) => return,
+        };
+        if let Some(entry) = surfaces.watched().get_mut(&key) {
+            entry.read = Some(Read {
+                physical,
+                frame,
+                interface,
+                observed,
+            });
+        }
+    }
+
+    /// Where an `interface` stream of `presentation` reads now: the terminal the Presentation
+    /// shows, kept from `held` while it is the same one.
+    pub(crate) fn locate_agent_interface(
+        &self,
+        session: &SessionId,
+        presentation: &TerminalPresentationId,
+        held: Option<InterfaceStream>,
+    ) -> Result<InterfaceStream, Failure> {
+        let shown = self
+            .coordinator
+            .lock()
+            .map_err(|_| Failure::Unavailable)?
+            .presentation_title_targets(session, std::slice::from_ref(presentation))?
+            .pop()
+            .ok_or(Failure::Unavailable)?;
+        let held = held.and_then(|held| held.terminal);
+        let terminal = shown
+            .binding
+            .as_ref()
+            .and_then(terminal_key)
+            .zip(shown.physical)
+            .map(|(terminal, physical)| match held {
+                Some(watch) if watch.terminal == terminal && watch.physical == physical => watch,
+                _ => self.agent_interfaces.surfaces.watch(terminal, physical),
+            });
+        Ok(InterfaceStream {
+            binding: shown.binding,
+            terminal,
+        })
+    }
+}

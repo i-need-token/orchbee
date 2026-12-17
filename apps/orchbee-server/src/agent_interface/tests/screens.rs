@@ -1,11 +1,12 @@
 //! Each recording reads as the one surface it shows, with what it shows; a screen missing one
 //! of a surface's marks, or drawn for another width or agy version, reads as nothing.
 use super::super::{
-    Anchor, Choice, Composer, DialogKind, Main, Notice, Queued, Reading, Recognizers, Screen,
-    SubagentRequest, Surface,
+    Anchor, Choice, Composer, DialogKind, Main, Meaning, Notice, OptionMeaning, Queued, Reading,
+    Recognizers, Screen, SubagentRequest, Surface, interface,
 };
 use super::{Capture, RECORDED, capture, recording};
 use crate::agent_screen::Version;
+use orchbee_workbench_protocol::AgentInterface;
 
 fn read(recognizers: &Recognizers, capture: &Capture, version: Option<&str>) -> Option<Reading> {
     let version = version.map(|version| Version::parse(version).expect("version"));
@@ -39,6 +40,14 @@ fn choices(labels: &[&str]) -> Vec<Choice> {
             number: Some(number),
             label: (*label).to_owned(),
         })
+        .collect()
+}
+
+/// What each option does, as a conversation view words it, and whether it writes agy's settings.
+fn meanings(options: &[Option<(Meaning, bool)>]) -> Vec<Option<OptionMeaning>> {
+    options
+        .iter()
+        .map(|option| option.map(|(meaning, settings)| OptionMeaning { meaning, settings }))
         .collect()
 }
 
@@ -237,6 +246,11 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             assert_eq!(asked.marked, marked, "{name}");
             assert_eq!(asked.skip_key.as_deref(), skip, "{name}");
             assert_eq!(asked.answer.as_deref(), answer, "{name}");
+            assert_eq!(
+                reading.meanings(),
+                meanings(&[None, None, Some((Meaning::WriteIn, false))]),
+                "{name}"
+            );
         }
         "command" | "command-strict" | "create-file" | "trust" => {
             let Surface::Dialog(dialog) = &reading.surface else {
@@ -280,6 +294,20 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             assert_eq!(dialog.subject.concat(), subject, "{name}");
             assert_eq!(dialog.options, options, "{name}");
             assert_eq!(dialog.marked, 0, "{name}");
+            // Every option that writes agy's settings says so.
+            let known = match surface {
+                "command" => meanings(&[
+                    Some((Meaning::Allow, false)),
+                    Some((Meaning::AllowInConversation, false)),
+                    Some((Meaning::AllowAlways, true)),
+                    Some((Meaning::Deny, false)),
+                ]),
+                "command-strict" | "create-file" => {
+                    meanings(&[Some((Meaning::Allow, false)), Some((Meaning::Deny, false))])
+                }
+                _ => meanings(&[Some((Meaning::Trust, true)), Some((Meaning::Exit, false))]),
+            };
+            assert_eq!(reading.meanings(), known, "{name}");
         }
         _ => panic!("recording {name} has no expectation"),
     }
@@ -293,6 +321,22 @@ fn every_recording_reads_as_the_surface_it_shows() {
         let reading =
             read(&recognizers, &capture, None).unwrap_or_else(|| panic!("{name} reads as nothing"));
         check(name, &capture, &reading);
+        if let Surface::Main(_) = reading.surface {
+            assert!(reading.meanings().is_empty(), "{name}");
+        }
+        // A conversation view is given the whole surface.
+        let screen = Screen {
+            rows: &capture.rows,
+            columns: capture.columns,
+            cursor: capture.cursor,
+        };
+        assert!(
+            matches!(
+                interface(&recognizers, &screen),
+                AgentInterface::Read { .. }
+            ),
+            "{name}"
+        );
         // The version Orchbee read covers the same surfaces.
         assert_eq!(
             read(&recognizers, &capture, Some("1.5.32")).as_ref(),

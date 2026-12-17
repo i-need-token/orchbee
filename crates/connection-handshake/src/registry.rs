@@ -54,6 +54,11 @@ pub const AGENT_INPUT_AREA: &str = "agent-input-area";
 /// A Client without it offers no such action.
 pub const AGENT_INTERFACE_ACTIONS: &str = "agent-interface-actions";
 
+/// The `client-server` capability before a Client may open the `interface` Panel Agent stream,
+/// which carries the interface the Agent in a Presentation's terminal shows now, read as a
+/// surface, while the Client shows that conversation. A Client without it reads no surface.
+pub const AGENT_INTERFACE_SURFACE: &str = "agent-interface-surface";
+
 /// The `client-server` capability before a Server names Doubao CLI, which joined the startable
 /// Agent catalog after a release sealed it: in a row or the Recent list of
 /// `workbench.agent-catalog`, in a Presentation's Agent start failure, or in a
@@ -429,6 +434,7 @@ impl ConnectionKind {
                 AGENT_CONVERSATION,
                 AGENT_INPUT_AREA,
                 AGENT_INTERFACE_ACTIONS,
+                AGENT_INTERFACE_SURFACE,
                 AGENT_PROVIDER_DOUBAO,
                 CHILD_TERMINAL_ACTIONS,
                 CHILD_TERMINAL_LABEL,
@@ -500,6 +506,7 @@ impl ConnectionKind {
                 AGENT_CONVERSATION,
                 AGENT_INPUT_AREA,
                 AGENT_INTERFACE_ACTIONS,
+                AGENT_INTERFACE_SURFACE,
                 AGENT_PROVIDER_DOUBAO,
                 CHILD_TERMINAL_ACTIONS,
                 CHILD_TERMINAL_LABEL,

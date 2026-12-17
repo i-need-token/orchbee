@@ -1,40 +1,99 @@
 //! A development build's hidden check of the Agent interface actions: it carries one intent to the
-//! Agent in a terminal and prints the Server's answer, so an Agent version's interface can be tried
-//! before a Client offers it. No release accepts it, and it is outside the command surface.
+//! Agent in a terminal and prints the Server's answer, or, for `watch` and `watch-conversation`,
+//! prints what the terminal's `interface` or `conversation` stream answers as it changes, so an
+//! Agent version's interface can be tried before a Client offers it. No release accepts it, and it
+//! is outside the command surface.
 
 use super::{Failure, FailureKind, Output, failure_output, query, results};
 use crate::invocation::{OutputFormat, Target};
+use crate::local_client::StreamEvent;
 use crate::localization::Locale;
 use orchbee_workbench_protocol::{
-    AgentInterfaceIntent, PanelAgentAction, PanelAgentRequest, PanelAgentResult,
+    AgentInterfaceIntent, PanelAgentAction, PanelAgentRequest, PanelAgentResult, StreamMode,
+    WorkbenchRequest, WorkbenchResponse, read_workbench_response,
 };
 use std::time::{Duration, Instant};
 
 /// Every step waits at most a few seconds on its screen, and an intent takes at most three steps.
 const BUDGET: Duration = Duration::from_secs(60);
+/// How long a watch keeps the stream open.
+const WATCH: Duration = Duration::from_secs(30);
+const POLL: Duration = Duration::from_millis(20);
 
 /// Carries `intent`, an intent's JSON, to the Agent in the terminal `target` names, and prints the
-/// Server's answer as JSON.
+/// Server's answer as JSON; `watch` and `watch-conversation` instead print, one JSON line each, the
+/// `interface` or `conversation` stream's answers for half a minute, with the milliseconds since it
+/// opened.
 pub(crate) fn run(target: &str, intent: &str, locale: Locale) -> Output {
-    match submit(target, intent) {
-        Ok(result) => match serde_json::to_vec(&result) {
-            Ok(mut stdout) => {
-                stdout.push(b'\n');
-                Output {
-                    status: 0,
-                    stdout,
-                    stderr: String::new(),
-                    finalization: None,
-                }
-            }
-            Err(_) => failure_output(
-                Failure::new(FailureKind::InternalFailure),
-                Some(OutputFormat::Json),
-                locale,
-            ),
+    let printed = match intent {
+        "watch" => watch(target, false),
+        "watch-conversation" => watch(target, true),
+        _ => submit(target, intent).and_then(|result| {
+            let mut line = serde_json::to_vec(&result)
+                .map_err(|_| Failure::new(FailureKind::InternalFailure))?;
+            line.push(b'\n');
+            Ok(line)
+        }),
+    };
+    match printed {
+        Ok(stdout) => Output {
+            status: 0,
+            stdout,
+            stderr: String::new(),
+            finalization: None,
         },
         Err(failure) => failure_output(failure, Some(OutputFormat::Json), locale),
     }
+}
+
+fn watch(target: &str, conversation: bool) -> Result<Vec<u8>, Failure> {
+    let opened = Instant::now();
+    let deadline = opened + WATCH;
+    let (client, snapshot) = query::multiplexed_snapshot(deadline)?;
+    let presentation_id =
+        results::panel_terminal(&snapshot, &Target::TerminalOrPanelId(target.to_owned()))?
+            .terminal
+            .primary_presentation
+            .presentation_id
+            .clone();
+    let request = WorkbenchRequest::PanelAgent(PanelAgentRequest {
+        protocol_version: snapshot.protocol_version,
+        request_id: query::request_id()?,
+        session_id: snapshot.session_id,
+        action: if conversation {
+            PanelAgentAction::Conversation { presentation_id }
+        } else {
+            PanelAgentAction::Interface { presentation_id }
+        },
+    });
+    let unavailable = |_| Failure::new(FailureKind::ServiceUnavailable);
+    let stream = client
+        .origin()
+        .subscribe(&request, StreamMode::State)
+        .map_err(unavailable)?;
+    let mut lines = Vec::new();
+    while Instant::now() < deadline {
+        match stream.poll().map_err(unavailable)? {
+            Some(StreamEvent::Record(bytes)) => {
+                let Ok(WorkbenchResponse::PanelAgent(result)) =
+                    read_workbench_response(&mut std::io::Cursor::new(bytes))
+                else {
+                    return Err(Failure::new(FailureKind::InternalFailure));
+                };
+                let line = serde_json::json!({
+                    "milliseconds": opened.elapsed().as_millis(),
+                    "result": result,
+                });
+                serde_json::to_writer(&mut lines, &line)
+                    .map_err(|_| Failure::new(FailureKind::InternalFailure))?;
+                lines.push(b'\n');
+            }
+            Some(StreamEvent::Gap | StreamEvent::Disconnected) => break,
+            None => std::thread::sleep(POLL),
+        }
+    }
+    stream.cancel();
+    Ok(lines)
 }
 
 fn submit(target: &str, intent: &str) -> Result<PanelAgentResult, Failure> {

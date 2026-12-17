@@ -76,6 +76,7 @@ pub(crate) fn subscription_request(request: &WorkbenchRequest) -> bool {
                 | PanelAgentAction::States { .. }
                 | PanelAgentAction::Observe { .. }
                 | PanelAgentAction::Conversation { .. }
+                | PanelAgentAction::Interface { .. }
         ),
         WorkbenchRequest::PanelMetadata(request) => matches!(
             request.action,

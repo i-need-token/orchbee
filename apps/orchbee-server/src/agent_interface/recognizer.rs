@@ -11,8 +11,8 @@ use regex::{Regex, RegexBuilder};
 use serde::Deserialize;
 
 use super::{
-    Choice, Composer, Dialog, DialogKind, Main, Notice, Question, Queued, Reading, Screen,
-    SubagentRequest, Surface,
+    Choice, Composer, Dialog, DialogKind, Main, Notice, OptionMeaning, Question, Queued, Reading,
+    Screen, SubagentRequest, Surface,
 };
 use crate::agent_screen::Version;
 
@@ -46,6 +46,13 @@ struct RawSurface {
     /// Captures whose rows change on their own.
     #[serde(default)]
     volatile: Vec<String>,
+    /// What each option does, in the order drawn, for a list whose every option the pattern
+    /// spells out.
+    #[serde(default)]
+    options: Vec<OptionMeaning>,
+    /// What the last option does, for a list whose other options the Agent words.
+    #[serde(default)]
+    last_option: Option<OptionMeaning>,
     rows: Vec<String>,
 }
 
@@ -76,6 +83,8 @@ struct SurfaceSpec {
     /// The joined pattern with `{rule}` still in it.
     pattern: String,
     volatile: Vec<String>,
+    options: Vec<OptionMeaning>,
+    last_option: Option<OptionMeaning>,
 }
 
 /// Every pattern of one width, compiled.
@@ -171,6 +180,18 @@ fn parse(source: &str) -> Result<(Vec<String>, Vec<SurfaceSpec>), String> {
                 format!("Agent interface surface {} has a bad version", surface.name)
             })
         };
+        let lists = matches!(
+            kind,
+            Kind::Command | Kind::FileWrite | Kind::Trust | Kind::Question | Kind::WriteIn
+        );
+        if (!surface.options.is_empty() || surface.last_option.is_some())
+            && (!lists || (!surface.options.is_empty() && surface.last_option.is_some()))
+        {
+            return Err(format!(
+                "Agent interface surface {} names option meanings it cannot hold",
+                surface.name
+            ));
+        }
         let from = version(&surface.versions.from)?;
         let before = surface
             .versions
@@ -214,6 +235,8 @@ fn parse(source: &str) -> Result<(Vec<String>, Vec<SurfaceSpec>), String> {
             top,
             pattern,
             volatile: surface.volatile,
+            options: surface.options,
+            last_option: surface.last_option,
         });
     }
     Ok((raw.placeholders, surfaces))
@@ -395,8 +418,27 @@ impl Recognizers {
                 })
             }
         };
+        let drawn = match &surface_read {
+            Surface::Main(_) => 0,
+            Surface::Dialog(dialog) => dialog.options.len(),
+            Surface::Question(question) => question.options.len(),
+        };
+        let meanings = if !surface.options.is_empty() {
+            // The pattern spells out every option, so a different count is a mismatch.
+            if surface.options.len() != drawn {
+                return None;
+            }
+            surface.options.iter().copied().map(Some).collect()
+        } else {
+            let mut meanings = vec![None; drawn];
+            if let (Some(last), Some(meaning)) = (meanings.last_mut(), surface.last_option) {
+                *last = Some(meaning);
+            }
+            meanings
+        };
         Some(Reading {
             surface: surface_read,
+            meanings,
             block: start..block.len(),
             composer: range("composer"),
             subagent: range("subagent").filter(|range| !range.is_empty()),

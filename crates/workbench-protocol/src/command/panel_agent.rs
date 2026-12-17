@@ -11,6 +11,7 @@ mod conversation;
 mod explanation;
 mod interface;
 pub(super) mod manifest;
+mod surface;
 pub use confirmation::{
     AgentConfirmationChoice, AgentConfirmationKind, AgentConfirmationPress, AgentConfirmationView,
     AgentConfirmationWait, MAXIMUM_AGENT_CONFIRMATION_ROWS, MAXIMUM_AGENT_CONFIRMATION_TEXT_BYTES,
@@ -27,6 +28,11 @@ pub use interface::{
 };
 pub use manifest::{
     AgentDetectionManifest, AgentManifestSource, AgentManifestWarning, AgentManifestWarningKind,
+};
+pub use surface::{
+    AgentInterface, AgentInterfaceAbsence, AgentInterfaceMeaning, AgentInterfaceOption,
+    AgentInterfaceQueued, AgentInterfaceSubagent, AgentInterfaceSurface,
+    MAXIMUM_AGENT_INTERFACE_OPTIONS, MAXIMUM_AGENT_INTERFACE_QUEUED,
 };
 mod observation;
 pub use explanation::{
@@ -213,6 +219,13 @@ pub enum PanelAgentAction {
         expected_binding: PresentationBinding,
         intent: AgentInterfaceIntent,
     },
+    /// The interface the Agent in the Presentation's terminal shows now, which a Client draws
+    /// while it shows that conversation: a read the Server answers only while such a stream stays
+    /// open, and whose answer changes only when what the screen shows does. Sent only to a Server
+    /// whose handshake answer lists `agent-interface-surface`.
+    Interface {
+        presentation_id: TerminalPresentationId,
+    },
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -291,7 +304,8 @@ impl PanelAgentRequest {
             PanelAgentAction::ConfirmationChoose { .. }
             | PanelAgentAction::ConfirmationDecline { .. }
             | PanelAgentAction::CompletionAcknowledge { .. }
-            | PanelAgentAction::Conversation { .. } => Ok(()),
+            | PanelAgentAction::Conversation { .. }
+            | PanelAgentAction::Interface { .. } => Ok(()),
             PanelAgentAction::InterfaceAct { intent, .. } => {
                 if intent.valid() {
                     Ok(())
@@ -487,6 +501,15 @@ pub enum PanelAgentOutcome {
         binding: PresentationBinding,
         result: AgentInterfaceResult,
     },
+    /// The interface the requested Presentation's Agent shows. It carries no Workbench revision,
+    /// so a State stream of it changes only when what the screen shows does. `binding` names the
+    /// terminal the screen was read in, and is null only while the Presentation has none.
+    Interface {
+        presentation_id: TerminalPresentationId,
+        #[serde(deserialize_with = "nullable")]
+        binding: Option<PresentationBinding>,
+        interface: Box<AgentInterface>,
+    },
     Failed {
         reason: PanelAgentFailure,
     },
@@ -588,6 +611,9 @@ impl PanelAgentResult {
             PanelAgentOutcome::ConfirmationChosen { presentation } => presentation.valid(),
             PanelAgentOutcome::Conversation { conversation, .. } => conversation.valid(),
             PanelAgentOutcome::InterfaceActed { result, .. } => result.valid(),
+            PanelAgentOutcome::Interface {
+                binding, interface, ..
+            } => interface.valid() && (binding.is_some() || !interface.needs_terminal()),
             PanelAgentOutcome::CompletionAcknowledged { .. } | PanelAgentOutcome::Failed { .. } => {
                 true
             }
@@ -722,6 +748,13 @@ impl PanelAgentResult {
                             binding,
                             ..
                         } if presentation_id == actual && expected_binding == binding)
+                        || shared_failure
+                }
+                PanelAgentAction::Interface { presentation_id } => {
+                    matches!(&self.outcome, PanelAgentOutcome::Interface {
+                            presentation_id: actual,
+                            ..
+                        } if presentation_id == actual)
                         || shared_failure
                 }
             }

@@ -242,6 +242,7 @@ fn terminal_explanation(
         | PanelAgentOutcome::ConfirmationChosen { .. }
         | PanelAgentOutcome::Conversation { .. }
         | PanelAgentOutcome::InterfaceActed { .. }
+        | PanelAgentOutcome::Interface { .. }
         | PanelAgentOutcome::CompletionAcknowledged { .. }
         | PanelAgentOutcome::Identified { .. }
         | PanelAgentOutcome::PresentationsRead { .. }

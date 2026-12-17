@@ -18,6 +18,11 @@
 # timers. A key decided on the prompt box or on a sub-agent's request is gated on those rows and
 # every row of the block joined to them without a volatile one; a key decided on any other
 # surface is gated on its whole block. Volatile rows at a block's foot are never gated.
+#
+# `options` says what each option of a list does, in the order drawn, where the pattern spells
+# out every option; `last_option` says it for the last option of a list whose other options the
+# agent words. `settings = true` marks an option that writes agy's own settings. A Client words
+# an option by its meaning and still shows its label; one without a meaning shows the label alone.
 
 placeholders = [
 	'Auto mode: edits & safe commands auto-approved (shift+tab to cycle)',
@@ -39,7 +44,8 @@ dialog_footer = '(?P<cancel_key>\S+) to cancel +(?P<footer_right>\S[^\n]*)\n'
 # The usage row agy draws under the footer in some sessions: the context used and the quota
 # windows, which move on their own.
 usage = '(?:(?P<usage>Ctx: [^\n]*)\n)?'
-question = 'Question\n{rule}\n\nQuestion (?P<index>[1-9][0-9]?)/(?P<total>[1-9][0-9]?): (?P<question>[^\n]+)\n\n(?P<options>(?:[> ] [1-9]\. [^\n]+\n)+)\n'
+# A question and its options, the last of which opens a field for an answer of one's own.
+question = 'Question\n{rule}\n\nQuestion (?P<index>[1-9][0-9]?)/(?P<total>[1-9][0-9]?): (?P<question>[^\n]+)\n\n(?P<options>(?:[> ] [1-9]\. [^\n]+\n)*[> ] [1-9]\. Write-in\.\.\.\n)\n'
 
 # The prompt box with what agy draws around it: idle, working, with queued messages, after an
 # interruption, or with a sub-agent waiting for approval.
@@ -104,6 +110,12 @@ rows = [
 	'{dialog_footer}',
 	'{usage}',
 ]
+options = [
+	{ meaning = "allow" },
+	{ meaning = "allow-in-conversation" },
+	{ meaning = "allow-always", settings = true },
+	{ meaning = "deny" },
+]
 
 # A command to run under `toolPermission: strict`, which offers no lasting permission.
 [[surface]]
@@ -125,6 +137,7 @@ rows = [
 	'{dialog_footer}',
 	'{usage}',
 ]
+options = [{ meaning = "allow" }, { meaning = "deny" }]
 
 # A file write: agy asks the same way for a new file and for replacing one. The path row is cut
 # at the screen's width, and a long change folds into a `…` row.
@@ -146,6 +159,7 @@ rows = [
 	'{dialog_footer}',
 	'{usage}',
 ]
+options = [{ meaning = "allow" }, { meaning = "deny" }]
 
 # A question from the agent; its last option opens a field for an answer of one's own.
 [[surface]]
@@ -159,6 +173,7 @@ rows = [
 	'{dialog_footer}',
 	'{usage}',
 ]
+last_option = { meaning = "write-in" }
 
 # The same question with that field open.
 [[surface]]
@@ -174,6 +189,7 @@ rows = [
 	'{dialog_footer}',
 	'{usage}',
 ]
+last_option = { meaning = "write-in" }
 
 # The trust prompt for a new folder, always on the alternate screen. The path wraps.
 [[surface]]
@@ -194,3 +210,5 @@ rows = [
 	'  ↑/↓ Navigate · enter Confirm\n',
 	' +(?P<footer_right>\S[^\n]*)\n',
 ]
+# Trusting the folder adds it to agy's trusted workspaces in its settings.
+options = [{ meaning = "trust", settings = true }, { meaning = "exit" }]

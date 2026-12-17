@@ -40,6 +40,7 @@ mod agent_confirmation;
 mod agent_drain_read;
 mod agent_integration;
 mod agent_interface;
+pub(crate) use agent_interface::InterfaceStream;
 mod agent_names;
 mod agent_quota_resume;
 mod agent_resume;

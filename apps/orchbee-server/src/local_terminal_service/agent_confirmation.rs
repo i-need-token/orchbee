@@ -298,7 +298,10 @@ fn view(provider: AgentReportProvider, facts: Facts) -> AgentConfirmationView {
     }
 }
 
-fn terminal_key(binding: &PresentationBinding) -> Option<[u8; 16]> {
+/// The key of the terminal `binding` names, as a sample's target spells it.
+pub(in crate::local_terminal_service) fn terminal_key(
+    binding: &PresentationBinding,
+) -> Option<[u8; 16]> {
     u128::from_str_radix(binding.terminal_id.as_str(), 16)
         .ok()
         .map(u128::to_be_bytes)

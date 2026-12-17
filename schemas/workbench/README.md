@@ -1279,6 +1279,31 @@ bounds and the result's agreement with its status in addition to JSON Schema. Sh
 cases in `workbench-panel-agent-interface-conformance-v1.json` cover each intent, each status, the
 bounds and the rejected shapes.
 
+`interface` takes one Presentation ID and reads what the Agent in that terminal shows now, for a
+Client that draws it as cards while it shows that conversation. The `interface` outcome carries
+the Presentation ID, its binding or null while it has no terminal, and an `interface`: `read`
+with a `surface`, `unknown` when the screen is not one the Server reads whole and the terminal
+itself takes over, `pending` while no fresh reading is at hand, or `absent` with a closed reason,
+`no-agent` or `unsupported-agent`; `read` and `unknown` need a binding. A surface is `main`, with
+`busy`, `draft` and `menu` flags, up to 16 `queued` messages, each a `text` and whether it is
+`sendable` now, and a sub-agent's `name`, `tool` and `call` or null; a `dialog` of `command` or
+`file-write`, with its `subject` as 1 to 8 rows and its `options`; a `question`, `index` of
+`total`, both from 1 to 255 and `index` at most `total`, with its `question` text, its `options`,
+and whether it is `skippable` and its field for an answer of one's own open (`writing`); or
+`trust`, with its `subject` and `options`, which no intent answers. Each surface has 1 to 9
+options in the order drawn, each with a `number`, null only where the Agent draws none, a
+`label`, a `meaning` of `allow`, `allow-in-conversation`, `allow-always`, `deny`, `write-in`,
+`trust` or `exit`, or null where the Server does not know it, and `writesSettings`, true for an
+option that writes the Agent's own settings. Options of a dialog or a question are numbered from
+1 in order; a trust prompt's are all numbered or all not. Texts and other strings follow
+`interface-act`'s bounds, so each word can name an intent. The answer carries words from the
+Agent's screen: the Server answers it only on a stream that stays open, only to a Client whose
+handshake answer lists the `client-server` capability `agent-interface-surface`, reads the
+screen only while such a stream is open and logs none of it. Rust and TypeScript enforce the byte
+bounds, the numbering and the binding rule in addition to JSON Schema. Shared conformance cases in
+`workbench-panel-agent-interface-surface-conformance-v1.json` cover the action, each surface and
+reading, the bounds and the rejected shapes.
+
 ## Workspace Git status reads
 
 [`workbench-workspace-git.schema.json`](v1/workbench-workspace-git.schema.json)

@@ -200,7 +200,8 @@ pub(super) fn workbench(request: &WorkbenchRequest) -> Effect {
             | PanelAgentAction::Observe { .. }
             | PanelAgentAction::Read { .. }
             | PanelAgentAction::Confirmations { .. }
-            | PanelAgentAction::Conversation { .. } => Read,
+            | PanelAgentAction::Conversation { .. }
+            | PanelAgentAction::Interface { .. } => Read,
             PanelAgentAction::ReportPresentation { .. }
             | PanelAgentAction::Report { .. }
             | PanelAgentAction::ConfirmationChoose { .. }

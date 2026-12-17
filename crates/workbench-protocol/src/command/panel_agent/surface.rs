@@ -1,0 +1,219 @@
+//! The interface the Agent in one Presentation's terminal shows now, as the Server reads it: what
+//! a Client that shows the conversation draws as a card, with one button for each option the Agent
+//! draws, in the same order, and the words an `interface-act` intent names. A Client asks with the
+//! `interface` action only a Server whose handshake answer lists `agent-interface-surface`, and
+//! only on a stream it keeps open while it shows that conversation, since the answer carries words
+//! the Agent's screen shows.
+use super::interface::{AgentInterfaceDialog, field, text};
+use super::nullable;
+use serde::{Deserialize, Serialize};
+
+/// The most options a dialog or a question draws; an intent names one by a digit.
+pub const MAXIMUM_AGENT_INTERFACE_OPTIONS: usize = 9;
+/// The most messages a surface names as waiting for the running turn.
+pub const MAXIMUM_AGENT_INTERFACE_QUEUED: usize = 16;
+
+/// What choosing an option does, where the Server knows it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AgentInterfaceMeaning {
+    /// Lets the Agent do what it asks, this once: run the command or write the file.
+    Allow,
+    /// Lets the Agent run commands that start as this one does, for the rest of the conversation.
+    AllowInConversation,
+    /// Lets the Agent run commands that start as this one does, from now on.
+    AllowAlways,
+    /// Refuses what the Agent asks.
+    Deny,
+    /// Opens a field for an answer in the person's own words.
+    WriteIn,
+    /// Trusts the folder the Agent works in.
+    Trust,
+    /// Leaves the Agent.
+    Exit,
+}
+
+/// One option as the Agent draws it.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfaceOption {
+    /// The number drawn before the label, which an intent names; null where none is drawn.
+    #[serde(deserialize_with = "nullable")]
+    pub number: Option<u8>,
+    /// The label as drawn, which an intent names.
+    pub label: String,
+    /// What choosing it does; null where the Server does not know.
+    #[serde(deserialize_with = "nullable")]
+    pub meaning: Option<AgentInterfaceMeaning>,
+    /// Choosing it writes the Agent's own settings.
+    pub writes_settings: bool,
+}
+
+/// A message that waits for the running turn to end.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfaceQueued {
+    /// The message as drawn, which a `send-now` intent names.
+    pub text: String,
+    /// The Agent offers to send it into the running turn at once; false while it is doing so.
+    pub sendable: bool,
+}
+
+/// A sub-agent's request for approval.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfaceSubagent {
+    /// The sub-agent's name, which an `approve` intent names.
+    pub name: String,
+    /// The tool it asks to use.
+    pub tool: String,
+    /// The call it asks to make, which an `approve` intent names.
+    pub call: String,
+}
+
+/// What the screen shows, read whole.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum AgentInterfaceSurface {
+    /// The prompt box and what the Agent draws around it.
+    Main {
+        /// A turn runs.
+        busy: bool,
+        /// The prompt box holds a draft, which a `send` would have to type over.
+        draft: bool,
+        /// The prompt box's command menu is open.
+        menu: bool,
+        /// The messages waiting for the running turn, in the order drawn.
+        queued: Vec<AgentInterfaceQueued>,
+        /// A sub-agent's request for approval, or null.
+        #[serde(deserialize_with = "nullable")]
+        subagent: Option<AgentInterfaceSubagent>,
+    },
+    /// A confirmation an intent may choose in, about `subject`, the rows the dialog shows it in.
+    Dialog {
+        dialog: AgentInterfaceDialog,
+        subject: Vec<String>,
+        options: Vec<AgentInterfaceOption>,
+    },
+    /// A question from the Agent, `index` of the `total` its form asks.
+    Question {
+        index: u8,
+        total: u8,
+        question: String,
+        options: Vec<AgentInterfaceOption>,
+        /// The Agent offers to skip the question.
+        skippable: bool,
+        /// The field for an answer of one's own is open.
+        writing: bool,
+    },
+    /// The Agent asks whether to trust the folder `subject` names. No intent answers it: the
+    /// terminal itself takes over.
+    Trust {
+        subject: Vec<String>,
+        options: Vec<AgentInterfaceOption>,
+    },
+}
+
+/// What the Server reads of the Agent's interface, or why it reads nothing.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum AgentInterface {
+    /// The screen reads whole as `surface`.
+    Read { surface: AgentInterfaceSurface },
+    /// The Agent is one the Server acts on, and its screen is not one it reads whole, or holds
+    /// words longer than an intent names: the terminal itself takes over.
+    Unknown {},
+    /// No fresh reading is at hand: the stream has just opened, the Presentation's terminal
+    /// changed, or its screen could not be read lately. A reading follows.
+    Pending {},
+    /// No Agent the Server acts on runs there.
+    Absent { reason: AgentInterfaceAbsence },
+}
+
+/// Why no interface is read.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AgentInterfaceAbsence {
+    /// No Agent runs in the Presentation's terminal, or it has no terminal.
+    NoAgent,
+    /// The Agent's interface is not one the Server reads.
+    UnsupportedAgent,
+}
+
+/// Options numbered from one in the order drawn, as a digit chooses them, or, with `unnumbered`,
+/// drawn without numbers; each with a label an intent can name.
+fn options(options: &[AgentInterfaceOption], unnumbered: bool) -> bool {
+    (1..=MAXIMUM_AGENT_INTERFACE_OPTIONS).contains(&options.len())
+        && options.iter().zip(1..).all(|(option, number)| {
+            field(&option.label)
+                && if unnumbered {
+                    option.number.is_none()
+                } else {
+                    option.number == Some(number)
+                }
+        })
+}
+
+fn subject(rows: &[String]) -> bool {
+    !rows.is_empty()
+        && rows.len() <= super::interface::MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS
+        && rows.iter().all(|row| field(row))
+}
+
+impl AgentInterfaceSurface {
+    fn valid(&self) -> bool {
+        match self {
+            Self::Main {
+                queued, subagent, ..
+            } => {
+                queued.len() <= MAXIMUM_AGENT_INTERFACE_QUEUED
+                    && queued.iter().all(|queued| text(&queued.text))
+                    && subagent.as_ref().is_none_or(|subagent| {
+                        field(&subagent.name) && field(&subagent.tool) && field(&subagent.call)
+                    })
+            }
+            Self::Dialog {
+                subject: rows,
+                options: drawn,
+                ..
+            } => subject(rows) && options(drawn, false),
+            Self::Question {
+                index,
+                total,
+                question,
+                options: drawn,
+                ..
+            } => (1..=*total).contains(index) && field(question) && options(drawn, false),
+            Self::Trust {
+                subject: rows,
+                options: drawn,
+            } => subject(rows) && (options(drawn, true) || options(drawn, false)),
+        }
+    }
+}
+
+impl AgentInterface {
+    /// Whether the contract carries it: a surface's words within what an intent names, and its
+    /// options numbered as a digit chooses them.
+    pub fn valid(&self) -> bool {
+        match self {
+            Self::Read { surface } => surface.valid(),
+            Self::Unknown {} | Self::Pending {} | Self::Absent { .. } => true,
+        }
+    }
+
+    /// Whether the answer rests on a terminal the Presentation shows, which it then names.
+    pub(super) const fn needs_terminal(&self) -> bool {
+        matches!(self, Self::Read { .. } | Self::Unknown {})
+    }
+}

@@ -236,6 +236,83 @@ const AgentInterfaceResultSchema = z
 		}
 	})
 	.readonly();
+/** One option as the Agent draws it: its number, unless none is drawn, and its label, as an intent names them. */
+const AgentInterfaceChoiceSchema = z
+	.strictObject({
+		number: interfaceOption.nullable(),
+		label: interfaceField,
+		meaning: z
+			.enum(['allow', 'allow-in-conversation', 'allow-always', 'deny', 'write-in', 'trust', 'exit'])
+			.nullable(),
+		writesSettings: z.boolean(),
+	})
+	.readonly();
+const interfaceSubject = z.array(interfaceField).min(1).max(8).readonly();
+const interfaceChoices = z.array(AgentInterfaceChoiceSchema).min(1).max(9).readonly();
+/** Options numbered from one in the order drawn, as a digit chooses them. */
+const numbered = (options: readonly { readonly number: number | null }[]) =>
+	options.every((option, index) => option.number === index + 1);
+/** What the Agent's screen shows, read whole. */
+const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
+	z
+		.strictObject({
+			kind: z.literal('main'),
+			busy: z.boolean(),
+			draft: z.boolean(),
+			menu: z.boolean(),
+			queued: z
+				.array(z.strictObject({ text: interfaceText, sendable: z.boolean() }).readonly())
+				.max(16)
+				.readonly(),
+			subagent: z
+				.strictObject({ name: interfaceField, tool: interfaceField, call: interfaceField })
+				.readonly()
+				.nullable(),
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('dialog'),
+			dialog: z.enum(['command', 'file-write']),
+			subject: interfaceSubject,
+			options: interfaceChoices.refine(numbered),
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('question'),
+			index: interfaceCount.min(1),
+			total: interfaceCount.min(1),
+			question: interfaceField,
+			options: interfaceChoices.refine(numbered),
+			skippable: z.boolean(),
+			writing: z.boolean(),
+		})
+		.refine(({ index, total }) => index <= total)
+		.readonly(),
+	/** The Agent asks whether to trust its folder; no intent answers it, so the terminal takes over. */
+	z
+		.strictObject({
+			kind: z.literal('trust'),
+			subject: interfaceSubject,
+			options: interfaceChoices.refine(
+				(options) => numbered(options) || options.every((option) => option.number === null),
+			),
+		})
+		.readonly(),
+]);
+/**
+ * What the Server reads of an Agent's interface: a surface; `unknown`, where the terminal itself
+ * takes over; `pending` while no fresh reading is at hand; or why there is none.
+ */
+const AgentInterfaceSchema = z.discriminatedUnion('kind', [
+	z.strictObject({ kind: z.literal('read'), surface: AgentInterfaceSurfaceSchema }).readonly(),
+	z.strictObject({ kind: z.literal('unknown') }).readonly(),
+	z.strictObject({ kind: z.literal('pending') }).readonly(),
+	z
+		.strictObject({ kind: z.literal('absent'), reason: z.enum(['no-agent', 'unsupported-agent']) })
+		.readonly(),
+]);
 const PanelAgentActionSchema = z.discriminatedUnion('kind', [
 	z
 		.strictObject({
@@ -366,6 +443,10 @@ const PanelAgentActionSchema = z.discriminatedUnion('kind', [
 			expectedBinding: WorkbenchPresentationBindingSchema,
 			intent: AgentInterfaceIntentSchema,
 		})
+		.readonly(),
+	/** The interface the Agent in the Presentation's terminal shows, read only while it is shown. */
+	z
+		.strictObject({ kind: z.literal('interface'), presentationId: TerminalPresentationIdSchema })
 		.readonly(),
 ]);
 /** Server-owned completion acknowledgement, independent of provider status and Client unread state. */
@@ -888,6 +969,19 @@ const PanelAgentOutcomeSchema = z.discriminatedUnion('kind', [
 			binding: WorkbenchPresentationBindingSchema,
 			result: AgentInterfaceResultSchema,
 		})
+		.readonly(),
+	/** The interface the Presentation's Agent shows; `binding` is null only while it has no terminal. */
+	z
+		.strictObject({
+			kind: z.literal('interface'),
+			presentationId: TerminalPresentationIdSchema,
+			binding: WorkbenchPresentationBindingSchema.nullable(),
+			interface: AgentInterfaceSchema,
+		})
+		.refine(
+			({ binding, interface: read }) =>
+				binding !== null || (read.kind !== 'read' && read.kind !== 'unknown'),
+		)
 		.readonly(),
 	z.strictObject({ kind: z.literal('failed'), reason: PanelAgentFailureSchema }).readonly(),
 ]);
