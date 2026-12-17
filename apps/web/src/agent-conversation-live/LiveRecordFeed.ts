@@ -23,6 +23,7 @@ import type {
 } from './agent-conversation-live-contract';
 import { endedWithEarlierRun } from './endedWithEarlierRun';
 import { LiveControls } from './LiveControls';
+import { LiveConversationSwitch } from './LiveConversationSwitch';
 import { LiveModelList } from './LiveModelList';
 import { LiveRequests } from './LiveRequests';
 import { LiveSettingsLines } from './LiveSettingsLines';
@@ -220,6 +221,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	#subagentStates = NO_STATES;
 	/** The turns with what is known of their subagents, so that one that stays as it was is the same. */
 	#statedTurns = new WeakMap<ConversationTurn, ConversationTurn>();
+	readonly #switch: LiveConversationSwitch | null;
 	readonly #terminal: LiveTerminal | null;
 	#unread: number;
 
@@ -237,6 +239,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		if (act === null) {
 			this.#controls = null;
 			this.#models = null;
+			this.#switch = null;
 			this.#terminal = null;
 			this.#requests = null;
 			this.terminal = null;
@@ -247,8 +250,10 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			});
 			const terminal = new LiveTerminal(models.act, conversation, activity, changed);
 			const requests = new LiveRequests(models.act, changed, (record) => this.#leave(record));
+			const conversations = new LiveConversationSwitch(models.act, changed);
 			this.#controls = controls;
 			this.#models = models;
+			this.#switch = conversations;
 			this.#terminal = terminal;
 			this.#requests = requests;
 			this.terminal = {
@@ -257,8 +262,14 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				compact: () => terminal.compact(),
 				dismiss: (requestId) => requests.dismiss(requestId),
 				leaveControlToTerminal: () => models.leave(),
+				newConversation: () => conversations.start(),
 				openControl: (controlId) => controls.openList(controlId),
-				send: (message) => terminal.send(message),
+				openConversations: () => conversations.list(),
+				resume: (conversationId) => conversations.resume(conversationId),
+				send: (message) => {
+					conversations.stay();
+					return terminal.send(message);
+				},
 				sendQueuedNow: (messageId) => terminal.sendQueuedNow(messageId),
 				setControl: (controlId, optionId) => controls.choose(controlId, optionId),
 				stop: () => terminal.stop(),
@@ -271,7 +282,13 @@ export class LiveRecordFeed implements LiveConversationFeed {
 
 	readonly terminal: LiveTerminalActions | null;
 
-	readonly askedIn = (): LiveAskedIn => this.#requests?.askedIn() ?? null;
+	readonly askedIn = (): LiveAskedIn =>
+		this.#switch?.listing() === true ? 'list' : (this.#requests?.askedIn() ?? null);
+
+	/** Whether another conversation the window hears of now is one the person went to from this one. */
+	leaving(): boolean {
+		return this.#switch?.leaving() ?? false;
+	}
 
 	readonly current = (): ConversationSnapshot => this.#snapshot;
 
@@ -332,6 +349,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#models?.read(reading);
 		this.#controls?.read(reading);
 		this.#requests?.read(reading);
+		this.#switch?.read(reading);
 	}
 
 	/** What the Session observes the Agent doing, which counts where the Agent's screen does not say. */
@@ -356,6 +374,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#ending = null;
 		this.#controls?.dispose();
 		this.#models?.dispose();
+		this.#switch?.dispose();
 		this.#terminal?.dispose();
 		this.#requests?.dispose();
 		this.#listeners.clear();

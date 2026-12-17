@@ -950,6 +950,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.composer.modelListElsewhere',
 		"Scenario: the Agent's own list of models is open in its terminal, which shows only some of them.",
 	),
+	scenarioComposerNewConversation: message(
+		'agentConversationPreview.scenario.composer.newConversation',
+		'Scenario: the Agent is in a new conversation, with the way back to the one it was in before.',
+	),
 	scenarioComposerModeInTurn: message(
 		'agentConversationPreview.scenario.composer.modeInTurn',
 		"Scenario: the person changes the Agent's mode while a turn runs, where one holds only from the next message.",

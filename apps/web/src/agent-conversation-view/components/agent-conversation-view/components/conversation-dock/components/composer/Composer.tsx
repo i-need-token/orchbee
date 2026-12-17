@@ -1,6 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import {
 	agentConversationComposerMessages,
+	agentConversationNavigationMessages,
 	useOrchbeeIntl,
 	type IntlShape,
 	type MessageDescriptor,
@@ -34,7 +35,11 @@ import type {
 	ConversationUsage,
 	QueuedMessage,
 } from '../../../../../../../agent-conversation-model';
-import { COMPACT_COMMAND } from '../../../../../../../agent-conversation-policy';
+import {
+	COMPACT_COMMAND,
+	EARLIER_CONVERSATIONS_COMMAND,
+	NEW_CONVERSATION_COMMAND,
+} from '../../../../../../../agent-conversation-policy';
 import type {
 	ConversationActionResult,
 	ConversationActions,
@@ -43,6 +48,7 @@ import type {
 } from '../../../../../../agent-conversation-view-ports';
 import { conversationShortcutKeys } from '../../../../../../agent-conversation-shortcuts';
 import type { OutboxReturn } from '../../../../../../ConversationOutbox';
+import type { ConversationSwitches } from '../../../../types/conversation-switches';
 import { controlValueName } from '../../../../utils/control-names';
 import type { ComposerHandle, ComposerHost, ComposerWait } from '../../types/dock-parts';
 import { BackgroundList } from '../background-list/BackgroundList';
@@ -91,6 +97,8 @@ interface ComposerProps {
 	readonly usage: ConversationUsage | null;
 	readonly capabilities: ConversationCapabilities;
 	readonly autoAllow: ConversationAutoAllow | null;
+	/** The ways to another conversation, which the Agent's commands for them take too. */
+	readonly switches: ConversationSwitches;
 }
 
 /** A message the box recalled with ↑: which, counting back from the last, and its text. */
@@ -155,6 +163,7 @@ export const Composer = memo(function Composer({
 	source,
 	stopping,
 	subagent,
+	switches,
 	usage,
 	waitsOn,
 }: ComposerProps): ReactNode {
@@ -184,17 +193,19 @@ export const Composer = memo(function Composer({
 	const canType =
 		!ended && !disconnected && (actions.send !== undefined || actions.writeDraft !== undefined);
 	const modes = busy ? capabilities.busySendModes : [];
-	// The Agent takes its commands only where the person types them, in its terminal, but for the one
-	// that compacts, where the view can ask for that.
+	// The Agent takes its commands only where the person types them, in its terminal, but for those
+	// that do what the view can ask for: compacting, and going to another conversation.
 	const command = capabilities.sendsCommands ? null : commandOf(text);
-	const compacts =
-		command === text.trim() && command === COMPACT_COMMAND && actions.compact !== undefined;
+	const bare = command === text.trim() ? command : null;
+	const compacts = bare === COMPACT_COMMAND && actions.compact !== undefined;
 	const canCompact = canType && actions.compact !== undefined && waitsOn === null && !busy;
+	let way = bare === NEW_CONVERSATION_COMMAND ? switches.fresh : null;
+	if (bare === EARLIER_CONVERSATIONS_COMMAND) way = switches.earlier;
+	let goes = command === null && (!busy || modes.length > 0);
+	if (compacts) goes = canCompact;
+	else if (way !== null) goes = way.held === null;
 	const canSend =
-		canType &&
-		actions.send !== undefined &&
-		waitsOn === null &&
-		(compacts ? canCompact : command === null && (!busy || modes.length > 0));
+		canType && actions.send !== undefined && waitsOn === null && !switches.underWay && goes;
 	// A step that only the Agent's terminal shows is dealt with there, stopping included.
 	const canStop =
 		busy && actions.stop !== undefined && waitsOn !== 'step-above' && waitsOn !== 'terminal';
@@ -204,6 +215,9 @@ export const Composer = memo(function Composer({
 		const id = noteSerial.current;
 		setNotes((current) => [...current, { id, text: said, tone }]);
 	});
+	const noteFailure = useMemoizedFn((said: string, why: string | null) =>
+		note(failure(intl, said, why)),
+	);
 	const dismissNote = useMemoizedFn((id: number) =>
 		setNotes((current) => current.filter((one) => one.id !== id)),
 	);
@@ -278,6 +292,12 @@ export const Composer = memo(function Composer({
 		stopRequest.request();
 	});
 
+	/** Takes a command that runs out of the box, and out of the draft with it. */
+	const takeCommand = useMemoizedFn(() => {
+		change('', 0);
+		setRecall(null);
+		setNotes([]);
+	});
 	/** Puts a command that did not run back in the box, unless the person has typed on. */
 	const restoreCommand = useMemoizedFn((typed: string) => {
 		if (text === '') change(typed, typed.length);
@@ -285,12 +305,7 @@ export const Composer = memo(function Composer({
 	const compact = useMemoizedFn((typed: boolean) => {
 		const ask = actions.compact;
 		if (ask === undefined || !canCompact) return;
-		if (typed) {
-			draft.drop();
-			setText('');
-			setCaret(0);
-			setRecall(null);
-		}
+		if (typed) takeCommand();
 		setNotes([]);
 		setUsageOpen(false);
 		host.followEnd();
@@ -310,6 +325,11 @@ export const Composer = memo(function Composer({
 		if (deliver === undefined || !canSend || !filled) return;
 		if (compacts) {
 			compact(true);
+			return;
+		}
+		if (way !== null && bare !== null) {
+			takeCommand();
+			way.take(() => restoreCommand(bare));
 			return;
 		}
 		const taken = attachments.taken();
@@ -456,11 +476,19 @@ export const Composer = memo(function Composer({
 		const { setControl } = actions;
 		if (setControl === undefined) return;
 		setSwitching((current) => new Map(current).set(control.id, optionId));
+		const list = typeof control.list === 'string' ? null : control.list;
+		const efforts = { category: 'effort', groupLabel: null } as const;
 		const nameOf = (chosen: string): string => {
-			const option = control.options?.find(({ id }) => id === chosen);
-			return option === undefined
+			const value = [...(control.options ?? []), ...(list?.options ?? [])].find(
+				({ id }) => id === chosen,
+			);
+			if (value !== undefined) {
+				return controlValueName(intl, source, control, value.original).name;
+			}
+			const effort = list?.efforts?.options.find(({ id }) => id === chosen);
+			return effort === undefined
 				? chosen
-				: controlValueName(intl, source, control, option.original).name;
+				: controlValueName(intl, source, efforts, effort.original).name;
 		};
 		const settle = (result: ConversationControlResult): void => {
 			setSwitching((current) => without(current, control.id, optionId));
@@ -596,14 +624,19 @@ export const Composer = memo(function Composer({
 		note(failure(intl, intl.formatMessage(messages.backgroundStopFailed, { title }), why));
 	});
 
-	const focus = useMemoizedFn(() => input.current?.focus());
+	const focus = useMemoizedFn((): boolean => {
+		if (!canType) return false;
+		input.current?.focus();
+		return true;
+	});
 	const appendToDraft = useMemoizedFn((appended: string) => {
 		const next = joinBefore(text, appended);
 		change(next, next.length);
 	});
-	useImperativeHandle(ref, () => ({ appendToDraft, focus, stop: requestStop }), [
+	useImperativeHandle(ref, () => ({ appendToDraft, focus, noteFailure, stop: requestStop }), [
 		appendToDraft,
 		focus,
+		noteFailure,
 		requestStop,
 	]);
 
@@ -620,8 +653,12 @@ export const Composer = memo(function Composer({
 	else if (waitsOn === 'terminal') {
 		reason = intl.formatMessage(messages.waitingInTerminal);
 		terminalWay = true;
+	} else if (switches.underWay) {
+		reason = intl.formatMessage(agentConversationNavigationMessages.switching);
 	} else if (compacts) {
 		if (busy) reason = intl.formatMessage(messages.compactWhenIdle);
+	} else if (way !== null) {
+		reason = way.held;
 	} else if (command !== null) {
 		reason = intl.formatMessage(messages.commandInTerminal, { command });
 		terminalWay = true;

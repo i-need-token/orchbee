@@ -3097,6 +3097,12 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.panels.conversation.island.waitingTitle',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.island.waitingTitle'],
 	},
+	panelConversationIslandPickingTitle: {
+		description:
+			"Title of the Agent's terminal shown inside a Panel's conversation with the Agent's own list of its earlier conversations, which the person opened to go to one; Esc closes the list.",
+		id: 'workbench.panels.conversation.island.pickingTitle',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.island.pickingTitle'],
+	},
 	panelConversationIslandCollapse: {
 		description:
 			"Button on the Agent's terminal shown inside a Panel's conversation: hides it again.",

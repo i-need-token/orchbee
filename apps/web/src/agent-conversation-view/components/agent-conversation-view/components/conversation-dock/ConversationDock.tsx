@@ -10,6 +10,7 @@ import {
 	type ConversationIsland,
 	type IslandCardHandle,
 } from '../../../../../agent-conversation-island';
+import type { ConversationSwitches } from '../../types/conversation-switches';
 
 import { BackgroundList } from './components/background-list/BackgroundList';
 import { Composer } from './components/composer/Composer';
@@ -33,9 +34,11 @@ function composerWait(
 	if (snapshot.pending.some((request) => request.kind === 'question' && request.blocking)) {
 		return 'question';
 	}
-	// The Agent's screen takes nothing else while it waits on a confirmation of its own.
+	// The Agent's screen takes nothing else while it waits on a confirmation of its own, or while
+	// its list the person picks from is open.
 	if (
 		island?.kind === 'waiting' ||
+		island?.kind === 'picking' ||
 		snapshot.pending.some(
 			(request) =>
 				request.kind === 'approval' && request.blocking && request.origin.kind === 'main',
@@ -56,6 +59,7 @@ interface ConversationDockProps {
 	readonly revealItem: (itemId: string) => void;
 	/** What the input box takes from the view around it. */
 	readonly host: ComposerHost;
+	readonly switches: ConversationSwitches;
 	/** The Agent's terminal shown above what the Agent asks of the person; null for none. */
 	readonly island?: ConversationIsland | null | undefined;
 	/** Takes the input box's place, as where the conversation is only read. */
@@ -74,11 +78,18 @@ export const ConversationDock = memo(function ConversationDock({
 	ref,
 	revealItem,
 	snapshot,
+	switches,
 }: ConversationDockProps): ReactNode {
 	const composer = useRef<ComposerHandle>(null);
 	const pending = useRef<PendingDockHandle>(null);
 	const islandCard = useRef<IslandCardHandle>(null);
-	const focusComposer = useMemoizedFn(() => composer.current?.focus());
+	const focusInput = useMemoizedFn((): boolean => composer.current?.focus() ?? false);
+	const focusComposer = useMemoizedFn(() => {
+		focusInput();
+	});
+	const noteFailure = useMemoizedFn((said: string, reason: string | null) =>
+		composer.current?.noteFailure(said, reason),
+	);
 	const focusPending = useMemoizedFn(() => pending.current?.focus() ?? false);
 	const appendToDraft = useMemoizedFn((text: string) => composer.current?.appendToDraft(text));
 	const links = useMemo(
@@ -93,7 +104,11 @@ export const ConversationDock = memo(function ConversationDock({
 				return composer.current?.stop() ?? false;
 		}
 	});
-	useImperativeHandle(ref, () => ({ run }), [run]);
+	useImperativeHandle(ref, () => ({ focusInput, noteFailure, run }), [
+		focusInput,
+		noteFailure,
+		run,
+	]);
 	const { activity } = snapshot;
 	return (
 		<div className={styles['root']}>
@@ -132,6 +147,7 @@ export const ConversationDock = memo(function ConversationDock({
 					source={snapshot.conversation.source}
 					stopping={activity?.stopping ?? false}
 					subagent={snapshot.conversation.parent !== null}
+					switches={switches}
 					usage={snapshot.usage}
 					waitsOn={composerWait(snapshot, island)}
 				/>

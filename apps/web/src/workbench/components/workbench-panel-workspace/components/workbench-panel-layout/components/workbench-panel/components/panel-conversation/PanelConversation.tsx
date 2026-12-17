@@ -1,16 +1,23 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { useOrchbeeIntl, workbenchMessages, type IntlShape } from '@orchbee/i18n';
+import {
+	useOrchbeeIntl,
+	workbenchMessages,
+	type IntlShape,
+	type MessageDescriptor,
+} from '@orchbee/i18n';
 import { Button } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import type {
 	LiveAskedIn,
+	LiveConversation,
 	LiveConversationActivity,
 } from '../../../../../../../../../agent-conversation-live';
 import {
 	IslandCard,
 	type ConversationIsland,
 } from '../../../../../../../../../agent-conversation-island';
+import type { ConversationFocusRequest } from '../../../../../../../../../agent-conversation-view';
 import type {
 	WorkbenchConversationHold,
 	WorkbenchConversationShown,
@@ -59,6 +66,25 @@ const ACTIVITIES: Readonly<Record<WorkbenchAgentState, LiveConversationActivity>
 	unknown: 'unknown',
 	working: 'working',
 };
+
+/** The terminal's titles in the conversation, by why it shows there. */
+const ISLAND_TITLES = {
+	picking: workbenchMessages.panelConversationIslandPickingTitle,
+	typing: workbenchMessages.panelConversationIslandTitle,
+	waiting: workbenchMessages.panelConversationIslandWaitingTitle,
+} as const satisfies Readonly<Record<ConversationIsland['kind'], MessageDescriptor>>;
+
+/** Which of the conversations that show is which: another one is another view. */
+interface ShownConversation {
+	readonly conversation: LiveConversation | null;
+	readonly serial: number;
+}
+
+/** A request for a conversation to take the keys, which the one that shows after it never hears. */
+interface KeysAsked {
+	readonly conversation: LiveConversation;
+	readonly request: ConversationFocusRequest;
+}
 
 const LOCATING: WorkbenchConversationShown = { kind: 'locating' };
 const locating = (): WorkbenchConversationShown => LOCATING;
@@ -149,6 +175,11 @@ export function PanelConversation({
 		shownNow,
 		shownNow,
 	);
+	const conversation = shown.kind === 'shown' ? shown.conversation : null;
+	const [viewed, setViewed] = React.useState<ShownConversation>({ conversation, serial: 0 });
+	if (viewed.conversation !== conversation) {
+		setViewed({ conversation, serial: viewed.serial + 1 });
+	}
 
 	const reportReady = useMemoizedFn(() =>
 		layer.reportPresentationReady(presentationId, 'activation-ready'),
@@ -160,10 +191,10 @@ export function PanelConversation({
 
 	const root = React.useRef<HTMLDivElement>(null);
 	const status = React.useRef<HTMLDivElement>(null);
-	const [listFocus, setListFocus] = React.useState(0);
-	const takeKeys = useMemoizedFn((): void => {
-		if (shown.kind === 'shown') setListFocus((request) => request + 1);
-		else status.current?.focus({ preventScroll: true });
+	const [keysAsked, setKeysAsked] = React.useState<KeysAsked | null>(null);
+	const takeKeys = useMemoizedFn((target: ConversationFocusRequest['target']): void => {
+		if (conversation === null) status.current?.focus({ preventScroll: true });
+		else setKeysAsked({ conversation, request: { target } });
 	});
 	const appliedFocusRequest = React.useRef(0);
 	React.useEffect(() => {
@@ -173,19 +204,21 @@ export function PanelConversation({
 		else if (!autoFocus) return;
 		const element = root.current;
 		if (!requested && element?.contains(element.ownerDocument.activeElement) === true) return;
-		takeKeys();
+		takeKeys('list');
 	}, [autoFocus, focusRequest, layer.mode, takeKeys]);
 
 	const ports = useConversationMessagePorts(conversations, panelId, presentationId, view);
 	const agentStatus = view.presentationAgentStatuses.get(presentationId);
 	const feed = shown.kind === 'shown' ? shown.feed : null;
+	const arrived = shown.kind === 'shown' && shown.arrived;
 	const askedIn = React.useSyncExternalStore(
 		feed?.subscribe ?? subscribeToNothing,
 		feed?.askedIn ?? noReading,
 		feed?.askedIn ?? noReading,
 	);
 	// The Agent's terminal shows in the conversation for a screen it waits on, which the
-	// conversation cannot show as a card, and for the person to type in; the first leaves by itself.
+	// conversation cannot show as a card, for the Agent's list of conversations the person opened to
+	// pick one from, and for the person to type in; the first two leave by themselves.
 	// What it waits on is what its screen reads as asking, else what its state says.
 	// A screen Orchbee could not read when it acted for the person shows as the first does, until they
 	// put it away or the Agent no longer waits.
@@ -198,21 +231,38 @@ export function PanelConversation({
 		setWaited(waiting);
 		if (!waiting) setUnread(false);
 	}
+	const picking = askedIn === 'list';
 	const hasIsland = renderIsland !== undefined;
-	const byItself = waiting || (unread && !typing);
-	const showsIsland = hasIsland && (waiting || typing || unread);
-	// The status and the conversation take each other's place, and the terminal leaves the dock; the
-	// keys one held go to what stays.
+	const showsIsland = hasIsland && (waiting || picking || typing || unread);
+	let islandKind: ConversationIsland['kind'] = 'typing';
+	if (picking) islandKind = 'picking';
+	else if (waiting || (unread && !typing)) islandKind = 'waiting';
+	// The status and the conversation take each other's place, as one conversation does the other's,
+	// and the terminal leaves the dock; the keys one held go to what stays. They go to the input box
+	// where the person went to another conversation, or left the Agent's list of them, but on a touch
+	// screen, where its keyboard would cover what they came to read.
+	const before = React.useRef({ conversation, picking });
 	React.useEffect(() => {
+		const last = before.current;
+		before.current = { conversation, picking };
 		if (!autoFocus || layer.mode !== 'active') return;
 		const document = root.current?.ownerDocument;
-		if (document !== undefined && document.activeElement === document.body) takeKeys();
-	}, [autoFocus, layer.mode, showsIsland, shown.kind, takeKeys]);
-	const islandTitle = intl.formatMessage(
-		byItself
-			? workbenchMessages.panelConversationIslandWaitingTitle
-			: workbenchMessages.panelConversationIslandTitle,
-	);
+		if (document === undefined || document.activeElement !== document.body) return;
+		const came = arrived && last.conversation !== conversation;
+		const left = last.picking && !picking;
+		takeKeys((came || left) && !conversations.touch ? 'input' : 'list');
+	}, [
+		arrived,
+		autoFocus,
+		conversation,
+		conversations.touch,
+		layer.mode,
+		picking,
+		showsIsland,
+		shown.kind,
+		takeKeys,
+	]);
+	const islandTitle = intl.formatMessage(ISLAND_TITLES[islandKind]);
 	const collapseLabel = intl.formatMessage(workbenchMessages.panelConversationIslandCollapse);
 	const island = React.useMemo<ConversationIsland | null>(
 		() =>
@@ -220,17 +270,18 @@ export function PanelConversation({
 				? null
 				: {
 						collapseLabel,
-						kind: byItself ? 'waiting' : 'typing',
-						onCollapse: waiting
-							? null
-							: () => {
-									setTyping(false);
-									setUnread(false);
-								},
+						kind: islandKind,
+						onCollapse:
+							waiting || picking
+								? null
+								: () => {
+										setTyping(false);
+										setUnread(false);
+									},
 						screen: renderIsland,
 						title: islandTitle,
 					},
-		[byItself, collapseLabel, islandTitle, renderIsland, showsIsland, waiting],
+		[collapseLabel, islandKind, islandTitle, picking, renderIsland, showsIsland, waiting],
 	);
 	// What the Agent waited on in its terminal and no longer does was dealt with there, which the
 	// conversation then says where it stands; one that a card took over from the terminal was not.
@@ -262,14 +313,16 @@ export function PanelConversation({
 				ref={root}
 			>
 				<AgentConversationLive
+					key={viewed.serial}
 					conversation={shown.conversation}
 					draft={shown.draft}
 					feed={shown.feed}
-					focusRequest={listFocus}
+					focusRequest={keysAsked?.conversation === conversation ? keysAsked.request : null}
 					hoverless={conversations.touch}
 					input={line}
 					island={island}
 					ports={ports}
+					previous={shown.previous}
 					showTerminal={hasIsland ? showScreen : null}
 					subagents={shown.subagents}
 					switchToTerminal={switchToTerminal}

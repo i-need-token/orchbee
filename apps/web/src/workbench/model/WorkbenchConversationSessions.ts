@@ -42,11 +42,15 @@ export type WorkbenchConversationShown =
 	| { readonly kind: 'read-failed' }
 	| {
 			readonly kind: 'shown';
+			/** Whether the person went to it from the conversation that showed before. */
+			readonly arrived: boolean;
 			readonly conversation: LiveConversation;
 			/** What the person typed in the conversation's input box and has not sent. */
 			readonly draft: LiveConversationDraft;
 			readonly feed: LiveConversationFeed;
 			readonly module: AgentConversationLiveModule;
+			/** The ID of the conversation before this one, to go back to while this one is empty; null for none. */
+			readonly previous: string | null;
 			readonly subagents: LiveSubagentRecords;
 	  };
 
@@ -123,39 +127,54 @@ class ConversationChunk {
 }
 
 /**
- * What the person typed in each conversation's input box and has not sent, by terminal and
- * conversation, kept in the window's memory only, so that it is there again when the conversation
- * shows again; nothing stores it, and it goes with the window.
+ * What the window remembers of the conversations in its terminals while no Panel shows them, so that
+ * it is there again when one does. It is in memory only: nothing stores it, and it goes with the window.
  */
-class ConversationDrafts {
-	readonly #drafts = new Map<string, string>();
-
-	/** The draft of the conversation `key` names at each read and write. */
-	of(key: () => string): LiveConversationDraft {
-		return {
-			read: () => this.#drafts.get(key()) ?? '',
-			write: (text) => {
-				if (text === '') this.#drafts.delete(key());
-				else this.#drafts.set(key(), text);
-			},
-		};
-	}
-
-	/** Moves a draft to another key, which keeps its own where it has one. */
-	move(from: string, to: string): void {
-		const text = this.#drafts.get(from);
-		this.#drafts.delete(from);
-		if (text !== undefined && !this.#drafts.has(to)) this.#drafts.set(to, text);
-	}
-
-	clear(): void {
-		this.#drafts.clear();
-	}
+interface ConversationMemory {
+	/** What the person typed in each conversation's input box and has not sent, by `draftKey`. */
+	readonly drafts: Map<string, string>;
+	/** The ID of the last conversation seen in each terminal whose Agent can be sent back to it. */
+	readonly last: Map<TerminalPresentationId, string>;
 }
 
 /** The key of the draft of the conversation `id` in a terminal, or of its conversation before one. */
 function draftKey(presentationId: TerminalPresentationId, id: string | null): string {
 	return id === null ? `${presentationId}\n` : `${presentationId}\n${id}`;
+}
+
+/** The draft of one conversation's input box, which can go along to another conversation. */
+class ConversationDraft implements LiveConversationDraft {
+	/** What the draft this one went along to held already and the input box does not show. */
+	#before = '';
+	readonly #drafts: Map<string, string>;
+	#key: string;
+
+	constructor(drafts: Map<string, string>, key: string) {
+		this.#drafts = drafts;
+		this.#key = key;
+	}
+
+	read(): string {
+		// An input box that shows all of it writes all of it.
+		this.#before = '';
+		return this.#drafts.get(this.#key) ?? '';
+	}
+
+	write(text: string): void {
+		const before = this.#before;
+		const whole = before === '' || text === '' ? before + text : `${before}\n\n${text}`;
+		if (whole === '') this.#drafts.delete(this.#key);
+		else this.#drafts.set(this.#key, whole);
+	}
+
+	/** Goes on as the draft `key` names, after what that one holds, as does what is written later. */
+	moveTo(key: string): void {
+		const text = this.read();
+		this.#drafts.delete(this.#key);
+		this.#key = key;
+		this.#before = this.#drafts.get(key) ?? '';
+		this.write(text);
+	}
 }
 
 const NO_RECORD: LiveRecordState = { kind: 'none' };
@@ -198,8 +217,10 @@ function subagentRecord(follow: WorkbenchAgentConversationFollow): LiveRecordFol
 /** The conversation read now: its ID, null for one before the Agent's first message. */
 interface OpenConversation {
 	id: string | null;
+	/** Whether the person went to it from the conversation that showed before. */
+	readonly arrived: boolean;
 	/** Its draft, which a view gone with the conversation still writes as the view goes. */
-	readonly draft: LiveConversationDraft;
+	readonly draft: ConversationDraft;
 	readonly live: LiveConversation;
 	readonly stop: () => void;
 }
@@ -225,11 +246,11 @@ class WorkbenchConversationSession {
 	readonly #chunk: ConversationChunk;
 	#closed = false;
 	#conversation: OpenConversation | null = null;
-	readonly #drafts: ConversationDrafts;
 	readonly #follow: WorkbenchAgentConversationFollow;
 	#holds = 0;
 	readonly #interfaces: WorkbenchAgentInterfaces | undefined;
 	readonly #listeners = new Set<() => void>();
+	readonly #memory: ConversationMemory;
 	readonly #presentationId: TerminalPresentationId;
 	#provider: WorkbenchConversationProvider;
 	#readAgain = true;
@@ -244,7 +265,7 @@ class WorkbenchConversationSession {
 	constructor(
 		ports: ConversationPorts,
 		chunk: ConversationChunk,
-		drafts: ConversationDrafts,
+		memory: ConversationMemory,
 		presentationId: TerminalPresentationId,
 		start: {
 			readonly activity: LiveConversationActivity;
@@ -256,8 +277,8 @@ class WorkbenchConversationSession {
 		this.#act = act === undefined ? null : (intent) => act(presentationId, intent);
 		this.#activity = start.activity;
 		this.#chunk = chunk;
-		this.#drafts = drafts;
 		this.#interfaces = ports.interfaces;
+		this.#memory = memory;
 		this.#presentationId = presentationId;
 		this.#provider = start.provider;
 		this.#workspace = start.workspace;
@@ -387,13 +408,9 @@ class WorkbenchConversationSession {
 			return UNREADABLE;
 		}
 		const id = followed.kind === 'located' ? followed.conversationId : null;
-		const current = this.#conversation;
-		// The conversation shown before the first message goes on in the record that message starts.
-		if (current?.id === null && id !== null && this.#acts()) {
-			this.#drafts.move(draftKey(this.#presentationId, null), draftKey(this.#presentationId, id));
-			current.id = id;
-		}
-		if (current !== null && current.id !== id) this.#endConversation();
+		const { drafts, last } = this.#memory;
+		if (id !== null && this.#acts()) last.set(this.#presentationId, id);
+		const arrived = this.#leaveFor(id);
 		const module = this.#chunk.module();
 		if (module === null) return this.#chunk.failed ? LOAD_FAILED : OPENING;
 		let conversation = this.#conversation;
@@ -405,14 +422,13 @@ class WorkbenchConversationSession {
 				source: followed.kind === 'located' ? followed.provider : 'antigravity',
 				subagents: this.#subagents,
 			});
-			const presentationId = this.#presentationId;
-			const opened: OpenConversation = {
-				draft: this.#drafts.of(() => draftKey(presentationId, opened.id)),
+			conversation = {
+				arrived,
+				draft: new ConversationDraft(drafts, draftKey(this.#presentationId, id)),
 				id,
 				live,
 				stop: live.subscribe(() => this.#refresh()),
 			};
-			conversation = opened;
 			this.#conversation = conversation;
 			const watched = this.#watch;
 			if (watched !== null) live.setInterface(watched.watch.getSnapshot());
@@ -432,19 +448,40 @@ class WorkbenchConversationSession {
 		}
 		if (reading.kind === 'opening') return OPENING;
 		this.#readAgain = true;
+		const previous = id === null ? (last.get(this.#presentationId) ?? null) : null;
 		const shown = this.#shown;
 		return shown.kind === 'shown' &&
 			shown.conversation === conversation.live &&
-			shown.feed === reading.feed
+			shown.feed === reading.feed &&
+			shown.previous === previous
 			? shown
 			: {
+					arrived: conversation.arrived,
 					conversation: conversation.live,
 					draft: conversation.draft,
 					feed: reading.feed,
 					kind: 'shown',
 					module,
+					previous,
 					subagents: this.#subagents,
 				};
+	}
+
+	/**
+	 * Ends the conversation read now where the Agent is in the conversation `id` instead, and whether
+	 * the person went there from it. What they typed and have not sent goes along with them, and
+	 * stays with its conversation where the Agent went from its terminal.
+	 */
+	#leaveFor(id: string | null): boolean {
+		const current = this.#conversation;
+		if (current === null || current.id === id) return false;
+		const arrived = current.live.leaving();
+		// The conversation shown before the first message goes on in the record that message starts.
+		const started = !arrived && current.id === null && this.#acts();
+		if (arrived || started) current.draft.moveTo(draftKey(this.#presentationId, id));
+		if (started) current.id = id;
+		else this.#endConversation();
+		return arrived;
 	}
 
 	#endConversation(): void {
@@ -466,11 +503,12 @@ class WorkbenchConversationSession {
  * The window's conversations of the Agents in its terminals, each read only while a Panel shows it.
  * The record's bytes come from the Agent's machine each time; what is read stays in memory only while
  * a Panel holds it. What the person typed in a conversation's input box and has not sent stays in the
- * window's memory until they send it, as long as the window lasts.
+ * window's memory until they send it, as long as the window lasts, and so does which conversation each
+ * terminal's Agent was in last.
  */
 export class WorkbenchConversationSessions {
 	readonly #chunk = new ConversationChunk();
-	readonly #drafts = new ConversationDrafts();
+	readonly #memory: ConversationMemory = { drafts: new Map(), last: new Map() };
 	readonly #ports: ConversationPorts;
 	readonly #sessions = new Map<string, WorkbenchConversationSession>();
 
@@ -503,7 +541,7 @@ export class WorkbenchConversationSessions {
 			session = new WorkbenchConversationSession(
 				this.#ports,
 				this.#chunk,
-				this.#drafts,
+				this.#memory,
 				presentationId,
 				start,
 			);
@@ -532,6 +570,7 @@ export class WorkbenchConversationSessions {
 	dispose(): void {
 		for (const session of this.#sessions.values()) session.close();
 		this.#sessions.clear();
-		this.#drafts.clear();
+		this.#memory.drafts.clear();
+		this.#memory.last.clear();
 	}
 }

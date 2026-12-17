@@ -2,6 +2,7 @@ import {
 	agentConversationNavigationMessages,
 	agentObservationMessages,
 	useOrchbeeIntl,
+	type IntlShape,
 	type MessageDescriptor,
 } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
@@ -10,6 +11,7 @@ import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
+	DropdownMenuShortcut,
 	DropdownMenuTrigger,
 	Kbd,
 	ProductIcon,
@@ -18,7 +20,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from '@orchbee/ui/components';
-import { memo, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, memo, type MouseEvent, type ReactNode } from 'react';
 
 import type {
 	AgentConversation,
@@ -32,7 +34,9 @@ import {
 	type ConversationShortcutAction,
 } from '../../../../agent-conversation-shortcuts';
 import type { ConversationTrail } from '../../../../agent-conversation-view-ports';
+import type { ConversationSwitches } from '../../types/conversation-switches';
 import { agentName } from '../../utils/agentName';
+import { BusyIcon } from '../busy-icon/BusyIcon';
 import { TrailBar } from '../trail-bar/TrailBar';
 import styles from './ConversationHeader.module.css';
 
@@ -52,6 +56,7 @@ interface ConversationHeaderProps {
 	readonly onPreviousMessage: () => void;
 	readonly onNextMessage: () => void;
 	readonly openLink: (href: string) => void;
+	readonly switches: ConversationSwitches;
 	/** Shows the Agent's terminal; null where the view is not connected to one. */
 	readonly switchToTerminal: (() => void) | null;
 }
@@ -104,6 +109,10 @@ function conversationTitle(conversation: AgentConversation): string | null {
 
 /** One of the header's actions: its icon, its name, its keys where it has any, and what it does. */
 interface HeaderAction {
+	/** Whether it is under way. */
+	readonly busy: boolean;
+	/** Why the person cannot do it now; null where they can. */
+	readonly held: string | null;
 	readonly icon: ProductIconName;
 	readonly keys: string | null;
 	readonly label: string;
@@ -112,24 +121,40 @@ interface HeaderAction {
 	readonly run: () => void;
 }
 
-/** An icon button of the header, named by its tooltip, with its keys where it has any. */
+/** What an action is called, with why it cannot be done now. */
+function spokenLabel(intl: IntlShape, { held, label }: HeaderAction): string {
+	return held === null
+		? label
+		: intl.formatMessage(agentConversationNavigationMessages.actionHeld, {
+				action: label,
+				reason: held,
+			});
+}
+
+/**
+ * An icon button of the header, named by its tooltip, with its keys where it has any. One that cannot
+ * be used now keeps its place, greyed, and its name says why.
+ */
 function HeaderButton({ action }: { readonly action: HeaderAction }): ReactNode {
-	const { icon, keys, label, pressed, run } = action;
+	const intl = useOrchbeeIntl();
+	const { busy, held, icon, keys, pressed, run } = action;
+	const label = spokenLabel(intl, action);
 	return (
 		<Tooltip>
 			<TooltipTrigger
 				render={
 					<Button
+						aria-disabled={held === null ? undefined : true}
 						aria-label={label}
 						aria-pressed={pressed ?? undefined}
 						className={styles['button']}
 						size='icon-sm'
 						variant='ghost'
-						onClick={run}
+						onClick={held === null ? run : undefined}
 					/>
 				}
 			>
-				<ProductIcon name={icon} />
+				{busy ? <BusyIcon /> : <ProductIcon name={icon} />}
 			</TooltipTrigger>
 			<TooltipContent>
 				{label}
@@ -140,11 +165,58 @@ function HeaderButton({ action }: { readonly action: HeaderAction }): ReactNode 
 }
 
 /**
+ * The header's actions in a menu, each with its name. Why some cannot be used now stands once under
+ * the last of those it holds for.
+ */
+function HeaderMenu({
+	actions,
+	showKeys,
+}: {
+	readonly actions: readonly HeaderAction[];
+	/** Whether the device has the keys to show. */
+	readonly showKeys: boolean;
+}): ReactNode {
+	const intl = useOrchbeeIntl();
+	const more = intl.formatMessage(agentConversationNavigationMessages.more);
+	return (
+		<DropdownMenu>
+			<DropdownMenuTrigger render={<Button aria-label={more} size='icon-sm' variant='ghost' />}>
+				<ProductIcon name='ellipsis' />
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align='end' aria-label={more}>
+				{actions.map((action, index) => {
+					const { busy, held, icon, keys, label, run } = action;
+					return (
+						<Fragment key={icon}>
+							<DropdownMenuItem
+								aria-label={spokenLabel(intl, action)}
+								disabled={held !== null}
+								onClick={run}
+							>
+								{busy ? <BusyIcon /> : <ProductIcon name={icon} size='menu-leading' />}
+								{label}
+								{keys === null || !showKeys ? null : (
+									<DropdownMenuShortcut>{keys}</DropdownMenuShortcut>
+								)}
+							</DropdownMenuItem>
+							{held === null || actions[index + 1]?.held === held ? null : (
+								<p className={styles['held']}>{held}</p>
+							)}
+						</Fragment>
+					);
+				})}
+			</DropdownMenuContent>
+		</DropdownMenu>
+	);
+}
+
+/**
  * Above the conversation: its title, or for a subagent's conversation the path to it, with the ways
- * to the person's messages before and after, find, and the Agent's terminal where the view is
- * connected to one; below it the Agent's mark and name, its state as the product shows it, and the
- * pull request it opened. On a screen without hover, where no tooltip would name them, the actions
- * are items of a menu, each with its name.
+ * to another conversation of the Agent's where the view can take them, to the person's messages
+ * before and after, find, and the Agent's terminal where the view is connected to one; below it the
+ * Agent's mark and name, its state as the product shows it, and the pull request it opened. In a
+ * narrow view, which leaves the title no room beside them, and on a screen without hover, where no
+ * tooltip would name them, the actions are items of a menu, each with its name.
  */
 export const ConversationHeader = memo(function ConversationHeader({
 	activity,
@@ -155,6 +227,7 @@ export const ConversationHeader = memo(function ConversationHeader({
 	onPreviousMessage,
 	openLink,
 	platform,
+	switches,
 	switchToTerminal,
 	touch,
 	trail,
@@ -171,8 +244,34 @@ export const ConversationHeader = memo(function ConversationHeader({
 		event.preventDefault();
 		if (pullRequest !== null) openLink(pullRequest.url);
 	};
-	const actions: HeaderAction[] = [
+	const actions: HeaderAction[] = [];
+	const { earlier, fresh } = switches;
+	if (fresh !== null) {
+		actions.push({
+			busy: fresh.underWay,
+			held: fresh.held,
+			icon: 'add',
+			keys: null,
+			label: intl.formatMessage(messages.newConversation),
+			pressed: null,
+			run: () => fresh.take(),
+		});
+	}
+	if (earlier !== null) {
+		actions.push({
+			busy: earlier.underWay,
+			held: earlier.held,
+			icon: 'history',
+			keys: null,
+			label: intl.formatMessage(messages.earlierConversation),
+			pressed: null,
+			run: () => earlier.take(),
+		});
+	}
+	actions.push(
 		{
+			busy: false,
+			held: null,
 			icon: 'arrow-up',
 			keys: keys('previous-message'),
 			label: intl.formatMessage(messages.previousMessage),
@@ -180,6 +279,8 @@ export const ConversationHeader = memo(function ConversationHeader({
 			run: onPreviousMessage,
 		},
 		{
+			busy: false,
+			held: null,
 			icon: 'arrow-down',
 			keys: keys('next-message'),
 			label: intl.formatMessage(messages.nextMessage),
@@ -187,15 +288,19 @@ export const ConversationHeader = memo(function ConversationHeader({
 			run: onNextMessage,
 		},
 		{
+			busy: false,
+			held: null,
 			icon: 'search',
 			keys: keys('find'),
 			label: intl.formatMessage(messages.find),
 			pressed: findOpen,
 			run: onFind,
 		},
-	];
+	);
 	if (switchToTerminal !== null) {
 		actions.push({
+			busy: false,
+			held: null,
 			icon: 'terminal',
 			keys: null,
 			label: intl.formatMessage(messages.switchToTerminal),
@@ -203,7 +308,6 @@ export const ConversationHeader = memo(function ConversationHeader({
 			run: switchToTerminal,
 		});
 	}
-	const more = intl.formatMessage(messages.more);
 	return (
 		<header className={styles['root']}>
 			<div className={styles['line']}>
@@ -218,26 +322,15 @@ export const ConversationHeader = memo(function ConversationHeader({
 						<TrailBar trail={trail} />
 					</div>
 				)}
-				<div className={styles['actions']}>
-					{touch ? (
-						<DropdownMenu>
-							<DropdownMenuTrigger
-								render={<Button aria-label={more} size='icon-sm' variant='ghost' />}
-							>
-								<ProductIcon name='ellipsis' />
-							</DropdownMenuTrigger>
-							<DropdownMenuContent align='end' aria-label={more}>
-								{actions.map((action) => (
-									<DropdownMenuItem key={action.icon} onClick={action.run}>
-										<ProductIcon name={action.icon} size='menu-leading' />
-										{action.label}
-									</DropdownMenuItem>
-								))}
-							</DropdownMenuContent>
-						</DropdownMenu>
-					) : (
-						actions.map((action) => <HeaderButton key={action.icon} action={action} />)
-					)}
+				{touch ? null : (
+					<div className={styles['actions']}>
+						{actions.map((action) => (
+							<HeaderButton key={action.icon} action={action} />
+						))}
+					</div>
+				)}
+				<div className={styles['menu']} data-always={touch ? '' : undefined}>
+					<HeaderMenu actions={actions} showKeys={!touch} />
 				</div>
 			</div>
 			<p className={styles['facts']}>

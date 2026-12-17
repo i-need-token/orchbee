@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 
 import {
 	AgentConversationView,
+	type ConversationFocusRequest,
 	type ConversationOrigin,
 	type ConversationTrail,
 } from '../../../../../agent-conversation-view';
@@ -20,6 +21,9 @@ interface SubagentConversationProps extends Pick<
 	readonly open: (link: ConversationLink, origin: ConversationOrigin) => void;
 	readonly opened: OpenedSubagent;
 }
+
+/** Has the conversation take the keys from the one it was opened from. */
+const OPENED: ConversationFocusRequest = { target: 'list' };
 
 /**
  * A subagent's conversation in the place of the one it was opened from, with the way back to each
@@ -72,8 +76,7 @@ export function SubagentConversation({
 	return (
 		<AgentConversationView
 			feed={feed}
-			// Each switch shows another view, whose first request for the keys takes them from the last.
-			focusRequest={focusRequest + 1 + (returned?.serial ?? 0)}
+			focusRequest={focusRequest ?? OPENED}
 			hoverless={hoverless}
 			island={island}
 			ports={viewPorts}

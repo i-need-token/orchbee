@@ -5,6 +5,7 @@ import type { ConversationIsland } from '../agent-conversation-island';
 import type {
 	AgentConversationViewPorts,
 	ConversationFeed,
+	ConversationFocusRequest,
 	ConversationOutgoingMessage,
 	PendingAnswer,
 } from '../agent-conversation-view';
@@ -51,6 +52,11 @@ export interface LiveConversation {
 	noteHandledInTerminal(): void;
 	/** What the Session reads of the Agent's screen now, which the conversation shows as cards where it can. */
 	setInterface(reading: LiveInterfaceReading): void;
+	/**
+	 * Whether another conversation the window hears of now is one the person went to from this one, as
+	 * opposed to one the Agent went to from its terminal.
+	 */
+	leaving(): boolean;
 	readContent: AgentConversationViewPorts['readContent'];
 	dispose(): void;
 }
@@ -68,6 +74,12 @@ export type LiveInterfaceIntent =
 	| { readonly kind: 'stop' }
 	/** Has an idle Agent compact what came before in its conversation. */
 	| { readonly kind: 'compact' }
+	/** Has an idle Agent start another conversation; this one stays among its earlier ones. */
+	| { readonly kind: 'new-conversation' }
+	/** Has an idle Agent go back to an earlier conversation, one the Session has named. */
+	| { readonly kind: 'resume'; readonly conversationId: string }
+	/** Opens the Agent's own list of its earlier conversations, where the person picks one. */
+	| { readonly kind: 'open-conversations' }
 	/** Goes round the Agent's modes until its screen names this one. */
 	| { readonly kind: 'mode'; readonly mode: LiveInterfaceMode }
 	/** Opens the Agent's own list of its models, which takes every key until it closes. */
@@ -304,6 +316,15 @@ export interface LiveTerminalActions {
 	stop(): Promise<LiveActResult>;
 	/** Has the Agent compact what came before, which is done once it starts to. */
 	compact(): Promise<LiveCompactResult>;
+	/** Has the Agent start another conversation, done once the window shows that one. */
+	newConversation(): Promise<LiveActResult>;
+	/** Has the Agent go back to an earlier conversation, done once the window shows that one. */
+	resume(conversationId: string): Promise<LiveActResult>;
+	/**
+	 * Opens the Agent's own list of its earlier conversations in its terminal, where `askedIn` then
+	 * says the person picks one, until they have or left the list.
+	 */
+	openConversations(): Promise<LiveActResult>;
 	sendQueuedNow(messageId: string): Promise<LiveActResult>;
 	/** Changes one of the settings the conversation's controls show to one of its options. */
 	setControl(controlId: string, optionId: string): Promise<LiveControlResult>;
@@ -321,9 +342,10 @@ export interface LiveTerminalActions {
 
 /**
  * Where what the Agent's screen asks of the person is dealt with: a card in the conversation, only
- * the terminal, nowhere for a screen that reads as asking nothing, or null where no reading says.
+ * the terminal, the terminal for the Agent's list of conversations the person opened from this one,
+ * nowhere for a screen that reads as asking nothing, or null where no reading says.
  */
-export type LiveAskedIn = 'conversation' | 'terminal' | 'nowhere' | null;
+export type LiveAskedIn = 'conversation' | 'list' | 'terminal' | 'nowhere' | null;
 
 /** The feed of a live conversation, with what the person can do through the Agent's terminal. */
 export interface LiveConversationFeed extends ConversationFeed {
@@ -377,8 +399,8 @@ export interface AgentConversationLiveProps {
 	/** The input box's draft, which only a conversation that sends through its terminal keeps. */
 	readonly draft: LiveConversationDraft;
 	readonly feed: LiveConversationFeed;
-	/** Gives the conversation the keys: each number larger than the last asks again. */
-	readonly focusRequest: number;
+	/** Gives the conversation the keys: each new object asks again; null until one does. */
+	readonly focusRequest: ConversationFocusRequest | null;
 	/** Shows what shows on hover at all times, as on a touch screen. */
 	readonly hoverless: boolean;
 	/** Takes the input box's place where the conversation is only read. */
@@ -386,6 +408,11 @@ export interface AgentConversationLiveProps {
 	/** The Agent's terminal shown above what the Agent asks of the person; null for none. */
 	readonly island: ConversationIsland | null;
 	readonly ports: LiveConversationPorts;
+	/**
+	 * The ID of the conversation the Agent was in before this one, which has nothing in it yet, to go
+	 * back to; null for none.
+	 */
+	readonly previous: string | null;
 	/** The records of the conversation's subagents, whose conversations open from their cards. */
 	readonly subagents: LiveSubagentRecords;
 	/** Shows the Agent's terminal in the conversation's place. */

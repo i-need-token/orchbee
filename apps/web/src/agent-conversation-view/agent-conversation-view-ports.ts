@@ -117,6 +117,12 @@ export interface ConversationActions {
 	readonly stop: () => Promise<ConversationActionResult>;
 	/** Has an idle Agent compact what came before, as its command does; done once it starts to. */
 	readonly compact: () => Promise<ConversationActionResult>;
+	/** Has an idle Agent start another conversation, which then shows; this one stays among its earlier ones. */
+	readonly newConversation: () => Promise<ConversationActionResult>;
+	/** Opens an idle Agent's own list of its earlier conversations, where the person picks the one to show. */
+	readonly openConversations: () => Promise<ConversationActionResult>;
+	/** Has an idle Agent go back to the conversation it was in before this one; absent where it was in none. */
+	readonly previousConversation: () => Promise<ConversationActionResult>;
 	/** Answers the request with this id; an id that is no longer asked makes the answer void. */
 	readonly answer: (answer: PendingAnswer) => Promise<ConversationAnswerResult>;
 	/** Takes the way out of a question that the Agent offers instead of an answer. */
@@ -248,8 +254,17 @@ export type ConversationRevealTarget =
 	| { readonly kind: 'item'; readonly itemId: string }
 	| { readonly kind: 'place'; readonly place: ConversationPlace };
 
-/** A request to bring a place into sight, which a new serial makes again for the same place. */
+/**
+ * A request to bring a place into sight, which a new serial makes again for the same place. The list
+ * takes the keys with it.
+ */
 export interface ConversationRevealRequest {
 	readonly target: ConversationRevealTarget;
 	readonly serial: number;
+}
+
+/** A request to give the conversation the keys, which each new object makes again. */
+export interface ConversationFocusRequest {
+	/** What takes them: the list, or the input box, in whose place the list does where it takes no text. */
+	readonly target: 'input' | 'list';
 }

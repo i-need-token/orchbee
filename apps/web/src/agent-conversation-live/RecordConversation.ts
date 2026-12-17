@@ -124,6 +124,10 @@ export class RecordConversation implements LiveConversation {
 		this.#feed?.noteHandledInTerminal();
 	}
 
+	leaving(): boolean {
+		return this.#feed?.leaving() ?? false;
+	}
+
 	setInterface(reading: LiveInterfaceReading): void {
 		this.#interface = reading;
 		this.#feed?.setInterface(reading);
