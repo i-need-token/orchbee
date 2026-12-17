@@ -2,12 +2,14 @@
 //! `terminal.open_links` setting chooses: the Peek box, which offers the page to Orchbee, or the
 //! system browser. A remote terminal's local address always goes to the Peek box, since this
 //! computer's browser would reach this computer's address of that name, not the remote one.
+// module-layer: values
 
 use orchbee_workbench_protocol::{SettingPath, SettingScalar, SettingsSnapshot};
 use std::net::{Ipv4Addr, Ipv6Addr};
 
 /// The setting's key and the spelling of each of its choices.
-const KEY: &str = "terminal.open_links";
+pub const KEY: &str = "terminal.open_links";
+const ORCHBEE: &str = "orchbee";
 const LOCAL_IN_ORCHBEE: &str = "local-in-orchbee";
 const SYSTEM_BROWSER: &str = "system-browser";
 
@@ -30,9 +32,26 @@ impl LinkOpening {
             .ok()
             .and_then(|key| snapshot.values.get(&key).cloned().flatten());
         match value {
-            Some(SettingScalar::Text(text)) if text == LOCAL_IN_ORCHBEE => Self::LocalInOrchbee,
-            Some(SettingScalar::Text(text)) if text == SYSTEM_BROWSER => Self::SystemBrowser,
+            Some(SettingScalar::Text(text)) => Self::spelled(Some(&text)),
             _ => Self::Orchbee,
+        }
+    }
+
+    /// The choice the setting's value `text` spells, the default for none this build knows.
+    pub fn spelled(text: Option<&str>) -> Self {
+        match text {
+            Some(LOCAL_IN_ORCHBEE) => Self::LocalInOrchbee,
+            Some(SYSTEM_BROWSER) => Self::SystemBrowser,
+            _ => Self::Orchbee,
+        }
+    }
+
+    /// How the setting's value spells this choice.
+    pub const fn spelling(self) -> &'static str {
+        match self {
+            Self::Orchbee => ORCHBEE,
+            Self::LocalInOrchbee => LOCAL_IN_ORCHBEE,
+            Self::SystemBrowser => SYSTEM_BROWSER,
         }
     }
 

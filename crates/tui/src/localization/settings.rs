@@ -29,6 +29,7 @@ pub(crate) enum SettingsNotice {
     WriteFailed,
 }
 
+use crate::link_opening::LinkOpening;
 use crate::terminal_text::{sanitize_terminal_text, truncate_display};
 mod parameters;
 use orchbee_user_settings::installed_shells::{InstalledShell, InstalledShellKind};
@@ -165,6 +166,16 @@ impl Locale {
             Choice::MachineColor(color) => self.machine_color_name(color),
             Choice::MachineCustomColor => self.setting("Custom…", "自定义…"),
             Choice::MachineUpdates(remote_install) => self.machine_updates(remote_install),
+            Choice::OpenLinks(LinkOpening::Orchbee) => {
+                self.setting("In Orchbee", "在 Orchbee 中打开")
+            }
+            Choice::OpenLinks(LinkOpening::LocalInOrchbee) => self.setting(
+                "Local addresses in Orchbee, others in the system browser",
+                "本机地址在 Orchbee 中打开，其他用系统浏览器",
+            ),
+            Choice::OpenLinks(LinkOpening::SystemBrowser) => {
+                self.setting("In the system browser", "都用系统浏览器打开")
+            }
         }
     }
     /// An installed shell's name, as Windows Terminal names the Windows ones.

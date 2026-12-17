@@ -2,7 +2,7 @@
 //! Each is sent once the previous one is answered, so the Server still gets one row's keys per
 //! edit, and nothing the person did is dropped silently.
 use super::{Row, Token};
-use orchbee_workbench_protocol::{SettingChange, UserSettingsValues};
+use orchbee_workbench_protocol::{SettingChange, SettingScalar, UserSettingsValues};
 use serde_json::{Map, Value};
 use std::collections::VecDeque;
 
@@ -14,8 +14,9 @@ pub(super) const WAITING_LIMIT: usize = 16;
 pub(super) struct Change {
     row: Row,
     changes: Vec<SettingChange>,
-    /// For a text key, the text asked for (`None` restores the default).
-    text: Option<Option<String>>,
+    /// For a key the common values do not carry, the value asked for (`None` restores the
+    /// default).
+    value: Option<Option<SettingScalar>>,
     /// The members of the serialized shown values this change sets.
     overlay: Map<String, Value>,
 }
@@ -25,7 +26,7 @@ impl Change {
     pub(super) fn new(
         row: Row,
         changes: Vec<SettingChange>,
-        text: Option<Option<String>>,
+        value: Option<Option<SettingScalar>>,
         before: &UserSettingsValues,
         after: &UserSettingsValues,
     ) -> Self {
@@ -42,7 +43,7 @@ impl Change {
         Self {
             row,
             changes,
-            text,
+            value,
             overlay,
         }
     }
@@ -65,8 +66,8 @@ impl Change {
                 self.changes.push(change);
             }
         }
-        if newer.text.is_some() {
-            self.text = newer.text;
+        if newer.value.is_some() {
+            self.value = newer.value;
         }
         self.overlay.extend(newer.overlay);
     }
@@ -94,13 +95,14 @@ impl Changes {
         self.all().any(|change| change.row == row)
     }
 
-    /// The text a text-key row last asked for, if it has a change in flight or waiting.
-    pub(super) fn text(&self, row: Row) -> Option<Option<&str>> {
+    /// The value a row of a key the common values do not carry last asked for, if it has a
+    /// change in flight or waiting.
+    pub(super) fn value(&self, row: Row) -> Option<Option<&SettingScalar>> {
         self.all()
             .filter(|change| change.row == row)
-            .filter_map(|change| change.text.as_ref())
+            .filter_map(|change| change.value.as_ref())
             .last()
-            .map(Option::as_deref)
+            .map(Option::as_ref)
     }
 
     /// Keeps a request in order. A row that already has a waiting change has it replaced; a

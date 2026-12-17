@@ -1937,7 +1937,7 @@ pub struct WorkbenchClientUi {
     overlays: Option<Box<dyn super::plugin_overlay_port::PluginOverlays>>,
     links: crate::terminal_link_activation::Driver,
     /// Where the link setting sends clicked web addresses.
-    link_opening: crate::terminal_link_activation::opening::LinkOpening,
+    link_opening: crate::link_opening::LinkOpening,
     peek_boxes: peek_box::PeekBoxes,
     copy_mode: super::copy_episode::CopyModeEpisodes,
     /// The copy motion and search driver whose answers settle into `copy_mode`.
@@ -2172,7 +2172,7 @@ impl WorkbenchClientUi {
             graphics: super::pane_graphics::Driver::new(clock.clone()),
             overlays: None,
             links: crate::terminal_link_activation::Driver::new(clock.clone()),
-            link_opening: crate::terminal_link_activation::opening::LinkOpening::default(),
+            link_opening: crate::link_opening::LinkOpening::default(),
             peek_boxes: peek_box::PeekBoxes::default(),
             copy_mode: super::copy_episode::CopyModeEpisodes::default(),
             copy_query: crate::terminal_copy_query::driver::Driver::new(clock.clone()),

@@ -7,7 +7,7 @@ use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::WebContentUrl;
 use std::{io, ops::Range, rc::Rc, time::Duration};
 
-use super::opening::LinkOpening;
+use crate::link_opening::LinkOpening;
 use crate::{
     terminal_content::SnapshotMember, terminal_link_activation::PaintedLinkSource, time::Clock,
 };

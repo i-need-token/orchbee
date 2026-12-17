@@ -110,10 +110,7 @@ impl WorkbenchClientUi {
     }
 
     /// Where the link setting sends clicked web addresses, from the Session's settings.
-    pub(crate) fn set_link_opening(
-        &mut self,
-        opening: crate::terminal_link_activation::opening::LinkOpening,
-    ) {
+    pub(crate) fn set_link_opening(&mut self, opening: crate::link_opening::LinkOpening) {
         self.link_opening = opening;
     }
 
@@ -138,9 +135,7 @@ impl WorkbenchClientUi {
         let machine = machine.clone();
         let local = WorkbenchPlacement::Local;
         let marked = machine != local || *placements.workspace() != local;
-        let browser = if machine != local
-            && crate::terminal_link_activation::opening::local_address(url.as_str())
-        {
+        let browser = if machine != local && crate::link_opening::local_address(url.as_str()) {
             PeekBrowser::Remote
         } else if self
             .capabilities

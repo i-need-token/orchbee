@@ -51,7 +51,7 @@ const fn named_after_agent(row: Row) -> bool {
 /// The settings `confirmed` shows now, as Search lists them in `locale`.
 pub(super) fn entries(
     confirmed: &Confirmed,
-    unlisted: bool,
+    (unlisted, web_pages): (bool, bool),
     saved_machines: bool,
     locale: Locale,
 ) -> Vec<SearchEntry> {
@@ -59,7 +59,7 @@ pub(super) fn entries(
         "",
         locale,
         &confirmed.values,
-        unlisted,
+        (unlisted, web_pages),
         &confirmed.published,
     );
     let categories = Category::all(saved_machines);
@@ -86,7 +86,7 @@ pub(super) fn entries(
                     setting_value(
                         &confirmed.values,
                         row,
-                        row.text_key().and_then(|key| confirmed.text(key)),
+                        row.key().and_then(|key| confirmed.scalar(key)),
                     )
                 })
                 .flatten()

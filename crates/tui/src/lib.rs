@@ -26,6 +26,7 @@ pub mod host_appearance;
 pub mod host_capabilities;
 pub mod host_graphics;
 pub mod independent_popup;
+pub mod link_opening;
 pub mod localization;
 pub mod machine_add;
 pub mod machine_agents;

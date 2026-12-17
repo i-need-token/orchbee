@@ -1,10 +1,14 @@
 //! Selects the facts the localized text needs from the page; the text sees no page state.
+use super::rows::KeyControl;
 use super::{Choice, FileState, Page, PageView, Row};
+use crate::link_opening::LinkOpening;
 use crate::localization::{
     SettingsChoice, SettingsDetail, SettingsDetailKind, SettingsFieldRequirement, SettingsFileFact,
     SettingsProfileLabel, SettingsValue,
 };
-use orchbee_workbench_protocol::{UserLaunchCommand, UserLaunchField, UserSettingsValues};
+use orchbee_workbench_protocol::{
+    SettingScalar, UserLaunchCommand, UserLaunchField, UserSettingsValues,
+};
 
 impl From<Choice> for SettingsChoice {
     fn from(choice: Choice) -> Self {
@@ -19,6 +23,7 @@ impl From<Choice> for SettingsChoice {
             Choice::MachineColor(color) => Self::MachineColor(color),
             Choice::MachineCustomColor => Self::MachineCustomColor,
             Choice::MachineUpdates(value) => Self::MachineUpdates(value),
+            Choice::OpenLinks(value) => Self::OpenLinks(value),
         }
     }
 }
@@ -114,17 +119,26 @@ impl<'a> From<PageView<'a>> for SettingsDetail<'a> {
     }
 }
 
-/// What a category's row is set to, from the values alone, where `text` is the value of a row that
-/// edits a text key the values do not carry; none for a row of a child page, which its page
-/// decides.
+/// What a category's row is set to, from the values alone, where `key` is the value of a row that
+/// edits a key the values do not carry; none for a row of a child page, which its page decides.
 pub(super) fn setting_value<'a>(
     values: &'a UserSettingsValues,
     row: Row,
-    text: Option<&'a str>,
+    key: Option<&'a SettingScalar>,
 ) -> Option<SettingsValue<'a>> {
     if let Some(flag) = row.flag() {
         return Some(SettingsValue::Toggle((flag.read)(values)));
     }
+    if let Some(KeyControl::Flag { default }) = row.key_control() {
+        return Some(SettingsValue::Toggle(match key {
+            Some(SettingScalar::Boolean(on)) => *on,
+            _ => default,
+        }));
+    }
+    let text = match key {
+        Some(SettingScalar::Text(text)) => Some(text.as_str()),
+        _ => None,
+    };
     Some(match row {
         Row::Language => SettingsValue::Choice(SettingsChoice::Locale(values.locale)),
         Row::Theme => {
@@ -156,6 +170,9 @@ pub(super) fn setting_value<'a>(
         Row::PrefixKey | Row::WorktreePath => {
             text.map_or(SettingsValue::Default, SettingsValue::Text)
         }
+        Row::OpenLinks => {
+            SettingsValue::Choice(SettingsChoice::OpenLinks(LinkOpening::spelled(text)))
+        }
         Row::LaunchProfiles => match values
             .launch_profiles
             .profiles
@@ -173,7 +190,7 @@ pub(super) fn setting_value<'a>(
 impl<'a> From<(PageView<'a>, Row)> for SettingsValue<'a> {
     fn from((page, row): (PageView<'a>, Row)) -> Self {
         let values = page.values();
-        if let Some(value) = setting_value(values, row, page.text_value(row)) {
+        if let Some(value) = setting_value(values, row, page.key_value(row)) {
             return value;
         }
         let profiles = &values.launch_profiles.profiles;

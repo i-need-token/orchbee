@@ -80,6 +80,7 @@ impl Category {
             Self::Agents => &[
                 Group::AgentConfirmations,
                 Group::QuotaResume,
+                Group::WebPages,
                 Group::AgentLaunch,
             ],
             Self::Machines => &[Group::MachineList, Group::Lent],
@@ -139,6 +140,8 @@ pub enum Group {
     /// One row for each Agent whose routine confirmations Orchbee can answer.
     AgentConfirmations,
     QuotaResume,
+    /// Whether programs that use the Session, such as Agents, may use web pages.
+    WebPages,
     /// About's version, update and Automatic updates rows; unnamed, since the category names it.
     About,
     /// Settings › Machines: this computer and one row per saved machine; unnamed, since the
@@ -201,6 +204,7 @@ impl Group {
                 "其他电脑在这里运行的终端。Orchbee 不显示其中的内容，但登录这台电脑的用户仍能像其他进程一样看到并结束它们。",
             ),
             Self::AfterRestart => titled("After a restart", "重启之后"),
+            Self::WebPages => titled("Web pages", "网页"),
             Self::Worktrees => titled("Location", "位置").described(
                 "Use {repo} for the repository folder's name and {branch} for the branch. A relative path starts in the repository's folder, and ~ in your home folder.",
                 "用 {repo} 表示仓库文件夹的名称，{branch} 表示分支。相对路径从仓库所在文件夹开始，~ 表示主文件夹。",
@@ -270,7 +274,7 @@ impl Group {
             Self::TerminalColors => vec![Row::TerminalTheme, Row::Foreground, Row::Background],
             Self::LightThemes => theme_rows(Row::LightTheme),
             Self::DarkThemes => theme_rows(Row::DarkTheme),
-            Self::SelectionKeys => vec![Row::CopyOnSelect],
+            Self::SelectionKeys => vec![Row::CopyOnSelect, Row::OpenLinks],
             Self::Output => vec![Row::Scrollback],
             Self::LaunchProfiles => vec![Row::LaunchProfiles],
             Self::WhenToNotify => vec![
@@ -302,6 +306,7 @@ impl Group {
                 Row::AutoAllowOpenCode,
             ],
             Self::QuotaResume => vec![Row::QuotaResumeEnabled, Row::QuotaResumePrompt],
+            Self::WebPages => vec![Row::AgentWebPages],
             Self::About => vec![Row::Version, Row::Updates, Row::AutomaticUpdates],
             // The saved machines' own rows come from the facts the TUI reports.
             Self::MachineList => vec![Row::AddMachine, Row::FindMachine, Row::ThisComputer],
@@ -371,6 +376,8 @@ pub(super) struct Filter<'a> {
     pub(super) published: &'a [&'static str],
     /// Rows whose key the settings registry does not yet mark for the page show anyway.
     pub(super) unlisted: bool,
+    /// The Session serves web pages, whose settings show only then.
+    pub(super) web_pages: bool,
 }
 
 impl Filter<'_> {
@@ -378,7 +385,7 @@ impl Filter<'_> {
         query: &'a str,
         locale: Locale,
         values: &orchbee_workbench_protocol::UserSettingsValues,
-        unlisted: bool,
+        (unlisted, web_pages): (bool, bool),
         published: &'a [&'static str],
     ) -> Filter<'a> {
         Filter {
@@ -388,6 +395,7 @@ impl Filter<'_> {
             completion_reminders: values.completion_reminder_mode != CompletionReminderMode::Never,
             published,
             unlisted,
+            web_pages,
         }
     }
 
@@ -409,6 +417,13 @@ impl Filter<'_> {
                     && self.publishes("agents.quota_resume.prompt")
             }
             Row::AutomaticUpdates => self.unlisted || on_page("update.automatic"),
+            // As the Desktop shows them: only while the Session serves web pages.
+            Row::OpenLinks | Row::AgentWebPages => {
+                self.web_pages
+                    && row
+                        .key()
+                        .is_some_and(|key| self.publishes(key) && (self.unlisted || on_page(key)))
+            }
             // A search lists settings; About's version and update control are information.
             Row::Version | Row::Updates => self.query.split_whitespace().next().is_none(),
             _ => true,

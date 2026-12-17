@@ -4,7 +4,6 @@
 // module-layer: workflow
 
 pub mod driver;
-pub mod opening;
 
 pub(crate) use crate::terminal_content::ContentSource as PaintedLinkSource;
 #[cfg(test)]

@@ -21,6 +21,8 @@ pub enum Row {
     Foreground,
     Background,
     CopyOnSelect,
+    /// Where a clicked web address in a terminal opens (`terminal.open_links`), from a list.
+    OpenLinks,
     /// Whether a restart resumes Agents and replays other terminals' output
     /// (`terminal.restore_after_restart`).
     RestoreTerminals,
@@ -47,6 +49,9 @@ pub enum Row {
     AutoAllowOpenCode,
     QuotaResumeEnabled,
     QuotaResumePrompt,
+    /// Whether programs that use the Session, such as Agents, may use web pages
+    /// (`agents.web_pages`).
+    AgentWebPages,
     /// Opens the settings for one provider, whose name is the row's label.
     AgentLaunchProvider(AgentStartSelector),
     AgentYolo(AgentStartSelector),
@@ -121,6 +126,17 @@ macro_rules! flag {
     };
 }
 
+/// How a row edits a key the common values do not carry.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum KeyControl {
+    /// One line of text; an empty one restores the default.
+    Text,
+    /// On or off, `default` while the file sets nothing.
+    Flag { default: bool },
+    /// One of the row's list, whose first entry is the default.
+    Choice,
+}
+
 /// What one row is: its words in both locales and, when it edits a setting, that setting.
 #[derive(Clone, Copy)]
 pub(crate) struct Declaration {
@@ -129,7 +145,7 @@ pub(crate) struct Declaration {
     applies: Option<Words>,
     setting: Option<SettingMetadata>,
     flag: Option<Flag>,
-    text_key: Option<&'static str>,
+    key: Option<(&'static str, KeyControl)>,
 }
 
 /// A change that reaches terminals opened after it.
@@ -142,7 +158,7 @@ const fn row(en_us: &'static str, zh_cn: &'static str) -> Declaration {
         applies: None,
         setting: None,
         flag: None,
-        text_key: None,
+        key: None,
     }
 }
 
@@ -189,9 +205,9 @@ impl Declaration {
         declared
     }
 
-    /// The one text key the row edits, for a key the common values do not carry.
-    const fn text_key(mut self, key: &'static str) -> Self {
-        self.text_key = Some(key);
+    /// The one key the row edits, for a key the common values do not carry, and how.
+    const fn key(mut self, key: &'static str, control: KeyControl) -> Self {
+        self.key = Some((key, control));
         self
     }
 }
@@ -405,6 +421,14 @@ impl Row {
                 E::AgentQuotaResume,
                 flag!(quota_resume_enabled),
             ),
+            Self::OpenLinks => row("Open terminal links", "终端链接打开方式")
+                .key(crate::link_opening::KEY, KeyControl::Choice),
+            Self::AgentWebPages => row("Allow Agents to use web pages", "允许 Agent 使用网页")
+                .described(
+                    "When off, command-line page commands and debug connections stop.",
+                    "关闭后，从命令行发来的网页命令和调试连接都会被拒绝，进行中的会结束。",
+                )
+                .key("agents.web_pages", KeyControl::Flag { default: true }),
             Self::QuotaResumePrompt => row("Resume prompt", "继续提示词")
                 .described(
                     "Enter one line of text, without a leading / or !.",
@@ -430,13 +454,13 @@ impl Row {
                     "Where a new worktree goes; {repo} and {branch} fill in.",
                     "新工作树的位置，{repo} 和 {branch} 会被替换。",
                 )
-                .text_key("worktrees.path"),
+                .key("worktrees.path", KeyControl::Text),
             Self::PrefixKey => row("Prefix key", "前缀键")
                 .described(
                     "Press it first, then a command key.",
                     "先按它，再按命令键。",
                 )
-                .text_key("keys.prefix"),
+                .key("keys.prefix", KeyControl::Text),
             Self::Profile => row("Profile", "启动配置"),
             Self::ProfileName => row("Name", "名称"),
             Self::CommandType => row("Command", "命令"),
@@ -553,7 +577,20 @@ impl Row {
 
     /// The key of a row that edits one text key the common values do not carry.
     pub(crate) fn text_key(self) -> Option<&'static str> {
-        self.declaration().text_key
+        match self.declaration().key {
+            Some((key, KeyControl::Text)) => Some(key),
+            _ => None,
+        }
+    }
+
+    /// The key of a row that edits one key the common values do not carry, of any kind.
+    pub(crate) fn key(self) -> Option<&'static str> {
+        self.declaration().key.map(|(key, _)| key)
+    }
+
+    /// How a row edits its key the common values do not carry.
+    pub(crate) fn key_control(self) -> Option<KeyControl> {
+        self.declaration().key.map(|(_, control)| control)
     }
 
     /// An earlier key this row's key replaces: the row's edits and restore clear it too.

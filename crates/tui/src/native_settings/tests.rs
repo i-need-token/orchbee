@@ -176,7 +176,13 @@ fn every_common_setting_has_one_row_with_one_place_on_the_page() {
         let mut keys: Vec<_> = catalog::entries(
             Page::AgentLaunch(provider),
             Category::Agents,
-            catalog::Filter::of("", crate::localization::Locale::EnUs, &defaults, false, &[]),
+            catalog::Filter::of(
+                "",
+                crate::localization::Locale::EnUs,
+                &defaults,
+                (false, false),
+                &[],
+            ),
             None,
             true,
         )
