@@ -79,6 +79,8 @@ export interface WorkbenchFileBarHostOptions {
 	readonly layoutPlace: WorkbenchFileBarLayoutPlace;
 	/** Each level's Change machine list; absent where the Session changes no machine. */
 	readonly machineMenu: WorkbenchMachineMenu | undefined;
+	/** How a question about leaving names the web pages that ask before they are left. */
+	readonly nameWebPages: (contentIds: readonly string[]) => string;
 	/** Opens an external link in the person's browser; absent where no external browser port is wired. */
 	readonly openExternal: ((target: string) => void) | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;

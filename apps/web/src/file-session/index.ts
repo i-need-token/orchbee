@@ -50,6 +50,7 @@ export type {
 	DesktopFileHostPort,
 	DesktopHeldEdit,
 	DesktopHeldEdits,
+	DesktopLeaveQuestion,
 	DesktopLocalFileHost,
 	DesktopQuitGuard,
 } from './desktop-file-host-port';

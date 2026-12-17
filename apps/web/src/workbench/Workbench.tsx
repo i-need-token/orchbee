@@ -152,6 +152,7 @@ import {
 import { buildWorkbenchAgentRowMenu } from './utils/workbench-agent-row-menu';
 import { subscribeToNothing } from './utils/subscribeToNothing';
 import { useWebPageCommands } from './web-pages/useWebPageCommands';
+import { useWebPageNames } from './web-pages/useWebPageNames';
 import { useWebPageProfiles } from './web-pages/useWebPageProfiles';
 import { useWebPageOpening } from './web-pages/useWebPageOpening';
 import { useWebPagesSandboxed } from './web-pages/useWebPagesSandboxed';
@@ -538,6 +539,7 @@ export function Workbench({
 	};
 	const useFileBarView: (options: WorkbenchFileBarHostOptions) => WorkbenchFileBarHostView | null =
 		mountedFileBarHost?.useView ?? useNoFileBarView;
+	const nameWebPages = useWebPageNames(projectWorkspaceRuntime, webPages);
 	const fileBarView = useFileBarView({
 		actionRuntime,
 		areaCommands: authority.areaCommands === true,
@@ -550,6 +552,7 @@ export function Workbench({
 		layoutPlace: fileBarLayoutPlace,
 		layoutStorage,
 		machineMenu,
+		nameWebPages,
 		openExternal,
 		projectWorkspaceRuntime,
 		scopedShortcutBindings,
@@ -806,6 +809,7 @@ export function Workbench({
 	const webPageMenu = webPageCommands.addressRows;
 	const webPageProfiles = useWebPageProfiles({
 		actionRuntime,
+		nameWebPages,
 		projectWorkspaceRuntime,
 		reportActionOutcome: view.reportActionOutcome,
 		scope: view.actionScope,

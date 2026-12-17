@@ -307,7 +307,11 @@ async function run(
 	// no switcher shows.
 	const sessionsClient = new DesktopSessionsClient(sessionsPort);
 	targetWindow.addEventListener('unload', () => sessionsClient.dispose(), { once: true });
-	const sessions = sessionsAskingToLeave(sessionsClient, () => fileHost.askToLeave());
+	const sessions = sessionsAskingToLeave(sessionsClient, {
+		ask: (question) => fileHost.askToLeave(question),
+		leavePages: () => webPages.leaveAll(),
+		stay: () => webPages.stay(),
+	});
 	let runtime: ServerWorkbenchRuntime | undefined;
 	// The relaunched window opens at the terminal this one displays, else at its Workspace.
 	const windowUpdate = new DesktopWindowUpdateClient(

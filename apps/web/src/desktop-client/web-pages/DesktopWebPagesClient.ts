@@ -61,9 +61,12 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 	#disposed = false;
 	readonly #events = new Set<(event: WorkbenchWebPageEvent) => void>();
 	readonly #listeners = new Set<() => void>();
+	/** Each leave check of every page Main has not answered yet, by the document's number for it. */
+	readonly #leaves = new Map<number, (asking: readonly string[]) => void>();
 	readonly #port: MessagePort;
 	readonly #sent = new Map<string, string>();
 	#lastClearId = 0;
+	#lastLeaveId = 0;
 	#snapshot = EMPTY;
 	/** The newest still Main sent for each page, which an earlier one still reading never replaces. */
 	readonly #stillIds = new Map<string, number>();
@@ -104,9 +107,31 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 		this.#disposed = true;
 		for (const settle of this.#clears.values()) settle({ kind: 'failed' });
 		this.#clears.clear();
+		for (const settle of this.#leaves.values()) settle([]);
+		this.#leaves.clear();
 		this.#events.clear();
 		this.#listeners.clear();
 		this.#port.close();
+	}
+
+	/**
+	 * Runs the leave check of every page the window runs, the Peek's included, before the window shows
+	 * another Session: resolves the contents whose pages ask before they are left, while the others
+	 * unload until `stay`, or shortly by themselves. A document that ends first resolves none.
+	 */
+	leaveAll(): Promise<readonly string[]> {
+		if (this.#disposed) return Promise.resolve([]);
+		this.#lastLeaveId += 1;
+		const leaveId = this.#lastLeaveId;
+		return new Promise((settle) => {
+			this.#leaves.set(leaveId, settle);
+			this.#send({ leaveId, type: 'desktop-web-pages-leave-requested' });
+		});
+	}
+
+	/** The window stays after a leave check after all: the pages it unloaded load again at once. */
+	stay(): void {
+		this.#send({ type: 'desktop-web-pages-stay-requested' });
 	}
 
 	readonly acceptCertificate = (contentId: string, promptId: number): void => {
@@ -331,6 +356,13 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 				if (settle === undefined) return;
 				this.#clears.delete(message.clearId);
 				settle(message.outcome);
+				return;
+			}
+			case 'desktop-web-pages-left': {
+				const settle = this.#leaves.get(message.leaveId);
+				if (settle === undefined) return;
+				this.#leaves.delete(message.leaveId);
+				settle(message.contentIds);
 				return;
 			}
 		}

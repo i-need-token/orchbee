@@ -13,7 +13,6 @@ import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/wo
 import {
 	collectPanelLeaves,
 	panelContentTitle,
-	webPageAddress,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
@@ -28,12 +27,13 @@ import type {
 	WorkbenchWebPageProfiles,
 	WorkbenchWebPages,
 } from '../types/workbench-web-pages';
-import { findWorkbenchWebPage } from './findWorkbenchWebPage';
 import { registerBrowserProfileSignInsActions } from './registerBrowserProfileSignInsActions';
 import { registerWebPageProfileActions } from './registerWebPageProfileActions';
 
 interface UseWebPageProfilesOptions {
 	readonly actionRuntime: ActionRuntime;
+	/** How a question names the pages that ask before they are left. */
+	readonly nameWebPages: (contentIds: readonly string[]) => string;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	/** The Workbench's scope, where the profile Actions are registered and run. */
@@ -44,9 +44,6 @@ interface UseWebPageProfilesOptions {
 	readonly webPages: WorkbenchWebPages | undefined;
 }
 
-/** A question names this many pages and counts the rest, as a Tab close's question names Tabs. */
-const NAMED_PAGES = 3;
-
 /**
  * Registers the Session's browser profile Actions in the window and gives what a page's Profile menu
  * runs, which says by itself what a change or a deletion could not do. A new profile's refusal is the
@@ -55,6 +52,7 @@ const NAMED_PAGES = 3;
  */
 export function useWebPageProfiles({
 	actionRuntime,
+	nameWebPages,
 	projectWorkspaceRuntime,
 	reportActionOutcome,
 	scope,
@@ -85,31 +83,10 @@ export function useWebPageProfiles({
 			.find((each) => each.profileId === profile.profileId);
 		return listed === undefined ? null : listed.name;
 	});
-	// A page goes by its Tab's name where the window shows it, else by what Desktop runs it at.
-	const pagesNamed = useMemoizedFn((contentIds: readonly string[]): string => {
-		const names = contentIds.flatMap((contentId) => {
-			const place = findWorkbenchWebPage(projectWorkspaceRuntime, contentId);
-			if (place !== null) return [panelContentTitle(place.content)];
-			const running = webPages?.getSnapshot().pages.get(contentId);
-			if (running === undefined) return [];
-			if (running.title !== '') return [running.title];
-			return running.url === null ? [] : [webPageAddress(running.url)];
-		});
-		if (names.length === 0) {
-			return intl.formatMessage(webPageMessages.profileClearLeaveUnnamed, {
-				count: contentIds.length,
-			});
-		}
-		const named = names.slice(0, NAMED_PAGES);
-		return intl.formatMessage(webPageMessages.profileClearLeavePages, {
-			more: contentIds.length - named.length,
-			names: named.join(', '),
-		});
-	});
 	React.useEffect(() => {
 		if (webContents === undefined || webPages === undefined) return undefined;
 		const registrations = registerBrowserProfileSignInsActions({
-			pagesNamed,
+			nameWebPages,
 			profileName,
 			reportActionOutcome,
 			scope,
@@ -119,7 +96,7 @@ export function useWebPageProfiles({
 		return () => {
 			for (const registration of registrations) registration.dispose();
 		};
-	}, [pagesNamed, profileName, reportActionOutcome, scope, typedRuntime, webContents, webPages]);
+	}, [nameWebPages, profileName, reportActionOutcome, scope, typedRuntime, webContents, webPages]);
 	const choose = useMemoizedFn(
 		(
 			contentId: string,
