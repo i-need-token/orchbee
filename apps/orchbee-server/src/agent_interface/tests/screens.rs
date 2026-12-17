@@ -446,10 +446,11 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 "{name}"
             );
         }
-        "slash-menu" | "clear-menu" => {
+        "slash-menu" | "clear-menu" | "resume-menu" => {
             let (command, said) = match surface {
                 "slash-menu" => ("/compact", "Compact the conversation"),
-                _ => ("/clear", "Clear conversation and start a new one"),
+                "clear-menu" => ("/clear", "Clear conversation and start a new one"),
+                _ => ("/resume", "Browse and resume past conversations"),
             };
             let Surface::Main(read) = &reading.surface else {
                 panic!("{name} reads {:?}", reading.surface)
@@ -470,6 +471,10 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 menu: read.menu.clone(),
                 ..idle()
             });
+        }
+        // Flat, grouped by workspace, empty, and cut at either end by a low window.
+        _ if surface.starts_with("conversations") => {
+            assert_eq!(reading.surface, Surface::Conversations, "{name}");
         }
         // A command with its argument shows no menu.
         "resume-typed" => main(Main {
@@ -651,7 +656,8 @@ fn every_recording_reads_as_the_surface_it_shows() {
         if let Surface::Main(_) = reading.surface {
             assert!(reading.meanings().is_empty(), "{name}");
         }
-        // A conversation view is given the whole surface; a sub-agent's page is the terminal's.
+        // A conversation view is given the whole surface; a sub-agent's page and the list of
+        // conversations are the terminal's.
         let screen = Screen {
             rows: &capture.rows,
             columns: capture.columns,
@@ -662,7 +668,7 @@ fn every_recording_reads_as_the_surface_it_shows() {
                 interface(&recognizers, &screen, None),
                 AgentInterface::Read { .. }
             ),
-            !name.starts_with("page-"),
+            !name.starts_with("page-") && !name.starts_with("conversations-"),
             "{name}"
         );
         // The version Orchbee read covers the same surfaces.
@@ -817,12 +823,14 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
     for (case, capture) in &cases {
         assert_eq!(read(&recognizers, capture, None), None, "{case}");
     }
-    // A screen read at another width no longer has rules as wide as the screen; the trust prompt
-    // and a sub-agent's page draw none.
-    for (name, text) in RECORDED
-        .iter()
-        .filter(|(name, _)| !name.contains("trust") && !name.starts_with("page-"))
-    {
+    // A screen read at another width no longer has rules as wide as the screen; the trust prompt, a
+    // sub-agent's page and the list of conversations are read without one.
+    let ruled = |name: &str| {
+        ["trust", "page-", "conversations-"]
+            .iter()
+            .all(|part| !name.contains(part))
+    };
+    for (name, text) in RECORDED.iter().filter(|(name, _)| ruled(name)) {
         let mut capture = capture(text);
         capture.columns += 1;
         assert_eq!(
@@ -835,6 +843,12 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
     let idle = recording("idle-120-full");
     assert_eq!(read(&recognizers, &idle, Some("1.5.31")), None);
     assert!(read(&recognizers, &idle, Some("1.6.0")).is_some());
+    // A text that spells the list of conversations above the prompt box opens none.
+    let mut spelled = idle.clone();
+    spelled.rows[2] = "  Conversations".into();
+    spelled.rows[3] = "  Type to search conversations...".into();
+    let unspelled = read(&recognizers, &idle, None);
+    assert_eq!(read(&recognizers, &spelled, None), unspelled);
 }
 
 #[test]

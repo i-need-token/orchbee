@@ -250,6 +250,8 @@ pub(crate) struct Answer {
 pub(crate) enum Surface {
     Main(Main),
     Models(ModelList),
+    /// agy's list of earlier conversations, which takes every key until it closes.
+    Conversations,
     Dialog(Dialog),
     Question(Question),
     Page(SubagentPage),

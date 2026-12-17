@@ -1,0 +1,11 @@
+size=80x10 cursor=0,9
+
+  Conversations
+  Type to search conversations...  (type title:<query> to filter by title)
+> Write the numbers one to fou…rec-normal-queuemodel       4 steps       48m ago
+  [1-1 of 21 items]
+
+Keyboard: ↑/↓ Navigate  ←/→ Page  ctrl+f Grouped View  enter Select  f2 Rename
+  f4 Delete  tab Switch Tab  esc Go back / Clear search
+
+                                                          example/model-flash-01

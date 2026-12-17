@@ -1,0 +1,11 @@
+size=80x10 cursor=0,9
+  The folder holds two files: notes.txt and todo.txt.
+
+────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────
+   CLI    Other   (tab to cycle)
+
+  Conversations
+  Type to search conversations...  (type title:<query> to filter by title)
+> Say the word harbor.                rec-full-locks       6 steps       20m ago
