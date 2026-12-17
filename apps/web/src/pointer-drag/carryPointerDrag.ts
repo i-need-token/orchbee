@@ -16,10 +16,10 @@ function swallowEvent(event: MouseEvent): void {
  * carrier `carry` makes once the `grabbing` cursor shows, so a refusal of the first target it finds
  * shows at once. While it runs, the `grabbing` cursor shows everywhere, the label follows the
  * pointer, and the drop target under the pointer hears the drag on every frame. Every key belongs to
- * the drag: the modifiers reach the target, and Esc cancels, as the window losing focus or the browser
- * taking the pointer does. A release drops on a target that accepts, and the click the press would
- * end in never arrives. `end` runs once the drag is over, after its target heard the drop or the
- * leave, and hears whether a target took a drop.
+ * the drag: the modifiers reach the target, and Esc cancels, as the window losing focus, the browser
+ * taking the pointer, or the place under the pointer leaving the window does. A release drops on a
+ * target that accepts, and the click the press would end in never arrives. `end` runs once the drag
+ * is over, after its target heard the drop or the leave, and hears whether a target took a drop.
  */
 export function carryPointerDrag(
 	carry: () => PointerDragCarrier,
@@ -40,7 +40,7 @@ export function carryPointerDrag(
 
 	const tick = () => {
 		frame = view.requestAnimationFrame(tick);
-		carrier.follow();
+		if (carrier.follow()) cancel(true);
 	};
 	/** Swallows the click, or double click, that the release of this press is about to cause. */
 	const swallowClick = () => {
@@ -78,18 +78,19 @@ export function carryPointerDrag(
 	const onPointerUp = (event: PointerEvent) => {
 		if (event.pointerId !== pointerId) return;
 		carrier.move(event);
-		carrier.follow();
-		const dropped = carrier.accepts;
+		const left = carrier.follow();
+		const dropped = !left && carrier.accepts;
 		stop();
 		swallowClick();
-		carrier.drop();
+		if (left) carrier.cancel();
+		else carrier.drop();
 		end(dropped);
 	};
 	const onKey = (event: KeyboardEvent) => {
 		event.preventDefault();
 		event.stopPropagation();
 		if (event.type === 'keydown' && event.key === 'Escape') cancel(true);
-		else carrier.hold(event);
+		else if (carrier.hold(event)) cancel(true);
 	};
 	/** The browser took the pointer, as for a touch that scrolls: no release follows. */
 	const onPointerCancel = (event: PointerEvent) => {

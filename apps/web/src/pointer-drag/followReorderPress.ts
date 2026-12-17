@@ -77,10 +77,10 @@ function swallowEvent(event: Event): void {
  * vocabulary. The held item follows the pointer within the list, those held with it side by side with
  * it, and the others slide out of their way; the list scrolls while the pointer holds one of its ends,
  * and the `grabbing` cursor shows everywhere. Every key belongs to the drag, and Escape puts the items
- * back, as the window losing focus or the browser taking the pointer does. A release asks for the
- * move, and the held items land in their new places once the list shows it. While the pointer is over
- * a drop target that takes what they carry, the items stand in their slots, and a release drops it
- * there.
+ * back, as the window losing focus, the browser taking the pointer, or the place under the pointer
+ * leaving the window does. A release asks for the move, and the held items land in their new places
+ * once the list shows it. While the pointer is over a drop target that takes what they carry, the
+ * items stand in their slots, and a release drops it there.
  */
 export function followReorderPress({
 	axis,
@@ -177,7 +177,10 @@ export function followReorderPress({
 	/** Scrolls the list while the pointer holds one of its ends, and hears the target under it. */
 	const tick = (): void => {
 		frame = view.requestAnimationFrame(tick);
-		carrier?.follow();
+		if (carrier?.follow() === true) {
+			cancel();
+			return;
+		}
 		const accepted = carrier?.accepts === true;
 		if (!accepted) scroll(coordinate);
 		// The list scrolled, by this or by the wheel: the pressed item stays under the pointer.
@@ -251,6 +254,14 @@ export function followReorderPress({
 		carrier?.cancel();
 		carrier = null;
 	};
+	/** Ends the drag without a move, its items going back to their slots. */
+	const putBack = (): void => {
+		stopFollowing();
+		letGo();
+		onDragEnd?.();
+		for (const item of items) setOffset(item, 0);
+		land();
+	};
 	/** Ends the press without a move: a drag puts its items back, and a press stays a click. */
 	function cancel(): void {
 		if (phase === 'armed') {
@@ -259,11 +270,7 @@ export function followReorderPress({
 			return;
 		}
 		if (phase !== 'dragging') return;
-		stopFollowing();
-		letGo();
-		onDragEnd?.();
-		for (const item of items) setOffset(item, 0);
-		land();
+		putBack();
 		swallowReleaseClick();
 	}
 	/** Starts the drag, unless the list has nothing to reorder and the items nothing to carry. */
@@ -335,7 +342,10 @@ export function followReorderPress({
 		}
 		event.preventDefault();
 		carrier?.move(event);
-		carrier?.follow();
+		if (carrier?.follow() === true) {
+			cancel();
+			return;
+		}
 		show();
 		if (starts && !carried) gather();
 	}
@@ -347,7 +357,12 @@ export function followReorderPress({
 		}
 		coordinate = along(event);
 		carrier?.move(event);
-		carrier?.follow();
+		// The place under the pointer left the window as it let go: nothing moves.
+		if (carrier?.follow() === true) {
+			putBack();
+			swallowClick();
+			return;
+		}
 		show();
 		stopFollowing();
 		swallowClick();
@@ -388,7 +403,7 @@ export function followReorderPress({
 		swallowEvent(event);
 		const plain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
 		if (event.type === 'keydown' && event.key === 'Escape' && plain) cancel();
-		else carrier?.hold(event);
+		else if (carrier?.hold(event) === true) cancel();
 	}
 
 	view.addEventListener('pointermove', onPointerMove, true);
