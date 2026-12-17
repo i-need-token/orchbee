@@ -487,8 +487,6 @@ pub enum PageElementCause {
     Disabled,
     /// Another element lies over the point the input would reach.
     Covered,
-    /// It left the page's document.
-    Detached,
 }
 
 /// How an operation ended.

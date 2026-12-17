@@ -357,7 +357,7 @@ const PageOperationOutcomeSchema = z.discriminatedUnion('kind', [
 				'denied',
 				'unavailable',
 			]),
-			cause: z.enum(['hidden', 'disabled', 'covered', 'detached']).optional(),
+			cause: z.enum(['hidden', 'disabled', 'covered']).optional(),
 		})
 		.refine(
 			({ reason, cause }) => (cause !== undefined) === (reason === 'element-not-actionable'),
