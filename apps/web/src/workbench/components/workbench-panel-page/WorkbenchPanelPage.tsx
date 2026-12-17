@@ -100,6 +100,7 @@ export function WorkbenchPanelPage({
 	);
 	const [root, setRoot] = React.useState<HTMLDivElement | null>(null);
 	const [slot, setSlot] = React.useState<HTMLDivElement | null>(null);
+	const stageReference = React.useRef<HTMLDivElement>(null);
 	const [popupHeader, setPopupHeader] = React.useState<HTMLDivElement | null>(null);
 	const [find, setFind] = React.useState(CLOSED_FIND);
 	const [addressRequest, setAddressRequest] = React.useState(0);
@@ -147,6 +148,29 @@ export function WorkbenchPanelPage({
 		host.focus(contentId, root);
 	}, [autoFocus, blank, contentId, host, root]);
 
+	const popup = state?.popup ?? null;
+	// A popup shows its own card below its header; the page's card shows over its whole place.
+	const card = popup === null ? (state?.card ?? null) : popup.card;
+	const showsPage = state !== null && card === null;
+	// The page's place takes the window's focus from its card, at a press that loads the page again and
+	// when the card leaves, and the page takes the keyboard from its place once it shows there, as a
+	// browser's page keeps it through its error page. A person who went elsewhere took it off the place.
+	// A Panel that closes has lost its place before its card leaves, so it takes no focus then.
+	const holdFocus = useMemoizedFn(() => {
+		const stage = stageReference.current;
+		if (stage?.contains(stage.ownerDocument.activeElement) === true) {
+			stage.focus({ preventScroll: true });
+		}
+	});
+	const passFocusOn = useMemoizedFn(() => {
+		const stage = stageReference.current;
+		if (!showsPage || root === null || stage === null) return;
+		if (stage.ownerDocument.activeElement !== stage) return;
+		stage.blur();
+		host.focus(contentId, root);
+	});
+	React.useEffect(passFocusOn, [passFocusOn, showsPage]);
+
 	// The page's keys work from its bars too, as a browser's do from its toolbar; the window's listener
 	// leaves them to the page there.
 	const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
@@ -159,9 +183,6 @@ export function WorkbenchPanelPage({
 		event.stopPropagation();
 	};
 
-	const popup = state?.popup ?? null;
-	// A popup shows its own card below its header; the page's card shows over its whole place.
-	const card = popup === null ? (state?.card ?? null) : popup.card;
 	const shownStill = card === null ? still : null;
 	const placeholder = isCovered && card === null && still === null;
 	const stillView =
@@ -265,11 +286,14 @@ export function WorkbenchPanelPage({
 						onClose={() => pages.closePopup(contentId, popup.popupId)}
 					/>
 				)}
-				<div className={styles['stage']}>
+				{/* A dialog that opened over the card gives the focus back here, where the page may show by
+				    then. */}
+				<div className={styles['stage']} ref={stageReference} tabIndex={-1} onFocus={passFocusOn}>
 					{card === null ? null : (
 						<WebPageStateCard
 							card={card}
 							contentId={contentId}
+							holdFocus={holdFocus}
 							host={host}
 							machine={machine}
 							machineId={content.machine}

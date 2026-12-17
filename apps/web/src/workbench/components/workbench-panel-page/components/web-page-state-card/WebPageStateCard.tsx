@@ -16,6 +16,8 @@ import styles from './WebPageStateCard.module.css';
 interface WebPageStateCardProps {
 	readonly card: WorkbenchWebPageCard;
 	readonly contentId: string;
+	/** Takes the window's focus from the card to the page's place, which holds it for the page. */
+	readonly holdFocus: () => void;
 	readonly host: WorkbenchWebPageHost;
 	/** What the window calls the machine a page on another one reaches the network through. */
 	readonly machine: string | undefined;
@@ -79,6 +81,7 @@ function hostOf(url: string | null): string {
 export function WebPageStateCard({
 	card,
 	contentId,
+	holdFocus,
 	host,
 	machine,
 	machineId,
@@ -89,12 +92,17 @@ export function WebPageStateCard({
 }: WebPageStateCardProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const { commands, pages } = host;
+	// Before the card's elements leave the document, which would drop the focus they have. A sign-in
+	// that leaves unanswered keeps it: the page never gets the rest of what the person types there.
+	const signsIn = card.kind === 'authentication';
+	React.useLayoutEffect(() => (signsIn ? undefined : holdFocus), [holdFocus, signsIn]);
 	const site = describeWebPageSite(intl, url, machine);
 	const reload = (label: MessageDescriptor, primary: boolean) => ({
 		icon: 'refresh' as const,
 		id: 'reload',
 		label: intl.formatMessage(label),
 		onPress: () => {
+			holdFocus();
 			commands.run('reload', contentId, 'button');
 		},
 		primary,
@@ -137,7 +145,10 @@ export function WebPageStateCard({
 						{
 							id: 'continue',
 							label: intl.formatMessage(webPageMessages.cardContinueAnyway),
-							onPress: () => pages.acceptCertificate(contentId, card.promptId),
+							onPress: () => {
+								holdFocus();
+								pages.acceptCertificate(contentId, card.promptId);
+							},
 						},
 					]}
 					details={[
@@ -159,9 +170,10 @@ export function WebPageStateCard({
 				>
 					<SignInForm
 						key={card.promptId}
-						onAnswer={(credentials) =>
-							pages.answerAuthentication(contentId, card.promptId, credentials)
-						}
+						onAnswer={(credentials) => {
+							holdFocus();
+							pages.answerAuthentication(contentId, card.promptId, credentials);
+						}}
 					/>
 				</WebPageCard>
 			);
@@ -192,6 +204,7 @@ export function WebPageStateCard({
 				<WebPageMachineCard
 					changeMachine={changeMachine}
 					connections={host.machines}
+					holdFocus={holdFocus}
 					machine={machineId}
 					name={machine}
 					tooOld={card.kind === 'machine-too-old'}

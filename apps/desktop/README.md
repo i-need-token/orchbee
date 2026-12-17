@@ -440,12 +440,15 @@ page instance at the address the page had.
 
 The keyboard stays where the person put it, as the W0 spike settled on Windows. A page never takes
 it by navigating (`focusOnNavigation: false`); a window activated again gives it back to the page
-only when the person was in one; when a page takes it, Main tells the document, so that it lets go of its own focused element and no terminal keeps a caret; and a covered page is swapped for a still:
-Main captures it with `capturePage` and sends it as PNG, and hides the page once the document says
-it shows the still, or after two seconds. A page that stops taking input, covered, hidden, closed or
-showing a card, gives the keyboard back to the document. The keys the document lists, each a
-`KeyboardEvent.code` with its complete set of modifiers, never reach a page: Main passes them to the
-document, giving it the keyboard first for a key that moves the person into it.
+only when the person was in one, or when the document asked for one meanwhile, since focusing a page
+would bring a window the person left to the front; when a page takes it, Main tells the document, so
+that it lets go of its own focused element and no terminal keeps a caret; and a covered page is
+swapped for a still: Main captures it with `capturePage` and sends it as PNG, and hides the page
+once the document says it shows the still, or after two seconds. A page that stops taking input,
+covered, hidden, closed or showing a card, gives the keyboard back to the document. The keys the
+document lists, each a `KeyboardEvent.code` with its complete set of modifiers, never reach a page:
+Main passes them to the document, giving it the keyboard first for a key that moves the person into
+it.
 
 Each page runs in a partition of its Session, profile and machine on this computer, so the same
 site keeps separate logins for each, and a Temporary instance's only in memory, cleared once no web

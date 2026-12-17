@@ -25,3 +25,8 @@
 	min-height: var(--ob-ref-space-0);
 	flex: 1;
 }
+
+/* It holds the focus only for the page. */
+.stage:focus {
+	outline: none;
+}
