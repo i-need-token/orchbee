@@ -47,6 +47,10 @@ export class DesktopPagesProcess {
 	#hosting = false;
 	/** The operations the process handed over that run, by their identities. */
 	readonly #operations = new Map<string, AbortController>();
+	/** Whether Agents may use pages, as the Server last said. */
+	#agentPages = true;
+	/** The deleting profiles whose logins are being cleared. */
+	readonly #clearing = new Set<string>();
 	#requests = 0;
 	readonly #registrations = new Map<number, (named: Named) => void>();
 	readonly #reports: PageReports = {
@@ -83,6 +87,7 @@ export class DesktopPagesProcess {
 			return;
 		}
 		pages.followPeeks(this.#registrar);
+		pages.allowAgentPages(this.#agentPages);
 		if (this.#child !== undefined) pages.followReports(this.#reports);
 		pages.followDemand((demanded) => this.#demand(demanded));
 	}
@@ -223,6 +228,13 @@ export class DesktopPagesProcess {
 				this.#hosting = true;
 				this.#exits = 0;
 				return;
+			case 'agent-pages':
+				this.#agentPages = line.enabled;
+				pages?.allowAgentPages(line.enabled);
+				return;
+			case 'profile-clear':
+				this.#clearProfile(line.profileId, RESTART_MILLISECONDS);
+				return;
 			case 'operation': {
 				const { contentId, operation, operationId, operator, timeoutMs } = line;
 				if (this.#operations.has(operationId)) return;
@@ -265,6 +277,32 @@ export class DesktopPagesProcess {
 				this.#settle(line.request, null);
 				return;
 		}
+	}
+
+	/**
+	 * Clears the logins of the deleting profile `profileId`, then tells the process, which completes
+	 * the deletion. A clear that fails tries again later while the process is the page host, and a
+	 * process that attaches meanwhile asks for the clear again.
+	 */
+	#clearProfile(profileId: string, wait: number): void {
+		const pages = this.#pages;
+		if (pages === null || this.#clearing.has(profileId)) return;
+		this.#clearing.add(profileId);
+		pages.clearProfile(profileId).then(
+			() => {
+				this.#clearing.delete(profileId);
+				this.#write(this.#child, { kind: 'profile-cleared', profileId });
+			},
+			() => {
+				this.#clearing.delete(profileId);
+				this.#options.recordEvent('warning', 'desktop-pages-profile-clear-failed');
+				setTimeout(() => {
+					if (this.#hosting) {
+						this.#clearProfile(profileId, Math.min(wait * 2, LONGEST_RESTART_MILLISECONDS));
+					}
+				}, wait).unref();
+			},
+		);
 	}
 
 	#settle(request: number, named: Named): void {

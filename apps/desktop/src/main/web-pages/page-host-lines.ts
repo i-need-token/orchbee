@@ -68,6 +68,10 @@ const PageProfileSchema = z.discriminatedUnion('kind', [
 
 export const PageHostLineSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ attached: z.boolean(), kind: z.literal('host'), version: z.literal(1) }),
+	/** Whether Agents may use pages: while they may not, no page keeps or opens a debug connection. */
+	z.strictObject({ enabled: z.boolean(), kind: z.literal('agent-pages'), version: z.literal(1) }),
+	/** A named profile is being deleted: its logins are cleared on every machine. */
+	z.strictObject({ kind: z.literal('profile-clear'), profileId: IdSchema, version: z.literal(1) }),
 	z.strictObject({
 		contentId: IdSchema,
 		kind: z.literal('operation'),

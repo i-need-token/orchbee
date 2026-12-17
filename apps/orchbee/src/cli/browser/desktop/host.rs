@@ -11,8 +11,9 @@ use orchbee_workbench_protocol::{
     PageHostAction, PageHostDeparture, PageHostInbox, PageHostOperation, PageHostOutcome,
     PageHostReload, PageHostRequest, PageHostUnload, PageOperationFailure, PageOperationOutcome,
     PageRaised, ProtocolVersion, SessionId, StreamMode, WebContentProfile, WorkbenchAction,
-    WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchContentId, WorkbenchRequest,
-    WorkbenchRequestId, WorkbenchResponse, WorkbenchRevision, read_workbench_response,
+    WorkbenchBrowserProfileId, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchContentId,
+    WorkbenchRejectionReason, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
+    WorkbenchRevision, read_workbench_response,
 };
 use std::{
     collections::{BTreeSet, VecDeque},
@@ -33,11 +34,16 @@ pub(super) enum Event {
     /// The process became the Session's page host, or stopped being it, when the Server ended the
     /// Peek pages it registered and forgot its reports.
     Hosting(bool),
+    /// Agents may use pages, or no longer may: then Main closes every debug connection and opens
+    /// none.
+    AgentPages(bool),
     Operation(PageHostOperation),
     /// An operation Main was handed left the inbox before Main answered it, so Main stops it.
     Withdraw(WorkbenchRequestId),
     Unload(PageHostUnload),
     Reload(PageHostReload),
+    /// The named profile is being deleted, so Main clears its logins on every machine.
+    ClearProfile(WorkbenchBrowserProfileId),
     /// The Server named Main's Peek page `request`, or named none.
     Peek {
         request: u64,
@@ -46,12 +52,14 @@ pub(super) enum Event {
 }
 
 /// What a request's answer means to Main.
-#[derive(Clone, Copy)]
 pub(super) enum Purpose {
     /// Main waits for nothing; a refusal is only a diagnostic.
     Plain,
     /// Main's Peek page `request`, which the answer names.
     Peek(u64),
+    /// The deletion of a profile whose logins Main cleared; one that does not complete asks Main
+    /// to clear them again with the next inbox.
+    Complete(WorkbenchBrowserProfileId),
 }
 
 struct Queued {
@@ -79,27 +87,44 @@ struct Attachment {
     answered: BTreeSet<WorkbenchRequestId>,
     unloads: BTreeSet<WorkbenchRequestId>,
     reloads: BTreeSet<WorkbenchRequestId>,
+    /// The deleting profiles Main was asked to clear.
+    clears: BTreeSet<WorkbenchBrowserProfileId>,
+    /// Whether Agents may use pages, as Main was last told.
+    agent_pages: Option<bool>,
 }
 
 impl Attachment {
     /// Hands Main the inbox's entries it was not handed yet; an entry leaves the inbox once
-    /// answered or once the Server gave up on it.
+    /// answered or once the Server gave up on it, and an operation that leaves unanswered is
+    /// withdrawn.
     fn hand_over(&mut self, inbox: PageHostInbox, events: &mut Vec<Event>) {
-        let mut operations = BTreeSet::new();
-        for operation in inbox.operations {
-            operations.insert(operation.operation_id.clone());
-            if !self.operations.contains(&operation.operation_id) {
-                events.push(Event::Operation(operation));
-            }
+        if self.agent_pages != Some(inbox.agent_pages) {
+            self.agent_pages = Some(inbox.agent_pages);
+            events.push(Event::AgentPages(inbox.agent_pages));
         }
+        let operations = inbox
+            .operations
+            .iter()
+            .map(|operation| operation.operation_id.clone())
+            .collect::<BTreeSet<_>>();
         for left in self.operations.difference(&operations) {
             if !self.answered.contains(left) {
                 events.push(Event::Withdraw(left.clone()));
             }
         }
+        for operation in inbox.operations {
+            if !self.operations.contains(&operation.operation_id) {
+                events.push(Event::Operation(operation));
+            }
+        }
         self.answered
             .retain(|answered| operations.contains(answered));
         self.operations = operations;
+        let clears = inbox.profile_clears.into_iter().collect::<BTreeSet<_>>();
+        for profile_id in clears.difference(&self.clears) {
+            events.push(Event::ClearProfile(profile_id.clone()));
+        }
+        self.clears = clears;
         let mut unloads = BTreeSet::new();
         for unload in inbox.unloads {
             unloads.insert(unload.unload_id.clone());
@@ -128,6 +153,8 @@ impl Attachment {
         self.answered.clear();
         self.unloads.clear();
         self.reloads.clear();
+        self.clears.clear();
+        self.agent_pages = None;
         events.push(Event::Hosting(false));
     }
 }
@@ -200,6 +227,8 @@ impl Host {
                     answered: BTreeSet::new(),
                     unloads: BTreeSet::new(),
                     reloads: BTreeSet::new(),
+                    clears: BTreeSet::new(),
+                    agent_pages: None,
                 });
             }
             Err(_) => self.lost = true,
@@ -297,9 +326,17 @@ impl Host {
         self.departed = true;
     }
 
+    /// Completes the deletion of the profile `profile_id`, whose logins Main cleared.
+    pub(super) fn complete(&mut self, profile_id: WorkbenchBrowserProfileId) {
+        let action = WorkbenchAction::BrowserProfileDeleteComplete {
+            profile_id: profile_id.clone(),
+        };
+        self.command(action, Purpose::Complete(profile_id));
+    }
+
     /// Sends the Workbench `action`, which only the page host may, once every request before it has
     /// been answered.
-    pub(super) fn command(&mut self, action: WorkbenchAction) {
+    pub(super) fn command(&mut self, action: WorkbenchAction, purpose: Purpose) {
         let Ok(request_id) = query::request_id() else {
             eprintln!("desktop-pages: dropped a request without an identity");
             return;
@@ -313,7 +350,7 @@ impl Host {
                 action,
             }),
             request_id,
-            purpose: Purpose::Plain,
+            purpose,
         });
     }
 
@@ -429,6 +466,12 @@ impl Host {
             };
             if let Some(sending) = self.sending.take() {
                 let answer = answer.filter(|answer| answers(answer, &sending.request_id));
+                if let Purpose::Complete(profile_id) = &sending.purpose
+                    && !deleted(answer.as_ref())
+                    && let Some(attachment) = &mut self.attachment
+                {
+                    attachment.clears.remove(profile_id);
+                }
                 settle(sending.purpose, answer, events);
             }
         }
@@ -460,6 +503,21 @@ fn answers(answer: &WorkbenchResponse, request_id: &WorkbenchRequestId) -> bool 
     }
 }
 
+/// Whether `answer` says that the profile left the catalog, now or before.
+fn deleted(answer: Option<&WorkbenchResponse>) -> bool {
+    let Some(WorkbenchResponse::Command(result)) = answer else {
+        return false;
+    };
+    matches!(
+        result.outcome,
+        WorkbenchCommandOutcome::BrowserProfileDeleted { .. }
+            | WorkbenchCommandOutcome::Rejected {
+                reason: WorkbenchRejectionReason::ProfileUnavailable,
+                ..
+            }
+    )
+}
+
 /// Tells Main what became of its request; a refusal of one Main waits for nothing is only a
 /// diagnostic, which names its reason and never a page's content.
 fn settle(purpose: Purpose, answer: Option<WorkbenchResponse>, events: &mut Vec<Event>) {
@@ -477,23 +535,25 @@ fn settle(purpose: Purpose, answer: Option<WorkbenchResponse>, events: &mut Vec<
             };
             events.push(Event::Peek { request, named });
         }
-        (Purpose::Plain, Some(WorkbenchResponse::PageHost(result))) => {
+        (_, Some(WorkbenchResponse::PageHost(result))) => {
             if let PageHostOutcome::Failed { reason } = result.outcome {
                 eprintln!("desktop-pages: the Session refused a page host request: {reason:?}");
             }
         }
-        (Purpose::Plain, Some(WorkbenchResponse::Command(result))) => match result.outcome {
+        (_, Some(WorkbenchResponse::Command(result))) => match result.outcome {
             WorkbenchCommandOutcome::Rejected { reason, .. } => {
-                eprintln!("desktop-pages: the Session rejected a page's update: {reason:?}");
+                eprintln!("desktop-pages: the Session rejected a page host command: {reason:?}");
             }
             WorkbenchCommandOutcome::Denied {} => {
-                eprintln!("desktop-pages: the Session denied a page's update");
+                eprintln!("desktop-pages: the Session denied a page host command");
             }
             WorkbenchCommandOutcome::Unavailable { reason } => {
-                eprintln!("desktop-pages: the Session could not take a page's update: {reason:?}");
+                eprintln!(
+                    "desktop-pages: the Session could not take a page host command: {reason:?}"
+                );
             }
             _ => {}
         },
-        (Purpose::Plain, _) => eprintln!("desktop-pages: a request went unanswered"),
+        (_, _) => eprintln!("desktop-pages: a request went unanswered"),
     }
 }
