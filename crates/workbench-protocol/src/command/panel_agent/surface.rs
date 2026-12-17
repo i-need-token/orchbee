@@ -4,7 +4,7 @@
 //! `interface` action only a Server whose handshake answer lists `agent-interface-surface`, and
 //! only on a stream it keeps open while it shows that conversation, since the answer carries words
 //! the Agent's screen shows.
-use super::interface::{AgentInterfaceDialog, call_text, field, text};
+use super::interface::{AgentInterfaceDialog, AgentInterfaceMode, call_text, field, text};
 use super::nullable;
 use serde::{Deserialize, Serialize};
 
@@ -93,6 +93,14 @@ pub enum AgentInterfaceSurface {
         /// A sub-agent's request for approval, or null.
         #[serde(deserialize_with = "nullable")]
         subagent: Option<AgentInterfaceSubagent>,
+        /// The mode the Agent works in, or null where its screen does not tell it, as a narrow
+        /// one may not.
+        #[serde(deserialize_with = "nullable")]
+        mode: Option<AgentInterfaceMode>,
+        /// The model the Agent answers with, and its effort where it has one, as drawn, or null
+        /// where its screen does not tell it.
+        #[serde(deserialize_with = "nullable")]
+        model: Option<String>,
     },
     /// A confirmation an intent may choose in, about `subject`, the rows the dialog shows it in.
     Dialog {
@@ -174,10 +182,14 @@ impl AgentInterfaceSurface {
     fn valid(&self) -> bool {
         match self {
             Self::Main {
-                queued, subagent, ..
+                queued,
+                subagent,
+                model,
+                ..
             } => {
                 queued.len() <= MAXIMUM_AGENT_INTERFACE_QUEUED
                     && queued.iter().all(|queued| text(&queued.text))
+                    && model.as_deref().is_none_or(field)
                     && subagent.as_ref().is_none_or(|subagent| {
                         field(&subagent.name) && field(&subagent.tool) && call_text(&subagent.call)
                     })

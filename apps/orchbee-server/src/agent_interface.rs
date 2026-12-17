@@ -42,6 +42,17 @@ pub(crate) enum Composer {
     Draft(Vec<String>),
 }
 
+/// What agy does without asking, which its mode key cycles through.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Mode {
+    Default,
+    AcceptEdits,
+    /// agy offers it only where it has the sandbox this mode needs.
+    Auto,
+    Plan,
+}
+
 /// A message waiting in agy's queue, or one agy is sending into the running turn.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Queued {
@@ -105,6 +116,11 @@ pub(crate) struct Main {
     pub(crate) subagent: Option<SubagentRequest>,
     /// The open `/` menu.
     pub(crate) menu: Option<Menu>,
+    /// The mode agy works in; none where the screen does not tell it.
+    pub(crate) mode: Option<Mode>,
+    /// The model agy answers with, and its effort where it has one, as drawn; none where the
+    /// screen does not tell it.
+    pub(crate) model: Option<String>,
 }
 
 /// The prompt box's `/` menu: the commands it offers, and the one Enter runs.

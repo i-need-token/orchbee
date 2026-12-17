@@ -4,7 +4,8 @@
 //! neither, its session store, where only the one session in the run's directory written since the
 //! run started counts. Every read is bounded and every parse strict; anything missing, unreadable,
 //! oversized, malformed or ambiguous is no entry, never an error. The capture rule decides what an
-//! entry is worth.
+//! entry is worth. For a conversation view, `records` locates the record of that conversation and
+//! `antigravity` reads what a run's files say of the run itself.
 
 use super::{ProcessSourceEntry, ProcessSourceKind, RunAnchor, RunProbe};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
@@ -15,11 +16,13 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+mod antigravity;
 mod claude;
 mod records;
 mod run_tables;
 mod session_stores;
 
+pub(crate) use antigravity::{AntigravityRun, antigravity_run, antigravity_starting};
 pub(crate) use records::{RecordMemory, locate, locates};
 
 /// A record or session written this long before the instant it must follow still counts: Agents

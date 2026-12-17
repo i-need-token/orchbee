@@ -171,6 +171,11 @@ const interfaceField = z.string().refine(isInterfaceField);
 const interfaceCall = z.string().refine((value) => isInterfaceField(value.replaceAll('\n', ' ')));
 const interfaceOption = z.number().int().min(1).max(9);
 /**
+ * What the Agent does without asking: what its own settings allow, file edits, edits and the
+ * commands it takes for safe, which not every account has, or nothing but a plan.
+ */
+const AgentInterfaceModeSchema = z.enum(['default', 'accept-edits', 'auto', 'plan']);
+/**
  * One intent of a person, with what they saw when they decided: the Server acts only while the
  * Agent still shows exactly that.
  */
@@ -204,6 +209,7 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 		.strictObject({ kind: z.literal('approve'), name: interfaceField, call: interfaceCall })
 		.readonly(),
 	z.strictObject({ kind: z.literal('deny'), name: interfaceField, call: interfaceCall }).readonly(),
+	z.strictObject({ kind: z.literal('mode'), mode: AgentInterfaceModeSchema }).readonly(),
 ]);
 const interfaceCount = z.number().int().min(0).max(255);
 /** How far an intent got, never what the screen showed; `reason` is null exactly when it was confirmed. */
@@ -273,6 +279,10 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 				.strictObject({ name: interfaceField, tool: interfaceField, call: interfaceCall })
 				.readonly()
 				.nullable(),
+			/** Null where the Agent's screen does not tell it, as a narrow one may not. */
+			mode: AgentInterfaceModeSchema.nullable(),
+			/** The model and its effort as drawn, or null where the Agent's screen does not tell it. */
+			model: interfaceField.nullable(),
 		})
 		.readonly(),
 	z

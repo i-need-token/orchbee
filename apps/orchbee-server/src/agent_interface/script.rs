@@ -5,7 +5,7 @@
 //! twice.
 use orchbee_capability_node_protocol::SendRegionKey;
 
-use super::{Anchor, Composer, DialogKind, Main, PageRequest, SubagentRequest, Surface};
+use super::{Anchor, Composer, DialogKind, Main, Mode, PageRequest, SubagentRequest, Surface};
 
 /// What a person asked for, with what they saw when they decided.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -41,6 +41,8 @@ pub(crate) enum Intent {
     Deny { name: String, call: String },
     /// Compacts the idle conversation through agy's own command.
     Compact,
+    /// Puts agy in `mode` with the key that goes on to its next mode, pressed until `mode` shows.
+    Mode { mode: Mode },
 }
 
 /// A key of the fixed table, or a paste.
@@ -190,6 +192,8 @@ pub(crate) struct Script {
     step: usize,
     /// Whether the current step's key may have been typed.
     typed: bool,
+    /// The mode agy showed as each key of a mode switch was decided; none where it told none.
+    modes: Vec<Option<Mode>>,
 }
 
 /// Text without its spacing: agy wraps and indents what it shows.
@@ -248,6 +252,7 @@ impl Script {
             intent,
             step: 0,
             typed: false,
+            modes: Vec::new(),
         }
     }
 
@@ -256,6 +261,8 @@ impl Script {
         match self.intent {
             // The second key refuses; a third leaves the page where it names the key for that.
             Intent::Deny { .. } => (self.step + usize::from(self.typed)).max(2),
+            // Each key shows the mode after the last one, so how many it takes shows only then.
+            Intent::Mode { .. } => (self.step + usize::from(self.typed)).max(1),
             Intent::Send { .. } | Intent::Compact => 2,
             Intent::WriteIn { .. } => 3,
             Intent::SendNow { .. }
@@ -290,7 +297,13 @@ impl Script {
             return Next::Done(self.stopped(Stop::UnknownScreen));
         };
         match self.ready(surface) {
-            Ready::Go(key, anchor) => Next::Press { key, anchor },
+            Ready::Go(key, anchor) => {
+                if let (Intent::Mode { .. }, Surface::Main(main)) = (&self.intent, surface) {
+                    self.modes.truncate(self.step);
+                    self.modes.push(main.mode);
+                }
+                Next::Press { key, anchor }
+            }
             Ready::Refuse(reason) => Next::Done(self.stopped(reason)),
         }
     }
@@ -302,6 +315,9 @@ impl Script {
             Intent::Deny { .. } => {
                 self.settled()
                     && !matches!(surface, Some(Surface::Page(page)) if page.back_key.is_some())
+            }
+            Intent::Mode { mode } => {
+                matches!(surface, Some(Surface::Main(main)) if main.mode == Some(mode))
             }
             _ => self.step == self.steps(),
         }
@@ -479,6 +495,25 @@ impl Script {
             {
                 Go(StepKey::Key(SendRegionKey::Enter), Anchor::Composer)
             }
+            // The key works while a turn runs too, and changes nothing else.
+            (Intent::Mode { mode }, _, Surface::Main(main))
+                if main.menu.is_none() && main.subagent.is_none() =>
+            {
+                let been = |shown| self.modes.iter().take(self.step).any(|mode| *mode == shown);
+                if main.mode == Some(*mode) {
+                    Refuse(Stop::StateChanged)
+                } else if matches!(main.composer, Composer::Draft(_)) {
+                    Refuse(Stop::DraftPresent)
+                } else if main.mode.is_some() && been(main.mode) {
+                    // Every mode agy offers has shown, and the wanted one was not among them.
+                    Refuse(Stop::Unsupported)
+                } else {
+                    Go(
+                        StepKey::Key(SendRegionKey::ShiftTab),
+                        Anchor::ComposerFooter,
+                    )
+                }
+            }
             // agy at times draws a request without what the tool is to do, which only the
             // sub-agent's page then shows.
             (Intent::Approve { call, .. } | Intent::Deny { call, .. }, 0, _)
@@ -564,6 +599,20 @@ impl Script {
                     None => Effect::Met,
                     Some(_) => Effect::Broken,
                 },
+                Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => Effect::Broken,
+            },
+            (Intent::Mode { .. }, step) => match surface {
+                Surface::Main(main)
+                    if main.menu.is_some() || matches!(main.composer, Composer::Draft(_)) =>
+                {
+                    Effect::Broken
+                }
+                Surface::Main(main)
+                    if main.mode.is_some() && self.modes.get(step) != Some(&main.mode) =>
+                {
+                    Effect::Met
+                }
+                Surface::Main(_) => Effect::Pending,
                 Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => Effect::Broken,
             },
             (Intent::SendNow { text }, _) => match surface {

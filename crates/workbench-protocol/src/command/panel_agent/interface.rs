@@ -22,6 +22,20 @@ pub enum AgentInterfaceDialog {
     FileWrite,
 }
 
+/// What the Agent does without asking.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AgentInterfaceMode {
+    /// What the Agent's own settings allow.
+    Default,
+    /// Edits files.
+    AcceptEdits,
+    /// Edits files and runs the commands it takes for safe. Not every account has it.
+    Auto,
+    /// Plans, and changes nothing.
+    Plan,
+}
+
 /// What a person asked for, with what they saw when they decided: the Server acts only while the
 /// Agent still shows exactly that.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -64,6 +78,9 @@ pub enum AgentInterfaceIntent {
     Deny { name: String, call: String },
     /// Compacts the idle conversation: the Agent summarizes it to free its context.
     Compact {},
+    /// Puts the Agent in `mode`, going through the modes between; an Agent that does not offer it
+    /// ends in the mode it was in.
+    Mode { mode: AgentInterfaceMode },
 }
 
 pub(super) fn text(value: &str) -> bool {
@@ -90,7 +107,7 @@ impl AgentInterfaceIntent {
     pub(super) fn valid(&self) -> bool {
         match self {
             Self::Send { text: value } | Self::SendNow { text: value } => text(value),
-            Self::Stop {} | Self::Compact {} => true,
+            Self::Stop {} | Self::Compact {} | Self::Mode { .. } => true,
             Self::Answer {
                 question,
                 option,

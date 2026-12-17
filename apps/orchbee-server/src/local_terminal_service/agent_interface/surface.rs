@@ -16,7 +16,8 @@ use orchbee_workbench_protocol::{
 
 use super::super::{LocalTerminalService, agent_confirmation::terminal_key};
 use crate::agent_interface::{Screen, interface};
-use crate::session_coordinator::HostAgentRun;
+use crate::agent_screen::Version;
+use crate::session_coordinator::{HostAgentRun, antigravity_run, antigravity_starting};
 use crate::terminal_coordinator::BindingViewerTarget;
 
 /// A physical terminal: the Worker generation that runs it and the Host's identity for it.
@@ -35,6 +36,10 @@ struct Watched {
     /// How many open streams read the terminal.
     readers: usize,
     read: Option<Read>,
+    /// Whether the terminal runs on this computer, where its Agent's own files are then.
+    here: bool,
+    /// The run whose files were read, and the release they name.
+    release: Option<(HostAgentRun, Option<Version>)>,
 }
 
 /// The last reading of a terminal, the physical terminal and frame it was read from, and when
@@ -51,13 +56,39 @@ impl Surfaces {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn watch(self: &Arc<Self>, terminal: [u8; 16], physical: Physical) -> Watch {
-        self.watched().entry(terminal).or_default().readers += 1;
+    fn watch(self: &Arc<Self>, terminal: [u8; 16], physical: Physical, here: bool) -> Watch {
+        let mut watched = self.watched();
+        let entry = watched.entry(terminal).or_default();
+        entry.readers += 1;
+        entry.here = here;
         Watch {
             surfaces: Arc::clone(self),
             terminal,
             physical,
         }
+    }
+
+    /// The release of `run` in `terminal`, read once from the run's own files; none where they do
+    /// not tell, and for a terminal on another computer.
+    fn release(&self, terminal: [u8; 16], run: HostAgentRun) -> Option<Version> {
+        {
+            let watched = self.watched();
+            let entry = watched.get(&terminal).filter(|entry| entry.here)?;
+            if let Some((known, release)) = &entry.release
+                && *known == run
+            {
+                return release.clone();
+            }
+        }
+        let starting = antigravity_starting(run);
+        let release = antigravity_run(run).map(|files| files.version);
+        // The next frame looks again while the run may still write what names it.
+        if (release.is_some() || !starting)
+            && let Some(entry) = self.watched().get_mut(&terminal)
+        {
+            entry.release = Some((run, release.clone()));
+        }
+        release
     }
 }
 
@@ -162,6 +193,7 @@ impl LocalTerminalService {
                 let Some(recognizers) = self.agent_interfaces.recognizers() else {
                     return;
                 };
+                let release = surfaces.release(key, run);
                 let rows: Vec<String> = text.split('\n').map(str::to_owned).collect();
                 let cursor = frame.cursor;
                 let screen = Screen {
@@ -169,7 +201,10 @@ impl LocalTerminalService {
                     columns: frame.geometry.columns,
                     cursor: cursor.visible.then_some((cursor.column, cursor.row)),
                 };
-                (Some(read), interface(recognizers, &screen))
+                (
+                    Some(read),
+                    interface(recognizers, &screen, release.as_ref()),
+                )
             }
             // The process changed while the screen was read, or the read failed: the next turn
             // reads it again.
@@ -193,13 +228,17 @@ impl LocalTerminalService {
         presentation: &TerminalPresentationId,
         held: Option<InterfaceStream>,
     ) -> Result<InterfaceStream, Failure> {
-        let shown = self
-            .coordinator
-            .lock()
-            .map_err(|_| Failure::Unavailable)?
-            .presentation_title_targets(session, std::slice::from_ref(presentation))?
-            .pop()
-            .ok_or(Failure::Unavailable)?;
+        let (shown, here) = {
+            let coordinator = self.coordinator.lock().map_err(|_| Failure::Unavailable)?;
+            let shown = coordinator
+                .presentation_title_targets(session, std::slice::from_ref(presentation))?
+                .pop()
+                .ok_or(Failure::Unavailable)?;
+            (
+                shown,
+                coordinator.presentation_elsewhere(presentation.as_str()) == Some(false),
+            )
+        };
         let held = held.and_then(|held| held.terminal);
         let terminal = shown
             .binding
@@ -208,7 +247,10 @@ impl LocalTerminalService {
             .zip(shown.physical)
             .map(|(terminal, physical)| match held {
                 Some(watch) if watch.terminal == terminal && watch.physical == physical => watch,
-                _ => self.agent_interfaces.surfaces.watch(terminal, physical),
+                _ => self
+                    .agent_interfaces
+                    .surfaces
+                    .watch(terminal, physical, here),
             });
         Ok(InterfaceStream {
             binding: shown.binding,

@@ -1,6 +1,6 @@
 //! Dotted numeric rule versions shared by admission, cache selection and updating.
 use std::cmp::Ordering;
-#[derive(Eq, PartialEq)]
+#[derive(Clone, Eq, PartialEq)]
 pub(crate) struct Version(Vec<u64>);
 impl Version {
     pub(crate) fn parse(value: &str) -> Option<Self> {
