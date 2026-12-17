@@ -264,6 +264,12 @@ struct ValueOverride {
 
 const VALUE_OVERRIDES: &[ValueOverride] = &[
     ValueOverride {
+        commands: &[CommandPath::BrowserOpen],
+        flag: "--placement",
+        values: values::BROWSER_PLACEMENTS,
+        closed: true,
+    },
+    ValueOverride {
         commands: &[CommandPath::EventsSubscribe, CommandPath::EventsWait],
         flag: "--until",
         values: values::PANEL_AGENT_STATES,

@@ -16,6 +16,7 @@ pub mod machine_change;
 mod machine_release;
 pub mod metadata_exchange;
 mod notification;
+mod pages;
 mod pane_graphics;
 mod panel_agent;
 mod panel_metadata;

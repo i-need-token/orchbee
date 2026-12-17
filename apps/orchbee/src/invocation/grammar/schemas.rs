@@ -25,6 +25,8 @@ pub(crate) const WORKSPACE_MOVE_FAILURE_ID: &str = "orchbee.cli.failure.workspac
 pub(crate) const TAB_MOVE_RESULT_ID: &str = "orchbee.tab.move";
 /// The `lent` commands' failure envelope: who may ask, and the nodes' read.
 pub(crate) const LENT_FAILURE_ID: &str = "orchbee.cli.failure.lent";
+/// The `browser` commands' failure envelope: what only a page or a browser profile refuses.
+pub(crate) const BROWSER_FAILURE_ID: &str = "orchbee.cli.failure.browser";
 pub(crate) const TAB_MOVE_FAILURE_ID: &str = "orchbee.cli.failure.tab-move";
 pub(crate) const PROJECT_RENAME_RESULT_ID: &str = "orchbee.project.rename";
 
@@ -249,6 +251,30 @@ pub(crate) const DOCUMENTS: &[(&str, &str)] = &[
     (
         LENT_FAILURE_ID,
         include_str!("../../cli/schemas/orchbee.cli.failure.lent.json"),
+    ),
+    (
+        "orchbee.browser.open",
+        include_str!("../../cli/schemas/orchbee.browser.open.json"),
+    ),
+    (
+        "orchbee.browser.list",
+        include_str!("../../cli/schemas/orchbee.browser.list.json"),
+    ),
+    (
+        "orchbee.browser.get",
+        include_str!("../../cli/schemas/orchbee.browser.get.json"),
+    ),
+    (
+        "orchbee.browser.change",
+        include_str!("../../cli/schemas/orchbee.browser.change.json"),
+    ),
+    (
+        "orchbee.browser.profile.list",
+        include_str!("../../cli/schemas/orchbee.browser.profile.list.json"),
+    ),
+    (
+        BROWSER_FAILURE_ID,
+        include_str!("../../cli/schemas/orchbee.cli.failure.browser.json"),
     ),
     (
         "orchbee.cli.failure.configuration",

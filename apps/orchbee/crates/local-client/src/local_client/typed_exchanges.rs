@@ -38,6 +38,7 @@ use orchbee_client_exchange::{
         panel_placement::{WorkbenchPanelPlacementRequest, WorkbenchPanelPlacementSubmission},
         panel_relocate::{WorkbenchPanelRelocateRequest, WorkbenchPanelRelocateSubmission},
         panel_split::{WorkbenchPanelSplitRequest, WorkbenchPanelSplitSubmission},
+        web_command::{WorkbenchWebCommandRequest, WorkbenchWebCommandSubmission},
         workspace_launch::{WorkspaceLaunchRequest, WorkspaceLaunchSubmission},
         workspace_setup::WorkbenchSetupSubmission,
         worktree_query::WorktreeQueryError,
@@ -53,14 +54,14 @@ use orchbee_workbench_protocol::{
     AgentViewRequest, AgentViewResult, CloseOperationRead, CloseOperationResult,
     ConfigurationRequest, ConfigurationResult, ConfiguredCommandRequest, ConfiguredCommandResult,
     CurrentDirectoryRequest, CurrentDirectoryResult, NotificationRequest, NotificationResult,
-    PaneGraphicsRequest, PaneGraphicsResult, PanelAgentRequest, PanelAgentResult,
-    PanelMetadataRequest, PanelMetadataResult, PluginRequest, PluginResult, PublicationReadIntent,
-    SemanticEventsRequest, SemanticEventsResult, SnapshotReadIntent, TerminalRuntimeRequest,
-    TerminalRuntimeResult, WindowTitleRequest, WindowTitleResult, WorkbenchClientViewRequest,
-    WorkbenchClientViewResult, WorkbenchCommand, WorkbenchLaunchProfileCatalogRead,
-    WorkbenchLaunchProfileCatalogResult, WorkbenchMachineReleaseRequest,
-    WorkbenchMachineReleaseResult, WorkbenchPublicationResult, WorkbenchRequestId,
-    WorkbenchRevision, WorkbenchSnapshotResult, WorkbenchTabCloseRead,
+    PageOperationRequest, PageOperationResult, PagesRequest, PagesResult, PaneGraphicsRequest,
+    PaneGraphicsResult, PanelAgentRequest, PanelAgentResult, PanelMetadataRequest,
+    PanelMetadataResult, PluginRequest, PluginResult, PublicationReadIntent, SemanticEventsRequest,
+    SemanticEventsResult, SnapshotReadIntent, TerminalRuntimeRequest, TerminalRuntimeResult,
+    WindowTitleRequest, WindowTitleResult, WorkbenchClientViewRequest, WorkbenchClientViewResult,
+    WorkbenchCommand, WorkbenchLaunchProfileCatalogRead, WorkbenchLaunchProfileCatalogResult,
+    WorkbenchMachineReleaseRequest, WorkbenchMachineReleaseResult, WorkbenchPublicationResult,
+    WorkbenchRequestId, WorkbenchRevision, WorkbenchSnapshotResult, WorkbenchTabCloseRead,
     WorkbenchTabCloseReadOutcome, WorkbenchTabCloseResume, WorkbenchTabSetCloseRequest,
     WorkbenchTabSetCloseResult, WorkbenchWorkspaceCloseRead, WorkbenchWorkspaceCloseReadOutcome,
     WorkbenchWorkspaceCloseResume, WorkbenchWorkspaceGroupCloseRequest,
@@ -488,6 +489,38 @@ impl LocalClient {
     ) -> WorkbenchAreaCommandSubmission {
         self.exchanges(wake)
             .submit_workbench_area_command(request, deadline)
+    }
+
+    /// Runs `Exchanges::submit_workbench_web_command` over this client, with `wake` joined to every
+    /// wait.
+    pub fn submit_workbench_web_command_with_wake(
+        &mut self,
+        request: WorkbenchWebCommandRequest,
+        deadline: Instant,
+        wake: Option<LocalIo<'_>>,
+    ) -> WorkbenchWebCommandSubmission {
+        self.exchanges(wake)
+            .submit_workbench_web_command(request, deadline)
+    }
+
+    /// Runs `Exchanges::pages` over this client, with `wake` joined to every wait.
+    pub fn pages(
+        &mut self,
+        request: PagesRequest,
+        deadline: Instant,
+        wake: Option<LocalIo<'_>>,
+    ) -> Result<PagesResult, MetadataExchangeError> {
+        self.exchanges(wake).pages(request, deadline)
+    }
+
+    /// Runs `Exchanges::page_operation` over this client, with `wake` joined to every wait.
+    pub fn page_operation(
+        &mut self,
+        request: PageOperationRequest,
+        deadline: Instant,
+        wake: Option<LocalIo<'_>>,
+    ) -> Result<PageOperationResult, MetadataExchangeError> {
+        self.exchanges(wake).page_operation(request, deadline)
     }
 
     /// Runs `Exchanges::submit_workbench_panel_split` over this client.

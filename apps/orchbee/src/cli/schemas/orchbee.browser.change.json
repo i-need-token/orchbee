@@ -1,0 +1,166 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "orchbee.browser.change",
+	"title": "orchbee browser set-machine and set-profile receipt",
+	"$defs": {
+		"id": {
+			"type": "string",
+			"pattern": "^[0-9a-f]{32}$"
+		},
+		"revision": {
+			"type": "string",
+			"pattern": "^(0|[1-9][0-9]*)$"
+		},
+		"handle": {
+			"type": "string",
+			"pattern": "^@content:0x[0-9a-f]+$"
+		},
+		"machine": {
+			"description": "Where the page runs, whose localhost it loads and whose network its requests leave from: local for this computer, else the machine's ID.",
+			"anyOf": [
+				{
+					"const": "local"
+				},
+				{
+					"$ref": "#/$defs/id"
+				}
+			]
+		},
+		"machineLabel": {
+			"description": "The name this computer saved for that machine; null for this computer or a machine it saved none for.",
+			"type": ["string", "null"]
+		},
+		"profile": {
+			"description": "The browser profile whose logins the page uses.",
+			"oneOf": [
+				{
+					"type": "object",
+					"required": ["kind"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "default"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"required": ["kind"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "temporary"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"required": ["kind", "profileId", "name"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "named"
+						},
+						"profileId": {
+							"$ref": "#/$defs/id"
+						},
+						"name": {
+							"description": "Its name, while the catalog lists it.",
+							"type": ["string", "null"]
+						}
+					}
+				}
+			]
+		},
+		"commandSource": {
+			"type": "object",
+			"required": ["kind", "sessionId", "requestId", "expectedRevision"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "workbench-command"
+				},
+				"sessionId": {
+					"$ref": "#/$defs/id"
+				},
+				"requestId": {
+					"$ref": "#/$defs/id"
+				},
+				"expectedRevision": {
+					"$ref": "#/$defs/revision"
+				}
+			}
+		}
+	},
+	"type": "object",
+	"required": ["schema", "version", "source", "result"],
+	"additionalProperties": false,
+	"properties": {
+		"schema": {
+			"const": "orchbee.browser.change"
+		},
+		"version": {
+			"const": 1
+		},
+		"source": {
+			"$ref": "#/$defs/commandSource"
+		},
+		"result": {
+			"type": "object",
+			"required": [
+				"action",
+				"outcome",
+				"revision",
+				"contentId",
+				"handle",
+				"machine",
+				"machineLabel",
+				"profile"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"action": {
+					"enum": ["set-machine", "set-profile"]
+				},
+				"outcome": {
+					"description": "committed: the page loads its address again as a new instance; unchanged: it already ran there or used that profile.",
+					"enum": ["committed", "unchanged"]
+				},
+				"revision": {
+					"$ref": "#/$defs/revision"
+				},
+				"contentId": {
+					"$ref": "#/$defs/id"
+				},
+				"handle": {
+					"$ref": "#/$defs/handle"
+				},
+				"machine": {
+					"description": "The machine set-machine named; null for set-profile.",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/machine"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"machineLabel": {
+					"$ref": "#/$defs/machineLabel"
+				},
+				"profile": {
+					"description": "The profile set-profile gave; null for set-machine.",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/profile"
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			}
+		}
+	}
+}

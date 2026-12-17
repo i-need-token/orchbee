@@ -133,6 +133,14 @@ pub mod workbench {
         pub use orchbee_client_exchange::workbench::split_ratio::SplitRatioFailure;
     }
 
+    pub mod web_command {
+        pub use orchbee_client_exchange::workbench::web_command::{
+            WorkbenchWebCommandCommit, WorkbenchWebCommandNotSubmitted,
+            WorkbenchWebCommandOutcomeUnknownReason, WorkbenchWebCommandPrecommit,
+            WorkbenchWebCommandRequest, WorkbenchWebCommandSubmission,
+        };
+    }
+
     pub mod workspace_launch {
         pub use orchbee_client_exchange::workbench::workspace_launch::{
             WorkspaceLaunchCommit, WorkspaceLaunchRequest, WorkspaceLaunchSubmission,

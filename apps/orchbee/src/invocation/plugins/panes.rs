@@ -112,7 +112,7 @@ pub(super) fn parse(
         )
     })?;
     let placement = options
-        .plugin_placement
+        .placement
         .as_deref()
         .map(|value| match value {
             "tab" => Ok(PluginPanePlacement::Tab),

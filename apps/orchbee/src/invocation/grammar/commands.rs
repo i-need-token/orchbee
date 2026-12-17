@@ -113,6 +113,12 @@ commands! {
     ContentMove => ["content", "move"], 1, Operand, Portable, true, true, false;
     ContentFocus => ["content", "focus"], 1, Operand, Portable, true, true, false;
     ContentClose => ["content", "close"], 1, Operand, Portable, true, true, false;
+    BrowserOpen => ["browser", "open"], 1, Operand, Portable, true, true, false;
+    BrowserList => ["browser", "list"], 0, Operand, Portable, true, false, false;
+    BrowserGet => ["browser", "get"], 1, Operand, Portable, true, false, false;
+    BrowserSetMachine => ["browser", "set-machine"], 1, Operand, Portable, true, false, false;
+    BrowserSetProfile => ["browser", "set-profile"], 1, Operand, Portable, true, false, false;
+    BrowserProfileList => ["browser", "profile", "list"], 0, Operand, Portable, true, false, false;
     TerminalList => ["terminal", "list"], 0, Operand, Portable, true, true, false;
     TerminalGet => ["terminal", "get"], 1, Operand, Portable, true, true, false;
     TerminalRead => ["terminal", "read"], 1, TerminalOrPanel, Portable, true, true, false;

@@ -204,6 +204,11 @@ pub mod application {
             WorkbenchPanelSplitOutcomeUnknownReason, WorkbenchPanelSplitPrecommit,
             WorkbenchPanelSplitRequest, WorkbenchPanelSplitSubmission,
         };
+        pub use crate::local_client::workbench::web_command::{
+            WorkbenchWebCommandCommit, WorkbenchWebCommandNotSubmitted,
+            WorkbenchWebCommandOutcomeUnknownReason, WorkbenchWebCommandPrecommit,
+            WorkbenchWebCommandRequest, WorkbenchWebCommandSubmission,
+        };
         pub use crate::local_client::workbench::workspace_launch::{
             WorkspaceLaunchRequest, WorkspaceLaunchSubmission,
         };
