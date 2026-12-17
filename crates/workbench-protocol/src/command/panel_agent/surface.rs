@@ -4,7 +4,7 @@
 //! `interface` action only a Server whose handshake answer lists `agent-interface-surface`, and
 //! only on a stream it keeps open while it shows that conversation, since the answer carries words
 //! the Agent's screen shows.
-use super::interface::{AgentInterfaceDialog, field, text};
+use super::interface::{AgentInterfaceDialog, call_text, field, text};
 use super::nullable;
 use serde::{Deserialize, Serialize};
 
@@ -63,11 +63,11 @@ pub struct AgentInterfaceQueued {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AgentInterfaceSubagent {
-    /// The sub-agent's name, which an `approve` intent names.
+    /// The sub-agent's name, which an `approve` or a `deny` intent names.
     pub name: String,
     /// The tool it asks to use.
     pub tool: String,
-    /// The call it asks to make, which an `approve` intent names.
+    /// The call it asks to make, with its own line breaks, which the intent names too.
     pub call: String,
 }
 
@@ -179,7 +179,7 @@ impl AgentInterfaceSurface {
                 queued.len() <= MAXIMUM_AGENT_INTERFACE_QUEUED
                     && queued.iter().all(|queued| text(&queued.text))
                     && subagent.as_ref().is_none_or(|subagent| {
-                        field(&subagent.name) && field(&subagent.tool) && field(&subagent.call)
+                        field(&subagent.name) && field(&subagent.tool) && call_text(&subagent.call)
                     })
             }
             Self::Dialog {

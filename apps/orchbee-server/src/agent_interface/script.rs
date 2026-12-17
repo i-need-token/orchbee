@@ -5,7 +5,7 @@
 //! twice.
 use orchbee_capability_node_protocol::SendRegionKey;
 
-use super::{Anchor, Composer, DialogKind, Main, Surface};
+use super::{Anchor, Composer, DialogKind, Main, PageRequest, SubagentRequest, Surface};
 
 /// What a person asked for, with what they saw when they decided.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -36,6 +36,9 @@ pub(crate) enum Intent {
     },
     /// Approves the request of sub-agent `name` to make the call `call`.
     Approve { name: String, call: String },
+    /// Refuses the request of sub-agent `name` to make the call `call`, on the sub-agent's own
+    /// page.
+    Deny { name: String, call: String },
     /// Compacts the idle conversation through agy's own command.
     Compact,
 }
@@ -139,6 +142,47 @@ enum Effect {
     Broken,
 }
 
+/// Whether the request `asked` is sub-agent `name`'s to make the call `call`, whose spacing may
+/// read otherwise at another width.
+fn requests(asked: &SubagentRequest, name: &str, call: &str) -> bool {
+    asked.name == name && compact(&asked.call) == compact(call)
+}
+
+/// Whether a sub-agent's page asks to make the call `call`, which agy words above the prompt box
+/// as the tool with what it is to do in parentheses. The page draws a file's path after a label
+/// and with the system's own separators, and cuts a line at the screen's edge.
+fn asks(request: &PageRequest, call: &str) -> bool {
+    let Some((tool, what)) = call.strip_suffix(')').and_then(|call| call.split_once('(')) else {
+        return false;
+    };
+    if request.tool != tool {
+        return false;
+    }
+    let plain = |text: &str| compact(text).replace('\\', "/");
+    let lines: Vec<String> = what.split('\n').map(plain).collect();
+    let drawn: Vec<(String, bool)> = request
+        .rows
+        .iter()
+        .map(|(row, cut)| {
+            let path = row.split_once(": ").filter(|_| tool != SHELL);
+            (plain(path.map_or(row, |(_, path)| path)), *cut)
+        })
+        .collect();
+    if drawn.iter().any(|(_, cut)| *cut) {
+        lines.len() == drawn.len()
+            && lines
+                .iter()
+                .zip(&drawn)
+                .all(|(line, (row, cut))| line == row || (*cut && line.starts_with(row)))
+    } else {
+        drawn
+            .iter()
+            .map(|(row, _)| row.as_str())
+            .collect::<String>()
+            == lines.concat()
+    }
+}
+
 /// One intent's progress.
 pub(crate) struct Script {
     intent: Intent,
@@ -192,6 +236,9 @@ fn hint(name: Option<&str>, anchor: Anchor) -> Ready {
 /// The question form's last option, which opens a field for one's own words.
 const WRITE_IN: &str = "Write-in...";
 
+/// agy's name for its shell tool, whose calls are commands.
+const SHELL: &str = "Bash";
+
 /// agy's command that compacts the conversation.
 const COMPACT: &str = "/compact";
 
@@ -204,9 +251,11 @@ impl Script {
         }
     }
 
-    /// The keys the intent takes when every step goes as planned.
+    /// The keys the intent takes when every step goes as planned, as far as the script has come.
     pub(crate) fn steps(&self) -> usize {
         match self.intent {
+            // The second key refuses; a third leaves the page where it names the key for that.
+            Intent::Deny { .. } => (self.step + usize::from(self.typed)).max(2),
             Intent::Send { .. } | Intent::Compact => 2,
             Intent::WriteIn { .. } => 3,
             Intent::SendNow { .. }
@@ -229,7 +278,7 @@ impl Script {
                 Effect::Met => {
                     self.typed = false;
                     self.step += 1;
-                    if self.step == self.steps() {
+                    if self.finished(surface) {
                         Next::Done(Outcome::Confirmed { steps: self.step })
                     } else {
                         self.next(surface)
@@ -246,16 +295,37 @@ impl Script {
         }
     }
 
+    /// Whether nothing is left to type once the step before `self.step` had its effect on
+    /// `surface`.
+    fn finished(&self, surface: Option<&Surface>) -> bool {
+        match self.intent {
+            Intent::Deny { .. } => {
+                self.settled()
+                    && !matches!(surface, Some(Surface::Page(page)) if page.back_key.is_some())
+            }
+            _ => self.step == self.steps(),
+        }
+    }
+
+    /// Whether the key that settles the intent had its effect, and what is left only tidies up.
+    const fn settled(&self) -> bool {
+        matches!(self.intent, Intent::Deny { .. }) && self.step >= 2
+    }
+
     /// The key the last `Press` named may have been typed.
     pub(crate) fn typed(&mut self) {
         self.typed = true;
     }
 
     /// The outcome when the script ends early for `reason`: unknown once the settling key may
-    /// have been typed, refused before.
+    /// have been typed, refused before, and confirmed once that key had its effect.
     pub(crate) fn stopped(&self, reason: Stop) -> Outcome {
         let step = self.step + 1;
-        if self.typed && step == self.steps() {
+        if self.settled() {
+            Outcome::Confirmed {
+                steps: self.step + usize::from(self.typed),
+            }
+        } else if self.typed && step == self.steps() {
             Outcome::Unknown { step, reason }
         } else {
             Outcome::Refused {
@@ -409,12 +479,42 @@ impl Script {
             {
                 Go(StepKey::Key(SendRegionKey::Enter), Anchor::Composer)
             }
+            // agy at times draws a request without what the tool is to do, which only the
+            // sub-agent's page then shows.
+            (Intent::Approve { call, .. } | Intent::Deny { call, .. }, 0, _)
+                if call.ends_with("()") =>
+            {
+                Refuse(Stop::Unsupported)
+            }
             (Intent::Approve { name, call }, 0, Surface::Main(main)) => match &main.subagent {
-                Some(request) if request.name == *name && request.call == *call => {
+                Some(request) if requests(request, name, call) => {
                     hint(Some(&request.approve_key), Anchor::Subagent)
                 }
                 _ => Refuse(Stop::StateChanged),
             },
+            (Intent::Deny { name, call }, 0, Surface::Main(main)) => match &main.subagent {
+                Some(request) if requests(request, name, call) => {
+                    hint(request.manage_key.as_deref(), Anchor::Subagent)
+                }
+                _ => Refuse(Stop::StateChanged),
+            },
+            (Intent::Deny { name, call }, 1, Surface::Page(page))
+                if page.name.as_ref() == Some(name) =>
+            {
+                match &page.request {
+                    Some(request) if asks(request, call) => SendRegionKey::digit(request.deny)
+                        .map_or(Refuse(Stop::Unsupported), |key| {
+                            Go(StepKey::Key(key), Anchor::Subagent)
+                        }),
+                    // The request lies below the screen's last row: the terminal, which now shows
+                    // the page, takes over.
+                    None if page.back_key.is_none() => Refuse(Stop::UnknownScreen),
+                    _ => Refuse(Stop::StateChanged),
+                }
+            }
+            (Intent::Deny { .. }, 2, Surface::Page(page)) => {
+                hint(page.back_key.as_deref(), Anchor::Hint)
+            }
             _ => Refuse(Stop::StateChanged),
         }
     }
@@ -432,7 +532,9 @@ impl Script {
                     None => Effect::Pending,
                     Some(_) => Effect::Broken,
                 },
-                Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => Effect::Broken,
+                Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => {
+                    Effect::Broken
+                }
             },
             (Intent::Send { text }, _) => match surface {
                 Surface::Main(main) if main.menu.is_some() => Effect::Broken,
@@ -444,6 +546,7 @@ impl Script {
                 },
                 // The message went, and agy already asks about its first step.
                 Surface::Dialog(_) | Surface::Question(_) => Effect::Met,
+                Surface::Page(_) => Effect::Broken,
             },
             (Intent::Compact, 0) => match surface {
                 Surface::Main(main) => match draft(main) {
@@ -452,7 +555,7 @@ impl Script {
                     None => Effect::Pending,
                     Some(_) => Effect::Broken,
                 },
-                Surface::Dialog(_) | Surface::Question(_) => Effect::Broken,
+                Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => Effect::Broken,
             },
             // The box let the command go: agy compacts, or says why it cannot.
             (Intent::Compact, _) => match surface {
@@ -461,7 +564,7 @@ impl Script {
                     None => Effect::Met,
                     Some(_) => Effect::Broken,
                 },
-                Surface::Dialog(_) | Surface::Question(_) => Effect::Broken,
+                Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => Effect::Broken,
             },
             (Intent::SendNow { text }, _) => match surface {
                 Surface::Main(main)
@@ -473,11 +576,12 @@ impl Script {
                     Effect::Pending
                 }
                 Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => Effect::Met,
+                Surface::Page(_) => Effect::Broken,
             },
             (Intent::Stop, _) => match surface {
                 Surface::Main(main) if main.busy() => Effect::Pending,
                 Surface::Main(_) => Effect::Met,
-                Surface::Dialog(_) | Surface::Question(_) => Effect::Broken,
+                Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => Effect::Broken,
             },
             (Intent::Answer { question, .. } | Intent::Skip { question }, _)
             | (Intent::WriteIn { question, .. }, 2) => {
@@ -493,7 +597,9 @@ impl Script {
                     None => Effect::Pending,
                     Some(_) => Effect::Broken,
                 },
-                Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => Effect::Broken,
+                Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => {
+                    Effect::Broken
+                }
             },
             (Intent::WriteIn { question, text }, _) => match surface {
                 Surface::Question(shown) if shown.text == *question => {
@@ -503,22 +609,50 @@ impl Script {
                         _ => Effect::Broken,
                     }
                 }
-                Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => Effect::Broken,
+                Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => {
+                    Effect::Broken
+                }
             },
             (Intent::Choose { kind, subject, .. }, _) => match surface {
                 Surface::Dialog(dialog) if dialog.kind == *kind && dialog.subject == *subject => {
                     Effect::Pending
                 }
-                Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => Effect::Met,
+                Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => {
+                    Effect::Met
+                }
             },
             (Intent::Approve { name, call }, _) => match surface {
                 Surface::Main(main) => match &main.subagent {
-                    Some(request) if request.name == *name && request.call == *call => {
-                        Effect::Pending
-                    }
+                    Some(request) if requests(request, name, call) => Effect::Pending,
                     _ => Effect::Met,
                 },
-                Surface::Dialog(_) | Surface::Question(_) => Effect::Broken,
+                Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => Effect::Broken,
+            },
+            (Intent::Deny { name, call }, 0) => match surface {
+                Surface::Page(page) if page.name.as_ref() == Some(name) => Effect::Met,
+                Surface::Main(main)
+                    if main
+                        .subagent
+                        .as_ref()
+                        .is_some_and(|request| requests(request, name, call)) =>
+                {
+                    Effect::Pending
+                }
+                Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => {
+                    Effect::Broken
+                }
+            },
+            // The page lets the request go: the sub-agent goes on without the call, or ends.
+            (Intent::Deny { call, .. }, 1) => match surface {
+                Surface::Page(page) => match &page.request {
+                    Some(request) if asks(request, call) => Effect::Pending,
+                    _ => Effect::Met,
+                },
+                Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => Effect::Broken,
+            },
+            (Intent::Deny { .. }, _) => match surface {
+                Surface::Page(_) => Effect::Pending,
+                Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => Effect::Met,
             },
         }
     }

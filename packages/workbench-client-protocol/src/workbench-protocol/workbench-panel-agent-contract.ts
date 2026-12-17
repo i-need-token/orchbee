@@ -161,13 +161,12 @@ const interfaceText = z
 			!/[\p{Cc}\uD800-\uDFFF]/u.test(value.replace(/[\t\n]/gu, '')) &&
 			encodedBytes(value) <= 6 * 1024,
 	);
-/** A question, label, name, call or subject row an intent names, as the Agent shows it. */
-const interfaceField = z
-	.string()
-	.refine(
-		(value) =>
-			trim(value).length > 0 && !/[\p{Cc}\uD800-\uDFFF]/u.test(value) && encodedBytes(value) <= 512,
-	);
+const isInterfaceField = (value: string) =>
+	trim(value).length > 0 && !/[\p{Cc}\uD800-\uDFFF]/u.test(value) && encodedBytes(value) <= 512;
+/** A question, label, name or subject row an intent names, as the Agent shows it. */
+const interfaceField = z.string().refine(isInterfaceField);
+/** A call an intent names, which keeps the line breaks the Agent draws in it. */
+const interfaceCall = z.string().refine((value) => isInterfaceField(value.replaceAll('\n', ' ')));
 const interfaceOption = z.number().int().min(1).max(9);
 /**
  * One intent of a person, with what they saw when they decided: the Server acts only while the
@@ -200,8 +199,9 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 		})
 		.readonly(),
 	z
-		.strictObject({ kind: z.literal('approve'), name: interfaceField, call: interfaceField })
+		.strictObject({ kind: z.literal('approve'), name: interfaceField, call: interfaceCall })
 		.readonly(),
+	z.strictObject({ kind: z.literal('deny'), name: interfaceField, call: interfaceCall }).readonly(),
 ]);
 const interfaceCount = z.number().int().min(0).max(255);
 /** How far an intent got, never what the screen showed; `reason` is null exactly when it was confirmed. */
@@ -268,7 +268,7 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 				.max(16)
 				.readonly(),
 			subagent: z
-				.strictObject({ name: interfaceField, tool: interfaceField, call: interfaceField })
+				.strictObject({ name: interfaceField, tool: interfaceField, call: interfaceCall })
 				.readonly()
 				.nullable(),
 		})

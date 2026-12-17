@@ -5,7 +5,8 @@
 //! `interrupted-120-full` keeps a log line agy's runtime printed into the prompt box after the
 //! message agy put back; `usage-stop-line-120-full` is `usage-interrupted-120-full` with the prompt
 //! row a live run showed when agy drew that message over the line, printed first; and
-//! `usage-compact-stop-line-120-full` keeps that line after a cancelled compaction.
+//! `usage-compact-stop-line-120-full` keeps that line after a cancelled compaction. The `page-`
+//! recordings show a sub-agent's own page, which agy draws the same in both modes.
 mod screens;
 mod scripts;
 
@@ -63,6 +64,22 @@ const RECORDED: &[(&str, &str)] = recorded![
     "interrupted-200-normal",
     "interrupted-80-full",
     "interrupted-80-normal",
+    "page-folded-48-full",
+    "page-folded-80-full",
+    "page-refused-120-full",
+    "page-refused-200-full",
+    "page-refused-48-full",
+    "page-refused-80-full",
+    "page-refused-end-80-full",
+    "page-request-120-full",
+    "page-request-200-full",
+    "page-request-48-full",
+    "page-request-80-full",
+    "page-request-cut-120-full",
+    "page-request-cut-48-full",
+    "page-request-cut-80-full",
+    "page-request-file-80-full",
+    "page-request-lines-80-full",
     "question-120-full",
     "question-120-normal",
     "question-200-full",
@@ -90,6 +107,13 @@ const RECORDED: &[(&str, &str)] = recorded![
     "subagent-200-normal",
     "subagent-80-full",
     "subagent-80-normal",
+    "subagent-file-48-normal",
+    "subagent-file-80-normal",
+    "subagent-lines-80-full",
+    "subagent-unnamed-120-full",
+    "subagent-wrapped-120-normal",
+    "subagent-wrapped-48-normal",
+    "subagent-wrapped-80-normal",
     "trust-120-full",
     "trust-120-normal",
     "trust-200-full",

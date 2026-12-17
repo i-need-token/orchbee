@@ -1,8 +1,8 @@
 //! Each recording reads as the one surface it shows, with what it shows; a screen missing one
 //! of a surface's marks, or drawn for another width or agy version, reads as nothing.
 use super::super::{
-    Anchor, Choice, Composer, DialogKind, Main, Meaning, Notice, OptionMeaning, Queued, Reading,
-    Recognizers, Screen, SubagentRequest, Surface, interface,
+    Anchor, Choice, Composer, DialogKind, Main, Meaning, Notice, OptionMeaning, PageRequest,
+    Queued, Reading, Recognizers, Screen, SubagentPage, SubagentRequest, Surface, interface,
 };
 use super::{Capture, RECORDED, STOP_LINE, capture, recording};
 use crate::agent_screen::Version;
@@ -90,6 +90,12 @@ const WIDE_QUESTION: &str = "这次周末去北方海岸旅行要带两个孩子
 const WIDE_OPTION: &str = "坐早班火车到港口然后沿着海滩走完最后一段路在旧灯塔旁边的小村子里吃午饭\
     再赶傍晚之前的那班渡轮去岛上";
 const PATH_OPTION: &str = r"C:\work\demo-workspace\sample-application\documentation\drafts\weekend\reports\harbor\summary-of-the-long-weekend";
+
+/// A call agy wraps above the prompt box and cuts on the sub-agent's page.
+const LONG_CALL: &str = "git log --oneline --max-count=5 --since=yesterday -- notes.txt plans.txt \
+    drafts.txt harbor.txt kettle.txt lantern.txt";
+const EDITED: &str = "C:/Works/demo/Samples/Notes/Plan/harbor/s/summer_trips/lighthouse/ferrys/\
+    two-better-days/notes.txt";
 
 const SPINNER: [char; 8] = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷'];
 
@@ -204,26 +210,93 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             notice: Some(Notice::Error),
             ..idle()
         }),
-        "subagent" => {
-            let call = if narrow {
-                "Bash(echo lantern)"
-            } else {
-                "Bash(dir)"
+        "subagent" | "subagent-wrapped" | "subagent-lines" | "subagent-file"
+        | "subagent-unnamed" => {
+            let (tool, what) = match surface {
+                "subagent-wrapped" => ("Bash", LONG_CALL),
+                "subagent-lines" => ("Bash", "echo maple\necho cedar"),
+                "subagent-file" => ("Edit", EDITED),
+                "subagent-unnamed" => ("RunCommand", ""),
+                _ if narrow => ("Bash", "echo lantern"),
+                _ => ("Bash", "dir"),
+            };
+            let Surface::Main(read) = &reading.surface else {
+                panic!("{name} reads {:?}", reading.surface)
             };
             main(Main {
-                cancel_key: Some("esc".into()),
+                cancel_key: read.cancel_key.clone(),
                 subagent: Some(SubagentRequest {
                     name: "self".into(),
-                    tool: "Bash".into(),
-                    call: call.into(),
+                    tool: tool.into(),
+                    call: format!("{tool}({what})"),
                     approve_key: "ctrl+k".into(),
+                    manage_key: Some("alt+j".into()),
                 }),
                 ..idle()
             });
             // The timers below the box tick on their own and stay out of the gated rows.
             let rows = gated(Anchor::Subagent);
-            assert!(rows.contains(&row(capture, " ┃ ● ")), "{name}");
-            assert!(!rows.contains(&row(capture, "  ● [")), "{name}");
+            let timer = row(capture, "  ● ");
+            for at in
+                row(capture, " ┃ self needs approval for ")..=row(capture, " ┃ ctrl+k approve")
+            {
+                assert!(rows.contains(&at), "{name}");
+            }
+            assert!(!rows.contains(&timer), "{name}");
+        }
+        "page-request" | "page-request-cut" | "page-request-lines" | "page-request-file" => {
+            let cut = |text: &str| {
+                let room = usize::from(capture.columns) - 6;
+                (text[..text.len().min(room)].to_owned(), text.len() >= room)
+            };
+            let (tool, rows) = match surface {
+                "page-request-cut" => ("Bash", vec![cut(LONG_CALL)]),
+                "page-request-lines" => ("Bash", vec![cut("echo maple"), cut("echo cedar")]),
+                "page-request-file" => (
+                    "Edit",
+                    vec![cut(&format!("Write: {}", EDITED.replace('/', r"\")))],
+                ),
+                _ => ("Bash", vec![cut("echo lantern")]),
+            };
+            let request = PageRequest {
+                tool: tool.into(),
+                rows,
+                deny: 2,
+            };
+            assert_eq!(
+                reading.surface,
+                Surface::Page(SubagentPage {
+                    name: Some("self".into()),
+                    request: Some(request),
+                    back_key: None,
+                }),
+                "{name}"
+            );
+            // The page's timer and its history move on their own.
+            let rows = gated(Anchor::Subagent);
+            let request = row(capture, "  ⚠ Approval Required");
+            let deny = (capture.rows.iter()).rposition(|row| row.ends_with(" 2. No, deny"));
+            assert!(
+                (request..=deny.expect("option")).all(|at| rows.contains(&at)),
+                "{name}"
+            );
+            assert!(!rows.contains(&row(capture, "  ● running")), "{name}");
+            assert!(!rows.contains(&row(capture, "  Trajectory — ")), "{name}");
+        }
+        "page-refused" | "page-refused-end" | "page-folded" => {
+            assert_eq!(
+                reading.surface,
+                Surface::Page(SubagentPage {
+                    name: (surface != "page-refused-end").then(|| "self".into()),
+                    request: None,
+                    back_key: (surface != "page-folded").then(|| "esc".into()),
+                }),
+                "{name}"
+            );
+            assert!(
+                gated(Anchor::Hint).contains(&row(capture, "  ↑/↓ ")),
+                "{name}"
+            );
         }
         "slash-menu" => {
             let Surface::Main(read) = &reading.surface else {
@@ -373,17 +446,18 @@ fn every_recording_reads_as_the_surface_it_shows() {
         if let Surface::Main(_) = reading.surface {
             assert!(reading.meanings().is_empty(), "{name}");
         }
-        // A conversation view is given the whole surface.
+        // A conversation view is given the whole surface; a sub-agent's page is the terminal's.
         let screen = Screen {
             rows: &capture.rows,
             columns: capture.columns,
             cursor: capture.cursor,
         };
-        assert!(
+        assert_eq!(
             matches!(
                 interface(&recognizers, &screen),
                 AgentInterface::Read { .. }
             ),
+            !name.starts_with("page-"),
             "{name}"
         );
         // The version Orchbee read covers the same surfaces.
@@ -479,6 +553,12 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
             }),
         ),
         (
+            "a page whose prompt spells a request too",
+            edited("page-request-120-full", &|rows| {
+                rows[6] = "  ⚠ Approval Required".into();
+            }),
+        ),
+        (
             "a picker no recognizer knows",
             edited("idle-80-full", &|rows| {
                 let footer = rows.len() - 1;
@@ -492,8 +572,11 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
         assert_eq!(read(&recognizers, capture, None), None, "{case}");
     }
     // A screen read at another width no longer has rules as wide as the screen; the trust prompt
-    // draws none.
-    for (name, text) in RECORDED.iter().filter(|(name, _)| !name.contains("trust")) {
+    // and a sub-agent's page draw none.
+    for (name, text) in RECORDED
+        .iter()
+        .filter(|(name, _)| !name.contains("trust") && !name.starts_with("page-"))
+    {
         let mut capture = capture(text);
         capture.columns += 1;
         assert_eq!(

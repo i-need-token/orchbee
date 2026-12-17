@@ -57,8 +57,11 @@ pub enum AgentInterfaceIntent {
         option: u8,
         label: String,
     },
-    /// Approves the request of sub-agent `name` to make the call `call`.
+    /// Approves the request of sub-agent `name` to make the call `call`, which keeps its own line
+    /// breaks.
     Approve { name: String, call: String },
+    /// Refuses the request of sub-agent `name` to make the call `call`.
+    Deny { name: String, call: String },
     /// Compacts the idle conversation: the Agent summarizes it to free its context.
     Compact {},
 }
@@ -76,6 +79,11 @@ pub(super) fn field(value: &str) -> bool {
     !value.trim().is_empty()
         && value.len() <= MAXIMUM_AGENT_INTERFACE_FIELD_BYTES
         && !value.chars().any(char::is_control)
+}
+
+/// Whether `value` is a call as the Agent draws it, which keeps its own line breaks.
+pub(super) fn call_text(value: &str) -> bool {
+    field(&value.replace('\n', " "))
 }
 
 impl AgentInterfaceIntent {
@@ -105,7 +113,9 @@ impl AgentInterfaceIntent {
                     && (1..=9).contains(option)
                     && field(label)
             }
-            Self::Approve { name, call } => field(name) && field(call),
+            Self::Approve { name, call } | Self::Deny { name, call } => {
+                field(name) && call_text(call)
+            }
         }
     }
 }

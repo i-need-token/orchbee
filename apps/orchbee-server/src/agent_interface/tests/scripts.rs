@@ -4,14 +4,15 @@
 //! screens replace the expected one between a read and a key, and a person types; the Host's gate
 //! is simulated as it compares rows. No key may reach a screen it was not decided for, so the
 //! settling key is typed at most once, and a run left alone ends confirmed with exactly the planned
-//! keys.
+//! keys. A script may tidy up after its settling key had its effect; whatever stops it there, it is
+//! confirmed.
 use std::ops::Range;
 
 use orchbee_capability_node_protocol::SendRegionKey;
 
 use super::super::{
-    Capture, DialogKind, Intent, Outcome, Recognizers, Script, StepKey, Stop, Terminal, Typed,
-    drive,
+    Capture, DialogKind, Intent, Main, Outcome, Recognizers, Screen, Script, StepKey, Stop,
+    Surface, Terminal, Typed, drive,
 };
 use super::{RECORDED, STOP_LINE, recording};
 
@@ -321,7 +322,7 @@ fn with_status(capture: &Capture) -> Capture {
 const USAGE: &str = "Ctx: 3.25% │ Gemini 5h: - Wk: - │ 3P 5h: - Wk: -";
 
 /// `capture` with agy's usage row drawn under its footer; on a full screen every row above
-/// moves up one.
+/// moves up one, which a sub-agent's page takes from its blank rows.
 fn with_usage(capture: &Capture) -> Capture {
     let mut capture = capture.clone();
     let last = capture
@@ -333,7 +334,13 @@ fn with_usage(capture: &Capture) -> Capture {
         capture.rows[last + 1] = USAGE.into();
         return capture;
     }
-    capture.rows.remove(0);
+    let page = capture.rows[0].starts_with("  main › ");
+    let spare = capture
+        .rows
+        .iter()
+        .rposition(String::is_empty)
+        .filter(|_| page);
+    capture.rows.remove(spare.unwrap_or_default());
     capture.rows.push(USAGE.into());
     if let Some((column, row)) = capture.cursor {
         capture.cursor = Some((column, row.saturating_sub(1)));
@@ -352,14 +359,37 @@ fn waiting(capture: &Capture) -> String {
     row.split(" (").next().unwrap_or_default().to_owned()
 }
 
-/// The call a sub-agent asks to make.
+/// The call a sub-agent asks to make, as a conversation view is given it.
 fn requested(capture: &Capture) -> String {
-    capture
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let screen = Screen {
+        rows: &capture.rows,
+        columns: capture.columns,
+        cursor: capture.cursor,
+    };
+    match recognizers
+        .read(&screen, None)
+        .map(|reading| reading.surface)
+    {
+        Some(Surface::Main(Main {
+            subagent: Some(request),
+            ..
+        })) => request.call,
+        other => panic!("reads {other:?}"),
+    }
+}
+
+/// A sub-agent's page whose request is to run `command`.
+fn asking(capture: &Capture, command: &str) -> Capture {
+    let mut capture = capture.clone();
+    let at = capture
         .rows
         .iter()
-        .find_map(|row| row.strip_prefix(" ┃ ● "))
-        .expect("requested call")
-        .to_owned()
+        .position(|row| row == "    > Bash")
+        .expect("request")
+        + 1;
+    capture.rows[at] = format!("      {command}");
+    capture
 }
 
 /// The `/` menu with another command marked than the one typed.
@@ -429,12 +459,14 @@ fn named(surface: &str, columns: u16, mode: &str, usage: bool) -> (String, Captu
     )
 }
 
-/// One scenario at one width and mode: its world, the intent and the keys it must type.
+/// One scenario at one width and mode: its world, the intent and the keys it must type, of which
+/// the key `settles`, counted from one, settles the intent.
 struct Case {
     name: String,
     world: World,
     intent: Intent,
     keys: Vec<StepKey>,
+    settles: usize,
 }
 
 #[allow(clippy::too_many_lines)]
@@ -452,6 +484,10 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         cases.push(Case {
             name: format!("{name} at {columns} {mode}{usage_name}"),
             world,
+            settles: match intent {
+                Intent::Deny { .. } => 2,
+                _ => keys.len(),
+            },
             intent,
             keys,
         });
@@ -789,6 +825,57 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         vec![key(SendRegionKey::ControlK)],
     );
 
+    // Refuse a sub-agent's call on its own page, which agy draws the same in both modes, and go
+    // back. A narrow page cuts a long call, and words it another way than the prompt box.
+    for (request, page) in [
+        ("subagent", "page-request"),
+        ("subagent-wrapped", "page-request-cut"),
+        ("subagent-file", "page-request-file"),
+        ("subagent-lines", "page-request-lines"),
+    ] {
+        if !has(request, columns, mode, usage) || !has(page, columns, "full", usage) {
+            continue;
+        }
+        let on_page = |surface: &str| named(surface, columns, "full", usage).1;
+        let call = requested(&at(request).1);
+        let mut world = World::new(at(request));
+        let asked = match request {
+            "subagent" => {
+                let command = call
+                    .strip_prefix("Bash(")
+                    .and_then(|call| call.strip_suffix(')'))
+                    .expect("command");
+                asking(&on_page(page), command)
+            }
+            _ => on_page(page),
+        };
+        let asked = world.screen("its page", asked);
+        let refused = world.screen("refused", on_page("page-refused"));
+        let working = world.screen("working", at("working").1);
+        world.key(0, key(SendRegionKey::AltJ), asked);
+        world.key(asked, key(SendRegionKey::Digit2), refused);
+        world.key(refused, key(SendRegionKey::Escape), working);
+        world.intruder("approved elsewhere", at("working").1);
+        world.intruder("turn ended", at("idle").1);
+        world.intruder(
+            "a page with another request",
+            asking(&on_page("page-request"), "echo another"),
+        );
+        add(
+            &format!("refuse {request}"),
+            world,
+            Intent::Deny {
+                name: "self".into(),
+                call,
+            },
+            vec![
+                key(SendRegionKey::AltJ),
+                key(SendRegionKey::Digit2),
+                key(SendRegionKey::Escape),
+            ],
+        );
+    }
+
     // Compact: the pasted command opens agy's `/` menu with it marked, and Enter runs it.
     let after = if has("compacting", columns, mode, usage) {
         "compacting"
@@ -845,12 +932,12 @@ fn a_script_left_alone_types_exactly_its_keys_and_confirms() {
     every_case(|recognizers, case| {
         for seed in 0..SEEDS {
             let mut agy = Agy::new(&case.world, seed, 0, None);
-            let script = Script::new(case.intent.clone());
-            let steps = script.steps();
-            let outcome = drive(script, recognizers, None, &mut agy);
+            let mut script = Script::new(case.intent.clone());
+            let outcome = drive(&mut script, recognizers, None, &mut agy);
+            let steps = case.keys.len();
             assert_eq!(
-                outcome,
-                Outcome::Confirmed { steps },
+                (outcome, script.steps()),
+                (Outcome::Confirmed { steps }, steps),
                 "{} seed {seed}",
                 case.name
             );
@@ -866,7 +953,7 @@ fn a_screen_changing_on_its_own_never_takes_a_key() {
             // Any key reaching an intruder fails the run inside the simulated agy.
             let mut agy = Agy::new(&case.world, seed, 25, None);
             let outcome = drive(
-                Script::new(case.intent.clone()),
+                &mut Script::new(case.intent.clone()),
                 recognizers,
                 None,
                 &mut agy,
@@ -877,8 +964,9 @@ fn a_screen_changing_on_its_own_never_takes_a_key() {
                 case.name
             );
             match outcome {
-                Outcome::Confirmed { .. } => {
-                    assert_eq!(agy.typed, case.keys, "{} seed {seed}", case.name);
+                Outcome::Confirmed { steps } => {
+                    assert_eq!(steps, agy.typed.len(), "{} seed {seed}", case.name);
+                    assert!(steps >= case.settles, "{} seed {seed}", case.name);
                 }
                 Outcome::Refused { step, typed, .. } => {
                     assert_eq!(typed, agy.typed.len(), "{} seed {seed}", case.name);
@@ -887,11 +975,11 @@ fn a_screen_changing_on_its_own_never_takes_a_key() {
                         "{} seed {seed}",
                         case.name
                     );
-                    assert!(typed < case.keys.len(), "{} seed {seed}", case.name);
+                    assert!(typed < case.settles, "{} seed {seed}", case.name);
                 }
                 Outcome::Unknown { step, .. } => {
-                    assert_eq!(agy.typed, case.keys, "{} seed {seed}", case.name);
-                    assert_eq!(step, case.keys.len(), "{} seed {seed}", case.name);
+                    assert_eq!(step, agy.typed.len(), "{} seed {seed}", case.name);
+                    assert_eq!(step, case.settles, "{} seed {seed}", case.name);
                 }
             }
         }
@@ -905,15 +993,18 @@ fn a_person_typing_stops_the_script_where_it_stands() {
             let person_at = 1 + u32::try_from(seed % 6).expect("read");
             let mut agy = Agy::new(&case.world, seed, 0, Some(person_at));
             let outcome = drive(
-                Script::new(case.intent.clone()),
+                &mut Script::new(case.intent.clone()),
                 recognizers,
                 None,
                 &mut agy,
             );
             let typed = agy.typed.len();
             match outcome {
-                // The person typed only once every key was in.
-                Outcome::Confirmed { .. } => assert_eq!(typed, case.keys.len()),
+                // The person typed only once the intent was settled.
+                Outcome::Confirmed { steps } => {
+                    assert_eq!(steps, typed, "{} seed {seed}", case.name);
+                    assert!(typed >= case.settles, "{} seed {seed}", case.name);
+                }
                 Outcome::Refused {
                     step,
                     typed: keys,
@@ -945,7 +1036,7 @@ fn an_unknown_screen_takes_no_key() {
         world.intruders.clear();
         let mut agy = Agy::new(&world, 1, 0, None);
         let outcome = drive(
-            Script::new(case.intent.clone()),
+            &mut Script::new(case.intent.clone()),
             recognizers,
             None,
             &mut agy,
@@ -975,7 +1066,7 @@ fn a_settling_key_without_its_effect_is_never_typed_again() {
         world.key(pasted, key(SendRegionKey::Enter), pasted);
         let mut agy = Agy::new(&world, 7, 0, None);
         let outcome = drive(
-            Script::new(Intent::Send { text: DRAFT.into() }),
+            &mut Script::new(Intent::Send { text: DRAFT.into() }),
             &recognizers,
             None,
             &mut agy,
@@ -992,12 +1083,47 @@ fn a_settling_key_without_its_effect_is_never_typed_again() {
 }
 
 #[test]
+fn a_request_below_the_screen_is_left_to_the_terminal() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    for columns in [48, 80] {
+        for usage in [false, true] {
+            if !has("subagent", columns, "full", usage) {
+                continue;
+            }
+            let mut world = World::new(named("subagent", columns, "full", usage));
+            let call = requested(&world.screens[0].1);
+            let page = world.screen("its page", named("page-folded", columns, "full", usage).1);
+            world.key(0, key(SendRegionKey::AltJ), page);
+            let mut agy = Agy::new(&world, 5, 0, None);
+            let outcome = drive(
+                &mut Script::new(Intent::Deny {
+                    name: "self".into(),
+                    call,
+                }),
+                &recognizers,
+                None,
+                &mut agy,
+            );
+            assert_eq!(
+                outcome,
+                Outcome::Refused {
+                    step: 2,
+                    typed: 1,
+                    reason: Stop::UnknownScreen
+                }
+            );
+        }
+    }
+}
+
+#[test]
 fn an_intent_the_screen_does_not_match_takes_no_key() {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
     let refused = |start: Capture, intent: Intent, reason: Stop| {
         let world = World::new(("start".into(), start));
         let mut agy = Agy::new(&world, 3, 0, None);
-        let outcome = drive(Script::new(intent.clone()), &recognizers, None, &mut agy);
+        let mut script = Script::new(intent.clone());
+        let outcome = drive(&mut script, &recognizers, None, &mut agy);
         let expected = Outcome::Refused {
             step: 1,
             typed: 0,
@@ -1074,6 +1200,23 @@ fn an_intent_the_screen_does_not_match_takes_no_key() {
         Intent::Stop,
         Stop::StateChanged,
     );
+    // agy drew the request without what the tool is to do.
+    for intent in [
+        Intent::Approve {
+            name: "self".into(),
+            call: "RunCommand()".into(),
+        },
+        Intent::Deny {
+            name: "self".into(),
+            call: "RunCommand()".into(),
+        },
+    ] {
+        refused(
+            recording("subagent-unnamed-120-full"),
+            intent,
+            Stop::Unsupported,
+        );
+    }
     refused(
         recording("trust-120-full"),
         Intent::Choose {

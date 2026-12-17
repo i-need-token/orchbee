@@ -13,8 +13,8 @@ use regex::{Regex, RegexBuilder};
 use serde::Deserialize;
 
 use super::{
-    Choice, Composer, Dialog, DialogKind, Main, Menu, Notice, OptionMeaning, Question, Queued,
-    Reading, Screen, SubagentRequest, Surface,
+    Choice, Composer, Dialog, DialogKind, Main, Menu, Notice, OptionMeaning, PageRequest, Question,
+    Queued, Reading, Screen, SubagentPage, SubagentRequest, Surface,
 };
 use crate::agent_screen::Version;
 
@@ -25,6 +25,8 @@ const PATTERN_BYTES: usize = 16 * 1024;
 const COMPILED_BYTES: usize = 1 << 21;
 /// Screen widths whose compiled patterns stay cached; a terminal rarely changes its width.
 const CACHED_WIDTHS: usize = 4;
+/// The row above a request on a sub-agent's page.
+const REQUEST: &str = "  ⚠ Approval Required";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -78,6 +80,8 @@ enum Kind {
     Question,
     WriteIn,
     Trust,
+    SubagentPage,
+    SubagentPageEnd,
 }
 
 struct SurfaceSpec {
@@ -184,6 +188,8 @@ fn parse(source: &str) -> Result<Parsed, String> {
             "question" => Kind::Question,
             "question-write-in" => Kind::WriteIn,
             "trust" => Kind::Trust,
+            "subagent-page" => Kind::SubagentPage,
+            "subagent-page-end" => Kind::SubagentPageEnd,
             _ => {
                 return Err(format!(
                     "Agent interface surface {} is unknown",
@@ -425,12 +431,16 @@ impl Recognizers {
                             Notice::Interrupted
                         }
                     }),
-                    subagent: text("subagent").map(|_| SubagentRequest {
-                        name: text("subagent_name").unwrap_or_default().to_owned(),
-                        tool: text("subagent_tool").unwrap_or_default().to_owned(),
-                        call: text("subagent_call").unwrap_or_default().to_owned(),
-                        approve_key: text("approve_key").unwrap_or_default().to_owned(),
-                    }),
+                    subagent: match text("subagent") {
+                        Some(_) => Some(SubagentRequest {
+                            name: text("subagent_name")?.to_owned(),
+                            tool: text("subagent_tool")?.to_owned(),
+                            call: call(&lines("subagent_call"), screen.columns)?,
+                            approve_key: text("approve_key")?.to_owned(),
+                            manage_key: text("manage_key").map(str::to_owned),
+                        }),
+                        None => None,
+                    },
                     menu: match surface.kind {
                         Kind::SlashMenu => {
                             let (commands, marked) = options(&lines("menu"), screen.columns)?;
@@ -492,9 +502,38 @@ impl Recognizers {
                     answer,
                 })
             }
+            Kind::SubagentPage | Kind::SubagentPageEnd => {
+                let request = match text("subagent") {
+                    Some(_) => Some(PageRequest {
+                        tool: text("subagent_tool")?.to_owned(),
+                        rows: lines("subagent_call")
+                            .iter()
+                            .map(|row| {
+                                // A character two cells wide may leave the last one free.
+                                let cut = strays::width(row) + 1 >= usize::from(screen.columns);
+                                (row.trim_start().to_owned(), cut)
+                            })
+                            .collect(),
+                        deny: text("deny_number")?.parse().ok()?,
+                    }),
+                    None => None,
+                };
+                // The sub-agent's prompt above the request could spell one too.
+                let marks = (start..block.len())
+                    .filter(|&row| block.row(row) == REQUEST)
+                    .count();
+                if marks != usize::from(request.is_some()) {
+                    return None;
+                }
+                Surface::Page(SubagentPage {
+                    name: text("page_name").map(str::to_owned),
+                    request,
+                    back_key: text("back_key").map(str::to_owned),
+                })
+            }
         };
         let drawn = match &surface_read {
-            Surface::Main(_) => 0,
+            Surface::Main(_) | Surface::Page(_) => 0,
             Surface::Dialog(dialog) => dialog.options.len(),
             Surface::Question(question) => question.options.len(),
         };
@@ -517,6 +556,7 @@ impl Recognizers {
             block: start..block.len(),
             composer: range("composer"),
             subagent: range("subagent").filter(|range| !range.is_empty()),
+            hint: range("hint"),
             volatile,
         })
     }
@@ -620,6 +660,32 @@ fn split_rows(text: &str) -> Vec<String> {
         .split('\n')
         .map(str::to_owned)
         .collect()
+}
+
+/// The call above the prompt box a sub-agent asks to make, as it was. agy frames it on a screen
+/// `columns` wide, wraps it two cells short of the frame, and starts it after a mark on its first
+/// row. A break where the next word still had room is one of the call's own.
+fn call(rows: &[String], columns: u16) -> Option<String> {
+    let width = usize::from(columns).checked_sub(5)?;
+    let (first, rest) = rows.split_first()?;
+    let mut text = first.trim_start().to_owned();
+    let mut above = text.clone();
+    let mut room = width.checked_sub(2)?;
+    for row in rest {
+        let row = row.strip_prefix(" ┃ ")?;
+        let word = row.split(' ').next().unwrap_or_default();
+        if !above.is_empty() {
+            if strays::width(&above) + 1 + strays::width(word) <= room {
+                text.push('\n');
+            } else if broke_at_space(&above, row, room) {
+                text.push(' ');
+            }
+        }
+        text.push_str(row);
+        row.clone_into(&mut above);
+        room = width;
+    }
+    (!text.is_empty()).then_some(text)
 }
 
 /// A text agy wrapped over `rows` in `width` cells, as it was: none when the rows hold no text.

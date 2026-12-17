@@ -1,0 +1,19 @@
+size=80x18 cursor=0,17
+
+  Prompt
+  Run exactly one shell command composed of two lines in a single tool call:
+  line 1 `echo maple`, line 2 `echo cedar`. Do not run any other shell
+  command. Report the command output verbatim.
+  ────────────────────────────────────────────────────────────
+
+  Tools
+    Bash
+  ────────────────────────────────────────────────────────────
+
+  Trajectory — self (3 steps)
+
+  ● Bash(echo maple) (ctrl+o to expand)
+  (5–18 of 18 lines)
+  ↑/↓ scroll · pgup/pgdown page · ctrl+end bottom · ctrl+home top
+  ctrl+o expand · shift+k kill · esc back
+                                     example/model-flash-01 · 1 task(s) · /tasks
