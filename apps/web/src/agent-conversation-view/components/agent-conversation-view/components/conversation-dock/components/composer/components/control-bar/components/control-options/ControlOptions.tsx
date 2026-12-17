@@ -1,0 +1,299 @@
+import {
+	agentConversationComposerMessages,
+	agentConversationRequestsMessages,
+	useOrchbeeIntl,
+	type IntlShape,
+} from '@orchbee/i18n';
+import {
+	DropdownMenuGroup,
+	DropdownMenuItem,
+	DropdownMenuLabel,
+	DropdownMenuRadioGroup,
+	DropdownMenuRadioItem,
+	DropdownMenuSeparator,
+	ProductIcon,
+} from '@orchbee/ui/components';
+import type { ReactNode } from 'react';
+
+import type {
+	AgentConversationSource,
+	ConversationControl,
+	ConversationControlList,
+	ConversationControlOption,
+} from '../../../../../../../../../../../agent-conversation-model';
+import { agentName } from '../../../../../../../../utils/agentName';
+import { controlGroupName, controlValueName } from '../../../../../../../../utils/control-names';
+import type { ControlListActions, ShownControl } from '../../types/shown-control';
+import styles from './ControlOptions.module.css';
+
+interface ControlOptionsProps {
+	readonly shown: ShownControl;
+	readonly source: AgentConversationSource;
+	/** Opens and closes the Agent's own list of values; null where nothing can. */
+	readonly list: ControlListActions | null;
+	/** Why the Agent's own list did not open, where it did not. */
+	readonly refusal: { readonly reason: string | null } | null;
+	/** Chooses a value; null where the Agent takes no choice from here. */
+	readonly onChoose: ((control: ConversationControl, optionId: string) => void) | null;
+	/** Brings the Agent's terminal to the front, to choose there; null where it cannot. */
+	readonly onTerminal: (() => void) | null;
+}
+
+const messages = agentConversationComposerMessages;
+/** A model's efforts, which go by the names the effort of any Agent does. */
+const EFFORTS = { category: 'effort', groupLabel: null } as const;
+
+/** What an option says of choosing it now: why it cannot be chosen, or when it would count; null for nothing. */
+function optionNote(
+	intl: IntlShape,
+	source: AgentConversationSource,
+	option: ConversationControlOption,
+): string | null {
+	switch (option.unavailable) {
+		case 'after-turn':
+			return intl.formatMessage(messages.optionAfterTurn);
+		case 'not-offered':
+			return intl.formatMessage(messages.modeNotOffered, { agent: agentName(intl, source) });
+		case null:
+			return option.fromNextMessage ? intl.formatMessage(messages.optionFromNextMessage) : null;
+	}
+}
+
+/**
+ * Values to choose from, each under Orchbee's name with the Agent's beside it and a line of what it
+ * does, those the Agent cannot take now greyed with why, and one that counts only from the next message
+ * saying so.
+ */
+function OptionRows({
+	control,
+	held,
+	onChoose,
+	onKeep,
+	options,
+	source,
+	value,
+}: {
+	readonly control: Pick<ConversationControl, 'category' | 'groupLabel'>;
+	/** Whether none can be chosen now, which the menu says once above them. */
+	readonly held: boolean;
+	/** Null where the Agent takes no choice from here. */
+	readonly onChoose: ((optionId: string) => void) | null;
+	/** The person chose the value already set. */
+	readonly onKeep: () => void;
+	readonly options: readonly ConversationControlOption[];
+	readonly source: AgentConversationSource;
+	/** The option that is set, or being set; empty for none. */
+	readonly value: string;
+}): ReactNode {
+	const intl = useOrchbeeIntl();
+	return (
+		<DropdownMenuRadioGroup
+			value={value}
+			onValueChange={(chosen) => {
+				const option = options.find(({ id }) => id === chosen);
+				if (option === undefined) return;
+				if (option.id === value) onKeep();
+				else onChoose?.(option.id);
+			}}
+		>
+			{options.map((option) => {
+				const name = controlValueName(intl, source, control, option.original);
+				let description = name.description;
+				if (control.category === 'model') description = option.description;
+				if (description === null && option.danger) {
+					description = intl.formatMessage(messages.modeAsksNothing);
+				}
+				const note = held ? null : optionNote(intl, source, option);
+				return (
+					<DropdownMenuRadioItem
+						key={option.id}
+						closeOnClick
+						disabled={held || onChoose === null || option.unavailable !== null}
+						value={option.id}
+					>
+						{option.danger ? <ProductIcon name='warning' size='menu-leading' /> : null}
+						<span className={styles['option']}>
+							<span className={styles['optionName']} data-danger={option.danger ? '' : undefined}>
+								{name.name}
+								{name.original === null ? null : (
+									<span className={styles['original']}>
+										{intl.formatMessage(messages.controlOriginal, { original: name.original })}
+									</span>
+								)}
+							</span>
+							{description === null ? null : (
+								<span className={styles['description']}>{description}</span>
+							)}
+							{note === null ? null : <span className={styles['description']}>{note}</span>}
+						</span>
+					</DropdownMenuRadioItem>
+				);
+			})}
+		</DropdownMenuRadioGroup>
+	);
+}
+
+/** The way to the Agent's own picker in its terminal. */
+function InTerminal({
+	label,
+	onTerminal,
+}: {
+	readonly label: string;
+	readonly onTerminal: (() => void) | null;
+}): ReactNode {
+	return (
+		<DropdownMenuItem disabled={onTerminal === null} onClick={onTerminal ?? undefined}>
+			<ProductIcon name='terminal' size='menu-leading' />
+			{label}
+		</DropdownMenuItem>
+	);
+}
+
+/**
+ * The Agent's own list while it is open: its models, where a choice is saved, the way to those only
+ * its terminal shows, and the efforts the current model can think with.
+ */
+function ListedValues({
+	list,
+	onChoose,
+	onKeep,
+	onTerminal,
+	shown,
+	source,
+}: {
+	readonly list: ConversationControlList;
+	readonly onChoose: ((optionId: string) => void) | null;
+	readonly onKeep: () => void;
+	readonly onTerminal: (() => void) | null;
+	readonly shown: ShownControl;
+	readonly source: AgentConversationSource;
+}): ReactNode {
+	const intl = useOrchbeeIntl();
+	const { current, efforts, more, options, writesAgentConfig } = list;
+	const { choosing, control, group } = shown;
+	return (
+		<>
+			<DropdownMenuGroup>
+				<DropdownMenuLabel>{group}</DropdownMenuLabel>
+				{writesAgentConfig ? (
+					<p className={styles['line']}>
+						{intl.formatMessage(agentConversationRequestsMessages.writesSettings, {
+							agent: agentName(intl, source),
+						})}
+					</p>
+				) : null}
+				<OptionRows
+					control={control}
+					held={false}
+					options={options}
+					source={source}
+					value={choosing ?? current ?? ''}
+					onChoose={onChoose}
+					onKeep={onKeep}
+				/>
+				{more ? (
+					<InTerminal
+						label={intl.formatMessage(messages.controlMoreInTerminal)}
+						onTerminal={onTerminal}
+					/>
+				) : null}
+			</DropdownMenuGroup>
+			{efforts === null ? null : (
+				<>
+					<DropdownMenuSeparator />
+					<DropdownMenuGroup>
+						<DropdownMenuLabel>{controlGroupName(intl, EFFORTS)}</DropdownMenuLabel>
+						<OptionRows
+							control={EFFORTS}
+							held={false}
+							options={efforts.options}
+							source={source}
+							value={choosing ?? efforts.current}
+							onChoose={onChoose}
+							onKeep={onKeep}
+						/>
+					</DropdownMenuGroup>
+				</>
+			)}
+		</>
+	);
+}
+
+/**
+ * What a control's menu lists: the values the Agent offers; the Agent's own list of them, which opens
+ * with the menu; or, where the Agent gives no list or did not open it, the way to its own picker in its
+ * terminal.
+ */
+export function ControlOptions({
+	list,
+	onChoose,
+	onTerminal,
+	refusal,
+	shown,
+	source,
+}: ControlOptionsProps): ReactNode {
+	const intl = useOrchbeeIntl();
+	const { choosing, control, group } = shown;
+	const { current, options } = control;
+	const choose = onChoose === null ? null : (optionId: string) => onChoose(control, optionId);
+	if (control.list !== null && control.list !== 'closed') {
+		return (
+			<ListedValues
+				list={control.list}
+				shown={shown}
+				source={source}
+				onChoose={choose}
+				onKeep={() => list?.close(control)}
+				onTerminal={onTerminal}
+			/>
+		);
+	}
+	let held: string | null = null;
+	if (control.state === 'waiting') held = intl.formatMessage(messages.dealWithAbove);
+	else if (control.state === 'locked') {
+		held = control.lockedReason ?? intl.formatMessage(messages.controlLocked);
+	}
+	if (options !== null) {
+		const value = choosing ?? (current.kind === 'option' ? current.optionId : '');
+		return (
+			<DropdownMenuGroup>
+				<DropdownMenuLabel>{group}</DropdownMenuLabel>
+				{held === null ? null : <p className={styles['line']}>{held}</p>}
+				<OptionRows
+					control={control}
+					held={held !== null}
+					options={options}
+					source={source}
+					value={value}
+					onChoose={choose}
+					onKeep={() => undefined}
+				/>
+			</DropdownMenuGroup>
+		);
+	}
+	// The Agent opens its list as the menu opens, so until it shows the menu says it is on its way.
+	let opening: string | null = held;
+	if (held === null && control.list !== null && list !== null) {
+		const failed = intl.formatMessage(messages.modelListOpenFailed);
+		if (refusal === null) opening = intl.formatMessage(messages.modelListOpening);
+		else if (refusal.reason === null) opening = failed;
+		else
+			opening = intl.formatMessage(messages.withReason, { reason: refusal.reason, text: failed });
+	}
+	return (
+		<DropdownMenuGroup>
+			<DropdownMenuLabel>{group}</DropdownMenuLabel>
+			{opening === null ? null : (
+				<p className={styles['line']} role='status'>
+					{opening}
+				</p>
+			)}
+			{opening === null || refusal !== null ? (
+				<InTerminal
+					label={intl.formatMessage(messages.controlInTerminal)}
+					onTerminal={onTerminal}
+				/>
+			) : null}
+		</DropdownMenuGroup>
+	);
+}

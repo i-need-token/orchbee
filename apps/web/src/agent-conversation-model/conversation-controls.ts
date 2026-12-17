@@ -37,7 +37,13 @@ export interface ConversationControl {
 	readonly current: ConversationControlValue;
 	/** What can be chosen now; null where the Agent does not give the list. */
 	readonly options: readonly ConversationControlOption[] | null;
-	readonly state: 'locked' | 'ready' | 'switching';
+	/**
+	 * The Agent's own list of the values, for a control whose options only that list tells, which
+	 * opens for the person to choose and takes the Agent's keys until it closes; null for any other.
+	 */
+	readonly list: ConversationControlList | 'closed' | null;
+	/** Waiting for the person to deal with what the Agent asks first, locked or switching, or ready. */
+	readonly state: 'locked' | 'ready' | 'switching' | 'waiting';
 	/** Why the value cannot change now, in the Agent's words; null where it is not locked or says nothing. */
 	readonly lockedReason: string | null;
 }
@@ -46,6 +52,24 @@ type ConversationControlValue =
 	| { readonly kind: 'option'; readonly optionId: string }
 	/** A value outside the options, as a mode set up by hand; null where the Agent gives no name. */
 	| { readonly kind: 'other'; readonly name: string | null };
+
+/** The Agent's own list of a control's values while it is open. */
+export interface ConversationControlList {
+	readonly options: readonly ConversationControlOption[];
+	/** The option the Agent is set to; null where the list shows none that is. */
+	readonly current: string | null;
+	/** The efforts the current model can think with, and the one it is at; null where the list tells none. */
+	readonly efforts: {
+		readonly options: readonly ConversationControlOption[];
+		readonly current: string;
+	} | null;
+	/** Whether the Agent has more values than the list shows, which only its terminal chooses. */
+	readonly more: boolean;
+	/** Whether a choice is also saved to the Agent's own settings. */
+	readonly writesAgentConfig: boolean;
+	/** Whether it was opened in the terminal or on another device, not from this conversation. */
+	readonly openedElsewhere: boolean;
+}
 
 export interface ConversationControlOption {
 	readonly id: string;

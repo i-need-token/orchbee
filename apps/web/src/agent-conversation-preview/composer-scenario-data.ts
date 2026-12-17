@@ -4,6 +4,7 @@ import type {
 	BackgroundTask,
 	ConversationCapabilities,
 	ConversationControl,
+	ConversationControlList,
 	ConversationControlOption,
 	ConversationItem,
 	ConversationToolStep,
@@ -60,6 +61,7 @@ function control(
 		current: typeof current === 'string' ? { kind: 'option', optionId: current } : current,
 		groupLabel,
 		id,
+		list: null,
 		lockedReason: null,
 		options,
 		state: 'ready',
@@ -141,14 +143,35 @@ export function codexControls(): readonly ConversationControl[] {
 	];
 }
 
-/** Antigravity CLI's model, which only its terminal changes, and its modes, `held` as given. */
+/** Antigravity CLI's own list of its models, open at the one it answers with. */
+export const ANTIGRAVITY_MODELS: ConversationControlList = {
+	current: 'Gemini 3.5 Pro',
+	efforts: { current: 'high', options: [option('low', 'low'), option('high', 'high')] },
+	more: false,
+	openedElsewhere: false,
+	options: [
+		option('Gemini 3.5 Pro', 'Gemini 3.5 Pro'),
+		option('Gemini 3.5 Flash', 'Gemini 3.5 Flash'),
+		option('Claude Sonnet 5', 'Claude Sonnet 5'),
+		option('studio/coder-large', 'studio/coder-large', {
+			description: 'team/studio (images, toolCalls, thinking)',
+		}),
+	],
+	writesAgentConfig: true,
+};
+
+/** Antigravity CLI's model, from a list of its own, and its modes, `held` as given. */
 export function antigravityControls(
 	current: string,
 	held: Readonly<Record<string, Partial<ConversationControlOption>>>,
+	list: ConversationControl['list'] = 'closed',
 ): readonly ConversationControl[] {
 	const modes = ['default', 'accept-edits', 'auto', 'plan'];
 	return [
-		control('model', 'model', null, { kind: 'other', name: 'Gemini 3.5 Pro · High' }, null),
+		{
+			...control('model', 'model', null, { kind: 'other', name: 'Gemini 3.5 Pro · high' }, null),
+			list,
+		},
 		control(
 			'mode',
 			'mode',

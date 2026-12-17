@@ -122,6 +122,10 @@ export interface ConversationActions {
 	/** Takes the way out of a question that the Agent offers instead of an answer. */
 	readonly dismiss: (requestId: string) => Promise<ConversationAnswerResult>;
 	readonly setControl: (controlId: string, optionId: string) => Promise<ConversationControlResult>;
+	/** Opens the Agent's own list of a control's values, done once the control has it. */
+	readonly openControl: (controlId: string) => Promise<ConversationActionResult>;
+	/** Closes that list as it is, wherever it was opened. */
+	readonly closeControl: (controlId: string) => Promise<ConversationActionResult>;
 	/** Takes a queued message back to edit it, which then waits in the input box. */
 	readonly editQueued: (messageId: string) => Promise<ConversationActionResult>;
 	readonly removeQueued: (messageId: string) => Promise<ConversationActionResult>;

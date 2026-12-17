@@ -241,6 +241,8 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.composer.mentions': '@ files in two batches',
 	'agentConversationPreview.scenario.composer.modelChanged': 'Model changes',
 	'agentConversationPreview.scenario.composer.modelFailed': 'Model change fails',
+	'agentConversationPreview.scenario.composer.modelListElsewhere':
+		'Model list open in the terminal',
 	'agentConversationPreview.scenario.composer.modeInTurn': 'Busy: modes to change to',
 	'agentConversationPreview.scenario.composer.modeStopped': 'Mode change stops partway',
 	'agentConversationPreview.scenario.composer.noModelList': 'No model list',

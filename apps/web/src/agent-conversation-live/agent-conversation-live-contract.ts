@@ -70,6 +70,12 @@ export type LiveInterfaceIntent =
 	| { readonly kind: 'compact' }
 	/** Goes round the Agent's modes until its screen names this one. */
 	| { readonly kind: 'mode'; readonly mode: LiveInterfaceMode }
+	/** Opens the Agent's own list of its models, which takes every key until it closes. */
+	| { readonly kind: 'open-models' }
+	/** Closes that list as it is. */
+	| { readonly kind: 'close-models' }
+	/** Chooses a model the open list shows, at one of its efforts; null for the effort the list puts it at. */
+	| { readonly kind: 'choose-model'; readonly label: string; readonly effort: string | null }
 	/** Chooses an option of the question the Agent asks, which answers it. */
 	| {
 			readonly kind: 'answer';
@@ -126,17 +132,45 @@ export interface LiveInterfaceSubagentRequest {
 	readonly call: string;
 }
 
+/** One model in the Agent's list of them. */
+interface LiveInterfaceModel {
+	readonly label: string;
+	/** The Agent's own words for it; null where it gives none. */
+	readonly description: string | null;
+	/** Whether the Agent answers with it now. */
+	readonly current: boolean;
+	/** Whether the list's marker is at it. */
+	readonly marked: boolean;
+}
+
+/** The Agent's own list of its models while it is open, as its screen shows it. */
+export interface LiveInterfaceModels {
+	readonly choices: readonly LiveInterfaceModel[];
+	/** Whether the Agent has more models than its window shows. */
+	readonly more: boolean;
+	/** The efforts the marked model can think with, in the Agent's order; empty where it has none. */
+	readonly efforts: readonly string[];
+	/** The one of them the list puts the marked model at; null where it has none. */
+	readonly effort: string | null;
+	/** Whether a choice is also saved to the Agent's settings. */
+	readonly writesSettings: boolean;
+}
+
 /** What the Agent's screen shows, read whole. */
 export type LiveInterfaceSurface =
 	/** The input box, with what the screen shows around it. */
 	| {
 			readonly kind: 'main';
+			/** Whether a turn is under way, which what only the background still does is not. */
+			readonly busy: boolean;
 			/** What a subagent waits for the person to approve; null where none does. */
 			readonly subagent: LiveInterfaceSubagentRequest | null;
 			/** The mode the Agent works in; null where the screen names none, as a narrow one. */
 			readonly mode: LiveInterfaceMode | null;
 			/** The model the Agent answers with, as drawn; null where the screen names none. */
 			readonly model: string | null;
+			/** The Agent's list of its models while it is open; null while it is not. */
+			readonly models: LiveInterfaceModels | null;
 	  }
 	| {
 			readonly kind: 'dialog';
@@ -273,6 +307,12 @@ export interface LiveTerminalActions {
 	sendQueuedNow(messageId: string): Promise<LiveActResult>;
 	/** Changes one of the settings the conversation's controls show to one of its options. */
 	setControl(controlId: string, optionId: string): Promise<LiveControlResult>;
+	/** Opens the Agent's own list of a setting's values, done once the control has it. */
+	openControl(controlId: string): Promise<LiveActResult>;
+	/** Closes that list as it is, wherever it was opened. */
+	closeControl(controlId: string): Promise<LiveActResult>;
+	/** Leaves the list open for the person, who goes on choosing in the terminal. */
+	leaveControlToTerminal(): void;
 	/** Answers the request with this id while the Agent's screen still shows it. */
 	answer(answer: PendingAnswer): Promise<LiveAnswerResult>;
 	/** Takes the way out the Agent's screen offers instead of an answer. */

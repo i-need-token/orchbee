@@ -40,6 +40,8 @@ interface ConversationHeaderProps {
 	readonly conversation: AgentConversation;
 	/** What the Agent is doing now; null for a record, which tells nothing of it. */
 	readonly activity: ConversationActivity | null;
+	/** Whether something waits for the person, which says more than what the Agent does meanwhile. */
+	readonly waiting: boolean;
 	/** For a subagent's conversation, the way back, which stands in place of the title. */
 	readonly trail: ConversationTrail | null;
 	readonly findOpen: boolean;
@@ -156,13 +158,14 @@ export const ConversationHeader = memo(function ConversationHeader({
 	switchToTerminal,
 	touch,
 	trail,
+	waiting,
 }: ConversationHeaderProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const messages = agentConversationNavigationMessages;
 	const title = conversationTitle(conversation);
 	const keys = (action: ConversationShortcutAction): string | null =>
 		conversationShortcutKeys(action, platform);
-	const state = activity === null ? null : STATES[activity.state];
+	const state = activity === null ? null : STATES[waiting ? 'waiting' : activity.state];
 	const pullRequest = conversation.pullRequest;
 	const followPullRequest = (event: MouseEvent<HTMLAnchorElement>): void => {
 		event.preventDefault();

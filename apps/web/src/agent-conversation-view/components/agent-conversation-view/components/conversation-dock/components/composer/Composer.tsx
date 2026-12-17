@@ -51,6 +51,7 @@ import { AttachmentStrip } from './components/attachment-strip/AttachmentStrip';
 import { ComposerInput } from './components/composer-input/ComposerInput';
 import { ComposerNotes } from './components/composer-notes/ComposerNotes';
 import { ControlBar } from './components/control-bar/ControlBar';
+import type { ControlListActions } from './components/control-bar/types/shown-control';
 import { QueueList, type QueueWork } from './components/queue-list/QueueList';
 import { SendControls } from './components/send-controls/SendControls';
 import { SuggestionMenu } from './components/suggestion-menu/SuggestionMenu';
@@ -484,6 +485,26 @@ export const Composer = memo(function Composer({
 			.then(settle)
 			.catch(() => settle({ kind: 'failed', reason: null }));
 	});
+	const closeList = useMemoizedFn((control: ConversationControl) => {
+		const { closeControl } = actions;
+		if (closeControl === undefined) return;
+		const failed = (reason: string | null): void =>
+			note(failure(intl, intl.formatMessage(messages.modelListCloseFailed), reason));
+		closeControl(control.id)
+			.then((result) => {
+				if (result.kind === 'failed') failed(result.reason);
+			})
+			.catch(() => failed(null));
+	});
+	const controlList = useMemo((): ControlListActions | null => {
+		const { closeControl, openControl } = actions;
+		if (closeControl === undefined || openControl === undefined) return null;
+		return { close: closeList, open: (control) => openControl(control.id) };
+	}, [actions, closeList]);
+	// The Agent's list takes the keys of whatever opened it, so one opened elsewhere is worth a word.
+	const strayList = controls.find(
+		({ list }) => list !== null && list !== 'closed' && list.openedElsewhere,
+	);
 	const chooseAutoAllow = useMemoizedFn((choice: ConversationAutoAllow) => {
 		const { setAutoAllow } = actions;
 		if (setAutoAllow === undefined) return;
@@ -646,6 +667,16 @@ export const Composer = memo(function Composer({
 				<ComposerNotes
 					clock={host.clock}
 					notes={notes}
+					openList={
+						strayList === undefined
+							? null
+							: {
+									close: controlList === null ? null : () => closeList(strayList),
+									text: intl.formatMessage(messages.modelListOpenElsewhere, {
+										agent: agentName(intl, source),
+									}),
+								}
+					}
 					stoppedQueue={stoppedQueue === 'shown' ? shownQueue.length : 0}
 					stoppingSince={busy ? stopRequest.since : null}
 					waitingFiles={attachments.waiting}
@@ -714,6 +745,7 @@ export const Composer = memo(function Composer({
 							autoAllow={autoAllow}
 							autoAllowPending={autoAllowPending}
 							controls={controls}
+							list={controlList}
 							now={host.now}
 							source={source}
 							switching={switching}

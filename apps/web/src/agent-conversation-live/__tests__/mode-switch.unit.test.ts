@@ -53,7 +53,14 @@ function opened(
 	const shows = (shown: LiveInterfaceMode): void =>
 		feed.setInterface({
 			kind: 'read',
-			surface: { kind: 'main', mode: shown, model: null, subagent: null },
+			surface: {
+				busy: ending !== 'completed',
+				kind: 'main',
+				mode: shown,
+				model: null,
+				models: null,
+				subagent: null,
+			},
 		});
 	shows(mode);
 	const control = () => feed.current().controls.find(({ id }) => id === 'mode');

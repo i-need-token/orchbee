@@ -15,6 +15,7 @@ import type {
 	LiveSendResult,
 	LiveTerminalActions,
 } from './agent-conversation-live-contract';
+import { LiveWaits } from './LiveWaits';
 
 /**
  * How long a message the Agent took may go without its copy in the record once the Agent is idle,
@@ -165,8 +166,8 @@ export class LiveTerminal implements Pick<
 	 * null otherwise. Until the Agent's state next changes, that turn is under way, not cut short.
 	 */
 	#startedBy: string | null = null;
-	/** What waits to see the Agent start on something, told whenever it may have. */
-	readonly #startWaits = new Set<() => void>();
+	/** What waits to see the Agent start on something. */
+	readonly #starts = new LiveWaits();
 	/** Stops whose outcome was not seen, each answered once the Agent no longer works. */
 	readonly #stops = new Set<() => void>();
 	#sweep: ReturnType<typeof setTimeout> | null = null;
@@ -294,7 +295,7 @@ export class LiveTerminal implements Pick<
 		this.#startedBy = null;
 		this.#idleSince = activity === 'idle' ? (this.#idleSince ?? Date.now()) : null;
 		if (!busy(activity)) this.#answerStops();
-		for (const told of this.#startWaits) told();
+		this.#starts.look();
 		this.#schedule();
 	}
 
@@ -349,7 +350,7 @@ export class LiveTerminal implements Pick<
 		if (this.#sweep !== null) clearTimeout(this.#sweep);
 		this.#sweep = null;
 		this.#answerStops();
-		for (const told of this.#startWaits) told();
+		this.#starts.end();
 	}
 
 	/** Shows `text` where it goes in the conversation at once, as on its way to the Agent. */
@@ -372,19 +373,7 @@ export class LiveTerminal implements Pick<
 
 	/** Whether the Agent starts on `sent` soon, which it does once it works or recorded it. */
 	#startsOn(sent: Outgoing): Promise<boolean> {
-		return new Promise((resolve) => {
-			const settle = (): void => {
-				clearTimeout(timer);
-				this.#startWaits.delete(look);
-				resolve(sent.recorded || busy(this.#activity));
-			};
-			const look = (): void => {
-				if (this.#disposed || sent.recorded || busy(this.#activity)) settle();
-			};
-			const timer = setTimeout(settle, START_MS);
-			this.#startWaits.add(look);
-			look();
-		});
+		return this.#starts.until(() => sent.recorded || busy(this.#activity), START_MS);
 	}
 
 	#delivered(sent: Outgoing): void {
@@ -405,7 +394,7 @@ export class LiveTerminal implements Pick<
 		sent.recorded = true;
 		this.#messages = this.#messages.filter((one) => one !== sent);
 		if (sent.place === 'turn' && !busy(this.#activity)) this.#startedBy = copy;
-		for (const told of this.#startWaits) told();
+		this.#starts.look();
 	}
 
 	#remove(sent: Outgoing): void {

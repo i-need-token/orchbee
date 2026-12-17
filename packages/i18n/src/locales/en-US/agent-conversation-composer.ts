@@ -49,6 +49,7 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.control.mode': 'Mode',
 	'agentConversationComposer.control.model': 'Model',
 	'agentConversationComposer.control.more': 'More',
+	'agentConversationComposer.control.moreInTerminal': 'Choose others in the terminal…',
 	'agentConversationComposer.control.original': '({original})',
 	'agentConversationComposer.control.permissions': 'Permissions',
 	'agentConversationComposer.control.stopped': 'Didn’t change to {value}; stopped at {stopped}',
@@ -100,6 +101,12 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.mode.sandboxAutoDescription': 'Works on its own inside a sandbox',
 	'agentConversationComposer.mode.workspaceAutoDescription':
 		'Works in the workspace without asking; asks before going outside it or online',
+	'agentConversationComposer.modelList.close': 'Close the list',
+	'agentConversationComposer.modelList.closeFailed': 'Didn’t close the model list',
+	'agentConversationComposer.modelList.openElsewhere':
+		'{agent}’s model list is open in the terminal',
+	'agentConversationComposer.modelList.openFailed': 'Couldn’t open the model list',
+	'agentConversationComposer.modelList.opening': 'Reading the models…',
 	'agentConversationComposer.notSent': 'Not sent; your message is back in the box',
 	'agentConversationComposer.option.afterTurn': 'After this turn',
 	'agentConversationComposer.option.fromNextMessage':

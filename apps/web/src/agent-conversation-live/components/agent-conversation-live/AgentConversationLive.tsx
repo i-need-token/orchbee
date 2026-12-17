@@ -14,6 +14,7 @@ import {
 } from '../../../agent-conversation-view';
 import type {
 	AgentConversationLiveProps,
+	LiveActResult,
 	LiveAnswerResult,
 	LiveConversationDraft,
 	LiveConversationFeed,
@@ -72,14 +73,13 @@ function terminalActions(
 		if (reason === 'unknown-screen') showTerminal?.();
 		return intl.formatMessage(REFUSALS[reason]);
 	};
-	const answered = (result: LiveAnswerResult): AnswerResult => {
-		if (result.kind === 'done') return DONE;
-		return result.kind === 'unconfirmed'
-			? UNCONFIRMED
-			: { kind: 'failed', reason: refusal(result.reason) };
-	};
+	const acted = (result: LiveActResult): ConversationActionResult =>
+		result.kind === 'done' ? DONE : { kind: 'failed', reason: refusal(result.reason) };
+	const answered = (result: LiveAnswerResult): AnswerResult =>
+		result.kind === 'unconfirmed' ? UNCONFIRMED : acted(result);
 	return {
 		answer: async (answer) => answered(await terminal.answer(answer)),
+		closeControl: async (controlId) => acted(await terminal.closeControl(controlId)),
 		compact: async () => {
 			const result = await terminal.compact();
 			switch (result.kind) {
@@ -92,6 +92,7 @@ function terminalActions(
 			}
 		},
 		dismiss: async (requestId) => answered(await terminal.dismiss(requestId)),
+		openControl: async (controlId) => acted(await terminal.openControl(controlId)),
 		readDraft: () => Promise.resolve(draft.read()),
 		send: async (message) => {
 			// The input box puts a message that is not sent back into the draft.
@@ -106,10 +107,7 @@ function terminalActions(
 					return { kind: 'failed', reason: refusal(result.reason) };
 			}
 		},
-		sendQueuedNow: async (messageId) => {
-			const result = await terminal.sendQueuedNow(messageId);
-			return result.kind === 'done' ? DONE : { kind: 'failed', reason: refusal(result.reason) };
-		},
+		sendQueuedNow: async (messageId) => acted(await terminal.sendQueuedNow(messageId)),
 		setControl: async (controlId, optionId) => {
 			const result = await terminal.setControl(controlId, optionId);
 			switch (result.kind) {
@@ -133,6 +131,8 @@ function terminalActions(
 			};
 		},
 		switchToTerminal: () => {
+			// What the Agent's list has open for a menu here goes on in the terminal.
+			terminal.leaveControlToTerminal();
 			switchToTerminal();
 			return Promise.resolve(DONE);
 		},

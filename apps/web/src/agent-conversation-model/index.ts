@@ -48,6 +48,7 @@ export type {
 	ConversationAutoAllow,
 	ConversationCapabilities,
 	ConversationControl,
+	ConversationControlList,
 	ConversationControlOption,
 	ConversationOptionUnavailable,
 	ConversationSendMode,

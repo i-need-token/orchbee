@@ -33,9 +33,11 @@ function surfaceOf(surface: AgentSurface): LiveInterfaceSurface {
 	switch (surface.kind) {
 		case 'main':
 			return {
+				busy: surface.busy,
 				kind: 'main',
 				mode: surface.mode,
 				model: surface.model,
+				models: surface.models,
 				subagent: surface.subagent,
 			};
 		case 'dialog':

@@ -5,11 +5,14 @@ import type {
 	ConversationSettingChange,
 } from '../agent-conversation-model';
 import type {
+	LiveActResult,
 	LiveControlResult,
 	LiveInterfaceAct,
 	LiveInterfaceMode,
 	LiveInterfaceReading,
 } from './agent-conversation-live-contract';
+import type { LiveModelList } from './LiveModelList';
+import { LiveWaits } from './LiveWaits';
 
 /** A setting the Agent's screen names. */
 type Setting = ConversationSettingChange['category'];
@@ -29,10 +32,10 @@ const FREEDOM: Readonly<Record<LiveInterfaceMode, number>> = {
 /** How long the Session's reading may lag behind the screen a switch ended on. */
 const READING_MS = 1_000;
 
-const DONE: LiveControlResult = { kind: 'done' };
+const DONE: LiveActResult = { kind: 'done' };
 const NOT_OFFERED: LiveControlResult = { kind: 'not-offered' };
-const BUSY: LiveControlResult = { kind: 'refused', reason: 'busy' };
-const STATE_CHANGED: LiveControlResult = { kind: 'refused', reason: 'state-changed' };
+const BUSY: LiveActResult = { kind: 'refused', reason: 'busy' };
+const STATE_CHANGED: LiveActResult = { kind: 'refused', reason: 'state-changed' };
 
 /**
  * Whether the mode key, on its way between two modes, passes one in which the Agent asks less than in
@@ -47,9 +50,9 @@ function passesFreer(from: LiveInterfaceMode, to: LiveInterfaceMode): boolean {
 
 /**
  * The settings of the Agent that its screen names, and the person's changes of them, which Orchbee
- * makes there with the Agent's own key: Antigravity CLI's mode, and its model, which only its terminal
- * changes. What shows is always what the screen names, so a switch that stopped partway shows the
- * mode it left the Agent in.
+ * makes there with the Agent's own keys: Antigravity CLI's mode, and its model, from the Agent's own
+ * list. What shows is always what the screen names, so a switch that stopped partway shows the mode it
+ * left the Agent in.
  */
 export class LiveControls {
 	readonly #act: LiveInterfaceAct;
@@ -61,6 +64,7 @@ export class LiveControls {
 	#lacksAuto = false;
 	#mode: LiveInterfaceMode | null = null;
 	#model: string | null = null;
+	readonly #models: LiveModelList;
 	/** The value last told of each setting, which a switch changes only once it is over. */
 	readonly #noted = new Map<Setting, string>();
 	readonly #settingChanged: SettingChanged;
@@ -70,12 +74,14 @@ export class LiveControls {
 		key: '',
 	};
 	#switching = false;
-	/** Looks whether the screen shows the mode a switch waits for; null while none waits. */
-	#look: (() => void) | null = null;
+	/** What waits to see the screen name the mode a switch ended on. */
+	readonly #waits = new LiveWaits();
 
-	constructor(act: LiveInterfaceAct, changed: () => void, settingChanged: SettingChanged) {
-		this.#act = act;
+	/** `models` is the Agent's list of its models, through which the switches of its mode go. */
+	constructor(models: LiveModelList, changed: () => void, settingChanged: SettingChanged) {
+		this.#act = models.act;
 		this.#changed = changed;
+		this.#models = models;
 		this.#settingChanged = settingChanged;
 	}
 
@@ -88,9 +94,11 @@ export class LiveControls {
 				break;
 			case 'read':
 				if (reading.surface.kind === 'main') {
-					this.#asks = reading.surface.subagent !== null;
-					this.#mode = reading.surface.mode;
-					this.#model = reading.surface.model;
+					const { mode, model, models, subagent } = reading.surface;
+					this.#asks = subagent !== null;
+					// In a low window the open list of models pushes the line that names both off the screen.
+					if (mode !== null || models === null) this.#mode = mode;
+					if (model !== null || models === null) this.#model = model;
 				} else {
 					this.#asks = true;
 				}
@@ -99,20 +107,28 @@ export class LiveControls {
 			case 'unknown':
 				return;
 		}
-		this.#look?.();
+		this.#waits.look();
 		this.#note();
 	}
 
 	/** The settings the screen names, with what can be chosen while a turn runs or not. */
 	controls(turnRuns: boolean): readonly ConversationControl[] {
-		const state = [this.#mode, this.#model, this.#asks, this.#lacksAuto, this.#switching, turnRuns];
-		const key = JSON.stringify(state);
+		const key = JSON.stringify([
+			this.#mode,
+			this.#model,
+			this.#models.shown(),
+			this.#asks,
+			this.#lacksAuto,
+			this.#switching,
+			turnRuns,
+		]);
 		if (key !== this.#shown.key) this.#shown = { controls: this.#build(turnRuns), key };
 		return this.#shown.controls;
 	}
 
-	/** Switches the Agent's mode, done once its screen names the new one. */
+	/** Changes the Agent's model or its mode, done once its screen names the new one. */
 	async choose(controlId: string, optionId: string): Promise<LiveControlResult> {
+		if (controlId === 'model') return this.#models.choose(optionId);
 		const wanted = MODES.find((mode) => mode === optionId);
 		const before = this.#mode;
 		if (controlId !== 'mode' || wanted === undefined || before === null) return STATE_CHANGED;
@@ -122,7 +138,9 @@ export class LiveControls {
 		const outcome = await this.#act({ kind: 'mode', mode: wanted });
 		const refusal = outcome.kind === 'refused' ? outcome.reason : null;
 		// A turn under way refuses before the first key, so there is nothing to wait for.
-		if (refusal !== 'turn-running' && !this.#disposed) await this.#shows(wanted);
+		if (refusal !== 'turn-running') {
+			await this.#waits.until(() => this.#mode === wanted, READING_MS);
+		}
 		if (this.#disposed) return refusal === null ? DONE : { kind: 'refused', reason: refusal };
 		const after = this.#mode;
 		const missing = wanted === 'auto' && refusal === 'unsupported' && after !== wanted;
@@ -138,24 +156,18 @@ export class LiveControls {
 		return { freer: FREEDOM[after] > FREEDOM[before], kind: 'stopped', optionId: after, reason };
 	}
 
-	dispose(): void {
-		this.#disposed = true;
+	/** Opens the Agent's own list of a setting's values, which its model has. */
+	openList(controlId: string): Promise<LiveActResult> {
+		return controlId === 'model' ? this.#models.open() : Promise.resolve(STATE_CHANGED);
 	}
 
-	/** Waits until the screen shows `mode`, or for as long as its reading may lag behind it. */
-	#shows(mode: LiveInterfaceMode): Promise<void> {
-		return new Promise((resolve) => {
-			const settle = (): void => {
-				clearTimeout(timer);
-				this.#look = null;
-				resolve();
-			};
-			const timer = setTimeout(settle, READING_MS);
-			this.#look = (): void => {
-				if (this.#mode === mode) settle();
-			};
-			this.#look();
-		});
+	closeList(controlId: string): Promise<LiveActResult> {
+		return controlId === 'model' ? this.#models.close() : Promise.resolve(STATE_CHANGED);
+	}
+
+	dispose(): void {
+		this.#disposed = true;
+		this.#waits.end();
 	}
 
 	/** Tells of each setting that changed since it was last told, but not of the modes a switch passes. */
@@ -181,26 +193,29 @@ export class LiveControls {
 
 	#build(turnRuns: boolean): readonly ConversationControl[] {
 		const controls: ConversationControl[] = [];
-		if (this.#model !== null) {
+		const list = this.#models.shown();
+		const model = this.#model ?? this.#models.current();
+		if (model !== null) {
 			controls.push({
 				category: 'model',
-				current: { kind: 'other', name: this.#model },
+				current: { kind: 'other', name: model },
 				groupLabel: null,
 				id: 'model',
+				list,
 				lockedReason: null,
-				// The Agent lists its models only in its terminal.
 				options: null,
-				state: 'ready',
+				state: this.#asks && list === 'closed' ? 'waiting' : 'ready',
 			});
 		}
 		if (this.#mode !== null) {
-			let state: ConversationControl['state'] = this.#asks ? 'locked' : 'ready';
+			let state: ConversationControl['state'] = this.#asks ? 'waiting' : 'ready';
 			if (this.#switching) state = 'switching';
 			controls.push({
 				category: 'mode',
 				current: { kind: 'option', optionId: this.#mode },
 				groupLabel: null,
 				id: 'mode',
+				list: null,
 				lockedReason: null,
 				options: MODES.map(
 					(mode): ConversationControlOption => ({

@@ -468,6 +468,7 @@ export function AgentConversationView({
 				switchToTerminal={switchToTerminal}
 				touch={touch}
 				trail={trail}
+				waiting={shown.pending.length > 0 || island?.kind === 'waiting'}
 				onFind={find.show}
 				onNextMessage={nextMessage}
 				onPreviousMessage={previousMessage}
