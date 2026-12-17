@@ -82,6 +82,8 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 		snapshot,
 		size,
 		horizontalTrackRef,
+		horizontalScrollOffset,
+		horizontalClipWidth,
 		items,
 		horizontalAnimationRuntimeRef,
 		menu,
@@ -221,8 +223,12 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 	// a drag. The drag context can expand that width to the right, but moving the
 	// logical last tab left cannot pull the new-tab button inward.
 	const newTabButtonTrailingEdge = calculateHorizontalTabStripTrailingEdge({
-		idealTrailingEdge: (idealTrailingBounds?.x ?? 0) + (idealTrailingBounds?.width ?? 0),
-		paintedTrailingEdge: (paintedTrailingBounds?.x ?? 0) + (paintedTrailingBounds?.width ?? 0),
+		idealTrailingEdge:
+			(idealTrailingBounds?.x ?? 0) + (idealTrailingBounds?.width ?? 0) - horizontalScrollOffset,
+		paintedTrailingEdge:
+			(paintedTrailingBounds?.x ?? 0) +
+			(paintedTrailingBounds?.width ?? 0) -
+			horizontalScrollOffset,
 		dragTrailingEdge:
 			dragPresentation && drag
 				? dragPresentation.left - drag.dragAreaBounds.left + dragPresentation.width
@@ -311,229 +317,253 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 					)}
 				</div>
 			) : null}
-			{snapshot.groups.map((group) => {
-				const groupHeaderDragged =
-					dragPresentation?.views.some(
-						(candidate) => candidate.kind === 'group' && candidate.id === `group:${group.id}`,
-					) === true;
-				if (groupHeaderDragged) return null;
-				const groupItemIndex = items.findIndex(
-					(item) => item.type === 'group' && item.group.id === group.id,
-				);
-				const groupTabIndices = items
-					.map((item, index) => (item.type === 'tab' && item.tab.group === group.id ? index : -1))
-					.filter((index) => index !== -1);
-				if (
-					!horizontalLayout ||
-					groupItemIndex < 0 ||
-					groupTabIndices.length === 0 ||
-					(group.collapsed &&
-						groupTabIndices.every(
-							(index) =>
-								!horizontalAnimationRuntimeRef.current?.getSlot(requireDefined(items[index]).id)
-									?.animating &&
-								(paintedHorizontalBounds(index)?.width ?? 0) <=
-									DEFAULT_TAB_STYLE_METRICS.tabOverlap,
-						))
-				)
-					return null;
-				const start = paintedHorizontalBounds(groupItemIndex)?.x ?? 0;
-				const last = paintedHorizontalBounds(requireDefined(groupTabIndices.at(-1)));
-				if (!last) return null;
-				const underline = calculateHorizontalTabGroupUnderlineBounds({
-					leadingHeaderX: start,
-					trailingTabX: last.x,
-					trailingTabWidth: last.width,
-				});
-				return (
-					<span
-						key={group.id}
-						className={styles['ct-group-underline']}
-						data-group-underline-id={group.id}
-						style={
-							{
-								'--ob-comp-tab-strip-inline-start': `${underline.x}px`,
-								'--ob-comp-tab-strip-inline-size': `${underline.width}px`,
-								'--ob-comp-tab-strip-runtime-layer': calculateTabContainerZValue({
-									kind: 'group-underline',
-								}),
-								'--ob-comp-tab-strip-group-color': GROUP_COLORS[group.color],
-							} satisfies CSSProperties
-						}
-					/>
-				);
-			})}
-			{items.map((item, index) => {
-				const bounds = paintedHorizontalBounds(index) ?? {
-					x: 0,
-					width: 0,
-					y: 0,
-					height: LAYOUT_CONSTANTS.tabStripHeight,
-				};
-				const draggedViewId = item.type === 'group' ? `group:${item.group.id}` : item.tab.id;
-				const draggedView = draggedViewById.get(draggedViewId);
-				const renderedBounds =
-					draggedView && dragPresentation && drag
-						? {
-								x: dragPresentation.left + draggedView.x,
-								y: drag.dragAreaBounds.top + draggedView.y,
-								width: draggedView.width,
-								height: draggedView.height,
-							}
-						: bounds;
-				if (item.type === 'group') {
-					const activeGroupHeader =
-						item.group.collapsed &&
-						snapshot.tabs.some(
-							(tab) => tab.id === snapshot.activeTabId && tab.group === item.group.id,
-						);
-					return (
-						<div
-							key={item.id}
-							className={joinClassNames(
-								styles['ct-horizontal-item'],
-								styles['ct-horizontal-group'],
-							)}
-							data-horizontal-item=''
-							style={{
-								'--ob-comp-tab-strip-inline-start': `${renderedBounds.x}px`,
-								'--ob-comp-tab-strip-block-start': `${renderedBounds.y}px`,
-								'--ob-comp-tab-strip-inline-size': `${renderedBounds.width}px`,
-								'--ob-comp-tab-strip-runtime-layer': draggedView
-									? calculateTabContainerZValue({ kind: 'group-header', active: true })
-									: calculateTabContainerZValue({
-											kind: 'group-header',
-											active: activeGroupHeader,
-										}),
-							}}
-							data-drag-source={Boolean(draggedView) || undefined}
-							data-horizontal-drag-view={draggedView?.kind}
-							data-source={draggedView?.id === dragPresentation?.sourceVisualId || undefined}
-							data-compacting={
-								(draggedView !== undefined &&
-									(drag?.dragStartAnimationProgress ?? 1) < 1 &&
-									draggedView.initialOffsetX !== 0) ||
-								undefined
-							}
-							data-drag-settling={(Boolean(draggedView) && drag?.settling) || undefined}
-							data-slot-animating={
-								horizontalAnimationRuntimeRef.current?.getSlot(item.id)?.animating || undefined
-							}
-						>
-							<GroupHeader
-								group={item.group}
-								tabs={snapshot.tabs.filter((tab) => tab.group === item.group.id)}
-								activeTabId={
-									draggedView && !dragPresentation?.compactGroupHeaderDrag
-										? null
-										: snapshot.activeTabId
-								}
-								orientation={orientation}
-								collapsedStrip={false}
-								onToggle={(source) => toggleGroupFromHeader(item.group.id, source)}
-								onPointerDown={(event) => onGroupPointerDown(event, item.group)}
-								onKeyDown={(event) => onGroupKeyDown(event, item.group.id)}
-								onContextMenu={(event) => {
-									openGroupEditor(item.group.id, event.clientX, event.clientY);
-								}}
-								onMouseEnter={(event) => onGroupMouseEnter(event, item.group.id)}
-								onMouseLeave={clearHover}
-								tabIndex={rovingFocusKey === `group:${item.group.id}` ? 0 : -1}
-								showHoverCard={showGroupHoverCards}
-								frameCondensed={horizontalFrameCondensed}
-								dragging={Boolean(drag?.started || draggedView)}
-							/>
-						</div>
-					);
+			{/* The items scroll inside a clip that, while they overflow, ends where the controls begin. */}
+			<div
+				className={styles['ct-horizontal-viewport']}
+				data-horizontal-viewport=''
+				style={
+					{
+						'--ob-comp-tab-strip-inline-size':
+							horizontalClipWidth === null ? '100%' : `${horizontalClipWidth}px`,
+					} satisfies CSSProperties
 				}
-				const dragging = Boolean(drag?.started && drag.tabIds.includes(item.tab.id));
-				const tabContext = tabButtonContext(item.tab, snapshot, hoveredTabId);
-				const slotState = horizontalAnimationRuntimeRef.current?.getSlot(item.id);
-				const hiddenByCollapsedGroup =
-					Boolean(tabContext.group?.collapsed) &&
-					item.tab.group !== expandedHeaderDragGroupId &&
-					!slotState?.animating &&
-					bounds.width <= DEFAULT_TAB_STYLE_METRICS.tabOverlap;
-				const zIndex = dragging
-					? calculateTabContainerZValue({ kind: 'group-header', active: true })
-					: calculateTabContainerZValue({
-							kind: 'tab',
-							active: tabContext.active,
-							selected: tabContext.selected,
-							hovering: tabContext.hoveredByStrip,
-							hoverAnimationValue: tabContext.hoveredByStrip ? 1 : 0,
+			>
+				<div
+					className={styles['ct-horizontal-scroller']}
+					data-horizontal-scroller=''
+					style={
+						{
+							'--ob-comp-tab-strip-inline-start': `${-horizontalScrollOffset}px`,
+						} satisfies CSSProperties
+					}
+				>
+					{snapshot.groups.map((group) => {
+						const groupHeaderDragged =
+							dragPresentation?.views.some(
+								(candidate) => candidate.kind === 'group' && candidate.id === `group:${group.id}`,
+							) === true;
+						if (groupHeaderDragged) return null;
+						const groupItemIndex = items.findIndex(
+							(item) => item.type === 'group' && item.group.id === group.id,
+						);
+						const groupTabIndices = items
+							.map((item, index) =>
+								item.type === 'tab' && item.tab.group === group.id ? index : -1,
+							)
+							.filter((index) => index !== -1);
+						if (
+							!horizontalLayout ||
+							groupItemIndex < 0 ||
+							groupTabIndices.length === 0 ||
+							(group.collapsed &&
+								groupTabIndices.every(
+									(index) =>
+										!horizontalAnimationRuntimeRef.current?.getSlot(requireDefined(items[index]).id)
+											?.animating &&
+										(paintedHorizontalBounds(index)?.width ?? 0) <=
+											DEFAULT_TAB_STYLE_METRICS.tabOverlap,
+								))
+						)
+							return null;
+						const start = paintedHorizontalBounds(groupItemIndex)?.x ?? 0;
+						const last = paintedHorizontalBounds(requireDefined(groupTabIndices.at(-1)));
+						if (!last) return null;
+						const underline = calculateHorizontalTabGroupUnderlineBounds({
+							leadingHeaderX: start,
+							trailingTabX: last.x,
+							trailingTabWidth: last.width,
 						});
-				return (
-					<div
-						key={item.id}
-						className={styles['ct-horizontal-item']}
-						data-horizontal-item=''
-						style={{
-							'--ob-comp-tab-strip-inline-start': `${renderedBounds.x}px`,
-							'--ob-comp-tab-strip-block-start': `${renderedBounds.y}px`,
-							'--ob-comp-tab-strip-inline-size': `${renderedBounds.width}px`,
-							'--ob-comp-tab-strip-runtime-layer': zIndex,
-						}}
-						data-group-collapsed-hidden={(hiddenByCollapsedGroup && !draggedView) || undefined}
-						aria-hidden={(hiddenByCollapsedGroup && !draggedView) || undefined}
-						data-drag-source={dragging || undefined}
-						data-horizontal-drag-view={draggedView?.kind}
-						data-source={draggedView?.id === dragPresentation?.sourceVisualId || undefined}
-						data-compacting={
-							(draggedView !== undefined &&
-								(drag?.dragStartAnimationProgress ?? 1) < 1 &&
-								draggedView.initialOffsetX !== 0) ||
-							undefined
+						return (
+							<span
+								key={group.id}
+								className={styles['ct-group-underline']}
+								data-group-underline-id={group.id}
+								style={
+									{
+										'--ob-comp-tab-strip-inline-start': `${underline.x}px`,
+										'--ob-comp-tab-strip-inline-size': `${underline.width}px`,
+										'--ob-comp-tab-strip-runtime-layer': calculateTabContainerZValue({
+											kind: 'group-underline',
+										}),
+										'--ob-comp-tab-strip-group-color': GROUP_COLORS[group.color],
+									} satisfies CSSProperties
+								}
+							/>
+						);
+					})}
+					{items.map((item, index) => {
+						const bounds = paintedHorizontalBounds(index) ?? {
+							x: 0,
+							width: 0,
+							y: 0,
+							height: LAYOUT_CONSTANTS.tabStripHeight,
+						};
+						const draggedViewId = item.type === 'group' ? `group:${item.group.id}` : item.tab.id;
+						const draggedView = draggedViewById.get(draggedViewId);
+						const renderedBounds =
+							draggedView && dragPresentation && drag
+								? {
+										x: dragPresentation.left + draggedView.x,
+										y: drag.dragAreaBounds.top + draggedView.y,
+										width: draggedView.width,
+										height: draggedView.height,
+									}
+								: bounds;
+						if (item.type === 'group') {
+							const activeGroupHeader =
+								item.group.collapsed &&
+								snapshot.tabs.some(
+									(tab) => tab.id === snapshot.activeTabId && tab.group === item.group.id,
+								);
+							return (
+								<div
+									key={item.id}
+									className={joinClassNames(
+										styles['ct-horizontal-item'],
+										styles['ct-horizontal-group'],
+									)}
+									data-horizontal-item=''
+									style={{
+										'--ob-comp-tab-strip-inline-start': `${renderedBounds.x}px`,
+										'--ob-comp-tab-strip-block-start': `${renderedBounds.y}px`,
+										'--ob-comp-tab-strip-inline-size': `${renderedBounds.width}px`,
+										'--ob-comp-tab-strip-runtime-layer': draggedView
+											? calculateTabContainerZValue({ kind: 'group-header', active: true })
+											: calculateTabContainerZValue({
+													kind: 'group-header',
+													active: activeGroupHeader,
+												}),
+									}}
+									data-drag-source={Boolean(draggedView) || undefined}
+									data-horizontal-drag-view={draggedView?.kind}
+									data-source={draggedView?.id === dragPresentation?.sourceVisualId || undefined}
+									data-compacting={
+										(draggedView !== undefined &&
+											(drag?.dragStartAnimationProgress ?? 1) < 1 &&
+											draggedView.initialOffsetX !== 0) ||
+										undefined
+									}
+									data-drag-settling={(Boolean(draggedView) && drag?.settling) || undefined}
+									data-slot-animating={
+										horizontalAnimationRuntimeRef.current?.getSlot(item.id)?.animating || undefined
+									}
+								>
+									<GroupHeader
+										group={item.group}
+										tabs={snapshot.tabs.filter((tab) => tab.group === item.group.id)}
+										activeTabId={
+											draggedView && !dragPresentation?.compactGroupHeaderDrag
+												? null
+												: snapshot.activeTabId
+										}
+										orientation={orientation}
+										collapsedStrip={false}
+										onToggle={(source) => toggleGroupFromHeader(item.group.id, source)}
+										onPointerDown={(event) => onGroupPointerDown(event, item.group)}
+										onKeyDown={(event) => onGroupKeyDown(event, item.group.id)}
+										onContextMenu={(event) => {
+											openGroupEditor(item.group.id, event.clientX, event.clientY);
+										}}
+										onMouseEnter={(event) => onGroupMouseEnter(event, item.group.id)}
+										onMouseLeave={clearHover}
+										tabIndex={rovingFocusKey === `group:${item.group.id}` ? 0 : -1}
+										showHoverCard={showGroupHoverCards}
+										frameCondensed={horizontalFrameCondensed}
+										dragging={Boolean(drag?.started || draggedView)}
+									/>
+								</div>
+							);
 						}
-						data-drag-settling={(Boolean(draggedView) && drag?.settling) || undefined}
-					>
-						<TabButton
-							active={tabContext.active}
-							selected={tabContext.selected}
-							group={tabContext.group}
-							tabPositionIndex={tabContext.tabPositionIndex}
-							tabCount={tabContext.tabCount}
-							hoveredByStrip={tabContext.hoveredByStrip}
-							hasPreviousTab={tabContext.hasPreviousTab}
-							previousGroup={tabContext.previousGroup}
-							previousActive={tabContext.previousActive}
-							previousSelected={tabContext.previousSelected}
-							previousTabHovered={tabContext.previousTabHovered}
-							hasNextTab={tabContext.hasNextTab}
-							nextGroup={tabContext.nextGroup}
-							nextActive={tabContext.nextActive}
-							nextSelected={tabContext.nextSelected}
-							nextTabHovered={tabContext.nextTabHovered}
-							identityIcon={identityIcons.get(item.tab.id)}
-							tab={item.tab}
-							statusAdornment={statusAdornments.get(item.tab.id)}
-							titleMark={titleMarks.get(item.tab.id)}
-							unsaved={unsavedTabIds.has(item.tab.id)}
-							width={renderedBounds.width}
-							orientation={orientation}
-							collapsed={false}
-							onPointerDown={onTabPointerDown}
-							onClose={closeTabFromButton}
-							onContextMenu={openTabContextMenu}
-							onMouseEnter={onTabMouseEnter}
-							onMouseLeave={clearHover}
-							onKeyDown={onTabKeyDown}
-							onKeyUp={onTabKeyUp}
-							tabIndex={rovingFocusKey === `tab:${item.tab.id}` ? 0 : -1}
-							touchUi={touchUi}
-							closeButtonAllowed
-							declutterEnabled={tabStripDeclutter}
-							titleTooltip={!showTabHoverCards}
-							frameCondensed={horizontalFrameCondensed}
-							dragging={dragging}
-							slotGroup={slotState?.group}
-							slotDragging={slotState?.dragging}
-							slotAnimating={slotState?.animating}
-							slotPinTransition={slotState?.pinTransition}
-						/>
-					</div>
-				);
-			})}
+						const dragging = Boolean(drag?.started && drag.tabIds.includes(item.tab.id));
+						const tabContext = tabButtonContext(item.tab, snapshot, hoveredTabId);
+						const slotState = horizontalAnimationRuntimeRef.current?.getSlot(item.id);
+						const hiddenByCollapsedGroup =
+							Boolean(tabContext.group?.collapsed) &&
+							item.tab.group !== expandedHeaderDragGroupId &&
+							!slotState?.animating &&
+							bounds.width <= DEFAULT_TAB_STYLE_METRICS.tabOverlap;
+						const zIndex = dragging
+							? calculateTabContainerZValue({ kind: 'group-header', active: true })
+							: calculateTabContainerZValue({
+									kind: 'tab',
+									active: tabContext.active,
+									selected: tabContext.selected,
+									hovering: tabContext.hoveredByStrip,
+									hoverAnimationValue: tabContext.hoveredByStrip ? 1 : 0,
+								});
+						return (
+							<div
+								key={item.id}
+								className={styles['ct-horizontal-item']}
+								data-horizontal-item=''
+								style={{
+									'--ob-comp-tab-strip-inline-start': `${renderedBounds.x}px`,
+									'--ob-comp-tab-strip-block-start': `${renderedBounds.y}px`,
+									'--ob-comp-tab-strip-inline-size': `${renderedBounds.width}px`,
+									'--ob-comp-tab-strip-runtime-layer': zIndex,
+								}}
+								data-group-collapsed-hidden={(hiddenByCollapsedGroup && !draggedView) || undefined}
+								aria-hidden={(hiddenByCollapsedGroup && !draggedView) || undefined}
+								data-drag-source={dragging || undefined}
+								data-horizontal-drag-view={draggedView?.kind}
+								data-source={draggedView?.id === dragPresentation?.sourceVisualId || undefined}
+								data-compacting={
+									(draggedView !== undefined &&
+										(drag?.dragStartAnimationProgress ?? 1) < 1 &&
+										draggedView.initialOffsetX !== 0) ||
+									undefined
+								}
+								data-drag-settling={(Boolean(draggedView) && drag?.settling) || undefined}
+							>
+								<TabButton
+									active={tabContext.active}
+									selected={tabContext.selected}
+									group={tabContext.group}
+									tabPositionIndex={tabContext.tabPositionIndex}
+									tabCount={tabContext.tabCount}
+									hoveredByStrip={tabContext.hoveredByStrip}
+									hasPreviousTab={tabContext.hasPreviousTab}
+									previousGroup={tabContext.previousGroup}
+									previousActive={tabContext.previousActive}
+									previousSelected={tabContext.previousSelected}
+									previousTabHovered={tabContext.previousTabHovered}
+									hasNextTab={tabContext.hasNextTab}
+									nextGroup={tabContext.nextGroup}
+									nextActive={tabContext.nextActive}
+									nextSelected={tabContext.nextSelected}
+									nextTabHovered={tabContext.nextTabHovered}
+									identityIcon={identityIcons.get(item.tab.id)}
+									tab={item.tab}
+									statusAdornment={statusAdornments.get(item.tab.id)}
+									titleMark={titleMarks.get(item.tab.id)}
+									unsaved={unsavedTabIds.has(item.tab.id)}
+									width={renderedBounds.width}
+									orientation={orientation}
+									collapsed={false}
+									onPointerDown={onTabPointerDown}
+									onClose={closeTabFromButton}
+									onContextMenu={openTabContextMenu}
+									onMouseEnter={onTabMouseEnter}
+									onMouseLeave={clearHover}
+									onKeyDown={onTabKeyDown}
+									onKeyUp={onTabKeyUp}
+									tabIndex={rovingFocusKey === `tab:${item.tab.id}` ? 0 : -1}
+									touchUi={touchUi}
+									closeButtonAllowed
+									declutterEnabled={tabStripDeclutter}
+									titleTooltip={!showTabHoverCards}
+									frameCondensed={horizontalFrameCondensed}
+									dragging={dragging}
+									slotGroup={slotState?.group}
+									slotDragging={slotState?.dragging}
+									slotAnimating={slotState?.animating}
+									slotPinTransition={slotState?.pinTransition}
+								/>
+							</div>
+						);
+					})}
+				</div>
+			</div>
 			{showNewTabButton ? (
 				<TabStripControlButton
 					variantClass='ct-new-tab'
