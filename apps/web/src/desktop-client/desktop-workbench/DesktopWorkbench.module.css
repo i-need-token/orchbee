@@ -172,9 +172,9 @@
 	);
 }
 
-/* Windows draws its caption buttons over the page's top end: the horizontal Tab bar, the File Bar's
-   top row, the mobile bar and the Tab list keep clear what the window leaves past its title-bar area,
-   and the File Bar button stands left of it. */
+/* Windows and Linux draw their caption buttons over the page's top end: the horizontal Tab bar, the
+   File Bar's top row, the mobile bar and the Tab list keep clear what the window leaves past its
+   title-bar area, and the File Bar button stands left of it. */
 .root[data-window-controls='trailing'] :global([data-slot='workbench-tab-bar-trailing']),
 .root[data-window-controls='trailing'] :global([data-slot='file-bar-window-controls-place']),
 .root[data-window-controls='trailing'] :global([data-slot='workbench-mobile-bar-trailing']),
@@ -189,6 +189,34 @@
 		var(--ob-comp-workbench-window-inline-size) - env(titlebar-area-x) - env(titlebar-area-width) +
 			var(--ob-ref-space-2)
 	);
+}
+
+/* A Linux desktop may draw caption buttons at the top start too, and the title-bar area then starts
+   after them: the sidebar button and the Session switcher, and their places, move past them. */
+.root[data-window-controls='trailing'] :global([data-slot='workbench-sidebar-toggle-position']),
+.root[data-window-controls='trailing'] :global([data-slot='workbench-session-switcher-position']) {
+	margin-inline-start: env(titlebar-area-x);
+}
+
+.root[data-window-controls='trailing']
+	:global(
+		:is(
+			[data-slot='workbench-tab-bar-leading-actions'],
+			[data-slot='workbench-mobile-bar-leading'],
+			[data-sidebar-toggle-place]
+		)
+	) {
+	box-sizing: content-box;
+	padding-inline-start: env(titlebar-area-x);
+}
+
+.root[data-window-controls='trailing'] :global([data-slot='workbench-mobile-bar-start']) {
+	min-width: calc(env(titlebar-area-x) + var(--ob-ref-size-control-sm) + var(--ob-ref-space-2));
+}
+
+.root[data-window-controls='trailing']
+	:global([data-slot='workbench-mobile-bar'][data-touch] [data-slot='workbench-mobile-bar-start']) {
+	min-width: calc(env(titlebar-area-x) + var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
 }
 
 /* With touch sizes its target fills the corner left of them. */

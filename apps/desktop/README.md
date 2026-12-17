@@ -614,7 +614,9 @@ its process and reloads it once that process is gone.
   horizontal Tab bar, the mobile bar, and the Tab list each end in a trailing reserve as wide as the
   window leaves past `env(titlebar-area-x)` and `env(titlebar-area-width)`. Tabs that do not fit
   overflow within the remaining width, and the New Tab control stays clear of the caption buttons at
-  every window width.
+  every window width. A Linux desktop may draw some or all of the caption buttons at the top start,
+  as its own setting says; `env(titlebar-area-x)` is then their width, and the sidebar toggle and the
+  Session switcher stand that much further in.
 - On Windows and Linux, caption buttons in the page's theme. They draw with no background, so the
   page's own chrome shows beneath them, and their symbols read as the top bar's own icons: the color the page's
   theme gives `--ob-sys-color-icon-secondary`, named color themes included, blended over the bar's
