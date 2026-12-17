@@ -65,7 +65,12 @@
 								"url-invalid",
 								"agent-pages-disabled",
 								"resource-limit",
-								"workspace-template-unsupported"
+								"workspace-template-unsupported",
+								"layout-scope-mismatch",
+								"own-workspace",
+								"terminal-busy",
+								"content-unsaved",
+								"page-unsaved"
 							]
 						}
 					}

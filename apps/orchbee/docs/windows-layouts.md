@@ -55,10 +55,11 @@ atomic process snapshot. A final canonical revision check rejects interleaved me
 
 ## Apply
 
-`layout apply (--file <path> | --stdin) [--tab <target> --confirm | --workspace <target>] [--label <label>] [--client <id>] [--focus | --no-focus]
-[--timeout <milliseconds>] [--format text|json]` creates a new Tab or replaces the selected Tab.
+`layout apply (--file <path> | --stdin) [--tab <target> --confirm | --workspace <target> [--confirm]] [--label <label>] [--client <id>] [--focus | --no-focus]
+[--timeout <milliseconds>] [--format text|json]` creates a new Tab, replaces the selected Tab, or with
+`--workspace --confirm` [replaces a Workspace's whole layout](#workspace-replacement).
 An omitted destination opens the new Tab in the caller's Area of Tabs, else in the selected
-Client's focused one. Apply opens a Tab layout's terminals, files and pages: a file by its path,
+Client's focused one. Apply opens a layout's terminals, files and pages: a file by its path,
 machine and label, whose view a window names as opening it from the File Bar would; a page at its
 exported address, or blank, on its machine in the Default profile. A Session that does not list
 `workbench-areas` for files or `workbench-web-pages` for pages is refused with `incompatible` and
@@ -74,7 +75,8 @@ Acquire the entire file or inherited noninteractive stdin before effects, with o
 and the export bounds. Accept v1 and v2 native export envelopes, descriptions containing root or bare
 nodes. Native envelopes require all fields and exact shapes of their version; other versions return
 `layout-version-unsupported` and other shapes `invalid-layout`, both typed layout-input errors. No migration occurs.
-A v2 Workspace layout is refused with `denied` and `workspace-template-unsupported` before any effect. A Panel
+A v2 Workspace layout replaces a Workspace and nothing else takes one; the other pairings of layout and destination
+are refused with `invalid-usage` and `layout-scope-mismatch` before any effect. A Panel
 `rightClick` of `orchbee` or `panel`, written by earlier builds, is accepted and ignored. Flat `type:panel` templates describe one starting primary with numeric fallback names;
 layout identity fields use camelCase. Structured members preserve their fallback names, labels and start intent.
 Description IDs and focus and maximized state remain descriptive; new layouts start unmaximized. Mixing flat launch
@@ -125,12 +127,46 @@ never called rolled back. Ctrl+C finishes bounded known recovery and preserves u
 
 The result is `orchbee.layout.apply` v1: completed/incomplete, stage, old/new Tab IDs, up to 448
 bounded effect receipts, recovery, structured final layout and failure, under the native 8 MiB
-output ceiling. The final export still has its own 1 MiB limit; exceeding it leaves an incomplete
+output ceiling. A Workspace replacement names `workspaceId`, `newTabIds` in the layout's order and the
+final `workspace` in place of the Tab IDs and `layout`, with up to 8192 effect receipts. The final
+export still has its own 1 MiB limit; exceeding it leaves an incomplete
 post-ready receipt with the new Tab and effects preserved. Layout effects record only
 action, Session, request, base revision and validated outcome, never launch arguments or environment.
 The catalog describes the export v2 and apply v1 documents and the layout-apply failure v1.
 Headless v1 records null source Client identity and retains each shared ratio CAS effect separately. Text diagnostics
 remain localized. Group/pin roundtrip and complete saved-focus restoration remain separate work.
+
+### Workspace replacement
+
+`--workspace <target> --confirm` takes a v2 Workspace layout and replaces everything the Workspace
+holds: its Areas, its floating Areas and every Tab. It runs headlessly and refuses `--label`,
+`--client` and `--focus`, which speak of one Tab. Besides the export bounds in each Tab, at most 256
+Areas, 256 Tabs in an Area and 16 Area levels are admitted, and Areas a Workspace cannot hold are
+`invalid-layout`. Before any effect, a Session that does not list `workbench-areas` is refused with
+`incompatible` and `workspace-template-unsupported`, and a command run in a terminal of that
+Workspace, which the replacement would end, with `invalid-usage` and `own-workspace`.
+
+The phases run in this order:
+
+1. `replace` sends one `workspace.replace-layout` without leave confirmation. A refusal changes
+   nothing: `content-unsaved` or `page-unsaved` while a file or page there would lose unsaved work,
+   `terminal-busy` while another Close runs there, or a page reason above. An accepted one is
+   followed as a Workspace Close to its retained Closed status, whose revision is the commit point:
+   the old terminals have ended and the whole new layout stands with every member unbound.
+2. `ratio` sets the shared split ratios that are not half, Tab by Tab in the layout's order.
+3. `launch` starts the starting members one at a time under the directory rules above, where a Tab's
+   first Panel without a cwd starts in the Workspace's own directory. A member that definitely did not
+   start (`launch-failed`, `launch-unavailable`) leaves the others their turn, and the first such
+   failure then ends the workflow.
+4. `ready` and `observation` confirm every started member and compare a Workspace export at one
+   revision with the layout: its Areas with their shares and sides, its Tabs and labels, and in each
+   Tab what the final observation above rechecks.
+
+The fences and the repeated stale step are those above, over the workflow's own new Tabs; what else
+the Session changes never stops it. Nothing is taken back, since the commit ended the old layout: a
+failure, an unknown outcome, the deadline or Ctrl+C after acceptance answers an incomplete receipt
+with `recovery` `preserved`, and an accepted replacement finishes on the Server without the command.
+One whose Close did not finish answers `close-incomplete`, and `operation resume` continues it.
 
 ## Ownership and evidence
 

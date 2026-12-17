@@ -224,7 +224,7 @@ pub(crate) const CASES: &[(&str, &str, bool)] = &[
     (
         "orchbee layout apply --workspace work --c",
         "--confirm",
-        false,
+        true,
     ),
     ("orchbee layout apply --focus --n", "--no-focus", false),
     ("orchbee layout ", "export", true),

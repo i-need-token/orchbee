@@ -1,15 +1,26 @@
 //! Shared ratio receipts advance exact tree fences; focus remains Client-owned.
-use super::{Engine, error, internal, ownership};
+use super::{Destination, Engine, error, internal, ownership};
 use crate::cli::{
     Failure, FailureKind,
     client_control::{Answer, exchange as control},
-    query,
+    query, stale_retry,
 };
 use orchbee_workbench_protocol::{
     ClientPanelLayout, ClientViewAction, ClientViewAvailability, ClientViewControl,
     ClientViewControlStatus, ClientViewIntent, ClientViewOutcome, ClientViewPhase,
-    ClientViewRecord, Tab,
+    ClientViewRecord, Tab, WorkbenchTerminalContextId,
 };
+
+/// A refused ratio as a failure of the layout; an unknown outcome stays one.
+fn refused_ratio(failure: Failure) -> Failure {
+    if stale_retry::stale(&failure) {
+        error(FailureKind::Rejected, "layout-changed").mark_stale_view()
+    } else if failure.kind == FailureKind::Rejected {
+        error(FailureKind::Rejected, "destination-unavailable")
+    } else {
+        failure
+    }
+}
 
 impl Engine<'_> {
     pub(super) fn current_view(&mut self) -> Result<ClientViewRecord, Failure> {
@@ -35,20 +46,20 @@ impl Engine<'_> {
             }
             let original = &selected.view.selection;
             let current = &client.view.selection;
-            let repaired =
-                original
-                    .as_ref()
-                    .zip(current.as_ref())
-                    .is_some_and(|(before, after)| {
-                        before.terminal_context_id == self.destination.context
-                            && before.tab_id.is_none()
-                            && after.terminal_context_id == self.destination.context
-                            && after.tab_id == self.receipt.new_tab
-                            && after.tab_id.is_some()
-                            && after.panel_id.as_ref() == self.panels.first()
-                            && usize::from(after.panel_count) == self.panels.len()
-                            && !after.zoomed
-                    });
+            // An Area without a Tab shows the workflow's new one once it holds it.
+            let repaired = original
+                .as_ref()
+                .zip(current.as_ref())
+                .zip(self.owned.first())
+                .is_some_and(|((before, after), new)| {
+                    before.terminal_context_id == new.context
+                        && before.tab_id.is_none()
+                        && after.terminal_context_id == new.context
+                        && after.tab_id.as_ref() == Some(&new.tab.tab_id)
+                        && after.panel_id.as_ref() == new.panels.first()
+                        && usize::from(after.panel_count) == new.panels.len()
+                        && !after.zoomed
+                });
             let empty = original == current
                 && current.as_ref().is_some_and(|selection| {
                     selection.tab_id.is_none()
@@ -114,7 +125,11 @@ impl Engine<'_> {
         self.check()?;
         Ok(answer)
     }
-    pub(super) fn read_layout(&mut self, tab: &Tab) -> Result<ClientPanelLayout, Failure> {
+    pub(super) fn read_layout(
+        &mut self,
+        context: &WorkbenchTerminalContextId,
+        tab: &Tab,
+    ) -> Result<ClientPanelLayout, Failure> {
         let panel = crate::cli::results::panel_ids_in(&tab.root)
             .first()
             .cloned()
@@ -123,7 +138,7 @@ impl Engine<'_> {
         let answer = self.control(
             "directory",
             ClientViewIntent::Layout {
-                terminal_context_id: self.destination.context.clone(),
+                terminal_context_id: context.clone(),
                 tab_id: tab.tab_id.clone(),
                 panel_id: panel.clone(),
             },
@@ -139,55 +154,53 @@ impl Engine<'_> {
         };
         if layout.workbench_revision != self.snapshot.revision
             || layout.tab_id != tab.tab_id
-            || layout.terminal_context_id != self.destination.context
+            || &layout.terminal_context_id != context
             || layout.source_panel_id != panel
         {
             return Err(error(FailureKind::Denied, "layout-changed"));
         }
         Ok(*layout)
     }
-    pub(super) fn set_ratio(&mut self, index: usize) -> Result<(), Failure> {
-        self.refresh(self.snapshot.revision)?;
-        let split = &self.plan.splits[index];
+    pub(super) fn set_ratio(&mut self, tab: usize, index: usize) -> Result<(), Failure> {
+        let plans = self.plans;
+        let split = &plans[tab].splits[index];
         if self.selected.is_none() {
-            let expected = self.expected.as_ref().ok_or_else(internal)?;
-            let (identity, previous) =
-                crate::cli::layout_topology::split(&expected.root, &split.path)?;
-            if identity != self.splits[index] {
-                return Err(ownership::changed());
-            }
-            self.receipt.stage = "ratio";
-            let (effect, result) = crate::cli::layout_topology::submit_ratio(
-                &mut self.client,
-                &self.snapshot,
-                &self.destination.context,
-                &expected.tab_id,
-                identity.clone(),
-                previous,
-                split.ratio,
-                self.deadline,
-                self.signals.poll_fd(),
-            )?;
-            self.receipt.record("ratio", effect);
-            let revision = result?;
-            self.expected = Some(ownership::with_shared_ratio(
-                expected,
-                &identity,
-                previous,
-                split.ratio,
-            )?);
+            let revision = self.step("ratio", |engine| {
+                let owned = &mut engine.owned[tab];
+                let (identity, previous) =
+                    crate::cli::layout_topology::split(&owned.tab.root, &split.path)?;
+                if identity != owned.splits[index] {
+                    return Err(ownership::changed());
+                }
+                let (effect, result) = crate::cli::layout_topology::submit_ratio(
+                    &mut engine.client,
+                    &engine.snapshot,
+                    &owned.context,
+                    &owned.tab.tab_id,
+                    identity.clone(),
+                    previous,
+                    split.ratio,
+                    engine.deadline,
+                    engine.signals.poll_fd(),
+                )?;
+                engine.receipt.record("ratio", effect);
+                let revision = result.map_err(refused_ratio)?;
+                owned.tab =
+                    ownership::with_shared_ratio(&owned.tab, &identity, previous, split.ratio)?;
+                Ok(revision)
+            })?;
             return self.refresh(revision);
         }
-        let answer = self.control(
-            "ratio",
-            ClientViewIntent::SetSplitRatio {
-                terminal_context_id: self.destination.context.clone(),
-                tab_id: self.new_tab()?,
-                path: split.path.clone(),
-                ratio: split.ratio,
-                expected_split: Some(self.splits[index].clone()),
-            },
-        )?;
+        self.refresh(self.snapshot.revision)?;
+        let owned = &self.owned[tab];
+        let intent = ClientViewIntent::SetSplitRatio {
+            terminal_context_id: owned.context.clone(),
+            tab_id: owned.tab.tab_id.clone(),
+            path: split.path.clone(),
+            ratio: split.ratio,
+            expected_split: Some(owned.splits[index].clone()),
+        };
+        let answer = self.control("ratio", intent)?;
         let Some(reply) = answer.reply else {
             return Err(internal());
         };
@@ -202,44 +215,41 @@ impl Engine<'_> {
         else {
             return Err(internal());
         };
-        let identity = &self.splits[index];
+        let owned = &mut self.owned[tab];
+        let identity = &owned.splits[index];
         if changed.split_id != identity.split_id
             || changed.first_slot_id != identity.first_slot_id
             || changed.second_slot_id != identity.second_slot_id
-            || changed.ratio != self.plan.splits[index].ratio
+            || changed.ratio != split.ratio
             || adjustment.workbench_revision < self.snapshot.revision
         {
             return Err(internal());
         }
-        self.expected = Some(ownership::with_ratio(
-            self.expected.as_ref().ok_or_else(internal)?,
-            &self.destination.context,
-            &adjustment,
-        )?);
+        owned.tab = ownership::with_ratio(&owned.tab, &owned.context, &adjustment)?;
         // Preserve the known commit even if the subsequent read fails; never absorb other edits.
         self.refresh(adjustment.workbench_revision)
     }
     pub(super) fn select_created(&mut self) -> Result<(), Failure> {
-        if !self.destination.focus {
+        if !matches!(&self.destination, Destination::Tab(tab) if tab.focus) {
             return Ok(());
         }
         self.refresh(self.snapshot.revision)?;
-        let answer = self.control(
-            "focus",
-            ClientViewIntent::Panel {
-                terminal_context_id: self.destination.context.clone(),
-                tab_id: self.new_tab()?,
-                panel_id: self.panels[0].clone(),
-            },
-        )?;
+        let new = self.owned.first().ok_or_else(internal)?;
+        let intent = ClientViewIntent::Panel {
+            terminal_context_id: new.context.clone(),
+            tab_id: new.tab.tab_id.clone(),
+            panel_id: new.panels[0].clone(),
+        };
+        let answer = self.control("focus", intent)?;
         if let Some(reply) = answer.reply
             && let ClientViewOutcome::Operation { operation } = reply.outcome
             && let ClientViewControlStatus::Applied { view } = operation.status
         {
             let selection = view.selection.as_ref().ok_or_else(internal)?;
-            if selection.terminal_context_id != self.destination.context
-                || selection.tab_id.as_ref() != Some(&self.new_tab()?)
-                || selection.panel_id.as_ref() != self.panels.first()
+            let new = self.owned.first().ok_or_else(internal)?;
+            if selection.terminal_context_id != new.context
+                || selection.tab_id.as_ref() != Some(&new.tab.tab_id)
+                || selection.panel_id.as_ref() != new.panels.first()
                 || selection.zoomed
             {
                 return Err(error(FailureKind::Denied, "client-selection-changed"));

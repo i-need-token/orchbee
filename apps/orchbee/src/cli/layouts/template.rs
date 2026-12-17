@@ -1,6 +1,7 @@
 //! Complete portable input admission and deterministic creation order, before capabilities.
 mod member;
 mod object;
+mod workspace;
 pub(super) use member::Member;
 use object::Object;
 use orchbee_workbench_protocol::{
@@ -9,8 +10,27 @@ use orchbee_workbench_protocol::{
     WorkbenchPlacement,
 };
 use serde_json::value::RawValue;
+pub(super) use workspace::Workspace;
 
 pub(super) const MAX_BYTES: usize = 1024 * 1024;
+
+/// What an input describes: one Tab's Panels, or a whole Workspace.
+#[derive(Debug, Eq, PartialEq)]
+pub(super) enum Layout {
+    Tab(Node),
+    Workspace(Workspace),
+}
+
+#[cfg(test)]
+impl Layout {
+    /// The creation order of an input known to describe one Tab.
+    pub(super) fn plan(&self) -> Plan {
+        match self {
+            Self::Tab(root) => root.plan(),
+            Self::Workspace(_) => panic!("a Workspace layout"),
+        }
+    }
+}
 
 /// What a Panel of the layout holds: terminals to create, or a file or page to open.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -199,8 +219,6 @@ pub(super) enum InputError {
     InvalidLayout,
     TooLarge,
     UnsupportedVersion(u32),
-    /// The layout describes a whole Workspace, which apply does not take.
-    WorkspaceTemplate,
 }
 impl InputError {
     pub(super) const fn reason(self) -> &'static str {
@@ -208,17 +226,6 @@ impl InputError {
             Self::InvalidLayout => "invalid-layout",
             Self::TooLarge => "layout-too-large",
             Self::UnsupportedVersion(_) => "layout-version-unsupported",
-            Self::WorkspaceTemplate => "workspace-template-unsupported",
-        }
-    }
-
-    /// A valid layout this build cannot apply is refused; anything else is invalid input.
-    pub(super) const fn kind(self) -> crate::cli::FailureKind {
-        match self {
-            Self::WorkspaceTemplate => crate::cli::FailureKind::Denied,
-            Self::InvalidLayout | Self::TooLarge | Self::UnsupportedVersion(_) => {
-                crate::cli::FailureKind::InvalidUsage
-            }
         }
     }
 }
@@ -238,7 +245,7 @@ enum Grammar {
     Export { version: u32 },
 }
 
-pub(super) fn parse(bytes: &[u8]) -> Result<Node, InputError> {
+pub(super) fn parse(bytes: &[u8]) -> Result<Layout, InputError> {
     if bytes.len() > MAX_BYTES {
         return Err(InputError::TooLarge);
     }
@@ -270,18 +277,16 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Node, InputError> {
         source.finish()?;
         let mut result = Object::parse(&fields.take("result")?)?;
         if version == 2 && result.contains("workspace") {
-            let mut workspace = Object::parse(&result.take("workspace")?)?;
-            workspace.decode::<orchbee_workbench_protocol::WorkbenchWorkspaceId>("workspaceId")?;
-            workspace.take("root")?;
-            workspace.take("floating")?;
-            workspace.finish()?;
+            let workspace = result.take("workspace")?;
             result.finish()?;
             fields.finish()?;
             // A Workspace layout holds no Client's view.
             if !shared {
                 return Err(InputError::InvalidLayout);
             }
-            return Err(InputError::WorkspaceTemplate);
+            return Ok(Layout::Workspace(workspace::parse(Object::parse(
+                &workspace,
+            )?)?));
         }
         let layout = result.take("layout")?;
         result.finish()?;
@@ -293,9 +298,14 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Node, InputError> {
     } else if fields.contains("root") {
         (description(fields)?, Grammar::Description)
     } else {
-        return node(fields, 1, &mut 0, Grammar::Description).map_err(Into::into);
+        return Ok(Layout::Tab(node(fields, 1, &mut 0, Grammar::Description)?));
     };
-    node(Object::parse(&root)?, 1, &mut 0, grammar).map_err(Into::into)
+    Ok(Layout::Tab(node(
+        Object::parse(&root)?,
+        1,
+        &mut 0,
+        grammar,
+    )?))
 }
 
 fn export_description(mut fields: Object, shared: bool) -> Result<Box<RawValue>, &'static str> {

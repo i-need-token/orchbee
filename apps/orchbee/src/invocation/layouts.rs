@@ -24,9 +24,18 @@ pub(crate) enum LayoutExportScope {
     Workspace(Target),
 }
 
+/// What one application changes; never an exported identifier.
 #[derive(Clone, Debug, Eq, PartialEq)]
-/// The explicit creation context or confirmed replacement target; never an exported identifier.
 pub(crate) enum LayoutDestination {
+    /// One Tab, which takes a Tab layout.
+    Tab(LayoutTabDestination),
+    /// The confirmed Workspace whose whole layout a Workspace layout replaces.
+    Workspace(Target),
+}
+
+/// The explicit creation context or confirmed replacement target of one Tab.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum LayoutTabDestination {
     New(Option<TabContext>),
     Replace(Target),
 }
@@ -79,17 +88,41 @@ pub(super) fn apply(options: &Options, envelope: FailureEnvelope) -> Result<Requ
     if options.tab.is_some() && !options.confirm {
         return Err(missing_required(context, "'--confirm'", envelope));
     }
-    if options.confirm && options.tab.is_none() {
-        return Err(missing_required(
-            context,
-            "'--tab' with '--confirm'",
-            envelope,
-        ));
-    }
     let destination = if let Some(tab) = &options.tab {
-        LayoutDestination::Replace(target(tab.clone(), Resource::Tab, envelope)?)
+        LayoutDestination::Tab(LayoutTabDestination::Replace(target(
+            tab.clone(),
+            Resource::Tab,
+            envelope,
+        )?))
+    } else if options.confirm {
+        let Some(workspace) = &options.workspace else {
+            return Err(missing_required(
+                context,
+                "'--tab' or '--workspace' with '--confirm'",
+                envelope,
+            ));
+        };
+        // A replaced Workspace keeps its own label, and no Client takes part.
+        if let Some((second, _)) = [
+            ("--label", options.label.is_some()),
+            ("--client", options.client.is_some()),
+            ("--focus", options.focus),
+        ]
+        .into_iter()
+        .find(|(_, present)| *present)
+        {
+            return Err(usage_with(
+                UsageReason::ConflictingOptions {
+                    context,
+                    first: "--workspace' with '--confirm",
+                    second,
+                },
+                envelope,
+            ));
+        }
+        LayoutDestination::Workspace(target(workspace.clone(), Resource::Workspace, envelope)?)
     } else {
-        LayoutDestination::New(
+        LayoutDestination::Tab(LayoutTabDestination::New(
             options
                 .workspace
                 .as_ref()
@@ -97,7 +130,7 @@ pub(super) fn apply(options: &Options, envelope: FailureEnvelope) -> Result<Requ
                     target(value.clone(), Resource::Workspace, envelope).map(TabContext::Workspace)
                 })
                 .transpose()?,
-        )
+        ))
     };
     Ok(Request::LayoutApply {
         command: LayoutApplyCommand {

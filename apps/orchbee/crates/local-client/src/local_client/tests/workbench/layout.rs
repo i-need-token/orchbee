@@ -7,6 +7,29 @@ fn layout_command() -> WorkbenchCommand {
         label: workbench_label(),automatic_label:false,
         layout: serde_json::from_value(serde_json::json!({"kind":"panel","primary":{"label":"Empty","customLabel":null},"children":[]})).unwrap() })
 }
+fn replace_command() -> WorkbenchCommand {
+    workbench_command(
+        FIRST_REQUEST_ID,
+        7,
+        WorkbenchAction::WorkspaceReplaceLayout {
+            workspace_id: WorkbenchWorkspaceId::parse(&id(34)).unwrap(),
+            layout: serde_json::from_value(serde_json::json!({"root":{"kind":"split",
+                "orientation":"horizontal",
+                "children":[{"kind":"tabs","tabs":[]},{"kind":"file-bar"}]}}))
+            .unwrap(),
+            leave_confirmed: false,
+        },
+    )
+}
+fn replaced(close_request_id: &str) -> WorkbenchCommandOutcome {
+    WorkbenchCommandOutcome::WorkspaceCloseAccepted {
+        close_request_id: WorkbenchRequestId::parse(close_request_id).unwrap(),
+        workspace_id: WorkbenchWorkspaceId::parse(&id(34)).unwrap(),
+        terminal_context_id: context_id(30),
+        // The check for unsaved work ran first, so the close began at a later revision.
+        accepted_revision: WorkbenchRevision::new(9),
+    }
+}
 fn bind_command() -> WorkbenchCommand {
     workbench_command(
         FIRST_REQUEST_ID,
@@ -85,6 +108,14 @@ fn layout_transport_preserves_exact_commits_and_definite_rejections() -> TestRes
                 tab_id: WorkbenchTabId::parse(&id(31)).unwrap(),
             },
         ),
+        (replace_command(), replaced(FIRST_REQUEST_ID)),
+        (
+            replace_command(),
+            WorkbenchCommandOutcome::Rejected {
+                revision: WorkbenchRevision::new(9),
+                reason: WorkbenchRejectionReason::PageUnsaved,
+            },
+        ),
         (bind_command(), pending()),
         (
             bind_command(),
@@ -135,7 +166,14 @@ fn layout_transport_preserves_exact_commits_and_definite_rejections() -> TestRes
 }
 #[test]
 fn layout_transport_retires_mismatched_or_lost_replies_without_replay() -> TestResult {
-    for mode in 0..7 {
+    for mode in 0..8 {
+        let command = || {
+            if mode == 7 {
+                replace_command()
+            } else {
+                bind_command()
+            }
+        };
         let server = FakeServer::start(move |mut stream| {
             handshake::expect_hello(&mut stream)?;
             admit(&mut stream, 61)?;
@@ -148,6 +186,8 @@ fn layout_transport_retires_mismatched_or_lost_replies_without_replay() -> TestR
                 panic!()
             };
             match mode {
+                // A replacement is its own Close and never joins another's.
+                7 => result.outcome = replaced(&id(99)),
                 6 => result.outcome = WorkbenchCommandOutcome::LaunchProfileUnavailable {},
                 0 => result.request_id = WorkbenchRequestId::parse(&id(99)).unwrap(),
                 1 => {
@@ -188,7 +228,7 @@ fn layout_transport_retires_mismatched_or_lost_replies_without_replay() -> TestR
         let deadline = Instant::now() + Duration::from_secs(1);
         assert!(matches!(
             client.submit_workbench_creation(
-                CreationRequest::try_from(bind_command()).unwrap(),
+                CreationRequest::try_from(command()).unwrap(),
                 deadline,
                 None
             ),
@@ -197,7 +237,7 @@ fn layout_transport_retires_mismatched_or_lost_replies_without_replay() -> TestR
         assert!(client.connection.is_none());
         assert!(matches!(
             client.submit_workbench_creation(
-                CreationRequest::try_from(bind_command()).unwrap(),
+                CreationRequest::try_from(command()).unwrap(),
                 deadline,
                 None
             ),

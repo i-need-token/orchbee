@@ -46,194 +46,273 @@
 			]
 		},
 		"result": {
-			"type": "object",
-			"additionalProperties": false,
-			"required": [
-				"outcome",
-				"stage",
-				"oldTabId",
-				"newTabId",
-				"effects",
-				"recovery",
-				"layout",
-				"failure"
-			],
-			"properties": {
-				"outcome": {
-					"enum": ["completed", "incomplete"]
-				},
-				"stage": {
-					"enum": [
-						"input",
-						"discovery",
-						"directory",
-						"create",
-						"launch",
-						"ratio",
-						"ready",
-						"focus",
-						"replace",
-						"observation",
-						"complete"
-					]
-				},
-				"oldTabId": {
-					"anyOf": [
-						{
-							"type": "null"
-						},
-						{
-							"$ref": "#/$defs/id"
-						}
-					]
-				},
-				"newTabId": {
-					"anyOf": [
-						{
-							"type": "null"
-						},
-						{
-							"$ref": "#/$defs/id"
-						}
-					]
-				},
-				"effects": {
-					"type": "array",
-					"maxItems": 448,
-					"items": {
-						"type": "object",
-						"additionalProperties": false,
-						"required": ["phase", "document"],
-						"properties": {
-							"phase": {
-								"enum": [
-									"directory",
-									"create",
-									"ratio",
-									"focus",
-									"replace",
-									"replace-status",
-									"rollback",
-									"launch"
-								]
-							},
-							"document": {
-								"anyOf": [
-									{
-										"$ref": "#/$defs/mutation"
-									},
-									{
-										"$ref": "#/$defs/rename"
-									},
-									{
-										"$ref": "#/$defs/control"
-									},
-									{
-										"$ref": "#/$defs/effectFailure"
-									},
-									{
-										"type": "object",
-										"additionalProperties": false,
-										"required": ["closeRequestId", "status"],
-										"properties": {
-											"closeRequestId": {
-												"$ref": "#/$defs/id"
-											},
-											"status": {
-												"$ref": "#/$defs/closeStatus"
-											}
-										}
-									},
-									{
-										"$ref": "#/$defs/layoutEffect"
-									},
-									{
-										"$ref": "#/$defs/ratioEffect"
-									}
-								]
-							}
-						}
-					}
-				},
-				"recovery": {
+			"oneOf": [
+				{
 					"type": "object",
 					"additionalProperties": false,
-					"required": ["outcome"],
+					"required": [
+						"outcome",
+						"stage",
+						"oldTabId",
+						"newTabId",
+						"effects",
+						"recovery",
+						"layout",
+						"failure"
+					],
 					"properties": {
 						"outcome": {
-							"enum": ["not-needed", "preserved", "closing", "closed", "incomplete"]
+							"enum": ["completed", "incomplete"]
 						},
-						"closeRequestId": {
-							"$ref": "#/$defs/id"
+						"stage": {
+							"enum": [
+								"input",
+								"discovery",
+								"directory",
+								"create",
+								"launch",
+								"ratio",
+								"ready",
+								"focus",
+								"replace",
+								"observation",
+								"complete"
+							]
 						},
-						"status": {
-							"$ref": "#/$defs/closeStatus"
+						"oldTabId": {
+							"anyOf": [
+								{
+									"type": "null"
+								},
+								{
+									"$ref": "#/$defs/id"
+								}
+							]
+						},
+						"newTabId": {
+							"anyOf": [
+								{
+									"type": "null"
+								},
+								{
+									"$ref": "#/$defs/id"
+								}
+							]
+						},
+						"effects": {
+							"type": "array",
+							"maxItems": 448,
+							"items": {
+								"$ref": "#/$defs/effect"
+							}
+						},
+						"recovery": {
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["outcome"],
+							"properties": {
+								"outcome": {
+									"enum": ["not-needed", "preserved", "closing", "closed", "incomplete"]
+								},
+								"closeRequestId": {
+									"$ref": "#/$defs/id"
+								},
+								"status": {
+									"$ref": "#/$defs/closeStatus"
+								},
+								"failure": {
+									"$ref": "#/$defs/failure"
+								}
+							}
+						},
+						"layout": {
+							"anyOf": [
+								{
+									"type": "null"
+								},
+								{
+									"$ref": "#/$defs/export/$defs/tabLayout"
+								}
+							]
 						},
 						"failure": {
-							"$ref": "#/$defs/failure"
+							"anyOf": [
+								{
+									"type": "null"
+								},
+								{
+									"$ref": "#/$defs/failure"
+								}
+							]
 						}
-					}
-				},
-				"layout": {
-					"anyOf": [
-						{
-							"type": "null"
-						},
-						{
-							"$ref": "#/$defs/export/$defs/tabLayout"
-						}
-					]
-				},
-				"failure": {
-					"anyOf": [
-						{
-							"type": "null"
-						},
-						{
-							"$ref": "#/$defs/failure"
-						}
-					]
-				}
-			},
-			"if": {
-				"properties": {
-					"outcome": {
-						"const": "completed"
-					}
-				}
-			},
-			"then": {
-				"properties": {
-					"stage": {
-						"const": "complete"
 					},
-					"failure": {
-						"type": "null"
-					},
-					"newTabId": {
-						"$ref": "#/$defs/id"
-					},
-					"layout": {
-						"$ref": "#/$defs/export/$defs/tabLayout"
-					}
-				}
-			},
-			"allOf": [
-				{
 					"if": {
 						"properties": {
 							"outcome": {
-								"const": "incomplete"
+								"const": "completed"
 							}
 						}
 					},
 					"then": {
 						"properties": {
+							"stage": {
+								"const": "complete"
+							},
 							"failure": {
-								"$ref": "#/$defs/failure"
+								"type": "null"
+							},
+							"newTabId": {
+								"$ref": "#/$defs/id"
+							},
+							"layout": {
+								"$ref": "#/$defs/export/$defs/tabLayout"
 							}
 						}
-					}
+					},
+					"allOf": [
+						{
+							"if": {
+								"properties": {
+									"outcome": {
+										"const": "incomplete"
+									}
+								}
+							},
+							"then": {
+								"properties": {
+									"failure": {
+										"$ref": "#/$defs/failure"
+									}
+								}
+							}
+						}
+					]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": [
+						"outcome",
+						"stage",
+						"workspaceId",
+						"newTabIds",
+						"effects",
+						"recovery",
+						"workspace",
+						"failure"
+					],
+					"properties": {
+						"outcome": {
+							"enum": ["completed", "incomplete"]
+						},
+						"stage": {
+							"enum": [
+								"input",
+								"discovery",
+								"replace",
+								"ratio",
+								"launch",
+								"ready",
+								"observation",
+								"complete"
+							]
+						},
+						"workspaceId": {
+							"anyOf": [
+								{
+									"type": "null"
+								},
+								{
+									"$ref": "#/$defs/id"
+								}
+							]
+						},
+						"newTabIds": {
+							"type": "array",
+							"uniqueItems": true,
+							"items": {
+								"$ref": "#/$defs/id"
+							}
+						},
+						"effects": {
+							"type": "array",
+							"maxItems": 8192,
+							"items": {
+								"$ref": "#/$defs/effect"
+							}
+						},
+						"recovery": {
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["outcome"],
+							"properties": {
+								"outcome": {
+									"enum": ["not-needed", "preserved"]
+								}
+							}
+						},
+						"workspace": {
+							"anyOf": [
+								{
+									"type": "null"
+								},
+								{
+									"$ref": "#/$defs/export/$defs/workspaceLayout"
+								}
+							]
+						},
+						"failure": {
+							"anyOf": [
+								{
+									"type": "null"
+								},
+								{
+									"$ref": "#/$defs/failure"
+								}
+							]
+						}
+					},
+					"if": {
+						"properties": {
+							"outcome": {
+								"const": "completed"
+							}
+						}
+					},
+					"then": {
+						"properties": {
+							"stage": {
+								"const": "complete"
+							},
+							"failure": {
+								"type": "null"
+							},
+							"workspaceId": {
+								"$ref": "#/$defs/id"
+							},
+							"workspace": {
+								"$ref": "#/$defs/export/$defs/workspaceLayout"
+							}
+						}
+					},
+					"allOf": [
+						{
+							"if": {
+								"properties": {
+									"outcome": {
+										"const": "incomplete"
+									}
+								}
+							},
+							"then": {
+								"properties": {
+									"failure": {
+										"$ref": "#/$defs/failure"
+									}
+								}
+							}
+						}
+					]
 				}
 			]
 		}
@@ -834,6 +913,60 @@
 				},
 				"version": {
 					"const": 1
+				}
+			}
+		},
+		"effect": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["phase", "document"],
+			"properties": {
+				"phase": {
+					"enum": [
+						"directory",
+						"create",
+						"ratio",
+						"focus",
+						"replace",
+						"replace-status",
+						"rollback",
+						"launch"
+					]
+				},
+				"document": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/mutation"
+						},
+						{
+							"$ref": "#/$defs/rename"
+						},
+						{
+							"$ref": "#/$defs/control"
+						},
+						{
+							"$ref": "#/$defs/effectFailure"
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["closeRequestId", "status"],
+							"properties": {
+								"closeRequestId": {
+									"$ref": "#/$defs/id"
+								},
+								"status": {
+									"$ref": "#/$defs/closeStatus"
+								}
+							}
+						},
+						{
+							"$ref": "#/$defs/layoutEffect"
+						},
+						{
+							"$ref": "#/$defs/ratioEffect"
+						}
+					]
 				}
 			}
 		},
@@ -4003,7 +4136,7 @@
 			"required": ["action", "sessionId", "requestId", "baseRevision", "result"],
 			"properties": {
 				"action": {
-					"enum": ["tab.create-layout", "panel.create-terminal"]
+					"enum": ["tab.create-layout", "panel.create-terminal", "workspace.replace-layout"]
 				},
 				"sessionId": {
 					"$ref": "#/$defs/id"
@@ -4062,7 +4195,11 @@
 										"workspace-move-index-out-of-bounds",
 										"workspace-move-target-in-block",
 										"url-invalid",
-										"agent-pages-disabled"
+										"agent-pages-disabled",
+										"content-unavailable",
+										"launch-request-too-large",
+										"content-unsaved",
+										"page-unsaved"
 									]
 								}
 							},
@@ -4085,7 +4222,10 @@
 										"terminal-limit-reached",
 										"machine-disconnected",
 										"terminal-runtime-unavailable",
-										"directory-unavailable"
+										"directory-unavailable",
+										"directory-missing",
+										"not-a-directory",
+										"directory-inaccessible"
 									]
 								}
 							},
@@ -4337,6 +4477,51 @@
 								"panelId",
 								"presentationId",
 								"terminalOutcome"
+							],
+							"additionalProperties": false
+						},
+						{
+							"type": "object",
+							"properties": {
+								"kind": {
+									"const": "workspace-close-accepted"
+								},
+								"closeRequestId": {
+									"type": "string",
+									"pattern": "^[0-9a-f]{32}$",
+									"not": {
+										"const": "00000000000000000000000000000000"
+									}
+								},
+								"workspaceId": {
+									"type": "string",
+									"pattern": "^[0-9a-f]{32}$",
+									"not": {
+										"const": "00000000000000000000000000000000"
+									}
+								},
+								"terminalContextId": {
+									"type": "string",
+									"pattern": "^[0-9a-f]{32}$",
+									"not": {
+										"const": "00000000000000000000000000000000"
+									}
+								},
+								"acceptedRevision": {
+									"title": "WorkbenchRevision",
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 20,
+									"pattern": "^(?:0|[1-9][0-9]{0,19})$",
+									"format": "orchbee-uint64"
+								}
+							},
+							"required": [
+								"kind",
+								"closeRequestId",
+								"workspaceId",
+								"terminalContextId",
+								"acceptedRevision"
 							],
 							"additionalProperties": false
 						}

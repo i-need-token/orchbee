@@ -5,25 +5,38 @@ use crate::{
     invocation::OutputFormat,
     localization::Locale,
 };
-use orchbee_workbench_protocol::WorkbenchTabId;
+use orchbee_workbench_protocol::{WorkbenchTabId, WorkbenchWorkspaceId};
 use serde_json::{Value, json};
+
+/// What the command changes, which its destination settles before any input is read, and the
+/// identities known so far.
+pub(super) enum Change {
+    Tab {
+        old: Option<WorkbenchTabId>,
+        new: Option<WorkbenchTabId>,
+    },
+    Workspace {
+        id: Option<WorkbenchWorkspaceId>,
+        /// The Tabs of its new layout, in the layout's order.
+        tabs: Vec<WorkbenchTabId>,
+    },
+}
 
 pub(super) struct Receipt {
     pub(super) stage: &'static str,
     pub(super) source: Option<Value>,
-    pub(super) old_tab: Option<WorkbenchTabId>,
-    pub(super) new_tab: Option<WorkbenchTabId>,
+    pub(super) change: Change,
     pub(super) effects: Vec<Value>,
     pub(super) recovery: Value,
+    /// The final layout as an export of the Tab or the Workspace writes it.
     pub(super) layout: Option<Value>,
 }
 impl Receipt {
-    pub(super) fn new() -> Self {
+    pub(super) fn new(change: Change) -> Self {
         Self {
             stage: "input",
             source: None,
-            old_tab: None,
-            new_tab: None,
+            change,
             effects: vec![],
             recovery: json!({"outcome":"not-needed"}),
             layout: None,
@@ -49,10 +62,21 @@ impl Receipt {
         locale: Locale,
     ) -> Output {
         let status = failure.as_ref().map_or(0, |value| value.kind.exit_code());
-        let document = json!({"schema":"orchbee.layout.apply","version":1,"source":self.source,
-            "result":{"outcome":if failure.is_some(){"incomplete"}else{"completed"},"stage":self.stage,
-                "oldTabId":self.old_tab,"newTabId":self.new_tab,"effects":self.effects,
-                "recovery":self.recovery,"layout":self.layout,"failure":failure.as_ref().map(Failure::observation)}});
+        let mut result = json!({"outcome":if failure.is_some(){"incomplete"}else{"completed"},"stage":self.stage,
+            "effects":self.effects,"recovery":self.recovery,"failure":failure.as_ref().map(Failure::observation)});
+        match &self.change {
+            Change::Tab { old, new } => {
+                result["oldTabId"] = json!(old);
+                result["newTabId"] = json!(new);
+                result["layout"] = json!(self.layout);
+            }
+            Change::Workspace { id, tabs } => {
+                result["workspaceId"] = json!(id);
+                result["newTabIds"] = json!(tabs);
+                result["workspace"] = json!(self.layout);
+            }
+        }
+        let document = json!({"schema":"orchbee.layout.apply","version":1,"source":self.source,"result":result});
         let encoded = match format {
             OutputFormat::Json => output::encode_document(&document),
             OutputFormat::Text => {

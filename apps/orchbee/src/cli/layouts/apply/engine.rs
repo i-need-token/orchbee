@@ -1,7 +1,12 @@
 //! Compose membership and launch owners under exact snapshots and one recovery budget.
 mod closing;
 mod view;
-use super::{error, exchange, launch, ownership, receipt::Receipt, targeting::Destination};
+mod workspace;
+use super::{
+    error, exchange, launch, ownership,
+    receipt::{Change, Receipt},
+    targeting::Destination,
+};
 use crate::{
     cli::{
         Failure, FailureKind,
@@ -10,9 +15,7 @@ use crate::{
         layouts::{export, template, workflow},
         mutation, query, stale_retry,
     },
-    invocation::{
-        ClientLayoutTarget, LayoutApplyCommand, LayoutExportCommand, LayoutExportScope, Target,
-    },
+    invocation::{ClientLayoutTarget, LayoutExportCommand, LayoutExportScope, Target},
     local_client::LocalClient,
 };
 use orchbee_client_server_protocol::{
@@ -21,39 +24,69 @@ use orchbee_client_server_protocol::{
 use orchbee_workbench_protocol::{
     ClientSplitIdentity, ClientViewRecord, Snapshot, Tab, TerminalPresentationId, WorkbenchAction,
     WorkbenchCommandOutcome, WorkbenchDirectoryPath, WorkbenchPanelId,
-    WorkbenchPanelTerminalTarget, WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalGeometry,
-    WorkbenchTerminalOutcome,
+    WorkbenchPanelTerminalTarget, WorkbenchRevision, WorkbenchTerminalContextId,
+    WorkbenchTerminalGeometry, WorkbenchTerminalOutcome,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
+/// The terminals one Tab starts, by Panel and place; none where a member stays empty.
+pub(super) type Launches = Vec<Vec<Option<launch::Prepared>>>;
+
 pub(super) struct Engine<'a> {
-    command: &'a LayoutApplyCommand,
-    plan: &'a template::Plan,
-    prepared: Vec<Vec<Option<launch::Prepared>>>,
-    destination: Destination,
+    timeout_ms: u32,
+    plans: &'a [template::Plan],
+    /// What each of `plans` starts.
+    prepared: Vec<Launches>,
+    destination: Destination<'a>,
     client: LocalClient,
     snapshot: Snapshot,
     selected: Option<ClientViewRecord>,
     default_directory: Option<WorkbenchDirectoryPath>,
-    expected: Option<Tab>,
-    /// How many reads took into the owned or replaced copy what the Session records on its own: a
+    /// The Tab of each of `plans`, once created as planned.
+    owned: Vec<Owned>,
+    /// How many reads took into the owned or replaced copies what the Session records on its own: a
     /// launch failure, the view a window names for a file, or the address and title of a page.
     recorded: u32,
-    panels: Vec<WorkbenchPanelId>,
-    splits: Vec<ClientSplitIdentity>,
     deadline: Instant,
     total_deadline: Instant,
     signals: &'a mut ArmedSignals,
     receipt: &'a mut Receipt,
 }
+
+/// A Tab the workflow created: its exact copy as last read, and its Panels and splits by the
+/// indexes of its plan.
+struct Owned {
+    context: WorkbenchTerminalContextId,
+    tab: Tab,
+    panels: Vec<WorkbenchPanelId>,
+    splits: Vec<ClientSplitIdentity>,
+}
+
+impl Owned {
+    /// Takes `tab` as the workflow's own while it is exactly what `plan` creates.
+    fn prove(
+        plan: &template::Plan,
+        context: &WorkbenchTerminalContextId,
+        tab: &Tab,
+    ) -> Result<Self, Failure> {
+        let (panels, splits) = ownership::materialized(plan, &tab.root)?;
+        Ok(Self {
+            context: context.clone(),
+            tab: tab.clone(),
+            panels,
+            splits,
+        })
+    }
+}
+
 impl<'a> Engine<'a> {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn new(
-        command: &'a LayoutApplyCommand,
-        plan: &'a template::Plan,
-        prepared: Vec<Vec<Option<launch::Prepared>>>,
-        destination: Destination,
+        timeout_ms: u32,
+        plans: &'a [template::Plan],
+        prepared: Vec<Launches>,
+        destination: Destination<'a>,
         client: LocalClient,
         snapshot: Snapshot,
         selected: Option<ClientViewRecord>,
@@ -63,18 +96,16 @@ impl<'a> Engine<'a> {
         receipt: &'a mut Receipt,
     ) -> Self {
         Self {
-            command,
-            plan,
+            timeout_ms,
+            plans,
             prepared,
             destination,
             client,
             snapshot,
             selected,
             default_directory: None,
-            expected: None,
+            owned: vec![],
             recorded: 0,
-            panels: vec![],
-            splits: vec![],
             deadline,
             total_deadline,
             signals,
@@ -83,9 +114,6 @@ impl<'a> Engine<'a> {
     }
     fn check(&mut self) -> Result<(), Failure> {
         self.signals.check_before(self.deadline)
-    }
-    fn new_tab(&self) -> Result<WorkbenchTabId, Failure> {
-        self.receipt.new_tab.clone().ok_or_else(internal)
     }
     fn refresh(&mut self, minimum: WorkbenchRevision) -> Result<(), Failure> {
         self.snapshot = query::refresh_snapshot(
@@ -97,18 +125,21 @@ impl<'a> Engine<'a> {
         )?;
         self.fence()
     }
+    /// Compares only the replaced Tab and the workflow's own: whatever else the Session changes
+    /// never stops the workflow.
     fn fence(&mut self) -> Result<(), Failure> {
         let mut recorded = false;
-        if let Some(old) = &self.destination.old {
-            let fresh = ownership::unchanged(&self.snapshot, &self.destination.context, old)?;
+        if let Destination::Tab(tab) = &mut self.destination
+            && let Some(old) = &mut tab.old
+        {
+            let fresh = ownership::unchanged(&self.snapshot, &tab.context, old)?;
             recorded |= &fresh != old;
-            self.destination.old = Some(fresh);
+            *old = fresh;
         }
-        if let Some(expected) = &self.expected {
-            let fresh =
-                ownership::unchanged_owned(&self.snapshot, &self.destination.context, expected)?;
-            recorded |= &fresh != expected;
-            self.expected = Some(fresh);
+        for owned in &mut self.owned {
+            let fresh = ownership::unchanged_owned(&self.snapshot, &owned.context, &owned.tab)?;
+            recorded |= fresh != owned.tab;
+            owned.tab = fresh;
         }
         if recorded {
             self.recorded = self.recorded.wrapping_add(1);
@@ -126,13 +157,13 @@ impl<'a> Engine<'a> {
         *retries += 1;
         *retries <= stale_retry::RETRIES
     }
-    /// Sends `action` at the current revision, and again at a fresh one each time the Server
-    /// refuses it only because the Session moved on, which applied nothing.
-    fn submit(
+    /// Takes the step `phase` through `send` at the current revision, and again at a fresh one each
+    /// time the Server refuses it only because the Session moved on, which applied nothing.
+    fn step<T>(
         &mut self,
         phase: &'static str,
-        action: WorkbenchAction,
-    ) -> Result<mutation::Receipt, Failure> {
+        mut send: impl FnMut(&mut Self) -> Result<T, Failure>,
+    ) -> Result<T, Failure> {
         self.receipt.stage = phase;
         let mut retries = 0;
         let mut refused = None;
@@ -145,22 +176,32 @@ impl<'a> Engine<'a> {
             {
                 return Err(failure);
             }
-            let result = mutation::submit_action(
-                &mut self.client,
-                &self.snapshot,
-                action.clone(),
-                self.deadline,
-                self.signals.poll_fd(),
-            );
-            match &result {
-                Ok(receipt) => self.receipt.record(phase, receipt.document()),
-                Err(failure) => self.receipt.record(phase, failure.document()),
-            }
-            match result {
+            match send(self) {
                 Err(failure) if stale_retry::stale(&failure) => refused = Some(failure),
                 result => return result,
             }
         }
+    }
+    /// Sends `action` as the step `phase`.
+    fn submit(
+        &mut self,
+        phase: &'static str,
+        action: WorkbenchAction,
+    ) -> Result<mutation::Receipt, Failure> {
+        self.step(phase, |engine| {
+            let result = mutation::submit_action(
+                &mut engine.client,
+                &engine.snapshot,
+                action.clone(),
+                engine.deadline,
+                engine.signals.poll_fd(),
+            );
+            match &result {
+                Ok(receipt) => engine.receipt.record(phase, receipt.document()),
+                Err(failure) => engine.receipt.record(phase, failure.document()),
+            }
+            result
+        })
     }
     fn directory(
         &mut self,
@@ -195,15 +236,30 @@ impl<'a> Engine<'a> {
                 .and_then(|process| process.current_directory.as_ref())
                 .filter(|path| std::path::Path::new(path).is_absolute())
                 .and_then(|path| WorkbenchDirectoryPath::parse(path).ok())),
-            Err(failure) if failure.kind == FailureKind::ServiceUnavailable => Ok(None),
+            // A terminal that ended, or never started, has none to pass on.
+            Err(failure)
+                if matches!(
+                    failure.kind,
+                    FailureKind::ServiceUnavailable | FailureKind::Rejected | FailureKind::NotFound
+                ) =>
+            {
+                Ok(None)
+            }
             Err(failure) => Err(failure),
         }
     }
+    /// Reads the directory the new Tab's first Panel starts in when the layout names none. A
+    /// Workspace's new Tabs start in the Workspace's own.
     pub(super) fn prepare_directory(&mut self) -> Result<(), Failure> {
-        if self.prepared.iter().flatten().all(Option::is_none) {
+        let Destination::Tab(tab) = &self.destination else {
+            return Ok(());
+        };
+        let (context, old, source) = (tab.context.clone(), tab.old.clone(), tab.source.clone());
+        let launches = &self.prepared[0];
+        if launches.iter().flatten().all(Option::is_none) {
             return Ok(());
         }
-        if self.prepared[0]
+        if launches[0]
             .first()
             .and_then(Option::as_ref)
             .is_some_and(|prepared| prepared.options.cwd.is_some())
@@ -211,9 +267,9 @@ impl<'a> Engine<'a> {
             return Ok(());
         }
         // A replaced Tab's focused or first terminal; a file or page has no directory.
-        let panel = if let Some(old) = self.destination.old.clone() {
+        let panel = if let Some(old) = old {
             if self.selected.is_some() {
-                self.read_layout(&old)?
+                self.read_layout(&context, &old)?
                     .focused_panel_id
                     .filter(|panel| ownership::member(&old.root, panel, 0).is_some())
             } else {
@@ -223,7 +279,7 @@ impl<'a> Engine<'a> {
                     .cloned()
             }
         } else {
-            self.destination.source.clone()
+            source
         };
         if let Some(panel) = panel {
             self.default_directory = self.directory(&panel, 0)?;
@@ -245,46 +301,47 @@ fn geometry() -> Result<WorkbenchTerminalGeometry, Failure> {
 impl Engine<'_> {
     fn inherited_directory(
         &mut self,
+        tab: usize,
         panel: usize,
         member: usize,
     ) -> Result<Option<WorkbenchDirectoryPath>, Failure> {
         if member > 0 {
-            let id = self.panels[panel].clone();
+            let id = self.owned[tab].panels[panel].clone();
             if let Some(path) = self.directory(&id, 0)? {
                 return Ok(Some(path));
             }
-            if let Some(path) = self.prepared[panel][0]
+            if let Some(path) = self.prepared[tab][panel][0]
                 .as_ref()
                 .and_then(|prepared| prepared.options.cwd.clone())
             {
                 return Ok(Some(path));
             }
-            return self.inherited_directory(panel, 0);
+            return self.inherited_directory(tab, panel, 0);
         }
         if panel == 0 {
             return Ok(self.default_directory.clone());
         }
-        let source = self
-            .plan
+        let plan = &self.plans[tab];
+        let source = plan
             .splits
             .iter()
             .find(|split| split.created == panel)
             .ok_or_else(internal)?
             .source;
         // A file or page Panel passes on the directory it was split from.
-        if matches!(self.plan.leaves[source], template::Leaf::Terminal { .. }) {
-            let id = self.panels[source].clone();
+        if matches!(plan.leaves[source], template::Leaf::Terminal { .. }) {
+            let id = self.owned[tab].panels[source].clone();
             if let Some(path) = self.directory(&id, 0)? {
                 return Ok(Some(path));
             }
-            if let Some(path) = self.prepared[source][0]
+            if let Some(path) = self.prepared[tab][source][0]
                 .as_ref()
                 .and_then(|prepared| prepared.options.cwd.clone())
             {
                 return Ok(Some(path));
             }
         }
-        self.inherited_directory(source, 0)
+        self.inherited_directory(tab, source, 0)
     }
     /// [`Self::submit`] for the layout-specific commands.
     fn layout_command(
@@ -292,85 +349,51 @@ impl Engine<'_> {
         phase: &'static str,
         action: WorkbenchAction,
     ) -> Result<WorkbenchCommandOutcome, Failure> {
-        self.receipt.stage = phase;
-        let mut retries = 0;
-        let mut refused = None;
-        loop {
-            self.check()?;
-            let recorded = self.recorded;
-            self.refresh(self.snapshot.revision)?;
-            if let Some(failure) = refused.take()
-                && !self.outrun(recorded, &mut retries)
-            {
-                return Err(failure);
-            }
+        self.step(phase, |engine| {
             let (document, result) = exchange::submit(
-                &mut self.client,
-                &self.snapshot,
+                &mut engine.client,
+                &engine.snapshot,
                 action.clone(),
-                self.deadline,
-                self.signals.poll_fd(),
+                engine.deadline,
+                engine.signals.poll_fd(),
             )?;
-            self.receipt.record(phase, document);
-            match result {
-                Err(failure) if stale_retry::stale(&failure) => refused = Some(failure),
-                result => return result,
-            }
-        }
+            engine.receipt.record(phase, document);
+            result
+        })
     }
-    /// Observes the launch acknowledged at `revision` and binds its member in the owned copy. The
-    /// Server settles a failed launch at once with one more revision that records the failure on
-    /// that binding, so only a snapshot that holds that failure, or what the files and pages of the
-    /// owned or replaced Tab reported since, may be past `revision`.
+    /// Reads the launch acknowledged at `revision` and binds its member in the owned copy, with the
+    /// failure the Server may already have recorded on that binding.
     fn launched(
         &mut self,
         revision: WorkbenchRevision,
+        tab: usize,
         panel: &WorkbenchPanelId,
-        member: usize,
         presentation: &TerminalPresentationId,
     ) -> Result<(), Failure> {
-        let fresh = query::refresh_snapshot(
+        self.snapshot = query::refresh_snapshot(
             &mut self.client,
             &self.snapshot.session_id,
             revision,
             self.deadline,
             self.signals,
         )?;
-        let tab = ownership::tab(&fresh, &self.destination.context, &self.new_tab()?)?;
-        let expected = self.expected.as_ref().ok_or_else(internal)?;
-        let bound = ownership::bind(expected, tab, panel, presentation)?;
-        let failed = ownership::member(&bound.root, panel, member)
-            .is_some_and(|launched| launched.launch_failure.is_some());
-        let mut recorded = &ownership::with_content_reports(expected, tab) != expected;
-        let old = match &self.destination.old {
-            Some(old) => {
-                let fresh = ownership::unchanged(&fresh, &self.destination.context, old)?;
-                recorded |= &fresh != old;
-                Some(fresh)
-            }
-            None => None,
-        };
-        if fresh.revision != revision && !failed && !recorded {
-            return Err(ownership::changed());
-        }
-        if recorded {
-            self.recorded = self.recorded.wrapping_add(1);
-        }
-        self.destination.old = old;
-        self.snapshot = fresh;
-        self.expected = Some(bound);
-        Ok(())
+        let owned = &mut self.owned[tab];
+        let fresh = ownership::tab(&self.snapshot, &owned.context, &owned.tab.tab_id)?;
+        owned.tab = ownership::bind(&owned.tab, fresh, panel, presentation)?;
+        self.fence()
     }
-}
-impl workflow::Port for Engine<'_> {
-    fn create(&mut self) -> Result<(), Failure> {
+    fn create_tab(&mut self) -> Result<(), Failure> {
+        let Destination::Tab(new) = &self.destination else {
+            return Err(internal());
+        };
+        let (context, label, automatic) = (new.context.clone(), new.label.clone(), new.automatic);
         let outcome = self.layout_command(
             "create",
             WorkbenchAction::TabCreateLayout {
-                terminal_context_id: self.destination.context.clone(),
-                label: self.destination.label.clone(),
-                automatic_label: self.destination.automatic,
-                layout: self.plan.layout.clone(),
+                terminal_context_id: context.clone(),
+                label: label.clone(),
+                automatic_label: automatic,
+                layout: self.plans[0].layout.clone(),
             },
         )?;
         let WorkbenchCommandOutcome::TabLayoutCreated {
@@ -379,60 +402,100 @@ impl workflow::Port for Engine<'_> {
         else {
             return Err(internal());
         };
-        self.receipt.new_tab = Some(tab_id);
+        if let Change::Tab { new, .. } = &mut self.receipt.change {
+            *new = Some(tab_id.clone());
+        }
         self.receipt.recovery = json!({"outcome":"preserved"});
-        let recorded = self.recorded;
         self.refresh(revision)?;
-        let tab = ownership::tab(&self.snapshot, &self.destination.context, &self.new_tab()?)?;
-        if tab.automatic_label != self.destination.automatic
-            || tab.label != self.destination.label.as_str()
-            || tab.pinned
-            || tab.group_id.is_some()
-        {
+        let tab = ownership::tab(&self.snapshot, &context, &tab_id)?;
+        if !ownership::plain(tab, &label, automatic) {
             return Err(ownership::changed());
         }
-        let (panels, splits) = ownership::materialized(self.plan, &tab.root)?;
-        // Only what the files and pages of the new or replaced Tab reported may have moved the
-        // Session past the creation.
-        if self.snapshot.revision != revision
-            && self.recorded == recorded
-            && !ownership::reported(self.plan, &panels, &tab.root)
-        {
-            return Err(ownership::changed());
-        }
-        self.panels = panels;
-        self.splits = splits;
-        self.expected = Some(tab.clone());
+        self.owned
+            .push(Owned::prove(&self.plans[0], &context, tab)?);
         self.check()
     }
-    fn launch(&mut self, panel: usize, member: usize) -> Result<(), Failure> {
-        let id = self.panels[panel].clone();
-        let presentation = ownership::member(
-            &self.expected.as_ref().ok_or_else(internal)?.root,
-            &id,
-            member,
+    /// Exports what was applied: the new Tab, as the selected Client shows it, or the Workspace.
+    fn exported(&mut self) -> Result<Value, Failure> {
+        let scope = match &self.destination {
+            Destination::Tab(_) => LayoutExportScope::Tab(ClientLayoutTarget::Tab(Target::Id(
+                self.owned[0].tab.tab_id.to_string(),
+            ))),
+            Destination::Workspace { workspace_id, .. } => {
+                LayoutExportScope::Workspace(Target::Id(workspace_id.to_string()))
+            }
+        };
+        export::from_snapshot(
+            &LayoutExportCommand {
+                scope,
+                client: self
+                    .selected
+                    .as_ref()
+                    .map(|client| client.client_id.clone()),
+                timeout_ms: self.timeout_ms,
+            },
+            &mut self.client,
+            &self.snapshot,
+            self.deadline,
+            self.signals,
         )
-        .ok_or_else(internal)?
-        .presentation_id
-        .clone();
-        let cwd = if self.prepared[panel][member]
+    }
+    /// Whether `layout`, an export at the current revision, is what the input describes.
+    fn applied(&self, layout: &Value) -> Result<bool, Failure> {
+        let roots = match &self.destination {
+            Destination::Tab(_) => vec![&layout["root"]],
+            Destination::Workspace { .. } => {
+                self.still_placed()?;
+                ownership::exported_tabs(layout)
+            }
+        };
+        Ok(roots.len() == self.plans.len()
+            && self.owned.len() == self.plans.len()
+            && self
+                .plans
+                .iter()
+                .zip(&self.owned)
+                .zip(roots)
+                .all(|((plan, owned), root)| {
+                    ownership::matches_template(plan, &owned.panels, root)
+                }))
+    }
+}
+impl workflow::Port for Engine<'_> {
+    fn create(&mut self) -> Result<(), Failure> {
+        match &self.destination {
+            Destination::Tab(_) => self.create_tab(),
+            Destination::Workspace { .. } => self.replace_layout(),
+        }
+    }
+    fn launch(&mut self, tab: usize, panel: usize, member: usize) -> Result<(), Failure> {
+        let owned = &self.owned[tab];
+        let id = owned.panels[panel].clone();
+        let presentation = ownership::member(&owned.tab.root, &id, member)
+            .ok_or_else(internal)?
+            .presentation_id
+            .clone();
+        let cwd = if self.prepared[tab][panel][member]
             .as_ref()
             .ok_or_else(internal)?
             .options
             .cwd
             .is_none()
         {
-            self.inherited_directory(panel, member)?
+            self.inherited_directory(tab, panel, member)?
         } else {
             None
         };
-        let prepared = self.prepared[panel][member].as_mut().ok_or_else(internal)?;
+        let owned = &self.owned[tab];
+        let prepared = self.prepared[tab][panel][member]
+            .as_mut()
+            .ok_or_else(internal)?;
         if prepared.options.cwd.is_none() {
             prepared.options.cwd = cwd;
         }
         let action = WorkbenchAction::PanelCreateTerminal {
-            terminal_context_id: self.destination.context.clone(),
-            tab_id: self.receipt.new_tab.clone().ok_or_else(internal)?,
+            terminal_context_id: owned.context.clone(),
+            tab_id: owned.tab.tab_id.clone(),
             panel_id: id.clone(),
             target: WorkbenchPanelTerminalTarget::Unbound {
                 presentation_id: presentation.clone(),
@@ -465,7 +528,7 @@ impl workflow::Port for Engine<'_> {
             // This step consumes its specific mutation receipt; other command results cannot confirm the requested postcondition.
             _ => return Err(internal()),
         };
-        let observation = self.launched(revision, &id, member, &presentation);
+        let observation = self.launched(revision, tab, &id, &presentation);
         if failure == Some(FailureKind::OutcomeUnknown) {
             return Err(error(FailureKind::OutcomeUnknown, "launch-unavailable"));
         }
@@ -476,13 +539,13 @@ impl workflow::Port for Engine<'_> {
             None => self.check(),
         }
     }
-    fn settle(&mut self, leaf: usize, member: usize) -> Result<(), Failure> {
+    fn settle(&mut self, tab: usize, panel: usize, member: usize) -> Result<(), Failure> {
         self.receipt.stage = "launch";
-        let tab = self.expected.as_ref().ok_or_else(internal)?;
-        let primary_presentation =
-            ownership::member(&tab.root, &self.panels[leaf], member).ok_or_else(internal)?;
-        let binding = primary_presentation.binding.clone().ok_or_else(internal)?;
-        let presentation = primary_presentation.presentation_id.clone();
+        let owned = &self.owned[tab];
+        let launched = ownership::member(&owned.tab.root, &owned.panels[panel], member)
+            .ok_or_else(internal)?;
+        let binding = launched.binding.clone().ok_or_else(internal)?;
+        let presentation = launched.presentation_id.clone();
         loop {
             self.check()?;
             let request = TerminalLaunchReadRequest::new(
@@ -506,13 +569,14 @@ impl workflow::Port for Engine<'_> {
                 return Err(error(FailureKind::ServiceUnavailable, "launch-unavailable"));
             };
             let route = terminal.bound_to();
+            let owned = &self.owned[tab];
             if session_id.as_str() != self.snapshot.session_id.as_str()
                 || terminal.worker_id().as_str() != binding.worker_id.as_str()
                 || terminal.terminal_id().as_str() != binding.terminal_id.as_str()
                 || route.presentation_id().as_str() != presentation.as_str()
-                || route.panel_id().as_str() != self.panels[leaf].as_str()
-                || route.tab_id().as_str() != self.new_tab()?.as_str()
-                || route.terminal_context_id().as_str() != self.destination.context.as_str()
+                || route.panel_id().as_str() != owned.panels[panel].as_str()
+                || route.tab_id().as_str() != owned.tab.tab_id.as_str()
+                || route.terminal_context_id().as_str() != owned.context.as_str()
             {
                 return Err(ownership::changed());
             }
@@ -533,16 +597,18 @@ impl workflow::Port for Engine<'_> {
             }
         }
     }
-    fn ratio(&mut self, split: usize) -> Result<(), Failure> {
-        self.set_ratio(split)
+    fn ratio(&mut self, tab: usize, split: usize) -> Result<(), Failure> {
+        self.set_ratio(tab, split)
     }
     fn ready(&mut self) -> Result<(), Failure> {
         self.receipt.stage = "ready";
         self.refresh(self.snapshot.revision)?;
-        for leaf in 0..self.panels.len() {
-            for member in 0..self.prepared[leaf].len() {
-                if self.prepared[leaf][member].is_some() {
-                    self.settle(leaf, member)?;
+        for tab in 0..self.prepared.len() {
+            for panel in 0..self.prepared[tab].len() {
+                for member in 0..self.prepared[tab][panel].len() {
+                    if self.prepared[tab][panel][member].is_some() {
+                        self.settle(tab, panel, member)?;
+                    }
                 }
             }
         }
@@ -559,43 +625,33 @@ impl workflow::Port for Engine<'_> {
     fn observe(&mut self) -> Result<(), Failure> {
         self.receipt.stage = "observation";
         self.refresh(self.snapshot.revision)?;
-        let new_tab = self.new_tab()?;
+        let scope = match &self.destination {
+            Destination::Tab(_) => "layout",
+            Destination::Workspace { .. } => "workspace",
+        };
         let mut retries = 0;
         loop {
             if self.selected.is_some() {
                 self.current_view()?;
             }
-            let document = export::from_snapshot(
-                &LayoutExportCommand {
-                    scope: LayoutExportScope::Tab(ClientLayoutTarget::Tab(Target::Id(
-                        new_tab.to_string(),
-                    ))),
-                    client: self
-                        .selected
-                        .as_ref()
-                        .map(|client| client.client_id.clone()),
-                    timeout_ms: self.command.timeout_ms,
-                },
-                &mut self.client,
-                &self.snapshot,
-                self.deadline,
-                self.signals,
-            )?;
-            self.receipt.layout = Some(document["result"]["layout"].clone());
+            let revision = self.snapshot.revision;
+            let exported = self
+                .exported()
+                .map(|mut document| document["result"][scope].take());
+            if let Ok(layout) = &exported {
+                self.receipt.layout = Some(layout.clone());
+            }
             let recorded = self.recorded;
-            self.refresh(self.snapshot.revision)?;
-            if document["source"]["revision"] == json!(self.snapshot.revision) {
-                if !super::ownership::matches_template(
-                    self.plan,
-                    &self.panels,
-                    &document["result"]["layout"]["root"],
-                ) {
+            self.refresh(revision)?;
+            if self.snapshot.revision == revision {
+                if !self.applied(&exported?)? {
                     return Err(ownership::changed());
                 }
                 self.receipt.stage = "complete";
                 return Ok(());
             }
-            // The Session outran the observation, which is taken again.
+            // The Session outran the observation, which is taken again, also where the export
+            // refused what it read for that reason alone.
             if !self.outrun(recorded, &mut retries) {
                 return Err(ownership::changed());
             }

@@ -66,21 +66,6 @@ impl super::CliText {
             }
             return self.cli_plugin_preparation_failure(reason).to_owned();
         }
-        if failure.failure_schema == Some("orchbee.cli.failure.layout-apply")
-            && matches!(
-                failure
-                    .details
-                    .as_ref()
-                    .and_then(|details| details.get("reason"))
-                    .and_then(serde_json::Value::as_str),
-                Some("invalid-layout" | "layout-version-unsupported")
-            )
-        {
-            return match self.locale {
-                Locale::EnUs => "Invalid layout input; expected an orchbee.layout.export version 1 or 2 shape.\n".to_owned(),
-                Locale::ZhCn => "布局输入无效；需要 orchbee.layout.export 版本 1 或 2 的结构。\n".to_owned(),
-            };
-        }
         let layout_reason = failure
             .details
             .as_ref()
@@ -90,17 +75,10 @@ impl super::CliText {
             (Some("orchbee.cli.failure.layout"), Some("content-unsupported")) => {
                 return self.cli_layout_view_unsupported().to_owned();
             }
-            (Some("orchbee.cli.failure.layout-apply"), Some("content-unsupported")) => {
-                return self.cli_layout_content_unsupported().to_owned();
-            }
-            (
-                Some("orchbee.cli.failure.layout-apply"),
-                Some(reason @ ("url-invalid" | "agent-pages-disabled" | "resource-limit")),
-            ) => {
-                return self.cli_layout_pages_refused(reason).to_owned();
-            }
-            (Some("orchbee.cli.failure.layout-apply"), Some("workspace-template-unsupported")) => {
-                return self.cli_layout_workspace_unsupported().to_owned();
+            (Some("orchbee.cli.failure.layout-apply"), Some(reason)) => {
+                if let Some(message) = self.cli_layout_apply_failure(failure.kind, reason) {
+                    return message.to_owned();
+                }
             }
             _ => {}
         }
@@ -634,39 +612,6 @@ impl super::CliText {
         self.cli_with_list_hint(&refusal, list)
     }
 
-    /// A layout apply refused because the running Session cannot open the files or pages the
-    /// layout holds.
-    fn cli_layout_content_unsupported(self) -> &'static str {
-        match self.locale {
-            Locale::EnUs => {
-                "The running Session was started by an earlier Orchbee and cannot open the files or pages this layout holds. Nothing was created.\n"
-            }
-            Locale::ZhCn => {
-                "正在运行的会话由较早的 Orchbee 启动，无法打开此布局中的文件或网页。未创建任何内容。\n"
-            }
-        }
-    }
-
-    /// A layout apply the Session refused for the pages the layout holds, before creating anything.
-    fn cli_layout_pages_refused(self, reason: &str) -> &'static str {
-        match (self.locale, reason) {
-            (Locale::EnUs, "url-invalid") => {
-                "A page in this layout has an address no page can open. Nothing was created.\n"
-            }
-            (Locale::ZhCn, "url-invalid") => "此布局中有网页的地址无法打开。未创建任何内容。\n",
-            (Locale::EnUs, "agent-pages-disabled") => {
-                "This Session does not allow Agents to use web pages, and this layout holds one. A person can turn on Settings › Agents › Allow Agents to use web pages. Nothing was created.\n"
-            }
-            (Locale::ZhCn, "agent-pages-disabled") => {
-                "这个会话不允许 Agent 使用网页，而此布局中有网页。人可以在 设置 › Agent › 允许 Agent 使用网页 中打开。未创建任何内容。\n"
-            }
-            (Locale::EnUs, _) => {
-                "This layout would pass one of the Session's limits, such as how many pages it holds. Nothing was created.\n"
-            }
-            (Locale::ZhCn, _) => "此布局会超出会话的某项上限，例如网页数量。未创建任何内容。\n",
-        }
-    }
-
     /// A layout export refused because a Panel of the Tab shows a view without a file, which
     /// lives only in editor state an export never writes.
     fn cli_layout_view_unsupported(self) -> &'static str {
@@ -676,18 +621,6 @@ impl super::CliText {
             }
             Locale::ZhCn => {
                 "此标签页中有面板显示的不是单个文件（例如更改或搜索编辑器）；布局只能包含终端、文件和网页。\n"
-            }
-        }
-    }
-
-    /// A layout apply refused because the layout describes a whole Workspace.
-    fn cli_layout_workspace_unsupported(self) -> &'static str {
-        match self.locale {
-            Locale::EnUs => {
-                "This layout describes a whole Workspace; layout apply takes a Tab layout. Export one with `orchbee layout export --tab <tab>`.\n"
-            }
-            Locale::ZhCn => {
-                "此布局描述整个工作区；layout apply 只接受标签页布局。可用 `orchbee layout export --tab <tab>` 导出。\n"
             }
         }
     }

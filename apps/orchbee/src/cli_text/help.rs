@@ -100,8 +100,8 @@ impl super::CliText {
                 ("Adjust a panel's size.", "调整面板大小。")
             }
             HelpTopic::Family(Family::Layout) => (
-                "Save, restore and adjust terminal layouts.",
-                "保存、恢复和调整终端布局。",
+                "Save, restore and adjust layouts.",
+                "保存、恢复和调整布局。",
             ),
             HelpTopic::Command(CommandPath::LayoutSetSplitRatio) => {
                 ("Set the size ratio of a split.", "设置分屏比例。")
@@ -110,9 +110,10 @@ impl super::CliText {
                 "Export a reusable layout of a Tab or a Workspace.",
                 "导出标签页或工作区的可复用布局。",
             ),
-            HelpTopic::Command(CommandPath::LayoutApply) => {
-                ("Apply a saved terminal layout.", "应用已保存的终端布局。")
-            }
+            HelpTopic::Command(CommandPath::LayoutApply) => (
+                "Apply a saved layout to a Tab or a Workspace.",
+                "将已保存的布局应用到标签页或工作区。",
+            ),
             HelpTopic::Command(CommandPath::PanelMaximize) => (
                 "Toggle or set a panel's maximized state.",
                 "切换或设置面板的最大化状态。",
