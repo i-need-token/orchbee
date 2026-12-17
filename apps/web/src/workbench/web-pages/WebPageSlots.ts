@@ -123,13 +123,8 @@ export class WebPageSlots {
 				if (!this.#registrations.delete(registration)) return;
 				this.#observe(registration.placement, null);
 				this.#focusRequests.delete(contentId);
-				if (this.#registrations.size > 0) {
-					this.#schedule();
-					return;
-				}
-				// The last page out hides every page at once, which keep running.
-				this.#unfollow();
-				this.#flush();
+				// A Panel that shows its page again in the same frame, as one that moves does, keeps it shown.
+				this.#schedule();
 			},
 			place: (placement) => {
 				if (!this.#registrations.has(registration)) return;
@@ -282,6 +277,8 @@ export class WebPageSlots {
 		this.#port.layout(slots);
 		this.#publishCovered(covered);
 		this.#answerFocusRequests(shown, covered);
+		// With no page left to show, every page hides, keeping running, and nothing is followed.
+		if (this.#registrations.size === 0) this.#unfollow();
 	}
 
 	/** Docked pages first, in the document's order, then each floating window's from the lowest. */

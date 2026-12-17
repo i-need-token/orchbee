@@ -31,6 +31,7 @@ import {
 	type WorkbenchShortcutBinding,
 	type WorkbenchShortcutBindings,
 } from '../utils/workbench-shortcuts';
+import { isWebPageBarKey } from '../web-pages/web-page-shortcuts';
 
 /** How long the status notice says a second step named nothing, as VS Code says it. */
 const MISSED_SEQUENCE_NOTICE_MILLISECONDS = 10_000;
@@ -67,13 +68,14 @@ const CONFIGURED_COMMAND_TARGET: WorkbenchShortcutTarget = { kind: 'configured-c
 const WORKBENCH_TARGET: WorkbenchShortcutTarget = { kind: 'workbench' };
 
 /**
- * The Workbench's one key listener. It walks the scopes around focus from narrowest to widest: a
- * registered code editor, widget, file overlay and File Bar, then configured commands, then the
- * window's shortcuts, less those that yield to a terminal while one has focus; the first available
- * match takes the key, and any other key goes on to the focused element, the terminal's own
- * bindings included. A key that a registered scope binds means that or nothing there, so it never
- * runs a configured command or the window's own shortcut, available or not. `Mod+K` starts a sequence
- * where a registered scope admits one.
+ * The Workbench's one key listener. A page key pressed in a page's own bars is the page's; for any
+ * other key it walks the scopes around focus from narrowest to widest: a registered code editor,
+ * widget, file overlay and File Bar, then configured commands, then the window's shortcuts, less
+ * those that yield to a terminal while one has focus; the first available match takes the key, and
+ * any other key goes on to the focused element, the terminal's own bindings included. A key that a
+ * registered scope binds means that or nothing there, so it never runs a configured command or the
+ * window's own shortcut, available or not. `Mod+K` starts a sequence where a registered scope admits
+ * one.
  *
  * It listens in the document's capture phase. A window shortcut keeps its key from the focused
  * element; every other key it takes also skips the document's later listeners, as a configured
@@ -128,6 +130,11 @@ export function useWorkbenchShortcuts(
 		const exclusive = isWorkbenchExclusiveFocusTarget(event.target);
 		if (pending.current !== null && (!active || exclusive)) forgetSequence();
 		if (!active) return;
+		// A page's bars keep its keys, which act on the page there as they do inside it.
+		if (!exclusive && isWebPageBarKey(event, platform)) {
+			if (pending.current !== null) forgetSequence();
+			return;
+		}
 		const frames = scopeFrames(event.target, scopes?.registry, scopedBindings, exclusive);
 		if (exclusive && frames.length === 0) return;
 		if (!exclusive) {

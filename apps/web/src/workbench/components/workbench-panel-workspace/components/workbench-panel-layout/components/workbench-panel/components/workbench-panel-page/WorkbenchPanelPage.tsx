@@ -125,24 +125,17 @@ export function WorkbenchPanelPage({
 		host.focus(contentId, root);
 	}, [autoFocus, blank, contentId, host, root]);
 
-	// The page's keys work from its bars too, as a browser's do from its toolbar, and win there as in
-	// the page: the window's own keys are read in the document's capture phase, after the window's.
-	const pressPageKey = useMemoizedFn((event: KeyboardEvent): void => {
-		if (event.defaultPrevented || event.isComposing) return;
-		if (!(event.target instanceof Node) || root?.contains(event.target) !== true) return;
-		const command = matchWebPageKey(event, host.platform);
+	// The page's keys work from its bars too, as a browser's do from its toolbar; the window's listener
+	// leaves them to the page there.
+	const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+		if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+		const command = matchWebPageKey(event.nativeEvent, host.platform);
 		if (command === null) return;
 		if (command === 'find' || command === 'focus-address') onCommand(command);
 		else if (!host.commands.run(command, contentId, 'keyboard')) return;
 		event.preventDefault();
 		event.stopPropagation();
-	});
-	React.useEffect(() => {
-		const ownerWindow = root?.ownerDocument.defaultView ?? null;
-		if (ownerWindow === null) return undefined;
-		ownerWindow.addEventListener('keydown', pressPageKey, true);
-		return () => ownerWindow.removeEventListener('keydown', pressPageKey, true);
-	}, [pressPageKey, root]);
+	};
 
 	const popup = state?.popup ?? null;
 	// A popup shows its own card below its header; the page's card shows over its whole place.
@@ -161,7 +154,12 @@ export function WorkbenchPanelPage({
 		);
 	const stillBelowHeader = shownStill === null || shownStill.popupId !== null;
 	return (
-		<div className={styles['root']} data-slot='workbench-panel-page' ref={setRoot}>
+		<div
+			className={styles['root']}
+			data-slot='workbench-panel-page'
+			ref={setRoot}
+			onKeyDown={onKeyDown}
+		>
 			<WebPageAddressBar
 				autoFocus={autoFocus && blank}
 				contentId={contentId}

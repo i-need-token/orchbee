@@ -55,6 +55,24 @@ const WEB_PAGE_KEYS: Readonly<Record<WorkbenchShortcutPlatform, readonly WebPage
 	],
 };
 
+/** A page in its Panel with its bars, its address and find fields among them. */
+const WEB_PAGE_SELECTOR = '[data-slot="workbench-panel-page"]';
+
+/**
+ * Whether `event` is a page key pressed in a page's own bars or cards, which acts on that page there
+ * as it does in the page, so the window's listener leaves it to the page.
+ */
+export function isWebPageBarKey(
+	event: KeyboardEvent,
+	platform: WorkbenchShortcutPlatform,
+): boolean {
+	return (
+		event.target instanceof Element &&
+		event.target.closest(WEB_PAGE_SELECTOR) !== null &&
+		matchWebPageKey(event, platform) !== null
+	);
+}
+
 const PAGE_KEY_PREFIX = 'page:';
 const WINDOW_KEY_PREFIX = 'window:';
 
