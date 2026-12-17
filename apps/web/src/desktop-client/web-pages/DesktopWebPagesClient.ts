@@ -122,6 +122,10 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 		});
 	};
 
+	readonly answerDialog = (contentId: string, dialogId: number, accept: boolean): void => {
+		this.#send({ accept, contentId, dialogId, type: 'desktop-web-page-dialog-answered' });
+	};
+
 	readonly answerPermission = (contentId: string, promptId: number, allow: boolean): void => {
 		this.#send({ allow, contentId, promptId, type: 'desktop-web-page-permission-answered' });
 	};
@@ -251,6 +255,7 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 					canGoBack: message.canGoBack,
 					canGoForward: message.canGoForward,
 					card: message.card,
+					dialog: message.dialog,
 					downloads: message.downloads,
 					loading: message.loading,
 					permissionPrompts: message.permissionPrompts,

@@ -85,11 +85,26 @@ export interface WorkbenchWebPagePopup {
 	readonly title: string;
 }
 
+/**
+ * A JavaScript alert or confirm a page or its popup shows, which waits for the person: what it says,
+ * the site of the frame that asks, none for a frame without one, and whether it takes the keyboard,
+ * as it does when the person was in the page. Desktop covers the page with its still meanwhile.
+ */
+export interface WorkbenchWebPageDialog {
+	readonly dialogId: number;
+	readonly kind: 'alert' | 'confirm';
+	readonly message: string;
+	readonly origin: string | null;
+	readonly takesKeyboard: boolean;
+}
+
 /** What a running page shows, as Desktop reports it. */
 export interface WorkbenchWebPageState {
 	readonly canGoBack: boolean;
 	readonly canGoForward: boolean;
 	readonly card: WorkbenchWebPageCard | null;
+	/** The dialog of the topmost of the page and its popup that shows one. */
+	readonly dialog: WorkbenchWebPageDialog | null;
 	readonly downloads: readonly WorkbenchWebPageDownload[];
 	readonly loading: boolean;
 	readonly permissionPrompts: readonly {
@@ -238,6 +253,8 @@ export interface WorkbenchWebPages {
 		promptId: number,
 		credentials: { readonly password: string; readonly username: string } | null,
 	) => void;
+	/** Answers a page's dialog: OK, or Cancel, which an alert takes as OK. */
+	readonly answerDialog: (contentId: string, dialogId: number, accept: boolean) => void;
 	readonly answerPermission: (contentId: string, promptId: number, allow: boolean) => void;
 	readonly cancelDownload: (downloadId: number) => void;
 	readonly closePopup: (contentId: string, popupId: number) => void;
