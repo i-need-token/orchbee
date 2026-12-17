@@ -168,7 +168,7 @@ import {
 	type ProjectedPromptNavigationDirection,
 } from './projected-prompt-navigation';
 import { cropLiveGrid, type LiveCrop } from './cropLiveGrid';
-import { lastRowWithVisibleContent, trailingBlankRowsToTrim } from './trailingBlankRowsToTrim';
+import { lastRowWithVisibleContent, trailingBlankRowsToTrim } from './trailing-blank-rows';
 
 const terminalKeyCodes: ReadonlyMap<string, TerminalKeyCodeValue> = new Map(
 	TerminalKeyCode.map((code) => [code, code]),
