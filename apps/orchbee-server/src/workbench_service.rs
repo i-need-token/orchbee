@@ -698,9 +698,8 @@ impl WorkbenchService {
                     protocol_version: ProtocolVersion,
                     request_id: operation.request_id.clone(),
                     session_id: operation.session_id.clone(),
-                    outcome: PageOperationOutcome::Failed {
-                        reason: PageOperationFailure::AgentPagesDisabled,
-                    },
+                    outcome: PageOperationOutcome::failed(PageOperationFailure::AgentPagesDisabled),
+                    raised: Vec::new(),
                 })
             }
             _ => return None,
@@ -759,13 +758,12 @@ pub(crate) fn unavailable_or_denied(request: WorkbenchRequest, denied: bool) -> 
                 protocol_version: ProtocolVersion,
                 request_id: request.request_id,
                 session_id: request.session_id,
-                outcome: orchbee_workbench_protocol::PageOperationOutcome::Failed {
-                    reason: if denied {
-                        orchbee_workbench_protocol::PageOperationFailure::Denied
-                    } else {
-                        orchbee_workbench_protocol::PageOperationFailure::Unavailable
-                    },
-                },
+                outcome: orchbee_workbench_protocol::PageOperationOutcome::failed(if denied {
+                    orchbee_workbench_protocol::PageOperationFailure::Denied
+                } else {
+                    orchbee_workbench_protocol::PageOperationFailure::Unavailable
+                }),
+                raised: Vec::new(),
             })
         }
         WorkbenchRequest::PageHost(request) => {

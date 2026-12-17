@@ -1419,7 +1419,8 @@ for an Agent in a terminal or `{"kind":"external"}`; `peek`, for a page a window
 with that window's `clientId`, the page's `machine`, `profile`, `title`, `url` and `opener`; and its
 `state`: `placed`, `waiting-for-desktop`, `loading` or `ready` with its load's `loadId`, or `failed`
 with a `reason`, `unreachable`, `machine-disconnected`, `certificate`, `crashed` or `unresponsive`,
-and the `loadId` of the load that failed when one started. A `loadId` is nonzero decimal text that every load, reload and new instance of the
+and the `loadId` of the load that failed when one started; or `closed` when the page closed itself,
+until a person or an operation loads it again. A `loadId` is nonzero decimal text that every load, reload and new instance of the
 page replaces; element references bind to it. An operator's name holds 1–128 bytes of UTF-8 without
 control characters, line breaks or surrounding whitespace. The result is bounded to 4 MiB.
 
@@ -1438,23 +1439,38 @@ a `url` pattern. An outcome is `snapshot` or `text` with the `loadId` and at mos
 and `dataBase64`, 1 byte to 16 MiB in canonical base64; `done` for an operation that acts; `debug-connection` with a `ws://127.0.0.1:` `endpoint`
 and the `token` it asks for; or `failed` with a reason: `content-unavailable`, `element-stale` when
 the reference belongs to an earlier load, `auth-required`, `page-unsaved`, `page-failed`,
-`desktop-not-running`, `desktop-elsewhere`, `devtools-open`, `timed-out`, `outcome-unknown` when the
+`element-not-actionable` when the timeout passed while the element was there but could not be acted
+on, with the `cause` it last had, `hidden`, `disabled`, `covered` or `detached`, which no other
+reason carries; `input-invalid` when the input cannot apply to the page: an unknown key, a target
+that is no select or lacks the option, several values for a select of one, or a step back or forward
+with no history; `desktop-not-running`, `desktop-elsewhere`, `timed-out`, `outcome-unknown` when the
 page host ended before it answered an operation that acts, which may have run,
-`agent-pages-disabled`, `denied` or `unavailable`. The request takes the 32 KiB bound of a page
-request; the result is bounded to the base64 of 16 MiB and 4 KiB more.
+`agent-pages-disabled`, `denied` or `unavailable`. A result may carry `raised`, what the page raised
+while the operation ran, in order and at most 16 of them: a `dialog` with its kind in `dialog`,
+`alert`, `confirm` or `prompt`, its `message` of at most 2 KiB of UTF-8, and the `answer` the page
+host gave it, `accepted` for an alert and `dismissed` for a confirm or a prompt; or a `file-chooser`
+the operation's input opened, which the page host cancelled, as Agents upload no files. The request
+takes the 32 KiB bound of a page request; the result is bounded to the base64 of 16 MiB and 64 KiB
+more.
 
 `workbench.page-host`, OBWP kinds 91/92, is the channel of the Session's page host, the Desktop
-that runs its pages. `attach` makes the sender the page host and answers `attached` with its
-`inbox`: a nonzero `revision` and at most 64 `operations`, each with its `operationId`, `contentId`,
-`operator` and `operation`, and at most 64 `unloads`, each with its `unloadId` and `contentId`,
-every identity once; it opens a State stream. `report` sets a page's `state`, `confirmsLeaving` and
-`debugConnection`; `answer` gives an operation's `outcome`; `unloaded` answers an unload: whether
-the page unloaded, or it asks before it is left; `register-peek` registers a window's Peek page, answered
-`peek-registered` with its `contentId` and the profile it took; `end-peek` ends one; `detach`
-leaves, for the `reason` `session-switched` or `quitting`. The others answer `accepted`. `failed` carries `denied`,
+that runs its pages. `attach` makes the sender the page host and names the Desktop's main process
+in `desktopProcessId`, whose life tells the Server whether that Desktop still runs once it leaves.
+It answers `attached` with its `inbox`: a nonzero `revision`; at most 64 `operations`, each with
+its `operationId`, `contentId`, `operator`, `timeoutMs`, what remained of the request's timeout when
+the Server handed it over and which bounds every wait the page host runs for it, and `operation`; at
+most 64 `unloads`, each with its `unloadId` and `contentId`; and at most 64 `reloads`, each with its
+`reloadId` and `contentId`, a page whose unload ran for a close or a move that did not happen, which
+the page host loads again; every identity once. It opens a State stream. `report` sets a page's
+`state`, `confirmsLeaving` and `debugConnection`; `answer` gives an operation's `outcome` and what
+the page `raised` meanwhile; `unloaded` answers an unload: whether the page unloaded, or it asks
+before it is left; `reloaded` answers a reload; `register-peek` registers a window's Peek page,
+answered `peek-registered` with its `contentId` and the profile it took; `update-peek` sets the
+`url`, the `title` or both that a Peek page shows now; `end-peek` ends one; `detach` leaves, for the
+`reason` `session-switched` or `quitting`. The others answer `accepted`. `failed` carries `denied`,
 `unavailable`, `busy` while another Desktop hosts the Session's pages, `not-attached`,
-`content-unavailable` or `entry-unavailable` when the operation or unload no longer waits. The
-request is bounded to the operation result's bound and 1 KiB more, the result to 2 MiB.
+`content-unavailable` or `entry-unavailable` when the operation, unload or reload no longer waits.
+The request is bounded to the operation result's bound and 1 KiB more, the result to 2 MiB.
 
 The [shared corpus](v1/workbench-pages-conformance-v1.json) checks closed shapes, the vocabulary,
 the byte budgets and the frame kinds in Rust, TypeScript and JSON Schema.

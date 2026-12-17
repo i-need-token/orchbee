@@ -34,7 +34,7 @@ pub(crate) fn subscription_request(request: &WorkbenchRequest) -> bool {
         WorkbenchRequest::PageOperation(_) => true,
         // The inbox publishes its own revisions; the host's reports change the registry.
         WorkbenchRequest::PageHost(request) => {
-            matches!(request.action, PageHostAction::Attach {})
+            matches!(request.action, PageHostAction::Attach { .. })
         }
         WorkbenchRequest::Configuration(request) => {
             matches!(request.action, ConfigurationAction::Current)

@@ -20,18 +20,20 @@ use crate::{
 
 pub use host::{
     MAXIMUM_ENCODED_PAGE_HOST_REQUEST_BYTES, MAXIMUM_ENCODED_PAGE_HOST_RESULT_BYTES,
-    MAXIMUM_PAGE_HOST_OPERATIONS, MAXIMUM_PAGE_HOST_UNLOADS, PageHostAction, PageHostDeparture,
-    PageHostFailure, PageHostInbox, PageHostOperation, PageHostOutcome, PageHostRequest,
-    PageHostResult, PageHostUnload,
+    MAXIMUM_PAGE_HOST_OPERATIONS, MAXIMUM_PAGE_HOST_RELOADS, MAXIMUM_PAGE_HOST_UNLOADS,
+    PageHostAction, PageHostDeparture, PageHostFailure, PageHostInbox, PageHostOperation,
+    PageHostOutcome, PageHostReload, PageHostRequest, PageHostResult, PageHostUnload,
 };
 pub use operation::{
     MAXIMUM_ENCODED_PAGE_OPERATION_RESULT_BYTES, MAXIMUM_PAGE_CONSOLE_ENTRIES,
-    MAXIMUM_PAGE_CONSOLE_TEXT_BYTES, MAXIMUM_PAGE_INPUT_TEXT_BYTES, MAXIMUM_PAGE_READ_BYTES,
+    MAXIMUM_PAGE_CONSOLE_TEXT_BYTES, MAXIMUM_PAGE_DIALOG_MESSAGE_BYTES,
+    MAXIMUM_PAGE_INPUT_TEXT_BYTES, MAXIMUM_PAGE_RAISED, MAXIMUM_PAGE_READ_BYTES,
     MAXIMUM_PAGE_SCREENSHOT_BYTES, MAXIMUM_PAGE_SELECT_VALUES, MAXIMUM_PAGE_TIMEOUT_MS, PageCaller,
-    PageConsoleEntry, PageConsoleLevel, PageDebugEndpoint, PageDebugToken, PageElement,
-    PageImageType, PageInput, PageInputText, PageKey, PageNavigation, PageOperation,
-    PageOperationFailure, PageOperationOutcome, PageOperationRequest, PageOperationResult,
-    PageReadSource, PageReadText, PageScrollDirection, PageWaitCondition,
+    PageConsoleEntry, PageConsoleLevel, PageDebugEndpoint, PageDebugToken, PageDialogAnswer,
+    PageDialogKind, PageElement, PageElementCause, PageImageType, PageInput, PageInputText,
+    PageKey, PageNavigation, PageOperation, PageOperationFailure, PageOperationOutcome,
+    PageOperationRequest, PageOperationResult, PageRaised, PageReadSource, PageReadText,
+    PageScrollDirection, PageWaitCondition,
 };
 
 /// The most pages a registry lists: a Session holds no more, its Peek pages included.
@@ -116,6 +118,9 @@ pub enum PageState {
         )]
         load_id: Option<PageLoadId>,
     },
+    /// The page closed itself; it stays in the layout, and loads again once a person or an
+    /// operation loads it.
+    Closed {},
 }
 
 impl PageState {
@@ -123,7 +128,7 @@ impl PageState {
     #[must_use]
     pub const fn load_id(&self) -> Option<PageLoadId> {
         match self {
-            Self::Placed {} | Self::WaitingForDesktop {} => None,
+            Self::Placed {} | Self::WaitingForDesktop {} | Self::Closed {} => None,
             Self::Loading { load_id } | Self::Ready { load_id } => Some(*load_id),
             Self::Failed { load_id, .. } => *load_id,
         }
