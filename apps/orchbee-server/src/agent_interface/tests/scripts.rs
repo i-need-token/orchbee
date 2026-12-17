@@ -12,7 +12,7 @@ use super::super::{
     Capture, DialogKind, Intent, Outcome, Recognizers, Script, StepKey, Stop, Terminal, Typed,
     drive,
 };
-use super::{RECORDED, recording};
+use super::{RECORDED, STOP_LINE, recording};
 
 /// A small deterministic generator, so a failing run replays from its seed.
 struct Rng(u64);
@@ -275,6 +275,16 @@ fn with_draft(capture: &Capture, text: &str) -> Capture {
     capture
 }
 
+/// `capture`'s prompt box after agy's runtime printed its stop line into it while it was empty
+/// and agy drew `text` over the line's start, with the cursor after `text`.
+fn with_stop_line(capture: &Capture, text: &str) -> Capture {
+    let mut capture = with_draft(capture, text);
+    let at = composer_row(&capture);
+    let rest = STOP_LINE.get(text.len()..).unwrap_or_default();
+    capture.rows[at] = format!("> {text}{rest}");
+    capture
+}
+
 /// A question form's answer field holding `text`.
 fn with_answer(capture: &Capture, text: &str) -> Capture {
     let mut capture = capture.clone();
@@ -463,6 +473,27 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
             text: WAITING.into(),
         },
         vec![key(SendRegionKey::AltM)],
+    );
+
+    // Send after a stop whose log line agy's runtime printed into the empty box: the message
+    // takes the line's first columns, and the rest of the line stays behind it.
+    let mut world = World::new((
+        "stopped with its log line".into(),
+        with_stop_line(&at("interrupted").1, ""),
+    ));
+    let pasted = world.screen(
+        "pasted over the line",
+        with_stop_line(&at("interrupted").1, DRAFT),
+    );
+    let working = world.screen("working", at("working").1);
+    world.key(0, paste(DRAFT), pasted);
+    world.key(pasted, key(SendRegionKey::Enter), working);
+    world.intruder("question", at("question").1);
+    add(
+        "send over the stop line",
+        world,
+        Intent::Send { text: DRAFT.into() },
+        vec![paste(DRAFT), key(SendRegionKey::Enter)],
     );
 
     // Stop a turn, or a compaction.
@@ -869,6 +900,13 @@ fn an_intent_the_screen_does_not_match_takes_no_key() {
             text: "/compact".into(),
         },
         Stop::Unsupported,
+    );
+    refused(
+        recording("usage-stop-line-120-full"),
+        Intent::Send {
+            text: "another message".into(),
+        },
+        Stop::DraftPresent,
     );
     // With a message waiting, agy's footer names no key that cancels the turn.
     refused(recording("queued-80-full"), Intent::Stop, Stop::Unsupported);

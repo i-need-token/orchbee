@@ -29,6 +29,18 @@ placeholders = [
 	'Plan mode: research & plan only (shift+tab to cycle)',
 ]
 
+# A `stray` line is one agy's runtime prints where the cursor stands, over agy's own screen, and
+# agy never erases: it draws a row again only as far as its own text reached. `#` in `line` stands
+# for a digit. While the row above the prompt box starts with `above`, a box row that ends in the
+# whole line after its text, or, on the box's first row, in the rest of the line in the columns it
+# was printed in, after text agy drew over its start, reads without it, and so does the start of
+# the rule below that a longer line covers. A box whose only text is the line reads empty only
+# with the cursor where its text would start.
+[[stray]]
+# Go's log line when a stopped turn's request ends.
+line = '####/##/## ##:##:## Error context canceled by user'
+above = '  ⎿  Interrupted · '
+
 [fragments]
 # The last row of history when it is agy's own interruption notice or an error it printed.
 notice = '(?P<notice>  ⎿  Interrupted · [^\n]*\n|⚠ [^\n]*\n(?:[^\n]+\n)*?Error ID: [^\n]*\n\n)?'

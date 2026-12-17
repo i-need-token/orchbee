@@ -2,7 +2,9 @@
 //! columns in both render modes; a `usage-` recording also shows the usage row agy draws under
 //! its footer in some sessions. Each recording keeps agy's live block as agy drew it, with names,
 //! paths and answers replaced by made-up ones; every row above the block is made-up history.
-//! `interrupted-120-full` keeps a log line agy itself printed into the prompt box.
+//! `interrupted-120-full` keeps a log line agy's runtime printed into the prompt box after the
+//! message agy put back; `usage-stop-line-120-full` is `usage-interrupted-120-full` with the prompt
+//! row a live run showed when agy drew that message over the line, printed first.
 mod screens;
 mod scripts;
 
@@ -13,6 +15,9 @@ macro_rules! recorded {
         &[$(($name, include_str!(concat!("tests/screens/antigravity-", $name, ".txt")))),*]
     };
 }
+
+/// The log line agy's runtime prints where the cursor stands when a stopped turn's request ends.
+const STOP_LINE: &str = "2026/12/16 16:30:31 Error context canceled by user";
 
 /// Every recording by its name: the surface, the width and the render mode.
 const RECORDED: &[(&str, &str)] = recorded![
@@ -137,6 +142,7 @@ const RECORDED: &[(&str, &str)] = recorded![
     "usage-rewind-armed-200-normal",
     "usage-rewind-armed-80-full",
     "usage-rewind-armed-80-normal",
+    "usage-stop-line-120-full",
     "usage-working-120-full",
     "usage-working-120-normal",
     "usage-working-200-full",

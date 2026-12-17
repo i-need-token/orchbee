@@ -108,6 +108,12 @@ Measured on agy 1.5.32 under Windows:
 - Esc while a turn works interrupts it and prints `⎿  Interrupted · …`. Esc on an idle prompt box
   starts a rewind instead, so a stop waits for a working turn whose hint names the cancel key and
   no dialog on the screen.
+- When a stopped turn's request ends, agy's runtime may print a log line,
+  `<date> <time> Error context canceled by user`, where the cursor stands, often into the prompt
+  box, and agy never erases it: it draws a row again only as far as its own text reached, so the
+  line can stand after the box's text, or partly under text agy drew later. While the
+  `Interrupted` notice stands above the box, the box reads without that line, and a box holding
+  nothing else reads empty only with the cursor where text would start.
 - Enter while a turn works queues the message as `▸ text (alt+m to send immediately)`; Alt+M
   sends a queued message into the running turn as `⎿  Sending to agent...`.
 - A sub-agent's request for approval names its approve key; Ctrl+K approves it.

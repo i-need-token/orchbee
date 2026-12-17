@@ -4,7 +4,7 @@ use super::super::{
     Anchor, Choice, Composer, DialogKind, Main, Meaning, Notice, OptionMeaning, Queued, Reading,
     Recognizers, Screen, SubagentRequest, Surface, interface,
 };
-use super::{Capture, RECORDED, capture, recording};
+use super::{Capture, RECORDED, STOP_LINE, capture, recording};
 use crate::agent_screen::Version;
 use orchbee_workbench_protocol::AgentInterface;
 
@@ -169,25 +169,17 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 "{name}"
             );
         }
-        "interrupted" => {
-            // A full-screen recording kept the message that waited, which agy puts back into
-            // the box; once agy also printed a log line into it.
-            let Surface::Main(read) = &reading.surface else {
-                panic!("{name} reads {:?}", reading.surface)
-            };
-            let composer = match &read.composer {
-                Composer::Draft(rows) if full => {
-                    assert!(rows[0].starts_with("then say the word done"), "{name}");
-                    read.composer.clone()
-                }
-                _ => Composer::Empty,
-            };
-            main(Main {
-                composer,
-                notice: Some(Notice::Interrupted),
-                ..idle()
-            });
-        }
+        // A full-screen recording kept the message that waited, which agy puts back into the
+        // box; the log line agy's runtime printed into it is no part of it.
+        "interrupted" | "stop-line" => main(Main {
+            composer: if full {
+                draft("then say the word done")
+            } else {
+                Composer::Empty
+            },
+            notice: Some(Notice::Interrupted),
+            ..idle()
+        }),
         "error" => main(Main {
             notice: Some(Notice::Error),
             ..idle()
@@ -464,4 +456,88 @@ fn a_placeholder_needs_the_cursor_where_text_would_start() {
     assert_eq!(at(Some((2, row))), Composer::Placeholder);
     assert!(matches!(at(Some((50, row))), Composer::Draft(_)));
     assert!(matches!(at(None), Composer::Draft(_)));
+}
+
+#[test]
+fn a_log_line_agy_printed_into_the_prompt_box_reads_as_no_part_of_it() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let message = "then say the word done";
+    let long = "then say the word done and list every errand once more";
+    let column = |text: &str| u16::try_from(2 + text.len()).expect("column");
+    for (name, text) in RECORDED
+        .iter()
+        .filter(|(name, _)| name.starts_with("interrupted-"))
+    {
+        let recorded = capture(text);
+        let at = row(&recorded, ">");
+        let y = u16::try_from(at).expect("row");
+        let columns = usize::from(recorded.columns);
+        let composer = |rows: &[(usize, String)], cursor: Option<(u16, u16)>| {
+            let mut capture = recorded.clone();
+            for (index, text) in rows {
+                capture.rows[*index].clone_from(text);
+            }
+            capture.cursor = cursor;
+            match read(&recognizers, &capture, None).map(|reading| reading.surface) {
+                Some(Surface::Main(main)) => {
+                    assert_eq!(main.notice, Some(Notice::Interrupted), "{name}");
+                    main.composer
+                }
+                other => panic!("{name} reads {other:?}"),
+            }
+        };
+        let boxed = |text: String, cursor| composer(&[(at, text)], cursor);
+        let after = Some((column(message), y));
+        // Printed after the message agy put back, or first and then drawn over by it.
+        let printed_after = format!("> {message}{STOP_LINE}");
+        assert_eq!(
+            boxed(printed_after.clone(), after),
+            draft(message),
+            "{name}"
+        );
+        let drawn_over = format!("> {message}{}", &STOP_LINE[message.len()..]);
+        assert_eq!(boxed(drawn_over, after), draft(message), "{name}");
+        // The message deleted again: agy clears only the cells its own text took.
+        let cleared = format!(
+            ">{}{}",
+            " ".repeat(1 + message.len()),
+            &STOP_LINE[message.len()..]
+        );
+        assert_eq!(boxed(cleared, Some((2, y))), Composer::Empty, "{name}");
+        let alone = format!("> {STOP_LINE}");
+        assert_eq!(
+            boxed(alone.clone(), Some((2, y))),
+            Composer::Empty,
+            "{name}"
+        );
+        // A person who typed the same text leaves the cursor after it, and without the cursor
+        // on the row an empty box is never read.
+        for cursor in [Some((column(STOP_LINE), y)), None] {
+            assert_eq!(boxed(alone.clone(), cursor), draft(STOP_LINE), "{name}");
+        }
+        // A cursor inside the line refutes taking it out.
+        assert_eq!(
+            boxed(printed_after, Some((40, y))),
+            draft(&format!("{message}{STOP_LINE}")),
+            "{name}"
+        );
+        // After a longer message the line goes on over the start of the rule below the box.
+        if 2 + long.len() + STOP_LINE.len() > columns {
+            let cut = columns - 2 - long.len();
+            let rule = format!(
+                "{}{}",
+                &STOP_LINE[cut..],
+                "─".repeat(columns - (STOP_LINE.len() - cut))
+            );
+            let rows = [
+                (at, format!("> {long}{}", &STOP_LINE[..cut])),
+                (at + 1, rule),
+            ];
+            assert_eq!(
+                composer(&rows, Some((column(long), y))),
+                draft(long),
+                "{name}"
+            );
+        }
+    }
 }
