@@ -116,6 +116,11 @@ export interface WorkbenchWebPageState {
 	readonly canGoBack: boolean;
 	readonly canGoForward: boolean;
 	readonly card: WorkbenchWebPageCard | null;
+	/**
+	 * Whether the page asks before it is left: it asked in its current load, or, for the window's
+	 * Peek page, Desktop foresees that it would.
+	 */
+	readonly confirmsLeaving: boolean;
 	/** Whether the page's debug connection is open, through which programs may control it. */
 	readonly debugConnection: boolean;
 	/** The dialog of the topmost of the page and its popup that shows one. */

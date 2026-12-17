@@ -98,6 +98,23 @@ export class PageDebugger {
 		return evaluation.result.value;
 	}
 
+	/**
+	 * Runs `expression` in the page's own script world with the DevTools console's functions, such as
+	 * `getEventListeners`, and gives its value; what it throws reaches no console.
+	 */
+	async evaluateAsConsole(expression: string): Promise<unknown> {
+		const evaluation = EvaluationSchema.parse(
+			await this.send('Runtime.evaluate', {
+				expression,
+				includeCommandLineAPI: true,
+				returnByValue: true,
+				silent: true,
+			}),
+		);
+		if (evaluation.exceptionDetails !== undefined) throw new Error('The page script failed.');
+		return evaluation.result.value;
+	}
+
 	/** A handle on the element `backendNodeId` names, or null once its document holds it no more. */
 	async element(backendNodeId: number): Promise<string | null> {
 		let resolved: unknown;

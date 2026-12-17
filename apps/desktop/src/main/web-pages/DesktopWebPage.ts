@@ -310,6 +310,9 @@ export class DesktopWebPage {
 			},
 			this.#surface,
 		);
+		// Only the Peek closes at a click outside it, which a page that asks before it is left must
+		// not take: the window needs to know ahead.
+		if (peek) this.#operations.foreseeLeaving(true);
 		if (entry.machine === 'local') {
 			if (url !== undefined) this.#open(url);
 		} else {
@@ -355,6 +358,7 @@ export class DesktopWebPage {
 	/** The Peek's page entered the layout as its content: its new windows open beside it from now. */
 	adopted(): void {
 		this.#peek = false;
+		this.#operations.foreseeLeaving(false);
 		this.#changed();
 	}
 
@@ -1038,6 +1042,7 @@ export class DesktopWebPage {
 			canGoBack: surface.canGoBack,
 			canGoForward: surface.canGoForward,
 			card: surface.card,
+			confirmsLeaving: this.#operations.confirmsLeaving || this.#operations.foreseesAsking,
 			contentId: this.contentId,
 			debugConnection: this.#operations.debugConnection,
 			dialog: this.#shownDialog(),
