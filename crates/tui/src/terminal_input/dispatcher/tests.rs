@@ -2763,10 +2763,12 @@ fn machine_picker_retires_a_cancelled_link_release_before_the_next_pane_press() 
 
     publish(&mut dispatcher);
     dispatch(&mut dispatcher, &mut view, &mut port, b"\x1b[<16;2;2M");
+    assert!(dispatcher.press_held(), "a claim waits for this link press");
     view.machines.show();
     dispatcher.machine_surface_changed();
     dispatch(&mut dispatcher, &mut view, &mut port, b"\x1b[<0;2;2m");
     assert_eq!(port.links, 0, "the modal-owned release cannot activate");
+    assert!(!dispatcher.press_held());
 
     view.machines.open = false;
     dispatcher.machine_surface_changed();

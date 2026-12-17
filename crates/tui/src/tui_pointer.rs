@@ -1286,6 +1286,17 @@ impl PointerState {
         self.capture
     }
 
+    /// Whether the pointer holds a press whose release can still open a link.
+    pub(crate) const fn link_press_held(&self) -> bool {
+        matches!(
+            self.gesture,
+            Gesture::Link(LinkGesture {
+                cancelled: false,
+                ..
+            })
+        )
+    }
+
     /// An external modal surface consumed this decoded mouse event before
     /// ordinary pointer dispatch. A cancelled link press still owns its
     /// matching release, but the modal remains the only effect owner.

@@ -75,6 +75,18 @@ impl TestClock {
             .expect("a test clock stays inside the monotonic clock's range")
     }
 
+    /// Moves this clock and every clone of it forward by the whole milliseconds of `time`.
+    ///
+    /// # Panics
+    ///
+    /// When `time` has more milliseconds than the counter can hold.
+    pub fn advance(&self, time: std::time::Duration) {
+        self.elapsed_millis.fetch_add(
+            u64::try_from(time.as_millis()).expect("a test advances its clock by a short time"),
+            std::sync::atomic::Ordering::SeqCst,
+        );
+    }
+
     /// The interface's clocks over this monotonic clock and this computer's wall clock.
     #[must_use]
     pub fn clock(&self) -> Clock {

@@ -96,9 +96,9 @@ pub enum TerminalObservation {
     /// A button press reached this Client: like routed keys, it proves the host window is in
     /// front even if FocusIn arrives later or never. Wheel and motion are not presses.
     PointerPress,
-    /// Whether the pointer holds a press on a Tab or a Panel's title, whose click
-    /// or drag ends if the Client reads the Workbench again before the release.
-    StructurePressHeld(bool),
+    /// Whether the pointer holds a press on a Tab, a Panel's title or a link, whose click or drag
+    /// ends if the Client reads the Workbench again or resizes the terminal before the release.
+    PressHeld(bool),
     /// The host window changed size: painted close, rename, setup and worktree decisions stay
     /// stale until their next draw.
     DisplayInvalidated,

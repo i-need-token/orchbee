@@ -292,6 +292,11 @@ impl Driver {
         changed
     }
 
+    /// Whether the lane still looks up a clicked cell in the text it was painted with.
+    pub(crate) const fn looks_up_click(&self) -> bool {
+        self.clicked.is_some()
+    }
+
     /// Return the unexpired outcome notice without changing lane state.
     pub(crate) fn notice(&self) -> Option<Notice> {
         self.notice

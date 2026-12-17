@@ -2,6 +2,7 @@
 //! composition.
 
 use super::super::control_steps::ClientControl;
+use super::super::control_takeover::RAISING_PRESS;
 use super::super::{ControllerMode, WorkbenchClientUi, WorkerEvent};
 use super::{ComposedClient, ready_snapshot, snapshot};
 use crate::client_view::ClientView;
@@ -49,6 +50,7 @@ pub fn a_viewer_with_stale_host_focus_claims_the_size_from_raw_focus_click_or_ke
 
         dispatch(&mut dispatcher, &mut view, &mut client, b"\x1b[I");
         let ui = client.ui_mut();
+        clock.advance(RAISING_PRESS);
         assert!(ui.drive_focus_control(), "the first FocusIn claims");
         let lease = mailbox.try_recv().unwrap().unwrap();
         let QueuedCommand::Refresh(marker) = lease.record() else {
@@ -82,6 +84,7 @@ pub fn a_viewer_with_stale_host_focus_claims_the_size_from_raw_focus_click_or_ke
 
         dispatch(&mut dispatcher, &mut view, &mut client, evidence);
         let ui = client.ui_mut();
+        clock.advance(RAISING_PRESS);
         assert!(ui.drive_focus_control(), "{evidence:?} claims the size");
         let lease = mailbox.try_recv().unwrap().unwrap();
         let QueuedCommand::Refresh(marker) = lease.record() else {
