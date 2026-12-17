@@ -98,7 +98,7 @@ A changed path selects the workspace that contains it, then every transitive con
 normal, development, optional, peer, build and target-specific local dependencies. The scope script
 also records the edges package managers do not show:
 
-- foreign edges for native process cohorts and Storybook discovery;
+- foreign edges for native process cohorts;
 - test witnesses, suites that run another owner's built artifact while their own is unchanged, which
   join after closure without selecting their consumers;
 - vendored Cargo packages under `third-party/` that Cargo resolves for a member: a change there

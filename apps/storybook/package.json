@@ -6,10 +6,7 @@
 	"type": "module",
 	"scripts": {
 		"dev": "storybook dev --port 6006 --no-open",
-		"build": "storybook build --output-dir dist --loglevel error",
-		"typecheck": "tsc --noEmit",
-		"test": "vitest run",
-		"test:watch": "vitest"
+		"build": "storybook build --output-dir dist --loglevel error"
 	},
 	"dependencies": {
 		"@orchbee/tab-strip": "workspace:^",
@@ -28,7 +25,6 @@
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
 		"storybook": "catalog:",
-		"storybook-react-rsbuild": "catalog:",
-		"vitest": "catalog:"
+		"storybook-react-rsbuild": "catalog:"
 	}
 }

@@ -73,7 +73,7 @@ const toolingSuites = [
 	['test:check-output', []],
 	['test:rust-runner', []],
 	['test:rust-modules', []],
-	['test:dependency-scope', ['apps/storybook/package.json']],
+	['test:dependency-scope', []],
 	['test:ghostty-source', []],
 	['test:style-contract', ['packages/design-tokens/', 'packages/ui/']],
 	['test:storage-contract', []],
@@ -216,13 +216,6 @@ export function readVerificationGraph(root) {
 			throw new Error(`Unmapped foreign dependency ${consumer} <- ${provider}`);
 		owner.dependencies.push(provider);
 	}
-	const storybook = graph.find((entry) => entry.root === 'apps/storybook');
-	if (!storybook) throw new Error('Missing Storybook discovery owner');
-	storybook.dependencies.push(
-		...graph
-			.filter((entry) => entry.root.startsWith('packages/') || entry.root === 'apps/web')
-			.map((entry) => entry.root),
-	);
 	return graph;
 }
 

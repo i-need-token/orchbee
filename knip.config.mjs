@@ -103,7 +103,7 @@ export default function createKnipConfiguration({ production, strict }) {
 				project: ['scripts/*.mjs', 'src/**/*.{ts,tsx}!', '*.ts!', '!src/distribution/tooling/**!'],
 			},
 			'apps/storybook': {
-				entry: ['src/**/*.unit.test.{ts,tsx}!'],
+				entry: [],
 				ignoreDependencies: ['@orchbee/tab-strip!', '@orchbee/ui!'],
 				project: ['.storybook/*.ts!', 'src/**/*.{ts,tsx}!', '*.ts'],
 			},

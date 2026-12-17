@@ -93,10 +93,10 @@ used for types.
 
 `pnpm test:dependency-scope` uses the current workspace graph and plugin settings, including
 `includeEntryExports`. Its isolated application consumes private values and types through a
-non-entry implementation, including bundled subpaths, and its Storybook host exercises configuration-based discovery. Negative
-witnesses reject unconsumed private entries, test-only entry consumers in strict mode, orphan
-helpers, production modules consumed only by tests or Stories, and borrowed runtime dependencies.
-These fixtures verify graph policy, not the repository's current dependency results.
+non-entry implementation, including bundled subpaths. Negative witnesses reject unconsumed private
+entries, test-only entry consumers in strict mode, orphan helpers, production modules consumed only
+by tests, and borrowed runtime dependencies. These fixtures verify graph policy, not the
+repository's current dependency results.
 
 Knip follows workspace package entries to their built `dist` files. In an unbuilt checkout the entry
 exports of every unbuilt package appear unused, so `scripts/lint-dependencies.mjs` first checks that

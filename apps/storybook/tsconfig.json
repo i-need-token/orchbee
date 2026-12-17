@@ -3,7 +3,7 @@
 	"compilerOptions": {
 		"jsx": "react-jsx",
 		"lib": ["es2023", "dom", "dom.iterable"],
-		"types": ["node", "react", "react-dom", "vitest/globals"]
+		"types": ["node", "react", "react-dom"]
 	},
 	"include": [
 		".storybook",

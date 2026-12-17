@@ -10,7 +10,7 @@ import createKnipConfiguration from '../knip.config.mjs';
 const repositoryRoot = fileURLToPath(new URL('../', import.meta.url));
 const knipBinary = join(repositoryRoot, 'node_modules/knip/bin/knip.js');
 const configuration = createKnipConfiguration({});
-const fixtureWorkspaces = ['packages/ui', 'packages/tab-strip', 'apps/web', 'apps/storybook'];
+const fixtureWorkspaces = ['packages/ui', 'packages/tab-strip', 'apps/web'];
 
 function write(root, path, source) {
 	const target = join(root, path);
@@ -95,16 +95,6 @@ function withFixture(inspect, additionalWorkspaces = []) {
 		writeWorkspace(root, 'apps/web', {
 			dependencies: { '@orchbee/tab-strip': 'workspace:*' },
 		});
-		const storybookManifest = JSON.parse(
-			readFileSync(join(repositoryRoot, 'apps/storybook/package.json'), 'utf8'),
-		);
-		for (const name of ['@storybook/addon-a11y', 'storybook-react-rsbuild']) {
-			assert.ok(Object.hasOwn(storybookManifest.devDependencies, name));
-			writeDependency(root, name);
-		}
-		writeWorkspace(root, 'apps/storybook', {
-			devDependencies: { '@storybook/addon-a11y': '1.0.0', 'storybook-react-rsbuild': '1.0.0' },
-		});
 		write(
 			root,
 			'packages/ui/src/index.ts',
@@ -151,28 +141,8 @@ export function computeValue() {
 		);
 		for (const workspace of ['packages/ui', 'packages/tab-strip', 'apps/web']) {
 			write(root, `${workspace}/config.ts`, 'export {};\n');
-			write(
-				root,
-				`${workspace}/stories/fixture.stories.tsx`,
-				"import '../config';\nexport default {};\nexport const Default = {};\n",
-			);
+			write(root, `${workspace}/stories/fixture.stories.tsx`, "import '../config';\n");
 		}
-		write(
-			root,
-			'apps/storybook/.storybook/main.ts',
-			`export default {
-	stories: [
-		{ directory: '../../../packages/ui/stories', files: '**/*.stories.@(ts|tsx)' },
-		{ directory: '../../../packages/tab-strip/stories', files: '**/*.stories.@(ts|tsx)' },
-		{ directory: '../../../apps/web/stories', files: '**/*.stories.@(ts|tsx)' },
-	],
-	addons: ['@storybook/addon-a11y'],
-	framework: 'storybook-react-rsbuild',
-};
-`,
-		);
-		write(root, 'apps/storybook/config.ts', 'export {};\n');
-		write(root, 'apps/storybook/src/__tests__/host.unit.test.ts', "import '../../config';\n");
 		write(
 			root,
 			'apps/web/src/__tests__/pendingActionExecution.ts',
@@ -387,25 +357,6 @@ test('private entry exports require consumers and a test consumer is insufficien
 		);
 		assertIssues(analyze(root));
 		assertIssues(analyze(root, true), unused);
-	});
-});
-
-test('Storybook discovers development exports without keeping a production component alive', () => {
-	withFixture((root) => {
-		write(root, 'packages/ui/src/StoryOnly.tsx', 'export function StoryOnly() { return null; }\n');
-		write(
-			root,
-			'packages/ui/stories/fixture.stories.tsx',
-			`import '../config';
-import { StoryOnly } from '../src/StoryOnly';
-export default { component: StoryOnly };
-export const Default = { render: StoryOnly };
-`,
-		);
-		assertIssues(analyze(root));
-		assertIssues(analyze(root, true), [
-			'files:packages/ui/src/StoryOnly.tsx:packages/ui/src/StoryOnly.tsx',
-		]);
 	});
 });
 
