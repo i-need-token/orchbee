@@ -2,7 +2,7 @@ import { useOrchbeeIntl, webPageMessages } from '@orchbee/i18n';
 import { Button } from '@orchbee/ui/components';
 import * as React from 'react';
 
-import type { WorkbenchWebPageDialog } from '../../../../../../../../../../types/workbench-web-pages';
+import type { WorkbenchWebPageDialog } from '../../../../types/workbench-web-pages';
 import styles from './WebPageDialog.module.css';
 
 interface WebPageDialogProps {

@@ -8,7 +8,7 @@ import {
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
 import { WorkbenchMachineMarkText } from '../../../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import { webPageProfileName } from '../../../../../../../../web-pages/webPageProfileName';
-import { WebPageCard } from '../web-page-card/WebPageCard';
+import { WebPageCard } from '../../../../../../../web-page-card/WebPageCard';
 
 interface WorkbenchPanelPageCardProps {
 	readonly content: PanelWebContent;

@@ -6,7 +6,7 @@ import type {
 	WorkbenchWebPagePermission,
 	WorkbenchWebPageState,
 	WorkbenchWebPages,
-} from '../../../../../../../../../../types/workbench-web-pages';
+} from '../../../../types/workbench-web-pages';
 import { describeWebPageSite } from '../../describeWebPageSite';
 import styles from './WebPagePermissionBar.module.css';
 

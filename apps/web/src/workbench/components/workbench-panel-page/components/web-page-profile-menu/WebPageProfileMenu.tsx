@@ -16,16 +16,16 @@ import {
 } from '@orchbee/ui/components';
 import * as React from 'react';
 
-import type { PanelWebProfile } from '../../../../../../../../model/panel-workspace-state';
-import type { WorkbenchBrowserProfile } from '../../../../../../../../../../types/workbench-web-contents';
+import type { PanelWebProfile } from '../../../workbench-panel-workspace/model/panel-workspace-state';
+import type { WorkbenchBrowserProfile } from '../../../../types/workbench-web-contents';
 import type {
 	WorkbenchWebPageLogins,
 	WorkbenchWebPageProfileRefusal,
 	WorkbenchWebPageProfileUser,
 	WorkbenchWebPageProfiles,
-} from '../../../../../../../../../../types/workbench-web-pages';
-import { browserProfileNameProblem } from '../../../../../../../../../../web-pages/browserProfileNameProblem';
-import { webPageProfileName } from '../../../../../../../../../../web-pages/webPageProfileName';
+} from '../../../../types/workbench-web-pages';
+import { browserProfileNameProblem } from '../../../../web-pages/browserProfileNameProblem';
+import { webPageProfileName } from '../../../../web-pages/webPageProfileName';
 import styles from './WebPageProfileMenu.module.css';
 
 /** The mark a named profile's row shows at its end, whose press opens its Delete question. */

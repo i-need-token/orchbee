@@ -6,14 +6,14 @@ import {
 	webPageAddress,
 	type PanelWebContent,
 	type PanelWebProfile,
-} from '../../../../../../model/panel-workspace-state';
-import type { WorkbenchActionMenuEntry } from '../../../../../../../../types/workbench-action-menu';
-import type { WorkbenchMachineMark } from '../../../../../../../../types/workbench-other-machines';
+} from '../workbench-panel-workspace/model/panel-workspace-state';
+import type { WorkbenchActionMenuEntry } from '../../types/workbench-action-menu';
+import type { WorkbenchMachineMark } from '../../types/workbench-other-machines';
 import type {
 	WorkbenchWebPageHost,
 	WorkbenchWebPageSlotRegistration,
-} from '../../../../../../../../types/workbench-web-pages';
-import { matchWebPageKey } from '../../../../../../../../web-pages/web-page-shortcuts';
+} from '../../types/workbench-web-pages';
+import { matchWebPageKey } from '../../web-pages/web-page-shortcuts';
 import { WebPageAddressBar } from './components/web-page-address-bar/WebPageAddressBar';
 import { WebPageDialog } from './components/web-page-dialog/WebPageDialog';
 import { WebPageDownloads } from './components/web-page-downloads/WebPageDownloads';

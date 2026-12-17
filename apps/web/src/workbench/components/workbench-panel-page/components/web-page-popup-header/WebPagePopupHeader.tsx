@@ -9,7 +9,7 @@ import {
 } from '@orchbee/ui/components';
 import type * as React from 'react';
 
-import type { WorkbenchWebPagePopup } from '../../../../../../../../../../types/workbench-web-pages';
+import type { WorkbenchWebPagePopup } from '../../../../types/workbench-web-pages';
 import styles from './WebPagePopupHeader.module.css';
 
 interface WebPagePopupHeaderProps {
