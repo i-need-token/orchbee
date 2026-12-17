@@ -31,6 +31,8 @@ export const enUSAgentConversationRequestsMessages = {
 	'agentConversationRequests.option.declineFeedback': 'Decline and say what to change',
 	'agentConversationRequests.option.recommended': 'Recommended',
 	'agentConversationRequests.option.writesSettings': 'Saved to {agent}’s settings',
+	'agentConversationRequests.unshownCommand': 'Subagent “{name}” wants to run:',
+	'agentConversationRequests.unshownCommand.unnamed': 'A subagent wants to run:',
 	'agentConversationRequests.origin.subagent': 'From subagent “{name}”',
 	'agentConversationRequests.origin.subagentUnnamed': 'From a subagent',
 	'agentConversationRequests.outcome.elsewhere': 'Answered in the terminal',

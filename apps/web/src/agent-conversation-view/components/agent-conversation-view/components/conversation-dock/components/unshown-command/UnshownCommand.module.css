@@ -1,0 +1,19 @@
+/* A muted line above the command in its box, in the room between the card's title and the terminal. A
+   long command scrolls there, so the terminal under it keeps the rows the person answers in. */
+.root {
+	display: flex;
+	flex: 0 1 auto;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+	min-block-size: 0;
+	max-block-size: 8lh;
+	padding: 0 var(--ob-ref-space-3) var(--ob-ref-space-2);
+	overflow-y: auto;
+}
+
+.words {
+	margin: 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	overflow-wrap: anywhere;
+}

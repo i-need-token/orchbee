@@ -1,13 +1,10 @@
 import type {
-	AgentConversationSource,
 	BackgroundTask,
 	ConversationLink,
 	ConversationSubagentState,
 } from '../agent-conversation-model';
-import { LiveTranscript, type LiveTranscriptClient } from '../agent-transcripts';
-import type { LiveSubagentRecords } from './agent-conversation-live-contract';
 import { endedWithEarlierRun } from './endedWithEarlierRun';
-import { readRecord } from './readRecord';
+import { readSubagentRecord, type SubagentRecordReader } from './readSubagentRecord';
 import { recordedSubagentState } from './recordedSubagentState';
 
 /** How many subagents' records are followed at once, each on a stream of those the window shares. */
@@ -29,15 +26,6 @@ interface OpenSubagent {
 	state: ConversationSubagentState | null;
 }
 
-interface SubagentStatesOptions {
-	readonly client: LiveTranscriptClient;
-	readonly records: LiveSubagentRecords;
-	readonly source: AgentConversationSource;
-	readonly workspace: string | null;
-	/** Takes the states the records tell, by the step that started each subagent, whenever they change. */
-	readonly told: (states: ReadonlyMap<string, ConversationSubagentState>) => void;
-}
-
 function sameStates(
 	one: ReadonlyMap<string, ConversationSubagentState>,
 	other: ReadonlyMap<string, ConversationSubagentState>,
@@ -55,11 +43,17 @@ function sameStates(
 export class SubagentStates {
 	#disposed = false;
 	readonly #open = new Map<string, OpenSubagent>();
-	readonly #options: SubagentStatesOptions;
+	readonly #reader: SubagentRecordReader;
 	#states: ReadonlyMap<string, ConversationSubagentState> = new Map();
+	readonly #tell: (states: ReadonlyMap<string, ConversationSubagentState>) => void;
 
-	constructor(options: SubagentStatesOptions) {
-		this.#options = options;
+	/** `tell` takes the states the records tell, by the step that started each subagent, as they change. */
+	constructor(
+		reader: SubagentRecordReader,
+		tell: (states: ReadonlyMap<string, ConversationSubagentState>) => void,
+	) {
+		this.#reader = reader;
+		this.#tell = tell;
 	}
 
 	/**
@@ -68,7 +62,7 @@ export class SubagentStates {
 	 */
 	watch(background: readonly BackgroundTask[], agentStartedAt: number | null): void {
 		if (this.#disposed) return;
-		const { source } = this.#options;
+		const { source } = this.#reader;
 		const open = new Map(
 			background
 				.filter(({ kind, state }) => kind === 'subagent' && state === 'unknown')
@@ -124,12 +118,10 @@ export class SubagentStates {
 		for (const { state, stepId } of open) if (state !== null) states.set(stepId, state);
 		if (sameStates(this.#states, states)) return;
 		this.#states = states;
-		this.#options.told(states);
+		this.#tell(states);
 	}
 
 	#follow(subagent: OpenSubagent): void {
-		const { client, records, source, workspace } = this.#options;
-		const { link } = subagent;
 		const settle = (state: ConversationSubagentState | null): void => {
 			if (subagent.settled) return;
 			subagent.settled = true;
@@ -138,37 +130,20 @@ export class SubagentStates {
 			subagent.stop = null;
 			this.#advance();
 		};
-		const transcript = new LiveTranscript(
-			client,
-			source,
-			{ id: link.id, title: null, workspace },
-			{
-				conversation: (own) => {
-					const state = recordedSubagentState(own);
-					if (state !== null && state !== 'running') {
-						settle(state);
-						return;
-					}
-					if (subagent.earlier) {
-						settle('stopped');
-						return;
-					}
-					subagent.state = state;
-					this.#advance();
-				},
-				failed: () => settle(null),
-			},
-		);
+		const stop = readSubagentRecord(this.#reader, subagent.link, (own) => {
+			const state = own === null ? null : recordedSubagentState(own);
+			if (own === null || (state !== null && state !== 'running')) {
+				settle(state);
+				return;
+			}
+			if (subagent.earlier) {
+				settle('stopped');
+				return;
+			}
+			subagent.state = state;
+			this.#advance();
+		});
 		// The record may settle it before the follow is in hand, which then ends at once.
-		const stopReading = readRecord(
-			records.follow(link),
-			({ file, size }) => transcript.update(file, size),
-			() => settle(null),
-		);
-		const stop = (): void => {
-			stopReading();
-			transcript.dispose();
-		};
 		if (subagent.settled) stop();
 		else subagent.stop = stop;
 	}

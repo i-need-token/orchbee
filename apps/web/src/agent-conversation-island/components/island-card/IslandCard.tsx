@@ -9,6 +9,8 @@ import styles from './IslandCard.module.css';
 
 interface IslandCardProps {
 	readonly ref?: Ref<IslandCardHandle> | undefined;
+	/** What the terminal leaves out of what it shows, above it. */
+	readonly children?: ReactNode | undefined;
 	readonly island: ConversationIsland;
 }
 
@@ -23,7 +25,7 @@ const SETTLING_MS = 500;
  * Its keys are the terminal's own, the view's shortcuts leaving them alone, and Escape goes to the
  * Agent.
  */
-export function IslandCard({ island, ref }: IslandCardProps): ReactNode {
+export function IslandCard({ children, island, ref }: IslandCardProps): ReactNode {
 	const { kind } = island;
 	const opened = kind !== 'waiting';
 	const [inputRequest, setInputRequest] = useState(opened ? 1 : 0);
@@ -65,6 +67,7 @@ export function IslandCard({ island, ref }: IslandCardProps): ReactNode {
 					</Button>
 				)}
 			</div>
+			{children}
 			<div className={styles['screen']} data-conversation-owns-keys='' inert={!settled}>
 				{island.screen(inputRequest)}
 			</div>

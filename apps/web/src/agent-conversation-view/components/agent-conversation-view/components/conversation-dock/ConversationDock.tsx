@@ -14,6 +14,7 @@ import type { ConversationSwitches } from '../../types/conversation-switches';
 
 import { BackgroundList } from './components/background-list/BackgroundList';
 import { Composer } from './components/composer/Composer';
+import { UnshownCommand } from './components/unshown-command/UnshownCommand';
 import { PendingDock } from './components/pending-dock/PendingDock';
 import type {
 	ComposerHandle,
@@ -109,10 +110,16 @@ export const ConversationDock = memo(function ConversationDock({
 		noteFailure,
 		run,
 	]);
-	const { activity } = snapshot;
+	const { activity, unshownCommand } = snapshot;
 	return (
 		<div className={styles['root']}>
-			{island === null ? null : <IslandCard ref={islandCard} island={island} />}
+			{island === null ? null : (
+				<IslandCard ref={islandCard} island={island}>
+					{unshownCommand === null || island.kind === 'picking' ? null : (
+						<UnshownCommand command={unshownCommand.command} subagent={unshownCommand.subagent} />
+					)}
+				</IslandCard>
+			)}
 			<PendingDock
 				ref={pending}
 				actions={actions}

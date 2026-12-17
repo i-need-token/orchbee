@@ -1,7 +1,7 @@
 import { agentConversationRequestsMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { useMemo, type ReactNode } from 'react';
 
-import { markedInvisibles } from '../../../../../../../../../agent-conversation-policy';
+import { markedInvisibles } from '../../../../../../../agent-conversation-policy';
 import styles from './MarkedCommand.module.css';
 
 interface MarkedCommandProps {

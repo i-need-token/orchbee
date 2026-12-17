@@ -11,7 +11,7 @@ import { ChangeDiff } from '../../../../../change-diff/ChangeDiff';
 import { useConversationView } from '../../../../../../contexts/conversation-view-context';
 import { useConversationText } from '../../../../../../hooks/useConversationText';
 import { lineCount, sameFolder } from '../../../../../../utils/conversation-format';
-import { MarkedCommand } from '../marked-command/MarkedCommand';
+import { MarkedCommand } from '../../../marked-command/MarkedCommand';
 import { ToolArguments } from '../tool-arguments/ToolArguments';
 import styles from './ApprovalDetails.module.css';
 

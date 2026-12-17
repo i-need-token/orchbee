@@ -12,6 +12,7 @@ import type {
 	LiveRecord,
 } from './agent-conversation-live-contract';
 import { LiveRecordFeed } from './LiveRecordFeed';
+import { SubagentCommand } from './SubagentCommand';
 import { SubagentStates } from './SubagentStates';
 
 const OPENING: LiveConversationReading = { kind: 'opening' };
@@ -29,6 +30,8 @@ export class RecordConversation implements LiveConversation {
 	/** When the Agent's present run started, which the feed takes once there is one. */
 	#agentStartedAt: number | null = null;
 	readonly #client = new TranscriptWorkerClient();
+	/** The command a subagent's request on the Agent's screen leaves out; null where nothing acts on it. */
+	readonly #command: SubagentCommand | null;
 	#disposed = false;
 	/** The view's feed, once the record's first part is read or the conversation starts empty. */
 	#feed: LiveRecordFeed | null = null;
@@ -42,18 +45,23 @@ export class RecordConversation implements LiveConversation {
 
 	constructor({ act, activity, context, source, subagents }: LiveConversationOptions) {
 		this.#activity = activity;
-		this.#subagents =
-			subagents === null
-				? null
-				: new SubagentStates({
-						client: this.#client,
-						records: subagents,
-						source,
-						told: (states) => this.#feed?.setSubagentStates(states),
-						workspace: context.workspace,
-					});
 		// Antigravity CLI is the one Agent whose screen the Session acts on.
 		const acts = source === 'antigravity' ? act : null;
+		const reader =
+			subagents === null
+				? null
+				: { client: this.#client, records: subagents, source, workspace: context.workspace };
+		this.#subagents =
+			reader === null
+				? null
+				: new SubagentStates(reader, (states) => {
+						this.#feed?.setSubagentStates(states);
+						this.#watchCommand();
+					});
+		this.#command =
+			reader === null || acts === null
+				? null
+				: new SubagentCommand(reader, (command) => this.#feed?.setUnshownCommand(command));
 		this.#live = new LiveTranscript(
 			this.#client,
 			source,
@@ -65,6 +73,7 @@ export class RecordConversation implements LiveConversation {
 						this.#open(new LiveRecordFeed(conversation, unread, this.#activity, acts));
 					} else this.#feed.show(conversation, unread);
 					this.#subagents?.watch(conversation.background, this.#agentStartedAt);
+					this.#watchCommand();
 				},
 				failed: () => {
 					if (!this.#disposed) this.#set(FAILED);
@@ -131,6 +140,7 @@ export class RecordConversation implements LiveConversation {
 	setInterface(reading: LiveInterfaceReading): void {
 		this.#interface = reading;
 		this.#feed?.setInterface(reading);
+		this.#watchCommand();
 	}
 
 	readonly readContent = (reference: ConversationContentReference): Promise<ConversationContent> =>
@@ -139,11 +149,18 @@ export class RecordConversation implements LiveConversation {
 	dispose(): void {
 		if (this.#disposed) return;
 		this.#disposed = true;
+		this.#command?.dispose();
 		this.#subagents?.dispose();
 		this.#live.dispose();
 		this.#client.dispose();
 		this.#feed?.dispose();
 		this.#listeners.clear();
+	}
+
+	/** Looks for the command the Agent's screen leaves out among the subagents as they stand now. */
+	#watchCommand(): void {
+		const feed = this.#feed;
+		if (feed !== null) this.#command?.watch(this.#interface, feed.current().conversation);
 	}
 
 	#open(feed: LiveRecordFeed): void {

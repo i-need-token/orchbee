@@ -30,6 +30,8 @@ export const zhCNAgentConversationRequestsMessages = {
 	'agentConversationRequests.option.declineFeedback': '拒绝，并告诉它怎么改',
 	'agentConversationRequests.option.recommended': '推荐',
 	'agentConversationRequests.option.writesSettings': '会写进 {agent} 的设置',
+	'agentConversationRequests.unshownCommand': '子 Agent“{name}”想运行：',
+	'agentConversationRequests.unshownCommand.unnamed': '子 Agent 想运行：',
 	'agentConversationRequests.origin.subagent': '来自子 Agent“{name}”',
 	'agentConversationRequests.origin.subagentUnnamed': '来自子 Agent',
 	'agentConversationRequests.outcome.elsewhere': '已在终端里回答',

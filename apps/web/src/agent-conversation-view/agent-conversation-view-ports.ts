@@ -43,6 +43,15 @@ export interface ConversationSnapshot {
 	readonly placeholderHeight: number | null;
 	/** What the Agent asks of the person, oldest first, the ones it no longer asks left out. */
 	readonly pending: readonly PendingRequest[];
+	/**
+	 * The command a subagent waits for the person to allow in the Agent's terminal, which names only
+	 * the tool; null where the terminal says it, and where it is not certain which command it is.
+	 */
+	readonly unshownCommand: {
+		readonly command: string;
+		/** What the Agent calls the subagent; null where it has no name. */
+		readonly subagent: string | null;
+	} | null;
 	/** Messages sent that wait for the Agent to take them, in the order they go. */
 	readonly queue: readonly QueuedMessage[];
 	/** What the Agent started and went on without waiting for. */
