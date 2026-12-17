@@ -440,32 +440,42 @@ pub(crate) fn skill(locale: Locale) -> Output {
         Locale::EnUs => include_str!("../docs/cli-agent-skill.md"),
         Locale::ZhCn => include_str!("../docs/cli-agent-skill.zh-CN.md"),
     };
-    fixed_text(
-        &released_guide(guide, crate::invocation::grammar::withholds_unreleased()),
-        locale,
-    )
+    fixed_text(&released_guide(guide), locale)
 }
 
-/// The marker lines that enclose guide passages about surfaces a release withholds.
-const UNRELEASED_START: &str = "<!-- unreleased -->";
+/// The marker lines that enclose guide passages about surfaces a release withholds. A start marker
+/// may name the command words its passage is about, as `<!-- unreleased browser -->` does, so the
+/// passage shows once a release offers them; a bare one follows every withheld surface.
+const UNRELEASED_START: &str = "<!-- unreleased";
 const UNRELEASED_END: &str = "<!-- /unreleased -->";
 
-/// A release leaves out the passages between the unreleased markers; every build drops the marker
+/// A release leaves out the passages about the surfaces it withholds; every build drops the marker
 /// lines themselves.
-fn released_guide(guide: &str, withhold: bool) -> String {
-    let mut inside = false;
+fn released_guide(guide: &str) -> String {
+    use crate::invocation::grammar::{withheld, withholds_unreleased};
+    let mut dropping = false;
     guide
         .split_inclusive('\n')
-        .filter(|line| match line.trim_end() {
-            UNRELEASED_START => {
-                inside = true;
-                false
+        .filter(|line| {
+            let line = line.trim_end();
+            if line == UNRELEASED_END {
+                dropping = false;
+                return false;
             }
-            UNRELEASED_END => {
-                inside = false;
-                false
-            }
-            _ => !(inside && withhold),
+            let Some(words) = line
+                .strip_prefix(UNRELEASED_START)
+                .and_then(|rest| rest.strip_suffix("-->"))
+                .filter(|words| words.starts_with(' '))
+            else {
+                return !dropping;
+            };
+            let words: Vec<&str> = words.split_whitespace().collect();
+            dropping = if words.is_empty() {
+                withholds_unreleased()
+            } else {
+                withheld(&words).is_some()
+            };
+            false
         })
         .collect()
 }
