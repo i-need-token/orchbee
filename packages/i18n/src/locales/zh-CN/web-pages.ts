@@ -58,7 +58,7 @@ export const zhCNWebPagesMessages = {
 	'webPages.profile.temporary': '临时',
 	'webPages.reload': '重新加载',
 	'webPages.sandboxWarning':
-		'此系统不允许 Chromium 沙箱，这里的网页在沙箱外运行。请只打开你信任的网站。',
+		'此系统不允许 Chromium 沙箱，这里的网页在沙箱外运行。请只打开你信任的网站，或改用 Orchbee 的 .deb 安装包，它会保留沙箱。',
 	'webPages.sandboxWarning.dismiss': '关闭',
 	'webPages.signIn': '{site} 要求登录',
 	'webPages.signIn.cancel': '取消',
