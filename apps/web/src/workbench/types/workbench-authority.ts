@@ -7,6 +7,7 @@ import type {
 	WorkbenchAgentStartProvider,
 } from '@orchbee/workbench-client-protocol';
 
+import type { LiveInterfaceIntent, LiveInterfaceOutcome } from '../../agent-conversation-live';
 import type { WorkbenchAgentConfirmations } from './workbench-agent-confirmations';
 import type { WorkbenchAgentConversations } from './workbench-agent-conversations';
 import type { WorkbenchAgentCatalogSource } from './workbench-agent-start';
@@ -619,6 +620,16 @@ export interface WorkbenchAuthority {
 	 */
 	readonly acknowledgeAgentCompletion?:
 		| ((presentationId: TerminalPresentationId) => void)
+		| undefined;
+	/**
+	 * Carries out an intent of the person on the screen of the Agent in a Presentation's terminal, while
+	 * that terminal is still the one they saw; absent where no Server acts on Agents' screens.
+	 */
+	readonly actOnAgentInterface?:
+		| ((
+				presentationId: TerminalPresentationId,
+				intent: LiveInterfaceIntent,
+		  ) => Promise<LiveInterfaceOutcome>)
 		| undefined;
 	/** Absent where no Server publishes the Session's Agent catalog, so no Agent can be started. */
 	readonly agentCatalog?: WorkbenchAgentCatalogSource | undefined;

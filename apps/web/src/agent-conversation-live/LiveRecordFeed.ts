@@ -1,18 +1,41 @@
 import type {
 	AgentConversation,
 	ConversationActivity,
+	ConversationCapabilities,
 	ConversationRequestRecord,
 	ConversationTurn,
 } from '../agent-conversation-model';
 import {
 	recordedSnapshot,
 	type ConversationActions,
-	type ConversationFeed,
 	type ConversationSnapshot,
 } from '../agent-conversation-view';
-import type { LiveConversationActivity } from './agent-conversation-live-contract';
+import type {
+	LiveConversationActivity,
+	LiveConversationFeed,
+	LiveInterfaceAct,
+	LiveTerminalActions,
+} from './agent-conversation-live-contract';
+import { LiveTerminal } from './LiveTerminal';
 
 const MEGABYTE = 1024 * 1024;
+
+/**
+ * What the input box offers where the person sends through Antigravity CLI's terminal: while the Agent
+ * works, Enter there queues a message until the turn ends, and a queued message can go into the turn
+ * under way at once. Its commands, files and images are typed in the terminal.
+ */
+const TERMINAL_CAPABILITIES: ConversationCapabilities = {
+	answersAfterTurn: false,
+	attachesFiles: false,
+	attachesImages: false,
+	attachmentBytes: null,
+	busySendModes: ['after-turn', 'into-turn'],
+	commands: false,
+	mentions: false,
+	messagesSubagents: false,
+	sendsCommands: false,
+};
 /** How tall the part of a record still being read is guessed to be, for each megabyte of it. */
 const PLACEHOLDER_PIXELS_PER_MEGABYTE = 400;
 
@@ -94,24 +117,36 @@ function shownConversation(
 
 /**
  * A conversation read from its Agent's record as the record grows, with what the Agent does now. The
- * record takes nothing from the person, so the feed has no actions.
+ * record takes nothing from the person, so the feed's actions are none; where Orchbee can act on the
+ * Agent's screen, `terminal` takes what the person does through the Agent's terminal instead.
  */
-export class LiveRecordFeed implements ConversationFeed {
+export class LiveRecordFeed implements LiveConversationFeed {
 	#activity: LiveConversationActivity;
 	#conversation: AgentConversation;
 	#handled: readonly HandledInTerminal[] = [];
 	readonly #listeners = new Set<() => void>();
 	#snapshot: ConversationSnapshot;
+	readonly #terminal: LiveTerminal | null;
 	#unread: number;
 
-	constructor(conversation: AgentConversation, unread: number, activity: LiveConversationActivity) {
+	constructor(
+		conversation: AgentConversation,
+		unread: number,
+		activity: LiveConversationActivity,
+		act: LiveInterfaceAct | null,
+	) {
 		this.#activity = activity;
 		this.#conversation = conversation;
 		this.#unread = unread;
+		this.#terminal =
+			act === null ? null : new LiveTerminal(act, conversation, activity, () => this.#changed());
+		this.terminal = this.#terminal;
 		this.#snapshot = this.#take();
 	}
 
 	readonly actions: Partial<ConversationActions> = {};
+
+	readonly terminal: LiveTerminalActions | null;
 
 	readonly current = (): ConversationSnapshot => this.#snapshot;
 
@@ -128,6 +163,7 @@ export class LiveRecordFeed implements ConversationFeed {
 	show(conversation: AgentConversation, unread: number): void {
 		this.#conversation = conversation;
 		this.#unread = unread;
+		this.#terminal?.recorded(conversation);
 		this.#changed();
 	}
 
@@ -150,17 +186,28 @@ export class LiveRecordFeed implements ConversationFeed {
 	setActivity(activity: LiveConversationActivity): void {
 		if (activity === this.#activity) return;
 		this.#activity = activity;
+		this.#terminal?.setActivity(activity);
 		this.#changed();
 	}
 
+	dispose(): void {
+		this.#terminal?.dispose();
+		this.#listeners.clear();
+	}
+
 	#take(): ConversationSnapshot {
-		return recordedSnapshot(
-			shownConversation(this.#conversation, this.#activity, this.#handled),
+		const conversation = shownConversation(this.#conversation, this.#activity, this.#handled);
+		const terminal = this.#terminal;
+		const snapshot = recordedSnapshot(
+			terminal === null ? conversation : terminal.placed(conversation),
 			activityOf(this.#activity),
 			this.#unread === 0
 				? null
 				: Math.round((this.#unread / MEGABYTE) * PLACEHOLDER_PIXELS_PER_MEGABYTE),
 		);
+		return terminal === null
+			? snapshot
+			: { ...snapshot, capabilities: TERMINAL_CAPABILITIES, queue: terminal.queued() };
 	}
 
 	#changed(): void {

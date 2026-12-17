@@ -103,10 +103,11 @@ function statusText(
 
 /**
  * The conversation of the Agent in a Panel's main terminal, in the terminal's place: read from the
- * Agent's own record while it shows, and only read, so the line below it switches to the terminal,
- * where the person types to the Agent. Until there is a conversation to show it says why, in the
- * Agent's name. It takes the keys as the terminal would, and counts as ready for a Tab to show at
- * once, so a Tab switch never waits on the Agent's machine.
+ * Agent's own record while it shows. Where the Session acts on the Agent's screen, the input box below
+ * sends through its terminal; otherwise the conversation is only read, and the line below it
+ * switches to the terminal, where the person types to the Agent. Until there is a conversation to
+ * show it says why, in the Agent's name. It takes the keys as the terminal would, and counts as ready
+ * for a Tab to show at once, so a Tab switch never waits on the Agent's machine.
  */
 export function PanelConversation({
 	agent,
@@ -176,13 +177,22 @@ export function PanelConversation({
 	const ports = useConversationMessagePorts(conversations, panelId, presentationId, view);
 	const agentStatus = view.presentationAgentStatuses.get(presentationId);
 	// The Agent's terminal shows in the conversation for a screen it waits on, which the
-	// conversation cannot show, and for the person to type in; the first leaves by itself.
+	// conversation cannot show, and for the person to type in; the first leaves by itself. A screen
+	// Orchbee could not read when it acted for the person shows as the first does, until they put it
+	// away or the Agent no longer waits.
 	const waiting = agent.state === 'blocked';
 	const [typing, setTyping] = React.useState(false);
+	const [unread, setUnread] = React.useState(false);
+	const [waited, setWaited] = React.useState(waiting);
+	if (waited !== waiting) {
+		setWaited(waiting);
+		if (!waiting) setUnread(false);
+	}
 	const hasIsland = renderIsland !== undefined;
-	const showsIsland = hasIsland && (waiting || typing);
+	const byItself = waiting || (unread && !typing);
+	const showsIsland = hasIsland && (waiting || typing || unread);
 	const islandTitle = intl.formatMessage(
-		waiting
+		byItself
 			? workbenchMessages.panelConversationIslandWaitingTitle
 			: workbenchMessages.panelConversationIslandTitle,
 	);
@@ -193,12 +203,17 @@ export function PanelConversation({
 				? null
 				: {
 						collapseLabel,
-						kind: waiting ? 'waiting' : 'typing',
-						onCollapse: waiting ? null : () => setTyping(false),
+						kind: byItself ? 'waiting' : 'typing',
+						onCollapse: waiting
+							? null
+							: () => {
+									setTyping(false);
+									setUnread(false);
+								},
 						screen: renderIsland,
 						title: islandTitle,
 					},
-		[collapseLabel, islandTitle, renderIsland, showsIsland, waiting],
+		[byItself, collapseLabel, islandTitle, renderIsland, showsIsland, waiting],
 	);
 	// What the Agent waited on and no longer does was dealt with in its terminal, which the
 	// conversation then says where it stands.
@@ -207,12 +222,15 @@ export function PanelConversation({
 		if (wasWaiting.current && !waiting && hasIsland) hold?.noteHandledInTerminal();
 		wasWaiting.current = waiting;
 	}, [hasIsland, hold, waiting]);
+	const switchToTerminal = useMemoizedFn(onSwitchToTerminal);
+	const typeHere = useMemoizedFn(() => setTyping(true));
+	const showScreen = useMemoizedFn(() => setUnread(true));
 	const line = (
 		<TerminalLine
 			dealtWithAbove={waiting && hasIsland}
 			waiting={waiting && agentStatus !== undefined ? agentStatus : null}
-			onSwitch={onSwitchToTerminal}
-			onTypeHere={hasIsland && !showsIsland ? () => setTyping(true) : null}
+			onSwitch={switchToTerminal}
+			onTypeHere={hasIsland && !showsIsland ? typeHere : null}
 		/>
 	);
 	if (shown.kind === 'shown') {
@@ -233,6 +251,9 @@ export function PanelConversation({
 					input={line}
 					island={island}
 					ports={ports}
+					showTerminal={hasIsland ? showScreen : null}
+					switchToTerminal={switchToTerminal}
+					typeInTerminal={hasIsland ? typeHere : null}
 				/>
 			</div>
 		);

@@ -23,6 +23,7 @@ export type {
 } from './ServerConfiguredCommands';
 export { ServerAgentCatalog } from './ServerAgentCatalog';
 export { acknowledgeServerAgentCompletion } from './acknowledgeServerAgentCompletion';
+export { actOnServerAgentInterface } from './actOnServerAgentInterface';
 export { ServerAgentConfirmations } from './ServerAgentConfirmations';
 export { ServerAgentConversations } from './ServerAgentConversations';
 export type { FollowServerAgentRecord } from './ServerAgentConversations';

@@ -29,8 +29,10 @@ export class RecordConversation implements LiveConversation {
 	readonly #live: LiveTranscript;
 	#reading: LiveConversationReading = OPENING;
 
-	constructor({ activity, context, source }: LiveConversationOptions) {
+	constructor({ act, activity, context, source }: LiveConversationOptions) {
 		this.#activity = activity;
+		// Antigravity CLI is the one Agent whose screen the Session acts on.
+		const acts = source === 'antigravity' ? act : null;
 		this.#live = new LiveTranscript(
 			this.#client,
 			source,
@@ -42,7 +44,7 @@ export class RecordConversation implements LiveConversation {
 						this.#feed.show(conversation, unread);
 						return;
 					}
-					this.#feed = new LiveRecordFeed(conversation, unread, this.#activity);
+					this.#feed = new LiveRecordFeed(conversation, unread, this.#activity, acts);
 					this.#set({ feed: this.#feed, kind: 'shown' });
 				},
 				failed: () => {
@@ -83,6 +85,7 @@ export class RecordConversation implements LiveConversation {
 		this.#disposed = true;
 		this.#live.dispose();
 		this.#client.dispose();
+		this.#feed?.dispose();
 		this.#listeners.clear();
 	}
 

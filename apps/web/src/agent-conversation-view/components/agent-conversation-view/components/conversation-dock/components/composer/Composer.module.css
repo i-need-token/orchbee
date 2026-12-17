@@ -45,6 +45,10 @@
 }
 
 .reason {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--ob-ref-space-1-5);
 	margin: 0;
 	padding: var(--ob-ref-space-2) var(--ob-ref-space-3) 0;
 	color: var(--ob-sys-color-text-secondary);

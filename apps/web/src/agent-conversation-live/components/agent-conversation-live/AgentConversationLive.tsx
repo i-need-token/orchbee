@@ -1,14 +1,104 @@
+import {
+	agentConversationComposerMessages,
+	useOrchbeeIntl,
+	type IntlShape,
+	type MessageDescriptor,
+} from '@orchbee/i18n';
 import { useMemo, type ReactNode } from 'react';
 
 import {
 	AgentConversationView,
 	type AgentConversationViewPorts,
+	type ConversationActionResult,
+	type ConversationActions,
+	type ConversationFeed,
 } from '../../../agent-conversation-view';
-import type { AgentConversationLiveProps } from '../../agent-conversation-live-contract';
+import type {
+	AgentConversationLiveProps,
+	LiveConversationFeed,
+	LiveInterfaceRefusal,
+	LiveTerminalActions,
+} from '../../agent-conversation-live-contract';
+
+const messages = agentConversationComposerMessages;
+const DONE: ConversationActionResult = { kind: 'done' };
+
+const REFUSALS: Readonly<Record<LiveInterfaceRefusal, MessageDescriptor>> = {
+	'agent-gone': messages.refusedAgentGone,
+	busy: messages.refusedBusy,
+	'draft-present': messages.refusedDraftPresent,
+	'no-effect': messages.refusedNoEffect,
+	'not-delivered': messages.refusedNotDelivered,
+	'person-typed': messages.refusedPersonTyped,
+	'state-changed': messages.refusedStateChanged,
+	'terminal-changed': messages.refusedTerminalChanged,
+	'too-long': messages.refusedTooLong,
+	unavailable: messages.refusedUnreachable,
+	'unknown-screen': messages.refusedUnknownScreen,
+	unsendable: messages.refusedUnsendable,
+	unsupported: messages.refusedUnsupported,
+};
+
+/** What the conversation does with the Agent's terminal for the person. */
+interface TerminalWays {
+	readonly showTerminal: (() => void) | null;
+	readonly switchToTerminal: () => void;
+	readonly typeInTerminal: (() => void) | null;
+}
 
 /**
- * A conversation read from its Agent's record as it grows, in the conversation view: only read, so
- * `input` takes the input box's place and the view offers nothing the Agent would take.
+ * The view's actions for a conversation whose Agent takes them through its terminal, each refusal in
+ * plain words. A screen Orchbee cannot read shows the terminal inside the conversation, where the
+ * person deals with it.
+ */
+function terminalActions(
+	intl: IntlShape,
+	feed: LiveConversationFeed,
+	terminal: LiveTerminalActions,
+	{ showTerminal, switchToTerminal, typeInTerminal }: TerminalWays,
+): Partial<ConversationActions> {
+	const refusal = (reason: LiveInterfaceRefusal): string => {
+		if (reason === 'unknown-screen') showTerminal?.();
+		return intl.formatMessage(REFUSALS[reason]);
+	};
+	return {
+		send: async (message) => {
+			const result = await terminal.send(message);
+			switch (result.kind) {
+				case 'done':
+					return DONE;
+				case 'queued':
+					return { kind: 'queued', reason: result.reason === null ? null : refusal(result.reason) };
+				case 'refused':
+					return { kind: 'failed', reason: refusal(result.reason) };
+			}
+		},
+		sendQueuedNow: async (messageId) => {
+			const result = await terminal.sendQueuedNow(messageId);
+			return result.kind === 'done' ? DONE : { kind: 'failed', reason: refusal(result.reason) };
+		},
+		stop: async () => {
+			const result = await terminal.stop();
+			if (result.kind === 'done') return DONE;
+			// The Agent offers no key to stop its turn while a message waits in its queue.
+			const queued = result.reason === 'unsupported' && feed.current().queue.length > 0;
+			return {
+				kind: 'failed',
+				reason: queued ? intl.formatMessage(messages.refusedStopQueued) : refusal(result.reason),
+			};
+		},
+		switchToTerminal: () => {
+			switchToTerminal();
+			return Promise.resolve(DONE);
+		},
+		...(typeInTerminal === null ? {} : { typeInTerminal }),
+	};
+}
+
+/**
+ * A conversation read from its Agent's record as it grows, in the conversation view. Where the feed
+ * acts through the Agent's terminal, the input box sends there; otherwise the conversation is only
+ * read, so `input` takes the input box's place and the view offers nothing the Agent would take.
  */
 export function AgentConversationLive({
 	conversation,
@@ -18,7 +108,11 @@ export function AgentConversationLive({
 	input,
 	island,
 	ports,
+	showTerminal,
+	switchToTerminal,
+	typeInTerminal,
 }: AgentConversationLiveProps): ReactNode {
+	const intl = useOrchbeeIntl();
 	// The view takes the same ports while the conversation shows.
 	const viewPorts = useMemo<AgentConversationViewPorts>(
 		() => ({
@@ -31,12 +125,29 @@ export function AgentConversationLive({
 		}),
 		[conversation, ports],
 	);
+	const { terminal } = feed;
+	const viewFeed = useMemo<ConversationFeed>(
+		() =>
+			terminal === null
+				? feed
+				: {
+						actions: terminalActions(intl, feed, terminal, {
+							showTerminal,
+							switchToTerminal,
+							typeInTerminal,
+						}),
+						current: feed.current,
+						now: feed.now,
+						subscribe: feed.subscribe,
+					},
+		[feed, intl, showTerminal, switchToTerminal, terminal, typeInTerminal],
+	);
 	return (
 		<AgentConversationView
-			feed={feed}
+			feed={viewFeed}
 			focusRequest={focusRequest}
 			hoverless={hoverless}
-			input={input}
+			input={terminal === null ? input : undefined}
 			island={island}
 			ports={viewPorts}
 			revealRequest={null}

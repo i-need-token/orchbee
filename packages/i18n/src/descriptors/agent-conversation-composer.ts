@@ -131,6 +131,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.collaboration.planDescription',
 		'What Codex does in its plan collaboration mode.',
 	),
+	commandInTerminal: message(
+		'agentConversationComposer.commandInTerminal',
+		"Why a message cannot be sent from here: it starts with one of the Agent's commands, which it takes only in its terminal; command is the command, such as /compact.",
+	),
 	contextChip: message(
 		'agentConversationComposer.usage.contextChip',
 		"Button shown once the Agent's context is 70% full; share is how full.",
@@ -170,6 +174,10 @@ export const agentConversationComposerMessages = defineMessages({
 	controlSwitching: message(
 		'agentConversationComposer.control.switching',
 		"On a setting's button once the person chose a value, until the Agent reports it.",
+	),
+	dealWithAbove: message(
+		'agentConversationComposer.dealWithAbove',
+		'Why the message cannot be sent: the Agent waits on a step its terminal shows above the input box.',
 	),
 	deliveryAfterTurn: message(
 		'agentConversationComposer.queue.afterTurn',
@@ -385,6 +393,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.queue.taking',
 		'On a queued message once the person pressed Edit, until the Agent gives it back.',
 	),
+	queuedInstead: message(
+		'agentConversationComposer.queuedInstead',
+		'Shown when a message the person sent into the turn under way could not go now, and waits in the queue until the turn ends.',
+	),
 	quotaChip: message(
 		'agentConversationComposer.usage.quotaChip',
 		"Button shown when the Agent reports the person's usage limit nearly reached; time is when it resets.",
@@ -392,6 +404,62 @@ export const agentConversationComposerMessages = defineMessages({
 	quotaChipNoReset: message(
 		'agentConversationComposer.usage.quotaChipNoReset',
 		"Button shown when the Agent reports the person's usage limit nearly reached, without saying when it resets.",
+	),
+	refusedAgentGone: message(
+		'agentConversationComposer.refused.agentGone',
+		"Why Orchbee did not do what the person asked in the Agent's terminal: the Agent's program exited.",
+	),
+	refusedBusy: message(
+		'agentConversationComposer.refused.busy',
+		"Why Orchbee did not do what the person asked in the Agent's terminal: it was still doing an earlier request there.",
+	),
+	refusedDraftPresent: message(
+		'agentConversationComposer.refused.draftPresent',
+		"Why Orchbee did not do what the person asked in the Agent's terminal: the Agent's own input box holds unsent text, which Orchbee never types over.",
+	),
+	refusedNoEffect: message(
+		'agentConversationComposer.refused.noEffect',
+		"Why Orchbee did not finish what the person asked in the Agent's terminal: a key it typed showed no effect.",
+	),
+	refusedNotDelivered: message(
+		'agentConversationComposer.refused.notDelivered',
+		"Why Orchbee did not do what the person asked in the Agent's terminal: its keys did not reach the terminal.",
+	),
+	refusedPersonTyped: message(
+		'agentConversationComposer.refused.personTyped',
+		"Why Orchbee did not finish what the person asked in the Agent's terminal: someone typed there meanwhile.",
+	),
+	refusedStateChanged: message(
+		'agentConversationComposer.refused.stateChanged',
+		"Why Orchbee did not do what the person asked in the Agent's terminal: the screen no longer showed what the person decided on.",
+	),
+	refusedStopQueued: message(
+		'agentConversationComposer.refused.stopQueued',
+		'Why Orchbee did not stop the Agent: with a message in its queue, the Agent offers no key to stop its turn.',
+	),
+	refusedTerminalChanged: message(
+		'agentConversationComposer.refused.terminalChanged',
+		"Why Orchbee did not do what the person asked in the Agent's terminal: the Panel now holds another terminal, or none.",
+	),
+	refusedTooLong: message(
+		'agentConversationComposer.refused.tooLong',
+		"Why a message was not sent through the Agent's terminal: it is longer than Orchbee types there.",
+	),
+	refusedUnknownScreen: message(
+		'agentConversationComposer.refused.unknownScreen',
+		"Why Orchbee did not do what the person asked in the Agent's terminal: it cannot read what the terminal shows, which then shows in the conversation.",
+	),
+	refusedUnreachable: message(
+		'agentConversationComposer.refused.unreachable',
+		"Why Orchbee did not do what the person asked in the Agent's terminal: the request did not reach the Session.",
+	),
+	refusedUnsendable: message(
+		'agentConversationComposer.refused.unsendable',
+		"Why a message was not sent through the Agent's terminal: it holds control characters Orchbee does not type.",
+	),
+	refusedUnsupported: message(
+		'agentConversationComposer.refused.unsupported',
+		"Why Orchbee did not do what the person asked in the Agent's terminal: the Agent takes it only from the person typing there.",
 	),
 	send: message(
 		'agentConversationComposer.send',
@@ -474,6 +542,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.tryAgain',
 		'Button that does again what did not work, such as stopping the Agent or reading a file.',
 	),
+	typeHere: message(
+		'agentConversationComposer.typeHere',
+		"Button that opens the Agent's terminal inside the conversation, to type in.",
+	),
 	unsure: message(
 		'agentConversationComposer.unsure',
 		'Under a message the person sent when the Agent has not confirmed taking it within 10 seconds, so it may or may not have arrived.',
@@ -497,6 +569,10 @@ export const agentConversationComposerMessages = defineMessages({
 	waitForTurn: message(
 		'agentConversationComposer.waitForTurn',
 		'Why the message cannot be sent: the Agent takes no message until its turn ends.',
+	),
+	waitingInTerminal: message(
+		'agentConversationComposer.waitingInTerminal',
+		'Why the message cannot be sent: the Agent waits on something only its terminal shows.',
 	),
 	withReason: message(
 		'agentConversationComposer.withReason',

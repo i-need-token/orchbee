@@ -1,0 +1,373 @@
+import type {
+	AgentConversation,
+	ConversationSendMode,
+	ConversationTurn,
+	ConversationUserMessage,
+	QueuedMessage,
+} from '../agent-conversation-model';
+import type { ConversationOutgoingMessage } from '../agent-conversation-view';
+import type {
+	LiveActResult,
+	LiveConversationActivity,
+	LiveInterfaceAct,
+	LiveSendResult,
+	LiveTerminalActions,
+} from './agent-conversation-live-contract';
+
+/**
+ * How long a message the Agent took may go without its copy in the record once the Agent is idle,
+ * after which it no longer shows: the Agent let it go without a turn.
+ */
+const UNRECORDED_MS = 10_000;
+/** How many of the record's new messages that matched none sent wait for one the Agent takes later. */
+const UNMATCHED_KEPT = 8;
+
+const DONE: LiveActResult = { kind: 'done' };
+
+/**
+ * Where a message shows until its copy is recorded: in a turn of its own, in the turn under way, or
+ * queued until that turn ends.
+ */
+type Place = 'item' | 'queue' | 'turn';
+
+/** Where a message to a busy Agent shows, by how the person chose to send it. */
+const PLACES: Readonly<Record<ConversationSendMode, Place>> = {
+	'after-turn': 'queue',
+	'into-turn': 'item',
+	'stop-and-send': 'turn',
+};
+
+/** A message sent through the terminal whose copy the record does not show yet. */
+interface Outgoing {
+	readonly localId: string;
+	readonly text: string;
+	/** The text without white space, which its copy in the record is matched by. */
+	readonly key: string;
+	readonly sentAt: number;
+	/** How many of the record's new messages came before it was sent; only a later one copies it. */
+	readonly after: number;
+	place: Place;
+	/** Shows as being sent: until the Agent took it, and for the turn under way until it went in. */
+	sending: boolean;
+	/** When the Agent's screen showed that it took the message; null until it has. */
+	deliveredAt: number | null;
+	/** Whether the record's copy took its place. */
+	recorded: boolean;
+}
+
+function compact(text: string): string {
+	return text.replace(/\s+/gu, '');
+}
+
+function busy(activity: LiveConversationActivity): boolean {
+	return activity === 'working' || activity === 'waiting';
+}
+
+/** The record's messages from the person after the one with id `since`, oldest first; null where it is gone. */
+function userMessagesAfter(
+	conversation: AgentConversation,
+	since: string | null,
+): ConversationUserMessage[] | null {
+	const after: ConversationUserMessage[] = [];
+	const { entries } = conversation;
+	for (let index = entries.length - 1; index >= 0; index -= 1) {
+		const entry = entries[index];
+		if (entry?.kind !== 'turn') continue;
+		for (let at = entry.items.length - 1; at >= 0; at -= 1) {
+			const item = entry.items[at];
+			if (item?.kind !== 'user-message') continue;
+			if (item.id === since) return after.reverse();
+			after.push(item);
+		}
+		if (entry.prompt === null) continue;
+		if (entry.prompt.id === since) return after.reverse();
+		after.push(entry.prompt);
+	}
+	return since === null ? after.reverse() : null;
+}
+
+function lastUserMessage(conversation: AgentConversation): string | null {
+	const { entries } = conversation;
+	for (let index = entries.length - 1; index >= 0; index -= 1) {
+		const entry = entries[index];
+		if (entry?.kind !== 'turn') continue;
+		for (let at = entry.items.length - 1; at >= 0; at -= 1) {
+			const item = entry.items[at];
+			if (item?.kind === 'user-message') return item.id;
+		}
+		if (entry.prompt !== null) return entry.prompt.id;
+	}
+	return null;
+}
+
+function shownMessage(sent: Outgoing): ConversationUserMessage {
+	return {
+		files: [],
+		id: `sent-${sent.localId}`,
+		images: [],
+		kind: 'user-message',
+		output: null,
+		parts: [],
+		sending: sent.sending ? { localId: sent.localId, sentAt: sent.sentAt } : null,
+		text: { kind: 'inline', text: sent.text },
+		time: sent.sentAt,
+		via: sent.place === 'item' ? 'queued' : 'typed',
+	};
+}
+
+function shownTurn(sent: Outgoing): ConversationTurn {
+	return {
+		continued: false,
+		durationMs: null,
+		ending: null,
+		id: `sent-turn-${sent.localId}`,
+		items: [],
+		kind: 'turn',
+		prompt: shownMessage(sent),
+		startedAt: sent.sentAt,
+		unrecognized: [],
+	};
+}
+
+/**
+ * What the person does in a conversation through the Agent's terminal, which Orchbee types there for
+ * them. A message shows where it goes at once, and the record's own copy takes its place once the
+ * Agent writes it, matched by its text, or else by order once the Agent's screen showed it taken.
+ */
+export class LiveTerminal implements LiveTerminalActions {
+	readonly #act: LiveInterfaceAct;
+	#activity: LiveConversationActivity;
+	readonly #changed: () => void;
+	#disposed = false;
+	/** When the Agent last became idle; null while it is not. */
+	#idleSince: number | null;
+	/** The last of the record's messages from the person, which later ones come after. */
+	#lastRecorded: string | null;
+	#messages: readonly Outgoing[] = [];
+	/** How many of the record's messages from the person came since the conversation opened. */
+	#recordedCount = 0;
+	/** Stops whose outcome was not seen, each answered once the Agent no longer works. */
+	readonly #stops = new Set<() => void>();
+	#sweep: ReturnType<typeof setTimeout> | null = null;
+	/** Whether the record's start is still being read, before which earlier messages may appear. */
+	#truncated: boolean;
+	/** The record's new messages from the person that matched none sent, by their count. */
+	#unmatched: readonly number[] = [];
+
+	constructor(
+		act: LiveInterfaceAct,
+		conversation: AgentConversation,
+		activity: LiveConversationActivity,
+		changed: () => void,
+	) {
+		this.#act = act;
+		this.#activity = activity;
+		this.#changed = changed;
+		this.#idleSince = activity === 'idle' ? Date.now() : null;
+		this.#lastRecorded = lastUserMessage(conversation);
+		this.#truncated = conversation.truncatedStart;
+	}
+
+	async send(message: ConversationOutgoingMessage): Promise<LiveSendResult> {
+		const { mode, text } = message;
+		const sent: Outgoing = {
+			after: this.#recordedCount,
+			deliveredAt: null,
+			key: compact(text),
+			localId: message.localId,
+			place: mode === null ? 'turn' : PLACES[mode],
+			recorded: false,
+			sending: true,
+			sentAt: Date.now(),
+			text,
+		};
+		this.#messages = [...this.#messages, sent];
+		this.#changed();
+		const typed = await this.#act({ kind: 'send', text });
+		if (typed.kind === 'refused') {
+			this.#remove(sent);
+			return typed;
+		}
+		// Not known to have arrived, it shows as not confirmed until the record's copy arrives.
+		if (typed.kind === 'unknown') return DONE;
+		this.#delivered(sent);
+		if (sent.place !== 'item' || sent.recorded) return DONE;
+		// The Agent queued it, as it does with a message while it works; it goes into the turn from there.
+		const now = await this.#act({ kind: 'send-now', text });
+		if (sent.recorded) return DONE;
+		if (now.kind === 'confirmed') {
+			sent.sending = false;
+		} else {
+			sent.place = 'queue';
+			sent.sending = false;
+		}
+		this.#changed();
+		return now.kind === 'refused' ? { kind: 'queued', reason: now.reason } : DONE;
+	}
+
+	async stop(): Promise<LiveActResult> {
+		const stopped = await this.#act({ kind: 'stop' });
+		if (stopped.kind !== 'unknown') return stopped.kind === 'confirmed' ? DONE : stopped;
+		// Whether it stopped shows once the Agent no longer works.
+		if (this.#disposed || !busy(this.#activity)) return DONE;
+		return new Promise((resolve) => {
+			this.#stops.add(() => resolve(DONE));
+		});
+	}
+
+	async sendQueuedNow(messageId: string): Promise<LiveActResult> {
+		const queued = this.#messages.find(
+			(sent) => sent.localId === messageId && sent.place === 'queue',
+		);
+		// The record took it meanwhile.
+		if (queued === undefined) return DONE;
+		const now = await this.#act({ kind: 'send-now', text: queued.text });
+		if (queued.recorded) return DONE;
+		if (now.kind === 'refused') return now;
+		// Not known to have gone in, it stays queued until the record's copy arrives.
+		if (now.kind === 'confirmed') {
+			queued.place = 'item';
+			this.#changed();
+		}
+		return DONE;
+	}
+
+	/** Takes the record as it now stands: a new message from the person there replaces the one it copies. */
+	recorded(conversation: AgentConversation): void {
+		const whole = this.#truncated && !conversation.truncatedStart;
+		this.#truncated = conversation.truncatedStart;
+		// The record's start, now read, may hold messages older than any sent here.
+		const arrived =
+			whole && this.#lastRecorded === null
+				? null
+				: userMessagesAfter(conversation, this.#lastRecorded);
+		if (arrived === null) {
+			this.#lastRecorded = lastUserMessage(conversation);
+			return;
+		}
+		this.#lastRecorded = arrived.at(-1)?.id ?? this.#lastRecorded;
+		for (const message of arrived) {
+			this.#recordedCount += 1;
+			const count = this.#recordedCount;
+			const key = message.text.kind === 'inline' ? compact(message.text.text) : null;
+			const earlier = this.#messages.filter((sent) => sent.after < count);
+			const copied =
+				earlier.find((sent) => sent.key === key) ??
+				earlier.find((sent) => sent.deliveredAt !== null);
+			if (copied === undefined) {
+				this.#unmatched = [...this.#unmatched, count].slice(-UNMATCHED_KEPT);
+			} else {
+				this.#record(copied);
+			}
+		}
+	}
+
+	setActivity(activity: LiveConversationActivity): void {
+		this.#activity = activity;
+		this.#idleSince = activity === 'idle' ? (this.#idleSince ?? Date.now()) : null;
+		if (!busy(activity)) this.#answerStops();
+		this.#schedule();
+	}
+
+	/** `conversation` with the messages sent that are not queued, each where it goes. */
+	placed(conversation: AgentConversation): AgentConversation {
+		let { entries } = conversation;
+		for (const sent of this.#messages) {
+			if (sent.place === 'queue') continue;
+			const last = entries.at(-1);
+			if (sent.place === 'item' && last?.kind === 'turn') {
+				entries = [
+					...entries.slice(0, -1),
+					{ ...last, items: [...last.items, shownMessage(sent)] },
+				];
+			} else {
+				entries = [...entries, shownTurn(sent)];
+			}
+		}
+		return entries === conversation.entries ? conversation : { ...conversation, entries };
+	}
+
+	/** The messages sent that wait in the Agent's queue until its turn ends. */
+	queued(): readonly QueuedMessage[] {
+		return this.#messages
+			.filter(({ place }) => place === 'queue')
+			.map((sent) => ({
+				attachments: [],
+				canEdit: false,
+				canRemove: false,
+				canSendNow: sent.deliveredAt !== null,
+				delivery: 'after-turn',
+				id: sent.localId,
+				sending: sent.sending ? { localId: sent.localId, sentAt: sent.sentAt } : null,
+				text: sent.text,
+			}));
+	}
+
+	dispose(): void {
+		this.#disposed = true;
+		if (this.#sweep !== null) clearTimeout(this.#sweep);
+		this.#sweep = null;
+		this.#answerStops();
+	}
+
+	#delivered(sent: Outgoing): void {
+		sent.deliveredAt = Date.now();
+		if (sent.place !== 'item') sent.sending = false;
+		// A copy the record showed before the Agent's screen did, which no text matched, is this one's.
+		const copy = this.#unmatched.find((count) => count > sent.after);
+		if (copy !== undefined && !sent.recorded) {
+			this.#unmatched = this.#unmatched.filter((count) => count !== copy);
+			this.#record(sent);
+		}
+		this.#changed();
+		this.#schedule();
+	}
+
+	#record(sent: Outgoing): void {
+		sent.recorded = true;
+		this.#messages = this.#messages.filter((one) => one !== sent);
+	}
+
+	#remove(sent: Outgoing): void {
+		if (!this.#messages.includes(sent)) return;
+		this.#messages = this.#messages.filter((one) => one !== sent);
+		this.#changed();
+	}
+
+	#answerStops(): void {
+		for (const answer of this.#stops) answer();
+		this.#stops.clear();
+	}
+
+	/** Drops, once their time is up, the messages the Agent took whose copies the record still lacks. */
+	#schedule(): void {
+		if (this.#sweep !== null) clearTimeout(this.#sweep);
+		this.#sweep = null;
+		const idleSince = this.#idleSince;
+		if (this.#disposed || idleSince === null) return;
+		let due: number | null = null;
+		for (const sent of this.#messages) {
+			if (sent.deliveredAt === null) continue;
+			const at = Math.max(idleSince, sent.deliveredAt) + UNRECORDED_MS;
+			due = due === null ? at : Math.min(due, at);
+		}
+		if (due === null) return;
+		this.#sweep = setTimeout(() => this.#drop(), Math.max(0, due - Date.now()));
+	}
+
+	#drop(): void {
+		this.#sweep = null;
+		const idleSince = this.#idleSince;
+		if (idleSince === null) return;
+		const now = Date.now();
+		const kept = this.#messages.filter(
+			(sent) =>
+				sent.deliveredAt === null || Math.max(idleSince, sent.deliveredAt) + UNRECORDED_MS > now,
+		);
+		if (kept.length !== this.#messages.length) {
+			this.#messages = kept;
+			this.#changed();
+		}
+		this.#schedule();
+	}
+}

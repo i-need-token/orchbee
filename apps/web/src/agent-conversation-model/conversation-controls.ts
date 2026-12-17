@@ -111,6 +111,11 @@ export interface ConversationCapabilities {
 	readonly mentions: boolean;
 	/** Whether typing / lists the Agent's commands. */
 	readonly commands: boolean;
+	/**
+	 * Whether a message that starts with / reaches the Agent as one of its commands; where it does not,
+	 * the person types the command in the Agent's terminal.
+	 */
+	readonly sendsCommands: boolean;
 	/** Whether the person can message a subagent directly. */
 	readonly messagesSubagents: boolean;
 	/** Whether the Agent still takes an answer to a question it asked without waiting once the turn ends. */

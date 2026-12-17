@@ -8,6 +8,7 @@
 /** A window action that only a Session listing a certain capability can serve. */
 type ServerSessionAction =
 	| 'acknowledge-agent-completion'
+	| 'act-on-agent-interfaces'
 	| 'change-machine'
 	| 'check-for-updates'
 	| 'check-worktree-removals'
@@ -34,6 +35,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	['agent-conversation', ['follow-agent-conversations']],
 	// Only the CLI's recent Agent read asks for the input area.
 	['agent-input-area', []],
+	// A conversation's input box sends through the Agent's terminal only where it is listed;
+	// elsewhere the conversation is only read.
+	['agent-interface-actions', ['act-on-agent-interfaces']],
 	['child-terminal-actions', ['manage-child-terminals']],
 	// The window tells the Session it is a Desktop window, which the CLI then names, only where it is
 	// listed.
