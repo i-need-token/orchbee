@@ -37,9 +37,10 @@ function sameZone(
  * Panels between Tabs and Areas. Over a quarter of its body at an edge it stands on that side; over
  * its title bar or the rest of its body it becomes a new Tab of this Area right after the Tab shown
  * here. While its own Tab's layout carries the drag, that layout shows the splits among that Tab's
- * Panels, which then take only the new Tab. A Panel over itself, and any drop in a Tab whose Panel is
- * maximized, do not land. With Alt held a release floats the Panel instead, which lights the place to
- * float it. Returns where a release would go now.
+ * Panels, which then take only the new Tab, and `element` is the place the Panel stands as. A Panel
+ * over itself, where the layout would leave it as it is, refuses with the no-drop pointer, and any
+ * drop in a Tab whose Panel is maximized does not land. With Alt held a release floats the Panel
+ * instead, which lights the place to float it. Returns where a release would go now.
  */
 export function useWorkbenchPanelContentDrop(
 	element: HTMLElement | null,
@@ -56,6 +57,11 @@ export function useWorkbenchPanelContentDrop(
 		source.heldByItsTab() &&
 		source.terminalContextId === drags?.terminalContextId &&
 		source.tabId === view.activeTab?.tabId;
+	/** Whether `source` is this Panel's own drag. */
+	const ownDrag = (source: WorkbenchPanelDragPayload) =>
+		source.terminalContextId === drags?.terminalContextId &&
+		source.tabId === view.activeTab?.tabId &&
+		source.panelId === panel.id;
 	const zoneAt = (
 		source: WorkbenchPanelDragPayload,
 		point: PointerDragPoint,
@@ -64,11 +70,7 @@ export function useWorkbenchPanelContentDrop(
 		if (element === null || drags === undefined || tab === null || tab.maximizedPanelId !== null) {
 			return null;
 		}
-		const own =
-			source.terminalContextId === drags.terminalContextId &&
-			source.tabId === tab.tabId &&
-			source.panelId === panel.id;
-		if (own) return null;
+		if (ownDrag(source)) return null;
 		const header = element.querySelector<HTMLElement>('[data-slot="workbench-panel-header"]');
 		const overHeader = header !== null && point.clientY < header.getBoundingClientRect().bottom;
 		const direction = overHeader
@@ -77,25 +79,32 @@ export function useWorkbenchPanelContentDrop(
 		if (direction === null) return { kind: 'new-tab' };
 		return heldHere(source) ? null : { direction, kind: 'split' };
 	};
-	const over = useMemoizedFn((drag: PointerDrag, point: PointerDragPoint): boolean => {
-		const source = WORKBENCH_PANEL_DRAG.read(drag);
-		if (source === undefined || drags === undefined) {
-			show(null);
-			return false;
-		}
-		const held = heldHere(source);
-		if (drag.modifiers.altKey) {
-			show(null);
-			// Its own Tab's layout floats a Panel it carries.
-			if (held) return false;
-			drags.float.light(!source.aloneInWindow);
-			return !source.aloneInWindow;
-		}
-		if (!held) drags.float.light(false);
-		const next = zoneAt(source, point);
-		show(next);
-		return next !== null;
-	});
+	const over = useMemoizedFn(
+		(drag: PointerDrag, point: PointerDragPoint): boolean | 'forbidden' => {
+			const source = WORKBENCH_PANEL_DRAG.read(drag);
+			if (source === undefined || drags === undefined) {
+				show(null);
+				return false;
+			}
+			const held = heldHere(source);
+			if (drag.modifiers.altKey) {
+				show(null);
+				// Its own Tab's layout floats a Panel it carries.
+				if (held) return false;
+				drags.float.light(!source.aloneInWindow);
+				return !source.aloneInWindow;
+			}
+			if (!held) drags.float.light(false);
+			// The place the layout shows it would go takes the release there, which the layout lands.
+			if (ownDrag(source)) {
+				show(null);
+				return held && view.panelDrag.dropTarget !== null ? false : 'forbidden';
+			}
+			const next = zoneAt(source, point);
+			show(next);
+			return next !== null;
+		},
+	);
 	const leave = useMemoizedFn(() => {
 		show(null);
 		drags?.float.light(false);
