@@ -132,6 +132,94 @@
 			}
 		},
 		{
+			"name": "interface-act-open-models",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "open-models"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-choose-model",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "choose-model",
+						"label": "Example Model",
+						"effort": null
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-choose-model-at-an-effort",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "choose-model",
+						"label": "Example Model",
+						"effort": "high"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-close-models",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "close-models"
+					}
+				}
+			}
+		},
+		{
 			"name": "interface-act-answer",
 			"direction": "request",
 			"document": {
@@ -814,6 +902,76 @@
 					"intent": {
 						"kind": "mode",
 						"mode": "bypass"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-choose-model-without-effort-member",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "choose-model",
+						"label": "Example Model"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-choose-model-of-blank-label",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "choose-model",
+						"label": " ",
+						"effort": null
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-open-models-with-label",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "open-models",
+						"label": "Example Model"
 					}
 				}
 			}

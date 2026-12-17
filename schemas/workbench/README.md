@@ -1302,54 +1302,59 @@ TypeScript enforce the byte bound in addition to JSON Schema. Shared conformance
 reason, the bounds and the rejected shapes.
 
 `interface-act` takes one Presentation ID, the binding the Client expects and one `intent` of a
-person, which carries what the person saw when they decided: `send` and `send-now` a `text`,
-`stop` and `compact` nothing, `answer` a `question`, an `option` from 1 to 9 and its `label`,
-`write-in` a `question` and a `text`, `skip` a `question`, `choose` a `dialog` of `command` or
-`file-write`, its `subject` as 1 to 8 rows, an `option` and its `label`, `approve` and `deny` a
-sub-agent's `name` and its `call`, and `mode` the `mode` to work in, `default`, `accept-edits`,
-`auto` or `plan`. A text is 1 to 6,144 UTF-8 bytes, not blank, with no control character but a tab
-or a line break; every other string is 1 to 512 UTF-8 bytes, not blank, with no control character
-but the line breaks of a `call`. The Server types the intent's keys into the Agent one at a time,
-each only while the screen still shows what it was decided on, and the `interface-acted` outcome
-carries the Presentation ID, its binding and a `result`: a `status` of `confirmed`, `refused` (the
-key that settles the intent was not typed) or `unknown` (it may have been typed and its effect did
-not show), the `step` it ended at and the `steps` the intent takes, both from 1 to 255, `typed`,
-the keys that went in, and a closed `reason` that is null exactly when the intent was confirmed:
-`unknown-screen`, `state-changed`, `draft-present`, `unsupported`, `person-typed`, `agent-gone`,
-`not-delivered`, `no-effect`, `busy` or `turn-running`. A confirmed intent typed every key; a refused one typed
-`step` or one fewer keys; an unknown one ended at its last step with every key typed. The result
-never carries screen content. A Presentation without a terminal fails `unbound`, and another
-terminal than the expected one `binding-changed`. A Client sends it only after the Server's
-handshake answer lists the `client-server` capability `agent-interface-actions`. Rust and
-TypeScript enforce the byte bounds and the result's agreement with its status in addition to JSON
-Schema. Shared conformance cases in `workbench-panel-agent-interface-conformance-v1.json` cover
-each intent, each status, the bounds and the rejected shapes.
+person, which carries what the person saw when they decided: `send` and `send-now` a `text`, `stop`
+and `compact` nothing, `answer` a `question`, an `option` from 1 to 9 and its `label`, `write-in` a
+`question` and a `text`, `skip` a `question`, `choose` a `dialog` of `command` or `file-write`, its
+`subject` as 1 to 8 rows, an `option` and its `label`, `approve` and `deny` a sub-agent's `name` and
+its `call`, `mode` the `mode` to work in, `default`, `accept-edits`, `auto` or `plan`, `open-models`
+and `close-models` nothing, and `choose-model` the `label` of a model in the open list and an
+`effort` it offers, or null for the one the list puts it at. A text is 1 to 6,144 UTF-8 bytes, not
+blank, with no control character but a tab or a line break; every other string is 1 to 512 UTF-8
+bytes, not blank, with no control character but the line breaks of a `call`. The Server types the
+intent's keys into the Agent one at a time, each only while the screen still shows what it was
+decided on, and the `interface-acted` outcome carries the Presentation ID, its binding and a
+`result`: a `status` of `confirmed`, `refused` (the key that settles the intent was not typed) or
+`unknown` (it may have been typed and its effect did not show), the `step` it ended at and the
+`steps` the intent takes, both from 1 to 255, `typed`, the keys that went in, and a closed `reason`
+that is null exactly when the intent was confirmed: `unknown-screen`, `state-changed`,
+`draft-present`, `unsupported`, `person-typed`, `agent-gone`, `not-delivered`, `no-effect`, `busy`
+or `turn-running`. A confirmed intent typed every key; a refused one typed `step` or one fewer keys;
+an unknown one ended at its last step with every key typed. The result never carries screen content.
+A Presentation without a terminal fails `unbound`, and another terminal than the expected one
+`binding-changed`. A Client sends it only after the Server's handshake answer lists the
+`client-server` capability `agent-interface-actions`. Rust and TypeScript enforce the byte bounds
+and the result's agreement with its status in addition to JSON Schema. Shared conformance cases in
+`workbench-panel-agent-interface-conformance-v1.json` cover each intent, each status, the bounds and
+the rejected shapes.
 
 `interface` takes one Presentation ID and reads what the Agent in that terminal shows now, for a
-Client that draws it as cards while it shows that conversation. The `interface` outcome carries
-the Presentation ID, its binding or null while it has no terminal, and an `interface`: `read`
-with a `surface`, `unknown` when the screen is not one the Server reads whole and the terminal
-itself takes over, `pending` while no fresh reading is at hand, or `absent` with a closed reason,
-`no-agent` or `unsupported-agent`; `read` and `unknown` need a binding. A surface is `main`, with
-`busy`, `draft` and `menu` flags, up to 16 `queued` messages, each a `text` and whether it is
-`sendable` now, a sub-agent's `name`, `tool` and `call` or null, and the Agent's `mode` and its
-`model` as drawn, each null where the screen does not tell it; a `dialog` of `command` or
-`file-write`, with its `subject` as 1 to 8 rows and its `options`; a `question`, `index` of
-`total`, both from 1 to 255 and `index` at most `total`, with its `question` text, its `options`,
-and whether it is `skippable` and its field for an answer of one's own open (`writing`); or
-`trust`, with its `subject` and `options`, which no intent answers. Each surface has 1 to 9
-options in the order drawn, each with a `number`, null only where the Agent draws none, a `label`,
-a `meaning` of `allow`, `allow-in-conversation`, `allow-always`, `deny`, `write-in`, `trust` or
-`exit`, or null where the Server does not know it, and `writesSettings`, true for an option that
-writes the Agent's own settings. Options of a dialog or a question are numbered from 1 in order; a
-trust prompt's are all numbered or all not. Texts and other strings follow `interface-act`'s
-bounds, so each word can name an intent. The answer carries words from the Agent's screen: the
-Server answers it only on a stream that stays open, only to a Client whose handshake answer lists
-the `client-server` capability `agent-interface-surface`, reads the screen only while such a
-stream is open and logs none of it. Rust and TypeScript enforce the byte bounds, the numbering and
-the binding rule in addition to JSON Schema. Shared conformance cases in
-`workbench-panel-agent-interface-surface-conformance-v1.json` cover the action, each surface and
-reading, the bounds and the rejected shapes.
+Client that draws it as cards while it shows that conversation. The `interface` outcome carries the
+Presentation ID, its binding or null while it has no terminal, and an `interface`: `read` with a
+`surface`, `unknown` when the screen is not one the Server reads whole and the terminal itself takes
+over, `pending` while no fresh reading is at hand, or `absent` with a closed reason, `no-agent` or
+`unsupported-agent`; `read` and `unknown` need a binding. A surface is `main`, with `busy`, `draft`
+and `menu` flags, up to 16 `queued` messages, each a `text` and whether it is `sendable` now, a
+sub-agent's `name`, `tool` and `call` or null, the Agent's `mode` and its `model` as drawn, each
+null where the screen does not tell it, and its list of `models` while that is open, else null: 1 to
+64 `choices` in the order drawn, each with a `label` of its own, a `description` or null, whether it
+is `current` and whether it is the one `marked`, whether the list holds `more` than the terminal
+shows, up to 9 `efforts` the marked model offers and the `effort` it stands at, null exactly when it
+offers none, and `writesSettings`; a `dialog` of `command` or `file-write`, with its `subject` as 1
+to 8 rows and its `options`; a `question`, `index` of `total`, both from 1 to 255 and `index` at
+most `total`, with its `question` text, its `options`, and whether it is `skippable` and its field
+for an answer of one's own open (`writing`); or `trust`, with its `subject` and `options`, which no
+intent answers. Each surface has 1 to 9 options in the order drawn, each with a `number`, null only
+where the Agent draws none, a `label`, a `meaning` of `allow`, `allow-in-conversation`,
+`allow-always`, `deny`, `write-in`, `trust` or `exit`, or null where the Server does not know it,
+and `writesSettings`, true for an option that writes the Agent's own settings. Options of a dialog
+or a question are numbered from 1 in order; a trust prompt's are all numbered or all not. Texts and
+other strings follow `interface-act`'s bounds, so each word can name an intent. The answer carries
+words from the Agent's screen: the Server answers it only on a stream that stays open, only to a
+Client whose handshake answer lists the `client-server` capability `agent-interface-surface`, reads
+the screen only while such a stream is open and logs none of it. Rust and TypeScript enforce the
+byte bounds, the numbering, the one mark of a list and the binding rule in addition to JSON Schema.
+Shared conformance cases in `workbench-panel-agent-interface-surface-conformance-v1.json` cover the
+action, each surface and reading, the bounds and the rejected shapes.
 
 ## Workspace Git status reads
 

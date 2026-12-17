@@ -2,16 +2,16 @@
 
 The conversation view lets a person act on an Agent through the Agent's own interface: send a
 message, stop a turn, answer a question, choose an option of a confirmation, approve or refuse a
-sub-agent's request, compact the conversation, switch the Agent's mode. The Server carries out
-each such intent by typing the Agent's own keys into its terminal, and reads what the Agent shows
-into surfaces the view draws as cards. This reference owns the rules of that typing and reading:
-when a key may go in, how a screen is read, and what an answer means. The rules are the module
-`agent_interface`, which is pure; `local_terminal_service/agent_interface.rs` reads screens
-through the screen sampler and types through the Worker. The [Workbench
+sub-agent's request, compact the conversation, switch the Agent's mode or its model. The Server
+carries out each such intent by typing the Agent's own keys into its terminal, and reads what the
+Agent shows into surfaces the view draws as cards. This reference owns the rules of that typing
+and reading: when a key may go in, how a screen is read, and what an answer means. The rules are
+the module `agent_interface`, which is pure; `local_terminal_service/agent_interface.rs` reads
+screens through the screen sampler and types through the Worker. The [Workbench
 contract](../../../schemas/workbench/README.md) owns the `interface-act` request, the `interface`
 stream and their answers, and the Terminal Host's [runtime
-model](../../terminal-host/docs/runtime-model.md#screen-gated-input) owns the region gate each key
-passes.
+model](../../terminal-host/docs/runtime-model.md#screen-gated-input) owns the region gate each
+key passes.
 
 ## What it never does
 
@@ -185,3 +185,19 @@ Measured on agy 1.5.32 under Windows:
   `/compact` marked, and presses Enter only while the menu still marks it. agy then shows
   `Compacting conversation…` with the cancel key in its footer, and `stop` cancels the compaction
   as it cancels a turn. While a turn runs, `compact` ends as `turn-running`.
+- `/model` opens agy's list of models under the prompt box, beside a running turn and waiting
+  messages too. `open-models` opens it the way `compact` runs its command, the surface of the
+  prompt box then carries it as `models`, and `close-models` closes it with the key it names. The
+  list takes every key while it is open, so every other intent ends as `state-changed` until
+  then. A list narrowed by a search reads `unknown`.
+- A window too low for every model shows those around the marked one and counts them, which the
+  surface tells as `more`; only the models shown can be chosen. The thinking efforts of the
+  marked model take rows of their own under the list, and in a window too low for them they push
+  the key hints off the screen. There `choose-model` ends as `unsupported` before its first arrow
+  key.
+- `choose-model` moves the mark one row at a time to the model and, where an effort is asked for,
+  along its efforts, each key only once the list shows what the last one did. It presses Enter
+  only on the model and the effort asked for, and is confirmed once agy's footer names them.
+- agy saves every model chosen in its list as the one it starts with, in its own `settings.json`
+  and also when it was started with another settings file, so the list is marked as writing the
+  Agent's settings.

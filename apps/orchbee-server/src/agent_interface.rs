@@ -163,6 +163,47 @@ impl Main {
     }
 }
 
+/// agy's open list of models, which takes every key until it closes.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct ModelList {
+    /// The prompt box above the list and what agy draws around both.
+    pub(crate) main: Main,
+    /// The models its window shows, each with a name of its own.
+    pub(crate) models: Vec<Model>,
+    /// The index in `models` of the one marked `> `.
+    pub(crate) marked: usize,
+    /// The list holds more than its window shows.
+    pub(crate) more: bool,
+    /// The window has room for the list whichever model is marked: one with efforts to choose from
+    /// takes rows of its own, which push the key hints off a window too low for them.
+    pub(crate) roomy: bool,
+    /// What the marked model offers.
+    pub(crate) efforts: Efforts,
+    /// The key the list names for closing it.
+    pub(crate) close_key: String,
+}
+
+/// One model of the list.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Model {
+    pub(crate) label: String,
+    /// What agy says of it, where the screen shows all of it.
+    pub(crate) description: Option<String>,
+    /// agy answers with it now.
+    pub(crate) current: bool,
+}
+
+/// The thinking efforts a model of the list offers.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum Efforts {
+    /// No choice.
+    Fixed,
+    /// From the least to the most, and the index of the one the list puts it at.
+    Levels { names: Vec<String>, chosen: usize },
+    /// agy draws something else there, which no script reads.
+    Unread,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum DialogKind {
     Command,
@@ -197,6 +238,7 @@ pub(crate) struct Question {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Surface {
     Main(Main),
+    Models(ModelList),
     Dialog(Dialog),
     Question(Question),
     Page(SubagentPage),
@@ -260,7 +302,7 @@ pub(crate) enum Anchor {
 
 impl Reading {
     /// What each option of the surface's dialog or question does, in the order drawn, where the
-    /// recognizer knows; empty for the main screen.
+    /// recognizer knows; empty for every other surface.
     pub(crate) fn meanings(&self) -> &[Option<OptionMeaning>] {
         &self.meanings
     }

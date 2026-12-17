@@ -7,11 +7,16 @@
 use super::interface::{AgentInterfaceDialog, AgentInterfaceMode, call_text, field, text};
 use super::nullable;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 
 /// The most options a dialog or a question draws; an intent names one by a digit.
 pub const MAXIMUM_AGENT_INTERFACE_OPTIONS: usize = 9;
 /// The most messages a surface names as waiting for the running turn.
 pub const MAXIMUM_AGENT_INTERFACE_QUEUED: usize = 16;
+/// The most models a surface lists.
+pub const MAXIMUM_AGENT_INTERFACE_MODELS: usize = 64;
+/// The most efforts a model offers.
+pub const MAXIMUM_AGENT_INTERFACE_EFFORTS: usize = 9;
 
 /// What choosing an option does, where the Server knows it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -71,6 +76,67 @@ pub struct AgentInterfaceSubagent {
     pub call: String,
 }
 
+/// One model of the Agent's open list.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfaceModel {
+    /// Its name as drawn, which a `choose-model` intent names.
+    pub label: String,
+    /// What the Agent says of it; null where it says nothing or the terminal is too narrow to
+    /// show all of it.
+    #[serde(deserialize_with = "nullable")]
+    pub description: Option<String>,
+    /// The Agent answers with it now.
+    pub current: bool,
+    /// The list's mark stands on it, so the efforts shown are its own.
+    pub marked: bool,
+}
+
+/// The Agent's open list of models.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfaceModels {
+    /// The models the terminal shows, in the order drawn.
+    pub choices: Vec<AgentInterfaceModel>,
+    /// The list holds more than the terminal has room to show.
+    pub more: bool,
+    /// The thinking efforts the marked model offers, from the least to the most; none where it
+    /// offers no choice.
+    pub efforts: Vec<String>,
+    /// The effort the list puts the marked model at; null exactly where it offers no choice.
+    #[serde(deserialize_with = "nullable")]
+    pub effort: Option<String>,
+    /// Choosing one writes the Agent's own settings.
+    pub writes_settings: bool,
+}
+
+impl AgentInterfaceModels {
+    fn valid(&self) -> bool {
+        let Self {
+            choices,
+            efforts,
+            effort,
+            ..
+        } = self;
+        let labels: BTreeSet<&str> = choices.iter().map(|model| model.label.as_str()).collect();
+        let levels: BTreeSet<&str> = efforts.iter().map(String::as_str).collect();
+        (1..=MAXIMUM_AGENT_INTERFACE_MODELS).contains(&choices.len())
+            && labels.len() == choices.len()
+            && choices
+                .iter()
+                .all(|model| field(&model.label) && model.description.as_deref().is_none_or(field))
+            && choices.iter().filter(|model| model.marked).count() == 1
+            && choices.iter().filter(|model| model.current).count() <= 1
+            && efforts.len() <= MAXIMUM_AGENT_INTERFACE_EFFORTS
+            && levels.len() == efforts.len()
+            && efforts.iter().all(|effort| field(effort))
+            && match effort {
+                Some(effort) => efforts.contains(effort),
+                None => efforts.is_empty(),
+            }
+    }
+}
+
 /// What the screen shows, read whole.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(
@@ -101,6 +167,9 @@ pub enum AgentInterfaceSurface {
         /// where its screen does not tell it.
         #[serde(deserialize_with = "nullable")]
         model: Option<String>,
+        /// The Agent's list of models while it is open, which then takes every key, or null.
+        #[serde(deserialize_with = "nullable")]
+        models: Option<Box<AgentInterfaceModels>>,
     },
     /// A confirmation an intent may choose in, about `subject`, the rows the dialog shows it in.
     Dialog {
@@ -185,11 +254,13 @@ impl AgentInterfaceSurface {
                 queued,
                 subagent,
                 model,
+                models,
                 ..
             } => {
                 queued.len() <= MAXIMUM_AGENT_INTERFACE_QUEUED
                     && queued.iter().all(|queued| text(&queued.text))
                     && model.as_deref().is_none_or(field)
+                    && models.as_ref().is_none_or(|models| models.valid())
                     && subagent.as_ref().is_none_or(|subagent| {
                         field(&subagent.name) && field(&subagent.tool) && call_text(&subagent.call)
                     })

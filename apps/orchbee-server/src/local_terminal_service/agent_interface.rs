@@ -315,6 +315,11 @@ fn intent(intent: &AgentInterfaceIntent) -> Intent {
                 AgentInterfaceMode::Plan => Mode::Plan,
             },
         },
+        AgentInterfaceIntent::OpenModels {} => Intent::OpenModels,
+        AgentInterfaceIntent::ChooseModel { label, effort } => {
+            Intent::ChooseModel { label, effort }
+        }
+        AgentInterfaceIntent::CloseModels {} => Intent::CloseModels,
     }
 }
 

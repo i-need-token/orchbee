@@ -1,13 +1,15 @@
 //! Each recording reads as the one surface it shows, with what it shows; a screen missing one
 //! of a surface's marks, or drawn for another width or agy version, reads as nothing.
 use super::super::{
-    Anchor, Choice, Composer, DialogKind, Draft, Main, Meaning, Mode, Notice, OptionMeaning,
-    PageRequest, Queued, Reading, Recognizers, Screen, SubagentPage, SubagentRequest, Surface,
-    interface,
+    Anchor, Choice, Composer, DialogKind, Draft, Efforts, Main, Meaning, Mode, Notice,
+    OptionMeaning, PageRequest, Queued, Reading, Recognizers, Screen, SubagentPage,
+    SubagentRequest, Surface, interface,
 };
 use super::{Capture, RECORDED, STOP_LINE, capture, recording, tall_message};
 use crate::agent_screen::Version;
-use orchbee_workbench_protocol::AgentInterface;
+use orchbee_workbench_protocol::{
+    AgentInterface, AgentInterfaceModel, AgentInterfaceModels, AgentInterfaceSurface,
+};
 
 fn read(recognizers: &Recognizers, capture: &Capture, version: Option<&str>) -> Option<Reading> {
     let version = version.map(|version| Version::parse(version).expect("version"));
@@ -37,7 +39,24 @@ fn idle() -> Main {
 }
 
 /// The model the recorded sessions used.
-const MODEL: &str = "example/model-flash-01";
+pub(super) const MODEL: &str = "example/model-flash-01";
+
+/// The models of the recorded lists; agy offers a choice of efforts for the first eight.
+const MODELS: [&str; 11] = [
+    "Sample 4 Neon",
+    "Sample 4 Carbon",
+    "Sample 4 Hydrogen",
+    "Sample 4 Argon",
+    "Sample 3.8 Flash",
+    "Sample 3.7 Flash",
+    "Sample 3.6 Flash",
+    "Sample 3.1 Pro",
+    MODEL,
+    "example/model-lite-03",
+    "example/model-pro-02",
+];
+/// What agy says of the last three, where the screen has room for it.
+const SAID: &str = "team/example-01 (images, toolCalls, thinking)";
 
 fn choices(labels: &[&str]) -> Vec<Choice> {
     labels
@@ -166,6 +185,68 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             main(idle());
             // An idle screen's footer names no key for cancelling: a stop rests on it.
             assert!(gated(Anchor::ComposerFooter).contains(&footer), "{name}");
+        }
+        _ if surface.starts_with("models") => {
+            let Surface::Models(list) = &reading.surface else {
+                panic!("{name} reads {:?}", reading.surface)
+            };
+            let (shown, marked, current) = match surface {
+                "models" | "models-queued" => (&MODELS[..], 8, Some(8)),
+                "models-family" => (&MODELS[..], 1, Some(8)),
+                "models-current-family" => (&MODELS[..], 1, Some(1)),
+                "models-four" => (&MODELS[..], 0, Some(8)),
+                // A low window shows the models around the marked one.
+                "models-low" => (&MODELS[4..9], 4, Some(4)),
+                _ => (&MODELS[1..2], 0, None),
+            };
+            let labels: Vec<&str> = list.models.iter().map(|m| m.label.as_str()).collect();
+            assert_eq!(labels, shown, "{name}");
+            assert_eq!(list.marked, marked, "{name}");
+            assert_eq!(
+                list.models.iter().position(|model| model.current),
+                current,
+                "{name}"
+            );
+            for model in &list.models {
+                // A description the edge cuts is none.
+                let told = (capture.rows.iter())
+                    .filter(|row| row.ends_with(SAID))
+                    .any(|row| row[2..].starts_with(&model.label));
+                let said = told.then_some(SAID);
+                assert_eq!(model.description.as_deref(), said, "{name} {}", model.label);
+            }
+            let levels = |names: &[&str]| Efforts::Levels {
+                names: names.iter().map(|name| (*name).to_owned()).collect(),
+                chosen: 1,
+            };
+            let efforts = match surface {
+                "models" | "models-queued" | "models-low" => Efforts::Fixed,
+                "models-four" => levels(&["low", "medium", "high", "xhigh"]),
+                _ => levels(&["low", "medium", "high"]),
+            };
+            assert_eq!(list.efforts, efforts, "{name}");
+            assert_eq!(list.close_key, "esc", "{name}");
+            assert_eq!(list.more, surface.starts_with("models-low"), "{name}");
+            assert!(list.roomy, "{name}");
+            let model = match surface {
+                "models-low" | "models-low-family" => None,
+                "models-current-family" => Some("Sample 4 Carbon · medium"),
+                _ => Some(MODEL),
+            };
+            let mode = match surface {
+                "models-four" => Mode::AcceptEdits,
+                _ => Mode::Default,
+            };
+            let read = &list.main;
+            assert_eq!(read.composer, Composer::Empty, "{name}");
+            assert_eq!(read.model.as_deref(), model, "{name}");
+            assert_eq!(read.mode, model.map(|_| mode), "{name}");
+            assert_eq!(read.busy(), surface == "models-queued", "{name}");
+            assert_eq!(read.queued.len(), usize::from(read.busy()), "{name}");
+            // Every key rests on the whole list, from the prompt box to its hints and the footer.
+            let title = row(capture, "Switch Model");
+            let decided = gated(Anchor::Composer);
+            assert!(decided.start <= title - 3 && decided.end > footer, "{name}");
         }
         "draft" => main(Main {
             composer: draft("a short draft about the harbor", capture.columns),
@@ -626,6 +707,41 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
             }),
         ),
         (
+            "a list of models narrowed by a search",
+            edited("models-80-full", &replace("  Search:", "  Search: sam")),
+        ),
+        (
+            "a list of models with two marked",
+            edited(
+                "models-family-120-full",
+                &replace("  Sample 4 Argon", "> Sample 4 Argon"),
+            ),
+        ),
+        (
+            "a list of models with one name twice",
+            edited(
+                "models-120-full",
+                &replace("  Sample 4 Argon", "  Sample 4 Neon"),
+            ),
+        ),
+        (
+            "a list of models whose name the edge may cut",
+            edited("models-200-full", &|rows| {
+                let at = rows
+                    .iter()
+                    .position(|row| row == "  Sample 4 Argon")
+                    .expect("row");
+                rows[at] = format!("  example/{}", "a".repeat(189));
+            }),
+        ),
+        (
+            "a window of a list that counts other models than it shows",
+            edited(
+                "models-low-80-full",
+                &replace("  [5-9 of 11 items]", "  [4-9 of 11 items]"),
+            ),
+        ),
+        (
             "a picker no recognizer knows",
             edited("idle-80-full", &|rows| {
                 let footer = rows.len() - 1;
@@ -656,6 +772,58 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
     let idle = recording("idle-120-full");
     assert_eq!(read(&recognizers, &idle, Some("1.5.31")), None);
     assert!(read(&recognizers, &idle, Some("1.6.0")).is_some());
+}
+
+#[test]
+fn a_view_is_given_the_open_list_of_models() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let given = |name: &str| {
+        let capture = recording(name);
+        let screen = Screen {
+            rows: &capture.rows,
+            columns: capture.columns,
+            cursor: capture.cursor,
+        };
+        match interface(&recognizers, &screen, None) {
+            AgentInterface::Read {
+                surface: AgentInterfaceSurface::Main { busy, models, .. },
+            } => (busy, models.map(|models| *models)),
+            other => panic!("{name}: {other:?}"),
+        }
+    };
+    assert_eq!(given("idle-80-full"), (false, None));
+    let (busy, models) = given("models-low-80-full");
+    assert!(!busy);
+    let model = |label: &str, current| AgentInterfaceModel {
+        label: label.to_owned(),
+        description: None,
+        current,
+        marked: current,
+    };
+    let expected = AgentInterfaceModels {
+        choices: vec![
+            model("Sample 3.8 Flash", false),
+            model("Sample 3.7 Flash", false),
+            model("Sample 3.6 Flash", false),
+            model("Sample 3.1 Pro", false),
+            model(MODEL, true),
+        ],
+        more: true,
+        efforts: Vec::new(),
+        effort: None,
+        writes_settings: true,
+    };
+    assert_eq!(models, Some(expected));
+    let efforts = |models: Option<AgentInterfaceModels>| {
+        let models = models.expect("the open list");
+        (models.efforts, models.effort)
+    };
+    let four = ["low", "medium", "high", "xhigh"].map(str::to_owned);
+    assert_eq!(
+        efforts(given("models-four-48-full").1),
+        (four.to_vec(), Some("medium".to_owned()))
+    );
+    assert!(given("models-queued-80-full").0);
 }
 
 #[test]

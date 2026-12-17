@@ -70,6 +70,8 @@ footer = '(?:(?:(?P<shortcuts_key>\S+) for shortcuts|(?P<cancel_key>\S+) to canc
 dialog_footer = '(?P<cancel_key>\S+) to cancel(?: +\S[^\n]*)?\n'
 # Between two key hints: a hint that does not fit starts the next row.
 then = '(?: · |\n  )'
+# The same in a list of agy's own, which sets its hints two spaces apart.
+gap = '  |\n  '
 # The usage row agy draws under the footer in some sessions: the context used and the quota
 # windows, which move on their own.
 usage = '(?:(?P<usage>Ctx: [^\n]*)\n)?'
@@ -114,6 +116,36 @@ rows = [
 	'{cut:  ↑/↓ Navigate · enter Select · tab Complete}\n',
 	# Here the footer's key closes the menu rather than cancelling a turn.
 	'(?:\S+ to cancel(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*))\n',
+	'{usage}',
+]
+
+# agy's list of models, which `/model` opens under the prompt box, while a turn runs too. Under the
+# models stands what the marked one offers: nothing, or its thinking efforts, or fields no script
+# reads, which an arrow key may pass and Enter may not choose. A window too low for all the models
+# shows those around the marked one, and counts them above the key hints. A list narrowed by a search
+# is not read.
+[[surface]]
+name = "models"
+versions = { from = "1.5.32" }
+volatile = ["spinner", "tips", "usage"]
+rows = [
+	'{notice}',
+	'{subagent}',
+	'{spinner}',
+	'{tips}',
+	'{queued}',
+	'{composer}',
+	'Switch Model\n',
+	'\n',
+	'  Search:\n',
+	'          ─{20}\n',
+	'\n',
+	'(?P<models>(?:[> ] [^ \[\n][^\n]*\n)+)',
+	'(?P<offered>(?:\n(?:(?:  [^\n]*)?\n)+?)?)',
+	'(?:  \[(?P<window_first>[0-9]+)-(?P<window_last>[0-9]+) of [0-9]+ items\]\n)?',
+	'\n',
+	'Keyboard: ↑/↓ Navigate(?:(?:{gap})(?P<effort_keys>←/→ Effort))?(?:(?:{gap})[^\s]+(?: [^\s]+)*)*?(?:{gap})enter Select(?:{gap})(?P<close_key>\S+) Go Back\n',
+	'(?:\n{footer})?',
 	'{usage}',
 ]
 

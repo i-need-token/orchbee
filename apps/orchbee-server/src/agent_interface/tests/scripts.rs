@@ -15,6 +15,7 @@ use super::super::{
     Capture, DialogKind, Intent, Main, Mode, Next, Outcome, Recognizers, Screen, Script, StepKey,
     Stop, Surface, Terminal, Typed, drive, interface,
 };
+use super::screens::MODEL;
 use super::{RECORDED, STOP_LINE, recording, tall_message};
 
 /// A small deterministic generator, so a failing run replays from its seed.
@@ -40,6 +41,9 @@ impl Rng {
         self.below(100) < percent
     }
 }
+
+/// The arrow keys to a model in agy's list, each with the list it leads to.
+type Way = Vec<(SendRegionKey, Capture)>;
 
 /// The screens of one scenario: keys move between them, some screens redraw into the next by
 /// themselves, and intruders are screens agy may show instead at any moment, where no key of
@@ -416,6 +420,73 @@ fn other_command_marked(capture: &Capture) -> Capture {
         .rposition(|row| row.starts_with("> /compact  "))
         .expect("marked command");
     capture.rows[at] = "> /context  Show what fills the context window.".into();
+    capture
+}
+
+/// The `/` menu with `command` pasted and marked in place of the one recorded, whose description
+/// agy cuts at the edge.
+fn menu_for(capture: &Capture, command: &str, said: &str) -> Capture {
+    let mut capture = with_draft(capture, command);
+    let at = composer_row(&capture) + 2;
+    let width = usize::from(capture.columns) - 2;
+    let row = format!("{command}  {said}");
+    let drawn = if row.len() > width {
+        format!("{}...", &row[..width - 3])
+    } else {
+        row
+    };
+    capture.rows[at] = format!("> {drawn}");
+    capture
+}
+
+/// The row of agy's open list that shows the model `label`.
+fn model_row(list: &Capture, label: &str) -> usize {
+    (list.rows.iter())
+        .rposition(|row| row.get(2..).is_some_and(|row| row.starts_with(label)))
+        .unwrap_or_else(|| panic!("no model {label}"))
+}
+
+/// agy's open list with the model `label` marked and the effort at `level`, counted from the
+/// least, where the list draws efforts.
+fn marking(list: &Capture, label: &str, level: usize) -> Capture {
+    let mut list = list.clone();
+    let to = model_row(&list, label);
+    let from = (list.rows.iter())
+        .rposition(|row| row.starts_with("> "))
+        .expect("marked model");
+    for (at, mark) in [(from, "  "), (to, "> ")] {
+        list.rows[at].replace_range(..2, mark);
+    }
+    if let Some(gauge) = (list.rows.iter_mut()).find(|row| row.starts_with("  Effort")) {
+        let mut place = 0;
+        *gauge = (gauge.chars())
+            .map(|c| match c {
+                '●' | '◉' | '○' => {
+                    place += 1;
+                    match (place - 1).cmp(&level) {
+                        std::cmp::Ordering::Less => '●',
+                        std::cmp::Ordering::Equal => '◉',
+                        std::cmp::Ordering::Greater => '○',
+                    }
+                }
+                '━' | '─' if place > level => '─',
+                '━' | '─' => '━',
+                other => other,
+            })
+            .collect();
+    }
+    list
+}
+
+/// `capture` with the footer naming `model` at its right edge.
+fn with_model(capture: &Capture, model: &str) -> Capture {
+    let mut capture = capture.clone();
+    let footer = (capture.rows.iter_mut())
+        .rfind(|row| row.ends_with(MODEL))
+        .expect("footer");
+    let left = footer.trim_end_matches(MODEL).trim_end().to_owned();
+    let room = footer.chars().count() - left.chars().count();
+    *footer = format!("{left}{model:>room$}");
     capture
 }
 
@@ -1000,6 +1071,175 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
             );
         }
     }
+
+    // Open agy's list of models, beside a turn and a message waiting for it too.
+    let listed = |surface: &str| named(surface, columns, "full", usage).1;
+    let mut world = World::new(at("idle"));
+    let said = "Set a model, or run a single prompt on another model";
+    let menu = world.screen("menu", menu_for(&at("slash-menu").1, "/model", said));
+    let open = world.screen("list", listed("models"));
+    world.key(0, paste("/model"), menu);
+    world.key(menu, key(SendRegionKey::Enter), open);
+    world.intruder("another command", at("slash-menu").1);
+    world.intruder("question", at("question").1);
+    add(
+        "open the models",
+        world,
+        Intent::OpenModels,
+        vec![paste("/model"), key(SendRegionKey::Enter)],
+    );
+    let mut closing = vec![("models", "idle")];
+    if has("models-queued", columns, "full", usage) {
+        let mut world = World::new(at("queued"));
+        let pasted = world.screen("pasted", with_draft(&at("queued").1, "/model"));
+        let open = world.screen("list", listed("models-queued"));
+        world.key(0, paste("/model"), pasted);
+        world.key(pasted, key(SendRegionKey::Enter), open);
+        world.intruder("question", at("question").1);
+        add(
+            "open the models beside a turn",
+            world,
+            Intent::OpenModels,
+            vec![paste("/model"), key(SendRegionKey::Enter)],
+        );
+        closing.push(("models-queued", "queued"));
+    }
+
+    // Close the list: where it is already gone, the key would cancel the turn or arm a rewind.
+    for (list, after) in closing {
+        let mut world = World::new((list.into(), listed(list)));
+        let closed = world.screen("closed", at(after).1);
+        world.key(0, key(SendRegionKey::Escape), closed);
+        world.intruder("closed elsewhere", at(after).1);
+        world.intruder("question", at("question").1);
+        add(
+            &format!("close the {list}"),
+            world,
+            Intent::CloseModels,
+            vec![key(SendRegionKey::Escape)],
+        );
+    }
+
+    // Choose a model: the mark goes to it row by row and, where an effort is asked for, along its
+    // efforts, each key only once the last one had its effect.
+    let (up, down) = (SendRegionKey::Up, SendRegionKey::Down);
+    let (left, right) = (SendRegionKey::Left, SendRegionKey::Right);
+    let (custom, family) = (listed("models"), listed("models-family"));
+    let walks: [(&str, &Capture, Option<&str>, Way, &str); 5] = [
+        (
+            "example/model-pro-02",
+            &custom,
+            None,
+            vec![
+                (down, marking(&custom, "example/model-lite-03", 0)),
+                (down, marking(&custom, "example/model-pro-02", 0)),
+            ],
+            "example/model-pro-02",
+        ),
+        (
+            "Sample 3.1 Pro",
+            &custom,
+            Some("high"),
+            vec![
+                (up, marking(&family, "Sample 3.1 Pro", 1)),
+                (right, marking(&family, "Sample 3.1 Pro", 2)),
+            ],
+            "Sample 3.1 Pro · high",
+        ),
+        (
+            "Sample 4 Neon",
+            &family,
+            Some("low"),
+            vec![
+                (up, marking(&family, "Sample 4 Neon", 1)),
+                (left, marking(&family, "Sample 4 Neon", 0)),
+            ],
+            "Sample 4 Neon · low",
+        ),
+        (
+            "Sample 4 Argon",
+            &family,
+            None,
+            vec![
+                (down, marking(&family, "Sample 4 Hydrogen", 1)),
+                (down, marking(&family, "Sample 4 Argon", 1)),
+            ],
+            "Sample 4 Argon · medium",
+        ),
+        (
+            "Sample 4 Carbon",
+            &family,
+            Some("medium"),
+            Vec::new(),
+            "Sample 4 Carbon · medium",
+        ),
+    ];
+    for (label, start, effort, way, footer) in walks {
+        let mut world = World::new(("the list".into(), start.clone()));
+        let mut keys = Vec::new();
+        let mut here = 0;
+        for (arrow, shown) in way {
+            let next = world.screen(format!("after {arrow:?}"), shown);
+            world.key(here, key(arrow), next);
+            keys.push(key(arrow));
+            here = next;
+        }
+        let chosen = world.screen("chosen", with_model(&at("idle").1, footer));
+        world.key(here, key(SendRegionKey::Enter), chosen);
+        keys.push(key(SendRegionKey::Enter));
+        let mut without = start.clone();
+        let row = model_row(&without, label);
+        without.rows[row] = "  Sample 5".into();
+        if !start.rows[row].starts_with('>') {
+            world.intruder("a list without the model", without);
+        }
+        world.intruder("closed elsewhere", at("idle").1);
+        world.intruder("question", at("question").1);
+        add(
+            &format!("choose {footer}"),
+            world,
+            Intent::ChooseModel {
+                label: label.into(),
+                effort: effort.map(str::to_owned),
+            },
+            keys,
+        );
+    }
+
+    // In a low window agy shows fewer models once efforts take their rows: the way is known from
+    // the list as it stood.
+    if has("models-low", columns, "full", false) && !usage {
+        let mut world = World::new(("the list".into(), listed("models-low")));
+        let alone = |label: &str, place: usize| {
+            let mut list = listed("models-low-family");
+            let at = model_row(&list, "Sample 4 Carbon");
+            list.rows[at] = format!("> {label}");
+            let count = (list.rows.iter()).position(|row| row == "  [2-2 of 11 items]");
+            list.rows[count.expect("count")] = format!("  [{place}-{place} of 11 items]");
+            list
+        };
+        let mut here = 0;
+        for (label, place) in [("Sample 3.1 Pro", 8), ("Sample 3.6 Flash", 7)] {
+            let next = world.screen(label, alone(label, place));
+            world.key(here, key(up), next);
+            here = next;
+        }
+        let chosen = world.screen(
+            "chosen",
+            with_model(&at("idle").1, "Sample 3.6 Flash · medium"),
+        );
+        world.key(here, key(SendRegionKey::Enter), chosen);
+        world.intruder("closed elsewhere", at("idle").1);
+        add(
+            "choose beyond a low window",
+            world,
+            Intent::ChooseModel {
+                label: "Sample 3.6 Flash".into(),
+                effort: None,
+            },
+            vec![key(up), key(up), key(SendRegionKey::Enter)],
+        );
+    }
     cases
 }
 
@@ -1215,6 +1455,61 @@ fn a_mode_agy_does_not_offer_ends_where_it_began() {
     }
 }
 
+/// Whatever an arrow key does other than what it should, Enter does not follow it.
+#[test]
+fn a_list_of_models_that_moves_otherwise_is_left_alone() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    for (columns, mode, usage) in screens() {
+        let idle = named("idle", columns, mode, usage).1;
+        let custom = named("models", columns, "full", usage).1;
+        let family = named("models-family", columns, "full", usage).1;
+        let choose = |start: &Capture, effort: Option<&str>, first, shown: Capture| {
+            let mut world = World::new(("the list".into(), start.clone()));
+            let next = world.screen("after the first key", shown);
+            world.key(0, key(first), next);
+            let mut agy = Agy::new(&world, 3, 0, None);
+            let intent = Intent::ChooseModel {
+                label: if first == SendRegionKey::Enter {
+                    "Sample 4 Carbon".into()
+                } else {
+                    "Sample 4 Argon".into()
+                },
+                effort: effort.map(str::to_owned),
+            };
+            let mut script = Script::new(intent);
+            let outcome = drive(&mut script, &recognizers, None, &mut agy);
+            assert_eq!(agy.typed, [key(first)], "{columns} {mode}");
+            (outcome, script.steps())
+        };
+        let refused = |reason| Outcome::Refused {
+            step: 1,
+            typed: 1,
+            reason,
+        };
+        // The mark skips a model, stays, or leaves the list.
+        let skipped = marking(&family, "Sample 4 Argon", 1);
+        for (shown, reason) in [
+            (skipped, Stop::StateChanged),
+            (family.clone(), Stop::NoEffect),
+            (idle.clone(), Stop::StateChanged),
+        ] {
+            let (outcome, steps) = choose(&family, None, SendRegionKey::Down, shown);
+            assert_eq!((outcome, steps), (refused(reason), 3), "{columns} {mode}");
+        }
+        let wrapped = marking(&custom, "example/model-pro-02", 0);
+        let (outcome, _) = choose(&custom, None, SendRegionKey::Up, wrapped);
+        assert_eq!(outcome, refused(Stop::StateChanged), "{columns} {mode}");
+        // The list closed on Enter, and the footer names another model than the one chosen.
+        let other = with_model(&idle, "Sample 3.8 Flash · low");
+        let (outcome, steps) = choose(&family, None, SendRegionKey::Enter, other);
+        let unseen = Outcome::Unknown {
+            step: 1,
+            reason: Stop::NoEffect,
+        };
+        assert_eq!((outcome, steps), (unseen, 1), "{columns} {mode}");
+    }
+}
+
 /// agy may apply each mode its key passes to the work under way.
 #[test]
 fn no_switch_begins_through_a_freer_mode_while_agy_works() {
@@ -1420,6 +1715,64 @@ fn an_intent_the_screen_does_not_match_takes_no_key() {
         Intent::Send {
             text: "another message".into(),
         },
+        Stop::DraftPresent,
+    );
+    // agy's open list of models takes every key, and gives way only to a choice or a close.
+    let list = || recording("models-family-80-full");
+    for intent in [
+        Intent::Send {
+            text: "another message".into(),
+        },
+        Intent::Stop,
+        Intent::Compact,
+        Intent::OpenModels,
+        Intent::Mode { mode: Mode::Plan },
+    ] {
+        refused(list(), intent, Stop::StateChanged);
+    }
+    let choose = |label: &str, effort: Option<&str>| Intent::ChooseModel {
+        label: label.into(),
+        effort: effort.map(str::to_owned),
+    };
+    refused(
+        recording("idle-80-full"),
+        choose("Sample 4 Argon", None),
+        Stop::StateChanged,
+    );
+    refused(
+        recording("idle-80-full"),
+        Intent::CloseModels,
+        Stop::StateChanged,
+    );
+    // A model or an effort the list does not offer.
+    refused(list(), choose("Sample 5", None), Stop::StateChanged);
+    refused(
+        list(),
+        choose("Sample 4 Carbon", Some("xhigh")),
+        Stop::StateChanged,
+    );
+    refused(
+        recording("models-80-full"),
+        choose(MODEL, Some("high")),
+        Stop::StateChanged,
+    );
+    // What the marked model offers is drawn in a way no one has read.
+    let mut unread = list();
+    let gauge = model_row(&unread, "Effort  ◂");
+    unread.rows[gauge] = "  Planner  Sample 4 Neon".into();
+    refused(unread, choose("Sample 4 Carbon", None), Stop::Unsupported);
+    // One row fewer than the list needs for a model with efforts.
+    let mut low = recording("models-low-80-full");
+    low.rows.remove(0);
+    refused(low, choose("Sample 3.1 Pro", None), Stop::Unsupported);
+    refused(
+        recording("subagent-80-full"),
+        Intent::OpenModels,
+        Stop::TurnRunning,
+    );
+    refused(
+        recording("usage-draft-120-full"),
+        Intent::OpenModels,
         Stop::DraftPresent,
     );
     // With a message waiting, agy's footer names no key that cancels the turn.

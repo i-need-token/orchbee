@@ -30,8 +30,9 @@ pub use manifest::{
     AgentDetectionManifest, AgentManifestSource, AgentManifestWarning, AgentManifestWarningKind,
 };
 pub use surface::{
-    AgentInterface, AgentInterfaceAbsence, AgentInterfaceMeaning, AgentInterfaceOption,
-    AgentInterfaceQueued, AgentInterfaceSubagent, AgentInterfaceSurface,
+    AgentInterface, AgentInterfaceAbsence, AgentInterfaceMeaning, AgentInterfaceModel,
+    AgentInterfaceModels, AgentInterfaceOption, AgentInterfaceQueued, AgentInterfaceSubagent,
+    AgentInterfaceSurface, MAXIMUM_AGENT_INTERFACE_EFFORTS, MAXIMUM_AGENT_INTERFACE_MODELS,
     MAXIMUM_AGENT_INTERFACE_OPTIONS, MAXIMUM_AGENT_INTERFACE_QUEUED,
 };
 mod observation;

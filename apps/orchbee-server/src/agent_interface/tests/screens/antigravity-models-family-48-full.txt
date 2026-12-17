@@ -1,0 +1,41 @@
+size=48x40 cursor=0,39
+
+─────────────────────────────────────────────
+> add a fourth errand to buy bread
+
+  Added "buy bread" as the fourth errand in
+  notes.txt.
+
+─────────────────────────────────────────────
+> list the files in this folder
+
+  The folder holds two files: notes.txt and
+  todo.txt.
+
+────────────────────────────────────────────────
+>
+────────────────────────────────────────────────
+Switch Model
+
+  Search:
+          ────────────────────
+
+  Sample 4 Neon
+> Sample 4 Carbon
+  Sample 4 Hydrogen
+  Sample 4 Argon
+  Sample 3.8 Flash
+  Sample 3.7 Flash
+  Sample 3.6 Flash
+  Sample 3.1 Pro
+  example/model-flash-01 (current · 512K)  team/
+  example/model-lite-03   team/example-01 (image
+  example/model-pro-02    team/example-01 (image
+
+  Effort  ◂      ●━━━━━━━━━━◉──────────○      ▸
+                low      medium      high
+
+Keyboard: ↑/↓ Navigate  ←/→ Effort  enter Select
+  esc Go Back
+
+                          example/model-flash-01
