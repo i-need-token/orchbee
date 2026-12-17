@@ -249,8 +249,8 @@ export function readWorkbenchShownFileContents(
 }
 
 /**
- * The Tab each Area of Tabs of the shown Workspace shows, docked or floating, folded or in picture in
- * picture: the one the selection names first, then the others' in layout order, each once.
+ * The Tab each Area of Tabs of the shown Workspace shows, docked or floating, picture in picture
+ * included: the one the selection names first, then the others' in layout order, each once.
  */
 export function readWorkbenchShownTabIds(
 	runtime: WorkbenchProjectWorkspaceRuntime,

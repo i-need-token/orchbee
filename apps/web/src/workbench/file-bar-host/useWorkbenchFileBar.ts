@@ -53,6 +53,7 @@ import {
 	showFileBarViewActionId,
 	type FileBarMenuSource,
 } from './file-bar-row-menu';
+import { TERMINAL_AREA_MINIMUM_WIDTH } from '../model/workbench-docked-layout';
 import { isUnclaimedEscape } from '../utils/isUnclaimedEscape';
 import { resolveWorkbenchFocusRegionFromTarget } from '../utils/workbench-focus-dom';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
@@ -148,7 +149,14 @@ interface WorkbenchFileBarColumn extends WorkbenchFileBarContent {
 	readonly defaultSize: string;
 	readonly id: string;
 	readonly maxSize: string;
-	readonly minSize: string;
+	/** Its least width, in pixels. */
+	readonly minSize: number;
+	/**
+	 * The least width the Areas beside the File Bar keep, in pixels, which it gives way to: as the room
+	 * narrows it narrows first, down to its own minimum, and no drag widens it past the room. Absent
+	 * where it stands above or below them.
+	 */
+	readonly neighborMinSize: number | undefined;
 	/** Double-clicking the divider returns the File Bar to its default width. */
 	readonly onDividerDoubleClick: () => void;
 	/** Modifier-free ← and → on the focused divider change the width in 10px steps. */
@@ -160,11 +168,6 @@ interface WorkbenchFileBarColumn extends WorkbenchFileBarContent {
 	 */
 	readonly onRowPointerDown: ((event: React.PointerEvent<HTMLElement>) => void) | null;
 	readonly panelReference: React.RefObject<ResizablePanelHandle | null>;
-	/**
-	 * The terminal area's minimum beside the File Bar, which the File Bar gives way to: as the room
-	 * narrows it narrows first, down to its own minimum, and no drag widens it past the room.
-	 */
-	readonly terminalAreaMinSize: string;
 }
 
 /**
@@ -284,14 +287,12 @@ export interface WorkbenchFileBarView {
 /** The File Bar's place in the layout of the Workspace the window shows, as the window lays it out. */
 export interface WorkbenchFileBarLayoutPlace {
 	/**
-	 * The least width of the part of the layout beside it, where each docked Area the window shows
-	 * keeps its least width at the layout's shares; docked, it gives way to that.
+	 * The least width the Areas beside it keep; docked, it gives way to that. Null where it stands above
+	 * or below them, where it takes no width from them.
 	 */
-	readonly areasMinimumWidth: number;
+	readonly areasMinimumWidth: number | null;
 	/** Whether an Area maximized over the layout covers its place too, so it steps aside meanwhile. */
 	readonly covered: boolean;
-	/** Whether the window has the room to dock it there, at its narrowest; else it steps aside. */
-	readonly fits: boolean;
 	/** Whether it floats in a window over the layout, which needs no room to dock. */
 	readonly floats: boolean;
 	/**
@@ -425,8 +426,8 @@ function sameLayout(left: FileBarLayout, right: FileBarLayout): boolean {
  * questions and notices follow it from then on. A Workspace whose machine was deleted has no files
  * to show: the File Bar holds no session of it and says so in place of its views.
  *
- * It docks while the docked Areas the window shows keep their least widths beside it at its
- * narrowest, narrowing first as the room does. With less room it steps aside, as the Sidebar does in a
+ * It docks while the terminal area keeps 481px beside it at its narrowest, however many Areas divide
+ * that, narrowing first as the room does. With less room it steps aside, as the Sidebar does in a
  * narrow window: its button opens it at its width over the terminal area from its side, where it takes
  * the keys until Esc, a press outside or a file opening closes it. Only a docked choice persists, so
  * room regained docks it again as it was left. In the mobile layout it opens filling the window, as
@@ -555,17 +556,20 @@ export function useWorkbenchFileBar({
 		setLoad((current) => (current.kind === 'failed' ? IDLE_LOAD : current));
 		liveWidth.current = layoutReference.current.width;
 	});
+	// Whether the terminal area keeps its least width beside the File Bar at its narrowest; unmeasured,
+	// it does. How many Areas divide that width has no say, so opening one never puts the File Bar aside.
+	const [roomToDock, setRoomToDock] = React.useState(true);
 	const [overlayOpen, setOverlayOpen] = React.useState(false);
 	// The mobile layout never docks it, whatever room the layout has.
 	// An Area maximized over the layout covers the File Bar's place too.
-	const { covered, fits, floats } = layoutPlace;
+	const { covered, floats } = layoutPlace;
+	const fits = roomToDock || areasMinimumWidth === null;
 	const stepsAside = !floats && (mobile || covered || !fits);
 	// Losing the room to dock puts the docked File Bar aside, and regained room docks it again as it
 	// was left, as the Sidebar does across its docking width, while crossing the mobile width alone
 	// keeps it open in the other form, as it keeps the Sidebar; a surface opening over the content in
-	// its place closes it too. Open over the terminal area or the window as the room comes back, as a
-	// wider window, a fold or an Area another window closed gives it, it stays shown where it now fits,
-	// so the keys it held stay in it.
+	// its place closes it too. Open over the terminal area or the window as the room comes back, it stays
+	// shown where it now fits, so the keys it held stay in it.
 	const [stepsAsideSeen, setStepsAsideSeen] = React.useState(stepsAside);
 	const [keptFromOverlay, setKeptFromOverlay] = React.useState(false);
 	if (stepsAsideSeen !== stepsAside) {
@@ -847,17 +851,18 @@ export function useWorkbenchFileBar({
 			}),
 		);
 	});
-	// The widest the docked File Bar can be beside the terminal area's minimum; unmeasured, no limit.
+	// The widest the docked File Bar can be beside the least width of the Areas there; unmeasured, no
+	// limit.
 	const roomWidth = (): number => {
 		const width = areaReference.current?.getBoundingClientRect().width ?? 0;
 		return width === 0
 			? Number.POSITIVE_INFINITY
-			: Math.floor(width - DIVIDER_WIDTH - areasMinimumWidth);
+			: Math.floor(width - DIVIDER_WIDTH - (areasMinimumWidth ?? 0));
 	};
 	const setWidth = useMemoizedFn((width: number) => {
 		const panel = panelReference.current;
 		if (panel === null) return;
-		// The width kept is the width shown, which leaves the terminal area its minimum.
+		// The width kept is the width shown, which leaves the Areas beside it their least width.
 		const next = Math.max(minimumWidth, Math.min(clampWidth(width), roomWidth()));
 		// Kept first, as the layout change the resize makes returns the File Bar to the width kept.
 		commit({ ...layoutReference.current, width: next });
@@ -949,9 +954,24 @@ export function useWorkbenchFileBar({
 		toggle,
 		typedRuntime,
 	]);
-	// As the room narrows, the terminal area's minimum takes from the docked File Bar, whose pixel
-	// width the panel group then keeps as the room widens again or that minimum falls, so the File Bar
-	// widens back itself, a frame later, once the group has followed the room, which no group reports
+	// The terminal area's width alone decides whether it docks.
+	React.useLayoutEffect(() => {
+		const terminalArea = rootReference.current?.querySelector<HTMLElement>(TERMINAL_AREA) ?? null;
+		if (terminalArea === null) return undefined;
+		const measure = (): void => {
+			const { width } = terminalArea.getBoundingClientRect();
+			setRoomToDock(
+				width === 0 || width - DIVIDER_WIDTH - TERMINAL_AREA_MINIMUM_WIDTH >= minimumWidth,
+			);
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(terminalArea);
+		return () => observer.disconnect();
+	}, [minimumWidth, rootReference]);
+	// As the room narrows, the least width of the Areas beside it takes from the docked File Bar, whose
+	// pixel width the panel group then keeps as the room widens again or that minimum falls, so the File
+	// Bar widens back itself, a frame later, once the group has followed the room, which no group reports
 	// while a divider drags.
 	React.useLayoutEffect(() => {
 		if (area === null) return undefined;
@@ -1204,13 +1224,13 @@ export function useWorkbenchFileBar({
 				defaultSize: `${layout.width}px`,
 				id: FILE_BAR_PANEL_ID,
 				maxSize: `${FILE_BAR_WIDTH.maximum}px`,
-				minSize: `${minimumWidth}px`,
+				minSize: minimumWidth,
+				neighborMinSize: areasMinimumWidth ?? undefined,
 				onDividerDoubleClick,
 				onDividerKeyDown,
 				onResize,
 				onRowPointerDown: move === undefined ? null : moveDrag.onRowPointerDown,
 				panelReference,
-				terminalAreaMinSize: `${areasMinimumWidth}px`,
 			},
 			floating: null,
 			overlay: null,

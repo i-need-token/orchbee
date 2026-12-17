@@ -727,9 +727,8 @@ export function useWorkbench({
 		terminalSurfaceAvailable ? resolveActiveTerminalPresentationId(projectWorkspaceRuntime) : null,
 	);
 	const areasLaidOut = guardedAuthority.changeAreas !== undefined;
-	// The layout's stops for the region cycle, the docked Areas this window folds or leaves behind a
-	// maximized one included, which the cycle shows as it reaches them; the mobile layout shows only
-	// the first.
+	// The layout's stops for the region cycle, the docked Areas behind a maximized one included, which
+	// the cycle shows as it reaches them; the mobile layout shows only the first.
 	const layoutStops = useMemoizedFn((): readonly WorkbenchLayoutStop[] => {
 		const { activeLocation } = projectWorkspaceRuntime.getSnapshot();
 		const workspace =

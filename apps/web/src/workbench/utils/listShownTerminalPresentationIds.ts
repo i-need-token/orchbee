@@ -30,7 +30,7 @@ function shownIn(context: WorkbenchTerminalContext): TerminalPresentationId[] {
  * Every terminal the person can see in the active Workspace: those its floating windows show, as
  * windows or expanded, and those its docked Areas show unless an expanded window covers them. A
  * window shrunk to picture in picture shows no terminal, nor does a docked Area the window keeps out
- * of view, folded or behind a maximized Area. None where no Workspace is open.
+ * of view, as behind a maximized one. None where no Workspace is open.
  */
 export function listShownTerminalPresentationIds(
 	projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime,

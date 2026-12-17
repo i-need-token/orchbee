@@ -663,8 +663,6 @@ export const zhCNWorkbenchMessages = {
 	'workbench.areas.relocate': '移动区域',
 	'workbench.areas.mergeAction': '合并区域',
 	'workbench.areas.splitResize': '调整区域大小',
-	'workbench.areas.folded': '收起的区域',
-	'workbench.areas.foldedName': '{name}，{state}',
 	'workbench.areas.place':
 		'{cell, select, left {左边} right {右边} top {上边} bottom {下边} topLeft {左上角} topRight {右上角} bottomLeft {左下角} bottomRight {右下角} other {中间}}',
 	'workbench.areas.placeOrdered':

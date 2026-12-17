@@ -56,7 +56,6 @@ export function useWorkbenchWindowView({
 					floating: floatingWindows(runtime, modes, places, floatingFileBarId),
 					hiddenAreas: hiddenDockedAreas.getSnapshot(),
 					maximizedArea: hiddenDockedAreas.maximized(),
-					overArea: hiddenDockedAreas.over(),
 					peek: peekPage(),
 					size: {
 						height: Math.round(globalThis.innerHeight),

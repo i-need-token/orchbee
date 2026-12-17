@@ -23,19 +23,17 @@ export interface WorkbenchWindowView {
 	readonly fileBar: {
 		/** Whether the keys are in the File Bar. */
 		readonly focused: boolean;
-		/** Drawn; asked for but folded away for want of room; or not drawn at all. */
+		/** Drawn; asked for but put aside for want of room; or not drawn at all. */
 		readonly visibility: 'folded' | 'hidden' | 'visible';
 		/** The view it shows while drawn; null while it is not. */
 		readonly view: FileBarViewId | null;
 	};
 	/** Each floating window, the File Bar's included, by its Area. */
 	readonly floating: ReadonlyMap<string, WorkbenchFloatingWindowView>;
-	/** The docked Areas kept out of view: folded for want of room, or behind the maximized one. */
+	/** The docked Areas kept out of view: behind the maximized one, or left out by the mobile layout. */
 	readonly hiddenAreas: ReadonlySet<string>;
 	/** The docked Area maximized over the others; null for none. */
 	readonly maximizedArea: string | null;
-	/** The folded Area shown over the layout; null for none. */
-	readonly overArea: string | null;
 	/**
 	 * The page the window's Peek shows over the layout: its content once Desktop named it, null before;
 	 * null for no Peek.

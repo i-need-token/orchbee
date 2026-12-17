@@ -61,7 +61,6 @@ describe('a Workspace view read', () => {
 			floating: new Map(),
 			hiddenAreas: new Set(),
 			maximizedArea: fixtureContextId(1),
-			overArea: null,
 			peek: null,
 			size: { height: 800, width: 1200 },
 		}));

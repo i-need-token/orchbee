@@ -40,8 +40,7 @@ export interface WorkbenchContentFocusTarget {
 export interface WorkbenchFocusAreas {
 	/**
 	 * The shown Workspace's layout in its order: its docked Areas of Tabs that have a Tab to take the
-	 * keys, those this window folds or leaves behind a maximized one included, and the File Bar where
-	 * the layout holds it.
+	 * keys, those behind a maximized one included, and the File Bar where the layout holds it.
 	 */
 	readonly layout: () => readonly WorkbenchLayoutStop[];
 	/**
