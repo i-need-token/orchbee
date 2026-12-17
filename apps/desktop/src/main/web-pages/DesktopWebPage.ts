@@ -256,6 +256,13 @@ export class DesktopWebPage {
 		this.#operations = new PageOperations(
 			{
 				changed: () => this.#changed(),
+				debugConnectionChanged: () => {
+					this.#update();
+					this.#changed();
+				},
+				dialogClosed: () => {
+					if (this.#dropDialogs(this.#surface)) this.#changed();
+				},
 				heldDialog: () => this.#heldDialog(),
 				navigate: (target) => {
 					const card = this.#surface.card?.kind;
@@ -392,6 +399,11 @@ export class DesktopWebPage {
 
 	/** The person closes popup `popupId`, and with it every popup it opened. */
 	/** The person answered dialog `dialogId`; one that took their keyboard gives it back to the page. */
+	/** Closes the page's debug connection, its programs' connections with it, and voids its token. */
+	closeDebugConnection(): void {
+		this.#operations.closeDebugConnection();
+	}
+
 	answerDialog(dialogId: number, accept: boolean): void {
 		const held = this.#dialogs.get(dialogId);
 		if (held === undefined) return;
@@ -422,7 +434,7 @@ export class DesktopWebPage {
 		return {
 			confirmsLeaving: this.#operations.confirmsLeaving,
 			contentId: this.contentId,
-			debugConnection: false,
+			debugConnection: this.#operations.debugConnection,
 			state: this.#operations.state(),
 		};
 	}
@@ -775,14 +787,15 @@ export class DesktopWebPage {
 		const top = this.#top();
 		// A covered page shows until the document shows its still.
 		const uncovered = !this.#covered || this.#still?.shown === false;
-		const operated = this.#operated;
+		const operated = this.#operated || this.#operations.debugConnection;
 		for (const surface of this.#surfaces()) {
 			const isTop = surface === top;
 			const visible = shown && isTop && surface.card === null && uncovered;
 			surface.setVisible(visible);
 			if (visible && surface === this.#surface) this.#operations.shown();
 			// What a popup covers keeps running as a page that shows, as Chrome's page behind a sign-in
-			// window does, so it answers the popup at once; so does a page operations use.
+			// window does, so it answers the popup at once; so does a page operations or a debug
+			// connection use.
 			const used = operated && surface === this.#surface;
 			surface.setBackgroundThrottling(!used && (!shown || isTop));
 		}
@@ -879,6 +892,7 @@ export class DesktopWebPage {
 			canGoForward: surface.canGoForward,
 			card: surface.card,
 			contentId: this.contentId,
+			debugConnection: this.#operations.debugConnection,
 			dialog: this.#shownDialog(),
 			downloads: this.#downloads.map((download) => {
 				const total = download.item.getTotalBytes();

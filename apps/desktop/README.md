@@ -500,6 +500,21 @@ operation's answer names it; an operation on a page whose dialog waits for the p
 naming that dialog. A file chooser an operation's input opens is cancelled through the protocol, and
 the answer says so; the person's own input still opens this computer's.
 
+An operation opens a page's debug connection: a WebSocket on this computer's loopback that shows
+Playwright, agent-browser and other DevTools protocol programs a browser holding that page alone.
+Each start makes a new random token, sent as the address's first path segment or as
+`Authorization: Bearer`, and voids the one before with its connections; a request with an `Origin`
+header, another host or another token gets nothing. Each connection attaches a session of its own
+through the page's, so what it enables stays its own; the relay answers the browser's commands
+itself, sends keyboard input through Electron, and refuses what reaches past the page: other
+targets, other sites' cookies and storage, the browser's and this computer's domains, uploads,
+downloads, certificate overrides and credentials. While a program is connected the page runs
+unthrottled and its file choosers are cancelled, and a dialog a program answers leaves the person's
+place. A crash, or a page that stopped answering, ends the connections until it loads again; the
+token is void once the connection is closed, by an operation, by the person from the address bar or
+by Main for Agents that may no longer use pages, and once the page ends or another profile or machine
+makes a new instance of it.
+
 A page that asks before it is left, as `will-prevent-unload` shows, reports that it confirms leaving,
 and a navigation an operation starts there fails as unsaved. To unload a page for the Server, Main
 closes it with its leave check, `close({ waitForBeforeUnload: true })`: one that asks stays as it

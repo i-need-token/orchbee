@@ -3,6 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { WebContents } from 'electron';
 import { z } from 'zod';
 
+import { keyStroke, typedStroke, type KeyStroke } from './page-keys';
 import { OperationFailure, type OperationRun } from './page-operations';
 import {
 	FOCUS_FUNCTION,
@@ -24,97 +25,9 @@ const PointSchema = z.object({
 const ReasonSchema = z.string().nullable();
 const RootSchema = z.object({ result: z.object({ objectId: z.string().optional() }) });
 
-type Modifier = 'alt' | 'control' | 'meta' | 'shift';
-
-/** Playwright's names for the keys that type no character of their own, as Electron's key codes. */
-const NAMED_KEYS = new Map<string, string>([
-	['ArrowDown', 'Down'],
-	['ArrowLeft', 'Left'],
-	['ArrowRight', 'Right'],
-	['ArrowUp', 'Up'],
-	['Backspace', 'Backspace'],
-	['Delete', 'Delete'],
-	['End', 'End'],
-	['Enter', 'Enter'],
-	['Escape', 'Escape'],
-	['Home', 'Home'],
-	['Insert', 'Insert'],
-	['PageDown', 'PageDown'],
-	['PageUp', 'PageUp'],
-	['Space', 'Space'],
-	['Tab', 'Tab'],
-	...Array.from({ length: 12 }, (_unused, index): [string, string] => [
-		`F${index + 1}`,
-		`F${index + 1}`,
-	]),
-]);
-const MODIFIERS = new Map<string, Modifier>([
-	['Alt', 'alt'],
-	['Control', 'control'],
-	['ControlOrMeta', process.platform === 'darwin' ? 'meta' : 'control'],
-	['Meta', 'meta'],
-	['Shift', 'shift'],
-]);
-
-/** One press of a key: its code, its modifiers, and the text it types, if any. */
-interface KeyStroke {
-	readonly keyCode: string;
-	readonly modifiers: readonly Modifier[];
-	readonly text: string | null;
-}
-
 interface Point {
 	readonly x: number;
 	readonly y: number;
-}
-
-/** The key a character of a page's printable ASCII stands for, which types that character. */
-function printableKey(name: string): string | undefined {
-	const letter = /^Key([A-Z])$/u.exec(name)?.[1];
-	if (letter !== undefined) return letter.toLowerCase();
-	const digit = /^Digit([0-9])$/u.exec(name)?.[1];
-	if (digit !== undefined) return digit;
-	return /^[!-~]$/u.test(name) ? name : undefined;
-}
-
-/** The key `key` names Playwright's way, modifiers first, as in `Control+a`; null for one unknown. */
-function keyStroke(key: string): KeyStroke | null {
-	const parts = key.split('+');
-	let name = parts.at(-1) ?? '';
-	let modifierNames = parts.slice(0, -1);
-	if (name === '') {
-		// A last `+` is the plus key itself, as in `Control++`.
-		if (parts.length < 2 || parts.at(-2) !== '') return null;
-		name = '+';
-		modifierNames = parts.slice(0, -2);
-	}
-	const modifiers: Modifier[] = [];
-	for (const modifierName of modifierNames) {
-		const modifier = MODIFIERS.get(modifierName);
-		if (modifier === undefined) return null;
-		modifiers.push(modifier);
-	}
-	const plain = !modifiers.some((modifier) => modifier !== 'shift');
-	const named = NAMED_KEYS.get(name);
-	if (named !== undefined) {
-		let typed: string | null = null;
-		if (plain && named === 'Enter') typed = '\r';
-		if (plain && named === 'Space') typed = ' ';
-		return { keyCode: named, modifiers, text: typed };
-	}
-	const character = printableKey(name);
-	if (character === undefined) return null;
-	const shifted = modifiers.includes('shift') ? character.toUpperCase() : character;
-	return { keyCode: character, modifiers, text: plain ? shifted : null };
-}
-
-/** The key that types `character`, for a character a keyboard types, else null. */
-function typedStroke(character: string): KeyStroke | null {
-	if (character === '\n' || character === '\r')
-		return { keyCode: 'Enter', modifiers: [], text: '\r' };
-	if (character === '\t') return { keyCode: 'Tab', modifiers: [], text: null };
-	if (character === ' ') return { keyCode: 'Space', modifiers: [], text: ' ' };
-	return /^[!-~]$/u.test(character) ? { keyCode: character, modifiers: [], text: character } : null;
 }
 
 /**
