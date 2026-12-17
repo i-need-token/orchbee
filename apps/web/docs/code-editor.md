@@ -277,23 +277,23 @@ only `git-fetch` and `vm-pending` differ. Menus that Monaco draws in a shadow ro
 
 ## Size
 
-Measured from the production build of `79e3da8bd` with `monaco-editor` 0.58.0; a change that grows
+Measured from the production build of `569267980` with `monaco-editor` 0.58.0; a change that grows
 them reports the new sizes. The production web build's growth counts every file that only the editor
 loads and the editor's lines that the source maps find in the other files.
 
 | Output                                           | Raw         | Gzip        |
 | ------------------------------------------------ | ----------- | ----------- |
-| Editor core and features                         | 3,457,198 B | 878,585 B   |
-| Codicon registry                                 | 152,177 B   | 37,993 B    |
+| Editor core and features                         | 3,476,533 B | 884,478 B   |
+| Codicon registry                                 | 151,718 B   | 37,858 B    |
 | Editor stylesheet                                | 158,348 B   | 22,973 B    |
 | Monaco's Codicon font                            | 154,520 B   | 76,112 B    |
-| Editor worker, loaded when a model needs it      | 200,137 B   | 64,566 B    |
+| Editor worker, loaded when a model needs it      | 200,596 B   | 64,701 B    |
 | zh-CN message table, loaded only in zh-CN        | 96,957 B    | 26,219 B    |
-| 94 grammar chunks, each loaded with its language | 452,153 B   | 160,884 B   |
+| 94 grammar chunks, each loaded with its language | 452,142 B   | 160,870 B   |
 | Largest grammar chunk                            | 18,564 B    | 4,463 B     |
-| Theme, languages, documents and views            | 159,834 B   | 48,954 B    |
-| Views' stylesheet                                | 12,302 B    | 2,765 B     |
-| Production web build growth                      | 4,875,947 B | 1,327,965 B |
+| Theme, languages, documents and views            | 169,299 B   | 51,413 B    |
+| Views' stylesheet                                | 13,205 B    | 2,928 B     |
+| Production web build growth                      | 4,908,405 B | 1,336,583 B |
 
 What the editor adds to the main bundle counts toward the
 [File Bar's main bundle cost](file-bar.md#main-bundle-cost): the Settings names of its
