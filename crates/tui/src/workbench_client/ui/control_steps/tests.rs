@@ -649,6 +649,7 @@ fn directional(
         tab_id,
         panel_id,
         direction,
+        across_areas: false,
     };
 }
 
@@ -791,6 +792,7 @@ fn no_neighbor_in_an_inactive_tab_has_no_selection_attachment_resize_or_draw_eff
                 tab_id: tab.tab_id().clone(),
                 panel_id: tab.panel(0).unwrap().panel_id().clone(),
                 direction,
+                across_areas: false,
             };
             control.lane.as_ref().unwrap().inject_delivery_for_test(
                 crate::workbench_client::client_control::Delivery {

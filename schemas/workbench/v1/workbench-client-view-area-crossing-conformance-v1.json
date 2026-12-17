@@ -1,0 +1,1200 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "submit-focus-direction-across-areas",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.client-view",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "submit",
+					"command": {
+						"operationId": "00000000000000000000000000000003",
+						"clientId": "00000000000000000000000000000007",
+						"expectedViewRevision": "2",
+						"minimumWorkbenchRevision": "12",
+						"intent": {
+							"kind": "focus-direction",
+							"terminalContextId": "00000000000000000000000000000004",
+							"tabId": "00000000000000000000000000000005",
+							"panelId": "00000000000000000000000000000006",
+							"direction": "right",
+							"acrossAreas": true
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "layout-read-areas-beyond",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.client-view.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "operation",
+					"operation": {
+						"command": {
+							"operationId": "00000000000000000000000000000003",
+							"clientId": "00000000000000000000000000000007",
+							"expectedViewRevision": "2",
+							"minimumWorkbenchRevision": "12",
+							"intent": {
+								"kind": "layout",
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"panelId": "00000000000000000000000000000006"
+							}
+						},
+						"status": {
+							"kind": "layout-read",
+							"layout": {
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"sourcePanelId": "00000000000000000000000000000006",
+								"workbenchRevision": "12",
+								"viewport": {
+									"x": 0,
+									"y": 0,
+									"width": 100,
+									"height": 30
+								},
+								"area": {
+									"x": 1,
+									"y": 2,
+									"width": 98,
+									"height": 26
+								},
+								"selected": true,
+								"zoomed": false,
+								"focusedPanelId": "00000000000000000000000000000006",
+								"sourceAvailable": true,
+								"neighbors": {
+									"left": null,
+									"right": "00000000000000000000000000000008",
+									"up": null,
+									"down": null
+								},
+								"panels": [
+									{
+										"panelId": "00000000000000000000000000000006",
+										"unzoomed": {
+											"x": 1,
+											"y": 2,
+											"width": 49,
+											"height": 26
+										},
+										"terminal": {
+											"x": 1,
+											"y": 3,
+											"width": 49,
+											"height": 25
+										},
+										"displayed": {
+											"x": 1,
+											"y": 3,
+											"width": 49,
+											"height": 25
+										}
+									},
+									{
+										"panelId": "00000000000000000000000000000008",
+										"unzoomed": {
+											"x": 51,
+											"y": 2,
+											"width": 48,
+											"height": 26
+										},
+										"terminal": {
+											"x": 51,
+											"y": 3,
+											"width": 48,
+											"height": 25
+										},
+										"displayed": {
+											"x": 51,
+											"y": 3,
+											"width": 48,
+											"height": 25
+										}
+									}
+								],
+								"splits": [
+									{
+										"splitId": "00000000000000000000000000000014",
+										"firstSlotId": "00000000000000000000000000000015",
+										"secondSlotId": "00000000000000000000000000000016",
+										"orientation": "horizontal",
+										"ratio": 0.5,
+										"area": {
+											"x": 1,
+											"y": 2,
+											"width": 98,
+											"height": 26
+										},
+										"divider": {
+											"x": 50,
+											"y": 2,
+											"width": 1,
+											"height": 26
+										}
+									}
+								],
+								"areasBeyond": {
+									"left": {
+										"terminalContextId": "00000000000000000000000000000020",
+										"tabId": "00000000000000000000000000000021",
+										"panelId": "00000000000000000000000000000022"
+									},
+									"right": null,
+									"up": null,
+									"down": {
+										"terminalContextId": "00000000000000000000000000000023",
+										"tabId": "00000000000000000000000000000024",
+										"panelId": "00000000000000000000000000000025"
+									}
+								}
+							},
+							"view": {
+								"workbenchRevision": "12",
+								"phase": "ready",
+								"selection": {
+									"terminalContextId": "00000000000000000000000000000004",
+									"tabId": "00000000000000000000000000000005",
+									"panelId": "00000000000000000000000000000006",
+									"zoomed": false,
+									"panelCount": 2
+								}
+							}
+						}
+					}
+				}
+			},
+			"frameKind": 28
+		},
+		{
+			"name": "direction-focused-across-areas",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.client-view.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "operation",
+					"operation": {
+						"command": {
+							"operationId": "00000000000000000000000000000003",
+							"clientId": "00000000000000000000000000000007",
+							"expectedViewRevision": "2",
+							"minimumWorkbenchRevision": "12",
+							"intent": {
+								"kind": "focus-direction",
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"panelId": "00000000000000000000000000000006",
+								"direction": "left",
+								"acrossAreas": true
+							}
+						},
+						"status": {
+							"kind": "direction-focused",
+							"view": {
+								"workbenchRevision": "12",
+								"phase": "ready",
+								"selection": {
+									"terminalContextId": "00000000000000000000000000000020",
+									"tabId": "00000000000000000000000000000021",
+									"panelId": "00000000000000000000000000000022",
+									"zoomed": false,
+									"panelCount": 1
+								}
+							},
+							"panelId": "00000000000000000000000000000022"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "direction-focused-in-tab-across-areas",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.client-view.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "operation",
+					"operation": {
+						"command": {
+							"operationId": "00000000000000000000000000000003",
+							"clientId": "00000000000000000000000000000007",
+							"expectedViewRevision": "2",
+							"minimumWorkbenchRevision": "12",
+							"intent": {
+								"kind": "focus-direction",
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"panelId": "00000000000000000000000000000006",
+								"direction": "right",
+								"acrossAreas": true
+							}
+						},
+						"status": {
+							"kind": "direction-focused",
+							"view": {
+								"workbenchRevision": "12",
+								"phase": "ready",
+								"selection": {
+									"terminalContextId": "00000000000000000000000000000004",
+									"tabId": "00000000000000000000000000000005",
+									"panelId": "00000000000000000000000000000009",
+									"zoomed": false,
+									"panelCount": 2
+								}
+							},
+							"panelId": "00000000000000000000000000000009"
+						}
+					}
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "direction-focused-across-areas-without-flag",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.client-view.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "operation",
+					"operation": {
+						"command": {
+							"operationId": "00000000000000000000000000000003",
+							"clientId": "00000000000000000000000000000007",
+							"expectedViewRevision": "2",
+							"minimumWorkbenchRevision": "12",
+							"intent": {
+								"kind": "focus-direction",
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"panelId": "00000000000000000000000000000006",
+								"direction": "left"
+							}
+						},
+						"status": {
+							"kind": "direction-focused",
+							"view": {
+								"workbenchRevision": "12",
+								"phase": "ready",
+								"selection": {
+									"terminalContextId": "00000000000000000000000000000020",
+									"tabId": "00000000000000000000000000000021",
+									"panelId": "00000000000000000000000000000022",
+									"zoomed": false,
+									"panelCount": 1
+								}
+							},
+							"panelId": "00000000000000000000000000000022"
+						}
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "direction-focused-across-areas-same-context",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.client-view.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "operation",
+					"operation": {
+						"command": {
+							"operationId": "00000000000000000000000000000003",
+							"clientId": "00000000000000000000000000000007",
+							"expectedViewRevision": "2",
+							"minimumWorkbenchRevision": "12",
+							"intent": {
+								"kind": "focus-direction",
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"panelId": "00000000000000000000000000000006",
+								"direction": "left",
+								"acrossAreas": true
+							}
+						},
+						"status": {
+							"kind": "direction-focused",
+							"view": {
+								"workbenchRevision": "12",
+								"phase": "ready",
+								"selection": {
+									"terminalContextId": "00000000000000000000000000000004",
+									"tabId": "00000000000000000000000000000021",
+									"panelId": "00000000000000000000000000000022",
+									"zoomed": false,
+									"panelCount": 1
+								}
+							},
+							"panelId": "00000000000000000000000000000022"
+						}
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "direction-focused-across-areas-unobserved",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.client-view.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "operation",
+					"operation": {
+						"command": {
+							"operationId": "00000000000000000000000000000003",
+							"clientId": "00000000000000000000000000000007",
+							"expectedViewRevision": "2",
+							"minimumWorkbenchRevision": "12",
+							"intent": {
+								"kind": "focus-direction",
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"panelId": "00000000000000000000000000000006",
+								"direction": "left",
+								"acrossAreas": true
+							}
+						},
+						"status": {
+							"kind": "direction-focused",
+							"view": {
+								"workbenchRevision": "12",
+								"phase": "ready",
+								"selection": {
+									"terminalContextId": "00000000000000000000000000000020",
+									"tabId": "00000000000000000000000000000021",
+									"panelId": "00000000000000000000000000000026",
+									"zoomed": false,
+									"panelCount": 1
+								}
+							},
+							"panelId": "00000000000000000000000000000022"
+						}
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "focus-direction-across-areas-null",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.client-view",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "submit",
+					"command": {
+						"operationId": "00000000000000000000000000000003",
+						"clientId": "00000000000000000000000000000007",
+						"expectedViewRevision": "2",
+						"minimumWorkbenchRevision": "12",
+						"intent": {
+							"kind": "focus-direction",
+							"terminalContextId": "00000000000000000000000000000004",
+							"tabId": "00000000000000000000000000000005",
+							"panelId": "00000000000000000000000000000006",
+							"direction": "right",
+							"acrossAreas": null
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "layout-areas-beyond-null",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.client-view.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "operation",
+					"operation": {
+						"command": {
+							"operationId": "00000000000000000000000000000003",
+							"clientId": "00000000000000000000000000000007",
+							"expectedViewRevision": "2",
+							"minimumWorkbenchRevision": "12",
+							"intent": {
+								"kind": "layout",
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"panelId": "00000000000000000000000000000006"
+							}
+						},
+						"status": {
+							"kind": "layout-read",
+							"layout": {
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"sourcePanelId": "00000000000000000000000000000006",
+								"workbenchRevision": "12",
+								"viewport": {
+									"x": 0,
+									"y": 0,
+									"width": 100,
+									"height": 30
+								},
+								"area": {
+									"x": 1,
+									"y": 2,
+									"width": 98,
+									"height": 26
+								},
+								"selected": true,
+								"zoomed": false,
+								"focusedPanelId": "00000000000000000000000000000006",
+								"sourceAvailable": true,
+								"neighbors": {
+									"left": null,
+									"right": "00000000000000000000000000000008",
+									"up": null,
+									"down": null
+								},
+								"panels": [
+									{
+										"panelId": "00000000000000000000000000000006",
+										"unzoomed": {
+											"x": 1,
+											"y": 2,
+											"width": 49,
+											"height": 26
+										},
+										"terminal": {
+											"x": 1,
+											"y": 3,
+											"width": 49,
+											"height": 25
+										},
+										"displayed": {
+											"x": 1,
+											"y": 3,
+											"width": 49,
+											"height": 25
+										}
+									},
+									{
+										"panelId": "00000000000000000000000000000008",
+										"unzoomed": {
+											"x": 51,
+											"y": 2,
+											"width": 48,
+											"height": 26
+										},
+										"terminal": {
+											"x": 51,
+											"y": 3,
+											"width": 48,
+											"height": 25
+										},
+										"displayed": {
+											"x": 51,
+											"y": 3,
+											"width": 48,
+											"height": 25
+										}
+									}
+								],
+								"splits": [
+									{
+										"splitId": "00000000000000000000000000000014",
+										"firstSlotId": "00000000000000000000000000000015",
+										"secondSlotId": "00000000000000000000000000000016",
+										"orientation": "horizontal",
+										"ratio": 0.5,
+										"area": {
+											"x": 1,
+											"y": 2,
+											"width": 98,
+											"height": 26
+										},
+										"divider": {
+											"x": 50,
+											"y": 2,
+											"width": 1,
+											"height": 26
+										}
+									}
+								],
+								"areasBeyond": null
+							},
+							"view": {
+								"workbenchRevision": "12",
+								"phase": "ready",
+								"selection": {
+									"terminalContextId": "00000000000000000000000000000004",
+									"tabId": "00000000000000000000000000000005",
+									"panelId": "00000000000000000000000000000006",
+									"zoomed": false,
+									"panelCount": 2
+								}
+							}
+						}
+					}
+				}
+			},
+			"boundary": "schema",
+			"frameKind": 28
+		},
+		{
+			"name": "layout-areas-beyond-missing-side",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.client-view.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "operation",
+					"operation": {
+						"command": {
+							"operationId": "00000000000000000000000000000003",
+							"clientId": "00000000000000000000000000000007",
+							"expectedViewRevision": "2",
+							"minimumWorkbenchRevision": "12",
+							"intent": {
+								"kind": "layout",
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"panelId": "00000000000000000000000000000006"
+							}
+						},
+						"status": {
+							"kind": "layout-read",
+							"layout": {
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"sourcePanelId": "00000000000000000000000000000006",
+								"workbenchRevision": "12",
+								"viewport": {
+									"x": 0,
+									"y": 0,
+									"width": 100,
+									"height": 30
+								},
+								"area": {
+									"x": 1,
+									"y": 2,
+									"width": 98,
+									"height": 26
+								},
+								"selected": true,
+								"zoomed": false,
+								"focusedPanelId": "00000000000000000000000000000006",
+								"sourceAvailable": true,
+								"neighbors": {
+									"left": null,
+									"right": "00000000000000000000000000000008",
+									"up": null,
+									"down": null
+								},
+								"panels": [
+									{
+										"panelId": "00000000000000000000000000000006",
+										"unzoomed": {
+											"x": 1,
+											"y": 2,
+											"width": 49,
+											"height": 26
+										},
+										"terminal": {
+											"x": 1,
+											"y": 3,
+											"width": 49,
+											"height": 25
+										},
+										"displayed": {
+											"x": 1,
+											"y": 3,
+											"width": 49,
+											"height": 25
+										}
+									},
+									{
+										"panelId": "00000000000000000000000000000008",
+										"unzoomed": {
+											"x": 51,
+											"y": 2,
+											"width": 48,
+											"height": 26
+										},
+										"terminal": {
+											"x": 51,
+											"y": 3,
+											"width": 48,
+											"height": 25
+										},
+										"displayed": {
+											"x": 51,
+											"y": 3,
+											"width": 48,
+											"height": 25
+										}
+									}
+								],
+								"splits": [
+									{
+										"splitId": "00000000000000000000000000000014",
+										"firstSlotId": "00000000000000000000000000000015",
+										"secondSlotId": "00000000000000000000000000000016",
+										"orientation": "horizontal",
+										"ratio": 0.5,
+										"area": {
+											"x": 1,
+											"y": 2,
+											"width": 98,
+											"height": 26
+										},
+										"divider": {
+											"x": 50,
+											"y": 2,
+											"width": 1,
+											"height": 26
+										}
+									}
+								],
+								"areasBeyond": {
+									"left": {
+										"terminalContextId": "00000000000000000000000000000020",
+										"tabId": "00000000000000000000000000000021",
+										"panelId": "00000000000000000000000000000022"
+									},
+									"right": null,
+									"up": null
+								}
+							},
+							"view": {
+								"workbenchRevision": "12",
+								"phase": "ready",
+								"selection": {
+									"terminalContextId": "00000000000000000000000000000004",
+									"tabId": "00000000000000000000000000000005",
+									"panelId": "00000000000000000000000000000006",
+									"zoomed": false,
+									"panelCount": 2
+								}
+							}
+						}
+					}
+				}
+			},
+			"boundary": "schema",
+			"frameKind": 28
+		},
+		{
+			"name": "layout-areas-beyond-unknown-field",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.client-view.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "operation",
+					"operation": {
+						"command": {
+							"operationId": "00000000000000000000000000000003",
+							"clientId": "00000000000000000000000000000007",
+							"expectedViewRevision": "2",
+							"minimumWorkbenchRevision": "12",
+							"intent": {
+								"kind": "layout",
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"panelId": "00000000000000000000000000000006"
+							}
+						},
+						"status": {
+							"kind": "layout-read",
+							"layout": {
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"sourcePanelId": "00000000000000000000000000000006",
+								"workbenchRevision": "12",
+								"viewport": {
+									"x": 0,
+									"y": 0,
+									"width": 100,
+									"height": 30
+								},
+								"area": {
+									"x": 1,
+									"y": 2,
+									"width": 98,
+									"height": 26
+								},
+								"selected": true,
+								"zoomed": false,
+								"focusedPanelId": "00000000000000000000000000000006",
+								"sourceAvailable": true,
+								"neighbors": {
+									"left": null,
+									"right": "00000000000000000000000000000008",
+									"up": null,
+									"down": null
+								},
+								"panels": [
+									{
+										"panelId": "00000000000000000000000000000006",
+										"unzoomed": {
+											"x": 1,
+											"y": 2,
+											"width": 49,
+											"height": 26
+										},
+										"terminal": {
+											"x": 1,
+											"y": 3,
+											"width": 49,
+											"height": 25
+										},
+										"displayed": {
+											"x": 1,
+											"y": 3,
+											"width": 49,
+											"height": 25
+										}
+									},
+									{
+										"panelId": "00000000000000000000000000000008",
+										"unzoomed": {
+											"x": 51,
+											"y": 2,
+											"width": 48,
+											"height": 26
+										},
+										"terminal": {
+											"x": 51,
+											"y": 3,
+											"width": 48,
+											"height": 25
+										},
+										"displayed": {
+											"x": 51,
+											"y": 3,
+											"width": 48,
+											"height": 25
+										}
+									}
+								],
+								"splits": [
+									{
+										"splitId": "00000000000000000000000000000014",
+										"firstSlotId": "00000000000000000000000000000015",
+										"secondSlotId": "00000000000000000000000000000016",
+										"orientation": "horizontal",
+										"ratio": 0.5,
+										"area": {
+											"x": 1,
+											"y": 2,
+											"width": 98,
+											"height": 26
+										},
+										"divider": {
+											"x": 50,
+											"y": 2,
+											"width": 1,
+											"height": 26
+										}
+									}
+								],
+								"areasBeyond": {
+									"left": {
+										"terminalContextId": "00000000000000000000000000000020",
+										"tabId": "00000000000000000000000000000021",
+										"panelId": "00000000000000000000000000000022",
+										"workspaceId": "00000000000000000000000000000030"
+									},
+									"right": null,
+									"up": null,
+									"down": {
+										"terminalContextId": "00000000000000000000000000000023",
+										"tabId": "00000000000000000000000000000024",
+										"panelId": "00000000000000000000000000000025"
+									}
+								}
+							},
+							"view": {
+								"workbenchRevision": "12",
+								"phase": "ready",
+								"selection": {
+									"terminalContextId": "00000000000000000000000000000004",
+									"tabId": "00000000000000000000000000000005",
+									"panelId": "00000000000000000000000000000006",
+									"zoomed": false,
+									"panelCount": 2
+								}
+							}
+						}
+					}
+				}
+			},
+			"boundary": "schema",
+			"frameKind": 28
+		},
+		{
+			"name": "layout-areas-beyond-not-at-edge",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.client-view.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "operation",
+					"operation": {
+						"command": {
+							"operationId": "00000000000000000000000000000003",
+							"clientId": "00000000000000000000000000000007",
+							"expectedViewRevision": "2",
+							"minimumWorkbenchRevision": "12",
+							"intent": {
+								"kind": "layout",
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"panelId": "00000000000000000000000000000006"
+							}
+						},
+						"status": {
+							"kind": "layout-read",
+							"layout": {
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"sourcePanelId": "00000000000000000000000000000006",
+								"workbenchRevision": "12",
+								"viewport": {
+									"x": 0,
+									"y": 0,
+									"width": 100,
+									"height": 30
+								},
+								"area": {
+									"x": 1,
+									"y": 2,
+									"width": 98,
+									"height": 26
+								},
+								"selected": true,
+								"zoomed": false,
+								"focusedPanelId": "00000000000000000000000000000006",
+								"sourceAvailable": true,
+								"neighbors": {
+									"left": null,
+									"right": "00000000000000000000000000000008",
+									"up": null,
+									"down": null
+								},
+								"panels": [
+									{
+										"panelId": "00000000000000000000000000000006",
+										"unzoomed": {
+											"x": 1,
+											"y": 2,
+											"width": 49,
+											"height": 26
+										},
+										"terminal": {
+											"x": 1,
+											"y": 3,
+											"width": 49,
+											"height": 25
+										},
+										"displayed": {
+											"x": 1,
+											"y": 3,
+											"width": 49,
+											"height": 25
+										}
+									},
+									{
+										"panelId": "00000000000000000000000000000008",
+										"unzoomed": {
+											"x": 51,
+											"y": 2,
+											"width": 48,
+											"height": 26
+										},
+										"terminal": {
+											"x": 51,
+											"y": 3,
+											"width": 48,
+											"height": 25
+										},
+										"displayed": {
+											"x": 51,
+											"y": 3,
+											"width": 48,
+											"height": 25
+										}
+									}
+								],
+								"splits": [
+									{
+										"splitId": "00000000000000000000000000000014",
+										"firstSlotId": "00000000000000000000000000000015",
+										"secondSlotId": "00000000000000000000000000000016",
+										"orientation": "horizontal",
+										"ratio": 0.5,
+										"area": {
+											"x": 1,
+											"y": 2,
+											"width": 98,
+											"height": 26
+										},
+										"divider": {
+											"x": 50,
+											"y": 2,
+											"width": 1,
+											"height": 26
+										}
+									}
+								],
+								"areasBeyond": {
+									"left": {
+										"terminalContextId": "00000000000000000000000000000020",
+										"tabId": "00000000000000000000000000000021",
+										"panelId": "00000000000000000000000000000022"
+									},
+									"right": {
+										"terminalContextId": "00000000000000000000000000000027",
+										"tabId": "00000000000000000000000000000028",
+										"panelId": "00000000000000000000000000000029"
+									},
+									"up": null,
+									"down": {
+										"terminalContextId": "00000000000000000000000000000023",
+										"tabId": "00000000000000000000000000000024",
+										"panelId": "00000000000000000000000000000025"
+									}
+								}
+							},
+							"view": {
+								"workbenchRevision": "12",
+								"phase": "ready",
+								"selection": {
+									"terminalContextId": "00000000000000000000000000000004",
+									"tabId": "00000000000000000000000000000005",
+									"panelId": "00000000000000000000000000000006",
+									"zoomed": false,
+									"panelCount": 2
+								}
+							}
+						}
+					}
+				}
+			},
+			"boundary": "semantic",
+			"frameKind": 28
+		},
+		{
+			"name": "layout-areas-beyond-own-area",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.client-view.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "operation",
+					"operation": {
+						"command": {
+							"operationId": "00000000000000000000000000000003",
+							"clientId": "00000000000000000000000000000007",
+							"expectedViewRevision": "2",
+							"minimumWorkbenchRevision": "12",
+							"intent": {
+								"kind": "layout",
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"panelId": "00000000000000000000000000000006"
+							}
+						},
+						"status": {
+							"kind": "layout-read",
+							"layout": {
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"sourcePanelId": "00000000000000000000000000000006",
+								"workbenchRevision": "12",
+								"viewport": {
+									"x": 0,
+									"y": 0,
+									"width": 100,
+									"height": 30
+								},
+								"area": {
+									"x": 1,
+									"y": 2,
+									"width": 98,
+									"height": 26
+								},
+								"selected": true,
+								"zoomed": false,
+								"focusedPanelId": "00000000000000000000000000000006",
+								"sourceAvailable": true,
+								"neighbors": {
+									"left": null,
+									"right": "00000000000000000000000000000008",
+									"up": null,
+									"down": null
+								},
+								"panels": [
+									{
+										"panelId": "00000000000000000000000000000006",
+										"unzoomed": {
+											"x": 1,
+											"y": 2,
+											"width": 49,
+											"height": 26
+										},
+										"terminal": {
+											"x": 1,
+											"y": 3,
+											"width": 49,
+											"height": 25
+										},
+										"displayed": {
+											"x": 1,
+											"y": 3,
+											"width": 49,
+											"height": 25
+										}
+									},
+									{
+										"panelId": "00000000000000000000000000000008",
+										"unzoomed": {
+											"x": 51,
+											"y": 2,
+											"width": 48,
+											"height": 26
+										},
+										"terminal": {
+											"x": 51,
+											"y": 3,
+											"width": 48,
+											"height": 25
+										},
+										"displayed": {
+											"x": 51,
+											"y": 3,
+											"width": 48,
+											"height": 25
+										}
+									}
+								],
+								"splits": [
+									{
+										"splitId": "00000000000000000000000000000014",
+										"firstSlotId": "00000000000000000000000000000015",
+										"secondSlotId": "00000000000000000000000000000016",
+										"orientation": "horizontal",
+										"ratio": 0.5,
+										"area": {
+											"x": 1,
+											"y": 2,
+											"width": 98,
+											"height": 26
+										},
+										"divider": {
+											"x": 50,
+											"y": 2,
+											"width": 1,
+											"height": 26
+										}
+									}
+								],
+								"areasBeyond": {
+									"left": {
+										"terminalContextId": "00000000000000000000000000000004",
+										"tabId": "00000000000000000000000000000021",
+										"panelId": "00000000000000000000000000000022"
+									},
+									"right": null,
+									"up": null,
+									"down": {
+										"terminalContextId": "00000000000000000000000000000023",
+										"tabId": "00000000000000000000000000000024",
+										"panelId": "00000000000000000000000000000025"
+									}
+								}
+							},
+							"view": {
+								"workbenchRevision": "12",
+								"phase": "ready",
+								"selection": {
+									"terminalContextId": "00000000000000000000000000000004",
+									"tabId": "00000000000000000000000000000005",
+									"panelId": "00000000000000000000000000000006",
+									"zoomed": false,
+									"panelCount": 2
+								}
+							}
+						}
+					}
+				}
+			},
+			"boundary": "semantic",
+			"frameKind": 28
+		}
+	],
+	"validJson": [
+		{
+			"name": "submit-focus-direction-across-areas-reordered-fields",
+			"direction": "request",
+			"json": "{\"action\":{\"command\":{\"intent\":{\"acrossAreas\":true,\"direction\":\"right\",\"panelId\":\"00000000000000000000000000000006\",\"tabId\":\"00000000000000000000000000000005\",\"terminalContextId\":\"00000000000000000000000000000004\",\"kind\":\"focus-direction\"},\"minimumWorkbenchRevision\":\"12\",\"expectedViewRevision\":\"2\",\"clientId\":\"00000000000000000000000000000007\",\"operationId\":\"00000000000000000000000000000003\"},\"kind\":\"submit\"},\"sessionId\":\"00000000000000000000000000000002\",\"requestId\":\"00000000000000000000000000000001\",\"protocolVersion\":1,\"kind\":\"workbench.client-view\"}",
+			"canonical": {
+				"kind": "workbench.client-view",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "submit",
+					"command": {
+						"operationId": "00000000000000000000000000000003",
+						"clientId": "00000000000000000000000000000007",
+						"expectedViewRevision": "2",
+						"minimumWorkbenchRevision": "12",
+						"intent": {
+							"kind": "focus-direction",
+							"terminalContextId": "00000000000000000000000000000004",
+							"tabId": "00000000000000000000000000000005",
+							"panelId": "00000000000000000000000000000006",
+							"direction": "right",
+							"acrossAreas": true
+						}
+					}
+				}
+			}
+		}
+	]
+}

@@ -343,6 +343,7 @@ pub(in crate::cli) fn intent(
                     tab_id,
                     panel_id,
                     direction: *direction,
+                    across_areas: false,
                 });
             }
             if matches!(target, ClientNavigationTarget::Layout { .. }) {

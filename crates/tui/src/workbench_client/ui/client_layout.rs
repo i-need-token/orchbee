@@ -167,6 +167,7 @@ impl WorkbenchClientUi {
             neighbors,
             panels,
             splits,
+            areas_beyond: None,
         };
         result
             .validate()

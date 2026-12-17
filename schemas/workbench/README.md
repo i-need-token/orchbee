@@ -733,6 +733,21 @@ The Client view contract additionally owns `layout` intents and `layout-read` co
 
 Directional control adds `focus-direction` intent and `direction-focused` / `direction-unchanged` receipts on ordinary frames 25/26. Focus success validates an exact destination distinct from the source and its observed view. No-neighbor validates the source layout revision while allowing an unrelated current context. The shared corpus covers closed shapes, revisions, target/intent mismatches and invalid directions.
 
+Under `workbench-areas` a layout may carry `areasBeyond`: for each side, null or the Area of Tabs the
+observing Client's keys move the focus into past the source's Area's edge, the nearest beyond it and
+then the one sharing the most of it, with the Tab that Client shows there and that Tab's focused
+Panel. A side names an Area only where the source stands at its Area's edge, and never the source's
+own Area; absent means the Client did not work them out, and an explicit null is invalid. A
+`focus-direction` intent may carry `acrossAreas: true`, sent only to a Server that lists
+`workbench-areas`: at the edge the Client then moves into the Area beyond as its keys do, and its
+`direction-focused` receipt may name a Panel in that Area, which the view's selection names in
+another Terminal Context. Without it the focus stays in its Tab and an edge answers
+`direction-unchanged`, as before. The Server leaves `acrossAreas` out of every control it delivers
+to a Client, and `areasBeyond` out of every layout and `acrossAreas` out of every command it sends a
+peer, that does not list `workbench-areas`. Their cases live in
+[a corpus of their own](v1/workbench-client-view-area-crossing-conformance-v1.json), which the same
+witnesses read.
+
 Split adjustment adds strict `resize` and `set-split-ratio` intents and `layout-adjusted` receipts on frames 25/26. Amounts are finite 0–0.5, ratios finite 0.1–0.9, and binary split paths contain at most 16 indices. The bindings independently validate target/revision/view relationships, distinct ordered slots, the exact setter value or clamped signed resize delta, and the resize-only no-split result. Ordinary Applied cannot acknowledge either intent. The shared corpus contains 64 valid and 115 invalid documents; structural JSON Schema checks supplement independent semantic validators. Runtime lifetime, draw ordering and inactive storage belong to the Windows layout owner.
 
 ## Panel custom labels
