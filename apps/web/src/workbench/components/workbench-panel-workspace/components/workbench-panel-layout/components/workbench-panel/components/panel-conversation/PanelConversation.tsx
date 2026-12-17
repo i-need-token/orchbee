@@ -167,12 +167,6 @@ export function PanelConversation({
 		if (!requested && element?.contains(element.ownerDocument.activeElement) === true) return;
 		takeKeys();
 	}, [autoFocus, focusRequest, layer.mode, takeKeys]);
-	// The status and the conversation take each other's place; the keys one held go to the other.
-	React.useEffect(() => {
-		if (!autoFocus || layer.mode !== 'active') return;
-		const document = root.current?.ownerDocument;
-		if (document !== undefined && document.activeElement === document.body) takeKeys();
-	}, [autoFocus, layer.mode, shown.kind, takeKeys]);
 
 	const ports = useConversationMessagePorts(conversations, panelId, presentationId, view);
 	const agentStatus = view.presentationAgentStatuses.get(presentationId);
@@ -191,6 +185,13 @@ export function PanelConversation({
 	const hasIsland = renderIsland !== undefined;
 	const byItself = waiting || (unread && !typing);
 	const showsIsland = hasIsland && (waiting || typing || unread);
+	// The status and the conversation take each other's place, and the terminal leaves the dock; the
+	// keys one held go to what stays.
+	React.useEffect(() => {
+		if (!autoFocus || layer.mode !== 'active') return;
+		const document = root.current?.ownerDocument;
+		if (document !== undefined && document.activeElement === document.body) takeKeys();
+	}, [autoFocus, layer.mode, showsIsland, shown.kind, takeKeys]);
 	const islandTitle = intl.formatMessage(
 		byItself
 			? workbenchMessages.panelConversationIslandWaitingTitle
