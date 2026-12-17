@@ -3,6 +3,8 @@
 //! describe is a mismatch, and a screen no surface matches whole, or two match, is unknown.
 //! Recognizers are compiled in and never read from a file a person or a download can change: a
 //! rule a key may follow ships only inside a release.
+mod strays;
+
 use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::{Arc, Mutex};
@@ -32,6 +34,9 @@ struct RawFile {
     placeholders: Vec<String>,
     #[serde(default)]
     fragments: BTreeMap<String, String>,
+    /// Lines agy's runtime prints over the prompt box, which the box reads without.
+    #[serde(default)]
+    stray: Vec<strays::Stray>,
     surface: Vec<RawSurface>,
 }
 
@@ -96,6 +101,7 @@ struct Compiled {
 /// Every bundled recognizer, checked once and compiled per screen width on first use.
 pub(crate) struct Recognizers {
     placeholders: Vec<String>,
+    strays: Vec<strays::Stray>,
     surfaces: Vec<SurfaceSpec>,
     compiled: Mutex<Vec<Arc<Compiled>>>,
 }
@@ -155,9 +161,19 @@ fn names_fragment(text: &str) -> bool {
     })
 }
 
-fn parse(source: &str) -> Result<(Vec<String>, Vec<SurfaceSpec>), String> {
+/// What one recognizer file declares, checked.
+struct Parsed {
+    placeholders: Vec<String>,
+    strays: Vec<strays::Stray>,
+    surfaces: Vec<SurfaceSpec>,
+}
+
+fn parse(source: &str) -> Result<Parsed, String> {
     let raw: RawFile = toml::from_str(source)
         .map_err(|error| format!("Agent interface recognizer is invalid: {error}"))?;
+    if let Some(reason) = raw.stray.iter().find_map(strays::Stray::invalid) {
+        return Err(format!("Agent interface recognizer is invalid: {reason}"));
+    }
     let mut surfaces = Vec::with_capacity(raw.surface.len());
     for surface in raw.surface {
         let kind = match surface.name.as_str() {
@@ -239,7 +255,11 @@ fn parse(source: &str) -> Result<(Vec<String>, Vec<SurfaceSpec>), String> {
             last_option: surface.last_option,
         });
     }
-    Ok((raw.placeholders, surfaces))
+    Ok(Parsed {
+        placeholders: raw.placeholders,
+        strays: raw.stray,
+        surfaces,
+    })
 }
 
 fn anchored(pattern: &str, columns: u16) -> String {
@@ -251,9 +271,14 @@ fn anchored(pattern: &str, columns: u16) -> String {
 
 impl Recognizers {
     pub(crate) fn bundled() -> Result<Self, String> {
-        let (placeholders, surfaces) = parse(ANTIGRAVITY)?;
+        let Parsed {
+            placeholders,
+            strays,
+            surfaces,
+        } = parse(ANTIGRAVITY)?;
         Ok(Self {
             placeholders,
+            strays,
             surfaces,
             compiled: Mutex::new(Vec::new()),
         })
@@ -286,6 +311,11 @@ impl Recognizers {
             return None;
         }
         let rows: Vec<&str> = screen.rows.iter().map(|row| row.trim_end()).collect();
+        let cleaned = strays::without(&self.strays, &rows, screen.columns, screen.cursor);
+        let rows: Vec<&str> = match &cleaned {
+            Some(cleaned) => cleaned.iter().map(String::as_str).collect(),
+            None => rows,
+        };
         let last = rows.iter().rposition(|row| !row.is_empty())?;
         let block = Block::new(&rows[..=last]);
         let compiled = self.compiled(screen.columns)?;
