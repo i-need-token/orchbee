@@ -54,8 +54,9 @@ function hostOf(url: string | null): string {
 /**
  * What a page or its popup shows instead of itself, with the way on from it: a failed load with its
  * failure's name and Retry, a certificate the person may accept for the site, a site's sign-in, a
- * page process that ended or stopped answering, a page that closed itself, or a machine the page
- * cannot reach. A popup's card keeps only what answers its site, since only its header closes it.
+ * page process that ended or stopped answering, a page that closed itself, a machine the page cannot
+ * reach, or one whose Orchbee must be updated before it opens pages. A popup's card keeps only what
+ * answers its site, since only its header closes it.
  */
 export function WebPageStateCard({
 	card,
@@ -156,6 +157,23 @@ export function WebPageStateCard({
 				<WebPageCard
 					buttons={[]}
 					heading={intl.formatMessage(webPageMessages.cardMachineUnreachable, {
+						machine: machine ?? '',
+					})}
+				/>
+			);
+		case 'machine-too-old':
+			return (
+				<WebPageCard
+					buttons={[]}
+					details={[
+						{
+							id: 'update',
+							text: intl.formatMessage(webPageMessages.cardMachineTooOldDetail, {
+								machine: machine ?? '',
+							}),
+						},
+					]}
+					heading={intl.formatMessage(webPageMessages.cardMachineTooOld, {
 						machine: machine ?? '',
 					})}
 				/>

@@ -36,6 +36,7 @@ requests are answered, within one second.
 | Main    | `register-peek`   | `request`, `clientId`, `url`, `machine`, `profile`, `opener`                | The window opens a Peek, under a number from 1 to 2⁵³ − 1 that the answer repeats; it waits up to ten seconds for the process to become the page host                                                                                                                                                                                   |
 | Main    | `end-peek`        | `contentId`                                                                 | A Peek page the Server named ended without entering the layout                                                                                                                                                                                                                                                                          |
 | Main    | `profile-cleared` | `profileId`                                                                 | Main cleared the logins of a profile being deleted on every machine; the process sends `browser-profile.delete-complete` while it is the page host                                                                                                                                                                                      |
+| Main    | `machines`        | `machines`                                                                  | The remote Machines of the window's pages and its Peek, by machine ID, once after `desktop` and whenever they change: the process runs the front of each and stops the others'                                                                                                                                                          |
 | Main    | `detach`          | `reason`                                                                    | The window leaves the Session, `session-switched` or `quitting`, which the Server records; the process attaches no more                                                                                                                                                                                                                 |
 | Process | `host`            | `attached`                                                                  | It became the page host, or stopped being it; the Server then ended the Peek pages it named and every operation it handed over                                                                                                                                                                                                          |
 | Process | `operation`       | `operationId`, `contentId`, `operator`, `timeoutMs`, `operation`            | An operation the inbox handed over, once                                                                                                                                                                                                                                                                                                |
@@ -45,6 +46,7 @@ requests are answered, within one second.
 | Process | `unload`          | `unloadId`, `contentId`                                                     | Run the page's leave check and unload it                                                                                                                                                                                                                                                                                                |
 | Process | `reload`          | `reloadId`, `contentId`                                                     | Load an unloaded page again where the window shows it                                                                                                                                                                                                                                                                                   |
 | Process | `peek-registered` | `request`, `contentId`, `profile`                                           | The Server named the Peek's page and settled its profile                                                                                                                                                                                                                                                                                |
+| Process | `machine`         | `machine`, `proxy`, `state`                                                 | A named Machine's front and state, whenever either changes: `proxy` is its front's `127.0.0.1:<port>`, or null without one, and `state` is `online`, `too-old` or `unreachable` as below                                                                                                                                                |
 | Process | `peek-refused`    | `request`                                                                   | The Server named no page, did not answer in time, or the process stopped being the page host first                                                                                                                                                                                                                                      |
 
 The members of `report`, `answer`, `register-peek`, `operation`, `unload` and `reload` keep the
@@ -53,3 +55,25 @@ A title the Workbench keeps has no line breaks or control characters, so each be
 it is cut at 512 characters; an address that is not an absolute `http` or `https` address is left
 out. After the process attaches again, it reports every page again, and the address and title go
 only when they changed.
+
+## Remote Machines
+
+A page of a remote Machine reaches the network only through that Machine. For each Machine the last
+`machines` line names, the process runs the Machine's
+[page proxy](../../../crates/machine-hub-client/README.md#page-proxy), a loopback SOCKS5 front, over
+one attachment to the machine hub that only watches and opens
+[`join`](machines.md#attach-or-start): it starts no hub and no attempt and holds neither, since the
+window's [machines process](machines.md#desktop-machines-process) holds the hub while a Machine is
+saved. It attaches while a Machine is named and closes the attachment once none is; an attachment
+that fails or ends is tried again a second later, then twice as long each time up to 30 seconds. A
+front starts once the process is attached, stops once its Machine is no longer named or the
+attachment ends, and ends with the process.
+
+`state` is `online` while the hub says the Machine is `online` and its front runs, `too-old` while
+the hub says it needs an update or its front's last CONNECT was reset `unsupported`, and
+`unreachable` otherwise: in any other Machine state, before the hub said one, and while the process
+is not attached. A Machine back `online` after its front read `unsupported` gets a new front, so an
+update shows. Chromium reports every refused CONNECT alike, so Main follows `state`, never a page's
+failure. Main points each partition of a remote Machine at `socks5://<proxy>` with nothing bypassed,
+loopback included, before the partition loads anything, and loads a page only while its Machine is
+`online`; [Desktop](../../desktop/README.md#web-pages) owns the rest.

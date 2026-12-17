@@ -12,6 +12,9 @@ export const zhCNWebPagesMessages = {
 	'webPages.card.continueAnyway': '仍然继续',
 	'webPages.card.crashed': '网页崩溃了',
 	'webPages.card.failed': '无法加载 {site}',
+	'webPages.card.machineTooOld': '{machine} 上的 Orchbee 版本过旧，无法打开网页',
+	'webPages.card.machineTooOld.detail':
+		'请把 {machine} 上的 Orchbee 更新到与本机相同的版本。{machine} 重新连接后，网页会自动加载。',
 	'webPages.card.machineUnreachable': '无法连接到 {machine}',
 	'webPages.card.notFound': '找不到 {host}',
 	'webPages.card.notResponding': '{site} 没有响应',

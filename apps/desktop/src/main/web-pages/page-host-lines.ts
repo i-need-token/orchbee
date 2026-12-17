@@ -3,7 +3,8 @@ import { z } from 'zod';
 /**
  * The lines `orchbee --desktop-pages` writes, as `apps/orchbee/docs/desktop-pages.md` gives them:
  * the operations, unloads and reloads of the page host's inbox, in the shapes `workbench.page-host`
- * (OBWP 91/92) hands them over, whether the process is the page host, and what became of a Peek page.
+ * (OBWP 91/92) hands them over, whether the process is the page host, what became of a Peek page,
+ * and how each remote machine's pages reach the network.
  */
 
 const ElementSchema = z.number().int().positive();
@@ -105,6 +106,20 @@ export const PageHostLineSchema = z.discriminatedUnion('kind', [
 	z.strictObject({
 		kind: z.literal('peek-refused'),
 		request: z.number().int().positive(),
+		version: z.literal(1),
+	}),
+	/**
+	 * A remote machine's front, the loopback SOCKS5 server its pages' proxy names, none while it has
+	 * none, and whether the machine is connected, or connected with an Orchbee too old for pages.
+	 */
+	z.strictObject({
+		kind: z.literal('machine'),
+		machine: IdSchema,
+		proxy: z
+			.string()
+			.regex(/^127\.0\.0\.1:[1-9]\d{0,4}$/u)
+			.nullable(),
+		state: z.enum(['online', 'too-old', 'unreachable']),
 		version: z.literal(1),
 	}),
 ]);

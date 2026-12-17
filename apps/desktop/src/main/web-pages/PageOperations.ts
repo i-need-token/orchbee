@@ -310,6 +310,7 @@ export class PageOperations {
 				return { kind: 'failed', loadId, reason: 'crashed' };
 			case 'load-failed':
 				return { kind: 'failed', loadId, reason: 'unreachable' };
+			case 'machine-too-old':
 			case 'machine-unreachable':
 				return { kind: 'failed', reason: 'machine-disconnected' };
 			case 'unresponsive':
@@ -869,8 +870,10 @@ export class PageOperations {
 		const surface = this.#surface;
 		const card = surface.card?.kind;
 		if (card === 'authentication') throw new OperationFailure('auth-required');
-		// Until pages reach the network through their machine, a page of another machine loads nothing.
-		if (card === 'machine-unreachable') throw new OperationFailure('page-failed');
+		// A page whose machine has no way out for it loads nothing, and nothing is kept for later.
+		if (card === 'machine-too-old' || card === 'machine-unreachable') {
+			throw new OperationFailure('page-failed');
+		}
 		if (
 			(to.kind === 'back' && !surface.canGoBack) ||
 			(to.kind === 'forward' && !surface.canGoForward)

@@ -486,10 +486,26 @@ user agent, without Orchbee's and Electron's names, which lead some sites to ref
 person in.
 
 A page or its popup shows a card instead of itself, drawn by the document, when its load failed, for a
-certificate or a sign-in, when its process ended or stopped answering, when it closed itself, as a page may while it has been at one address only, until a reload opens it again at that address, and, until pages reach the
-network through their machine, for a page whose machine is not this computer, which never falls
-back to this computer's network. The port's first message says whether Chromium's sandbox contains
-the pages: Linux starts without it, with `--no-sandbox`, where the system refuses it, so that the document can warn on each page.
+certificate or a sign-in, when its process ended or stopped answering, when it closed itself, as a page may while it has been at one address only, until a reload opens it again at that address, and, for a page of a
+remote machine, while that machine cannot carry it. The port's first message says whether
+Chromium's sandbox contains the pages: Linux starts without it, with `--no-sandbox`, where the
+system refuses it, so that the document can warn on each page.
+
+A page of a remote machine reaches the network only through that machine, where its `localhost` is
+the machine's own, and never through this computer's. Each partition of a remote machine names as
+its only proxy the SOCKS5 front the [page host](../orchbee/docs/desktop-pages.md#remote-machines)
+runs for that machine, bypassing nothing, loopback included, and Main confirms that Chromium routes
+the partition there before it loads anything; while no front runs, a loopback port of Main's that
+closes every connection stands in for it, so no page reaches this computer's network, through a port
+a stopped front left included. Each change of proxy closes the connections the partition held.
+WebRTC sends nothing outside the proxy, and no page of Desktop prefetches names, which Chromium
+would resolve on this computer past any proxy and Electron cannot stop for one session alone. A page
+loads only while the page host says its machine is online, and shows the machine's card otherwise:
+that Desktop can't reach the machine, or that the machine's Orchbee is too old to open web pages,
+which the page host learns from the machine, since Chromium reports every refused connection alike.
+When the machine stops carrying it, a page's popups and debug connection close, and operations on it
+fail and are not sent again; once the machine is online again, the page opens anew the address it
+showed, or the one the person entered meanwhile, so nothing it was sending is sent twice.
 
 The Session's page host is `orchbee --desktop-pages`
 ([contract](../orchbee/docs/desktop-pages.md)), which Main starts while the window holds a page or a

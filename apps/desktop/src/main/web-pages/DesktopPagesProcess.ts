@@ -1,6 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { DesktopDiagnosticRecorder } from '../diagnostics';
 import { readLines } from '../process-lines';
+import type { DesktopWebPageRoute } from './DesktopWebPage';
 import type { DesktopWebPages, PageReports, PeekRegistrar } from './DesktopWebPages';
 import { PageHostLineSchema, type PageHostLine } from './page-host-lines';
 import { answerOf, type PageOperationAnswer } from './page-operations';
@@ -31,7 +32,9 @@ export interface DesktopPagesProcessOptions {
  * Supervises `orchbee --desktop-pages`, the Session's page host, while the window holds a page or a
  * Peek and for a while after the last: it carries the window's page reports, operation answers and
  * Peek pages to the process, and runs on the window's pages the operations, unloads and reloads the
- * process hands over. One that ends on its own starts again while the window still holds pages.
+ * process hands over. It names the remote machines of the window's pages, and routes their pages
+ * through the front the process runs for each, which goes with the process. One that ends on its own
+ * starts again while the window still holds pages.
  */
 export class DesktopPagesProcess {
 	#child: ChildProcessWithoutNullStreams | undefined;
@@ -53,6 +56,10 @@ export class DesktopPagesProcess {
 	readonly #clearing = new Set<string>();
 	#requests = 0;
 	readonly #registrations = new Map<number, (named: Named) => void>();
+	/** The remote machines of the window's pages, which the process runs a front for. */
+	#machines: readonly string[] = [];
+	/** How each remote machine's pages reach the network, as the process said last. */
+	readonly #routes = new Map<string, DesktopWebPageRoute>();
 	readonly #reports: PageReports = {
 		forget: (contentId) => this.#write(this.#child, { contentId, kind: 'forget' }),
 		report: (report) => this.#write(this.#child, { ...report, kind: 'report' }),
@@ -79,6 +86,7 @@ export class DesktopPagesProcess {
 	follow(pages: DesktopWebPages | null): void {
 		const previous = this.#pages;
 		previous?.followDemand(null);
+		previous?.followMachines(null);
 		previous?.followPeeks(null);
 		previous?.followReports(null);
 		this.#pages = pages;
@@ -88,7 +96,12 @@ export class DesktopPagesProcess {
 		}
 		pages.followPeeks(this.#registrar);
 		pages.allowAgentPages(this.#agentPages);
+		for (const [machine, route] of this.#routes) pages.routeMachine(machine, route);
 		if (this.#child !== undefined) pages.followReports(this.#reports);
+		pages.followMachines((machines) => {
+			this.#machines = machines;
+			this.#write(this.#child, { kind: 'machines', machines });
+		});
 		pages.followDemand((demanded) => this.#demand(demanded));
 	}
 
@@ -134,6 +147,7 @@ export class DesktopPagesProcess {
 		child.stdin.on('error', () => undefined);
 		// The Server knows the window runs while this process does.
 		this.#write(child, { kind: 'desktop', processId: process.pid });
+		this.#write(child, { kind: 'machines', machines: this.#machines });
 		// Standard error carries the process's diagnostics, which name no fact Main records.
 		child.stderr.resume();
 		readLines(
@@ -146,6 +160,7 @@ export class DesktopPagesProcess {
 			if (this.#child !== child) return;
 			this.#child = undefined;
 			this.#left();
+			this.#unroute();
 			this.#exits += 1;
 			if (this.#exits === 1) options.recordEvent('warning', 'desktop-pages-ended');
 			if (!this.#demanded) return;
@@ -177,6 +192,7 @@ export class DesktopPagesProcess {
 		if (departure !== null) this.#write(child, { kind: 'detach', reason: departure });
 		this.#child = undefined;
 		this.#left();
+		this.#unroute();
 		this.#exits = 0;
 		if (child.exitCode !== null || child.signalCode !== null) return;
 		const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
@@ -199,6 +215,13 @@ export class DesktopPagesProcess {
 		this.#registrations.clear();
 		for (const resolve of waiting) resolve(null);
 		if (hosting) this.#pages?.endPeek();
+	}
+
+	/** The process's fronts went with it: no page of a remote machine reaches the network now. */
+	#unroute(): void {
+		const machines = [...this.#routes.keys()];
+		this.#routes.clear();
+		for (const machine of machines) this.#pages?.routeMachine(machine, null);
 	}
 
 	#receive(child: ChildProcessWithoutNullStreams, text: string): void {
@@ -276,6 +299,12 @@ export class DesktopPagesProcess {
 			case 'peek-refused':
 				this.#settle(line.request, null);
 				return;
+			case 'machine': {
+				const route = { proxy: line.proxy, state: line.state };
+				this.#routes.set(line.machine, route);
+				pages?.routeMachine(line.machine, route);
+				return;
+			}
 		}
 	}
 

@@ -29,6 +29,7 @@ import {
 	type DesktopWebPagePermission,
 	type DesktopWebPageProfile,
 } from './page-partitions';
+import { routePartition } from './routePartition';
 import { PageOperations } from './PageOperations';
 import { PageSurface, type PageDialog, type PageSurfaceOwner } from './PageSurface';
 
@@ -45,6 +46,16 @@ export interface DesktopWebPageEntry {
 	readonly machine: string;
 	readonly profile: DesktopWebPageProfile;
 	readonly url?: string | undefined;
+}
+
+/**
+ * How a page of a remote machine reaches the network, as the page host says: the loopback front its
+ * partition names as its proxy, while one runs, and whether the machine is connected, or connected
+ * with an Orchbee too old for pages.
+ */
+export interface DesktopWebPageRoute {
+	readonly proxy: string | null;
+	readonly state: 'online' | 'too-old' | 'unreachable';
 }
 
 /**
@@ -197,6 +208,12 @@ interface PagePopup {
  * A popup shows over the page's place below the document's header, as Chrome shows a sign-in window
  * over its page, and the page keeps running beneath it, connected to it as its opener, until the
  * popup closes itself or the person closes it; then the one beneath shows again.
+ *
+ * A page of a remote machine reaches the network only through that machine's front, which its
+ * partition names as its proxy before it loads anything. While the machine is not connected, or its
+ * partition does not name the front yet, the page shows the machine's card instead of itself, its
+ * popups and its debug connection close, and what was in flight is not sent again; once it connects,
+ * the page loads its address anew.
  */
 export class DesktopWebPage {
 	readonly contentId: string;
@@ -239,6 +256,12 @@ export class DesktopWebPage {
 	#layoutCovered = false;
 	#dialogIds = 0;
 	readonly #dialogs = new Map<number, HeldDialog>();
+	/** Whether the page of a remote machine reaches the network through the machine's front now. */
+	#connected = false;
+	/** The page host's routings of the page, of which only the latest counts. */
+	#routings = 0;
+	/** The address the page of a remote machine opens once its machine connects. */
+	#waiting: string | undefined;
 
 	constructor(
 		window: BrowserWindow,
@@ -287,12 +310,12 @@ export class DesktopWebPage {
 			},
 			this.#surface,
 		);
-		if (entry.machine !== 'local') {
-			// Until a page reaches the network through its machine, it shows why instead of using this
-			// computer's network for it.
-			this.#surface.showCard({ kind: 'machine-unreachable' });
-		} else if (url !== undefined) {
-			this.#open(url);
+		if (entry.machine === 'local') {
+			if (url !== undefined) this.#open(url);
+		} else {
+			// Nothing loads until the page host says the machine's front serves the page.
+			this.#waiting = url;
+			this.#surface.hold({ kind: 'machine-unreachable' });
 		}
 		this.#changed();
 	}
@@ -399,7 +422,12 @@ export class DesktopWebPage {
 	}
 
 	navigate(navigation: PageNavigation): void {
-		if (this.#closed || this.machine !== 'local') return;
+		if (this.#closed) return;
+		if (this.machine !== 'local' && !this.#connected) {
+			// The address the person goes to waits for the machine; nothing else does.
+			if (navigation.kind === 'open') this.#waiting = navigation.url;
+			return;
+		}
 		if (navigation.kind === 'open') {
 			this.#open(navigation.url);
 			return;
@@ -542,6 +570,28 @@ export class DesktopWebPage {
 		return left;
 	}
 
+	/**
+	 * Follows `route`, the page host's latest word on the page's machine, or none for a page host that
+	 * left: the page loads only once its partition names a front of a connected machine, and shows the
+	 * machine's card otherwise.
+	 */
+	route(route: DesktopWebPageRoute | null): void {
+		if (this.#closed || this.machine === 'local') return;
+		this.#routings += 1;
+		const routing = this.#routings;
+		const proxy = route?.proxy ?? null;
+		const connects = route?.state === 'online' && proxy !== null;
+		if (!connects) this.#disconnect(route?.state === 'too-old' ? 'too-old' : 'unreachable');
+		const routed = (reaches: boolean): void => {
+			if (this.#closed || routing !== this.#routings || !connects) return;
+			if (reaches) this.#connect();
+			else this.#disconnect('unreachable');
+		};
+		routePartition(this.partition, pageSession(this.partition), proxy).then(routed, () =>
+			routed(false),
+		);
+	}
+
 	/** Ends the page instance: what it asked is refused, and its popups and its process go. */
 	close(): void {
 		if (this.#closed) return;
@@ -612,6 +662,7 @@ export class DesktopWebPage {
 				return this.#promptIds;
 			},
 			partition: this.partition,
+			proxied: this.machine !== 'local',
 			popupRequested: (opener, url) => {
 				if (!this.shown || this.#popups.length >= POPUPS || !this.#mayOpen()) return null;
 				return (guest) => this.#popupOpened(opener, guest, url);
@@ -642,6 +693,38 @@ export class DesktopWebPage {
 		}
 		this.#started = true;
 		this.#surface.open(url);
+	}
+
+	/** The machine's front serves the page: its card goes, and it loads the address that waited. */
+	#connect(): void {
+		if (this.#connected) return;
+		this.#connected = true;
+		for (const surface of this.#surfaces()) surface.hold(null);
+		const address = this.#waiting;
+		this.#waiting = undefined;
+		// A page that closed itself stays closed until the person opens it again.
+		if (address !== undefined && !this.#surface.ended) this.#open(address);
+		this.#update();
+		this.#changed();
+	}
+
+	/**
+	 * The page has no way out through its machine: it shows the machine's card, which the page's own
+	 * loads leave as it is, and keeps its address for the load once the machine connects. Its popups
+	 * and its debug connection close, as the connections they used through the machine ended.
+	 */
+	#disconnect(reason: 'too-old' | 'unreachable'): void {
+		if (this.#connected) {
+			this.#connected = false;
+			if (!this.#surface.ended) this.#waiting = this.#surface.address ?? this.#waiting;
+			for (const popup of this.#popups) {
+				if (popup.opener === this.#surface) this.#closePopups(popup.surface, false);
+			}
+			this.#operations.closeDebugConnection();
+		}
+		this.#surface.hold({ kind: reason === 'too-old' ? 'machine-too-old' : 'machine-unreachable' });
+		this.#update();
+		this.#changed();
 	}
 
 	/** Whether operations use the page, or used it a moment ago. */

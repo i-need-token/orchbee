@@ -340,8 +340,9 @@ const DesktopWebPageNetErrorSchema = z.string().regex(/^ERR_[A-Z0-9_]{1,60}$/u);
  * What a page or its popup shows instead of itself, as a card the document draws where it would be: a
  * load that failed, a certificate the person may accept for this site, a site that asks the person to
  * sign in, a page process that ended or stopped answering, a page that closed itself, as a page may
- * while it has been at one address only, or a machine the page cannot reach. A reload opens a page
- * that closed itself again; a popup has no navigation, and the person closes it from its header.
+ * while it has been at one address only, a machine the page cannot reach, or one whose Orchbee is of
+ * a release that opens no pages. A reload opens a page that closed itself again; a popup has no
+ * navigation, and the person closes it from its header.
  */
 const DesktopWebPageCardSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ error: DesktopWebPageNetErrorSchema, kind: z.literal('load-failed') }),
@@ -360,6 +361,7 @@ const DesktopWebPageCardSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ kind: z.literal('unresponsive') }),
 	z.strictObject({ kind: z.literal('closed') }),
 	z.strictObject({ kind: z.literal('machine-unreachable') }),
+	z.strictObject({ kind: z.literal('machine-too-old') }),
 ]);
 
 /**
