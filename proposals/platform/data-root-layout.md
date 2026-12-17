@@ -95,7 +95,7 @@
   root that holds anything Orchbee wrote holds it.
 - Desktop's renderer keeps keyboard overrides and terminal appearance in browser storage, so
   `internal/desktop/` is not a cache. Chromium keeps its HTTP, code, and GPU caches beside that
-  storage: Electron 42 ignores `--disk-cache-dir`, and moving `sessionData` moves browser storage
+  storage: Electron 45 ignores `--disk-cache-dir`, and moving `sessionData` moves browser storage
   with the caches, so they stay in `internal/desktop/` and `internal/cache/` holds no Desktop data.
 
 ## Naming

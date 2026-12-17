@@ -18,7 +18,7 @@ const ResolvedNodeSchema = z.object({ object: RemoteObjectSchema });
 
 /**
  * One page contents' DevTools protocol session through Electron's debugger, attached on first use
- * and kept while the contents last. A person's DevTools work beside it: Electron 42 keeps the
+ * and kept while the contents last. A person's DevTools work beside it: Electron 45 keeps the
  * debugger attached and answering while they are open.
  */
 export class PageDebugger {
