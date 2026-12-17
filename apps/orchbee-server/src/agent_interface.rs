@@ -231,8 +231,19 @@ pub(crate) struct Question {
     pub(crate) options: Vec<Choice>,
     pub(crate) marked: usize,
     pub(crate) skip_key: Option<String>,
-    /// The answer field's text, when the field is open.
-    pub(crate) answer: Option<String>,
+    /// What the answer field shows, when it is open.
+    pub(crate) answer: Option<Answer>,
+    /// The window has room for the question with its answer field open. In a window without it agy
+    /// draws only part of the two, which nothing reads.
+    pub(crate) roomy: bool,
+}
+
+/// The rows an open answer field shows.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Answer {
+    pub(crate) text: String,
+    /// Every row of the field is taken, so more text may stand above them.
+    pub(crate) full: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

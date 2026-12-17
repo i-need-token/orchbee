@@ -16,7 +16,7 @@ use super::super::{
     Stop, Surface, Terminal, Typed, drive, interface,
 };
 use super::screens::MODEL;
-use super::{RECORDED, STOP_LINE, recording, tall_message};
+use super::{RECORDED, STOP_LINE, long_answer, recording, tall_message};
 
 /// A small deterministic generator, so a failing run replays from its seed.
 struct Rng(u64);
@@ -729,21 +729,34 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
     );
 
     // Answer, skip, or answer in one's own words.
-    let mut world = World::new(at("question"));
-    let working = world.screen("working", at("working").1);
-    world.key(0, key(SendRegionKey::Digit1), working);
-    world.intruder("answered elsewhere", at("working").1);
-    world.intruder("command", at("command").1);
-    add(
-        "answer",
-        world,
-        Intent::Answer {
-            question: question.into(),
-            number: 1,
-            label: label.into(),
-        },
-        vec![key(SendRegionKey::Digit1)],
-    );
+    for (asked, name, question, label) in [
+        ("question", "answer", question, label),
+        (
+            "question-marked",
+            "answer with one's own marked",
+            "Which color do you prefer?",
+            "Red",
+        ),
+    ] {
+        if !has(asked, columns, mode, usage) {
+            continue;
+        }
+        let mut world = World::new(at(asked));
+        let working = world.screen("working", at("working").1);
+        world.key(0, key(SendRegionKey::Digit1), working);
+        world.intruder("answered elsewhere", at("working").1);
+        world.intruder("command", at("command").1);
+        add(
+            name,
+            world,
+            Intent::Answer {
+                question: question.into(),
+                number: 1,
+                label: label.into(),
+            },
+            vec![key(SendRegionKey::Digit1)],
+        );
+    }
     let mut world = World::new(at("question"));
     let working = world.screen("working", at("working").1);
     world.key(0, key(SendRegionKey::Escape), working);
@@ -782,6 +795,62 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
             vec![
                 key(SendRegionKey::Digit3),
                 paste(ANSWER),
+                key(SendRegionKey::Enter),
+            ],
+        );
+    }
+
+    // Answer in one's own words in the lowest window that holds the question with its field, and
+    // with more words than the field shows.
+    if has("question-low", columns, mode, false) && !usage {
+        let mut world = World::new(at("question-low"));
+        let field = world.screen("answer field", at("write-in-low").1);
+        let typed = world.screen("answer typed", with_answer(&at("write-in-low").1, ANSWER));
+        let working = world.screen("working", at("working").1);
+        world.key(0, key(SendRegionKey::Digit3), field);
+        world.key(field, paste(ANSWER), typed);
+        world.key(typed, key(SendRegionKey::Enter), working);
+        world.intruder("answered elsewhere", at("working").1);
+        add(
+            "write in a low window",
+            world,
+            Intent::WriteIn {
+                question: question.into(),
+                text: ANSWER.into(),
+            },
+            vec![
+                key(SendRegionKey::Digit3),
+                paste(ANSWER),
+                key(SendRegionKey::Enter),
+            ],
+        );
+    }
+    let long = "form-last-write-in-long";
+    if has(long, columns, mode, usage) && has("form-last-write-in", columns, mode, usage) {
+        let answer = long_answer();
+        let empty = at("form-last-write-in").1;
+        let mut world = World::new(at("form-last"));
+        let field = world.screen("answer field", empty.clone());
+        let half = world.screen("half a paste", with_answer(&empty, "a quiet parrot that"));
+        let whole = world.screen("answer typed", at(long).1);
+        let working = world.screen("working", at("working").1);
+        world.key(0, key(SendRegionKey::Digit3), field);
+        world.key(field, paste(&answer), half);
+        world.redraws.push((half, whole));
+        world.key(whole, key(SendRegionKey::Enter), working);
+        world.intruder("another answer", with_answer(&empty, "a loud parrot"));
+        world.intruder("command", at("command").1);
+        add(
+            "write in a long answer",
+            world,
+            Intent::WriteIn {
+                question: "Which pet do you prefer?".into(),
+                // agy draws no row for what ends in a line break.
+                text: format!("{answer}\n"),
+            },
+            vec![
+                key(SendRegionKey::Digit3),
+                paste(&answer),
                 key(SendRegionKey::Enter),
             ],
         );
@@ -1012,23 +1081,32 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
     } else {
         "idle"
     };
-    let mut world = World::new(at("idle"));
-    let menu = world.screen("menu", at("slash-menu").1);
-    let compacting = world.screen(after, at(after).1);
-    world.key(0, paste("/compact"), menu);
-    world.key(menu, key(SendRegionKey::Enter), compacting);
-    world.intruder(
-        "another command marked",
-        other_command_marked(&at("slash-menu").1),
-    );
-    world.intruder("working", at("working").1);
-    world.intruder("question", at("question").1);
-    add(
-        "compact",
-        world,
-        Intent::Compact,
-        vec![paste("/compact"), key(SendRegionKey::Enter)],
-    );
+    // A command left running in the background is no turn to wait for.
+    for (start, name) in [
+        ("idle", "compact"),
+        ("background", "compact beside a background command"),
+    ] {
+        if !has(start, columns, mode, usage) {
+            continue;
+        }
+        let mut world = World::new(at(start));
+        let menu = world.screen("menu", at("slash-menu").1);
+        let compacting = world.screen(after, at(after).1);
+        world.key(0, paste("/compact"), menu);
+        world.key(menu, key(SendRegionKey::Enter), compacting);
+        world.intruder(
+            "another command marked",
+            other_command_marked(&at("slash-menu").1),
+        );
+        world.intruder("working", at("working").1);
+        world.intruder("question", at("question").1);
+        add(
+            name,
+            world,
+            Intent::Compact,
+            vec![paste("/compact"), key(SendRegionKey::Enter)],
+        );
+    }
 
     // Switch the mode: each key goes on to agy's next one, with a message waiting too.
     let default = ["idle", "accept-edits", "plan"];
@@ -1678,6 +1756,17 @@ fn an_intent_the_screen_does_not_match_takes_no_key() {
             label: "Write-in...".into(),
         },
         Stop::StateChanged,
+    );
+    // One row fewer than the question needs with its answer field open.
+    let mut low = recording("question-low-80-full");
+    low.rows.remove(0);
+    refused(
+        low,
+        Intent::WriteIn {
+            question: "Which color do you prefer?".into(),
+            text: ANSWER.into(),
+        },
+        Stop::Unsupported,
     );
     refused(
         recording("draft-200-full"),

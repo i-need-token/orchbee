@@ -1,0 +1,41 @@
+size=80x40 cursor=2,35
+> what is the first errand
+
+  The first errand is to return two library books.
+
+─────────────────────────────────────────────────────────────────────────────
+> add a fourth errand to buy bread
+
+  Added "buy bread" as the fourth errand in notes.txt.
+
+─────────────────────────────────────────────────────────────────────────────
+> list the files in this folder
+
+  The folder holds two files: notes.txt and todo.txt.
+
+─────────────────────────────────────────────────────────────────────────────
+> summarize notes.txt in one sentence
+
+  notes.txt lists three errands for the weekend.
+
+─────────────────────────────────────────────────────────────────────────────
+> what is the first errand
+
+  The first errand is to return two library books.
+
+─────────────────────────────────────────────────────────────────────────────
+> add a fourth errand to buy bread
+
+  Added "buy bread" as the fourth errand in notes.txt.
+
+─────────────────────────────────────────────────────────────────────────────
+> list the files in this folder
+
+  The folder holds two files: notes.txt and todo.txt.
+
+────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────
+  ● [04:50:25] Start-Sleep -Seconds 900 running
+────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                      example/model-flash-01 · 1 task(s) · /tasks

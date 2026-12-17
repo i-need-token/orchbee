@@ -13,8 +13,8 @@ use regex::{Regex, RegexBuilder};
 use serde::Deserialize;
 
 use super::{
-    Choice, Composer, Dialog, DialogKind, Draft, Efforts, Main, Menu, Mode, Model, ModelList,
-    Notice, OptionMeaning, PageRequest, Question, Queued, Reading, Screen, SubagentPage,
+    Answer, Choice, Composer, Dialog, DialogKind, Draft, Efforts, Main, Menu, Mode, Model,
+    ModelList, Notice, OptionMeaning, PageRequest, Question, Queued, Reading, Screen, SubagentPage,
     SubagentRequest, Surface,
 };
 use crate::agent_screen::Version;
@@ -35,6 +35,8 @@ const SUBAGENT: &str = "  ● Agent(";
 /// models, a blank row and the key hints, with two more rows agy keeps above the prompt box or
 /// under the hints.
 const LIST_ROWS: usize = 10;
+/// The rows of the field for an answer of one's own, which opens with its title and a blank row.
+const FIELD_ROWS: usize = 3;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -546,11 +548,18 @@ impl Recognizers {
                             .iter()
                             .map(|row| row.strip_prefix("  ").unwrap_or(row))
                             .collect();
-                        Some(kept.join("\n").trim_end().to_owned())
+                        Some(Answer {
+                            text: kept.join("\n").trim_end().to_owned(),
+                            full: (kept.get(FIELD_ROWS - 1)).is_some_and(|row| !row.is_empty()),
+                        })
                     }
                     _ => None,
                 };
+                // agy's full screen keeps the question it repeats above the form, and a blank row.
+                let field = if answer.is_some() { 0 } else { FIELD_ROWS + 2 };
+                let repeated = lines("question").len() + 1;
                 Surface::Question(Question {
+                    roomy: repeated + (block.len() - start) + field <= screen.rows.len(),
                     index: text("index")?.parse().ok()?,
                     total: text("total")?.parse().ok()?,
                     text: unwrapped(&lines("question"), usize::from(screen.columns))?,
