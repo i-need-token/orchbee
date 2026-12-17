@@ -49,7 +49,7 @@ A link carries no `href`, whatever it names. The page would follow one by ways t
 such as a drag onto the window, so choosing a link asks the owner, which opens web and mail addresses
 outside and files in tabs.
 
-Image files show from `data:` URLs, as the [image preview's](code-editor.md#image-preview) do. Images
+Image files show from `data:` URLs, as the [image preview's](code-editor.md#image-video-and-pdf-previews) do. Images
 on the web load as VS Code's preview loads them by default: over https, which tells their server who
 reads the document and when, and never over http. Desktop's page sends such a server no cookie, keeps
 none of its, and gives it no client certificate; in a browser, the browser decides. A page has one
