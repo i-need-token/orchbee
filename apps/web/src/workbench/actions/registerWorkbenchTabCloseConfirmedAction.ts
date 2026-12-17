@@ -34,6 +34,8 @@ interface RegisterWorkbenchTabCloseConfirmedActionOptions {
 const NAMED_TABS = 3;
 
 interface ShownTabs {
+	/** Whether the set holds every Tab its terminal context shows. */
+	readonly everyTab: boolean;
 	readonly tabIds: readonly string[];
 	readonly terminalContextId: string;
 	readonly titles: readonly string[];
@@ -41,6 +43,18 @@ interface ShownTabs {
 
 function closureFor({ tabIds, terminalContextId }: ShownTabs) {
 	return { tabIds, terminalContextId, type: 'tabs-close' as const };
+}
+
+/**
+ * The close question's title: the choice that closes a whole docked Area or floating window, as the
+ * TUI names it, while the Tabs are still all of it; else the Tabs.
+ */
+function closeTitle(input: WorkbenchTabSetTargetInput, tabs: ShownTabs) {
+	if (tabs.everyTab && input?.whole === 'area') return workbenchMessages.areasCloseTitle;
+	if (tabs.everyTab && input?.whole === 'floating-window') {
+		return workbenchMessages.floatingWindowCloseTitle;
+	}
+	return { ...workbenchMessages.tabCloseTitle, values: { count: tabs.tabIds.length } };
 }
 
 /**
@@ -66,9 +80,11 @@ export function registerWorkbenchTabCloseConfirmedAction({
 				: projectWorkspaceRuntime.getTerminalContext(input.terminalContextId);
 		if (input === undefined || shown === null) return null;
 		const requested = new Set(input.tabIds);
-		const tabs = shown.tabModel.getSnapshot().tabs.filter((tab) => requested.has(tab.id));
+		const every = shown.tabModel.getSnapshot().tabs;
+		const tabs = every.filter((tab) => requested.has(tab.id));
 		return tabs.length === requested.size
 			? {
+					everyTab: tabs.length === every.length,
 					tabIds: tabs.map((tab) => tab.id),
 					terminalContextId: input.terminalContextId,
 					titles: tabs.map((tab) => tab.title),
@@ -143,7 +159,7 @@ export function registerWorkbenchTabCloseConfirmedAction({
 							},
 						},
 						risk: 'destructive',
-						title: { ...workbenchMessages.tabCloseTitle, values: { count: tabs.tabIds.length } },
+						title: closeTitle(input, tabs),
 						watch: (withdraw) => authority.watchClose(closureFor(tabs), withdraw),
 					};
 				},

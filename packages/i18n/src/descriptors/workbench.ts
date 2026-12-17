@@ -2566,6 +2566,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Button in a floating window's title bar that closes the window with all its Tabs.",
 	},
+	floatingWindowCloseTitle: {
+		id: 'workbench.floating.close.title',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.close.title'],
+		description:
+			'Title of the confirmation before closing a floating window with all its Tabs, asked only where something may still run in one of them; it names the choice, as the TUI does.',
+	},
 	floatingWindowCloseCount: {
 		id: 'workbench.floating.closeCount',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.closeCount'],
@@ -2660,6 +2666,12 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.areas.close'],
 		description:
 			"Area menu row that closes every Tab of the docked Area, asking first as closing Tabs does, after which the Area leaves the layout; the layout's last Area of Tabs has none.",
+	},
+	areasCloseTitle: {
+		id: 'workbench.areas.close.title',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.close.title'],
+		description:
+			'Title of the confirmation before closing a docked Area with all its Tabs, asked only where something may still run in one of them; it names the choice, as the TUI does.',
 	},
 	areasRelocate: {
 		id: 'workbench.areas.relocate',

@@ -165,7 +165,7 @@ export function registerWorkbenchAreaLayoutActions({
 						}
 						const close = typedRuntime.execute(
 							WORKBENCH_ACTION_IDS.closeTabSet,
-							{ tabIds, terminalContextId: area.terminalContextId },
+							{ tabIds, terminalContextId: area.terminalContextId, whole: 'area' },
 							{ scope, source: context.source },
 						);
 						context.signal.addEventListener('abort', () => close.cancel(), { once: true });
