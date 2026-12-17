@@ -83,6 +83,22 @@ const ClientPanelNeighborsSchema = z
 	})
 	.readonly();
 
+const ClientAreaBeyondSchema = z
+	.strictObject({
+		terminalContextId: WorkbenchTerminalContextIdSchema,
+		tabId: WorkbenchTabIdSchema,
+		panelId: WorkbenchPanelIdSchema,
+	})
+	.readonly();
+const ClientAreasBeyondSchema = z
+	.strictObject({
+		left: ClientAreaBeyondSchema.nullable(),
+		right: ClientAreaBeyondSchema.nullable(),
+		up: ClientAreaBeyondSchema.nullable(),
+		down: ClientAreaBeyondSchema.nullable(),
+	})
+	.readonly();
+
 type CellRect = z.infer<typeof ClientCellRectSchema>;
 type PanelArea = z.infer<typeof ClientPanelAreaSchema>;
 type Direction = z.infer<typeof ClientPanelDirectionSchema>;
@@ -159,6 +175,18 @@ function neighbor(
 	}
 	return selected;
 }
+function atEdge(area: CellRect, source: CellRect, direction: Direction): boolean {
+	switch (direction) {
+		case 'left':
+			return source.x <= area.x;
+		case 'right':
+			return source.x + source.width >= area.x + area.width;
+		case 'up':
+			return source.y <= area.y;
+		case 'down':
+			return source.y + source.height >= area.y + area.height;
+	}
+}
 export const ClientPanelLayoutSchema = z
 	.strictObject({
 		terminalContextId: WorkbenchTerminalContextIdSchema,
@@ -181,6 +209,7 @@ export const ClientPanelLayoutSchema = z
 			.array(ClientSplitAreaSchema)
 			.max(WORKBENCH_MAXIMUM_PANEL_NODES_PER_CONTEXT)
 			.readonly(),
+		areasBeyond: ClientAreasBeyondSchema.optional(),
 	})
 	.superRefine((layout, context) => {
 		const reject = () =>
@@ -227,6 +256,26 @@ export const ClientPanelLayoutSchema = z
 			) {
 				reject();
 				return;
+			}
+		}
+		// An Area lies beyond a side only where the source stands at its own Area's edge.
+		const { areasBeyond } = layout;
+		if (areasBeyond !== undefined) {
+			const from = source.unzoomed;
+			for (const direction of directions) {
+				const beyond = areasBeyond[direction];
+				if (beyond === null) continue;
+				if (
+					!layout.sourceAvailable ||
+					from === null ||
+					!nonempty(from) ||
+					!atEdge(layout.area, from, direction) ||
+					beyond.terminalContextId === layout.terminalContextId ||
+					beyond.panelId === layout.sourcePanelId
+				) {
+					reject();
+					return;
+				}
 			}
 		}
 		const splitIds = new Set<string>();

@@ -293,6 +293,12 @@ pub enum ClientViewIntent {
         tab_id: WorkbenchTabId,
         panel_id: WorkbenchPanelId,
         direction: ClientPanelDirection,
+        /// Whether a move past the source's Area's edge goes on into the Area of Tabs beyond, as
+        /// the Client's keys do, instead of leaving the focus where it is. Sent only to a Server
+        /// that lists `workbench-areas`, which leaves it out of the control it delivers to a Client
+        /// that does not; omitted when false, so earlier bytes are unchanged.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        across_areas: bool,
     },
     Layout {
         terminal_context_id: WorkbenchTerminalContextId,
@@ -405,6 +411,34 @@ impl ClientViewIntent {
             tab_id: tab_id.clone(),
             panel_id: destination.clone(),
         })
+    }
+    /// Pin the Area of Tabs beyond the source's Area, `beyond`, as an exact navigation target, for a
+    /// directional intent that goes on across Areas.
+    #[must_use]
+    pub fn crossing_target(&self, beyond: &super::client_layout::ClientAreaBeyond) -> Option<Self> {
+        let Self::FocusDirection {
+            terminal_context_id,
+            panel_id,
+            across_areas: true,
+            ..
+        } = self
+        else {
+            return None;
+        };
+        (beyond.terminal_context_id != *terminal_context_id && beyond.panel_id != *panel_id).then(
+            || Self::Panel {
+                terminal_context_id: beyond.terminal_context_id.clone(),
+                tab_id: beyond.tab_id.clone(),
+                panel_id: beyond.panel_id.clone(),
+            },
+        )
+    }
+    /// Leave out what only a Client that lists `workbench-areas` reads: a directional intent then
+    /// stays in its Tab, as such a Client's keys do.
+    pub fn stay_in_area(&mut self) {
+        if let Self::FocusDirection { across_areas, .. } = self {
+            *across_areas = false;
+        }
     }
     #[must_use]
     pub fn is_single_panel_zoom_observed(
@@ -1002,13 +1036,22 @@ impl ClientViewOperation {
             }
             ClientViewControlStatus::DirectionFocused { panel_id, view } => {
                 view.validate()?;
-                if self
-                    .command
-                    .intent
-                    .directional_target(panel_id)
-                    .is_none_or(|target| {
-                        !target.is_observed(view, self.command.minimum_workbench_revision)
+                let observed = |target: Option<ClientViewIntent>| {
+                    target.is_some_and(|target| {
+                        target.is_observed(view, self.command.minimum_workbench_revision)
                     })
+                };
+                // A move that went on across Areas lands in the Area the view's selection names.
+                let crossed = view.selection.as_ref().and_then(|selection| {
+                    self.command
+                        .intent
+                        .crossing_target(&super::client_layout::ClientAreaBeyond {
+                            terminal_context_id: selection.terminal_context_id.clone(),
+                            tab_id: selection.tab_id.clone()?,
+                            panel_id: panel_id.clone(),
+                        })
+                });
+                if !observed(self.command.intent.directional_target(panel_id)) && !observed(crossed)
                 {
                     return Err(ContractError::InvalidDocument);
                 }

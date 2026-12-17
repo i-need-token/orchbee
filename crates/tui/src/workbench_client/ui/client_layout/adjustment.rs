@@ -72,6 +72,7 @@ impl WorkbenchClientUi {
             neighbors: ClientPanelNeighbors::from_panels(&source, &panels),
             panels,
             splits,
+            areas_beyond: None,
         };
         layout
             .validate()

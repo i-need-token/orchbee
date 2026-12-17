@@ -1173,6 +1173,7 @@ fn directional_receipts_validate_destination_and_survive_disconnect_without_reex
             tab_id,
             panel_id,
             direction: ClientPanelDirection::Right,
+            across_areas: false,
         };
         let submit = ClientViewAction::Submit {
             command: Box::new(command),
@@ -1459,6 +1460,7 @@ fn busy_client_delivers_panel_and_directional_focus_but_starting_refuses() {
                     tab_id,
                     panel_id,
                     direction: orchbee_workbench_protocol::ClientPanelDirection::Right,
+                    across_areas: false,
                 };
             }
             let outcome = status(execute(

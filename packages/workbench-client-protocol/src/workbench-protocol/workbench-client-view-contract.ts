@@ -335,6 +335,7 @@ const ClientViewIntentSchema = z.discriminatedUnion('kind', [
 			kind: z.literal('focus-direction'),
 			...panelTarget,
 			direction: ClientPanelDirectionSchema,
+			acrossAreas: z.boolean().optional(),
 		})
 		.readonly(),
 	z.strictObject({ kind: z.literal('layout'), ...panelTarget }).readonly(),
@@ -648,11 +649,17 @@ const ClientViewOperationSchema = z
 				selection !== null &&
 				selection.terminalContextId === intent.terminalContextId &&
 				selection.tabId === intent.tabId;
+			// A move that went on across Areas lands in the Area the view's selection names.
+			const crossed =
+				intent.acrossAreas === true &&
+				selection !== null &&
+				selection.terminalContextId !== intent.terminalContextId &&
+				selection.tabId !== null;
 			const settled = view.phase !== 'starting' && view.phase !== 'busy';
 			const valid =
 				status.kind === 'direction-focused'
 					? settled &&
-						selected &&
+						(selected || crossed) &&
 						selection !== null &&
 						selection.panelId === status.panelId &&
 						status.panelId !== intent.panelId &&

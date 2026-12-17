@@ -45,6 +45,10 @@ fn shared_client_view_corpus_has_matching_typed_json_and_frame_results() {
         "../../../schemas/workbench/v1/workbench-client-view-peek-conformance-v1.json"
     ))
     .unwrap();
+    let area_crossing: Value = serde_json::from_str(include_str!(
+        "../../../schemas/workbench/v1/workbench-client-view-area-crossing-conformance-v1.json"
+    ))
+    .unwrap();
     for corpus in [
         corpus(),
         terminal_focus,
@@ -54,6 +58,7 @@ fn shared_client_view_corpus_has_matching_typed_json_and_frame_results() {
         shown_tabs,
         workspace_view,
         peek,
+        area_crossing,
     ] {
         client_view_corpus_holds(&corpus);
     }

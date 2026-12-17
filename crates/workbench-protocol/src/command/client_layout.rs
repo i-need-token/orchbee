@@ -1,5 +1,5 @@
 //! Bounded cell geometry observed by one Client; no canonical topology or view state is mutated.
-use super::json_fields::deserialize_nullable;
+use super::json_fields::{deserialize_nullable, deserialize_present};
 use crate::{
     ContractError, MAXIMUM_PANEL_NODES_PER_CONTEXT, PanelOrientation, WorkbenchPanelId,
     WorkbenchPanelSlotId, WorkbenchRevision, WorkbenchSplitId, WorkbenchTabId,
@@ -203,6 +203,45 @@ fn neighbor(
         .map(|(_, panel)| panel.clone())
 }
 
+/// The Area of Tabs a move of the focus past one edge of the source's Area reaches, with the Panel
+/// it lands on there: the Tab the observing Client shows in that Area and that Tab's focused Panel.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ClientAreaBeyond {
+    pub terminal_context_id: WorkbenchTerminalContextId,
+    pub tab_id: WorkbenchTabId,
+    pub panel_id: WorkbenchPanelId,
+}
+
+/// For each side of the source, the Area of Tabs the observing Client's keys move the focus into
+/// past its Area's edge: the nearest beyond that edge, then the one that shares the most of it. A
+/// side is null where the source is not at its Area's edge, or no Area lies beyond it there.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ClientAreasBeyond {
+    #[serde(deserialize_with = "deserialize_nullable")]
+    pub left: Option<ClientAreaBeyond>,
+    #[serde(deserialize_with = "deserialize_nullable")]
+    pub right: Option<ClientAreaBeyond>,
+    #[serde(deserialize_with = "deserialize_nullable")]
+    pub up: Option<ClientAreaBeyond>,
+    #[serde(deserialize_with = "deserialize_nullable")]
+    pub down: Option<ClientAreaBeyond>,
+}
+
+impl ClientAreasBeyond {
+    /// Read the Area beyond one side.
+    #[must_use]
+    pub const fn get(&self, direction: ClientPanelDirection) -> Option<&ClientAreaBeyond> {
+        match direction {
+            ClientPanelDirection::Left => self.left.as_ref(),
+            ClientPanelDirection::Right => self.right.as_ref(),
+            ClientPanelDirection::Up => self.up.as_ref(),
+            ClientPanelDirection::Down => self.down.as_ref(),
+        }
+    }
+}
+
 /// A point-in-time target projection. Selection and focus describe the observing Client only.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -221,6 +260,15 @@ pub struct ClientPanelLayout {
     pub neighbors: ClientPanelNeighbors,
     pub panels: Vec<ClientPanelArea>,
     pub splits: Vec<ClientSplitArea>,
+    /// The Areas of Tabs beyond the source's Area, under `workbench-areas`. Absent where the
+    /// Client did not work them out, and in every layout a Server sends a peer that does not list
+    /// `workbench-areas`.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_present"
+    )]
+    pub areas_beyond: Option<ClientAreasBeyond>,
 }
 impl ClientPanelLayout {
     /// Read a physical terminal-area edge; hidden source geometry makes no edge claim.
@@ -304,6 +352,23 @@ impl ClientPanelLayout {
                     .any(|panel| &panel.panel_id == neighbor && panel.unzoomed.is_some())
             {
                 return Err(ContractError::InvalidDocument);
+            }
+        }
+        // An Area lies beyond a side only where the source stands at its own Area's edge.
+        if let Some(beyond) = &self.areas_beyond {
+            for direction in [
+                ClientPanelDirection::Left,
+                ClientPanelDirection::Right,
+                ClientPanelDirection::Up,
+                ClientPanelDirection::Down,
+            ] {
+                if beyond.get(direction).is_some_and(|area| {
+                    self.at_edge(direction) != Some(true)
+                        || area.terminal_context_id == self.terminal_context_id
+                        || area.panel_id == self.source_panel_id
+                }) {
+                    return Err(ContractError::InvalidDocument);
+                }
             }
         }
         let mut splits = BTreeSet::new();
