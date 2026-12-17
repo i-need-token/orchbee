@@ -435,6 +435,12 @@ profile, which Desktop's address bar and the command line do, and its cards offe
 browser, since a terminal reached over SSH names no single computer whose browser that would be.
 Its card says where the page shows, and Show in Desktop takes the person there.
 
+A Tab that is one page carries the page's title and the page's [machine mark](machines.md#machine-marks),
+and its menu, opened on it alone, offers Copy URL in place of Change machine. Closing the page, by
+its Tab while this window shows it or by its Panel, sends `content.close` and asks nothing here; a
+page that asks before it is left refuses, and the status line says to close it in Desktop, where a
+person answers the page. A Tab this window does not show, or a set of Tabs, closes as Tabs do.
+
 ### Dragging Panels
 
 While the Session serves the Area commands, a drag of a Panel's title moves the whole Panel: its

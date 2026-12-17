@@ -758,23 +758,41 @@ impl WorkbenchClientUi {
             self.set_close_busy_notice();
             return CloseRequestOutcome::Refused;
         }
-        let opened = match &request {
-            CloseRequestIntent::DrawnTabClose { tab, .. } => {
+        // A close that ends one web page, the shown Tab's or the focused Panel's, closes that page.
+        let page = match &request {
+            CloseRequestIntent::DrawnTabClose { tab, .. } => self.shown_tab_page(tab),
+            CloseRequestIntent::TabMenuClose { .. } => match menu_ids.as_deref() {
+                Some([tab]) => self.shown_tab_page(tab),
+                _ => None,
+            },
+            CloseRequestIntent::CloseSelectedTab => self
+                .state
+                .as_ref()
+                .and_then(|state| state.active())
+                .map(|active| active.key().anchor().tab_id().clone())
+                .and_then(|tab| self.shown_tab_page(&tab)),
+            CloseRequestIntent::CloseFocusedPanel => self.focused_page(),
+            CloseRequestIntent::CloseFocusedChild(_)
+            | CloseRequestIntent::CloseFocusedContent(_) => None,
+        };
+        let opened = match (&request, page) {
+            (_, Some(page)) => self.close_page(page),
+            (CloseRequestIntent::DrawnTabClose { tab, .. }, None) => {
                 self.request_close_set(std::slice::from_ref(tab)).is_some()
             }
-            CloseRequestIntent::TabMenuClose { .. } => menu_ids
+            (CloseRequestIntent::TabMenuClose { .. }, None) => menu_ids
                 .as_deref()
                 .is_some_and(|ids| self.request_close_set(ids).is_some()),
-            CloseRequestIntent::CloseSelectedTab => {
+            (CloseRequestIntent::CloseSelectedTab, None) => {
                 self.open_current_close_confirmation(false, None, None)
             }
-            CloseRequestIntent::CloseFocusedPanel => {
+            (CloseRequestIntent::CloseFocusedPanel, None) => {
                 self.open_current_close_confirmation(true, None, None)
             }
-            CloseRequestIntent::CloseFocusedChild(child) => {
+            (CloseRequestIntent::CloseFocusedChild(child), None) => {
                 self.open_current_close_confirmation(true, Some(child), None)
             }
-            CloseRequestIntent::CloseFocusedContent(content) => {
+            (CloseRequestIntent::CloseFocusedContent(content), None) => {
                 self.open_current_close_confirmation(true, None, Some(content))
             }
         };

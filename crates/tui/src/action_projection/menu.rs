@@ -511,6 +511,11 @@ impl MenuAction {
                     WORKTREE,
                 ),
             ),
+            // Shares the GUI's Copy URL of a web page; the TUI offers it on a page's Tab.
+            Self::CopyPageUrl => declared(
+                words("Copy URL", "复制网址"),
+                built_in("workbench.web-page.copy-url", C::Tab, COPY),
+            ),
             Self::ChangeMachine => declared(
                 words("Change machine", "更换机器"),
                 built_in(

@@ -46,6 +46,7 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
         N::AreaNotResized,
         N::LastDockedArea,
         N::ContentUnsaved,
+        N::PageUnsaved,
         N::TypingStopped,
         N::RenameNotRenamed,
         N::TerminalClearUnconfirmed,
@@ -247,6 +248,7 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
             | N::AreaNotResized
             | N::LastDockedArea
             | N::ContentUnsaved
+            | N::PageUnsaved
             | N::TypingStopped
             | N::RenameNotRenamed
             | N::TerminalClearUnconfirmed

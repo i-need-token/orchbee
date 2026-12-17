@@ -275,6 +275,10 @@ impl Locale {
                 "Couldn't close: unsaved changes elsewhere.",
                 "没能关闭：别处有未保存的修改。",
             )),
+            N::PageUnsaved => Some(self.say(
+                "Couldn't close: the page asks first. Use Desktop.",
+                "没能关闭：网页要先确认，请在桌面端关闭。",
+            )),
             N::TypingStopped => Some(self.say(
                 "Terminal moved. Click to type here.",
                 "终端已移走，点一下在这里输入。",
@@ -404,6 +408,10 @@ impl Locale {
             N::ContentUnsaved => say(
                 "Couldn't close it: a file has unsaved changes in another window.",
                 "没能关闭：有文件在另一个窗口里有未保存的修改。",
+            ),
+            N::PageUnsaved => say(
+                "Couldn't close the page: it asks before you leave it. Close it in Desktop.",
+                "没能关闭网页：它要求离开前确认，请在桌面端关闭。",
             ),
             N::TypingStopped => say(
                 "The terminal you were typing in moved. Click to type here.",
