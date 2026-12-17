@@ -11,18 +11,30 @@
 //!   directory, so `/new` and `/resume` move to the conversation they open once it is written to;
 //!   before the first message there is none.
 //! - Antigravity: `brain/<id>/.system_generated/logs/transcript_full.jsonl`, else the shorter
-//!   `transcript.jsonl` beside it, of the conversation whose presence lock the run created, or whose
-//!   transcript it wrote among the latest 256 conversations, last while it is the only run of
-//!   Antigravity, else of the one its session store names for the directory. Antigravity creates a conversation's lock when the conversation
-//!   starts, at its first message or at once on `/clear` and `/fork`, and never removes it; it writes
-//!   the transcript at each message, also after `/resume` returns to an older conversation; and it
-//!   updates the session store only at a first message, a `/fork` and its exit.
+//!   `transcript.jsonl` beside it, of the conversation the run holds open. Antigravity creates a
+//!   conversation's presence lock, `presence/<id>.lock`, when the conversation starts, at its first
+//!   message or at once on `/clear` and `/fork`, a subagent's too, never removes or writes it, and
+//!   holds it open and locked while it runs that conversation, also after `/resume` returns to an
+//!   older one; it updates its session store only at a first message, a `/fork` and its exit. Every
+//!   Antigravity process of the account shares these folders. On macOS and Linux the conversation
+//!   is the one whose lock the run's processes hold open. Windows offers no read here of which
+//!   process holds a file, so there a lock counts as held while another handle's lock keeps it
+//!   from being read, among the 256 conversations that started last. No held lock means no run has
+//!   started one; otherwise a conversation is named only while every Antigravity process this
+//!   account runs belongs to a run of Antigravity this Server published. While the run is the only
+//!   one, every held lock is its own, and its conversation's was created first; else it is the
+//!   conversation the session store names for the run's directory, created since the run started,
+//!   while its lock is held, and a run without one has not started only while such conversations
+//!   of the other runs hold every held lock. A lock created before the run started tells nothing,
+//!   since `/resume` holds an older lock again.
 
 use super::super::RunProbe;
 use super::{
-    claude, created, directories_since, leading_lines, listed, modified, same_directory,
-    session_stores, since, text, unix_milliseconds,
+    claude, directories_since, leading_lines, listed, modified, same_directory, since, text,
+    unix_milliseconds,
 };
+#[cfg(windows)]
+use super::{created, session_stores};
 use orchbee_server::AgentResumeProvider;
 use orchbee_workbench_protocol::{
     AgentConversation, AgentConversationAbsence as Absence, AgentConversationProvider as Provider,
@@ -33,10 +45,14 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[cfg(test)]
+mod tests;
+
 /// Codex records whose leading line one lease remembers before it forgets them all.
 const MAXIMUM_REMEMBERED: usize = 1_024;
-/// The Antigravity conversations, those that started last, whose transcripts are checked for the
-/// run's writes: a person returns with `/resume` to one of the latest.
+/// The Antigravity conversations, those that started last, whose presence locks are read on
+/// Windows: a person returns with `/resume` to one of the latest.
+#[cfg(windows)]
 const MAXIMUM_RESUMABLE: usize = 256;
 
 /// What one conversation stream keeps between two locations: the thread each Codex record's leading
@@ -57,8 +73,15 @@ struct CodexThread {
 #[derive(Clone, Debug)]
 pub(crate) struct ConversationRun {
     pub(crate) probe: RunProbe,
-    /// No other published run of the same provider exists, so a file it creates is this run's.
-    pub(crate) alone: bool,
+    /// The other runs of the same provider this Server published.
+    #[cfg_attr(
+        not(any(windows, test)),
+        expect(
+            dead_code,
+            reason = "only Windows weighs other runs; elsewhere a run's own open files name its record"
+        )
+    )]
+    pub(crate) others: Vec<RunProbe>,
 }
 
 /// The record `run` writes now, or why none is named.
@@ -211,28 +234,172 @@ fn codex_thread(path: &Path) -> Option<CodexThread> {
 }
 
 fn antigravity(home: &Path, run: &ConversationRun) -> AgentConversation {
-    let (directory, started) = match store_probe(&run.probe) {
-        Ok(found) => found,
+    let root = home.join(".gemini").join("antigravity-cli");
+    let id = match antigravity_conversation(home, &root, run) {
+        Ok(id) => id,
         Err(reason) => return absent(reason),
     };
-    let root = home.join(".gemini").join("antigravity-cli");
-    let brain = root.join("brain");
-    let held = run
-        .alone
-        .then(|| last_held(&root.join("presence"), &brain, started))
-        .flatten();
-    let stored = || {
-        session_stores::read(home, AgentResumeProvider::Antigravity, directory, started)
-            .map(|session| session.session_id().to_owned())
-    };
-    let Some(id) = held.or_else(stored) else {
-        return absent(Absence::NotStarted);
-    };
-    let folder = brain.join(&id);
+    let folder = root.join("brain").join(&id);
     match antigravity_transcripts(&folder).find(|record| record.is_file()) {
         Some(record) => located(Provider::Antigravity, &id, &record, Some(&folder)),
         None => absent(Absence::NotStarted),
     }
+}
+
+/// The conversation whose presence lock the run's processes hold open.
+#[cfg(unix)]
+fn antigravity_conversation(
+    _home: &Path,
+    root: &Path,
+    run: &ConversationRun,
+) -> Result<String, Absence> {
+    let mut held =
+        super::run_tables::antigravity_held(&root.join("presence"), &run.probe.processes)
+            .ok_or(Absence::NotFound)?;
+    held.sort_unstable();
+    held.dedup();
+    match held.as_slice() {
+        [] => Err(Absence::NotStarted),
+        [id] => Ok(id.clone()),
+        _ => Err(Absence::NotFound),
+    }
+}
+
+/// The conversation the run holds open, by [`held_conversation`].
+#[cfg(windows)]
+fn antigravity_conversation(
+    home: &Path,
+    root: &Path,
+    run: &ConversationRun,
+) -> Result<String, Absence> {
+    if run.probe.shared_directory {
+        return Err(Absence::SharedDirectory);
+    }
+    let held = held_locks(&root.join("presence"));
+    let running = orchbee_local_runtime::processes_running(antigravity_program);
+    held_conversation(run, &held, running.as_deref(), |probe| {
+        let (directory, started) = store_probe(probe).ok()?;
+        session_stores::read(home, AgentResumeProvider::Antigravity, directory, started)
+            .map(|session| session.session_id().to_owned())
+    })
+}
+
+/// The conversation `run` holds open, from one read of Windows' evidence: each held presence lock's
+/// conversation with when the lock was created, every Antigravity process running as its ID and,
+/// when it could be opened, its creation time, if the process list was read, and the conversation
+/// the session store names for a run's directory, created since that run started, through
+/// `stored`.
+#[cfg(any(windows, test))]
+fn held_conversation(
+    run: &ConversationRun,
+    held: &[(u64, String)],
+    running: Option<&[(u32, Option<u64>)]>,
+    stored: impl Fn(&RunProbe) -> Option<String>,
+) -> Result<String, Absence> {
+    if held.is_empty() {
+        return Err(Absence::NotStarted);
+    }
+    let published = |&(pid, created): &(u32, Option<u64>)| {
+        std::iter::once(&run.probe)
+            .chain(&run.others)
+            .flat_map(|probe| &probe.processes)
+            .any(|process| process.pid == pid && Some(process.created) == created)
+    };
+    // A process outside these runs may hold any of the locks, this run's own in its place.
+    if !running.ok_or(Absence::NotFound)?.iter().all(published) {
+        return Err(Absence::NotFound);
+    }
+    if run.others.is_empty() {
+        return held
+            .iter()
+            .min_by_key(|(created, _)| *created)
+            .map(|(_, id)| id.clone())
+            .ok_or(Absence::NotStarted);
+    }
+    let holds = |id: &String| held.iter().any(|(_, held)| held == id);
+    if let Some(id) = stored(&run.probe).filter(holds) {
+        return Ok(id);
+    }
+    let theirs: Vec<String> = run
+        .others
+        .iter()
+        .filter_map(&stored)
+        .filter(holds)
+        .collect();
+    if held.iter().all(|(_, id)| theirs.contains(id)) {
+        Err(Absence::NotStarted)
+    } else {
+        Err(Absence::NotFound)
+    }
+}
+
+/// Whether a program file is Antigravity's by its name, as the Host's process identity reads it.
+#[cfg(windows)]
+fn antigravity_program(name: &str) -> bool {
+    use orchbee_agent_observation_protocol::{
+        AgentProcessRecognition as Recognition, AgentReportProvider as Provider,
+        classify_agent_process,
+    };
+    matches!(
+        classify_agent_process(Some(name), None),
+        Recognition::Interactive {
+            provider: Provider::Antigravity,
+            ..
+        } | Recognition::Noninteractive {
+            provider: Provider::Antigravity,
+            ..
+        } | Recognition::Unresolved {
+            provider: Some(Provider::Antigravity),
+            ..
+        }
+    )
+}
+
+/// The conversations, among the [`MAXIMUM_RESUMABLE`] that started last, whose presence lock a
+/// process holds locked now, each with when its lock was created.
+#[cfg(windows)]
+fn held_locks(presence: &Path) -> Vec<(u64, String)> {
+    let mut locks: Vec<_> = listed(presence)
+        .into_iter()
+        .filter_map(|(name, path, metadata)| {
+            let id = name.strip_suffix(".lock")?;
+            if !metadata.is_file()
+                || orchbee_server::RetainedAgentSession::new(AgentResumeProvider::Antigravity, id)
+                    .is_none()
+            {
+                return None;
+            }
+            Some((created(&metadata)?, id.to_owned(), path))
+        })
+        .collect();
+    locks.sort_unstable_by_key(|(made, _, _)| std::cmp::Reverse(*made));
+    locks
+        .into_iter()
+        .take(MAXIMUM_RESUMABLE)
+        .filter(|(_, _, path)| locked(path))
+        .map(|(made, id, _)| (made, id))
+        .collect()
+}
+
+/// Whether another handle holds `file` locked, so its first byte cannot be read. The file is opened
+/// for reading only, sharing every access, so the holder's own opens and writes go on.
+#[cfg(windows)]
+fn locked(file: &Path) -> bool {
+    use std::io::Read;
+    use std::os::windows::fs::OpenOptionsExt;
+    /// `FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE`.
+    const SHARE_ALL: u32 = 0x7;
+    /// `ERROR_LOCK_VIOLATION`.
+    const LOCK_VIOLATION: i32 = 33;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(SHARE_ALL)
+        .open(file)
+        .is_ok_and(|mut opened| {
+            opened
+                .read(&mut [0; 1])
+                .is_err_and(|error| error.raw_os_error() == Some(LOCK_VIOLATION))
+        })
 }
 
 /// An Antigravity conversation's transcripts, the full one first.
@@ -241,34 +408,4 @@ fn antigravity_transcripts(folder: &Path) -> impl Iterator<Item = PathBuf> {
     ["transcript_full.jsonl", "transcript.jsonl"]
         .into_iter()
         .map(move |name| logs.join(name))
-}
-
-/// The conversation where the run acted last, at or after `started`, among the
-/// [`MAXIMUM_RESUMABLE`] that started last: the one whose presence lock it created, at a first
-/// message, a `/clear` or a `/fork`, or whose transcript it wrote, which a conversation `/resume`
-/// returned to shows only from its next message on.
-fn last_held(presence: &Path, brain: &Path, started: u64) -> Option<String> {
-    let mut locks: Vec<_> = listed(presence)
-        .into_iter()
-        .filter_map(|(name, _, metadata)| {
-            let id = name.strip_suffix(".lock")?;
-            let valid = metadata.is_file()
-                && orchbee_server::RetainedAgentSession::new(AgentResumeProvider::Antigravity, id)
-                    .is_some();
-            valid.then(|| (created(&metadata), id.to_owned()))
-        })
-        .collect();
-    locks.sort_unstable_by_key(|(made, _)| std::cmp::Reverse(*made));
-    locks
-        .into_iter()
-        .take(MAXIMUM_RESUMABLE)
-        .filter_map(|(made, id)| {
-            let made = made.filter(|made| since(*made, started));
-            let written = antigravity_transcripts(&brain.join(&id))
-                .find_map(|record| modified(&std::fs::metadata(record).ok()?))
-                .filter(|written| since(*written, started));
-            Some((made.max(written)?, id))
-        })
-        .max_by_key(|(last, _)| *last)
-        .map(|(_, id)| id)
 }

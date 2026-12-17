@@ -217,17 +217,31 @@ fn antigravity(home: &Path, processes: &[RunAnchor]) -> Option<RetainedAgentSess
         .join("antigravity-cli")
         .join("presence");
     sole(
-        processes
+        antigravity_held(&presence, processes)?
             .iter()
-            .filter_map(|process| {
-                orchbee_local_runtime::open_files_in((process.pid, process.created), &presence)
-            })
-            .flatten()
-            .filter_map(|name| {
-                let id = name.to_str()?.strip_suffix(".lock")?;
-                session(AgentResumeProvider::Antigravity, id)
-            }),
+            .filter_map(|id| session(AgentResumeProvider::Antigravity, id)),
     )
+}
+
+/// The conversations whose presence lock in `presence` one of `processes` holds open: none when no
+/// process's open files could be read.
+#[cfg(unix)]
+pub(super) fn antigravity_held(presence: &Path, processes: &[RunAnchor]) -> Option<Vec<String>> {
+    let mut read = false;
+    let mut held = Vec::new();
+    for process in processes {
+        let Some(names) =
+            orchbee_local_runtime::open_files_in((process.pid, process.created), presence)
+        else {
+            continue;
+        };
+        read = true;
+        held.extend(names.iter().filter_map(|name| {
+            let id = name.to_str()?.strip_suffix(".lock")?;
+            session(AgentResumeProvider::Antigravity, id).map(|_| id.to_owned())
+        }));
+    }
+    read.then_some(held)
 }
 
 /// Oh My Pi holds the transcript of the session it writes open from the session's first write until

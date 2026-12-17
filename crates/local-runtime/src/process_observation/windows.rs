@@ -48,6 +48,24 @@ pub fn running_program(process: (u32, u64)) -> Option<std::path::PathBuf> {
         .map(std::path::PathBuf::from)
 }
 
+/// Every process in the system's process list whose program file name `program` accepts, as its ID
+/// and, when this account could open it, its creation time: none when the list cannot be read. A
+/// process another account runs, or one that ended during the read, has no creation time.
+#[must_use]
+pub fn processes_running(program: impl Fn(&str) -> bool) -> Option<Vec<(u32, Option<u64>)>> {
+    let mut processes =
+        HPROCESSLIST::CreateToolhelp32Snapshot(co::TH32CS::SNAPPROCESS, None).ok()?;
+    let mut found = Vec::new();
+    for process in processes.iter_processes() {
+        let process = process.ok()?;
+        if program(&process.szExeFile()) {
+            let id = process.th32ProcessID;
+            found.push((id, live_process(id).map(|(_, created)| created)));
+        }
+    }
+    Some(found)
+}
+
 pub(crate) struct ProcessSnapshot {
     observations: [ProcessObservation; ROLES.len()],
     // Retaining the opened objects keeps each observation tied to the queried process.
