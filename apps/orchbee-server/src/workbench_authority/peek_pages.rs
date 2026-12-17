@@ -30,6 +30,11 @@ impl PeekPages {
         self.0.contains_key(content_id)
     }
 
+    /// The Peek page `content_id`.
+    pub(super) fn get(&self, content_id: &WorkbenchContentId) -> Option<&PeekPage> {
+        self.0.get(content_id)
+    }
+
     /// The title the Peek page `content_id` shows.
     pub(super) fn title(&self, content_id: &WorkbenchContentId) -> Option<&WebContentTitle> {
         self.0.get(content_id).map(|peek| &peek.title)

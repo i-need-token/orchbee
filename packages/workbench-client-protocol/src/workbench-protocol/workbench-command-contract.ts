@@ -956,7 +956,8 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 			profile: WorkbenchWebContentProfileChoiceSchema,
 			url: WorkbenchWebContentUrlSchema.optional(),
 			opener: WorkbenchWebContentOpenerSchema.optional(),
-			// The Peek page a window shows, which enters the layout under its identity.
+			// The Peek page a window shows, which enters the layout under its identity, on its own machine
+			// and with its own profile, whatever `machine` and `profile` name.
 			adopt: WorkbenchContentIdSchema.optional(),
 			destination: WorkbenchWebOpenDestinationSchema,
 		})

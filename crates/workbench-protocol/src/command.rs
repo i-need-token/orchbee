@@ -1197,9 +1197,10 @@ pub enum WorkbenchAction {
     LaunchProfileDelete { selector: LaunchProfileSelector },
     /// Open a web page in a Workspace: a new page at `url`, or a blank one without it, or, with
     /// `adopt`, the page a Desktop window shows as its Peek, which enters the layout under its
-    /// identity. A page of the Workspace already showing `url` on the same machine and profile in
-    /// the Area the new one would join is shown again instead, without loading. Sent only to a
-    /// Server that lists `workbench-web-pages`.
+    /// identity, on the machine it runs on and with the profile it uses, its Temporary instance
+    /// included, whatever `machine` and `profile` name. A page of the Workspace already showing
+    /// `url` on the same machine and profile in the Area the new one would join is shown again
+    /// instead, without loading. Sent only to a Server that lists `workbench-web-pages`.
     #[serde(rename = "content.web.open")]
     WebContentOpen {
         workspace_id: WorkbenchWorkspaceId,
