@@ -5,7 +5,7 @@
 //! rules.
 mod surface;
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::num::{NonZeroU16, NonZeroU32, NonZeroU64};
 use std::ops::Range;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
@@ -30,6 +30,7 @@ use crate::agent_interface::{
     drive,
 };
 use crate::session_coordinator::{HostAgentRun, ProcessObservationTarget};
+use crate::terminal_coordinator::BindingViewerTarget;
 use crate::worker_obcn_carrier::{WorkerOperationResult, WorkerRequestError, WorkerRequestHandle};
 pub(crate) use surface::InterfaceStream;
 
@@ -38,19 +39,31 @@ const STEP_TIME: Duration = Duration::from_secs(5);
 /// The wait between two reads of the same step.
 const READ_PAUSE: Duration = Duration::from_millis(60);
 
-/// The bundled recognizers, the terminals an intent is under way in, and those whose interface
-/// a stream reads.
+/// The bundled recognizers, the terminals an intent is under way in, each with whether a
+/// Client's input has reached it since, and those whose interface a stream reads.
 #[derive(Default)]
 pub(super) struct AgentInterfaces {
     recognizers: OnceLock<Option<Recognizers>>,
-    running: Mutex<BTreeSet<[u8; 16]>>,
+    running: Mutex<BTreeMap<[u8; 16], bool>>,
     surfaces: Arc<surface::Surfaces>,
 }
 
 /// One terminal's claim to an intent, released when dropped.
 struct Claim<'a> {
-    running: &'a Mutex<BTreeSet<[u8; 16]>>,
+    running: &'a Mutex<BTreeMap<[u8; 16], bool>>,
     terminal: [u8; 16],
+}
+
+impl Claim<'_> {
+    /// Whether a Client's input reached the terminal since the claim.
+    fn input_arrived(&self) -> bool {
+        self.running
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&self.terminal)
+            .copied()
+            .unwrap_or(false)
+    }
 }
 
 impl Drop for Claim<'_> {
@@ -71,8 +84,12 @@ impl AgentInterfaces {
 
     /// The claim to `terminal`; none while another intent is under way there.
     fn claim(&self, terminal: [u8; 16]) -> Option<Claim<'_>> {
-        let inserted = self.running.lock().ok()?.insert(terminal);
-        inserted.then_some(Claim {
+        let mut running = self.running.lock().ok()?;
+        if running.contains_key(&terminal) {
+            return None;
+        }
+        running.insert(terminal, false);
+        Some(Claim {
             running: &self.running,
             terminal,
         })
@@ -318,6 +335,20 @@ fn result(outcome: Outcome, steps: usize) -> AgentInterfaceResult {
 }
 
 impl LocalTerminalService {
+    /// A Client's typing, paste or send reached `target`: an intent under way there names the
+    /// stop it causes `person-typed`.
+    pub(super) fn note_interface_input(&self, target: BindingViewerTarget) {
+        if let Some(arrived) = self
+            .agent_interfaces
+            .running
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get_mut(&target.terminal_id.as_bytes())
+        {
+            *arrived = true;
+        }
+    }
+
     /// The terminal the Presentation shows, while it is still the one `expected` names, and the
     /// carrier of the Worker that serves it now.
     fn interface_target(
@@ -381,7 +412,7 @@ impl LocalTerminalService {
             .claim(target.target.terminal_id.as_bytes())
         {
             None => script.stopped(Stop::Busy),
-            Some(_claim) => {
+            Some(claim) => {
                 let mut terminal = HostTerminal {
                     service: self,
                     target,
@@ -391,7 +422,14 @@ impl LocalTerminalService {
                 };
                 // agy names no version on its screen, so every recognizer without an upper bound
                 // applies.
-                drive(script, recognizers, None, &mut terminal)
+                let outcome = drive(script, recognizers, None, &mut terminal);
+                // What a person types shows on the screen before the next key is decided, so the
+                // script sees only a changed screen.
+                if claim.input_arrived() {
+                    outcome.after_input()
+                } else {
+                    outcome
+                }
             }
         };
         Ok(PanelAgentOutcome::InterfaceActed {

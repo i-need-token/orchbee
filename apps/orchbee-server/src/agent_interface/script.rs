@@ -87,6 +87,34 @@ pub(crate) enum Outcome {
     Unknown { step: usize, reason: Stop },
 }
 
+impl Outcome {
+    /// The outcome when someone else's input reached the terminal while the script ran: a stop
+    /// that a changed screen explains is theirs. A screen no recognizer reads still hands the
+    /// terminal over.
+    pub(crate) fn after_input(self) -> Self {
+        let theirs = |reason| match reason {
+            Stop::StateChanged | Stop::DraftPresent | Stop::NoEffect => Stop::PersonTyped,
+            reason => reason,
+        };
+        match self {
+            Self::Refused {
+                step,
+                typed,
+                reason,
+            } => Self::Refused {
+                step,
+                typed,
+                reason: theirs(reason),
+            },
+            Self::Unknown { step, reason } => Self::Unknown {
+                step,
+                reason: theirs(reason),
+            },
+            confirmed @ Self::Confirmed { .. } => confirmed,
+        }
+    }
+}
+
 /// What to do next.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Next {

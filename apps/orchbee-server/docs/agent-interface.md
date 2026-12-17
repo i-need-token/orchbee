@@ -47,6 +47,10 @@ as a usage row, so the Agent's own animation does not refuse it.
   as `state-changed`, before any later key.
 - A refused gate is read before a retry: a person's input ends the intent as `person-typed`; a
   changed screen is read again and decided again, a bounded number of times.
+- What a person types shows on the screen before the next key is decided, so the runner usually
+  finds only a changed screen. When a Client's typing, paste or send reached the terminal while
+  the intent ran, a stop for a changed screen, a draft or a missing effect is named
+  `person-typed`; a screen no recognizer reads still ends it as `unknown-screen`.
 - One intent runs on a terminal at a time; a second one answers `busy` without a key, because
   two scripts would each gate on a screen the other is changing.
 - The runner never waits longer than a few seconds on one step, and the whole intent is bounded by
