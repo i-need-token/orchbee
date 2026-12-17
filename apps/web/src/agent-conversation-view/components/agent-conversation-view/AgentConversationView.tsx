@@ -18,6 +18,7 @@ import type { MarkdownMessagePorts } from '../../../markdown-preview';
 import type {
 	AgentConversationViewPorts,
 	ConversationFeed,
+	ConversationFocusRequest,
 	ConversationRevealRequest,
 	ConversationTrail,
 } from '../../agent-conversation-view-ports';
@@ -62,6 +63,7 @@ import { useConversationAnnouncement } from './hooks/useConversationAnnouncement
 import { useConversationFind } from './hooks/useConversationFind';
 import { useConversationJumps } from './hooks/useConversationJumps';
 import { useConversationRows } from './hooks/useConversationRows';
+import { useConversationSwitches } from './hooks/useConversationSwitches';
 import { useConversationViewport } from './hooks/useConversationViewport';
 import { useFileMenu } from './hooks/useFileMenu';
 import { useHoverless } from './hooks/useHoverless';
@@ -98,10 +100,10 @@ export interface AgentConversationViewProps {
 	 */
 	readonly input?: ReactNode | undefined;
 	/**
-	 * Gives the conversation the keys, without scrolling: each number larger than the last asks
-	 * again. Absent where only the person's own presses move focus into it.
+	 * Gives the conversation the keys, without scrolling: each new object asks again. Absent, or null
+	 * until one does, where only the person's own presses move focus into it.
 	 */
-	readonly focusRequest?: number | undefined;
+	readonly focusRequest?: ConversationFocusRequest | null | undefined;
 	/** The Agent's terminal shown in the dock, for what the view cannot show or to type in; null for none. */
 	readonly island?: ConversationIsland | null | undefined;
 }
@@ -163,7 +165,7 @@ interface ViewState {
  */
 export function AgentConversationView({
 	feed,
-	focusRequest = 0,
+	focusRequest = null,
 	hoverless,
 	input,
 	island = null,
@@ -215,12 +217,15 @@ export function AgentConversationView({
 		const list = listReference.current;
 		return list === null ? undefined : state.feed.attach(list);
 	}, [state.feed]);
-	const focusedFor = useRef(0);
+	const dock = useRef<ConversationDockHandle>(null);
 	useEffect(() => {
-		if (focusRequest <= focusedFor.current) return;
-		focusedFor.current = focusRequest;
+		if (focusRequest === null) return;
+		if (focusRequest.target === 'input' && dock.current?.focusInput() === true) return;
 		listReference.current?.focus({ preventScroll: true });
 	}, [focusRequest]);
+	useEffect(() => {
+		if (revealRequest !== null) listReference.current?.focus({ preventScroll: true });
+	}, [revealRequest]);
 	useLayoutEffect(() => clock.show(onScreen), [clock, onScreen]);
 	const view = useConversationViewport(listReference, viewport, rows);
 	useAutoOpenHolds(disclosure, viewport);
@@ -371,7 +376,15 @@ export function AgentConversationView({
 		}),
 		[clock, feed.now, followEndAfterSending, latestConversation, outbox, ports],
 	);
-	const dock = useRef<ConversationDockHandle>(null);
+	const noteFailure = useMemoizedFn((said: string, reason: string | null) =>
+		dock.current?.noteFailure(said, reason),
+	);
+	const switches = useConversationSwitches(
+		feed.actions,
+		snapshot,
+		island?.kind === 'picking',
+		noteFailure,
+	);
 	// The view's shortcuts act wherever focus is inside it; a key the view has nothing to do for is
 	// left to the element that has focus, as Alt+Backspace to a text box while the Agent is idle, or
 	// the arrows a text box moves its caret with.
@@ -465,6 +478,7 @@ export function AgentConversationView({
 				conversation={conversation}
 				findOpen={find.open}
 				platform={ports.shortcutPlatform}
+				switches={switches}
 				switchToTerminal={switchToTerminal}
 				touch={touch}
 				trail={trail}
@@ -477,7 +491,7 @@ export function AgentConversationView({
 			<div className={styles['body']}>
 				{list}
 				{conversation.entries.length === 0 && shown.placeholderHeight === null ? (
-					<EmptyConversation source={conversation.source} />
+					<EmptyConversation previous={switches.previous} source={conversation.source} />
 				) : null}
 				{find.open ? <FindBar find={find} /> : null}
 				{jumps.canGoBack || !view.followsEnd ? (
@@ -502,6 +516,7 @@ export function AgentConversationView({
 					island={island}
 					revealItem={revealItem}
 					snapshot={snapshot}
+					switches={switches}
 				/>
 			</ConversationViewContext>
 		</div>

@@ -4,6 +4,7 @@ export type {
 	ConversationActions,
 	ConversationAttachResult,
 	ConversationFeed,
+	ConversationFocusRequest,
 	ConversationOrigin,
 	ConversationOutgoingMessage,
 	ConversationRevealRequest,

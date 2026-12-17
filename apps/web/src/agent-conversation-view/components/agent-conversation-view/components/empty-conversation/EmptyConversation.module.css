@@ -1,5 +1,6 @@
-/* In the middle of the list's room: the Agent's mark above one muted line. It takes no pointer, so
-   the list under it scrolls and takes clicks as it would without it. */
+/* In the middle of the list's room: the Agent's mark above one muted line, and the way back under
+   it. Only that way takes the pointer, so the list under the rest scrolls and takes clicks as it
+   would without it. */
 .root {
 	position: absolute;
 	inset: 0;
@@ -23,4 +24,8 @@
 
 .words {
 	margin: 0;
+}
+
+.back {
+	pointer-events: auto;
 }

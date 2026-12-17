@@ -7,10 +7,12 @@ export {
 export {
 	COMPACT_COMMAND,
 	CONVERSATION_LIMITS,
+	EARLIER_CONVERSATIONS_COMMAND,
 	filePlaces,
 	itemLocation,
 	latestSteps,
 	measureKeyOf,
+	NEW_CONVERSATION_COMMAND,
 	startedSubagents,
 	subagentSiblings,
 	textAtHand,

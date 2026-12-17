@@ -1,7 +1,8 @@
 /* The Agent's terminal in a raised box at the top of the dock, with the yellow bar of what waits for
    the person while it came by itself: three fifths of the view's height at most, and about as many
-   rows of the terminal as an approval's box would take, fewer for the one the person opened to type
-   in, which shows the end of the terminal where the Agent's own input box is. */
+   rows of the terminal as an approval's box would take, more for a list to pick from, and fewer for
+   the one the person opened to type in, which shows the end of the terminal where the Agent's own
+   input box is. */
 .card {
 	display: flex;
 	flex-direction: column;
@@ -51,6 +52,10 @@
 
 .card[data-kind='waiting'] .screen {
 	block-size: 13lh;
+}
+
+.card[data-kind='picking'] .screen {
+	block-size: 18lh;
 }
 
 .card[data-kind='typing'] .screen {

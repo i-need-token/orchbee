@@ -1,9 +1,16 @@
 import type { AgentConversationNavigationMessageId } from '../en-US';
 
 export const zhCNAgentConversationNavigationMessages = {
+	'agentConversationNavigation.action.held': '{action}（{reason}）',
 	'agentConversationNavigation.announce.error': '出错了：{text}',
 	'agentConversationNavigation.announce.turnEnded': '这一轮结束了',
 	'agentConversationNavigation.backToPlace': '回到刚才的位置',
+	'agentConversationNavigation.conversation.earlier': '打开以前的对话',
+	'agentConversationNavigation.conversation.earlierFailed': '没能打开以前的对话',
+	'agentConversationNavigation.conversation.new': '新对话',
+	'agentConversationNavigation.conversation.newFailed': '没能开始新对话',
+	'agentConversationNavigation.conversation.previous': '回到刚才的对话',
+	'agentConversationNavigation.conversation.previousFailed': '没能回到刚才的对话',
 	'agentConversationNavigation.empty': '给它发第一条消息',
 	'agentConversationNavigation.file.copyPath': '复制路径',
 	'agentConversationNavigation.file.open': '打开',
@@ -26,6 +33,11 @@ export const zhCNAgentConversationNavigationMessages = {
 	'agentConversationNavigation.status.disconnected': '已断开',
 	'agentConversationNavigation.status.ended': '已结束',
 	'agentConversationNavigation.step.running': '进行中',
+	'agentConversationNavigation.switch.afterQueue': '有消息在排队，发完才能换对话',
+	'agentConversationNavigation.switch.afterSubagents': '子 Agent 做完后才能换对话',
+	'agentConversationNavigation.switch.afterTurn': '这一轮结束后才能换对话',
+	'agentConversationNavigation.switch.alreadyNew': '这已经是新对话',
+	'agentConversationNavigation.switch.underWay': '正在换对话……',
 	'agentConversationNavigation.switchToTerminal': '切到终端',
 	'agentConversationNavigation.title.new': '新对话',
 } as const satisfies Readonly<Record<AgentConversationNavigationMessageId, string>>;

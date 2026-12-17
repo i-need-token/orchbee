@@ -1,4 +1,5 @@
 import type {
+	AgentConversation,
 	ConversationActivity,
 	ConversationAttachment,
 	ConversationControl,
@@ -352,6 +353,26 @@ export function scenarioCompact(stage: ScenarioStage): ConversationActions['comp
 			}),
 		);
 		return stage.reply(CONFIRM_MS, DONE);
+	};
+}
+
+/**
+ * Goes to a conversation with nothing in it yet and from there back to `previous`, each once a moment
+ * has passed, and does not open the Agent's list of its earlier ones, as its terminal is not there.
+ */
+export function scenarioConversations(
+	stage: ScenarioStage,
+	previous: AgentConversation,
+): Pick<ConversationActions, 'newConversation' | 'openConversations' | 'previousConversation'> {
+	const goTo = (conversation: AgentConversation) => (): Promise<ConversationActionResult> => {
+		stage.after(CONFIRM_MS, () => stage.update((snapshot) => ({ ...snapshot, conversation })));
+		return stage.reply(CONFIRM_MS, DONE);
+	};
+	return {
+		newConversation: goTo({ ...previous, entries: [], title: null }),
+		openConversations: () =>
+			stage.reply(CONFIRM_MS, { kind: 'failed', reason: 'The terminal did not react' }),
+		previousConversation: goTo(previous),
 	};
 }
 

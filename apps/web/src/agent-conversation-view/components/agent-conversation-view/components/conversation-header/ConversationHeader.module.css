@@ -47,6 +47,42 @@
 	gap: var(--ob-ref-space-0-5);
 }
 
+/* The menu that holds the actions where a narrow view leaves the title no room beside them, and
+   always where nothing can hover. */
+.menu {
+	display: none;
+	flex: none;
+}
+
+.menu[data-always] {
+	display: flex;
+}
+
+@container (max-inline-size: 24rem) {
+	.actions {
+		display: none;
+	}
+
+	.menu {
+		display: flex;
+	}
+}
+
+.button[aria-disabled='true'] {
+	background: none;
+	color: var(--ob-sys-color-icon-disabled);
+}
+
+/* Why the rows above cannot run, under their names rather than their icons. */
+.held {
+	margin: 0;
+	padding: 0 var(--ob-ref-space-1-5) var(--ob-ref-space-1)
+		calc(var(--ob-ref-space-1-5) * 2 + var(--ob-ref-size-icon-md));
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	overflow-wrap: anywhere;
+}
+
 .facts {
 	gap: var(--ob-ref-space-3);
 	block-size: var(--ob-ref-size-control-2xs);

@@ -10,6 +10,10 @@ const message = createMessageDescriptorFactory(enUSAgentConversationNavigationMe
  * person's messages and back, a file's actions, and what a screen reader is told as it goes on.
  */
 export const agentConversationNavigationMessages = defineMessages({
+	actionHeld: message(
+		'agentConversationNavigation.action.held',
+		'Tooltip and accessible name of a greyed header button: {action} is what it does, {reason} why it cannot be used now.',
+	),
 	announceError: message(
 		'agentConversationNavigation.announce.error',
 		'What a screen reader announces when the Agent reports an error; {text} is the error in its words.',
@@ -21,6 +25,14 @@ export const agentConversationNavigationMessages = defineMessages({
 	backToPlace: message(
 		'agentConversationNavigation.backToPlace',
 		'Button beside the one back to the latest, after a jump: scrolls back to what the person was reading before it.',
+	),
+	earlierConversation: message(
+		'agentConversationNavigation.conversation.earlier',
+		'Header button: opens the Agent’s own list of its earlier conversations in its terminal, shown inside the conversation, where the person picks one.',
+	),
+	earlierConversationFailed: message(
+		'agentConversationNavigation.conversation.earlierFailed',
+		'Note above the input box when the Agent’s list of its earlier conversations did not open; the reason follows it.',
 	),
 	empty: message(
 		'agentConversationNavigation.empty',
@@ -86,6 +98,22 @@ export const agentConversationNavigationMessages = defineMessages({
 		'agentConversationNavigation.message.previous',
 		'Header button and shortcut name: scrolls to the person’s message before the one at the top.',
 	),
+	newConversation: message(
+		'agentConversationNavigation.conversation.new',
+		'Header button: has the Agent start another conversation; the one that shows stays among its earlier ones.',
+	),
+	newConversationFailed: message(
+		'agentConversationNavigation.conversation.newFailed',
+		'Note above the input box when the Agent did not start another conversation; the reason follows it.',
+	),
+	previousConversation: message(
+		'agentConversationNavigation.conversation.previous',
+		'Button under the Agent’s mark in a conversation with nothing in it yet: goes back to the conversation the Agent was in before it.',
+	),
+	previousConversationFailed: message(
+		'agentConversationNavigation.conversation.previousFailed',
+		'Note above the input box when the Agent did not go back to the conversation before this one; the reason follows it.',
+	),
 	pullRequest: message(
 		'agentConversationNavigation.pullRequest',
 		'Header link to the pull request the Agent opened; {number} is its number.',
@@ -105,6 +133,26 @@ export const agentConversationNavigationMessages = defineMessages({
 	stepRunning: message(
 		'agentConversationNavigation.step.running',
 		'Words a screen reader reads on a step still under way, whose spinner shows it.',
+	),
+	switchAfterQueue: message(
+		'agentConversationNavigation.switch.afterQueue',
+		'Why the person cannot go to another conversation now, on the greyed actions that do and above the input box: messages they sent still wait for the Agent to take them.',
+	),
+	switchAfterSubagents: message(
+		'agentConversationNavigation.switch.afterSubagents',
+		'Why the person cannot go to another conversation now, on the greyed actions that do and above the input box: subagents still work for this one.',
+	),
+	switchAfterTurn: message(
+		'agentConversationNavigation.switch.afterTurn',
+		'Why the person cannot go to another conversation now, on the greyed actions that do and above the input box: the Agent is at work on a turn.',
+	),
+	switchAlreadyNew: message(
+		'agentConversationNavigation.switch.alreadyNew',
+		'Why New conversation is greyed in a conversation with nothing in it yet.',
+	),
+	switching: message(
+		'agentConversationNavigation.switch.underWay',
+		'On the greyed actions that go to another conversation and above the input box, while the Agent goes to one.',
 	),
 	switchToTerminal: message(
 		'agentConversationNavigation.switchToTerminal',

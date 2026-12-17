@@ -67,6 +67,7 @@ function terminalActions(
 	feed: LiveConversationFeed,
 	terminal: LiveTerminalActions,
 	draft: LiveConversationDraft,
+	previous: string | null,
 	{ showTerminal, switchToTerminal, typeInTerminal }: TerminalWays,
 ): Partial<ConversationActions> {
 	const refusal = (reason: LiveInterfaceRefusal): string => {
@@ -92,7 +93,17 @@ function terminalActions(
 			}
 		},
 		dismiss: async (requestId) => answered(await terminal.dismiss(requestId)),
+		newConversation: async () => acted(await terminal.newConversation()),
 		openControl: async (controlId) => acted(await terminal.openControl(controlId)),
+		openConversations: async () => {
+			const result = acted(await terminal.openConversations());
+			// The list shows only in the terminal, which then takes the conversation's place.
+			if (result.kind === 'done' && showTerminal === null) switchToTerminal();
+			return result;
+		},
+		...(previous === null
+			? {}
+			: { previousConversation: async () => acted(await terminal.resume(previous)) }),
 		readDraft: () => Promise.resolve(draft.read()),
 		send: async (message) => {
 			// The input box puts a message that is not sent back into the draft.
@@ -161,6 +172,7 @@ export function AgentConversationLive({
 	input,
 	island,
 	ports,
+	previous,
 	showTerminal,
 	subagents,
 	switchToTerminal,
@@ -176,7 +188,7 @@ export function AgentConversationLive({
 			terminal === null
 				? feed
 				: {
-						actions: terminalActions(intl, feed, terminal, draft, {
+						actions: terminalActions(intl, feed, terminal, draft, previous, {
 							showTerminal,
 							switchToTerminal,
 							typeInTerminal,
@@ -185,7 +197,7 @@ export function AgentConversationLive({
 						now: feed.now,
 						subscribe: feed.subscribe,
 					},
-		[draft, feed, intl, showTerminal, switchToTerminal, terminal, typeInTerminal],
+		[draft, feed, intl, previous, showTerminal, switchToTerminal, terminal, typeInTerminal],
 	);
 	if (opened !== null) {
 		return (
@@ -206,7 +218,7 @@ export function AgentConversationLive({
 		<AgentConversationView
 			key='main'
 			feed={viewFeed}
-			focusRequest={focusRequest + (returned?.serial ?? 0)}
+			focusRequest={focusRequest}
 			hoverless={hoverless}
 			input={terminal === null ? input : undefined}
 			island={island}

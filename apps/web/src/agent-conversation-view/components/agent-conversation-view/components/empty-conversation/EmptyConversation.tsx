@@ -1,19 +1,24 @@
 import { agentConversationNavigationMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { Button, ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import type { AgentConversationSource } from '../../../../../agent-conversation-model';
 import { AgentProviderIcon } from '../../../../../agent-provider-icon';
+import type { ConversationWay } from '../../types/conversation-switches';
+import { BusyIcon } from '../busy-icon/BusyIcon';
 import styles from './EmptyConversation.module.css';
 
 interface EmptyConversationProps {
+	/** The way back to the conversation before this one; null for none. */
+	readonly previous: ConversationWay | null;
 	readonly source: AgentConversationSource;
 }
 
 /**
- * What a conversation with nothing in it yet shows: the Agent's mark, and a word to send it the
- * first message.
+ * What a conversation with nothing in it yet shows: the Agent's mark, a word to send it the first
+ * message, and the way back to the conversation the Agent was in before, where there is one.
  */
-export function EmptyConversation({ source }: EmptyConversationProps): ReactNode {
+export function EmptyConversation({ previous, source }: EmptyConversationProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	return (
 		<div className={styles['root']}>
@@ -23,6 +28,19 @@ export function EmptyConversation({ source }: EmptyConversationProps): ReactNode
 			<p className={styles['words']}>
 				{intl.formatMessage(agentConversationNavigationMessages.empty)}
 			</p>
+			{previous === null ? null : (
+				<Button
+					aria-disabled={previous.held === null ? undefined : true}
+					className={styles['back']}
+					size='sm'
+					variant='ghost'
+					// It keeps the keys on the way there, which the next conversation's input box takes over.
+					onClick={previous.held === null ? () => previous.take() : undefined}
+				>
+					{previous.underWay ? <BusyIcon /> : <ProductIcon name='history' size='menu-leading' />}
+					{intl.formatMessage(agentConversationNavigationMessages.previousConversation)}
+				</Button>
+			)}
 		</div>
 	);
 }

@@ -18,9 +18,12 @@ export interface ConversationDockLinks {
 
 /** What the input box lets the rest of its dock do with it. */
 export interface ComposerHandle {
-	readonly focus: () => void;
+	/** Moves focus to the box; false where it takes no text. */
+	readonly focus: () => boolean;
 	/** Adds `text` to the end of the draft, a blank line after what the draft holds. */
 	readonly appendToDraft: (text: string) => void;
+	/** Says above the box what did not work, with the Agent's reason where it gave one. */
+	readonly noteFailure: (said: string, reason: string | null) => void;
 	/** Asks the Agent to stop its turn; false where it has none to stop, or cannot be stopped from here. */
 	readonly stop: () => boolean;
 }
@@ -38,6 +41,10 @@ export type DockShortcutAction = Extract<ConversationShortcutAction, 'focus-requ
 export interface ConversationDockHandle {
 	/** Does what one of the view's shortcuts asks; false where the dock has nothing to do for it. */
 	readonly run: (action: DockShortcutAction) => boolean;
+	/** Moves focus to the input box; false where none takes text. */
+	readonly focusInput: () => boolean;
+	/** Says above the input box what did not work, with the Agent's reason where it gave one. */
+	readonly noteFailure: (said: string, reason: string | null) => void;
 }
 
 /**

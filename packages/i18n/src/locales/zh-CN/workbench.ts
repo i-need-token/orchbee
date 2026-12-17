@@ -737,6 +737,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.panels.conversation.typeHere': '在这里输入',
 	'workbench.panels.conversation.island.title': 'Agent 的终端',
 	'workbench.panels.conversation.island.waitingTitle': '这一步请直接在这里操作',
+	'workbench.panels.conversation.island.pickingTitle': '选一个以前的对话，按 Esc 留在这里',
 	'workbench.panels.conversation.island.collapse': '收起',
 	'workbench.panels.conversation.dealWithAbove': '先处理上面的事',
 	'workbench.panels.conversation.waitingInTerminal': 'Agent 在终端里等你处理',
