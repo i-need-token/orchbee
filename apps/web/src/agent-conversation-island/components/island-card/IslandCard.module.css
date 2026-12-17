@@ -1,0 +1,64 @@
+/* The Agent's terminal in a raised box at the top of the dock, with the yellow bar of what waits for
+   the person while it came by itself: three fifths of the view's height at most, and about as many
+   rows of the terminal as an approval's box would take, fewer for the one the person opened to type
+   in, which shows the end of the terminal where the Agent's own input box is. */
+.card {
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	max-block-size: 60cqb;
+	min-inline-size: 0;
+	margin: var(--ob-ref-space-2) var(--ob-ref-space-4) 0;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-raised);
+}
+
+.card[data-kind='waiting'] {
+	border-inline-start: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-status-warning);
+}
+
+.head {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2) var(--ob-ref-space-1-5)
+		var(--ob-ref-space-3);
+}
+
+.title {
+	flex: 1;
+	min-inline-size: 0;
+	margin: 0;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-heading-sm);
+	overflow-wrap: anywhere;
+}
+
+/* The terminal fills the box, which gives it the room its cells are counted in. */
+.screen {
+	display: flex;
+	flex: 0 1 auto;
+	flex-direction: column;
+	min-block-size: 0;
+	overflow: hidden;
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-end-start-radius: var(--ob-ref-radius-md);
+	border-end-end-radius: var(--ob-ref-radius-md);
+}
+
+.card[data-kind='waiting'] .screen {
+	block-size: 13lh;
+}
+
+.card[data-kind='typing'] .screen {
+	block-size: 8lh;
+}
+
+@container (max-inline-size: 40rem) {
+	.card[data-kind='waiting'] .screen {
+		block-size: 10lh;
+	}
+}

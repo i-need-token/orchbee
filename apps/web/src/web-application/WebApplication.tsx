@@ -19,6 +19,7 @@ import {
 	type WorkbenchShortcutPlatform,
 	type WorkbenchShortcutClaim,
 	type WorkbenchTerminalActionShortcutLabels,
+	type WorkbenchTerminalIsland,
 	type WorkbenchTerminalSurface,
 	type WorkbenchTerminalLastLines,
 	type WorkbenchWorkspaceLocationSource,
@@ -124,6 +125,7 @@ export interface WebApplicationProps {
 	readonly terminalLaunchProfileClient?: TerminalLaunchProfileControl | undefined;
 	readonly terminalDefaultSettingsControl?: TerminalDefaultSettingsControl | undefined;
 	readonly terminalLastLines?: WorkbenchTerminalLastLines | undefined;
+	readonly terminalIsland?: WorkbenchTerminalIsland | undefined;
 	readonly terminalSurface?: WorkbenchTerminalSurface | undefined;
 	readonly workspaceLocationSource?: WorkbenchWorkspaceLocationSource | undefined;
 }
@@ -166,6 +168,7 @@ export const WebApplication = React.memo(function WebApplication({
 	terminalLaunchProfileClient,
 	terminalDefaultSettingsControl,
 	terminalLastLines,
+	terminalIsland,
 	terminalSurface,
 	workspaceLocationSource,
 }: WebApplicationProps): React.ReactNode {
@@ -311,6 +314,7 @@ export const WebApplication = React.memo(function WebApplication({
 					suppressClientUpdateFailureNotice={view.settingsOpen}
 					terminalActionShortcutLabels={terminalActionShortcutLabels}
 					terminalLastLines={terminalLastLines}
+					terminalIsland={terminalIsland}
 					terminalSurface={terminalSurface}
 					terminalsLeft={terminalsLeft}
 					userSettings={terminalSettingsController.userSettings}

@@ -56,6 +56,7 @@ import {
 	loadServerAgentRecords,
 	loadServerFileSessions,
 	ProjectedTerminalSurface,
+	TerminalIsland,
 	ServerConnection,
 	ServerTerminalDefaultSettingsClient,
 	ServerTerminalLaunchProfileClient,
@@ -626,6 +627,7 @@ async function run(
 		terminalInteractionSettingsController,
 		terminalLaunchProfileClient,
 		terminalSettingsController,
+		terminalIsland: TerminalIsland,
 		terminalSurface: ProjectedTerminalSurface,
 	};
 	const localRuntime = runtime;

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import type { AgentConversationSource } from '../agent-conversation-model';
+import type { ConversationIsland } from '../agent-conversation-island';
 import type { AgentConversationViewPorts, ConversationFeed } from '../agent-conversation-view';
 import type { LiveRecordFile } from '../agent-transcripts';
 
@@ -26,6 +27,11 @@ export interface LiveConversation {
 	/** The record's file and how many bytes it holds now; another file reads it again from the start. */
 	update(file: LiveRecordFile, size: number): void;
 	setActivity(activity: LiveConversationActivity): void;
+	/**
+	 * Leaves a line in the conversation, where it stands now, that a screen it does not show was dealt
+	 * with in the Agent's terminal; the line lasts as long as the conversation shows.
+	 */
+	noteHandledInTerminal(): void;
 	readContent: AgentConversationViewPorts['readContent'];
 	dispose(): void;
 }
@@ -52,6 +58,8 @@ export interface AgentConversationLiveProps {
 	readonly hoverless: boolean;
 	/** Takes the input box's place, as the conversation here is only read. */
 	readonly input: ReactNode;
+	/** The Agent's terminal shown above what the Agent asks of the person; null for none. */
+	readonly island: ConversationIsland | null;
 	readonly ports: LiveConversationPorts;
 }
 

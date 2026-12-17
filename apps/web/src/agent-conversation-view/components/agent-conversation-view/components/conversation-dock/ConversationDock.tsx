@@ -5,6 +5,11 @@ import type {
 	ConversationActions,
 	ConversationSnapshot,
 } from '../../../../agent-conversation-view-ports';
+import {
+	IslandCard,
+	type ConversationIsland,
+	type IslandCardHandle,
+} from '../../../../../agent-conversation-island';
 
 import { Composer } from './components/composer/Composer';
 import { PendingDock } from './components/pending-dock/PendingDock';
@@ -26,6 +31,8 @@ interface ConversationDockProps {
 	readonly revealItem: (itemId: string) => void;
 	/** What the input box takes from the view around it. */
 	readonly host: ComposerHost;
+	/** The Agent's terminal shown above what the Agent asks of the person; null for none. */
+	readonly island?: ConversationIsland | null | undefined;
 	/** Takes the input box's place, as where the conversation is only read. */
 	readonly input?: ReactNode | undefined;
 }
@@ -38,12 +45,14 @@ export const ConversationDock = memo(function ConversationDock({
 	actions,
 	host,
 	input,
+	island = null,
 	ref,
 	revealItem,
 	snapshot,
 }: ConversationDockProps): ReactNode {
 	const composer = useRef<ComposerHandle>(null);
 	const pending = useRef<PendingDockHandle>(null);
+	const islandCard = useRef<IslandCardHandle>(null);
 	const focusComposer = useMemoizedFn(() => composer.current?.focus());
 	const focusPending = useMemoizedFn(() => pending.current?.focus() ?? false);
 	const appendToDraft = useMemoizedFn((text: string) => composer.current?.appendToDraft(text));
@@ -54,7 +63,7 @@ export const ConversationDock = memo(function ConversationDock({
 	const run = useMemoizedFn((action: DockShortcutAction): boolean => {
 		switch (action) {
 			case 'focus-request':
-				return focusPending();
+				return focusPending() || (islandCard.current?.focus() ?? false);
 			case 'stop':
 				return composer.current?.stop() ?? false;
 		}
@@ -63,6 +72,7 @@ export const ConversationDock = memo(function ConversationDock({
 	const { activity } = snapshot;
 	return (
 		<div className={styles['root']}>
+			{island === null ? null : <IslandCard ref={islandCard} island={island} />}
 			<PendingDock
 				ref={pending}
 				actions={actions}

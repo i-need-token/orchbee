@@ -121,6 +121,14 @@ export type RecordedRequest =
 			readonly answers: readonly ConversationQuestionAnswer[];
 			/** What the person said to the Agent instead of answering, where they said something. */
 			readonly note: string | null;
+	  }
+	| {
+			/**
+			 * A screen the conversation does not show, which the person dealt with in the Agent's terminal;
+			 * nothing says what it asked.
+			 */
+			readonly kind: 'terminal';
+			readonly note: null;
 	  };
 
 /** What became of something the Agent asked of the person, where it was settled. */

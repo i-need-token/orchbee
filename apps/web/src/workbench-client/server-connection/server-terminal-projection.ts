@@ -1696,6 +1696,8 @@ export async function openServerTerminalView(
 		return {
 			bootstrap,
 			close: () => transport.close(),
+			// A view never asks for a terminal's input and size, so it waits for no room.
+			roomFreed: () => undefined,
 			transport: takesInput
 				? transport
 				: {
