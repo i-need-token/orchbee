@@ -59,6 +59,10 @@ fn submit(target: &str, intent: &str) -> Result<PanelAgentResult, Failure> {
             intent,
         },
     };
+    // An intent outside the contract's bounds, such as a blank question, is the caller's mistake.
+    request
+        .validate()
+        .map_err(|_| Failure::new(FailureKind::InvalidUsage))?;
     client
         .panel_agent(request, deadline, None)
         .map_err(|error| {

@@ -17,7 +17,7 @@
 # `volatile` names captures that change on their own, such as the spinner, rotating tips and
 # timers. A key decided on the prompt box or on a sub-agent's request is gated on those rows and
 # every row of the block joined to them without a volatile one; a key decided on any other
-# surface is gated on its whole block.
+# surface is gated on its whole block. Volatile rows at a block's foot are never gated.
 
 placeholders = [
 	'Auto mode: edits & safe commands auto-approved (shift+tab to cycle)',
@@ -36,6 +36,9 @@ queued = '(?P<queued>(?:▸ [^\n]* \(\S+ to send immediately\)\n|▸ [^\n]*\n  �
 composer = '{rule}\n(?P<composer>>(?: [^\n]*)?\n(?:(?:  [^\n]*)?\n)*){rule}\n'
 footer = '(?:(?P<shortcuts_key>\S+) for shortcuts|(?P<cancel_key>\S+) to cancel|  Press up to edit queued messages)? +(?P<footer_right>\S[^\n]*)\n'
 dialog_footer = '(?P<cancel_key>\S+) to cancel +(?P<footer_right>\S[^\n]*)\n'
+# The usage row agy draws under the footer in some sessions: the context used and the quota
+# windows, which move on their own.
+usage = '(?:(?P<usage>Ctx: [^\n]*)\n)?'
 question = 'Question\n{rule}\n\nQuestion (?P<index>[1-9][0-9]?)/(?P<total>[1-9][0-9]?): (?P<question>[^\n]+)\n\n(?P<options>(?:[> ] [1-9]\. [^\n]+\n)+)\n'
 
 # The prompt box with what agy draws around it: idle, working, with queued messages, after an
@@ -43,7 +46,7 @@ question = 'Question\n{rule}\n\nQuestion (?P<index>[1-9][0-9]?)/(?P<total>[1-9][
 [[surface]]
 name = "main"
 versions = { from = "1.5.32" }
-volatile = ["spinner", "tips", "status"]
+volatile = ["spinner", "tips", "status", "usage"]
 rows = [
 	'{notice}',
 	'{subagent}',
@@ -54,13 +57,14 @@ rows = [
 	'(?P<status>(?:  [^\n]*\n)*)',
 	'(?:{rule}\n)?',
 	'{footer}',
+	'{usage}',
 ]
 
 # The prompt box while its `/` menu is open, where Enter chooses the marked command.
 [[surface]]
 name = "slash-menu"
 versions = { from = "1.5.32" }
-volatile = ["spinner", "tips"]
+volatile = ["spinner", "tips", "usage"]
 rows = [
 	'{notice}',
 	'{subagent}',
@@ -73,6 +77,7 @@ rows = [
 	'  ↑/↓ Navigate · enter Select · tab Complete\n',
 	# Here the footer's key closes the menu rather than cancelling a turn.
 	'(?:\S+ to cancel)? +(?P<footer_right>\S[^\n]*)\n',
+	'{usage}',
 ]
 
 # A command to run, with agy's default permissions. Options 2 and 3 wrap at a narrow width with
@@ -81,6 +86,7 @@ rows = [
 name = "command"
 versions = { from = "1.5.32" }
 top = 'Command'
+volatile = ["usage"]
 rows = [
 	'Command\n',
 	'{rule}\n',
@@ -96,6 +102,7 @@ rows = [
 	'\n',
 	'  ↑/↓ Navigate · tab Amend · ctrl\+g edit/expand command\n',
 	'{dialog_footer}',
+	'{usage}',
 ]
 
 # A command to run under `toolPermission: strict`, which offers no lasting permission.
@@ -103,6 +110,7 @@ rows = [
 name = "command-strict"
 versions = { from = "1.5.32" }
 top = 'Command'
+volatile = ["usage"]
 rows = [
 	'Command\n',
 	'{rule}\n',
@@ -115,6 +123,7 @@ rows = [
 	'\n',
 	'  ↑/↓ Navigate · tab Amend · ctrl\+g edit/expand command\n',
 	'{dialog_footer}',
+	'{usage}',
 ]
 
 # A file write: agy asks the same way for a new file and for replacing one. The path row is cut
@@ -123,6 +132,7 @@ rows = [
 name = "create-file"
 versions = { from = "1.5.32" }
 top = 'Create file'
+volatile = ["usage"]
 rows = [
 	'Create file\n',
 	'{rule}\n',
@@ -134,6 +144,7 @@ rows = [
 	'\n',
 	'  ↑/↓ Navigate · f full diff\n',
 	'{dialog_footer}',
+	'{usage}',
 ]
 
 # A question from the agent; its last option opens a field for an answer of one's own.
@@ -141,10 +152,12 @@ rows = [
 name = "question"
 versions = { from = "1.5.32" }
 top = 'Question'
+volatile = ["usage"]
 rows = [
 	'{question}',
 	'  ↑/↓ Navigate · enter Select · (?P<skip_key>\S+) Skip\n',
 	'{dialog_footer}',
+	'{usage}',
 ]
 
 # The same question with that field open.
@@ -152,12 +165,14 @@ rows = [
 name = "question-write-in"
 versions = { from = "1.5.32" }
 top = 'Question'
+volatile = ["usage"]
 rows = [
 	'{question}',
 	'  Your answer:\n',
 	'(?P<answer>(?:(?:  [^\n]*)?\n)*?)',
 	'  enter Submit · (?P<back_key>\S+) Back\n',
 	'{dialog_footer}',
+	'{usage}',
 ]
 
 # The trust prompt for a new folder, always on the alternate screen. The path wraps.

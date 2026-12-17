@@ -1,6 +1,6 @@
 //! Every script carried out against a simulated agy that moves between the recorded screens, at
-//! 80, 120 and 200 columns in both render modes. On many seeded runs agy redraws late, its
-//! spinners and timers turn, other screens replace the expected one between a read and a key,
+//! 80, 120 and 200 columns in both render modes, with and without agy's usage row. On many seeded
+//! runs agy redraws late, its spinners, timers and usage row turn, other screens replace the expected one between a read and a key,
 //! and a person types; the Host's gate is simulated as it compares rows. No key may reach a
 //! screen it was not decided for, so the settling key is typed at most once, and a run left alone
 //! ends confirmed with exactly the planned keys.
@@ -12,7 +12,7 @@ use super::super::{
     Capture, DialogKind, Intent, Outcome, Recognizers, Script, StepKey, Stop, Terminal, Typed,
     drive,
 };
-use super::recording;
+use super::{RECORDED, recording};
 
 /// A small deterministic generator, so a failing run replays from its seed.
 struct Rng(u64);
@@ -76,7 +76,7 @@ impl World {
 const SPINNER: [char; 8] = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷'];
 
 /// agy's own animation: the spinner turns with its counter many times a second, and the counters
-/// of the status rows below the prompt box move once a second.
+/// of the status rows below the prompt box and of the usage row move once a second.
 fn animate(capture: &mut Capture, spin: u32, tick: u32) {
     let turn = |text: &str, by: u32| -> String {
         text.chars()
@@ -94,7 +94,7 @@ fn animate(capture: &mut Capture, spin: u32, tick: u32) {
                 SPINNER[spin as usize % SPINNER.len()],
                 turn(&rest, spin)
             );
-        } else if row.starts_with("  ● ") {
+        } else if row.starts_with("  ● ") || row.starts_with("Ctx: ") {
             *row = turn(row, tick);
         }
     }
@@ -295,12 +295,35 @@ fn with_status(capture: &Capture) -> Capture {
     let footer = capture
         .rows
         .iter()
-        .rposition(|row| !row.trim_end().is_empty())
+        .rposition(|row| !row.trim_end().is_empty() && !row.starts_with("Ctx: "))
         .expect("footer");
     capture.rows.remove(0);
     capture
         .rows
         .insert(footer - 1, "  ● [10:00:00] 30s timer running".into());
+    if let Some((column, row)) = capture.cursor {
+        capture.cursor = Some((column, row.saturating_sub(1)));
+    }
+    capture
+}
+
+const USAGE: &str = "Ctx: 3.25% │ Gemini 5h: - Wk: - │ 3P 5h: - Wk: -";
+
+/// `capture` with agy's usage row drawn under its footer; on a full screen every row above
+/// moves up one.
+fn with_usage(capture: &Capture) -> Capture {
+    let mut capture = capture.clone();
+    let last = capture
+        .rows
+        .iter()
+        .rposition(|row| !row.trim_end().is_empty())
+        .expect("footer");
+    if last + 1 < capture.rows.len() {
+        capture.rows[last + 1] = USAGE.into();
+        return capture;
+    }
+    capture.rows.remove(0);
+    capture.rows.push(USAGE.into());
     if let Some((column, row)) = capture.cursor {
         capture.cursor = Some((column, row.saturating_sub(1)));
     }
@@ -335,16 +358,31 @@ fn paste(text: &str) -> StepKey {
     StepKey::Paste(text.to_owned())
 }
 
-/// Whether a recording of `surface` exists at this width and mode.
-fn has(surface: &str, columns: u16, mode: &str) -> bool {
-    let name = format!("{surface}-{columns}-{mode}");
-    super::RECORDED.iter().any(|(found, _)| *found == name)
+fn recorded(name: &str) -> bool {
+    RECORDED.iter().any(|(found, _)| *found == name)
 }
 
-fn named(surface: &str, columns: u16, mode: &str) -> (String, Capture) {
-    let name = format!("{surface}-{columns}-{mode}");
-    let capture = recording(&name);
-    (name, capture)
+/// Whether `named` finds a recording of `surface` at this width and mode.
+fn has(surface: &str, columns: u16, mode: &str, usage: bool) -> bool {
+    let plain = format!("{surface}-{columns}-{mode}");
+    recorded(&plain) || (usage && recorded(&format!("usage-{plain}")))
+}
+
+/// The recording of `surface` at this width and mode. With `usage`, the one recorded with agy's
+/// usage row, else the plain one with that row drawn under its footer.
+fn named(surface: &str, columns: u16, mode: &str, usage: bool) -> (String, Capture) {
+    let plain = format!("{surface}-{columns}-{mode}");
+    if !usage {
+        return (plain.clone(), recording(&plain));
+    }
+    let usage_name = format!("usage-{plain}");
+    if recorded(&usage_name) {
+        return (usage_name.clone(), recording(&usage_name));
+    }
+    (
+        format!("{plain} with usage"),
+        with_usage(&recording(&plain)),
+    )
 }
 
 /// One scenario at one width and mode: its world, the intent and the keys it must type.
@@ -356,9 +394,10 @@ struct Case {
 }
 
 #[allow(clippy::too_many_lines)]
-fn cases(columns: u16, mode: &str) -> Vec<Case> {
+fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
     let full = mode == "full";
-    let at = |surface: &str| named(surface, columns, mode);
+    let at = |surface: &str| named(surface, columns, mode, usage);
+    let usage_name = if usage { " with usage" } else { "" };
     let (question, label) = if full {
         ("Which color do you prefer?", "Red")
     } else {
@@ -367,7 +406,7 @@ fn cases(columns: u16, mode: &str) -> Vec<Case> {
     let mut cases = Vec::new();
     let mut add = |name: &str, world: World, intent: Intent, keys: Vec<StepKey>| {
         cases.push(Case {
-            name: format!("{name} at {columns} {mode}"),
+            name: format!("{name} at {columns} {mode}{usage_name}"),
             world,
             intent,
             keys,
@@ -428,7 +467,7 @@ fn cases(columns: u16, mode: &str) -> Vec<Case> {
 
     // Stop a turn, or a compaction.
     for (busy, after) in [("working", "interrupted"), ("compacting", "idle")] {
-        if !has(busy, columns, mode) {
+        if !has(busy, columns, mode, usage) {
             continue;
         }
         let mut world = World::new(at(busy));
@@ -487,10 +526,10 @@ fn cases(columns: u16, mode: &str) -> Vec<Case> {
         },
         vec![key(SendRegionKey::Escape)],
     );
-    if has("write-in", columns, mode) {
+    if has("write-in", columns, mode, usage) {
         let mut world = World::new(at("question"));
         let field = world.screen("answer field", at("write-in").1);
-        let typed = if has("write-in-typed", columns, mode) {
+        let typed = if has("write-in-typed", columns, mode, usage) {
             at("write-in-typed").1
         } else {
             with_answer(&at("write-in").1, ANSWER)
@@ -604,8 +643,10 @@ fn every_case(run: impl Fn(&Recognizers, &Case)) {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
     for columns in WIDTHS {
         for mode in MODES {
-            for case in cases(columns, mode) {
-                run(&recognizers, &case);
+            for usage in [false, true] {
+                for case in cases(columns, mode, usage) {
+                    run(&recognizers, &case);
+                }
             }
         }
     }
@@ -740,26 +781,28 @@ fn a_settling_key_without_its_effect_is_never_typed_again() {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
     for columns in WIDTHS {
         for mode in MODES {
-            // agy ignores Enter: the box keeps the text.
-            let mut world = World::new(named("idle", columns, mode));
-            let pasted = world.screen("pasted", recording(&format!("draft-{columns}-{mode}")));
-            world.key(0, paste(DRAFT), pasted);
-            world.key(pasted, key(SendRegionKey::Enter), pasted);
-            let mut agy = Agy::new(&world, 7, 0, None);
-            let outcome = drive(
-                Script::new(Intent::Send { text: DRAFT.into() }),
-                &recognizers,
-                None,
-                &mut agy,
-            );
-            assert_eq!(
-                outcome,
-                Outcome::Unknown {
-                    step: 2,
-                    reason: Stop::NoEffect
-                }
-            );
-            assert_eq!(agy.typed, [paste(DRAFT), key(SendRegionKey::Enter)]);
+            for usage in [false, true] {
+                // agy ignores Enter: the box keeps the text.
+                let mut world = World::new(named("idle", columns, mode, usage));
+                let pasted = world.screen("pasted", named("draft", columns, mode, usage).1);
+                world.key(0, paste(DRAFT), pasted);
+                world.key(pasted, key(SendRegionKey::Enter), pasted);
+                let mut agy = Agy::new(&world, 7, 0, None);
+                let outcome = drive(
+                    Script::new(Intent::Send { text: DRAFT.into() }),
+                    &recognizers,
+                    None,
+                    &mut agy,
+                );
+                assert_eq!(
+                    outcome,
+                    Outcome::Unknown {
+                        step: 2,
+                        reason: Stop::NoEffect
+                    }
+                );
+                assert_eq!(agy.typed, [paste(DRAFT), key(SendRegionKey::Enter)]);
+            }
         }
     }
 }
@@ -830,6 +873,11 @@ fn an_intent_the_screen_does_not_match_takes_no_key() {
     // With a message waiting, agy's footer names no key that cancels the turn.
     refused(recording("queued-80-full"), Intent::Stop, Stop::Unsupported);
     refused(recording("idle-80-full"), Intent::Stop, Stop::StateChanged);
+    refused(
+        recording("usage-idle-80-full"),
+        Intent::Stop,
+        Stop::StateChanged,
+    );
     refused(
         recording("trust-120-full"),
         Intent::Choose {

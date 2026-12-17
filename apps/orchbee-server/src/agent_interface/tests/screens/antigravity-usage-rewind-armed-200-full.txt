@@ -1,0 +1,41 @@
+size=200x40 cursor=2,35
+> summarize notes.txt in one sentence
+
+  notes.txt lists three errands for the weekend.
+
+────────────────────────────────────────────────────────────
+> what is the first errand
+
+  The first errand is to return two library books.
+
+────────────────────────────────────────────────────────────
+> add a fourth errand to buy bread
+
+  Added "buy bread" as the fourth errand in notes.txt.
+
+────────────────────────────────────────────────────────────
+> list the files in this folder
+
+  The folder holds two files: notes.txt and todo.txt.
+
+────────────────────────────────────────────────────────────
+> summarize notes.txt in one sentence
+
+  notes.txt lists three errands for the weekend.
+
+────────────────────────────────────────────────────────────
+> what is the first errand
+
+  The first errand is to return two library books.
+
+────────────────────────────────────────────────────────────
+> add a fourth errand to buy bread
+
+  Added "buy bread" as the fourth errand in notes.txt.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  press esc again to browse or rewind
+? for shortcuts                                                                                                                                                                   example/model-flash-01
+Ctx: 3.25% │ Gemini 5h: - Wk: - │ 3P 5h: - Wk: -
