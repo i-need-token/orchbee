@@ -1,0 +1,577 @@
+//! Bundled surface recognizers. A surface describes one block of an Agent's screen exactly as the
+//! Agent draws it, from its first row to its last row that is not blank; whatever it does not
+//! describe is a mismatch, and a screen no surface matches whole, or two match, is unknown.
+//! Recognizers are compiled in and never read from a file a person or a download can change: a
+//! rule a key may follow ships only inside a release.
+use std::collections::BTreeMap;
+use std::ops::Range;
+use std::sync::{Arc, Mutex};
+
+use regex::{Regex, RegexBuilder};
+use serde::Deserialize;
+
+use super::{
+    Choice, Composer, Dialog, DialogKind, Main, Notice, Question, Queued, Reading, Screen,
+    SubagentRequest, Surface,
+};
+use crate::agent_screen::Version;
+
+const ANTIGRAVITY: &str = include_str!("../../resources/agent-interface/antigravity.toml");
+const SCREEN_ROWS: usize = 512;
+const SCREEN_BYTES: usize = 256 * 1024;
+const PATTERN_BYTES: usize = 16 * 1024;
+const COMPILED_BYTES: usize = 1 << 21;
+/// Screen widths whose compiled patterns stay cached; a terminal rarely changes its width.
+const CACHED_WIDTHS: usize = 4;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawFile {
+    /// Hints agy draws in an empty prompt box, as the box shows them.
+    #[serde(default)]
+    placeholders: Vec<String>,
+    #[serde(default)]
+    fragments: BTreeMap<String, String>,
+    surface: Vec<RawSurface>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawSurface {
+    name: String,
+    versions: RawVersions,
+    /// Matches the block's first row; absent, the block starts as high as the screen allows.
+    #[serde(default)]
+    top: Option<String>,
+    /// Captures whose rows change on their own.
+    #[serde(default)]
+    volatile: Vec<String>,
+    rows: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawVersions {
+    from: String,
+    #[serde(default)]
+    before: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Kind {
+    Main,
+    SlashMenu,
+    Command,
+    FileWrite,
+    Question,
+    WriteIn,
+    Trust,
+}
+
+struct SurfaceSpec {
+    kind: Kind,
+    from: Version,
+    before: Option<Version>,
+    top: Option<Regex>,
+    /// The joined pattern with `{rule}` still in it.
+    pattern: String,
+    volatile: Vec<String>,
+}
+
+/// Every pattern of one width, compiled.
+struct Compiled {
+    columns: u16,
+    patterns: Vec<Regex>,
+}
+
+/// Every bundled recognizer, checked once and compiled per screen width on first use.
+pub(crate) struct Recognizers {
+    placeholders: Vec<String>,
+    surfaces: Vec<SurfaceSpec>,
+    compiled: Mutex<Vec<Arc<Compiled>>>,
+}
+
+fn build(pattern: &str) -> Result<Regex, String> {
+    if pattern.len() > PATTERN_BYTES {
+        return Err("Agent interface pattern exceeds bound".into());
+    }
+    RegexBuilder::new(pattern)
+        .size_limit(COMPILED_BYTES)
+        .build()
+        .map_err(|error| format!("Agent interface pattern is invalid: {error}"))
+}
+
+/// `{name}` replaced by its fragment, which may name `{rule}` but no other fragment.
+fn expand(row: &str, fragments: &BTreeMap<String, String>) -> Result<String, String> {
+    let mut out = String::with_capacity(row.len());
+    let mut rest = row;
+    while let Some(open) = rest.find('{') {
+        out.push_str(&rest[..open]);
+        let after = &rest[open + 1..];
+        let close = after.find('}').map_or(0, |close| close);
+        let name = &after[..close];
+        if close > 0 && name.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') {
+            if name == "rule" {
+                out.push_str("{rule}");
+            } else {
+                let fragment = fragments
+                    .get(name)
+                    .ok_or_else(|| format!("Agent interface fragment {name} is missing"))?;
+                if names_fragment(&fragment.replace("{rule}", "")) {
+                    return Err(format!("Agent interface fragment {name} names a fragment"));
+                }
+                out.push_str(fragment);
+            }
+            rest = &after[close + 1..];
+        } else {
+            // A regex repetition such as `{2,}` stays as it is.
+            out.push('{');
+            rest = after;
+        }
+    }
+    out.push_str(rest);
+    Ok(out)
+}
+
+/// Whether `text` names a fragment, as `{name}` does; a repetition such as `{2,}` or a code point
+/// such as `\x{2800}` names none.
+fn names_fragment(text: &str) -> bool {
+    text.split('{').skip(1).any(|after| {
+        after.find('}').is_some_and(|close| {
+            close > 0
+                && after[..close]
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b == b'_')
+        })
+    })
+}
+
+fn parse(source: &str) -> Result<(Vec<String>, Vec<SurfaceSpec>), String> {
+    let raw: RawFile = toml::from_str(source)
+        .map_err(|error| format!("Agent interface recognizer is invalid: {error}"))?;
+    let mut surfaces = Vec::with_capacity(raw.surface.len());
+    for surface in raw.surface {
+        let kind = match surface.name.as_str() {
+            "main" => Kind::Main,
+            "slash-menu" => Kind::SlashMenu,
+            "command" | "command-strict" => Kind::Command,
+            "create-file" => Kind::FileWrite,
+            "question" => Kind::Question,
+            "question-write-in" => Kind::WriteIn,
+            "trust" => Kind::Trust,
+            _ => {
+                return Err(format!(
+                    "Agent interface surface {} is unknown",
+                    surface.name
+                ));
+            }
+        };
+        let version = |value: &str| {
+            Version::parse(value).ok_or_else(|| {
+                format!("Agent interface surface {} has a bad version", surface.name)
+            })
+        };
+        let from = version(&surface.versions.from)?;
+        let before = surface
+            .versions
+            .before
+            .as_deref()
+            .map(version)
+            .transpose()?;
+        if before.as_ref().is_some_and(|before| *before <= from) {
+            return Err(format!(
+                "Agent interface surface {} has an empty range",
+                surface.name
+            ));
+        }
+        let mut pattern = String::new();
+        for row in &surface.rows {
+            pattern.push_str(&expand(row, &raw.fragments)?);
+        }
+        let top = surface
+            .top
+            .as_deref()
+            .map(|top| build(&format!("^(?:{top})$")))
+            .transpose()?;
+        // Every pattern must compile at some width before any screen meets it.
+        let probe = build(&anchored(&pattern, 80))?;
+        for name in &surface.volatile {
+            if !probe
+                .capture_names()
+                .flatten()
+                .any(|capture| capture == name)
+            {
+                return Err(format!(
+                    "Agent interface surface {} names no capture {name}",
+                    surface.name
+                ));
+            }
+        }
+        surfaces.push(SurfaceSpec {
+            kind,
+            from,
+            before,
+            top,
+            pattern,
+            volatile: surface.volatile,
+        });
+    }
+    Ok((raw.placeholders, surfaces))
+}
+
+fn anchored(pattern: &str, columns: u16) -> String {
+    format!(
+        "\\A(?:{})\\z",
+        pattern.replace("{rule}", &format!("─{{{columns}}}"))
+    )
+}
+
+impl Recognizers {
+    pub(crate) fn bundled() -> Result<Self, String> {
+        let (placeholders, surfaces) = parse(ANTIGRAVITY)?;
+        Ok(Self {
+            placeholders,
+            surfaces,
+            compiled: Mutex::new(Vec::new()),
+        })
+    }
+
+    fn compiled(&self, columns: u16) -> Option<Arc<Compiled>> {
+        let mut cache = self.compiled.lock().ok()?;
+        if let Some(found) = cache.iter().find(|compiled| compiled.columns == columns) {
+            return Some(Arc::clone(found));
+        }
+        let patterns = self
+            .surfaces
+            .iter()
+            .map(|surface| build(&anchored(&surface.pattern, columns)).ok())
+            .collect::<Option<Vec<_>>>()?;
+        let compiled = Arc::new(Compiled { columns, patterns });
+        if cache.len() >= CACHED_WIDTHS {
+            cache.remove(0);
+        }
+        cache.push(Arc::clone(&compiled));
+        Some(compiled)
+    }
+
+    /// The one surface `screen` shows whole, read for an agy of `version`, which is `None` when
+    /// Orchbee cannot read it. A screen that matches no surface, or more than one, reads `None`.
+    pub(crate) fn read(&self, screen: &Screen<'_>, version: Option<&Version>) -> Option<Reading> {
+        if screen.rows.len() > SCREEN_ROWS
+            || screen.rows.iter().map(String::len).sum::<usize>() > SCREEN_BYTES
+        {
+            return None;
+        }
+        let rows: Vec<&str> = screen.rows.iter().map(|row| row.trim_end()).collect();
+        let last = rows.iter().rposition(|row| !row.is_empty())?;
+        let block = Block::new(&rows[..=last]);
+        let compiled = self.compiled(screen.columns)?;
+        let mut found = None;
+        for (surface, pattern) in self.surfaces.iter().zip(&compiled.patterns) {
+            let covered = match version {
+                Some(version) => {
+                    *version >= surface.from
+                        && surface
+                            .before
+                            .as_ref()
+                            .is_none_or(|before| version < before)
+                }
+                None => surface.before.is_none(),
+            };
+            if !covered {
+                continue;
+            }
+            let Some(start) = block_start(surface, pattern, &block) else {
+                continue;
+            };
+            let reading = self.reading(surface, pattern, &block, start, screen)?;
+            if found.replace(reading).is_some() {
+                return None;
+            }
+        }
+        found
+    }
+
+    fn reading(
+        &self,
+        surface: &SurfaceSpec,
+        pattern: &Regex,
+        block: &Block,
+        start: usize,
+        screen: &Screen<'_>,
+    ) -> Option<Reading> {
+        let captures = pattern.captures(block.from(start))?;
+        let text = |name: &str| captures.name(name).map(|found| found.as_str());
+        let lines = |name: &str| text(name).map_or_else(Vec::new, split_rows);
+        let range = |name: &str| {
+            captures
+                .name(name)
+                .map(|found| block.rows(start, found.range()))
+        };
+        let volatile = surface
+            .volatile
+            .iter()
+            .filter_map(|name| range(name))
+            .filter(|range| !range.is_empty())
+            .collect();
+        let surface_read = match surface.kind {
+            Kind::Main | Kind::SlashMenu => {
+                let composer_rows = range("composer")?;
+                let composer = self.composer(&lines("composer"), composer_rows.start, screen)?;
+                Surface::Main(Main {
+                    composer,
+                    activity: text("activity").map(str::to_owned),
+                    cancel_key: text("cancel_key").map(str::to_owned),
+                    queued: queued(&lines("queued"))?,
+                    notice: text("notice").map(|notice| {
+                        if notice.starts_with('⚠') {
+                            Notice::Error
+                        } else {
+                            Notice::Interrupted
+                        }
+                    }),
+                    subagent: text("subagent").map(|_| SubagentRequest {
+                        name: text("subagent_name").unwrap_or_default().to_owned(),
+                        tool: text("subagent_tool").unwrap_or_default().to_owned(),
+                        call: text("subagent_call").unwrap_or_default().to_owned(),
+                        approve_key: text("approve_key").unwrap_or_default().to_owned(),
+                    }),
+                    menu: match surface.kind {
+                        Kind::SlashMenu => Some(options(&lines("menu"))?.0),
+                        _ => None,
+                    },
+                })
+            }
+            Kind::Command | Kind::FileWrite | Kind::Trust => {
+                let (options, marked) = options(&lines("options"))?;
+                let subject = match surface.kind {
+                    Kind::Command => lines("subject")
+                        .iter()
+                        .map(|row| row.strip_prefix("   ").unwrap_or(row).to_owned())
+                        .collect(),
+                    Kind::FileWrite => {
+                        let row = text("subject")?;
+                        // The change count follows the path unless the width cut it off.
+                        let path = row
+                            .rsplit_once("  +")
+                            .filter(|(_, count)| count.bytes().all(|b| b.is_ascii_digit()))
+                            .map_or(row, |(path, _)| path);
+                        vec![path.to_owned()]
+                    }
+                    _ => lines("subject"),
+                };
+                Surface::Dialog(Dialog {
+                    kind: match surface.kind {
+                        Kind::Command => DialogKind::Command,
+                        Kind::FileWrite => DialogKind::FileWrite,
+                        _ => DialogKind::Trust,
+                    },
+                    subject,
+                    options,
+                    marked,
+                })
+            }
+            Kind::Question | Kind::WriteIn => {
+                let (options, marked) = options(&lines("options"))?;
+                let answer = match surface.kind {
+                    Kind::WriteIn => {
+                        let rows = lines("answer");
+                        let kept: Vec<&str> = rows
+                            .iter()
+                            .map(|row| row.strip_prefix("  ").unwrap_or(row))
+                            .collect();
+                        Some(kept.join("\n").trim_end().to_owned())
+                    }
+                    _ => None,
+                };
+                Surface::Question(Question {
+                    index: text("index")?.parse().ok()?,
+                    total: text("total")?.parse().ok()?,
+                    text: text("question")?.to_owned(),
+                    options,
+                    marked,
+                    skip_key: text("skip_key").map(str::to_owned),
+                    answer,
+                })
+            }
+        };
+        Some(Reading {
+            surface: surface_read,
+            block: start..block.len(),
+            composer: range("composer"),
+            subagent: range("subagent").filter(|range| !range.is_empty()),
+            volatile,
+        })
+    }
+
+    /// The prompt box's rows read as empty, a placeholder or a draft. A placeholder is one of
+    /// agy's hints, whole or cut with `...`, with the cursor where the text would start.
+    fn composer(&self, rows: &[String], row: usize, screen: &Screen<'_>) -> Option<Composer> {
+        let (first, rest) = rows.split_first()?;
+        let first = first.strip_prefix('>')?;
+        if rest.is_empty() && first.is_empty() {
+            return Some(Composer::Empty);
+        }
+        let first = first.strip_prefix(' ')?;
+        let cursor_at_start = screen
+            .cursor
+            .is_some_and(|(x, y)| x == 2 && usize::from(y) == row);
+        let hint = |hint: &String| {
+            first == hint
+                || first
+                    .strip_suffix("...")
+                    .is_some_and(|cut| !cut.is_empty() && hint.starts_with(cut))
+        };
+        if rest.is_empty() && cursor_at_start && self.placeholders.iter().any(hint) {
+            return Some(Composer::Placeholder);
+        }
+        let mut draft = vec![first.to_owned()];
+        draft.extend(
+            rest.iter()
+                .map(|row| row.strip_prefix("  ").unwrap_or(row).to_owned()),
+        );
+        Some(Composer::Draft(draft))
+    }
+}
+
+/// The first row of `surface`'s block: with a `top`, the one row of that kind from which the
+/// rest of the screen matches; without one, the highest row from which it does.
+fn block_start(surface: &SurfaceSpec, pattern: &Regex, block: &Block) -> Option<usize> {
+    let matches = |start: usize| pattern.is_match(block.from(start));
+    match &surface.top {
+        Some(top) => {
+            let mut starts =
+                (0..block.len()).filter(|&row| top.is_match(block.row(row)) && matches(row));
+            let start = starts.next()?;
+            starts.next().is_none().then_some(start)
+        }
+        None => (0..block.len()).find(|&start| matches(start)),
+    }
+}
+
+/// Rows joined, each ending in its line break, with where each row starts.
+struct Block {
+    text: String,
+    starts: Vec<usize>,
+}
+
+impl Block {
+    fn new(rows: &[&str]) -> Self {
+        let mut text = String::new();
+        let mut starts = Vec::with_capacity(rows.len());
+        for row in rows {
+            starts.push(text.len());
+            text.push_str(row);
+            text.push('\n');
+        }
+        Self { text, starts }
+    }
+
+    fn len(&self) -> usize {
+        self.starts.len()
+    }
+
+    /// The text from the start of `row` to the end.
+    fn from(&self, row: usize) -> &str {
+        &self.text[self.starts[row]..]
+    }
+
+    /// One row without its line break.
+    fn row(&self, row: usize) -> &str {
+        let end = self
+            .starts
+            .get(row + 1)
+            .map_or(self.text.len(), |&next| next);
+        &self.text[self.starts[row]..end - 1]
+    }
+
+    /// The rows a byte range of `from(first)` covers.
+    fn rows(&self, first: usize, bytes: Range<usize>) -> Range<usize> {
+        let base = self.starts[first];
+        let row = |offset: usize| self.starts.partition_point(|&start| start <= base + offset) - 1;
+        if bytes.is_empty() {
+            let at = row(bytes.start.min(self.text.len() - base - 1));
+            return at..at;
+        }
+        row(bytes.start)..row(bytes.end - 1) + 1
+    }
+}
+
+fn split_rows(text: &str) -> Vec<String> {
+    text.strip_suffix('\n')
+        .unwrap_or(text)
+        .split('\n')
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The options of a list, each starting at a row marked `> ` or indented two spaces, with its
+/// number when it has one; a row in the first column continues the option above it. Exactly one
+/// option is marked, and numbers, where drawn, count up from one.
+fn options(rows: &[String]) -> Option<(Vec<Choice>, usize)> {
+    let mut options: Vec<Choice> = Vec::new();
+    let mut marked = None;
+    for row in rows {
+        let (mark, rest) = if let Some(rest) = row.strip_prefix("> ") {
+            (true, rest)
+        } else if let Some(rest) = row.strip_prefix("  ") {
+            (false, rest)
+        } else {
+            let last = options.last_mut()?;
+            last.label.push(' ');
+            last.label.push_str(row);
+            continue;
+        };
+        let (number, label) = match rest.split_once(". ") {
+            Some((digits, label))
+                if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) =>
+            {
+                (Some(digits.parse::<u8>().ok()?), label)
+            }
+            _ => (None, rest),
+        };
+        if mark && marked.replace(options.len()).is_some() {
+            return None;
+        }
+        options.push(Choice {
+            number,
+            label: label.to_owned(),
+        });
+    }
+    let numbered = options.iter().all(|option| option.number.is_some());
+    let unnumbered = options.iter().all(|option| option.number.is_none());
+    let counted = options
+        .iter()
+        .zip(1..)
+        .all(|(option, n)| option.number.is_none_or(|number| number == n));
+    ((numbered || unnumbered) && counted && !options.is_empty())
+        .then_some(())
+        .and(marked.map(|marked| (options, marked)))
+}
+
+/// The queue's rows: a message waiting with its key for sending it now, or one being sent.
+fn queued(rows: &[String]) -> Option<Vec<Queued>> {
+    let mut out = Vec::new();
+    let mut rows = rows.iter().filter(|row| !row.is_empty()).peekable();
+    while let Some(row) = rows.next() {
+        let text = row.strip_prefix("▸ ")?;
+        if rows
+            .peek()
+            .is_some_and(|next| next.as_str() == "  ⎿  Sending to agent...")
+        {
+            rows.next();
+            out.push(Queued {
+                text: text.to_owned(),
+                send_key: None,
+            });
+            continue;
+        }
+        let (text, hint) = text.rsplit_once(" (")?;
+        let key = hint.strip_suffix(" to send immediately)")?;
+        out.push(Queued {
+            text: text.to_owned(),
+            send_key: Some(key.to_owned()),
+        });
+    }
+    Some(out)
+}

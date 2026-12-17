@@ -1,0 +1,181 @@
+# Antigravity CLI (`agy`) screens the conversation view acts on, as agy 1.5.32 draws them at 80,
+# 120 and 200 columns, in both render modes.
+#
+# A surface describes one block of agy's screen exactly as agy draws it, from its first row to
+# the last row that is not blank: the rows are joined, each ending in its line break, and must
+# match that block whole. Rows are compared without trailing spaces. `{rule}` stands for a rule
+# of `─` exactly as wide as the screen, and `{name}` for a fragment below. A surface with a `top`
+# starts at a row that pattern matches, and only one such row may lead to a whole match; one
+# without starts at the highest row from which the rest of the screen matches, so every live row
+# agy draws above its prompt box belongs to the block.
+#
+# agy draws every key hint from its keybindings, so a capture ending in `_key` reads the key a
+# person has bound to that action. The option a key chooses is read from its `> ` marker, never
+# from style. A surface is used only for agy versions in `versions`; a range with no `before`
+# also covers a version Orchbee cannot read, since a changed screen no longer matches whole.
+#
+# `volatile` names captures that change on their own, such as the spinner, rotating tips and
+# timers. A key decided on the prompt box or on a sub-agent's request is gated on those rows and
+# every row of the block joined to them without a volatile one; a key decided on any other
+# surface is gated on its whole block.
+
+placeholders = [
+	'Auto mode: edits & safe commands auto-approved (shift+tab to cycle)',
+	'Plan mode: research & plan only (shift+tab to cycle)',
+]
+
+[fragments]
+# The last row of history when it is agy's own interruption notice or an error it printed.
+notice = '(?P<notice>  ⎿  Interrupted · [^\n]*\n|⚠ [^\n]*\n(?:[^\n]+\n)*?Error ID: [^\n]*\n\n)?'
+# A sub-agent's request for approval, with the key that approves it.
+subagent = '(?P<subagent> ┃ (?P<subagent_name>[^\n]+?) needs approval for (?P<subagent_tool>[^\n]+)\n ┃ ─+\n ┃\n ┃ ● (?P<subagent_call>[^\n]+)\n ┃\n ┃ (?P<approve_key>\S+) approve(?: · \S+ manage)?\n)?'
+spinner = '(?:(?P<spinner>[\x{2800}-\x{28FF}]  (?P<activity>[^\n]*))\n)?'
+tips = '(?P<tips>(?:└ [^\n]*\n)*)'
+# Messages waiting for the turn to end, and one agy is sending into it.
+queued = '(?P<queued>(?:▸ [^\n]* \(\S+ to send immediately\)\n|▸ [^\n]*\n  ⎿  Sending to agent\.\.\.\n)*)'
+composer = '{rule}\n(?P<composer>>(?: [^\n]*)?\n(?:(?:  [^\n]*)?\n)*){rule}\n'
+footer = '(?:(?P<shortcuts_key>\S+) for shortcuts|(?P<cancel_key>\S+) to cancel|  Press up to edit queued messages)? +(?P<footer_right>\S[^\n]*)\n'
+dialog_footer = '(?P<cancel_key>\S+) to cancel +(?P<footer_right>\S[^\n]*)\n'
+question = 'Question\n{rule}\n\nQuestion (?P<index>[1-9][0-9]?)/(?P<total>[1-9][0-9]?): (?P<question>[^\n]+)\n\n(?P<options>(?:[> ] [1-9]\. [^\n]+\n)+)\n'
+
+# The prompt box with what agy draws around it: idle, working, with queued messages, after an
+# interruption, or with a sub-agent waiting for approval.
+[[surface]]
+name = "main"
+versions = { from = "1.5.32" }
+volatile = ["spinner", "tips", "status"]
+rows = [
+	'{notice}',
+	'{subagent}',
+	'{spinner}',
+	'{tips}',
+	'{queued}',
+	'{composer}',
+	'(?P<status>(?:  [^\n]*\n)*)',
+	'(?:{rule}\n)?',
+	'{footer}',
+]
+
+# The prompt box while its `/` menu is open, where Enter chooses the marked command.
+[[surface]]
+name = "slash-menu"
+versions = { from = "1.5.32" }
+volatile = ["spinner", "tips"]
+rows = [
+	'{notice}',
+	'{subagent}',
+	'{spinner}',
+	'{tips}',
+	'{queued}',
+	'{composer}',
+	'(?P<menu>(?:[> ] /[^\n]*\n)+)',
+	'\n',
+	'  ↑/↓ Navigate · enter Select · tab Complete\n',
+	# Here the footer's key closes the menu rather than cancelling a turn.
+	'(?:\S+ to cancel)? +(?P<footer_right>\S[^\n]*)\n',
+]
+
+# A command to run, with agy's default permissions. Options 2 and 3 wrap at a narrow width with
+# their continuation in the first column; option 3 writes agy's `settings.json`.
+[[surface]]
+name = "command"
+versions = { from = "1.5.32" }
+top = 'Command'
+rows = [
+	'Command\n',
+	'{rule}\n',
+	'\n',
+	'Requesting permission for:\n',
+	'(?P<subject>(?:   [^\n]*\n)+)',
+	'\n',
+	'Run this command\?\n',
+	'(?P<options>[> ] 1\. Yes, run command\n',
+	'[> ] 2\. Yes, and always allow in this conversation for commands that start with(?: [^\n]*)?\n(?:[^ >\n][^\n]*\n)*',
+	'[> ] 3\. Yes, and always allow for commands that start with(?: [^\n]*)?\n(?:[^ >\n][^\n]*\n)*',
+	'[> ] 4\. No, cancel\n)',
+	'\n',
+	'  ↑/↓ Navigate · tab Amend · ctrl\+g edit/expand command\n',
+	'{dialog_footer}',
+]
+
+# A command to run under `toolPermission: strict`, which offers no lasting permission.
+[[surface]]
+name = "command-strict"
+versions = { from = "1.5.32" }
+top = 'Command'
+rows = [
+	'Command\n',
+	'{rule}\n',
+	'\n',
+	'Requesting permission for:\n',
+	'(?P<subject>(?:   [^\n]*\n)+)',
+	'\n',
+	'Run this command\?\n',
+	'(?P<options>[> ] 1\. Yes, run command\n[> ] 2\. No, cancel\n)',
+	'\n',
+	'  ↑/↓ Navigate · tab Amend · ctrl\+g edit/expand command\n',
+	'{dialog_footer}',
+]
+
+# A file write: agy asks the same way for a new file and for replacing one. The path row is cut
+# at the screen's width, and a long change folds into a `…` row.
+[[surface]]
+name = "create-file"
+versions = { from = "1.5.32" }
+top = 'Create file'
+rows = [
+	'Create file\n',
+	'{rule}\n',
+	'\n',
+	'(?P<subject>[^\n]+)\n',
+	'(?P<diff>(?:(?:  [^\n]*|…[^\n]*)?\n)*?)',
+	'Allow creation of this file\?\n',
+	'(?P<options>[> ] 1\. Yes, allow creation\n[> ] 2\. No, deny creation\n)',
+	'\n',
+	'  ↑/↓ Navigate · f full diff\n',
+	'{dialog_footer}',
+]
+
+# A question from the agent; its last option opens a field for an answer of one's own.
+[[surface]]
+name = "question"
+versions = { from = "1.5.32" }
+top = 'Question'
+rows = [
+	'{question}',
+	'  ↑/↓ Navigate · enter Select · (?P<skip_key>\S+) Skip\n',
+	'{dialog_footer}',
+]
+
+# The same question with that field open.
+[[surface]]
+name = "question-write-in"
+versions = { from = "1.5.32" }
+top = 'Question'
+rows = [
+	'{question}',
+	'  Your answer:\n',
+	'(?P<answer>(?:(?:  [^\n]*)?\n)*?)',
+	'  enter Submit · (?P<back_key>\S+) Back\n',
+	'{dialog_footer}',
+]
+
+# The trust prompt for a new folder, always on the alternate screen. The path wraps.
+[[surface]]
+name = "trust"
+versions = { from = "1.5.32" }
+top = 'Accessing workspace:'
+rows = [
+	'Accessing workspace:\n',
+	'\n',
+	'(?P<subject>(?:[^\n]+\n)+)',
+	'\n',
+	'Do you trust the contents of this project\?\n',
+	'\n',
+	'Antigravity CLI requires permission to read, edit, and execute files here\.\n',
+	'\n',
+	'(?P<options>[> ] Yes, I trust this folder\n[> ] No, exit\n)',
+	'\n',
+	'  ↑/↓ Navigate · enter Confirm\n',
+	' +(?P<footer_right>\S[^\n]*)\n',
+]

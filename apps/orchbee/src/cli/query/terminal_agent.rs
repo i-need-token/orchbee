@@ -105,6 +105,7 @@ pub(in crate::cli) fn read(
         | PanelAgentOutcome::Confirmations { .. }
         | PanelAgentOutcome::ConfirmationChosen { .. }
         | PanelAgentOutcome::Conversation { .. }
+        | PanelAgentOutcome::InterfaceActed { .. }
         | PanelAgentOutcome::CompletionAcknowledged { .. }
         | PanelAgentOutcome::PresentationsRead { .. }
         | PanelAgentOutcome::Explained { .. }

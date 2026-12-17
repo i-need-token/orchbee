@@ -125,16 +125,21 @@ impl ApplicationRequest {
     /// A read that waits on a Worker job or a terminal sample, whose duration belongs to an external
     /// process.
     pub(super) fn waits_for_worker_job(&self) -> bool {
-        matches!(
-            self.workbench(),
+        match self.workbench() {
             Some(
                 WorkbenchRequest::WorkspaceGit(_)
-                    | WorkbenchRequest::CurrentDirectory(_)
-                    | WorkbenchRequest::WorktreeQuery(_)
-                    | WorkbenchRequest::WorktreeListRead(_)
-                    | WorkbenchRequest::WorktreeRemovalFacts(_)
-            )
-        )
+                | WorkbenchRequest::CurrentDirectory(_)
+                | WorkbenchRequest::WorktreeQuery(_)
+                | WorkbenchRequest::WorktreeListRead(_)
+                | WorkbenchRequest::WorktreeRemovalFacts(_),
+            ) => true,
+            // Keys typed for a person wait for each screen they are decided on.
+            Some(WorkbenchRequest::PanelAgent(request)) => matches!(
+                request.action,
+                orchbee_workbench_protocol::PanelAgentAction::InterfaceAct { .. }
+            ),
+            _ => false,
+        }
     }
     pub(super) fn continuation(&self) -> Self {
         let mut next = self.clone();

@@ -16,6 +16,12 @@ is answered too.
 The feature types a key into a program that can run commands. This page therefore decides first
 when a key may be sent, and only then what a person sees.
 
+Keys a person asks for in the conversation view, such as choosing an option of a confirmation, are
+not automatic confirmation: they follow the separate
+[Agent interface rules](../../apps/orchbee-server/docs/agent-interface.md), which type only after
+a person's action. Automatic confirmation is unchanged by them and still presses only the Agent's
+one-time accept key.
+
 ## What a person gets
 
 Decided, unless marked otherwise.

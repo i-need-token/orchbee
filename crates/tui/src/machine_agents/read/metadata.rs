@@ -142,6 +142,7 @@ impl<P: ObservationPort> Reader<'_, P> {
             | PanelAgentOutcome::ConfirmationChosen { .. }
             | PanelAgentOutcome::CompletionAcknowledged { .. }
             | PanelAgentOutcome::Conversation { .. }
+            | PanelAgentOutcome::InterfaceActed { .. }
             | PanelAgentOutcome::PresentationsRead { .. }
             | PanelAgentOutcome::Explained { .. }
             | PanelAgentOutcome::Identified { .. }

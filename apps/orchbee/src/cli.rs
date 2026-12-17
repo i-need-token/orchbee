@@ -6,6 +6,7 @@
 // Per-command effects and text move out to `workflow` and `presentation` modules.
 
 use crate::cli_text::CliText;
+pub(crate) mod agent_interface;
 mod agent_list;
 pub(crate) mod agent_manifests;
 mod agent_wait;

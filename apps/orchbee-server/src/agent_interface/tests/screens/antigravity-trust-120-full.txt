@@ -1,0 +1,41 @@
+size=120x40 cursor=120,12
+Accessing workspace:
+
+C:\work\demo-workspace\sample-application\checkouts\review-branch-for-the-weekend-release
+
+Do you trust the contents of this project?
+
+Antigravity CLI requires permission to read, edit, and execute files here.
+
+> Yes, I trust this folder
+  No, exit
+
+  ↑/↓ Navigate · enter Confirm
+                                                                                                  example/model-flash-01
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,7 +1,7 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "urn:orchbee:schema:workbench-panel-agent:v1",
-	"$comment": "Bindings additionally enforce normalized Agent labels, view consistency, unique Panel IDs and encoded limits. Title bindings additionally enforce unique presentation IDs and 64 KiB UTF-8 title bytes. Presentation title bindings additionally enforce unique presentation IDs, 1 KiB UTF-8 title bytes, a binding naming its row's Presentation, and an unavailable title for a null binding. Confirmation bindings additionally enforce unique presentation IDs in an outcome, the 512 UTF-8 byte bound of a pressed text and the 64 UTF-8 byte bound of an agent label.",
+	"$comment": "Bindings additionally enforce normalized Agent labels, view consistency, unique Panel IDs and encoded limits. Title bindings additionally enforce unique presentation IDs and 64 KiB UTF-8 title bytes. Presentation title bindings additionally enforce unique presentation IDs, 1 KiB UTF-8 title bytes, a binding naming its row's Presentation, and an unavailable title for a null binding. Confirmation bindings additionally enforce unique presentation IDs in an outcome, the 512 UTF-8 byte bound of a pressed text and the 64 UTF-8 byte bound of an agent label. Interface bindings additionally enforce the 6 KiB UTF-8 byte bound of an intent's text, the 512 UTF-8 byte bound of its other strings, and a result whose step, typed count and reason agree with its status.",
 	"oneOf": [
 		{
 			"$ref": "#/$defs/request"
@@ -419,6 +419,25 @@
 						}
 					},
 					"required": ["kind", "presentationId"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "interface-act"
+						},
+						"presentationId": {
+							"$ref": "#/$defs/identity"
+						},
+						"expectedBinding": {
+							"$ref": "#/$defs/binding"
+						},
+						"intent": {
+							"$ref": "#/$defs/interfaceIntent"
+						}
+					},
+					"required": ["kind", "presentationId", "expectedBinding", "intent"]
 				}
 			]
 		},
@@ -847,6 +866,25 @@
 						}
 					},
 					"required": ["kind", "presentationId", "conversation"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "interface-acted"
+						},
+						"presentationId": {
+							"$ref": "#/$defs/identity"
+						},
+						"binding": {
+							"$ref": "#/$defs/binding"
+						},
+						"result": {
+							"$ref": "#/$defs/interfaceResult"
+						}
+					},
+					"required": ["kind", "presentationId", "binding", "result"]
 				}
 			]
 		},
@@ -1841,6 +1879,205 @@
 					"required": ["kind", "reason"]
 				}
 			]
+		},
+		"interfaceText": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 6144,
+			"pattern": "^[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f]*$",
+			"not": {
+				"pattern": "^[\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$"
+			}
+		},
+		"interfaceField": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 512,
+			"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+			"not": {
+				"pattern": "^[\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$"
+			}
+		},
+		"interfaceOption": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 9
+		},
+		"interfaceIntent": {
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "send"
+						},
+						"text": {
+							"$ref": "#/$defs/interfaceText"
+						}
+					},
+					"required": ["kind", "text"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "send-now"
+						},
+						"text": {
+							"$ref": "#/$defs/interfaceText"
+						}
+					},
+					"required": ["kind", "text"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "stop"
+						}
+					},
+					"required": ["kind"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "answer"
+						},
+						"question": {
+							"$ref": "#/$defs/interfaceField"
+						},
+						"option": {
+							"$ref": "#/$defs/interfaceOption"
+						},
+						"label": {
+							"$ref": "#/$defs/interfaceField"
+						}
+					},
+					"required": ["kind", "question", "option", "label"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "write-in"
+						},
+						"question": {
+							"$ref": "#/$defs/interfaceField"
+						},
+						"text": {
+							"$ref": "#/$defs/interfaceText"
+						}
+					},
+					"required": ["kind", "question", "text"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "skip"
+						},
+						"question": {
+							"$ref": "#/$defs/interfaceField"
+						}
+					},
+					"required": ["kind", "question"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "choose"
+						},
+						"dialog": {
+							"enum": ["command", "file-write"]
+						},
+						"subject": {
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 8,
+							"items": {
+								"$ref": "#/$defs/interfaceField"
+							}
+						},
+						"option": {
+							"$ref": "#/$defs/interfaceOption"
+						},
+						"label": {
+							"$ref": "#/$defs/interfaceField"
+						}
+					},
+					"required": ["kind", "dialog", "subject", "option", "label"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "approve"
+						},
+						"name": {
+							"$ref": "#/$defs/interfaceField"
+						},
+						"call": {
+							"$ref": "#/$defs/interfaceField"
+						}
+					},
+					"required": ["kind", "name", "call"]
+				}
+			]
+		},
+		"interfaceResult": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"status": {
+					"enum": ["confirmed", "refused", "unknown"]
+				},
+				"step": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 255
+				},
+				"steps": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 255
+				},
+				"typed": {
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 255
+				},
+				"reason": {
+					"anyOf": [
+						{
+							"enum": [
+								"unknown-screen",
+								"state-changed",
+								"draft-present",
+								"unsupported",
+								"person-typed",
+								"agent-gone",
+								"not-delivered",
+								"no-effect",
+								"busy"
+							]
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			},
+			"required": ["status", "step", "steps", "typed", "reason"]
 		}
 	}
 }

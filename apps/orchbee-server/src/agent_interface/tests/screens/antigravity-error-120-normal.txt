@@ -1,0 +1,41 @@
+size=120x40 cursor=2,15
+
+  Antigravity CLI 1.5.32
+  Gemini API key
+  example/model-flash-01
+  ~/work/demo
+
+────────────────────────────────────────────────────────────
+> run the shell command echo hello
+
+
+⚠ Your current account is not eligible for Gemini Code Assist for individuals because it is not currently available in
+your location.
+Error ID: 00000000-0000-4000-8000-000000000001-1-1008
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                                                                   example/model-flash-01
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

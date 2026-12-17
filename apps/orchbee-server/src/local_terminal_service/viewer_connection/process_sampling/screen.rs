@@ -28,9 +28,11 @@ use std::{
 };
 mod events;
 mod graphics;
+mod interface;
 pub(in crate::local_terminal_service) use events::event_capture;
 pub(in crate::local_terminal_service) use events::{ReplayCapture, replay_capture};
 pub(in crate::local_terminal_service) use graphics::graphics_png;
+pub(in crate::local_terminal_service) use interface::interface_screen;
 
 fn request(
     viewer: &ViewerAttachment<'_>,

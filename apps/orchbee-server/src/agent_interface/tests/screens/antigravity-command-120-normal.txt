@@ -1,0 +1,41 @@
+size=120x40 cursor=0,25
+  notes.txt lists three errands for the weekend.
+
+────────────────────────────────────────────────────────────
+> what is the first errand
+
+  The first errand is to return two library books.
+
+────────────────────────────────────────────────────────────
+> add a fourth errand to buy bread
+
+  Added "buy bread" as the fourth errand in notes.txt.
+
+Command
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Requesting permission for:
+   echo hi
+
+Run this command?
+> 1. Yes, run command
+  2. Yes, and always allow in this conversation for commands that start with 'echo hi'
+  3. Yes, and always allow for commands that start with 'echo hi' (Persist to settings.json)
+  4. No, cancel
+
+  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command
+esc to cancel                                                                                     example/model-flash-01
+
+
+
+
+
+
+
+
+
+
+
+
+
+

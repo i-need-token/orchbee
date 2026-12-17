@@ -1,0 +1,93 @@
+# Agent interface actions
+
+The conversation view lets a person act on an Agent through the Agent's own interface: send a
+message, stop a turn, answer a question, choose an option of a confirmation, approve a sub-agent.
+The Server carries out each such intent by typing the Agent's own keys into its terminal. This
+reference owns the rules of that typing: when a key may go in, how a screen is read, and what an
+answer means. The rules are the module `agent_interface`, which is pure;
+`local_terminal_service/agent_interface.rs` reads screens through the screen sampler and types
+through the Worker. The [Workbench contract](../../../schemas/workbench/README.md) owns the
+`interface-act` request and its answer, and the Terminal Host's
+[runtime model](../../terminal-host/docs/runtime-model.md) owns the region gate each key passes.
+
+## What it never does
+
+- **No key without a person.** A key is typed only for an intent a person chose, and only that
+  intent's keys: one key from the Host's fixed table or one paste of the person's own text. The
+  [routine confirmations](agent-confirmation.md) the Server answers by itself are a separate rule
+  set and still type only Enter.
+- **No key on a screen it cannot read.** A screen no surface matches whole takes no key and
+  answers `unknown-screen`; the Client then gives the person the terminal itself.
+- **No second try.** The key that settles an intent, such as the Enter that sends a message, is
+  typed at most once. When its effect does not show, the answer is `unknown`, and nothing types
+  it again.
+- **No change to a draft.** A draft in the prompt box is the person's: an intent that would
+  have to type over it answers `draft-present`.
+- **No change to the Agent.** It adds no launch argument, writes no Agent setting and changes no
+  keybinding. Each key is the one the Agent's own hint names, so a person's bindings are
+  followed. An option that writes the Agent's settings is offered as the Agent shows it, but tests
+  never choose one.
+
+## Keys and gates
+
+An intent is a short script of steps. Before each step the runner reads a fresh frame of the
+whole screen, confirms the Agent process is the one the intent began with, reads the screen into
+a surface, and decides the step's key from that surface. The key goes to the Host with a region
+gate: the Host types it only while the rows the step was decided on still hash to what the runner
+read, in the same geometry and frame generation, for the same process, with no key typed by a
+person since the intent began and none in the last moments. The rows are the surface's block; a
+key decided on the prompt box or a sub-agent's request leaves out the rows that change on their
+own, such as the spinner and tips, so the Agent's own animation does not refuse it.
+
+- A step whose key went in waits for its effect: the next screen must show it, such as the draft
+  holding the pasted text or the dialog gone. A screen that shows another state ends the intent
+  as `state-changed`, before any later key.
+- A refused gate is read before a retry: a person's input ends the intent as `person-typed`; a
+  changed screen is read again and decided again, a bounded number of times.
+- One intent runs on a terminal at a time; a second one answers `busy` without a key, because
+  two scripts would each gate on a screen the other is changing.
+- The runner never waits longer than a few seconds on one step, and the whole intent is bounded by
+  its steps.
+
+## Recognizers and versions
+
+Surfaces are data in `resources/agent-interface/`, one file per Agent, compiled into the Server
+and never read from a local override or a download. Each surface describes one block of the
+screen exactly as the Agent draws it; the file's header says how a surface is matched. A surface
+names the Agent versions it is used for.
+
+The Server does not yet learn the version of the Agent it reads, because the Agent draws none on
+its screen. An unknown version is read only by surfaces whose range has no upper bound, and the
+whole-match rule keeps a changed screen from matching an old surface. A new Agent version gets its
+scripts only after a compatibility check:
+
+1. Record each surface at 80, 120 and 200 columns in both render modes, replace every personal
+   detail and conversation text with made-up text, and add the screens as fixtures beside the
+   module's tests.
+2. If a surface still matches, nothing changes. If it changed, close the old surface's range
+   with `before` and add the new drawing with `from`; while the version is unknown, only the
+   newest drawing of a surface is read.
+3. Run the module's tests, which check every fixture reads as the surface it shows and that each
+   script types exactly its keys and nothing on a screen that does not hold. Then try each intent
+   on the real Agent with a development build's hidden helper,
+   `--agent-interface <terminal-id> '<intent JSON>'`, which prints the Server's answer; no
+   release accepts it.
+
+## Antigravity CLI
+
+Measured on agy 1.5.32 under Windows:
+
+- A digit in a confirmation, or in a question asked alone, chooses that option and submits it.
+  Choosing the option that writes an answer opens a `Your answer:` field in the question.
+- Esc while a turn works interrupts it and prints `⎿  Interrupted · …`. Esc on an idle prompt box
+  starts a rewind instead, so a stop waits for a working turn whose hint names the cancel key and
+  no dialog on the screen.
+- Enter while a turn works queues the message as `▸ text (alt+m to send immediately)`; Alt+M
+  sends a queued message into the running turn as `⎿  Sending to agent...`.
+- A sub-agent's request for approval names its approve key; Ctrl+K approves it.
+- Under `toolPermission: strict`, file writes ask too, and a command dialog has two options;
+  otherwise a command dialog has four, and the third writes the setting that allows the command
+  from then on.
+- agy draws every key hint from the person's keybindings.
+- A message that starts with `/` opens the command menu instead of sending text, so `send`
+  refuses one as `unsupported`.

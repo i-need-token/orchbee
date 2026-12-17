@@ -380,7 +380,8 @@ impl WorkbenchAuthority {
         match &request.action {
             // Host diagnostics and physical titles are composed by LocalTerminalService, never by
             // the canonical owner. Identity results belong to the Session's process observation,
-            // and a conversation's record to the Client connection that shows it.
+            // a conversation's record to the Client connection that shows it, and keys typed into
+            // an Agent's interface to the terminal service.
             Action::Explain { .. }
             | Action::Titles { .. }
             | Action::PresentationTitles { .. }
@@ -388,7 +389,8 @@ impl WorkbenchAuthority {
             | Action::Confirmations { .. }
             | Action::ConfirmationChoose { .. }
             | Action::ConfirmationDecline { .. }
-            | Action::Conversation { .. } => Err(Failure::Unavailable),
+            | Action::Conversation { .. }
+            | Action::InterfaceAct { .. } => Err(Failure::Unavailable),
             Action::CompletionAcknowledge {
                 presentation_id,
                 expected_binding,
@@ -516,7 +518,8 @@ impl WorkbenchAuthority {
                     | Action::ConfirmationChoose { .. }
                     | Action::ConfirmationDecline { .. }
                     | Action::CompletionAcknowledge { .. }
-                    | Action::Conversation { .. } => None,
+                    | Action::Conversation { .. }
+                    | Action::InterfaceAct { .. } => None,
                 };
                 let binding = if let Some(id) = presentation_id {
                     if membership.owners.get(id) != Some(panel_id) {

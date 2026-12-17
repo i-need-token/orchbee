@@ -66,6 +66,21 @@ pub(super) fn parse(tokens: Vec<String>) -> Result<SelectedRequest, ParseFailure
             });
         }
     }
+    // A development build's hidden check of the Agent interface actions; no release accepts it.
+    if let [flag, target, intent] = tokens.as_slice()
+        && flag == "--agent-interface"
+        && !orchbee_local_runtime::is_release()
+    {
+        return Ok(SelectedRequest {
+            availability: Availability::Portable,
+            format: None,
+            request: Request::AgentInterface {
+                target: target.clone(),
+                intent: intent.clone(),
+            },
+            session: None,
+        });
+    }
     let mut arguments = tokens;
     let Some(selector) = take_machine(&mut arguments)? else {
         return scan(arguments);

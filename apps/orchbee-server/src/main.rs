@@ -9,6 +9,8 @@ mod agent_catalog;
 #[cfg(any(unix, windows))]
 mod agent_confirmation;
 #[cfg(any(unix, windows))]
+mod agent_interface;
+#[cfg(any(unix, windows))]
 mod agent_screen;
 #[cfg(any(unix, windows))]
 mod agent_service;

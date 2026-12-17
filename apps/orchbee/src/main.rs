@@ -180,6 +180,9 @@ fn main() -> ExitCode {
             Ok(invocation::Request::MachineLink) => cli::machines::link::serve(locale),
             Ok(invocation::Request::DesktopMachines) => cli::machines::desktop::serve(locale),
             Ok(invocation::Request::DesktopSessions) => cli::named_sessions::desktop::serve(),
+            Ok(invocation::Request::AgentInterface { target, intent }) => {
+                cli::agent_interface::run(&target, &intent, locale)
+            }
             Ok(invocation::Request::Machine { command, format }) => {
                 cli::machines::run(&command, format, locale)
             }

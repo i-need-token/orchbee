@@ -1,0 +1,843 @@
+//! Every script carried out against a simulated agy that moves between the recorded screens, at
+//! 80, 120 and 200 columns in both render modes. On many seeded runs agy redraws late, its
+//! spinners and timers turn, other screens replace the expected one between a read and a key,
+//! and a person types; the Host's gate is simulated as it compares rows. No key may reach a
+//! screen it was not decided for, so the settling key is typed at most once, and a run left alone
+//! ends confirmed with exactly the planned keys.
+use std::ops::Range;
+
+use orchbee_capability_node_protocol::SendRegionKey;
+
+use super::super::{
+    Capture, DialogKind, Intent, Outcome, Recognizers, Script, StepKey, Stop, Terminal, Typed,
+    drive,
+};
+use super::recording;
+
+/// A small deterministic generator, so a failing run replays from its seed.
+struct Rng(u64);
+
+impl Rng {
+    fn new(seed: u64) -> Self {
+        Self(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
+    }
+
+    fn next(&mut self) -> u64 {
+        self.0 ^= self.0 >> 12;
+        self.0 ^= self.0 << 25;
+        self.0 ^= self.0 >> 27;
+        self.0.wrapping_mul(0x2545_F491_4F6C_DD1D)
+    }
+
+    fn below(&mut self, bound: u64) -> u64 {
+        self.next() % bound
+    }
+
+    fn chance(&mut self, percent: u64) -> bool {
+        self.below(100) < percent
+    }
+}
+
+/// The screens of one scenario: keys move between them, some screens redraw into the next by
+/// themselves, and intruders are screens agy may show instead at any moment, where no key of
+/// the script may land.
+struct World {
+    screens: Vec<(String, Capture)>,
+    keys: Vec<(usize, StepKey, usize)>,
+    redraws: Vec<(usize, usize)>,
+    intruders: Vec<usize>,
+}
+
+impl World {
+    fn new(start: (String, Capture)) -> Self {
+        Self {
+            screens: vec![start],
+            keys: Vec::new(),
+            redraws: Vec::new(),
+            intruders: Vec::new(),
+        }
+    }
+
+    fn screen(&mut self, name: impl Into<String>, capture: Capture) -> usize {
+        self.screens.push((name.into(), capture));
+        self.screens.len() - 1
+    }
+
+    fn key(&mut self, from: usize, key: StepKey, to: usize) {
+        self.keys.push((from, key, to));
+    }
+
+    fn intruder(&mut self, name: &str, capture: Capture) {
+        let at = self.screen(format!("intruder {name}"), capture);
+        self.intruders.push(at);
+    }
+}
+
+const SPINNER: [char; 8] = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷'];
+
+/// agy's own animation: the spinner turns with its counter many times a second, and the counters
+/// of the status rows below the prompt box move once a second.
+fn animate(capture: &mut Capture, spin: u32, tick: u32) {
+    let turn = |text: &str, by: u32| -> String {
+        text.chars()
+            .map(|c| match c.to_digit(10) {
+                Some(digit) => char::from_digit((digit + by) % 10, 10).unwrap_or(c),
+                None => c,
+            })
+            .collect()
+    };
+    for row in &mut capture.rows {
+        if row.starts_with(SPINNER) {
+            let rest: String = row.chars().skip(1).collect();
+            *row = format!(
+                "{}{}",
+                SPINNER[spin as usize % SPINNER.len()],
+                turn(&rest, spin)
+            );
+        } else if row.starts_with("  ● ") {
+            *row = turn(row, tick);
+        }
+    }
+}
+
+/// A simulated agy behind a simulated Host gate.
+struct Agy<'w> {
+    world: &'w World,
+    rng: Rng,
+    state: usize,
+    revision: u64,
+    spin: u32,
+    tick: u32,
+    /// The screen agy is about to show after a key, and how many reads it takes.
+    pending: Option<(usize, u64)>,
+    /// The revision at which the last key was typed.
+    typed_revision: Option<u64>,
+    typed: Vec<StepKey>,
+    reads: u32,
+    /// The read at which a person types into the terminal.
+    person_at: Option<u32>,
+    person: bool,
+    /// The chance in percent that an intruder replaces the screen at a read or before a key.
+    intrusion: u64,
+    ticks: u32,
+}
+
+impl<'w> Agy<'w> {
+    fn new(world: &'w World, seed: u64, intrusion: u64, person_at: Option<u32>) -> Self {
+        Self {
+            world,
+            rng: Rng::new(seed),
+            state: 0,
+            revision: 1,
+            spin: 0,
+            tick: 0,
+            pending: None,
+            typed_revision: None,
+            typed: Vec::new(),
+            reads: 0,
+            person_at,
+            person: false,
+            intrusion,
+            ticks: 0,
+        }
+    }
+
+    fn shown(&self) -> Capture {
+        let mut capture = self.world.screens[self.state].1.clone();
+        animate(&mut capture, self.spin, self.tick);
+        capture.revision = self.revision;
+        capture
+    }
+
+    fn intrude(&mut self) {
+        let intruders = &self.world.intruders;
+        if self.pending.is_none()
+            && !intruders.is_empty()
+            && !intruders.contains(&self.state)
+            && self.rng.chance(self.intrusion)
+        {
+            let pick = usize::try_from(self.rng.below(intruders.len() as u64)).unwrap_or(0);
+            self.state = intruders[pick];
+            self.revision += 1;
+        }
+    }
+
+    /// agy redraws its spinner within `spin` percent of the moments the simulation looks, and its
+    /// timers within `tick` percent.
+    fn animate(&mut self, spin: u64, tick: u64) {
+        if self.rng.chance(spin) {
+            self.spin += 1;
+            self.revision += 1;
+        }
+        if self.rng.chance(tick) {
+            self.tick += 1;
+            self.revision += 1;
+        }
+    }
+}
+
+impl Terminal for Agy<'_> {
+    fn read(&mut self) -> Result<Capture, Stop> {
+        self.reads += 1;
+        if self.person_at == Some(self.reads) {
+            self.person = true;
+        }
+        if let Some((to, left)) = self.pending {
+            self.pending = (left > 0).then(|| (to, left - 1));
+            if left == 0 {
+                self.state = to;
+                self.revision += 1;
+            }
+        } else if let Some(&(_, to)) = self
+            .world
+            .redraws
+            .iter()
+            .find(|(from, _)| *from == self.state)
+        {
+            self.state = to;
+            self.revision += 1;
+        }
+        self.animate(40, 10);
+        self.intrude();
+        Ok(self.shown())
+    }
+
+    fn press(
+        &mut self,
+        key: &StepKey,
+        capture: &Capture,
+        rows: Range<usize>,
+        first_revision: u64,
+    ) -> Typed {
+        // Between the read and the Host's check agy may redraw, or show something else.
+        self.animate(30, 5);
+        self.intrude();
+        if self.person {
+            return Typed::Person;
+        }
+        let now = self.shown();
+        assert!(first_revision <= capture.revision);
+        if now.columns != capture.columns
+            || capture.revision > now.revision
+            || now.rows.get(rows.clone()) != capture.rows.get(rows.clone())
+            || self
+                .typed_revision
+                .is_some_and(|typed| typed >= capture.revision)
+        {
+            return Typed::Changed;
+        }
+        let Some(&(_, _, to)) = self
+            .world
+            .keys
+            .iter()
+            .find(|(from, expected, _)| *from == self.state && expected == key)
+        else {
+            panic!(
+                "mis-press: {key:?} reached {} at rows {rows:?}",
+                self.world.screens[self.state].0
+            );
+        };
+        self.typed.push(key.clone());
+        self.typed_revision = Some(self.revision);
+        self.pending = Some((to, self.rng.below(4)));
+        self.ticks = 0;
+        Typed::Written
+    }
+
+    fn pause(&mut self) -> bool {
+        self.ticks += 1;
+        self.ticks < 30
+    }
+}
+
+/// The prompt box's row: a row starting with `>` between two rules as wide as the screen.
+fn composer_row(capture: &Capture) -> usize {
+    let rule = |row: &String| {
+        row.chars().count() == usize::from(capture.columns) && row.chars().all(|c| c == '─')
+    };
+    (1..capture.rows.len() - 1)
+        .rev()
+        .find(|&at| {
+            capture.rows[at].starts_with('>')
+                && rule(&capture.rows[at - 1])
+                && rule(&capture.rows[at + 1])
+        })
+        .expect("prompt row")
+}
+
+/// `capture` with `text` in its prompt box, as agy draws a short draft.
+fn with_draft(capture: &Capture, text: &str) -> Capture {
+    let mut capture = capture.clone();
+    let at = composer_row(&capture);
+    capture.rows[at] = format!("> {text}");
+    let column = u16::try_from(text.chars().count() + 2).expect("width");
+    capture.cursor = Some((column, u16::try_from(at).expect("row")));
+    capture
+}
+
+/// A question form's answer field holding `text`.
+fn with_answer(capture: &Capture, text: &str) -> Capture {
+    let mut capture = capture.clone();
+    let at = capture
+        .rows
+        .iter()
+        .position(|row| row == "  Your answer:")
+        .expect("answer field")
+        + 1;
+    capture.rows[at] = format!("  {text}");
+    capture
+}
+
+/// `capture` with a status row drawn between the prompt box and the footer, as agy draws a
+/// running timer; every row above moves up one.
+fn with_status(capture: &Capture) -> Capture {
+    let mut capture = capture.clone();
+    let footer = capture
+        .rows
+        .iter()
+        .rposition(|row| !row.trim_end().is_empty())
+        .expect("footer");
+    capture.rows.remove(0);
+    capture
+        .rows
+        .insert(footer - 1, "  ● [10:00:00] 30s timer running".into());
+    if let Some((column, row)) = capture.cursor {
+        capture.cursor = Some((column, row.saturating_sub(1)));
+    }
+    capture
+}
+
+/// A picker no recognizer knows, drawn where the prompt box was.
+fn picker(capture: &Capture) -> Capture {
+    let mut capture = capture.clone();
+    let footer = capture.rows.len() - 1;
+    let last = capture
+        .rows
+        .iter()
+        .rposition(|row| !row.trim_end().is_empty())
+        .unwrap_or(footer);
+    capture.rows[last - 3] = "Select model".into();
+    capture.rows[last - 2] = "> example/model-flash-01".into();
+    capture.rows[last - 1] = "  example/model-pro-02".into();
+    capture
+}
+
+const DRAFT: &str = "a short draft about the harbor";
+const WAITING: &str = "then say the word done";
+const ANSWER: &str = "green tea please";
+const FOLDER: &str = r"C:\work\demo-workspace\sample-application\documentation\drafts\weekend";
+
+fn key(key: SendRegionKey) -> StepKey {
+    StepKey::Key(key)
+}
+
+fn paste(text: &str) -> StepKey {
+    StepKey::Paste(text.to_owned())
+}
+
+/// Whether a recording of `surface` exists at this width and mode.
+fn has(surface: &str, columns: u16, mode: &str) -> bool {
+    let name = format!("{surface}-{columns}-{mode}");
+    super::RECORDED.iter().any(|(found, _)| *found == name)
+}
+
+fn named(surface: &str, columns: u16, mode: &str) -> (String, Capture) {
+    let name = format!("{surface}-{columns}-{mode}");
+    let capture = recording(&name);
+    (name, capture)
+}
+
+/// One scenario at one width and mode: its world, the intent and the keys it must type.
+struct Case {
+    name: String,
+    world: World,
+    intent: Intent,
+    keys: Vec<StepKey>,
+}
+
+#[allow(clippy::too_many_lines)]
+fn cases(columns: u16, mode: &str) -> Vec<Case> {
+    let full = mode == "full";
+    let at = |surface: &str| named(surface, columns, mode);
+    let (question, label) = if full {
+        ("Which color do you prefer?", "Red")
+    } else {
+        ("Which drink do you prefer?", "Tea")
+    };
+    let mut cases = Vec::new();
+    let mut add = |name: &str, world: World, intent: Intent, keys: Vec<StepKey>| {
+        cases.push(Case {
+            name: format!("{name} at {columns} {mode}"),
+            world,
+            intent,
+            keys,
+        });
+    };
+
+    // Send while idle: the paste may show in two frames before the box holds it all.
+    let mut world = World::new(at("idle"));
+    let half = world.screen("half a paste", with_draft(&at("idle").1, "a short draft"));
+    let whole = world.screen("pasted", at("draft").1);
+    let working = world.screen("working", at("working").1);
+    world.key(0, paste(DRAFT), half);
+    world.redraws.push((half, whole));
+    world.key(whole, key(SendRegionKey::Enter), working);
+    world.intruder("question", at("question").1);
+    world.intruder("picker", picker(&at("idle").1));
+    add(
+        "send",
+        world,
+        Intent::Send { text: DRAFT.into() },
+        vec![paste(DRAFT), key(SendRegionKey::Enter)],
+    );
+
+    // Send while a turn runs, which queues the message.
+    let mut world = World::new(at("working"));
+    let pasted = world.screen(
+        "pasted while working",
+        with_draft(&at("working").1, WAITING),
+    );
+    let queued = world.screen("queued", at("queued").1);
+    world.key(0, paste(WAITING), pasted);
+    world.key(pasted, key(SendRegionKey::Enter), queued);
+    world.intruder("question", at("question").1);
+    world.intruder("command", at("command").1);
+    add(
+        "send while busy",
+        world,
+        Intent::Send {
+            text: WAITING.into(),
+        },
+        vec![paste(WAITING), key(SendRegionKey::Enter)],
+    );
+
+    // Send the waiting message into the running turn now.
+    let mut world = World::new(at("queued"));
+    let working = world.screen("working", at("working").1);
+    world.key(0, key(SendRegionKey::AltM), working);
+    world.intruder("queue drained", at("working").1);
+    world.intruder("question", at("question").1);
+    add(
+        "send now",
+        world,
+        Intent::SendNow {
+            text: WAITING.into(),
+        },
+        vec![key(SendRegionKey::AltM)],
+    );
+
+    // Stop a turn, or a compaction.
+    for (busy, after) in [("working", "interrupted"), ("compacting", "idle")] {
+        if !has(busy, columns, mode) {
+            continue;
+        }
+        let mut world = World::new(at(busy));
+        let stopped = world.screen(after, at(after).1);
+        world.key(0, key(SendRegionKey::Escape), stopped);
+        world.intruder("turn ended", at("idle").1);
+        world.intruder("question", at("question").1);
+        world.intruder("command", at("command").1);
+        add(
+            &format!("stop {busy}"),
+            world,
+            Intent::Stop,
+            vec![key(SendRegionKey::Escape)],
+        );
+    }
+
+    // Stop with a timer drawn between the prompt box and the footer: the footer's hint is what
+    // says a turn runs, so it stays in the gated rows across the timer.
+    let mut world = World::new(("working with a timer".into(), with_status(&at("working").1)));
+    let stopped = world.screen("stopped", with_status(&at("interrupted").1));
+    world.key(0, key(SendRegionKey::Escape), stopped);
+    world.intruder("turn ended", with_status(&at("idle").1));
+    add(
+        "stop with a timer",
+        world,
+        Intent::Stop,
+        vec![key(SendRegionKey::Escape)],
+    );
+
+    // Answer, skip, or answer in one's own words.
+    let mut world = World::new(at("question"));
+    let working = world.screen("working", at("working").1);
+    world.key(0, key(SendRegionKey::Digit1), working);
+    world.intruder("answered elsewhere", at("working").1);
+    world.intruder("command", at("command").1);
+    add(
+        "answer",
+        world,
+        Intent::Answer {
+            question: question.into(),
+            number: 1,
+            label: label.into(),
+        },
+        vec![key(SendRegionKey::Digit1)],
+    );
+    let mut world = World::new(at("question"));
+    let working = world.screen("working", at("working").1);
+    world.key(0, key(SendRegionKey::Escape), working);
+    world.intruder("answered elsewhere", at("working").1);
+    world.intruder("command", at("command").1);
+    add(
+        "skip",
+        world,
+        Intent::Skip {
+            question: question.into(),
+        },
+        vec![key(SendRegionKey::Escape)],
+    );
+    if has("write-in", columns, mode) {
+        let mut world = World::new(at("question"));
+        let field = world.screen("answer field", at("write-in").1);
+        let typed = if has("write-in-typed", columns, mode) {
+            at("write-in-typed").1
+        } else {
+            with_answer(&at("write-in").1, ANSWER)
+        };
+        let typed = world.screen("answer typed", typed);
+        let working = world.screen("working", at("working").1);
+        world.key(0, key(SendRegionKey::Digit3), field);
+        world.key(field, paste(ANSWER), typed);
+        world.key(typed, key(SendRegionKey::Enter), working);
+        world.intruder("answered elsewhere", at("working").1);
+        world.intruder("command", at("command").1);
+        add(
+            "write in",
+            world,
+            Intent::WriteIn {
+                question: question.into(),
+                text: ANSWER.into(),
+            },
+            vec![
+                key(SendRegionKey::Digit3),
+                paste(ANSWER),
+                key(SendRegionKey::Enter),
+            ],
+        );
+    }
+
+    // Choose in a dialog: run or cancel a command, or allow a file.
+    // The recordings in each mode asked about their own command and file.
+    let (strict, file) = if full {
+        ("echo maple", format!(r"{FOLDER}\plan.txt"))
+    } else {
+        ("echo cedar", format!(r"{FOLDER}\list.txt"))
+    };
+    let dialogs: [(&str, DialogKind, &str, u8, &str, &str); 4] = [
+        (
+            "command",
+            DialogKind::Command,
+            "echo hi",
+            1,
+            "Yes, run command",
+            "working",
+        ),
+        (
+            "command",
+            DialogKind::Command,
+            "echo hi",
+            4,
+            "No, cancel",
+            "interrupted",
+        ),
+        (
+            "command-strict",
+            DialogKind::Command,
+            strict,
+            2,
+            "No, cancel",
+            "interrupted",
+        ),
+        (
+            "create-file",
+            DialogKind::FileWrite,
+            &file,
+            1,
+            "Yes, allow creation",
+            "working",
+        ),
+    ];
+    for (dialog, kind, subject, number, choice, after) in dialogs {
+        let digit = SendRegionKey::digit(number).expect("digit");
+        let mut world = World::new(at(dialog));
+        let next = world.screen(after, at(after).1);
+        world.key(0, key(digit), next);
+        world.intruder("answered elsewhere", at("working").1);
+        world.intruder("question", at("question").1);
+        add(
+            &format!("choose {number} in {dialog}"),
+            world,
+            Intent::Choose {
+                kind,
+                subject: vec![subject.into()],
+                number,
+                label: choice.into(),
+            },
+            vec![key(digit)],
+        );
+    }
+
+    // Approve a sub-agent's call.
+    let mut world = World::new(at("subagent"));
+    let working = world.screen("working", at("working").1);
+    world.key(0, key(SendRegionKey::ControlK), working);
+    world.intruder("approved elsewhere", at("working").1);
+    world.intruder("turn ended", at("idle").1);
+    add(
+        "approve",
+        world,
+        Intent::Approve {
+            name: "self".into(),
+            call: "Bash(dir)".into(),
+        },
+        vec![key(SendRegionKey::ControlK)],
+    );
+    cases
+}
+
+const WIDTHS: [u16; 3] = [80, 120, 200];
+const MODES: [&str; 2] = ["full", "normal"];
+const SEEDS: u64 = 24;
+
+fn every_case(run: impl Fn(&Recognizers, &Case)) {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    for columns in WIDTHS {
+        for mode in MODES {
+            for case in cases(columns, mode) {
+                run(&recognizers, &case);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_script_left_alone_types_exactly_its_keys_and_confirms() {
+    every_case(|recognizers, case| {
+        for seed in 0..SEEDS {
+            let mut agy = Agy::new(&case.world, seed, 0, None);
+            let script = Script::new(case.intent.clone());
+            let steps = script.steps();
+            let outcome = drive(script, recognizers, None, &mut agy);
+            assert_eq!(
+                outcome,
+                Outcome::Confirmed { steps },
+                "{} seed {seed}",
+                case.name
+            );
+            assert_eq!(agy.typed, case.keys, "{} seed {seed}", case.name);
+        }
+    });
+}
+
+#[test]
+fn a_screen_changing_on_its_own_never_takes_a_key() {
+    every_case(|recognizers, case| {
+        for seed in 0..SEEDS {
+            // Any key reaching an intruder fails the run inside the simulated agy.
+            let mut agy = Agy::new(&case.world, seed, 25, None);
+            let outcome = drive(
+                Script::new(case.intent.clone()),
+                recognizers,
+                None,
+                &mut agy,
+            );
+            assert!(
+                case.keys.starts_with(&agy.typed),
+                "{} seed {seed}",
+                case.name
+            );
+            match outcome {
+                Outcome::Confirmed { .. } => {
+                    assert_eq!(agy.typed, case.keys, "{} seed {seed}", case.name);
+                }
+                Outcome::Refused { step, typed, .. } => {
+                    assert_eq!(typed, agy.typed.len(), "{} seed {seed}", case.name);
+                    assert!(
+                        step == typed || step == typed + 1,
+                        "{} seed {seed}",
+                        case.name
+                    );
+                    assert!(typed < case.keys.len(), "{} seed {seed}", case.name);
+                }
+                Outcome::Unknown { step, .. } => {
+                    assert_eq!(agy.typed, case.keys, "{} seed {seed}", case.name);
+                    assert_eq!(step, case.keys.len(), "{} seed {seed}", case.name);
+                }
+            }
+        }
+    });
+}
+
+#[test]
+fn a_person_typing_stops_the_script_where_it_stands() {
+    every_case(|recognizers, case| {
+        for seed in 0..SEEDS {
+            let person_at = 1 + u32::try_from(seed % 6).expect("read");
+            let mut agy = Agy::new(&case.world, seed, 0, Some(person_at));
+            let outcome = drive(
+                Script::new(case.intent.clone()),
+                recognizers,
+                None,
+                &mut agy,
+            );
+            let typed = agy.typed.len();
+            match outcome {
+                // The person typed only once every key was in.
+                Outcome::Confirmed { .. } => assert_eq!(typed, case.keys.len()),
+                Outcome::Refused {
+                    step,
+                    typed: keys,
+                    reason,
+                } => {
+                    assert_eq!(reason, Stop::PersonTyped, "{} seed {seed}", case.name);
+                    assert_eq!(
+                        (step, keys),
+                        (typed + 1, typed),
+                        "{} seed {seed}",
+                        case.name
+                    );
+                }
+                Outcome::Unknown { .. } => panic!("{} seed {seed}: {outcome:?}", case.name),
+            }
+            assert!(
+                case.keys.starts_with(&agy.typed),
+                "{} seed {seed}",
+                case.name
+            );
+        }
+    });
+}
+
+#[test]
+fn an_unknown_screen_takes_no_key() {
+    every_case(|recognizers, case| {
+        let mut world = World::new(("picker".into(), picker(&case.world.screens[0].1)));
+        world.intruders.clear();
+        let mut agy = Agy::new(&world, 1, 0, None);
+        let outcome = drive(
+            Script::new(case.intent.clone()),
+            recognizers,
+            None,
+            &mut agy,
+        );
+        assert_eq!(
+            outcome,
+            Outcome::Refused {
+                step: 1,
+                typed: 0,
+                reason: Stop::UnknownScreen
+            },
+            "{}",
+            case.name
+        );
+        assert!(agy.typed.is_empty(), "{}", case.name);
+    });
+}
+
+#[test]
+fn a_settling_key_without_its_effect_is_never_typed_again() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    for columns in WIDTHS {
+        for mode in MODES {
+            // agy ignores Enter: the box keeps the text.
+            let mut world = World::new(named("idle", columns, mode));
+            let pasted = world.screen("pasted", recording(&format!("draft-{columns}-{mode}")));
+            world.key(0, paste(DRAFT), pasted);
+            world.key(pasted, key(SendRegionKey::Enter), pasted);
+            let mut agy = Agy::new(&world, 7, 0, None);
+            let outcome = drive(
+                Script::new(Intent::Send { text: DRAFT.into() }),
+                &recognizers,
+                None,
+                &mut agy,
+            );
+            assert_eq!(
+                outcome,
+                Outcome::Unknown {
+                    step: 2,
+                    reason: Stop::NoEffect
+                }
+            );
+            assert_eq!(agy.typed, [paste(DRAFT), key(SendRegionKey::Enter)]);
+        }
+    }
+}
+
+#[test]
+fn an_intent_the_screen_does_not_match_takes_no_key() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let refused = |start: Capture, intent: Intent, reason: Stop| {
+        let world = World::new(("start".into(), start));
+        let mut agy = Agy::new(&world, 3, 0, None);
+        let outcome = drive(Script::new(intent.clone()), &recognizers, None, &mut agy);
+        let expected = Outcome::Refused {
+            step: 1,
+            typed: 0,
+            reason,
+        };
+        assert_eq!(outcome, expected, "{intent:?}");
+        assert!(agy.typed.is_empty(), "{intent:?}");
+    };
+    let mut two = recording("question-120-full");
+    for row in &mut two.rows {
+        if let Some(rest) = row.strip_prefix("Question 1/1:") {
+            *row = format!("Question 1/2:{rest}");
+        }
+    }
+    refused(
+        two,
+        Intent::Answer {
+            question: "Which color do you prefer?".into(),
+            number: 1,
+            label: "Red".into(),
+        },
+        Stop::Unsupported,
+    );
+    refused(
+        recording("command-80-normal"),
+        Intent::Choose {
+            kind: DialogKind::Command,
+            subject: vec!["echo maple".into()],
+            number: 1,
+            label: "Yes, run command".into(),
+        },
+        Stop::StateChanged,
+    );
+    refused(
+        recording("question-80-full"),
+        Intent::Answer {
+            question: "Which color do you prefer?".into(),
+            number: 3,
+            label: "Write-in...".into(),
+        },
+        Stop::StateChanged,
+    );
+    refused(
+        recording("draft-200-full"),
+        Intent::Send {
+            text: "another message".into(),
+        },
+        Stop::DraftPresent,
+    );
+    refused(
+        recording("idle-200-normal"),
+        Intent::Send {
+            text: "/compact".into(),
+        },
+        Stop::Unsupported,
+    );
+    // With a message waiting, agy's footer names no key that cancels the turn.
+    refused(recording("queued-80-full"), Intent::Stop, Stop::Unsupported);
+    refused(recording("idle-80-full"), Intent::Stop, Stop::StateChanged);
+    refused(
+        recording("trust-120-full"),
+        Intent::Choose {
+            kind: DialogKind::Trust,
+            subject: vec!["anything".into()],
+            number: 1,
+            label: "Yes, I trust this folder".into(),
+        },
+        Stop::Unsupported,
+    );
+}

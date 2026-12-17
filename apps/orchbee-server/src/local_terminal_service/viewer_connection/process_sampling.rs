@@ -162,6 +162,25 @@ impl LocalTerminalService {
         });
         (explanation, pending)
     }
+    /// One read of `target`'s screen for acting on its Agent's interface, with the Agent run it
+    /// shows.
+    pub(in crate::local_terminal_service) fn sample_interface_screen(
+        &self,
+        target: &ProcessObservationTarget,
+        stop: &AtomicBool,
+    ) -> (
+        Option<(
+            crate::agent_interface::Capture,
+            crate::session_coordinator::HostAgentRun,
+        )>,
+        Option<PendingCleanup>,
+    ) {
+        let mut screen = None;
+        let pending = self.with_observation_viewer(target, stop, |viewer, template| {
+            screen = screen::interface_screen(viewer, template, stop);
+        });
+        (screen, pending)
+    }
     /// One live terminal's close evidence on a temporary viewer, each fact published as soon as
     /// it is read.
     pub(in crate::local_terminal_service) fn sample_close_facts(
