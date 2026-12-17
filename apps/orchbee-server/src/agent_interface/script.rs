@@ -5,6 +5,8 @@
 //! twice.
 mod walk;
 
+use std::borrow::Cow;
+
 use orchbee_capability_node_protocol::SendRegionKey;
 
 use super::{
@@ -57,16 +59,37 @@ pub(crate) enum Intent {
     },
     /// Closes the open list of models without choosing.
     CloseModels,
+    /// Leaves the conversation and starts a new one through agy's own command.
+    NewConversation,
+    /// Goes on with the conversation `conversation` through agy's own command.
+    Resume { conversation: String },
+}
+
+/// Which conversation agy has open, as the files of its run tell. No screen shows it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum Open {
+    /// None: agy opens the first one with its first message.
+    Nothing,
+    Conversation(String),
+    /// The files do not tell, or name several while agy goes from one to another.
+    Untold,
 }
 
 impl Intent {
     /// agy's own command that carries the intent out.
-    const fn command(&self) -> Option<&'static str> {
-        match self {
-            Self::Compact => Some("/compact"),
-            Self::OpenModels => Some("/model"),
-            _ => None,
-        }
+    fn command(&self) -> Option<Cow<'static, str>> {
+        Some(match self {
+            Self::Compact => "/compact".into(),
+            Self::OpenModels => "/model".into(),
+            Self::NewConversation => "/clear".into(),
+            Self::Resume { conversation } => format!("/resume {conversation}").into(),
+            _ => return None,
+        })
+    }
+
+    /// Whether the intent moves agy to another conversation.
+    const fn moves(&self) -> bool {
+        matches!(self, Self::NewConversation | Self::Resume { .. })
     }
 }
 
@@ -223,6 +246,9 @@ pub(crate) struct Script {
     modes: Vec<Option<Mode>>,
     /// The way to the model to choose in agy's list.
     walk: Walk,
+    /// The conversation agy had open as the intent began, and the one it has open now.
+    began_in: Open,
+    open: Open,
 }
 
 /// Text without its spacing: agy wraps and indents what it shows.
@@ -367,6 +393,30 @@ impl Script {
             typed: false,
             modes: Vec::new(),
             walk: Walk::default(),
+            began_in: Open::Untold,
+            open: Open::Untold,
+        }
+    }
+
+    /// Whether the script has to know which conversation agy has open.
+    pub(crate) const fn moves(&self) -> bool {
+        self.intent.moves()
+    }
+
+    /// agy has `open` open now.
+    pub(crate) fn opened(&mut self, open: Open) {
+        if self.step == 0 && !self.typed {
+            self.began_in = open.clone();
+        }
+        self.open = open;
+    }
+
+    /// Whether agy has gone on to the conversation the intent asks for.
+    fn moved(&self) -> bool {
+        match (&self.open, &self.intent) {
+            (Open::Conversation(open), Intent::Resume { conversation }) => open == conversation,
+            (Open::Conversation(_), _) => self.open != self.began_in,
+            _ => false,
         }
     }
 
@@ -378,7 +428,11 @@ impl Script {
             // Each key shows the mode after the last one, so how many it takes shows only then.
             Intent::Mode { .. } => (self.step + usize::from(self.typed)).max(1),
             Intent::ChooseModel { .. } => self.walk.keys(),
-            Intent::Send { .. } | Intent::Compact | Intent::OpenModels => 2,
+            Intent::Send { .. }
+            | Intent::Compact
+            | Intent::OpenModels
+            | Intent::NewConversation
+            | Intent::Resume { .. } => 2,
             Intent::WriteIn { .. } => 3,
             Intent::SendNow { .. }
             | Intent::Stop
@@ -598,12 +652,19 @@ impl Script {
                 }
             }
             // A sub-agent waits for an answer above the prompt box.
-            (
-                Intent::Compact | Intent::OpenModels | Intent::Mode { .. },
-                0,
-                Surface::Main(main),
-            ) if main.subagent.is_some() => Refuse(Stop::TurnRunning),
-            (Intent::Compact | Intent::OpenModels, step, Surface::Main(main)) => {
+            (intent, 0, Surface::Main(main))
+                if main.subagent.is_some()
+                    && (intent.command().is_some() || matches!(intent, Intent::Mode { .. })) =>
+            {
+                Refuse(Stop::TurnRunning)
+            }
+            (intent, 0, Surface::Main(_)) if intent.moves() && self.open == Open::Untold => {
+                Refuse(Stop::Unsupported)
+            }
+            (Intent::Resume { .. }, 0, Surface::Main(_)) if self.moved() => {
+                Refuse(Stop::StateChanged)
+            }
+            (intent, step, Surface::Main(main)) if intent.command().is_some() => {
                 self.command(step, main)
             }
             (Intent::CloseModels, 0, Surface::Models(list)) => {
@@ -673,28 +734,34 @@ impl Script {
     }
 
     /// The key of step `step` for the intent's command on agy's prompt box `main`: pasted, the
-    /// command opens the `/` menu with itself marked, and Enter runs the marked one. Only the list
-    /// of models opens beside a running turn.
+    /// command opens the `/` menu with itself marked, and Enter runs the marked one; one with an
+    /// argument shows no menu. Only the list of models opens beside a running turn, and no
+    /// conversation is left while a sub-agent works for it.
     fn command(&self, step: usize, main: &Main) -> Ready {
         use Ready::{Go, Refuse};
         let Some(command) = self.intent.command() else {
             return Refuse(Stop::Unsupported);
         };
         let beside = matches!(self.intent, Intent::OpenModels);
+        let at_work = if self.intent.moves() {
+            main.working()
+        } else {
+            main.busy()
+        };
         let marked = main.menu.as_ref().map(|menu| menu.marked_command());
         match step {
             0 if marked.is_some() => Refuse(Stop::StateChanged),
-            0 if !beside && (main.busy() || !main.queued.is_empty()) => Refuse(Stop::TurnRunning),
+            0 if !beside && (at_work || !main.queued.is_empty()) => Refuse(Stop::TurnRunning),
             0 => match main.composer {
                 Composer::Empty | Composer::Placeholder => {
-                    Go(StepKey::Paste(command.into()), Anchor::Composer)
+                    Go(StepKey::Paste(command.into_owned()), Anchor::Composer)
                 }
                 Composer::Draft(_) => Refuse(Stop::DraftPresent),
             },
-            1 if (beside || !main.busy())
+            1 if (beside || !at_work)
                 && main.subagent.is_none()
-                && matches!(held(main, command), Held::Whole)
-                && marked.is_none_or(|marked| marked == Some(command)) =>
+                && matches!(held(main, &command), Held::Whole)
+                && marked.is_none_or(|marked| marked == Some(&*command)) =>
             {
                 Go(StepKey::Key(SendRegionKey::Enter), Anchor::Composer)
             }
@@ -728,9 +795,15 @@ impl Script {
                 Surface::Dialog(_) | Surface::Question(_) => Effect::Met,
                 Surface::Models(_) | Surface::Page(_) => Effect::Broken,
             },
-            (Intent::Compact | Intent::OpenModels, step) => {
+            (
+                Intent::Compact
+                | Intent::OpenModels
+                | Intent::NewConversation
+                | Intent::Resume { .. },
+                step,
+            ) => {
                 let held = match surface {
-                    Surface::Main(main) => held(main, self.intent.command().unwrap_or_default()),
+                    Surface::Main(main) => held(main, &self.intent.command().unwrap_or_default()),
                     Surface::Models(_) if step > 0 && self.intent == Intent::OpenModels => {
                         return Effect::Met;
                     }
@@ -740,9 +813,9 @@ impl Script {
                     Held::Whole if step == 0 => Effect::Met,
                     Held::Whole => Effect::Pending,
                     Held::Nothing | Held::Part if step == 0 => Effect::Pending,
-                    // The box let the command go: agy compacts, or says why it cannot, or is about
-                    // to draw its list.
-                    Held::Nothing if self.intent == Intent::Compact => Effect::Met,
+                    // The box let the command go: agy compacts, or says why it cannot, is in the
+                    // conversation asked for, or is about to draw its list.
+                    Held::Nothing if self.intent == Intent::Compact || self.moved() => Effect::Met,
                     Held::Nothing => Effect::Pending,
                     Held::Part | Held::Other => Effect::Broken,
                 }

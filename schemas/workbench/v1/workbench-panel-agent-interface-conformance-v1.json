@@ -220,6 +220,49 @@
 			}
 		},
 		{
+			"name": "interface-act-new-conversation",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "new-conversation"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-resume",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "resume",
+						"conversationId": "8c1f0a52-3f0e-4a8e-9a53-0d2b7c5e6f10"
+					}
+				}
+			}
+		},
+		{
 			"name": "interface-act-answer",
 			"direction": "request",
 			"document": {
@@ -972,6 +1015,74 @@
 					"intent": {
 						"kind": "open-models",
 						"label": "Example Model"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-resume-without-conversation",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "resume"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-resume-of-a-path",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "resume",
+						"conversationId": "../8c1f0a52-3f0e-4a8e-9a53-0d2b7c5e6f10"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-new-conversation-with-conversation",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "new-conversation",
+						"conversationId": "8c1f0a52-3f0e-4a8e-9a53-0d2b7c5e6f10"
 					}
 				}
 			}

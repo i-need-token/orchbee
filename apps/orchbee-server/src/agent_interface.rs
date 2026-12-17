@@ -12,7 +12,7 @@ mod surface;
 pub(crate) use drive::{Capture, Terminal, Typed, drive};
 pub(crate) use recognizer::Recognizers;
 use script::Next;
-pub(crate) use script::{Intent, Outcome, Script, StepKey, Stop};
+pub(crate) use script::{Intent, Open, Outcome, Script, StepKey, Stop};
 use serde::Deserialize;
 pub(crate) use surface::interface;
 

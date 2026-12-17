@@ -2188,6 +2188,30 @@
 						}
 					},
 					"required": ["kind"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "new-conversation"
+						}
+					},
+					"required": ["kind"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "resume"
+						},
+						"conversationId": {
+							"type": "string",
+							"pattern": "^[0-9A-Za-z_-]{1,128}$"
+						}
+					},
+					"required": ["kind", "conversationId"]
 				}
 			]
 		},

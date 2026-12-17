@@ -2,7 +2,7 @@
 //! decide, type at most one gated key, and read again until the script ends.
 use std::ops::Range;
 
-use super::{Next, Outcome, Recognizers, Screen, Script, StepKey, Stop};
+use super::{Next, Open, Outcome, Recognizers, Screen, Script, StepKey, Stop};
 use crate::agent_screen::Version;
 
 /// One fresh read of the terminal's visible screen.
@@ -42,6 +42,8 @@ pub(crate) trait Terminal {
     /// Types `key` only while `rows` of `capture` still hold, the process is the one `capture`
     /// was read from, and no person has typed since the intent began or shortly before it.
     fn press(&mut self, key: &StepKey, capture: &Capture, rows: Range<usize>) -> Typed;
+    /// Which conversation agy has open now.
+    fn open(&mut self) -> Open;
     /// Waits before the next read: false once the current step has had its time.
     fn pause(&mut self) -> bool;
 }
@@ -69,6 +71,9 @@ pub(crate) fn drive(
             cursor: capture.cursor,
         };
         let reading = recognizers.read(&screen, version);
+        if script.moves() {
+            script.opened(terminal.open());
+        }
         match script.next(reading.as_ref().map(|reading| &reading.surface)) {
             Next::Done(outcome) => return outcome,
             Next::Wait => {

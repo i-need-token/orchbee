@@ -2,16 +2,16 @@
 
 The conversation view lets a person act on an Agent through the Agent's own interface: send a
 message, stop a turn, answer a question, choose an option of a confirmation, approve or refuse a
-sub-agent's request, compact the conversation, switch the Agent's mode or its model. The Server
-carries out each such intent by typing the Agent's own keys into its terminal, and reads what the
-Agent shows into surfaces the view draws as cards. This reference owns the rules of that typing
-and reading: when a key may go in, how a screen is read, and what an answer means. The rules are
-the module `agent_interface`, which is pure; `local_terminal_service/agent_interface.rs` reads
-screens through the screen sampler and types through the Worker. The [Workbench
-contract](../../../schemas/workbench/README.md) owns the `interface-act` request, the `interface`
-stream and their answers, and the Terminal Host's [runtime
-model](../../terminal-host/docs/runtime-model.md#screen-gated-input) owns the region gate each
-key passes.
+sub-agent's request, compact the conversation, switch the Agent's mode or its model, start a new
+conversation or go back to an earlier one. The Server carries out each such intent by typing the
+Agent's own keys into its terminal, and reads what the Agent shows into surfaces the view draws
+as cards. This reference owns the rules of that typing and reading: when a key may go in, how a
+screen is read, and what an answer means. The rules are the module `agent_interface`, which is
+pure; `local_terminal_service/agent_interface.rs` reads screens through the screen sampler and
+types through the Worker. The [Workbench contract](../../../schemas/workbench/README.md) owns the
+`interface-act` request, the `interface` stream and their answers, and the Terminal Host's
+[runtime model](../../terminal-host/docs/runtime-model.md#screen-gated-input) owns the region
+gate each key passes.
 
 ## What it never does
 
@@ -209,3 +209,13 @@ Measured on agy 1.5.32 under Windows:
 - agy saves every model chosen in its list as the one it starts with, in its own `settings.json`
   and also when it was started with another settings file, so the list is marked as writing the
   Agent's settings.
+- `new-conversation` and `resume` run `/clear` and `/resume <id>` the way `compact` runs its
+  command; a command with its argument opens no menu. They end as `turn-running` while a turn
+  runs, a message waits or a sub-agent works, and not because of a command in the background,
+  which goes on in the conversation that is left.
+- The screen does not tell which conversation agy has open, and agy answers an ID it does not
+  know with a line in the conversation. So these two read, at every screen, whose presence lock
+  the run holds, and are confirmed once that is the conversation asked for, or another one than
+  before. Where that cannot be told, as for a run on another machine, they end as `unsupported`
+  before any key, and `resume` of the open conversation ends as `state-changed`.
+- A conversation `/clear` opened has no record until its first message.

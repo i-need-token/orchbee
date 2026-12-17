@@ -5,7 +5,7 @@ use super::super::{
     OptionMeaning, PageRequest, Queued, Reading, Recognizers, Screen, SubagentPage,
     SubagentRequest, Surface, interface,
 };
-use super::{Capture, RECORDED, STOP_LINE, capture, long_answer, recording, tall_message};
+use super::{Capture, EARLIER, RECORDED, STOP_LINE, capture, long_answer, recording, tall_message};
 use crate::agent_screen::Version;
 use orchbee_workbench_protocol::{
     AgentInterface, AgentInterfaceModel, AgentInterfaceModels, AgentInterfaceSurface,
@@ -446,7 +446,11 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 "{name}"
             );
         }
-        "slash-menu" => {
+        "slash-menu" | "clear-menu" => {
+            let (command, said) = match surface {
+                "slash-menu" => ("/compact", "Compact the conversation"),
+                _ => ("/clear", "Clear conversation and start a new one"),
+            };
             let Surface::Main(read) = &reading.surface else {
                 panic!("{name} reads {:?}", reading.surface)
             };
@@ -456,17 +460,22 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 .map(|menu| menu.commands.as_slice())
                 .unwrap_or_default();
             assert!(
-                matches!(menu, [only] if only.label.starts_with("/compact  Compact the conversation")),
+                matches!(menu, [only] if only.label.starts_with(&format!("{command}  {said}"))),
                 "{name}"
             );
             let marked = read.menu.as_ref().and_then(|menu| menu.marked_command());
-            assert_eq!(marked, Some("/compact"), "{name}");
+            assert_eq!(marked, Some(command), "{name}");
             main(Main {
-                composer: draft("/compact", capture.columns),
+                composer: draft(command, capture.columns),
                 menu: read.menu.clone(),
                 ..idle()
             });
         }
+        // A command with its argument shows no menu.
+        "resume-typed" => main(Main {
+            composer: draft(&format!("/resume {EARLIER}"), capture.columns),
+            ..idle()
+        }),
         // agy counts a command left running in the background and draws a row for it, and no turn
         // is at work.
         "background" => {

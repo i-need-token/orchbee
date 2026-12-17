@@ -37,6 +37,8 @@ const RECORDED: &[(&str, &str)] = recorded![
     "accept-edits-queued-80-full",
     "background-48-normal",
     "background-80-full",
+    "clear-menu-48-normal",
+    "clear-menu-80-full",
     "command-120-full",
     "command-120-normal",
     "command-200-full",
@@ -143,6 +145,8 @@ const RECORDED: &[(&str, &str)] = recorded![
     "queued-200-normal",
     "queued-80-full",
     "queued-80-normal",
+    "resume-typed-48-full",
+    "resume-typed-80-normal",
     "rewind-armed-120-normal",
     "rewind-armed-200-normal",
     "rewind-armed-80-normal",
@@ -334,6 +338,9 @@ fn tall_message(paragraph: bool) -> String {
         format!("{request}\n{}", things.join("\n"))
     }
 }
+
+/// The conversation the `resume-typed` recordings name.
+const EARLIER: &str = "8c1f0a52-3f0e-4a8e-9a53-0d2b7c5e6f10";
 
 /// The answer in the `form-last-write-in-long` recordings, longer than the field that holds it.
 fn long_answer() -> String {
