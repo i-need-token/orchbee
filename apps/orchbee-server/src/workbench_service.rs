@@ -123,18 +123,21 @@ impl WorkbenchService {
         }
     }
 
-    /// Executes `request` for a Client that reads all of the projection.
+    /// Executes `request` for a window that reads all of the projection.
     #[cfg(test)]
     pub(crate) fn execute(&self, request: WorkbenchRequest) -> WorkbenchExecution {
-        self.execute_for(request, orchbee_server::PublicationReader::Full)
+        self.execute_for(request, orchbee_server::PublicationReader::Full, false)
     }
 
     /// Executes `request` for a Client that reads the projection as `reader` does: its reads
-    /// answer that, and a close of something it cannot read is answered busy.
+    /// answer that, and a close of something it cannot read is answered busy. With
+    /// `agent_pages_refused`, a page request it is otherwise permitted is refused as the setting
+    /// that lets Agents use web pages being off.
     pub(crate) fn execute_for(
         &self,
         request: WorkbenchRequest,
         reader: orchbee_server::PublicationReader,
+        agent_pages_refused: bool,
     ) -> WorkbenchExecution {
         let permitted = match &request {
             WorkbenchRequest::PaneGraphics(_) | WorkbenchRequest::ConfiguredCommand(_) | WorkbenchRequest::Events(_) => false,
@@ -298,6 +301,17 @@ impl WorkbenchService {
             {
                 self.policy.manage_navigation && self.policy.create_terminal
             }
+            // Only the Session's page host reports what a page shows and that a profile's logins
+            // are cleared, and no page host attaches yet.
+            WorkbenchRequest::Command(command)
+                if matches!(
+                    &command.action,
+                    WorkbenchAction::WebContentUpdate { .. }
+                        | WorkbenchAction::BrowserProfileDeleteComplete { .. }
+                ) =>
+            {
+                false
+            }
             WorkbenchRequest::Command(_) => self.policy.manage_navigation,
         };
         if !permitted {
@@ -305,6 +319,9 @@ impl WorkbenchService {
         }
         if withheld_agent_integration_enable(&request) {
             return WorkbenchExecution::Response(unavailable_or_denied(request, false));
+        }
+        if agent_pages_refused && let Some(response) = self.agent_pages_refusal(&request) {
+            return WorkbenchExecution::Response(response);
         }
         if self.terminals.workbench_closes_unread(&request, reader) {
             return WorkbenchExecution::Response(busy_over_unread(request));
@@ -636,6 +653,58 @@ impl WorkbenchService {
             }
             Err(request) => WorkbenchExecution::Response(unavailable_or_denied(request, false)),
         }
+    }
+
+    /// The refusal of a page request that came through the Session API while the setting that
+    /// lets Agents use web pages is off: opening a page or moving it to another machine or
+    /// profile, reading the page registry, and page operations. Closing or moving a page, the
+    /// profile catalog and layout reads stay open, since none of them reads what a page holds.
+    fn agent_pages_refusal(&self, request: &WorkbenchRequest) -> Option<WorkbenchResponse> {
+        use orchbee_workbench_protocol::{
+            PageOperationFailure, PageOperationOutcome, PageOperationResult, PagesFailure,
+            PagesOutcome, PagesResult, WorkbenchRejectionReason,
+        };
+        Some(match request {
+            WorkbenchRequest::Command(command)
+                if matches!(
+                    &command.action,
+                    WorkbenchAction::WebContentOpen { .. }
+                        | WorkbenchAction::WebContentSetMachine { .. }
+                        | WorkbenchAction::WebContentSetProfile { .. }
+                ) =>
+            {
+                let Some(revision) = self.terminals.workbench_revision() else {
+                    return Some(unavailable_or_denied(request.clone(), false));
+                };
+                WorkbenchResponse::Command(WorkbenchCommandResult {
+                    protocol_version: ProtocolVersion,
+                    request_id: command.request_id.clone(),
+                    outcome: WorkbenchCommandOutcome::Rejected {
+                        revision,
+                        reason: WorkbenchRejectionReason::AgentPagesDisabled,
+                    },
+                })
+            }
+            WorkbenchRequest::Pages(pages) => WorkbenchResponse::Pages(PagesResult {
+                protocol_version: ProtocolVersion,
+                request_id: pages.request_id.clone(),
+                session_id: pages.session_id.clone(),
+                outcome: PagesOutcome::Failed {
+                    reason: PagesFailure::AgentPagesDisabled,
+                },
+            }),
+            WorkbenchRequest::PageOperation(operation) => {
+                WorkbenchResponse::PageOperation(PageOperationResult {
+                    protocol_version: ProtocolVersion,
+                    request_id: operation.request_id.clone(),
+                    session_id: operation.session_id.clone(),
+                    outcome: PageOperationOutcome::Failed {
+                        reason: PageOperationFailure::AgentPagesDisabled,
+                    },
+                })
+            }
+            _ => return None,
+        })
     }
 }
 
@@ -1646,8 +1715,8 @@ impl WorkbenchClientConnection<'_> {
         }
         if let WorkbenchRequest::ClientView(request) = request {
             use orchbee_workbench_protocol::{
-                ClientViewAction, ClientViewOutcome, ClientViewUnavailable,
-                WorkbenchClientViewResult,
+                ClientViewAction, ClientViewControlReason, ClientViewIntent, ClientViewOutcome,
+                ClientViewUnavailable, WorkbenchClientViewResult,
             };
             let allowed = self.service.policy.read
                 && (!matches!(request.action, ClientViewAction::Submit { .. })
@@ -1685,16 +1754,32 @@ impl WorkbenchClientConnection<'_> {
                         reason: ClientViewUnavailable::ServerBusy,
                     }
                 }
-            } else if let Ok(mut registry) = self.service.client_views.lock() {
-                registry.execute(
-                    self.generation,
-                    self.named.view_capabilities(),
-                    request.action,
-                    std::time::Instant::now(),
-                )
             } else {
-                ClientViewOutcome::Unavailable {
-                    reason: ClientViewUnavailable::ServerBusy,
+                // Read before the registry lock, which the view lane's holder takes after it.
+                let refused = matches!(
+                    &request.action,
+                    ClientViewAction::Submit { command }
+                        if matches!(command.intent, ClientViewIntent::Peek { .. })
+                ) && self.refuses_agent_pages();
+                if let Ok(mut registry) = self.service.client_views.lock() {
+                    let now = std::time::Instant::now();
+                    match request.action {
+                        ClientViewAction::Submit { command } if refused => registry.refuse(
+                            *command,
+                            ClientViewControlReason::AgentPagesDisabled,
+                            now,
+                        ),
+                        action => registry.execute(
+                            self.generation,
+                            self.named.view_capabilities(),
+                            action,
+                            now,
+                        ),
+                    }
+                } else {
+                    ClientViewOutcome::Unavailable {
+                        reason: ClientViewUnavailable::ServerBusy,
+                    }
                 }
             };
             return WorkbenchExecution::Response(WorkbenchResponse::ClientView(
@@ -1706,7 +1791,22 @@ impl WorkbenchClientConnection<'_> {
                 },
             ));
         }
-        self.service.execute_for(request, self.named.reader())
+        let agent_pages_refused = self.refuses_agent_pages();
+        self.service
+            .execute_for(request, self.named.reader(), agent_pages_refused)
+    }
+
+    /// Whether the Session refuses page requests from this Connection: the setting that lets
+    /// Agents use web pages is off, and no window publishes its view here, so they come through
+    /// the Session API. The Desktop and the TUI publish their views on the Connection they send
+    /// commands on.
+    fn refuses_agent_pages(&self) -> bool {
+        let window = self
+            .view_lane
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_some();
+        !window && !self.service.terminals.agent_web_pages_allowed()
     }
 }
 impl Drop for WorkbenchClientConnection<'_> {

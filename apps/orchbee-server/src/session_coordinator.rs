@@ -207,6 +207,13 @@ impl SessionCoordinator {
         Some(self.workbench.as_ref()?.session_id() == session)
     }
 
+    /// The Workbench revision a command that commits nothing answers with.
+    pub(crate) fn workbench_revision(
+        &self,
+    ) -> Option<orchbee_workbench_protocol::WorkbenchRevision> {
+        Some(self.workbench.as_ref()?.snapshot().revision)
+    }
+
     /// The holder the Client view registry fills with each Client's unsaved file contents, which
     /// the Workbench authority reads to refuse their removal.
     pub(crate) fn unsaved_edits(&self) -> Option<orchbee_server::UnsavedEdits> {

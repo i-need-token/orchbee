@@ -217,6 +217,20 @@
 			}
 		},
 		{
+			"name": "pages-agent-pages-disabled",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.pages.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "failed",
+					"reason": "agent-pages-disabled"
+				}
+			}
+		},
+		{
 			"name": "pages-unavailable",
 			"direction": "response",
 			"document": {

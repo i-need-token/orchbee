@@ -305,6 +305,13 @@ impl LocalTerminalService {
             .workbench_session_matches(session)
     }
 
+    /// The Workbench revision a command that commits nothing answers with.
+    pub(crate) fn workbench_revision(
+        &self,
+    ) -> Option<orchbee_workbench_protocol::WorkbenchRevision> {
+        self.coordinator.lock().ok()?.workbench_revision()
+    }
+
     /// The record the Agent in `presentation`'s terminal writes now, located with `memory`: the
     /// Session lock is held only to name the Agent's run, and the record is located outside it.
     pub(crate) fn agent_conversation(

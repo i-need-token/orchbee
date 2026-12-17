@@ -727,6 +727,18 @@ impl super::LocalTerminalService {
         self.new_workspaces_follow_settings();
         Ok(())
     }
+    /// Whether `agents.web_pages` lets programs that use the Session API open, read and operate
+    /// web pages; on, as the setting's default is, until startup installs configuration.
+    pub(crate) fn agent_web_pages_allowed(&self) -> bool {
+        self.configuration
+            .with_settings(|settings| {
+                !matches!(
+                    settings.file_values.get("agents.web_pages"),
+                    Some(orchbee_local_runtime::Scalar::Boolean(false))
+                )
+            })
+            .unwrap_or(true)
+    }
     /// Gives the Workbench the side `appearance.file_bar.position` sets for a new Workspace's File
     /// Bar; before startup installs configuration it stays on the right. Read before the
     /// coordinator lock is taken.

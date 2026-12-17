@@ -141,6 +141,8 @@ pub enum SettingGroup {
     Location,
     /// Creation defaults kept for each repository.
     Repositories,
+    /// What programs that use the Session may do with web pages.
+    WebPages,
 }
 
 impl SettingGroup {
@@ -172,6 +174,7 @@ impl SettingGroup {
             Self::SourceControl => "source-control",
             Self::Location => "location",
             Self::Repositories => "repositories",
+            Self::WebPages => "web-pages",
         }
     }
 }
@@ -533,6 +536,14 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Copy selected terminal text without a separate copy step.",
     )
     .page(),
+    key(
+        "terminal.open_links",
+        V::Choice(&["orchbee", "local-in-orchbee", "system-browser"]),
+        D::Text("orchbee"),
+        (C::Terminal, G::Input),
+        CLIENT,
+        "Where a clicked terminal link opens: in Orchbee, local addresses in Orchbee and others in the system browser, or all in the system browser. Agents' pages ignore it.",
+    ),
     key(
         "terminal.macos_option_as_alt",
         V::Choice(&["off", "left", "right", "both"]),
@@ -1027,6 +1038,14 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Prompt to submit when Orchbee resumes an Agent after a quota reset.",
     )
     .page(),
+    key(
+        "agents.web_pages",
+        V::Boolean,
+        D::Boolean(true),
+        (C::Agents, G::WebPages),
+        SERVER,
+        "Let programs that use the Session, such as Agents, open, read and operate web pages and start debug connections; off refuses them and ends those in progress. People's own use of pages in a window is unaffected.",
+    ),
     key(
         "explorer.confirm_delete",
         V::Boolean,

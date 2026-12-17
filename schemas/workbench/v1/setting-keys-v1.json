@@ -172,6 +172,19 @@
 			"page": true
 		},
 		{
+			"path": "terminal.open_links",
+			"type": "choice",
+			"choices": ["orchbee", "local-in-orchbee", "system-browser"],
+			"default": "orchbee",
+			"scope": "client",
+			"owner": "session",
+			"clients": "both",
+			"effect": "immediate",
+			"category": "terminal",
+			"group": "input",
+			"page": false
+		},
+		{
 			"path": "terminal.macos_option_as_alt",
 			"type": "choice",
 			"choices": ["off", "left", "right", "both"],
@@ -832,6 +845,18 @@
 			"category": "agents",
 			"group": "quota-resume",
 			"page": true
+		},
+		{
+			"path": "agents.web_pages",
+			"type": "boolean",
+			"default": true,
+			"scope": "server",
+			"owner": "session",
+			"clients": "both",
+			"effect": "immediate",
+			"category": "agents",
+			"group": "web-pages",
+			"page": false
 		},
 		{
 			"path": "explorer.confirm_delete",

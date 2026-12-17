@@ -1508,14 +1508,15 @@ published key file all derive from it, so adding a key starts there.
 
 A key's `SettingScope` says whose machine's files hold it. `Client` keys describe how one Client
 looks and takes input (`general.language`, `appearance.*` but the File Bar's side, the terminal
-font, padding, opacity, Option, selection-copy and blank-row keys, `notifications.*`, `keys.*`, and
-the File Bar's `explorer.*` and `git.*`) and are read from the file on that Client's machine.
+font, padding, opacity, Option, selection-copy, link-opening and blank-row keys,
+`notifications.*`, `keys.*`, and the File Bar's `explorer.*` and `git.*`) and are read from the file
+on that Client's machine.
 `Server` keys describe what the Server does (`appearance.file_bar.position`, the File Bar's side in
 a Workspace it creates, `terminal.new_cwd`, `scrollback_bytes`, `restore_after_restart`, the
 launch profiles and default profile, `worktrees.path`, `worktrees.directory`, `worktrees.repositories`, `agents.auto_allow.claude`,
 `agents.auto_allow.codex`, `agents.auto_allow.gemini`, `agents.auto_allow.opencode`,
-`agents.auto_allow.offer`, `update.channel`, `update.automatic`) and are read from the attached
-Server's file. With a local Server both are the same file.
+`agents.auto_allow.offer`, `agents.web_pages`, `update.channel`, `update.automatic`) and are read
+from the attached Server's file. With a local Server both are the same file.
 
 ### Device and Session settings
 
@@ -1622,6 +1623,7 @@ every key's purpose, allowed values and default.
 | `appearance.file_bar.position`                                                              | `"right"`                        | File Bar / Placement (Desktop)       |
 | `terminal.new_cwd`                                                                          | unset (no override)              | file only                            |
 | `terminal.copy_on_select`                                                                   | `false`                          | Terminal / Input                     |
+| `terminal.open_links`                                                                       | `"orchbee"`                      | file only                            |
 | `terminal.macos_option_as_alt`                                                              | `"off"`                          | Terminal / Input (Desktop)           |
 | `terminal.scrollback_bytes`                                                                 | `10000000`                       | Terminal / Output                    |
 | `terminal.restore_after_restart`                                                            | `true`                           | Terminal / Restore                   |
@@ -1649,6 +1651,7 @@ every key's purpose, allowed values and default.
 | `agents.auto_allow.offer`                                                                   | `true`                           | file only                            |
 | `agents.quota_resume.enabled`                                                               | `false`                          | Agents / Resume after quota reset    |
 | `agents.quota_resume.prompt`                                                                | `"continue"`                     | Agents / Resume after quota reset    |
+| `agents.web_pages`                                                                          | `true`                           | file only                            |
 | `explorer.confirm_delete`, `confirm_drag_and_drop`, `confirm_paste_native`                  | `true`                           | File Bar / Explorer (Desktop)        |
 | `explorer.auto_open_dropped_file`, `enable_undo`                                            | `true`                           | File Bar / Explorer (Desktop)        |
 | `explorer.confirm_undo`                                                                     | `"default"`                      | File Bar / Explorer (Desktop)        |
