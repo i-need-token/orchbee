@@ -98,13 +98,16 @@ type PendingFileContent =
 			readonly kind: 'updating';
 			readonly label: string;
 			readonly path: string | null;
-			/** The `editor` texts the Session may still publish before this one: the content's earlier ones. */
-			readonly waiting: readonly string[];
+			/**
+			 * The `editor` texts the Session may still publish before this one: the content's earlier
+			 * ones, null for none.
+			 */
+			readonly waiting: readonly (string | null)[];
 	  };
 
 /** The update this window asked of a file content that the Session has not published yet. */
 function pendingUpdate(
-	content: { readonly contentId: string; readonly editor: string },
+	content: { readonly contentId: string; readonly editor: string | null },
 	pending: ReadonlyMap<string, PendingFileContent>,
 ): Extract<PendingFileContent, { readonly kind: 'updating' }> | null {
 	const request = pending.get(content.contentId);
@@ -298,7 +301,7 @@ export function useWorkbenchFileContents({
 	/** Forgets each request the Session published, or that another Client's change overtook. */
 	const settlePending = useMemoizedFn(() => {
 		if (pending.current.size === 0) return;
-		const editors = new Map<string, string>();
+		const editors = new Map<string, string | null>();
 		for (const workspace of workspaces) {
 			for (const {
 				panel: { content },

@@ -687,6 +687,64 @@
 					"reason": "agent-pages-disabled"
 				}
 			}
+		},
+		{
+			"name": "layout-pages",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create-layout",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "Layout",
+					"automaticLabel": false,
+					"layout": {
+						"kind": "split",
+						"orientation": "horizontal",
+						"children": [
+							{
+								"kind": "split",
+								"orientation": "vertical",
+								"children": [
+									{
+										"kind": "panel",
+										"primary": {
+											"label": "Shell",
+											"customLabel": null
+										},
+										"children": []
+									},
+									{
+										"kind": "web",
+										"url": "https://example.com/docs",
+										"machine": "local"
+									}
+								]
+							},
+							{
+								"kind": "split",
+								"orientation": "horizontal",
+								"children": [
+									{
+										"kind": "file",
+										"path": "/src/main.rs",
+										"machine": "local",
+										"label": "main.rs"
+									},
+									{
+										"kind": "web",
+										"machine": "11111111111111111111111111111111"
+									}
+								]
+							}
+						]
+					}
+				}
+			}
 		}
 	],
 	"invalid": [
@@ -1462,6 +1520,194 @@
 				"outcome": {
 					"kind": "browser-profile-created",
 					"revision": "8"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "layout-page-null-url",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create-layout",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "Layout",
+					"automaticLabel": false,
+					"layout": {
+						"kind": "split",
+						"orientation": "horizontal",
+						"children": [
+							{
+								"kind": "panel",
+								"primary": {
+									"label": "Shell",
+									"customLabel": null
+								},
+								"children": []
+							},
+							{
+								"kind": "web",
+								"url": null,
+								"machine": "local"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "layout-page-file-url",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create-layout",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "Layout",
+					"automaticLabel": false,
+					"layout": {
+						"kind": "split",
+						"orientation": "horizontal",
+						"children": [
+							{
+								"kind": "panel",
+								"primary": {
+									"label": "Shell",
+									"customLabel": null
+								},
+								"children": []
+							},
+							{
+								"kind": "web",
+								"url": "file:///etc/hosts",
+								"machine": "local"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "layout-page-without-machine",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create-layout",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "Layout",
+					"automaticLabel": false,
+					"layout": {
+						"kind": "split",
+						"orientation": "horizontal",
+						"children": [
+							{
+								"kind": "panel",
+								"primary": {
+									"label": "Shell",
+									"customLabel": null
+								},
+								"children": []
+							},
+							{
+								"kind": "web",
+								"url": "https://example.com/docs"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "layout-page-with-profile",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create-layout",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "Layout",
+					"automaticLabel": false,
+					"layout": {
+						"kind": "split",
+						"orientation": "horizontal",
+						"children": [
+							{
+								"kind": "panel",
+								"primary": {
+									"label": "Shell",
+									"customLabel": null
+								},
+								"children": []
+							},
+							{
+								"kind": "web",
+								"url": "https://example.com/docs",
+								"machine": "local",
+								"profile": {
+									"kind": "default"
+								}
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "layout-page-with-title",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create-layout",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "Layout",
+					"automaticLabel": false,
+					"layout": {
+						"kind": "split",
+						"orientation": "horizontal",
+						"children": [
+							{
+								"kind": "panel",
+								"primary": {
+									"label": "Shell",
+									"customLabel": null
+								},
+								"children": []
+							},
+							{
+								"kind": "web",
+								"url": "https://example.com/docs",
+								"machine": "local",
+								"title": "Docs"
+							}
+						]
+					}
 				}
 			},
 			"boundary": "schema"

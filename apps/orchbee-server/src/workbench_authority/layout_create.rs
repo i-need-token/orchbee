@@ -1,11 +1,45 @@
-//! Build an entirely unbound tree inside the existing atomic navigation transaction.
-use super::{PlanFailure, allocate, identity};
+//! Build an entirely unbound tree inside the existing atomic navigation transaction: its terminals
+//! unstarted, its files as the template names them, and its pages in the Default profile.
+use super::{PlanFailure, allocate, identity, web_content::names_host};
 use orchbee_workbench_protocol::{
-    MAXIMUM_PANEL_NODES_PER_CONTEXT, MAXIMUM_TABS_PER_CONTEXT, PanelNode, PanelSlot, Presentation,
-    Tab, TerminalContext, TerminalPresentationId, WorkbenchLabel, WorkbenchLayoutNode,
-    WorkbenchLayoutPresentation, WorkbenchLayoutTemplate, WorkbenchPanelId, WorkbenchPanelSlotId,
-    WorkbenchRejectionReason, WorkbenchSplitId, WorkbenchTabId,
+    FileContent, MAXIMUM_PANEL_NODES_PER_CONTEXT, MAXIMUM_REGISTERED_PAGES,
+    MAXIMUM_TABS_PER_CONTEXT, Panel, PanelContent, PanelNode, PanelSlot, Presentation, Tab,
+    TerminalContext, TerminalPresentationId, WebContent, WebContentProfile, WebContentTitle,
+    WorkbenchContentId, WorkbenchLabel, WorkbenchLayoutNode, WorkbenchLayoutPresentation,
+    WorkbenchLayoutTemplate, WorkbenchPanelId, WorkbenchPanelSlotId, WorkbenchRejectionReason,
+    WorkbenchSplitId, WorkbenchTabId,
 };
+
+/// Refuses a template holding a page whose address no page can load, `url-invalid`, or more pages
+/// than the Session's registry lists beside the `registered` ones it holds, `resource-limit`.
+pub(super) fn admit_pages(
+    layout: &WorkbenchLayoutTemplate,
+    registered: usize,
+) -> Result<(), PlanFailure> {
+    fn visit(node: &WorkbenchLayoutNode, pages: &mut usize) -> Result<(), PlanFailure> {
+        match node {
+            WorkbenchLayoutNode::Panel { .. } | WorkbenchLayoutNode::File { .. } => Ok(()),
+            WorkbenchLayoutNode::Web { url, .. } => {
+                if url.as_ref().is_some_and(|url| !names_host(url)) {
+                    return Err(PlanFailure::Rejected(WorkbenchRejectionReason::UrlInvalid));
+                }
+                *pages += 1;
+                Ok(())
+            }
+            WorkbenchLayoutNode::Split { children, .. } => {
+                children.iter().try_for_each(|child| visit(child, pages))
+            }
+        }
+    }
+    let mut pages = 0;
+    visit(layout.root(), &mut pages)?;
+    if pages > 0 && registered + pages > MAXIMUM_REGISTERED_PAGES {
+        return Err(PlanFailure::Rejected(
+            WorkbenchRejectionReason::ResourceLimit,
+        ));
+    }
+    Ok(())
+}
 
 pub(super) fn materialize(
     context: &mut TerminalContext,
@@ -17,6 +51,8 @@ pub(super) fn materialize(
     fn required(node: &WorkbenchLayoutNode) -> (usize, u128) {
         match node {
             WorkbenchLayoutNode::Panel { children, .. } => (1, 2 + children.len() as u128),
+            // The Panel and its content.
+            WorkbenchLayoutNode::File { .. } | WorkbenchLayoutNode::Web { .. } => (1, 2),
             WorkbenchLayoutNode::Split { children, .. } => {
                 let (an, ai) = required(&children[0]);
                 let (bn, bi) = required(&children[1]);
@@ -78,6 +114,18 @@ fn member(
         launch_program: None,
     })
 }
+/// A Panel holding `content`, made from its own new identity and its content's.
+fn content_panel(
+    cursor: &mut u128,
+    content: impl FnOnce(WorkbenchContentId) -> PanelContent,
+) -> Result<PanelNode, PlanFailure> {
+    let panel_id = WorkbenchPanelId::parse(&take(cursor)).map_err(|_| PlanFailure::Internal)?;
+    let content_id = WorkbenchContentId::parse(&take(cursor)).map_err(|_| PlanFailure::Internal)?;
+    Ok(PanelNode::Panel(Panel {
+        content: content(content_id),
+        panel_id,
+    }))
+}
 fn tree(node: &WorkbenchLayoutNode, cursor: &mut u128) -> Result<PanelNode, PlanFailure> {
     Ok(match node {
         WorkbenchLayoutNode::Panel { primary, children } => PanelNode::terminal_panel(
@@ -88,6 +136,30 @@ fn tree(node: &WorkbenchLayoutNode, cursor: &mut u128) -> Result<PanelNode, Plan
                 .map(|child| member(child, cursor))
                 .collect::<Result<_, _>>()?,
         ),
+        WorkbenchLayoutNode::File {
+            path,
+            machine,
+            label,
+            editor,
+        } => content_panel(cursor, |content_id| {
+            PanelContent::File(FileContent {
+                content_id,
+                editor: editor.clone(),
+                label: label.as_str().to_owned(),
+                machine: machine.clone(),
+                path: Some(path.clone()),
+            })
+        })?,
+        WorkbenchLayoutNode::Web { url, machine } => content_panel(cursor, |content_id| {
+            PanelContent::Web(WebContent {
+                content_id,
+                machine: machine.clone(),
+                opener: None,
+                profile: WebContentProfile::Default {},
+                title: WebContentTitle::default(),
+                url: url.clone(),
+            })
+        })?,
         WorkbenchLayoutNode::Split {
             orientation,
             children,

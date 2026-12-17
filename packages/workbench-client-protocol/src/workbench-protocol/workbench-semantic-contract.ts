@@ -359,11 +359,15 @@ export interface WorkbenchTerminalContent {
 
 /**
  * A file on a machine, or another view the File Bar's editors open. Only those editors read `editor`;
- * equal text on one machine names the same view.
+ * equal text on one machine names the same view. It holds `editor`, `path` or both.
  */
 interface WorkbenchFileContent {
 	readonly contentId: WorkbenchContentId;
-	readonly editor: string;
+	/**
+	 * The view the File Bar's editors show, absent while none has named one for a content a layout
+	 * placed by its path: they then show that file as opening it from the File Bar does.
+	 */
+	readonly editor?: string | undefined;
 	readonly kind: 'file';
 	/** Its title, for readers that cannot read `editor`. */
 	readonly label: string;
@@ -455,12 +459,16 @@ export const WorkbenchFileContentEditorSchema = z
 const WorkbenchFileContentSchema = z
 	.strictObject({
 		contentId: WorkbenchContentIdSchema,
-		editor: WorkbenchFileContentEditorSchema,
+		editor: WorkbenchFileContentEditorSchema.optional(),
 		kind: z.literal('file'),
 		label: WorkbenchLabelSchema,
 		machine: WorkbenchPlacementSchema,
 		path: WorkbenchDirectoryPathSchema.optional(),
 	})
+	.refine(
+		(content) => content.editor !== undefined || content.path !== undefined,
+		'A file content names its view, its file or both',
+	)
 	.readonly();
 
 /** An absolute `http` or `https` address as a browser serializes it: printable ASCII, a lowercase scheme, then a host. */

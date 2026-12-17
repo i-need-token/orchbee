@@ -1,7 +1,11 @@
 //! Identity-free structure admission for atomic unbound Tab materialization.
-use crate::{ContractError, PanelCustomLabel, PanelOrientation, WorkbenchLabel};
+use crate::{
+    ContractError, FileContentEditor, PanelCustomLabel, PanelOrientation, WebContentUrl,
+    WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchPlacement, model::present,
+};
 use serde::{Deserialize, Deserializer, Serialize, de};
 
+/// The most Panels a template holds, whatever their contents.
 pub const MAXIMUM_LAYOUT_PANELS: usize = 24;
 pub const MAXIMUM_LAYOUT_DEPTH: usize = 16;
 pub const MAXIMUM_LAYOUT_CHILDREN: usize = 16;
@@ -23,14 +27,52 @@ pub struct WorkbenchLayoutPresentation {
     deny_unknown_fields
 )]
 pub enum WorkbenchLayoutNode {
+    /// A Panel holding a main terminal with its child terminals, none of them started.
     Panel {
         primary: WorkbenchLayoutPresentation,
         children: Vec<WorkbenchLayoutPresentation>,
+    },
+    /// A Panel holding the file `path` on `machine`, shown as `editor` names it; without one, the
+    /// File Bar's editors show it as opening that file from the File Bar does. Sent only to a
+    /// Server that lists `workbench-areas`.
+    File {
+        path: WorkbenchDirectoryPath,
+        machine: WorkbenchPlacement,
+        label: WorkbenchLabel,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "present"
+        )]
+        editor: Option<FileContentEditor>,
+    },
+    /// A Panel holding a page at `url`, else a blank one, that runs on `machine` in the Default
+    /// profile. Sent only to a Server that lists `workbench-web-pages`.
+    Web {
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "present"
+        )]
+        url: Option<WebContentUrl>,
+        machine: WorkbenchPlacement,
     },
     Split {
         orientation: PanelOrientation,
         children: Box<[Self; 2]>,
     },
+}
+
+impl WorkbenchLayoutNode {
+    /// Whether it holds a web page.
+    #[must_use]
+    pub fn holds_page(&self) -> bool {
+        match self {
+            Self::Web { .. } => true,
+            Self::Panel { .. } | Self::File { .. } => false,
+            Self::Split { children, .. } => children.iter().any(Self::holds_page),
+        }
+    }
 }
 
 /// Only this validated wrapper crosses the command boundary. Nodes contain no authority-bearing IDs.
@@ -48,6 +90,10 @@ impl WorkbenchLayoutTemplate {
                 WorkbenchLayoutNode::Panel { children, .. } => {
                     *leaves += 1;
                     children.len() <= MAXIMUM_LAYOUT_CHILDREN && *leaves <= MAXIMUM_LAYOUT_PANELS
+                }
+                WorkbenchLayoutNode::File { .. } | WorkbenchLayoutNode::Web { .. } => {
+                    *leaves += 1;
+                    *leaves <= MAXIMUM_LAYOUT_PANELS
                 }
                 WorkbenchLayoutNode::Split { children, .. } => {
                     children.iter().all(|node| visit(node, depth + 1, leaves))

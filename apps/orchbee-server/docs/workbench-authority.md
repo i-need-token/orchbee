@@ -772,15 +772,23 @@ terminal-creation grants; the [checkpoint owner](workbench-checkpoint.md#held-re
 ## Unbound layout creation
 
 `tab.create-layout` creates a complete Tab structure in one canonical transaction. Its identity-free
-layout contains primary and ordered child labels, optional manual labels
-and binary Split orientations. The Server allocates every Tab, Panel, Presentation, Split and slot
-identity; all Presentations begin unbound. No Worker or terminal is created, reused or required.
-A navigation grant admits structure creation; launching each intended member later uses the separate
-`panel.create-terminal` lifecycle and its navigation plus terminal-creation grants.
+layout contains primary and ordered child labels, optional manual labels, files, pages
+and binary Split orientations. The Server allocates every Tab, Panel, Presentation, content, Split
+and slot identity; all Presentations begin unbound. No Worker or terminal is created, reused or
+required. A navigation grant admits structure creation; launching each intended member later uses
+the separate `panel.create-terminal` lifecycle and its navigation plus terminal-creation grants.
 
-The template admits at most 24 Panels, 16 levels including the root and 16 children per Panel,
-within a 1 MiB command envelope. Existing context, Tab, projection, identity and retained-request
-limits still apply. An open Context Close fences creation. Revision checking, publication, identity
+A file node becomes a file content of its path, machine and label, with the `editor` text the
+template gives, else none until a window names its view with `content.file.update`. A page node
+becomes a page of the Default profile at its address, else blank, with no title and no opener,
+which the page host loads as it loads a page `content.web.open` placed. A template holding a page
+is refused as `content.web.open` refuses one: `url-invalid` for an address whose host no page can
+load, `resource-limit` for pages past the 1,024 the registry lists, Peek pages included, and
+`agent-pages-disabled`.
+
+The template admits at most 24 Panels of any content, 16 levels including the root and 16 children
+per Panel, within a 1 MiB command envelope. Existing context, Tab, projection, identity and
+retained-request limits still apply. An open Context Close fences creation. Revision checking, publication, identity
 allocation and the final `tab-layout-created` receipt commit together; exact request replay returns
 the same IDs without another effect. Labels survive materialization. Client focus,
 ratios, group assignment, pinning and physical launches are separate owners and are not implied by

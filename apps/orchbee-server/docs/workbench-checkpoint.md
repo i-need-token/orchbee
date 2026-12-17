@@ -103,7 +103,7 @@ when the Session has it), and two Sessions practically never pick the same one.
 
 Version 3 adds a Workspace's optional `layout` and a Panel's `content`, spelled as the
 [Workbench projection](../../../schemas/workbench/README.md#areas-and-panel-contents) spells them;
-a file content keeps its path, editor text, label and machine. A version 2 document is a version 3
+a file content keeps its path and editor text, either null while it has none, its label and machine. A version 2 document is a version 3
 document without them, so no step converts it. The writer writes version 3 only while some
 Workspace has a layout or some Panel holds a file, and version 2 otherwise, so an earlier version
 keeps reading a Session that uses neither. A layout that shows only what its

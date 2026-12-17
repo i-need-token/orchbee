@@ -664,7 +664,13 @@ fn validate_panel_structure(panel: &Panel) -> Result<(), ValidationError> {
                 validate_presentation_structure(presentation)?;
             }
         }
-        PanelContent::File(file) => validate_label(&file.label)?,
+        PanelContent::File(file) => {
+            validate_label(&file.label)?;
+            // No reader could open a content that names neither its view nor its file.
+            if file.editor.is_none() && file.path.is_none() {
+                return Err(ValidationError);
+            }
+        }
         // Its address, title and identities validate as they decode.
         PanelContent::Web(_) => {}
     }

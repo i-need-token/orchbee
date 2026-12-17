@@ -711,22 +711,23 @@ impl WorkbenchService {
     }
 
     /// The refusal of a page request that came through the Session API while the setting that
-    /// lets Agents use web pages is off: opening a page or moving it to another machine or
-    /// profile, and reading the page registry; the connection refuses page operations itself.
-    /// Closing or moving a page, the profile catalog and layout reads stay open, since none of
-    /// them reads what a page holds.
+    /// lets Agents use web pages is off: opening a page, a Tab whose template holds one included,
+    /// or moving it to another machine or profile, and reading the page registry; the connection
+    /// refuses page operations itself. Closing or moving a page, the profile catalog and layout
+    /// reads stay open, since none of them reads what a page holds.
     fn agent_pages_refusal(&self, request: &WorkbenchRequest) -> Option<WorkbenchResponse> {
         use orchbee_workbench_protocol::{
             PagesFailure, PagesOutcome, PagesResult, WorkbenchRejectionReason,
         };
         Some(match request {
             WorkbenchRequest::Command(command)
-                if matches!(
-                    &command.action,
+                if match &command.action {
                     WorkbenchAction::WebContentOpen { .. }
-                        | WorkbenchAction::WebContentSetMachine { .. }
-                        | WorkbenchAction::WebContentSetProfile { .. }
-                ) =>
+                    | WorkbenchAction::WebContentSetMachine { .. }
+                    | WorkbenchAction::WebContentSetProfile { .. } => true,
+                    WorkbenchAction::TabCreateLayout { layout, .. } => layout.root().holds_page(),
+                    _ => false,
+                } =>
             {
                 let Some(revision) = self.terminals.workbench_revision() else {
                     return Some(unavailable_or_denied(request.clone(), false));

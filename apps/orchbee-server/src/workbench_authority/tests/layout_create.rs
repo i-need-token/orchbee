@@ -1,6 +1,8 @@
 use super::*;
 use crate::test_support::WorkbenchFixture;
-use orchbee_workbench_protocol::{PanelOrientation, WorkbenchLayoutTemplate};
+use orchbee_workbench_protocol::{
+    PanelContent, PanelOrientation, WebContentProfile, WorkbenchLayoutTemplate,
+};
 
 pub(super) fn action(owner: &WorkbenchAuthority) -> WorkbenchAction {
     WorkbenchAction::TabCreateLayout {
@@ -320,4 +322,96 @@ fn missing_context_and_total_panel_capacity_reject_without_allocation() {
     ));
     assert_eq!(context, old);
     assert_eq!(cursor, cursor_before);
+}
+
+#[test]
+fn materialization_places_files_by_path_and_blank_or_addressed_default_pages() {
+    let (mut owner, grant) = authority();
+    let terminal_context_id = owner.snapshot().navigation.workspaces[0]
+        .terminal_context_id
+        .clone();
+    let create = |id: u128, revision: u64, url: &str| {
+        command(
+            id,
+            revision,
+            WorkbenchAction::TabCreateLayout {
+                terminal_context_id: terminal_context_id.clone(),
+                label: WorkbenchLabel::parse("Docs").unwrap(),
+                automatic_label: true,
+                layout: serde_json::from_value::<WorkbenchLayoutTemplate>(serde_json::json!({
+                    "kind":"split", "orientation":"horizontal", "children":[
+                        {"kind":"file","path":"/src/main.rs","machine":"local","label":"main.rs"},
+                        {"kind":"split", "orientation":"vertical", "children":[
+                            {"kind":"web","url":url,"machine":"local"},
+                            {"kind":"web","machine":"local"}
+                        ]}
+                    ]
+                }))
+                .unwrap(),
+            },
+        )
+    };
+    let before = owner.snapshot().clone();
+    let cursor = owner.last_identity;
+    // A port no page can reach opens nothing, not even the file beside it.
+    assert!(matches!(
+        submit(
+            &mut owner,
+            &grant,
+            create(1000, before.revision.value(), "https://example.com:70000/")
+        )
+        .outcome,
+        WorkbenchCommandOutcome::Rejected {
+            reason: WorkbenchRejectionReason::UrlInvalid,
+            ..
+        }
+    ));
+    assert_eq!(owner.snapshot(), &before);
+    assert_eq!(owner.last_identity, cursor);
+    let created = submit(
+        &mut owner,
+        &grant,
+        create(1001, before.revision.value(), "https://example.com/docs"),
+    );
+    let WorkbenchCommandOutcome::TabLayoutCreated { tab_id, .. } = &created.outcome else {
+        panic!("create")
+    };
+    // The Tab, two splits, and each Panel with its content.
+    assert_eq!(owner.last_identity, cursor + 13);
+    let tab = owner.snapshot().terminal_contexts[0]
+        .tabs
+        .iter()
+        .find(|tab| &tab.tab_id == tab_id)
+        .unwrap();
+    let contents = tab
+        .root
+        .panels()
+        .into_iter()
+        .map(|panel| panel.content.clone())
+        .collect::<Vec<_>>();
+    let [
+        PanelContent::File(file),
+        PanelContent::Web(addressed),
+        PanelContent::Web(blank),
+    ] = contents.as_slice()
+    else {
+        panic!("contents")
+    };
+    // No window has named a view of the file yet; the first to show it does.
+    assert_eq!(file.editor, None);
+    assert_eq!(
+        file.path.as_ref().map(|path| path.as_str()),
+        Some("/src/main.rs")
+    );
+    assert_eq!(file.label, "main.rs");
+    for page in [addressed, blank] {
+        assert_eq!(page.profile, WebContentProfile::Default {});
+        assert_eq!(page.title.as_str(), "");
+        assert_eq!(page.opener, None);
+    }
+    assert_eq!(
+        addressed.url.as_ref().map(|url| url.as_str()),
+        Some("https://example.com/docs")
+    );
+    assert_eq!(blank.url, None);
 }

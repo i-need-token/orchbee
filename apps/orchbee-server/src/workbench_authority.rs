@@ -903,6 +903,12 @@ impl WorkbenchAuthority {
                         .ok_or(PlanFailure::Rejected(
                             WorkbenchRejectionReason::TerminalContextUnavailable,
                         ))?;
+                    // The Session holds no more pages than its registry lists, its Peek pages
+                    // included.
+                    layout_create::admit_pages(
+                        &layout,
+                        self.web_pages().count() + self.peek_pages().count(),
+                    )?;
                     let tab_id = layout_create::materialize(
                         context,
                         &layout,

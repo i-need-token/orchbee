@@ -873,6 +873,10 @@ pub enum WorkbenchAction {
         #[serde(default, skip_serializing_if = "crate::model::is_false")]
         leave_confirmed: bool,
     },
+    /// Create a Tab of an Area of Tabs from a template in one commit: its terminals unstarted, its
+    /// files shown as the template names them, and its pages loading in the Default profile. A
+    /// template holding a page is refused `url-invalid` for an address no page can load, and
+    /// `agent-pages-disabled` as `content.web.open` is.
     #[serde(rename = "tab.create-layout")]
     TabCreateLayout {
         terminal_context_id: WorkbenchTerminalContextId,

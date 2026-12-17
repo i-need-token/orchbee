@@ -38,7 +38,11 @@ export interface PanelTerminalContent {
 /** A file, or another view the File Bar's editors open, which only they read from `editor`. */
 export interface PanelFileContent {
 	readonly contentId: string;
-	readonly editor: string;
+	/**
+	 * The view it shows; null for a file a layout placed by its path, until a window that shows it
+	 * names the view a File Bar open shows that file in.
+	 */
+	readonly editor: string | null;
 	readonly kind: 'file';
 	/** Its title, as the Server keeps it for readers that cannot read `editor`. */
 	readonly label: string;

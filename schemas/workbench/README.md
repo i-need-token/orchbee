@@ -170,7 +170,10 @@ own. A Panel holding a terminal spells it as every binding reads a Panel: `prima
 `childPresentations`. Any other Panel spells its `content` instead, which is never a terminal: a
 `file`, or a `web` page as [Web pages](#web-pages) states. A `file` content holds its `contentId`, the `editor` text of 1 to 8 KiB that only the File Bar's
 editors read, its `label`, the `machine` whose files it reads, which a move never changes, and the
-`path` of the one file it shows, when it shows one. A file content's identity is unique among every
+`path` of the one file it shows, when it shows one. It holds `editor`, `path` or both: one that
+[`tab.create-layout`](#identity-free-layout-materialization) placed by its path holds no `editor`
+until a window names the view that opening that file from its File Bar shows, with
+`content.file.update`. A file content's identity is unique among every
 Presentation and content identity of the snapshot, and a terminal content is named by its primary
 Presentation's identity.
 
@@ -1090,9 +1093,17 @@ this extension adds no persistent migration or public CLI command by itself.
 ## Identity-free layout materialization
 
 The command binding also admits `tab.create-layout` and its final `tab-layout-created` receipt.
-A validated recursive template carries labels, manual overrides and binary
-Split orientation, with no caller-provided identities or bindings. Rust and TypeScript enforce
-24 leaves, 16 levels and 16 children per leaf in addition to the closed JSON structure. The whole
+A validated recursive template carries labels, manual overrides, files, pages and binary
+Split orientation, with no caller-provided identities or bindings. A `file` leaf names its `path`,
+`machine` and `label`, and optionally its `editor` text; a Client sends one only to a Server whose
+`client-server` handshake answer lists `workbench-areas`. A `web` leaf names its `machine` and
+optionally its `url`, and opens in the Default profile; a Client sends one only to a Server that
+lists `workbench-web-pages`, which refuses a template holding a page as `content.web.open` refuses
+a page: `url-invalid`, `resource-limit` and `agent-pages-disabled`. The
+[Area command corpus](v1/workbench-command-areas-conformance-v1.json) and the
+[web page command corpus](v1/workbench-command-web-pages-conformance-v1.json) hold their cases. Rust
+and TypeScript enforce 24 leaves of any content, 16 levels and 16 children per terminal leaf in
+addition to the closed JSON structure. The whole
 command is bounded to 1 MiB; other commands retain their individual limits even though the shared
 command frame can carry the larger template. The Server owns atomic allocation and publication;
 physical member creation remains a separate retained command. This private contract alone does

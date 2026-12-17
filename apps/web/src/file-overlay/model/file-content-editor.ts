@@ -67,12 +67,13 @@ interface FileContentTab {
 
 /**
  * The tab that shows a file content of a Workspace on `workspaceMachine`; null for a content whose
- * `editor` text this Client cannot read.
+ * `editor` text this Client cannot read, or that has none yet.
  */
 export function fileContentTab(
-	content: { readonly editor: string; readonly machine: string },
+	content: { readonly editor: string | null; readonly machine: string },
 	workspaceMachine: string,
 ): FileContentTab | null {
+	if (content.editor === null) return null;
 	const input = decodeFileContentEditor(content.editor);
 	if (input === null) return null;
 	const machine = content.machine === workspaceMachine ? undefined : content.machine;

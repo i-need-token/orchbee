@@ -176,12 +176,19 @@ impl TerminalContent {
 }
 
 /// A file on a machine, previewed or edited, or another view the File Bar's editors open, such as
-/// a change or a search editor.
+/// a change or a search editor. It holds its editor text, its path, or both.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct FileContent {
     pub content_id: WorkbenchContentId,
-    pub editor: FileContentEditor,
+    /// The view the File Bar's editors show, absent while none has named one for a content a
+    /// layout placed by its path: they then show that file as opening it from the File Bar does.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub editor: Option<FileContentEditor>,
     /// Its title, for readers that cannot read `editor`.
     pub label: String,
     /// The machine whose files it reads, which a move never changes.

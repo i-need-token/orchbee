@@ -463,7 +463,7 @@ function projectPanelContent(
 		case 'file':
 			return {
 				contentId: content.contentId,
-				editor: content.editor,
+				editor: content.editor ?? null,
 				kind: 'file',
 				label: content.label,
 				machine: content.machine,
