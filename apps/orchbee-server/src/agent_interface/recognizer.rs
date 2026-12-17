@@ -13,8 +13,9 @@ use regex::{Regex, RegexBuilder};
 use serde::Deserialize;
 
 use super::{
-    Choice, Composer, Dialog, DialogKind, Draft, Main, Menu, Mode, Notice, OptionMeaning,
-    PageRequest, Question, Queued, Reading, Screen, SubagentPage, SubagentRequest, Surface,
+    Choice, Composer, Dialog, DialogKind, Draft, Efforts, Main, Menu, Mode, Model, ModelList,
+    Notice, OptionMeaning, PageRequest, Question, Queued, Reading, Screen, SubagentPage,
+    SubagentRequest, Surface,
 };
 use crate::agent_screen::Version;
 
@@ -29,6 +30,11 @@ const CACHED_WIDTHS: usize = 4;
 const REQUEST: &str = "  ⚠ Approval Required";
 /// How the status row of a sub-agent that works starts.
 const SUBAGENT: &str = "  ● Agent(";
+/// The rows agy's list of models takes from its first model on where the window has room for only
+/// one, and that one offers efforts: the model, a blank row, three rows of efforts, the count of
+/// models, a blank row and the key hints, with two more rows agy keeps above the prompt box or
+/// under the hints.
+const LIST_ROWS: usize = 10;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -87,6 +93,7 @@ struct RawVersions {
 enum Kind {
     Main,
     SlashMenu,
+    Models,
     Command,
     FileWrite,
     Question,
@@ -197,6 +204,7 @@ fn parse(source: &str) -> Result<Parsed, String> {
         let kind = match surface.name.as_str() {
             "main" => Kind::Main,
             "slash-menu" => Kind::SlashMenu,
+            "models" => Kind::Models,
             "command" | "command-strict" => Kind::Command,
             "create-file" => Kind::FileWrite,
             "question" => Kind::Question,
@@ -433,7 +441,7 @@ impl Recognizers {
             .filter(|range| !range.is_empty())
             .collect();
         let surface_read = match surface.kind {
-            Kind::Main | Kind::SlashMenu => {
+            Kind::Main | Kind::SlashMenu | Kind::Models => {
                 let composer_rows = range("composer")?;
                 let (composer, hinted) =
                     self.composer(&lines("composer"), composer_rows.start, screen)?;
@@ -441,7 +449,7 @@ impl Recognizers {
                     .or_else(|| text("setup_alone"))
                     .and_then(|drawn| self.setup(drawn))
                     .unzip();
-                Surface::Main(Main {
+                let main = Main {
                     composer,
                     activity: text("activity").map(str::to_owned),
                     cancel_key: text("cancel_key").map(str::to_owned),
@@ -476,7 +484,29 @@ impl Recognizers {
                         .filter(|mode| hinted.is_none_or(|hinted| hinted == *mode)),
                     model,
                     background: lines("status").iter().any(|row| row.starts_with(SUBAGENT)),
-                })
+                };
+                if surface.kind == Kind::Models {
+                    let (models, marked) = models(&lines("models"), screen.columns)?;
+                    let window = text("window_first").zip(text("window_last"));
+                    if let Some((first, last)) = window {
+                        let (first, last): (usize, usize) =
+                            (first.parse().ok()?, last.parse().ok()?);
+                        (last.checked_sub(first)? + 1 == models.len()).then_some(())?;
+                    }
+                    let keyed = text("effort_keys").is_some();
+                    let above = range("models")?.start - start;
+                    Surface::Models(ModelList {
+                        main,
+                        models,
+                        marked,
+                        more: window.is_some(),
+                        roomy: above + LIST_ROWS <= screen.rows.len(),
+                        efforts: self.offered(&lines("offered"), keyed),
+                        close_key: text("close_key")?.to_owned(),
+                    })
+                } else {
+                    Surface::Main(main)
+                }
             }
             Kind::Command | Kind::FileWrite | Kind::Trust => {
                 let (options, marked) = options(&lines("options"), screen.columns)?;
@@ -561,7 +591,7 @@ impl Recognizers {
             }
         };
         let drawn = match &surface_read {
-            Surface::Main(_) | Surface::Page(_) => 0,
+            Surface::Main(_) | Surface::Models(_) | Surface::Page(_) => 0,
             Surface::Dialog(dialog) => dialog.options.len(),
             Surface::Question(question) => question.options.len(),
         };
@@ -619,6 +649,40 @@ impl Recognizers {
         };
         (!model.is_empty() && !effort(model) && mode(model).is_none())
             .then(|| (named.unwrap_or(Mode::Default), parts.join(" · ")))
+    }
+
+    /// What the marked model of agy's list offers, from the `rows` under the list: the levels on a
+    /// line filled up to the chosen one, their names in the next row and, where there is room, a
+    /// word on the chosen one. They count only while the hints name the keys that move between
+    /// them, `keyed`.
+    fn offered(&self, rows: &[String], keyed: bool) -> Efforts {
+        let rows: Vec<&str> = (rows.iter().map(String::as_str))
+            .filter(|row| !row.is_empty())
+            .collect();
+        let (line, names) = match rows.as_slice() {
+            [] if !keyed => return Efforts::Fixed,
+            [line, names] | [line, names, _] if keyed => (line, names),
+            _ => return Efforts::Unread,
+        };
+        let names: Vec<String> = names.split_whitespace().map(str::to_owned).collect();
+        let levels: Vec<char> = line
+            .strip_prefix("  Effort  ◂")
+            .map(|line| line.trim_end_matches('▸'))
+            .unwrap_or_default()
+            .chars()
+            .filter(|c| !matches!(c, ' ' | '━' | '─'))
+            .collect();
+        match levels.iter().position(|level| *level == '◉') {
+            Some(chosen)
+                if names.len() == levels.len()
+                    && names.iter().all(|name| self.efforts.contains(name))
+                    && levels[..chosen].iter().all(|level| *level == '●')
+                    && levels[chosen + 1..].iter().all(|level| *level == '○') =>
+            {
+                Efforts::Levels { names, chosen }
+            }
+            _ => Efforts::Unread,
+        }
     }
 
     /// The prompt box's rows read as empty, a placeholder or a draft, and the mode a placeholder
@@ -854,6 +918,53 @@ fn options(rows: &[String], columns: u16) -> Option<(Vec<Choice>, usize)> {
     ((numbered || unnumbered) && counted && !options.is_empty())
         .then_some(())
         .and(marked.map(|marked| (options, marked)))
+}
+
+/// The models of agy's list on a screen `columns` wide, and the index of the marked one. A row is
+/// the model's name, `(current · …)` after the one agy answers with, and what agy says of the
+/// model, each part in a column of its own, all cut at the screen's edge. None where the edge cuts
+/// a name, or two models bear the same one.
+fn models(rows: &[String], columns: u16) -> Option<(Vec<Model>, usize)> {
+    let mut models: Vec<Model> = Vec::new();
+    let mut marked = None;
+    for row in rows {
+        // A character two cells wide may leave the last one free.
+        let cut = strays::width(row) + 1 >= usize::from(columns);
+        let rest = match row.strip_prefix("> ") {
+            Some(rest) => {
+                if marked.replace(models.len()).is_some() {
+                    return None;
+                }
+                rest
+            }
+            None => row.strip_prefix("  ")?,
+        };
+        let (label, current, said) = match rest.split_once(" (current") {
+            Some((label, tag)) => match tag.split_once(')') {
+                Some((_, said)) => (label.trim_end(), true, said),
+                None if cut => (label.trim_end(), true, ""),
+                None => return None,
+            },
+            None => match rest.split_once("  ") {
+                Some((label, said)) => (label, false, said),
+                None if cut => return None,
+                None => (rest, false, ""),
+            },
+        };
+        let said = Some(said.trim()).filter(|said| !said.is_empty() && !cut);
+        if label.is_empty() || models.iter().any(|model| model.label == label) {
+            return None;
+        }
+        models.push(Model {
+            label: label.to_owned(),
+            description: said.map(str::to_owned),
+            current,
+        });
+    }
+    let current = models.iter().filter(|model| model.current).count();
+    marked
+        .filter(|_| current <= 1)
+        .map(|marked| (models, marked))
 }
 
 /// The queue's rows: a message waiting with its key for sending it now, or one being sent.

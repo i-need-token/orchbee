@@ -2145,6 +2145,49 @@
 						}
 					},
 					"required": ["kind", "mode"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "open-models"
+						}
+					},
+					"required": ["kind"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "choose-model"
+						},
+						"label": {
+							"$ref": "#/$defs/interfaceField"
+						},
+						"effort": {
+							"anyOf": [
+								{
+									"$ref": "#/$defs/interfaceField"
+								},
+								{
+									"type": "null"
+								}
+							]
+						}
+					},
+					"required": ["kind", "label", "effort"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "close-models"
+						}
+					},
+					"required": ["kind"]
 				}
 			]
 		},
@@ -2251,6 +2294,68 @@
 				"$ref": "#/$defs/interfaceChoice"
 			}
 		},
+		"interfaceModels": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"choices": {
+					"type": "array",
+					"minItems": 1,
+					"maxItems": 64,
+					"items": {
+						"type": "object",
+						"additionalProperties": false,
+						"properties": {
+							"label": {
+								"$ref": "#/$defs/interfaceField"
+							},
+							"description": {
+								"anyOf": [
+									{
+										"$ref": "#/$defs/interfaceField"
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"current": {
+								"type": "boolean"
+							},
+							"marked": {
+								"type": "boolean"
+							}
+						},
+						"required": ["label", "description", "current", "marked"]
+					}
+				},
+				"more": {
+					"type": "boolean"
+				},
+				"efforts": {
+					"type": "array",
+					"maxItems": 9,
+					"uniqueItems": true,
+					"items": {
+						"$ref": "#/$defs/interfaceField"
+					}
+				},
+				"effort": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/interfaceField"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"writesSettings": {
+					"type": "boolean"
+				}
+			},
+			"required": ["choices", "more", "efforts", "effort", "writesSettings"]
+		},
 		"interfaceSurface": {
 			"oneOf": [
 				{
@@ -2328,9 +2433,29 @@
 									"type": "null"
 								}
 							]
+						},
+						"models": {
+							"anyOf": [
+								{
+									"$ref": "#/$defs/interfaceModels"
+								},
+								{
+									"type": "null"
+								}
+							]
 						}
 					},
-					"required": ["kind", "busy", "draft", "menu", "queued", "subagent", "mode", "model"]
+					"required": [
+						"kind",
+						"busy",
+						"draft",
+						"menu",
+						"queued",
+						"subagent",
+						"mode",
+						"model",
+						"models"
+					]
 				},
 				{
 					"type": "object",

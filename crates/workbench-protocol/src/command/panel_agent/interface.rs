@@ -81,6 +81,17 @@ pub enum AgentInterfaceIntent {
     /// Puts the Agent in `mode`, going through the modes between; an Agent that does not offer it
     /// ends in the mode it was in.
     Mode { mode: AgentInterfaceMode },
+    /// Opens the Agent's list of models, which its `main` surface then shows; a turn may run.
+    OpenModels {},
+    /// Chooses the model `label` of the open list, with `effort` of those it offers, or with the
+    /// one the list puts it at where null. The Agent saves it as the model of later runs too.
+    ChooseModel {
+        label: String,
+        #[serde(deserialize_with = "nullable")]
+        effort: Option<String>,
+    },
+    /// Closes the open list without choosing.
+    CloseModels {},
 }
 
 pub(super) fn text(value: &str) -> bool {
@@ -107,7 +118,14 @@ impl AgentInterfaceIntent {
     pub(super) fn valid(&self) -> bool {
         match self {
             Self::Send { text: value } | Self::SendNow { text: value } => text(value),
-            Self::Stop {} | Self::Compact {} | Self::Mode { .. } => true,
+            Self::Stop {}
+            | Self::Compact {}
+            | Self::Mode { .. }
+            | Self::OpenModels {}
+            | Self::CloseModels {} => true,
+            Self::ChooseModel { label, effort } => {
+                field(label) && effort.as_deref().is_none_or(field)
+            }
             Self::Answer {
                 question,
                 option,

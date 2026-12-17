@@ -40,7 +40,8 @@
 							"queued": [],
 							"subagent": null,
 							"mode": "default",
-							"model": "Example Model"
+							"model": "Example Model",
+							"models": null
 						}
 					}
 				}
@@ -80,7 +81,8 @@
 							],
 							"subagent": null,
 							"mode": "plan",
-							"model": "Example Model · high"
+							"model": "Example Model · high",
+							"models": null
 						}
 					}
 				}
@@ -111,7 +113,8 @@
 							"queued": [],
 							"subagent": null,
 							"mode": null,
-							"model": null
+							"model": null,
+							"models": null
 						}
 					}
 				}
@@ -146,7 +149,110 @@
 								"call": "Bash(dir)"
 							},
 							"mode": "auto",
-							"model": "Example Model"
+							"model": "Example Model",
+							"models": null
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-models",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": false,
+							"menu": false,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": {
+								"choices": [
+									{
+										"label": "Example Model",
+										"description": "Answers fast",
+										"current": true,
+										"marked": true
+									},
+									{
+										"label": "Example Model 2",
+										"description": null,
+										"current": false,
+										"marked": false
+									}
+								],
+								"more": true,
+								"efforts": [],
+								"effort": null,
+								"writesSettings": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-models-with-efforts",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": false,
+							"menu": false,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": {
+								"choices": [
+									{
+										"label": "Example Model",
+										"description": null,
+										"current": true,
+										"marked": false
+									},
+									{
+										"label": "Example Model 2",
+										"description": null,
+										"current": false,
+										"marked": true
+									}
+								],
+								"more": false,
+								"efforts": ["low", "medium", "high"],
+								"effort": "medium",
+								"writesSettings": true
+							}
 						}
 					}
 				}
@@ -628,7 +734,8 @@
 							"queued": [],
 							"subagent": null,
 							"mode": null,
-							"model": null
+							"model": null,
+							"models": null
 						}
 					}
 				}
@@ -700,7 +807,8 @@
 							"subagent": null,
 							"rows": ["> hello"],
 							"mode": null,
-							"model": null
+							"model": null,
+							"models": null
 						}
 					}
 				}
@@ -731,7 +839,8 @@
 							"menu": false,
 							"queued": [],
 							"mode": null,
-							"model": null
+							"model": null,
+							"models": null
 						}
 					}
 				}
@@ -762,7 +871,8 @@
 							"menu": false,
 							"queued": [],
 							"subagent": null,
-							"model": "Example Model"
+							"model": "Example Model",
+							"models": null
 						}
 					}
 				}
@@ -794,7 +904,8 @@
 							"queued": [],
 							"subagent": null,
 							"mode": "bypass",
-							"model": "Example Model"
+							"model": "Example Model",
+							"models": null
 						}
 					}
 				}
@@ -826,12 +937,344 @@
 							"queued": [],
 							"subagent": null,
 							"mode": "default",
-							"model": " "
+							"model": " ",
+							"models": null
 						}
 					}
 				}
 			},
 			"boundary": "schema"
+		},
+		{
+			"name": "interface-main-without-models-member",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": false,
+							"menu": false,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-models-empty",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": false,
+							"menu": false,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": {
+								"choices": [],
+								"more": false,
+								"efforts": [],
+								"effort": null,
+								"writesSettings": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-models-without-a-mark",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": false,
+							"menu": false,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": {
+								"choices": [
+									{
+										"label": "Example Model",
+										"description": null,
+										"current": true,
+										"marked": false
+									},
+									{
+										"label": "Example Model 2",
+										"description": null,
+										"current": false,
+										"marked": false
+									}
+								],
+								"more": false,
+								"efforts": [],
+								"effort": null,
+								"writesSettings": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-models-of-one-name",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": false,
+							"menu": false,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": {
+								"choices": [
+									{
+										"label": "Example Model",
+										"description": null,
+										"current": false,
+										"marked": true
+									},
+									{
+										"label": "Example Model",
+										"description": null,
+										"current": false,
+										"marked": false
+									}
+								],
+								"more": false,
+								"efforts": [],
+								"effort": null,
+								"writesSettings": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-models-at-an-effort-not-offered",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": false,
+							"menu": false,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": {
+								"choices": [
+									{
+										"label": "Example Model",
+										"description": "Answers fast",
+										"current": true,
+										"marked": true
+									},
+									{
+										"label": "Example Model 2",
+										"description": null,
+										"current": false,
+										"marked": false
+									}
+								],
+								"more": false,
+								"efforts": ["low", "high"],
+								"effort": "medium",
+								"writesSettings": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-models-at-an-effort-without-any",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": false,
+							"menu": false,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": {
+								"choices": [
+									{
+										"label": "Example Model",
+										"description": "Answers fast",
+										"current": true,
+										"marked": true
+									},
+									{
+										"label": "Example Model 2",
+										"description": null,
+										"current": false,
+										"marked": false
+									}
+								],
+								"more": false,
+								"efforts": [],
+								"effort": "medium",
+								"writesSettings": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-models-at-no-effort-of-several",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": false,
+							"menu": false,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": {
+								"choices": [
+									{
+										"label": "Example Model",
+										"description": "Answers fast",
+										"current": true,
+										"marked": true
+									},
+									{
+										"label": "Example Model 2",
+										"description": null,
+										"current": false,
+										"marked": false
+									}
+								],
+								"more": false,
+								"efforts": ["low", "high"],
+								"effort": null,
+								"writesSettings": true
+							}
+						}
+					}
+				}
+			}
 		},
 		{
 			"name": "interface-blank-queued-message",
@@ -863,7 +1306,8 @@
 							],
 							"subagent": null,
 							"mode": null,
-							"model": null
+							"model": null,
+							"models": null
 						}
 					}
 				}
@@ -900,7 +1344,8 @@
 							],
 							"subagent": null,
 							"mode": null,
-							"model": null
+							"model": null,
+							"models": null
 						}
 					}
 				}

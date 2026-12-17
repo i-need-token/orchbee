@@ -1,0 +1,19 @@
+size=80x18 cursor=0,17
+  The folder holds two files: notes.txt and todo.txt.
+
+────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────
+Switch Model
+
+  Search:
+          ────────────────────
+
+> Sample 4 Carbon
+
+  Effort  ◂        ●━━━━━━━━━━━━━━◉──────────────○        ▸
+                  low          medium          high
+            Balanced speed and reasoning quality for most tasks
+  [2-2 of 11 items]
+
+Keyboard: ↑/↓ Navigate  ←/→ Effort  enter Select  esc Go Back

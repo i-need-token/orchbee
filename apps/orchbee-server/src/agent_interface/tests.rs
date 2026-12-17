@@ -6,7 +6,8 @@
 //! message agy put back; `usage-stop-line-120-full` is `usage-interrupted-120-full` with the prompt
 //! row a live run showed when agy drew that message over the line, printed first; and
 //! `usage-compact-stop-line-120-full` keeps that line after a cancelled compaction. The `page-`
-//! recordings show a sub-agent's own page, which agy draws the same in both modes.
+//! recordings show a sub-agent's own page and the `models` ones agy's list of models, which agy
+//! draws the same in both modes.
 mod screens;
 mod scripts;
 
@@ -81,6 +82,20 @@ const RECORDED: &[(&str, &str)] = recorded![
     "interrupted-200-normal",
     "interrupted-80-full",
     "interrupted-80-normal",
+    "models-120-full",
+    "models-200-full",
+    "models-48-full",
+    "models-80-full",
+    "models-current-family-80-full",
+    "models-family-120-full",
+    "models-family-200-full",
+    "models-family-48-full",
+    "models-family-80-full",
+    "models-four-48-full",
+    "models-four-80-full",
+    "models-low-80-full",
+    "models-low-family-80-full",
+    "models-queued-80-full",
     "page-folded-48-full",
     "page-folded-80-full",
     "page-refused-120-full",

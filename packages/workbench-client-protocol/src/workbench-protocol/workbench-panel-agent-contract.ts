@@ -210,6 +210,16 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 		.readonly(),
 	z.strictObject({ kind: z.literal('deny'), name: interfaceField, call: interfaceCall }).readonly(),
 	z.strictObject({ kind: z.literal('mode'), mode: AgentInterfaceModeSchema }).readonly(),
+	z.strictObject({ kind: z.literal('open-models') }).readonly(),
+	/** `effort` is null for the one the list puts the model at. */
+	z
+		.strictObject({
+			kind: z.literal('choose-model'),
+			label: interfaceField,
+			effort: interfaceField.nullable(),
+		})
+		.readonly(),
+	z.strictObject({ kind: z.literal('close-models') }).readonly(),
 ]);
 const interfaceCount = z.number().int().min(0).max(255);
 /** How far an intent got, never what the screen showed; `reason` is null exactly when it was confirmed. */
@@ -264,6 +274,42 @@ const interfaceChoices = z.array(AgentInterfaceChoiceSchema).min(1).max(9).reado
 /** Options numbered from one in the order drawn, as a digit chooses them. */
 const numbered = (options: readonly { readonly number: number | null }[]) =>
 	options.every((option, index) => option.number === index + 1);
+const distinct = (values: readonly string[]) => new Set(values).size === values.length;
+/** One model of the Agent's open list; `description` is null where none is drawn whole. */
+const AgentInterfaceModelSchema = z
+	.strictObject({
+		label: interfaceField,
+		description: interfaceField.nullable(),
+		current: z.boolean(),
+		marked: z.boolean(),
+	})
+	.readonly();
+/**
+ * The Agent's open list of models: those its terminal shows, whether there are `more`, and the
+ * thinking efforts the marked one offers, `effort` being the one the list puts it at.
+ */
+const AgentInterfaceModelsSchema = z
+	.strictObject({
+		choices: z
+			.array(AgentInterfaceModelSchema)
+			.min(1)
+			.max(64)
+			.refine(
+				(choices) =>
+					distinct(choices.map((model) => model.label)) &&
+					choices.filter((model) => model.marked).length === 1 &&
+					choices.filter((model) => model.current).length <= 1,
+			)
+			.readonly(),
+		more: z.boolean(),
+		efforts: z.array(interfaceField).max(9).refine(distinct).readonly(),
+		effort: interfaceField.nullable(),
+		writesSettings: z.boolean(),
+	})
+	.refine(({ efforts, effort }) =>
+		effort === null ? efforts.length === 0 : efforts.includes(effort),
+	)
+	.readonly();
 /** What the Agent's screen shows, read whole. */
 const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 	z
@@ -284,6 +330,8 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 			mode: AgentInterfaceModeSchema.nullable(),
 			/** The model and its effort as drawn, or null where the Agent's screen does not tell it. */
 			model: interfaceField.nullable(),
+			/** The Agent's list of models while it is open, which then takes every key. */
+			models: AgentInterfaceModelsSchema.nullable(),
 		})
 		.readonly(),
 	z

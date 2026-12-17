@@ -3,9 +3,12 @@
 //! whose surface is not exactly the one the intent was decided on types nothing. The last key,
 //! such as Enter after a paste or the digit of an option, settles the intent and is never typed
 //! twice.
+mod walk;
+
 use orchbee_capability_node_protocol::SendRegionKey;
 
 use super::{Anchor, Composer, DialogKind, Main, Mode, PageRequest, SubagentRequest, Surface};
+use walk::Walk;
 
 /// What a person asked for, with what they saw when they decided.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -43,6 +46,26 @@ pub(crate) enum Intent {
     Compact,
     /// Puts agy in `mode` with the key that goes on to its next mode, pressed until `mode` shows.
     Mode { mode: Mode },
+    /// Opens agy's list of models through agy's own command.
+    OpenModels,
+    /// Chooses the model `label` in the open list, at `effort` or at the one the list puts it at.
+    ChooseModel {
+        label: String,
+        effort: Option<String>,
+    },
+    /// Closes the open list of models without choosing.
+    CloseModels,
+}
+
+impl Intent {
+    /// agy's own command that carries the intent out.
+    const fn command(&self) -> Option<&'static str> {
+        match self {
+            Self::Compact => Some("/compact"),
+            Self::OpenModels => Some("/model"),
+            _ => None,
+        }
+    }
 }
 
 /// A key of the fixed table, or a paste.
@@ -196,6 +219,8 @@ pub(crate) struct Script {
     typed: bool,
     /// The mode agy showed as each key of a mode switch was decided; none where it told none.
     modes: Vec<Option<Mode>>,
+    /// The way to the model to choose in agy's list.
+    walk: Walk,
 }
 
 /// Text without its spacing: agy wraps and indents what it shows.
@@ -285,9 +310,6 @@ const WRITE_IN: &str = "Write-in...";
 /// agy's name for its shell tool, whose calls are commands.
 const SHELL: &str = "Bash";
 
-/// agy's command that compacts the conversation.
-const COMPACT: &str = "/compact";
-
 /// agy's modes in the order its mode key goes round them. agy leaves out `Auto` where it has no
 /// sandbox, which no screen tells.
 const MODES: [Mode; 4] = [Mode::Default, Mode::AcceptEdits, Mode::Auto, Mode::Plan];
@@ -327,6 +349,7 @@ impl Script {
             step: 0,
             typed: false,
             modes: Vec::new(),
+            walk: Walk::default(),
         }
     }
 
@@ -337,14 +360,16 @@ impl Script {
             Intent::Deny { .. } => (self.step + usize::from(self.typed)).max(2),
             // Each key shows the mode after the last one, so how many it takes shows only then.
             Intent::Mode { .. } => (self.step + usize::from(self.typed)).max(1),
-            Intent::Send { .. } | Intent::Compact => 2,
+            Intent::ChooseModel { .. } => self.walk.keys(),
+            Intent::Send { .. } | Intent::Compact | Intent::OpenModels => 2,
             Intent::WriteIn { .. } => 3,
             Intent::SendNow { .. }
             | Intent::Stop
             | Intent::Answer { .. }
             | Intent::Skip { .. }
             | Intent::Choose { .. }
-            | Intent::Approve { .. } => 1,
+            | Intent::Approve { .. }
+            | Intent::CloseModels => 1,
         }
     }
 
@@ -370,7 +395,16 @@ impl Script {
         let Some(surface) = surface else {
             return Next::Done(self.stopped(Stop::UnknownScreen));
         };
-        match self.ready(surface) {
+        let ready = match (&self.intent, surface) {
+            (Intent::ChooseModel { label, effort }, Surface::Models(list)) => {
+                let key = self.walk.key(self.step, label, effort.as_deref(), list);
+                key.map_or_else(Ready::Refuse, |key| {
+                    Ready::Go(StepKey::Key(key), Anchor::Composer)
+                })
+            }
+            _ => self.ready(surface),
+        };
+        match ready {
             Ready::Go(key, anchor) => {
                 if let (Intent::Mode { .. }, Surface::Main(main)) = (&self.intent, surface) {
                     self.modes.truncate(self.step);
@@ -544,36 +578,16 @@ impl Script {
                 }
             }
             // A sub-agent waits for an answer above the prompt box.
-            (Intent::Compact | Intent::Mode { .. }, 0, Surface::Main(main))
-                if main.subagent.is_some() =>
-            {
-                Refuse(Stop::TurnRunning)
+            (
+                Intent::Compact | Intent::OpenModels | Intent::Mode { .. },
+                0,
+                Surface::Main(main),
+            ) if main.subagent.is_some() => Refuse(Stop::TurnRunning),
+            (Intent::Compact | Intent::OpenModels, step, Surface::Main(main)) => {
+                self.command(step, main)
             }
-            (Intent::Compact, 0, Surface::Main(main))
-                if main.menu.is_none() && (main.busy() || !main.queued.is_empty()) =>
-            {
-                Refuse(Stop::TurnRunning)
-            }
-            // A command runs on an idle prompt box: pasted, it opens the `/` menu with the
-            // command marked, and Enter runs the marked one.
-            (Intent::Compact, 0, Surface::Main(main)) if main.menu.is_none() => {
-                match main.composer {
-                    Composer::Empty | Composer::Placeholder => {
-                        Go(StepKey::Paste(COMPACT.into()), Anchor::Composer)
-                    }
-                    Composer::Draft(_) => Refuse(Stop::DraftPresent),
-                }
-            }
-            (Intent::Compact, 1, Surface::Main(main))
-                if !main.busy()
-                    && main.subagent.is_none()
-                    && matches!(held(main, COMPACT), Held::Whole)
-                    && main
-                        .menu
-                        .as_ref()
-                        .is_none_or(|menu| menu.marked_command() == Some(COMPACT)) =>
-            {
-                Go(StepKey::Key(SendRegionKey::Enter), Anchor::Composer)
+            (Intent::CloseModels, 0, Surface::Models(list)) => {
+                hint(Some(&list.close_key), Anchor::Composer)
             }
             // The key works while a turn runs too. agy may apply each mode it passes to the work
             // under way, so no switch begins there whose way leads through a freer mode. One
@@ -638,6 +652,36 @@ impl Script {
         }
     }
 
+    /// The key of step `step` for the intent's command on agy's prompt box `main`: pasted, the
+    /// command opens the `/` menu with itself marked, and Enter runs the marked one. Only the list
+    /// of models opens beside a running turn.
+    fn command(&self, step: usize, main: &Main) -> Ready {
+        use Ready::{Go, Refuse};
+        let Some(command) = self.intent.command() else {
+            return Refuse(Stop::Unsupported);
+        };
+        let beside = matches!(self.intent, Intent::OpenModels);
+        let marked = main.menu.as_ref().map(|menu| menu.marked_command());
+        match step {
+            0 if marked.is_some() => Refuse(Stop::StateChanged),
+            0 if !beside && (main.busy() || !main.queued.is_empty()) => Refuse(Stop::TurnRunning),
+            0 => match main.composer {
+                Composer::Empty | Composer::Placeholder => {
+                    Go(StepKey::Paste(command.into()), Anchor::Composer)
+                }
+                Composer::Draft(_) => Refuse(Stop::DraftPresent),
+            },
+            1 if (beside || !main.busy())
+                && main.subagent.is_none()
+                && matches!(held(main, command), Held::Whole)
+                && marked.is_none_or(|marked| marked == Some(command)) =>
+            {
+                Go(StepKey::Key(SendRegionKey::Enter), Anchor::Composer)
+            }
+            _ => Refuse(Stop::StateChanged),
+        }
+    }
+
     /// Whether the effect of the current step's key shows on `surface`.
     fn effect(&self, surface: &Surface) -> Effect {
         let asked =
@@ -650,9 +694,7 @@ impl Script {
                     Held::Part | Held::Nothing => Effect::Pending,
                     Held::Other => Effect::Broken,
                 },
-                Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => {
-                    Effect::Broken
-                }
+                _ => Effect::Broken,
             },
             (Intent::Send { text }, _) => match surface {
                 Surface::Main(main) if main.menu.is_some() => Effect::Broken,
@@ -664,24 +706,41 @@ impl Script {
                 },
                 // The message went, and agy already asks about its first step.
                 Surface::Dialog(_) | Surface::Question(_) => Effect::Met,
-                Surface::Page(_) => Effect::Broken,
+                Surface::Models(_) | Surface::Page(_) => Effect::Broken,
             },
-            (Intent::Compact, 0) => match surface {
-                Surface::Main(main) => match held(main, COMPACT) {
-                    Held::Whole => Effect::Met,
-                    Held::Part | Held::Nothing => Effect::Pending,
-                    Held::Other => Effect::Broken,
-                },
-                Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => Effect::Broken,
-            },
-            // The box let the command go: agy compacts, or says why it cannot.
-            (Intent::Compact, _) => match surface {
-                Surface::Main(main) => match held(main, COMPACT) {
+            (Intent::Compact | Intent::OpenModels, step) => {
+                let held = match surface {
+                    Surface::Main(main) => held(main, self.intent.command().unwrap_or_default()),
+                    Surface::Models(_) if step > 0 && self.intent == Intent::OpenModels => {
+                        return Effect::Met;
+                    }
+                    _ => return Effect::Broken,
+                };
+                match held {
+                    Held::Whole if step == 0 => Effect::Met,
                     Held::Whole => Effect::Pending,
-                    Held::Nothing => Effect::Met,
+                    Held::Nothing | Held::Part if step == 0 => Effect::Pending,
+                    // The box let the command go: agy compacts, or says why it cannot, or is about
+                    // to draw its list.
+                    Held::Nothing if self.intent == Intent::Compact => Effect::Met,
+                    Held::Nothing => Effect::Pending,
                     Held::Part | Held::Other => Effect::Broken,
+                }
+            }
+            (Intent::ChooseModel { label, effort }, step) => match surface {
+                Surface::Models(list) => self.walk.effect(step, list),
+                // The list closed on the key that chooses, and the footer, where it names a model
+                // at all, shows the new one a moment later.
+                Surface::Main(main) if step + 1 == self.walk.keys() => match &main.model {
+                    Some(shown) if !walk::names(shown, label, effort.as_deref()) => Effect::Pending,
+                    _ => Effect::Met,
                 },
-                Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => Effect::Broken,
+                _ => Effect::Broken,
+            },
+            (Intent::CloseModels, _) => match surface {
+                Surface::Models(_) => Effect::Pending,
+                Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => Effect::Met,
+                Surface::Page(_) => Effect::Broken,
             },
             (Intent::Mode { .. }, step) => match surface {
                 Surface::Main(main)
@@ -695,7 +754,7 @@ impl Script {
                     Effect::Met
                 }
                 Surface::Main(_) => Effect::Pending,
-                Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => Effect::Broken,
+                _ => Effect::Broken,
             },
             (Intent::SendNow { text }, _) => match surface {
                 Surface::Main(main)
@@ -707,12 +766,12 @@ impl Script {
                     Effect::Pending
                 }
                 Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => Effect::Met,
-                Surface::Page(_) => Effect::Broken,
+                Surface::Models(_) | Surface::Page(_) => Effect::Broken,
             },
             (Intent::Stop, _) => match surface {
                 Surface::Main(main) if main.busy() => Effect::Pending,
                 Surface::Main(_) => Effect::Met,
-                Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => Effect::Broken,
+                _ => Effect::Broken,
             },
             (Intent::Answer { question, .. } | Intent::Skip { question }, _)
             | (Intent::WriteIn { question, .. }, 2) => {
@@ -728,9 +787,7 @@ impl Script {
                     None => Effect::Pending,
                     Some(_) => Effect::Broken,
                 },
-                Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => {
-                    Effect::Broken
-                }
+                _ => Effect::Broken,
             },
             (Intent::WriteIn { question, text }, _) => match surface {
                 Surface::Question(shown) if shown.text == *question => {
@@ -740,24 +797,20 @@ impl Script {
                         _ => Effect::Broken,
                     }
                 }
-                Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => {
-                    Effect::Broken
-                }
+                _ => Effect::Broken,
             },
             (Intent::Choose { kind, subject, .. }, _) => match surface {
                 Surface::Dialog(dialog) if dialog.kind == *kind && dialog.subject == *subject => {
                     Effect::Pending
                 }
-                Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => {
-                    Effect::Met
-                }
+                _ => Effect::Met,
             },
             (Intent::Approve { name, call }, _) => match surface {
                 Surface::Main(main) => match &main.subagent {
                     Some(request) if requests(request, name, call) => Effect::Pending,
                     _ => Effect::Met,
                 },
-                Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => Effect::Broken,
+                _ => Effect::Broken,
             },
             (Intent::Deny { name, call }, 0) => match surface {
                 Surface::Page(page) if page.name.as_ref() == Some(name) => Effect::Met,
@@ -769,9 +822,7 @@ impl Script {
                 {
                     Effect::Pending
                 }
-                Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_) => {
-                    Effect::Broken
-                }
+                _ => Effect::Broken,
             },
             // The page lets the request go: the sub-agent goes on without the call, or ends.
             (Intent::Deny { call, .. }, 1) => match surface {
@@ -779,11 +830,11 @@ impl Script {
                     Some(request) if asks(request, call) => Effect::Pending,
                     _ => Effect::Met,
                 },
-                Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => Effect::Broken,
+                _ => Effect::Broken,
             },
             (Intent::Deny { .. }, _) => match surface {
                 Surface::Page(_) => Effect::Pending,
-                Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => Effect::Met,
+                _ => Effect::Met,
             },
         }
     }
