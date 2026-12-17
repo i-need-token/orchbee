@@ -52,6 +52,7 @@ fn stop_admission_closes_before_effect_and_preserves_the_previous_complete_resul
                 Err(super::Refusal::Stopping)
             }
         },
+        || Ok(()),
     );
     assert!(matches!(result, Err(ApplicationConnectionError::Stopping)));
     assert_eq!(effects, 1);

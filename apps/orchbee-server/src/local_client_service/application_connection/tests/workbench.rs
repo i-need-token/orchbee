@@ -213,6 +213,87 @@ fn postcommit_coordination_failure_closes_without_a_workbench_response() {
     assert!(stream.output.is_empty());
 }
 
+/// A page operation's answer waits on the page host. The connection holds no lease while it
+/// waits and asks again as a read, so a drain that refuses new intents still lets it answer.
+#[test]
+fn a_waiting_page_operation_holds_no_lease_and_asks_again_as_a_read() {
+    use super::super::{Effect, Refusal};
+    use orchbee_workbench_protocol::{
+        PageOperation, PageOperationOutcome, PageOperationRequest, PageOperationResult,
+        WorkbenchContentId,
+    };
+    use std::cell::Cell;
+
+    struct Lease<'held>(&'held Cell<usize>);
+    impl Drop for Lease<'_> {
+        fn drop(&mut self) {
+            self.0.set(self.0.get() - 1);
+        }
+    }
+
+    let session_id = SessionId::parse(&format!("{:032x}", 9)).unwrap();
+    let request = PageOperationRequest {
+        protocol_version: ProtocolVersion,
+        request_id: WorkbenchRequestId::parse(&format!("{:032x}", 5)).unwrap(),
+        session_id: session_id.clone(),
+        content_id: WorkbenchContentId::parse(&format!("{:032x}", 7)).unwrap(),
+        caller: None,
+        timeout_ms: 1_000,
+        operation: PageOperation::CdpClose {},
+    };
+    let answer = WorkbenchResponse::PageOperation(PageOperationResult {
+        protocol_version: ProtocolVersion,
+        request_id: request.request_id.clone(),
+        session_id,
+        outcome: PageOperationOutcome::Done {},
+        raised: Vec::new(),
+    });
+    let mut input = Vec::new();
+    write_workbench_request(&mut input, &WorkbenchRequest::PageOperation(request)).unwrap();
+    let mut stream = super::MemoryStream::new(input);
+    let held = Cell::new(0);
+    let mut effects = Vec::new();
+    let mut asked = 0;
+    let mut waits = 0;
+
+    let ended = super::super::run_guarded(
+        &mut stream,
+        |_request| panic!("unexpected terminal request"),
+        |_request| {
+            asked += 1;
+            assert_eq!(held.get(), 1);
+            if asked < 3 {
+                WorkbenchExecution::Pending
+            } else {
+                WorkbenchExecution::Response(answer.clone())
+            }
+        },
+        |_request| panic!("unexpected Agent request"),
+        |effect| {
+            effects.push(effect);
+            held.set(held.get() + 1);
+            Ok::<_, Refusal>(Lease(&held))
+        },
+        || {
+            waits += 1;
+            assert_eq!(held.get(), 0);
+            Ok(())
+        },
+    );
+
+    assert!(matches!(
+        ended,
+        Err(super::ApplicationConnectionError::Prefix(_))
+    ));
+    assert_eq!(effects, [Effect::Intent, Effect::Read, Effect::Read]);
+    assert_eq!(waits, 2);
+    assert_eq!(held.get(), 0);
+    assert_eq!(
+        read_workbench_response(&mut Cursor::new(stream.output)).unwrap(),
+        answer
+    );
+}
+
 fn response(execution: WorkbenchExecution) -> WorkbenchResponse {
     let WorkbenchExecution::Response(response) = execution else {
         panic!("test command unexpectedly closed with an unknown outcome")
