@@ -529,6 +529,10 @@ async function run(
 			followAgentRecord === undefined
 				? undefined
 				: { followRecord: followAgentRecord, remote: false },
+		agentInterfaceActions: serverSessionServes(
+			bootstrap.negotiatedCapabilities,
+			'act-on-agent-interfaces',
+		),
 		machineHome: serverSessionServes(bootstrap.negotiatedCapabilities, 'name-machine-home'),
 		machinePlacement: serverSessionServes(bootstrap.negotiatedCapabilities, 'change-machine'),
 		worktreesPath: serverSessionServes(bootstrap.negotiatedCapabilities, 'place-worktrees-by-rule'),

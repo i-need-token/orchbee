@@ -93,6 +93,8 @@ interface ServerWorkbenchAuthorityOptions {
 	readonly webPageCommands?: boolean;
 	/** Absent where the Session takes no completion acknowledgement besides typed input. */
 	readonly acknowledgeAgentCompletion?: WorkbenchAuthority['acknowledgeAgentCompletion'];
+	/** Absent where the Session does not act on its Agents' screens for the person. */
+	readonly actOnAgentInterface?: WorkbenchAuthority['actOnAgentInterface'];
 	/** The Session's Agent catalog, which Start Agent reads over this window's connection. */
 	readonly agentCatalog?: WorkbenchAgentCatalogSource | undefined;
 	/** Absent where the Session does not answer Agent confirmations. */
@@ -385,6 +387,7 @@ export function createServerWorkbenchAuthority({
 	areaCommands = false,
 	childTerminalActions = false,
 	acknowledgeAgentCompletion,
+	actOnAgentInterface,
 	agentCatalog,
 	agentConfirmations,
 	agentConversations,
@@ -469,6 +472,7 @@ export function createServerWorkbenchAuthority({
 		machinePlacement,
 		...(webPageCommands ? { webContents: createServerWebContents(session) } : {}),
 		...(acknowledgeAgentCompletion === undefined ? {} : { acknowledgeAgentCompletion }),
+		...(actOnAgentInterface === undefined ? {} : { actOnAgentInterface }),
 		...(agentCatalog === undefined ? {} : { agentCatalog }),
 		...(agentConfirmations === undefined ? {} : { agentConfirmations }),
 		...(agentConversations === undefined ? {} : { agentConversations }),

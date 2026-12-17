@@ -16,12 +16,27 @@ import { PendingDock } from './components/pending-dock/PendingDock';
 import type {
 	ComposerHandle,
 	ComposerHost,
+	ComposerWait,
 	ConversationDockHandle,
 	ConversationDockLinks,
 	DockShortcutAction,
 	PendingDockHandle,
 } from './types/dock-parts';
 import styles from './ConversationDock.module.css';
+
+/** What the Agent waits on that the person deals with before a message can go; null for nothing. */
+function composerWait(
+	snapshot: ConversationSnapshot,
+	island: ConversationIsland | null,
+): ComposerWait | null {
+	if (snapshot.pending.some((request) => request.kind === 'question' && request.blocking)) {
+		return 'question';
+	}
+	if (island?.kind === 'waiting') return 'step-above';
+	// Waiting with nothing to show here, the Agent waits on what only its terminal shows.
+	if (snapshot.activity?.state === 'waiting' && snapshot.pending.length === 0) return 'terminal';
+	return null;
+}
 
 interface ConversationDockProps {
 	readonly ref?: Ref<ConversationDockHandle> | undefined;
@@ -97,9 +112,7 @@ export const ConversationDock = memo(function ConversationDock({
 					source={snapshot.conversation.source}
 					stopping={activity?.stopping ?? false}
 					usage={snapshot.usage}
-					waitsOnQuestion={snapshot.pending.some(
-						(request) => request.kind === 'question' && request.blocking,
-					)}
+					waitsOn={composerWait(snapshot, island)}
 				/>
 			)}
 		</div>

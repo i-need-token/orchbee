@@ -5,6 +5,7 @@ import {
 	type IntlShape,
 	type MessageDescriptor,
 } from '@orchbee/i18n';
+import { Button } from '@orchbee/ui/components';
 import {
 	memo,
 	useEffect,
@@ -41,7 +42,7 @@ import type {
 import { conversationShortcutKeys } from '../../../../../../agent-conversation-shortcuts';
 import type { OutboxReturn } from '../../../../../../ConversationOutbox';
 import { controlValueName } from '../../../../utils/control-names';
-import type { ComposerHandle, ComposerHost } from '../../types/dock-parts';
+import type { ComposerHandle, ComposerHost, ComposerWait } from '../../types/dock-parts';
 import styles from './Composer.module.css';
 import { AttachmentStrip } from './components/attachment-strip/AttachmentStrip';
 import { BackgroundList } from './components/background-list/BackgroundList';
@@ -77,8 +78,8 @@ interface ComposerProps {
 	readonly agentState: ConversationActivity['state'] | null;
 	/** Whether the Agent says it is stopping. */
 	readonly stopping: boolean;
-	/** Whether a question the Agent stopped for waits for its answer. */
-	readonly waitsOnQuestion: boolean;
+	/** What the Agent waits on that the person deals with before a message can go; null for nothing. */
+	readonly waitsOn: ComposerWait | null;
 	readonly queue: readonly QueuedMessage[];
 	readonly background: readonly BackgroundTask[];
 	readonly controls: readonly ConversationControl[];
@@ -113,6 +114,12 @@ function failure(intl: IntlShape, text: string, reason: string | null): string {
 	return reason === null ? text : intl.formatMessage(messages.withReason, { reason, text });
 }
 
+/** The command a message starts with, as `/compact`; null for a message that starts with none. */
+function commandOf(text: string): string | null {
+	const trimmed = text.trimStart();
+	return trimmed.startsWith('/') ? (trimmed.split(/\s/u, 1)[0] ?? null) : null;
+}
+
 function without<Key, Value>(
 	map: ReadonlyMap<Key, Value>,
 	key: Key,
@@ -144,7 +151,7 @@ export const Composer = memo(function Composer({
 	source,
 	stopping,
 	usage,
-	waitsOnQuestion,
+	waitsOn,
 }: ComposerProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const input = useRef<HTMLTextAreaElement>(null);
@@ -174,9 +181,17 @@ export const Composer = memo(function Composer({
 	const canType =
 		!ended && !disconnected && (actions.send !== undefined || actions.writeDraft !== undefined);
 	const modes = busy ? capabilities.busySendModes : [];
+	// The Agent takes its commands only where the person types them, in its terminal.
+	const command = capabilities.sendsCommands ? null : commandOf(text);
 	const canSend =
-		canType && actions.send !== undefined && !waitsOnQuestion && (!busy || modes.length > 0);
-	const canStop = busy && actions.stop !== undefined;
+		canType &&
+		actions.send !== undefined &&
+		waitsOn === null &&
+		command === null &&
+		(!busy || modes.length > 0);
+	// A step that only the Agent's terminal shows is dealt with there, stopping included.
+	const canStop =
+		busy && actions.stop !== undefined && waitsOn !== 'step-above' && waitsOn !== 'terminal';
 
 	const note = useMemoizedFn((said: string, tone: ComposerNote['tone'] = 'error') => {
 		noteSerial.current += 1;
@@ -296,7 +311,12 @@ export const Composer = memo(function Composer({
 		};
 		deliver(message)
 			.then((result) => {
-				if (result.kind === 'failed') failed(result.reason);
+				if (result.kind === 'failed') {
+					failed(result.reason);
+				} else if (result.kind === 'queued') {
+					setQueueOpen(true);
+					note(failure(intl, intl.formatMessage(messages.queuedInstead), result.reason), 'info');
+				}
 			})
 			.catch(() => failed(null));
 	});
@@ -544,15 +564,32 @@ export const Composer = memo(function Composer({
 	]);
 
 	let reason: string | null = null;
+	// Where the reason is the Agent's terminal, the way there goes with it.
+	let terminalWay = false;
 	if (ended) reason = intl.formatMessage(messages.disabledEnded);
 	else if (disconnected) reason = intl.formatMessage(messages.disabledDisconnected);
 	else if (actions.send === undefined) reason = intl.formatMessage(messages.disabledReplay);
-	else if (waitsOnQuestion) reason = intl.formatMessage(messages.answerFirst);
-	else if (busy && modes.length === 0 && filled) reason = intl.formatMessage(messages.waitForTurn);
+	else if (waitsOn === 'question') reason = intl.formatMessage(messages.answerFirst);
+	else if (waitsOn === 'step-above') reason = intl.formatMessage(messages.dealWithAbove);
+	else if (waitsOn === 'terminal') {
+		reason = intl.formatMessage(messages.waitingInTerminal);
+		terminalWay = true;
+	} else if (command !== null) {
+		reason = intl.formatMessage(messages.commandInTerminal, { command });
+		terminalWay = true;
+	} else if (busy && modes.length === 0 && filled) {
+		reason = intl.formatMessage(messages.waitForTurn);
+	}
+	let terminalAction: { readonly label: string; readonly run: () => void } | null = null;
+	if (terminalWay && actions.typeInTerminal !== undefined) {
+		terminalAction = { label: intl.formatMessage(messages.typeHere), run: actions.typeInTerminal };
+	} else if (terminalWay && actions.switchToTerminal !== undefined) {
+		terminalAction = { label: intl.formatMessage(messages.switchToTerminal), run: toTerminal };
+	}
 	// The placeholder says what Enter does; where nothing can go, the reason above says why.
 	let placeholder = '';
 	const defaultMode = modes[0];
-	if (!canType || actions.send === undefined || waitsOnQuestion) placeholder = '';
+	if (!canType || actions.send === undefined || waitsOn !== null) placeholder = '';
 	else if (!busy) {
 		placeholder = intl.formatMessage(messages.placeholderIdle, { agent: agentName(intl, source) });
 	} else if (defaultMode === undefined) placeholder = intl.formatMessage(messages.waitForTurn);
@@ -615,8 +652,13 @@ export const Composer = memo(function Composer({
 						/>
 					)}
 					{reason === null ? null : (
-						<p className={styles['reason']} id={reasonId}>
-							{reason}
+						<p className={styles['reason']}>
+							<span id={reasonId}>{reason}</span>
+							{terminalAction === null ? null : (
+								<Button size='xs' variant='ghost' onClick={terminalAction.run}>
+									{terminalAction.label}
+								</Button>
+							)}
 						</p>
 					)}
 					{attachments.items.length === 0 ? null : (

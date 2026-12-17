@@ -5,13 +5,18 @@ import {
 	type AgentConversationLiveModule,
 	type LiveConversation,
 	type LiveConversationActivity,
+	type LiveConversationFeed,
+	type LiveInterfaceAct,
 } from '../../agent-conversation-live';
-import type { ConversationFeed } from '../../agent-conversation-view';
 import type {
 	WorkbenchAgentConversationFollow,
 	WorkbenchAgentConversations,
 	WorkbenchConversationAbsence,
 } from '../types/workbench-agent-conversations';
+import type { WorkbenchAuthority } from '../types/workbench-authority';
+
+/** What carries out the person's intents on the screens of the Agents in the Session's terminals. */
+type AgentInterfaceAct = NonNullable<WorkbenchAuthority['actOnAgentInterface']>;
 
 /** What a Panel shows of the conversation of the Agent in its main terminal. */
 export type WorkbenchConversationShown =
@@ -30,7 +35,7 @@ export type WorkbenchConversationShown =
 	| {
 			readonly kind: 'shown';
 			readonly conversation: LiveConversation;
-			readonly feed: ConversationFeed;
+			readonly feed: LiveConversationFeed;
 			readonly module: AgentConversationLiveModule;
 	  };
 
@@ -110,6 +115,8 @@ class ConversationChunk {
  * and the conversation read from it, which ends with the last hold.
  */
 class WorkbenchConversationSession {
+	/** Acts on the screen of the Agent in this terminal; null where nothing can. */
+	readonly #act: LiveInterfaceAct | null;
 	#activity: LiveConversationActivity;
 	readonly #chunk: ConversationChunk;
 	#closed = false;
@@ -130,11 +137,13 @@ class WorkbenchConversationSession {
 
 	constructor(
 		port: WorkbenchAgentConversations,
+		act: AgentInterfaceAct | undefined,
 		chunk: ConversationChunk,
 		presentationId: TerminalPresentationId,
 		workspace: string | null,
 		activity: LiveConversationActivity,
 	) {
+		this.#act = act === undefined ? null : (intent) => act(presentationId, intent);
 		this.#activity = activity;
 		this.#chunk = chunk;
 		this.#workspace = workspace;
@@ -224,6 +233,7 @@ class WorkbenchConversationSession {
 		let conversation = this.#conversation;
 		if (conversation === null) {
 			const live = module.openLiveConversation({
+				act: this.#act,
 				activity: this.#activity,
 				context: { id: followed.conversationId, workspace: this.#workspace },
 				source: followed.provider,
@@ -279,11 +289,14 @@ class WorkbenchConversationSession {
  * a Panel holds it.
  */
 export class WorkbenchConversationSessions {
+	readonly #act: AgentInterfaceAct | undefined;
 	readonly #chunk = new ConversationChunk();
 	readonly #port: WorkbenchAgentConversations;
 	readonly #sessions = new Map<string, WorkbenchConversationSession>();
 
-	constructor(port: WorkbenchAgentConversations) {
+	/** `act` carries out what the person does in a conversation on its Agent's screen, where it can. */
+	constructor(port: WorkbenchAgentConversations, act: AgentInterfaceAct | undefined) {
+		this.#act = act;
 		this.#port = port;
 	}
 
@@ -300,6 +313,7 @@ export class WorkbenchConversationSessions {
 		if (session === undefined) {
 			session = new WorkbenchConversationSession(
 				this.#port,
+				this.#act,
 				this.#chunk,
 				presentationId,
 				workspace,

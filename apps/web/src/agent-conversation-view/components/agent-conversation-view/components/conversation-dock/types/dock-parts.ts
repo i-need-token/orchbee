@@ -40,6 +40,12 @@ export interface ConversationDockHandle {
 	readonly run: (action: DockShortcutAction) => boolean;
 }
 
+/**
+ * What the Agent waits on that the person deals with before a message can go: a question the view
+ * shows, the step its terminal shows above the input box, or something only its terminal shows.
+ */
+export type ComposerWait = 'question' | 'step-above' | 'terminal';
+
 /** What the input box takes from the view around it, the same object while the view shows. */
 export interface ComposerHost {
 	/** The time the counters of what is under way show. */

@@ -17,6 +17,7 @@ const NO_CAPABILITIES: ConversationCapabilities = {
 	commands: false,
 	mentions: false,
 	messagesSubagents: false,
+	sendsCommands: false,
 };
 
 /**

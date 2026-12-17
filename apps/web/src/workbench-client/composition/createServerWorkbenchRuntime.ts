@@ -70,6 +70,7 @@ import {
 	serverTerminalBindingKey,
 	settledServerTerminalLifecycle,
 	acknowledgeServerAgentCompletion,
+	actOnServerAgentInterface,
 	ServerAgentConfirmations,
 	ServerAgentConversations,
 	ServerAgentNameSource,
@@ -233,6 +234,11 @@ export interface CreateServerWorkbenchRuntimeOptions {
 		| { readonly followRecord: FollowServerAgentRecord; readonly remote: boolean }
 		| undefined;
 	/**
+	 * Whether the Session's Server acts on its Agents' screens for the person, as its handshake answer
+	 * lists `agent-interface-actions`. Without it, a conversation is only read.
+	 */
+	readonly agentInterfaceActions?: boolean | undefined;
+	/**
 	 * Whether the Session's Server publishes `workbench.terminal-runtime`, as its handshake answer
 	 * lists `terminal-runtime`. Without it, every terminal keeps its own recovery.
 	 */
@@ -292,6 +298,7 @@ export function createServerWorkbenchRuntime({
 	webPageCommands = false,
 	agentConfirmations = false,
 	agentConversations,
+	agentInterfaceActions = false,
 	applicationLocaleSource,
 	connection,
 	defaultDirectory,
@@ -482,6 +489,9 @@ export function createServerWorkbenchRuntime({
 		webPageCommands,
 		acknowledgeAgentCompletion: agentCompletionAcknowledgement
 			? (presentationId) => acknowledgeServerAgentCompletion(session, presentationId)
+			: undefined,
+		actOnAgentInterface: agentInterfaceActions
+			? (presentationId, intent) => actOnServerAgentInterface(session, presentationId, intent)
 			: undefined,
 		agentCatalog,
 		agentConfirmations: confirmations,

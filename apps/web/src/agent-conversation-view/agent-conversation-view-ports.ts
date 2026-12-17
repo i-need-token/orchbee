@@ -81,9 +81,17 @@ export type ConversationActionResult =
 	| { readonly kind: 'done' }
 	| { readonly kind: 'failed'; readonly reason: string | null };
 
+/**
+ * What became of a message: as for any action, or, for one sent into the turn under way, queued until
+ * the turn ends instead, with the reason where there is one.
+ */
+type ConversationSendResult =
+	| ConversationActionResult
+	| { readonly kind: 'queued'; readonly reason: string | null };
+
 /** What the person does through the view, each answered once the Agent took it or did not. */
 export interface ConversationActions {
-	readonly send: (message: ConversationOutgoingMessage) => Promise<ConversationActionResult>;
+	readonly send: (message: ConversationOutgoingMessage) => Promise<ConversationSendResult>;
 	readonly stop: () => Promise<ConversationActionResult>;
 	/** Answers the request with this id; an id that is no longer asked makes the answer void. */
 	readonly answer: (answer: PendingAnswer) => Promise<ConversationActionResult>;
@@ -102,6 +110,8 @@ export interface ConversationActions {
 	readonly fileExists: (path: string) => Promise<boolean>;
 	/** Brings the Agent's terminal to the front, for what only it can do. */
 	readonly switchToTerminal: () => Promise<ConversationActionResult>;
+	/** Shows the Agent's terminal inside the conversation, for the person to type what only it takes. */
+	readonly typeInTerminal: () => void;
 	/**
 	 * Takes a file the person pasted or dropped for their next message, telling how much of it is read
 	 * as a share from 0 to 1; what it became once read, or why the Agent did not take it.
