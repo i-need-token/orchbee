@@ -454,10 +454,7 @@ cookie.
 
 A page is sandboxed and context-isolated, with no preload, Node or `<webview>`, and holds no bridge
 into Orchbee. Its frames navigate only to `http`, `https`, `blob`, `about:blank` and `about:srcdoc`,
-and its subframes also to `data`; no page opens another program through its protocol. A page that
-opens a window gets none: the document hears the request and opens the address as a new page beside
-it, which a hidden page never asks for and a page asks for at most five at once, one more every two
-seconds. A page asks the person through the document for the camera, the microphone,
+and its subframes also to `data`; no page opens another program through its protocol. A link that opens a window, and a script's window without a size of its own, open no window: the document hears the request and opens the address as a new page beside it. A script's window at a size of its own, as a sign-in opens, is the page's popup instead, made from the contents Chromium created for it, so `window.opener`, its messages and `popup.closed` work as in Chrome; it shows over the page's place, below a header the document draws at the height each layout slot gives, in the page's partition under the same rules, and only the last popup a page opened shows. A popup ends when it closes itself or the person closes it from the header, taking the popups it opened with it, and the one beneath shows again. The page beneath keeps running at full speed, though it reads as hidden, so it answers its popup at once; the keyboard moves into a popup that opens while the person is in its page, and back once it closes. A hidden page asks for neither, and a page asks for at most five at once, one more every two seconds, and holds four popups at most. The document's zoom, find and DevTools requests act on the popup while one shows, and its navigation on the page. A page asks the person through the document for the camera, the microphone,
 notifications, its location or reading the clipboard, only while it shows; the answers hold for that
 page instance and site, and a navigation withdraws what is still asked. A page that shows may write
 to the clipboard, as in Chrome. Every other permission, device chooser, screen capture, full screen,
@@ -470,8 +467,8 @@ its folder. Pages have no spellchecker, so no dictionary is downloaded, and site
 user agent, without Orchbee's and Electron's names, which lead some sites to refuse to sign the
 person in.
 
-A page shows a card instead of itself, drawn by the document, when its load failed, for a
-certificate or a sign-in, when its process ended or stopped answering, and, until pages reach the
+A page or its popup shows a card instead of itself, drawn by the document, when its load failed, for a
+certificate or a sign-in, when its process ended or stopped answering, when it closed itself, as a page may while it has been at one address only, until a reload opens it again at that address, and, until pages reach the
 network through their machine, for a page whose machine is not this computer, which never falls
 back to this computer's network. The port's first message says whether Chromium's sandbox contains
 the pages: Linux starts without it, with `--no-sandbox`, where the system refuses it, so that the document can warn on each page.

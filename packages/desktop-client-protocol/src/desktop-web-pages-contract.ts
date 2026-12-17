@@ -69,13 +69,16 @@ const DesktopWebPageBoundsSchema = z.strictObject({
 });
 
 /**
- * One page the document shows: where, and whether something of the document, such as a menu or a
- * floating Area, covers any of it, which the page itself would hide.
+ * One page the document shows: where, whether something of the document, such as a menu or a
+ * floating Area, covers any of it, which the page itself would hide, and how tall the header is that
+ * the document draws at the top of the page's place over a popup the page opened, which shows below
+ * that header.
  */
 const DesktopWebPageSlotSchema = z.strictObject({
 	bounds: DesktopWebPageBoundsSchema,
 	contentId: DesktopWebPageIdSchema,
 	covered: z.boolean(),
+	popupHeaderHeight: z.number().min(0).max(256),
 });
 
 /**
@@ -120,7 +123,9 @@ function uniqueContents(items: readonly { readonly contentId: string }[]): boole
  * - The keys the document keeps while a page has the keyboard, sent whole whenever they change.
  * - A request to give the keyboard to a page, or back to the window.
  * - That the document shows the still Main sent for a covered page.
- * - The person's navigation, zoom, find and DevTools requests for a page.
+ * - The person's navigation requests for a page, and their zoom, find and DevTools requests for what
+ *   the page shows: its popup while it shows one.
+ * - The person closing a page's popup from its header.
  * - The person's answers to a page's questions: a permission, a certificate the person accepts, and
  *   the credentials a site asks for, or none.
  * - A request to cancel a download, or to show a downloaded file in its folder.
@@ -194,6 +199,11 @@ export const DesktopWebPagesRendererMessageSchema = z.discriminatedUnion('type',
 		type: z.literal('desktop-web-page-authentication-answered'),
 	}),
 	z.strictObject({
+		contentId: DesktopWebPageIdSchema,
+		popupId: DesktopWebPageNumberSchema,
+		type: z.literal('desktop-web-page-popup-close-requested'),
+	}),
+	z.strictObject({
 		downloadId: DesktopWebPageNumberSchema,
 		type: z.literal('desktop-web-page-download-cancel-requested'),
 	}),
@@ -207,9 +217,11 @@ export const DesktopWebPagesRendererMessageSchema = z.discriminatedUnion('type',
 const DesktopWebPageNetErrorSchema = z.string().regex(/^ERR_[A-Z0-9_]{1,60}$/u);
 
 /**
- * What a page shows instead of itself, as a card the document draws where the page would be: a load
- * that failed, a certificate the person may accept for this site, a site that asks the person to
- * sign in, a page process that ended or stopped answering, or a machine the page cannot reach.
+ * What a page or its popup shows instead of itself, as a card the document draws where it would be: a
+ * load that failed, a certificate the person may accept for this site, a site that asks the person to
+ * sign in, a page process that ended or stopped answering, a page that closed itself, as a page may
+ * while it has been at one address only, or a machine the page cannot reach. A reload opens a page
+ * that closed itself again; a popup has no navigation, and the person closes it from its header.
  */
 const DesktopWebPageCardSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ error: DesktopWebPageNetErrorSchema, kind: z.literal('load-failed') }),
@@ -226,8 +238,24 @@ const DesktopWebPageCardSchema = z.discriminatedUnion('kind', [
 	}),
 	z.strictObject({ kind: z.literal('crashed') }),
 	z.strictObject({ kind: z.literal('unresponsive') }),
+	z.strictObject({ kind: z.literal('closed') }),
 	z.strictObject({ kind: z.literal('machine-unreachable') }),
 ]);
+
+/**
+ * A window a page opened at a size of its own, as a sign-in does, which shows over the page's place
+ * below the document's header until it closes itself or the person closes it: the site it is at,
+ * none while that has no address of its own, its title, whether it loads, and its card. The page
+ * keeps running beneath it. Only the last popup a page opened shows; the one beneath shows again
+ * once it closes.
+ */
+const DesktopWebPagePopupSchema = z.strictObject({
+	card: DesktopWebPageCardSchema.nullable(),
+	loading: z.boolean(),
+	origin: DesktopWebPageOriginSchema.nullable(),
+	popupId: DesktopWebPageNumberSchema,
+	title: z.string().max(1024),
+});
 
 /** What a page asks the person to allow, asked only while the page shows. */
 const DesktopWebPagePermissionPromptSchema = z.strictObject({
@@ -259,14 +287,15 @@ const DesktopWebPageDownloadSchema = z.strictObject({
  *   window that receives none shows no pages.
  * - Each page's state whenever it changes, and every running page's once a document attaches: the
  *   address and title it shows, none before its first address, whether it loads, can go back or
- *   forward, its zoom, the card it shows instead of itself, the permissions it asks for, and its last
- *   downloads.
+ *   forward, the zoom of what it shows, the card it shows instead of itself, the permissions it and
+ *   its popups ask for, its last downloads, and the popup it shows.
  * - That a page took the keyboard, when the document lets go of its own focused element.
- * - A still of a page the layout covers, which the document shows where the page was and answers
- *   once shown; Main then hides the page. Main sends none, a null image, once the page shows again.
- *   The image is PNG at the page's device pixels.
+ * - A still of a page the layout covers, which the document shows where the page was, below the
+ *   header for a still of its popup, and answers once shown; Main then hides the page. Main sends
+ *   none, a null image, once the page shows again. The image is PNG at the page's device pixels.
  * - A key of the document's that the person pressed while a page had the keyboard.
- * - A page's request to open an address as a new page beside it, with its machine and profile.
+ * - A page's request to open an address as a new page beside it, with its machine and profile: a
+ *   link or a window without a size of its own; a window with one is the page's popup.
  * - The result of a find.
  */
 const DesktopWebPagesMainMessageSchema = z.discriminatedUnion('type', [
@@ -279,6 +308,7 @@ const DesktopWebPagesMainMessageSchema = z.discriminatedUnion('type', [
 		downloads: z.array(DesktopWebPageDownloadSchema).max(8),
 		loading: z.boolean(),
 		permissionPrompts: z.array(DesktopWebPagePermissionPromptSchema).max(16),
+		popup: DesktopWebPagePopupSchema.nullable(),
 		title: z.string().max(1024),
 		type: z.literal('desktop-web-page-state'),
 		url: DesktopWebPageShownUrlSchema.nullable(),
@@ -291,6 +321,7 @@ const DesktopWebPagesMainMessageSchema = z.discriminatedUnion('type', [
 	z.strictObject({
 		contentId: DesktopWebPageIdSchema,
 		image: z.custom<Uint8Array>((value) => value instanceof Uint8Array).nullable(),
+		popupId: DesktopWebPageNumberSchema.nullable(),
 		stillId: DesktopWebPageNumberSchema,
 		type: z.literal('desktop-web-page-still'),
 	}),
