@@ -946,6 +946,7 @@ fn tab_rename_move_and_close_each_submit_one_command() -> TestResult {
             WorkbenchAction::TabClose {
                 terminal_context_id,
                 tab_id,
+                leave_confirmed: false,
             } => {
                 assert_eq!(terminal_context_id.as_str(), CONTEXT);
                 assert_eq!(tab_id.as_str(), OPS_TAB);
@@ -3307,7 +3308,11 @@ fn workspace_close_route_reaches_the_typed_receipt() -> TestResult {
             WorkbenchRequest::Command(command) => {
                 assert_command_base(&command, snapshot_request.as_str());
                 *seen.lock().unwrap() = command.request_id.as_str().to_owned();
-                let WorkbenchAction::WorkspaceClose { workspace_id } = &command.action else {
+                let WorkbenchAction::WorkspaceClose {
+                    workspace_id,
+                    leave_confirmed: false,
+                } = &command.action
+                else {
                     panic!("expected workspace.close, got {:?}", command.action)
                 };
                 // The `main` positional resolved against the real snapshot.

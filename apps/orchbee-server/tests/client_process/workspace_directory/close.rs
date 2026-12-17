@@ -524,6 +524,7 @@ fn real_workspace_panel_split_and_aggregate_close_releases_both_terminals() -> T
             WorkbenchAction::TabClose {
                 terminal_context_id: setup.terminal_context_id.clone(),
                 tab_id: tab_id.clone(),
+                leave_confirmed: false,
             },
         ),
     )?;
@@ -1069,6 +1070,7 @@ fn real_workspace_close_preserves_sibling_and_can_recreate() -> TestResult {
         WorkbenchAction::TabClose {
             terminal_context_id: setup.terminal_context_id.clone(),
             tab_id: workspace_tab_id.clone(),
+            leave_confirmed: false,
         },
     );
     let original_close_result = exchange_command(&mut first, &original_close)?;
@@ -1376,6 +1378,7 @@ fn real_workspace_aggregate_close_fences_same_tab_split_and_move() -> TestResult
             WorkbenchAction::TabClose {
                 terminal_context_id: setup.terminal_context_id.clone(),
                 tab_id: tab_id.clone(),
+                leave_confirmed: false,
             },
         ),
     )?;
