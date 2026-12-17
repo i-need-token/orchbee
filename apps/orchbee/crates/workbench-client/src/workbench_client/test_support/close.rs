@@ -81,7 +81,7 @@ pub fn interactive_close_server(
                         }
                     };
                     assert!(
-                        matches!(command.action, WorkbenchAction::TabClose { ref terminal_context_id, ref tab_id } if terminal_context_id.as_str() == ID && tab_id.as_str() == ID)
+                        matches!(command.action, WorkbenchAction::TabClose { ref terminal_context_id, ref tab_id, .. } if terminal_context_id.as_str() == ID && tab_id.as_str() == ID)
                     );
                     let outcome = WorkbenchCommandOutcome::Denied {};
                     write_workbench_response(

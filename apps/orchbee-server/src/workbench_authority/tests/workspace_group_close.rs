@@ -158,6 +158,7 @@ impl Fixture {
         Action::Start {
             operation_id: id(operation),
             project_id: self.project.clone(),
+            leave_confirmed: false,
         }
     }
 }
@@ -244,7 +245,8 @@ fn project_selection_captures_display_order_across_repositories_and_excludes_sam
     assert_eq!(
         fixture.apply(Action::Start {
             operation_id: id(100),
-            project_id: fixture.other_project.clone()
+            project_id: fixture.other_project.clone(),
+            leave_confirmed: false
         }),
         Outcome::Conflict {}
     );
@@ -280,6 +282,7 @@ fn group_child_tokens_reject_unclaimed_stale_and_out_of_order_submissions() {
         fixture.authority.snapshot().revision.value(),
         WorkbenchAction::WorkspaceClose {
             workspace_id: fixture.main.clone(),
+            leave_confirmed: false,
         },
     );
     assert!(matches!(
@@ -757,6 +760,7 @@ fn ordinary_workspace_close_removes_only_its_context_even_with_observed_git_peer
         before.revision.value(),
         WorkbenchAction::WorkspaceClose {
             workspace_id: fixture.main.clone(),
+            leave_confirmed: false,
         },
     );
     let now = std::time::Instant::now();
@@ -926,7 +930,7 @@ fn empty_project_close_is_valid_and_has_no_implicit_project_deletion() {
     ));
     let before = fixture.authority.snapshot().clone();
     assert!(
-        matches!(fixture.apply(Action::Start { operation_id: id(3001), project_id: empty.clone() }),
+        matches!(fixture.apply(Action::Start { operation_id: id(3001), project_id: empty.clone(), leave_confirmed: false }),
         Outcome::Available { members, .. } if members.is_empty())
     );
     let plan = fixture.authority.claim_workspace_group_close().unwrap();

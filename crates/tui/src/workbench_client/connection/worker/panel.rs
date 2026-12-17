@@ -199,6 +199,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                         tab_id,
                         panel_id,
                         presentation_id: operation.child_close().cloned(),
+                        leave_confirmed: false,
                     }
                 } else {
                     WorkbenchAction::PanelClose {
@@ -206,6 +207,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                         tab_id,
                         panel_id,
                         presentation_id: operation.child_close().cloned(),
+                        leave_confirmed: false,
                     }
                 };
                 let request = WorkbenchPanelCloseRequest::try_from(command(action))

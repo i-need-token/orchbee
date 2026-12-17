@@ -33,6 +33,7 @@ fn workspace_close_command(
                 .unwrap()
                 .workspace_id
                 .clone(),
+            leave_confirmed: false,
         },
     )
 }
@@ -216,7 +217,7 @@ fn workspace_resume_request(
     id: u128,
     generation: u64,
 ) -> WorkbenchWorkspaceCloseResume {
-    let WorkbenchAction::WorkspaceClose { workspace_id } = &close.action else {
+    let WorkbenchAction::WorkspaceClose { workspace_id, .. } = &close.action else {
         panic!()
     };
     WorkbenchWorkspaceCloseResume {
@@ -249,7 +250,7 @@ fn empty_workspace_close_publishes_without_lifecycle_and_preserves_project_direc
     let (mut authority, grant) = workspace_fixture(0);
     let now = Instant::now();
     let close = workspace_close_command(&authority, 10000, 1, 0);
-    let WorkbenchAction::WorkspaceClose { workspace_id } = &close.action else {
+    let WorkbenchAction::WorkspaceClose { workspace_id, .. } = &close.action else {
         panic!()
     };
     let workspace_id = workspace_id.clone();
@@ -353,6 +354,7 @@ fn empty_workspace_close_publishes_without_lifecycle_and_preserves_project_direc
         10001,
         WorkbenchAction::WorkspaceClose {
             workspace_id: workspace_id.clone(),
+            leave_confirmed: false,
         },
     );
     assert!(matches!(
@@ -373,7 +375,7 @@ fn populated_workspace_close_lifecycles_every_member_then_removes_scope() {
     let (mut authority, grant) = workspace_fixture(2);
     let now = Instant::now();
     let close = workspace_close_command(&authority, 10000, 1, 0);
-    let WorkbenchAction::WorkspaceClose { workspace_id } = &close.action else {
+    let WorkbenchAction::WorkspaceClose { workspace_id, .. } = &close.action else {
         panic!()
     };
     let workspace_id = workspace_id.clone();
@@ -467,6 +469,7 @@ fn scope_join_replays_acceptance_member_conflict_is_busy_and_disjoint_scope_proc
         WorkbenchAction::TabClose {
             terminal_context_id: context_id.clone(),
             tab_id: member.tab_id().clone(),
+            leave_confirmed: false,
         },
     );
     let WorkbenchTabCloseBegin::Admitted(leaf_admission) =
@@ -512,6 +515,7 @@ fn member_close_first_then_workspace_close_is_busy() {
         WorkbenchAction::TabClose {
             terminal_context_id: context_id.clone(),
             tab_id: member.tab_id().clone(),
+            leave_confirmed: false,
         },
     );
     accept(&mut authority, &grant, leaf, now);
@@ -639,6 +643,7 @@ fn open_context_close_fences_create_move_split_and_member_close() {
         WorkbenchAction::TabClose {
             terminal_context_id: context_id.clone(),
             tab_id: member.tab_id().clone(),
+            leave_confirmed: false,
         },
     );
     let WorkbenchTabCloseBegin::Admitted(leaf_admission) =
@@ -734,7 +739,7 @@ fn resumable_populated_workspace_close_opens_a_new_generation_and_completes() {
     let (mut authority, grant) = workspace_fixture(1);
     let now = Instant::now();
     let close = workspace_close_command(&authority, 10000, 1, 0);
-    let WorkbenchAction::WorkspaceClose { workspace_id } = &close.action else {
+    let WorkbenchAction::WorkspaceClose { workspace_id, .. } = &close.action else {
         panic!()
     };
     let workspace_id = workspace_id.clone();
@@ -799,7 +804,7 @@ fn empty_workspace_parked_publication_resumes_then_publishes() {
     let (mut authority, grant) = workspace_fixture(0);
     let now = Instant::now();
     let close = workspace_close_command(&authority, 10000, 1, 0);
-    let WorkbenchAction::WorkspaceClose { workspace_id } = &close.action else {
+    let WorkbenchAction::WorkspaceClose { workspace_id, .. } = &close.action else {
         panic!()
     };
     let workspace_id = workspace_id.clone();
@@ -849,7 +854,7 @@ fn retryable_failure_stays_closing_through_two_renewals_then_parks_with_its_caus
     let (mut authority, grant) = workspace_fixture(1);
     let now = Instant::now();
     let close = workspace_close_command(&authority, 10000, 1, 0);
-    let WorkbenchAction::WorkspaceClose { workspace_id } = &close.action else {
+    let WorkbenchAction::WorkspaceClose { workspace_id, .. } = &close.action else {
         panic!()
     };
     let workspace_id = workspace_id.clone();
@@ -930,7 +935,7 @@ fn a_close_with_an_unknown_member_is_never_renewed() {
     let (mut authority, grant) = workspace_fixture(2);
     let now = Instant::now();
     let close = workspace_close_command(&authority, 10000, 1, 0);
-    let WorkbenchAction::WorkspaceClose { workspace_id } = &close.action else {
+    let WorkbenchAction::WorkspaceClose { workspace_id, .. } = &close.action else {
         panic!()
     };
     let workspace_id = workspace_id.clone();
@@ -1004,6 +1009,7 @@ fn workspace_close_rejects_unknown_scope_and_denies_without_lifecycle_grant() {
         10001,
         WorkbenchAction::WorkspaceClose {
             workspace_id: WorkbenchWorkspaceId::parse(&identity(99999)).unwrap(),
+            leave_confirmed: false,
         },
     );
     assert!(matches!(

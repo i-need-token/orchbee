@@ -76,6 +76,7 @@ fn workspace_close_uses_independent_grants_and_authority_preconditions_without_h
                 expected_revision: WorkbenchRevision::new(u64::MAX),
                 action: WorkbenchAction::WorkspaceClose {
                     workspace_id: read.workspace_id.clone(),
+                    leave_confirmed: false,
                 },
             });
             assert_eq!(
@@ -182,6 +183,7 @@ fn navigation_wrapper_rejects_workspace_close_controls_without_losing_any_fields
             expected_revision: WorkbenchRevision::new(99),
             action: WorkbenchAction::WorkspaceClose {
                 workspace_id: read.workspace_id,
+                leave_confirmed: false,
             },
         }),
     ] {

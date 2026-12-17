@@ -165,6 +165,7 @@ pub(super) fn close_command(
         WorkbenchAction::TabClose {
             terminal_context_id: membership.terminal_context_id().clone(),
             tab_id: membership.members()[member].tab_id().clone(),
+            leave_confirmed: false,
         },
     )
 }
@@ -226,6 +227,7 @@ pub(super) fn status(
         WorkbenchAction::TabClose {
             terminal_context_id,
             tab_id,
+            ..
         }
         | WorkbenchAction::PanelClose {
             terminal_context_id,

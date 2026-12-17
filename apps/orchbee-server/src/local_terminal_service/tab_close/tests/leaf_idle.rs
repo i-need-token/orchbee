@@ -19,6 +19,7 @@ fn conditional(
     let WorkbenchAction::TabClose {
         terminal_context_id,
         tab_id,
+        ..
     } = close.action.clone()
     else {
         panic!("Close")
@@ -40,11 +41,13 @@ fn conditional(
             tab_id,
             panel_id,
             presentation_id: None,
+            leave_confirmed: false,
         }
     } else {
         WorkbenchAction::TabCloseIfIdle {
             terminal_context_id,
             tab_id,
+            leave_confirmed: false,
         }
     };
     WorkbenchCommand {
@@ -291,6 +294,7 @@ fn final_admission_counts_evidence_only_for_the_runtime_and_revision_it_was_read
             let WorkbenchAction::TabClose {
                 terminal_context_id,
                 tab_id,
+                ..
             } = close.action.clone()
             else {
                 panic!("Close")

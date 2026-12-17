@@ -23,9 +23,14 @@ pub const MAXIMUM_WORKSPACE_GROUP_CLOSE_ATTEMPTS: u32 = 64;
     deny_unknown_fields
 )]
 pub enum WorkspaceGroupCloseAction {
+    /// With `leave_confirmed`, a person in a window confirmed leaving those of the members' pages
+    /// known to ask before they are left; sent with it only to a Server that lists
+    /// `workbench-web-pages`.
     Start {
         operation_id: WorkbenchRequestId,
         project_id: WorkbenchProjectId,
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        leave_confirmed: bool,
     },
     Read {
         operation_id: WorkbenchRequestId,
@@ -186,6 +191,8 @@ pub enum WorkspaceGroupCloseUnavailable {
     NotResumable,
     StaleAttempt,
     AttemptExhausted,
+    /// A page of the members asks before it is left: a person decides in a Desktop window.
+    PageUnsaved,
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(

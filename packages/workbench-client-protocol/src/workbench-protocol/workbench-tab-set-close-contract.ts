@@ -32,6 +32,8 @@ const TabSetCloseActionSchema = z.discriminatedUnion('kind', [
 				.readonly(),
 			expectedRevision: WorkbenchRevisionSchema,
 			condition: TabSetCloseConditionSchema,
+			// A person confirmed leaving the members' pages that are known to ask before they are left.
+			leaveConfirmed: z.boolean().optional(),
 		})
 		.readonly(),
 	z.strictObject({ kind: z.literal('read'), operationId: WorkbenchRequestIdSchema }).readonly(),
@@ -97,6 +99,7 @@ const TabSetCloseOutcomeSchema = z.discriminatedUnion('kind', [
 				'terminal-context-unavailable',
 				'tab-unavailable',
 				'tab-order-mismatch',
+				'page-unsaved',
 			]),
 		})
 		.readonly(),

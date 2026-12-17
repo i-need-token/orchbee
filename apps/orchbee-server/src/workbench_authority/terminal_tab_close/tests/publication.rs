@@ -38,6 +38,7 @@ fn close_publication_cleans_only_vacated_source_group_and_preserves_peer_empty_g
             WorkbenchAction::TabClose {
                 terminal_context_id: context.terminal_context_id.clone(),
                 tab_id: target.clone(),
+                leave_confirmed: false,
             },
         );
         accept(&mut authority, &grant, close.clone(), now);

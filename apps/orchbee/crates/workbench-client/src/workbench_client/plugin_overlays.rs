@@ -282,6 +282,7 @@ fn execute(
             tab_id: job.tab.clone(),
             panel_id: job.member.panel_id.clone(),
             presentation_id: None,
+            leave_confirmed: false,
         },
     }) else {
         return OverlayResult::Waiting;

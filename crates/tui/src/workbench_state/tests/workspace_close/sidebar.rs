@@ -23,7 +23,8 @@ fn sidebar_delete_has_a_distinct_conditional_request_and_needs_a_new_draw_to_esc
     assert_eq!(
         operation.workspace_command().unwrap().action,
         WorkbenchAction::WorkspaceCloseIfIdle {
-            workspace_id: workspace_id(1)
+            workspace_id: workspace_id(1),
+            leave_confirmed: false
         }
     );
     assert!(state.workspace_close_confirmation().is_none());
@@ -84,7 +85,8 @@ fn sidebar_delete_has_a_distinct_conditional_request_and_needs_a_new_draw_to_esc
     assert_eq!(
         confirmed.workspace_command().unwrap().action,
         WorkbenchAction::WorkspaceClose {
-            workspace_id: workspace_id(1)
+            workspace_id: workspace_id(1),
+            leave_confirmed: false
         }
     );
     assert_eq!(confirmed.request_id, next);

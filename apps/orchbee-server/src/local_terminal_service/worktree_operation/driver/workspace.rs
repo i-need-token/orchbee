@@ -334,6 +334,7 @@ impl Driver<'_> {
                 expected_revision: authority.snapshot().revision,
                 action: WorkbenchAction::WorkspaceClose {
                     workspace_id: workspace_id.clone(),
+                    leave_confirmed: false,
                 },
             };
             let result = coordinator

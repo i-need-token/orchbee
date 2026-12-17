@@ -714,6 +714,10 @@ impl WorkbenchClientState {
                 CloseResult::Precommit(WorkbenchTabClosePrecommit::Rejected {
                     reason: WorkbenchRejectionReason::PageUnsaved,
                     ..
+                })
+                | CloseResult::TabSet(TabSetCloseOutcome::Rejected {
+                    reason: TabSetCloseRejection::PageUnsaved,
+                    ..
                 }) => WorkbenchClientNotice::PageUnsaved,
                 _ => WorkbenchClientNotice::CloseRequestNotApplied,
             });

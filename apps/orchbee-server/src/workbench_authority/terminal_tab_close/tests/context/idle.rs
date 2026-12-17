@@ -5,10 +5,13 @@ use orchbee_workbench_protocol::{PanelNode, Presentation, TerminalPresentationId
 
 fn conditional(owner: &WorkbenchAuthority, id: u128) -> WorkbenchCommand {
     let mut close = workspace_close_command(owner, id, 1, 0);
-    let WorkbenchAction::WorkspaceClose { workspace_id } = close.action else {
+    let WorkbenchAction::WorkspaceClose { workspace_id, .. } = close.action else {
         unreachable!()
     };
-    close.action = WorkbenchAction::WorkspaceCloseIfIdle { workspace_id };
+    close.action = WorkbenchAction::WorkspaceCloseIfIdle {
+        workspace_id,
+        leave_confirmed: false,
+    };
     close
 }
 
@@ -264,10 +267,13 @@ fn idle_close_accepts_only_complete_never_created_scope_and_installs_existing_fe
             WorkbenchWorkspaceCloseBegin::Ready(result) if result == accepted)
         );
         let mut switched = close;
-        let WorkbenchAction::WorkspaceCloseIfIdle { workspace_id } = switched.action else {
+        let WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. } = switched.action else {
             unreachable!()
         };
-        switched.action = WorkbenchAction::WorkspaceClose { workspace_id };
+        switched.action = WorkbenchAction::WorkspaceClose {
+            workspace_id,
+            leave_confirmed: false,
+        };
         assert!(matches!(
             owner.begin_workspace_close(Some(&grant), switched),
             WorkbenchWorkspaceCloseBegin::Ready(WorkbenchCommandResult {
@@ -310,10 +316,13 @@ fn runtime_close_refusal_is_retained_without_effect_and_never_becomes_confirmati
         WorkbenchWorkspaceCloseBegin::Ready(result) if result == refused)
     );
     let mut confirmed = close;
-    let WorkbenchAction::WorkspaceCloseIfIdle { workspace_id } = confirmed.action else {
+    let WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. } = confirmed.action else {
         unreachable!()
     };
-    confirmed.action = WorkbenchAction::WorkspaceClose { workspace_id };
+    confirmed.action = WorkbenchAction::WorkspaceClose {
+        workspace_id,
+        leave_confirmed: false,
+    };
     assert!(matches!(
         owner.begin_workspace_close(Some(&grant), confirmed.clone()),
         WorkbenchWorkspaceCloseBegin::Ready(WorkbenchCommandResult {
@@ -622,9 +631,10 @@ fn a_confirmed_fingerprint_cannot_be_reused_as_a_conditional_action() {
                     project_id: project_id.clone(),
                 }
             }
-            WorkbenchAction::WorkspaceCloseIfIdle { workspace_id } => {
+            WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. } => {
                 WorkbenchAction::WorkspaceClose {
                     workspace_id: workspace_id.clone(),
+                    leave_confirmed: false,
                 }
             }
             _ => unreachable!(),

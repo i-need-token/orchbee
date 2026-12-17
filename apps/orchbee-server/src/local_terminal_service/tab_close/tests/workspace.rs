@@ -197,6 +197,7 @@ fn close_command(
         WorkbenchAction::TabClose {
             terminal_context_id: context.clone(),
             tab_id: tabs(service, context)[0].tab_id.clone(),
+            leave_confirmed: false,
         },
     )
 }

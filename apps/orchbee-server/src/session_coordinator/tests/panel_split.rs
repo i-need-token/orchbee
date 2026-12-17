@@ -113,6 +113,7 @@ pub(super) fn close_leaf(
             tab_id: tab,
             panel_id: panel,
             presentation_id: None,
+            leave_confirmed: false,
         },
     };
     let accepted = coordinator

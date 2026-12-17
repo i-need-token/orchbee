@@ -60,6 +60,10 @@
 						},
 						"condition": {
 							"$ref": "#/$defs/condition"
+						},
+						"leaveConfirmed": {
+							"$comment": "A person confirmed leaving the members' pages that are known to ask before they are left; omitted while false.",
+							"type": "boolean"
 						}
 					},
 					"required": [
@@ -241,7 +245,8 @@
 								"revision-mismatch",
 								"terminal-context-unavailable",
 								"tab-unavailable",
-								"tab-order-mismatch"
+								"tab-order-mismatch",
+								"page-unsaved"
 							]
 						}
 					},

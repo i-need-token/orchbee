@@ -210,6 +210,7 @@ fn add_terminal_between(
                 .terminal_context_id
                 .clone(),
             tab_id: tab,
+            leave_confirmed: false,
         },
     }
 }
@@ -254,6 +255,7 @@ fn read(service: &LocalTerminalService, close: &WorkbenchCommand) -> WorkbenchTa
     let WorkbenchAction::TabClose {
         terminal_context_id,
         tab_id,
+        ..
     } = &close.action
     else {
         panic!("Close")
@@ -414,6 +416,7 @@ fn late_dispose_is_retained_and_publishes_without_a_live_worker() {
     let WorkbenchAction::TabClose {
         terminal_context_id,
         tab_id,
+        ..
     } = &close.action
     else {
         panic!("Close")
@@ -545,6 +548,7 @@ fn round_robin_serves_another_close_before_the_first_next_step() {
     let WorkbenchAction::TabClose {
         terminal_context_id,
         tab_id,
+        ..
     } = &close.action
     else {
         panic!("Close")

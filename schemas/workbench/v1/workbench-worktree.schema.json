@@ -420,6 +420,10 @@
 						},
 						"deleteBranch": {
 							"$ref": "#/$defs/branchDeletion"
+						},
+						"leaveConfirmed": {
+							"$comment": "A person confirmed leaving the Workspace's pages that are known to ask before they are left; omitted while false.",
+							"type": "boolean"
 						}
 					},
 					"required": ["kind", "workspaceId", "force", "trustRepository"],
@@ -1054,7 +1058,8 @@
 								"worker-unavailable",
 								"source-unavailable",
 								"service-unavailable",
-								"unsupported"
+								"unsupported",
+								"page-unsaved"
 							]
 						}
 					},

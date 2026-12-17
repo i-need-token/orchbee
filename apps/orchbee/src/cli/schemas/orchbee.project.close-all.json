@@ -122,7 +122,8 @@
 																"source-changed",
 																"not-resumable",
 																"stale-attempt",
-																"attempt-exhausted"
+																"attempt-exhausted",
+																"page-unsaved"
 															]
 														}
 													},

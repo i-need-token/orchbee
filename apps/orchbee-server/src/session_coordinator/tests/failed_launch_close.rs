@@ -75,6 +75,7 @@ fn failed_tab_closes_without_worker_and_replays_original_acknowledgment() {
         WorkbenchAction::TabClose {
             terminal_context_id: context.clone(),
             tab_id: tab,
+            leave_confirmed: false,
         },
     );
     let accepted = coordinator
@@ -135,6 +136,7 @@ fn unknown_launch_and_stopped_maintenance_cannot_remove_the_tab() {
             WorkbenchAction::TabClose {
                 terminal_context_id: context,
                 tab_id: tab,
+                leave_confirmed: false,
             },
         );
         let before = snapshot(&mut coordinator);
@@ -199,6 +201,7 @@ fn failed_split_panel_closes_without_disposing_its_running_sibling() {
             tab_id: tab,
             panel_id: failed,
             presentation_id: None,
+            leave_confirmed: false,
         },
     );
     assert!(matches!(
@@ -238,6 +241,7 @@ fn workspace_close_keeps_failed_members_and_requires_live_members_before_admissi
             120,
             WorkbenchAction::WorkspaceClose {
                 workspace_id: before.navigation.workspaces[0].workspace_id.clone(),
+                leave_confirmed: false,
             },
         );
         let result = coordinator

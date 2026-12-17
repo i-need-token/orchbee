@@ -153,8 +153,8 @@ fn classify_command_result(
     };
     validate_correlation(&command.request_id, &result.request_id)?;
     let expected_workspace = match &command.action {
-        WorkbenchAction::WorkspaceClose { workspace_id }
-        | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id } => workspace_id,
+        WorkbenchAction::WorkspaceClose { workspace_id, .. }
+        | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. } => workspace_id,
         // This verifier is scoped to its original mutation; a different command receipt cannot prove its postconditions.
         _ => unreachable!("opaque request admits only Workspace Close actions"),
     };

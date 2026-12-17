@@ -198,6 +198,7 @@ fn request_variants_preserve_identity_intent_and_strict_frame_direction() {
             force: true,
             trust_repository: false,
             delete_branch: None,
+            leave_confirmed: false,
         },
     ] {
         actions.push(Action::Start {

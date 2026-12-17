@@ -144,10 +144,12 @@ fn classify_command_result(
         WorkbenchAction::TabClose {
             terminal_context_id,
             tab_id,
+            ..
         } => (terminal_context_id, tab_id, false),
         WorkbenchAction::TabCloseIfIdle {
             terminal_context_id,
             tab_id,
+            ..
         } => (terminal_context_id, tab_id, true),
         _ => unreachable!("opaque request admits only tab.close and tab.close-if-idle"),
     };

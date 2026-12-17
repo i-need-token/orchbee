@@ -181,6 +181,7 @@ fn receive(harness: &Harness, family: Family, operation: &CloseOperation) -> Tes
                 WorkbenchAction::TabClose {
                     terminal_context_id: target.terminal_context_id().clone(),
                     tab_id: target.tab_id().clone(),
+                    leave_confirmed: false,
                 }
             );
         }

@@ -561,7 +561,7 @@ replay immutability, authorization, state transitions or eventual cleanup.
 
 ## Tab set Close wire contract
 
-[`workbench-tab-set-close.schema.json`](v1/workbench-tab-set-close.schema.json) owns `workbench.tab-set-close` and its result, OBWP kinds 67/68. Requests retain the 16 KiB intent cap; results have an independent 1 MiB pre-allocation cap. Start names one terminal context, 1–256 distinct Tabs in its current order, the expected revision and an `if-idle` or `confirmed` condition; Read names only the operation ID. Available replies echo the context and condition and carry 1–256 frozen members with a required-nullable child Close record and an `absent` flag for a Tab already gone at its turn. `confirmation-required` (if-idle Start only) and `rejected` retain nothing. Existing Close owns child status and generation definitions. Bindings enforce unique members and child IDs, a finished-member prefix before any later child or absence, and Closed only when every member is closed or absent; there is no set-level Resume. The [shared corpus](v1/workbench-tab-set-close-conformance-v1.json) covers Rust, TypeScript and structural schema validation. The [Server Close contract](../../apps/orchbee-server/docs/terminal-tab-close.md) owns admission, evidence, sequencing and publication.
+[`workbench-tab-set-close.schema.json`](v1/workbench-tab-set-close.schema.json) owns `workbench.tab-set-close` and its result, OBWP kinds 67/68. Requests retain the 16 KiB intent cap; results have an independent 1 MiB pre-allocation cap. Start names one terminal context, 1–256 distinct Tabs in its current order, the expected revision and an `if-idle` or `confirmed` condition; Read names only the operation ID. Available replies echo the context and condition and carry 1–256 frozen members with a required-nullable child Close record and an `absent` flag for a Tab already gone at its turn. `confirmation-required` (if-idle Start only) and `rejected` retain nothing; Start's optional `leaveConfirmed` and the rejection `page-unsaved` follow [Web page commands](#web-page-commands). Existing Close owns child status and generation definitions. Bindings enforce unique members and child IDs, a finished-member prefix before any later child or absence, and Closed only when every member is closed or absent; there is no set-level Resume. The [shared corpus](v1/workbench-tab-set-close-conformance-v1.json) covers Rust, TypeScript and structural schema validation. The [Server Close contract](../../apps/orchbee-server/docs/terminal-tab-close.md) owns admission, evidence, sequencing and publication.
 
 ## Tab duplication wire contract
 
@@ -616,7 +616,7 @@ Absolute wire paths accept a POSIX leading slash or an ASCII drive letter follow
 
 ## Retained Worktree operations
 
-[`workbench-worktree.schema.json`](v1/workbench-worktree.schema.json) owns the separate `workbench.worktree.operation` request and `workbench.worktree.operation.result` reply. OBWP kinds 19/20 carry these directions with independent 96 KiB pre-allocation bounds. Operation IDs remain distinct from exchange request IDs; Start retains optional requested Project membership and intent, Read observes, and Resume fences the prior attempt (1–64). Outcomes preserve Git facts and Workspace disposition independently, including closed-before-remove failures. The [shared corpus](v1/workbench-worktree-conformance-v1.json) is consumed by both Rust and TypeScript, with structural JSON Schema checks and explicit semantic byte/cross-field checks. These wire contracts do not themselves grant mutation authority or imply Desktop support. Runtime and CLI lifecycle belong to the [Windows Worktree owner](../../apps/orchbee/docs/windows-worktrees.md).
+[`workbench-worktree.schema.json`](v1/workbench-worktree.schema.json) owns the separate `workbench.worktree.operation` request and `workbench.worktree.operation.result` reply. OBWP kinds 19/20 carry these directions with independent 96 KiB pre-allocation bounds. Operation IDs remain distinct from exchange request IDs; Start retains optional requested Project membership and intent, Read observes, and Resume fences the prior attempt (1–64). Outcomes preserve Git facts and Workspace disposition independently, including closed-before-remove failures. A Remove intent's optional `leaveConfirmed` and the unavailable reason `page-unsaved` follow [Web page commands](#web-page-commands). The [shared corpus](v1/workbench-worktree-conformance-v1.json) is consumed by both Rust and TypeScript, with structural JSON Schema checks and explicit semantic byte/cross-field checks. These wire contracts do not themselves grant mutation authority or imply Desktop support. Runtime and CLI lifecycle belong to the [Windows Worktree owner](../../apps/orchbee/docs/windows-worktrees.md).
 
 ## Source-based Worktree queries
 
@@ -633,7 +633,7 @@ membership is resolved at commit. Workspace-scoped rename, directory and Close c
 stable Workspace ID without a mutable Project ID. Retained Worktree Start/Available `projectId`
 is required nullable; Workspace and `workspace-directory` sources resolve placement at attachment rather than freezing it.
 
-[`workbench-workspace-group-close.schema.json`](v1/workbench-workspace-group-close.schema.json) owns `workbench.workspace-group-close` and its result, OBWP kinds 23/24. Requests retain the 16 KiB intent cap; results have an independent 1 MiB pre-allocation cap. Start captures a Project ID and its current members; Read uses the operation ID after member removal, and Resume fences attempts 1–64. Available replies carry the Project ID and 0–256 unique members in captured display order; there is no source-last Git grouping. Empty Projects close successfully without members. A nullable child record means unsubmitted; a child record preserves its Close request ID even when its required-nullable observation is unavailable. Existing Close owns status and generation definitions. Bindings enforce a closed predecessor prefix, unique child IDs, complete Closed claims and no recovery from unknown observations. The [shared corpus](v1/workbench-workspace-group-close-conformance-v1.json) covers Rust, TypeScript and structural schema validation. [Runtime ownership](../../apps/orchbee/docs/windows-worktrees.md#project-close-all) supplies authorization, physical cleanup and monotonic retained observations.
+[`workbench-workspace-group-close.schema.json`](v1/workbench-workspace-group-close.schema.json) owns `workbench.workspace-group-close` and its result, OBWP kinds 23/24. Requests retain the 16 KiB intent cap; results have an independent 1 MiB pre-allocation cap. Start captures a Project ID and its current members; Read uses the operation ID after member removal, and Resume fences attempts 1–64. Available replies carry the Project ID and 0–256 unique members in captured display order; there is no source-last Git grouping. Empty Projects close successfully without members. Start's optional `leaveConfirmed` and the unavailable reason `page-unsaved` follow [Web page commands](#web-page-commands). A nullable child record means unsubmitted; a child record preserves its Close request ID even when its required-nullable observation is unavailable. Existing Close owns status and generation definitions. Bindings enforce a closed predecessor prefix, unique child IDs, complete Closed claims and no recovery from unknown observations. The [shared corpus](v1/workbench-workspace-group-close-conformance-v1.json) covers Rust, TypeScript and structural schema validation. [Runtime ownership](../../apps/orchbee/docs/windows-worktrees.md#project-close-all) supplies authorization, physical cleanup and monotonic retained observations.
 
 ## Ephemeral Client view control
 
@@ -935,8 +935,22 @@ live instance whose logins the page shares.
 - `content.web.set-machine` and `content.web.set-profile` move a page to another `machine` or give
   it another `profile`, with which it loads its address again as a new instance, answered
   `web-content-updated`, or `unchanged` when the page already runs there or uses that profile.
-  They, and `content.close` of a page, are rejected `page-unsaved` while the page asks before it
-  is left, unless `leaveConfirmed: true` says a person confirmed leaving it in a window.
+- A command that moves a page or closes pages first runs the leave check of each loaded page it
+  would unload, those known to ask before they are left (`confirmsLeaving`) first, and stops at the
+  first page that asks, or whose check the page host leaves unanswered for 10 seconds: the command
+  is refused `page-unsaved`, and the pages it has not reached stay untouched. When it does not
+  commit after all, the pages it unloaded load again. A page that is not loaded closes without a
+  check. These commands are `content.web.set-machine`, `content.web.set-profile`, `content.close`
+  and `content.close-if-idle` of a page; `panel.close`, `tab.close` and `workspace.close` with
+  their `-if-idle` forms, which check no page while their terminals are busy; the Start of a
+  [Tab set Close](#tab-set-close-wire-contract) or a
+  [Workspace group Close](#project-organization-and-close-wire-contract); and a Worktree `remove`.
+  Each but `content.close-if-idle` carries `leaveConfirmed`. `leaveConfirmed: true` from a
+  connection on which a window publishes its view says that a person in that window confirmed
+  leaving the pages known to ask before they are left: they unload without asking, and each other
+  page still runs its check. From any other connection it changes nothing, so an Agent's command is
+  refused `page-unsaved` with no one asked. A Client without `workbench-web-pages` reads
+  `page-unsaved` as busy: `terminal-busy` for a command and `busy` for the others.
 - `browser-profile.create` adds a profile of `name` to the catalog, answered
   `browser-profile-created` with its `profileId`; a name the catalog holds in any case is
   `profile-name-taken`. `browser-profile.delete` starts deleting a profile no page uses, in a

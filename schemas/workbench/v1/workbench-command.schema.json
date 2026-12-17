@@ -153,6 +153,10 @@
 						},
 						"workspaceId": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/workspaceId"
+						},
+						"leaveConfirmed": {
+							"$comment": "A person confirmed leaving the pages it closes that are known to ask before they are left; omitted while false.",
+							"type": "boolean"
 						}
 					},
 					"required": ["kind", "workspaceId"],
@@ -166,6 +170,10 @@
 						},
 						"workspaceId": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/workspaceId"
+						},
+						"leaveConfirmed": {
+							"$comment": "A person confirmed leaving the pages it closes that are known to ask before they are left; omitted while false.",
+							"type": "boolean"
 						}
 					},
 					"required": ["kind", "workspaceId"],
@@ -540,6 +548,10 @@
 						},
 						"tabId": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"leaveConfirmed": {
+							"$comment": "A person confirmed leaving the pages it closes that are known to ask before they are left; omitted while false.",
+							"type": "boolean"
 						}
 					},
 					"required": ["kind", "terminalContextId", "tabId"],
@@ -556,6 +568,10 @@
 						},
 						"tabId": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"leaveConfirmed": {
+							"$comment": "A person confirmed leaving the pages it closes that are known to ask before they are left; omitted while false.",
+							"type": "boolean"
 						}
 					},
 					"required": ["kind", "terminalContextId", "tabId"],
@@ -611,6 +627,10 @@
 						},
 						"presentationId": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/presentationId"
+						},
+						"leaveConfirmed": {
+							"$comment": "A person confirmed leaving the pages it closes that are known to ask before they are left; omitted while false.",
+							"type": "boolean"
 						}
 					},
 					"required": ["kind", "terminalContextId", "tabId", "panelId"],
@@ -633,6 +653,10 @@
 						},
 						"presentationId": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/presentationId"
+						},
+						"leaveConfirmed": {
+							"$comment": "A person confirmed leaving the pages it closes that are known to ask before they are left; omitted while false.",
+							"type": "boolean"
 						}
 					},
 					"required": ["kind", "terminalContextId", "tabId", "panelId"],

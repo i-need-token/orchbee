@@ -82,6 +82,7 @@ impl Fixture {
                 .collect(),
             expected_revision: self.authority.snapshot().revision,
             condition: Condition::Confirmed,
+            leave_confirmed: false,
         }
     }
 
@@ -115,6 +116,7 @@ impl Fixture {
             action: WorkbenchAction::TabClose {
                 terminal_context_id: self.context(),
                 tab_id: self.tabs[member].clone(),
+                leave_confirmed: false,
             },
         }
     }

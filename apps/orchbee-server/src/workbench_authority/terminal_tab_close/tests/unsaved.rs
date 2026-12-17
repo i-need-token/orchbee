@@ -98,6 +98,7 @@ fn an_unsaved_file_content_refuses_every_close_over_it_until_its_client_lets_it_
                 tab_id: tab_id.clone(),
                 panel_id: panel_id.clone(),
                 presentation_id: None,
+                leave_confirmed: false,
             },
         ),
         (
@@ -105,6 +106,7 @@ fn an_unsaved_file_content_refuses_every_close_over_it_until_its_client_lets_it_
             WorkbenchAction::TabClose {
                 terminal_context_id: context_id.clone(),
                 tab_id: tab_id.clone(),
+                leave_confirmed: false,
             },
         ),
     ] {
@@ -125,6 +127,7 @@ fn an_unsaved_file_content_refuses_every_close_over_it_until_its_client_lets_it_
         14,
         WorkbenchAction::WorkspaceClose {
             workspace_id: workspace_id.clone(),
+            leave_confirmed: false,
         },
     );
     let WorkbenchWorkspaceCloseBegin::Admitted(admission) =
@@ -146,6 +149,7 @@ fn an_unsaved_file_content_refuses_every_close_over_it_until_its_client_lets_it_
             tab_ids: vec![tab_id.clone()],
             expected_revision: revision,
             condition: TabSetCloseCondition::Confirmed,
+            leave_confirmed: false,
         },
     };
     let worker = (

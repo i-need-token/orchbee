@@ -148,6 +148,7 @@ fn workspace_close_request_is_an_opaque_action_specific_conversion() {
         WorkbenchAction::TabClose {
             terminal_context_id: context_id(30),
             tab_id: WorkbenchTabId::parse(&id(31)).unwrap(),
+            leave_confirmed: false,
         },
         WorkbenchAction::WorkspaceCreate {
             project_id: Some(project_id()),
@@ -646,6 +647,7 @@ fn close_command(base: u64) -> WorkbenchCommand {
         base,
         WorkbenchAction::WorkspaceClose {
             workspace_id: workspace_id(),
+            leave_confirmed: false,
         },
     )
 }

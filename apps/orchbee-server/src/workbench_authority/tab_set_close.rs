@@ -202,6 +202,7 @@ impl WorkbenchAuthority {
                     tab_ids,
                     expected_revision,
                     condition,
+                    ..
                 } => (
                     operation_id,
                     terminal_context_id,

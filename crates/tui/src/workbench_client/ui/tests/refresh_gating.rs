@@ -231,7 +231,10 @@ fn close_and_worktree_keys_wait_for_a_landing_switch() {
                     .workspace_command()
                     .unwrap()
                     .action,
-                WorkbenchAction::WorkspaceCloseIfIdle { workspace_id },
+                WorkbenchAction::WorkspaceCloseIfIdle {
+                    workspace_id,
+                    leave_confirmed: false
+                },
                 "the key closes the Workspace the switch landed on"
             );
         }

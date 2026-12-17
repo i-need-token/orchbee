@@ -189,6 +189,10 @@ pub enum WorktreeIntent {
             deserialize_with = "deserialize_present"
         )]
         delete_branch: Option<WorktreeBranchDeletion>,
+        /// A person in a window confirmed leaving those of the Workspace's pages known to ask
+        /// before they are left; sent only to a Server that lists `workbench-web-pages`.
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        leave_confirmed: bool,
     },
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -489,6 +493,9 @@ pub enum WorktreeAdmissionFailure {
     SourceUnavailable,
     ServiceUnavailable,
     Unsupported,
+    /// A page of the Workspace a removal closes asks before it is left: a person decides in a
+    /// Desktop window.
+    PageUnsaved,
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(

@@ -81,6 +81,7 @@ fn workspace_close(
         WorkbenchAction::TabClose {
             terminal_context_id: context.terminal_context_id.clone(),
             tab_id: context.tabs[member].tab_id.clone(),
+            leave_confirmed: false,
         },
     )
 }
@@ -576,6 +577,7 @@ fn closing_a_floating_area_s_last_tab_removes_the_area() {
         WorkbenchAction::TabClose {
             terminal_context_id: floating.clone(),
             tab_id,
+            leave_confirmed: false,
         },
     );
     accept(&mut authority, &grant, close.clone(), now);

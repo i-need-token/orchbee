@@ -242,6 +242,7 @@ fn workspace_close_requires_exact_draw_and_only_targets_current_workspace_includ
             operation.workspace_command().unwrap().action,
             WorkbenchAction::WorkspaceClose {
                 workspace_id: workspace_id(index),
+                leave_confirmed: false,
             }
         );
         assert!(operation.project_request().is_none());
@@ -284,6 +285,7 @@ fn background_workspace_close_preserves_origin_attachment_on_cancel_and_publicat
                 operation.workspace_command().unwrap().action,
                 WorkbenchAction::WorkspaceClose {
                     workspace_id: workspace_id(index),
+                    leave_confirmed: false,
                 }
             );
             assert!(state.begin_workspace_close(operation.clone()));
@@ -450,6 +452,7 @@ fn project_close_all_names_explicit_project_counts_only_members_and_preserves_fo
         WorkspaceGroupCloseAction::Start {
             operation_id: operation.request_id.clone(),
             project_id: project_id(),
+            leave_confirmed: false,
         }
     );
     assert!(operation.workspace_command().is_none());

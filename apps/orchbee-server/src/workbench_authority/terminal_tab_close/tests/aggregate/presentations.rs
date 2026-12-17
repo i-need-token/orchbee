@@ -196,6 +196,7 @@ fn mixed_panel_close_preserves_unbound_sibling_and_accepts_bound_child_of_unboun
                 tab_id,
                 panel_id,
                 presentation_id: None,
+                leave_confirmed: false,
             },
         );
         let now = Instant::now();
@@ -248,6 +249,7 @@ fn unbound_panel_and_tab_close_use_addressed_publication_with_replay_and_scope_f
                 WorkbenchAction::TabClose {
                     terminal_context_id: context_id.clone(),
                     tab_id: tab_id.clone(),
+                    leave_confirmed: false,
                 }
             } else {
                 WorkbenchAction::PanelClose {
@@ -255,6 +257,7 @@ fn unbound_panel_and_tab_close_use_addressed_publication_with_replay_and_scope_f
                     tab_id: tab_id.clone(),
                     panel_id: panel_id.clone(),
                     presentation_id: None,
+                    leave_confirmed: false,
                 }
             },
         );
@@ -299,11 +302,13 @@ fn unbound_panel_and_tab_close_use_addressed_publication_with_replay_and_scope_f
                     tab_id: tab_id.clone(),
                     panel_id: panel_id.clone(),
                     presentation_id: None,
+                    leave_confirmed: false,
                 }
             } else {
                 WorkbenchAction::TabClose {
                     terminal_context_id: context_id.clone(),
                     tab_id: tab_id.clone(),
+                    leave_confirmed: false,
                 }
             },
         );
@@ -412,6 +417,7 @@ fn unbound_sibling_closes_remain_distinct_and_join_after_tree_collapses() {
                     tab_id: tab_id.clone(),
                     panel_id,
                     presentation_id: None,
+                    leave_confirmed: false,
                 },
             )
         })
@@ -467,14 +473,17 @@ fn panel_tab_and_workspace_close_capture_all_children_and_preserve_survivors() {
                 tab_id: first.tab_id().clone(),
                 panel_id: first.panel_id().clone(),
                 presentation_id: None,
+                leave_confirmed: false,
             },
             1 => WorkbenchAction::TabClose {
                 terminal_context_id: context_id.clone(),
                 tab_id: first.tab_id().clone(),
+                leave_confirmed: false,
             },
             // The fixture Workspace precedes the scenario's first project Workspace.
             _ => WorkbenchAction::WorkspaceClose {
                 workspace_id: before.navigation.workspaces[1].workspace_id.clone(),
+                leave_confirmed: false,
             },
         };
         let close = command(&authority, 50000, action);
@@ -533,6 +542,7 @@ fn only_panel_with_multiple_presentations_is_a_whole_tab_scope() {
             tab_id: member.tab_id().clone(),
             panel_id: member.panel_id().clone(),
             presentation_id: None,
+            leave_confirmed: false,
         },
     );
     let now = Instant::now();
@@ -565,6 +575,7 @@ fn panel_publication_rejects_child_membership_changes_after_disposal() {
                 tab_id: member.tab_id().clone(),
                 panel_id: member.panel_id().clone(),
                 presentation_id: None,
+                leave_confirmed: false,
             },
         );
         let now = Instant::now();
@@ -610,6 +621,7 @@ fn unknown_child_prevents_publication_and_keeps_every_captured_target() {
         WorkbenchAction::TabClose {
             terminal_context_id: context.terminal_context_id.clone(),
             tab_id: context.tabs[0].tab_id.clone(),
+            leave_confirmed: false,
         },
     );
     let now = Instant::now();
@@ -668,6 +680,7 @@ fn child_close_disposes_one_child_and_keeps_its_panel_primary_siblings_and_tab()
                 tab_id: tab_id.clone(),
                 panel_id: panel_id.clone(),
                 presentation_id: Some(presentation_id),
+                leave_confirmed: false,
             },
         )
     };
@@ -747,6 +760,7 @@ fn child_close_refuses_an_unknown_child_and_a_sibling_child_close_while_one_is_o
                 tab_id: tab_id.clone(),
                 panel_id: panel_id.clone(),
                 presentation_id: Some(presentation_id),
+                leave_confirmed: false,
             },
         )
     };

@@ -298,6 +298,7 @@ impl Draft {
                 force: self.decision.force(),
                 trust_repository: false,
                 delete_branch: self.decision.branch_deletion(),
+                leave_confirmed: false,
             },
         };
         Some(Plan {

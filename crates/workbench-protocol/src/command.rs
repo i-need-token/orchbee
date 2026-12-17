@@ -770,13 +770,25 @@ pub enum WorkbenchAction {
     /// Close one Workspace semantically: every captured terminal leaf member
     /// runs the retained Close lifecycle, then one authoritative commit
     /// removes the Workspace and its TerminalContext together. The Project,
-    /// global Directory registry and Git checkout remain unchanged.
+    /// global Directory registry and Git checkout remain unchanged. With
+    /// `leave_confirmed`, a person in a window confirmed leaving those of its
+    /// pages known to ask before they are left; sent with it only to a Server
+    /// that lists `workbench-web-pages`.
     #[serde(rename = "workspace.close")]
-    WorkspaceClose { workspace_id: WorkbenchWorkspaceId },
+    WorkspaceClose {
+        workspace_id: WorkbenchWorkspaceId,
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        leave_confirmed: bool,
+    },
     /// Retain the ordinary Close fence only after authoritative no-runtime
     /// admission. A refusal never authorizes an unconditional resubmission.
+    /// `leave_confirmed` is as for `workspace.close`.
     #[serde(rename = "workspace.close-if-idle")]
-    WorkspaceCloseIfIdle { workspace_id: WorkbenchWorkspaceId },
+    WorkspaceCloseIfIdle {
+        workspace_id: WorkbenchWorkspaceId,
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        leave_confirmed: bool,
+    },
     #[serde(rename = "workspace.primary-directory.accept")]
     WorkspacePrimaryDirectoryAccept {
         workspace_id: WorkbenchWorkspaceId,
@@ -836,19 +848,27 @@ pub enum WorkbenchAction {
         tab_id: WorkbenchTabId,
         insert_index: WorkbenchTabInsertIndex,
     },
+    /// Close one Tab with every terminal in it. With `leave_confirmed`, a person in a window
+    /// confirmed leaving those of its pages known to ask before they are left; sent with it only
+    /// to a Server that lists `workbench-web-pages`.
     #[serde(rename = "tab.close")]
     TabClose {
         terminal_context_id: WorkbenchTerminalContextId,
         tab_id: WorkbenchTabId,
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        leave_confirmed: bool,
     },
     /// Close one Tab only after the authority's own evidence shows that none
     /// of its terminals runs anything beyond an idle shell; otherwise retain
     /// `confirmation_required`. A refusal never authorizes an unconditional
-    /// resubmission under the same request identity.
+    /// resubmission under the same request identity. `leave_confirmed` is as
+    /// for `tab.close`.
     #[serde(rename = "tab.close-if-idle")]
     TabCloseIfIdle {
         terminal_context_id: WorkbenchTerminalContextId,
         tab_id: WorkbenchTabId,
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        leave_confirmed: bool,
     },
     #[serde(rename = "tab.create-layout")]
     TabCreateLayout {
@@ -931,7 +951,9 @@ pub enum WorkbenchAction {
         directory: WorkbenchRestoreDirectory,
     },
     /// Close one Panel with every terminal in it. With `presentation_id`, close only that child
-    /// Presentation of the Panel; the Panel, its primary and its other children stay.
+    /// Presentation of the Panel; the Panel, its primary and its other children stay. With
+    /// `leave_confirmed`, a person in a window confirmed leaving its page when it is known to ask
+    /// before it is left; sent with it only to a Server that lists `workbench-web-pages`.
     #[serde(rename = "panel.close")]
     PanelClose {
         terminal_context_id: WorkbenchTerminalContextId,
@@ -943,11 +965,14 @@ pub enum WorkbenchAction {
             deserialize_with = "deserialize_present"
         )]
         presentation_id: Option<TerminalPresentationId>,
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        leave_confirmed: bool,
     },
     /// Close one Panel, and with a Tab's last Panel its Tab, only after the
     /// authority's own evidence shows that none of its terminals runs anything
     /// beyond an idle shell; otherwise retain `confirmation_required`. With
     /// `presentation_id`, the same applies to that one child Presentation.
+    /// `leave_confirmed` is as for `panel.close`.
     #[serde(rename = "panel.close-if-idle")]
     PanelCloseIfIdle {
         terminal_context_id: WorkbenchTerminalContextId,
@@ -959,6 +984,8 @@ pub enum WorkbenchAction {
             deserialize_with = "deserialize_present"
         )]
         presentation_id: Option<TerminalPresentationId>,
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        leave_confirmed: bool,
     },
     /// Starts the Panel's main terminal again on `machine`, or with `presentation_id` that child
     /// terminal, and stops the one it replaces: a shell in the folder at the same place under that

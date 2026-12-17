@@ -120,6 +120,7 @@ fn observe(
             WorkspaceGroupCloseAction::Start {
                 operation_id: answer.operation_id.clone(),
                 project_id: project.project_id.clone(),
+                leave_confirmed: false,
             }
         }
         WorkspaceGroupCloseCommand::Status { .. } => WorkspaceGroupCloseAction::Read {

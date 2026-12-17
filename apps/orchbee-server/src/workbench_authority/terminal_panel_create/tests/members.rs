@@ -303,6 +303,7 @@ fn publication_only_close_fences_child_creation_and_existing_member_binding() {
         tab_id: tab_id.clone(),
         panel_id: panel_id.clone(),
         presentation_id: None,
+        leave_confirmed: false,
     };
     let WorkbenchTabCloseBegin::Admitted(admission) =
         authority.begin_terminal_tab_close(Some(&grant), close)

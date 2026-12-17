@@ -308,6 +308,7 @@ fn closed_source_cannot_publish_the_stale_git_observation() {
         30,
         WorkbenchAction::WorkspaceClose {
             workspace_id: workspace.clone(),
+            leave_confirmed: false,
         },
     );
     fixture.service.execute_workspace_close(command).unwrap();

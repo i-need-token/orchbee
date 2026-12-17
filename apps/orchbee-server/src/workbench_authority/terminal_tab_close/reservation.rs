@@ -51,10 +51,12 @@ pub(super) fn maximum_wire_charge(
         WorkbenchAction::TabClose {
             terminal_context_id,
             tab_id,
+            ..
         }
         | WorkbenchAction::TabCloseIfIdle {
             terminal_context_id,
             tab_id,
+            ..
         }
         | WorkbenchAction::PanelClose {
             terminal_context_id,
@@ -315,10 +317,12 @@ fn command_owned_bytes(command: &WorkbenchCommand) -> Option<usize> {
         WorkbenchAction::TabClose {
             terminal_context_id,
             tab_id,
+            ..
         }
         | WorkbenchAction::TabCloseIfIdle {
             terminal_context_id,
             tab_id,
+            ..
         } => terminal_context_id
             .owned_capacity()
             .checked_add(tab_id.owned_capacity()),
@@ -327,12 +331,14 @@ fn command_owned_bytes(command: &WorkbenchCommand) -> Option<usize> {
             tab_id,
             panel_id,
             presentation_id,
+            ..
         }
         | WorkbenchAction::PanelCloseIfIdle {
             terminal_context_id,
             tab_id,
             panel_id,
             presentation_id,
+            ..
         } => terminal_context_id
             .owned_capacity()
             .checked_add(tab_id.owned_capacity())?
@@ -359,8 +365,8 @@ fn command_owned_bytes(command: &WorkbenchCommand) -> Option<usize> {
             .checked_add(tab_id.owned_capacity())?
             .checked_add(panel_id.owned_capacity())?
             .checked_add(content_id.owned_capacity()),
-        WorkbenchAction::WorkspaceClose { workspace_id }
-        | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id } => {
+        WorkbenchAction::WorkspaceClose { workspace_id, .. }
+        | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. } => {
             Some(workspace_id.owned_capacity())
         }
         // A retained Close record only ever carries a close action.
@@ -446,8 +452,8 @@ fn maximum_workspace_charge(
     member_count: usize,
 ) -> Option<usize> {
     let workspace_id = match &command.action {
-        WorkbenchAction::WorkspaceClose { workspace_id }
-        | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id } => workspace_id,
+        WorkbenchAction::WorkspaceClose { workspace_id, .. }
+        | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. } => workspace_id,
         // Close retention accounting applies only to admitted Close commands and their acceptance receipts.
         _ => return None,
     };

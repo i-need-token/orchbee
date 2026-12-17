@@ -25,7 +25,13 @@ fn later_observation_cannot_replace_known_project_or_attempt_with_unrelated_stat
         "../../../../../../schemas/workbench/v1/workbench-worktree-conformance-v1.json"
     ))
     .unwrap();
-    let mut value = corpus["valid"][5]["document"].clone();
+    let mut value = corpus["valid"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["name"] == "git-failure-after-workspace-closed")
+        .unwrap()["document"]
+        .clone();
     value.as_object_mut().unwrap().remove("kind");
     let reply: WorkbenchWorktreeResult = serde_json::from_value(value).unwrap();
     let previous = Observation::Server {

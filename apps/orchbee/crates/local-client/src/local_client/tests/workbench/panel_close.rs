@@ -13,6 +13,7 @@ fn panel_close_command(base: u64) -> WorkbenchCommand {
             tab_id: WorkbenchTabId::parse(&id(31)).unwrap(),
             panel_id: WorkbenchPanelId::parse(&id(32)).unwrap(),
             presentation_id: None,
+            leave_confirmed: false,
         },
     )
 }
@@ -107,6 +108,7 @@ fn close_command_for_other_action() -> WorkbenchCommand {
         WorkbenchAction::TabClose {
             terminal_context_id: context_id(30),
             tab_id: WorkbenchTabId::parse(&id(31)).unwrap(),
+            leave_confirmed: false,
         },
     )
 }

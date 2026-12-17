@@ -781,6 +781,7 @@ fn open_leaf_close(
                 tab_id: tab_id.clone(),
                 panel_id: panel_id.clone(),
                 presentation_id: None,
+                leave_confirmed: false,
             },
         ),
     ) else {
@@ -824,6 +825,7 @@ fn open_aggregate_close(
                     .terminal_context_id
                     .clone(),
                 tab_id: tab_id.clone(),
+                leave_confirmed: false,
             },
         ),
     ) else {

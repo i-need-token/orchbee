@@ -288,6 +288,7 @@ fn child_only_restore_registers_and_opens_while_unbound_tab_close_preserves_refe
         action: WorkbenchAction::TabClose {
             terminal_context_id: before.terminal_contexts[0].terminal_context_id.clone(),
             tab_id: tab.tab_id.clone(),
+            leave_confirmed: false,
         },
     };
     let now = std::time::Instant::now();
@@ -334,6 +335,7 @@ fn entirely_unbound_tabs_close_without_a_worker() {
                 tab_id: tab.tab_id.clone(),
                 panel_id: panel_id.clone(),
                 presentation_id: None,
+                leave_confirmed: false,
             },
         };
         let now = std::time::Instant::now();

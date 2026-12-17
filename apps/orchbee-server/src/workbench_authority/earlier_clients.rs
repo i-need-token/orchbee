@@ -65,10 +65,12 @@ impl<'a> Closing<'a> {
                 WorkbenchAction::TabClose {
                     terminal_context_id,
                     tab_id,
+                    ..
                 }
                 | WorkbenchAction::TabCloseIfIdle {
                     terminal_context_id,
                     tab_id,
+                    ..
                 } => Some(Self::Tabs {
                     terminal_context_id,
                     tab_ids: std::slice::from_ref(tab_id),
@@ -79,12 +81,14 @@ impl<'a> Closing<'a> {
                     tab_id,
                     panel_id,
                     presentation_id: None,
+                    ..
                 }
                 | WorkbenchAction::PanelCloseIfIdle {
                     terminal_context_id,
                     tab_id,
                     panel_id,
                     presentation_id: None,
+                    ..
                 } => Some(Self::Panel {
                     terminal_context_id,
                     tab_id,
@@ -108,8 +112,8 @@ impl<'a> Closing<'a> {
                     panel_id,
                     content_id,
                 }),
-                WorkbenchAction::WorkspaceClose { workspace_id }
-                | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id } => {
+                WorkbenchAction::WorkspaceClose { workspace_id, .. }
+                | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. } => {
                     Some(Self::Workspace(workspace_id))
                 }
                 _ => None,

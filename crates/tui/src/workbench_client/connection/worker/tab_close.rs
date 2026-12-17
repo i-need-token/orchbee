@@ -89,11 +89,13 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     WorkbenchAction::TabCloseIfIdle {
                         terminal_context_id,
                         tab_id,
+                        leave_confirmed: false,
                     }
                 } else {
                     WorkbenchAction::TabClose {
                         terminal_context_id,
                         tab_id,
+                        leave_confirmed: false,
                     }
                 };
                 let request = WorkbenchTabCloseRequest::try_from(WorkbenchCommand {

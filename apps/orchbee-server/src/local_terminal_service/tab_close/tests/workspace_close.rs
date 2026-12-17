@@ -203,7 +203,10 @@ fn close_command(
     command(
         service,
         request,
-        WorkbenchAction::WorkspaceClose { workspace_id },
+        WorkbenchAction::WorkspaceClose {
+            workspace_id,
+            leave_confirmed: false,
+        },
     )
 }
 
@@ -225,7 +228,7 @@ fn read(
     service: &LocalTerminalService,
     close: &WorkbenchCommand,
 ) -> WorkbenchWorkspaceCloseReadOutcome {
-    let WorkbenchAction::WorkspaceClose { workspace_id } = &close.action else {
+    let WorkbenchAction::WorkspaceClose { workspace_id, .. } = &close.action else {
         panic!("Workspace Close")
     };
     service
@@ -391,7 +394,10 @@ fn empty_workspace_close_publishes_without_lifecycle_and_preserves_project_and_d
     let stale = command(
         &service,
         2301,
-        WorkbenchAction::WorkspaceClose { workspace_id },
+        WorkbenchAction::WorkspaceClose {
+            workspace_id,
+            leave_confirmed: false,
+        },
     );
     assert!(matches!(
         service

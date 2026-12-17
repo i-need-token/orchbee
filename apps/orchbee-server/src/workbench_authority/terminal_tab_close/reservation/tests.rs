@@ -20,6 +20,7 @@ fn reservation_covers_simultaneous_maximum_tombstone_status_and_resume_receipt()
     let WorkbenchAction::TabClose {
         terminal_context_id,
         tab_id,
+        ..
     } = &close.action
     else {
         panic!()

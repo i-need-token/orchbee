@@ -1061,6 +1061,7 @@ fn tab_set_start(
             tab_ids: tabs.to_vec(),
             expected_revision: revision,
             condition,
+            leave_confirmed: false,
         }),
         deadline,
     )

@@ -416,6 +416,8 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 			kind: z.literal('tab.close'),
 			terminalContextId: WorkbenchTerminalContextIdSchema,
 			tabId: WorkbenchTabIdSchema,
+			// A person confirmed leaving the pages it closes that are known to ask before they are left.
+			leaveConfirmed: z.boolean().optional(),
 		})
 		.readonly(),
 	z
@@ -423,6 +425,8 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 			kind: z.literal('tab.close-if-idle'),
 			terminalContextId: WorkbenchTerminalContextIdSchema,
 			tabId: WorkbenchTabIdSchema,
+			// A person confirmed leaving the pages it closes that are known to ask before they are left.
+			leaveConfirmed: z.boolean().optional(),
 		})
 		.readonly(),
 	z
@@ -513,12 +517,16 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 		.strictObject({
 			kind: z.literal('workspace.close'),
 			workspaceId: WorkbenchWorkspaceIdSchema,
+			// A person confirmed leaving the pages it closes that are known to ask before they are left.
+			leaveConfirmed: z.boolean().optional(),
 		})
 		.readonly(),
 	z
 		.strictObject({
 			kind: z.literal('workspace.close-if-idle'),
 			workspaceId: WorkbenchWorkspaceIdSchema,
+			// A person confirmed leaving the pages it closes that are known to ask before they are left.
+			leaveConfirmed: z.boolean().optional(),
 		})
 		.readonly(),
 	z
@@ -757,6 +765,8 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 			tabId: WorkbenchTabIdSchema,
 			panelId: WorkbenchPanelIdSchema,
 			presentationId: TerminalPresentationIdSchema.optional(),
+			// A person confirmed leaving the pages it closes that are known to ask before they are left.
+			leaveConfirmed: z.boolean().optional(),
 		})
 		.readonly(),
 	z
@@ -766,6 +776,8 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 			tabId: WorkbenchTabIdSchema,
 			panelId: WorkbenchPanelIdSchema,
 			presentationId: TerminalPresentationIdSchema.optional(),
+			// A person confirmed leaving the pages it closes that are known to ask before they are left.
+			leaveConfirmed: z.boolean().optional(),
 		})
 		.readonly(),
 	/**

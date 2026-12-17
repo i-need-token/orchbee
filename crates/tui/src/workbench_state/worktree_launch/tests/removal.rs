@@ -100,7 +100,7 @@ fn removal_waits_for_exact_confirmation_draw_and_never_uses_create_or_open_auto_
         .confirm(token, request(90), &origin, Locale::EnUs)
         .unwrap();
     assert!(
-        matches!(&plan.intent, WorktreeIntent::Remove { workspace_id, force: false, trust_repository: false, delete_branch: None }
+        matches!(&plan.intent, WorktreeIntent::Remove { workspace_id, force: false, trust_repository: false, delete_branch: None, .. }
         if workspace_id.as_str() == format!("{:032x}", 80))
     );
     assert!(plan.project.is_none());

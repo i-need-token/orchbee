@@ -74,6 +74,7 @@ impl SessionCoordinator {
                 tab_id,
                 panel_id,
                 presentation_id: None,
+                leave_confirmed: false,
             },
         };
         self.execute_terminal_tab_close(command, serving, owner_available, now)

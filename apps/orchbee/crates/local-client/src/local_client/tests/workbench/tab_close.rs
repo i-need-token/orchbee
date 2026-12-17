@@ -497,6 +497,7 @@ fn close_command(base: u64) -> WorkbenchCommand {
         WorkbenchAction::TabClose {
             terminal_context_id: context_id(30),
             tab_id: WorkbenchTabId::parse(&id(31)).unwrap(),
+            leave_confirmed: false,
         },
     )
 }

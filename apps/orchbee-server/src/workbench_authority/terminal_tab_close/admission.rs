@@ -414,8 +414,8 @@ impl<'a> WorkbenchWorkspaceCloseAdmission<'a> {
         owner_available: bool,
     ) -> WorkbenchTabCloseResolution<'a> {
         let workspace_id = match &self.command.action {
-            WorkbenchAction::WorkspaceClose { workspace_id }
-            | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id } => workspace_id.clone(),
+            WorkbenchAction::WorkspaceClose { workspace_id, .. }
+            | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. } => workspace_id.clone(),
             // This adapter owns a specific Workbench action subset; other commands use their own admission and receipt paths.
             _ => return WorkbenchTabCloseResolution::Ready(self.authority.retire(&self.command)),
         };
@@ -749,8 +749,8 @@ impl<'a> WorkbenchTabClosePrimaryAdmission<'a> {
                 content_id: content_id.clone(),
                 accepted_revision: self.command.expected_revision,
             },
-            WorkbenchAction::WorkspaceClose { workspace_id }
-            | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id } => {
+            WorkbenchAction::WorkspaceClose { workspace_id, .. }
+            | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. } => {
                 WorkbenchCommandOutcome::WorkspaceCloseAccepted {
                     close_request_id: self.command.request_id.clone(),
                     workspace_id: workspace_id.clone(),
@@ -952,22 +952,26 @@ impl WorkbenchAuthority {
                 WorkbenchAction::TabClose {
                     terminal_context_id,
                     tab_id,
+                    ..
                 }
                 | WorkbenchAction::TabCloseIfIdle {
                     terminal_context_id,
                     tab_id,
+                    ..
                 } => (terminal_context_id, tab_id, None, None, None),
                 WorkbenchAction::PanelClose {
                     terminal_context_id,
                     tab_id,
                     panel_id,
                     presentation_id,
+                    ..
                 }
                 | WorkbenchAction::PanelCloseIfIdle {
                     terminal_context_id,
                     tab_id,
                     panel_id,
                     presentation_id,
+                    ..
                 } => (
                     terminal_context_id,
                     tab_id,
@@ -1102,8 +1106,8 @@ impl WorkbenchAuthority {
             ));
         }
         let workspace_id = match &command.action {
-            WorkbenchAction::WorkspaceClose { workspace_id }
-            | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id } => workspace_id.clone(),
+            WorkbenchAction::WorkspaceClose { workspace_id, .. }
+            | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. } => workspace_id.clone(),
             // This adapter owns a specific Workbench action subset; other commands use their own admission and receipt paths.
             _ => return WorkbenchWorkspaceCloseBegin::Ready(self.retire(&command)),
         };

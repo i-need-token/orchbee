@@ -169,6 +169,7 @@ fn start_admits_only_receipts_for_its_frozen_scope() {
         tab_ids: tab_ids.clone(),
         expected_revision,
         condition: TabSetCloseCondition::Confirmed,
+        leave_confirmed: false,
     };
     assert!(!confirmed.admits(&outcome("confirmation-required")));
     assert!(!confirmed.admits(&pending));
@@ -178,6 +179,7 @@ fn start_admits_only_receipts_for_its_frozen_scope() {
         tab_ids: tab_ids[..1].to_vec(),
         expected_revision,
         condition: TabSetCloseCondition::IfIdle,
+        leave_confirmed: false,
     };
     assert!(!fewer.admits(&pending));
     let read = TabSetCloseAction::Read { operation_id };
