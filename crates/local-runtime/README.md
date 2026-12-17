@@ -460,6 +460,26 @@ Linux the `/proc` tests find a child's start unchanged on a second read, list it
 this process's children, read it gone once killed, before and after it is reaped, read process 1's
 program as unreadable, and keep the fields after a command name that holds `)` and spaces.
 
+## Loopback peers
+
+`loopback_peer` names the owner of the other end of a loopback TCP connection this process
+accepted, for a listener that serves only its own user, such as the
+[page proxy](../machine-hub-client/README.md#page-proxy): this user, another user, or unknown.
+Only this user is admitted, so every doubt refuses: a connection off loopback, an owner already
+gone, a table that cannot be read.
+
+- **Linux.** `/proc/self/net/tcp`, then `tcp6`, which lists a dual-stack socket's IPv4 address
+  mapped into IPv6, holds one row per socket of this network namespace. The client's row is the one
+  whose local address is the connection's peer and whose remote address is its local end; the
+  accepted socket's own row has the two the other way round and never answers. Its owner is
+  compared with this process's effective user, and a row whose inode is 0, a socket no process
+  holds any more, is unknown. The reads are files, so no unsafe code is needed.
+- **Windows and macOS.** Not read yet: every peer is unknown until each platform's read lands.
+
+The parser's test runs on every platform and holds the rule: only the client's own row of a socket
+still held, owned by this user, admits; another user's, root's, an orphaned row, a missing row,
+and another client of the same port do not.
+
 ## Data root
 
 `DataRoot` is the one owner of every path in an environment's data root, the folder that holds

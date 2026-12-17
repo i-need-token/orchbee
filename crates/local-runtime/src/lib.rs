@@ -72,6 +72,8 @@ pub use keeper::{RecordedKeepers, end_recorded_keeper, recorded_keepers};
 pub use keeper::{keeper_live, moves_live};
 mod web_pages;
 pub use web_pages::web_pages_live;
+mod loopback_peer;
+pub use loopback_peer::{LoopbackPeer, loopback_peer};
 mod automatic_updates;
 pub use automatic_updates::{
     AUTOMATIC_UPDATE_HELPER, CLIENT_FAILURE_HELPER, RELAUNCH_PROTOCOL_VARIABLE,

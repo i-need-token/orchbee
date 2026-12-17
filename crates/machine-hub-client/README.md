@@ -10,6 +10,7 @@ application, as `orchbee --machine-hub`; this crate is how every other process r
   hub process, its askpass helpers and the link helper bind and connect through the endpoints.
 - Its Workbench Client: the TUI's machine discovery and the Session carriers.
 - The Server: a Session's remote nodes, through the `node` channels it opens as a hub client.
+- The Desktop's page process: the `PageProxy` of each remote Machine its pages use.
 
 A shared crate holds them so that a process of another application, which may reach no crate of
 this one ([Rust](../../docs/RUST.md#placement-and-workspace-ownership)), can attach too.
@@ -24,11 +25,35 @@ going away, sends requests, takes events and notices, and opens, writes, ends an
 its question's own endpoint, and `read_holding_sessions` tells whether a local Session that lives
 holds the hub, its Server not newer than the hub, or every live Session moved past it, as the hub
 reads it for its lifetime. `carry` copies one open channel to and from a local stream, of which
-`pair` makes two connected ends.
+`pair` makes two connected ends. `TcpChannel` is one
+[`tcp` channel](../../schemas/machine/README.md#tcp-channel): a connection a Machine made to a
+destination it resolved itself, read and written with deadlines, ended one direction at a time,
+and cancelled when dropped; `TcpRefusal` says why none came.
 
 The endpoints are private named pipes on Windows and Unix sockets in this environment's socket
 folder elsewhere. Every accepted or connected stream has proved its peer is this user before a byte
 is read. The crate names, binds and connects endpoints only; each protocol belongs to its owner.
+
+## Page proxy
+
+`PageProxy` is the loopback SOCKS5 front of one remote Machine's web pages, which the page process
+starts for each Machine its pages use and points those pages' proxy at, so a page's whole traffic,
+outside addresses included, leaves from the Machine, and nothing falls back to this computer.
+
+- It listens on 127.0.0.1 at a port the system picks and serves CONNECT without authentication;
+  any other method, command or address type gets the SOCKS5 refusal for it. Each CONNECT opens one
+  `tcp` channel, and a name goes to the Machine unresolved: nothing resolves on this computer.
+- It admits a connection only when `loopback_peer` of the local runtime finds a process of this
+  user at its other end, and closes any other before reading a byte. Linux reads the owner from
+  `/proc/self/net/tcp` and `tcp6`. Windows and macOS do not read it yet, so the front refuses every
+  connection there until their reads land.
+- A page has 10 seconds for its handshake, a CONNECT waits up to 25 seconds for the Machine, which
+  stays within the 30 seconds Chromium allows, and the reply codes follow the refusal, though
+  Chromium reads every refusal alike. The front serves at most 128 connections at once, the
+  Machine's bound of `tcp` channels.
+- Each direction ends on its own. Once the page's side ended, the channel is cancelled when the
+  far end stays silent for 5 seconds; `stop` ends every connection and waits up to 2 seconds.
+- Nothing it writes names a destination, a port or a byte.
 
 [Client owner](../../apps/orchbee/docs/machines.md#client-owner) owns the rules, and the contract in
 [`schemas/machine`](../../schemas/machine/README.md) owns every byte. The crate depends on the
