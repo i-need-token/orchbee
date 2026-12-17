@@ -882,6 +882,7 @@ export function Workbench({
 	});
 	useWebPageOpening({
 		actionRuntime,
+		beginTerminalHandover: view.beginTerminalHandover,
 		otherMachines,
 		projectWorkspaceRuntime,
 		reportActionOutcome: view.reportActionOutcome,

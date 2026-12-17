@@ -23,13 +23,13 @@ export interface WorkbenchFront {
 }
 
 /**
- * The file content a Panel shows in the terminal's place, where the keys given back to the terminal
- * area go while the focused Panel of the Area they act on shows a file.
+ * The file or web page a Panel shows in the terminal's place, where the keys given back to the
+ * terminal area go while the focused Panel of the Area they act on shows one.
  */
-export interface WorkbenchFileFocusTarget {
+export interface WorkbenchContentFocusTarget {
 	/** Gives the content's view the keys. */
 	readonly focus: (contentId: string) => void;
-	/** The file content the focused Panel shows; null while it shows a terminal or there is none. */
+	/** The content the focused Panel shows; null while it shows a terminal or there is none. */
 	readonly resolve: () => string | null;
 }
 
