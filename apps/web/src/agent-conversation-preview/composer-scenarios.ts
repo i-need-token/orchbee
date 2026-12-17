@@ -12,6 +12,7 @@ import {
 	scenarioCompact,
 	scenarioControlStops,
 	scenarioDraft,
+	scenarioModelList,
 	scenarioQueueActions,
 	scenarioSend,
 	scenarioSetAutoAllow,
@@ -22,6 +23,7 @@ import {
 	scenarioSwitchToTerminal,
 } from './composer-scenario-agent';
 import {
+	ANTIGRAVITY_MODELS,
 	antigravityControls,
 	backgroundTasks,
 	CAPABLE,
@@ -234,6 +236,7 @@ export const composerScenarios: readonly PreviewScenario[] = [
 	scenario('composer', 'composer-mode-stopped', messages.scenarioComposerModeStopped, (stage) => ({
 		activity: scenarioActivity('idle', null),
 		actions: {
+			...scenarioModelList(stage, ANTIGRAVITY_MODELS),
 			setControl: scenarioControlStops(
 				stage,
 				'accept-edits',
@@ -247,12 +250,29 @@ export const composerScenarios: readonly PreviewScenario[] = [
 	})),
 	scenario('composer', 'composer-mode-in-turn', messages.scenarioComposerModeInTurn, (stage) => ({
 		...busyAgent('composer-mode-in-turn', stage),
+		actions: scenarioModelList(stage, ANTIGRAVITY_MODELS),
 		conversation: cartConversation('composer-mode-in-turn', stage, {
 			busy: true,
 			source: 'antigravity',
 		}),
 		snapshot: { controls: antigravityControls('auto', { plan: { fromNextMessage: true } }) },
 	})),
+	scenario(
+		'composer',
+		'composer-model-list-elsewhere',
+		messages.scenarioComposerModelListElsewhere,
+		(stage) => {
+			const list = { ...ANTIGRAVITY_MODELS, more: true, openedElsewhere: true };
+			return {
+				activity: scenarioActivity('idle', null),
+				actions: scenarioModelList(stage, list),
+				conversation: cartConversation('composer-model-list-elsewhere', stage, {
+					source: 'antigravity',
+				}),
+				snapshot: { controls: antigravityControls('default', {}, list) },
+			};
+		},
+	),
 	scenario('composer', 'composer-no-model-list', messages.scenarioComposerNoModelList, (stage) => ({
 		...idleAgent('composer-no-model-list', stage),
 		snapshot: {

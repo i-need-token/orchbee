@@ -1,0 +1,35 @@
+/* A control's values in its menu: each names a line of what it does in muted text under it, and a line
+   of its own says what holds for all of them. A value that lets the Agent act without asking takes the
+   danger color. */
+.line {
+	margin: 0;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-1-5);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	overflow-wrap: anywhere;
+}
+
+.option {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+
+.optionName {
+	overflow-wrap: anywhere;
+}
+
+.optionName[data-danger] {
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+.original {
+	margin-inline-start: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-muted);
+}
+
+.description {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	overflow-wrap: anywhere;
+}

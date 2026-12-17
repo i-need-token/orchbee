@@ -7,15 +7,20 @@ import type {
 import { scenarioDraft, scenarioSend } from './composer-scenario-agent';
 import type { PreviewScenario, ScenarioCapabilities, ScenarioStage } from './preview-scenario';
 
+/** Whether the control is the model's and the Agent gives a list of them. */
+function listsModels({ category, list, options }: ConversationControl): boolean {
+	return category === 'model' && (options !== null || list !== null);
+}
+
 /** A model control as an Agent that gives no list of models reports it: its value by name alone. */
 function withoutList(control: ConversationControl): ConversationControl {
-	if (control.category !== 'model' || control.options === null) return control;
+	if (!listsModels(control)) return control;
 	const { current } = control;
 	const name =
 		current.kind === 'other'
 			? current.name
-			: (control.options.find(({ id }) => id === current.optionId)?.original ?? null);
-	return { ...control, current: { kind: 'other', name }, options: null };
+			: (control.options?.find(({ id }) => id === current.optionId)?.original ?? null);
+	return { ...control, current: { kind: 'other', name }, list: null, options: null };
 }
 
 /** What the scenario's Agent holds once the page took away what `capabilities` says. */
@@ -25,9 +30,7 @@ function limited(
 ): ConversationSnapshot {
 	switch (capabilities) {
 		case 'no-model-list':
-			return snapshot.controls.some(
-				({ category, options }) => category === 'model' && options !== null,
-			)
+			return snapshot.controls.some(listsModels)
 				? { ...snapshot, controls: snapshot.controls.map(withoutList) }
 				: snapshot;
 		case 'no-queue':

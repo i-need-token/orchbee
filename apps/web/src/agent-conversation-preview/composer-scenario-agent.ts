@@ -2,6 +2,7 @@ import type {
 	ConversationActivity,
 	ConversationAttachment,
 	ConversationControl,
+	ConversationControlList,
 	ConversationEntry,
 	ConversationSending,
 	ConversationSuggestion,
@@ -385,6 +386,57 @@ function changeControl(
 			control.id === controlId ? { ...control, current: value ?? control.current, state } : control,
 		),
 	}));
+}
+
+/**
+ * Opens and closes the Agent's own `list` of its models, and takes a model or an effort from it, each
+ * once a moment has passed, as Antigravity CLI does.
+ */
+export function scenarioModelList(
+	stage: ScenarioStage,
+	list: ConversationControlList,
+): Pick<ConversationActions, 'closeControl' | 'openControl' | 'setControl'> {
+	const others = scenarioSetControl(stage, null);
+	let shown = list;
+	const show = (now: ConversationControl['list'], name: string | null): void =>
+		stage.update((snapshot) => ({
+			...snapshot,
+			controls: snapshot.controls.map((control) =>
+				control.list === null
+					? control
+					: {
+							...control,
+							current: name === null ? control.current : { kind: 'other', name },
+							list: now,
+						},
+			),
+		}));
+	return {
+		closeControl: () =>
+			stage.reply(CONFIRM_MS, DONE).then((result) => {
+				show('closed', null);
+				return result;
+			}),
+		openControl: () =>
+			stage.reply(CONFIRM_MS, DONE).then((result) => {
+				show({ ...shown, openedElsewhere: false }, null);
+				return result;
+			}),
+		setControl: (controlId, optionId) => {
+			if (controlId !== 'model') return others(controlId, optionId);
+			return stage.reply(SWITCH_MS, DONE).then((result) => {
+				const effort = shown.efforts?.options.some(({ id }) => id === optionId) ?? false;
+				const current = effort ? shown.current : optionId;
+				const efforts =
+					shown.efforts === null || !effort
+						? shown.efforts
+						: { ...shown.efforts, current: optionId };
+				shown = { ...shown, current, efforts };
+				show('closed', [current, efforts?.current].filter(Boolean).join(' · '));
+				return result;
+			});
+		},
+	};
 }
 
 /** Leaves a setting partway, at an option that asks the person less than before, and says why. */

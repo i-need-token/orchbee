@@ -1,7 +1,7 @@
 /* Quiet buttons in one line along the input box's bottom start, wrapping only once everything that
    can has gone into "More". A hidden copy of the buttons, taking no room, gives their widths. A value
    that lets the Agent act without asking takes the danger color; a context nearly full, the warning
-   color. A menu's value names a line of what it does in muted text under it. */
+   color. */
 .root {
 	position: relative;
 	display: flex;
@@ -69,36 +69,4 @@
 .label {
 	overflow: hidden;
 	text-overflow: ellipsis;
-}
-
-.locked {
-	margin: 0;
-	padding: var(--ob-ref-space-1) var(--ob-ref-space-1-5);
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-sm);
-}
-
-.option {
-	display: flex;
-	flex-direction: column;
-	min-inline-size: 0;
-}
-
-.optionName {
-	overflow-wrap: anywhere;
-}
-
-.optionName[data-danger] {
-	color: var(--ob-sys-color-status-danger-text);
-}
-
-.original {
-	margin-inline-start: var(--ob-ref-space-1);
-	color: var(--ob-sys-color-text-muted);
-}
-
-.description {
-	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-sm);
-	overflow-wrap: anywhere;
 }

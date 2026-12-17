@@ -8,7 +8,6 @@ import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuGroup,
-	DropdownMenuItem,
 	DropdownMenuLabel,
 	DropdownMenuRadioGroup,
 	DropdownMenuRadioItem,
@@ -27,7 +26,6 @@ import type {
 	AgentConversationSource,
 	ConversationAutoAllow,
 	ConversationControl,
-	ConversationControlOption,
 	ConversationUsage,
 } from '../../../../../../../../../agent-conversation-model';
 import { CONVERSATION_LIMITS } from '../../../../../../../../../agent-conversation-policy';
@@ -38,8 +36,10 @@ import {
 } from '../../../../../../utils/control-names';
 import { agentName } from '../../../../../../utils/agentName';
 import { contextLabel, quotaLabel } from '../../utils/usage-labels';
+import { ControlMenu } from './components/control-menu/ControlMenu';
 import styles from './ControlBar.module.css';
 import { useControlFit } from './hooks/useControlFit';
+import type { ControlListActions, ShownControl } from './types/shown-control';
 
 interface ControlBarProps {
 	readonly source: AgentConversationSource;
@@ -55,26 +55,14 @@ interface ControlBarProps {
 	readonly usageOpen: boolean;
 	/** The time now, against which a quota's reset names its day. */
 	readonly now: () => number;
+	/** Opens and closes the Agent's own list of a control's values; null where nothing can. */
+	readonly list: ControlListActions | null;
 	/** Chooses a value; null where the Agent takes no choice from here. */
 	readonly onChoose: ((control: ConversationControl, optionId: string) => void) | null;
 	readonly onChooseAutoAllow: ((choice: ConversationAutoAllow) => void) | null;
 	/** Brings the Agent's terminal to the front, to choose there; null where it cannot. */
 	readonly onTerminal: (() => void) | null;
 	readonly onToggleUsage: () => void;
-}
-
-/** A control as its button shows it. */
-interface ShownControl {
-	readonly control: ConversationControl;
-	/** What the control is, as "Mode". */
-	readonly group: string;
-	/** Its value, or that it is switching. */
-	readonly label: string;
-	/** Whether the value lets the Agent act without asking. */
-	readonly danger: boolean;
-	readonly icon: ProductIconName | null;
-	/** The value the person chose that the Agent has not answered for. */
-	readonly choosing: string | null;
 }
 
 const messages = agentConversationComposerMessages;
@@ -89,22 +77,6 @@ const CATEGORY_ICONS: Readonly<Record<ConversationControl['category'], ProductIc
 
 /** The order controls go into the "More" menu: effort first, then modes, the model last. */
 const COLLAPSE_ORDER: readonly ConversationControl['category'][] = ['effort', 'mode', 'model'];
-
-/** What an option says of choosing it now: why it cannot be chosen, or when it would count; null for nothing. */
-function optionNote(
-	intl: IntlShape,
-	source: AgentConversationSource,
-	option: ConversationControlOption,
-): string | null {
-	switch (option.unavailable) {
-		case 'after-turn':
-			return intl.formatMessage(messages.optionAfterTurn);
-		case 'not-offered':
-			return intl.formatMessage(messages.modeNotOffered, { agent: agentName(intl, source) });
-		case null:
-			return option.fromNextMessage ? intl.formatMessage(messages.optionFromNextMessage) : null;
-	}
-}
 
 function shownControl(
 	intl: IntlShape,
@@ -222,94 +194,6 @@ function AutoAllowGroup({
 }
 
 /**
- * What a control's menu lists: each value the Agent offers, under Orchbee's name with the Agent's
- * beside it and a line of what it does, those it cannot take now greyed with why, and one that counts
- * only from the next message saying so; or, where the Agent gives no list, the way to its own picker
- * in its terminal.
- */
-function ControlOptions({
-	onChoose,
-	onTerminal,
-	shown,
-	source,
-}: {
-	readonly onChoose: ControlBarProps['onChoose'];
-	readonly onTerminal: (() => void) | null;
-	readonly shown: ShownControl;
-	readonly source: AgentConversationSource;
-}): ReactNode {
-	const intl = useOrchbeeIntl();
-	const { control } = shown;
-	const { options } = control;
-	if (options === null) {
-		return (
-			<DropdownMenuGroup>
-				<DropdownMenuLabel>{shown.group}</DropdownMenuLabel>
-				<DropdownMenuItem disabled={onTerminal === null} onClick={onTerminal ?? undefined}>
-					<ProductIcon name='terminal' size='menu-leading' />
-					{intl.formatMessage(messages.controlInTerminal)}
-				</DropdownMenuItem>
-			</DropdownMenuGroup>
-		);
-	}
-	const locked = control.state === 'locked';
-	let value = shown.choosing ?? '';
-	if (shown.choosing === null && control.current.kind === 'option')
-		value = control.current.optionId;
-	return (
-		<DropdownMenuGroup>
-			<DropdownMenuLabel>{shown.group}</DropdownMenuLabel>
-			{locked ? (
-				<p className={styles['locked']}>
-					{control.lockedReason ?? intl.formatMessage(messages.controlLocked)}
-				</p>
-			) : null}
-			<DropdownMenuRadioGroup
-				value={value}
-				onValueChange={(chosen) => {
-					const option = options.find(({ id }) => id === chosen);
-					if (option !== undefined && option.id !== value) onChoose?.(control, option.id);
-				}}
-			>
-				{options.map((option) => {
-					const name = controlValueName(intl, source, control, option.original);
-					let description = name.description;
-					if (control.category === 'model') description = option.description;
-					if (description === null && option.danger) {
-						description = intl.formatMessage(messages.modeAsksNothing);
-					}
-					const note = locked ? null : optionNote(intl, source, option);
-					return (
-						<DropdownMenuRadioItem
-							key={option.id}
-							closeOnClick
-							disabled={locked || onChoose === null || option.unavailable !== null}
-							value={option.id}
-						>
-							{option.danger ? <ProductIcon name='warning' size='menu-leading' /> : null}
-							<span className={styles['option']}>
-								<span className={styles['optionName']} data-danger={option.danger ? '' : undefined}>
-									{name.name}
-									{name.original === null ? null : (
-										<span className={styles['original']}>
-											{intl.formatMessage(messages.controlOriginal, { original: name.original })}
-										</span>
-									)}
-								</span>
-								{description === null ? null : (
-									<span className={styles['description']}>{description}</span>
-								)}
-								{note === null ? null : <span className={styles['description']}>{note}</span>}
-							</span>
-						</DropdownMenuRadioItem>
-					);
-				})}
-			</DropdownMenuRadioGroup>
-		</DropdownMenuGroup>
-	);
-}
-
-/**
  * The bar under the input box: a button for each value the Agent lets the person choose, its model,
  * effort and modes, each opening its values; a value that lets the Agent act without asking in the
  * danger color with its own icon, and the plan mode with its icon. Where the bar is too narrow, effort
@@ -320,6 +204,7 @@ export const ControlBar = memo(function ControlBar({
 	autoAllow,
 	autoAllowPending,
 	controls,
+	list,
 	now,
 	onChoose,
 	onChooseAutoAllow,
@@ -400,29 +285,31 @@ export const ControlBar = memo(function ControlBar({
 			{shown
 				.filter(({ control }) => !hidden.has(control.id))
 				.map((one) => (
-					<DropdownMenu key={one.control.id}>
-						<DropdownMenuTrigger
-							render={
-								<button
-									aria-label={label(one)}
-									className={styles['trigger']}
-									data-danger={one.danger ? '' : undefined}
-									type='button'
-								/>
-							}
-						>
-							<TriggerFace icon={one.icon} label={one.label} />
-						</DropdownMenuTrigger>
-						<DropdownMenuContent aria-label={one.group} side='top'>
-							<ControlOptions
-								shown={one}
-								source={source}
-								onChoose={onChoose}
-								onTerminal={onTerminal}
-							/>
-							{autoAllowGroup(one.control.id)}
-						</DropdownMenuContent>
-					</DropdownMenu>
+					<ControlMenu
+						key={one.control.id}
+						list={list}
+						nested={false}
+						shown={one}
+						source={source}
+						trigger={
+							<DropdownMenuTrigger
+								render={
+									<button
+										aria-label={label(one)}
+										className={styles['trigger']}
+										data-danger={one.danger ? '' : undefined}
+										type='button'
+									/>
+								}
+							>
+								<TriggerFace icon={one.icon} label={one.label} />
+							</DropdownMenuTrigger>
+						}
+						onChoose={onChoose}
+						onTerminal={onTerminal}
+					>
+						{autoAllowGroup(one.control.id)}
+					</ControlMenu>
 				))}
 			{folded.length === 0 ? null : (
 				<DropdownMenu>
@@ -433,24 +320,27 @@ export const ControlBar = memo(function ControlBar({
 					</DropdownMenuTrigger>
 					<DropdownMenuContent aria-label={more} side='top'>
 						{folded.map((one) => (
-							<DropdownMenuSub key={one.control.id}>
-								<DropdownMenuSubTrigger>
-									<ProductIcon
-										name={one.icon ?? CATEGORY_ICONS[one.control.category]}
-										size='menu-leading'
-									/>
-									{label(one)}
-								</DropdownMenuSubTrigger>
-								<DropdownMenuSubContent aria-label={one.group}>
-									<ControlOptions
-										shown={one}
-										source={source}
-										onChoose={onChoose}
-										onTerminal={onTerminal}
-									/>
-									{autoAllowGroup(one.control.id)}
-								</DropdownMenuSubContent>
-							</DropdownMenuSub>
+							<ControlMenu
+								key={one.control.id}
+								nested
+								list={list}
+								shown={one}
+								source={source}
+								trigger={
+									// Opening the Agent's own list presses its keys, which only a press asks for.
+									<DropdownMenuSubTrigger openOnHover={one.control.list === null}>
+										<ProductIcon
+											name={one.icon ?? CATEGORY_ICONS[one.control.category]}
+											size='menu-leading'
+										/>
+										{label(one)}
+									</DropdownMenuSubTrigger>
+								}
+								onChoose={onChoose}
+								onTerminal={onTerminal}
+							>
+								{autoAllowGroup(one.control.id)}
+							</ControlMenu>
 						))}
 					</DropdownMenuContent>
 				</DropdownMenu>

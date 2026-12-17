@@ -23,6 +23,7 @@ import type {
 } from './agent-conversation-live-contract';
 import { endedWithEarlierRun } from './endedWithEarlierRun';
 import { LiveControls } from './LiveControls';
+import { LiveModelList } from './LiveModelList';
 import { LiveRequests } from './LiveRequests';
 import { LiveSettingsLines } from './LiveSettingsLines';
 import { LiveTerminal } from './LiveTerminal';
@@ -63,6 +64,15 @@ function compacts({ items, prompt }: ConversationTurn): boolean {
 		prompt.text.kind === 'inline' &&
 		prompt.text.text === COMPACT_COMMAND
 	);
+}
+
+/** What the Agent does by its own screen; null for a reading that does not say. */
+function activityOn(reading: LiveInterfaceReading): LiveConversationActivity | null {
+	if (reading.kind !== 'read') return null;
+	const { surface } = reading;
+	if (surface.kind !== 'main') return 'waiting';
+	if (!surface.busy) return 'idle';
+	return surface.subagent === null ? 'working' : 'waiting';
 }
 
 /** When the Agent started the compaction the conversation ends with; null where it does not compact. */
@@ -182,17 +192,29 @@ function shownConversation(
  * the screen asks of the person shows as requests to answer, and the settings it names as controls.
  */
 export class LiveRecordFeed implements LiveConversationFeed {
+	/**
+	 * What the Agent does: what its screen says, which tells a turn from what only the background
+	 * still does, or else what the Session observes in its terminal.
+	 */
 	#activity: LiveConversationActivity;
 	#agentStartedAt: number | null = null;
 	readonly #controls: LiveControls | null;
 	#conversation: AgentConversation;
+	#disposed = false;
 	/** The steps of the subagents the record leaves at work for an earlier run of the Agent. */
 	#earlier: ReadonlySet<string> = new Set();
 	/** When the next background task is over by itself, and the timer that takes it off the list then. */
 	#ending: { readonly at: number; readonly timer: ReturnType<typeof setTimeout> } | null = null;
 	#lines: readonly LeftLine[] = [];
 	readonly #listeners = new Set<() => void>();
+	readonly #models: LiveModelList | null;
+	/** What the Session observes the Agent doing. */
+	#observed: LiveConversationActivity;
 	readonly #requests: LiveRequests | null;
+	/** What the Agent does by its screen as last read; null where no reading says. */
+	#screenActivity: LiveConversationActivity | null = null;
+	/** Whether the last reading said what the Agent does. */
+	#screenSays = false;
 	readonly #settingsLines = new LiveSettingsLines();
 	#snapshot: ConversationSnapshot;
 	#subagentStates = NO_STATES;
@@ -209,26 +231,33 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	) {
 		this.#activity = activity;
 		this.#conversation = conversation;
+		this.#observed = activity;
 		this.#unread = unread;
 		const changed = (): void => this.#changed();
 		if (act === null) {
 			this.#controls = null;
+			this.#models = null;
 			this.#terminal = null;
 			this.#requests = null;
 			this.terminal = null;
 		} else {
-			const controls = new LiveControls(act, changed, (setting, before, value) => {
+			const models = new LiveModelList(act, changed);
+			const controls = new LiveControls(models, changed, (setting, before, value) => {
 				this.#settingsLines.changed(this.#conversation, setting, before, value);
 			});
-			const terminal = new LiveTerminal(act, conversation, activity, changed);
-			const requests = new LiveRequests(act, changed, (record) => this.#leave(record));
+			const terminal = new LiveTerminal(models.act, conversation, activity, changed);
+			const requests = new LiveRequests(models.act, changed, (record) => this.#leave(record));
 			this.#controls = controls;
+			this.#models = models;
 			this.#terminal = terminal;
 			this.#requests = requests;
 			this.terminal = {
 				answer: (answer) => requests.answer(answer),
+				closeControl: (controlId) => controls.closeList(controlId),
 				compact: () => terminal.compact(),
 				dismiss: (requestId) => requests.dismiss(requestId),
+				leaveControlToTerminal: () => models.leave(),
+				openControl: (controlId) => controls.openList(controlId),
 				send: (message) => terminal.send(message),
 				sendQueuedNow: (messageId) => terminal.sendQueuedNow(messageId),
 				setControl: (controlId, optionId) => controls.choose(controlId, optionId),
@@ -290,17 +319,28 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		});
 	}
 
-	/** What the Session reads of the Agent's screen now: its settings, and the requests to answer. */
+	/**
+	 * What the Session reads of the Agent's screen now: whether a turn is under way, its settings, and
+	 * the requests to answer.
+	 */
 	setInterface(reading: LiveInterfaceReading): void {
+		const said = activityOn(reading);
+		this.#screenSays = said !== null;
+		// A screen the Session cannot read for a moment leaves what it read last.
+		if (said !== null || reading.kind === 'none') this.#screenActivity = said;
+		this.#settleActivity();
+		this.#models?.read(reading);
 		this.#controls?.read(reading);
 		this.#requests?.read(reading);
 	}
 
+	/** What the Session observes the Agent doing, which counts where the Agent's screen does not say. */
 	setActivity(activity: LiveConversationActivity): void {
-		if (activity === this.#activity) return;
-		this.#activity = activity;
-		this.#terminal?.setActivity(activity);
-		this.#changed();
+		if (activity === this.#observed) return;
+		this.#observed = activity;
+		// Seen after the screen was last read, it is newer than what that said.
+		if (!this.#screenSays) this.#screenActivity = null;
+		this.#settleActivity();
 	}
 
 	/** How the subagents stand whose states the record leaves open, as their own records say. */
@@ -311,12 +351,22 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	}
 
 	dispose(): void {
+		this.#disposed = true;
 		if (this.#ending !== null) clearTimeout(this.#ending.timer);
 		this.#ending = null;
 		this.#controls?.dispose();
+		this.#models?.dispose();
 		this.#terminal?.dispose();
 		this.#requests?.dispose();
 		this.#listeners.clear();
+	}
+
+	#settleActivity(): void {
+		const activity = this.#screenActivity ?? this.#observed;
+		if (activity === this.#activity) return;
+		this.#activity = activity;
+		this.#terminal?.setActivity(activity);
+		this.#changed();
 	}
 
 	/** Leaves `record` in the conversation after what it holds now; a conversation without a turn has nowhere. */
@@ -430,6 +480,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	}
 
 	#changed(): void {
+		if (this.#disposed) return;
 		this.#snapshot = this.#take();
 		for (const listener of this.#listeners) listener();
 	}

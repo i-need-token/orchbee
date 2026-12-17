@@ -179,6 +179,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.control.more',
 		'Button that holds the settings there is no room to show beside the input box.',
 	),
+	controlMoreInTerminal: message(
+		'agentConversationComposer.control.moreInTerminal',
+		"The last item of a setting's list where the Agent's terminal shows only some of its values: it opens the Agent's own picker in its terminal for the rest.",
+	),
 	controlOriginal: message(
 		'agentConversationComposer.control.original',
 		"After a value's translated name, the name the Agent gives it.",
@@ -197,7 +201,7 @@ export const agentConversationComposerMessages = defineMessages({
 	),
 	dealWithAbove: message(
 		'agentConversationComposer.dealWithAbove',
-		'Why the message cannot be sent: the Agent waits on a step its terminal shows above the input box.',
+		'Why the message cannot be sent, or a setting cannot change: the Agent waits on a step that shows above the input box.',
 	),
 	deliveryAfterTurn: message(
 		'agentConversationComposer.queue.afterTurn',
@@ -356,6 +360,26 @@ export const agentConversationComposerMessages = defineMessages({
 	modeWorkspaceAutoDescription: message(
 		'agentConversationComposer.mode.workspaceAutoDescription',
 		'What Codex does in its Auto permission mode.',
+	),
+	modelListClose: message(
+		'agentConversationComposer.modelList.close',
+		"Button beside modelList.openElsewhere that closes the Agent's list of models in its terminal.",
+	),
+	modelListCloseFailed: message(
+		'agentConversationComposer.modelList.closeFailed',
+		"Shown when the Agent's list of models stayed open in its terminal; a reason may follow.",
+	),
+	modelListOpenElsewhere: message(
+		'agentConversationComposer.modelList.openElsewhere',
+		"Above the input box while the Agent's own list of models is open in its terminal though it was not opened from this conversation; agent is the Agent's name.",
+	),
+	modelListOpenFailed: message(
+		'agentConversationComposer.modelList.openFailed',
+		"In the model menu when the Agent's list of models did not open; a reason may follow.",
+	),
+	modelListOpening: message(
+		'agentConversationComposer.modelList.opening',
+		"In the model menu while the Agent's list of models opens.",
 	),
 	notSent: message(
 		'agentConversationComposer.notSent',
