@@ -57,7 +57,7 @@ export const enUSWebPagesMessages = {
 	'webPages.profile.temporary': 'Temporary',
 	'webPages.reload': 'Reload',
 	'webPages.sandboxWarning':
-		"This system doesn't allow Chromium's sandbox, so pages here run outside it. Open only sites you trust.",
+		"This system doesn't allow Chromium's sandbox, so pages here run outside it. Open only sites you trust, or install Orchbee from its .deb package, which keeps the sandbox.",
 	'webPages.sandboxWarning.dismiss': 'Dismiss',
 	'webPages.signIn': '{site} asks you to sign in',
 	'webPages.signIn.cancel': 'Cancel',
