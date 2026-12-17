@@ -144,13 +144,26 @@ export interface WorkbenchOtherMachinesSnapshot {
 }
 
 /**
+ * What brings a machine's connection back, as its button in Settings › Machines does: connecting it,
+ * which may ask the person to log in; putting this computer's Orchbee there, where it has none or an
+ * older one; or opening About to update this computer's older one.
+ */
+export type WorkbenchMachineAct = 'connect' | 'install' | 'update' | 'update-this-computer';
+
+/**
  * How a machine stands for what needs its connection, as its page in Settings › Machines says it:
  * `away` while it is neither connected nor being connected, and `deleted` once it is no longer saved.
  */
 export type WorkbenchMachineConnection =
 	| {
-			/** Whether a connection is all it needs, as it is not where Orchbee must be installed there. */
-			readonly connects: boolean;
+			/**
+			 * What its button there does about it, all but `connect` in that button's words; null where that
+			 * button would only stop Orchbee from connecting to it.
+			 */
+			readonly action:
+				| { readonly act: 'connect' }
+				| { readonly act: Exclude<WorkbenchMachineAct, 'connect'>; readonly label: string }
+				| null;
 			readonly kind: 'away';
 			/** Why, in the window's language; null where there is no more to say. */
 			readonly reason: string | null;
@@ -160,10 +173,10 @@ export type WorkbenchMachineConnection =
 /** The saved machines' connections, as Settings › Machines shows and makes them. */
 export interface WorkbenchMachineConnections {
 	/**
-	 * Connects a machine as its button in Settings › Machines does now, which may ask the person to
-	 * log in; nothing where that button does anything else.
+	 * Does for a machine what the button the person pressed said; nothing once its button in Settings ›
+	 * Machines does anything else, so that a press never asks for more than the person read.
 	 */
-	connect(machine: string): void;
+	act(machine: string, act: WorkbenchMachineAct): void;
 	/** How a machine stands; null until the saved machines are read, and while they cannot be. */
 	read(machine: string): WorkbenchMachineConnection | null;
 	subscribe(listener: () => void): () => void;

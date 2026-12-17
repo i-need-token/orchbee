@@ -2,9 +2,14 @@ import type {
 	TerminalSettingsMachines,
 	TerminalSettingsMachinesView,
 } from '../../terminal-settings-surface';
-import type { WorkbenchMachineConnection, WorkbenchMachineConnections } from '../../workbench';
+import type {
+	WorkbenchMachineAct,
+	WorkbenchMachineConnection,
+	WorkbenchMachineConnections,
+} from '../../workbench';
 
 type Machine = TerminalSettingsMachinesView['machines'][number];
+type MachineAct = NonNullable<Machine['action']>['act'];
 
 /** A disconnected machine asked for here, until it leaves that state. */
 interface AskedMachine {
@@ -20,12 +25,28 @@ const CONNECTING: WorkbenchMachineConnection = { kind: 'connecting' };
 const DELETED: WorkbenchMachineConnection = { kind: 'deleted' };
 
 /**
+ * What each button of a machine in Settings › Machines does toward its connection: none for the one
+ * that stops Orchbee from connecting to it.
+ */
+const ACTS: Readonly<Record<MachineAct, WorkbenchMachineAct | null>> = {
+	connect: 'connect',
+	disconnect: null,
+	install: 'install',
+	'log-in': 'connect',
+	retry: 'connect',
+	'retry-now': 'connect',
+	update: 'update',
+	'update-this-computer': 'update-this-computer',
+};
+
+/**
  * The saved machines' connections for what waits for one outside Settings, as a page of a machine
  * that is not connected: what the machine's page in Settings › Machines says of it, and its button
- * there where that connects it.
+ * there. `updateThisComputer` opens About to check for this computer's update, as that button does.
  */
 export function machineConnections(
 	machines: TerminalSettingsMachines,
+	updateThisComputer: () => void,
 ): WorkbenchMachineConnections {
 	let view: TerminalSettingsMachinesView | null = null;
 	let connections: ReadonlyMap<string, WorkbenchMachineConnection> = new Map();
@@ -37,19 +58,22 @@ export function machineConnections(
 		// One disconnected in Settings has no more to say than that, unless connecting it failed.
 		const failure = asked?.machine === machine.machine ? asked.failure : null;
 		return {
-			connects: connectingAct(machine) !== null,
+			action: actionOf(machine),
 			kind: 'away',
 			reason: machine.state === 'disabled' ? failure : machine.status,
 		};
 	};
 	return {
-		connect: (id) => {
+		act: (id, act) => {
 			const current = machines.getSnapshot();
-			const machine = current?.machines.find((saved) => saved.machine === id);
-			const act = machine === undefined ? null : connectingAct(machine);
-			if (act === null) return;
+			const offered = current?.machines.find((saved) => saved.machine === id)?.action?.act;
+			if (offered === undefined || ACTS[offered] !== act) return;
+			if (offered === 'update-this-computer') {
+				updateThisComputer();
+				return;
+			}
 			asked = { failure: null, machine: id, notice: current?.notice?.number };
-			machines.request({ act, machine: id });
+			machines.request({ act: offered, machine: id });
 		},
 		read: (id) => {
 			const current = machines.getSnapshot();
@@ -79,14 +103,12 @@ function followAsked(
 		: asked;
 }
 
-/**
- * What a machine's button in Settings › Machines asks for where that only connects it. Null where it
- * does anything else: it may disconnect the machine, or put this computer's Orchbee there, which the
- * person agrees to only on a button that says so.
- */
-function connectingAct(machine: Machine): 'connect' | 'log-in' | 'retry' | 'retry-now' | null {
-	const act = machine.action?.act;
-	return act === 'connect' || act === 'log-in' || act === 'retry' || act === 'retry-now'
-		? act
-		: null;
+/** What a machine's button in Settings › Machines does toward its connection, in its words. */
+function actionOf(
+	machine: Machine,
+): Extract<WorkbenchMachineConnection, { readonly kind: 'away' }>['action'] {
+	const { action } = machine;
+	const act = action === null ? null : ACTS[action.act];
+	if (action === null || act === null) return null;
+	return act === 'connect' ? { act } : { act, label: action.label };
 }

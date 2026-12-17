@@ -45,6 +45,8 @@ interface DesktopWorkbenchSurfacesOptions {
 	};
 	readonly machines: TerminalSettingsMachines;
 	readonly render: (surface: DesktopWorkbenchSurface) => void;
+	/** Opens About, which checks for this computer's update unless one already waits there. */
+	readonly updateThisComputer: () => void;
 }
 
 /** No Workspace runs on a deleted machine. */
@@ -76,7 +78,7 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 
 	constructor(options: DesktopWorkbenchSurfacesOptions) {
 		this.#options = options;
-		this.connections = machineConnections(options.machines);
+		this.connections = machineConnections(options.machines, options.updateThisComputer);
 	}
 
 	/** Shows this computer's Session and starts following the saved machines. */

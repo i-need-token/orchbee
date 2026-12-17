@@ -37,6 +37,7 @@ export { WorkbenchTerminalsLeftChannel } from './model/WorkbenchTerminalsLeftCha
 export { invokeWorkbenchClientUpdate } from './actions/invokeWorkbenchClientUpdate';
 export type { WorkbenchEnvironmentMarker } from './types/workbench-environment-marker';
 export type {
+	WorkbenchMachineAct,
 	WorkbenchMachineConnection,
 	WorkbenchMachineConnections,
 	WorkbenchMachineLevels,
