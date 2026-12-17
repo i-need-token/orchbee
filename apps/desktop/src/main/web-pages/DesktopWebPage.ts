@@ -14,6 +14,12 @@ import type {
 } from 'electron';
 
 import type { DesktopDiagnosticRecorder } from '../diagnostics';
+import type {
+	PageHostReport,
+	PageOperation,
+	PageOperationOutcome,
+	PageOperator,
+} from './page-operations';
 import {
 	pagePartition,
 	pageSession,
@@ -21,6 +27,7 @@ import {
 	type DesktopWebPagePermission,
 	type DesktopWebPageProfile,
 } from './page-partitions';
+import { PageOperations } from './PageOperations';
 import { PageSurface, type PageSurfaceOwner } from './PageSurface';
 
 type PageState = Extract<DesktopWebPagesMainMessage, { type: 'desktop-web-page-state' }>;
@@ -65,6 +72,10 @@ export interface DesktopWebPageHost {
 	viewsChanged(page: DesktopWebPage, keyboardLeft: boolean): void;
 	/** Names a download of the page, which the document's requests about it name. */
 	downloadStarted(item: DownloadItem, path: string): number;
+	/** The page took the keyboard by itself, which goes back where the person had it. */
+	keyboardRefused(page: DesktopWebPage): void;
+	/** What the page host reports of the page may have changed. */
+	reportChanged(page: DesktopWebPage): void;
 }
 
 /** How long Main waits for a still of a covered page, and then for the document to show it. */
@@ -79,6 +90,11 @@ const OPEN_BURST = 5;
 const OPEN_REFILL_MILLISECONDS = 2_000;
 /** How many popups a page holds at once, each over the one before. */
 const POPUPS = 4;
+/** How long a page an operation used keeps running as a page that shows, for the operations after it. */
+const OPERATED_MILLISECONDS = 30_000;
+/** The size of a page no window showed yet, when the window has none to give. */
+const UNSHOWN_WIDTH = 1280;
+const UNSHOWN_HEIGHT = 800;
 
 function sameProfile(left: DesktopWebPageProfile, right: DesktopWebPageProfile): boolean {
 	switch (left.kind) {
@@ -190,6 +206,14 @@ export class DesktopWebPage {
 	#opens = OPEN_BURST;
 	#opensRefilled = Date.now();
 	#stateTimer: NodeJS.Timeout | undefined;
+	readonly #operations: PageOperations;
+	/** Operations running, and the time after the last one in which the page still runs unthrottled. */
+	#operating = 0;
+	#operatedTimer: NodeJS.Timeout | undefined;
+	/** The page runs its leave check to unload, so its contents ending shows no card. */
+	#leaving = false;
+	/** An operation starts the page's process again, which Chromium then gives the keyboard. */
+	#refusesKeyboard = false;
 
 	constructor(
 		window: BrowserWindow,
@@ -206,6 +230,20 @@ export class DesktopWebPage {
 		this.#host = host;
 		this.#owner = this.#surfaceOwner();
 		this.#surface = new PageSurface(window, this.#owner, { session: pageSession(this.partition) });
+		this.#operations = new PageOperations(
+			{
+				changed: () => this.#changed(),
+				navigate: (target) => {
+					const card = this.#surface.card?.kind;
+					// Chromium hands the keyboard to a page whose process starts again after it ended.
+					if (target.kind === 'reload' && (card === 'crashed' || card === 'unresponsive')) {
+						this.#refusesKeyboard = true;
+					}
+					this.navigate(target.kind === 'url' ? { kind: 'open', url: target.url } : target);
+				},
+			},
+			this.#surface,
+		);
 		if (entry.machine !== 'local') {
 			// Until a page reaches the network through its machine, it shows why instead of using this
 			// computer's network for it.
@@ -338,7 +376,63 @@ export class DesktopWebPage {
 	report(): void {
 		clearTimeout(this.#stateTimer);
 		this.#stateTimer = undefined;
-		if (!this.#closed) this.#host.send(this.#state());
+		if (this.#closed) return;
+		this.#host.send(this.#state());
+		this.#host.reportChanged(this);
+	}
+
+	/** What the page host reports of the page. */
+	hostReport(): PageHostReport {
+		return {
+			confirmsLeaving: this.#operations.confirmsLeaving,
+			contentId: this.contentId,
+			debugConnection: false,
+			state: this.#operations.state(),
+		};
+	}
+
+	/**
+	 * Runs `operation` for `operator` within `deadline`, after the page's operations before it. The
+	 * page runs as one that shows while operations use it, wherever it is, and keeps the keyboard
+	 * where the person has it.
+	 */
+	async operate(
+		operator: PageOperator,
+		operation: PageOperation,
+		deadline: number,
+	): Promise<PageOperationOutcome> {
+		if (this.#closed) return { kind: 'failed', reason: 'content-unavailable' };
+		this.#operating += 1;
+		clearTimeout(this.#operatedTimer);
+		this.#operatedTimer = undefined;
+		this.#update();
+		const size = this.#unshownSize();
+		// A capture of a page no window showed takes the size of its view, which only a place gives.
+		if (this.#place === null) this.#surface.setBounds({ ...size, x: 0, y: 0 });
+		try {
+			return await this.#operations.operate(operator, operation, deadline, size);
+		} finally {
+			this.#refusesKeyboard = false;
+			this.#operating -= 1;
+			if (this.#operating === 0 && !this.#closed) {
+				this.#operatedTimer = setTimeout(() => {
+					this.#operatedTimer = undefined;
+					this.#update();
+				}, OPERATED_MILLISECONDS);
+			}
+		}
+	}
+
+	/**
+	 * Runs the page's leave check and ends its contents, unless the page asks before it is left:
+	 * then it stays as it is, and this answers false.
+	 */
+	async unload(): Promise<boolean> {
+		if (this.#closed) return true;
+		this.#leaving = true;
+		const left = await this.#operations.leave();
+		this.#leaving = left;
+		return left;
 	}
 
 	/** Ends the page instance: what it asked is refused, and its popups and its process go. */
@@ -346,6 +440,8 @@ export class DesktopWebPage {
 		if (this.#closed) return;
 		this.#closed = true;
 		clearTimeout(this.#stateTimer);
+		clearTimeout(this.#operatedTimer);
+		this.#operations.dispose();
 		clearTimeout(this.#still?.timer);
 		for (const prompt of this.#prompts.values()) prompt.answer(false);
 		this.#prompts.clear();
@@ -362,10 +458,18 @@ export class DesktopWebPage {
 			changed: () => {
 				this.#update();
 				this.#changed();
+				this.#operations.changed();
 			},
 			downloadStarted: (item, path) => this.#downloadStarted(item, path),
 			ended: (surface, hadKeyboard) => this.#surfaceEnded(surface, hadKeyboard),
-			focused: () => this.#host.focused(this),
+			focused: () => {
+				if (this.#refusesKeyboard) {
+					this.#refusesKeyboard = false;
+					this.#host.keyboardRefused(this);
+				} else {
+					this.#host.focused(this);
+				}
+			},
 			found: (activeMatch, matches) => {
 				this.#host.send({
 					activeMatch,
@@ -418,11 +522,27 @@ export class DesktopWebPage {
 			this.#surface = new PageSurface(this.#window, this.#owner, {
 				session: pageSession(this.partition),
 			});
+			this.#operations.bind(this.#surface);
 			if (this.#place !== null) this.#surface.setBounds(this.#place.bounds);
 			this.#host.viewsChanged(this, false);
 		}
 		this.#started = true;
 		this.#surface.open(url);
+	}
+
+	/** Whether operations use the page, or used it a moment ago. */
+	get #operated(): boolean {
+		return this.#operating > 0 || this.#operatedTimer !== undefined;
+	}
+
+	/** The size the page has for operations until a window shows it: its place's, else the window's. */
+	#unshownSize(): { readonly height: number; readonly width: number } {
+		const [contentWidth = UNSHOWN_WIDTH, contentHeight = UNSHOWN_HEIGHT] =
+			this.#window.isDestroyed() ? [] : this.#window.getContentSize();
+		return {
+			height: this.#place?.bounds.height ?? contentHeight,
+			width: this.#place?.bounds.width ?? contentWidth,
+		};
 	}
 
 	#popupOpened(opener: PageSurface, guest: WebContents | undefined, url: string): WebContents {
@@ -450,9 +570,9 @@ export class DesktopWebPage {
 			return;
 		}
 		// A page may close itself while it has been at one address only; it shows why, and a reload
-		// opens it again. Electron ends its popups with it.
+		// opens it again. Electron ends its popups with it. One that unloads ends for good.
 		this.#dropPrompts(surface);
-		surface.showCard({ kind: 'closed' });
+		if (!this.#leaving) surface.showCard({ kind: 'closed' });
 		this.#host.viewsChanged(this, hadKeyboard);
 	}
 
@@ -534,12 +654,16 @@ export class DesktopWebPage {
 		const top = this.#top();
 		// A covered page shows until the document shows its still.
 		const uncovered = !this.#covered || this.#still?.shown === false;
+		const operated = this.#operated;
 		for (const surface of this.#surfaces()) {
 			const isTop = surface === top;
-			surface.setVisible(shown && isTop && surface.card === null && uncovered);
+			const visible = shown && isTop && surface.card === null && uncovered;
+			surface.setVisible(visible);
+			if (visible && surface === this.#surface) this.#operations.shown();
 			// What a popup covers keeps running as a page that shows, as Chrome's page behind a sign-in
-			// window does, so it answers the popup at once.
-			surface.setBackgroundThrottling(!shown || isTop);
+			// window does, so it answers the popup at once; so does a page operations use.
+			const used = operated && surface === this.#surface;
+			surface.setBackgroundThrottling(!used && (!shown || isTop));
 		}
 		const takesInput = this.takesInput;
 		if (takesInput === this.#tookInput) return;

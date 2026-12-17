@@ -364,10 +364,12 @@ export class PageSurface {
 				if (history.canGoForward()) history.goForward();
 				return;
 			case 'reload':
-				// Electron's way out of a page that stopped answering: end its process, then reload.
-				if (this.#card?.kind === 'unresponsive') {
+				// Electron's way out of a page that stopped answering: end its process, then reload it
+				// once it is gone, as a reload the ending process receives is lost with it.
+				if (this.#card?.kind === 'unresponsive' && !this.#restarting) {
 					this.#restarting = true;
 					this.#contents.forcefullyCrashRenderer();
+					return;
 				}
 				this.#contents.reload();
 				return;
@@ -573,6 +575,7 @@ export class PageSurface {
 			if (this.#ended) return;
 			if (this.#restarting) {
 				this.#restarting = false;
+				this.#contents.reload();
 				return;
 			}
 			this.#owner.recordEvent('warning', 'web-page-gone', { reason: details.reason });

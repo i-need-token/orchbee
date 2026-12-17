@@ -19,6 +19,12 @@ import {
 	type DesktopWebPageEntry,
 	type DesktopWebPageHost,
 } from './DesktopWebPage';
+import type {
+	PageHostReport,
+	PageOperation,
+	PageOperationOutcome,
+	PageOperator,
+} from './page-operations';
 import { clearPartition, pagePartition } from './page-partitions';
 
 type LayoutMessage = Extract<
@@ -33,11 +39,22 @@ type Key = Extract<
 
 /** How many downloads of this window's pages the document can still cancel or show. */
 const KEPT_DOWNLOADS = 64;
+/**
+ * How long a page that unloaded for the Server stays unloaded while its content stays as it was:
+ * the Server's change failed then, and the page loads again where the layout shows it.
+ */
+const UNLOADED_MILLISECONDS = 5_000;
 
 /** One document's web-pages port, open until that document ends or another attaches. */
 interface Attachment {
 	open: boolean;
 	readonly port: MessagePortMain;
+}
+
+/** A page that unloaded for the Server, until the Server's change shows in the catalog. */
+interface UnloadedPage {
+	readonly page: DesktopWebPage;
+	readonly timer: NodeJS.Timeout;
 }
 
 /** The place of a page's popup: the page's own, below the header the document draws over it. */
@@ -93,6 +110,10 @@ export class DesktopWebPages {
 	#stack: readonly DesktopWebPage[] = [];
 	#downloadIds = 0;
 	readonly #downloads = new Map<number, { readonly item: DownloadItem; readonly path: string }>();
+	readonly #unloaded = new Map<string, UnloadedPage>();
+	/** What the page host reported last of each content, and where its reports go. */
+	readonly #reported = new Map<string, string>();
+	#reportListener: ((report: PageHostReport) => void) | null = null;
 
 	constructor(window: BrowserWindow, recordEvent: DesktopDiagnosticRecorder) {
 		this.#window = window;
@@ -124,7 +145,19 @@ export class DesktopWebPages {
 				});
 				return true;
 			},
+			keyboardRefused: (page) => {
+				// The keyboard goes back where the person had it; a window they left gets theirs back
+				// when they return, as Electron hands the document the keyboard then.
+				if (this.#keyboard === page || this.#window.isDestroyed() || !this.#window.isFocused())
+					return;
+				const holder = this.#keyboard;
+				if (holder !== null && holder.takesInput) holder.focus();
+				else this.#returnKeyboard();
+			},
 			recordEvent,
+			reportChanged: (page) => {
+				if (this.#pages.get(page.contentId) === page) this.#report(page.contentId);
+			},
 			send: (message) => this.#send(message),
 			viewsChanged: (page, keyboardLeft) => this.#viewsChanged(page, keyboardLeft),
 		};
@@ -193,6 +226,58 @@ export class DesktopWebPages {
 	/** The window closed. */
 	dispose(): void {
 		this.release();
+	}
+
+	/**
+	 * Runs `operation` on the page of content `contentId` for `operator`, within `timeoutMs`; a page
+	 * no window showed yet loads for it where nobody sees it.
+	 */
+	operate(
+		contentId: string,
+		operator: PageOperator,
+		operation: PageOperation,
+		timeoutMs: number,
+	): Promise<PageOperationOutcome> {
+		const deadline = Date.now() + timeoutMs;
+		const entry = this.#catalog.get(contentId);
+		if (entry === undefined) {
+			return Promise.resolve({ kind: 'failed', reason: 'content-unavailable' });
+		}
+		this.#holdUnloaded(contentId, null);
+		const page = this.#pages.get(contentId) ?? this.#open(entry);
+		if (page === null) return Promise.resolve({ kind: 'failed', reason: 'unavailable' });
+		return page.operate(operator, operation, deadline);
+	}
+
+	/**
+	 * Runs the leave check of content `contentId`'s page, which the Server is about to close or load
+	 * again elsewhere, and unloads it, unless the page asks before it is left: then it stays, and
+	 * this answers false.
+	 */
+	async unload(contentId: string): Promise<boolean> {
+		const page = this.#pages.get(contentId);
+		if (page === undefined) return true;
+		const left = await page.unload();
+		if (!left || this.#pages.get(contentId) !== page) return left;
+		const address = page.address;
+		this.#close(page);
+		if (this.#catalog.has(contentId) && address !== undefined) {
+			this.#reopenAt.set(contentId, address);
+		}
+		this.#holdUnloaded(contentId, page);
+		this.#clearTemporaryPartitions();
+		this.#report(contentId);
+		return true;
+	}
+
+	/**
+	 * Sends `listener` what the page host reports of every content of the catalog now, then each
+	 * change of it; null stops the reports.
+	 */
+	followReports(listener: ((report: PageHostReport) => void) | null): void {
+		this.#reportListener = listener;
+		this.#reported.clear();
+		for (const contentId of this.#catalog.keys()) this.#report(contentId);
 	}
 
 	#receive(message: DesktopWebPagesRendererMessage): void {
@@ -277,11 +362,20 @@ export class DesktopWebPages {
 			this.#close(page);
 			if (entry !== undefined && address !== undefined) this.#reopenAt.set(contentId, address);
 		}
+		for (const [contentId, { page }] of this.#unloaded) {
+			// The Server's change for which the page unloaded arrived.
+			const entry = this.#catalog.get(contentId);
+			if (entry === undefined || !page.serves(entry)) this.#holdUnloaded(contentId, null);
+		}
 		for (const contentId of this.#reopenAt.keys()) {
 			if (!this.#catalog.has(contentId)) this.#reopenAt.delete(contentId);
 		}
+		for (const contentId of this.#reported.keys()) {
+			if (!this.#catalog.has(contentId)) this.#reported.delete(contentId);
+		}
 		this.#clearTemporaryPartitions();
 		this.#layout();
+		for (const contentId of this.#catalog.keys()) this.#report(contentId);
 	}
 
 	/** Places every page the layout shows, opening it first, hides the rest, and stacks them in order. */
@@ -291,7 +385,7 @@ export class DesktopWebPages {
 		const stack: DesktopWebPage[] = [];
 		for (const slot of this.#slots) {
 			const entry = this.#catalog.get(slot.contentId);
-			if (entry === undefined) continue;
+			if (entry === undefined || this.#unloaded.has(slot.contentId)) continue;
 			const page = this.#pages.get(slot.contentId) ?? this.#open(entry);
 			if (page === null) continue;
 			const bounds = windowBounds(slot.bounds, zoom);
@@ -350,14 +444,60 @@ export class DesktopWebPages {
 		this.#stack = this.#stack.filter((shown) => shown !== page);
 		if (this.#keyboardAtBlur === page) this.#keyboardAtBlur = null;
 		if (this.#keyboard === page) this.#returnKeyboard();
+		this.#report(page.contentId);
 	}
 
 	#closeAll(): void {
+		// The pages leave with the catalog, so none of them reports as not loaded.
+		this.#catalog = new Map();
+		this.#reported.clear();
 		// A map deleted from while it is iterated still visits every remaining entry.
 		for (const page of this.#pages.values()) this.#close(page);
-		this.#catalog = new Map();
+		for (const contentId of this.#unloaded.keys()) this.#holdUnloaded(contentId, null);
 		this.#reopenAt.clear();
 		this.#clearTemporaryPartitions();
+	}
+
+	/**
+	 * Keeps content `contentId` unloaded for a while after its page `page` unloaded, or lets the
+	 * layout load it again for null.
+	 */
+	#holdUnloaded(contentId: string, page: DesktopWebPage | null): void {
+		const held = this.#unloaded.get(contentId);
+		if (held !== undefined) {
+			clearTimeout(held.timer);
+			this.#unloaded.delete(contentId);
+		}
+		if (page === null) return;
+		const timer = setTimeout(() => {
+			if (this.#unloaded.get(contentId)?.timer !== timer) return;
+			this.#unloaded.delete(contentId);
+			this.#layout();
+		}, UNLOADED_MILLISECONDS);
+		this.#unloaded.set(contentId, { page, timer });
+	}
+
+	/** What the page host reports of content `contentId`: one without a page is not loaded. */
+	#hostReport(contentId: string): PageHostReport {
+		return (
+			this.#pages.get(contentId)?.hostReport() ?? {
+				confirmsLeaving: false,
+				contentId,
+				debugConnection: false,
+				state: { kind: 'placed' },
+			}
+		);
+	}
+
+	/** Tells the page host's listener what changed of content `contentId`, if anything did. */
+	#report(contentId: string): void {
+		const listener = this.#reportListener;
+		if (listener === null || !this.#catalog.has(contentId)) return;
+		const report = this.#hostReport(contentId);
+		const text = JSON.stringify(report);
+		if (this.#reported.get(contentId) === text) return;
+		this.#reported.set(contentId, text);
+		listener(report);
 	}
 
 	/** A Temporary instance keeps nothing once no content of the catalog and no page uses it. */
