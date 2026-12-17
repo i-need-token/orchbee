@@ -75,6 +75,7 @@ const RECORDED: &[(&str, &str)] = recorded![
     "draft-200-normal",
     "draft-80-full",
     "draft-80-normal",
+    "draft-folded-80-full",
     "draft-long-200-normal",
     "draft-long-48-full",
     "draft-long-80-full",

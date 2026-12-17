@@ -679,6 +679,36 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         );
     }
 
+    // Send a message agy folds into a mark that gives its size; a mark of another size stands for
+    // another text.
+    for (message, mark, other) in [
+        (
+            format!("{}\n", ["Say only ok."; 20].join("\n")),
+            "[Pasted text #1 +20 lines]",
+            "[Pasted text #1 +21 lines]",
+        ),
+        (
+            "Say only ok. ".repeat(90),
+            "[Pasted text #12 1170 chars]",
+            "[Pasted text #12 1171 chars]",
+        ),
+    ] {
+        let mut world = World::new(at("idle"));
+        let folded = world.screen("folded", with_draft(&at("idle").1, mark));
+        let working = world.screen("working", at("working").1);
+        world.key(0, paste(&message), folded);
+        world.key(folded, key(SendRegionKey::Enter), working);
+        world.intruder("another paste", with_draft(&at("idle").1, other));
+        add(
+            &format!("send {mark}"),
+            world,
+            Intent::Send {
+                text: message.clone(),
+            },
+            vec![paste(&message), key(SendRegionKey::Enter)],
+        );
+    }
+
     // Send while a turn runs, which queues the message.
     let mut world = World::new(at("working"));
     let pasted = world.screen(

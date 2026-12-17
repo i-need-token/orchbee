@@ -273,12 +273,28 @@ enum Held {
     Other,
 }
 
+/// Whether a row of the prompt box stands for the pasted `text`. agy folds a paste of many lines, or
+/// with a long one, into a mark that gives its size, counted without the line breaks at its end.
+fn folds(row: &str, text: &str) -> bool {
+    let text = text.trim_end_matches('\n');
+    row.strip_prefix("[Pasted text #")
+        .and_then(|mark| mark.strip_suffix(']'))
+        .and_then(|mark| mark.split_once(' '))
+        .is_some_and(|(_, size)| {
+            size == format!("+{} lines", text.split('\n').count())
+                || size == format!("{} chars", text.chars().count())
+        })
+}
+
 /// How much of `text` the prompt box of `main` holds. A box that scrolled shows only the text's
 /// last rows, and holds all of it once there are as many rows as the text takes.
 fn held(main: &Main, text: &str) -> Held {
     let Composer::Draft(draft) = &main.composer else {
         return Held::Nothing;
     };
+    if matches!(draft.rows.as_slice(), [row] if folds(row, text)) {
+        return Held::Whole;
+    }
     let (whole, shown) = (compact(text), compact(&draft.rows.join("\n")));
     let (all, part) = if draft.above == 0 {
         (whole == shown, whole.starts_with(&shown))
