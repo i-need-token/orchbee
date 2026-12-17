@@ -957,54 +957,61 @@ fn a_drag_starts_straight_from_another_areas_tab_row() {
     }
 }
 
-/// The fixture's Tab row in a layout that takes Tabs from other Areas, beside a sidebar row of
-/// another Workspace of its Session, and that row's first Area.
-fn sidebar_fixture() -> (PointerState, Port, ClientView, Rect, ClientContextLocation) {
+/// The fixture's Tab row in a layout that takes Tabs from other Areas, beside the sidebar rows of
+/// another Workspace of its Session, on row 10, and of its own Workspace, whose first Area is
+/// another one, on row 11; with the map and the other Workspace's first Area.
+fn sidebar_fixture() -> (
+    PointerState,
+    Port,
+    ClientView,
+    FrameHitMap,
+    ClientContextLocation,
+) {
     use crate::machine_picker::{Selection, SidebarWindow};
     use crate::startup_directory::ClientStartupTarget;
     use crate::tui_hit_map::{AreaDrops, HitRegion};
     use crate::workbench_projection::ClientContextTarget;
     let (mut pointer, port, view, mut map) = fixture(false);
-    let row = Rect::new(0, 10, 30, 1);
-    let area = WorkbenchTerminalContextId::parse(&format!("{:032x}", 61)).unwrap();
-    let target = ClientContextLocation::Workspace {
+    let location = |workspace: usize, area: usize| ClientContextLocation::Workspace {
         workspace_id: orchbee_workbench_protocol::WorkbenchWorkspaceId::parse(&format!(
-            "{:032x}",
-            60
+            "{workspace:032x}"
         ))
         .unwrap(),
-        terminal_context_id: area,
+        terminal_context_id: WorkbenchTerminalContextId::parse(&format!("{area:032x}")).unwrap(),
     };
-    map.regions.push(HitRegion {
-        layer: HitLayer::Chrome,
-        rect: row,
-        target: HitTarget::MachineWorkspaceRow {
-            selected: Selection {
-                machine: view.machines.current.clone(),
-                context: Some(ClientStartupTarget::Context(ClientContextTarget {
-                    session_id: port.source.drawn.source.session.clone(),
-                    location: target.clone(),
-                })),
+    let target = location(60, 61);
+    for (y, location) in [(10, target.clone()), (11, location(50, 51))] {
+        map.regions.push(HitRegion {
+            layer: HitLayer::Chrome,
+            rect: Rect::new(0, y, 30, 1),
+            target: HitTarget::MachineWorkspaceRow {
+                selected: Selection {
+                    machine: view.machines.current.clone(),
+                    context: Some(ClientStartupTarget::Context(ClientContextTarget {
+                        session_id: port.source.drawn.source.session.clone(),
+                        location,
+                    })),
+                },
+                window: SidebarWindow {
+                    top: 0,
+                    capacity: 10,
+                    total: 2,
+                    maximum: 10,
+                    insertion: None,
+                },
             },
-            window: SidebarWindow {
-                top: 0,
-                capacity: 10,
-                total: 2,
-                maximum: 10,
-                insertion: None,
-            },
-        },
-        interaction: None,
-        stratum: 0,
-    });
+            interaction: None,
+            stratum: 0,
+        });
+    }
     map.area_drops = Some(AreaDrops {
         areas: Vec::new(),
         own: port.source.drawn.location.terminal_context_id().cloned(),
         shown: None,
         stratum: 0,
     });
-    pointer.publish(map);
-    (pointer, port, view, row, target)
+    pointer.publish(map.clone());
+    (pointer, port, view, map, target)
 }
 
 /// Presses the second Tab and drags it onto `(x, y)` at `now`.
@@ -1017,6 +1024,17 @@ fn drag_tab_to(
 ) {
     send(pointer, port, view, MouseAction::Press, 12, 0);
     send(pointer, port, view, MouseAction::Motion, 16, 0);
+    move_to(pointer, port, view, (x, y), now);
+}
+
+/// Moves a held pointer onto `(x, y)` at `now`.
+fn move_to(
+    pointer: &mut PointerState,
+    port: &mut Port,
+    view: &mut ClientView,
+    (x, y): (u16, u16),
+    now: Instant,
+) {
     pointer.event(
         view,
         port,
@@ -1033,11 +1051,15 @@ fn drag_tab_to(
 
 #[test]
 fn a_rest_on_another_workspaces_row_shows_it_once_and_a_cancel_shows_the_first_again() {
-    let (mut pointer, mut port, mut view, row, target) = sidebar_fixture();
+    let (mut pointer, mut port, mut view, _, target) = sidebar_fixture();
     let rested = Instant::now();
     drag_tab_to(&mut pointer, &mut port, &mut view, (5, 10), rested);
     let preview = pointer.tab_drag_preview().unwrap().across.unwrap();
-    assert_eq!(preview.row, Some(row), "the row a release lands on");
+    assert_eq!(
+        preview.row,
+        Some(Rect::new(0, 10, 30, 1)),
+        "the row a release lands on"
+    );
 
     pointer.tick(
         &mut view,
@@ -1084,6 +1106,18 @@ fn a_rest_on_another_workspaces_row_shows_it_once_and_a_cancel_shows_the_first_a
 fn a_release_on_another_workspaces_row_moves_the_tab_to_the_end_of_its_first_area() {
     let (mut pointer, mut port, mut view, _, target) = sidebar_fixture();
     drag_tab_to(&mut pointer, &mut port, &mut view, (5, 10), Instant::now());
+    move_to(&mut pointer, &mut port, &mut view, (5, 11), Instant::now());
+    assert!(
+        pointer
+            .tab_drag_preview()
+            .unwrap()
+            .across
+            .unwrap()
+            .row
+            .is_none(),
+        "its own Workspace's row takes nothing"
+    );
+    move_to(&mut pointer, &mut port, &mut view, (5, 10), Instant::now());
     send(
         &mut pointer,
         &mut port,
@@ -1103,4 +1137,35 @@ fn a_release_on_another_workspaces_row_moves_the_tab_to_the_end_of_its_first_are
         )]
     );
     assert!(port.shows.is_empty() && port.writes.is_empty());
+}
+
+#[test]
+fn a_rest_on_its_own_workspaces_row_shows_the_area_it_started_in_and_the_drag_goes_on_as_it_began()
+{
+    let (mut pointer, mut port, mut view, map, target) = sidebar_fixture();
+    let rested = Instant::now();
+    drag_tab_to(&mut pointer, &mut port, &mut view, (5, 10), rested);
+    pointer.tick(
+        &mut view,
+        &mut port,
+        rested + Duration::from_millis(600),
+        None,
+    );
+    assert!(pointer.content_drag_captured() && !pointer.tab_drag_captured());
+
+    let back = rested + Duration::from_millis(700);
+    move_to(&mut pointer, &mut port, &mut view, (5, 11), back);
+    pointer.tick(
+        &mut view,
+        &mut port,
+        back + Duration::from_millis(600),
+        None,
+    );
+    assert_eq!(
+        port.shows,
+        [target, port.source.drawn.location.clone()],
+        "the very Area it started in, not its Workspace's first"
+    );
+    pointer.publish(map);
+    assert!(pointer.tab_drag_captured() && !pointer.content_drag_captured());
 }

@@ -111,8 +111,13 @@ impl Landing {
 
 pub(super) struct CarriedDrag {
     carry: Carry,
+    /// The drag as it began, which goes on once a rest has shown again the Area it started in
+    /// and a frame paints that Area as its press found it.
+    home: Box<Gesture>,
     /// The Workspace the last rest showed, where what the drag carries lands.
     shown: WorkbenchWorkspaceId,
+    /// The last rest showed again the Area the drag started in.
+    returning: bool,
     at: (u16, u16),
     landing: Landing,
     /// The landing was found in the frame published last.
@@ -547,6 +552,16 @@ impl PointerState {
         }
         if let Gesture::Carried(drag) = &mut self.gesture {
             drag.resolved = false;
+            // Back in the Area it started in, painted as its press found it, the drag goes on as it
+            // began, every place it could take there taking it again.
+            let home = match &*drag.home {
+                Gesture::Tab(home) => drag.returning && home.painted_in(map),
+                Gesture::ContentDrag(home) => drag.returning && home.painted_in(map),
+                _ => false,
+            };
+            if home && let Some(drag) = self.take_carried() {
+                self.gesture = *drag.home;
+            }
         }
     }
 
@@ -635,7 +650,6 @@ impl PointerState {
             rest.done = true;
             return false;
         }
-        let location = rest.target.clone();
         let carry = match &self.gesture {
             Gesture::Tab(drag) => {
                 let current = port.tab_drag_source();
@@ -648,9 +662,18 @@ impl PointerState {
             }
             _ => None,
         };
-        if carry.is_none() && !matches!(self.gesture, Gesture::Carried(_)) {
-            return false;
-        }
+        // A rest on the Workspace the drag started in shows again the very Area it started in.
+        let origin = match (&self.gesture, &carry) {
+            (Gesture::Carried(drag), _) => &drag.carry.origin,
+            (_, Some(carry)) => &carry.origin,
+            (_, None) => return false,
+        };
+        let returning = workspace(origin) == Some(&target);
+        let location = if returning {
+            origin.clone()
+        } else {
+            rest.target.clone()
+        };
         // A window busy with another change refuses; the rest asks again on the next tick.
         if port
             .surface_action(SurfaceAction::DragShow(&location))
@@ -664,13 +687,17 @@ impl PointerState {
         match (&mut self.gesture, carry) {
             (Gesture::Carried(drag), _) => {
                 drag.shown = target;
+                drag.returning = returning;
                 drag.landing = Landing::nowhere();
                 drag.resolved = false;
             }
             (_, Some(carry)) => {
+                let home = std::mem::replace(&mut self.gesture, Gesture::Idle);
                 self.gesture = Gesture::Carried(CarriedDrag {
                     carry,
+                    home: Box::new(home),
                     shown: target,
+                    returning: false,
                     at,
                     landing: Landing::nowhere(),
                     resolved: false,

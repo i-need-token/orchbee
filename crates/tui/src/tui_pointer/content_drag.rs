@@ -420,7 +420,8 @@ impl ContentDrag {
     }
 
     /// Whether `map` paints the title and the places for drops as the press found them.
-    fn painted_in(&self, map: &FrameHitMap) -> bool {
+    /// Whether `map` paints the drag's title, its places and its Tab row as its press found them.
+    pub(super) fn painted_in(&self, map: &FrameHitMap) -> bool {
         map.drag_subject_cells(&self.subject) == self.pressed
             && map.drop_zones() == self.zones.as_ref()
             && self
