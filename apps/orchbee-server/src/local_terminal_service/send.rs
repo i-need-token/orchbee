@@ -73,6 +73,7 @@ impl LocalTerminalService {
             // A Client's send refutes a pending resume or start line of the terminal it reaches.
             self.note_client_input(*target);
             self.note_agent_start_input(*target);
+            self.note_interface_input(*target);
             true
         })
     }

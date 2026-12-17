@@ -396,6 +396,7 @@ pub(super) fn execute<'service>(
         {
             service.note_client_input(controller.target);
             service.note_agent_start_input(controller.target);
+            service.note_interface_input(controller.target);
         }
         request_id
     };
