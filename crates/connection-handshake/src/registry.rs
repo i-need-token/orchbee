@@ -284,7 +284,8 @@ pub const RECONNECT: &str = "reconnect";
 pub const WORKBENCH_AREAS: &str = "workbench-areas";
 
 /// The `client-server` capability of a Client that reads web pages: Panels' `web` contents and the
-/// Session's browser profiles, with the commands over them. A Server shows a Client that lists
+/// Session's browser profiles, with the commands over them, and the `checked-paste` semantic input
+/// that carries a reference to a page's element. A Server shows a Client that lists
 /// `workbench-areas` without it each Workspace without its pages, leaving out the Panels, Tabs and
 /// Areas of Tabs only they filled, and refuses that Client's closes of what holds a page. Release
 /// builds offer it only once `orchbee-local-runtime`'s `web_pages_live` says so, which

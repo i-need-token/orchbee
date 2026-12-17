@@ -223,7 +223,10 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 * on request, as its handshake answer lists `worktree-branch-removal`.
 	 */
 	readonly worktreeRemovalFacts?: boolean | undefined;
-	/** Whether the Session serves web pages, as its handshake answer lists `workbench-web-pages`. */
+	/**
+	 * Whether the Session serves web pages, as its handshake answer lists `workbench-web-pages`, and
+	 * with them the checked paste that carries a page's text into an Agent at work.
+	 */
 	readonly webPageCommands?: boolean | undefined;
 	/**
 	 * Whether the Session's Server answers Agent confirmations, as its handshake answer lists
@@ -716,6 +719,7 @@ export function createServerWorkbenchRuntime({
 			// pasted images itself, such as an Orchbee TUI reached over ssh, gets them wherever it runs.
 			if (findServerPresentationMachine(session.snapshot, presentationId) !== null) {
 				return {
+					checkedPastes: webPageCommands,
 					copiedFilePaths: false,
 					imageKey: 'control+v',
 					imagePasteEvents: terminalFileTransfer,
@@ -724,6 +728,7 @@ export function createServerWorkbenchRuntime({
 			}
 			const agent = agentObservationSource.getSnapshot().presentations.get(presentationId)?.agent;
 			return {
+				checkedPastes: webPageCommands,
 				copiedFilePaths: true,
 				imageKey: agentImagePasteKey(agent, system),
 				imagePasteEvents: terminalFileTransfer,

@@ -84,6 +84,12 @@ export type ProjectedTerminalFileOpener = (
 ) => Promise<ProjectedTerminalSideEffectResult>;
 
 /**
+ * Pastes a text only while the terminal's program has bracketed paste on, as its Host decides when
+ * the text arrives; settles false when nothing was typed.
+ */
+export type ProjectedTerminalBracketedPaste = (text: string) => Promise<boolean>;
+
+/**
  * How a window that shows pages opens the web addresses a terminal shows: the main way, as a
  * `Ctrl`/`Cmd`+click does, or the other way, as the second item of the link's bar does.
  */
@@ -111,6 +117,8 @@ export interface RegisterProjectedTerminalActionsOptions {
 	readonly findController: TerminalFindController;
 	/** Opens a link's file target; without it the target goes to the attachment's broker. */
 	readonly openFile?: ProjectedTerminalFileOpener;
+	/** Pastes a text only as one bracketed paste; without it such a text is not typed. */
+	readonly pasteBracketed?: ProjectedTerminalBracketedPaste;
 	readonly platformEffects?: ProjectedTerminalPlatformEffects;
 	readonly scope: ActionScope;
 	readonly terminal: ProjectedTerminalActionTarget;
@@ -132,6 +140,7 @@ export function registerProjectedTerminalActions({
 	conditions = UNKNOWN_PROJECTED_TERMINAL_ACTION_CONDITIONS,
 	findController,
 	openFile,
+	pasteBracketed,
 	platformEffects = {},
 	scope,
 	terminal,
@@ -405,7 +414,17 @@ export function registerProjectedTerminalActions({
 					execute: async (context, input) => {
 						// The keyboard goes where the text goes, as it goes with a drop.
 						terminal.focus();
-						return settlePaste(context, await terminal.paste(input.text, 'api'));
+						if (input.bracketed !== true) {
+							return settlePaste(context, await terminal.paste(input.text, 'api'));
+						}
+						// The input comes back into view, as it does for an ordinary paste. Where this one is
+						// refused, none goes in its place: the program could read that one as keys.
+						terminal.scrollToBottom();
+						if (pasteBracketed === undefined || !(await pasteBracketed(input.text))) {
+							return { code: 'paste-refused', kind: 'blocked' };
+						}
+						context.markCommitted();
+						return { kind: 'completed' };
 					},
 				},
 				id: PROJECTED_TERMINAL_ACTION_IDS.insertText,

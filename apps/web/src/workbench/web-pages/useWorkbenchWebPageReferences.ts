@@ -35,7 +35,10 @@ import type {
 } from '../types/workbench-web-pages';
 import { findWorkbenchWebPage } from './findWorkbenchWebPage';
 import { formatWebPageReference } from './formatWebPageReference';
-import { registerWebPageReferenceActions } from './registerWebPageReferenceActions';
+import {
+	registerWebPageReferenceActions,
+	type WebPageReferenceWay,
+} from './registerWebPageReferenceActions';
 import type { WorkbenchWebPeekView } from './useWorkbenchWebPeek';
 import { webPageProfileName } from './webPageProfileName';
 
@@ -43,7 +46,7 @@ interface UseWorkbenchWebPageReferencesOptions {
 	readonly actionRuntime: ActionRuntime;
 	/** Each Workspace's Agents, as the Sidebar's rows name them. */
 	readonly agentOverviews: readonly WorkbenchWorkspaceAgentOverviewView[];
-	/** The Server's Agent observations, which say whether an Agent waits at its input. */
+	/** The Server's Agent observations, which say whether an Agent takes a reference. */
 	readonly agentSource: WorkbenchAgentSource | undefined;
 	readonly machineMarks: WorkbenchMachineMarks | null;
 	readonly navigateAgent: (input: WorkbenchAgentNavigationInput) => void;
@@ -66,8 +69,8 @@ interface UseWorkbenchWebPageReferencesOptions {
 interface WebPageReferenceRefusal {
 	readonly agent: string;
 	readonly contentId: string;
-	/** Whether the Agent did not wait at its input, rather than the reference failing to go. */
-	readonly notAtInput: boolean;
+	/** Whether the Agent did not take it, rather than the reference failing to reach it. */
+	readonly notTaken: boolean;
 	/** What is copied, made while the window held the page, which may close before the person copies. */
 	readonly reference: string;
 }
@@ -86,8 +89,20 @@ interface WorkbenchWebPageReferencesView {
 	readonly references: WorkbenchWebPageReferences;
 }
 
-/** The only states that say an Agent waits at its input, where a reference may go. */
-const AT_INPUT: ReadonlySet<WorkbenchAgentState> = new Set(['done', 'idle']);
+/**
+ * How an Agent takes a reference in each state: one that waits at its input, and one at work or
+ * after an error, which may ask something any moment. One that asks, or whose screen says nothing
+ * yet, takes none.
+ */
+const WAYS: Readonly<Record<WorkbenchAgentState, WebPageReferenceWay | null>> = {
+	blocked: null,
+	done: 'paste',
+	error: 'bracketed-paste',
+	idle: 'paste',
+	opening: null,
+	unknown: null,
+	working: 'bracketed-paste',
+};
 /** How many Agents the window remembers having used, the latest first. */
 const RECENT_CAPACITY = 32;
 /** Where the status line shows an offer, whose own buttons do not end it. */
@@ -121,11 +136,11 @@ function agentLabel(
 /**
  * Where references to the elements the person picks in pages go: Send Reference and Copy Reference,
  * and the shown Workspace's Agents they go to, the ones this window used last first, each named as
- * its Sidebar row names it, ready only while it waits at its input. A reference names its page by
- * its handle and its address, with the machine its address bar names and the profile the page uses
- * but Default. One copied has no element number, which only the Agent it was made for resolves. A
- * reference that did not go stays offered for copying on the status line until the next press or key
- * elsewhere.
+ * its Sidebar row names it, ready unless it asks something or its state can't be told. A reference
+ * names its page by its handle and its address, with the machine its address bar names and the
+ * profile the page uses but Default. One copied has no element number, which only the Agent it was
+ * made for resolves. A reference that did not go stays offered for copying on the status line until
+ * the next press or key elsewhere.
  */
 export function useWorkbenchWebPageReferences({
 	actionRuntime,
@@ -171,7 +186,7 @@ export function useWorkbenchWebPageReferences({
 			return {
 				label: agentLabel(row, machineMarks),
 				presentationId: row.presentationId,
-				ready: state !== undefined && AT_INPUT.has(state),
+				ready: state !== undefined && WAYS[state] !== null,
 				status: row.status,
 			};
 		});
@@ -193,11 +208,11 @@ export function useWorkbenchWebPageReferences({
 		const location = runtime.getSnapshot().activeLocation;
 		return location.kind === 'workspace' ? location.workspaceId : null;
 	};
-	const waiting = useMemoizedFn((presentationId: string): boolean => {
+	const way = useMemoizedFn((presentationId: string): WebPageReferenceWay | null => {
 		const destination = findWorkbenchAgentDestination(runtime, presentationId);
-		if (destination === null || destination.workspaceId !== shownWorkspace()) return false;
+		if (destination === null || destination.workspaceId !== shownWorkspace()) return null;
 		const state = agentSource?.getSnapshot().presentations.get(presentationId)?.state;
-		return state !== undefined && AT_INPUT.has(state);
+		return state === undefined ? null : WAYS[state];
 	});
 	const show = useMemoizedFn((presentationId: string): boolean => {
 		const destination = findWorkbenchAgentDestination(runtime, presentationId);
@@ -257,13 +272,13 @@ export function useWorkbenchWebPageReferences({
 			scope,
 			show,
 			typedRuntime,
-			waiting,
+			way,
 			webPages,
 		});
 		return () => {
 			for (const registration of registrations) registration.dispose();
 		};
-	}, [actionRuntime, format, holds, inPeek, scope, show, typedRuntime, waiting, webPages]);
+	}, [actionRuntime, format, holds, inPeek, scope, show, typedRuntime, way, webPages]);
 
 	const [refusal, setRefusal] = React.useState<WebPageReferenceRefusal | null>(null);
 	// The offer lasts until the next press or key anywhere but on it.
@@ -316,11 +331,11 @@ export function useWorkbenchWebPageReferences({
 			) {
 				return false;
 			}
-			const notAtInput =
+			const notTaken =
 				result.kind === 'blocked' &&
-				(result.code === 'action-unavailable' || result.code === 'agent-not-at-input');
+				(result.code === 'action-unavailable' || result.code === 'reference-not-taken');
 			if (reference !== null) {
-				setRefusal({ agent: agent.label, contentId, notAtInput, reference });
+				setRefusal({ agent: agent.label, contentId, notTaken, reference });
 			}
 			return false;
 		},
@@ -349,8 +364,8 @@ export function useWorkbenchWebPageReferences({
 							}
 						},
 						message: intl.formatMessage(
-							refusal.notAtInput
-								? webPageMessages.referenceNotAtInput
+							refusal.notTaken
+								? webPageMessages.referenceNotTaken
 								: webPageMessages.referenceSendFailed,
 							{ agent: refusal.agent },
 						),

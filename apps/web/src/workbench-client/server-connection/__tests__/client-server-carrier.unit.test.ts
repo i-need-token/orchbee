@@ -256,6 +256,11 @@ describe('Client-Server carrier binding', () => {
 			requestId: ID,
 		},
 		{
+			action: { ...ids, inputKind: 'checked-paste', kind: 'semantic-input', payload: '00ff' },
+			kind: 'terminal.control',
+			requestId: ID,
+		},
+		{
 			action: { ...ids, geometry, kind: 'resize' },
 			kind: 'terminal.control',
 			requestId: ID,

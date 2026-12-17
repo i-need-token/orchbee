@@ -470,6 +470,34 @@ describe('registerProjectedTerminalActions', () => {
 		runtime.dispose();
 	});
 
+	// The text may be a page's, which the program would read as keys if it went as an ordinary paste.
+	it('types a text only one bracketed paste may carry no other way', async () => {
+		const runtime = new ActionRuntime();
+		const scope = runtime.createScope('terminal.projected');
+		const terminal = terminalTarget();
+		const registrations = registerProjectedTerminalActions({
+			findController: new TerminalFindController({
+				clearSearch: vi.fn<() => void>(),
+				updateSearch: vi.fn<(query: string, options: TerminalSearchOptions) => void>(),
+			}),
+			pasteBracketed: async () => false,
+			scope,
+			terminal,
+			typedRuntime: createTypedActionRuntime<ProjectedTerminalActionCatalog>(runtime),
+		});
+
+		await expect(
+			runtime.execute(
+				PROJECTED_TERMINAL_ACTION_IDS.insertText,
+				{ bracketed: true, text: 'a reference' },
+				{ scope, source: 'menu' },
+			).completion,
+		).resolves.toEqual({ code: 'paste-refused', kind: 'blocked' });
+		expect(terminal.paste).not.toHaveBeenCalled();
+		for (const registration of registrations) registration.dispose();
+		runtime.dispose();
+	});
+
 	it('projects every bounded history scroll intent and disables them outside the primary screen', async () => {
 		const runtime = new ActionRuntime();
 		const scope = runtime.createScope('terminal.projected');

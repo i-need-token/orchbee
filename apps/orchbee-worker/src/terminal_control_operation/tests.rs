@@ -1,6 +1,6 @@
 use super::{AttachmentId, InputMessage, NonZeroU64, controlled_semantic_input};
 use orchbee_capability_node_protocol::{SemanticInput, SemanticInputKind};
-use orchbee_terminal_protocol::{FocusInput, TextInput, encode_input_message};
+use orchbee_terminal_protocol::{FocusInput, PasteInput, TextInput, encode_input_message};
 
 #[test]
 fn semantic_input_takes_its_authority_from_the_grant_not_the_client()
@@ -51,5 +51,27 @@ fn semantic_input_takes_its_authority_from_the_grant_not_the_client()
             focused: true,
         })),
     );
+    // A checked paste keeps the mode it counts on, which the Host refuses it by.
+    for bracketed in [true, false] {
+        let paste = encode_input_message(&InputMessage::PasteInput(PasteInput {
+            attachment_id: AttachmentId::from_bytes([9; 16])?,
+            bracketed,
+            capability_revision: revision,
+            text: "pasted".to_owned(),
+        }))?;
+        assert_eq!(
+            controlled_semantic_input(
+                &SemanticInput::new(SemanticInputKind::CheckedPaste, paste.payload)?,
+                grant,
+                revision,
+            ),
+            Some(InputMessage::PasteInput(PasteInput {
+                attachment_id: grant,
+                bracketed,
+                capability_revision: revision,
+                text: "pasted".to_owned(),
+            })),
+        );
+    }
     Ok(())
 }

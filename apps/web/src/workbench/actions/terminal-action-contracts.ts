@@ -74,6 +74,12 @@ export interface WorkbenchTerminalPathsInput {
 
 /** Text to type into a terminal's input as a paste of it, which presses no key of its own. */
 export interface WorkbenchTerminalTextInput {
+	/**
+	 * Types the text only while the program there takes it as one bracketed paste, as the terminal's
+	 * Host decides when the text arrives, so that no key of it can answer a question; else nothing is
+	 * typed, and the Action is blocked with `paste-refused`.
+	 */
+	readonly bracketed?: true | undefined;
 	readonly text: string;
 }
 

@@ -1,0 +1,10 @@
+{
+	"contractVersion": 1,
+	"validMessages": [
+		{
+			"direction": "client-to-server",
+			"name": "control-semantic-input-checked-paste",
+			"payload": "{\"kind\":\"terminal.control\",\"protocolVersion\":1,\"requestId\":\"11111111111111111111111111111111\",\"action\":{\"kind\":\"semantic-input\",\"attachmentId\":\"33333333333333333333333333333333\",\"controllerId\":\"22222222222222222222222222222222\",\"sequence\":\"7\",\"inputKind\":\"checked-paste\",\"payload\":\"222222222222222222222222222222220700000000000000010000000d0000006c696e6520310a6c696e652032\"}}"
+		}
+	]
+}

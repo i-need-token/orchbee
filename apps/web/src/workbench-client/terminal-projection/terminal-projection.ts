@@ -68,6 +68,13 @@ export interface ProjectedTerminalTransport {
 	pasteFile?:
 		| ((path: string, mediaType: ProjectedTerminalPasteFileMediaType) => Promise<boolean>)
 		| undefined;
+	/**
+	 * Present where the Server can have the terminal's Host check a paste. Pastes `text`, in order
+	 * behind the input before it, only while the program there has bracketed paste on as its Host
+	 * knows it, so the text arrives as one paste or not at all. Settles `false` when nothing was
+	 * typed, which the caller then says.
+	 */
+	pasteBracketed?: ((text: string) => Promise<boolean>) | undefined;
 }
 
 export interface TerminalProjection {

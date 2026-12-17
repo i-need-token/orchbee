@@ -119,7 +119,7 @@ export const webPageMessages = defineMessages({
 	referenceCopyFailed: message('webPages.reference.copyFailed'),
 	referenceCopyOnly: message('webPages.reference.copyOnly'),
 	referenceElement: message('webPages.reference.element'),
-	referenceNotAtInput: message('webPages.reference.notAtInput'),
+	referenceNotTaken: message('webPages.reference.notTaken'),
 	referenceSend: message('webPages.reference.send'),
 	referenceSendFailed: message('webPages.reference.sendFailed'),
 	referenceSendTo: message('webPages.reference.sendTo'),

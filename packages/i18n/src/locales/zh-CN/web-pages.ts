@@ -120,7 +120,7 @@ export const zhCNWebPagesMessages = {
 	'webPages.reference.copyFailed': '无法复制引用',
 	'webPages.reference.copyOnly': '只复制引用',
 	'webPages.reference.element': '{role}{named, select, true {「{name}」} other {}}({path})',
-	'webPages.reference.notAtInput': '{agent} 没有停在输入框上，引用没有发出。',
+	'webPages.reference.notTaken': '{agent} 现在接收不了文字，引用没有发出。',
 	'webPages.reference.send': '发送引用',
 	'webPages.reference.sendFailed': '无法把引用发给 {agent}。',
 	'webPages.reference.sendTo': '发给',

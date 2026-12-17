@@ -43,7 +43,7 @@ function focusedElement(): HTMLElement | null {
  * The address bar's Pick Element, offered while the shown Workspace has an Agent: a press has the
  * person pick an element of the page, where Desktop highlights what the pointer or `Tab` reaches, and
  * a second press or `Esc` ends the pick. A picked element opens Send to under the button, which lists
- * the Workspace's Agents, the ones used last first, those not waiting at their input unavailable with
+ * the Workspace's Agents, the ones used last first, those that take no reference now unavailable with
  * their state, then Copy Reference Only. A reference sent gives the Agent's terminal the keyboard;
  * a pick or menu that ends otherwise gives it back to where it was before the pick, unless a press
  * placed it elsewhere meanwhile.

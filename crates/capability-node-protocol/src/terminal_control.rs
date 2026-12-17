@@ -101,6 +101,8 @@ pub const MAXIMUM_SEMANTIC_INPUT_BYTES: usize = 16 * 1024;
 /// The Host semantic input record a `SemanticInput` action carries.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SemanticInputKind {
+    /// A paste the Host types only in the bracketed-paste mode it names.
+    CheckedPaste,
     Focus,
     Key,
     Mouse,

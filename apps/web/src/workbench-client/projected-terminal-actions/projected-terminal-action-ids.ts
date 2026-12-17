@@ -138,9 +138,10 @@ export const projectedTerminalTextActionInput: ActionInputValidation<WorkbenchTe
 	name: 'terminal-text',
 	parse(input) {
 		const text = isRecord(input) ? boundedString(input['text']) : null;
-		return text === null
+		const bracketed = isRecord(input) ? input['bracketed'] : undefined;
+		return text === null || (bracketed !== undefined && bracketed !== true)
 			? { code: 'invalid-terminal-text', success: false }
-			: { data: { text }, success: true };
+			: { data: { bracketed, text }, success: true };
 	},
 };
 

@@ -29,6 +29,13 @@ fn control_wire_preserves_scope_bytes_and_every_action_and_outcome() -> TestResu
                 vec![0x1b; orchbee_capability_node_protocol::MAXIMUM_SEMANTIC_INPUT_BYTES],
             )?,
         },
+        TerminalControlAction::SemanticInput {
+            sequence: NonZeroU64::MIN,
+            input: orchbee_capability_node_protocol::SemanticInput::new(
+                orchbee_capability_node_protocol::SemanticInputKind::CheckedPaste,
+                vec![1],
+            )?,
+        },
         TerminalControlAction::Resize {
             sequence: NonZeroU64::MIN,
             geometry,
