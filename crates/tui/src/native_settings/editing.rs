@@ -2,11 +2,11 @@
 //! Server applies at once; the launch-profile editor applies its catalog when it closes.
 use super::{
     AdjustmentStep, Category, Choice, ChoicePicker, Control, Edit, Editor, Page, Pane, Row, State,
-    Submission, Token, changes::Change, values,
+    Submission, Token, changes::Change, rows::KeyControl, values,
 };
 use crate::terminal_text::line_editor::{LengthLimit, LineEditor};
 use orchbee_workbench_protocol::{
-    SettingChange, SettingPath, SettingValue, UserLaunchField, UserSettingsValues,
+    SettingChange, SettingPath, SettingScalar, SettingValue, UserLaunchField, UserSettingsValues,
 };
 
 impl Editor {
@@ -104,6 +104,11 @@ impl Editor {
                         values::add_profile(page, entry.shell());
                         self.redraw();
                         return None;
+                    }
+                    if let Choice::OpenLinks(opening) = picker.candidate() {
+                        self.redraw();
+                        let spelling = opening.spelling().to_owned();
+                        return self.commit_key(picker.row, Some(SettingScalar::Text(spelling)));
                     }
                     let mut requested = page.values.clone();
                     picker.candidate().apply(&mut requested);
@@ -382,6 +387,10 @@ impl Editor {
                     values::activate(page);
                 }
             }
+            _ if matches!(row.key_control(), Some(KeyControl::Flag { .. })) => {
+                let on = page.checked(row).unwrap_or_default();
+                return self.commit_key(row, Some(SettingScalar::Boolean(!on)));
+            }
             _ => {
                 if let Some(picker) = page
                     .choice(row)
@@ -457,23 +466,38 @@ impl Editor {
 
     /// Asks for a text key's new value; an empty text restores its default.
     fn commit_text(&mut self, row: Row, value: String) -> Option<Submission> {
-        let State::Open(page) = &mut self.state else {
+        let State::Open(page) = &self.state else {
             return None;
         };
-        let key = SettingPath::parse(row.text_key()?).ok()?;
         if page.text_value(row).unwrap_or_default() == value {
             return None;
         }
-        let (change, text) = if value.is_empty() {
-            (SettingChange::Restore { key }, None)
-        } else {
-            (
-                SettingChange::Set {
-                    key,
-                    value: SettingValue::Text(value.clone()),
+        self.commit_key(
+            row,
+            (!value.is_empty()).then_some(SettingScalar::Text(value)),
+        )
+    }
+
+    /// Asks for a new value of the key a row edits that the common values do not carry; `None`
+    /// restores its default.
+    fn commit_key(&mut self, row: Row, value: Option<SettingScalar>) -> Option<Submission> {
+        let State::Open(page) = &mut self.state else {
+            return None;
+        };
+        let key = SettingPath::parse(row.key()?).ok()?;
+        if page.key_value(row) == value.as_ref() {
+            return None;
+        }
+        let change = match value.clone() {
+            None => SettingChange::Restore { key },
+            Some(scalar) => SettingChange::Set {
+                key,
+                value: match scalar {
+                    SettingScalar::Boolean(on) => SettingValue::Boolean(on),
+                    SettingScalar::Integer(number) => SettingValue::Integer(number),
+                    SettingScalar::Text(text) => SettingValue::Text(text),
                 },
-                Some(value),
-            )
+            },
         };
         let mut changes = vec![change];
         // The earlier key the row replaces goes with any edit, so the file keeps one of them.
@@ -483,7 +507,7 @@ impl Editor {
         {
             changes.push(SettingChange::Restore { key });
         }
-        let change = Change::new(row, changes, Some(text), &page.values, &page.values);
+        let change = Change::new(row, changes, Some(value), &page.values, &page.values);
         self.queue(change)
     }
 
@@ -502,9 +526,9 @@ impl Editor {
             return None;
         }
         page.row = row;
-        let text = row.text_key().map(|_| None);
+        let value = row.key().map(|_| None);
         let restored = page.restored_values(row);
-        let change = Change::new(row, changes, text, &page.values, &restored);
+        let change = Change::new(row, changes, value, &page.values, &restored);
         self.queue(change)
     }
 

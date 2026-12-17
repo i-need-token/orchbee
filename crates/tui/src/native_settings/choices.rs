@@ -1,6 +1,7 @@
 //! Finite choices: a list's provisional candidate previews; accepting it applies the value.
 use super::rows::ColorTheme;
 use super::{AppearancePreview, Row};
+use crate::link_opening::LinkOpening;
 use orchbee_color_themes::Polarity;
 use orchbee_user_settings::installed_shells::InstalledShell;
 use orchbee_workbench_protocol::{
@@ -28,6 +29,8 @@ pub enum Choice {
     /// Whether a saved machine is kept on this computer's version, which its page sets in the
     /// machine catalog, not in settings.
     MachineUpdates(crate::machine_updates::RemoteInstall),
+    /// Where a clicked web address in a terminal opens, a key the common values do not carry.
+    OpenLinks(LinkOpening),
 }
 
 /// What Add profile adds: a shell installed here, or a system-shell profile to fill in.
@@ -134,6 +137,11 @@ impl Choice {
                 Self::CompletionReminders(CompletionReminderMode::Unfocused),
                 Self::CompletionReminders(CompletionReminderMode::Always),
             ],
+            Row::OpenLinks => &[
+                Self::OpenLinks(LinkOpening::Orchbee),
+                Self::OpenLinks(LinkOpening::LocalInOrchbee),
+                Self::OpenLinks(LinkOpening::SystemBrowser),
+            ],
             _ => &[],
         }
     }
@@ -185,7 +193,8 @@ impl Choice {
             Self::NewProfile(_)
             | Self::MachineColor(_)
             | Self::MachineCustomColor
-            | Self::MachineUpdates(_) => {}
+            | Self::MachineUpdates(_)
+            | Self::OpenLinks(_) => {}
         }
     }
 
@@ -214,7 +223,8 @@ impl Choice {
             | Self::NewProfile(_)
             | Self::MachineColor(_)
             | Self::MachineCustomColor
-            | Self::MachineUpdates(_) => {}
+            | Self::MachineUpdates(_)
+            | Self::OpenLinks(_) => {}
         }
     }
 }

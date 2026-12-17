@@ -22,6 +22,8 @@ pub(crate) enum SettingsChoice {
     MachineCustomColor,
     /// A saved machine's Updates value.
     MachineUpdates(crate::machine_updates::RemoteInstall),
+    /// Where a clicked web address in a terminal opens.
+    OpenLinks(crate::link_opening::LinkOpening),
 }
 
 /// A settings file the page cannot use, for its file line; the path is the Server's spelling.

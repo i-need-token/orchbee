@@ -132,7 +132,7 @@ fn primary_label(page: PageView<'_>, row: Row) -> SettingsHintLabel {
         Row::LaunchProfiles | Row::AgentLaunchProvider(_) | Row::AddMachine | Row::Machine(_) => {
             SettingsHintLabel::Open
         }
-        Row::MachineColor | Row::MachineUpdates => SettingsHintLabel::Change,
+        Row::MachineColor | Row::MachineUpdates | Row::OpenLinks => SettingsHintLabel::Change,
         Row::Back => SettingsHintLabel::Back,
         Row::ThemeOption(_) => SettingsHintLabel::Select,
         Row::Updates if page.about().update().is_some() => SettingsHintLabel::Update,

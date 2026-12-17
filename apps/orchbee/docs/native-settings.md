@@ -29,7 +29,10 @@ its slice 1 switch, and a search lists it alone. Agents holds the Allow routine 
 described heading, one switch for each Agent type the Server can answer for
 (`agents.auto_allow.<agent>`), each only while the Server publishes its key, which an older
 Session's Server does not, and the group only with one, and a closing line inside the frame that asks for more Agents in a
-GitHub issue. The page's last line names More options in `config.toml` and
+GitHub issue. Agents' Web pages group holds the Allow Agents to use web pages switch
+(`agents.web_pages`), and Terminal's Selection and keys group holds Open terminal links
+(`terminal.open_links`) after Copy on select; each shows only while the Session's handshake lists
+`workbench-web-pages`, the Server publishes its key and the settings registry marks it for the page. The page's last line names More options in `config.toml` and
 its path; a path too long for the line drops its leading folders first, so the file name stays.
 Text that does not fit its cells ends in the ellipsis at a grapheme boundary, counted in display
 cells, and every TUI description fits its row in a dialog 100 columns wide inside, which a window
@@ -306,6 +309,8 @@ not sample yet. Neither publication is an acknowledgment from every connected Cl
 | `appearance.window_title`                                                                 | Live title subscription uses the admitted template after reload; enclosing-host title delivery remains a capability                                       |
 | `notifications.cli_delivery`, `delay_seconds`, `position`; `notifications.sound_by_agent` | Reload updates manual delivery and later automatic feedback; confirmed shared Agent mode/global sound remain authoritative; per-Agent mute is preserved   |
 | `worktrees.path`, earlier `worktrees.directory`                                           | The Server places later creations by the published rule; publication updates the native form's location                                                   |
+| `terminal.open_links`                                                                     | Later web address clicks in terminals [open where the published choice sends them](native-mouse-input.md#link-activation); a Peek box already open stays  |
+| `agents.web_pages`                                                                        | The Server refuses page commands from the command line and debug connections while it is off, and ends running ones                                       |
 | `worktrees.repositories`                                                                  | [Repository defaults](windows-worktrees.md#repository-defaults) apply to subsequent Worktree creations in this Session                                    |
 | `terminal.new_cwd`                                                                        | Windows CLI creation reads the published value when it runs; does not move an existing process                                                            |
 | `update.channel`                                                                          | Consumed by subsequent release/update operations; does not recolor or restart the current TUI                                                             |

@@ -123,7 +123,8 @@ pub(crate) struct Confirmed {
     pub(crate) values: UserSettingsValues,
     file_path: Option<String>,
     set: Vec<String>,
-    texts: Vec<(&'static str, Option<String>)>,
+    /// The values of the keys the common values do not carry, which rows edit one each.
+    keys: Vec<(&'static str, Option<SettingScalar>)>,
     /// The [`PUBLISHED_ROWS`] keys the Server publishes.
     published: Vec<&'static str>,
     /// The platform of the Session's computer, whose paths an example on the page uses.
@@ -131,8 +132,10 @@ pub(crate) struct Confirmed {
 }
 /// The keys whose rows show only while the Server publishes them, as an older Session's Server
 /// does not.
-const PUBLISHED_ROWS: [&str; 7] = [
+const PUBLISHED_ROWS: [&str; 9] = [
     "worktrees.path",
+    crate::link_opening::KEY,
+    "agents.web_pages",
     "agents.auto_allow.claude",
     "agents.auto_allow.codex",
     "agents.auto_allow.gemini",
@@ -142,13 +145,15 @@ const PUBLISHED_ROWS: [&str; 7] = [
 ];
 impl Confirmed {
     pub(crate) fn of(snapshot: &SettingsSnapshot) -> Self {
-        let text = |key: &'static str| {
-            let value = orchbee_workbench_protocol::SettingPath::parse(key)
+        let scalar = |key: &'static str| {
+            orchbee_workbench_protocol::SettingPath::parse(key)
                 .ok()
-                .and_then(|path| snapshot.values.get(&path).cloned().flatten());
+                .and_then(|path| snapshot.values.get(&path).cloned().flatten())
+        };
+        let text = |key: &'static str| {
             (
                 key,
-                match value {
+                match scalar(key) {
                     Some(SettingScalar::Text(text)) => Some(text),
                     _ => None,
                 },
@@ -163,9 +168,14 @@ impl Confirmed {
                 .iter()
                 .map(|key| key.as_str().to_owned())
                 .collect(),
-            texts: vec![
-                text("keys.prefix"),
-                ("worktrees.path", worktree_path(snapshot, text)),
+            keys: vec![
+                ("keys.prefix", scalar("keys.prefix")),
+                (
+                    "worktrees.path",
+                    worktree_path(snapshot, text).map(SettingScalar::Text),
+                ),
+                (crate::link_opening::KEY, scalar(crate::link_opening::KEY)),
+                ("agents.web_pages", scalar("agents.web_pages")),
             ],
             published: PUBLISHED_ROWS
                 .into_iter()
@@ -192,11 +202,12 @@ impl Confirmed {
                 Some(WORKTREE_EXAMPLE_BRANCH),
             )
     }
-    fn text(&self, key: &str) -> Option<&str> {
-        self.texts
+    /// The value of a key the common values do not carry.
+    fn scalar(&self, key: &str) -> Option<&SettingScalar> {
+        self.keys
             .iter()
             .find(|(candidate, _)| *candidate == key)
-            .and_then(|(_, value)| value.as_deref())
+            .and_then(|(_, value)| value.as_ref())
     }
 }
 /// The branch the Worktrees page's example places.
@@ -310,6 +321,8 @@ pub(crate) struct Editor {
     reduced_color: bool,
     /// Only tests set it, to show the rows the settings registry keeps off the page.
     unlisted: bool,
+    /// The Session serves web pages, whose settings show only then.
+    web_pages: bool,
     /// About's mirror of the update state, followed while Settings is closed.
     about: About,
     /// Settings › Machines' mirror of the TUI's machine facts and the request made there.
@@ -355,6 +368,20 @@ impl Editor {
             {
                 page.picker = None;
             }
+        }
+        self.redraw();
+        self.visible()
+    }
+    /// The web page settings show only while the Session serves web pages. Returns whether a
+    /// visible page needs a new paint.
+    pub(crate) fn configure_web_pages(&mut self, offered: bool) -> bool {
+        if self.web_pages == offered {
+            return false;
+        }
+        self.web_pages = offered;
+        if let State::Open(page) = &mut self.state {
+            page.web_pages = offered;
+            page.settle_focus();
         }
         self.redraw();
         self.visible()
@@ -412,6 +439,7 @@ impl Editor {
             saved_machines: self.saved_machines,
             reduced_color: self.reduced_color,
             unlisted: self.unlisted,
+            web_pages: self.web_pages,
             token,
             values: confirmed.values.clone(),
             confirmed,
@@ -600,7 +628,14 @@ impl Editor {
     ) -> Vec<crate::client_actions::SearchEntry> {
         self.latest
             .as_ref()
-            .map(|confirmed| search::entries(confirmed, self.unlisted, self.saved_machines, locale))
+            .map(|confirmed| {
+                search::entries(
+                    confirmed,
+                    (self.unlisted, self.web_pages),
+                    self.saved_machines,
+                    locale,
+                )
+            })
             .unwrap_or_default()
     }
     /// The appearance the page shows: the confirmed or requested values, with an open list's

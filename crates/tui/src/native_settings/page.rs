@@ -7,13 +7,15 @@ use super::{
     Row, SettingAvailability, SettingControl, SettingsDraw, Token,
     catalog::{self, Filter},
     changes::Changes,
+    rows::KeyControl,
 };
+use crate::link_opening::LinkOpening;
 use crate::terminal_text::line_editor::LineEditor;
 pub(crate) use machines::STATUS_LINES;
 use machines::{Listing, Machines};
 use orchbee_workbench_protocol::{
-    AgentStartSelector, ApplicationAppearance, SettingChange, UserLaunchCommand, UserLaunchField,
-    UserLaunchProfile, UserSettingsValues, parse_agent_arguments,
+    AgentStartSelector, ApplicationAppearance, SettingChange, SettingScalar, UserLaunchCommand,
+    UserLaunchField, UserLaunchProfile, UserSettingsValues, parse_agent_arguments,
 };
 
 pub(crate) fn agent_yolo_overridden(
@@ -59,6 +61,8 @@ pub(super) struct PageState {
     pub(super) reduced_color: bool,
     /// Shows the rows whose key the settings registry does not yet mark for the page.
     pub(super) unlisted: bool,
+    /// The Session serves web pages, whose settings show only then.
+    pub(super) web_pages: bool,
     pub(super) token: Token,
     pub(super) confirmed: Confirmed,
     pub(super) file: FileState,
@@ -112,7 +116,7 @@ impl PageState {
                 self.filter.text(),
                 self.locale,
                 &self.values,
-                self.unlisted,
+                (self.unlisted, self.web_pages),
                 &self.confirmed.published,
             ),
             self.picker
@@ -411,7 +415,7 @@ impl PageState {
                 .map(|key| vec![SettingChange::Restore { key }])
                 .unwrap_or_default();
         }
-        if let Some(key) = row.text_key() {
+        if let Some(key) = row.key() {
             return [Some(key), row.replaced_key()]
                 .into_iter()
                 .flatten()
@@ -434,16 +438,30 @@ impl PageState {
             })
     }
 
+    /// The value a row of a key the common values do not carry shows: the last value asked for,
+    /// else the file's.
+    pub(super) fn key_value(&self, row: Row) -> Option<&SettingScalar> {
+        if let Some(value) = self.changes.value(row) {
+            return value;
+        }
+        self.confirmed.scalar(row.key()?)
+    }
+
     /// The text a text-key row shows: the last text asked for, else the file's value.
     pub(super) fn text_value(&self, row: Row) -> Option<&str> {
-        if let Some(text) = self.changes.text(row) {
-            return text;
+        match self.key_value(row) {
+            Some(SettingScalar::Text(text)) => Some(text),
+            _ => None,
         }
-        self.confirmed.text(row.text_key()?)
     }
 
     /// The choice a finite row shows.
     pub(super) fn choice(&self, row: Row) -> Option<Choice> {
+        if row == Row::OpenLinks {
+            return Some(Choice::OpenLinks(LinkOpening::spelled(
+                self.text_value(row),
+            )));
+        }
         Choice::from_values(row, &self.values)
     }
 
@@ -554,6 +572,12 @@ impl PageState {
     pub(super) fn checked(&self, row: Row) -> Option<bool> {
         if let Some(flag) = row.flag() {
             return Some((flag.read)(&self.values));
+        }
+        if let Some(KeyControl::Flag { default }) = row.key_control() {
+            return Some(match self.key_value(row) {
+                Some(SettingScalar::Boolean(on)) => *on,
+                _ => default,
+            });
         }
         match row {
             Row::AgentYolo(provider) => Some(
@@ -756,8 +780,8 @@ impl<'a> PageView<'a> {
     pub(crate) fn changed(self, row: Row) -> bool {
         self.state.changed(row)
     }
-    pub(crate) fn text_value(self, row: Row) -> Option<&'a str> {
-        self.state.text_value(row)
+    pub(super) fn key_value(self, row: Row) -> Option<&'a SettingScalar> {
+        self.state.key_value(row)
     }
     /// Where the shown `worktrees.path` puts the page's example branch.
     pub(crate) fn worktree_example(self) -> Option<String> {

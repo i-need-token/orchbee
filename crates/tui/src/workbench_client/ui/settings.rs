@@ -184,6 +184,11 @@ impl WorkbenchClientUi {
     pub fn configure_reduced_color(&mut self, reduced_color: bool) -> bool {
         self.settings.editor.configure_reduced_color(reduced_color)
     }
+    /// Settings shows the web page settings while the Session serves web pages.
+    pub fn configure_web_pages(&mut self) -> bool {
+        let offered = self.serves_web_pages();
+        self.settings.editor.configure_web_pages(offered)
+    }
     pub fn apply_user_preferences(
         &mut self,
         values: &orchbee_workbench_protocol::UserSettingsValues,
