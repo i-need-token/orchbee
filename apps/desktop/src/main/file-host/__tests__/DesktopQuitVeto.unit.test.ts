@@ -2,16 +2,27 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { DesktopQuitVeto, type DesktopQuitVetoHost } from '../DesktopQuitVeto';
 
-/** A window whose document holds unsaved edits, or none, and whose page can always be asked. */
+/**
+ * A window without web pages whose document holds unsaved edits, or none, and whose page can always
+ * be asked.
+ */
 function createVeto(unsaved = true) {
 	const host = {
 		ask: vi.fn<DesktopQuitVetoHost['ask']>(() => true),
 		closeWindow: vi.fn<DesktopQuitVetoHost['closeWindow']>(),
+		keepPages: vi.fn<DesktopQuitVetoHost['keepPages']>(),
+		leavePages: vi.fn<DesktopQuitVetoHost['leavePages']>(() => Promise.resolve([])),
 		quit: vi.fn<DesktopQuitVetoHost['quit']>(),
+		runsPages: vi.fn<DesktopQuitVetoHost['runsPages']>(() => false),
 		showWindow: vi.fn<DesktopQuitVetoHost['showWindow']>(),
 		unsaved: vi.fn<DesktopQuitVetoHost['unsaved']>(() => unsaved),
 	};
 	return { host, veto: new DesktopQuitVeto(host) };
+}
+
+/** The quits the page was asked about, in order. */
+function askedQuits({ ask }: ReturnType<typeof createVeto>['host']): number[] {
+	return ask.mock.calls.map(([quitId]) => quitId);
 }
 
 describe('DesktopQuitVeto', () => {
@@ -24,8 +35,8 @@ describe('DesktopQuitVeto', () => {
 	it('asks once for a quit that a second quit or a close joins, and quits once when let', () => {
 		const { host, veto } = createVeto();
 		expect([veto.holdQuit(), veto.holdQuit(), veto.holdClose()]).toEqual([true, true, true]);
-		expect({ asked: host.ask.mock.calls, shown: host.showWindow.mock.calls.length }).toEqual({
-			asked: [[1]],
+		expect({ asked: askedQuits(host), shown: host.showWindow.mock.calls.length }).toEqual({
+			asked: [1],
 			shown: 1,
 		});
 		veto.answered(1, true);
@@ -44,7 +55,7 @@ describe('DesktopQuitVeto', () => {
 		veto.answered(1, true);
 		expect(host.quit).not.toHaveBeenCalled();
 		expect(veto.holdQuit()).toBe(true);
-		expect(host.ask.mock.calls).toEqual([[1], [2]]);
+		expect(askedQuits(host)).toEqual([1, 2]);
 	});
 
 	it('closes the window once for a close that was let, and quits when a quit joined it', () => {
@@ -85,7 +96,7 @@ describe('DesktopQuitVeto', () => {
 			quits: closing.host.quit.mock.calls.length,
 		}).toEqual({ closed: 0, quits: 0 });
 		expect(closing.veto.holdClose()).toBe(true);
-		expect(closing.host.ask.mock.calls).toEqual([[1], [2]]);
+		expect(askedQuits(closing.host)).toEqual([1, 2]);
 	});
 
 	it('asks once before what Main does that ends in a quit, whose quit then passes until Desktop stays', async () => {
@@ -101,7 +112,7 @@ describe('DesktopQuitVeto', () => {
 		]);
 		// It failed, so Desktop stays with its unsaved edits, and the next quit asks about them.
 		veto.stay();
-		expect([veto.holdQuit(), host.ask.mock.calls]).toEqual([true, [[1], [2]]]);
+		expect([veto.holdQuit(), askedQuits(host)]).toEqual([true, [1, 2]]);
 	});
 
 	it('asks again at the quit about edits made after a leave saved them all', async () => {

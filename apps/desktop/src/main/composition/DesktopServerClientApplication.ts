@@ -349,6 +349,8 @@ export class DesktopServerClientApplication {
 	readonly #options: DesktopServerClientApplicationOptions;
 	#opening: Promise<void> | undefined;
 	#window: BrowserWindow | undefined;
+	/** The web pages of the window, while it is open. */
+	#webPages: DesktopWebPages | undefined;
 	#windowStateAttachment: DesktopWindowStateAttachment | undefined;
 
 	constructor(options: DesktopServerClientApplicationOptions) {
@@ -405,9 +407,35 @@ export class DesktopServerClientApplication {
 		return this.#document?.fileHost.unsaved ?? false;
 	}
 
-	/** Asks the current document's page whether a quit may go ahead; false without one. */
-	askToQuit(quitId: number): boolean {
-		return this.#document?.fileHost.askQuit(quitId) ?? false;
+	/**
+	 * Asks the current document's page whether a quit may go ahead, naming the web pages that asked
+	 * before they were left; false without one.
+	 */
+	askToQuit(quitId: number, pages: readonly string[]): boolean {
+		return this.#document?.fileHost.askQuit(quitId, pages) ?? false;
+	}
+
+	/** Whether the window runs web pages, whose leave checks a quit runs first. */
+	get runsPages(): boolean {
+		return this.#webPages?.running ?? false;
+	}
+
+	/** Whether a web page of the window asked before it was left since its document loaded. */
+	get pagesAsk(): boolean {
+		return this.#webPages?.confirmsLeaving ?? false;
+	}
+
+	/**
+	 * Runs the leave check of every web page the window runs: resolves the contents whose pages ask
+	 * before they are left, while the others unload.
+	 */
+	leavePages(): Promise<readonly string[]> {
+		return this.#webPages?.leaveAll() ?? Promise.resolve([]);
+	}
+
+	/** Loads the web pages a leave check unloaded again, as the window stays after all. */
+	keepPages(): void {
+		this.#webPages?.keepAll();
 	}
 
 	/** Opens the window, or brings the open one forward. */
@@ -497,6 +525,7 @@ export class DesktopServerClientApplication {
 		});
 		withholdPageCredentials(window.webContents);
 		const webPages = new DesktopWebPages(window, options.recordEvent);
+		this.#webPages = webPages;
 		const endDocumentConnection = this.#serveDocuments(window, webPages);
 		options.machines?.setWindow(true);
 		options.pagesProcess.follow(webPages);
@@ -531,6 +560,7 @@ export class DesktopServerClientApplication {
 			background?.windowClosed();
 			endDocumentConnection();
 			webPages.dispose();
+			if (this.#webPages === webPages) this.#webPages = undefined;
 			options.pagesProcess.follow(null);
 			this.#editsLeft = null;
 			quitVeto?.closeSettled();

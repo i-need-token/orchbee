@@ -311,6 +311,11 @@ export class DesktopWebPage {
 		return this.#surface.address;
 	}
 
+	/** Whether the page asked before it was left since its document loaded. */
+	get confirmsLeaving(): boolean {
+		return this.#operations.confirmsLeaving;
+	}
+
 	/** Whether the page is the window's Peek page, not a content of the layout. */
 	get peek(): boolean {
 		return this.#peek;

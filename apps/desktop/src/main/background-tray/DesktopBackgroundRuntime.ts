@@ -123,7 +123,7 @@ export class DesktopBackgroundRuntime implements DesktopWindowBackground {
 		this.#dispatch({ kind: 'quit-all-requested' });
 	}
 
-	/** Unsaved edits hold a quit until the person answers. */
+	/** Unsaved edits or web pages hold a quit until their leave checks and the person let it go. */
 	quitHeld(): void {
 		this.#dispatch({ kind: 'quit-held' });
 	}
