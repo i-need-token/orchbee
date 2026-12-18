@@ -46,6 +46,11 @@ const webPagesCorpusUrl = new URL(
 	'../../../../../schemas/workbench/v1/workbench-web-pages-conformance-v1.json',
 	import.meta.url,
 );
+/** The `agent-drafts` cases: a Presentation that holds an Agent's start in place of a terminal. */
+const agentDraftCorpusUrl = new URL(
+	'../../../../../schemas/workbench/v1/workbench-agent-draft-conformance-v1.json',
+	import.meta.url,
+);
 
 const MAXIMUM_DIRECTORIES = 256 * 256;
 const jsonObjectSchema = z.record(z.string(), z.unknown());
@@ -72,6 +77,7 @@ async function readContractArtifacts() {
 		endedBeforeRestartText,
 		areasText,
 		webPagesText,
+		agentDraftText,
 	] = await Promise.all([
 		readFile(schemaUrl, 'utf8'),
 		readFile(corpusUrl, 'utf8'),
@@ -79,6 +85,7 @@ async function readContractArtifacts() {
 		readFile(endedBeforeRestartCorpusUrl, 'utf8'),
 		readFile(areasCorpusUrl, 'utf8'),
 		readFile(webPagesCorpusUrl, 'utf8'),
+		readFile(agentDraftCorpusUrl, 'utf8'),
 	]);
 	const corpus = corpusSchema.parse(JSON.parse(corpusText));
 	return {
@@ -88,6 +95,7 @@ async function readContractArtifacts() {
 			corpusSchema.parse(JSON.parse(endedBeforeRestartText)),
 			corpusSchema.parse(JSON.parse(areasText)),
 			corpusSchema.parse(JSON.parse(webPagesText)),
+			corpusSchema.parse(JSON.parse(agentDraftText)),
 		],
 		corpus,
 		schema: jsonObjectSchema.parse(JSON.parse(schemaText)),

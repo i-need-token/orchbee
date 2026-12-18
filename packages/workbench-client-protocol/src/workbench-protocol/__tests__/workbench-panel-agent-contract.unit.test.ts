@@ -16,6 +16,7 @@ const corpusFiles = [
 	'workbench-panel-agent-conversation-conformance-v1.json',
 	'workbench-panel-agent-interface-conformance-v1.json',
 	'workbench-panel-agent-interface-surface-conformance-v1.json',
+	'workbench-panel-agent-start-conformance-v1.json',
 ];
 describe('Panel Agent reports', () => {
 	it('rejects unpaired title surrogates while admitting complete Unicode and explicit clear', () => {
@@ -54,6 +55,9 @@ describe('Panel Agent reports', () => {
 						contractVersion: z.literal(1),
 						valid: z.array(caseSchema),
 						invalid: z.array(caseSchema),
+						// This test reads no JSON text; a corpus that gains some is read here first.
+						validJson: z.tuple([]).optional(),
+						invalidJson: z.tuple([]).optional(),
 					})
 					.parse(
 						JSON.parse(
