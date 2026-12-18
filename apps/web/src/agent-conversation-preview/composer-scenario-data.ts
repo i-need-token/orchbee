@@ -205,6 +205,7 @@ function devServerStep(time: number): ConversationToolStep {
 		changes: [],
 		command: {
 			commandLine: 'npm run dev',
+			description: 'Start the dev server',
 			exitCode: null,
 			exitNote: null,
 			stdin: [],

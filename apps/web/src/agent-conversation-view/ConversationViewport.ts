@@ -15,6 +15,10 @@ export interface ConversationRowsView {
 	readonly sticky: ConversationRow | null;
 	/** Whether the list keeps to its end as it grows, which a person ends by scrolling away from it. */
 	readonly followsEnd: boolean;
+	/** Whether rows go on above the list's top edge, out of sight. */
+	readonly moreAbove: boolean;
+	/** Whether rows go on below the list's bottom edge, out of sight. */
+	readonly moreBelow: boolean;
 }
 
 /** A row that keeps its place in sight while rows before it turn out to be of another height. */
@@ -42,6 +46,8 @@ const EMPTY_VIEW: ConversationRowsView = {
 	first: 0,
 	followsEnd: true,
 	height: 0,
+	moreAbove: false,
+	moreBelow: false,
 	offset: 0,
 	rows: [],
 	sticky: null,
@@ -54,6 +60,8 @@ function sameView(one: ConversationRowsView, other: ConversationRowsView): boole
 		one.offset === other.offset &&
 		one.sticky === other.sticky &&
 		one.followsEnd === other.followsEnd &&
+		one.moreAbove === other.moreAbove &&
+		one.moreBelow === other.moreBelow &&
 		one.rows.length === other.rows.length &&
 		one.rows.every((row, index) => row === other.rows[index])
 	);
@@ -446,7 +454,8 @@ export class ConversationViewport {
 			this.#view = EMPTY_VIEW;
 			return;
 		}
-		const top = this.#clamp(this.#intended()) - this.#padding;
+		const scrolled = this.#clamp(this.#intended());
+		const top = scrolled - this.#padding;
 		const shownFirst = heights.indexAt(top);
 		const shownLast = heights.indexAt(top + this.#height);
 		const target = this.#anchor === null ? undefined : this.#indexes.get(this.#anchor.key);
@@ -470,6 +479,8 @@ export class ConversationViewport {
 			first,
 			followsEnd: this.#atEnd,
 			height: heights.totalHeight,
+			moreAbove: scrolled > LEEWAY,
+			moreBelow: scrolled < this.#maxTop() - LEEWAY,
 			offset: heights.positionOf(first),
 			rows: this.#rows.slice(first, last + 1),
 			sticky: this.#stickyAt(top),

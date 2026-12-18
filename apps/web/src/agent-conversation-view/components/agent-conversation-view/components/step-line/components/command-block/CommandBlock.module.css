@@ -1,12 +1,14 @@
-/* A command and its output in one box on a quiet surface: the folder line and the command at the
-   top, the command's wrapped lines hanging under its first, and the output under a rule. The
+/* A command and its output in one framed box on the canvas, at the size of the process it belongs
+   to: the folder line and the command at the top, after a quiet prompt, the command's wrapped lines
+   hanging under its first, then the muted output, and how it ended quietest at the bottom. The
    command's copy button waits at its end until the pointer comes, in room kept for it. */
 .root {
 	display: flex;
 	flex-direction: column;
 	min-inline-size: 0;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 	border-radius: var(--ob-ref-radius-md);
-	background: var(--ob-sys-color-surface-subtle);
+	background: var(--ob-sys-color-surface-canvas);
 }
 
 .folder {
@@ -35,7 +37,7 @@
 .prompt,
 .text {
 	padding-block: calc((var(--ob-ref-size-control-xs) - 1lh) / 2);
-	font: var(--ob-sys-typography-code-md);
+	font: var(--ob-sys-typography-code-sm);
 }
 
 .prompt {
@@ -48,7 +50,7 @@
 	flex: 1;
 	min-inline-size: 0;
 	margin: 0;
-	color: var(--ob-sys-color-text-primary);
+	color: var(--ob-sys-color-text-secondary);
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
@@ -64,12 +66,12 @@
 	}
 }
 
-/* What the Agent typed into the command, under it, before the output's rule. */
+/* What the Agent typed into the command, under it, before the output. */
 .stdin {
 	display: flex;
 	flex-direction: column;
 	gap: var(--ob-ref-space-0-5);
-	padding: 0 var(--ob-ref-space-3) var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-3) 0;
 }
 
 .label {
@@ -80,32 +82,27 @@
 
 .typed {
 	margin: 0;
-	color: var(--ob-sys-color-text-primary);
+	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-code-sm);
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
+}
+
+.output {
+	min-inline-size: 0;
 }
 
 .note {
 	padding: 0 var(--ob-ref-space-3) var(--ob-ref-space-2);
 }
 
-.output {
-	min-inline-size: 0;
-	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-}
-
-.status,
-.took {
+/* How the command ended, apart from its output, in the quietest face. */
+.facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ob-ref-space-0-5) var(--ob-ref-space-3);
 	margin: 0;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-3) var(--ob-ref-space-2);
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
-}
-
-.status {
-	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
-}
-
-.took {
-	padding: 0 var(--ob-ref-space-3) var(--ob-ref-space-2);
 }

@@ -1,52 +1,21 @@
-/* A fold line: gray small text, which only an error that ended the turn turns red. Its toggle takes
-   the hover fill under the pointer, reaching a little past its text on either side. */
+/* A fold line: a line of the process, with how the turn ended beside it in the quiet face of a fact,
+   which only an error that ended the turn turns red. */
 .root {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--ob-ref-space-1) var(--ob-ref-space-3);
-	min-block-size: var(--ob-ref-size-control-sm);
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-body-sm);
-}
-
-.toggle,
-.static {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--ob-ref-space-1);
+	gap: var(--ob-ref-space-0-5) var(--ob-ref-space-3);
 	min-inline-size: 0;
-	padding: 0;
-	border: none;
-	background: none;
-	color: inherit;
-	font: var(--ob-sys-typography-body-sm);
-	text-align: start;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
 }
 
-.toggle {
-	box-sizing: border-box;
-	min-block-size: var(--ob-ref-size-control-sm);
-	margin-inline: calc(var(--ob-ref-space-2) * -1);
-	padding-inline: var(--ob-ref-space-2);
-	border-radius: var(--ob-ref-radius-sm);
+.detail {
+	color: var(--ob-sys-color-text-muted);
 }
 
-.toggle:hover {
-	background: var(--ob-sys-color-surface-hovered);
-	color: var(--ob-sys-color-text-primary);
-}
-
-.toggle:focus-visible {
-	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
-}
-
-.link:focus-visible {
-	border-radius: var(--ob-ref-radius-xs);
-	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
-}
-
-.text {
+.ending,
+.note {
 	min-inline-size: 0;
 }
 
@@ -64,17 +33,16 @@
 	text-decoration: var(--ob-sys-text-decoration-link-hover);
 }
 
+.link:focus-visible {
+	border-radius: var(--ob-ref-radius-xs);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
 .collapse {
 	margin-inline-start: auto;
 }
 
-/* Above its process, the line keeps to one line and cuts its counts short. */
+/* Above its process, the line keeps to one line and cuts its words short. */
 .root[data-sticky] {
 	flex-wrap: nowrap;
-}
-
-.root[data-sticky] .text {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }

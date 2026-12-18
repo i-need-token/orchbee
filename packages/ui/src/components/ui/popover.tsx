@@ -9,6 +9,10 @@ function Popover({ ...props }: PopoverPrimitive.Root.Props) {
 	return <PopoverPrimitive.Root data-slot='popover' {...props} />;
 }
 
+function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
+	return <PopoverPrimitive.Trigger data-slot='popover-trigger' {...props} />;
+}
+
 /*
  * Orchbee adaptation: the popover stands on a menu's surface and layer, opens in the container
  * `PopupContainerProvider` names and keeps a window's top inset free, as a menu does. `anchor` places
@@ -53,4 +57,14 @@ function PopoverContent({
 	);
 }
 
-export { Popover, PopoverContent };
+function PopoverTitle({ className, ...props }: PopoverPrimitive.Title.Props) {
+	return (
+		<PopoverPrimitive.Title
+			data-slot='popover-title'
+			className={cn('font-medium', className)}
+			{...props}
+		/>
+	);
+}
+
+export { Popover, PopoverContent, PopoverTitle, PopoverTrigger };

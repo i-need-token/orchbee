@@ -130,6 +130,14 @@ function findTitle(
 }
 
 function commandTitle(intl: IntlShape, presentation: StepPresentation, subject: string): ReactNode {
+	const { description } = presentation;
+	// What the Agent said the command does names it, and the command shows whole in its box.
+	if (description !== null) {
+		return intl.formatMessage(
+			presentation.kind === 'run' ? messages.stepRunDescribed : messages.stepBackgroundDescribed,
+			{ description: named(description) },
+		);
+	}
 	const title = intl.formatMessage(
 		presentation.kind === 'run' ? messages.stepRun : messages.stepBackground,
 		{ command: code(subject) },
@@ -334,6 +342,11 @@ function runningTitle(intl: IntlShape, presentation: StepPresentation): ReactNod
 					});
 		}
 		case 'run':
+			if (presentation.description !== null) {
+				return intl.formatMessage(messages.stepRunningDescribed, {
+					description: named(presentation.description),
+				});
+			}
 			return subject === null
 				? null
 				: intl.formatMessage(messages.stepRunning, { command: code(subject) });

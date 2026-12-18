@@ -33,6 +33,7 @@ import {
 	type QuestionsSettled,
 } from './recorded-requests';
 import {
+	antigravityCommandOutput,
 	antigravityHandedOn,
 	antigravityMessageText,
 	antigravityOutputText,
@@ -178,6 +179,8 @@ const toolArguments = z.object({
 		)
 		.optional()
 		.catch(undefined),
+	/** What a command does in a few words, which Antigravity gives every command it runs. */
+	toolSummary: optionalString,
 });
 
 type ToolArguments = z.infer<typeof toolArguments>;
@@ -829,7 +832,7 @@ export class AntigravityTranscript implements TranscriptReader {
 				break;
 			}
 			case 'run':
-				step.command = stepCommand(args.CommandLine ?? '', null);
+				step.command = stepCommand(args.CommandLine ?? '', null, args.toolSummary ?? null);
 				break;
 			case 'schedule': {
 				const seconds = args.DurationSeconds;
@@ -1064,7 +1067,8 @@ export class AntigravityTranscript implements TranscriptReader {
 		const time = recordTime(record.created_at);
 		this.#resolved.add(step);
 		const content = record.content ?? '';
-		const shown = antigravityOutputText(content);
+		const command = step.command === null ? null : antigravityCommandOutput(content);
+		const shown = command === null ? antigravityOutputText(content) : command.text;
 		let status = STATUSES.get(record.status ?? '') ?? 'unknown';
 		if (record.truncated_fields?.includes('content') === true) step.outputCut = { kind: 'agent' };
 		step.images = (record.media ?? []).flatMap(({ mime_type: mediaType, uri }, index) => {
@@ -1078,13 +1082,19 @@ export class AntigravityTranscript implements TranscriptReader {
 			step.output =
 				shown.trim() === ''
 					? null
-					: lineText(line, shown, ['content'], 'agy-output', TEXT_LIMITS.output);
+					: lineText(
+							line,
+							shown,
+							['content'],
+							command === null ? 'agy-output' : 'agy-command',
+							TEXT_LIMITS.output,
+						);
 		}
 		// What starts a subagent only starts it, which says nothing of how long it works.
 		if (step.subagent === null) step.durationMs = outputDuration(content);
 		if (step.command !== null) {
 			const failed = FAILED_COMMAND.exec(shown.slice(-300));
-			const exitCode = failed === null ? null : Number(failed[1]);
+			const exitCode = command?.exitCode ?? (failed === null ? null : Number(failed[1]));
 			if (status === 'succeeded' && exitCode !== null && exitCode !== 0) status = 'failed';
 			step.command = { ...step.command, exitCode };
 		}

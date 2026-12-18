@@ -38,6 +38,27 @@ type MarkdownBlock =
 /** Shows a code block or table its own way; undefined leaves it as the document shows it. */
 export type MarkdownBlockRenderer = (block: MarkdownBlock, key: number) => ReactNode | undefined;
 
+/** A run of text outside links and code blocks, or an inline code span's text, with how it shows. */
+interface MarkdownText {
+	readonly kind: 'code' | 'text';
+	readonly text: string;
+	/** How it shows unless the view shows it its own way. */
+	readonly shown: ReactNode;
+}
+
+/** Shows text its own way, as a message makes a file it names a link to the file. */
+export type MarkdownTextRenderer = (text: MarkdownText, key: number) => ReactNode;
+
+/**
+ * How a view shows what it shows its own way of rendered Markdown: images always, and code blocks,
+ * tables and text where it does.
+ */
+export interface MarkdownRenderers {
+	readonly image: MarkdownImageRenderer;
+	readonly block?: MarkdownBlockRenderer | undefined;
+	readonly text?: MarkdownTextRenderer | undefined;
+}
+
 /** The elements that hold no content. */
 const EMPTY: ReadonlySet<string> = new Set(['br', 'col', 'hr', 'img', 'wbr']);
 /** The elements that hold other elements alone, where the text between those is only layout. */
@@ -50,12 +71,18 @@ const STRUCTURAL: ReadonlySet<string> = new Set([
 	'tr',
 ]);
 
+/** The same renderers, which leave text as it is: a link's text and an inline code span's text. */
+function withoutText(renderers: MarkdownRenderers): MarkdownRenderers {
+	return renderers.text === undefined
+		? renderers
+		: { block: renderers.block, image: renderers.image };
+}
+
 /** One element of what the sanitizer kept, as `renderMarkdownChildren` shows each. */
 export function renderMarkdownElement(
 	element: Element,
 	key: number,
-	renderImage: MarkdownImageRenderer,
-	renderBlock?: MarkdownBlockRenderer,
+	renderers: MarkdownRenderers,
 ): ReactNode {
 	const name = element.localName;
 	if (!MARKDOWN_ELEMENTS.has(name)) return null;
@@ -67,16 +94,16 @@ export function renderMarkdownElement(
 	}
 	const properties = markdownElementProperties(element);
 	const children = (): ReactNode =>
-		renderMarkdownChildren(element, STRUCTURAL.has(name), renderImage, renderBlock);
+		renderMarkdownChildren(element, STRUCTURAL.has(name), renderers);
 	if (name === 'a') {
 		return (
 			<MarkdownLink key={key} href={element.getAttribute('href')} properties={properties}>
-				{children()}
+				{renderMarkdownChildren(element, false, withoutText(renderers))}
 			</MarkdownLink>
 		);
 	}
 	if (name === 'img') {
-		return renderImage(
+		return renderers.image(
 			{
 				alt: element.getAttribute('alt') ?? '',
 				height: element.getAttribute('height'),
@@ -86,15 +113,15 @@ export function renderMarkdownElement(
 			key,
 		);
 	}
-	if (name === 'table' && renderBlock !== undefined) {
-		const shown = renderBlock({ element, kind: 'table', properties }, key);
+	if (name === 'table' && renderers.block !== undefined) {
+		const shown = renderers.block({ element, kind: 'table', properties }, key);
 		if (shown !== undefined) return shown;
 	}
 	const code = name === 'pre' && element.childNodes.length === 1 ? element.firstElementChild : null;
 	if (code?.localName === 'code') {
 		const language = code.getAttribute('data-language');
-		if (renderBlock !== undefined) {
-			const shown = renderBlock(
+		if (renderers.block !== undefined) {
+			const shown = renderers.block(
 				{
 					code: code.textContent,
 					kind: 'code',
@@ -112,29 +139,42 @@ export function renderMarkdownElement(
 				language={language}
 				properties={properties}
 			>
-				{renderMarkdownChildren(code, false, renderImage)}
+				{renderMarkdownChildren(code, false, { image: renderers.image })}
 			</MarkdownCodeBlock>
 		);
+	}
+	if (
+		name === 'code' &&
+		renderers.text !== undefined &&
+		element.parentElement?.localName !== 'pre'
+	) {
+		const shown = createElement(
+			name,
+			{ ...properties, key },
+			renderMarkdownChildren(element, false, withoutText(renderers)),
+		);
+		return renderers.text({ kind: 'code', shown, text: element.textContent }, key);
 	}
 	return createElement(name, { ...properties, key }, EMPTY.has(name) ? undefined : children());
 }
 
 /**
  * The elements of what the sanitizer kept of rendered Markdown: links that the view follows, code
- * blocks it colors, images as `renderImage` shows them, code blocks and tables as `renderBlock`
- * shows them where it does, and the rest as the HTML has them. Where `structural`, text between the
- * elements is only layout and shows as nothing.
+ * blocks it colors, and images, code blocks, tables and text as `renderers` show them where they
+ * do, and the rest as the HTML has them. Where `structural`, text between the elements is only
+ * layout and shows as nothing.
  */
 export function renderMarkdownChildren(
 	parent: DocumentFragment | Element,
 	structural: boolean,
-	renderImage: MarkdownImageRenderer,
-	renderBlock?: MarkdownBlockRenderer,
+	renderers: MarkdownRenderers,
 ): ReactNode {
 	return Array.from(parent.childNodes, (node, index) => {
-		if (node instanceof Element)
-			return renderMarkdownElement(node, index, renderImage, renderBlock);
+		if (node instanceof Element) return renderMarkdownElement(node, index, renderers);
 		if (!(node instanceof Text)) return null;
-		return structural && node.data.trim() === '' ? null : node.data;
+		if (structural && node.data.trim() === '') return null;
+		return renderers.text === undefined
+			? node.data
+			: renderers.text({ kind: 'text', shown: node.data, text: node.data }, index);
 	});
 }

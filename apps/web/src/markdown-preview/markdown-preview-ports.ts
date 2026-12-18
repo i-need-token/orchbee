@@ -33,7 +33,14 @@ export interface MarkdownPreviewPorts {
 }
 
 /** What a message asks of the application around it. */
-export type MarkdownMessagePorts = Pick<MarkdownPreviewPorts, 'highlight' | 'openLink'>;
+export interface MarkdownMessagePorts extends Pick<MarkdownPreviewPorts, 'highlight' | 'openLink'> {
+	/**
+	 * Whether a name the message writes names a file, from the folder its author works in where the
+	 * name is not a whole path: true for a file, false for a folder or nothing, and null where it
+	 * cannot be told or once the signal aborts. Absent where nothing can tell, where no name opens.
+	 */
+	readonly probeFile?: ((name: string, signal: AbortSignal) => Promise<boolean | null>) | undefined;
+}
 
 /** Where a preview is scrolled. */
 export interface MarkdownPreviewPosition {

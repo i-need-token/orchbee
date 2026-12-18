@@ -39,6 +39,7 @@ export function UnrecognizedLine({ row }: UnrecognizedLineProps): ReactNode {
 				<div className={styles['details']}>
 					<div className={styles['box']}>
 						<OutputLines
+							quiet
 							part='all'
 							row={row}
 							tail={false}

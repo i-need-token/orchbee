@@ -23,6 +23,7 @@ import type {
 	ConversationRevealRequest,
 	ConversationTrail,
 } from '../../agent-conversation-view-ports';
+import { cachedFileProbe } from '../../cachedFileProbe';
 import { cachedHighlight } from '../../cachedHighlight';
 import {
 	conversationWaits,
@@ -115,8 +116,8 @@ export interface AgentConversationViewProps {
 
 /** How many code blocks' highlighting the view keeps, for blocks scrolled back into sight. */
 const HIGHLIGHTS_KEPT = 256;
-/** Where the disclosure keeps whether the conversation's thinking shows, which is the conversation's own. */
-const THINKING = 'thinking';
+/** How many names of files the view keeps what the application found them to name. */
+const PROBES_KEPT = 512;
 /** Where focus is in a text box, whose keys the shortcuts that move through the list leave to it. */
 const TEXT_FIELD = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 /**
@@ -204,7 +205,6 @@ export function AgentConversationView({
 	const { onScreen, snapshot } = useSyncExternalStore(state.feed.subscribe, state.feed.state);
 	const changes = useSyncExternalStore(disclosure.subscribe, disclosure.changes);
 	const withdrawn = useSyncExternalStore(outbox.subscribe, outbox.withdrawn);
-	const showThinking = disclosure.isOpen(THINKING, false);
 	// Another reading of the conversation, as when the rest of the record is read, draws in the
 	// background, so that drawing it never holds up scrolling.
 	const shown = useDeferredValue(snapshot);
@@ -224,7 +224,6 @@ export function AgentConversationView({
 		conversation,
 		placeholderHeight: shown.placeholderHeight,
 		showInternalSteps,
-		showThinking,
 	});
 	const listReference = useRef<HTMLElement>(null);
 	useLayoutEffect(() => {
@@ -272,10 +271,7 @@ export function AgentConversationView({
 	const jumps = useConversationJumps(viewport, rows);
 	// A jump to a place opens what holds it, and the place stands out a moment once there.
 	const revealPlace = useMemoizedFn((place: ConversationPlace) => {
-		jumps.jump(place.key, () => {
-			if (place.thinking) disclosure.set(THINKING, THINKING, true);
-			reveal(place.scope, place.opens, place.key);
-		});
+		jumps.jump(place.key, () => reveal(place.scope, place.opens, place.key));
 	});
 	const placeOfItem = useMemoizedFn((itemId: string, offset: number | null = null) =>
 		timeline.placeOfItem(
@@ -296,7 +292,6 @@ export function AgentConversationView({
 		placeOfItem,
 		rows,
 		search: state.search,
-		thinking: THINKING,
 		view,
 		viewport,
 	});
@@ -304,10 +299,6 @@ export function AgentConversationView({
 	const fileMenu = useFileMenu(touch);
 	const titleTooltip = useTitleTooltip();
 	const announcement = useConversationAnnouncement(snapshot.conversation);
-	const setThinking = useMemoizedFn((row: ConversationRow, on: boolean) => {
-		viewport.hold(row.key);
-		disclosure.set(THINKING, THINKING, on);
-	});
 	// A request to bring something into sight waits until what it names is read, then is done once.
 	const revealed = useRef<number | null>(null);
 	useEffect(() => {
@@ -323,8 +314,10 @@ export function AgentConversationView({
 		(): MarkdownMessagePorts => ({
 			highlight: cachedHighlight(ports.highlight, HIGHLIGHTS_KEPT),
 			openLink: ports.openLink,
+			probeFile:
+				ports.probeFile === undefined ? undefined : cachedFileProbe(ports.probeFile, PROBES_KEPT),
 		}),
-		[ports.highlight, ports.openLink],
+		[ports.highlight, ports.openLink, ports.probeFile],
 	);
 	const capabilities = useMemo(
 		(): ConversationViewCapabilities | null =>
@@ -343,7 +336,6 @@ export function AgentConversationView({
 						ports,
 						reveal,
 						revealItem,
-						setThinking,
 						source: conversation.source,
 						today,
 						toggle,
@@ -366,7 +358,6 @@ export function AgentConversationView({
 			ports,
 			reveal,
 			revealItem,
-			setThinking,
 			today,
 			toggle,
 			togglePart,
@@ -434,6 +425,9 @@ export function AgentConversationView({
 			}
 			className={styles['root']}
 			data-finding={find.open ? '' : undefined}
+			// The list's edges fade where rows go on past them, but not under a fold line stuck at its top.
+			data-more-above={view.moreAbove && view.sticky === null ? '' : undefined}
+			data-more-below={view.moreBelow ? '' : undefined}
 			tabIndex={0}
 			onBlur={titleTooltip.close}
 			onContextMenu={fileMenu.ask}
@@ -490,10 +484,14 @@ export function AgentConversationView({
 					<EmptyConversation previous={switches.previous} source={conversation.source} />
 				) : null}
 				{find.open ? <FindBar find={find} /> : null}
-				{jumps.canGoBack || !view.followsEnd ? (
+				{jumps.canGoBack ? (
 					<div className={styles['corner']}>
-						{jumps.canGoBack ? <BackButton onClick={jumps.goBack} /> : null}
-						{view.followsEnd ? null : <LatestButton fresh={fresh} onClick={followEnd} />}
+						<BackButton onClick={jumps.goBack} />
+					</div>
+				) : null}
+				{view.moreBelow ? (
+					<div className={styles['latest']}>
+						<LatestButton fresh={fresh} onClick={followEnd} />
 					</div>
 				) : null}
 			</div>

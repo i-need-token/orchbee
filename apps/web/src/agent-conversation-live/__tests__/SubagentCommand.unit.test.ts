@@ -58,7 +58,14 @@ function step(id: string, about: Partial<ConversationToolStep>): ConversationToo
 
 function runs(commandLine: string): ConversationToolStep {
 	return step(commandLine, {
-		command: { commandLine, exitCode: null, exitNote: null, stdin: [], workingDirectory: null },
+		command: {
+			commandLine,
+			description: null,
+			exitCode: null,
+			exitNote: null,
+			stdin: [],
+			workingDirectory: null,
+		},
 	});
 }
 

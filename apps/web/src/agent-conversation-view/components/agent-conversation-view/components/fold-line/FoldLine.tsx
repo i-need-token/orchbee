@@ -1,10 +1,13 @@
 import { agentConversationMessages, useOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
-import { Button, ProductIcon } from '@orchbee/ui/components';
+import { Button } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
-import type { FoldCount, FoldRow } from '../../../../../agent-conversation-policy';
+import type { FoldRow } from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { formatDuration } from '../../utils/conversation-format';
+import { ProcessLine } from '../process-line/ProcessLine';
+import { StepSummary } from '../step-summary/StepSummary';
+import { WorkingLine } from '../working-line/WorkingLine';
 import styles from './FoldLine.module.css';
 
 interface FoldLineProps {
@@ -13,81 +16,69 @@ interface FoldLineProps {
 	readonly sticky: boolean;
 }
 
-/** How a turn that ended otherwise than with an answer says so, first on its fold line. */
+/** How a turn that ended otherwise than with an answer says so, after the rest of its fold line. */
 const ENDINGS = {
 	failed: agentConversationMessages.foldFailed,
 	interrupted: agentConversationMessages.foldInterrupted,
 	truncated: agentConversationMessages.foldTruncated,
 } as const satisfies Record<NonNullable<FoldRow['summary']['ending']>, unknown>;
 
-function countText(intl: IntlShape, { category, count, failed }: FoldCount): string {
-	const descriptor = {
-		change: agentConversationMessages.foldChanged,
-		read: agentConversationMessages.foldRead,
-		run: agentConversationMessages.foldRan,
-		search: agentConversationMessages.foldSearched,
-		subagent: agentConversationMessages.foldSubagents,
-		web: agentConversationMessages.foldWeb,
-	}[category];
-	const text = intl.formatMessage(descriptor, { count });
-	return failed > 0
-		? intl.formatMessage(agentConversationMessages.failedCount, { count: failed, text })
-		: text;
+/** What the fold did: how long the turn worked, or what the steps it folds did, or that it worked. */
+function foldWords(intl: IntlShape, { summary }: FoldRow): ReactNode {
+	if (summary.durationMs !== null) {
+		return intl.formatMessage(agentConversationMessages.foldWorked, {
+			duration: (
+				<span key='duration' className={styles['detail']}>
+					{formatDuration(intl, summary.durationMs)}
+				</span>
+			),
+		});
+	}
+	if (summary.counts.length > 0 || summary.otherSteps > 0) return <StepSummary counts={summary} />;
+	return intl.formatMessage(agentConversationMessages.foldWorkedUntimed);
 }
 
 /**
- * The line a part of a turn's process folds into: how the turn ended where that was out of the
- * ordinary, how long it took and what the Agent did, counted by kind. It opens the process in place,
- * and links to a text in it far longer than the answer.
+ * The line a part of a turn's process folds into: on the turn's first, how long it worked, which the
+ * line that counted the time while the turn went on becomes in its place; on the others, what the
+ * steps did. The turn's last says how it ended where that was out of the ordinary. It opens the
+ * process in place, and links to a text in it far longer than the answer.
  */
 export function FoldLine({ row, sticky }: FoldLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { foldFromTop, reveal, toggle } = useConversationView();
 	const { summary } = row;
-	const parts: string[] = [];
-	if (summary.durationMs !== null) {
-		parts.push(
-			intl.formatMessage(agentConversationMessages.foldDuration, {
-				duration: formatDuration(intl, summary.durationMs),
-			}),
+	if (summary.working !== null) return <WorkingLine since={summary.working.since} />;
+	const notes: ReactNode[] = [];
+	if (summary.ending !== null) {
+		notes.push(
+			<span key='ending' className={styles['ending']} data-ending={summary.ending}>
+				{intl.formatMessage(ENDINGS[summary.ending])}
+			</span>,
 		);
 	}
-	for (const count of summary.counts) parts.push(countText(intl, count));
-	if (summary.otherSteps > 0) {
-		parts.push(
-			intl.formatMessage(agentConversationMessages.foldOther, { count: summary.otherSteps }),
+	if (summary.noAnswer) {
+		notes.push(
+			<span key='no-answer' className={styles['note']}>
+				{intl.formatMessage(agentConversationMessages.foldNoAnswer)}
+			</span>,
 		);
 	}
-	if (summary.noAnswer) parts.push(intl.formatMessage(agentConversationMessages.foldNoAnswer));
-	const ending = summary.ending === null ? null : ENDINGS[summary.ending];
-	const text = (
-		<span className={styles['text']}>
-			{ending === null ? null : (
-				<span className={styles['ending']} data-ending={summary.ending}>
-					{intl.formatMessage(ending)}
-				</span>
-			)}
-			{ending !== null && parts.length > 0 ? ' · ' : null}
-			{parts.join(' · ')}
-		</span>
-	);
 	const { longerExplanation } = summary;
 	const scope = row.turn ?? row.key;
+	const words = foldWords(intl, row);
 	return (
 		<div className={styles['root']} data-sticky={sticky ? '' : undefined}>
 			{summary.expandable ? (
-				<button
-					aria-expanded={row.open}
-					className={styles['toggle']}
-					type='button'
-					onClick={() => (sticky ? foldFromTop(row) : toggle(row, !row.open))}
-				>
-					{text}
-					<ProductIcon name={row.open ? 'chevron-down' : 'chevron-right'} size='disclosure' />
-				</button>
+				<ProcessLine
+					open={row.open}
+					words={words}
+					onOpenChange={(open) => (sticky ? foldFromTop(row) : toggle(row, open))}
+				/>
 			) : (
-				<span className={styles['static']}>{text}</span>
+				<ProcessLine open={null} words={words} />
 			)}
+			{notes}
 			{longerExplanation !== null && !row.open ? (
 				<a
 					className={styles['link']}

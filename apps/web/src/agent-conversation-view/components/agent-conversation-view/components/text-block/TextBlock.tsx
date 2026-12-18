@@ -52,7 +52,13 @@ export function TextBlock({ row }: TextBlockProps): ReactNode {
 		body = <p className={styles['plain']}>{shown}</p>;
 	} else {
 		body = (
-			<Markdown folding={folding} ports={messagePorts} text={shown} writing={row.writing && last} />
+			<Markdown
+				folding={folding}
+				ports={messagePorts}
+				quiet={row.role === 'process'}
+				text={shown}
+				writing={row.writing && last}
+			/>
 		);
 	}
 	return (

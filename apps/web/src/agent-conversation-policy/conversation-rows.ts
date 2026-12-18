@@ -22,10 +22,7 @@ import type {
 	ConversationUserMessage,
 } from '../agent-conversation-model';
 
-/**
- * What a step did, as its row says it: each kind has one icon and one verb, and the kinds of a group
- * merge into one row.
- */
+/** What a step did, as its row says it: each kind has one verb. */
 export type StepKind =
 	| 'background'
 	| 'change'
@@ -48,19 +45,17 @@ export type StepKind =
 	| 'web-open'
 	| 'web-search';
 
-/** The kinds of step that merge into one row where two or more follow one another. */
-export type StepGroupKind =
+/** What a line that sums steps up counts them by. */
+export type FoldCategory =
 	| 'change'
 	| 'message'
 	| 'read'
 	| 'run'
 	| 'search'
+	| 'subagent'
 	| 'tool'
 	| 'wait'
 	| 'web';
-
-/** What a fold line counts, in the order it names them. */
-export type FoldCategory = 'change' | 'read' | 'run' | 'search' | 'subagent' | 'web';
 
 /** How a step ended, where that is out of the ordinary; `done` says nothing. */
 export type StepOutcome =
@@ -109,6 +104,11 @@ export interface StepPresentation {
 	readonly subjectPath: PathParts | null;
 	/** How many lines a command has, where it has more than one. */
 	readonly commandLines: number;
+	/**
+	 * What a command does in a few words, as the Agent described it, which the row names in place of
+	 * the command; null for a step that is not a command and where the Agent did not describe it.
+	 */
+	readonly description: string | null;
 	readonly added: number | null;
 	readonly removed: number | null;
 	/** How many files a change step changed, and how it changed the one where it changed one. */
@@ -138,35 +138,34 @@ export interface StepPresentation {
 	readonly waitedMs: number | null;
 }
 
-/** Steps of one kind that follow one another, as their one row sums them up. */
-export interface StepGroupSummary {
-	readonly kind: StepGroupKind;
-	/** Files for changes and reads, steps for the rest. */
-	readonly count: number;
-	readonly failed: number;
-	readonly added: number | null;
-	readonly removed: number | null;
-	/** How long the waits of a group of waits lasted together. */
-	readonly durationMs: number | null;
-	/** Whether a step of it is under way, in a turn that goes on. */
-	readonly running: boolean;
-}
-
+/** How many steps of a kind a line counts: files for changes and reads, steps for the rest. */
 export interface FoldCount {
 	readonly category: FoldCategory;
 	readonly count: number;
 	readonly failed: number;
 }
 
-/** What one fold line says of the part of a turn's process it folds. */
-export interface FoldSummary {
-	/** How the turn ended, where that was out of the ordinary; only the turn's last fold says it. */
-	readonly ending: 'failed' | 'interrupted' | 'truncated' | null;
-	/** Only the turn's last fold carries the turn's duration. */
-	readonly durationMs: number | null;
+/** What a line says of the steps it sums up: counts by kind, in the order the kinds came. */
+export interface StepCounts {
 	readonly counts: readonly FoldCount[];
 	/** The steps none of the counts names. */
 	readonly otherSteps: number;
+}
+
+/** What one fold line says of the part of a turn's process it folds. */
+export interface FoldSummary extends StepCounts {
+	/** How the turn ended, where that was out of the ordinary; only the turn's last fold says it. */
+	readonly ending: 'failed' | 'interrupted' | 'truncated' | null;
+	/**
+	 * How long the turn took, which its first fold says in place of its counts; null on its other
+	 * folds, while it goes on, and where the source does not say.
+	 */
+	readonly durationMs: number | null;
+	/**
+	 * For a turn under way, the line at the top of its process that says how long it has worked: when
+	 * it started, null where the source does not say. Null once the turn ended.
+	 */
+	readonly working: { readonly since: number | null } | null;
 	/** Whether the turn ended normally without a written answer; only its last fold says it. */
 	readonly noAnswer: boolean;
 	/** The row of a process text much longer than the answer, which the line links to. */
@@ -253,8 +252,6 @@ export interface ConversationPlace {
 	readonly key: string;
 	/** The rows to open, outermost first. */
 	readonly opens: readonly string[];
-	/** Whether it shows only while the conversation's thinking shows. */
-	readonly thinking: boolean;
 }
 
 /** Part of a long answer that shows as a row of its own, from one block boundary to the next. */
@@ -275,7 +272,10 @@ interface RowBase {
 	readonly turn: string | null;
 	/** The fold line whose opened process it shows in; null outside one. */
 	readonly fold: string | null;
-	/** 0 at a turn's level, 1 in an opened process, 2 in an opened group. */
+	/**
+	 * 0 at a turn's level, 1 in an opened process, 2 in an opened group. Rows of every depth stand at
+	 * the column's start; the depth says only what holds a row.
+	 */
 	readonly depth: 0 | 1 | 2;
 	/** Whether the row itself is open, where it opens. */
 	readonly open: boolean;
@@ -327,9 +327,10 @@ export interface StepRow extends RowBase {
 	readonly tail: boolean;
 }
 
+/** Steps that ended one after another, in one line that sums them up and opens to them. */
 export interface GroupRow extends RowBase {
 	readonly kind: 'group';
-	readonly group: StepGroupSummary;
+	readonly summary: StepCounts;
 }
 
 export interface TextRow extends RowBase {
@@ -341,6 +342,11 @@ export interface TextRow extends RowBase {
 	readonly piece: TextPiece | null;
 	/** Whether the Agent is still writing it, which shows the text as it comes. */
 	readonly writing: boolean;
+	/**
+	 * Whether it comes right under the person's message, with no process between, so that it follows
+	 * the message as closely as a process would.
+	 */
+	readonly followsMessage: boolean;
 }
 
 export interface NoticeRow extends RowBase {
@@ -363,6 +369,8 @@ export interface ChangesRow extends RowBase {
 	readonly base: string | null;
 	readonly added: number | null;
 	readonly removed: number | null;
+	/** Whether it comes right under the turn's answer, whose room for its copy button stands between. */
+	readonly followsAnswer: boolean;
 }
 
 export interface UnrecognizedRow extends RowBase {
@@ -416,15 +424,7 @@ export interface SubagentGroupRow extends RowBase {
 	}[];
 }
 
-/** At the top of an opened process with thinking in it, the switch that shows the conversation's thinking. */
-export interface ThinkingSwitchRow extends RowBase {
-	readonly kind: 'thinking-switch';
-	/** How many parts of the process's thinking have words. */
-	readonly count: number;
-	readonly on: boolean;
-}
-
-/** One part of the Agent's thinking, where its process shows it. */
+/** One part of the Agent's thinking, where its process shows it, in a line that opens to its words. */
 export interface ThinkingRow extends RowBase {
 	readonly kind: 'thinking';
 	readonly thinking: ConversationThinking;
@@ -445,8 +445,6 @@ export type ActivityPresentation =
 	| { readonly kind: 'agent'; readonly label: string }
 	| { readonly kind: 'compacting'; readonly since: number }
 	| { readonly kind: 'retrying'; readonly retry: ConversationRetry }
-	/** Running a step of a kind, as the last step under way. */
-	| { readonly kind: 'step'; readonly step: StepKind }
 	| { readonly kind: 'stopping' }
 	/** Waiting for the subagents it started, as many as are under way. */
 	| { readonly kind: 'subagents'; readonly count: number }
@@ -454,15 +452,20 @@ export type ActivityPresentation =
 	| { readonly kind: 'thinking'; readonly heading: string | null }
 	| { readonly kind: 'unknown' }
 	| { readonly kind: 'waiting' }
-	| { readonly kind: 'working' }
 	| { readonly kind: 'writing' };
 
-/** The last row of a turn under way: what the Agent is doing, and how long the turn has gone on. */
+/**
+ * The last row of a turn under way, which says what the Agent is doing now: the step under way where
+ * one is, in a line that opens as that step's own does, or otherwise its activity.
+ */
 export interface ActivityRow extends RowBase {
 	readonly kind: 'activity';
 	readonly activity: ActivityPresentation;
-	/** When the turn started, from which its time counts; null where the source does not say. */
-	readonly since: number | null;
+	/**
+	 * The step under way, as its line shows it under the activity row's key, so that what the person
+	 * opened there stays open for the steps that follow; null where none is.
+	 */
+	readonly current: StepRow | null;
 }
 
 /** What became of something the Agent asked of the person, in a line that opens to the answers. */
@@ -502,7 +505,6 @@ export type ConversationRow =
 	| SubagentRow
 	| TextRow
 	| ThinkingRow
-	| ThinkingSwitchRow
 	| ThoughtRow
 	| TriggerRow
 	| UnrecognizedRow;

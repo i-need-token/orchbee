@@ -30,6 +30,11 @@ export interface PreviewScenario {
 	readonly title: MessageDescriptor;
 	/** Sets the scenario up, afresh each time it is chosen. */
 	readonly start: (stage: ScenarioStage) => ScenarioSetup;
+	/**
+	 * The files the made-up Agent's folder holds, as its messages name them, which open from them as
+	 * names of files the application found; none if left out.
+	 */
+	readonly files?: readonly string[] | undefined;
 }
 
 /** What a scenario holds when it starts, and what it takes from the person. */

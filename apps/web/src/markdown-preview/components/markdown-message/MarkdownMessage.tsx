@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 
 import { createMessageMarkdownEngine } from '../../createMessageMarkdownEngine';
 import {
@@ -9,7 +9,16 @@ import {
 	renderMarkdownChildren,
 	type MarkdownBlockRenderer,
 	type MarkdownImageRenderer,
+	type MarkdownRenderers,
+	type MarkdownTextRenderer,
 } from '../../markdown-elements';
+import {
+	codeFileName,
+	MarkdownMessageFilesContext,
+	messageFileNames,
+	textPieces,
+	type MarkdownMessageFiles,
+} from '../../markdown-message-files';
 import {
 	MarkdownMessageFoldingContext,
 	type MarkdownMessageFolding,
@@ -17,9 +26,11 @@ import {
 import type { MarkdownMessagePorts } from '../../markdown-preview-ports';
 import { sanitizeMarkdown } from '../../sanitizeMarkdown';
 import { WrittenMarkdown, type RenderedMarkdown } from '../../WrittenMarkdown';
+import { MarkdownFileName } from '../markdown-file-name/MarkdownFileName';
 import { MarkdownLink } from '../markdown-link/MarkdownLink';
 import { MarkdownMessageCodeBlock } from '../markdown-message-code-block/MarkdownMessageCodeBlock';
 import { MarkdownMessageTable } from '../markdown-message-table/MarkdownMessageTable';
+import { useFoundFiles } from './hooks/useFoundFiles';
 import styles from './MarkdownMessage.module.css';
 
 interface MarkdownMessageProps {
@@ -30,6 +41,11 @@ interface MarkdownMessageProps {
 	readonly text: string;
 	/** Whether the Agent is still writing it, so that what shows of it grows at its end. */
 	readonly writing: boolean;
+	/**
+	 * Whether the message is a remark among a turn's steps, which reads a size smaller and muted, as
+	 * the rest of the process does, under the answer's weight.
+	 */
+	readonly quiet?: boolean;
 }
 
 const renderMessage = createMessageMarkdownEngine();
@@ -42,6 +58,45 @@ const renderImage: MarkdownImageRenderer = ({ alt, source }, key) => (
 		{alt === '' ? source : alt}
 	</MarkdownLink>
 );
+
+/**
+ * A message's text, with each name of a file it may write as one that becomes a link once the
+ * application finds the file: an inline code span's text whole, and in other text each run that
+ * reads as a file's name or a path.
+ */
+const renderText: MarkdownTextRenderer = ({ kind, shown, text }, key) => {
+	if (kind === 'code') {
+		const name = codeFileName(text);
+		return name === null ? (
+			shown
+		) : (
+			<MarkdownFileName key={key} name={name}>
+				{shown}
+			</MarkdownFileName>
+		);
+	}
+	const pieces = textPieces(text);
+	if (!pieces.some((piece) => piece.file)) return shown;
+	return (
+		<Fragment key={key}>
+			{pieces.map((piece, index) =>
+				piece.file ? (
+					// A text's pieces keep their order and never change for the same text.
+					<MarkdownFileName key={index} name={piece.text}>
+						{piece.text}
+					</MarkdownFileName>
+				) : (
+					piece.text
+				),
+			)}
+		</Fragment>
+	);
+};
+
+/** How a table's cells show, as the rest of the message's text does. */
+const TABLE_RENDERERS: MarkdownRenderers = { image: renderImage, text: renderText };
+
+const NO_NAMES: readonly string[] = [];
 
 /**
  * A message's elements, or a part's, with each code block and table named by its place among its
@@ -73,16 +128,15 @@ function messageElements(
 				key={key}
 				block={`t${tablesBefore + tables}`}
 				element={block.element}
-				renderImage={renderImage}
+				renderers={TABLE_RENDERERS}
 			/>
 		);
 	};
-	const elements = renderMarkdownChildren(
-		sanitizeMarkdown(renderMessage(text)),
-		false,
-		renderImage,
-		renderBlock,
-	);
+	const elements = renderMarkdownChildren(sanitizeMarkdown(renderMessage(text)), false, {
+		block: renderBlock,
+		image: renderImage,
+		text: renderText,
+	});
 	return { codeBlocks, elements, tables };
 }
 
@@ -90,6 +144,8 @@ function messageElements(
  * One message an Agent wrote, in Markdown as the preview sets it, with headings no larger than the
  * conversation's: links ask the application to open them, code blocks color as the editor does and
  * fold with long tables to their first lines and rows, and nothing the message names loads by itself.
+ * Once it is written, the names of files it writes that the application finds become links that
+ * open the files.
  *
  * A message that shows while it is written renders block by block as it grows, and keeps those
  * blocks once it is written.
@@ -97,6 +153,7 @@ function messageElements(
 export function MarkdownMessage({
 	folding,
 	ports,
+	quiet = false,
 	text,
 	writing,
 }: MarkdownMessageProps): ReactNode {
@@ -117,12 +174,21 @@ export function MarkdownMessage({
 		[text, written],
 	);
 	const elements = whole ?? written?.elements(text, writing);
+	// A message still being written names files it has not finished writing the names of.
+	const names = useMemo(
+		() => (writing ? NO_NAMES : messageFileNames(sanitizeMarkdown(renderMessage(text)))),
+		[text, writing],
+	);
+	const found = useFoundFiles(names, ports.probeFile);
+	const files = useMemo((): MarkdownMessageFiles => ({ found }), [found]);
 	return (
 		<MarkdownElementPortsContext value={elementPorts}>
 			<MarkdownMessageFoldingContext value={folding}>
-				<div className={styles['root']} dir='auto'>
-					{elements}
-				</div>
+				<MarkdownMessageFilesContext value={files}>
+					<div className={styles['root']} data-quiet={quiet ? '' : undefined} dir='auto'>
+						{elements}
+					</div>
+				</MarkdownMessageFilesContext>
 			</MarkdownMessageFoldingContext>
 		</MarkdownElementPortsContext>
 	);

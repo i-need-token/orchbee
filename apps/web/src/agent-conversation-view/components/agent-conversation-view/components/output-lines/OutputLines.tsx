@@ -23,6 +23,11 @@ interface OutputLinesProps {
 	readonly terminal: boolean;
 	/** The name of a button that copies all of it, which shows while the pointer is over it. */
 	readonly copyLabel?: string;
+	/**
+	 * Whether the lines are what a step of a turn's process gave back, which shows a size smaller and
+	 * quieter than the answer, as the rest of the process does.
+	 */
+	readonly quiet?: boolean;
 }
 
 /** Lines shown in a viewer of their own, a block of this many at a time. */
@@ -88,6 +93,7 @@ function linesText(intl: IntlShape, lines: readonly string[]): ReactNode[] {
 export function OutputLines({
 	copyLabel,
 	part,
+	quiet = false,
 	row,
 	tail,
 	terminal,
@@ -131,7 +137,7 @@ export function OutputLines({
 		}
 	}
 	return (
-		<div className={styles['root']}>
+		<div className={styles['root']} data-quiet={quiet ? '' : undefined}>
 			{viewer ? (
 				<div className={styles['viewer']}>
 					{blocks.map((block, index) => (

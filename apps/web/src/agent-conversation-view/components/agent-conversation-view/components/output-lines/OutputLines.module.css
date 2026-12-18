@@ -45,6 +45,14 @@
 	contain-intrinsic-block-size: auto 100lh;
 }
 
+/* What a step of the process gave back is a size smaller and muted, under the answer's weight. */
+.root[data-quiet] .text,
+.root[data-quiet] .block,
+.root[data-quiet] .viewer {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-code-sm);
+}
+
 .more,
 .less {
 	box-sizing: border-box;

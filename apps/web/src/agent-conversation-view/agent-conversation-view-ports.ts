@@ -328,6 +328,11 @@ export interface AgentConversationViewPorts {
 	readonly openLink: MarkdownMessagePorts['openLink'];
 	/** Opens a file the conversation names, as the product opens one from its other lists. */
 	readonly openFile: (path: string) => void;
+	/**
+	 * Whether a name a message writes names a file, from the folder the Agent works in where it is not
+	 * a whole path, so that the name opens the file; absent where nothing can tell.
+	 */
+	readonly probeFile?: MarkdownMessagePorts['probeFile'];
 	/** Shows a file the conversation names in the File Bar; absent where no File Bar can. */
 	readonly revealFile?: ((path: string) => void) | undefined;
 	/** Copies the path of a file the conversation names, as the product's Copy Path does. */

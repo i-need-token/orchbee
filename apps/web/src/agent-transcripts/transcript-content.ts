@@ -6,9 +6,10 @@ import { readJsonlLine } from './jsonl-lines';
 /**
  * How a token turns the value it names into what the view shows: the text as it is, any value as
  * indented JSON, Claude Code's patch hunks as a unified diff, a new file as a diff that adds every
- * line, a replacement as a diff of its two texts, Antigravity's message without the tags around it
- * or its tool output without its time lines, what one Codex Agent told another without the lines
- * before it, an image as a `data:` address, the record itself, or the line as the file has it.
+ * line, a replacement as a diff of its two texts, Antigravity's message without the tags around it,
+ * its tool output without its time lines or what a command it ran printed without the lines that
+ * frame it, what one Codex Agent told another without the lines before it, an image as a `data:`
+ * address, the record itself, or the line as the file has it.
  *
  * Four modes take the last part of the path as their argument instead of a key: `pasted` the index
  * of a block the person pasted, `tag` the tags, separated by `|`, whose elements' texts it reads one
@@ -17,6 +18,7 @@ import { readJsonlLine } from './jsonl-lines';
  */
 export type ContentMode =
 	| 'after-tag'
+	| 'agy-command'
 	| 'agy-message'
 	| 'agy-output'
 	| 'codex-message'
@@ -52,6 +54,7 @@ export interface TextLimits {
 
 const MODES: ReadonlySet<string> = new Set<ContentMode>([
 	'after-tag',
+	'agy-command',
 	'agy-message',
 	'agy-output',
 	'codex-message',
@@ -356,6 +359,34 @@ export function antigravityOutputText(content: string): string {
 	return content.replace(/^(?:(?:Created|Completed) At: [^\n]*\n)+/u, '');
 }
 
+/** The line Antigravity starts a command's result with once the command ended. */
+const COMMAND_EXITED = /^Command exited with code (-?\d+)\.[^\S\n]*(?:\n|$)\s*/u;
+/** The line Antigravity puts before what a command printed. */
+const COMMAND_OUTPUT = /^Command output:[^\S\n]*(?:\n|$)/u;
+/** What Antigravity says in place of the output of a command that printed nothing. */
+const NO_COMMAND_OUTPUT = /^No output from the command\.\s*$/u;
+
+/** What a command Antigravity ran printed, and the code it exited with where its result says. */
+export interface AntigravityCommandOutput {
+	readonly exitCode: number | null;
+	/** What the command printed, without the lines Antigravity frames it with. */
+	readonly text: string;
+}
+
+/**
+ * A command's result as Antigravity writes it, `Command exited with code N.`, a blank line, then
+ * `Command output:` and what the command printed: the output alone, and the exit code apart.
+ */
+export function antigravityCommandOutput(content: string): AntigravityCommandOutput {
+	let text = antigravityOutputText(content);
+	const exited = COMMAND_EXITED.exec(text);
+	if (exited !== null) text = text.slice(exited[0].length);
+	const output = COMMAND_OUTPUT.exec(text);
+	if (output !== null) text = text.slice(output[0].length);
+	else if (NO_COMMAND_OUTPUT.test(text)) text = '';
+	return { exitCode: exited === null ? null : Number(exited[1]), text };
+}
+
 const PASTED_OPEN = /<pasted_content(?:\s[^>]*)?>/gu;
 const PASTED_CLOSE = '</pasted_content>';
 
@@ -449,6 +480,8 @@ function contentText(value: unknown, mode: ContentMode): string {
 		case 'tag':
 			// Read with their argument by `readContent`.
 			return plainText(value);
+		case 'agy-command':
+			return antigravityCommandOutput(plainText(value)).text;
 		case 'agy-message':
 			return antigravityMessageText(plainText(value));
 		case 'agy-output':

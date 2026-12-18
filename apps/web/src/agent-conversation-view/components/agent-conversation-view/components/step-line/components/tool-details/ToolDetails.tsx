@@ -67,7 +67,14 @@ export function ToolDetails({ row }: ToolDetailsProps): ReactNode {
 					</h4>
 					<div className={styles['box']}>
 						{inputEntries === null ? (
-							<OutputLines part='input' row={row} tail={false} terminal={false} text={step.input} />
+							<OutputLines
+								quiet
+								part='input'
+								row={row}
+								tail={false}
+								terminal={false}
+								text={step.input}
+							/>
 						) : (
 							<ValueTree entries={inputEntries} part='in' row={row} />
 						)}
@@ -84,6 +91,7 @@ export function ToolDetails({ row }: ToolDetailsProps): ReactNode {
 						<div className={styles['box']}>
 							{outputEntries === null ? (
 								<OutputLines
+									quiet
 									part='output'
 									row={row}
 									tail={false}

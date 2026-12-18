@@ -1,6 +1,10 @@
 import { createElement, Fragment, type ReactNode, type Ref } from 'react';
 
-import { renderMarkdownChildren, type MarkdownImageRenderer } from '../../../../markdown-elements';
+import {
+	renderMarkdownChildren,
+	type MarkdownImageRenderer,
+	type MarkdownRenderers,
+} from '../../../../markdown-elements';
 import { sanitizeMarkdown } from '../../../../sanitizeMarkdown';
 import type { MarkdownShown, MarkdownShownRun } from '../../hooks/useMarkdownDocument';
 import { MarkdownDisabledNotice } from '../markdown-disabled-notice/MarkdownDisabledNotice';
@@ -28,11 +32,13 @@ const renderImage: MarkdownImageRenderer = (image, key) => (
 	/>
 );
 
+const RENDERERS: MarkdownRenderers = { image: renderImage };
+
 /** What a run shows as, built from what the sanitizer keeps of its nodes. */
 function renderRun({ nodes, structural }: MarkdownShownRun): ReactNode {
 	let elements = runElements.get(nodes);
 	if (elements === undefined) {
-		elements = renderMarkdownChildren(sanitizeMarkdown(nodes), structural, renderImage);
+		elements = renderMarkdownChildren(sanitizeMarkdown(nodes), structural, RENDERERS);
 		runElements.set(nodes, elements);
 	}
 	return elements;

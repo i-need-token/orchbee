@@ -11,10 +11,6 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.activity.compacting',
 		'Activity line: the Agent is compacting the earlier part of the conversation.',
 	),
-	activityLine: message(
-		'agentConversation.activity.line',
-		'Activity line of a turn under way: what the Agent is doing, then how long the turn has gone on, as "2 min 05 s".',
-	),
 	activityRetryIn: message(
 		'agentConversation.activity.retryIn',
 		'Activity line: the model failed and the Agent retries in {seconds} seconds; attempt {attempt} of {attempts}.',
@@ -30,54 +26,6 @@ export const agentConversationMessages = defineMessages({
 	activityRetryNowOpen: message(
 		'agentConversation.activity.retryNowOpen',
 		'Activity line: the model failed and the Agent is retrying now; attempt {attempt}, with no limit given.',
-	),
-	activityStepChange: message(
-		'agentConversation.activity.step.change',
-		'Activity line: the Agent is changing files.',
-	),
-	activityStepFind: message(
-		'agentConversation.activity.step.find',
-		'Activity line: the Agent is looking for files by name.',
-	),
-	activityStepGenerate: message(
-		'agentConversation.activity.step.generate',
-		'Activity line: the Agent is generating an image.',
-	),
-	activityStepImage: message(
-		'agentConversation.activity.step.image',
-		'Activity line: the Agent is looking at an image.',
-	),
-	activityStepList: message(
-		'agentConversation.activity.step.list',
-		'Activity line: the Agent is listing a folder.',
-	),
-	activityStepRead: message(
-		'agentConversation.activity.step.read',
-		'Activity line: the Agent is reading a file.',
-	),
-	activityStepRun: message(
-		'agentConversation.activity.step.run',
-		'Activity line: the Agent is running a command.',
-	),
-	activityStepSearch: message(
-		'agentConversation.activity.step.search',
-		'Activity line: the Agent is searching file contents.',
-	),
-	activityStepTool: message(
-		'agentConversation.activity.step.tool',
-		'Activity line: the Agent is calling a tool.',
-	),
-	activityStepWait: message(
-		'agentConversation.activity.step.wait',
-		'Activity line: the Agent is waiting for something it started.',
-	),
-	activityStepWebOpen: message(
-		'agentConversation.activity.step.webOpen',
-		'Activity line: the Agent is opening a web page.',
-	),
-	activityStepWebSearch: message(
-		'agentConversation.activity.step.webSearch',
-		'Activity line: the Agent is searching the web.',
 	),
 	activityStopping: message(
 		'agentConversation.activity.stopping',
@@ -102,10 +50,6 @@ export const agentConversationMessages = defineMessages({
 	activityWaiting: message(
 		'agentConversation.activity.waiting',
 		'Activity line: the Agent waits for the person to answer or allow something.',
-	),
-	activityWorking: message(
-		'agentConversation.activity.working',
-		'Activity line: the Agent is working and says nothing more specific.',
 	),
 	activityWriting: message(
 		'agentConversation.activity.writing',
@@ -331,15 +275,7 @@ export const agentConversationMessages = defineMessages({
 	),
 	failedCount: message(
 		'agentConversation.fold.failedCount',
-		'A count of steps, `text`, followed by how many of them failed; not shown in red.',
-	),
-	foldChanged: message(
-		'agentConversation.fold.changed',
-		'Part of a turn’s fold line: how many files the Agent changed.',
-	),
-	foldDuration: message(
-		'agentConversation.fold.duration',
-		'Start of the line a turn’s steps fold into: how long the turn took; {duration} is a duration.',
+		'Part of a line that sums up steps, `text`, followed by how many of those steps failed, as "ran 3 commands, 1 failed"; not shown in red.',
 	),
 	foldFailed: message(
 		'agentConversation.fold.failed',
@@ -353,65 +289,25 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.fold.noAnswer',
 		'End of the line a turn’s steps fold into, when the turn ended without the Agent writing an answer.',
 	),
-	foldOther: message(
-		'agentConversation.fold.other',
-		'Last part of a turn’s fold line: the steps none of the other parts counts.',
-	),
-	foldRan: message(
-		'agentConversation.fold.ran',
-		'Part of a turn’s fold line: how many commands the Agent ran.',
-	),
-	foldRead: message(
-		'agentConversation.fold.read',
-		'Part of a turn’s fold line: how many files the Agent read.',
-	),
-	foldSearched: message(
-		'agentConversation.fold.searched',
-		'Part of a turn’s fold line: how many searches the Agent made.',
-	),
-	foldSubagents: message(
-		'agentConversation.fold.subagents',
-		'Part of a turn’s fold line: how many subagents the Agent started.',
-	),
 	foldTruncated: message(
 		'agentConversation.fold.truncated',
 		'Line a turn’s steps fold into, when the Agent’s record stops before the turn ended.',
 	),
-	foldWeb: message(
-		'agentConversation.fold.web',
-		'Part of a turn’s fold line: how many times the Agent searched or opened the web.',
+	foldWorked: message(
+		'agentConversation.fold.worked',
+		'Line a turn’s steps fold into once the turn ended, which opens to them: how long the turn took; {duration} is a duration, as "9s".',
 	),
-	groupChange: message(
-		'agentConversation.group.change',
-		'Row that several changes to files one after another merge into.',
+	foldWorkedUntimed: message(
+		'agentConversation.fold.workedUntimed',
+		'Line a part of a turn’s steps fold into, which opens to them, where neither the time nor any counted step can be said.',
 	),
-	groupMessage: message(
-		'agentConversation.group.message',
-		'Row that several messages to other Agents one after another merge into.',
+	foldWorking: message(
+		'agentConversation.fold.working',
+		'Line at the top of a turn under way, whose time counts on: how long the turn has gone on; {duration} is a duration, as "12s".',
 	),
-	groupRead: message(
-		'agentConversation.group.read',
-		'Row that several reads one after another merge into.',
-	),
-	groupRun: message(
-		'agentConversation.group.run',
-		'Row that several commands one after another merge into.',
-	),
-	groupSearch: message(
-		'agentConversation.group.search',
-		'Row that several searches one after another merge into.',
-	),
-	groupTool: message(
-		'agentConversation.group.tool',
-		'Row that several calls of other tools one after another merge into.',
-	),
-	groupWait: message(
-		'agentConversation.group.wait',
-		'Row that several waits one after another merge into, where the record does not give how long they lasted.',
-	),
-	groupWeb: message(
-		'agentConversation.group.web',
-		'Row that several web searches and pages one after another merge into.',
+	foldWorkingUntimed: message(
+		'agentConversation.fold.workingUntimed',
+		'Line at the top of a turn under way, before a second has passed or where the source does not say when the turn started.',
 	),
 	imageClose: message(
 		'agentConversation.image.close',
@@ -593,7 +489,7 @@ export const agentConversationMessages = defineMessages({
 	),
 	statusExitCode: message(
 		'agentConversation.status.exitCode',
-		'After a step that ran a command, beside a red dot: the command exited with this code.',
+		'Under a command’s output, quietly: the code the command exited with, where it was not 0.',
 	),
 	statusFailed: message(
 		'agentConversation.status.failed',
@@ -622,6 +518,10 @@ export const agentConversationMessages = defineMessages({
 	stepBackground: message(
 		'agentConversation.step.background',
 		'Step row: the Agent started a command that kept running in the background.',
+	),
+	stepBackgroundDescribed: message(
+		'agentConversation.step.backgroundDescribed',
+		'Step that started a command running in the background, named by what the Agent said it does; {description} is a few words of the Agent’s, as "the dev server".',
 	),
 	stepCalling: message(
 		'agentConversation.step.calling',
@@ -745,9 +645,17 @@ export const agentConversationMessages = defineMessages({
 		'Step row under way: the Agent is reading a file; {name} is the file.',
 	),
 	stepRun: message('agentConversation.step.run', 'Step row: the Agent ran a command.'),
+	stepRunDescribed: message(
+		'agentConversation.step.runDescribed',
+		'Step that ran a command, named by what the Agent said it does; {description} is a few words of the Agent’s, as "Show the current git branch".',
+	),
 	stepRunning: message(
 		'agentConversation.step.running',
 		'Step row under way: the Agent is running a command.',
+	),
+	stepRunningDescribed: message(
+		'agentConversation.step.runningDescribed',
+		'Step that runs a command now, named by what the Agent said it does; {description} is a few words of the Agent’s.',
 	),
 	stepSchedule: message(
 		'agentConversation.step.schedule',
@@ -995,6 +903,46 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.subagent.waiting',
 		"A subagent's state: it waits for the person to act.",
 	),
+	summaryChange: message(
+		'agentConversation.summary.change',
+		'Part of a line that sums up steps the Agent took one after another: how many files the Agent changed. {first} is "yes" for the first part of the line, whose verb is capitalized and stands out in the <verb> tag, and "no" for the parts that follow it, as in "Explored 2 files, ran 1 command".',
+	),
+	summaryMessage: message(
+		'agentConversation.summary.message',
+		'Part of a line that sums up steps the Agent took one after another: how many messages it sent to other Agents. {first} is "yes" for the first part of the line, whose verb is capitalized and stands out in the <verb> tag, and "no" for the parts that follow it, as in "Explored 2 files, ran 1 command".',
+	),
+	summaryOther: message(
+		'agentConversation.summary.other',
+		'Part of a line that sums up steps the Agent took one after another: how many steps the other parts do not count, or all of them where no other part does. {first} is "yes" for the first part of the line, whose verb is capitalized and stands out in the <verb> tag, and "no" for the parts that follow it, as in "Explored 2 files, ran 1 command".',
+	),
+	summaryRead: message(
+		'agentConversation.summary.read',
+		'Part of a line that sums up steps the Agent took one after another: how many files the Agent read or looked through. {first} is "yes" for the first part of the line, whose verb is capitalized and stands out in the <verb> tag, and "no" for the parts that follow it, as in "Explored 2 files, ran 1 command".',
+	),
+	summaryRun: message(
+		'agentConversation.summary.run',
+		'Part of a line that sums up steps the Agent took one after another: how many commands the Agent ran. {first} is "yes" for the first part of the line, whose verb is capitalized and stands out in the <verb> tag, and "no" for the parts that follow it, as in "Explored 2 files, ran 1 command".',
+	),
+	summarySearch: message(
+		'agentConversation.summary.search',
+		'Part of a line that sums up steps the Agent took one after another: how many searches the Agent made. {first} is "yes" for the first part of the line, whose verb is capitalized and stands out in the <verb> tag, and "no" for the parts that follow it, as in "Explored 2 files, ran 1 command".',
+	),
+	summarySubagent: message(
+		'agentConversation.summary.subagent',
+		'Part of a line that sums up steps the Agent took one after another: how many subagents the Agent started. {first} is "yes" for the first part of the line, whose verb is capitalized and stands out in the <verb> tag, and "no" for the parts that follow it, as in "Explored 2 files, ran 1 command".',
+	),
+	summaryTool: message(
+		'agentConversation.summary.tool',
+		'Part of a line that sums up steps the Agent took one after another: how many times the Agent called another tool. {first} is "yes" for the first part of the line, whose verb is capitalized and stands out in the <verb> tag, and "no" for the parts that follow it, as in "Explored 2 files, ran 1 command".',
+	),
+	summaryWait: message(
+		'agentConversation.summary.wait',
+		'Part of a line that sums up steps the Agent took one after another: how many times it waited. {first} is "yes" for the first part of the line, whose verb is capitalized and stands out in the <verb> tag, and "no" for the parts that follow it, as in "Explored 2 files, ran 1 command".',
+	),
+	summaryWeb: message(
+		'agentConversation.summary.web',
+		'Part of a line that sums up steps the Agent took one after another: how many times the Agent searched or opened the web. {first} is "yes" for the first part of the line, whose verb is capitalized and stands out in the <verb> tag, and "no" for the parts that follow it, as in "Explored 2 files, ran 1 command".',
+	),
 	taskFromAgent: message(
 		'agentConversation.message.taskFromAgent',
 		"Title of the first message of a subagent's conversation: the task the main Agent gave it.",
@@ -1003,25 +951,17 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.text.note',
 		'Label above a note the Agent left the person while it went on working.',
 	),
-	thinkingHeading: message(
-		'agentConversation.thinking.heading',
-		"A part of the Agent's thinking that it kept only a heading of; {heading} is the heading.",
-	),
-	thinkingShow: message(
-		'agentConversation.thinking.show',
-		"Switch at the top of an opened process that shows the Agent's thinking; {count} is how many parts have words.",
-	),
-	thoughtFor: message(
-		'agentConversation.thinking.thoughtFor',
-		'Line above the answer of a turn that only thought, which opens to the thinking; {duration} is how long.',
+	thought: message(
+		'agentConversation.thinking.thought',
+		'Line of a part of the Agent’s thinking, or of a turn that only thought, which opens to the thinking; {duration} is how long, as "2s".',
 	),
 	thoughtUntimed: message(
 		'agentConversation.thinking.thoughtUntimed',
-		'Line above the answer of a turn that only thought, for a time the record does not give.',
+		'Line of a part of the Agent’s thinking, or of a turn that only thought, which opens to the thinking, where the record does not say how long it took.',
 	),
 	took: message(
 		'agentConversation.details.took',
-		'At the end of a command’s box, how long it ran, where the step’s line does not say it.',
+		'Under a command’s output, quietly: how long the command ran.',
 	),
 	trailLabel: message(
 		'agentConversation.trail.label',

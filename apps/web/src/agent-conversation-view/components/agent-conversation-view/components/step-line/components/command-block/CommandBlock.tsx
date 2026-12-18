@@ -3,7 +3,6 @@ import { ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import {
-	CONVERSATION_LIMITS,
 	type StepRow,
 	withoutDirectionControls,
 } from '../../../../../../../agent-conversation-policy';
@@ -33,10 +32,10 @@ function typedText(text: string): string {
 }
 
 /**
- * A command the Agent ran, in one box like a terminal's: the folder it ran in where that is not the
- * conversation's, all of the command, wrapped, with a button that copies it, what the Agent typed
- * into it, then its output. How it exited and how long it took show on the step's line; an exit code
- * the Agent explained, and a quick command's time, which that line leaves out, close the box.
+ * A command the Agent ran, in one box of the process's size: the folder it ran in where that is not
+ * the conversation's, all of the command after a quiet prompt, wrapped, with a button that copies it,
+ * what the Agent typed into it, then its output, muted. How it exited, where that was not 0, and how
+ * long it took close the box quietly, apart from the output.
  */
 export function CommandBlock({ row }: CommandBlockProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -47,10 +46,28 @@ export function CommandBlock({ row }: CommandBlockProps): ReactNode {
 	const stdin = step.command?.stdin ?? [];
 	const exitCode = step.command?.exitCode ?? null;
 	const exitNote = exitCode === null || exitCode === 0 ? null : (step.command?.exitNote ?? null);
-	const quick =
-		step.durationMs !== null && step.durationMs <= CONVERSATION_LIMITS.stepDurationMs
-			? step.durationMs
-			: null;
+	const facts: ReactNode[] = [];
+	if (exitCode !== null && exitCode !== 0) {
+		facts.push(
+			<span key='exit'>
+				{exitNote === null
+					? intl.formatMessage(agentConversationMessages.statusExitCode, { code: exitCode })
+					: intl.formatMessage(agentConversationMessages.detailsExitNote, {
+							code: exitCode,
+							note: withoutDirectionControls(exitNote),
+						})}
+			</span>,
+		);
+	}
+	if (step.durationMs !== null && row.presentation.outcome.kind !== 'running') {
+		facts.push(
+			<span key='took'>
+				{intl.formatMessage(agentConversationMessages.took, {
+					duration: formatDuration(intl, step.durationMs),
+				})}
+			</span>,
+		);
+	}
 	return (
 		<div className={styles['root']}>
 			{directory === null || sameFolder(directory, workspace) ? null : (
@@ -61,7 +78,7 @@ export function CommandBlock({ row }: CommandBlockProps): ReactNode {
 			)}
 			<div className={styles['command']}>
 				<span aria-hidden className={styles['prompt']}>
-					›
+					$
 				</span>
 				<pre className={styles['text']}>{withoutDirectionControls(command)}</pre>
 				<span className={styles['copy']}>
@@ -84,42 +101,25 @@ export function CommandBlock({ row }: CommandBlockProps): ReactNode {
 					))}
 				</div>
 			)}
-			<div className={styles['output']}>
-				{step.output === null ? (
-					<p className={styles['status']}>
-						{intl.formatMessage(agentConversationMessages.noOutput)}
-					</p>
-				) : (
+			{step.output === null ? null : (
+				<div className={styles['output']}>
 					<OutputLines
 						copyLabel={intl.formatMessage(agentConversationMessages.copyOutput)}
 						part='output'
+						quiet
 						row={row}
 						tail={row.tail}
 						terminal
 						text={step.output}
 					/>
-				)}
-			</div>
+				</div>
+			)}
 			{step.outputCut === null ? null : (
 				<div className={styles['note']}>
 					<OutputCutNote cut={step.outputCut} />
 				</div>
 			)}
-			{exitNote === null || exitCode === null ? null : (
-				<p className={styles['took']}>
-					{intl.formatMessage(agentConversationMessages.detailsExitNote, {
-						code: exitCode,
-						note: withoutDirectionControls(exitNote),
-					})}
-				</p>
-			)}
-			{quick === null ? null : (
-				<p className={styles['took']}>
-					{intl.formatMessage(agentConversationMessages.took, {
-						duration: formatDuration(intl, quick),
-					})}
-				</p>
-			)}
+			{facts.length === 0 ? null : <p className={styles['facts']}>{facts}</p>}
 		</div>
 	);
 }

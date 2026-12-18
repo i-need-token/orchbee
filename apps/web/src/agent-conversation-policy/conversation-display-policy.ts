@@ -22,14 +22,14 @@ import type {
 	ChangedFile,
 	ConversationPlace,
 	ConversationRow,
+	StepRow,
 	FilePlace,
 	FilePlaces,
 	FoldCategory,
 	FoldCount,
 	FoldSummary,
 	PathParts,
-	StepGroupKind,
-	StepGroupSummary,
+	StepCounts,
 	StepKind,
 	StepOutcome,
 	StepPresentation,
@@ -78,12 +78,12 @@ export const CONVERSATION_LIMITS = {
 	summaryLines: 40,
 	/** A step shows how long it took once that is past this. */
 	stepDurationMs: 10_000,
-	/** A step under way counts its time once it has gone on this long. */
+	/** A subagent under way counts its time once it has gone on this long. */
 	runningTimeMs: 3_000,
 	/** A process text this long, and longer than the answer by this factor, is linked from its fold. */
 	longerExplanationLength: 800,
 	longerExplanationFactor: 2,
-	/** A fold line names this many kinds of step and sums up the rest. */
+	/** A line that sums steps up names this many kinds of step and counts the rest together. */
 	foldCounts: 3,
 	/** An answer longer than this shows as rows of about `answerPieceLength` each. */
 	answerSplitLength: 12_000,
@@ -125,7 +125,6 @@ const LIST_TOOLS: ReadonlySet<string> = new Set([
 const FIND_TOOLS: ReadonlySet<string> = new Set(['Glob', 'file_search', 'find_by_name', 'glob']);
 const WEB_SEARCH_TOOLS: ReadonlySet<string> = new Set(['WebSearch', 'search_web', 'web_search']);
 const IMAGE_EXTENSION = /\.(?:avif|bmp|gif|jpe?g|png|svg|webp)$/iu;
-const FOLD_ORDER: readonly FoldCategory[] = ['subagent', 'change', 'run', 'read', 'search', 'web'];
 /** Characters that change the direction text runs in, which can make one name look like another. */
 const DIRECTION_CONTROLS = /[؜‎‏‪-‮⁦-⁩]/gu;
 
@@ -144,8 +143,6 @@ export interface TurnRowsInput {
 	readonly disclosure: ConversationDisclosureView;
 	/** Shows the steps an Agent takes to find its own tools, which only debugging wants. */
 	readonly showInternalSteps: boolean;
-	/** Shows the thinking that has words where each opened process thought it. */
-	readonly showThinking: boolean;
 	/** Whether the turn's prompt is the task the Agent that started a subagent gave it. */
 	readonly task: boolean;
 	/** Whether the turn's answer is what a subagent sent back to the Agent that started it. */
@@ -445,40 +442,6 @@ function stepKind(step: ConversationToolStep): StepKind {
 	}
 }
 
-function groupKind(kind: StepKind): StepGroupKind | null {
-	switch (kind) {
-		case 'change':
-			return 'change';
-		case 'image':
-		case 'list':
-		case 'read':
-			return 'read';
-		case 'find':
-		case 'search':
-			return 'search';
-		case 'run':
-			return 'run';
-		case 'web-open':
-		case 'web-search':
-			return 'web';
-		case 'tool':
-			return 'tool';
-		case 'message':
-			return 'message';
-		case 'wait':
-			return 'wait';
-		case 'background':
-		case 'generate':
-		case 'monitor':
-		case 'plan':
-		case 'schedule':
-		case 'skill':
-		case 'stop':
-		case 'subagent':
-			return null;
-	}
-}
-
 function foldCategory(kind: StepKind): FoldCategory | null {
 	switch (kind) {
 		case 'subagent':
@@ -498,15 +461,18 @@ function foldCategory(kind: StepKind): FoldCategory | null {
 		case 'web-open':
 		case 'web-search':
 			return 'web';
-		case 'generate':
+		case 'tool':
+			return 'tool';
 		case 'message':
+			return 'message';
+		case 'wait':
+			return 'wait';
+		case 'generate':
 		case 'monitor':
 		case 'plan':
 		case 'schedule':
 		case 'skill':
 		case 'stop':
-		case 'tool':
-		case 'wait':
 			return null;
 	}
 }
@@ -623,6 +589,7 @@ function stepPresentation(
 	let fullSubject: string | null = null;
 	let subjectPath: PathParts | null = null;
 	let commandLines = 0;
+	let description: string | null = null;
 	let added: number | null = null;
 	let removed: number | null = null;
 	let movedTo: string | null = null;
@@ -633,6 +600,8 @@ function stepPresentation(
 		commandLines = lines.length;
 		subject = withoutDirectionControls(lines[0] ?? '');
 		fullSubject = commandLines > 1 ? command : null;
+		const described = step.command?.description ?? null;
+		description = described === null ? null : withoutDirectionControls(firstLineOf(described));
 	} else if (kind === 'change') {
 		for (const change of step.changes) {
 			added = sum(added, change.added);
@@ -674,6 +643,7 @@ function stepPresentation(
 		change:
 			kind === 'change' && step.changes.length === 1 ? (step.changes[0]?.change ?? null) : null,
 		commandLines,
+		description,
 		durationMs,
 		files: step.changes.length,
 		followUp: step.message?.task ?? false,
@@ -774,38 +744,11 @@ function hasWords({ text }: ConversationThinking): boolean {
 	return text !== null && (text.kind === 'deferred' || text.text.trim() !== '');
 }
 
-function groupSummary(
-	kind: StepGroupKind,
-	steps: readonly ConversationToolStep[],
-	live: boolean,
-): StepGroupSummary {
-	let failedSteps = 0;
-	let added: number | null = null;
-	let removed: number | null = null;
-	let durationMs: number | null = null;
-	const files = new Set<string>();
-	for (const step of steps) {
-		if (failed(stepOutcome(step))) failedSteps += 1;
-		if (kind === 'wait') durationMs = sum(durationMs, step.durationMs);
-		if (kind === 'change') {
-			for (const change of step.changes) {
-				files.add(normalizedPath(change.path));
-				added = sum(added, change.added);
-				removed = sum(removed, change.removed);
-			}
-		} else if (kind === 'read') {
-			files.add(normalizedPath(step.subject ?? step.id));
-		}
-	}
-	const count = kind === 'change' || kind === 'read' ? Math.max(files.size, 1) : steps.length;
-	const running = live && steps.some((step) => step.status === 'running');
-	return { added, count, durationMs, failed: failedSteps, kind, removed, running };
-}
-
-function foldCounts(steps: readonly ConversationToolStep[]): {
-	readonly counts: readonly FoldCount[];
-	readonly otherSteps: number;
-} {
+/**
+ * How a line sums steps up: by kind, in the order the kinds first came, each with how many of its
+ * steps failed; past a few kinds, the rest only as a number of steps.
+ */
+function stepCounts(steps: readonly ConversationToolStep[]): StepCounts {
 	const tallies = new Map<FoldCategory, { files: Set<string>; steps: number; failed: number }>();
 	let otherSteps = 0;
 	for (const step of steps) {
@@ -828,9 +771,7 @@ function foldCounts(steps: readonly ConversationToolStep[]): {
 		}
 	}
 	const counts: FoldCount[] = [];
-	for (const category of FOLD_ORDER) {
-		const tally = tallies.get(category);
-		if (tally === undefined) continue;
+	for (const [category, tally] of tallies) {
 		const count =
 			category === 'change' || category === 'read' ? Math.max(tally.files.size, 1) : tally.steps;
 		if (counts.length < CONVERSATION_LIMITS.foldCounts) {
@@ -919,14 +860,13 @@ function answerMessages(items: readonly ConversationItem[]): ReadonlySet<string>
 }
 
 /**
- * A process as its rows show it: steps of one kind in a row grouped, subagents started together as
- * one group, and the rest one by one.
+ * A process as its rows show it: steps that ended one after another summed up in one line, subagents
+ * started together as one group, and the rest one by one.
  */
 type ProcessEntry =
 	| {
 			readonly kind: 'group';
 			readonly key: string;
-			readonly group: StepGroupKind;
 			readonly steps: readonly ConversationToolStep[];
 	  }
 	| {
@@ -937,53 +877,75 @@ type ProcessEntry =
 	| { readonly kind: 'item'; readonly item: ConversationItem };
 
 /**
- * Groups two or more steps of one kind that follow one another, and two or more subagents started
- * one after another. Thinking leaves a group whole, and shows after it; a text, a notice or a step
- * of another kind ends it.
+ * Whether a step keeps a line of its own among the steps around it: a change, which opens to what it
+ * changed, a plan, and a step not done yet, in a turn that goes on or waiting for the person.
  */
-function processEntries(items: readonly ConversationItem[]): ProcessEntry[] {
+function standsAlone(step: ConversationToolStep, kind: StepKind, live: boolean): boolean {
+	return (
+		kind === 'change' ||
+		kind === 'plan' ||
+		step.status === 'awaiting-approval' ||
+		(live && step.status === 'running')
+	);
+}
+
+/**
+ * The entries of a process in the order they came. Steps that ended one after another sum up in one
+ * line, a step alone in a line of its own; a step not done yet stands after the steps that ended
+ * around it, so that it joins the line above once it ends. Thinking, text, a notice and a change end
+ * the line. Two or more subagents started one after another are a group of their own.
+ */
+function processEntries(items: readonly ConversationItem[], live: boolean): ProcessEntry[] {
 	const entries: ProcessEntry[] = [];
-	let run: ConversationToolStep[] = [];
-	let runKind: StepGroupKind | 'subagent' | null = null;
-	let held: ConversationThinking[] = [];
-	const flush = (): void => {
-		const [first] = run;
-		if (first !== undefined && runKind !== null) {
-			if (run.length === 1) entries.push({ item: first, kind: 'item' });
-			else if (runKind === 'subagent') {
-				entries.push({ key: `ag:${first.id}`, kind: 'subagents', steps: run });
-			} else entries.push({ group: runKind, key: `g:${first.id}`, kind: 'group', steps: run });
+	let ended: ConversationToolStep[] = [];
+	let underWay: ConversationToolStep[] = [];
+	let subagents: ConversationToolStep[] = [];
+	const flushSteps = (): void => {
+		const [first] = ended;
+		if (first !== undefined) {
+			entries.push(
+				ended.length === 1
+					? { item: first, kind: 'item' }
+					: { key: `g:${first.id}`, kind: 'group', steps: ended },
+			);
 		}
-		for (const thinking of held) entries.push({ item: thinking, kind: 'item' });
-		run = [];
-		runKind = null;
-		held = [];
+		for (const step of underWay) entries.push({ item: step, kind: 'item' });
+		ended = [];
+		underWay = [];
+	};
+	const flushSubagents = (): void => {
+		const [first] = subagents;
+		if (first !== undefined) {
+			entries.push(
+				subagents.length === 1
+					? { item: first, kind: 'item' }
+					: { key: `ag:${first.id}`, kind: 'subagents', steps: subagents },
+			);
+		}
+		subagents = [];
 	};
 	for (const item of items) {
-		if (item.kind === 'thinking') {
-			if (runKind === null) entries.push({ item, kind: 'item' });
-			else held.push(item);
+		if (item.kind !== 'tool') {
+			flushSteps();
+			flushSubagents();
+			entries.push({ item, kind: 'item' });
 			continue;
 		}
-		if (item.kind === 'tool') {
-			const stepKindOf = stepKind(item);
-			const kind = stepKindOf === 'subagent' ? 'subagent' : groupKind(stepKindOf);
-			if (kind !== null && kind === runKind) {
-				run.push(item);
-				continue;
-			}
-			flush();
-			if (kind === null) entries.push({ item, kind: 'item' });
-			else {
-				run = [item];
-				runKind = kind;
-			}
+		const kind = stepKind(item);
+		if (kind === 'subagent') {
+			flushSteps();
+			subagents.push(item);
 			continue;
 		}
-		flush();
-		entries.push({ item, kind: 'item' });
+		flushSubagents();
+		if (!standsAlone(item, kind, live)) ended.push(item);
+		else if (kind === 'change' || kind === 'plan') {
+			flushSteps();
+			entries.push({ item, kind: 'item' });
+		} else underWay.push(item);
 	}
-	flush();
+	flushSteps();
+	flushSubagents();
 	return entries;
 }
 
@@ -995,7 +957,7 @@ export function subagentSiblings(
 	items: readonly ConversationItem[],
 	stepId: string,
 ): readonly SubagentSibling[] {
-	for (const entry of processEntries(items)) {
+	for (const entry of processEntries(items, false)) {
 		if (entry.kind === 'subagents' && entry.steps.some(({ id }) => id === stepId)) {
 			return siblingsOf(entry.steps);
 		}
@@ -1013,7 +975,6 @@ class TurnRowWriter {
 	readonly #disclosure: ConversationDisclosureView;
 	readonly #names: ReadonlyMap<string, string>;
 	readonly #workspace: string | null;
-	readonly #showThinking: boolean;
 	/** Whether the turn goes on, whose steps without a result are on their way. */
 	readonly #live: boolean;
 	/** The error the conversation ends with, where this turn ended on it. */
@@ -1026,7 +987,6 @@ class TurnRowWriter {
 		disclosure: ConversationDisclosureView,
 		names: ReadonlyMap<string, string>,
 		workspace: string | null,
-		showThinking: boolean,
 		live: boolean,
 		lastError: ConversationItem | undefined,
 	) {
@@ -1034,7 +994,6 @@ class TurnRowWriter {
 		this.#disclosure = disclosure;
 		this.#names = names;
 		this.#workspace = workspace;
-		this.#showThinking = showThinking;
 		this.#live = live;
 		this.#lastError = lastError;
 	}
@@ -1079,9 +1038,12 @@ class TurnRowWriter {
 		const pieces =
 			role === 'answer' && message.text.kind === 'inline' ? answerPieces(message.text.text) : null;
 		const { writing } = message;
+		const previous = this.rows.at(-1);
+		const followsMessage = fold === null && previous?.kind === 'message' && previous.fold === null;
 		if (pieces === null) {
 			this.rows.push({
 				...this.base(key, fold, depth),
+				followsMessage,
 				kind: 'text',
 				message,
 				piece: null,
@@ -1094,6 +1056,7 @@ class TurnRowWriter {
 			const pieceKey = `${key}:${String(index)}`;
 			this.rows.push({
 				...this.base(pieceKey, fold, depth),
+				followsMessage: followsMessage && index === 0,
 				kind: 'text',
 				message,
 				piece,
@@ -1137,13 +1100,28 @@ class TurnRowWriter {
 	}
 
 	step(step: ConversationToolStep, fold: string | null, depth: 0 | 1 | 2, tail: boolean): void {
-		this.rows.push({
-			...this.base(`s:${step.id}`, fold, depth, tail),
+		this.rows.push(this.#stepRow(step, `s:${step.id}`, fold, depth, tail));
+	}
+
+	/**
+	 * A step's row; `tail` shows only the last lines of its output, and the row is open until the person
+	 * folds it where `opened` is, which it is by default where only the last lines show.
+	 */
+	#stepRow(
+		step: ConversationToolStep,
+		key: string,
+		fold: string | null,
+		depth: 0 | 1 | 2,
+		tail: boolean,
+		opened = tail,
+	): StepRow {
+		return {
+			...this.base(key, fold, depth, opened),
 			kind: 'step',
 			presentation: stepPresentation(step, this.#names, this.#workspace, this.#live),
 			step,
 			tail,
-		});
+		};
 	}
 
 	subagent(
@@ -1191,45 +1169,27 @@ class TurnRowWriter {
 	}
 
 	/**
-	 * A process, a row for each step, group, text and notice in the order they happened: opened under
-	 * its fold line at `depth` 1, or open as it happens at `depth` 0 in a turn under way, where the
-	 * group `underWay` is open until something follows it. Each row names the open rows it shows in,
-	 * which a view keeps open while someone reads them.
+	 * A process, a row for each step, group, thinking, text and notice in the order they happened:
+	 * opened under its fold line at `depth` 1, or open as it happens at `depth` 0 in a turn under way.
+	 * Each row names the open rows it shows in, which a view keeps open while someone reads them.
 	 */
-	process(
-		entries: readonly ProcessEntry[],
-		fold: string,
-		depth: 0 | 1,
-		underWay: ProcessEntry | null,
-	): void {
+	process(entries: readonly ProcessEntry[], fold: string, depth: 0 | 1): void {
 		const inner = depth === 0 ? 1 : 2;
 		const inFold = [fold];
 		this.#autoOpen = inFold;
-		// The thinking with words, which the switch at the top of the process shows or hides.
-		const thinking = entries.filter(
-			(entry) => entry.kind === 'item' && entry.item.kind === 'thinking' && hasWords(entry.item),
-		).length;
-		if (thinking > 0) {
-			this.rows.push({
-				...this.base(`ts:${fold}`, fold, depth),
-				count: thinking,
-				kind: 'thinking-switch',
-				on: this.#showThinking,
-			});
-		}
 		for (const entry of entries) {
 			if (entry.kind === 'item') {
 				this.#processItem(entry.item, fold, depth);
 				continue;
 			}
-			const base = this.base(entry.key, fold, depth, entry === underWay);
+			const base = this.base(entry.key, fold, depth);
 			const inside = base.open ? [fold, entry.key] : inFold;
 			if (entry.kind === 'group') {
 				this.rows.push({
 					...base,
 					autoOpen: inside,
-					group: groupSummary(entry.group, entry.steps, this.#live),
 					kind: 'group',
+					summary: stepCounts(entry.steps),
 				});
 				this.#autoOpen = inside;
 				if (base.open) for (const step of entry.steps) this.step(step, fold, inner, false);
@@ -1276,7 +1236,7 @@ class TurnRowWriter {
 				this.request(item, fold, depth);
 				break;
 			case 'thinking':
-				if (this.#showThinking && hasWords(item)) {
+				if (hasWords(item)) {
 					this.rows.push({
 						...this.base(`k:${item.id}`, fold, depth),
 						kind: 'thinking',
@@ -1288,55 +1248,88 @@ class TurnRowWriter {
 	}
 
 	/**
-	 * The process of a turn under way, open as it happens, then the line that says what the Agent is
-	 * doing. The person's words and the notes stay outside it, as they do once it folds, and cut it
-	 * into parts, each in the place of the fold line that folds it once the turn ends. The group of
-	 * steps under way is open; a group that something followed folds.
+	 * The process of a turn under way, open as it happens under the line that counts how long the turn
+	 * has worked, then the line that says what the Agent is doing now. The person's words, the notes
+	 * and what the Agent asks stay outside it, as they do once it folds, and cut it into parts, each in
+	 * the place of the fold line that folds it once the turn ends; the first part's fold line is the
+	 * line at the top, which counts the time and becomes that fold line in its place.
 	 */
 	liveProcess(
 		process: readonly ConversationItem[],
 		activity: ConversationActivity | null,
 		startedAt: number | null,
 	): void {
-		// Thinking does not end a group, so the group under way holds the turn's last step.
-		let last: ConversationItem | undefined;
-		for (const item of process) if (item.kind !== 'thinking') last = item;
+		const last = process.at(-1);
+		// The step under way stands in the last line, in place of a line of its own above it.
+		const current =
+			this.#live &&
+			turnState(activity) === null &&
+			last?.kind === 'tool' &&
+			last.status === 'running' &&
+			stepKind(last) !== 'subagent'
+				? last
+				: undefined;
+		const shown = current === undefined ? process : process.slice(0, -1);
+		// What the Agent writes after its last step reads as its answer while it writes it, so that the
+		// answer keeps its place and its face once the turn ends.
+		const answers = answerMessages(shown);
+		const outside = (item: ConversationItem): boolean =>
+			outsideLiveProcess(item) || answers.has(item.id);
+		const firstPart = shown.find((item) => !outside(item));
+		this.rows.push({
+			...this.base(`f:${firstPart?.id ?? this.#turn}`, null, 0),
+			kind: 'fold',
+			open: false,
+			summary: {
+				counts: [],
+				durationMs: null,
+				ending: null,
+				expandable: false,
+				longerExplanation: null,
+				noAnswer: false,
+				otherSteps: 0,
+				working: { since: activity?.turnStartedAt ?? startedAt },
+			},
+		});
 		let part: ConversationItem[] = [];
-		const writePart = (final: boolean): void => {
+		const writePart = (): void => {
 			const [first] = part;
 			if (first === undefined) return;
-			const entries = processEntries(part);
-			const underWay =
-				final && last?.kind === 'tool'
-					? (entries.find(
-							(entry) => entry.kind !== 'item' && last !== undefined && entry.steps.includes(last),
-						) ?? null)
-					: null;
-			this.process(entries, `f:${first.id}`, 0, underWay);
+			this.process(processEntries(part, this.#live), `f:${first.id}`, 0);
 			part = [];
 		};
-		for (const item of process) {
-			if (item.kind === 'user-message') {
-				writePart(false);
-				this.message(item, true, false, null);
-			} else if (item.kind === 'assistant-message' && item.role === 'note') {
-				writePart(false);
-				this.text(item, 'note', null, 0);
-			} else if (staysOutsideFold(item)) {
-				writePart(false);
-				this.request(item, null, 0);
-			} else {
+		for (const item of shown) {
+			if (!outside(item)) {
 				part.push(item);
+				continue;
+			}
+			writePart();
+			if (item.kind === 'user-message') this.message(item, true, false, null);
+			else if (item.kind === 'assistant-message') {
+				this.text(item, answers.has(item.id) ? 'answer' : 'note', null, 0);
+			} else if (item.kind === 'asked' || item.kind === 'plan' || item.kind === 'request') {
+				this.request(item, null, 0);
 			}
 		}
-		writePart(true);
+		writePart();
+		const key = `act:${this.#turn}`;
 		this.rows.push({
-			...this.base(`act:${this.#turn}`, null, 0),
+			...this.base(key, null, 0),
 			activity: activityPresentation(process, activity),
+			// A command under way opens on the person's click to its latest lines as they come.
+			current: current === undefined ? null : this.#stepRow(current, key, null, 0, true, false),
 			kind: 'activity',
-			since: activity?.turnStartedAt ?? startedAt,
 		});
 	}
+}
+
+/** What stays outside the process of a turn under way: the person's words, notes, and requests. */
+function outsideLiveProcess(item: ConversationItem): boolean {
+	return (
+		item.kind === 'user-message' ||
+		(item.kind === 'assistant-message' && item.role === 'note') ||
+		staysOutsideFold(item)
+	);
 }
 
 /**
@@ -1353,24 +1346,34 @@ function outOfTouch(activity: ConversationActivity | null): boolean {
 }
 
 /**
- * What the Agent of a turn under way is doing: what it says it is doing where it says, otherwise
- * what the turn shows last, a step on its way, text being written or thinking.
+ * Where the Agent of a turn under way stands as a whole, which says more than any step it was on:
+ * stopping, out of touch, retrying, compacting, or waiting for the person; null while it simply works.
+ */
+function turnState(activity: ConversationActivity | null): ActivityPresentation | null {
+	if (activity === null) return null;
+	if (activity.stopping) return { kind: 'stopping' };
+	if (outOfTouch(activity)) return { kind: 'unknown' };
+	if (activity.retry !== null) return { kind: 'retrying', retry: activity.retry };
+	if (activity.compactingSince !== null) {
+		return { kind: 'compacting', since: activity.compactingSince };
+	}
+	if (activity.state === 'waiting') return { kind: 'waiting' };
+	return null;
+}
+
+/**
+ * What the Agent of a turn under way is doing, where no step under way says it: where it stands as a
+ * whole, what it says it is doing, text being written, the subagents it waits for, or thinking, under
+ * the heading it gave its thinking where it gave one.
  */
 function activityPresentation(
 	process: readonly ConversationItem[],
 	activity: ConversationActivity | null,
 ): ActivityPresentation {
-	if (activity !== null) {
-		if (activity.stopping) return { kind: 'stopping' };
-		if (outOfTouch(activity)) return { kind: 'unknown' };
-		if (activity.retry !== null) return { kind: 'retrying', retry: activity.retry };
-		if (activity.compactingSince !== null) {
-			return { kind: 'compacting', since: activity.compactingSince };
-		}
-		if (activity.state === 'waiting') return { kind: 'waiting' };
-		const label = activity.label?.trim() ?? '';
-		if (label !== '') return { kind: 'agent', label };
-	}
+	const state = turnState(activity);
+	if (state !== null) return state;
+	const label = activity?.label?.trim() ?? '';
+	if (label !== '') return { kind: 'agent', label };
 	const last = process.at(-1);
 	if (last?.kind === 'assistant-message' && last.writing) return { kind: 'writing' };
 	if (last?.kind === 'thinking') {
@@ -1378,14 +1381,13 @@ function activityPresentation(
 			last.heading && last.text !== null ? firstLineOf(textAtHand(last.text)).trim() : '';
 		return { heading: heading === '' ? null : heading, kind: 'thinking' };
 	}
-	if (last?.kind === 'tool' && last.status === 'running' && stepKind(last) !== 'subagent') {
-		return { kind: 'step', step: stepKind(last) };
-	}
 	let subagents = 0;
 	for (const item of process) {
 		if (item.kind === 'tool' && item.subagent !== null && item.status === 'running') subagents += 1;
 	}
-	return subagents > 0 ? { count: subagents, kind: 'subagents' } : { kind: 'working' };
+	return subagents > 0
+		? { count: subagents, kind: 'subagents' }
+		: { heading: null, kind: 'thinking' };
 }
 
 /**
@@ -1403,7 +1405,6 @@ export function turnRows({
 	handoff,
 	lastError,
 	showInternalSteps,
-	showThinking,
 	task,
 	turn,
 	workspace,
@@ -1431,7 +1432,6 @@ export function turnRows({
 		disclosure,
 		names,
 		workspace,
-		showThinking,
 		turn.ending === null && !outOfTouch(activity),
 		lastError ? turn.items.at(-1) : undefined,
 	);
@@ -1497,9 +1497,11 @@ export function turnRows({
 	const foldable = (part: Part): boolean =>
 		part.kind === 'process' &&
 		part.items.some((item) => item.kind === 'tool' || item.kind === 'assistant-message');
+	const firstFoldable = parts.find(foldable);
 	const lastFoldable = parts.filter(foldable).at(-1);
-	// The turn's duration and ending go on its last fold, which a turn without a process still gets
-	// where its ending needs saying.
+	// The turn's duration goes on its first fold, in the place of the line that counted it while the
+	// turn went on, and its ending on its last; a turn without a process still gets one where its
+	// ending needs saying.
 	const needsEndingLine = abnormal || noAnswer;
 
 	// A turn that only thought shows its thinking in a line above its answer.
@@ -1523,16 +1525,16 @@ export function turnRows({
 	const entries = new Map<Part, readonly ProcessEntry[]>();
 	for (const part of parts) {
 		if (part.kind !== 'process' || !foldable(part)) continue;
-		entries.set(part, processEntries(part.items));
+		entries.set(part, processEntries(part.items, false));
 	}
 
-	const writeFold = (part: Part | null, last: boolean): void => {
+	const writeFold = (part: Part | null, first: boolean, last: boolean): void => {
 		const partItems = part?.kind === 'process' ? part.items : [];
 		const partSteps = partItems.filter(
 			(item): item is ConversationToolStep => item.kind === 'tool',
 		);
 		if (last && lastStep !== undefined) partSteps.push(lastStep);
-		const { counts, otherSteps } = foldCounts(partSteps);
+		const { counts, otherSteps } = stepCounts(partSteps);
 		const firstId = partItems[0]?.id ?? lastStep?.id ?? turn.id;
 		const foldKey = `f:${firstId}`;
 		let longerExplanation: string | null = null;
@@ -1549,12 +1551,13 @@ export function turnRows({
 		}
 		const summary: FoldSummary = {
 			counts,
-			durationMs: last ? turn.durationMs : null,
+			durationMs: first ? turn.durationMs : null,
 			ending: last && ending !== 'completed' ? ending : null,
 			expandable: partItems.some((item) => item.kind !== 'thinking'),
 			longerExplanation,
 			noAnswer: last && noAnswer,
 			otherSteps,
+			working: null,
 		};
 		const base = writer.base(foldKey, null, 0);
 		const open = summary.expandable && base.open;
@@ -1565,7 +1568,7 @@ export function turnRows({
 			open,
 			summary,
 		});
-		if (open && part !== null) writer.process(entries.get(part) ?? [], foldKey, 1, null);
+		if (open && part !== null) writer.process(entries.get(part) ?? [], foldKey, 1);
 	};
 
 	let wroteLastFold = false;
@@ -1574,7 +1577,7 @@ export function turnRows({
 		if (part.kind === 'process') {
 			if (foldable(part)) {
 				const last = part === lastFoldable;
-				writeFold(part, last);
+				writeFold(part, part === firstFoldable, last);
 				if (last) wroteLastFold = true;
 			} else {
 				for (const item of part.items) writeLoose(writer, item);
@@ -1589,7 +1592,7 @@ export function turnRows({
 			needsEndingLine &&
 			(item === lastStep || item === endingError)
 		) {
-			writeFold(null, true);
+			writeFold(null, true, true);
 			wroteLastFold = true;
 		}
 		switch (item.kind) {
@@ -1635,7 +1638,7 @@ export function turnRows({
 				break;
 		}
 	}
-	if (!wroteLastFold && needsEndingLine) writeFold(null, true);
+	if (!wroteLastFold && needsEndingLine) writeFold(null, true, true);
 
 	const changed = changedFiles(steps, workspace);
 	if (changed.files.length > 0) {
@@ -1645,11 +1648,14 @@ export function turnRows({
 			added = sum(added, file.added);
 			removed = sum(removed, file.removed);
 		}
+		const previous = writer.rows.at(-1);
 		writer.rows.push({
 			...writer.base(`c:${turn.id}`, null, 0),
 			added,
 			base: changed.base,
 			files: changed.files,
+			followsAnswer:
+				previous?.kind === 'text' && previous.role === 'answer' && previous.fold === null,
 			kind: 'changes',
 			removed,
 		});
@@ -1703,13 +1709,13 @@ function rowItemId(row: ConversationRow): string | null {
 		case 'unrecognized':
 			return row.record.id;
 		case 'activity':
+			return row.current?.step.id ?? null;
 		case 'changes':
 		case 'divider':
 		case 'fold':
 		case 'group':
 		case 'placeholder':
 		case 'subagents':
-		case 'thinking-switch':
 		case 'thought':
 			return null;
 	}
@@ -1730,29 +1736,25 @@ export function placeOf(
 	const row = rows[index];
 	const opens: string[] = [];
 	if (row?.fold !== null && row?.fold !== undefined) opens.push(row.fold);
-	if (row?.depth === 2) {
+	// A step in a group shows one level deeper than the group's line, which comes before it.
+	if (row !== undefined && row.depth > 0) {
 		for (let at = index - 1; at >= 0; at -= 1) {
 			const before = rows[at];
-			if (before?.depth !== 1) continue;
+			if (before === undefined || before.depth >= row.depth) continue;
 			if (before.kind === 'group' || before.kind === 'subagents') opens.push(before.key);
 			break;
 		}
 	}
-	return { key: row?.key ?? '', opens, scope, thinking: row?.kind === 'thinking' };
+	return { key: row?.key ?? '', opens, scope };
 }
 
 /** Where an item of a turn shows; null where no row shows it. */
 export function itemLocation(
-	input: Omit<TurnRowsInput, 'disclosure' | 'lastError' | 'showThinking'>,
+	input: Omit<TurnRowsInput, 'disclosure' | 'lastError'>,
 	itemId: string,
 	offset: number | null = null,
 ): ConversationPlace | null {
-	const rows = turnRows({
-		...input,
-		disclosure: EVERYTHING_OPEN,
-		lastError: false,
-		showThinking: true,
-	});
+	const rows = turnRows({ ...input, disclosure: EVERYTHING_OPEN, lastError: false });
 	const index = rows.findIndex((row) => rowItemId(row) === itemId);
 	if (index < 0) return null;
 	// A long text shows in pieces of their own: the place at `offset` is in the piece that holds it.

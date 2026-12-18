@@ -1,7 +1,7 @@
-/* What a step acted on stands out of its title in the primary color; a command or a pattern is in
-   the code face, and a fact about it in the muted label face. */
+/* What a step acted on is quieter than the verb of its title, which is in the line's color; a
+   command or a pattern is in the code face, and a fact about it in the label face. */
 .subject {
-	color: var(--ob-sys-color-text-primary);
+	color: var(--ob-sys-color-text-muted);
 }
 
 /* Words beside a whole path, each keeping the spaces at its edges, in a line its holder narrows. */
@@ -23,7 +23,7 @@
 .path {
 	display: inline-flex;
 	min-inline-size: 0;
-	color: var(--ob-sys-color-text-primary);
+	color: var(--ob-sys-color-text-muted);
 }
 
 .pathStart,
@@ -55,7 +55,7 @@
 }
 
 .code {
-	color: var(--ob-sys-color-text-primary);
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-code-sm);
 }
 

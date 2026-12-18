@@ -24,8 +24,6 @@ export interface ConversationTimelineInput {
 	/** How tall the part still being read before the entries is guessed to be; null for none. */
 	readonly placeholderHeight: number | null;
 	readonly showInternalSteps: boolean;
-	/** Shows the thinking with words in each opened process. */
-	readonly showThinking: boolean;
 	/** The disclosure's count of changes, which tells when what is open has changed. */
 	readonly changes: number;
 }
@@ -33,7 +31,6 @@ export interface ConversationTimelineInput {
 /** What a turn's rows show besides the turn and what is open in it. */
 interface TurnShape {
 	readonly internal: boolean;
-	readonly thinking: boolean;
 	readonly workspace: string | null;
 	/** In a subagent's conversation, whether the turn starts with its task, and whether it ends it. */
 	readonly task: boolean;
@@ -47,11 +44,6 @@ interface TurnShape {
 interface TurnRows extends TurnShape {
 	readonly version: number;
 	readonly rows: readonly ConversationRow[];
-	/**
-	 * Whether the rows hold a thinking switch, as a process open with thinking in it does: only such
-	 * rows come out otherwise when thinking shows or hides.
-	 */
-	readonly switches: boolean;
 }
 
 /** What of a conversation shows while another reading of it is built. */
@@ -125,10 +117,7 @@ function lastEntry({ entries }: AgentConversation): ConversationEntry | null {
 }
 
 function turnShape(
-	input: Pick<
-		ConversationTimelineInput,
-		'activity' | 'conversation' | 'showInternalSteps' | 'showThinking'
-	>,
+	input: Pick<ConversationTimelineInput, 'activity' | 'conversation' | 'showInternalSteps'>,
 	ends: ReturnType<typeof subagentEnds>,
 	turn: ConversationTurn,
 ): TurnShape {
@@ -141,7 +130,6 @@ function turnShape(
 			turn.items.at(-1)?.kind === 'error' &&
 			turn === lastEntry(input.conversation),
 		task: turn === ends.first,
-		thinking: input.showThinking,
 		workspace: input.conversation.workspace,
 	};
 }
@@ -152,7 +140,6 @@ function sameInput(one: ConversationTimelineInput, other: ConversationTimelineIn
 		one.activity === other.activity &&
 		one.placeholderHeight === other.placeholderHeight &&
 		one.showInternalSteps === other.showInternalSteps &&
-		one.showThinking === other.showThinking &&
 		one.changes === other.changes
 	);
 }
@@ -163,8 +150,7 @@ function sameInput(one: ConversationTimelineInput, other: ConversationTimelineIn
  * conversation was compacted or rewound.
  *
  * A turn's rows are built once and kept until the turn or what is open in it changes, so opening one
- * process builds only what changed, and showing the thinking builds only the turns open where they
- * thought. Another reading of the conversation, as when the rest of the
+ * process builds only what changed. Another reading of the conversation, as when the rest of the
  * record is read, is built a slice at a time while the page is idle, and the reading that shows
  * stays, with what opens and folds in it, until all its rows are built.
  *
@@ -262,7 +248,7 @@ export class ConversationTimeline {
 			) {
 				continue;
 			}
-			const shape = turnShape({ ...input, showThinking: true }, ends, entry);
+			const shape = turnShape(input, ends, entry);
 			return itemLocation(
 				{
 					activity: shape.activity,
@@ -288,8 +274,7 @@ export class ConversationTimeline {
 		if (
 			pending === null ||
 			pending.conversation !== input.conversation ||
-			pending.showInternalSteps !== input.showInternalSteps ||
-			pending.showThinking !== input.showThinking
+			pending.showInternalSteps !== input.showInternalSteps
 		) {
 			this.#next = 0;
 		}
@@ -405,7 +390,6 @@ export class ConversationTimeline {
 			handoff: shape.handoff,
 			lastError: shape.lastError,
 			showInternalSteps: shape.internal,
-			showThinking: shape.thinking,
 			task: shape.task,
 			turn,
 			workspace: shape.workspace,
@@ -423,8 +407,7 @@ export class ConversationTimeline {
 		} else if (live?.id === turn.id) {
 			this.#live = null;
 		}
-		const switches = rows.some((row) => row.kind === 'thinking-switch');
-		this.#turns.set(turn, { ...shape, rows, switches, version });
+		this.#turns.set(turn, { ...shape, rows, version });
 		return rows;
 	}
 
@@ -434,7 +417,6 @@ export class ConversationTimeline {
 		return kept !== undefined &&
 			kept.version === this.#disclosure.version(turn.id) &&
 			kept.internal === shape.internal &&
-			(kept.thinking === shape.thinking || !kept.switches) &&
 			kept.workspace === shape.workspace &&
 			kept.task === shape.task &&
 			kept.handoff === shape.handoff &&

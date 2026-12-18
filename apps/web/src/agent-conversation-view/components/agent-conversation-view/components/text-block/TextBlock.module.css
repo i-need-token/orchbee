@@ -1,6 +1,7 @@
 /* The Agent's text runs the width of the column without a surface of its own; a remark among the
-   steps is the same text, in a smaller size. Under an answer, its copy button and time wait in room
-   kept for them until the pointer comes, the button's icon in line with the text's start. */
+   steps is the same text, a size smaller and muted, as the rest of the process is. Under an answer,
+   its copy button and time wait in room kept for them until the pointer comes, the button's icon in
+   line with the text's start. */
 .root {
 	min-inline-size: 0;
 	color: var(--ob-sys-color-text-primary);
@@ -8,7 +9,8 @@
 }
 
 .root[data-role='process'] {
-	color: var(--ob-sys-color-text-secondary);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
 }
 
 .label {

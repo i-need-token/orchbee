@@ -1,7 +1,6 @@
 import type { AgentConversationRequestsMessageId } from '../en-US';
 
 export const zhCNAgentConversationRequestsMessages = {
-	'agentConversationRequests.activity.waited': '{activity} · 已等 {duration}',
 	'agentConversationRequests.approval.arguments': '参数',
 	'agentConversationRequests.approval.cancelEdit': '不改了',
 	'agentConversationRequests.approval.commandLabel': '命令',

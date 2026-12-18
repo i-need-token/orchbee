@@ -1,14 +1,37 @@
-/* A table of an Agent's message: it scrolls sideways inside the column rather than widening it. */
+/* A table of an Agent's message runs the width of the column in a frame with rounded corners, a line
+   between its rows and between its columns, its cells' text wrapping and starting at their tops. A
+   table too wide to fit even so scrolls sideways inside its frame rather than widening the column. */
 .root {
 	margin-block-end: var(--ob-ref-space-4);
 }
 
 .scroller {
 	overflow-x: auto;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-md);
 }
 
 .scroller > table {
+	inline-size: 100%;
 	margin-block-end: 0;
+}
+
+.scroller > table > * > tr > :is(th, td) {
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-3);
+	border-block: none;
+	vertical-align: top;
+}
+
+.scroller > table > thead > tr > th {
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.scroller > table > tbody > tr + tr > :is(th, td) {
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.scroller > table > * > tr > :is(th, td) + :is(th, td) {
+	border-inline-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 }
 
 .toggle {

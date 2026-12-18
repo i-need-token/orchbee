@@ -1,0 +1,43 @@
+/* A line of a turn's process: small text in the secondary color, one size below the answer, as wide
+   as its words up to the column's width. A line that opens takes the hover fill under the pointer,
+   reaching a little past its text on either side; its chevron is as quiet as its facts. */
+.root {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	box-sizing: border-box;
+	inline-size: fit-content;
+	max-inline-size: calc(100% + var(--ob-ref-space-1-5) * 2);
+	min-block-size: var(--ob-ref-size-control-xs);
+	margin-inline: calc(var(--ob-ref-space-1-5) * -1);
+	padding-inline: var(--ob-ref-space-1-5);
+	border-radius: var(--ob-ref-radius-sm);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.root[role='button']:hover {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.root[role='button']:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+/* A line that waits for the person is in the yellow of what waits for them. */
+.root[data-awaiting] {
+	color: var(--ob-sys-color-status-warning-text);
+}
+
+.words {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.chevron {
+	display: flex;
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+}

@@ -439,6 +439,7 @@ export type LiveConversationPorts = Pick<
 	| 'openFile'
 	| 'openLink'
 	| 'pickFiles'
+	| 'probeFile'
 	| 'recentCommands'
 	| 'revealFile'
 	| 'shortcutPlatform'

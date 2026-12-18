@@ -1,7 +1,9 @@
 /* A row of the conversation. Rooms between rows are each row's own padding, so a row's measured
-   height holds them: a turn starts after the widest room, a turn's parts have a medium room between
-   them, and the steps of a process follow one another closely, whether the process is opened under
-   its fold line or still under way at the turn's level. */
+   height holds them, and they rank what the rows hold: a turn starts after the widest room, with the
+   person's message, which its process or answer follows closely, under the room the message keeps
+   for its time and copy button; the lines of a process sit close, whether it is opened under its
+   fold line or still under way at the turn's level; and the answer stands apart from the process
+   above it. Every room inside a turn is narrower than the one between turns. */
 .row {
 	padding-inline: var(--ob-ref-space-4);
 	/* A row someone just jumped to fades back from the selection fill as it leaves. */
@@ -15,60 +17,75 @@
 	margin-inline: auto;
 }
 
-.row[data-depth='1'] > .column {
-	padding-inline-start: var(--ob-ref-space-6);
-}
-
-.row[data-depth='2'] > .column {
-	padding-inline-start: var(--ob-ref-space-12);
-}
-
+/* A turn's start: the person's message, or what started the turn without them. */
 .row:is([data-kind='message'], [data-kind='trigger'])[data-depth='0']:not([data-process]) {
-	padding-block-start: var(--ob-ref-space-6);
+	padding-block: var(--ob-ref-space-12) 0;
 }
 
 .row[data-kind='divider'] {
 	padding-block: var(--ob-ref-space-4) 0;
 }
 
+/* The lines of a process, at any level. */
+.row:is(
+	[data-kind='activity'],
+	[data-kind='fold'],
+	[data-kind='group'],
+	[data-kind='step'],
+	[data-kind='subagents'],
+	[data-kind='thinking'],
+	[data-kind='thought']
+) {
+	padding-block-start: var(--ob-ref-space-0-5);
+}
+
+/* What stands among the lines of a process: what the Agent wrote between steps, the person's words in
+   a turn under way, and the cards a step holds, with a little room around each. */
+.row:is([data-depth='1'], [data-depth='2'], [data-process]):is(
+	[data-kind='asked'],
+	[data-kind='error'],
+	[data-kind='message'],
+	[data-kind='notice'],
+	[data-kind='plan'],
+	[data-kind='request'],
+	[data-kind='subagent'],
+	[data-kind='text'],
+	[data-kind='unrecognized']
+) {
+	padding-block: var(--ob-ref-space-1-5);
+}
+
+/* What the turn shows outside its process: what waits for the person or reached the Agent, close
+   under the line above it, and the cards of the turn's result a little further. */
 .row:is(
 	[data-kind='asked'],
-	[data-kind='fold'],
 	[data-kind='notice'],
 	[data-kind='request'],
-	[data-kind='thought'],
 	[data-kind='unrecognized']
 )[data-depth='0']:not([data-process]) {
 	padding-block-start: var(--ob-ref-space-2);
 }
 
-.row:is(
-	[data-kind='activity'],
-	[data-kind='text'],
-	[data-kind='changes'],
-	[data-kind='error'],
-	[data-kind='plan'],
-	[data-kind='subagent']
-)[data-depth='0']:not([data-process]) {
+.row:is([data-kind='error'], [data-kind='plan'], [data-kind='subagent'])[data-depth='0']:not(
+	[data-process]
+) {
 	padding-block-start: var(--ob-ref-space-3);
 }
 
-.row[data-kind='step'][data-depth='0']:not([data-process]) {
-	padding-block-start: var(--ob-ref-space-1);
+/* The answer, and what the turn changed, stand apart from the process above them; a long answer's
+   later parts follow its first as its paragraphs do. An answer right under the person's message
+   follows it as its process would, and the files the turn changed follow the answer under the room
+   it keeps for its copy button. */
+.row:is([data-kind='text'], [data-kind='changes'])[data-depth='0']:not([data-process]) {
+	padding-block-start: var(--ob-ref-space-4);
 }
 
-.row:is([data-depth='1'], [data-process]):is(
-	[data-kind='message'],
-	[data-kind='text'],
-	[data-kind='error'],
-	[data-kind='plan'],
-	[data-kind='subagent']
-) {
-	padding-block: var(--ob-ref-space-1-5);
+.row:is([data-continued], [data-follows='message'])[data-depth='0']:not([data-process]) {
+	padding-block-start: 0;
 }
 
-.row[data-kind='thinking'] {
-	padding-block: var(--ob-ref-space-1);
+.row[data-follows='answer'][data-depth='0']:not([data-process]) {
+	padding-block-start: var(--ob-ref-space-2);
 }
 
 /* A subagent opened out of its group is a card among one-line rows, with room around it. */

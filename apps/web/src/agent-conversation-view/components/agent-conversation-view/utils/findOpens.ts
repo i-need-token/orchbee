@@ -13,23 +13,24 @@ export interface FindOpens {
 
 /** Rows whose text shows only once they open, by how their keys start. */
 const OPEN_TO_SHOW = ['e:', 'k:', 'n:', 'pl:', 'q:', 'r:'];
-/** Rows that show their first searched text, their object, while folded, and the rest once open. */
-const OPEN_PAST_TITLE = ['a:', 's:'];
+/**
+ * Rows that show their first searched text, their object, while folded, and the rest once open: a
+ * subagent, a step, and the step under way in a turn's last line.
+ */
+const OPEN_PAST_TITLE = ['a:', 'act:', 's:'];
 
 /**
- * What opens to show a hit at its place: the turn's process and the group it is in, the thinking
- * where the hit is in it, the row itself where it shows the hit only open, and the whole of a long
- * message the person sent, with the blocks they pasted.
+ * What opens to show a hit at its place: the turn's process and the group it is in, the row itself
+ * where it shows the hit only open, and the whole of a long message the person sent, with the blocks
+ * they pasted.
  */
 export function findOpens(
 	place: ConversationPlace,
 	hit: ConversationHit,
 	item: ConversationItem | null,
-	thinking: string,
 ): FindOpens {
 	const rows = new Map<string, string>();
 	for (const key of place.opens) rows.set(key, place.scope);
-	if (place.thinking) rows.set(thinking, thinking);
 	const opens =
 		OPEN_TO_SHOW.some((start) => place.key.startsWith(start)) ||
 		(hit.field > 0 && OPEN_PAST_TITLE.some((start) => place.key.startsWith(start)));

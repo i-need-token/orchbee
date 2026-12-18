@@ -24,8 +24,9 @@ const OPEN_FAILURES: ReadonlyMap<string, MessageDescriptor> = new Map([
 
 /**
  * What a Panel's conversation does with the files, links and code its messages name: a file opens as
- * the terminal's own file links open it, from the terminal's folder on its machine, a web address in
- * the person's browser, and a failure says why where the terminal's link would. The commands the
+ * the terminal's own file links open it, from the terminal's folder on its machine, where a name of
+ * one is looked up as the terminal looks up its links' files, a web address in the person's
+ * browser, and a failure says why where the terminal's link would. The commands the
  * person ran lately are those of every conversation of the same Agent, and what names the
  * conversation goes to the Panel's header through `showHeading`.
  */
@@ -77,6 +78,10 @@ export function useConversationMessagePorts(
 				if (target.kind === 'address') openExternal?.(target.address);
 				else if (target.kind === 'path') openFile(target.path);
 			},
+			probeFile:
+				fileLinks === undefined
+					? undefined
+					: (path, signal) => fileLinks.probe({ panelId, presentationId }, { path }, signal),
 			recentCommands,
 			shortcutPlatform,
 			showHeading,

@@ -6,9 +6,10 @@
    room stands above it, since what stays in sight keeps clear of the list's padding. The list takes
    its size from where it is placed, never from its rows, so rows that come and go lay out only the
    list and never the page around it. */
-/* The dock stays below the list; find's box and the ways back to the latest and to where the person
-   read float over the list's corners. The view is the container whose height a card in the dock
-   measures its own against. */
+/* The dock stays below the list; find's box floats over the list's top, the way back to where the
+   person read over its bottom corner, and the way to the latest over the middle of its bottom edge,
+   just above the dock. The view is the container whose height a card in the dock measures its own
+   against. */
 .frame {
 	display: flex;
 	flex-direction: column;
@@ -33,6 +34,33 @@
 	background: var(--ob-sys-color-surface-canvas);
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-body-md);
+}
+
+/* Where rows go on past an edge, out of sight, they fade out into it. */
+.root[data-more-above] {
+	mask-image: linear-gradient(
+		to bottom,
+		transparent,
+		var(--ob-sys-color-surface-canvas) var(--ob-ref-space-6)
+	);
+}
+
+.root[data-more-below] {
+	mask-image: linear-gradient(
+		to top,
+		transparent,
+		var(--ob-sys-color-surface-canvas) var(--ob-ref-space-6)
+	);
+}
+
+.root[data-more-above][data-more-below] {
+	mask-image: linear-gradient(
+		to bottom,
+		transparent,
+		var(--ob-sys-color-surface-canvas) var(--ob-ref-space-6),
+		var(--ob-sys-color-surface-canvas) calc(100% - var(--ob-ref-space-6)),
+		transparent
+	);
 }
 
 /* Room above the first row while find's box floats over the list's top, so that what the first
@@ -72,19 +100,26 @@
 	block-size: var(--ob-comp-agent-conversation-content-offset);
 }
 
-/* The ways back, side by side in the list's bottom corner, over the rows and clear of the edge;
-   where the list is too narrow for both, the way to the latest goes under the other. */
+/* The way back to where the person read, in the list's bottom corner, over the rows and clear of
+   the edge, above the way to the latest. */
 .corner {
 	position: absolute;
 	z-index: var(--ob-ref-layer-raised);
-	inset-block-end: var(--ob-ref-space-4);
+	inset-block-end: var(--ob-ref-space-12);
 	inset-inline-end: var(--ob-ref-space-4);
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: flex-end;
-	gap: var(--ob-ref-space-2);
 	max-inline-size: calc(100% - var(--ob-ref-space-8));
+}
+
+/* The way to the latest, in the middle of the list's bottom edge, just above the dock. */
+.latest {
+	position: absolute;
+	z-index: var(--ob-ref-layer-raised);
+	inset-block-end: var(--ob-ref-space-2);
+	inset-inline: 0;
+	display: flex;
+	inline-size: fit-content;
+	margin-inline: auto;
 }
 
 /* What a screen reader announces, which shows nothing. */

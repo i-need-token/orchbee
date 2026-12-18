@@ -430,7 +430,6 @@ function rowForms(row: ConversationRow, add: (form: ConversationForm) => void): 
 			return;
 		case 'divider':
 		case 'placeholder':
-		case 'thinking-switch':
 			return;
 	}
 }
@@ -463,12 +462,7 @@ export function conversationForms(conversation: AgentConversation): Conversation
 	for (const entry of conversation.entries) {
 		if (entry.kind === 'separator') {
 			const key = `sep:${entry.id}`;
-			count(SEPARATOR_FORMS[entry.separator], key, () => ({
-				key,
-				opens: [],
-				scope: key,
-				thinking: false,
-			}));
+			count(SEPARATOR_FORMS[entry.separator], key, () => ({ key, opens: [], scope: key }));
 			continue;
 		}
 		const rows = turnRows({
@@ -477,7 +471,6 @@ export function conversationForms(conversation: AgentConversation): Conversation
 			handoff: subagent && entry === turns.at(-1),
 			lastError: false,
 			showInternalSteps: false,
-			showThinking: true,
 			task: subagent && entry === turns[0],
 			turn: entry,
 			workspace: conversation.workspace,

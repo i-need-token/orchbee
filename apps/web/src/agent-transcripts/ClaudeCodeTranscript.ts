@@ -1580,7 +1580,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				break;
 			}
 			case 'run':
-				step.command = stepCommand(input.command ?? '', null);
+				step.command = stepCommand(input.command ?? '', null, input.description ?? null);
 				break;
 			case 'schedule':
 				if (name === 'CronDelete') {

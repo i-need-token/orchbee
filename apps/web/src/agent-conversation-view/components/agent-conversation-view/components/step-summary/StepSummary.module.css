@@ -1,0 +1,9 @@
+/* What the steps did is quiet, and the verb that starts it a step stronger, as the verb of any line
+   of the process is. */
+.root {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.verb {
+	color: var(--ob-sys-color-text-secondary);
+}

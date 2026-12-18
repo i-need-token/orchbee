@@ -98,7 +98,11 @@ function searchedTexts(item: ConversationItem, outputs: boolean): (string | null
 		case 'thinking':
 			return outputs ? [textOf(item.text)] : [];
 		case 'tool': {
-			const texts: (string | null)[] = [item.subject, item.command?.commandLine ?? null];
+			// A command the Agent described is named by its description, and shows only in its box.
+			const texts: (string | null)[] = [
+				item.command?.description ?? item.subject,
+				item.command?.commandLine ?? null,
+			];
 			for (const change of item.changes) texts.push(change.path);
 			texts.push(item.message === null ? null : textOf(item.message.text));
 			if (outputs) texts.push(textOf(item.output));

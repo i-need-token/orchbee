@@ -5,6 +5,12 @@
 	composes: typography from '../../MarkdownTypography.module.css';
 }
 
+/* A remark among a turn's steps reads a size smaller and muted, as the rest of the process does. */
+.root[data-quiet] {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+}
+
 .root > :first-child {
 	margin-block-start: 0;
 }

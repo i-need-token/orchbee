@@ -1,5 +1,4 @@
 import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import {
@@ -8,8 +7,10 @@ import {
 	type ThinkingRow,
 	withoutDirectionControls,
 } from '../../../../../agent-conversation-policy';
-import { firstLine } from '../../utils/conversation-format';
+import { useConversationView } from '../../contexts/conversation-view-context';
+import { firstLine, formatDuration } from '../../utils/conversation-format';
 import { FoldedText } from '../folded-text/FoldedText';
+import { ProcessLine } from '../process-line/ProcessLine';
 import styles from './ThinkingLine.module.css';
 
 interface ThinkingLineProps {
@@ -17,29 +18,39 @@ interface ThinkingLineProps {
 }
 
 /**
- * A part of the Agent's thinking where it happened, in gray, folded past its first lines; one the
- * Agent kept only a heading of is that heading in a line, with nothing more to open.
+ * A part of the Agent's thinking where it happened, in a line that says how long it thought and
+ * opens to the thinking, quiet under it and folded past its first lines; one the Agent kept only a
+ * heading of opens to that heading.
  */
 export function ThinkingLine({ row }: ThinkingLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { text } = row.thinking;
+	const { toggle } = useConversationView();
+	const { durationMs, heading, text } = row.thinking;
 	if (text === null) return null;
+	const words =
+		durationMs === null
+			? intl.formatMessage(agentConversationMessages.thoughtUntimed)
+			: intl.formatMessage(agentConversationMessages.thought, {
+					duration: (
+						<span key='duration' className={styles['detail']}>
+							{formatDuration(intl, durationMs)}
+						</span>
+					),
+				});
 	return (
 		<div className={styles['root']}>
-			<span className={styles['icon']}>
-				<ProductIcon name='thinking' size='menu-leading' />
-			</span>
-			<div className={styles['body']}>
-				{row.thinking.heading ? (
-					<p className={styles['heading']}>
-						{intl.formatMessage(agentConversationMessages.thinkingHeading, {
-							heading: withoutDirectionControls(firstLine(textAtHand(text))),
-						})}
-					</p>
-				) : (
-					<FoldedText lines={CONVERSATION_LIMITS.messageLines} part='all' row={row} text={text} />
-				)}
-			</div>
+			<ProcessLine open={row.open} words={words} onOpenChange={(open) => toggle(row, open)} />
+			{row.open ? (
+				<div className={styles['text']}>
+					{heading ? (
+						<p className={styles['heading']}>
+							{withoutDirectionControls(firstLine(textAtHand(text)))}
+						</p>
+					) : (
+						<FoldedText lines={CONVERSATION_LIMITS.messageLines} part='all' row={row} text={text} />
+					)}
+				</div>
+			) : null}
 		</div>
 	);
 }

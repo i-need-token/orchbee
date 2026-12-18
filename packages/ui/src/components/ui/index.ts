@@ -76,6 +76,8 @@ export { Input } from './input';
 
 export { Kbd } from './kbd';
 
+export { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from './popover';
+
 export {
 	ResizableHandle,
 	ResizablePanel,
@@ -83,8 +85,6 @@ export {
 	type ResizablePanelGroupHandle,
 	type ResizablePanelHandle,
 } from './resizable';
-
-export { Popover, PopoverContent } from './popover';
 
 export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';
 

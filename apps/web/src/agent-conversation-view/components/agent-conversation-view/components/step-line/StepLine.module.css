@@ -1,58 +1,7 @@
-/* A step: its icon on the line every icon of its level stands on, small gray text with what it
-   acted on in the primary color, and its details under the text, clear of the icon. A row that opens
-   takes the hover fill under the pointer, reaching a little past its text on either side. */
+/* A step: a line of the process, with its facts after its words in the quietest face, and its
+   details under it at the same start. */
 .root {
 	min-inline-size: 0;
-}
-
-.header {
-	display: flex;
-	align-items: center;
-	gap: var(--ob-ref-space-2);
-	box-sizing: border-box;
-	inline-size: calc(100% + var(--ob-ref-space-2) * 2);
-	min-block-size: var(--ob-ref-size-control-sm);
-	margin-inline: calc(var(--ob-ref-space-2) * -1);
-	padding: 0 var(--ob-ref-space-2);
-	border: none;
-	border-radius: var(--ob-ref-radius-sm);
-	background: none;
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-body-sm);
-	text-align: start;
-}
-
-/* A step that waits for the person to allow it is in the yellow of what waits for them. */
-.header[data-awaiting],
-.header[role='button'][data-awaiting]:hover {
-	color: var(--ob-sys-color-status-warning-text);
-}
-
-.header[role='button']:hover {
-	background: var(--ob-sys-color-surface-hovered);
-	color: var(--ob-sys-color-text-primary);
-}
-
-.header[role='button']:focus-visible {
-	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
-}
-
-/* What a screen reader says of a step under way, which its spinner shows. */
-.hidden {
-	position: absolute;
-	inline-size: var(--ob-ref-border-width-default);
-	block-size: var(--ob-ref-border-width-default);
-	padding: var(--ob-ref-space-0);
-	overflow: hidden;
-	clip-path: inset(50%);
-	white-space: nowrap;
-}
-
-.title {
-	min-inline-size: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 
 .added {
@@ -75,12 +24,11 @@
 	min-inline-size: 0;
 }
 
-/* A failure's reason keeps its room while the title gives way, up to half the line, and its dot
+/* A failure's reason keeps its room while the words give way, up to half the line, and its dot
    stays. */
 .status[data-failure] {
-	flex: 0 0 auto;
+	flex: 0 1 auto;
 	max-inline-size: 50%;
-	color: var(--ob-sys-color-text-secondary);
 }
 
 .reason {
@@ -102,13 +50,12 @@
 	display: flex;
 	flex-direction: column;
 	gap: var(--ob-ref-space-2);
-	padding-block: var(--ob-ref-space-1) var(--ob-ref-space-3);
-	padding-inline-start: var(--ob-ref-space-6);
+	padding-block: var(--ob-ref-space-1) var(--ob-ref-space-2);
 }
 
 .failure {
 	margin: 0;
-	color: var(--ob-sys-color-text-secondary);
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-body-sm);
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;

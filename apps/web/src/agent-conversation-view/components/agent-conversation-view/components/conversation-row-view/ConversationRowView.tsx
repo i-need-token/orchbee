@@ -18,7 +18,6 @@ import { SubagentCard } from '../subagent-card/SubagentCard';
 import { SubagentGroupLine } from '../subagent-group-line/SubagentGroupLine';
 import { TextBlock } from '../text-block/TextBlock';
 import { ThinkingLine } from '../thinking-line/ThinkingLine';
-import { ThinkingSwitch } from '../thinking-switch/ThinkingSwitch';
 import { ThoughtLine } from '../thought-line/ThoughtLine';
 import { UnrecognizedLine } from '../unrecognized-line/UnrecognizedLine';
 import styles from './ConversationRowView.module.css';
@@ -31,6 +30,13 @@ interface ConversationRowViewProps {
 	readonly rowRef: ((element: HTMLElement | null) => (() => void) | undefined) | null;
 	/** Whether someone just jumped to it, which makes it stand out a moment. */
 	readonly flashed: boolean;
+}
+
+/** What a row at the turn's level comes right under, where that sets it closer than its kind would. */
+function followed(row: ConversationRow): 'answer' | 'message' | undefined {
+	if (row.kind === 'text' && row.followsMessage) return 'message';
+	if (row.kind === 'changes' && row.followsAnswer) return 'answer';
+	return undefined;
 }
 
 function rowContent(row: ConversationRow, sticky: boolean): ReactNode {
@@ -70,8 +76,6 @@ function rowContent(row: ConversationRow, sticky: boolean): ReactNode {
 			return <TextBlock row={row} />;
 		case 'thinking':
 			return <ThinkingLine row={row} />;
-		case 'thinking-switch':
-			return <ThinkingSwitch row={row} />;
 		case 'thought':
 			return <ThoughtLine row={row} />;
 		case 'unrecognized':
@@ -80,11 +84,11 @@ function rowContent(row: ConversationRow, sticky: boolean): ReactNode {
 }
 
 /**
- * One row of the conversation in its column, indented a step for each level it is nested in so the
- * icons of a level line up, with the room before it that tells a new turn from a step of one. The
- * process of a turn under way stands at the turn's level, spaced as an opened process is.
- * Rows are kept objects, so a row draws again only when it changed. Each row of the list is an item
- * the keys move focus to.
+ * One row of the conversation in its column, every row at the column's start whatever holds it, with
+ * the room around it that ranks it: the widest before a turn, a clear one before the answer, and
+ * little between the lines of a process, whether it is opened under its fold line or still under way
+ * at the turn's level. Rows are kept objects, so a row draws again only when it changed. Each row of
+ * the list is an item the keys move focus to.
  */
 export const ConversationRowView = memo(function ConversationRowView({
 	flashed,
@@ -96,8 +100,10 @@ export const ConversationRowView = memo(function ConversationRowView({
 		<div
 			ref={rowRef}
 			className={styles['row']}
+			data-continued={row.kind === 'text' && (row.piece?.start ?? 0) > 0 ? '' : undefined}
 			data-depth={row.depth}
 			data-flashed={flashed ? '' : undefined}
+			data-follows={followed(row)}
 			data-kind={row.kind}
 			data-process={row.depth === 0 && row.fold !== null ? '' : undefined}
 			data-row-key={sticky ? undefined : row.key}

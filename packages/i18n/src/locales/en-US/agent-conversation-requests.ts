@@ -1,5 +1,4 @@
 export const enUSAgentConversationRequestsMessages = {
-	'agentConversationRequests.activity.waited': '{activity} · {duration}',
 	'agentConversationRequests.approval.arguments': 'Arguments',
 	'agentConversationRequests.approval.cancelEdit': 'Don’t edit',
 	'agentConversationRequests.approval.commandLabel': 'Command',

@@ -8,7 +8,7 @@ interface BackButtonProps {
 	readonly onClick: () => void;
 }
 
-/** The way back to where the person read before they jumped, beside the way to the latest. */
+/** The way back to where the person read before they jumped, in the list's bottom corner. */
 export function BackButton({ onClick }: BackButtonProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	return (

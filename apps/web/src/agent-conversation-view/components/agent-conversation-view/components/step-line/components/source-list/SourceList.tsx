@@ -109,6 +109,7 @@ export function SourceList({ row }: SourceListProps): ReactNode {
 					{fetched ? (
 						<div className={styles['box']}>
 							<OutputLines
+								quiet
 								part='output'
 								row={row}
 								tail={false}

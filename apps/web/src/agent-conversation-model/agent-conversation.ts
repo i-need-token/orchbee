@@ -307,6 +307,8 @@ export interface ConversationToolStep extends ConversationItemBase {
 
 interface ConversationCommand {
 	readonly commandLine: string;
+	/** What the command does in a few words, as the Agent described it; null where it did not. */
+	readonly description: string | null;
 	readonly exitCode: number | null;
 	/** The Agent's word that a nonzero exit code is no failure, as when a search finds nothing. */
 	readonly exitNote: string | null;

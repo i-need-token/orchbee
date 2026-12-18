@@ -77,10 +77,15 @@ export class PreviewScenarios {
 	choose(scenario: PreviewScenario): void {
 		this.#leaveShown();
 		this.#serial += 1;
+		const { files } = scenario;
 		this.#set({
 			feed: new ScenarioFeed(this.#view, scenario, this.#capabilities),
 			kind: 'shown',
-			ports: this.#ports,
+			// The page reads no files: a scenario's messages name those its made-up folder holds.
+			ports:
+				files === undefined
+					? this.#ports
+					: { ...this.#ports, probeFile: (name) => Promise.resolve(files.includes(name)) },
 			scenario,
 			serial: this.#serial,
 		});

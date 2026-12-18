@@ -166,8 +166,17 @@ export function toolStep(
 export function stepCommand(
 	commandLine: string,
 	workingDirectory: string | null,
+	description: string | null = null,
 ): NonNullable<ConversationToolStep['command']> {
-	return { commandLine, exitCode: null, exitNote: null, stdin: [], workingDirectory };
+	const described = description?.trim() ?? '';
+	return {
+		commandLine,
+		description: described === '' ? null : described,
+		exitCode: null,
+		exitNote: null,
+		stdin: [],
+		workingDirectory,
+	};
 }
 
 /** A subagent as the step that starts it names it, before any report of how it went. */

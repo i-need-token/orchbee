@@ -950,6 +950,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.composer.modelListElsewhere',
 		"Scenario: the Agent's own list of models is open though this conversation did not open it, and it shows only some of them.",
 	),
+	scenarioConversationSteps: message(
+		'agentConversationPreview.scenario.conversation.steps',
+		'Scenario: a turn plays step by step, reading files, running a command, editing a file, thinking, writing between steps, and a command that fails.',
+	),
 	scenarioStartDraft: message(
 		'agentConversationPreview.scenario.start.draft',
 		'Scenario: a new conversation before its Agent starts, with the folder, the Agent, the model and the mode to choose, then the first message as the Agent starts and takes it.',

@@ -1,6 +1,6 @@
 /* The files a turn changed, in a card: a header with the count and the lines added and removed, the
    folder the files share when that is not the workspace, a line a file, and a row across the bottom
-   that shows the rest. The list grows in place, since each file opens to its change. */
+   that shows the rest. A file's change shows in a popup, the changes one under another. */
 .root {
 	display: flex;
 	flex-direction: column;
@@ -64,7 +64,6 @@
 	display: flex;
 	flex-direction: column;
 	gap: var(--ob-ref-space-2);
-	padding-block: var(--ob-ref-space-1) var(--ob-ref-space-2);
 }
 
 .more {

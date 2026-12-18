@@ -24,8 +24,6 @@ import { findOpens } from '../utils/findOpens';
 interface ConversationFindOptions {
 	readonly conversation: AgentConversation;
 	readonly disclosure: ConversationDisclosure;
-	/** The disclosure's key, and scope, for whether the conversation's thinking shows. */
-	readonly thinking: string;
 	readonly list: RefObject<HTMLElement | null>;
 	readonly placeOfItem: (itemId: string, offset: number) => ConversationPlace | null;
 	readonly rows: readonly ConversationRow[];
@@ -123,7 +121,6 @@ export function useConversationFind({
 	placeOfItem,
 	rows,
 	search,
-	thinking,
 	view,
 	viewport,
 }: ConversationFindOptions): ConversationFindView {
@@ -163,7 +160,7 @@ export function useConversationFind({
 		if (hit === undefined) return;
 		const place = placeOfItem(hit.itemId, hit.offset);
 		if (place === null) return;
-		const opens = findOpens(place, hit, itemOf(conversation, hit), thinking);
+		const opens = findOpens(place, hit, itemOf(conversation, hit));
 		disclosure.showForFind(opens.rows, opens.parts);
 		let ordinal = 0;
 		for (let at = 0; at < index; at += 1) if (hits[at]?.itemId === hit.itemId) ordinal += 1;

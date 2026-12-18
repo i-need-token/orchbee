@@ -1,0 +1,24 @@
+/* As wide as a diff reads well, which the popup's own bound narrows in a small window; its title
+   stays while the change under it scrolls. */
+.popup {
+	display: flex;
+	flex-direction: column;
+	inline-size: var(--ob-ref-container-3xl);
+	overflow: hidden;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-3);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.title {
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-md);
+	overflow-wrap: anywhere;
+}
+
+.body {
+	flex: 1 1 auto;
+	min-block-size: 0;
+	max-block-size: var(--ob-ref-container-md);
+	overflow: auto;
+}

@@ -90,6 +90,7 @@ export function commandStep(
 		action: 'run',
 		command: {
 			commandLine: command,
+			description: null,
 			exitCode: null,
 			exitNote: null,
 			stdin: [],

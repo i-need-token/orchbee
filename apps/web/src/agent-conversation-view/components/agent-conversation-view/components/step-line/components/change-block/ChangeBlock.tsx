@@ -15,10 +15,10 @@ interface ChangeBlockProps {
 }
 
 /**
- * The files one step changed, each in a line with its change under it; past a few, each file's line
- * first, which opens to its change. A step that changed files outside the workspace names the folder
- * they are in once, above them. A step that changed one file shows only the change, since the step's
- * own line names the file.
+ * The files one step changed, as its popup shows them: each in a line with its change under it; past
+ * a few, each file's line first, which opens to its change in place. A step that changed files
+ * outside the workspace names the folder they are in once, above them. A step that changed one file
+ * shows only the change, since the popup's title names the file.
  */
 export function ChangeBlock({ row }: ChangeBlockProps): ReactNode {
 	const { togglePart, workspace } = useConversationView();
@@ -50,11 +50,14 @@ export function ChangeBlock({ row }: ChangeBlockProps): ReactNode {
 							created={change.change === 'created'}
 							deleted={change.change === 'deleted'}
 							movedTo={change.movedTo === null ? null : (places.get(change.movedTo) ?? null)}
-							open={open}
+							opens={
+								folds
+									? { kind: 'toggle', open, toggle: (next) => togglePart(row, filePart, next) }
+									: null
+							}
 							path={change.path}
 							place={places.get(change.path) ?? { directory: '', name: change.path }}
 							removed={change.removed}
-							toggle={folds ? (next) => togglePart(row, filePart, next) : null}
 						/>
 						{open ? <FileChangeBody change={change} part={`d${String(index)}`} row={row} /> : null}
 					</div>

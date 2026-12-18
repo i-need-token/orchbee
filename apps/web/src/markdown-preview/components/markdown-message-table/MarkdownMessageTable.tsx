@@ -2,7 +2,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { markdownPreviewMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { useContext, useMemo, type ReactNode } from 'react';
 
-import { renderMarkdownElement, type MarkdownImageRenderer } from '../../markdown-elements';
+import { renderMarkdownElement, type MarkdownRenderers } from '../../markdown-elements';
 import { MarkdownMessageFoldingContext } from '../../markdown-message-folding';
 import styles from './MarkdownMessageTable.module.css';
 
@@ -10,7 +10,8 @@ interface MarkdownMessageTableProps {
 	/** Its place among the message's tables, under which the view keeps it opened. */
 	readonly block: string;
 	readonly element: Element;
-	readonly renderImage: MarkdownImageRenderer;
+	/** How the table's images and text show, as the rest of the message's do. */
+	readonly renderers: MarkdownRenderers;
 }
 
 /** The rows of a table's body. */
@@ -18,11 +19,14 @@ function bodyRows(table: Element): readonly Element[] {
 	return Array.from(table.querySelectorAll(':scope > tbody > tr'));
 }
 
-/** A table of an Agent's message, folded to its first rows when long, that scrolls sideways when wide. */
+/**
+ * A table of an Agent's message across the column in a frame, its cells' text wrapping, folded to its
+ * first rows when long; one too wide to fit even so scrolls sideways inside its frame.
+ */
 export function MarkdownMessageTable({
 	block,
 	element,
-	renderImage,
+	renderers,
 }: MarkdownMessageTableProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const folding = useContext(MarkdownMessageFoldingContext);
@@ -40,7 +44,7 @@ export function MarkdownMessageTable({
 	const toggle = useMemoizedFn(() => folding?.toggle(block, folded));
 	return (
 		<div className={styles['root']}>
-			<div className={styles['scroller']}>{renderMarkdownElement(shown, 0, renderImage)}</div>
+			<div className={styles['scroller']}>{renderMarkdownElement(shown, 0, renderers)}</div>
 			{foldable ? (
 				<button className={styles['toggle']} type='button' onClick={toggle}>
 					{folded

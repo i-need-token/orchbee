@@ -47,8 +47,6 @@ export interface ConversationViewCapabilities {
 	readonly reveal: (scope: string, opens: readonly string[], key: string) => void;
 	/** Brings an item of the conversation into sight, opening what holds it; nothing where none shows it. */
 	readonly revealItem: (itemId: string) => void;
-	/** Shows or hides the thinking in every opened process of the conversation, from a row's switch. */
-	readonly setThinking: (row: ConversationRow, on: boolean) => void;
 	/**
 	 * Whether the view shows as on a screen without hover, as a touch screen, whose long press is
 	 * the system's.

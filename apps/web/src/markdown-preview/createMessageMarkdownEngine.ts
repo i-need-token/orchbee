@@ -5,6 +5,31 @@ import type { RenderMarkdown } from './createMarkdownEngine';
 
 /** A task list item's mark, as GitHub reads it: a box, checked or not, then a space. */
 const TASK = /^\[(?<mark>[ xX])\][ \t]/u;
+/** A file's address, by its machine, which a local file's leaves empty, and its path. */
+const FILE_ADDRESS = /^file:\/\/(?<host>[^/]*)(?<path>\/.*)$/iu;
+/** The path of a file's address on a drive, which starts with a slash before the drive's letter. */
+const DRIVE_PATH = /^\/[a-z](?::|%3a)(?:\/|%5c)/iu;
+
+/**
+ * The path a link to a file's address names, as an Agent writes a link to a file it names, which a
+ * message opens as it opens its other links to files; any other link as it is.
+ */
+function linkedPath(href: string): string {
+	const file = FILE_ADDRESS.exec(href)?.groups;
+	if (file === undefined) return href;
+	const { host = '', path = '' } = file;
+	if (DRIVE_PATH.test(path)) return path.slice(1);
+	return host === '' || host.toLowerCase() === 'localhost' ? path : `//${host}${path}`;
+}
+
+/** A link's or an image's address as a path where it names a file by its `file:` address. */
+function linkFile(token: Token): void {
+	const name = token.type === 'image' ? 'src' : 'href';
+	const address = token.attrGet(name);
+	if (address !== null && (token.type === 'image' || token.type === 'link_open')) {
+		token.attrSet(name, linkedPath(address));
+	}
+}
 
 /** A checkbox in place of the mark a task list item's text starts with, where it does. */
 function markTask(tokens: readonly Token[], index: number, makeToken: () => Token): void {
@@ -25,17 +50,21 @@ function markTask(tokens: readonly Token[], index: number, makeToken: () => Toke
 /**
  * Markdown for a message an Agent wrote: CommonMark with tables, strikethrough and task lists, and
  * links for what is written as a URI. HTML in a message shows as the text it is, since an Agent
- * writes it as part of what it says rather than as markup to show.
+ * writes it as part of what it says rather than as markup to show. A link to a file's `file:`
+ * address links to the file's path.
  */
 export function createMessageMarkdownEngine(): RenderMarkdown {
 	const engine = new MarkdownIt({ html: false, linkify: true });
 	const { escapeHtml, unescapeAll } = engine.utils;
+	const validLink = engine.validateLink.bind(engine);
+	engine.validateLink = (url) => FILE_ADDRESS.test(url.trim()) || validLink(url);
 	engine.linkify.set({ fuzzyLink: false });
 	engine.core.ruler.push('message_marks', (state) => {
 		for (const [index, token] of state.tokens.entries()) {
 			alignTableCell(token);
 			if (token.type === 'inline') {
 				markTask(state.tokens, index, () => new state.Token('html_inline', '', 0));
+				for (const child of token.children ?? []) linkFile(child);
 			}
 		}
 	});

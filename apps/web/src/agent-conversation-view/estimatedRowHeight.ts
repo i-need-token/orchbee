@@ -63,14 +63,14 @@ export function estimatedRowHeight(row: ConversationRow, width: number): number 
 			return ROW_LINE + 24 + BODY_LINE * lines;
 		}
 		case 'activity':
+			return row.current?.open === true ? estimatedRowHeight(row.current, width) : ROW_LINE;
 		case 'group':
 		case 'subagents':
-		case 'thinking-switch':
 			return ROW_LINE;
 		case 'thought':
 			return row.open ? ROW_LINE + BODY_LINE * CONVERSATION_LIMITS.messageLines : ROW_LINE;
 		case 'thinking':
-			return row.thinking.heading ? ROW_LINE : BODY_LINE * 3 + 8;
+			return row.open ? ROW_LINE + BODY_LINE * 3 : ROW_LINE;
 		case 'subagent':
 			if (row.member && !row.open) return ROW_LINE;
 			return row.open ? 220 : ROW_LINE * 2 + 12;
@@ -85,20 +85,13 @@ export function estimatedRowHeight(row: ConversationRow, width: number): number 
 				? row.files.length
 				: Math.min(row.files.length, CONVERSATION_LIMITS.changedFiles);
 			const more = row.files.length > CONVERSATION_LIMITS.changedFiles ? ROW_LINE : 0;
-			let opened = 0;
-			for (const part of row.parts) if (part.startsWith('f')) opened += 1;
-			return (
-				40 +
-				(row.base === null ? 0 : BODY_LINE) +
-				ROW_LINE * shown +
-				more +
-				CODE_LINE * CONVERSATION_LIMITS.diffLines * opened
-			);
+			return 40 + (row.base === null ? 0 : BODY_LINE) + ROW_LINE * shown + more;
 		}
 		case 'message': {
 			const text = shownText(row.message.text);
 			const lines = lineCount(text, Math.floor(perLine * 0.8), CONVERSATION_LIMITS.messageLines);
-			return BODY_LINE * lines + 40;
+			// The room before a turn, the bubble's padding, and the room kept for its time and copy button.
+			return BODY_LINE * lines + 92;
 		}
 		case 'text': {
 			const text = row.message.text;

@@ -16,7 +16,7 @@ interface ChangesListProps {
 	readonly row: ChangesRow;
 }
 
-/** The changes a file's line opens to: each the turn made, or only its deletion where it ended so. */
+/** The changes a file's line opens: each the turn made, or only its deletion where it ended so. */
 function shownChanges(file: ChangedFile): ChangedFile['changes'] {
 	const last = file.changes.at(-1);
 	return file.deleted && last !== undefined ? [last] : file.changes;
@@ -24,11 +24,12 @@ function shownChanges(file: ChangedFile): ChangedFile['changes'] {
 
 /**
  * The files a turn changed with its editing tools, in a card under its answer: the first few, and
- * the rest once asked for. Each file's line opens to what the turn changed in it, in place.
+ * the rest once asked for. Each file's line opens what the turn changed in it in a popup, so that
+ * reading a diff never moves the conversation.
  */
 export function ChangesList({ row }: ChangesListProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { toggle, togglePart } = useConversationView();
+	const { toggle } = useConversationView();
 	const limit = CONVERSATION_LIMITS.changedFiles;
 	const files = row.open ? row.files : row.files.slice(0, limit);
 	return (
@@ -51,39 +52,36 @@ export function ChangesList({ row }: ChangesListProps): ReactNode {
 			</div>
 			{row.base === null ? null : <p className={styles['base']}>{row.base}</p>}
 			<ul className={styles['list']}>
-				{files.map((file, index) => {
-					// A file keeps its place in the list, under which its parts are kept.
-					const filePart = `f${String(index)}`;
-					const open = row.parts.has(filePart);
-					return (
-						<li key={file.path} className={styles['file']}>
-							<ChangedFileLine
-								added={file.added}
-								created={file.created}
-								deleted={file.deleted}
-								movedTo={file.movedTo}
-								open={open}
-								path={file.path}
-								place={file.place}
-								removed={file.removed}
-								toggle={(next) => togglePart(row, filePart, next)}
-							/>
-							{open ? (
-								<div className={styles['changes']}>
-									{shownChanges(file).map((change, changeIndex) => (
-										// A file's changes keep the order the turn made them in.
-										<FileChangeBody
-											key={changeIndex}
-											change={change}
-											part={`d${String(index)}.${String(changeIndex)}`}
-											row={row}
-										/>
-									))}
-								</div>
-							) : null}
-						</li>
-					);
-				})}
+				{files.map((file, index) => (
+					<li key={file.path} className={styles['file']}>
+						<ChangedFileLine
+							added={file.added}
+							created={file.created}
+							deleted={file.deleted}
+							movedTo={file.movedTo}
+							opens={{
+								change: (
+									<div className={styles['changes']}>
+										{shownChanges(file).map((change, changeIndex) => (
+											// A file keeps its place in the list, and its changes the order the turn
+											// made them in, under which their parts are kept.
+											<FileChangeBody
+												key={changeIndex}
+												change={change}
+												part={`d${String(index)}.${String(changeIndex)}`}
+												row={row}
+											/>
+										))}
+									</div>
+								),
+								kind: 'popup',
+							}}
+							path={file.path}
+							place={file.place}
+							removed={file.removed}
+						/>
+					</li>
+				))}
 			</ul>
 			{row.files.length > limit ? (
 				<button

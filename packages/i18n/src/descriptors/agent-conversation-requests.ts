@@ -10,10 +10,6 @@ const message = createMessageDescriptorFactory(enUSAgentConversationRequestsMess
  * the dock, the plan's progress, and the records that stay in the conversation once they are settled.
  */
 export const agentConversationRequestsMessages = defineMessages({
-	activityWaited: message(
-		'agentConversationRequests.activity.waited',
-		'The activity line while an Agent waits for the person: {activity} is what it waits for, as "Waiting for you"; {duration} is how long it has waited, as "3 min".',
-	),
 	addNote: message(
 		'agentConversationRequests.question.addNote',
 		'Button that opens a box for a note to go with the answer.',
