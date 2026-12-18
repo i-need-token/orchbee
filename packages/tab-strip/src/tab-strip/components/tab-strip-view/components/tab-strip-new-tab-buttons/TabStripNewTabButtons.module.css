@@ -1,0 +1,3 @@
+.root {
+	composes: ct-new-tab-split from '../../TabStripView.module.css';
+}

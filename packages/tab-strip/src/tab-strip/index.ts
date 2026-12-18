@@ -27,4 +27,6 @@ export { getTabCloseTargets } from './model/tab-close-targets';
 export { TabIcon } from './components/tab-strip-view/components/tab-button/components/tab-icon/TabIcon';
 export { getVisibleTabTitle } from './components/tab-strip-view/components/tab-button/utils/getVisibleTabTitle';
 // A host that offers the New Tab menu outside the strip draws it as the strip does.
-export { TabStripNewTabSearch } from './components/tab-strip-view/components/tab-strip-context-menu/components/tab-strip-new-tab-search/TabStripNewTabSearch';
+export { TabStripNewTabMenu } from './components/tab-strip-view/components/tab-strip-context-menu/components/tab-strip-new-tab-menu/TabStripNewTabMenu';
+// A host whose Tabs end in content of its own draws the New Tab button after it as the strip does.
+export { TabStripNewTabButtons } from './components/tab-strip-view/components/tab-strip-new-tab-buttons/TabStripNewTabButtons';

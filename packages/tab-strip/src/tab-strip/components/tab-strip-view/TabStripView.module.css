@@ -896,6 +896,16 @@
 	padding-top: var(--ob-comp-tab-strip-length-7);
 	align-items: flex-start;
 }
+/* A row's own New Tab button stands in its flow, after tabs of the host's own that end the row's. */
+.ct-new-tab-split {
+	display: flex;
+	flex: none;
+	align-items: center;
+}
+.ct-new-tab-split > .ct-new-tab,
+.ct-new-tab-split > .ct-new-tab-menu {
+	position: static;
+}
 .ct-new-tab:hover .ct-tab-strip-control-button__target,
 .ct-new-tab-menu:hover .ct-tab-strip-control-button__target {
 	color: var(--ob-sys-color-icon-hover);

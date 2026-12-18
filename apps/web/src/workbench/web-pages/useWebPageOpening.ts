@@ -112,9 +112,12 @@ export function useWebPageOpening({
 			return index < 0 ? undefined : index + 1;
 		};
 		const plan = (input: WorkbenchWebPageCreateInput): WebPageOpening | null => {
-			if (input === undefined) {
+			if (input === undefined || input.kind === 'in-area') {
 				const workspaceId = shownWorkspace();
-				const area = runtime.getFocusedTerminalContext();
+				const area =
+					input === undefined
+						? runtime.getFocusedTerminalContext()
+						: runtime.getTerminalContext(input.terminalContextId);
 				if (workspaceId === null || area === null) return null;
 				return {
 					request: {

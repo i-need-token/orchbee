@@ -88,8 +88,9 @@ interface WorkbenchTabBarProps {
 	 */
 	readonly fill?: boolean | undefined;
 	/**
-	 * Whether the row stands in the floating window's, which is no window drag region, leaves no place
-	 * for the window's own controls and starts no new Tab.
+	 * Whether the row stands in the floating window's, which is no window drag region and leaves no
+	 * place for the window's own controls. Its New Tab button follows its last Tab only while no tabs
+	 * of the window's own follow, after whose last one the window draws it.
 	 */
 	readonly floating?: boolean | undefined;
 	/** Whether another row's tab shows in place of this row's, of whose Tabs none then stands out. */
@@ -293,7 +294,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					showHoverCardPreviews={false}
 					showTabHoverCards={false}
 					newTabSections={newTabSections}
-					showNewTabButton={!fill && !floating}
+					showNewTabButton={!fill && (!floating || (!followed && onNewTerminal !== undefined))}
 					touchUi={touchUi}
 					verticalFill={fill}
 				/>

@@ -396,6 +396,13 @@ export interface WorkbenchView {
 	readonly leftPanelSize: string;
 	readonly newTab: ((request: TabStripNewTabRequest) => ActionExecution) | undefined;
 	readonly newTabSections: readonly TabStripNewTabSection[] | undefined;
+	/** Starts a terminal Tab at the end of an Area of Tabs other than the one the keys act on. */
+	readonly newTabIn: (terminalContextId: string, request: TabStripNewTabRequest) => ActionExecution;
+	/** That Area's New Tab menu, then New File where `newFile` opens one. */
+	readonly newTabSectionsIn: (
+		terminalContextId: string,
+		newFile: (() => void) | undefined,
+	) => readonly TabStripNewTabSection[] | undefined;
 	/** How a new child terminal of a Panel starts, with the New Tab menu's choices. */
 	readonly childTerminalCreation: (panelId: string) => WorkbenchChildTerminalCreation | undefined;
 	/**
@@ -1427,6 +1434,15 @@ export function useWorkbench({
 	const createDefaultTab = useMemoizedFn(() => {
 		actions.invoke(WORKBENCH_ACTION_IDS.createTerminal, { groupId: null }, 'context-menu');
 	});
+	const createTabIn = useMemoizedFn(
+		(terminalContextId: string, profile: UserLaunchProfile | null) => {
+			actions.invoke(
+				WORKBENCH_ACTION_IDS.createTerminal,
+				{ groupId: null, terminalContextId, ...(profile === null ? {} : { profile }) },
+				'context-menu',
+			);
+		},
+	);
 	// The Action that opens a page is registered by the opening itself, whose typed runtime the one
 	// behind `actions.invoke` does not match.
 	const createWebPage = useMemoizedFn(() => {
@@ -1435,6 +1451,15 @@ export function useWorkbench({
 		authorityNotice.reportActionOutcome(
 			invocation.source,
 			() => actionRuntime.execute(actionId, undefined, invocation),
+			workbenchActionNotAppliedDescriptor(actionId),
+		);
+	});
+	const createWebPageIn = useMemoizedFn((terminalContextId: string) => {
+		const actionId = WORKBENCH_ACTION_IDS.createWebPage;
+		const invocation = { scope: actions.scope, source: 'context-menu' } as const;
+		authorityNotice.reportActionOutcome(
+			invocation.source,
+			() => actionRuntime.execute(actionId, { kind: 'in-area', terminalContextId }, invocation),
 			workbenchActionNotAppliedDescriptor(actionId),
 		);
 	});
@@ -1487,6 +1512,15 @@ export function useWorkbench({
 			'context-menu',
 		);
 	});
+	const startAgentIn = useMemoizedFn(
+		(terminalContextId: string, providerId: WorkbenchAgentStartProvider) => {
+			actions.invoke(
+				WORKBENCH_ACTION_IDS.startAgent,
+				{ place: 'new-tab', providerId, terminalContextId },
+				'context-menu',
+			);
+		},
+	);
 	const createChildTerminalWith = useMemoizedFn(
 		(
 			panelId: string,
@@ -1499,19 +1533,20 @@ export function useWorkbench({
 			actions.invoke(WORKBENCH_ACTION_IDS.createChildTerminal, { panelId, ...launch }, source);
 		},
 	);
-	const { childTerminalCreation, newTabSections } = useWorkbenchNewTabChoices({
+	const pagesOpen = webPagesShown && authorityNotice.authority.webContents !== undefined;
+	const { childTerminalCreation, newTabSections, newTabSectionsIn } = useWorkbenchNewTabChoices({
 		childTerminalActions: authorityNotice.authority.childTerminalActions === true,
 		agentCatalog: authorityNotice.authority.agentCatalog,
 		createChildTerminal: createChildTerminalWith,
 		createDefaultTab,
 		createTab: createTabWithProfile,
-		createWebPage:
-			webPagesShown && authorityNotice.authority.webContents !== undefined
-				? createWebPage
-				: undefined,
+		createTabIn,
+		createWebPage: pagesOpen ? createWebPage : undefined,
+		createWebPageIn: pagesOpen ? createWebPageIn : undefined,
 		elsewhere: newTerminalsElsewhere,
 		inWorkspace: projectWorkspaceState.activeLocation.kind === 'workspace',
 		launchProfiles: authorityNotice.authority.launchProfiles,
+		startAgentIn,
 		startAgentInNewTab,
 	});
 	const invokeLocationActivation = useMemoizedFn(
@@ -1913,6 +1948,13 @@ export function useWorkbench({
 			request.source,
 		),
 	);
+	const newTabIn = useMemoizedFn((terminalContextId: string, request: TabStripNewTabRequest) =>
+		actions.invoke(
+			WORKBENCH_ACTION_IDS.createTerminal,
+			{ groupId: null, terminalContextId },
+			request.source,
+		),
+	);
 	const giveTerminalFocus = useMemoizedFn(() => focusRouting.beginTerminalHandover().complete());
 	const returnToTerminal = useMemoizedFn(() => {
 		closeSidebarOverlay();
@@ -2090,6 +2132,8 @@ export function useWorkbench({
 		leftPanelSize: `${defaultLeftPanelWidth}px`,
 		newTab,
 		newTabSections,
+		newTabSectionsIn,
+		newTabIn,
 		childTerminalCreation,
 		childTerminalDrawerStart,
 		resizeChildTerminalDrawer,
