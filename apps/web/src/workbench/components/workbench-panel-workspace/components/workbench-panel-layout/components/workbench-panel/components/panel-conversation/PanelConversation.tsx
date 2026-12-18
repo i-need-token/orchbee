@@ -8,6 +8,7 @@ import type {
 	LiveConversation,
 	LiveConversationActivity,
 	LiveConversationPorts,
+	LiveUnreadScreen,
 } from '../../../../../../../../../agent-conversation-live';
 import {
 	IslandCard,
@@ -35,6 +36,7 @@ import { useConversationFiles } from './hooks/useConversationFiles';
 import { useConversationLookups } from './hooks/useConversationLookups';
 import { useConversationMessagePorts } from '../../hooks/useConversationMessagePorts';
 import { conversationStatusText } from '../../utils/conversationStatusText';
+import { unreadIsland } from '../../utils/unreadIsland';
 import { waitingIsland } from '../../utils/waitingIsland';
 import styles from './PanelConversation.module.css';
 
@@ -75,23 +77,27 @@ const ACTIVITIES: Readonly<Record<WorkbenchAgentState, LiveConversationActivity>
 /**
  * What the person opened of what the Agent draws itself in the conversation: its input box, to type
  * to it directly; its list of models, to choose one the menu does not show; its screen, to see why
- * Orchbee could not act on it for them; or the screen it waits at, to answer it there.
+ * Orchbee could not act on it for them; the screen it waits at, to answer it there; or a screen it
+ * shows that the conversation cannot, to go on with it there.
  */
-type InPlace = 'answer' | 'input' | 'models' | 'screen';
+type InPlace = 'answer' | 'input' | 'models' | 'screen' | 'unread';
+
+/** What the person opened that shows under a heading of its own, until they put it away. */
+type Area = Exclude<InPlace, 'answer' | 'unread'>;
 
 /** Where what the person opened comes from, as the heading of the place that shows it. */
 const AREA_TITLES = {
 	input: workbenchMessages.panelConversationAreaInput,
 	models: workbenchMessages.panelConversationAreaModels,
 	screen: workbenchMessages.panelConversationAreaScreen,
-} as const satisfies Readonly<Record<Exclude<InPlace, 'answer'>, MessageDescriptor>>;
+} as const satisfies Readonly<Record<Area, MessageDescriptor>>;
 
 /** How much of what the Agent draws the place shows for what the person opened. */
 const AREA_KINDS = {
 	input: 'typing',
 	models: 'picking',
 	screen: 'typing',
-} as const satisfies Readonly<Record<Exclude<InPlace, 'answer'>, ConversationIsland['kind']>>;
+} as const satisfies Readonly<Record<Area, ConversationIsland['kind']>>;
 
 const NO_WAYS: readonly ConversationIslandWay[] = [];
 
@@ -109,6 +115,7 @@ interface KeysAsked {
 
 const LOCATING: WorkbenchConversationShown = { kind: 'locating' };
 const noReading = (): LiveAskedIn => null;
+const noScreen = (): LiveUnreadScreen | null => null;
 
 /**
  * The conversation of the Agent in a Panel's main terminal, in the terminal's place: read from the
@@ -224,10 +231,16 @@ export function PanelConversation({
 		feed?.askedIn ?? noReading,
 		feed?.askedIn ?? noReading,
 	);
+	const unread = React.useSyncExternalStore(
+		feed?.subscribe ?? subscribeToNothing,
+		feed?.unreadScreen ?? noScreen,
+		feed?.unreadScreen ?? noScreen,
+	);
 	// What the Agent draws itself shows in the conversation only once the person asks for it: what
-	// they opened there, until they put it away, and a screen the Agent waits at that the conversation
-	// cannot show as a card, which until then shows only as a line that says so, with the ways to
-	// answer it here or in the terminal, and leaves by itself once the Agent no longer waits.
+	// they opened there, until they put it away; a screen the Agent waits at that the conversation
+	// cannot show as a card; and one it shows that the conversation cannot show at all, as one a
+	// command opens. Until then each shows only as a line that says so, with the ways to see it here
+	// or in the terminal, and leaves by itself once the Agent no longer waits or shows it.
 	// What it waits on is what its screen reads as asking, else what its state says.
 	const blocked = agent.state === 'blocked';
 	const waiting = askedIn === 'terminal' || (blocked && askedIn === null);
@@ -237,8 +250,13 @@ export function PanelConversation({
 		setWaited(waiting);
 		if (!waiting && inPlace === 'answer') setInPlace(null);
 	}
+	const [shownUnread, setShownUnread] = React.useState(unread);
+	if (shownUnread !== unread) {
+		setShownUnread(unread);
+		if (unread === null && inPlace === 'unread') setInPlace(null);
+	}
 	const hasIsland = renderIsland !== undefined;
-	const showsIsland = hasIsland && (waiting || inPlace !== null);
+	const showsIsland = hasIsland && (waiting || unread !== null || inPlace !== null);
 	// The status and the conversation take each other's place, as one conversation does the other's,
 	// and the terminal leaves the dock; the keys one held go to what stays. They go to the input box
 	// where the person went to another conversation, but on a touch screen, where its keyboard would
@@ -265,6 +283,7 @@ export function PanelConversation({
 	]);
 	const agentName = formatWorkbenchAgentProvider(intl, agent.provider);
 	const answer = useMemoizedFn(() => setInPlace('answer'));
+	const openUnread = useMemoizedFn(() => setInPlace('unread'));
 	const putAway = useMemoizedFn(() => setInPlace(null));
 	// The terminal takes the keys as a press on the Panel header's switch gives them.
 	const toTerminal = useMemoizedFn(() => {
@@ -283,7 +302,19 @@ export function PanelConversation({
 				toTerminal,
 			});
 		}
-		if (inPlace === null || inPlace === 'answer') return null;
+		// What the person opened themselves stays in its place.
+		if (unread !== null && (inPlace === null || inPlace === 'unread')) {
+			return unreadIsland(intl, {
+				agent: agentName,
+				command: unread.command,
+				open: openUnread,
+				opened: inPlace === 'unread',
+				putAway,
+				screen: renderIsland,
+				toTerminal,
+			});
+		}
+		if (inPlace === null || inPlace === 'answer' || inPlace === 'unread') return null;
 		return {
 			collapseLabel: intl.formatMessage(workbenchMessages.panelConversationIslandCollapse),
 			kind: AREA_KINDS[inPlace],
@@ -292,7 +323,19 @@ export function PanelConversation({
 			title: intl.formatMessage(AREA_TITLES[inPlace], { agent: agentName }),
 			ways: NO_WAYS,
 		};
-	}, [agentName, answer, inPlace, intl, putAway, renderIsland, showsIsland, toTerminal, waiting]);
+	}, [
+		agentName,
+		answer,
+		inPlace,
+		intl,
+		openUnread,
+		putAway,
+		renderIsland,
+		showsIsland,
+		toTerminal,
+		unread,
+		waiting,
+	]);
 	// What the Agent waited on in its terminal and no longer does was dealt with there, which the
 	// conversation then says where it stands; one that a card took over from the terminal was not.
 	const wasWaiting = React.useRef(false);

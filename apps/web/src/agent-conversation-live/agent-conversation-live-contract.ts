@@ -376,12 +376,23 @@ export interface LiveTerminalActions {
  */
 export type LiveAskedIn = 'conversation' | 'terminal' | 'nowhere' | null;
 
+/**
+ * A screen the Agent shows that the Session cannot read, which only the terminal shows: the command
+ * the person sent from the conversation that opened it, as `/config`, or null for one the Agent
+ * showed otherwise.
+ */
+export interface LiveUnreadScreen {
+	readonly command: string | null;
+}
+
 /** The feed of a live conversation, with what the person can do through the Agent's terminal. */
 export interface LiveConversationFeed extends ConversationFeed {
 	/** Null where the conversation is only read. */
 	readonly terminal: LiveTerminalActions | null;
 	/** Where what the Agent's screen asks now is dealt with, which changes as `subscribe` says. */
 	readonly askedIn: () => LiveAskedIn;
+	/** The screen the Agent shows that the Session cannot read; null while it shows none. */
+	readonly unreadScreen: () => LiveUnreadScreen | null;
 }
 
 /** What a follow of a record says: the file as it stands, none for now, or that it cannot be read. */

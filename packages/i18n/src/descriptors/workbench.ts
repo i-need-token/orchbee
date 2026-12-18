@@ -3224,6 +3224,24 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.panels.conversation.showHere',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.showHere'],
 	},
+	panelConversationUnreadCard: {
+		description:
+			"Says, in a Panel's conversation, that the Agent shows a screen the conversation cannot show, which shows there only once the person asks for it. {agent} is the Agent's product name.",
+		id: 'workbench.panels.conversation.unreadCard',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.unreadCard'],
+	},
+	panelConversationCommandCard: {
+		description:
+			"Says, in a Panel's conversation, that the command the person just sent from it opened a screen of the Agent's that the conversation cannot show, which shows there only once they ask for it. {command} is the command as they sent it, such as /config.",
+		id: 'workbench.panels.conversation.commandCard',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.commandCard'],
+	},
+	panelConversationOpenHere: {
+		description:
+			'Button on the line that says the Agent shows a screen the conversation cannot show: shows that screen in the conversation, where the person goes on with it with the keys.',
+		id: 'workbench.panels.conversation.openHere',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.openHere'],
+	},
 	panelConversationIslandCollapse: {
 		description:
 			"Button on the place in a Panel's conversation that shows what the Agent draws itself: hides it again.",

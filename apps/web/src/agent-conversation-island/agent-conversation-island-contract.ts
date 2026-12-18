@@ -9,10 +9,12 @@ export interface ConversationIslandWay {
 /**
  * What the Agent draws itself, shown in a conversation's own place for it above what the Agent asks
  * of the person, and only once the person asks for it: a screen the Agent waits at that the
- * conversation cannot show as a card, which leaves once the Agent no longer waits; a screen Orchbee
- * could not act on for them; a list of the Agent's they opened to pick from, which leaves once they
- * have; and what they opened to type to the Agent directly, which they close. Until they ask, a screen
- * the Agent waits at shows as the place's heading alone, with the ways to it.
+ * conversation cannot show as a card, which leaves once the Agent no longer waits; a screen it shows
+ * that the conversation cannot show at all, as one a command opens, which leaves once it no longer
+ * shows; what it showed last before it stopped; a screen Orchbee could not act on for them; a list of
+ * the Agent's they opened to pick from, which leaves once they have; and what they opened to type to
+ * the Agent directly, which they close. Until they ask, each of the first three shows as the place's
+ * heading alone, with the ways to it.
  */
 export interface ConversationIsland {
 	readonly kind: 'picking' | 'typing' | 'waiting';

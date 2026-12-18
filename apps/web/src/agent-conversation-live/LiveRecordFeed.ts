@@ -21,6 +21,7 @@ import type {
 	LiveInterfaceAct,
 	LiveInterfaceReading,
 	LiveTerminalActions,
+	LiveUnreadScreen,
 } from './agent-conversation-live-contract';
 import { endedWithEarlierRun } from './endedWithEarlierRun';
 import { LiveControls } from './LiveControls';
@@ -29,6 +30,7 @@ import { LiveModelList } from './LiveModelList';
 import { LiveRequests } from './LiveRequests';
 import { LiveSettingsLines } from './LiveSettingsLines';
 import { LiveTerminal } from './LiveTerminal';
+import { LiveUnreadWatch } from './LiveUnreadWatch';
 
 const MEGABYTE = 1024 * 1024;
 
@@ -234,6 +236,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	#unshownCommand: ConversationSnapshot['unshownCommand'] = null;
 	readonly #terminal: LiveTerminal | null;
 	#unread: number;
+	/** Whether the Agent shows a screen the Session cannot read, and the command that opened it. */
+	readonly #unreadScreen: LiveUnreadWatch | null;
 
 	constructor(
 		conversation: AgentConversation,
@@ -253,14 +257,25 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			this.#switch = null;
 			this.#terminal = null;
 			this.#requests = null;
+			this.#unreadScreen = null;
 			this.terminal = null;
 		} else {
 			const models = new LiveModelList(act, changed);
 			const controls = new LiveControls(models, changed, (setting, before, value) => {
 				this.#settingsLines.changed(this.#conversation, setting, before, value);
 			});
+			const unreadScreen = new LiveUnreadWatch(changed);
+			// A screen the Session cannot read that came soon after the person's command is the one it
+			// opened.
+			const terminalAct: LiveInterfaceAct = async (intent) => {
+				if (intent.kind !== 'command') return models.act(intent);
+				unreadScreen.commandSent(`/${intent.name}`);
+				const outcome = await models.act(intent);
+				if (outcome.kind === 'refused') unreadScreen.commandRefused();
+				return outcome;
+			};
 			const terminal = new LiveTerminal(
-				models.act,
+				terminalAct,
 				conversation,
 				activity,
 				changed,
@@ -278,6 +293,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			this.#switch = conversations;
 			this.#terminal = terminal;
 			this.#requests = requests;
+			this.#unreadScreen = unreadScreen;
 			this.terminal = {
 				answer: (answer) => requests.answer(answer),
 				closeControl: (controlId) => controls.closeList(controlId),
@@ -304,6 +320,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	readonly terminal: LiveTerminalActions | null;
 
 	readonly askedIn = (): LiveAskedIn => this.#requests?.askedIn() ?? null;
+
+	readonly unreadScreen = (): LiveUnreadScreen | null => this.#unreadScreen?.current() ?? null;
 
 	/** Whether another conversation the window hears of now is one the person went to from this one. */
 	leaving(): boolean {
@@ -369,6 +387,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#models?.read(reading);
 		this.#controls?.read(reading);
 		this.#requests?.read(reading);
+		this.#unreadScreen?.read(reading);
 	}
 
 	/** What the Session observes the Agent doing, which counts where the Agent's screen does not say. */
@@ -402,6 +421,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#switch?.dispose();
 		this.#terminal?.dispose();
 		this.#requests?.dispose();
+		this.#unreadScreen?.dispose();
 		this.#listeners.clear();
 	}
 

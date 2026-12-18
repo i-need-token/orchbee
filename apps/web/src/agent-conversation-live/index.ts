@@ -23,5 +23,6 @@ export type {
 	LiveRequestCards,
 	LiveReturnedMessage,
 	LiveSubagentRecords,
+	LiveUnreadScreen,
 } from './agent-conversation-live-contract';
 export { loadAgentConversationLive } from './loadAgentConversationLive';

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type {
 	AgentConversation,
@@ -94,5 +94,49 @@ describe('what a live conversation says the Agent does', () => {
 		expect(state()).toBe('working');
 		feed.setInterface({ kind: 'none' });
 		expect(state()).toBe('waiting');
+	});
+});
+
+describe('a screen of the Agent’s that the Session cannot read', () => {
+	it('counts once it lasts, naming the command sent from the conversation that opened it', async () => {
+		vi.useFakeTimers();
+		try {
+			const feed = new LiveRecordFeed(
+				conversationWith('antigravity', []),
+				0,
+				'idle',
+				() => Promise.resolve({ kind: 'confirmed' }),
+				{ commands: true, trust: false },
+			);
+			feed.setInterface(inputBox(false));
+
+			// The screen reads so for a moment while the Agent draws.
+			feed.setInterface({ kind: 'unknown' });
+			await vi.advanceTimersByTimeAsync(100);
+			expect(feed.unreadScreen()).toBeNull();
+			feed.setInterface(inputBox(false));
+			await vi.advanceTimersByTimeAsync(5000);
+			expect(feed.unreadScreen()).toBeNull();
+
+			await feed.terminal?.send({
+				attachments: [],
+				localId: 'config',
+				mode: null,
+				text: '/config',
+			});
+			feed.setInterface({ kind: 'unknown' });
+			await vi.advanceTimersByTimeAsync(2000);
+			expect(feed.unreadScreen()).toEqual({ command: '/config' });
+			feed.setInterface(inputBox(false));
+			expect(feed.unreadScreen()).toBeNull();
+
+			// One the Agent shows when no command of the person's just went in names none.
+			await vi.advanceTimersByTimeAsync(60_000);
+			feed.setInterface({ kind: 'unknown' });
+			await vi.advanceTimersByTimeAsync(2000);
+			expect(feed.unreadScreen()).toEqual({ command: null });
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
