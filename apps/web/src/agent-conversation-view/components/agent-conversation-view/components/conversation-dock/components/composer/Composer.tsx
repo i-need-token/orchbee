@@ -79,6 +79,7 @@ import {
 	mentionMarks,
 	mentionShown,
 	mentionsSent,
+	putBack,
 	suggestionTrigger,
 	type ComposerMention,
 	type SuggestionTrigger,
@@ -332,12 +333,17 @@ export const Composer = memo(function Composer({
 		setNotes((current) => current.filter((one) => one.id !== id)),
 	);
 
-	const restoreDraft = useMemoizedFn((saved: string) => {
-		if (text !== '' || pasted.length > 0) return;
-		setText(saved);
-		setCaret(saved.length);
+	/** Where the caret stands in the box now, where the person left it. */
+	const caretNow = (): number => input.current?.selectionStart ?? caret;
+	/**
+	 * Puts what comes back into the box before what the person typed there, with the caret where they
+	 * left it, and keeps it as the draft.
+	 */
+	const restoreText = useMemoizedFn((back: string) => {
+		const next = putBack(back, text, caretNow());
+		place(next.text, next.caret);
 	});
-	const draft = useComposerDraft(actions, restoreDraft, (back) => tookBack(back));
+	const draft = useComposerDraft(actions, restoreText, (back) => tookBack(back));
 	const change = useMemoizedFn((next: string, at: number, named: Mentions = mentions) => {
 		setText(next);
 		setCaret(at);
@@ -587,22 +593,27 @@ export const Composer = memo(function Composer({
 	const hint = commandHint !== null && text === `/${commandHint.name} ` ? commandHint.hint : null;
 
 	const restore = useMemoizedFn((message: OutboxReturn) => {
-		const next = joinBefore(message.text, text);
-		change(next, next.length);
+		restoreText(message.text);
 		attachments.restore(message.attachments);
 	});
 	useEffect(() => host.outbox.connect({ restore }), [host.outbox, restore]);
 	// What came back before the box showed says so as one sent from it would: why, in the box, or that
-	// it may have gone all the same, with the way to put it back.
+	// it may have gone all the same, with the way to put it back, once, for the person to go on with
+	// in the box.
 	const tookBack = useMemoizedFn((back: ConversationReturnedMessage) => {
 		if (!back.unsure) {
 			note(failure(intl, intl.formatMessage(messages.notSent), back.reason));
 			return;
 		}
-		note(intl.formatMessage(messages.unsure), 'info', {
+		const action: NonNullable<ComposerNote['action']> = {
 			label: intl.formatMessage(messages.putBack),
-			run: () => restore({ attachments: [], text: back.text }),
-		});
+			run: () => {
+				setNotes((current) => current.filter((one) => one.action !== action));
+				restoreText(back.text);
+				focus();
+			},
+		};
+		note(intl.formatMessage(messages.unsure), 'info', action);
 	});
 
 	const stopRequest = useStopRequest(actions.stop, host.now, (answer) => {
@@ -848,8 +859,7 @@ export const Composer = memo(function Composer({
 		const { editQueued: edit } = actions;
 		if (edit === undefined) return;
 		actOnQueued(message, 'taking', edit, messages.queueEditFailed, () => {
-			change(message.text, message.text.length);
-			attachments.restore(message.attachments);
+			restore(message);
 			input.current?.focus();
 		});
 	});

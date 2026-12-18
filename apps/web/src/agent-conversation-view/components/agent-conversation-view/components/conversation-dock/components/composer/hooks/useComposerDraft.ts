@@ -21,9 +21,10 @@ interface ComposerDraft {
 
 /**
  * The input box's draft, which the conversation keeps while the box does not show: read once the box
- * shows, unless the person typed first, written once typing pauses, and written at once when the box
- * goes, so switching away and back keeps it. A message that came back before the box showed goes
- * before the draft, but for one that may have gone all the same, which only `returned` hears of.
+ * shows, for `restore` to put before anything the person typed first, written once typing pauses, and
+ * written at once when the box goes, so switching away and back keeps it. A message that came back
+ * before the box showed goes before the draft, but for one that may have gone all the same, which only
+ * `returned` hears of.
  */
 export function useComposerDraft(
 	actions: Pick<Partial<ConversationActions>, 'readDraft' | 'takeReturned' | 'writeDraft'>,

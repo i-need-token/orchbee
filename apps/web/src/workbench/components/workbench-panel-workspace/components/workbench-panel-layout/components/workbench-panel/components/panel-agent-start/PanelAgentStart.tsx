@@ -200,7 +200,6 @@ export function PanelAgentStart({
 		source,
 		presentation.currentCwd ?? workspaceFolder,
 		progress.starting,
-		() => root.current?.contains(root.current.ownerDocument.activeElement) === true,
 	);
 	const late = lateText(intl, following, agentName);
 
@@ -258,10 +257,15 @@ export function PanelAgentStart({
 			reason: intl.formatMessage(workbenchMessages.panelConversationStartGone),
 		};
 	};
+	// The person who types on the page goes on in the conversation that takes over from it.
+	const typing = useMemoizedFn(
+		() => root.current?.contains(root.current.ownerDocument.activeElement) === true,
+	);
 	const send = useMemoizedFn(async (message: Parameters<Actions['send']>[0]) => {
 		// Only a draft that stands now starts.
 		if (draft === null) return NOT_DONE;
-		const started = store.send(presentationId, draft, { sentAt: Date.now(), text: message.text });
+		const first = { sentAt: Date.now(), text: message.text };
+		const started = store.send(presentationId, draft, first, typing);
 		if (started === null) return NOT_DONE;
 		// The conversation shows once the Agent runs, whatever this device shows first.
 		conversations.views.starts(presentationId);

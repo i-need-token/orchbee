@@ -7,7 +7,6 @@ import type {
 import {
 	loadAgentConversationLive,
 	type LiveAnswerResult,
-	type LiveConversationDraft,
 	type LiveInterfaceRefusal,
 	type LiveRequestCards,
 } from '../../agent-conversation-live';
@@ -28,10 +27,11 @@ import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchConversationSessions } from './WorkbenchConversationSessions';
 
 type AgentInterfaceAct = NonNullable<WorkbenchAuthority['actOnAgentInterface']>;
-/** Where a first message the running Agent did not take goes, for its conversation to give back. */
-type ReturnedMessages = Pick<WorkbenchConversationSessions, 'returnMessage'>;
-/** The input box of the conversation that took over from a draft's page, which what its box held goes to. */
-type HandedDraft = Pick<LiveConversationDraft, 'write'>;
+/**
+ * What the conversation that takes over from a draft's page is given: the first message the running
+ * Agent did not take, and what the page's box held.
+ */
+type HandedOver = Pick<WorkbenchConversationSessions, 'handDraft' | 'returnMessage'>;
 
 /** Why a start went back to its draft, which its page says as the message goes back in its box. */
 export type WorkbenchAgentStartReturn =
@@ -98,6 +98,8 @@ interface Run {
 	/** The first message to send; null for a start that leaves its text in the Agent's input box. */
 	readonly first: WorkbenchAgentFirstMessage | null;
 	readonly settle: (end: WorkbenchAgentStartEnd) => void;
+	/** Whether the person types on the page now, which the conversation that takes over goes on with. */
+	readonly typing: () => boolean;
 	step: StartStep;
 	takenAt: number | null;
 	late: boolean;
@@ -115,8 +117,8 @@ interface Place {
 	 * conversation shows; null for none.
 	 */
 	agent: WorkbenchConversationAgent | null;
-	/** Where what its box writes goes once a conversation took over from its page; null before. */
-	handedTo: HandedDraft | null;
+	/** Whether a conversation took over from its page, which then takes what its box writes as it goes. */
+	handed: boolean;
 	/** Whether the page had the keys as its conversation took over, until the conversation takes them. */
 	keys: boolean;
 	text: string;
@@ -150,6 +152,7 @@ const EMPTY: WorkbenchAgentStartView = {
 };
 const STATE_CHANGED: LiveAnswerResult = { kind: 'refused', reason: 'state-changed' };
 const RUNNING: WorkbenchAgentStartEnd = { kind: 'running' };
+const NOT_TYPING = (): boolean => false;
 const STARTING: StartRead = { kind: 'on', step: 'starting' };
 /**
  * How long the conversation of an Agent that took its first message usually takes at most to show
@@ -222,9 +225,10 @@ function firstShown(
  * The starts of the drafts in this window's Panels: what each draft's input box holds, which never
  * leaves the window, and each start until its Agent runs. A start that goes back to its draft says
  * why, for its page to put the message back in the box. Once the Agent runs, its conversation takes
- * over: given back a first message the Agent did not take, and for one it took, once the
- * conversation holds it, so the message never leaves the page in between. The Agent's conversation
- * is the Panel's from the start, before the Session reports the Agent. Nothing is stored.
+ * over, with what the person typed on the page meanwhile: given back a first message the Agent did
+ * not take, and for one it took, once the conversation holds it, so the message never leaves the
+ * page in between. The Agent's conversation is the Panel's from the start, before the Session reports
+ * the Agent. Nothing is stored.
  */
 export class WorkbenchAgentStarts {
 	readonly #act: AgentInterfaceAct | undefined;
@@ -232,7 +236,7 @@ export class WorkbenchAgentStarts {
 	readonly #interfaces: WorkbenchAgentInterfaces | undefined;
 	readonly #listeners = new Set<() => void>();
 	readonly #places = new Map<TerminalPresentationId, Place>();
-	readonly #sessions: ReturnedMessages;
+	readonly #sessions: HandedOver;
 	readonly #trust: boolean;
 	#version = 0;
 
@@ -243,7 +247,7 @@ export class WorkbenchAgentStarts {
 	 */
 	constructor(
 		drafts: WorkbenchAgentDrafts,
-		sessions: ReturnedMessages,
+		sessions: HandedOver,
 		interfaces: WorkbenchAgentInterfaces | undefined,
 		act: AgentInterfaceAct | undefined,
 		trust: boolean,
@@ -320,24 +324,26 @@ export class WorkbenchAgentStarts {
 		const place = this.#places.get(presentationId);
 		if (place === undefined) {
 			if (text !== '') this.#places.set(presentationId, this.#place(text));
-		} else if (place.handedTo === null) {
-			place.text = text;
-		} else {
+		} else if (place.handed) {
 			// What the box wrote as it went, after the conversation took over, is that conversation's.
-			place.handedTo.write(text);
+			this.#sessions.handDraft(presentationId, text);
+		} else {
+			place.text = text;
 		}
 	}
 
 	/**
 	 * Starts the draft with the person's first message, which the page shows at once; null where a
-	 * start is under way already.
+	 * start is under way already. `typing` says whether the person types on the page, which the
+	 * conversation that takes over from it then goes on with.
 	 */
 	send(
 		presentationId: TerminalPresentationId,
 		draft: WorkbenchAgentDraft,
 		first: WorkbenchAgentFirstMessage,
+		typing: () => boolean,
 	): Promise<WorkbenchAgentStartEnd> | null {
-		return this.#run(presentationId, draft, first, { kind: 'send', text: first.text });
+		return this.#run(presentationId, draft, first, { kind: 'send', text: first.text }, typing);
 	}
 
 	/**
@@ -355,6 +361,7 @@ export class WorkbenchAgentStarts {
 			draft,
 			null,
 			text.trim() === '' ? null : { kind: 'draft', text },
+			NOT_TYPING,
 		);
 		return (
 			started?.then((end) => {
@@ -367,19 +374,12 @@ export class WorkbenchAgentStarts {
 		);
 	}
 
-	/**
-	 * The conversation of the Agent that started holds the first message, and takes over from the page
-	 * with what the page's box holds, which `draft` now keeps, and with the keys where the page had them.
-	 */
-	handOver(presentationId: TerminalPresentationId, draft: HandedDraft, keys: boolean): void {
+	/** The conversation of the Agent that started holds the first message, and takes over from the page. */
+	handOver(presentationId: TerminalPresentationId): void {
 		const place = this.#places.get(presentationId);
 		const run = place?.run ?? null;
 		if (place === undefined || run === null) return;
-		if (place.text !== '') draft.write(place.text);
-		place.text = '';
-		place.handedTo = draft;
-		place.keys = keys;
-		this.#end(place, run);
+		this.#handOver(presentationId, place, run);
 	}
 
 	/** Takes, once, whether the page had the keys as the conversation took over from it. */
@@ -421,7 +421,7 @@ export class WorkbenchAgentStarts {
 	#place(text: string): Place {
 		return {
 			agent: null,
-			handedTo: null,
+			handed: false,
 			held: false,
 			keys: false,
 			returned: null,
@@ -437,6 +437,7 @@ export class WorkbenchAgentStarts {
 		draft: WorkbenchAgentDraft,
 		first: WorkbenchAgentFirstMessage | null,
 		message: WorkbenchAgentDraftMessage | null,
+		typing: () => boolean,
 	): Promise<WorkbenchAgentStartEnd> | null {
 		let place = this.#places.get(presentationId);
 		if (place === undefined) {
@@ -458,11 +459,12 @@ export class WorkbenchAgentStarts {
 				step: 'starting',
 				stop: null,
 				takenAt: null,
+				typing,
 				watch: null,
 			};
 			begun.run = run;
 			begun.agent = run.agent;
-			begun.handedTo = null;
+			begun.handed = false;
 			begun.held = false;
 			begun.returned = null;
 			begun.rows = null;
@@ -549,15 +551,28 @@ export class WorkbenchAgentStarts {
 				this.#back(place, run, read.reason, read.rows, true);
 				return;
 			case 'stays':
-				// The conversation that shows once the Agent runs gives the message back as it says.
+				// The conversation that takes over gives the message back as it says.
 				if (run.first !== null) {
 					this.#sessions.returnMessage(presentationId, {
 						refusal: read.refusal,
 						text: run.first.text,
 					});
 				}
-				this.#end(place, run);
+				this.#handOver(presentationId, place, run);
 		}
+	}
+
+	/**
+	 * The Agent's conversation takes over from the page: with what the page's box holds, and writes as
+	 * it goes, for its own box to show after anything that came back, and with the keys where the
+	 * person was typing on the page.
+	 */
+	#handOver(presentationId: TerminalPresentationId, place: Place, run: Run): void {
+		if (place.text !== '') this.#sessions.handDraft(presentationId, place.text);
+		place.text = '';
+		place.handed = true;
+		place.keys = run.typing();
+		this.#end(place, run);
 	}
 
 	/**

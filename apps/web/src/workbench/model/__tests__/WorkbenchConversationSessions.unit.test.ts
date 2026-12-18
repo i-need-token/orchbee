@@ -87,6 +87,8 @@ async function shownIn(start: WorkbenchAgentConversationState) {
 			changed();
 			person.leaving = false;
 		},
+		/** What the person typed on the page the terminal's Agent started from. */
+		handDraft: (text: string) => sessions.handDraft(TERMINAL, text),
 		/** What a view that takes the conversation over shows first. */
 		peek: () => sessions.peek(TERMINAL),
 		/** The Panel no longer shows the conversation. */
@@ -139,8 +141,8 @@ describe('what the person typed in a conversation and has not sent', () => {
 		expect(shown().draft.read()).toBe('');
 	});
 
-	it('goes on in the conversation its first message starts', async () => {
-		const { goTo, shown } = await shownIn(EMPTY);
+	it('goes on in the conversation its first message starts, then with what they typed as it started', async () => {
+		const { goTo, handDraft, shown } = await shownIn(EMPTY);
 		const { conversation, draft } = shown();
 		goTo(located('first'), 'in the terminal');
 		expect(shown().conversation).toBe(conversation);
@@ -148,6 +150,9 @@ describe('what the person typed in a conversation and has not sent', () => {
 		goTo(located('second'), 'in the terminal');
 		goTo(located('first'), 'in the terminal');
 		expect(shown().draft.read()).toBe('and then');
+		// What they typed on the page the Agent started from goes after it, for the box that shows next.
+		handDraft('and the tax line');
+		expect(shown().draft.read()).toBe('and then\n\nand the tax line');
 	});
 });
 
