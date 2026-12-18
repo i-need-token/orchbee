@@ -2975,7 +2975,8 @@ a person's input recorded since then or within the quiet time before. An input's
 tell the two apart on a screen that stays still. `engine/row_encoding.zig` hashes the rows with
 the same row text function a text row window uses, so the sender's and the Host's text cannot
 drift apart. `engine/runtime/region_gated_key_input.zig` encodes the key through `key_tap.zig` as
-the press and release a person's keyboard sends in the terminal's current keyboard mode.
+the press and release a person's keyboard sends in the terminal's current keyboard mode, with Alt
+as the terminal's Alt chord on every platform, as a macOS Option key that acts as Alt sends it.
 
 The input mutex owns the input record: the revision and monotonic time of the latest person's
 input, the monotonic time of the latest pointer motion that reached the program, and the revision

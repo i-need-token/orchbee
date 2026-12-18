@@ -7,7 +7,9 @@ const contracts = @import("contracts.zig");
 const state = @import("state.zig");
 
 /// A key as a person's keyboard sends it: its W3C code, the text its press
-/// types, its modifiers and the character it types without Shift.
+/// types, its modifiers and the character it types without Shift. Its Alt is
+/// the terminal's Alt chord on every platform, as a macOS Option key that acts
+/// as Alt sends it.
 pub const Stroke = struct {
     name: []const u8,
     text: []const u8 = "",
@@ -35,6 +37,7 @@ pub fn appendStroke(self: *state.State, line: *std.ArrayList(u8), stroke: Stroke
             .consumed_modifiers = .{},
             .key = stroke.name,
             .modifiers = stroke.modifiers,
+            .option_as_alt = true,
             .text = if (action == .press) stroke.text else "",
             .unshifted_codepoint = stroke.unshifted_codepoint,
         });
