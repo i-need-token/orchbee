@@ -265,6 +265,66 @@
 			],
 			"$comment": "The startable Agent catalog of orchbee-agent-observation-protocol, in its order; the same set as workbench-command's agentStartProvider."
 		},
+		"agentChoices": {
+			"$comment": "The same shape as workbench-command's agentChoices.",
+			"type": "object",
+			"properties": {
+				"model": {
+					"anyOf": [
+						{
+							"type": "string",
+							"pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@+=-]{0,127}$"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"mode": {
+					"anyOf": [
+						{
+							"enum": ["default", "accept-edits", "auto", "plan"]
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"conversationId": {
+					"anyOf": [
+						{
+							"type": "string",
+							"pattern": "^[0-9A-Za-z_-]{1,128}$"
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			},
+			"required": ["model", "mode", "conversationId"],
+			"additionalProperties": false
+		},
+		"agentMessage": {
+			"$comment": "The same shape as workbench-command's agentMessage.",
+			"type": "object",
+			"properties": {
+				"kind": {
+					"enum": ["send", "draft"]
+				},
+				"text": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 6144,
+					"pattern": "^[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f]*$",
+					"not": {
+						"pattern": "^[\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$"
+					}
+				}
+			},
+			"required": ["kind", "text"],
+			"additionalProperties": false
+		},
 		"source": {
 			"oneOf": [
 				{
@@ -373,9 +433,21 @@
 						"agentStart": {
 							"$ref": "#/$defs/agentStartProvider",
 							"$comment": "The Agent the new Workspace's first shell runs as its first command; a reused Workspace starts nothing."
+						},
+						"agentChoices": {
+							"$ref": "#/$defs/agentChoices",
+							"$comment": "Only beside agentStart, and only to a Server that lists agent-start-choices; a reused Workspace drops it."
+						},
+						"agentMessage": {
+							"$ref": "#/$defs/agentMessage",
+							"$comment": "Only beside agentStart, and only to a Server that lists agent-start-message; a reused Workspace drops it."
 						}
 					},
 					"required": ["kind", "source", "geometry", "trustRepository"],
+					"dependentRequired": {
+						"agentChoices": ["agentStart"],
+						"agentMessage": ["agentStart"]
+					},
 					"additionalProperties": false
 				},
 				{
