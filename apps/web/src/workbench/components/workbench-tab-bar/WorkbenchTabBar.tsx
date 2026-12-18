@@ -280,6 +280,9 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					onDragDetach={onTabDragDetach}
 					getTabCreationAvailability={getTabCreationAvailability}
 					onNameGroup={groupName.open}
+					// No new group is made for now: the groups a Workspace already holds still show, rename
+					// and ungroup.
+					offerGroups={false}
 					onSelectTab={onSelectTab}
 					onSetTabTitle={onSetTabTitle}
 					tabMenuItems={tabMenuItems}

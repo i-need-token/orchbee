@@ -53,6 +53,7 @@ export interface TabStripViewModel {
 	readonly tabMenuItems: TabStripOptions['tabMenuItems'];
 	readonly groupMenuItems: TabStripOptions['groupMenuItems'];
 	readonly onNameGroup: TabStripOptions['onNameGroup'];
+	readonly offerGroups: boolean;
 	readonly newTabSections: TabStripOptions['newTabSections'];
 	readonly newTabMenuAvailable: boolean;
 	readonly ariaLabel: string;

@@ -32,6 +32,7 @@ interface TabStripContextMenuProps {
 	orientation: TabStripOrientation;
 	closeAllowed: boolean;
 	onNameGroup: TabStripOptions['onNameGroup'];
+	offerGroups: boolean;
 	onSetTabTitle: ((tabId: string) => void) | undefined;
 	tabMenuItems: TabStripOptions['tabMenuItems'];
 	groupMenuItems: TabStripOptions['groupMenuItems'];
@@ -68,6 +69,7 @@ export function TabStripContextMenu({
 	orientation,
 	closeAllowed,
 	onNameGroup,
+	offerGroups,
 	onSetTabTitle,
 	tabMenuItems,
 	groupMenuItems,
@@ -207,7 +209,7 @@ export function TabStripContextMenu({
 						target: { kind: 'tabs', tabIds: targetIds },
 						title: tab.title,
 					});
-	const groupChoices = otherGroups.length > 0 || nameNewGroup !== null;
+	const groupChoices = offerGroups && (otherGroups.length > 0 || nameNewGroup !== null);
 
 	return (
 		<ContextMenuContent aria-label={messages.tabOptions}>

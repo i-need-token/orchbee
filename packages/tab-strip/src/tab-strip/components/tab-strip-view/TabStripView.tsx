@@ -59,6 +59,7 @@ export function TabStripView({
 		tabMenuItems,
 		groupMenuItems,
 		onNameGroup,
+		offerGroups,
 		newTabSections,
 		newTabMenuAvailable,
 		ariaLabel,
@@ -293,6 +294,7 @@ export function TabStripView({
 					tabMenuItems={tabMenuItems}
 					groupMenuItems={groupMenuItems}
 					onNameGroup={onNameGroup}
+					offerGroups={offerGroups}
 					newTabSections={newTabSections}
 					onClose={closeMenu}
 				/>
