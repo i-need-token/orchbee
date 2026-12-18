@@ -13,6 +13,7 @@ import type { ComponentType, ReactNode, Ref } from 'react';
 import type { CodeEditorSearchSeed, CodeEditorTextHandle } from '../../code-editor';
 import type { FileEntry, FilePathRules, FileResource, FileResult } from '../../file-session';
 import type {
+	FloatingFrameInsets,
 	FloatingFramePipPosition,
 	FloatingFramePipSize,
 	FloatingFrameRegionElements,
@@ -537,11 +538,15 @@ export interface FileOverlayFrameLayout {
 	readonly kind: 'frame';
 	/** Keeps where a drag left picture-in-picture, which every Workspace's overlay shares. */
 	readonly movePip: (position: FloatingFramePipPosition) => void;
+	/** Where a resize left the open overlay; null opens it inside the terminal area. */
+	readonly openInsets: FloatingFrameInsets | null;
 	/** Where picture-in-picture shows; null places it at the terminal area's bottom-right corner. */
 	readonly pipPosition: FloatingFramePipPosition | null;
 	/** How large picture-in-picture shows; null lets the terminal area's size decide. */
 	readonly pipSize: FloatingFramePipSize | null;
 	readonly regions: FloatingFrameRegionElements;
+	/** Keeps where a resize left the open overlay, which every Workspace's overlay shares. */
+	readonly resizeOpen: (insets: FloatingFrameInsets | null) => void;
 	/** Keeps where and how large a resize left picture-in-picture, which every Workspace's overlay shares. */
 	readonly resizePip: (position: FloatingFramePipPosition, size: FloatingFramePipSize) => void;
 	/**
@@ -549,8 +554,6 @@ export interface FileOverlayFrameLayout {
 	 * where nothing drops there.
 	 */
 	readonly scrimDrop: PointerDropTarget | null;
-	/** Whether the Sidebar shows docked, which left-expand covers. */
-	readonly sidebarDocked: boolean;
 	/**
 	 * Whether the File Bar shows over the terminal area rather than docked, where it covers the
 	 * overlay; showing it there shrinks the overlay, so it covers picture-in-picture where they meet.

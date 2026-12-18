@@ -16,24 +16,26 @@ const DRAG_THRESHOLD = 10;
 /** The bit of `PointerEvent.buttons` for the primary button. */
 const PRIMARY_BUTTON = 1;
 
-/** What a press on picture-in-picture does as the pointer travels: move it, or resize it. */
-interface FloatingFramePipGesture {
-	/** Where picture-in-picture goes for the pointer's travel from where it showed as the press began. */
+/** What a press on the frame does as the pointer travels: move picture-in-picture, or resize. */
+interface FloatingFrameGesture {
+	/** Where the frame goes for the pointer's travel from where it showed as the press began. */
 	readonly boxAt: (
 		regions: FloatingFrameRegions,
 		origin: FloatingFrameBox,
 		deltaX: number,
 		deltaY: number,
 	) => FloatingFrameBox;
-	/** Keeps where the release left picture-in-picture. */
+	/** Keeps where the release left the frame. */
 	readonly keep: (regions: FloatingFrameRegions, landed: FloatingFrameBox) => void;
 	readonly kind: 'move' | 'resize';
 	/** Hears that the press is over, however it ended. */
 	readonly onEnd?: (() => void) | undefined;
+	/** Hears that the pointer's travel started the move or resize. */
+	readonly onStart?: (() => void) | undefined;
 }
 
-interface FloatingFramePipGestureOptions {
-	/** Where picture-in-picture shows, which a gesture starts from. */
+interface FloatingFrameGestureOptions {
+	/** Where the frame shows, which a gesture starts from. */
 	readonly box: FloatingFrameBox;
 	/** The frame, which a gesture moves and a resize sizes until the release keeps the result. */
 	readonly frameReference: RefObject<HTMLElement | null>;
@@ -41,32 +43,32 @@ interface FloatingFramePipGestureOptions {
 	readonly regions: FloatingFrameRegions;
 }
 
-interface FloatingFramePipGestures {
+interface FloatingFrameGestures {
 	/** Follows a press as `gesture` says; false when the press starts nothing. */
 	readonly follow: (
 		press: ReactPointerEvent<HTMLElement>,
-		gesture: FloatingFramePipGesture,
+		gesture: FloatingFrameGesture,
 	) => boolean;
 	/** Whether the click that just arrived ends a move, which moved picture-in-picture instead. */
 	readonly moved: () => boolean;
 }
 
 /**
- * Follows a press of the primary button on picture-in-picture, which leaves the keys where they
- * are. A move starts once the pointer travels past the Tab Strip's 10 px: picture-in-picture follows
- * the pointer under the grabbing cursor, and the click the press ends in restores nothing. A resize
- * starts with the pointer's first travel. Either keeps picture-in-picture inside the terminal area,
- * by whole pixels, and the release keeps where and how large it landed. The frame says it is moved
- * with `data-dragging` and follows by its own translation, which needs no layout, and says it is
- * resized with `data-resizing` and follows by its own size. Every key belongs to the gesture, and
- * Esc puts picture-in-picture back, as the window losing focus or the browser taking the pointer
+ * Follows a press of the primary button on the frame or one of its sides or corners, which leaves the
+ * keys where they are. A move of picture-in-picture starts once the pointer travels past the Tab
+ * Strip's 10 px: it follows the pointer under the grabbing cursor, and the click the press ends in
+ * restores nothing. A resize starts with the pointer's first travel. Either keeps the frame where its
+ * gesture bounds it, by whole pixels, and the release keeps where and how large it landed. The frame
+ * says it is moved with `data-dragging` and follows by its own translation, which needs no layout,
+ * and says it is resized with `data-resizing` and follows by its own size. Every key belongs to the
+ * gesture, and Esc puts the frame back, as the window losing focus or the browser taking the pointer
  * does.
  */
-export function useFloatingFramePipGesture({
+export function useFloatingFrameGesture({
 	box,
 	frameReference,
 	regions,
-}: FloatingFramePipGestureOptions): FloatingFramePipGestures {
+}: FloatingFrameGestureOptions): FloatingFrameGestures {
 	// A gesture reads the layout as it is when the pointer moves, as a window resize may change it.
 	const latest = useRef({ box, regions });
 	useLayoutEffect(() => {
@@ -77,7 +79,7 @@ export function useFloatingFramePipGesture({
 	const movedReference = useRef(false);
 
 	const follow = useMemoizedFn(
-		(press: ReactPointerEvent<HTMLElement>, gesture: FloatingFramePipGesture): boolean => {
+		(press: ReactPointerEvent<HTMLElement>, gesture: FloatingFrameGesture): boolean => {
 			if (press.button !== 0 || !press.isPrimary || stopGesture.current !== null) return false;
 			const holder = press.currentTarget;
 			const frame = frameReference.current;
@@ -138,6 +140,7 @@ export function useFloatingFramePipGesture({
 					const threshold = resizing ? 0 : DRAG_THRESHOLD;
 					if (Math.hypot(event.clientX - originX, event.clientY - originY) <= threshold) return;
 					started = true;
+					gesture.onStart?.();
 					if (resizing) frame.setAttribute('data-resizing', '');
 					else {
 						movedReference.current = true;

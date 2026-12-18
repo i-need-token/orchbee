@@ -169,7 +169,6 @@ function filePositionsOf(
 export class FileOverlayRegistry {
 	/** The Workspaces the window listed last, whose disappearance drops what the device keeps. */
 	private listed: ReadonlySet<string> = new Set();
-	private leftExpandOffered: boolean;
 	private previews: boolean;
 	private shown: FileOverlayTerminalView | null = null;
 	private readonly storage: FileRecordStorage | undefined;
@@ -183,8 +182,7 @@ export class FileOverlayRegistry {
 	private readonly panelTabListeners = new Set<FileOverlayPanelTabListener>();
 	private readonly tabListeners = new Set<() => void>();
 
-	public constructor(leftExpandOffered: boolean, storage?: FileRecordStorage, areas = false) {
-		this.leftExpandOffered = leftExpandOffered;
+	public constructor(storage?: FileRecordStorage, areas = false) {
 		this.previews = readFileOverlayPreviews(storage);
 		this.storage = storage;
 		this.areas = areas;
@@ -211,14 +209,9 @@ export class FileOverlayRegistry {
 			// record from before Panels that no Panel can show before the rest move into Panels.
 			const record = this.areas ? 'own-views' : 'overlay';
 			if (this.areas) keepFileOverlayOwnViews(this.storage, workspaceId);
-			const restored = readFileOverlayTabs(
-				this.storage,
-				workspaceId,
-				this.leftExpandOffered,
-				record,
-			);
+			const restored = readFileOverlayTabs(this.storage, workspaceId, record);
 			store = createFileOverlayStore(
-				restored ?? createFileOverlayState(this.leftExpandOffered),
+				restored ?? createFileOverlayState(),
 				filePositionsOf(this.storage, workspaceId),
 				this.previewsEnabled,
 				(changes) => {
@@ -313,15 +306,6 @@ export class FileOverlayRegistry {
 			view.workspaceId === before.workspaceId &&
 			(view.terminalContextId !== before.terminalContextId || view.tabId === before.tabId);
 		if (!sameTerminal) this.notify(before.workspaceId, { type: 'terminal-replaced' });
-	}
-
-	/** Tells every overlay whether the window offers left-expand, and starts later ones knowing it. */
-	public setLeftExpandOffered(offered: boolean): void {
-		if (offered === this.leftExpandOffered) return;
-		this.leftExpandOffered = offered;
-		for (const store of this.stores.values()) {
-			store.dispatch({ leftExpandOffered: offered, type: 'layout-changed' });
-		}
 	}
 
 	/**

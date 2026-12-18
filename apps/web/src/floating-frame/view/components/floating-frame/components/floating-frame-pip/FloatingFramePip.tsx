@@ -22,7 +22,7 @@ import type {
 	FloatingFrameClose,
 	FloatingFrameFocusRequest,
 } from '../../../../floating-frame-contract';
-import { useFloatingFramePipGesture } from '../../hooks/useFloatingFramePipGesture';
+import { useFloatingFrameGesture } from '../../hooks/useFloatingFrameGesture';
 import { forwardFloatingFramePipWheel } from './utils/forwardFloatingFramePipWheel';
 import styles from './FloatingFramePip.module.css';
 
@@ -76,7 +76,7 @@ export function FloatingFramePip({
 	const returnFocus = useMemoizedFn(() => focusTerminal());
 	const shieldReference = useRef<HTMLButtonElement>(null);
 	const titleId = useId();
-	const gesture = useFloatingFramePipGesture({ box, frameReference, regions });
+	const gesture = useFloatingFrameGesture({ box, frameReference, regions });
 	const drag = useMemoizedFn((event: PointerEvent<HTMLButtonElement>) => {
 		gesture.follow(event, {
 			boxAt: moveFloatingFramePip,

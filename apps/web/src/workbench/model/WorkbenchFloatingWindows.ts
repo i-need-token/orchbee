@@ -46,10 +46,10 @@ function sameWindow(first: WorkbenchFloatingWindow, second: WorkbenchFloatingWin
  */
 export class WorkbenchFloatingWindows {
 	/** A Workspace's window that holds nothing. */
-	private closed: WorkbenchFloatingWindow = {
+	private readonly closed: WorkbenchFloatingWindow = {
 		areaId: null,
 		front: 'area',
-		mode: createFloatingFrameMode(false),
+		mode: createFloatingFrameMode(),
 		ownViews: 0,
 	};
 	private expected = 0;
@@ -186,18 +186,6 @@ export class WorkbenchFloatingWindows {
 
 	/** Whether this Client waits for what it asked to show in a window. */
 	public readonly expects = (): boolean => this.expected > 0;
-
-	/** Tells every window whether the Client offers left-expand, and starts later ones knowing it. */
-	public readonly setLeftExpandOffered = (leftExpandOffered: boolean): void => {
-		if (leftExpandOffered === this.closed.mode.leftExpandOffered) return;
-		const follow = (window: WorkbenchFloatingWindow): WorkbenchFloatingWindow => ({
-			...window,
-			mode: transitionFloatingFrameMode(window.mode, { leftExpandOffered, type: 'layout-changed' }),
-		});
-		this.closed = follow(this.closed);
-		this.windows = new Map([...this.windows].map(([id, window]) => [id, follow(window)]));
-		this.notify();
-	};
 
 	private withArea(
 		before: WorkbenchFloatingWindow,

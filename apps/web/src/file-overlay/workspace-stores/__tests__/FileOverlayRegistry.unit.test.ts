@@ -12,7 +12,7 @@ function openFile(registry: FileOverlayRegistry, workspaceId: string, path: stri
 
 describe('FileOverlayRegistry', () => {
 	it('keeps one overlay per Workspace and creates none for an event alone', () => {
-		const registry = new FileOverlayRegistry(false);
+		const registry = new FileOverlayRegistry();
 		expect(registry.notify('w1', { type: 'terminal-replaced' })).toEqual([]);
 		openFile(registry, 'w1', '/a');
 
@@ -25,7 +25,7 @@ describe('FileOverlayRegistry', () => {
 	});
 
 	it('shrinks the overlay whose terminal another Tab or Workspace replaces', () => {
-		const registry = new FileOverlayRegistry(false);
+		const registry = new FileOverlayRegistry();
 		openFile(registry, 'w1', '/a');
 		openFile(registry, 'w2', '/b');
 		const mode = (workspaceId: string): string =>
@@ -44,18 +44,8 @@ describe('FileOverlayRegistry', () => {
 		expect(mode('w2')).toBe('open');
 	});
 
-	it('tells every overlay, and every later one, whether left-expand is offered', () => {
-		const registry = new FileOverlayRegistry(true);
-		openFile(registry, 'w1', '/a');
-		registry.notify('w1', { tier: 'left-expand', type: 'tier-chosen' });
-
-		registry.setLeftExpandOffered(false);
-		expect(registry.store('w1').state.getState().mode.tier).toBe('default');
-		expect(registry.store('w2').state.getState().mode.leftExpandOffered).toBe(false);
-	});
-
 	it('drops the overlays of vanished Workspaces but keeps one holding unsaved tabs', () => {
-		const registry = new FileOverlayRegistry(false);
+		const registry = new FileOverlayRegistry();
 		openFile(registry, 'saved', '/a');
 		openFile(registry, 'unsaved', '/b');
 		registry.notify('unsaved', { id: 'file:/b', type: 'unsaved-changed', unsaved: true });
@@ -77,26 +67,26 @@ describe('FileOverlayRegistry', () => {
 		};
 		const kept = '0123456789abcdef0123456789abcdef';
 		const gone = 'fedcba9876543210fedcba9876543210';
-		const before = new FileOverlayRegistry(true, storage);
+		const before = new FileOverlayRegistry(storage);
 		before.retain(new Set([kept, gone]));
 		openFile(before, kept, '/a');
 		before.notify(kept, { type: 'terminal-replaced' });
 		openFile(before, gone, '/b');
 
-		const after = new FileOverlayRegistry(true, storage);
+		const after = new FileOverlayRegistry(storage);
 		expect(after.store(kept).state.getState()).toMatchObject({
 			mode: { kind: 'pip' },
 			tabs: { activeId: 'file:/a' },
 		});
 
 		before.retain(new Set([kept]));
-		const later = new FileOverlayRegistry(true, storage);
+		const later = new FileOverlayRegistry(storage);
 		expect(later.store(gone).state.getState().mode.kind).toBe('closed');
 		expect(later.store(kept).state.getState().mode.kind).toBe('pip');
 	});
 
 	it("reports a Panel's tab this window moved or let go of, and nothing the contents changed", () => {
-		const registry = new FileOverlayRegistry(false, undefined, true);
+		const registry = new FileOverlayRegistry(undefined, true);
 		const reports: unknown[] = [];
 		registry.observePanelTabs((workspaceId, changes) => {
 			reports.push(

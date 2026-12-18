@@ -246,6 +246,7 @@ export function WorkbenchFloatingWindow({
 				label={intl.formatMessage(workbenchMessages.floatingWindowLabel)}
 				mode={mode}
 				movePip={layout.movePip}
+				openInsets={layout.openInsets}
 				pipPosition={layout.pipPosition}
 				pipSize={layout.pipSize}
 				pipTitle={
@@ -264,6 +265,7 @@ export function WorkbenchFloatingWindow({
 					)
 				}
 				regions={layout.regions}
+				resizeOpen={layout.resizeOpen}
 				resizePip={layout.resizePip}
 				restoreLabel={
 					areaInFront && summary !== null
@@ -274,7 +276,6 @@ export function WorkbenchFloatingWindow({
 				}
 				returnFocus={returnToTerminal}
 				scrimDrop={layout.scrimDrop}
-				sidebarDocked={layout.sidebarDocked}
 				underFileBar={layout.underFileBar}
 			>
 				<div

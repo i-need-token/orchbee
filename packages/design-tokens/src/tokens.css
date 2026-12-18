@@ -1160,8 +1160,8 @@
 	--ob-comp-file-overlay-breadcrumbs-folder-inline-start: 0px;
 	--ob-comp-file-overlay-breadcrumbs-folder-most-rows: 0px;
 	--ob-comp-file-overlay-breadcrumbs-folder-rows: 0px;
-	/* The part of the window the large floating frame's tier covers, measured in the Workbench
-	   root. */
+	/* The part of the window the scrim of the large floating frame dims at its tier, measured in the
+	   Workbench root. */
 	--ob-comp-floating-frame-cover-inline-start: 0px;
 	--ob-comp-floating-frame-cover-block-start: 0px;
 	--ob-comp-floating-frame-cover-inline-size: 0px;
@@ -1184,12 +1184,12 @@
 	--ob-comp-file-overlay-file-list-width: 0px;
 	/* How far along the overlay's tabs a line shows where dragged files would open. */
 	--ob-comp-file-overlay-tab-drop-edge: 0px;
-	/* Where the floating frame shows while shrunk to picture-in-picture, measured in the Workbench
-	   root; a drag translates the frame from there until its release. */
-	--ob-comp-floating-frame-pip-inline-start: 0px;
-	--ob-comp-floating-frame-pip-block-start: 0px;
-	--ob-comp-floating-frame-pip-inline-size: 0px;
-	--ob-comp-floating-frame-pip-block-size: 0px;
+	/* Where the floating frame shows, large or shrunk to picture-in-picture, measured in the Workbench
+	   root; a drag or a resize translates and sizes the frame from there until its release. */
+	--ob-comp-floating-frame-inline-start: 0px;
+	--ob-comp-floating-frame-block-start: 0px;
+	--ob-comp-floating-frame-inline-size: 0px;
+	--ob-comp-floating-frame-block-size: 0px;
 	/* Which side of the large frame's middle picture-in-picture's is on along each axis, -1, 0 or 1,
 	   which the frame's motion between them follows. */
 	--ob-comp-floating-frame-pip-inline-side: 0;

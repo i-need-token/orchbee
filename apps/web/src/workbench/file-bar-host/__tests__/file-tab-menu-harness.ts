@@ -53,7 +53,7 @@ export interface FileTabMenuHarness {
 
 export function createFileTabMenuHarness(): FileTabMenuHarness {
 	const intl = createOrchbeeIntl('en-US');
-	const registry = new FileOverlayRegistry(true);
+	const registry = new FileOverlayRegistry();
 	const store = registry.store(WORKSPACE_ID);
 	const runtime = new ActionRuntime();
 	const scope = runtime.createScope('workbench');

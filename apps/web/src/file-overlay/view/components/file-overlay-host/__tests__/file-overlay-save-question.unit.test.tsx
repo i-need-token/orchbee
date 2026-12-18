@@ -86,16 +86,16 @@ function frameLayout(): FileOverlayFrameLayout {
 		fileBarPosition: 'right',
 		kind: 'frame',
 		movePip: () => undefined,
+		openInsets: null,
 		pipPosition: null,
 		pipSize: null,
 		regions: {
 			root: { current: element() },
-			sidebar: { current: null },
 			terminalArea: element(),
 		},
+		resizeOpen: () => undefined,
 		resizePip: () => undefined,
 		scrimDrop: null,
-		sidebarDocked: false,
 		underFileBar: false,
 	};
 }
@@ -108,7 +108,7 @@ function renderOverlay(paths: readonly string[], unsaved: readonly string[]) {
 		public unobserve(_target: Element): void {}
 	}
 	vi.stubGlobal('ResizeObserver', TestResizeObserver);
-	const store = new FileOverlayRegistry(true).store('workspace-1');
+	const store = new FileOverlayRegistry().store('workspace-1');
 	for (const path of paths) {
 		store.dispatch({
 			input: { kind: 'file', resource: { key: path, path } },

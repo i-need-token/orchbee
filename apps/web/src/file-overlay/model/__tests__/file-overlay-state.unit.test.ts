@@ -39,7 +39,7 @@ interface ReferenceClosed {
 	readonly sticky: boolean;
 }
 
-type Tier = 'default' | 'full' | 'left-expand';
+type Tier = 'default' | 'full';
 
 /** A tab's id: its file's key, or a new file's name, as the overlay names its tabs. */
 function referenceId(input: FileTabInput): string {
@@ -68,16 +68,10 @@ class ReferenceOverlay {
 	private kind: 'closed' | 'open' | 'pip' = 'closed';
 	/** The tab Ctrl or Shift selected from last, which counts while it is selected. */
 	private lastSelected: string | null = null;
-	private leftExpandOffered: boolean;
 	private pending: { readonly ids: readonly string[]; saving: boolean } | null = null;
 	private recent: string[] = [];
-	private restoreTier: Exclude<Tier, 'full'> = 'default';
 	private row: ReferenceTab[] = [];
 	private tier: Tier = 'default';
-
-	public constructor(leftExpandOffered: boolean) {
-		this.leftExpandOffered = leftExpandOffered;
-	}
 
 	public apply(event: FileOverlayEvent): FileOverlayEffect[] {
 		switch (event.type) {
@@ -92,28 +86,10 @@ class ReferenceOverlay {
 				if (this.kind === 'pip') this.kind = 'open';
 				return [];
 			case 'file-bar-control-activated':
-				if (this.kind === 'open' && this.tier === 'full') this.tier = this.restoreTier;
+				if (this.kind === 'open' && this.tier === 'full') this.tier = 'default';
 				return [];
 			case 'full-toggled':
-				if (this.kind !== 'open') return [];
-				if (this.tier === 'full') {
-					this.tier = this.restoreTier;
-				} else {
-					this.restoreTier = this.tier;
-					this.tier = 'full';
-				}
-				return [];
-			case 'tier-chosen':
-				if (this.kind !== 'open' || this.tier === 'full') return [];
-				if (event.tier === 'left-expand' && !this.leftExpandOffered) return [];
-				this.tier = event.tier;
-				return [];
-			case 'layout-changed':
-				this.leftExpandOffered = event.leftExpandOffered;
-				if (!event.leftExpandOffered) {
-					if (this.tier === 'left-expand') this.tier = 'default';
-					this.restoreTier = 'default';
-				}
+				if (this.kind === 'open') this.tier = this.tier === 'full' ? 'default' : 'full';
 				return [];
 			default: {
 				const count = this.row.length;
@@ -150,12 +126,7 @@ class ReferenceOverlay {
 			active: this.active,
 			anchor: this.anchor(),
 			closed: [...batches.values()],
-			mode: {
-				kind: this.kind,
-				leftExpandOffered: this.leftExpandOffered,
-				restoreTier: this.restoreTier,
-				tier: this.tier,
-			},
+			mode: { kind: this.kind, tier: this.tier },
 			pending: this.pending === null ? null : { ...this.pending },
 			recent: this.recent,
 			row: this.row.map(({ deleted, editor, id, preview, selected, sticky, unsaved }) => ({
@@ -620,10 +591,8 @@ type ModeEventType =
 	| 'dismissed'
 	| 'file-bar-control-activated'
 	| 'full-toggled'
-	| 'layout-changed'
 	| 'pip-restored'
-	| 'terminal-replaced'
-	| 'tier-chosen';
+	| 'terminal-replaced';
 
 /** The production state in the reference's terms. */
 function view(state: FileOverlayState): unknown {
@@ -682,8 +651,6 @@ function brokenInvariants(
 				(tab) => !tab.unsaved || ids.includes(tab.id) || resolvedSave(tab.id) || followed(tab.id),
 			),
 		'closed exactly while no tab is open': (mode.kind === 'closed') === (ids.length === 0),
-		'left-expand appears only while offered':
-			mode.leftExpandOffered || (mode.tier !== 'left-expand' && mode.restoreTier !== 'left-expand'),
 		'sticky tabs fit in the row': tabs.stickyCount >= 0 && tabs.stickyCount <= ids.length,
 		'the active tab and the anchor are selected':
 			(tabs.activeId === null || tabs.selected.includes(tabs.activeId)) &&
@@ -856,10 +823,6 @@ const eventArbitrary: fc.Arbitrary<FileOverlayEvent> = fc.oneof(
 			{ type: 'full-toggled' },
 			{ type: 'pip-restored' },
 			{ type: 'terminal-replaced' },
-			{ tier: 'default', type: 'tier-chosen' },
-			{ tier: 'left-expand', type: 'tier-chosen' },
-			{ leftExpandOffered: false, type: 'layout-changed' },
-			{ leftExpandOffered: true, type: 'layout-changed' },
 		),
 		weight: 4,
 	},
@@ -869,13 +832,12 @@ describe('the file overlay model', () => {
 	it('follows the reference editor group and keeps its invariants under any event sequence', () => {
 		fc.assert(
 			fc.property(
-				fc.boolean(),
 				// Without an explicit size fast-check stops at 10 events, too few to stack sticky tabs,
 				// previews and a waiting close.
 				fc.array(eventArbitrary, { maxLength: 80, size: 'max' }),
-				(offered, events) => {
-					const reference = new ReferenceOverlay(offered);
-					let state = createFileOverlayState(offered);
+				(events) => {
+					const reference = new ReferenceOverlay();
+					let state = createFileOverlayState();
 					for (const event of events) {
 						const { effects, state: next } = transitionFileOverlay(state, event);
 						expect(effects).toEqual(reference.apply(event));
@@ -897,7 +859,7 @@ describe('the file overlay model', () => {
 
 	it('remembers the last 20 closed tabs and reopens them together as the row was', () => {
 		const paths = Array.from({ length: 22 }, (_, index) => `/w/${String(index).padStart(2, '0')}`);
-		let state = createFileOverlayState(false);
+		let state = createFileOverlayState();
 		for (const path of paths) {
 			const input: FileTabInput = { kind: 'file', resource: { key: path, path } };
 			state = transitionFileOverlay(state, { input, preview: false, type: 'file-opened' }).state;
@@ -925,7 +887,7 @@ describe('the file overlay model', () => {
 			({ kind: 'change', left, right, title: 'comparison' }) as const;
 		const newOnRight = compare(first, untitled);
 		const files = compare(first, second);
-		let state = createFileOverlayState(false);
+		let state = createFileOverlayState();
 		for (const input of [untitled, compare(untitled, first), newOnRight, files]) {
 			state = transitionFileOverlay(state, { input, preview: false, type: 'file-opened' }).state;
 		}

@@ -5,7 +5,6 @@ import {
 	transitionFloatingFrameMode,
 	type FloatingFrameMode,
 	type FloatingFrameModeEvent,
-	type FloatingFrameNarrowTier,
 	type FloatingFrameTier,
 } from '../../floating-frame';
 import {
@@ -42,8 +41,8 @@ interface FileOverlayTransition {
 const NO_EFFECTS: readonly FileOverlayEffect[] = [];
 const FOCUS_TERMINAL: readonly FileOverlayEffect[] = [{ kind: 'focus-terminal' }];
 
-export function createFileOverlayState(leftExpandOffered: boolean): FileOverlayState {
-	return { mode: createFloatingFrameMode(leftExpandOffered), tabs: EMPTY_FILE_TABS };
+export function createFileOverlayState(): FileOverlayState {
+	return { mode: createFloatingFrameMode(), tabs: EMPTY_FILE_TABS };
 }
 
 /**
@@ -61,10 +60,8 @@ export function transitionFileOverlay(
 		case 'dismissed':
 		case 'file-bar-control-activated':
 		case 'full-toggled':
-		case 'layout-changed':
 		case 'pip-restored':
-		case 'terminal-replaced':
-		case 'tier-chosen': {
+		case 'terminal-replaced': {
 			const mode = transitionFloatingFrameMode(state.mode, event);
 			if (mode === state.mode) return { effects: NO_EFFECTS, state };
 			return {
@@ -126,7 +123,6 @@ function isRowTab(tab: FileTab): boolean {
  */
 export interface FileOverlaySnapshot {
 	readonly kind: 'open' | 'pip';
-	readonly restoreTier: FloatingFrameNarrowTier;
 	readonly tabs: FileTabsSnapshot;
 	readonly tier: FloatingFrameTier;
 }
@@ -136,32 +132,19 @@ export function snapshotFileOverlay(
 	state: FileOverlayState,
 	limit: number,
 ): FileOverlaySnapshot | null {
-	const { kind, restoreTier, tier } = state.mode;
+	const { kind, tier } = state.mode;
 	const tabs = snapshotFileTabs(state.tabs, limit);
 	if (kind === 'closed' || tabs === null) return null;
-	return { kind, restoreTier, tabs, tier };
+	return { kind, tabs, tier };
 }
 
 /**
- * The overlay a snapshot restores in a window that offers left-expand or not. It comes back shrunk to
- * picture-in-picture even if it was open: the terminal takes the keys as a Workspace first shows,
- * which would shrink an open overlay over it at once. A tier the window does not offer falls back to
- * default, as when the window stops offering it. Null for tabs that break the row's rules.
+ * The overlay a snapshot restores. It comes back shrunk to picture-in-picture even if it was open:
+ * the terminal takes the keys as a Workspace first shows, which would shrink an open overlay over it
+ * at once. Null for tabs that break the row's rules.
  */
-export function restoreFileOverlay(
-	snapshot: FileOverlaySnapshot,
-	leftExpandOffered: boolean,
-): FileOverlayState | null {
+export function restoreFileOverlay(snapshot: FileOverlaySnapshot): FileOverlayState | null {
 	const tabs = restoreFileTabs(snapshot.tabs);
 	if (tabs === null) return null;
-	const remembered: FloatingFrameMode = {
-		kind: 'pip',
-		leftExpandOffered: true,
-		restoreTier: snapshot.restoreTier,
-		tier: snapshot.tier,
-	};
-	return {
-		mode: transitionFloatingFrameMode(remembered, { leftExpandOffered, type: 'layout-changed' }),
-		tabs,
-	};
+	return { mode: { kind: 'pip', tier: snapshot.tier }, tabs };
 }

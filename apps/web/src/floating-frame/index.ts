@@ -4,19 +4,21 @@ export {
 	closeFloatingFrameMode,
 	createFloatingFrameMode,
 	openFloatingFrameMode,
+	readFloatingFrameInsets,
 	readFloatingFramePipPosition,
 	readFloatingFramePipSize,
 	transitionFloatingFrameMode,
+	writeFloatingFrameInsets,
 	writeFloatingFramePipPosition,
 	writeFloatingFramePipSize,
 } from './model';
 export type {
+	FloatingFrameInsets,
 	FloatingFrameMode,
 	FloatingFrameModeEvent,
-	FloatingFrameNarrowTier,
 	FloatingFramePipPosition,
 	FloatingFramePipSize,
-	FloatingFramePipStorage,
+	FloatingFrameStorage,
 	FloatingFrameTier,
 } from './model';
 export {

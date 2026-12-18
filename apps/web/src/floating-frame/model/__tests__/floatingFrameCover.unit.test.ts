@@ -16,13 +16,12 @@ const regionsArbitrary = fc
 	.map(({ divider, fileBar, height, row, sidebar, terminal }): FloatingFrameRegions => {
 		const terminalLeft = sidebar === null ? 0 : sidebar + divider;
 		return {
-			sidebar: sidebar === null ? null : { left: 0, right: sidebar },
 			terminal: { height, left: terminalLeft, top: row, width: terminal },
 			width: terminalLeft + terminal + divider + fileBar,
 		};
 	});
 
-const tierArbitrary = fc.constantFrom('default', 'full', 'left-expand');
+const tierArbitrary = fc.constantFrom('default', 'full');
 
 describe('floatingFrameCover', () => {
 	it('starts every tier below the 36px row and reaches the window bottom', () => {
@@ -35,14 +34,10 @@ describe('floatingFrameCover', () => {
 		);
 	});
 
-	it('covers only what each tier names and never the File Bar below full', () => {
+	it('dims the File Bar at the layout end only expanded', () => {
 		fc.assert(
 			fc.property(regionsArbitrary, (regions) => {
-				const terminalRight = regions.terminal.left + regions.terminal.width;
 				expect(floatingFrameCover(regions, 'default')).toEqual(regions.terminal);
-				const leftExpand = floatingFrameCover(regions, 'left-expand');
-				expect(leftExpand.left).toBe(regions.sidebar?.left ?? regions.terminal.left);
-				expect(leftExpand.left + leftExpand.width).toBe(terminalRight);
 				const full = floatingFrameCover(regions, 'full');
 				expect(full.left).toBe(0);
 				expect(full.width).toBe(regions.width);

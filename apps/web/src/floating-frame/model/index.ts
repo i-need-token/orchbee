@@ -7,29 +7,31 @@ export {
 export type {
 	FloatingFrameMode,
 	FloatingFrameModeEvent,
-	FloatingFrameNarrowTier,
 	FloatingFrameTier,
 } from './floating-frame-mode';
 export {
-	FLOATING_FRAME_PIP_HANDLES,
+	FLOATING_FRAME_HANDLES,
+	floatingFrameInsets,
+	floatingFrameOpenBox,
+	resizeFloatingFrame,
+} from './floating-frame-box';
+export type { FloatingFrameHandle, FloatingFrameInsets } from './floating-frame-box';
+export {
 	floatingFramePipBox,
 	floatingFramePipPosition,
 	floatingFramePipSize,
 	moveFloatingFramePip,
 	resizeFloatingFramePip,
 } from './floating-frame-pip';
-export type {
-	FloatingFramePipHandle,
-	FloatingFramePipPosition,
-	FloatingFramePipSize,
-} from './floating-frame-pip';
+export type { FloatingFramePipPosition, FloatingFramePipSize } from './floating-frame-pip';
 export {
+	readFloatingFrameInsets,
 	readFloatingFramePipPosition,
 	readFloatingFramePipSize,
+	writeFloatingFrameInsets,
 	writeFloatingFramePipPosition,
 	writeFloatingFramePipSize,
-} from './floating-frame-pip-storage';
-export type { FloatingFramePipStorage } from './floating-frame-pip-storage';
+} from './floating-frame-storage';
+export type { FloatingFrameStorage } from './floating-frame-storage';
 export { floatingFrameCover } from './floatingFrameCover';
 export type { FloatingFrameBox, FloatingFrameRegions } from './floatingFrameCover';
-export { floatingFrameEdgeTier } from './floatingFrameEdgeTier';

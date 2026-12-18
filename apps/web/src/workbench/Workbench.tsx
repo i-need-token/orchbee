@@ -587,23 +587,15 @@ export function Workbench({
 	// moves no Areas, its file overlay.
 	const { floatingWindows } = view;
 	const fileBarPosition = fileBar?.position ?? 'right';
-	const sidebarDocked = view.sidebarPresentation === 'docked';
 	const floatingFrame = useWorkbenchFloatingFrame({
-		fileBarDocked: fileBarColumn !== null,
 		fileBarOverContent: fileBarOverlay !== null,
 		fileBarPosition,
 		frame: fileOverlay === undefined ? view.floatingFrame : fileOverlay.frame,
 		rootReference: view.shortcutScopeReference,
 		runtime: projectWorkspaceRuntime,
-		sidebarDocked,
 		storage: layoutStorage,
 		terminalPathDrops: fileBarView?.terminalPathDrops,
 	});
-	// It also covers the docked Sidebar on request, unless the File Bar stands between them.
-	const leftExpandOffered = sidebarDocked && fileBarPosition === 'right';
-	React.useLayoutEffect(() => {
-		floatingWindows.setLeftExpandOffered(leftExpandOffered);
-	}, [floatingWindows, leftExpandOffered]);
 	const floatingContext = view.floatingTerminalContext;
 	const closeFloatingWindow = useMemoizedFn(() => {
 		if (fileOverlay !== undefined) fileOverlay.closeFrame();
@@ -1072,7 +1064,6 @@ export function Workbench({
 			className={styles['leftPanel']}
 			data-slot='workbench-left-panel'
 			data-workbench-focus-region='sidebar'
-			ref={floatingFrame.sidebarReference}
 		>
 			<WorkbenchSidebar
 				progress={view.progress}
