@@ -745,10 +745,12 @@ export function Workbench({
 			touchSizes,
 		],
 	);
-	// A Panel whose Agent leaves shows its terminal, and the next Agent there starts as this device's.
+	// A Panel whose Agent leaves shows its terminal, and the next Agent there starts as this device's;
+	// an Agent started from its conversation's page counts as running until the Session reports it.
 	React.useEffect(() => {
 		agentPanelViews.retain(conversationAgents);
-	}, [agentPanelViews, conversationAgents]);
+		agentStarts?.retain(conversationAgents);
+	}, [agentPanelViews, agentStarts, conversationAgents]);
 	// Where remote nodes run, each level names the machine it runs on where that differs from the
 	// level above it.
 	const readMachineMarks = () => otherMachines?.getSnapshot().marks ?? null;

@@ -1,10 +1,5 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import {
-	useOrchbeeIntl,
-	workbenchMessages,
-	type IntlShape,
-	type MessageDescriptor,
-} from '@orchbee/i18n';
+import { useOrchbeeIntl, workbenchMessages, type MessageDescriptor } from '@orchbee/i18n';
 import { Button } from '@orchbee/ui/components';
 import * as React from 'react';
 
@@ -34,6 +29,7 @@ import { ReadOnlyLine } from './components/read-only-line/ReadOnlyLine';
 import { useConversationFiles } from './hooks/useConversationFiles';
 import { useConversationLookups } from './hooks/useConversationLookups';
 import { useConversationMessagePorts } from '../../hooks/useConversationMessagePorts';
+import { conversationStatusText } from '../../utils/conversationStatusText';
 import styles from './PanelConversation.module.css';
 
 interface PanelConversationProps {
@@ -97,49 +93,7 @@ interface KeysAsked {
 }
 
 const LOCATING: WorkbenchConversationShown = { kind: 'locating' };
-const locating = (): WorkbenchConversationShown => LOCATING;
 const noReading = (): LiveAskedIn => null;
-
-/** What the Panel says in the conversation's place while it has none to show, and why. */
-function statusText(
-	intl: IntlShape,
-	shown: Exclude<WorkbenchConversationShown, { kind: 'shown' }>,
-	agent: string,
-): string {
-	switch (shown.kind) {
-		case 'locating':
-			return intl.formatMessage(workbenchMessages.panelConversationLocating);
-		case 'opening':
-			return intl.formatMessage(workbenchMessages.panelConversationOpening);
-		case 'unavailable':
-			return intl.formatMessage(workbenchMessages.panelConversationUnavailable);
-		case 'unreadable':
-			return intl.formatMessage(workbenchMessages.panelConversationUnreadable);
-		case 'load-failed':
-			return intl.formatMessage(workbenchMessages.panelConversationLoadFailed);
-		case 'read-failed':
-			return intl.formatMessage(workbenchMessages.panelConversationShowFailed);
-		case 'absent':
-			switch (shown.reason) {
-				case 'no-agent':
-					return intl.formatMessage(workbenchMessages.panelConversationNoAgent);
-				case 'not-found':
-					return intl.formatMessage(workbenchMessages.panelConversationNotFound, { agent });
-				case 'not-started':
-					return intl.formatMessage(workbenchMessages.panelConversationNotStarted);
-				case 'other-machine':
-					return intl.formatMessage(workbenchMessages.panelConversationOtherMachine);
-				case 'shared-directory':
-					return intl.formatMessage(workbenchMessages.panelConversationSharedDirectory, {
-						agent,
-					});
-				case 'unsupported-agent':
-					return intl.formatMessage(workbenchMessages.panelConversationUnsupportedAgent, {
-						agent,
-					});
-			}
-	}
-}
 
 /**
  * The conversation of the Agent in a Panel's main terminal, in the terminal's place: read from the
@@ -179,7 +133,13 @@ export function PanelConversation({
 	}, [opening, presentationId, sessions]);
 	React.useEffect(() => hold?.setActivity(activity), [activity, hold]);
 	React.useEffect(() => hold?.setProvider(agent.provider), [agent.provider, hold]);
-	const shownNow = hold?.getSnapshot ?? locating;
+	// Until its own hold, it shows what the view it takes over from held, as the page its Agent
+	// started on, from its first frame.
+	const peek = React.useMemo(
+		() => (): WorkbenchConversationShown => sessions.peek(presentationId) ?? LOCATING,
+		[presentationId, sessions],
+	);
+	const shownNow = hold?.getSnapshot ?? peek;
 	const shown = React.useSyncExternalStore(
 		hold?.subscribe ?? subscribeToNothing,
 		shownNow,
@@ -207,15 +167,19 @@ export function PanelConversation({
 		else setKeysAsked({ conversation, request: { target } });
 	});
 	const appliedFocusRequest = React.useRef(0);
+	const starts = conversations.starts?.starts;
 	React.useEffect(() => {
 		if (layer.mode !== 'active') return;
+		// The person who had the keys on the page the Agent started from goes on typing here.
+		const typing = starts?.takeKeys(presentationId) === true;
 		const requested = focusRequest > appliedFocusRequest.current;
 		if (requested) appliedFocusRequest.current = focusRequest;
-		else if (!autoFocus) return;
+		else if (!autoFocus && !typing) return;
 		const element = root.current;
-		if (!requested && element?.contains(element.ownerDocument.activeElement) === true) return;
-		takeKeys('list');
-	}, [autoFocus, focusRequest, layer.mode, takeKeys]);
+		const held = element?.contains(element.ownerDocument.activeElement) === true;
+		if (!requested && !typing && held) return;
+		takeKeys(typing && !conversations.touch ? 'input' : 'list');
+	}, [autoFocus, conversations.touch, focusRequest, layer.mode, presentationId, starts, takeKeys]);
 
 	const ports = useConversationMessagePorts(
 		conversations,
@@ -259,11 +223,14 @@ export function PanelConversation({
 	// and the terminal leaves the dock; the keys one held go to what stays. They go to the input box
 	// where the person went to another conversation, or left the Agent's list of them, but on a touch
 	// screen, where its keyboard would cover what they came to read.
-	const before = React.useRef({ conversation, picking });
+	// Only what changes once it shows counts here; the keys it takes as it comes are the ones above.
+	const before = React.useRef<{ conversation: LiveConversation | null; picking: boolean } | null>(
+		null,
+	);
 	React.useEffect(() => {
 		const last = before.current;
 		before.current = { conversation, picking };
-		if (!autoFocus || layer.mode !== 'active') return;
+		if (last === null || !autoFocus || layer.mode !== 'active') return;
 		const document = root.current?.ownerDocument;
 		if (document === undefined || document.activeElement !== document.body) return;
 		const came = arrived && last.conversation !== conversation;
@@ -378,7 +345,7 @@ export function PanelConversation({
 		>
 			<div className={styles['status']} ref={status} tabIndex={-1}>
 				<p className={styles['statusText']} role='status'>
-					{statusText(intl, shown, agentName)}
+					{conversationStatusText(intl, shown, agentName)}
 				</p>
 				{retry === null ? null : (
 					<Button size='sm' variant='outline' onClick={() => retry.retry()}>

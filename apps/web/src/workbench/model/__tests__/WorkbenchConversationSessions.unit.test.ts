@@ -87,12 +87,22 @@ async function shownIn(start: WorkbenchAgentConversationState) {
 			changed();
 			person.leaving = false;
 		},
+		/** What a view that takes the conversation over shows first. */
+		peek: () => sessions.peek(TERMINAL),
+		/** The Panel no longer shows the conversation. */
+		release: () => held.release(),
 		/** The Panel shows the terminal for a while, and then the conversation again. */
-		reopen: () => {
+		reopen: async () => {
 			held.release();
+			await Promise.resolve();
 			held = hold();
 		},
 		shown,
+		/** Another view takes the conversation over from the Panel's in the same moment. */
+		takeOver: () => {
+			held.release();
+			held = hold();
+		},
 	};
 }
 
@@ -106,7 +116,7 @@ describe('what the person typed in a conversation and has not sent', () => {
 		// The view of the first conversation goes after its place is taken, and writes its last words then.
 		draft.write('half a thought');
 		expect(shown().draft.read()).toBe('half a thought');
-		reopen();
+		await reopen();
 		expect(shown().draft.read()).toBe('half a thought');
 
 		goTo(located('first'), 'from here');
@@ -147,9 +157,24 @@ describe('the conversation before an empty one', () => {
 		expect(shown().previous).toBeNull();
 		goTo(EMPTY, 'in the terminal');
 		expect(shown().previous).toBe('first');
-		reopen();
+		await reopen();
 		expect(shown().previous).toBe('first');
 		goTo(located('second'), 'in the terminal');
 		expect(shown().previous).toBeNull();
+	});
+});
+
+describe('a conversation one view takes over from another', () => {
+	it('goes on as it stands where the other lets it go in the same moment, and ends with the last view', async () => {
+		const { peek, release, shown, takeOver } = await shownIn(EMPTY);
+		const before = shown();
+		expect(peek()).toBe(before);
+		takeOver();
+		await Promise.resolve();
+		expect(shown()).toBe(before);
+
+		release();
+		await Promise.resolve();
+		expect(peek()).toBeNull();
 	});
 });

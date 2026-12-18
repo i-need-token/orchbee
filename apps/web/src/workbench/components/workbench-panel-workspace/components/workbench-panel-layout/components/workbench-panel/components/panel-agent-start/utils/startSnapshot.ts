@@ -1,6 +1,7 @@
 import type {
 	AgentConversation,
 	AgentConversationSource,
+	ConversationActivity,
 	ConversationCapabilities,
 	ConversationControl,
 } from '../../../../../../../../../../agent-conversation-model';
@@ -30,6 +31,11 @@ interface StartPage {
 	readonly controls: readonly ConversationControl[];
 	/** Tells this page's conversation from any other. */
 	readonly id: string;
+	/**
+	 * What the line under the first message says where the Agent's conversation takes longer than it
+	 * usually does to show the message the Agent took.
+	 */
+	readonly late: string;
 	readonly source: AgentConversationSource;
 	readonly start: WorkbenchAgentStartView;
 	readonly workspaceFolder: string;
@@ -38,12 +44,14 @@ interface StartPage {
 /**
  * What the page of a new conversation shows: nothing yet, with the Agent, its folder and its choices
  * by the input box; then the person's first message at once while its Agent starts, as the line under
- * it says, with what the Agent asks meanwhile as cards.
+ * it says, with what the Agent asks meanwhile as cards; then, once the Agent took the message, the
+ * Agent at work on it, until its conversation takes over.
  */
 export function startSnapshot({
 	agents,
 	controls,
 	id,
+	late,
 	source,
 	start,
 	workspaceFolder,
@@ -51,9 +59,20 @@ export function startSnapshot({
 	const { first } = start;
 	let progress: ConversationStart['progress'] = start.starting ? 'starting' : null;
 	let entries: AgentConversation['entries'] = NONE;
+	let activity: ConversationActivity | null = null;
 	if (first !== null) {
 		const { sentAt, text } = first.message;
 		progress = first.step;
+		if (first.step === 'taken') {
+			activity = {
+				compactingSince: null,
+				label: first.late ? late : null,
+				retry: null,
+				state: 'working',
+				stopping: false,
+				turnStartedAt: first.takenAt,
+			};
+		}
 		entries = [
 			{
 				continued: false,
@@ -81,7 +100,7 @@ export function startSnapshot({
 		];
 	}
 	return {
-		activity: null,
+		activity,
 		autoAllow: null,
 		background: NONE,
 		capabilities: CAPABILITIES,

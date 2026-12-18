@@ -3007,6 +3007,12 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.panels.conversation.start.gone',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.start.gone'],
 	},
+	panelConversationStartLate: {
+		description:
+			"The line under the first message of a new conversation once its Agent took the message and Orchbee has not found the record the Agent keeps of the conversation within the few seconds that usually takes; the message stays and the conversation shows once the record is found; {agent} is the Agent's product name.",
+		id: 'workbench.panels.conversation.start.late',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.start.late'],
+	},
 	panelConversationStartNotFound: {
 		description:
 			"Why the first message of a new conversation went back into its input box: the Agent is not installed on this computer; {agent} is the Agent's product name.",

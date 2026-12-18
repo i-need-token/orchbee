@@ -715,6 +715,8 @@ export const zhCNWorkbenchMessages = {
 	'workbench.panels.conversation.start.failed':
 		'Orchbee 没能在这个文件夹里启动 {agent}。确认文件夹还在，再发一次',
 	'workbench.panels.conversation.start.gone': '这个对话已经在别处开始或关闭了',
+	'workbench.panels.conversation.start.late':
+		'{agent} 已收到消息，但 Orchbee 还没找到这个对话的记录',
 	'workbench.panels.conversation.start.notFound':
 		'这台电脑上没有 {agent}。装好后再发，或者换一个 Agent',
 	'workbench.panels.conversation.start.notSent': 'Orchbee 的连接断了。连上后再发',

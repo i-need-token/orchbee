@@ -28,6 +28,7 @@ import type {
 	ConversationActions,
 	ConversationFocusRequest,
 } from '../../../../../../../../../agent-conversation-view';
+import type { WorkbenchConversationShown } from '../../../../../../../../model/WorkbenchConversationSessions';
 import type { WorkbenchAgentDraftUpdate } from '../../../../../../../../types/workbench-agent-start';
 import type {
 	WorkbenchPanelAgentConversations,
@@ -39,8 +40,10 @@ import type { TerminalPresentation } from '../../../../../../model/panel-workspa
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
 import type { TerminalTabPresentationLayer } from '../../../../../../types/terminal-tab-presentation-layer';
 import { useConversationMessagePorts } from '../../hooks/useConversationMessagePorts';
+import { conversationStatusText } from '../../utils/conversationStatusText';
 import { StartConversation } from './components/start-conversation/StartConversation';
 import { useLiveModule } from './hooks/useLiveModule';
+import { useStartHandOver } from './hooks/useStartHandOver';
 import { useStartOptions } from './hooks/useStartOptions';
 import styles from './PanelAgentStart.module.css';
 import { chosenStart, startControls } from './utils/start-controls';
@@ -86,6 +89,33 @@ function sourceOf(provider: WorkbenchAgentStartProvider): AgentConversationSourc
 	}
 }
 
+/**
+ * Why the conversation of an Agent that took the first message does not show it after the time that
+ * usually takes: what keeps it from showing where something does, else that Orchbee has not found it.
+ */
+function lateText(
+	intl: IntlShape,
+	shown: WorkbenchConversationShown | null,
+	agent: string,
+): string {
+	switch (shown?.kind) {
+		case 'absent':
+			if (shown.reason === 'no-agent' || shown.reason === 'not-started') break;
+			return conversationStatusText(intl, shown, agent);
+		case 'load-failed':
+		case 'read-failed':
+		case 'unavailable':
+		case 'unreadable':
+			return conversationStatusText(intl, shown, agent);
+		case 'locating':
+		case 'opening':
+		case 'shown':
+		case undefined:
+			break;
+	}
+	return intl.formatMessage(workbenchMessages.panelConversationStartLate, { agent });
+}
+
 /** What became of an answer to what the starting Agent asks, as the view takes it. */
 function answered(
 	intl: IntlShape,
@@ -105,8 +135,9 @@ function answered(
  * message starts the Agent with it and shows at once, the line under it saying how the start goes;
  * what the Agent asks meanwhile shows as cards, or as the Agent draws it. A start that goes back puts
  * the message back in the box with why and what to do, and what the Agent showed last where it
- * stopped; sending again tries again. Once the Agent runs, its conversation takes over. The text in
- * the box stays in this window.
+ * stopped; sending again tries again. Once the Agent runs, its conversation takes over, for a message
+ * the Agent took once the conversation holds it, and the line says so where that takes longer than it
+ * usually does. The text in the box stays in this window.
  */
 export function PanelAgentStart({
 	autoFocus,
@@ -162,6 +193,16 @@ export function PanelAgentStart({
 	const options = useStartOptions(conversations.lookups, shownDraft, workspaceFolder);
 	const { retry, state: chunk } = useLiveModule();
 	const module = chunk.kind === 'ready' ? chunk.module : null;
+	const following = useStartHandOver(
+		conversations.sessions,
+		store,
+		presentationId,
+		source,
+		presentation.currentCwd ?? workspaceFolder,
+		progress.starting,
+		() => root.current?.contains(root.current.ownerDocument.activeElement) === true,
+	);
+	const late = lateText(intl, following, agentName);
 
 	// The Agents a new conversation can start: those found here that take a first message.
 	const readCatalog = () => catalog?.getSnapshot() ?? null;
@@ -192,11 +233,22 @@ export function PanelAgentStart({
 				progress.starting,
 			),
 			id: presentationId,
+			late,
 			source,
 			start: progress,
 			workspaceFolder: workspaceFolder ?? '',
 		});
-	}, [agents, module, options, presentationId, progress, shownDraft, source, workspaceFolder]);
+	}, [
+		agents,
+		late,
+		module,
+		options,
+		presentationId,
+		progress,
+		shownDraft,
+		source,
+		workspaceFolder,
+	]);
 
 	const updated = (result: WorkbenchAgentDraftUpdate): ConversationActionResult => {
 		if (result.kind === 'updated') return DONE;

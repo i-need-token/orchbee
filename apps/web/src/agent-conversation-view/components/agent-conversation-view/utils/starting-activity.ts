@@ -22,6 +22,7 @@ export function startingState(
 		case 'asking':
 			return 'waiting';
 		case 'starting':
+		case 'taken':
 		case 'taking':
 			return 'working';
 	}
@@ -30,7 +31,7 @@ export function startingState(
 /**
  * What the line under the first message of a conversation says while its Agent starts with it: the
  * Agent starting or taking the message, in place of its work, or waiting for the person; the Agent's
- * own activity otherwise.
+ * own activity otherwise, as once it took the message.
  */
 export function startingActivity(
 	intl: IntlShape,
@@ -39,7 +40,7 @@ export function startingActivity(
 	source: AgentConversationSource,
 ): ConversationActivity | null {
 	const state = startingState(start);
-	if (state === null) return activity;
+	if (state === null || start?.progress === 'taken') return activity;
 	const words = start?.progress === 'taking' ? messages.startTaking : messages.startStarting;
 	return {
 		compactingSince: null,
