@@ -282,9 +282,9 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 	 */
 	z.strictObject({ kind: z.literal('clear-input'), text: interfaceText }).readonly(),
 	/**
-	 * Leaves the page the Agent shows in its prompt box's place, a sub-agent's page or its own list
-	 * of earlier conversations, with the key the page names for going back; only where the
-	 * handshake lists `agent-close-page`.
+	 * Leaves the page the Agent shows in its prompt box's place, a sub-agent's page, one of its own
+	 * pages or its list of earlier conversations, with the key the page names for going back; only
+	 * where the handshake lists `agent-close-page`.
 	 */
 	z.strictObject({ kind: z.literal('close-page') }).readonly(),
 ]);
@@ -435,6 +435,13 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 	 * the handshake lists `agent-earlier-conversations`; elsewhere it reads as `unknown`.
 	 */
 	z.strictObject({ kind: z.literal('conversations') }).readonly(),
+	/**
+	 * A page the Agent shows in its prompt box's place, a sub-agent's page or one of its own that a
+	 * command opened, takes every key until it closes; `close-page` closes it. One that is
+	 * `asking` about a call names no key for that: its Esc answers the call. Only where the
+	 * handshake lists `agent-close-page`; elsewhere it reads as `unknown`.
+	 */
+	z.strictObject({ kind: z.literal('page'), asking: z.boolean() }).readonly(),
 ]);
 /**
  * Where the first message of the Agent's start stands: `starting` until the Agent takes a message,
