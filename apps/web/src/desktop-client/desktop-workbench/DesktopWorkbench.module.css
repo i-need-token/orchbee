@@ -14,8 +14,9 @@
 	app-region: initial;
 }
 
-/* The rows along the window's top are its title bar: a Tab row or the File Bar's band there drags
-   the window, and one lower in the layout does not. Electron folds the app regions in document
+/* The rows along the window's top are its title bar: a Tab row there drags the window, and so does
+   the File Bar's row, or the band above it where Windows or Linux draw the caption buttons over its
+   end; one lower in the layout does not. Electron folds the app regions in document
    order, each drag region adding its box and each no-drag region removing its own, so a drag region
    later in the document covers an earlier control. Each drag region therefore precedes every control
    that sits over it: a control inside a drag region follows it, the sidebar and File Bar buttons'
@@ -31,9 +32,18 @@
 			[data-slot='workbench-window-drag-region'],
 			[data-slot='workbench-tab-bar'][data-orientation='horizontal'][data-title-bar],
 			[data-slot='file-bar-top-row'],
+			[data-slot='file-bar-toggles-row'][data-title-bar]:not([data-trailing-places]),
 			[data-slot='workbench-mobile-bar'],
 			[data-slot='workbench-tab-list'][data-open] [data-slot='workbench-tab-list-band']
 		):not([data-covered] *)
+	) {
+	-webkit-app-region: drag;
+	app-region: drag;
+}
+
+.root:not([data-window-controls='trailing'])
+	:global(
+		[data-slot='file-bar-toggles-row'][data-title-bar][data-trailing-places]:not([data-covered] *)
 	) {
 	-webkit-app-region: drag;
 	app-region: drag;
@@ -57,7 +67,8 @@
 					)
 				),
 			[data-slot='workbench-mobile-bar'] button,
-			[data-slot='workbench-tab-list-band'] button
+			[data-slot='workbench-tab-list-band'] button,
+			[data-slot='file-bar-toggles-row'][data-title-bar] button
 		):not([data-covered] *)
 	) {
 	-webkit-app-region: no-drag;

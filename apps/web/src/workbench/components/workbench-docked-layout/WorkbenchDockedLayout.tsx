@@ -33,7 +33,6 @@ interface WorkbenchDockedFileBarColumn {
 	/** The divider between it and its neighbor side by side. */
 	readonly handle: React.ReactNode;
 	readonly id: string;
-	readonly maxSize: string;
 	/** Its least width, in pixels. */
 	readonly minSize: number;
 	/** The least width its neighbor side by side keeps beside it, in pixels. */
@@ -203,7 +202,6 @@ function FileBarSplit({
 				defaultSize={column.defaultSize}
 				groupResizeBehavior='preserve-pixel-size'
 				id={column.id}
-				maxSize={column.maxSize}
 				minSize={column.minSize}
 				onResize={column.onResize}
 				panelRef={column.panelReference}

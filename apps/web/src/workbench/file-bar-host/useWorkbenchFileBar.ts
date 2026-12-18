@@ -143,7 +143,6 @@ interface WorkbenchFileBarContent {
 interface WorkbenchFileBarColumn extends WorkbenchFileBarContent {
 	readonly defaultSize: string;
 	readonly id: string;
-	readonly maxSize: string;
 	/** Its least width, in pixels. */
 	readonly minSize: number;
 	/**
@@ -441,8 +440,7 @@ export function useWorkbenchFileBar({
 }: UseWorkbenchFileBarOptions): WorkbenchFileBarView {
 	const intl = useOrchbeeIntl();
 	const minimumWidth = FILE_BAR_WIDTH.minimum;
-	const clampWidth = (width: number): number =>
-		Math.min(FILE_BAR_WIDTH.maximum, Math.max(minimumWidth, Math.round(width)));
+	const clampWidth = (width: number): number => Math.max(minimumWidth, Math.round(width));
 	const [layout, setLayout] = React.useState<FileBarLayout>(() => {
 		const stored = readFileBarLayout(storage);
 		return { ...stored, width: clampWidth(stored.width) };
@@ -829,6 +827,7 @@ export function useWorkbenchFileBar({
 		if (panel === null) return;
 		// The width kept is the width shown, which leaves the Areas beside it their least width.
 		const next = Math.max(minimumWidth, Math.min(clampWidth(width), roomWidth()));
+		if (!Number.isFinite(next)) return;
 		// Kept first, as the layout change the resize makes returns the File Bar to the width kept.
 		commit({ ...layoutReference.current, width: next });
 		panel.resize(next);
@@ -850,10 +849,10 @@ export function useWorkbenchFileBar({
 				setWidth(liveWidth.current + outward * DIVIDER_KEY_STEP);
 				return;
 			case 'End':
-				setWidth(position === 'right' ? minimumWidth : FILE_BAR_WIDTH.maximum);
+				setWidth(position === 'right' ? minimumWidth : roomWidth());
 				return;
 			case 'Home':
-				setWidth(position === 'right' ? FILE_BAR_WIDTH.maximum : minimumWidth);
+				setWidth(position === 'right' ? roomWidth() : minimumWidth);
 				return;
 		}
 	});
@@ -1174,7 +1173,6 @@ export function useWorkbenchFileBar({
 				...content(),
 				defaultSize: `${layout.width}px`,
 				id: FILE_BAR_PANEL_ID,
-				maxSize: `${FILE_BAR_WIDTH.maximum}px`,
 				minSize: minimumWidth,
 				neighborMinSize: areasMinimumWidth ?? undefined,
 				onDividerDoubleClick,
