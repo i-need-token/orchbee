@@ -331,6 +331,21 @@ export interface AgentConversationViewPorts {
 	 * the person reads, for this window alone. Absent where nothing shows it.
 	 */
 	readonly showHeading?: ((heading: ConversationHeading | null) => void) | undefined;
+	/**
+	 * Shows the system's dialog for opening files, starting in the conversation's folder, for the
+	 * person to pick any files on the computer where the Agent runs, which the next message names by
+	 * their paths; answers those picked, or null when they picked none. Absent where the Agent runs
+	 * on another computer, or nothing can show that dialog.
+	 */
+	readonly pickFiles?: (() => Promise<readonly ConversationPickedFile[] | null>) | undefined;
+}
+
+/** A file the person picked, which the next message names by its path. */
+export interface ConversationPickedFile {
+	readonly path: string;
+	readonly name: string;
+	/** A small square picture of an image, as a `data:` URL; null for any other file. */
+	readonly image: string | null;
 }
 
 /** One way to another conversation of the same Agent. */

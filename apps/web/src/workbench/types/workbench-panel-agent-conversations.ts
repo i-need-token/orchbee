@@ -1,6 +1,7 @@
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
+import type { ConversationPickedFile } from '../../agent-conversation-view';
 import type { WorkbenchAgentPanelViews } from '../model/WorkbenchAgentPanelViews';
 import type { WorkbenchAgentStarts } from '../model/WorkbenchAgentStarts';
 import type { WorkbenchConversationSessions } from '../model/WorkbenchConversationSessions';
@@ -19,6 +20,8 @@ import type { WorkbenchTerminalIsland } from './workbench-terminal-surface';
 export interface WorkbenchPanelAgentConversations {
 	/** The Agents whose conversations their Panels can show, by the Panel's main Presentation ID. */
 	readonly agents: ReadonlyMap<string, WorkbenchConversationAgent>;
+	/** This computer's dialog for picking files; absent where none shows, as in a browser. */
+	readonly filePicker: WorkbenchConversationFilePicker | undefined;
 	/**
 	 * Shows the Agent's terminal inside its Panel's conversation, for what the conversation cannot
 	 * show or the person types to the Agent; absent where no terminal shows inside another view.
@@ -42,6 +45,23 @@ export interface WorkbenchPanelAgentConversations {
 	readonly touch: boolean;
 	/** What each Panel running an Agent shows. */
 	readonly views: WorkbenchAgentPanelViews;
+}
+
+/**
+ * The system's dialog for picking files of this computer, which a conversation's next message
+ * names by their paths, for an Agent that runs here and so can read them.
+ */
+export interface WorkbenchConversationFilePicker {
+	/** Whether the terminal, given by its Presentation, runs on this computer. */
+	readonly picksFor: (presentationId: TerminalPresentationId) => boolean;
+	/**
+	 * Shows the dialog, starting in `folder`, or in the folder of the terminal's Workspace where it
+	 * is null; answers the files picked, or null for none.
+	 */
+	readonly pick: (
+		presentationId: TerminalPresentationId,
+		folder: string | null,
+	) => Promise<readonly ConversationPickedFile[] | null>;
 }
 
 /** What a Panel needs to show the page of a new conversation before its Agent starts. */

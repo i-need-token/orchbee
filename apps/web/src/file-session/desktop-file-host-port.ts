@@ -4,6 +4,14 @@ import type { FileExportTarget } from './file-transfer-port';
 /** The system whose file manager Desktop opens, which names VS Code's Reveal in OS command. */
 type DesktopFileHostSystem = 'linux' | 'macos' | 'windows';
 
+/** A file the person picked on this computer, with a small picture of an image. */
+interface DesktopPickedFile {
+	readonly path: string;
+	readonly name: string;
+	/** A small square picture of an image, as a PNG `data:` URL; null for any other file. */
+	readonly image: string | null;
+}
+
 /** What Desktop does with this computer's own files that no Worker can, as VS Code's native host does. */
 export interface DesktopLocalFileHost {
 	readonly system: DesktopFileHostSystem;
@@ -19,6 +27,12 @@ export interface DesktopLocalFileHost {
 	 * person chose, or null when they cancelled it or another dialog was open.
 	 */
 	saveAs(defaultPath: string): Promise<string | null>;
+	/**
+	 * Shows the system's dialog for opening files, starting in a folder on this computer where one is
+	 * given, for the person to pick any number of files; answers those picked, or null when they
+	 * picked none or another dialog was open.
+	 */
+	openFiles(folder: string | null): Promise<readonly DesktopPickedFile[] | null>;
 }
 
 /** Unsaved edits of one file, as JSON that only the File Bar reads, and the Workspace they are of. */

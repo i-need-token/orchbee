@@ -6,15 +6,22 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from '@orchbee/ui/components';
+import { FileIcon } from '@orchbee/ui/file-icon';
 import { useState, type ReactNode } from 'react';
 
-import type { ComposerAttachmentItem, ComposerPasted } from '../../types/composer-parts';
+import type {
+	ComposerAttachmentItem,
+	ComposerPasted,
+	ComposerPicked,
+} from '../../types/composer-parts';
 import { lineCount } from '../../utils/composer-text';
 import styles from './AttachmentStrip.module.css';
 import { useObjectUrl } from './hooks/useObjectUrl';
 
 interface AttachmentStripProps {
 	readonly items: readonly ComposerAttachmentItem[];
+	/** The files picked on the Agent's computer, which the next message names by their paths. */
+	readonly picked: readonly ComposerPicked[];
 	/** The long texts pasted for the next message, each a piece of its own. */
 	readonly pasted: readonly ComposerPasted[];
 	/** The pasted text shown in full under the pieces; null for none. */
@@ -24,6 +31,7 @@ interface AttachmentStripProps {
 	/** Shows a pasted text in full, or hides it again. */
 	readonly onTogglePasted: (key: number) => void;
 	readonly onRemovePasted: (key: number) => void;
+	readonly onRemovePicked: (key: number) => void;
 }
 
 /** The longest text a pasted piece names by its characters; a longer one goes by its lines. */
@@ -42,20 +50,54 @@ function Thumbnail({ item }: { readonly item: ComposerAttachmentItem }): ReactNo
 	return <img alt='' className={styles['thumbnail']} src={url} onError={() => setBroken(url)} />;
 }
 
+/** A small picture of an image the person picked, or the file's icon for any other file. */
+function PickedThumbnail({ file }: { readonly file: ComposerPicked }): ReactNode {
+	const [broken, setBroken] = useState(false);
+	if (file.image === null || broken) return <FileIcon name={file.name} path={file.path} />;
+	return (
+		<img alt='' className={styles['thumbnail']} src={file.image} onError={() => setBroken(true)} />
+	);
+}
+
+/** The way to take one thing out of the next message, which its tooltip names. */
+function RemoveButton({
+	label,
+	onRemove,
+	tooltip,
+}: {
+	readonly label: string;
+	readonly onRemove: () => void;
+	readonly tooltip: string;
+}): ReactNode {
+	return (
+		<Tooltip>
+			<TooltipTrigger
+				render={<Button aria-label={label} size='icon-xs' variant='ghost' onClick={onRemove} />}
+			>
+				<ProductIcon name='close' />
+			</TooltipTrigger>
+			<TooltipContent>{tooltip}</TooltipContent>
+		</Tooltip>
+	);
+}
+
 /**
  * What the next message holds besides what is typed, above the input box: each image as a thumbnail
  * and each other file as a tag, with how much of it is read, why it could not be read and a way to try
- * again; each long text pasted as a piece named by its lines, which shows the text in full under the
- * pieces; and a way to take each out.
+ * again; each file picked on the Agent's computer the same way, with its path on hover; each long
+ * text pasted as a piece named by its lines, which shows the text in full under the pieces; and a
+ * way to take each out.
  */
 export function AttachmentStrip({
 	items,
 	onRemove,
 	onRemovePasted,
+	onRemovePicked,
 	onRetry,
 	onTogglePasted,
 	openPasted,
 	pasted,
+	picked,
 }: AttachmentStripProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const remove = intl.formatMessage(messages.attachmentRemoveShort);
@@ -97,21 +139,27 @@ export function AttachmentStrip({
 								</Button>
 							</>
 						) : null}
+						<RemoveButton
+							label={intl.formatMessage(messages.attachmentRemove, { name: item.name })}
+							tooltip={remove}
+							onRemove={() => onRemove(item.key)}
+						/>
+					</li>
+				))}
+				{picked.map((file) => (
+					<li key={`picked-${String(file.key)}`} className={styles['item']} data-state='ready'>
+						<PickedThumbnail file={file} />
 						<Tooltip>
-							<TooltipTrigger
-								render={
-									<Button
-										aria-label={intl.formatMessage(messages.attachmentRemove, { name: item.name })}
-										size='icon-xs'
-										variant='ghost'
-										onClick={() => onRemove(item.key)}
-									/>
-								}
-							>
-								<ProductIcon name='close' />
+							<TooltipTrigger render={<span className={styles['name']} dir='auto' />}>
+								{file.name}
 							</TooltipTrigger>
-							<TooltipContent>{remove}</TooltipContent>
+							<TooltipContent>{file.path}</TooltipContent>
 						</Tooltip>
+						<RemoveButton
+							label={intl.formatMessage(messages.attachmentRemove, { name: file.name })}
+							tooltip={remove}
+							onRemove={() => onRemovePicked(file.key)}
+						/>
 					</li>
 				))}
 				{pasted.map(({ key, text }) => {
@@ -131,21 +179,11 @@ export function AttachmentStrip({
 								<ProductIcon name='clipboard' size='menu-leading' />
 								<span className={styles['name']}>{name}</span>
 							</button>
-							<Tooltip>
-								<TooltipTrigger
-									render={
-										<Button
-											aria-label={removePasted}
-											size='icon-xs'
-											variant='ghost'
-											onClick={() => onRemovePasted(key)}
-										/>
-									}
-								>
-									<ProductIcon name='close' />
-								</TooltipTrigger>
-								<TooltipContent>{removePasted}</TooltipContent>
-							</Tooltip>
+							<RemoveButton
+								label={removePasted}
+								tooltip={removePasted}
+								onRemove={() => onRemovePasted(key)}
+							/>
 						</li>
 					);
 				})}

@@ -46,6 +46,7 @@ import {
 	DesktopFileHostBroker,
 	type DesktopFileHostRuntime,
 	type DesktopQuitVeto,
+	showOpenFilesDialog,
 } from '../file-host';
 import { detectInstalledShells } from '../installed-shells';
 import {
@@ -894,6 +895,7 @@ export class DesktopServerClientApplication {
 			},
 			ended: () => options.quitVeto?.documentLost(),
 			focusWindow: () => this.focusWindow(),
+			openFiles: (defaultPath) => showOpenFilesDialog(window, defaultPath),
 			quitAnswered: (quitId, proceed) => options.quitVeto?.answered(quitId, proceed),
 			reveal: (path) => shell.showItemInFolder(path),
 			// VS Code's Save As for a local file: the system's dialog, modal to the window.

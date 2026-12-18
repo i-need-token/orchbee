@@ -251,6 +251,7 @@ async function createHarness() {
 		findInFolders: () => undefined,
 		localFileHost: {
 			arrivingPaths: () => Promise.resolve(null),
+			openFiles: () => Promise.resolve(null),
 			reveal: (path) => revealed.push(path),
 			saveAs: () => Promise.resolve(null),
 			system: 'windows',

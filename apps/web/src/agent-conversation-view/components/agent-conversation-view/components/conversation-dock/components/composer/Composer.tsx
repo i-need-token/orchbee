@@ -66,9 +66,10 @@ import { SuggestionMenu } from './components/suggestion-menu/SuggestionMenu';
 import { UsageDetails } from './components/usage-details/UsageDetails';
 import { useComposerAttachments } from './hooks/useComposerAttachments';
 import { useComposerDraft } from './hooks/useComposerDraft';
+import { useComposerPicks } from './hooks/useComposerPicks';
 import { useComposerSuggestions } from './hooks/useComposerSuggestions';
 import { useStopRequest } from './hooks/useStopRequest';
-import type { ComposerNote, ComposerPasted } from './types/composer-parts';
+import type { ComposerNote, ComposerPasted, ComposerPicked } from './types/composer-parts';
 import { agentName } from '../../../../utils/agentName';
 import {
 	joinBefore,
@@ -77,6 +78,7 @@ import {
 	mentionMarks,
 	mentionShown,
 	mentionsSent,
+	pathReference,
 	putBack,
 	suggestionTrigger,
 	type ComposerMention,
@@ -167,13 +169,19 @@ function without<Key, Value>(
 
 /**
  * The whole message: what was typed, each file or folder it names written whole, then each text
- * pasted as a piece of its own, as it was pasted.
+ * pasted as a piece of its own, as it was pasted, then each file picked, by its path.
  */
-function composed(text: string, pasted: readonly ComposerPasted[], mentions: Mentions): string {
-	return pasted.reduce(
+function composed(
+	text: string,
+	pasted: readonly ComposerPasted[],
+	mentions: Mentions,
+	picked: readonly ComposerPicked[],
+): string {
+	const written = pasted.reduce(
 		(message, piece) => joinBefore(message, piece.text),
 		mentionsSent(text, mentions).trim(),
 	);
+	return joinBefore(written, picked.map(({ path }) => pathReference(path)).join(' '));
 }
 
 /** Which files the Agent takes with a message, as the "＋" offers them. */
@@ -342,10 +350,18 @@ export const Composer = memo(function Composer({
 		place(next.text, next.caret);
 	});
 	const draft = useComposerDraft(actions, restoreText, (back) => tookBack(back));
+	// Files the Agent reads by their paths come from the system's dialog where it runs on this
+	// computer.
+	const pickFiles = capabilities.readsPaths ? host.ports.pickFiles : undefined;
+	const picks = useComposerPicks(
+		pickFiles,
+		(next) => draft.change(composed(text, pasted, mentions, next)),
+		() => focus(),
+	);
 	const change = useMemoizedFn((next: string, at: number, named: Mentions = mentions) => {
 		setText(next);
 		setCaret(at);
-		draft.change(composed(next, pasted, named));
+		draft.change(composed(next, pasted, named, picks.items));
 	});
 	/** Changes the text and puts the caret at `at` at once, as for what the person chose. */
 	const place = useMemoizedFn((next: string, at: number, named: Mentions = mentions) => {
@@ -358,11 +374,15 @@ export const Composer = memo(function Composer({
 	const changePasted = useMemoizedFn((next: readonly ComposerPasted[]) => {
 		setPasted(next);
 		if (openPasted !== null && !next.some(({ key }) => key === openPasted)) setOpenPasted(null);
-		draft.change(composed(text, next, mentions));
+		draft.change(composed(text, next, mentions, picks.items));
 	});
 
 	const attachments = useComposerAttachments(actions.attach, capabilities, note);
-	const filled = text.trim() !== '' || attachments.items.length > 0 || pasted.length > 0;
+	const filled =
+		text.trim() !== '' ||
+		attachments.items.length > 0 ||
+		pasted.length > 0 ||
+		picks.items.length > 0;
 
 	const trigger = useMemo(
 		() => (canType ? suggestionTrigger(text, caret, capabilities) : null),
@@ -448,6 +468,7 @@ export const Composer = memo(function Composer({
 		setNotes([]);
 		setStoppedQueue('none');
 		attachments.clear();
+		picks.clear();
 		if (message.mode === 'after-turn') setQueueOpen(true);
 		else host.followEnd();
 		// The box that shows when the answer comes takes the message back, though the person may have
@@ -502,7 +523,7 @@ export const Composer = memo(function Composer({
 			attachments: taken.attachments,
 			localId: globalThis.crypto.randomUUID(),
 			mode,
-			text: composed(text, pasted, mentions),
+			text: composed(text, pasted, mentions, picks.items),
 		});
 	});
 	/** Sends the other common way than Enter while the Agent is busy, and as Enter does while it is not. */
@@ -532,7 +553,11 @@ export const Composer = memo(function Composer({
 		}
 		// A command of the Agent's that takes nothing after its name goes as it is chosen, at the end
 		// of the turn under way where the Agent is busy, unless the box holds more.
-		const alone = kept.trim() === '' && pasted.length === 0 && attachments.items.length === 0;
+		const alone =
+			kept.trim() === '' &&
+			pasted.length === 0 &&
+			attachments.items.length === 0 &&
+			picks.items.length === 0;
 		const goesNow = !busy || modes.includes('after-turn');
 		if (
 			suggestion.kind === 'command' &&
@@ -633,7 +658,7 @@ export const Composer = memo(function Composer({
 	const recallOlder = (at: number): boolean => {
 		const continuing = recall !== null && text !== '' && text === recall.text;
 		if (text !== '' && (!continuing || text.slice(0, at).includes('\n'))) return false;
-		if (!continuing && pasted.length > 0) return false;
+		if (!continuing && (pasted.length > 0 || picks.items.length > 0)) return false;
 		const index = continuing ? recall.index + 1 : 0;
 		const older = sentHistory(host.conversation())[index];
 		if (older === undefined) return false;
@@ -1021,13 +1046,17 @@ export const Composer = memo(function Composer({
 							) : null}
 						</p>
 					)}
-					{attachments.items.length === 0 && pasted.length === 0 ? null : (
+					{attachments.items.length === 0 &&
+					pasted.length === 0 &&
+					picks.items.length === 0 ? null : (
 						<AttachmentStrip
 							items={attachments.items}
 							openPasted={openPasted}
 							pasted={pasted}
+							picked={picks.items}
 							onRemove={attachments.remove}
 							onRemovePasted={removePasted}
+							onRemovePicked={picks.remove}
 							onRetry={attachments.retry}
 							onTogglePasted={togglePasted}
 						/>
@@ -1054,12 +1083,19 @@ export const Composer = memo(function Composer({
 					<div className={styles['footer']}>
 						<AddMenu
 							disabled={!canType}
-							files={actions.attach === undefined ? null : attachable(capabilities)}
+							files={
+								pickFiles !== undefined || actions.attach === undefined
+									? null
+									: attachable(capabilities)
+							}
 							focusAfter={input}
 							onFiles={attachments.add}
 							onMention={
-								capabilities.mentions && actions.suggest !== undefined ? startMention : null
+								pickFiles === undefined && capabilities.mentions && actions.suggest !== undefined
+									? startMention
+									: null
 							}
+							onPick={pickFiles === undefined ? null : picks.pick}
 						/>
 						{start === null ? null : (
 							<StartChoices

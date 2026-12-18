@@ -164,6 +164,7 @@ export function createFileTabMenuHarness(): FileTabMenuHarness {
 		// Desktop's file manager on Windows, whose name VS Code's titles below carry.
 		localFileHost: {
 			arrivingPaths: () => Promise.resolve(null),
+			openFiles: () => Promise.resolve(null),
 			reveal: (path) => revealed.push(`system ${path}`),
 			saveAs: () => Promise.resolve(null),
 			system: 'windows',

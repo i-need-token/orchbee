@@ -10,6 +10,7 @@ export type {
 	ConversationMove,
 	ConversationOrigin,
 	ConversationOutgoingMessage,
+	ConversationPickedFile,
 	ConversationRecentCommands,
 	ConversationRevealRequest,
 	ConversationRevealTarget,

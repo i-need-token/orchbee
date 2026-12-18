@@ -35,9 +35,9 @@ const MEGABYTE = 1024 * 1024;
 /**
  * What the input box offers where the person sends through Antigravity CLI's terminal: while the Agent
  * works, Enter there queues a message until the turn ends, and a queued message can go into the turn
- * under way at once. It reads a file mentioned as `@path`; of its commands, only those the
- * conversation does itself go from the input box where the Session takes no others, and it takes no
- * files or images from there yet.
+ * under way at once. It reads any file of its computer, images too, that a message names as
+ * `@path`, which is how the input box sends files the person picks there; of its commands, only
+ * those the conversation does itself go from the input box where the Session takes no others.
  */
 const TERMINAL_CAPABILITIES: ConversationCapabilities = {
 	answersAfterTurn: false,
@@ -48,6 +48,7 @@ const TERMINAL_CAPABILITIES: ConversationCapabilities = {
 	commands: true,
 	mentions: true,
 	messagesSubagents: false,
+	readsPaths: true,
 	sendsCommands: false,
 };
 /** The same where the Session runs the Agent's commands for the person. */

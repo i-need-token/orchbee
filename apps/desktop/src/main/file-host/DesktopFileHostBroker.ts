@@ -5,6 +5,7 @@ import {
 	type DesktopFileHostMainMessage,
 	type DesktopFileHostRendererMessage,
 	type DesktopFrameKey,
+	type DesktopOpenedFile,
 } from '@orchbee/desktop-client-protocol';
 import type { Input, MessageEvent, MessagePortMain } from 'electron';
 
@@ -18,6 +19,17 @@ type DownloadStep = Extract<
 	DesktopFileHostRendererMessage,
 	{ readonly type: 'desktop-file-host-download-step' }
 >;
+
+/** The path a dialog chose, where it is absolute; a dialog chooses no other. */
+function absolutePath(path: string): string | null {
+	return isAbsolute(path) ? path : null;
+}
+
+/** The files a dialog picked whose paths are absolute; null for none. */
+function absoluteFiles(files: readonly DesktopOpenedFile[]): readonly DesktopOpenedFile[] | null {
+	const kept = files.filter(({ path }) => isAbsolute(path));
+	return kept.length === 0 ? null : kept;
+}
 
 /** What Main does on this computer for the File Bar of one document. */
 export interface DesktopFileHostRuntime {
@@ -36,6 +48,13 @@ export interface DesktopFileHostRuntime {
 	readonly ended: () => void;
 	/** Brings the window to the front, unless it runs hidden. */
 	readonly focusWindow: () => void;
+	/**
+	 * Shows the system's dialog for opening files over the window, starting in `defaultPath` where it
+	 * is given, and answers the files the person picked, or null when they picked none.
+	 */
+	readonly openFiles: (
+		defaultPath: string | undefined,
+	) => Promise<readonly DesktopOpenedFile[] | null>;
 	/** Hears the page's answer to the question about a quit it was asked under `quitId`. */
 	readonly quitAnswered: (quitId: number, proceed: boolean) => void;
 	/** Shows a file or folder selected in a window of the system's file manager. */
@@ -49,14 +68,15 @@ export interface DesktopFileHostRuntime {
 
 /**
  * Main's end of one document's file-host port, which carries out what the File Bar asks of this
- * computer's file manager, shows one save dialog at a time, writes the downloads the person chose a
- * place for, which the port's end calls off, keeps whether the File Bar holds unsaved work, and
- * carries the questions about a quit and about a reload, the edits a document leaves as it ends and
- * the ones the document before it left, and the keys pressed in the page's frames. Only a faulty page
- * sends a message that does not parse or a path that is not absolute, so either ends the port.
+ * computer's file manager, shows one save dialog or dialog for opening files at a time, writes the
+ * downloads the person chose a place for, which the port's end calls off, keeps whether the File
+ * Bar holds unsaved work, and carries the questions about a quit and about a reload, the edits a
+ * document leaves as it ends and the ones the document before it left, and the keys pressed in the
+ * page's frames. Only a faulty page sends a message that does not parse or a path that is not
+ * absolute, so either ends the port.
  */
 export class DesktopFileHostBroker {
-	/** A save dialog shows, so another request is answered at once without one. */
+	/** A dialog shows, so another request for one is answered at once without it. */
 	#choosing = false;
 	#disposed = false;
 	/** The downloads that neither finished nor were called off, by number. */
@@ -197,6 +217,13 @@ export class DesktopFileHostBroker {
 			case 'desktop-file-host-frame-keys-changed':
 				this.#frameKeys = message.keys;
 				break;
+			case 'desktop-file-host-open-requested':
+				if (message.defaultPath !== undefined && !isAbsolute(message.defaultPath)) {
+					this.#retire(true);
+					return;
+				}
+				this.#openFiles(message.openId, message.defaultPath);
+				break;
 		}
 	};
 
@@ -210,8 +237,23 @@ export class DesktopFileHostBroker {
 	#saveAs(saveAsId: number, defaultPath: string): void {
 		this.#choose(
 			() => this.#runtime.saveAs(defaultPath),
+			absolutePath,
 			(path) => {
 				this.#post({ path, saveAsId, type: 'desktop-file-host-save-as-answered' });
+			},
+		);
+	}
+
+	#openFiles(openId: number, defaultPath: string | undefined): void {
+		this.#choose(
+			() => this.#runtime.openFiles(defaultPath),
+			absoluteFiles,
+			(files) => {
+				this.#post({
+					files: files === null ? null : [...files],
+					openId,
+					type: 'desktop-file-host-open-answered',
+				});
 			},
 		);
 	}
@@ -219,6 +261,7 @@ export class DesktopFileHostBroker {
 	#chooseDownload({ button, downloadId, name, title }: DownloadRequest): void {
 		this.#choose(
 			() => this.#runtime.chooseDownload({ button, name, title }),
+			absolutePath,
 			(path) => {
 				if (this.#disposed) return;
 				if (path !== null) this.#downloads.set(downloadId, new DesktopFileDownload(path));
@@ -240,8 +283,12 @@ export class DesktopFileHostBroker {
 		});
 	}
 
-	/** Shows a save dialog, unless one shows, and answers the absolute path it chose, or null. */
-	#choose(show: () => Promise<string | null>, answer: (path: string | null) => void): void {
+	/** Shows a dialog, unless one shows, and answers what the person chose that `kept` keeps. */
+	#choose<Chosen>(
+		show: () => Promise<Chosen | null>,
+		kept: (chosen: Chosen) => Chosen | null,
+		answer: (chosen: Chosen | null) => void,
+	): void {
 		if (this.#choosing) {
 			answer(null);
 			return;
@@ -249,12 +296,12 @@ export class DesktopFileHostBroker {
 		this.#choosing = true;
 		void show()
 			.then(
-				(path) => (path !== null && isAbsolute(path) ? path : null),
+				(chosen) => (chosen === null ? null : kept(chosen)),
 				() => null,
 			)
-			.then((path) => {
+			.then((chosen) => {
 				this.#choosing = false;
-				answer(path);
+				answer(chosen);
 			});
 	}
 

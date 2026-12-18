@@ -21,6 +21,11 @@ interface AddMenuProps {
 	readonly onFiles: (files: readonly File[]) => void;
 	/** Starts naming a file of the folder where the caret is; null where the Agent takes no mention. */
 	readonly onMention: (() => void) | null;
+	/**
+	 * Shows the system's dialog for the person to pick any files of the Agent's computer, which the
+	 * message names by their paths; null where it cannot show.
+	 */
+	readonly onPick: (() => void) | null;
 	readonly disabled: boolean;
 	/** Where the keys go once a way is taken, as the person goes on writing the message. */
 	readonly focusAfter: RefObject<HTMLElement | null>;
@@ -38,8 +43,9 @@ const messages = agentConversationComposerMessages;
 /**
  * The "＋" at the start of the input box's controls: what else a message can hold besides what is
  * typed, for those who do not paste, drop or type `@`. It adds the files the Agent takes, picked from
- * the computer, and starts naming a file of the folder. With one way only, the button takes it at
- * once, its tooltip naming it; with none, there is no button.
+ * the computer, or any files of the Agent's computer for the message to name by their paths, and
+ * starts naming a file of the folder. With one way only, the button takes it at once, its tooltip
+ * naming it; with none, there is no button.
  */
 export function AddMenu({
 	disabled,
@@ -47,12 +53,16 @@ export function AddMenu({
 	focusAfter,
 	onFiles,
 	onMention,
+	onPick,
 }: AddMenuProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const picker = useRef<HTMLInputElement>(null);
 	// Whether the menu closes on a way taken, which leaves the keys to the box rather than the button.
 	const took = useRef(false);
 	const entries: AddEntry[] = [];
+	if (onPick !== null) {
+		entries.push({ icon: 'files', label: intl.formatMessage(messages.addFiles), run: onPick });
+	}
 	if (files !== null) {
 		let label = messages.addFiles;
 		if (files === 'images') label = messages.addImages;

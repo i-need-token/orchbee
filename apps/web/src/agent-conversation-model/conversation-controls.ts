@@ -120,6 +120,11 @@ export interface ConversationCapabilities {
 	readonly attachmentBytes: number | null;
 	/** Whether typing @ lists files to mention. */
 	readonly mentions: boolean;
+	/**
+	 * Whether the Agent reads any file on its computer that a message names by its path as `@path`,
+	 * so that the person can pick files for a message from the system's dialog for opening files.
+	 */
+	readonly readsPaths: boolean;
 	/** Whether typing / lists the Agent's commands. */
 	readonly commands: boolean;
 	/**

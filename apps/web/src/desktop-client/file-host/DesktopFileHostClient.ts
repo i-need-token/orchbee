@@ -4,6 +4,7 @@ import {
 	DesktopFileHostRendererMessageSchema,
 	type DesktopFileHostMainMessage,
 	type DesktopFileHostRendererMessage,
+	type DesktopOpenedFile,
 } from '@orchbee/desktop-client-protocol';
 import { z } from 'zod';
 
@@ -69,8 +70,11 @@ export class DesktopFileHostClient {
 	};
 	/** What reads the edits each File Bar shows. */
 	readonly #holders = new Set<() => readonly DesktopHeldEdit[]>();
+	#lastOpenId = 0;
 	#lastSaveAsId = 0;
 	readonly #local: DesktopLocalFileHost;
+	/** The dialogs for opening files asked for and not yet answered, by number. */
+	readonly #opening = new Map<number, (files: readonly DesktopOpenedFile[] | null) => void>();
 	readonly #port: MessagePort;
 	readonly #quit: DesktopQuitGuard;
 	/** The Save As dialogs asked for and not yet answered, by number. */
@@ -99,6 +103,7 @@ export class DesktopFileHostClient {
 		};
 		this.#local = {
 			arrivingPaths,
+			openFiles: (folder) => this.#openFiles(folder),
 			reveal: (path) => this.#post({ path, type: 'desktop-file-host-reveal-requested' }),
 			saveAs: (defaultPath) => this.#saveAs(defaultPath),
 			system,
@@ -159,6 +164,8 @@ export class DesktopFileHostClient {
 		this.#port.close();
 		for (const answer of this.#savingAs.values()) answer(null);
 		this.#savingAs.clear();
+		for (const answer of this.#opening.values()) answer(null);
+		this.#opening.clear();
 		this.#downloads.dispose();
 	}
 
@@ -231,6 +238,22 @@ export class DesktopFileHostClient {
 		});
 	}
 
+	#openFiles(folder: string | null): Promise<readonly DesktopOpenedFile[] | null> {
+		if (this.#disposed) return Promise.resolve(null);
+		this.#lastOpenId += 1;
+		const openId = this.#lastOpenId;
+		return new Promise((resolve) => {
+			// A folder Main would refuse is sent nowhere, so no dialog shows.
+			const asked = this.#post({
+				...(folder === null ? {} : { defaultPath: folder }),
+				openId,
+				type: 'desktop-file-host-open-requested',
+			});
+			if (asked) this.#opening.set(openId, resolve);
+			else resolve(null);
+		});
+	}
+
 	/** Sends a message Main accepts; a path Main would refuse names no file of this computer. */
 	#post(message: DesktopFileHostRendererMessage): boolean {
 		const parsed = DesktopFileHostRendererMessageSchema.safeParse(message);
@@ -248,6 +271,12 @@ export class DesktopFileHostClient {
 				const answer = this.#savingAs.get(message.saveAsId);
 				this.#savingAs.delete(message.saveAsId);
 				answer?.(message.path);
+				break;
+			}
+			case 'desktop-file-host-open-answered': {
+				const answer = this.#opening.get(message.openId);
+				this.#opening.delete(message.openId);
+				answer?.(message.files);
 				break;
 			}
 			case 'desktop-file-host-quit-requested': {

@@ -1,4 +1,5 @@
 import type { ConversationAttachment } from '../../../../../../../../agent-conversation-model';
+import type { ConversationPickedFile } from '../../../../../../../agent-conversation-view-ports';
 
 interface ComposerAttachmentBase {
 	/** Unique among the files the input box held while it showed. */
@@ -29,6 +30,12 @@ export interface ComposerNote {
 	readonly text: string;
 	/** The way on from what did not work; null where there is none. */
 	readonly action: { readonly label: string; readonly run: () => void } | null;
+}
+
+/** A file the person picked on the Agent's computer, which the next message names by its path. */
+export interface ComposerPicked extends ConversationPickedFile {
+	/** Unique among the files picked while the box showed. */
+	readonly key: number;
 }
 
 /** A long text the person pasted, which the box holds as one piece apart from what they typed. */

@@ -18,6 +18,27 @@ const DesktopQuitIdSchema = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 /** The page's number for one Save As dialog, which Main's answer names. */
 const DesktopSaveAsIdSchema = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
 
+/** The page's number for one dialog for opening files, which Main's answer names. */
+const DesktopOpenIdSchema = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
+
+/** The most files one answer of the dialog for opening files names; the rest are left out. */
+export const DESKTOP_OPENED_FILES_MAXIMUM = 4096;
+
+/**
+ * A file the person picked in the dialog for opening files: its path, its name, and for an image a
+ * small square picture of it as a PNG `data:` URL, null for any other file or an image this
+ * computer cannot draw.
+ */
+const DesktopOpenedFileSchema = z.strictObject({
+	image: z
+		.string()
+		.max(1024 * 1024)
+		.regex(/^data:image\/png;base64,[A-Za-z0-9+/]*={0,2}$/u)
+		.nullable(),
+	name: z.string().min(1).max(4096),
+	path: DesktopFileHostPathSchema,
+});
+
 /** Main's number for one question about a reload, which the page's answer names. */
 const DesktopReloadIdSchema = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
 
@@ -85,7 +106,9 @@ const DesktopDownloadFailureSchema = z.enum([
  * File Explorer does, or to ask for a file to save as in the system's Save As dialog, starting at a
  * path, as VS Code's Save As does for a local file; for files of a Worker elsewhere, to ask where to
  * download one, in the system's save dialog, then each step of the download, or its end before it
- * finished; whether it holds unsaved work, each time that changes; its answers to a question about a
+ * finished; for an Agent's conversation on this computer, to pick any number of files in the
+ * system's dialog for opening files, starting in a folder, for the message to name each by its
+ * path; whether it holds unsaved work, each time that changes; its answers to a question about a
  * quit and to one about a reload; the unsaved edits it leaves to the window's next document as it
  * ends, null without any, which Main keeps in memory alone while the window lives, as VS Code's hot
  * exit keeps them over a reload; that it took the ones Main handed back; and, whichever Worker's files
@@ -144,6 +167,12 @@ export const DesktopFileHostRendererMessageSchema = z.discriminatedUnion('type',
 		keys: z.array(DesktopFrameKeySchema).max(512),
 		type: z.literal('desktop-file-host-frame-keys-changed'),
 	}),
+	z.strictObject({
+		/** The folder the dialog starts in; without one it starts where the system's dialog does. */
+		defaultPath: DesktopFileHostPathSchema.optional(),
+		openId: DesktopOpenIdSchema,
+		type: z.literal('desktop-file-host-open-requested'),
+	}),
 ]);
 
 /**
@@ -151,10 +180,11 @@ export const DesktopFileHostRendererMessageSchema = z.discriminatedUnion('type',
  * document, which waits while the page holds unsaved work or a web page asked before it was left,
  * as VS Code asks before it quits, and which the page answers once, saying whether it may go ahead;
  * a reload Main is about to do by itself, which the page answers the same way; the path a Save As
- * dialog chose, null when the person cancelled it or another dialog was open; whether the person
- * chose where a download goes, which Main alone knows; how each step of one ended; as the document
- * connects, the unsaved edits the window's last document left; and a key pressed in a frame of the
- * page, which the page itself does not hear.
+ * dialog chose, null when the person cancelled it or another dialog was open; the files a dialog
+ * for opening files picked, null on the same terms; whether the person chose where a download goes,
+ * which Main alone knows; how each step of one ended; as the document connects, the unsaved edits
+ * the window's last document left; and a key pressed in a frame of the page, which the page itself
+ * does not hear.
  */
 export const DesktopFileHostMainMessageSchema = z.discriminatedUnion('type', [
 	z.strictObject({
@@ -189,10 +219,16 @@ export const DesktopFileHostMainMessageSchema = z.discriminatedUnion('type', [
 		key: DesktopFrameKeySchema.extend({ name: z.string(), repeat: z.boolean() }),
 		type: z.literal('desktop-file-host-frame-key-pressed'),
 	}),
+	z.strictObject({
+		files: z.array(DesktopOpenedFileSchema).min(1).max(DESKTOP_OPENED_FILES_MAXIMUM).nullable(),
+		openId: DesktopOpenIdSchema,
+		type: z.literal('desktop-file-host-open-answered'),
+	}),
 ]);
 
 export type DesktopDownloadFailure = z.infer<typeof DesktopDownloadFailureSchema>;
 export type DesktopDownloadStep = z.infer<typeof DesktopDownloadStepSchema>;
 export type DesktopFrameKey = Readonly<z.infer<typeof DesktopFrameKeySchema>>;
+export type DesktopOpenedFile = z.infer<typeof DesktopOpenedFileSchema>;
 export type DesktopFileHostMainMessage = z.infer<typeof DesktopFileHostMainMessageSchema>;
 export type DesktopFileHostRendererMessage = z.infer<typeof DesktopFileHostRendererMessageSchema>;

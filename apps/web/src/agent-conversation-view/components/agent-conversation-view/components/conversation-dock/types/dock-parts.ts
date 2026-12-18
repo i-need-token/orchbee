@@ -73,7 +73,7 @@ export interface ComposerHost {
 	readonly outbox: ConversationOutbox;
 	readonly ports: Pick<
 		AgentConversationViewPorts,
-		'canOpenConversation' | 'openConversation' | 'shortcutPlatform'
+		'canOpenConversation' | 'openConversation' | 'pickFiles' | 'shortcutPlatform'
 	>;
 	/** The conversation as it stands, whose messages the box recalls. */
 	readonly conversation: () => AgentConversation;

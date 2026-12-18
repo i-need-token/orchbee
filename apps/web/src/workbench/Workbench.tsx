@@ -30,6 +30,7 @@ import type { WorkbenchAgentNavigationSubscription } from './model/project-workb
 import type { CSSProperties } from 'react';
 
 import type { DesktopFileHostPort, FileSessionPort } from '../file-session';
+import { MarkdownDownloadsContext } from '../markdown-preview';
 import {
 	findWorkbenchWorkspace,
 	listDockedAreaContexts,
@@ -45,6 +46,7 @@ import { LastingElementsRest } from '../lasting-elements';
 import { WorkbenchKeyboardScopeContext } from '../workbench-keyboard-scopes';
 import { WorkbenchAgentConfirmationOffer } from './components/workbench-agent-confirmation-offer/WorkbenchAgentConfirmationOffer';
 import { WorkbenchStatusOffer } from './components/workbench-status-offer/WorkbenchStatusOffer';
+import { WorkbenchNoticePlace } from './model/WorkbenchNoticePlace';
 import type { WorkbenchTerminalsLeftChannel } from './model/WorkbenchTerminalsLeftChannel';
 import { workspaceIconReader } from './model/workbench-navigation-icon-views';
 import { WorkbenchTerminalsLeftDialog } from './components/workbench-terminals-left-dialog/WorkbenchTerminalsLeftDialog';
@@ -54,7 +56,10 @@ import type {
 	WorkbenchActionMenuChoice,
 	WorkbenchActionMenuEntry,
 } from './types/workbench-action-menu';
-import type { WorkbenchPanelAgentConversations } from './types/workbench-panel-agent-conversations';
+import type {
+	WorkbenchConversationFilePicker,
+	WorkbenchPanelAgentConversations,
+} from './types/workbench-panel-agent-conversations';
 import { WorkbenchColumnToggle } from './components/workbench-column-toggle/WorkbenchColumnToggle';
 import { WorkbenchConfirmationDialog } from './components/workbench-confirmation-dialog/WorkbenchConfirmationDialog';
 import { WorkbenchEmptyWorkspace } from './components/workbench-empty-workspace/WorkbenchEmptyWorkspace';
@@ -97,6 +102,7 @@ import { WorkspaceIconContext } from './contexts/workspace-icon-context';
 import { useWorkbench } from './hooks/useWorkbench';
 import { useWorkbenchNavigationIconChoices } from './hooks/useWorkbenchNavigationIconChoices';
 import { useWorkbenchAgentPresentation } from './hooks/useWorkbenchAgentPresentation';
+import { useWorkbenchConversationTitles } from './hooks/useWorkbenchConversationTitles';
 import { useWorkbenchFileBarKeys } from './hooks/useWorkbenchFileBarKeys';
 import { useWorkbenchFloatingFrame } from './hooks/useWorkbenchFloatingFrame';
 import { useWorkbenchTerminalsLeft } from './hooks/useWorkbenchTerminalsLeft';
@@ -127,10 +133,7 @@ import type { WorkbenchShortcutPlatform } from './types/workbench-shortcut-platf
 import type { WorkbenchSearchProvider } from './types/workbench-search-provider';
 import type { WorkbenchSearchSetting } from './types/workbench-search-settings';
 import type { WorkbenchSessions } from './types/workbench-sessions';
-import type {
-	WorkbenchTerminalIsland,
-	WorkbenchTerminalSurface,
-} from './types/workbench-terminal-surface';
+import type { WorkbenchTerminalSurface } from './types/workbench-terminal-surface';
 import type { WorkbenchAgentNotificationObserver } from './types/workbench-agent-notification';
 import type {
 	WorkbenchAgentNameSource,
@@ -204,6 +207,8 @@ function useNoFileBarView(): null {
 
 /** Stands for the one Area the window shows while no Workspace is open. */
 const NO_WORKSPACE_AREA = '';
+/** The machine the Session names this computer. */
+const THIS_COMPUTER = 'local';
 /** A menu button, whose press opens its menu rather than starting a drag of the row it stands in. */
 const AREA_MENU = '[aria-haspopup="menu"]';
 /** A row's own control, which a press focuses wherever the row stands. */
@@ -284,8 +289,6 @@ interface WorkbenchProps {
 	readonly terminalActionShortcutLabels?: WorkbenchTerminalActionShortcutLabels | undefined;
 	/** Where the text of each terminal a picture in picture shows ends; without it one shows from its top. */
 	readonly terminalLastLines?: WorkbenchTerminalLastLines | undefined;
-	/** Shows an Agent's terminal inside its conversation; absent where no terminal shows there. */
-	readonly terminalIsland?: WorkbenchTerminalIsland | undefined;
 	readonly terminalSurface?: WorkbenchTerminalSurface | undefined;
 	/**
 	 * The surfaces beside the Workbench, as About is, that say its notice of the terminals left on
@@ -342,7 +345,6 @@ export function Workbench({
 	suppressClientUpdateFailureNotice = false,
 	terminalActionShortcutLabels,
 	terminalLastLines,
-	terminalIsland,
 	terminalSurface,
 	terminalsLeft: terminalsLeftChannel,
 	userSettings,
@@ -409,6 +411,7 @@ export function Workbench({
 		projectWorkspaceRuntime,
 		searchFilesOffered: mountedFileBarHost !== undefined && fileSessionPort !== undefined,
 		scopedShortcutBindings: effectiveScopedShortcutBindings,
+		session: fileSessionPort?.session ?? null,
 		shortcutBindings: effectiveShortcutBindings,
 		shortcutPlatform,
 		storage: layoutStorage,
@@ -764,10 +767,24 @@ export function Workbench({
 						actOnAgentInterface,
 						agentInterfaces,
 						agentInterfaceIntents,
+						agentPanelViews.records,
 					),
-		[actOnAgentInterface, agentConversationPort, agentInterfaceIntents, agentInterfaces],
+		[
+			actOnAgentInterface,
+			agentConversationPort,
+			agentInterfaceIntents,
+			agentInterfaces,
+			agentPanelViews,
+		],
 	);
 	React.useEffect(() => () => conversationSessions?.dispose(), [conversationSessions]);
+	React.useEffect(
+		() =>
+			agentPanelViews.subscribeSwitches((presentationId, shown) =>
+				conversationSessions?.switched(presentationId, shown === 'terminal'),
+			),
+		[agentPanelViews, conversationSessions],
+	);
 	// The starts of new conversations' Agents, where the Session holds a start for a person to start.
 	const agentDrafts = view.authority.agentDrafts;
 	const agentStarts = React.useMemo(
@@ -798,6 +815,7 @@ export function Workbench({
 		navigateAgent: view.navigateAgent,
 		notificationObserver: agentNotificationObserver,
 		notificationSession,
+		panelViews: agentPanelViews,
 		projectWorkspaceRuntime,
 		source: agentObservationSource,
 		root: view.shortcutScopeReference,
@@ -808,7 +826,7 @@ export function Workbench({
 		() => setGitGraphAgents?.(agentPresentation.workspaceAgentOverviews),
 		[agentPresentation.workspaceAgentOverviews, setGitGraphAgents],
 	);
-	const conversationAgents = agentPresentation.presentationConversationAgents;
+	const { agentsComplete, presentationConversationAgents: conversationAgents } = agentPresentation;
 	const agentCatalog = view.authority.agentCatalog;
 	const panelAgentStarts = React.useMemo(
 		() =>
@@ -823,6 +841,49 @@ export function Workbench({
 		[agentCatalog, agentStarts, projectWorkspaceRuntime],
 	);
 	const [recentCommands] = React.useState(() => new WorkbenchRecentCommands(layoutStorage));
+	const [noticePlace] = React.useState(() => new WorkbenchNoticePlace());
+	// Desktop tells where files of this computer are, which only an Agent that runs here can read.
+	const localFiles = desktopFileHost?.local;
+	const conversationFilePicker = React.useMemo(
+		(): WorkbenchConversationFilePicker | undefined =>
+			localFiles === undefined
+				? undefined
+				: {
+						arriving: async () => {
+							const paths = await localFiles.arrivingPaths();
+							return paths?.map((path) => (path === '' ? null : path)) ?? null;
+						},
+						pick: (presentationId, folder) =>
+							localFiles.openFiles(
+								folder ?? projectWorkspaceRuntime.getPresentationWorkspaceFolder(presentationId),
+							),
+						picksFor: (presentationId) =>
+							(fileSessionPort?.machineOf(presentationId) ?? THIS_COMPUTER) === THIS_COMPUTER,
+					},
+		[fileSessionPort, localFiles, projectWorkspaceRuntime],
+	);
+	const { storeTerminalFile, terminalDirectory } = view.authority;
+	const terminalFolder = React.useMemo(
+		() =>
+			terminalDirectory === undefined
+				? undefined
+				: async (panelId: string, presentationId: TerminalPresentationId) => {
+						const workspaceId = projectWorkspaceRuntime.getPresentationWorkspaceId(presentationId);
+						return workspaceId === null
+							? null
+							: terminalDirectory(workspaceId, { panelId, presentationId });
+					},
+		[projectWorkspaceRuntime, terminalDirectory],
+	);
+	const showConversation = useMemoizedFn((presentationId: TerminalPresentationId): boolean => {
+		const workspaceId = projectWorkspaceRuntime.getPresentationWorkspaceId(presentationId);
+		if (workspaceId === null) return false;
+		if (conversationAgents.has(presentationId)) {
+			agentPanelViews.set(presentationId, 'conversation');
+		}
+		view.navigateAgent({ presentationId, terminal: true, workspaceId });
+		return true;
+	});
 	const touchSizes = view.touchSizes;
 	const agentConversations = React.useMemo<WorkbenchPanelAgentConversations | undefined>(
 		() =>
@@ -830,13 +891,17 @@ export function Workbench({
 				? undefined
 				: {
 						agents: conversationAgents,
+						filePicker: conversationFilePicker,
+						keepClear: noticePlace.keepClear,
 						openExternal,
-						island: terminalIsland,
 						lookups: agentLookups,
 						recentCommands,
 						sessions: conversationSessions,
 						shortcutPlatform,
+						showConversation,
 						starts: panelAgentStarts,
+						storeFile: storeTerminalFile,
+						terminalFolder,
 						touch: touchSizes,
 						views: agentPanelViews,
 					},
@@ -844,21 +909,39 @@ export function Workbench({
 			agentLookups,
 			agentPanelViews,
 			conversationAgents,
+			conversationFilePicker,
 			conversationSessions,
+			noticePlace,
 			openExternal,
 			panelAgentStarts,
 			recentCommands,
 			shortcutPlatform,
-			terminalIsland,
+			showConversation,
+			storeTerminalFile,
+			terminalFolder,
 			touchSizes,
 		],
 	);
-	// A Panel whose Agent leaves shows its terminal, and the next Agent there starts as this device's;
-	// an Agent started from its conversation's page counts as running until the Session reports it.
+	useWorkbenchConversationTitles(projectWorkspaceRuntime, agentConversations);
+	// A Panel whose Agent leaves shows its terminal, and the next Agent there starts as this device's,
+	// unless it goes on showing the conversation; an Agent started from its conversation's page counts
+	// as running until the Session reports it.
 	React.useEffect(() => {
-		agentPanelViews.retain(conversationAgents);
+		agentPanelViews.retain(
+			conversationAgents,
+			agentsComplete,
+			(provider) => conversationSessions?.outlives(provider) ?? false,
+			(presentationId) => projectWorkspaceRuntime.holdsPresentation(presentationId),
+		);
 		agentStarts?.retain(conversationAgents);
-	}, [agentPanelViews, agentStarts, conversationAgents]);
+	}, [
+		agentPanelViews,
+		agentStarts,
+		agentsComplete,
+		conversationAgents,
+		conversationSessions,
+		projectWorkspaceRuntime,
+	]);
 	// Where remote nodes run, each level names the machine it runs on where that differs from the
 	// level above it.
 	const readMachineMarks = () => otherMachines?.getSnapshot().marks ?? null;
@@ -2181,19 +2264,19 @@ export function Workbench({
 			onFocusCapture={view.onRootFocusCapture}
 			ref={view.shortcutScopeReference}
 		>
-			{fileBarView === null ? (
-				statusNotice
-			) : (
-				<div className={styles['noticeColumn']}>
-					<fileBarView.NotificationCards
-						isCovered={floatingFrame.covers}
-						queue={fileBarView.notifications}
-						returnFocus={fileBarView.fileOverlay.focusFront}
-					/>
-					<fileBarView.QuestionDialog questions={fileBarView.questions} />
-					{statusNotice}
-				</div>
-			)}
+			<div className={styles['noticeColumn']} ref={noticePlace.attach}>
+				{fileBarView === null ? null : (
+					<>
+						<fileBarView.NotificationCards
+							isCovered={floatingFrame.covers}
+							queue={fileBarView.notifications}
+							returnFocus={fileBarView.fileOverlay.focusFront}
+						/>
+						<fileBarView.QuestionDialog questions={fileBarView.questions} />
+					</>
+				)}
+				{statusNotice}
+			</div>
 			{/* Before the Sidebar in the focus order, wherever the Sidebar opens. */}
 			{railShown ? (
 				<div
@@ -2512,7 +2595,9 @@ export function Workbench({
 				value={fileBarView?.readFileContentIcon ?? readNoFileContentIcon}
 			>
 				<WorkspaceIconContext.Provider value={readWorkspaceIcon}>
-					{workbench}
+					<MarkdownDownloadsContext value={desktopFileHost?.downloads ?? null}>
+						{workbench}
+					</MarkdownDownloadsContext>
 				</WorkspaceIconContext.Provider>
 			</FileContentIconContext.Provider>
 		</WorkbenchKeyboardScopeContext.Provider>

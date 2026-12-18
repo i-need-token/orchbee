@@ -7,6 +7,7 @@ import type {
 	LiveAskedIn,
 	LiveConversation,
 	LiveConversationActivity,
+	LiveConversationPorts,
 } from '../../../../../../../../../agent-conversation-live';
 import {
 	IslandCard,
@@ -187,13 +188,24 @@ export function PanelConversation({
 		takeKeys(typing && !conversations.touch ? 'input' : 'list');
 	}, [autoFocus, conversations.touch, focusRequest, layer.mode, presentationId, starts, takeKeys]);
 
-	const ports = useConversationMessagePorts(
+	const messagePorts = useConversationMessagePorts(
 		conversations,
 		panelId,
 		presentationId,
 		view,
 		conversations.recentCommands.of(agent.provider),
 		showHeading,
+	);
+	// The files the next message names by their paths are picked on the computer the Agent runs on,
+	// starting in its terminal's folder.
+	const { filePicker } = conversations;
+	const folder = presentation.currentCwd;
+	const ports = React.useMemo(
+		(): LiveConversationPorts =>
+			filePicker?.picksFor(presentationId) === true
+				? { ...messagePorts, pickFiles: () => filePicker.pick(presentationId, folder) }
+				: messagePorts,
+		[filePicker, folder, messagePorts, presentationId],
 	);
 	const agentStatus = view.presentationAgentStatuses.get(presentationId);
 	const feed = shown.kind === 'shown' ? shown.feed : null;

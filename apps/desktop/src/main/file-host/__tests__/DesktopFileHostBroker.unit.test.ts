@@ -5,7 +5,10 @@ import { DesktopFileHostBroker, type DesktopFileHostRuntime } from '../DesktopFi
 
 const ABSOLUTE = process.platform === 'win32' ? 'C:\\work\\notes.txt' : '/work/notes.txt';
 
-function createBroker(saveAs: DesktopFileHostRuntime['saveAs'] = () => Promise.resolve(null)) {
+function createBroker(
+	saveAs: DesktopFileHostRuntime['saveAs'] = () => Promise.resolve(null),
+	openFiles: DesktopFileHostRuntime['openFiles'] = () => Promise.resolve(null),
+) {
 	const port = new FakeMessagePort();
 	const runtime = {
 		chooseDownload: vi.fn<DesktopFileHostRuntime['chooseDownload']>(() => Promise.resolve(null)),
@@ -13,6 +16,7 @@ function createBroker(saveAs: DesktopFileHostRuntime['saveAs'] = () => Promise.r
 		editsTaken: vi.fn<DesktopFileHostRuntime['editsTaken']>(),
 		ended: vi.fn<DesktopFileHostRuntime['ended']>(),
 		focusWindow: vi.fn<DesktopFileHostRuntime['focusWindow']>(),
+		openFiles: vi.fn<DesktopFileHostRuntime['openFiles']>(openFiles),
 		quitAnswered: vi.fn<DesktopFileHostRuntime['quitAnswered']>(),
 		reveal: vi.fn<DesktopFileHostRuntime['reveal']>(),
 		saveAs: vi.fn<DesktopFileHostRuntime['saveAs']>(saveAs),
@@ -73,6 +77,34 @@ describe('DesktopFileHostBroker', () => {
 		expect({
 			closed: port.close.mock.calls.length,
 			shown: runtime.saveAs.mock.calls.length,
+		}).toEqual({ closed: 1, shown: 1 });
+	});
+
+	it('shows one dialog for opening files at a time and answers each under its number', async () => {
+		const picked = [{ image: null, name: 'notes.txt', path: ABSOLUTE }];
+		let choose = (_files: typeof picked | null): void => undefined;
+		const { port, runtime } = createBroker(
+			undefined,
+			() =>
+				new Promise((resolve) => {
+					choose = resolve;
+				}),
+		);
+		port.emit({ defaultPath: ABSOLUTE, openId: 1, type: 'desktop-file-host-open-requested' });
+		port.emit({ openId: 2, type: 'desktop-file-host-open-requested' });
+		choose(picked);
+		await vi.waitFor(() => expect(port.messages).toHaveLength(2));
+		expect({ answers: port.messages, shown: runtime.openFiles.mock.calls }).toEqual({
+			answers: [
+				{ files: null, openId: 2, type: 'desktop-file-host-open-answered' },
+				{ files: picked, openId: 1, type: 'desktop-file-host-open-answered' },
+			],
+			shown: [[ABSOLUTE]],
+		});
+		port.emit({ defaultPath: 'work', openId: 3, type: 'desktop-file-host-open-requested' });
+		expect({
+			closed: port.close.mock.calls.length,
+			shown: runtime.openFiles.mock.calls.length,
 		}).toEqual({ closed: 1, shown: 1 });
 	});
 

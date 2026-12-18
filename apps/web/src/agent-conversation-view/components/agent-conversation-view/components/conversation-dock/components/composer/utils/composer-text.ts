@@ -1,3 +1,11 @@
+/**
+ * How a message names a file by its path for an Agent that reads any file so named: `@` and the
+ * path, in double quotes where the path holds a space and no quote, as Antigravity CLI reads both.
+ */
+export function pathReference(path: string): string {
+	return /\s/u.test(path) && !path.includes('"') ? `@"${path}"` : `@${path}`;
+}
+
 /** `first` with `rest` after it, a blank line between, or `first` alone where `rest` is blank. */
 export function joinBefore(first: string, rest: string): string {
 	if (rest.trim() === '') return first;

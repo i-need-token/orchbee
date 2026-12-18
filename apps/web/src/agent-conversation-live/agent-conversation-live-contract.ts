@@ -431,13 +431,17 @@ export interface LiveReturnedMessage {
 	readonly text: string;
 }
 
-/** What the window does with a message's files, links and code, whichever conversation shows. */
+/**
+ * What the window does with a message's files, links and code, whichever conversation shows, and
+ * the files it picks for the next message.
+ */
 export type LiveConversationPorts = Pick<
 	AgentConversationViewPorts,
 	| 'copyPath'
 	| 'highlight'
 	| 'openFile'
 	| 'openLink'
+	| 'pickFiles'
 	| 'recentCommands'
 	| 'revealFile'
 	| 'shortcutPlatform'

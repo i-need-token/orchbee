@@ -64,9 +64,11 @@ a number of Main's own, so its answer reaches only the document that asked.
 The seventh is its file-host port, over which `src/main/file-host/` does what the
 [File Bar](../web/docs/file-bar.md) asks of this computer: its file manager, save dialogs and
 downloads, the questions and held edits of
-[Unsaved edits](docs/window-lifecycle.md#unsaved-edits), and the
-[keys pressed in a frame](../web/docs/keyboard-shortcuts.md#keys-in-frames). Only a faulty page sends a message that does
-not parse or a path that is not absolute, so either ends the port.
+[Unsaved edits](docs/window-lifecycle.md#unsaved-edits), the
+[keys pressed in a frame](../web/docs/keyboard-shortcuts.md#keys-in-frames), and, for the
+conversation of an Agent on this computer, the dialog for opening files, whose files the next
+message names by their paths. Only a faulty page sends a message that does not parse or a path that
+is not absolute, so either ends the port.
 
 The eighth is its notification-claims port. Before the page raises a notification about an Agent,
 `src/main/notification-claims/` claims that Agent state among this computer's Clients
