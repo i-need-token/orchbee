@@ -298,6 +298,11 @@ export interface TabStripOptions {
 	groupMenuItems?: ((groupId: string) => ReactNode) | undefined;
 	/** Absent, New group… and a group's Rename are not offered. */
 	onNameGroup?: ((request: TabStripGroupNameRequest) => void) | undefined;
+	/**
+	 * Whether a Tab's menu offers to put its Tabs in a group, another one or a new one; absent, it
+	 * does. Without it, the groups the model holds still show, and their Tabs still leave them.
+	 */
+	offerGroups?: boolean | undefined;
 	onNewTabButtonPressed?: () => void;
 	/**
 	 * The New Tab button's menu, section by section. The button's own click already starts a Tab, so

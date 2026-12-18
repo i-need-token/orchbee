@@ -224,7 +224,7 @@ Committed projected-terminal metadata enters Workbench through `applyTerminalMet
 
 The `workbench.tab.title.set` Action, titled Rename Tab, exposes that title policy through its default shortcut, Action search, and the invoked Tab's Rename row. It opens the shared Name Dialog, whose title labels the field. Opening captures the exact terminal-context and Tab identities and pre-fills the current effective title, and an unnamed Tab offers its automatic title as the placeholder of a cleared field; submission revalidates that same pair before writing. A trimmed non-empty value becomes the durable custom title even when it equals the current natural title. A shared name cannot return to following the terminal, so the dialog refuses a blank name and says why. Cancel, stale targets, and missing lower state leave the model unchanged, and closing the dialog restores focus to the previously active terminal surface. Apple defaults to `Shift+Cmd+I` and Standard to `Ctrl+Shift+Alt+T`.
 
-A Tab's New group… row and a group's Rename row open the same Name Dialog as New Tab Group or Rename Tab Group. New group… suggests the name of the Tab the menu opened on and creates a blue group; a blank name leaves the group unnamed. The dialog closes with its group, or once none of the Tabs it would group remain.
+A Tab's menu offers no group for now, neither Add to group ▸ nor New group…; the groups a Workspace already holds still show, and their Tabs keep Remove from group. A group's Rename row opens the shared Name Dialog as Rename Tab Group, where a blank name leaves the group unnamed, and the dialog closes with its group.
 
 ### Visual Panel selection modeling record
 
