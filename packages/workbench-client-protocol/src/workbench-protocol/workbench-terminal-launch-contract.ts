@@ -4,6 +4,7 @@ import {
 	normalizePluginInvocationContext,
 } from './workbench-plugin-context-contract';
 import {
+	WorkbenchAgentChoicesSchema,
 	WorkbenchAgentStartProviderSchema,
 	WorkbenchDirectoryPathSchema,
 	WorkbenchLaunchExecutableSchema,
@@ -11,6 +12,8 @@ import {
 	WorkbenchPlacementSchema,
 	WorkbenchTerminalFailureReasonSchema,
 	fitsWorkbenchLaunchSelectionBudget,
+	workbenchAgentTakesChoices,
+	workbenchAgentTakesMessage,
 } from './workbench-semantic-contract';
 
 export const WORKBENCH_MAXIMUM_ENCODED_LAUNCH_COMMAND_BYTES = 96 * 1024;
@@ -68,24 +71,7 @@ export const WorkbenchLaunchEnvironmentSchema = z
 	}, 'Launch environment has duplicate names or exceeds its byte budget')
 	.readonly();
 
-/**
- * What a person chose for one run of the Agent a start names: a model as the Agent's `start-options`
- * lookup lists it, effort included; a mode; and an earlier conversation to continue. Each null keeps
- * what the Agent's configured launch arguments give.
- */
-export const WorkbenchAgentChoicesSchema = z
-	.strictObject({
-		model: z
-			.string()
-			.regex(/^[A-Za-z0-9][A-Za-z0-9._:/@+=-]{0,127}$/u)
-			.nullable(),
-		mode: z.enum(['default', 'accept-edits', 'auto', 'plan']).nullable(),
-		conversationId: z
-			.string()
-			.regex(/^[0-9A-Za-z_-]{1,128}$/u)
-			.nullable(),
-	})
-	.readonly();
+export { WorkbenchAgentChoicesSchema };
 /** What a person chose for one run of an Agent. */
 type WorkbenchAgentChoices = z.output<typeof WorkbenchAgentChoicesSchema>;
 /**
@@ -120,6 +106,9 @@ const WorkbenchLaunchOptionsSchema = z
 		agentChoices: WorkbenchAgentChoicesSchema.nullable().optional(),
 		// Only beside a non-null agentStart, and only to a Server that lists `agent-start-message`.
 		agentMessage: WorkbenchAgentMessageSchema.nullable().optional(),
+		// With true, tab.create and panel.split hold a draft of agentStart's start in their new
+		// Presentation instead of starting a terminal; only to a Server that lists `agent-drafts`.
+		agentDraft: z.boolean().optional(),
 		closeOnExit: z.boolean().optional(),
 		// Where the new terminal runs. A Workspace launch without one runs on this computer; any other
 		// creation without one takes its parent's machine, and names one only where the Server lists
@@ -137,6 +126,24 @@ const WorkbenchLaunchOptionsSchema = z
 	.refine(
 		(value) => Boolean(value.agentStart) || (!value.agentChoices && !value.agentMessage),
 		'Agent choices and a first message need an Agent start',
+	)
+	.refine(
+		(value) =>
+			!value.agentStart ||
+			((!value.agentChoices || workbenchAgentTakesChoices(value.agentStart, value.agentChoices)) &&
+				(!value.agentMessage || workbenchAgentTakesMessage(value.agentStart))),
+		'The Agent takes no such choice or first message',
+	)
+	.refine(
+		(value) =>
+			!value.agentDraft ||
+			(Boolean(value.agentStart) &&
+				!value.agentMessage &&
+				!value.environment?.length &&
+				!value.pluginPanel &&
+				!value.pluginContext &&
+				!value.closeOnExit),
+		'An Agent draft names its Agent and holds no message, environment, plugin or exit rule',
 	)
 	.readonly();
 
@@ -157,6 +164,10 @@ export const WorkbenchTerminalLaunchFieldsSchema = z
 	.refine(
 		(value) => !value.options?.pluginPanel || (!value.launch && !value.profile),
 		'Plugin Panel launch excludes executable/profile',
+	)
+	.refine(
+		(value) => !value.options?.agentDraft || (!value.launch && !value.profile),
+		'An Agent draft starts no program of its own',
 	);
 
 type TerminalLaunchFields = z.output<typeof WorkbenchTerminalLaunchFieldsSchema>;
@@ -164,10 +175,12 @@ export const WorkbenchWorkspaceLaunchFieldsSchema = WorkbenchTerminalLaunchField
 	options: WorkbenchLaunchOptionsSchema.unwrap()
 		.safeExtend({ cwd: WorkbenchDirectoryPathSchema })
 		.readonly(),
-}).refine(
-	(value) => !value.options.pluginPanel && !value.options.pluginContext,
-	'Workspace launch cannot launch a Plugin Panel',
-);
+})
+	.refine(
+		(value) => !value.options.pluginPanel && !value.options.pluginContext,
+		'Workspace launch cannot launch a Plugin Panel',
+	)
+	.refine((value) => !value.options.agentDraft, 'Only tab.create and panel.split hold a draft');
 type CanonicalTerminalLaunchFields = Readonly<{
 	launch?: z.output<typeof WorkbenchLaunchSelectionSchema>;
 	profile?: z.output<typeof WorkbenchLaunchProfileSelectorSchema>;
@@ -179,6 +192,7 @@ type CanonicalTerminalLaunchFields = Readonly<{
 		agentStart?: z.output<typeof WorkbenchAgentStartProviderSchema>;
 		agentChoices?: WorkbenchAgentChoices;
 		agentMessage?: WorkbenchAgentMessage;
+		agentDraft?: true;
 		closeOnExit?: true;
 		machine?: z.output<typeof WorkbenchPlacementSchema>;
 	}>;
@@ -210,6 +224,7 @@ export function normalizeWorkbenchTerminalLaunch<T extends TerminalLaunchFields>
 							: {}),
 						...(options.environment?.length ? { environment: options.environment } : {}),
 						...(options.agentStart ? { agentStart: options.agentStart } : {}),
+						...(options.agentStart && options.agentDraft ? { agentDraft: true as const } : {}),
 						...(options.agentStart && options.agentChoices
 							? { agentChoices: options.agentChoices }
 							: {}),
@@ -286,4 +301,6 @@ export const WorkbenchTerminalOutcomeSchema = z.discriminatedUnion('kind', [
 		.strictObject({ kind: z.literal('failed'), reason: WorkbenchTerminalFailureReasonSchema })
 		.readonly(),
 	z.strictObject({ kind: z.literal('outcome-unknown') }).readonly(),
+	// A draft's creation holds its new Presentation without a terminal.
+	z.strictObject({ kind: z.literal('held') }).readonly(),
 ]);

@@ -6,6 +6,8 @@ import {
 	WorkbenchProjectIdSchema,
 	WorkbenchWorkspaceIdSchema,
 	WorkbenchDirectoryPathSchema,
+	workbenchAgentTakesChoices,
+	workbenchAgentTakesMessage,
 	WorkbenchLabelSchema,
 	WorkbenchAgentStartProviderSchema,
 } from './workbench-semantic-contract';
@@ -113,6 +115,13 @@ const WorktreeIntentSchema = z.discriminatedUnion('kind', [
 			(value) =>
 				value.agentStart !== undefined ||
 				(value.agentChoices === undefined && value.agentMessage === undefined),
+		)
+		.refine(
+			(value) =>
+				value.agentStart === undefined ||
+				((value.agentChoices === undefined ||
+					workbenchAgentTakesChoices(value.agentStart, value.agentChoices)) &&
+					(value.agentMessage === undefined || workbenchAgentTakesMessage(value.agentStart))),
 		)
 		.readonly(),
 	z

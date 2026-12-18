@@ -415,8 +415,26 @@ const AgentInterfaceStartSchema = z
 				'unsupported',
 			])
 			.nullable(),
+		/**
+		 * After a start that went back to its draft because the Agent stopped (`exited`), the rows of
+		 * its terminal's screen as the Server last read them; only where the handshake lists
+		 * `agent-drafts`.
+		 */
+		rows: z
+			.array(
+				z
+					.string()
+					.refine((row) => !/\p{Cc}/u.test(row) && new TextEncoder().encode(row).length <= 1024),
+			)
+			.min(1)
+			.max(100)
+			.readonly()
+			.optional(),
 	})
 	.refine(({ reason, state }) => (state === 'failed') === (reason !== null))
+	.refine(
+		({ reason, rows, state }) => rows === undefined || (state === 'failed' && reason === 'exited'),
+	)
 	.readonly();
 /**
  * What the Server reads of an Agent's interface: a surface; `unknown`, where the terminal itself
